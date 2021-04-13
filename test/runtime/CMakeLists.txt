@@ -20,6 +20,7 @@ set(RUNTIME_OBJ_DIR ${TEST_OBJ_DIR}/runtime)
 add_subdirectory(array)
 add_subdirectory(autoptr)
 add_subdirectory(char)
+add_subdirectory(comostring)
 add_subdirectory(localstaticvariable)
 add_subdirectory(macro)
 # testMutex tests mutex in comort, so running testMutex needs export
