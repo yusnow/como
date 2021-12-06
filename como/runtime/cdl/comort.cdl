@@ -20,9 +20,8 @@
 ]
 module COMORuntime
 {
-
 include "base.cdl"
 include "reflection.cdl"
 include "rpc.cdl"
-
+include "ComoFunctionSafetyObject.cdl"
 }
