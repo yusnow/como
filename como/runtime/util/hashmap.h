@@ -20,6 +20,7 @@
 #include "type/comoarray.h"
 #include <cstdlib>
 #include <cstring>
+#include <assert.h>
 
 namespace como {
 
@@ -226,6 +227,7 @@ public:
                     prev->mNext = curr->mNext;
                 }
                 delete curr;
+                mCount--;
                 return;
             }
             prev = curr;
@@ -248,6 +250,7 @@ public:
                 mBuckets[i] = nullptr;
             }
         }
+        mCount = 0;
     }
 
     Array<Val> GetValues()
@@ -262,6 +265,7 @@ public:
                 }
             }
         }
+        assert(mCount == N);
 
         Array<Val> values(N);
         if (values.IsNull())
@@ -294,6 +298,11 @@ public:
                 }
             }
         }
+    }
+
+    int GetDataNumber()
+    {
+        return mCount;
     }
 
 private:
