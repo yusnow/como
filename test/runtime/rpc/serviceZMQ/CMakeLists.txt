@@ -38,7 +38,7 @@ IMPORT_LIBRARY(libservicemanager.so)
 add_executable(testRPCZmqSrv
     ${SOURCES}
     ${GENERATED_SOURCES})
-target_link_libraries(testRPCZmqSrv comort.so libservicemanager.so)
+target_link_libraries(testRPCZmqSrv comort.so libservicemanager.so pthread)
 add_dependencies(testRPCZmqSrv RPCTestUnit libservicemanager)
 
 add_custom_command(
