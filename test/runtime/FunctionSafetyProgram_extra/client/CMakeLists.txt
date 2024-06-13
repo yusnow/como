@@ -33,12 +33,13 @@ set(GENERATED_SOURCES
     ${CLIENT_OBJ_DIR}/ExpiresTestUnit.cpp)
 
 IMPORT_LIBRARY(comort.so)
+IMPORT_LIBRARY(libservicemanager.so)
 
-add_executable(testFunctionSafetyProgram2
+add_executable(testFSP2Cli
     ${SOURCES}
     ${GENERATED_SOURCES})
-target_link_libraries(testFunctionSafetyProgram2 comort.so ${GTEST_LIBS})
-add_dependencies(testFunctionSafetyProgram2 ExpiresTestUnit gtest gtest_main)
+target_link_libraries(testFSP2Cli comort.so libservicemanager.so ${GTEST_LIBS})
+add_dependencies(testFSP2Cli ExpiresTestUnit libservicemanager gtest gtest_main)
 
 add_custom_command(
     OUTPUT
@@ -51,10 +52,10 @@ add_custom_command(
         -d ${CLIENT_OBJ_DIR}
         -metadata-so "${BIN_DIR}/ExpiresTestUnit.so")
 
-COPY(testFunctionSafetyProgram2 ${CLIENT_OBJ_DIR}/testFunctionSafetyProgram2 ${BIN_DIR})
+COPY(testFSP2Cli ${CLIENT_OBJ_DIR}/testFSP2Cli ${BIN_DIR})
 
 install(FILES
-    ${CLIENT_OBJ_DIR}/testFunctionSafetyProgram2
+    ${CLIENT_OBJ_DIR}/testFSP2Cli
     DESTINATION ${BIN_DIR}
     PERMISSIONS
         OWNER_READ
