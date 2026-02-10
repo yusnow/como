@@ -9,6 +9,8 @@ make
 
 ## Run example (compare libm to itself)
 ./auto_so_equiv /usr/lib/x86_64-linux-gnu/libm.so.6 /usr/lib/x86_64-linux-gnu/libm.so.6
+./auto_so_equiv /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libc.so.6
+
 
 ## Or compare your generated proxy
 ./auto_so_equiv liborig.so libgen.so
