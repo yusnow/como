@@ -254,16 +254,18 @@ void SHA1_Final(
 // ----------------------------------------------------------------------
 // Constants and types
 // ----------------------------------------------------------------------
-constexpr size_t kMaxSyms = 1024;
 constexpr uint64_t kPageSize = 0x1000U;
+constexpr size_t kInitialSyms = 1024;  // Initial allocation size
+constexpr size_t kSymbolNameMaxLen = 256;
 
 struct Symbol {
-    char name[256];
+    char name[kSymbolNameMaxLen];
 };
 
 // Global state (must be reset/protected for thread safety)
-Symbol g_symbols[kMaxSyms];
+Symbol* g_symbols = nullptr;
 size_t g_symbol_count = 0;
+size_t g_symbol_capacity = 0;  // Current allocated capacity
 TargetArch g_target_arch = TargetArch::kX86_64;
 
 // Parsed from original library
@@ -290,6 +292,50 @@ uint32_t ElfHash(
         h &= ~g;
     }
     return h;
+}
+
+// Initialize symbol table with initial capacity
+bool InitSymbolTable(size_t initial_capacity)
+{
+    // Always allocate new memory for this build
+    // Caller is responsible for freeing any previous allocation
+    g_symbols = static_cast<Symbol*>(malloc(initial_capacity * sizeof(Symbol)));
+    if (g_symbols == nullptr) {
+        Logger::E(TAG, "Failed to allocate memory for %zu symbols", initial_capacity);
+        return false;
+    }
+    g_symbol_capacity = initial_capacity;
+    g_symbol_count = 0;
+    return true;
+}
+
+// Resize symbol table if needed
+bool ResizeSymbolTable(size_t new_capacity)
+{
+    if (new_capacity <= g_symbol_capacity) {
+        return true;  // Already have enough capacity
+    }
+
+    Symbol* new_symbols = static_cast<Symbol*>(realloc(g_symbols, new_capacity * sizeof(Symbol)));
+    if (nullptr == new_symbols) {
+        Logger::E(TAG, "Failed to resize symbol table from %zu to %zu", g_symbol_capacity, new_capacity);
+        return false;
+    }
+    g_symbols = new_symbols;
+    g_symbol_capacity = new_capacity;
+    Logger::D(TAG, "Resized symbol table to %zu symbols", new_capacity);
+    return true;
+}
+
+// Free symbol table
+void FreeSymbolTable()
+{
+    if (g_symbols != nullptr) {
+        free(g_symbols);
+        g_symbols = nullptr;
+    }
+    g_symbol_count = 0;
+    g_symbol_capacity = 0;
 }
 
 uint64_t GetStubSize()
@@ -395,7 +441,7 @@ int ParseOriginDynSym(
         return -8;
     }
 
-    if (dynstr_sh->sh_offset + dynstr_sh->sh_size > static_cast<uint64_t>(st.st_size)) {
+    if ((dynstr_sh->sh_offset + dynstr_sh->sh_size) > static_cast<uint64_t>(st.st_size)) {
         //Die("dynstr out of bounds");
         return -9;
     }
@@ -436,19 +482,28 @@ int ParseOriginDynSym(
 
         const char* name = strtab + sym.st_name;
         size_t len = strlen(name);
-        size_t max_len = sizeof(g_symbols[0].name) - 1;  // Leave space for null terminator
+        size_t max_len = kSymbolNameMaxLen - 1;  // Leave space for null terminator
 
         if (len > max_len) {
             continue;  // Skip symbol names too long for our buffer
         }
 
-        if (g_symbol_count >= kMaxSyms) {
-            Logger::E(TAG, "Too many symbols (>%zu), increase kMaxSyms or "
-                           "split into multiple libraries", kMaxSyms);
-            free(strtab);
-            free(shdrs);
-            close(fd);
-            return -1;
+        // Expand symbol table if needed
+        if (g_symbol_count >= g_symbol_capacity) {
+            size_t new_capacity;
+
+            if (0 == g_symbol_capacity) {
+                new_capacity = kInitialSyms;
+            }
+            else {
+                new_capacity = g_symbol_capacity * 2;
+            }
+            if (! ResizeSymbolTable(new_capacity)) {
+                free(strtab);
+                free(shdrs);
+                close(fd);
+                return -1;
+            }
         }
 
         strncpy(g_symbols[g_symbol_count].name, name, len);
@@ -811,22 +866,27 @@ bool BuildElfProxy(
     g_origin_soname.clear();
 
     // Save previous state for thread safety
-    Symbol prev_symbols[kMaxSyms];
+    Symbol* prev_symbols = g_symbols;
     size_t prev_symbol_count = g_symbol_count;
+    size_t prev_symbol_capacity = g_symbol_capacity;
     TargetArch prev_arch = g_target_arch;
     std::string prev_soname = g_origin_soname;
-    memcpy(prev_symbols, g_symbols, sizeof(g_symbols));
 
     // RAII-style cleanup lambda to restore state
     std::function<void()> cleanup = [&]() {
-        memcpy(g_symbols, prev_symbols, sizeof(g_symbols));
+        FreeSymbolTable();
+        g_symbols = prev_symbols;
         g_symbol_count = prev_symbol_count;
+        g_symbol_capacity = prev_symbol_capacity;
         g_target_arch = prev_arch;
         g_origin_soname = prev_soname;
     };
 
-    // Initialize for this build
-    g_symbol_count = 0;
+    // Initialize symbol table for this build
+    if (! InitSymbolTable(kInitialSyms)) {
+        Logger::E(TAG, "Failed to initialize symbol table");
+        return false;
+    }
     g_target_arch = TargetArch::kX86_64;
     g_origin_soname.clear();
     // DT_NEEDED: basename of origin_so (the library proxy depends on)
