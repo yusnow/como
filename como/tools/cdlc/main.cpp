@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include <stdlib.h>
+#include <string.h>
 #include "ast/Module.h"
 #include "codegen/CodeGenerator.h"
 #include "metadata/Metadata.h"
@@ -31,6 +32,29 @@
 using namespace cdlc;
 
 static const char* TAG = "cdlc";
+
+static bool is_so_name(const char *name)
+{
+    if (nullptr == name) {
+        return false;
+    }
+
+    const char *p = strstr(name, ".so");
+    if (nullptr == p) {
+        return false;
+    }
+
+    // 必须匹配到结尾或版本号
+    if ('\0' == p[3]) {
+        return true;
+    }
+
+    if ('.' == p[3]) {  // .so.xxx
+        return true;
+    }
+
+    return false;
+}
 
 int main(int argc, char** argv)
 {
@@ -82,7 +106,7 @@ int main(int argc, char** argv)
             size_t metadataSize = serializer.GetSize();
             uintptr_t metadata = serializer.GetSerializedMetadata();
 
-            if (File::EndsWith(options.GetSaveFile().string(), ".so")) {
+            if (is_so_name(options.GetSaveFile().string())) {
                 std::string origin_so = options.GetSaveFile().string();
                 std::string output_so = File::AddComoToPath(origin_so);
                 if (! BuildElfProxy(origin_so, output_so,
