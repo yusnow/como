@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CCMDEF_H__
-#define __COMO_CCMDEF_H__
+#ifndef __COMO_DEF_H__
+#define __COMO_DEF_H__
 
 #if defined(_DEBUG)
 #include <assert.h>
@@ -918,4 +918,4 @@ inline int ArrayLength(const T (&)[N])
 
 } // namespace como
 
-#endif // __COMO_CCMDEF_H__
+#endif // __COMO_DEF_H__

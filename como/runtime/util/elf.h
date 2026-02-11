@@ -103,6 +103,6 @@ struct Elf64_Shdr
     Elf64_Xword     sh_entsize;
 };
 
-} // namespace ccm;
+} // namespace como;
 
 #endif // __COMO_ELF_H__

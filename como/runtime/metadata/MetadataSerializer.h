@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __CCM_METADATA_METADATASERIALIZER_H__
-#define __CCM_METADATA_METADATASERIALIZER_H__
+#ifndef __COMO_METADATA_METADATASERIALIZER_H__
+#define __COMO_METADATA_METADATASERIALIZER_H__
 
 #include "Component.h"
 #include <stddef.h>
@@ -125,6 +125,6 @@ size_t MetadataSerializer::GetSize()
     return mMetadataSize;
 }
 
-} // como
+} // namespace como
 
-#endif // __CCM_METADATA_METADATASERIALIZER_H__
+#endif // __COMO_METADATA_METADATASERIALIZER_H__
