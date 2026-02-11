@@ -183,7 +183,7 @@ ECode CBootClassLoader::LoadComponent(
         // running nested LoadComponent about itself, so we check mComponents again.
         Mutex::AutoLock lock(mComponentsLock);
         IMetaComponent* mc = mComponents.Get(compId.mUuid);
-        if (mc != nullptr) {
+        if (nullptr != mc) {
             Boolean onlyMetadata;
             mc->IsOnlyMetadata(onlyMetadata);
             if (! onlyMetadata) {
@@ -339,10 +339,11 @@ ECode CBootClassLoader::FindComponent(
         }
     }
 
+    free(shdrs);
+    free(strTable);
+
     if (nullptr == mdSec) {
         Logger::E(TAG, "Find .metadata section of \"%s\" file failed.", compFile.string());
-        free(shdrs);
-        free(strTable);
         fclose(fd);
         compPath = nullptr;
         return E_COMPONENT_IO_EXCEPTION;
@@ -350,15 +351,10 @@ ECode CBootClassLoader::FindComponent(
 
     if (fseek(fd, mdSec->sh_offset + sizeof(size_t), SEEK_SET) < 0) {
         Logger::E(TAG, "Seek \"%s\" file failed.", compFile.string());
-        free(shdrs);
-        free(strTable);
         fclose(fd);
         compPath = nullptr;
         return E_COMPONENT_IO_EXCEPTION;
     }
-
-    free(shdrs);
-    free(strTable);
 
     MetaComponent metadata;
 
