@@ -862,6 +862,10 @@ bool BuildElfProxy(
     /* [in] */ const void* session_data,
     /* [in] */ size_t session_size)
 {
+    if ((nullptr == session_data) || (session_size < 1)) {
+        return false;
+    }
+
     g_symbol_count = 0;
     g_origin_soname.clear();
 
@@ -997,7 +1001,7 @@ bool BuildElfProxy(
 
     // .metadata as regular PROGBITS section (not NOTE)
     uint64_t metadata_off_in_rodata = note_off_in_rodata + note_total_sz_gnu;
-    uint64_t metadata_aligned_sz = AlignUp(session_size, 8);
+    uint64_t metadata_aligned_sz = AlignUp(session_size + sizeof(size_t), 8);
 
     // RODATA segment ends after .metadata
     uint64_t rodata_sz = metadata_off_in_rodata + metadata_aligned_sz;
@@ -1496,9 +1500,8 @@ bool BuildElfProxy(
 
     // Hash session data to distinguish different builds with same symbols
     // This ensures uniqueness for different use-cases
-    if (session_data && session_size > 0) {
-        SHA1_Update(&ctx, session_data, session_size);
-    }
+    SHA1_Update(&ctx, &session_size, sizeof(size_t));
+    SHA1_Update(&ctx, session_data, session_size);
 
     SHA1_Final(build_id, &ctx);
     write(fd, build_id, kBuildIdSize);
@@ -1521,8 +1524,9 @@ bool BuildElfProxy(
 
     // ------------------ .metadata ------------------
     lseek(fd, static_cast<off_t>(rodata_off + metadata_off_in_rodata), SEEK_SET);
+    write(fd, &session_size, sizeof(size_t));
     write(fd, session_data, session_size);
-    padding = metadata_aligned_sz - session_size;
+    padding = metadata_aligned_sz - session_size - sizeof(size_t);
     if (0 != padding) {
         write(fd, pad, padding);
     }
