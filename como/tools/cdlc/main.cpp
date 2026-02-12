@@ -58,6 +58,8 @@ static bool is_so_name(const char *name)
 
 int main(int argc, char** argv)
 {
+    Logger::SetLevel(Logger::ERROR);
+
     Options options(argc, argv);
 
     if (options.DoShowUsage()) {
