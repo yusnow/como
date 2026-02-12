@@ -897,8 +897,9 @@ bool BuildElfProxy(
     size_t origin_last_slash = origin_so.find_last_of("/\\");
     std::string origin_soname = (origin_last_slash != std::string::npos) ?
                               origin_so.substr(origin_last_slash + 1) : origin_so;
-    if (ParseOriginDynSym(origin_so) != 0) {
-        Logger::E(TAG, "Parse original dynamic symbol error. %s", origin_so.c_str());
+    int iRet = ParseOriginDynSym(origin_so);
+    if (0 != iRet) {
+        Logger::E(TAG, "Parse original file error. %s, err_no: %d", origin_so.c_str(), iRet);
         cleanup();
         return false;
     }

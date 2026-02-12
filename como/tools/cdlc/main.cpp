@@ -122,7 +122,9 @@ int main(int argc, char** argv)
 
                 if (! BuildElfProxy(origin_so, output_so,
                                     reinterpret_cast<void*>(metadata), metadataSize)) {
-                    Logger::E("cdlc", "BuildElfProxy \"%s\" failed.", origin_so.c_str());
+                    Logger::E("cdlc", "Write COMO metadata into \"%s\" failed, "
+                                      "The file that needs to be generated is \"%s\".",
+                                      origin_so.c_str(), output_so.c_str());
                     return -1;
                 }
 
