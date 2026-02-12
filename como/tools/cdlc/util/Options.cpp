@@ -95,6 +95,9 @@ void Options::Parse(
         else if (option.Equals("-disableContractBlock")) {
             disableContractBlock = true;
         }
+        else if (option.Equals("-StrictNaming")) {
+            Properties::Get().SetStrictNaming(1);
+        }
         else {
             errors.Append(option);
             errors.Append(":");
@@ -160,6 +163,7 @@ void Options::ShowUsage() const
             "  -split                   Generate interface or class declarations into seperate files when\n"
             "                           in the \"component\" mode or the \"client\" mode\n"
             "  -ComoMetadataReader      Read COMO metadata from <.so file> and dump it\n"
+            "  -StrictNaming            The directly generated <.so file> is named <component name>\n"
         );
 }
 

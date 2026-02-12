@@ -55,6 +55,11 @@ public:
 
     inline int GetMode();
 
+    inline void SetStrictNaming(
+        /* [in] */ int strictNaming);
+
+    inline int GetStrictNaming();
+
 private:
     Properties() {}
 
@@ -71,6 +76,7 @@ public:
 private:
     std::set<String, StringEqualsFunc_std_set> mSearchPaths;
     int mMode = 0;
+    int mStrictNaming = 0;
 };
 
 const std::set<String, StringEqualsFunc_std_set>& Properties::GetSearchPaths() const
@@ -93,6 +99,17 @@ void Properties::ClearMode(
 int Properties::GetMode()
 {
     return mMode;
+}
+
+void Properties::SetStrictNaming(
+        /* [in] */ int strictNaming)
+{
+    mStrictNaming = strictNaming;
+}
+
+int Properties::GetStrictNaming()
+{
+    return mStrictNaming;
 }
 
 } // namespace cdlc

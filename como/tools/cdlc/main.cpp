@@ -108,7 +108,16 @@ int main(int argc, char** argv)
 
             if (is_so_name(options.GetSaveFile().string())) {
                 std::string origin_so = options.GetSaveFile().string();
-                std::string output_so = File::AddComoToPath(origin_so);
+                std::string output_so;
+
+                if (Properties::Get().GetStrictNaming() != 0) {
+                    AutoPtr<Module> module = parser.GetCompiledModule();
+                    output_so = std::string(module->GetName().string())+ ".so";
+                }
+                else {
+                    output_so = File::AddComoToPath(origin_so);
+                }
+
                 if (! BuildElfProxy(origin_so, output_so,
                                     reinterpret_cast<void*>(metadata), metadataSize)) {
                     Logger::E("cdlc", "BuildElfProxy \"%s\" failed.", origin_so.c_str());
