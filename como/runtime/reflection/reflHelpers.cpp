@@ -18,8 +18,7 @@
 
 namespace como {
 
-ECode reflHelpers::constantGetLong(AutoPtr<IMetaConstant> constt,
-                                                 String constName, Long& lvalue)
+ECode reflHelpers::constantGetLong(AutoPtr<IMetaConstant> constt, Long& lvalue)
 {
     ECode ec = NOERROR;
     AutoPtr<IMetaValue> value;
@@ -85,7 +84,7 @@ ECode reflHelpers::intfGetConstantLong(AutoPtr<IMetaInterface> intf,
         return ec;
     }
 
-    return constantGetLong(constt, constName, lvalue);
+    return constantGetLong(constt, lvalue);
 }
 
 ECode reflHelpers::coclassGetConstantLong(AutoPtr<IMetaCoclass> mc,
@@ -102,7 +101,7 @@ ECode reflHelpers::coclassGetConstantLong(AutoPtr<IMetaCoclass> mc,
         return ec;
     }
 
-    return constantGetLong(constt, constName, lvalue);
+    return constantGetLong(constt, lvalue);
 }
 
 ECode reflHelpers::mmGetMethodInfo(AutoPtr<IMetaMethod> mm, String& strBuffer)

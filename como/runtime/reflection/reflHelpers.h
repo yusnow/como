@@ -25,8 +25,7 @@ namespace como {
 
 class reflHelpers {
 public:
-    static ECode constantGetLong(AutoPtr<IMetaConstant> constt,
-                                                String constName, Long& lvalue);
+    static ECode constantGetLong(AutoPtr<IMetaConstant> constt, Long& lvalue);
 
     static ECode intfGetConstantLong(AutoPtr<IMetaInterface> intf,
                                                 String constName, Long& lvalue);
