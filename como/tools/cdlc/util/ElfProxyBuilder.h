@@ -14,7 +14,6 @@
 // limitations under the License.
 //=========================================================================
 
-
 #ifndef __ELF_PROXY_BUILDER_H__
 #define __ELF_PROXY_BUILDER_H__
 
@@ -28,22 +27,25 @@ enum class TargetArch {
     kRISCV64,
 };
 
-// Build an ELF proxy that forwards all global function symbols from origin_so.
-// The output is a position-independent shared object with:
-//   - GNU_HASH (with bloom filter)
-//   - .note.gnu.build-id (SHA1 of origin path + symbol list)
-//   - .metadata (custom metadata)
-// Parameters:
-//   origin_so: Path to the original shared library
-//   output_so: Path for the generated proxy
-//   session_data: Pointer to custom metadata data
-//   session_size: Size of the custom metadata data
-// Returns true on success.
+/**
+ * Build an ELF proxy that forwards all global function symbols from origin_so.
+ * The output is a position-independent shared object with:
+ *   - GNU_HASH (with bloom filter)
+ *   - .note.gnu.build-id (SHA1 of origin path + symbol list)
+ *   - .metadata (custom metadata)
+ * Parameters:
+ *   origin_so: Path to the original shared library
+ *   output_so: Path for the generated proxy
+ *   session_data: Pointer to custom metadata data
+ *   session_size: Size of the custom metadata data
+ * Returns true on success.
+ */
 bool BuildElfProxy(const std::string& origin_so,
                    const std::string& output_so,
                    const void* session_data,
-                   size_t session_size);
-
+                   size_t session_size,
+                   const std::vector<std::string>& methods,
+                   std::vector<std::string>& missing);
 }  // namespace cdlc
 
 #endif  // __ELF_PROXY_BUILDER_H__

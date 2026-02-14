@@ -111,6 +111,20 @@ int main(int argc, char** argv)
             if (is_so_name(options.GetSaveFile().string())) {
                 std::string origin_so = options.GetSaveFile().string();
                 std::string output_so;
+                std::vector<std::string> methods;
+                std::vector<std::string> missing;
+
+                como::MetaComponent* mc = component.get();
+                for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
+                    como::MetaInterface* mi = mc->mInterfaces[i];
+                    for (int j = 0;  j < mi->mMethodNumber;  j++) {
+                        como::MetaMethod* mm = mi->mMethods[i];
+                        std::string method(mm->mName);
+                        methods.emplace_back(method);
+                        //mm->mSignature;
+                        //mm->mStrContractBlock;
+                    }
+                }
 
                 if (Properties::Get().GetStrictNaming() != 0) {
                     AutoPtr<Module> module = parser.GetCompiledModule();
@@ -121,13 +135,27 @@ int main(int argc, char** argv)
                 }
 
                 if (! BuildElfProxy(origin_so, output_so,
-                                    reinterpret_cast<void*>(metadata), metadataSize)) {
+                                    reinterpret_cast<void*>(metadata), metadataSize,
+                                    methods, missing)) {
                     Logger::E("cdlc", "Write COMO metadata into \"%s\" failed, "
                                       "The file that needs to be generated is \"%s\".",
                                       origin_so.c_str(), output_so.c_str());
                     return -1;
                 }
 
+                if (Properties::Get().GetStrictNaming() != 0) {
+                    if (missing.size() > 0) {
+                        Logger::E("cdlc",
+                                  "Not all the symbols to be referenced were exported in the .so file: %s",
+                                  origin_so.c_str());
+                        for (const std::string& s : missing) {
+                            printf("%s  ", s.c_str());
+                        }
+                        puts("");
+
+                        return -1;
+                    }
+                }
             }
             else {
                 File file(options.GetSaveFile(), File::WRITE);

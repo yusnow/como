@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+#include <unordered_map>
+#include <iostream>
 #include <elf.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -37,6 +39,9 @@
 namespace cdlc {
 
 const char* TAG = "ElfProxyBuilder";
+
+bool CheckElfProxy(const std::vector<std::string>& methods,
+                   std::vector<std::string>& missing);
 
 // ----------------------------------------------------------------------
 // ELF constants (for portability across toolchains)
@@ -300,7 +305,7 @@ bool InitSymbolTable(size_t initial_capacity)
     // Always allocate new memory for this build
     // Caller is responsible for freeing any previous allocation
     g_symbols = static_cast<Symbol*>(malloc(initial_capacity * sizeof(Symbol)));
-    if (g_symbols == nullptr) {
+    if (nullptr == g_symbols) {
         Logger::E(TAG, "Failed to allocate memory for %zu symbols", initial_capacity);
         return false;
     }
@@ -860,7 +865,9 @@ bool BuildElfProxy(
     /* [in] */ const std::string& origin_so,
     /* [in] */ const std::string& output_so,
     /* [in] */ const void* session_data,
-    /* [in] */ size_t session_size)
+    /* [in] */ size_t session_size,
+    /* [in] */ const std::vector<std::string>& methods,
+    /* [in] */ std::vector<std::string>& missing)
 {
     if ((nullptr == session_data) || (session_size < 1)) {
         return false;
@@ -1694,8 +1701,41 @@ bool BuildElfProxy(
 
     close(fd);
 
+    (void)CheckElfProxy(methods, missing);
+
     cleanup();
     return true;
+}
+
+bool CheckElfProxy(const std::vector<std::string>& methods,
+                   std::vector<std::string>& missing)
+{
+    // Build hash map for O(1) lookup (consider making this static/cached)
+    static std::unordered_map<std::string, bool> symbol_map;
+    static bool map_initialized = false;
+
+    if (! map_initialized) {
+        symbol_map.reserve(g_symbol_count);
+        for (size_t i = 0;  i < g_symbol_count;  i++) {
+            symbol_map[g_symbols[i].name] = true;
+        }
+        map_initialized = true;
+    }
+
+    bool all_found = true;
+
+    // O(1) lookup using hash map
+    for (std::vector<std::string>::const_iterator it = methods.begin();
+                                                  it != methods.end(); ++it) {
+        const std::string& name = *it;
+
+        if (symbol_map.find(name) == symbol_map.end()) {
+            missing.push_back(name);
+            all_found = false;
+        }
+    }
+
+    return all_found;
 }
 
 } // namespace cdlc

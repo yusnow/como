@@ -51,7 +51,7 @@ AutoPtr<Method> CoclassType::FindConstructor(
 AutoPtr<Method> CoclassType::GetConstructor(
     /* [in] */ int i)
 {
-    if (i >= 0 && i < mConstructors.size()) {
+    if ((i >= 0) && (i < mConstructors.size())) {
         return mConstructors[i];
     }
     return nullptr;
@@ -60,7 +60,7 @@ AutoPtr<Method> CoclassType::GetConstructor(
 AutoPtr<InterfaceType> CoclassType::GetInterface(
     /* [in] */ int i)
 {
-    if (i >= 0 && i < mInterfaces.size()) {
+    if ((i >= 0) && (i < mInterfaces.size())) {
         return mInterfaces[i];
     }
     return nullptr;
@@ -92,7 +92,7 @@ AutoPtr<Constant> CoclassType::FindConstant(
 AutoPtr<Constant> CoclassType::GetConstant(
     /* [in] */ int i)
 {
-    if (i >= 0 && i < mConstants.size()) {
+    if ((i >= 0) && (i < mConstants.size())) {
         return mConstants[i];
     }
     return nullptr;
