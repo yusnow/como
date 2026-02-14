@@ -105,20 +105,35 @@ int main(int argc, char** argv)
         if (options.DoSaveMetadata()) {
             std::vector<std::string> methods;
             std::vector<std::string> missing;
+            bool foundClass = false;
             como::MetaComponent* mc = component.get();
 
-            for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
-                como::MetaInterface* mi = mc->mInterfaces[i];
-                if ((mi->mProperties & TYPE_EXTERNAL) || (mi->mOuterInterfaceIndex != -1))  {
+            for (int i = 0;  (! foundClass) && (i < mc->mCoclassNumber);  i++) {
+                como::MetaCoclass* mk = mc->mCoclasses[i];
+
+                if (strcmp(mk->mName, "Class") != 0) {
+                    /**
+                     * coclass Class represents the static method of the
+                     * component, and it is equivalent to a keyword.
+                     */
                     continue;
                 }
 
-                for (int j = 0;  j < mi->mMethodNumber;  j++) {
-                    como::MetaMethod* mm = mi->mMethods[j];
-                    std::string method(mm->mName);
-                    methods.emplace_back(method);
-                    //mm->mSignature;
-                    //mm->mStrContractBlock;
+                foundClass = true;
+
+                for (int j = 0;  j < mc->mInterfaceNumber;  j++) {
+                    como::MetaInterface* mi = mc->mInterfaces[mk->mInterfaceIndexes[j]];
+                    if ((mi->mProperties & TYPE_EXTERNAL) || (mi->mOuterInterfaceIndex != -1))  {
+                        continue;
+                    }
+
+                    for (int k = 0;  k < mi->mMethodNumber;  k++) {
+                        como::MetaMethod* mm = mi->mMethods[k];
+                        std::string method(mm->mName);
+                        methods.emplace_back(method);
+                        //mm->mSignature;
+                        //mm->mStrContractBlock;
+                    }
                 }
             }
 
@@ -149,6 +164,10 @@ int main(int argc, char** argv)
                 }
 
                 if (Properties::Get().GetStrictNaming() != 0) {
+                    if (! foundClass) {
+                        Logger::E("cdlc", "Not found coclass \"Class\" in the .cdl file.");
+                    }
+
                     if (missing.size() > 0) {
                         Logger::E("cdlc",
                                   "Not all the symbols to be referenced were exported in the .so file: %s",
