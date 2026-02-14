@@ -103,7 +103,26 @@ int main(int argc, char** argv)
 
         // cdlc -save-metadata
         if (options.DoSaveMetadata()) {
-            como::MetadataSerializer serializer(component.get());
+            std::vector<std::string> methods;
+            std::vector<std::string> missing;
+            como::MetaComponent* mc = component.get();
+
+            for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
+                como::MetaInterface* mi = mc->mInterfaces[i];
+                if ((mi->mProperties & TYPE_EXTERNAL) || (mi->mOuterInterfaceIndex != -1))  {
+                    continue;
+                }
+
+                for (int j = 0;  j < mi->mMethodNumber;  j++) {
+                    como::MetaMethod* mm = mi->mMethods[j];
+                    std::string method(mm->mName);
+                    methods.emplace_back(method);
+                    //mm->mSignature;
+                    //mm->mStrContractBlock;
+                }
+            }
+
+            como::MetadataSerializer serializer(mc);
             serializer.Serialize();
             size_t metadataSize = serializer.GetSize();
             uintptr_t metadata = serializer.GetSerializedMetadata();
@@ -111,20 +130,6 @@ int main(int argc, char** argv)
             if (is_so_name(options.GetSaveFile().string())) {
                 std::string origin_so = options.GetSaveFile().string();
                 std::string output_so;
-                std::vector<std::string> methods;
-                std::vector<std::string> missing;
-
-                como::MetaComponent* mc = component.get();
-                for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
-                    como::MetaInterface* mi = mc->mInterfaces[i];
-                    for (int j = 0;  j < mi->mMethodNumber;  j++) {
-                        como::MetaMethod* mm = mi->mMethods[i];
-                        std::string method(mm->mName);
-                        methods.emplace_back(method);
-                        //mm->mSignature;
-                        //mm->mStrContractBlock;
-                    }
-                }
 
                 if (Properties::Get().GetStrictNaming() != 0) {
                     AutoPtr<Module> module = parser.GetCompiledModule();

@@ -1710,16 +1710,10 @@ bool BuildElfProxy(
 bool CheckElfProxy(const std::vector<std::string>& methods,
                    std::vector<std::string>& missing)
 {
-    // Build hash map for O(1) lookup (consider making this static/cached)
     static std::unordered_map<std::string, bool> symbol_map;
-    static bool map_initialized = false;
-
-    if (! map_initialized) {
-        symbol_map.reserve(g_symbol_count);
-        for (size_t i = 0;  i < g_symbol_count;  i++) {
-            symbol_map[g_symbols[i].name] = true;
-        }
-        map_initialized = true;
+    symbol_map.reserve(g_symbol_count);
+    for (size_t i = 0;  i < g_symbol_count;  i++) {
+        symbol_map[g_symbols[i].name] = true;
     }
 
     bool all_found = true;
