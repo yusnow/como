@@ -134,9 +134,11 @@ String::String(
         return;
     }
 
-    mString = reinterpret_cast<char*>(SharedBuffer::Alloc(strlen(string)));
-    if (mString != nullptr) {
-        strcpy(mString, string);
+    int size = strlen(string);
+    mString = reinterpret_cast<char*>(SharedBuffer::Alloc(size));
+    if (nullptr != mString) {
+        memcpy(mString, string, size);
+        mString[size] = '\0';
     }
 }
 
@@ -153,7 +155,7 @@ String::String(
     }
 
     mString = reinterpret_cast<char*>(SharedBuffer::Alloc(size));
-    if (mString != nullptr) {
+    if (nullptr != mString) {
         memcpy(mString, string, size);
         mString[size] = '\0';
     }
