@@ -950,10 +950,12 @@ TokenInfo Tokenizer::ReadBlockComment(
 
     if (! mReader->IsEof()) {
         c = mReader->GetChar();
-        if ('@' != c)
+        if ('@' != c) {
             builder.Append(c);
-        else
+        }
+        else {
             bFramaC = true;
+        }
     }
 
     while (! mReader->IsEof()) {

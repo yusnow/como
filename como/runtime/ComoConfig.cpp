@@ -31,7 +31,7 @@ std::string ComoConfig::AddZeroMQEndpoint(std::string serverName, std::string en
 {
     Mutex::AutoLock lock(CZMQUtils_ContextLock);
 
-    ServerNodeInfo *sni = new ServerNodeInfo();
+    ServerNodeInfo *sni = new(std::nothrow) ServerNodeInfo();
     if (nullptr != sni) {
         sni->socket = nullptr;
         sni->endpoint = endpoint;
