@@ -136,6 +136,8 @@ ECode CoGetComponentMetadataFromFile(
 
     mc = new CMetaComponent(loader, component, (MetaComponent*)data);
     if ((nullptr == mc) || (nullptr == CMetaComponent::From(mc)->mIInterface)) {
+        free(component);
+        free(data);
         return E_OUT_OF_MEMORY_ERROR;
     }
 

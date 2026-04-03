@@ -321,7 +321,21 @@ bool ResizeSymbolTable(size_t new_capacity)
         return true;  // Already have enough capacity
     }
 
-    Symbol* new_symbols = static_cast<Symbol*>(realloc(g_symbols, new_capacity * sizeof(Symbol)));
+    // Validate new_capacity is reasonable
+    if (new_capacity == 0) {
+        Logger::E(TAG, "Invalid new_capacity: 0");
+        return false;
+    }
+
+    // Check for integer overflow: ensure new_capacity doesn't exceed SIZE_MAX / sizeof(Symbol)
+    const size_t max_capacity = SIZE_MAX / sizeof(Symbol);
+    if (new_capacity > max_capacity) {
+        Logger::E(TAG, "new_capacity %zu exceeds maximum allowed size %zu", new_capacity, max_capacity);
+        return false;
+    }
+
+    size_t alloc_size = new_capacity * sizeof(Symbol);
+    Symbol* new_symbols = static_cast<Symbol*>(realloc(g_symbols, alloc_size));
     if (nullptr == new_symbols) {
         Logger::E(TAG, "Failed to resize symbol table from %zu to %zu", g_symbol_capacity, new_capacity);
         return false;
