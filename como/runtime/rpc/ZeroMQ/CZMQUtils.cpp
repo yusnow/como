@@ -62,6 +62,8 @@ void *CZMQUtils::CzmqGetContext() {
 
 void *CZMQUtils::CzmqGetPollitemsSocket(int idSocket)
 {
+    Mutex::AutoLock lock(zmq_pollitemLock);
+
     if ((idSocket >= 0) && (idSocket < zmq_pollitemNum)) {
         return zmq_pollitems[idSocket].socket;
     }
