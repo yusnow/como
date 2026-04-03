@@ -321,7 +321,12 @@ bool Parser::ParseAttributes(
                     tokenInfo = mTokenizer.GetToken(Token::FRAMAC_BLOCK);
 
                     if (! Options::disableContractBlock) {
-                        attrs.mStrContractBlock = tokenInfo.mStringValue;
+                        if (! attrs.mStrContractBlock.IsEmpty()) {
+                            attrs.mStrContractBlock += tokenInfo.mStringValue;
+                        }
+                        else {
+                            attrs.mStrContractBlock = tokenInfo.mStringValue;
+                        }
                     }
 
                     break;
