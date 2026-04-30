@@ -117,6 +117,11 @@ void CodeGenerator::Generate()
 
 void CodeGenerator::ComponentModeEmitter::Emit()
 {
+    if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE) {
+        EmitCoclasses();
+        return;
+    }
+
     EmitConstantsAndTypes();
     if (mOwner->mMode & Properties::CODEGEN_SPLIT) {
         EmitInterfaceDeclarationsSplitly();
@@ -188,6 +193,76 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclass(
 void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
     /* [in] */ como::MetaCoclass* mk)
 {
+    if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE) {
+        String path = String::Format("%s/%s_%s.h", mOwner->mDirectory.string(),
+                CanonicalizeNamespace(mk->mNamespace).Replace("::","_").string(),
+                mk->mName);
+        File file(path, File::WRITE);
+
+        StringBuilder builder;
+
+        builder.Append(mOwner->mLicense);
+        builder.Append("\n");
+        String defMacro = EmitDefineMacro(String::Format("%s%s_H",
+                ConcatString(CanonicalizeNamespace(mk->mNamespace), "::").string(),
+                mk->mName));
+        builder.AppendFormat("#ifndef %s\n", defMacro.string());
+        builder.AppendFormat("#define %s\n", defMacro.string());
+        builder.Append("\n");
+
+        como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
+        int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
+
+        builder.AppendFormat("Coclass(%s)\n", mk->mName);
+        builder.Append(Properties::INDENT).Append(", public Object\n");
+
+        for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
+            como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            builder.Append(Properties::INDENT).AppendFormat(", public %s\n", mi->mName);
+        }
+        builder.Append("{\n"
+                       "public:\n");
+        builder.Append(Properties::INDENT).AppendFormat("COMO_INTERFACE_DECL();\n");
+
+        for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+            como::MetaMethod* mm = mi->mMethods[i];
+            if (! ((mm->mProperties & METHOD_DELETED) ||
+                    ( (!(mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)) &&
+                                 (mk->mProperties & COCLASS_CONSTRUCTOR_DELETED) )
+                    )) {
+                continue;
+            }
+
+            builder.Append(Properties::INDENT).AppendFormat("// Signature: %s\n", mm->mSignature);
+            builder.Append(Properties::INDENT).AppendFormat("ECode %s(", mm->mName);
+            for (int i = 0;  i < mm->mParameterNumber;  i++) {
+                builder.Append("\n");
+                builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat("%s",
+                        EmitParameter(mm->mParameters[i]).string());
+                if (i != mm->mParameterNumber - 1) {
+                    builder.Append(",");
+                }
+            }
+            builder.Append(");\n");
+
+            if (i != mi->mMethodNumber - 1) {
+                builder.Append("\n");
+            }
+        }
+        builder.Append("};\n");
+        builder.Append("\n");
+        builder.Append(EmitNamespaceEnd(mk->mNamespace));
+
+        builder.Append("\n");
+        builder.AppendFormat("#endif // %s\n", defMacro.string());
+
+        String data = builder.ToString();
+        file.Write(data.string(), data.GetLength());
+        file.Flush();
+        file.Close();
+        return;
+    } // if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE)
+
     String path = String::Format("%s/%s_%s.h", mOwner->mDirectory.string(),
             ConcatString("_", CanonicalizeNamespace(mk->mNamespace)).Replace("::","_").string(),
             mk->mName);
@@ -313,6 +388,10 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
 void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
     /* [in] */ como::MetaCoclass* mk)
 {
+    if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE) {
+        return;
+    }
+
     String path = String::Format("%s/%s_%s.cpp", mOwner->mDirectory.string(),
             ConcatString("_", CanonicalizeNamespace(mk->mNamespace)).Replace("::", "_").string(),
             mk->mName);

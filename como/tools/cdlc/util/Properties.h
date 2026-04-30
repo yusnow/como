@@ -66,10 +66,11 @@ private:
 public:
     static const String INDENT;
 
-    static constexpr int BUILD_MODE_MASK = 0x0f;
-    static constexpr int BUILD_MODE_CLIENT = 0x01;
+    static constexpr int BUILD_MODE_MASK      = 0x0f;
+    static constexpr int BUILD_MODE_CLIENT    = 0x01;
     static constexpr int BUILD_MODE_COMPONENT = 0x02;
-    static constexpr int BUILD_MODE_RUNTIME = 0x04;
+    static constexpr int BUILD_MODE_RUNTIME   = 0x04;
+    static constexpr int BUILD_MODE_DRAFTCODE = 0x08;
 
     static constexpr int CODEGEN_SPLIT = 0x10;
 

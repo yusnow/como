@@ -79,6 +79,11 @@ void Options::Parse(
             Properties::Get().ClearMode(Properties::BUILD_MODE_MASK);
             Properties::Get().AddMode(Properties::BUILD_MODE_RUNTIME);
         }
+        else if (option.Equals("-mode-draftcode")) {
+            Properties::Get().ClearMode(Properties::BUILD_MODE_MASK);
+            Properties::Get().AddMode(Properties::BUILD_MODE_COMPONENT);
+            Properties::Get().AddMode(Properties::BUILD_MODE_DRAFTCODE);
+        }
         else if (option.Equals("-save-metadata")) {
             mDoSaveMetadata = true;
             mSaveFile = argv[i++];
