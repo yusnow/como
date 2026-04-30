@@ -212,43 +212,54 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
         builder.AppendFormat("#define %s\n", defMacro.string());
         builder.Append("\n");
 
-        como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-        int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
+        builder.Append("using namespace como;\n");
+        builder.Append("\n");
+
+        builder.Append(EmitNamespaceBegin(mk->mNamespace));
 
         builder.AppendFormat("Coclass(%s)\n", mk->mName);
         builder.Append(Properties::INDENT).Append(", public Object\n");
 
+        como::MetaInterface* mi;
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
-            como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            if (String(mi->mName).Equals("IClassObject")) {
+                continue;
+            }
+
             builder.Append(Properties::INDENT).AppendFormat(", public %s\n", mi->mName);
         }
         builder.Append("{\n"
                        "public:\n");
-        builder.Append(Properties::INDENT).AppendFormat("COMO_INTERFACE_DECL();\n");
+        builder.Append(Properties::INDENT).AppendFormat("COMO_INTERFACE_DECL();\n\n");
 
-        for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
-            como::MetaMethod* mm = mi->mMethods[i];
-            if (! ((mm->mProperties & METHOD_DELETED) ||
-                    ( (!(mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)) &&
-                                 (mk->mProperties & COCLASS_CONSTRUCTOR_DELETED) )
-                    )) {
+        for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
+            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            if (String(mi->mName).Equals("IClassObject")) {
                 continue;
             }
 
-            builder.Append(Properties::INDENT).AppendFormat("// Signature: %s\n", mm->mSignature);
-            builder.Append(Properties::INDENT).AppendFormat("ECode %s(", mm->mName);
-            for (int i = 0;  i < mm->mParameterNumber;  i++) {
-                builder.Append("\n");
-                builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat("%s",
-                        EmitParameter(mm->mParameters[i]).string());
-                if (i != mm->mParameterNumber - 1) {
-                    builder.Append(",");
+            for (int j = 0;  j < mi->mMethodNumber;  j++) {
+                como::MetaMethod* mm = mi->mMethods[j];
+                if (mm->mProperties & METHOD_DELETED) {
+                    continue;
                 }
-            }
-            builder.Append(");\n");
 
-            if (i != mi->mMethodNumber - 1) {
-                builder.Append("\n");
+                builder.Append(Properties::INDENT).AppendFormat("// Signature: %s\n", mm->mSignature);
+                builder.Append(Properties::INDENT).AppendFormat("ECode %s(", mm->mName);
+                for (int k = 0;  k < mm->mParameterNumber;  k++) {
+                    builder.Append("\n");
+                    builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat("%s",
+                            EmitParameter(mm->mParameters[k]).string());
+                    if (k != mm->mParameterNumber - 1) {
+                        builder.Append(",");
+                    }
+                }
+                builder.Append(");\n");
+
+                if (j != mi->mMethodNumber - 1) {
+                    builder.Append("\n");
+                }
             }
         }
         builder.Append("};\n");
