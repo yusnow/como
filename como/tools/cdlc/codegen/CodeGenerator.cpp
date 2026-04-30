@@ -84,13 +84,15 @@ void CodeGenerator::Generate()
             emitter = new ClientModeEmitter(this);
             break;
         case Properties::BUILD_MODE_COMPONENT:
+        case Properties::BUILD_MODE_DRAFTCODE:
+        case Properties::BUILD_MODE_COMPONENT | Properties::BUILD_MODE_DRAFTCODE:
             emitter = new ComponentModeEmitter(this);
             break;
         case Properties::BUILD_MODE_RUNTIME:
             emitter = new RuntimeModeEmitter(this);
             break;
         default:
-            Logger::E(TAG, "Code generation mode not supported.");
+            Logger::E(TAG, "Code generation mode (-mode-client, -mode-component, -mode-draftcode or -mode-runtime) has not been designated.");
             return;
     }
 
