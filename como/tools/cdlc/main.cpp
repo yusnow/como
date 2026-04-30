@@ -233,6 +233,12 @@ int main(int argc, char** argv)
 
     // cdlc -gen
     if (options.DoGenerateCode()) {
+        if (options.GetCodegenDirectory().IsEmpty()) {
+            Logger::E("cdlc", "The code generation directory has not been specified. "
+                              "Please specify it through: -d <directory>");
+            return -2;
+        }
+
         CodeGenerator generator;
         generator.SetDirectory(options.GetCodegenDirectory());
         generator.SetMetadata(component.get());
