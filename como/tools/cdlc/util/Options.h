@@ -50,6 +50,8 @@ public:
 
     inline bool DoShowUsage() const;
 
+    inline bool DoShowVersion() const;
+
     inline bool DoComoMetadataReader() const;
 
     bool HasErrors() const;
@@ -57,6 +59,8 @@ public:
     void ShowErrors() const;
 
     void ShowUsage() const;
+
+    void ShowVersion() const;
 
     static bool disableContractBlock;
 
@@ -144,6 +148,11 @@ bool Options::DoSaveMetadata() const
 bool Options::DoShowUsage() const
 {
     return mShowUsage;
+}
+
+bool Options::DoShowVersion() const
+{
+    return mShowVersion;
 }
 
 bool Options::DoComoMetadataReader() const

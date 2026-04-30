@@ -67,6 +67,11 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (options.DoShowVersion()) {
+        options.ShowVersion();
+        return 0;
+    }
+
     if (options.HasErrors()) {
         options.ShowErrors();
         return 0;

@@ -141,7 +141,7 @@ void Options::ShowUsage() const
 {
     printf("Compile a .cdl file and generate metadata, or generate C++ codes from the metadata.\n"
             "Usage: cdlc [options] file\n"
-            "Options:\n"
+            "where options include:\n"
             "  --help                   Display command line options\n"
             "  --version                Display version information\n"
             "  -dump-ast                Display the AST of the .cdl file\n"
@@ -165,6 +165,11 @@ void Options::ShowUsage() const
             "  -ComoMetadataReader      Read COMO metadata from <.so file> and dump it\n"
             "  -StrictNaming            The directly generated <.so file> is named <component name>\n"
         );
+}
+
+void Options::ShowVersion() const
+{
+    printf("Component Definition Language compiler, cdlc version \"1.01\"\n");
 }
 
 } // namespace cdlc
