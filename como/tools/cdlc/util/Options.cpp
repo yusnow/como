@@ -163,6 +163,7 @@ void Options::ShowUsage() const
             "                           .cdl files of components\n"
             "  -mode-runtime            Set the \"runtime\" mode which is used to compile\n"
             "                           .cdl files of comort\n"
+            "  -mode-draftcode          To generate a draft of the C++ code for the component program\n"
             "  -save-metadata <file>    Save the metadata into <file>\n"
             "                           If <file> name is end with '.so', ElfProxyBuilder\n"
             "  -split                   Generate interface or class declarations into seperate files when\n"
