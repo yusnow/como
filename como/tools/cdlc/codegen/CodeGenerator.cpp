@@ -402,8 +402,72 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
     /* [in] */ como::MetaCoclass* mk)
 {
     if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE) {
+        String path = String::Format("%s/%s_%s.cpp", mOwner->mDirectory.string(),
+                CanonicalizeNamespace(mk->mNamespace).Replace("::", "_").string(),
+                mk->mName);
+        File file(path, File::WRITE);
+
+        StringBuilder builder;
+
+        builder.Append(mOwner->mLicense);
+        builder.Append("\n");
+
+        builder.Append("using namespace como;\n");
+        builder.Append("\n");
+
+        builder.Append(EmitNamespaceBegin(mk->mNamespace));
+        builder.Append("\n");
+
+        builder.AppendFormat("COMO_INTERFACE_IMPL_%d(%s, Object", mk->mInterfaceNumber - 1, mk->mName);
+        como::MetaInterface* mi;
+        for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
+            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            if (String(mi->mName).Equals("IClassObject")) {
+                continue;
+            }
+
+            builder.AppendFormat(", %s", mi->mName);
+        }
+        builder.Append(");\n\n");
+
+        for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
+            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
+            if (String(mi->mName).Equals("IClassObject")) {
+                continue;
+            }
+
+            for (int j = 0;  j < mi->mMethodNumber;  j++) {
+                como::MetaMethod* mm = mi->mMethods[j];
+                if (mm->mProperties & METHOD_DELETED) {
+                    continue;
+                }
+
+                builder.Append(Properties::INDENT).AppendFormat("ECode %s::%s(", mi->mName, mm->mName);
+                for (int k = 0;  k < mm->mParameterNumber;  k++) {
+                    builder.Append("\n");
+                    builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat("%s",
+                            EmitParameter(mm->mParameters[k]).string());
+                    if (k != mm->mParameterNumber - 1) {
+                        builder.Append(",");
+                    }
+                }
+                builder.Append(")\n"
+                               "{\n"
+                               "    return NOERROR;\n"
+                               "}\n\n");
+            }
+        }
+
+        builder.Append(EmitNamespaceEnd(mk->mNamespace));
+
+        builder.Append("\n");
+
+        String data = builder.ToString();
+        file.Write(data.string(), data.GetLength());
+        file.Flush();
+        file.Close();
         return;
-    }
+    } // if (mOwner->mMode & Properties::BUILD_MODE_DRAFTCODE)
 
     String path = String::Format("%s/%s_%s.cpp", mOwner->mDirectory.string(),
             ConcatString("_", CanonicalizeNamespace(mk->mNamespace)).Replace("::", "_").string(),
