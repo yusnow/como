@@ -120,7 +120,7 @@ ECode CMetaConstructor::GetParameter(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IMetaParameter>& param)
 {
-    if ((index < 0) || (index > mParameters.GetLength())) {
+    if ((index < 0) || (index >= mParameters.GetLength())) {
         param = nullptr;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

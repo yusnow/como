@@ -339,6 +339,22 @@ ECode CMetaMethod::InvokeDsa(
     Logger::V("CMetaMethod::InvokeDsa", "%s", (const char*)methodName);
 #endif
 
+    ECode ec = NOERROR;
+
+    // check object
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if ((idxDsa < 0) || (idxDsa >=
+        (sizeof(ComoConfig::cpuInvokeDsa) / sizeof(ComoConfig::cpuInvokeDsa[0])))) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if (FAILED(ec)) {
+        return ec;
+    }
+
     return InvokeImpl(thisObject, argList, ComoConfig::cpuInvokeDsa[idxDsa]);
 }
 
@@ -355,8 +371,13 @@ ECode CMetaMethod::InvokeVm(
     Logger::V("CMetaMethod::InvokeVm", "%s", (const char*)methodName);
 #endif
 
-    // check object
     ECode ec = NOERROR;
+
+    // check object
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (FAILED(ec)) {
         return ec;
     }
