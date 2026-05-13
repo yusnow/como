@@ -96,7 +96,13 @@ ECode CoGetComponentMetadataFromFile(
         return E_COMPONENT_IO_EXCEPTION;
     }
 
-    MetadataWrapper* metadata = *(MetadataWrapper**)(dlsym(handle, "soMetadataHandle"));
+    void* metadataSym = dlsym(handle, "soMetadataHandle");
+    if (nullptr == metadataSym) {
+        Logger::E("COMORT", "Dlsym \"soMetadataHandle\" variable from "
+                "component failed. The reason is %s.", dlerror());
+        return E_COMPONENT_IO_EXCEPTION;
+    }
+    MetadataWrapper* metadata = *(MetadataWrapper**)metadataSym;
     if (nullptr == metadata) {
         Logger::E("COMORT", "Dlsym \"soMetadataHandle\" variable from "
                 "component failed. The reason is %s.", dlerror());
@@ -176,6 +182,7 @@ ECode CoGetComponentMetadataFromBytes(
 
     if (mmc->mMagic != COMO_MAGIC) {
         Logger::E("COMORT", "Metadata info is bad.");
+        free(component);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
