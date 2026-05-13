@@ -361,6 +361,10 @@ ECode CMetaConstructor::GetOpaque(
 
 ECode CMetaConstructor::BuildAllParameters()
 {
+    if (mParameters.IsEmpty()) {
+        return NOERROR;
+    }
+
     if (nullptr == mParameters[0]) {
         Mutex::AutoLock lock(mParametersLock);
 
@@ -373,14 +377,6 @@ ECode CMetaConstructor::BuildAllParameters()
                     for (Integer j = 0;  j < i;  j++) {
                         delete CMetaParameter::From(mParameters[j]);
                     }
-
-                    /**
-                     * If mMetadata->mParameterNumber is equal to 0,
-                     * mParameters[0] is always equal to nullptr, so this
-                     * assignment doesn't make sense
-                     */
-                    // mParameters[0] = nullptr;
-
                     return E_OUT_OF_MEMORY_ERROR;
                 }
                 mParameters.Set(i, mpObj);
