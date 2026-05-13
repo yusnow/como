@@ -90,6 +90,15 @@ static inline void Put(Byte* buffer, Integer pos, T value)
     *reinterpret_cast<T*>(buffer + pos) = value;
 }
 
+template<typename T>
+static inline T GetInValue(Byte* buffer, const ParameterInfo& info)
+{
+    if (info.mIOAttr == IOAttribute::IN) {
+        return Get<T>(buffer, info.mPos);
+    }
+    return *Get<T*>(buffer, info.mPos);
+}
+
 ECode CArgumentList::GetInputArgumentOfByte(
     /* [in] */ Integer index,
     /* [out] */ Byte& value)
@@ -103,12 +112,13 @@ ECode CArgumentList::GetInputArgumentOfByte(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Byte>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Byte>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -147,12 +157,13 @@ ECode CArgumentList::GetInputArgumentOfShort(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Short>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Short>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -191,12 +202,13 @@ ECode CArgumentList::GetInputArgumentOfInteger(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Integer>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Integer>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -235,12 +247,13 @@ ECode CArgumentList::GetInputArgumentOfLong(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Long>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Long>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -279,12 +292,13 @@ ECode CArgumentList::GetInputArgumentOfFloat(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Float>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Float>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -323,12 +337,13 @@ ECode CArgumentList::GetInputArgumentOfDouble(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Double>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Double>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -367,12 +382,13 @@ ECode CArgumentList::GetInputArgumentOfChar(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Char>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Char>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -411,12 +427,13 @@ ECode CArgumentList::GetInputArgumentOfBoolean(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Boolean>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Boolean>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -455,7 +472,8 @@ ECode CArgumentList::GetInputArgumentOfString(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -499,12 +517,13 @@ ECode CArgumentList::GetInputArgumentOfHANDLE(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<HANDLE>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<HANDLE>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -543,12 +562,13 @@ ECode CArgumentList::GetInputArgumentOfECode(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<ECode>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<ECode>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -587,7 +607,8 @@ ECode CArgumentList::GetInputArgumentOfCoclassID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -632,7 +653,8 @@ ECode CArgumentList::GetInputArgumentOfComponentID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -677,7 +699,8 @@ ECode CArgumentList::GetInputArgumentOfInterfaceID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -722,7 +745,8 @@ ECode CArgumentList::GetInputArgumentOfArray(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -766,12 +790,13 @@ ECode CArgumentList::GetInputArgumentOfEnumeration(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<Integer>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<Integer>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
@@ -810,12 +835,13 @@ ECode CArgumentList::GetInputArgumentOfInterface(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    value = Get<IInterface*>(mParameterBuffer, mParameterInfos[index].mPos);
+    value = GetInValue<IInterface*>(mParameterBuffer, mParameterInfos[index]);
     return NOERROR;
 }
 
