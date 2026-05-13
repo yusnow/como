@@ -99,6 +99,17 @@ static inline T GetInValue(Byte* buffer, const ParameterInfo& info)
     return *Get<T*>(buffer, info.mPos);
 }
 
+template<typename T>
+static inline void SetInValue(Byte* buffer, const ParameterInfo& info, T value)
+{
+    if (info.mIOAttr == IOAttribute::IN) {
+        Put<T>(buffer, info.mPos, value);
+    }
+    else {
+        *Get<T*>(buffer, info.mPos) = value;
+    }
+}
+
 ECode CArgumentList::GetInputArgumentOfByte(
     /* [in] */ Integer index,
     /* [out] */ Byte& value)
@@ -140,7 +151,7 @@ ECode CArgumentList::SetInputArgumentOfByte(
         }
     }
 
-    Put<Byte>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Byte>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -185,7 +196,7 @@ ECode CArgumentList::SetInputArgumentOfShort(
         }
     }
 
-    Put<Short>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Short>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -225,12 +236,13 @@ ECode CArgumentList::SetInputArgumentOfInteger(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Integer>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Integer>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -270,12 +282,13 @@ ECode CArgumentList::SetInputArgumentOfLong(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Long>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Long>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -304,7 +317,7 @@ ECode CArgumentList::GetInputArgumentOfFloat(
 
 ECode CArgumentList::SetInputArgumentOfFloat(
     /* [in] */ Integer index,
-    /* [out] */ Float value)
+    /* [in] */ Float value)
 {
     if (UNLIKELY(! mHotCode)) {
         if ((index < 0) || (index >= mParameterNumber)) {
@@ -315,12 +328,13 @@ ECode CArgumentList::SetInputArgumentOfFloat(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Float>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Float>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -360,12 +374,13 @@ ECode CArgumentList::SetInputArgumentOfDouble(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Double>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Double>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -405,12 +420,13 @@ ECode CArgumentList::SetInputArgumentOfChar(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Char>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Char>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -450,12 +466,13 @@ ECode CArgumentList::SetInputArgumentOfBoolean(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<Boolean>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<Boolean>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -495,12 +512,13 @@ ECode CArgumentList::SetInputArgumentOfString(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<String*>(mParameterBuffer, mParameterInfos[index].mPos, const_cast<String*>(&value));
+    SetInValue<String*>(mParameterBuffer, mParameterInfos[index], const_cast<String*>(&value));
     return NOERROR;
 }
 
@@ -540,12 +558,13 @@ ECode CArgumentList::SetInputArgumentOfHANDLE(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<HANDLE>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<HANDLE>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
@@ -585,12 +604,13 @@ ECode CArgumentList::SetInputArgumentOfECode(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos[index].mIOAttr != IOAttribute::IN) {
+        if ((mParameterInfos[index].mIOAttr != IOAttribute::IN) &&
+                (mParameterInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
 
-    Put<ECode>(mParameterBuffer, mParameterInfos[index].mPos, value);
+    SetInValue<ECode>(mParameterBuffer, mParameterInfos[index], value);
     return NOERROR;
 }
 
