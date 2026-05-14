@@ -180,8 +180,20 @@ ECode CoGetComponentMetadataFromBytes(
     MetaComponent* mmc = reinterpret_cast<MetaComponent*>(
                                         component->mMetadataWrapper->mMetadata);
 
+    if (bytes.GetLength() < sizeof(MetaComponent)) {
+        Logger::E("COMORT", "Metadata payload is too small.");
+        free(component);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (mmc->mMagic != COMO_MAGIC) {
         Logger::E("COMORT", "Metadata info is bad.");
+        free(component);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if ((mmc->mSize < sizeof(MetaComponent)) || (mmc->mSize > bytes.GetLength())) {
+        Logger::E("COMORT", "Metadata size %lu is invalid.", mmc->mSize);
         free(component);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
