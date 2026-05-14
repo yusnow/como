@@ -37,9 +37,7 @@ void MetadataSerializer::Serialize()
     for (int i = 0;  i < mc->mTypeNumber;  i++) {
         MetaType* mt = mc->mTypes[i];
         SerializeMetaType(mt);
-        mc->mTypes[i] = reinterpret_cast<MetaType*>(SerializeAdjust(mt));
     }
-    mc->mTypes = reinterpret_cast<MetaType**>(SerializeAdjust(mc->mTypes));
 
     SerializeMetaNamespace(mc->mGlobalNamespace);
     mc->mGlobalNamespace = reinterpret_cast<MetaNamespace*>(SerializeAdjust(mc->mGlobalNamespace));
@@ -71,6 +69,12 @@ void MetadataSerializer::Serialize()
         mc->mInterfaces[i] = reinterpret_cast<MetaInterface*>(SerializeAdjust(mi));
     }
     mc->mInterfaces = reinterpret_cast<MetaInterface**>(SerializeAdjust(mc->mInterfaces));
+
+    for (int i = 0;  i < mc->mTypeNumber;  i++) {
+        MetaType* mt = mc->mTypes[i];
+        mc->mTypes[i] = reinterpret_cast<MetaType*>(SerializeAdjust(mt));
+    }
+    mc->mTypes = reinterpret_cast<MetaType**>(SerializeAdjust(mc->mTypes));
 
     mc->mStringPool = reinterpret_cast<char*>(SerializeAdjust(mc->mStringPool));
 }
