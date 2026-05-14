@@ -34,6 +34,13 @@ void MetadataSerializer::Serialize()
     mc->mUri = reinterpret_cast<char*>(SerializeAdjust(mc->mUri));
     mc->mStrContractBlock = reinterpret_cast<char*>(SerializeAdjust(mc->mStrContractBlock));
 
+    for (int i = 0;  i < mc->mTypeNumber;  i++) {
+        MetaType* mt = mc->mTypes[i];
+        SerializeMetaType(mt);
+        mc->mTypes[i] = reinterpret_cast<MetaType*>(SerializeAdjust(mt));
+    }
+    mc->mTypes = reinterpret_cast<MetaType**>(SerializeAdjust(mc->mTypes));
+
     SerializeMetaNamespace(mc->mGlobalNamespace);
     mc->mGlobalNamespace = reinterpret_cast<MetaNamespace*>(SerializeAdjust(mc->mGlobalNamespace));
 
@@ -64,13 +71,6 @@ void MetadataSerializer::Serialize()
         mc->mInterfaces[i] = reinterpret_cast<MetaInterface*>(SerializeAdjust(mi));
     }
     mc->mInterfaces = reinterpret_cast<MetaInterface**>(SerializeAdjust(mc->mInterfaces));
-
-    for (int i = 0;  i < mc->mTypeNumber;  i++) {
-        MetaType* mt = mc->mTypes[i];
-        SerializeMetaType(mt);
-        mc->mTypes[i] = reinterpret_cast<MetaType*>(SerializeAdjust(mt));
-    }
-    mc->mTypes = reinterpret_cast<MetaType**>(SerializeAdjust(mc->mTypes));
 
     mc->mStringPool = reinterpret_cast<char*>(SerializeAdjust(mc->mStringPool));
 }
@@ -113,12 +113,12 @@ void MetadataSerializer::SerializeMetaCoclass(
     mc->mStrContractBlock = reinterpret_cast<char*>(SerializeAdjust(mc->mStrContractBlock));
     mc->mInterfaceIndexes = reinterpret_cast<int*>(SerializeAdjust(mc->mInterfaceIndexes));
 
-    mc->mConstants = reinterpret_cast<MetaConstant**>(SerializeAdjust(mc->mConstants));
     for (int i = 0;  i < mc->mConstantNumber;  i++) {
         MetaConstant* mconst = mc->mConstants[i];
         SerializeMetaConstant(mconst);
         mc->mConstants[i] = reinterpret_cast<MetaConstant*>(SerializeAdjust(mconst));
     }
+    mc->mConstants = reinterpret_cast<MetaConstant**>(SerializeAdjust(mc->mConstants));
 }
 
 void MetadataSerializer::SerializeMetaEnumeration(
