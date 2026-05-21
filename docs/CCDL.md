@@ -231,7 +231,7 @@
 
 <uri_literal> ::= <scheme> "://" <authority> <path> [ "?" <query> ] [ "#" <fragment> ]
 
-<scheme> ::= "http" | "https" | "ftp" | "file" | ...    ; 多种可能的方案
+<scheme> ::= "http" | "https" | "ftp" | "file" | ...    ; Multiple possible schemes
 <authority> ::= [ <userinfo> "@" ] <host> [ ":" <port> ]
 
 <userinfo> ::= <username> [ ":" <password> ]

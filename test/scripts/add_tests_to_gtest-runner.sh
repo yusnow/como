@@ -1,14 +1,15 @@
 #
-# 把测试用例的可执行程序，加入到gtest-runner中
+# Add test case executables to the gtest-runner
 #
 
 CMD="/usr/local/bin/gtest-runner"
 
-# 清空gtest-runner中原有内容
+# Clear existing content in gtest-runner
 echo "$CMD -r"
 eval "$CMD -r"
 
-# 在工作下的test目录找所有可执行文件，这些是测试用例的可执行程序，把这些加入到gtest-runner中
+# Find all executable files under ./test in the working directory
+# These are test case executables; add them to gtest-runner
 # find ./test -executable -type f
 
 testCases=" \

@@ -27,8 +27,8 @@
 #include "TimespecUtils.h"
 
 #define PERIOD_NS        1000000L     // 1ms
-#define SPIN_AHEAD_NS    50000L       // 提前50us
-#define CPU_CORE_ID      3            // 默认绑定 CPU 3
+#define SPIN_AHEAD_NS    50000L       // Spin ahead 50us
+#define CPU_CORE_ID      3            // Default CPU core to bind to
 #define CYCLE_COUNT      10
 
 using namespace como;

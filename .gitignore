@@ -3,3 +3,6 @@ bin/
 prebuilt/
 .vscode/
 .clang-format
+.claude
+CLAUDE.md
+PPT_Layout_Analysis_Report.txt

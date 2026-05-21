@@ -44,7 +44,7 @@ static bool is_so_name(const char *name)
         return false;
     }
 
-    // 必须匹配到结尾或版本号
+    // Must match to end of string or version number
     if ('\0' == p[3]) {
         return true;
     }
