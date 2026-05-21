@@ -36,23 +36,23 @@ sudo apt-get install cmake
 ### Install DBus
 ###### openEuler
 ```shell
-安装dbus
+# Install dbus
 sudo yum install dbus-devel
-查找dbus.h位置
+# Find dbus.h location
 $ sudo locate dbus.h
-如果提示错误，执行 $ sudo updatedb
+# If "locate: command not found", run: $ sudo updatedb
 /usr/local/include/dbus-1.0/dbus/dbus.h
 /usr/include/dbus-1.0/dbus/dbus.h
-dbus默认安装到了dbus-1.0位置，需要调整dbus头文件位置，调整方法如下：
-$cd /usr/include
+# dbus is installed under the dbus-1.0 path by default; header location needs adjustment:
+$ cd /usr/include
 $ ln -sf dbus-1.0/dbus
 
-出现错误dbus/dbus-arch-deps.h：No such file or directory
-查找该文件
+# If you encounter "dbus/dbus-arch-deps.h: No such file or directory"
+# Find the file:
 $ locate dbus-arch-deps.h
 /usr/local/lib/dbus-1.0/include/dbus/dbus-arch-deps.h
 /usr/lib/dbus-1.0/include/dbus/dbus-arch-deps.h
-将/usr/lib/dbus-1.0/include/dbus/dbus-arch-deps.h文件复制到/usr/include/dbus目录下
+# Copy /usr/lib/dbus-1.0/include/dbus/dbus-arch-deps.h to /usr/include/dbus/
 ```
 ###### Ubuntu
 ```shell
@@ -80,7 +80,7 @@ sudo apt-get install libunwind8-dev
 ```shell
 sudo yum install libicu-devel
 
-安装 icu4c 最新版
+# Install latest icu4c
 wget https://github.com/unicode-org/icu/releases/download/release-68-2/icu4c-68_2-src.tgz
 tar -xf icu4c-68_2-src.tgz
 cd icu/source

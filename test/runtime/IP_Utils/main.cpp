@@ -30,22 +30,22 @@ TEST(IP_UtilsTest, IP_Utils_test)
         const char *ip = ips[i];
         printf("%-20s => ", ip);
         if (como::IP_Utils::is_loopback_ip(ip)) {
-            printf("环回地址\n");
+            printf("loopback address\n");
         }
         else if (como::IP_Utils::is_broadcast_ip(ip)) {
-            printf("广播地址\n");
+            printf("broadcast address\n");
         }
         else if (como::IP_Utils::is_multicast_ip(ip)) {
-            printf("多播地址\n");
+            printf("multicast address\n");
         }
         else if (como::IP_Utils::is_local_ip(ip)) {
-            printf("本机地址\n");
+            printf("local address\n");
         }
         else if (como::IP_Utils::is_same_subnet_ip(ip)) {
-            printf("同一子网\n");
+            printf("same subnet\n");
         }
         else {
-            printf("外部地址\n");
+            printf("external address\n");
         }
     }
 }

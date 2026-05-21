@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# COMO运行时发布工具
+# COMO Runtime Release Tool
 
 # OUT_PATH=/home/xilong/home/como/out/target/como.linux.x64.rls
 # LIB_PATH=/home/xilong/home/como/bin/target/como.linux.x64.rls

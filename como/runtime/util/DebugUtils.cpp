@@ -230,7 +230,7 @@ int main() {
         if (cpuUsage >= 0) {
             printf("CPU Usage: %.2f%%\n", cpuUsage);
         }
-        sleep(1); // 每秒更新一次
+        sleep(1); // Update once per second
     }
     return 0;
 }
