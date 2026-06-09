@@ -89,6 +89,7 @@ gmake
 gmake install
 ```
 ###### Ubuntu
+If the CMake build fails due to an ICU version issue, you will need to manually compile ICU. During this process, you should first run `sudo apt-get remove` to uninstall the existing version.
 ```shell
 sudo apt-get install libicu-dev
 ```
