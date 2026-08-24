@@ -45,7 +45,7 @@ ECode CStdVector::SetStdVector(
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVector, EStdVectorElementType::HANDLE_VALUE)
+STDVECTOR_BASE_IMPL(CStdVector, como::TypeKind::HANDLE)
 
 STDVECTOR_TYPE_IMPL(CStdVector, HANDLE, HANDLE)
 

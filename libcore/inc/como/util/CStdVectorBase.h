@@ -19,6 +19,7 @@
 
 #include "libcore.h"
 #include "comosp.h"
+#include "comotypekind.h"
 #include <vector>
 
 namespace como {
@@ -63,7 +64,7 @@ protected:
  * Declares the base interface (IStdVector) methods inside a coclass.
  */
 #define STDVECTOR_BASE_DECL() \
-    ECode GetElementType(/* [out] */ EStdVectorElementType& type) override; \
+    ECode GetElementType(/* [out] */ como::TypeKind& type) override; \
     ECode GetSize(/* [out] */ Integer& size) override; \
     ECode IsEmpty(/* [out] */ Boolean& empty) override; \
     ECode GetCapacity(/* [out] */ Integer& capacity) override; \
@@ -88,10 +89,10 @@ protected:
 
 /*
  * Implements the base interface (IStdVector) methods for IClass.
- * EType is the EStdVectorElementType enumerator reported by GetElementType.
+ * EType is the como::TypeKind enumerator reported by GetElementType.
  */
 #define STDVECTOR_BASE_IMPL(IClass, EType) \
-    ECode IClass::GetElementType(/* [out] */ EStdVectorElementType& type) \
+    ECode IClass::GetElementType(/* [out] */ como::TypeKind& type) \
     { \
         type = EType; \
         return NOERROR; \

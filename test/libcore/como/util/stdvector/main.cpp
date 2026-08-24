@@ -58,7 +58,7 @@ using como::util::CStdVectorInterface;
 using como::util::CStdVectorLong;
 using como::util::CStdVectorShort;
 using como::util::CStringTokenizer;
-using como::util::EStdVectorElementType;
+using como::TypeKind;
 using como::util::IStdString;
 using como::util::IID_IStdString;
 using como::util::IStdVector;
@@ -97,10 +97,10 @@ TEST(StdVectorTest, GetElementTypeTest)
     EXPECT_EQ(NOERROR, ec);
     ASSERT_TRUE(vec != nullptr);
 
-    EStdVectorElementType type;
+    TypeKind type;
     ec = vec->GetElementType(type);
     EXPECT_EQ(NOERROR, ec);
-    EXPECT_EQ(EStdVectorElementType::HANDLE_VALUE, type);
+    EXPECT_EQ(TypeKind::HANDLE, type);
 }
 
 TEST(StdVectorTest, ConstructorAndGetTest)
@@ -617,7 +617,7 @@ TEST(TestCaseName, BasicOperationsTest) \
     /* GetElementType through the base interface */ \
     AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get()); \
     ASSERT_TRUE(base != nullptr); \
-    EStdVectorElementType type; \
+    TypeKind type; \
     EXPECT_EQ(NOERROR, base->GetElementType(type)); \
     EXPECT_EQ(EnumValue, type); \
     /* empty container */ \
@@ -708,31 +708,31 @@ TEST(TestCaseName, BasicOperationsTest) \
 }
 
 TEST_TYPED_STDVECTOR(ByteStdVectorTest, CStdVectorByte, IID_IStdVectorByte,
-        IStdVectorByte, Byte, EStdVectorElementType::BYTE, (Byte)1, (Byte)2, (Byte)3)
+        IStdVectorByte, Byte, TypeKind::Byte, (Byte)1, (Byte)2, (Byte)3)
 
 TEST_TYPED_STDVECTOR(CharStdVectorTest, CStdVectorChar, IID_IStdVectorChar,
-        IStdVectorChar, Char, EStdVectorElementType::CHAR, U'A', U'B', U'C')
+        IStdVectorChar, Char, TypeKind::Char, U'A', U'B', U'C')
 
 TEST_TYPED_STDVECTOR(ShortStdVectorTest, CStdVectorShort, IID_IStdVectorShort,
-        IStdVectorShort, Short, EStdVectorElementType::SHORT, (Short)10, (Short)20, (Short)30)
+        IStdVectorShort, Short, TypeKind::Short, (Short)10, (Short)20, (Short)30)
 
 TEST_TYPED_STDVECTOR(IntegerStdVectorTest, CStdVectorInteger, IID_IStdVectorInteger,
-        IStdVectorInteger, Integer, EStdVectorElementType::INTEGER, 100, 200, 300)
+        IStdVectorInteger, Integer, TypeKind::Integer, 100, 200, 300)
 
 TEST_TYPED_STDVECTOR(LongStdVectorTest, CStdVectorLong, IID_IStdVectorLong,
-        IStdVectorLong, Long, EStdVectorElementType::LONG, (Long)1000000, (Long)2000000, (Long)3000000)
+        IStdVectorLong, Long, TypeKind::Long, (Long)1000000, (Long)2000000, (Long)3000000)
 
 TEST_TYPED_STDVECTOR(FloatStdVectorTest, CStdVectorFloat, IID_IStdVectorFloat,
-        IStdVectorFloat, Float, EStdVectorElementType::FLOAT, 1.5f, 2.5f, 3.5f)
+        IStdVectorFloat, Float, TypeKind::Float, 1.5f, 2.5f, 3.5f)
 
 TEST_TYPED_STDVECTOR(DoubleStdVectorTest, CStdVectorDouble, IID_IStdVectorDouble,
-        IStdVectorDouble, Double, EStdVectorElementType::DOUBLE, 1.25, 2.25, 3.25)
+        IStdVectorDouble, Double, TypeKind::Double, 1.25, 2.25, 3.25)
 
 TEST_TYPED_STDVECTOR(BooleanStdVectorTest, CStdVectorBoolean, IID_IStdVectorBoolean,
-        IStdVectorBoolean, Boolean, EStdVectorElementType::BOOLEAN, true, false, true)
+        IStdVectorBoolean, Boolean, TypeKind::Boolean, true, false, true)
 
 TEST_TYPED_STDVECTOR(HANDLEStdVectorTest, CStdVectorHANDLE, IID_IStdVectorHANDLE,
-        IStdVectorHANDLE, HANDLE, EStdVectorElementType::HANDLE_VALUE,
+        IStdVectorHANDLE, HANDLE, TypeKind::HANDLE,
         (HANDLE)0x1, (HANDLE)0x2, (HANDLE)0x3)
 
 //=========================================================================
@@ -749,9 +749,9 @@ TEST(InterfaceStdVectorTest, PushBackAndGetAtTest)
     AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
     ASSERT_TRUE(base != nullptr);
 
-    EStdVectorElementType type;
+    TypeKind type;
     EXPECT_EQ(NOERROR, base->GetElementType(type));
-    EXPECT_EQ(EStdVectorElementType::INTERFACE, type);
+    EXPECT_EQ(TypeKind::Interface, type);
 
     AutoPtr<IStdString> str;
     CStdString::New(String("hello"), IID_IStdString, (IInterface**)&str);

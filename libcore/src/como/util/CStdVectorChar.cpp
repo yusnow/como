@@ -27,7 +27,7 @@ ECode CStdVectorChar::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorChar, EStdVectorElementType::CHAR)
+STDVECTOR_BASE_IMPL(CStdVectorChar, como::TypeKind::Char)
 
 STDVECTOR_TYPE_IMPL(CStdVectorChar, Char, Char)
 

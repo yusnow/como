@@ -27,7 +27,7 @@ ECode CStdVectorByte::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorByte, EStdVectorElementType::BYTE)
+STDVECTOR_BASE_IMPL(CStdVectorByte, como::TypeKind::Byte)
 
 STDVECTOR_TYPE_IMPL(CStdVectorByte, Byte, Byte)
 

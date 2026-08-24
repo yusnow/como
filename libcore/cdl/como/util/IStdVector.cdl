@@ -14,8 +14,6 @@
 // limitations under the License.
 //=========================================================================
 
-enum como::util::EStdVectorElementType;
-
 namespace como {
 namespace util {
 
@@ -34,7 +32,7 @@ interface IStdVector
      * Gets the element type of this container.
      */
     GetElementType(
-        [out] EStdVectorElementType& type);
+        [out] TypeKind& type);
 
     /**
      * Gets the number of elements in this container.

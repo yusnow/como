@@ -27,7 +27,7 @@ ECode CStdVectorBoolean::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorBoolean, EStdVectorElementType::BOOLEAN)
+STDVECTOR_BASE_IMPL(CStdVectorBoolean, como::TypeKind::Boolean)
 
 STDVECTOR_TYPE_IMPL(CStdVectorBoolean, Boolean, Boolean)
 

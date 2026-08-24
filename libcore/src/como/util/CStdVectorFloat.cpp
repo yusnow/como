@@ -27,7 +27,7 @@ ECode CStdVectorFloat::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorFloat, EStdVectorElementType::FLOAT)
+STDVECTOR_BASE_IMPL(CStdVectorFloat, como::TypeKind::Float)
 
 STDVECTOR_TYPE_IMPL(CStdVectorFloat, Float, Float)
 

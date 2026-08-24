@@ -27,7 +27,7 @@ ECode CStdVectorShort::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorShort, EStdVectorElementType::SHORT)
+STDVECTOR_BASE_IMPL(CStdVectorShort, como::TypeKind::Short)
 
 STDVECTOR_TYPE_IMPL(CStdVectorShort, Short, Short)
 

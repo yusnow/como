@@ -27,7 +27,7 @@ ECode CStdVectorDouble::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorDouble, EStdVectorElementType::DOUBLE)
+STDVECTOR_BASE_IMPL(CStdVectorDouble, como::TypeKind::Double)
 
 STDVECTOR_TYPE_IMPL(CStdVectorDouble, Double, Double)
 

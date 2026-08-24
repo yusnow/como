@@ -27,7 +27,7 @@ ECode CStdVectorLong::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorLong, EStdVectorElementType::LONG)
+STDVECTOR_BASE_IMPL(CStdVectorLong, como::TypeKind::Long)
 
 STDVECTOR_TYPE_IMPL(CStdVectorLong, Long, Long)
 

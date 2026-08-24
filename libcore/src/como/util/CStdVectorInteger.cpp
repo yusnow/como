@@ -27,7 +27,7 @@ ECode CStdVectorInteger::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorInteger, EStdVectorElementType::INTEGER)
+STDVECTOR_BASE_IMPL(CStdVectorInteger, como::TypeKind::Integer)
 
 STDVECTOR_TYPE_IMPL(CStdVectorInteger, Integer, Integer)
 

@@ -27,7 +27,7 @@ ECode CStdVectorInterface::Constructor()
     return NOERROR;
 }
 
-STDVECTOR_BASE_IMPL(CStdVectorInterface, EStdVectorElementType::INTERFACE)
+STDVECTOR_BASE_IMPL(CStdVectorInterface, como::TypeKind::Interface)
 
 STDVECTOR_TYPE_IMPL(CStdVectorInterface, IInterfacePtr, IInterface*)
 
