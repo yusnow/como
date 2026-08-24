@@ -51,6 +51,7 @@ include "como/util/ISimpleTimeZone.cdl"
 include "como/util/ISortedMap.cdl"
 include "como/util/ISortedSet.cdl"
 include "como/util/IStdString.cdl"
+include "como/util/IStdVector.cdl"
 include "como/util/IStringTokenizer.cdl"
 include "como/util/ITimeZone.cdl"
 include "como/util/ITimeZoneGetter.cdl"
@@ -96,7 +97,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(7dbd4e0a-4bf2-4ccb-a4e9-bfe232b40ba4),
     version(0.1.0)
 ]
 coclass CArrayList
@@ -119,7 +119,6 @@ coclass CArrayList
 }
 
 [
-    uuid(57b9bd7b-d0d5-42c5-9784-202614517a4f),
     version(0.1.0)
 ]
 coclass CDate
@@ -159,7 +158,6 @@ coclass CDate
 }
 
 [
-    uuid(ca21100d-664d-4cf1-af77-48c252def9a2),
     version(0.1.0)
 ]
 coclass CFormatter
@@ -222,7 +220,6 @@ coclass CFormatter
 }
 
 [
-    uuid(e3a4ed7a-c706-4a8a-9116-2c9fcfe97a25),
     version(0.1.0)
 ]
 coclass CGregorianCalendar
@@ -267,7 +264,6 @@ coclass CGregorianCalendar
 }
 
 [
-    uuid(afe87a5a-0e0b-4c33-975e-2ec5caa60afc),
     version(0.1.0)
 ]
 coclass CHashMap
@@ -291,7 +287,6 @@ coclass CHashMap
 }
 
 [
-    uuid(3b1f6a9d-3d2b-43ab-b61f-caa766e84303),
     version(0.1.0)
 ]
 coclass CHashSet
@@ -322,7 +317,6 @@ coclass CHashSet
 }
 
 [
-    uuid(10c87f0c-91e6-4fa1-905e-8ce9f513318f),
     version(0.1.0)
 ]
 coclass CHashtable
@@ -347,7 +341,6 @@ coclass CHashtable
 }
 
 [
-    uuid(737c1ff9-c4b3-4d55-a67f-160a411d289b),
     version(0.1.0)
 ]
 coclass CLinkedHashMap
@@ -377,7 +370,6 @@ coclass CLinkedHashMap
 }
 
 [
-    uuid(2a5b0a37-7877-4ee5-9b3a-439538f70354),
     version(0.1.0)
 ]
 coclass CLinkedHashSet
@@ -404,7 +396,6 @@ coclass CLinkedHashSet
 }
 
 [
-    uuid(60934bce-6b73-44c8-bff3-50916275db23),
     version(0.1.0)
 ]
 coclass CLinkedList
@@ -423,7 +414,6 @@ coclass CLinkedList
 }
 
 [
-    uuid(d64e331d-41f4-40b1-b71b-7492ffc7f5b2),
     version(0.1.0)
 ]
 coclass CLocale
@@ -446,7 +436,6 @@ coclass CLocale
 }
 
 [
-    uuid(755282d7-1444-44e3-be80-6260508875d3),
     version(0.1.0)
 ]
 coclass CLocaleBuilder
@@ -457,7 +446,6 @@ coclass CLocaleBuilder
 }
 
 [
-    uuid(2f6a7390-6aed-4f7d-863e-3f007635ba14),
     version(0.1.0)
 ]
 coclass CProperties
@@ -476,7 +464,6 @@ coclass CProperties
 }
 
 [
-    uuid(0ce2245f-c9d7-4a24-8fda-56ab5d38ea18),
     version(0.1.0)
 ]
 coclass CPropertyPermission
@@ -491,7 +478,6 @@ coclass CPropertyPermission
 }
 
 [
-    uuid(1d590d6f-70ee-497a-b8a9-e99212e04f53),
     version(0.1.0)
 ]
 coclass CRandom
@@ -506,7 +492,6 @@ coclass CRandom
 }
 
 [
-    uuid(4a6bdbee-a9dc-4269-b4dc-b18df80fd8a2),
     version(0.1.0)
 ]
 coclass CSimpleEntry
@@ -523,7 +508,6 @@ coclass CSimpleEntry
 }
 
 [
-    uuid(0546ef75-6292-4d8d-a227-5e53f11419ae),
     version(0.1.0)
 ]
 coclass CSimpleImmutableEntry
@@ -540,7 +524,6 @@ coclass CSimpleImmutableEntry
 }
 
 [
-    uuid(23da10ba-6998-4274-9e3e-f44bfbeaf27b),
     version(0.1.0)
 ]
 coclass CSimpleTimeZone
@@ -596,7 +579,6 @@ coclass CSimpleTimeZone
 }
 
 [
-    uuid(d2f52a79-ee79-48ed-82f5-f610dee3873c),
     version(0.1.0)
 ]
 coclass CStdString
@@ -608,7 +590,16 @@ coclass CStdString
 }
 
 [
-    uuid(6858c0ba-e3a0-48fd-8f22-bbdc4503d83d),
+    version(0.1.0)
+]
+coclass CStdVector
+{
+    Constructor();
+
+    interface IStdVector;
+}
+
+[
     version(0.1.0)
 ]
 coclass CStringTokenizer
@@ -630,7 +621,6 @@ coclass CStringTokenizer
 }
 
 [
-    uuid(3ef0ae4d-d83b-453f-aeee-646d84b7538b),
     version(0.1.0)
 ]
 coclass CTreeMap
@@ -655,7 +645,6 @@ coclass CTreeMap
 }
 
 [
-    uuid(22c0eedd-c096-4a9e-be93-0b9e6261fd39),
     version(0.1.0)
 ]
 coclass CTreeSet
@@ -682,7 +671,6 @@ coclass CTreeSet
 }
 
 [
-    uuid(a2ff11fd-ca23-4c88-b8c9-3802ab8935de),
     version(0.1.0)
 ]
 coclass CVector
@@ -711,7 +699,6 @@ coclass CVector
 namespace calendar {
 
 [
-    uuid(40eab8b9-84da-4399-a171-ce260a17204a),
     version(0.1.0)
 ]
 coclass CEra
@@ -726,7 +713,6 @@ coclass CEra
 }
 
 [
-    uuid(f726de31-d4f4-440b-b8a5-dfb25fea88d2),
     version(0.1.0)
 ]
 coclass CGregorian
@@ -740,7 +726,6 @@ coclass CGregorian
 }
 
 [
-    uuid(d6038b88-1454-4a8a-a17d-dbf16151a36b),
     version(0.1.0)
 ]
 coclass CJulianCalendar
@@ -754,7 +739,6 @@ coclass CJulianCalendar
 }
 
 [
-    uuid(4b4a5802-2e14-45cf-9894-2c9645972a5c),
     version(0.1.0)
 ]
 coclass CLocalGregorianCalendar
@@ -769,12 +753,11 @@ coclass CLocalGregorianCalendar
     interface ICalendarSystem;
 }
 
-}
+} // namespace calendar
 
 namespace concurrent {
 
 [
-    uuid(eb235f4e-904f-4534-97a8-e5a70cee8846),
     version(0.1.0)
 ]
 coclass CConcurrentLinkedQueue
@@ -791,7 +774,6 @@ coclass CConcurrentLinkedQueue
 }
 
 [
-    uuid(37a99b95-311c-45b0-8033-c6e0aca4c502),
     version(0.1.0)
 ]
 coclass CConcurrentHashMap
@@ -822,7 +804,6 @@ coclass CConcurrentHashMap
 namespace atomic {
 
 [
-    uuid(c3571f5c-0aa7-4a5c-9347-d6446c175271),
     version(0.1.0)
 ]
 coclass CAtomicBoolean
@@ -837,7 +818,6 @@ coclass CAtomicBoolean
 }
 
 [
-    uuid(37e94445-0ee6-460f-9105-4afed59d6586),
     version(0.1.0)
 ]
 coclass CAtomicInteger
@@ -853,7 +833,6 @@ coclass CAtomicInteger
 }
 
 [
-    uuid(067d7bcc-d79c-43be-ada6-459adf04619e),
     version(0.1.0)
 ]
 coclass CAtomicLong
@@ -868,9 +847,8 @@ coclass CAtomicLong
     interface ISerializable;
 }
 
-}
+} // namespace atomic
+} // namespace concurrent
 
-}
-
-}
-}
+} // namespace util
+} // namespace como
