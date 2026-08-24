@@ -119,6 +119,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleEntry.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleImmutableEntry.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleTimeZone.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdString.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStringTokenizer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeMap.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeSet.cpp

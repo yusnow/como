@@ -45,6 +45,7 @@ set(SOURCES
     Arrays.cpp
     Calendar.cpp
     CalendarFactory.cpp
+    CStdString.cpp
     Collections.cpp
     Currency.cpp
     Date.cpp

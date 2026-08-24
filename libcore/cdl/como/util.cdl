@@ -50,6 +50,7 @@ include "como/util/ISet.cdl"
 include "como/util/ISimpleTimeZone.cdl"
 include "como/util/ISortedMap.cdl"
 include "como/util/ISortedSet.cdl"
+include "como/util/IStdString.cdl"
 include "como/util/IStringTokenizer.cdl"
 include "como/util/ITimeZone.cdl"
 include "como/util/ITimeZoneGetter.cdl"
@@ -592,6 +593,18 @@ coclass CSimpleTimeZone
     interface ITimeZone;
     interface ISerializable;
     interface ICloneable;
+}
+
+[
+    uuid(d2f52a79-ee79-48ed-82f5-f610dee3873c),
+    version(0.1.0)
+]
+coclass CStdString
+{
+    Constructor(
+        [in] String str);
+
+    interface IStdString;
 }
 
 [

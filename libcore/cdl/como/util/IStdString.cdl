@@ -1,0 +1,87 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+[
+    version(0.1.0)
+]
+interface IStdString
+{
+    /**
+     * Returns the std::string wrapped by this object.
+     *
+     * @param stdstr the wrapped std::string
+     */
+    GetStdString(
+        [out] HANDLE& stdstr);
+
+    /**
+     * Sets the std::string wrapped by this object.
+     *
+     * @param stdstr the std::string to be wrapped
+     */
+    SetStdString(
+        [in] HANDLE stdstr);
+
+    /**
+     * Appends a std::string to the wrapped string.
+     *
+     * @param stdstr the std::string to append
+     */
+    Append(
+        [in] HANDLE stdstr);
+
+    /**
+     * Returns the length of the wrapped string.
+     *
+     * @param length the length
+     */
+    GetLength(
+        [out] Integer& length);
+
+    /**
+     * Returns the character at the specified position.
+     *
+     * @param index the index
+     * @param c the character
+     */
+    GetCharAt(
+        [in] Integer index,
+        [out] Char& c);
+
+    /**
+     * Compares this string with another IInterface.
+     *
+     * @param other the other object
+     * @param result the comparison result (negative / zero / positive)
+     */
+    CompareTo(
+        [in] IInterface* other,
+        [out] Integer& result);
+
+    /**
+     * Returns the COMO String representation of the wrapped std::string.
+     *
+     * @param str the COMO String
+     */
+    ToString(
+        [out] String& str);
+}
+
+}
+}
