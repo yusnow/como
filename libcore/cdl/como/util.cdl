@@ -23,6 +23,7 @@ include "como/util/ICurrency.cdl"
 include "como/util/IDate.cdl"
 include "como/util/IDeque.cdl"
 include "como/util/IDictionary.cdl"
+include "como/util/EStdVectorElementType.cdl"
 include "como/util/IEnumeration.cdl"
 include "como/util/IFormattable.cdl"
 include "como/util/IFormatter.cdl"
@@ -52,6 +53,16 @@ include "como/util/ISortedMap.cdl"
 include "como/util/ISortedSet.cdl"
 include "como/util/IStdString.cdl"
 include "como/util/IStdVector.cdl"
+include "como/util/IStdVectorBoolean.cdl"
+include "como/util/IStdVectorByte.cdl"
+include "como/util/IStdVectorChar.cdl"
+include "como/util/IStdVectorDouble.cdl"
+include "como/util/IStdVectorFloat.cdl"
+include "como/util/IStdVectorHANDLE.cdl"
+include "como/util/IStdVectorInteger.cdl"
+include "como/util/IStdVectorInterface.cdl"
+include "como/util/IStdVectorLong.cdl"
+include "como/util/IStdVectorShort.cdl"
 include "como/util/IStringTokenizer.cdl"
 include "como/util/ITimeZone.cdl"
 include "como/util/ITimeZoneGetter.cdl"
@@ -597,6 +608,117 @@ coclass CStdVector
     Constructor();
 
     interface IStdVector;
+    interface IStdVectorHANDLE;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorBoolean
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorBoolean;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorByte
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorByte;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorChar
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorChar;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorDouble
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorDouble;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorFloat
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorFloat;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorHANDLE
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorHANDLE;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorInteger
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorInteger;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorInterface
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorInterface;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorLong
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorLong;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStdVectorShort
+{
+    Constructor();
+
+    interface IStdVector;
+    interface IStdVectorShort;
 }
 
 [

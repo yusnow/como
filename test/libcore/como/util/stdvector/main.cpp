@@ -15,33 +15,100 @@
 //=========================================================================
 
 #include "como.util.CStdVector.h"
+#include "como.util.CStdVectorBoolean.h"
+#include "como.util.CStdVectorByte.h"
+#include "como.util.CStdVectorChar.h"
+#include "como.util.CStdVectorDouble.h"
+#include "como.util.CStdVectorFloat.h"
+#include "como.util.CStdVectorHANDLE.h"
+#include "como.util.CStdVectorInteger.h"
+#include "como.util.CStdVectorInterface.h"
+#include "como.util.CStdVectorLong.h"
+#include "como.util.CStdVectorShort.h"
+#include "como.util.CStdString.h"
 #include "como.util.CStringTokenizer.h"
 #include "como.util.IStdVector.h"
+#include "como.util.IStdVectorBoolean.h"
+#include "como.util.IStdVectorByte.h"
+#include "como.util.IStdVectorChar.h"
+#include "como.util.IStdVectorDouble.h"
+#include "como.util.IStdVectorFloat.h"
+#include "como.util.IStdVectorHANDLE.h"
+#include "como.util.IStdVectorInteger.h"
+#include "como.util.IStdVectorInterface.h"
+#include "como.util.IStdVectorLong.h"
+#include "como.util.IStdVectorShort.h"
+#include "como.util.IStdString.h"
 #include "como.util.IStringTokenizer.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 #include <vector>
 
 using namespace como;
+using como::util::CStdString;
 using como::util::CStdVector;
+using como::util::CStdVectorBoolean;
+using como::util::CStdVectorByte;
+using como::util::CStdVectorChar;
+using como::util::CStdVectorDouble;
+using como::util::CStdVectorFloat;
+using como::util::CStdVectorHANDLE;
+using como::util::CStdVectorInteger;
+using como::util::CStdVectorInterface;
+using como::util::CStdVectorLong;
+using como::util::CStdVectorShort;
 using como::util::CStringTokenizer;
+using como::util::EStdVectorElementType;
+using como::util::IStdString;
+using como::util::IID_IStdString;
 using como::util::IStdVector;
 using como::util::IID_IStdVector;
+using como::util::IStdVectorBoolean;
+using como::util::IID_IStdVectorBoolean;
+using como::util::IStdVectorByte;
+using como::util::IID_IStdVectorByte;
+using como::util::IStdVectorChar;
+using como::util::IID_IStdVectorChar;
+using como::util::IStdVectorDouble;
+using como::util::IID_IStdVectorDouble;
+using como::util::IStdVectorFloat;
+using como::util::IID_IStdVectorFloat;
+using como::util::IStdVectorHANDLE;
+using como::util::IID_IStdVectorHANDLE;
+using como::util::IStdVectorInteger;
+using como::util::IID_IStdVectorInteger;
+using como::util::IStdVectorInterface;
+using como::util::IID_IStdVectorInterface;
+using como::util::IStdVectorLong;
+using como::util::IID_IStdVectorLong;
+using como::util::IStdVectorShort;
+using como::util::IID_IStdVectorShort;
 using como::util::IStringTokenizer;
 using como::util::IID_IStringTokenizer;
 
-static AutoPtr<IStdVector> CreateStdVector()
+//=========================================================================
+// Base interface (IStdVector) tests
+//=========================================================================
+
+TEST(StdVectorTest, GetElementTypeTest)
 {
-    AutoPtr<IStdVector> obj;
-    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&obj);
+    AutoPtr<IStdVector> vec;
+    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&vec);
     EXPECT_EQ(NOERROR, ec);
-    EXPECT_TRUE(obj != nullptr);
-    return obj;
+    ASSERT_TRUE(vec != nullptr);
+
+    EStdVectorElementType type;
+    ec = vec->GetElementType(type);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ(EStdVectorElementType::HANDLE_VALUE, type);
 }
 
 TEST(StdVectorTest, ConstructorAndGetTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVector> vec;
+    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
 
     Integer size;
     vec->GetSize(size);
@@ -54,28 +121,165 @@ TEST(StdVectorTest, ConstructorAndGetTest)
 
 TEST(StdVectorTest, PushBackAndGetSizeTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec;
+    ECode ec = CStdVector::New(IID_IStdVectorHANDLE, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
 
     int a = 1;
     int b = 2;
     int c = 3;
-    ECode ec = vec->PushBack(reinterpret_cast<HANDLE>(&a));
+    ec = vec->PushBack(reinterpret_cast<HANDLE>(&a));
     EXPECT_EQ(NOERROR, ec);
     vec->PushBack(reinterpret_cast<HANDLE>(&b));
     vec->PushBack(reinterpret_cast<HANDLE>(&c));
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(3, size);
 
     Boolean empty;
-    vec->IsEmpty(empty);
+    base->IsEmpty(empty);
     EXPECT_FALSE(empty);
 }
 
-TEST(StdVectorTest, GetAtTest)
+TEST(StdVectorTest, ClearTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec;
+    ECode ec = CStdVector::New(IID_IStdVectorHANDLE, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    int a = 1;
+    int b = 2;
+    vec->PushBack(reinterpret_cast<HANDLE>(&a));
+    vec->PushBack(reinterpret_cast<HANDLE>(&b));
+
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
+    ec = base->Clear();
+    EXPECT_EQ(NOERROR, ec);
+
+    Integer size;
+    base->GetSize(size);
+    EXPECT_EQ(0, size);
+
+    Boolean empty;
+    base->IsEmpty(empty);
+    EXPECT_TRUE(empty);
+}
+
+TEST(StdVectorTest, ReserveAndGetCapacityTest)
+{
+    AutoPtr<IStdVector> vec;
+    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    ec = vec->Reserve(16);
+    EXPECT_EQ(NOERROR, ec);
+
+    Integer capacity;
+    vec->GetCapacity(capacity);
+    EXPECT_GE(capacity, 16);
+
+    // reserving less than the current capacity does nothing
+    ec = vec->Reserve(4);
+    EXPECT_EQ(NOERROR, ec);
+}
+
+TEST(StdVectorTest, ReserveNegativeTest)
+{
+    AutoPtr<IStdVector> vec;
+    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    ec = vec->Reserve(-1);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdVectorTest, ResizeTest)
+{
+    AutoPtr<IStdVectorHANDLE> vec;
+    ECode ec = CStdVector::New(IID_IStdVectorHANDLE, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
+    int a = 1;
+    vec->PushBack(reinterpret_cast<HANDLE>(&a));
+
+    ec = base->Resize(3);
+    EXPECT_EQ(NOERROR, ec);
+
+    Integer size;
+    base->GetSize(size);
+    EXPECT_EQ(3, size);
+
+    // existing element is kept
+    HANDLE h;
+    vec->GetAt(0, h);
+    EXPECT_EQ(reinterpret_cast<HANDLE>(&a), h);
+
+    // newly added elements are 0
+    vec->GetAt(1, h);
+    EXPECT_EQ(0, h);
+    vec->GetAt(2, h);
+    EXPECT_EQ(0, h);
+
+    // shrinking drops the tail elements
+    ec = base->Resize(1);
+    EXPECT_EQ(NOERROR, ec);
+    base->GetSize(size);
+    EXPECT_EQ(1, size);
+}
+
+TEST(StdVectorTest, ResizeNegativeTest)
+{
+    AutoPtr<IStdVector> vec;
+    ECode ec = CStdVector::New(IID_IStdVector, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    ec = vec->Resize(-1);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdVectorTest, ProbeNonStdVectorObjectTest)
+{
+    // an object that does not implement IStdVector
+    AutoPtr<IStringTokenizer> tokenizer;
+    CStringTokenizer::New(String("a,b,c"), String(","),
+            IID_IStringTokenizer, (IInterface**)&tokenizer);
+    ASSERT_TRUE(tokenizer != nullptr);
+
+    IStdVector* base = IStdVector::Probe(tokenizer.Get());
+    EXPECT_TRUE(base == nullptr);
+}
+
+//=========================================================================
+// IStdVectorHANDLE element operation tests
+//=========================================================================
+
+static AutoPtr<IStdVectorHANDLE> CreateStdVectorHANDLE()
+{
+    AutoPtr<IStdVectorHANDLE> obj;
+    ECode ec = CStdVector::New(IID_IStdVectorHANDLE, (IInterface**)&obj);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(obj != nullptr);
+    return obj;
+}
+
+TEST(StdVectorHANDLETest, GetAtTest)
+{
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -98,9 +302,9 @@ TEST(StdVectorTest, GetAtTest)
     EXPECT_EQ(3, *reinterpret_cast<int*>(h));
 }
 
-TEST(StdVectorTest, GetAtIndexOutOfBoundsTest)
+TEST(StdVectorHANDLETest, GetAtIndexOutOfBoundsTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     vec->PushBack(reinterpret_cast<HANDLE>(&a));
@@ -113,9 +317,9 @@ TEST(StdVectorTest, GetAtIndexOutOfBoundsTest)
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, SetAtTest)
+TEST(StdVectorHANDLETest, SetAtTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -136,9 +340,9 @@ TEST(StdVectorTest, SetAtTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&b), h);
 }
 
-TEST(StdVectorTest, SetAtIndexOutOfBoundsTest)
+TEST(StdVectorHANDLETest, SetAtIndexOutOfBoundsTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     vec->PushBack(reinterpret_cast<HANDLE>(&a));
@@ -151,9 +355,9 @@ TEST(StdVectorTest, SetAtIndexOutOfBoundsTest)
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, GetFrontAndBackTest)
+TEST(StdVectorHANDLETest, GetFrontAndBackTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -169,9 +373,9 @@ TEST(StdVectorTest, GetFrontAndBackTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&c), h);
 }
 
-TEST(StdVectorTest, GetFrontAndBackOnEmptyTest)
+TEST(StdVectorHANDLETest, GetFrontAndBackOnEmptyTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     HANDLE h;
     ECode ec = vec->GetFront(h);
@@ -181,9 +385,9 @@ TEST(StdVectorTest, GetFrontAndBackOnEmptyTest)
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, InsertTest)
+TEST(StdVectorHANDLETest, InsertTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -194,8 +398,11 @@ TEST(StdVectorTest, InsertTest)
     ECode ec = vec->Insert(0, reinterpret_cast<HANDLE>(&c));
     EXPECT_EQ(NOERROR, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(3, size);
 
     HANDLE h;
@@ -210,13 +417,13 @@ TEST(StdVectorTest, InsertTest)
     int d = 4;
     ec = vec->Insert(3, reinterpret_cast<HANDLE>(&d));
     EXPECT_EQ(NOERROR, ec);
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(4, size);
 }
 
-TEST(StdVectorTest, InsertOutOfBoundsTest)
+TEST(StdVectorHANDLETest, InsertOutOfBoundsTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     vec->PushBack(reinterpret_cast<HANDLE>(&a));
@@ -229,9 +436,9 @@ TEST(StdVectorTest, InsertOutOfBoundsTest)
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, EraseTest)
+TEST(StdVectorHANDLETest, EraseTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -243,8 +450,11 @@ TEST(StdVectorTest, EraseTest)
     ECode ec = vec->Erase(1);
     EXPECT_EQ(NOERROR, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(2, size);
 
     HANDLE h;
@@ -252,9 +462,9 @@ TEST(StdVectorTest, EraseTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&c), h);
 }
 
-TEST(StdVectorTest, EraseOutOfBoundsTest)
+TEST(StdVectorHANDLETest, EraseOutOfBoundsTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     vec->PushBack(reinterpret_cast<HANDLE>(&a));
@@ -266,9 +476,9 @@ TEST(StdVectorTest, EraseOutOfBoundsTest)
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, PopBackTest)
+TEST(StdVectorHANDLETest, PopBackTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -278,8 +488,11 @@ TEST(StdVectorTest, PopBackTest)
     ECode ec = vec->PopBack();
     EXPECT_EQ(NOERROR, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(1, size);
 
     HANDLE h;
@@ -287,94 +500,17 @@ TEST(StdVectorTest, PopBackTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&a), h);
 }
 
-TEST(StdVectorTest, PopBackOnEmptyTest)
+TEST(StdVectorHANDLETest, PopBackOnEmptyTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     ECode ec = vec->PopBack();
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
 }
 
-TEST(StdVectorTest, ClearTest)
+TEST(StdVectorHANDLETest, ResizeWithValueTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    int a = 1;
-    int b = 2;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-    vec->PushBack(reinterpret_cast<HANDLE>(&b));
-
-    ECode ec = vec->Clear();
-    EXPECT_EQ(NOERROR, ec);
-
-    Integer size;
-    vec->GetSize(size);
-    EXPECT_EQ(0, size);
-
-    Boolean empty;
-    vec->IsEmpty(empty);
-    EXPECT_TRUE(empty);
-}
-
-TEST(StdVectorTest, ReserveAndGetCapacityTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    ECode ec = vec->Reserve(16);
-    EXPECT_EQ(NOERROR, ec);
-
-    Integer capacity;
-    vec->GetCapacity(capacity);
-    EXPECT_GE(capacity, 16);
-
-    // reserving less than the current capacity does nothing
-    ec = vec->Reserve(4);
-    EXPECT_EQ(NOERROR, ec);
-}
-
-TEST(StdVectorTest, ReserveNegativeTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    ECode ec = vec->Reserve(-1);
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
-}
-
-TEST(StdVectorTest, ResizeTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    int a = 1;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-
-    ECode ec = vec->Resize(3);
-    EXPECT_EQ(NOERROR, ec);
-
-    Integer size;
-    vec->GetSize(size);
-    EXPECT_EQ(3, size);
-
-    // existing element is kept
-    HANDLE h;
-    vec->GetAt(0, h);
-    EXPECT_EQ(reinterpret_cast<HANDLE>(&a), h);
-
-    // newly added elements are nullptr
-    vec->GetAt(1, h);
-    EXPECT_EQ(0, h);
-    vec->GetAt(2, h);
-    EXPECT_EQ(0, h);
-
-    // shrinking drops the tail elements
-    ec = vec->Resize(1);
-    EXPECT_EQ(NOERROR, ec);
-    vec->GetSize(size);
-    EXPECT_EQ(1, size);
-}
-
-TEST(StdVectorTest, ResizeWithValueTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     vec->PushBack(reinterpret_cast<HANDLE>(&a));
@@ -383,8 +519,11 @@ TEST(StdVectorTest, ResizeWithValueTest)
     ECode ec = vec->Resize(3, reinterpret_cast<HANDLE>(&fill));
     EXPECT_EQ(NOERROR, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(3, size);
 
     HANDLE h;
@@ -396,17 +535,9 @@ TEST(StdVectorTest, ResizeWithValueTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&fill), h);
 }
 
-TEST(StdVectorTest, ResizeNegativeTest)
+TEST(StdVectorHANDLETest, GetStdVectorTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    ECode ec = vec->Resize(-1);
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
-}
-
-TEST(StdVectorTest, GetStdVectorTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
@@ -418,27 +549,30 @@ TEST(StdVectorTest, GetStdVectorTest)
     EXPECT_EQ(NOERROR, ec);
     ASSERT_TRUE(handle != 0);
 
-    std::vector<void*>* pvec = reinterpret_cast<std::vector<void*>*>(handle);
+    std::vector<HANDLE>* pvec = reinterpret_cast<std::vector<HANDLE>*>(handle);
     ASSERT_EQ(2U, pvec->size());
-    EXPECT_EQ(reinterpret_cast<void*>(&a), (*pvec)[0]);
-    EXPECT_EQ(reinterpret_cast<void*>(&b), (*pvec)[1]);
+    EXPECT_EQ(reinterpret_cast<HANDLE>(&a), (*pvec)[0]);
+    EXPECT_EQ(reinterpret_cast<HANDLE>(&b), (*pvec)[1]);
 }
 
-TEST(StdVectorTest, SetStdVectorTest)
+TEST(StdVectorHANDLETest, SetStdVectorTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     int a = 1;
     int b = 2;
-    std::vector<void*> src;
-    src.push_back(&a);
-    src.push_back(&b);
+    std::vector<HANDLE> src;
+    src.push_back(reinterpret_cast<HANDLE>(&a));
+    src.push_back(reinterpret_cast<HANDLE>(&b));
 
     ECode ec = vec->SetStdVector(reinterpret_cast<HANDLE>(&src));
     EXPECT_EQ(NOERROR, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(2, size);
 
     HANDLE h;
@@ -448,142 +582,309 @@ TEST(StdVectorTest, SetStdVectorTest)
     EXPECT_EQ(reinterpret_cast<HANDLE>(&b), h);
 
     // SetStdVector copies, so later modification of src does not affect the vector
-    src.push_back(&a);
-    vec->GetSize(size);
+    src.push_back(reinterpret_cast<HANDLE>(&a));
+    base->GetSize(size);
     EXPECT_EQ(2, size);
 }
 
-TEST(StdVectorTest, SetStdVectorNullHandleTest)
+TEST(StdVectorHANDLETest, SetStdVectorNullHandleTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
+    AutoPtr<IStdVectorHANDLE> vec = CreateStdVectorHANDLE();
 
     ECode ec = vec->SetStdVector(0);
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
     Integer size;
-    vec->GetSize(size);
+    base->GetSize(size);
     EXPECT_EQ(0, size);
 }
 
-TEST(StdVectorTest, SwapTest)
+//=========================================================================
+// Typed vector tests (generated by the macro)
+//=========================================================================
+
+#define TEST_TYPED_STDVECTOR(TestCaseName, ClassName, IIDName, InterfaceName, \
+        ElemType, EnumValue, V1, V2, V3) \
+TEST(TestCaseName, BasicOperationsTest) \
+{ \
+    AutoPtr<InterfaceName> vec; \
+    ECode ec = ClassName::New(IIDName, (IInterface**)&vec); \
+    EXPECT_EQ(NOERROR, ec); \
+    ASSERT_TRUE(vec != nullptr); \
+    /* GetElementType through the base interface */ \
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get()); \
+    ASSERT_TRUE(base != nullptr); \
+    EStdVectorElementType type; \
+    EXPECT_EQ(NOERROR, base->GetElementType(type)); \
+    EXPECT_EQ(EnumValue, type); \
+    /* empty container */ \
+    Integer size; \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(0, size); \
+    Boolean empty; \
+    EXPECT_EQ(NOERROR, base->IsEmpty(empty)); \
+    EXPECT_TRUE(empty); \
+    /* PushBack */ \
+    ElemType e1 = V1; \
+    ElemType e2 = V2; \
+    ElemType e3 = V3; \
+    EXPECT_EQ(NOERROR, vec->PushBack(e1)); \
+    EXPECT_EQ(NOERROR, vec->PushBack(e2)); \
+    EXPECT_EQ(NOERROR, vec->PushBack(e3)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(3, size); \
+    /* GetAt */ \
+    ElemType element; \
+    EXPECT_EQ(NOERROR, vec->GetAt(0, element)); \
+    EXPECT_EQ(V1, element); \
+    EXPECT_EQ(NOERROR, vec->GetAt(2, element)); \
+    EXPECT_EQ(V3, element); \
+    /* GetAt out of bounds */ \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetAt(-1, element)); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetAt(3, element)); \
+    /* SetAt */ \
+    EXPECT_EQ(NOERROR, vec->SetAt(1, V1)); \
+    EXPECT_EQ(NOERROR, vec->GetAt(1, element)); \
+    EXPECT_EQ(V1, element); \
+    /* SetAt out of bounds */ \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->SetAt(3, V2)); \
+    /* GetFront / GetBack */ \
+    EXPECT_EQ(NOERROR, vec->GetFront(element)); \
+    EXPECT_EQ(V1, element); \
+    EXPECT_EQ(NOERROR, vec->GetBack(element)); \
+    EXPECT_EQ(V3, element); \
+    /* Insert at head */ \
+    EXPECT_EQ(NOERROR, vec->Insert(0, V2)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(4, size); \
+    EXPECT_EQ(NOERROR, vec->GetAt(0, element)); \
+    EXPECT_EQ(V2, element); \
+    /* Insert at tail */ \
+    EXPECT_EQ(NOERROR, vec->Insert(4, V1)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(5, size); \
+    /* Insert out of bounds */ \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->Insert(-1, V2)); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->Insert(6, V2)); \
+    /* Erase */ \
+    EXPECT_EQ(NOERROR, vec->Erase(0)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(4, size); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->Erase(4)); \
+    /* PopBack */ \
+    EXPECT_EQ(NOERROR, vec->PopBack()); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(3, size); \
+    /* GetFront/GetBack on empty */ \
+    EXPECT_EQ(NOERROR, base->Clear()); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetFront(element)); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetBack(element)); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->PopBack()); \
+    /* Resize (grow, value-initialized) */ \
+    EXPECT_EQ(NOERROR, base->Resize(3)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(3, size); \
+    /* Resize with fill value */ \
+    EXPECT_EQ(NOERROR, vec->Resize(5, V3)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(5, size); \
+    EXPECT_EQ(NOERROR, vec->GetAt(4, element)); \
+    EXPECT_EQ(V3, element); \
+    /* Resize shrink */ \
+    EXPECT_EQ(NOERROR, base->Resize(2)); \
+    EXPECT_EQ(NOERROR, base->GetSize(size)); \
+    EXPECT_EQ(2, size); \
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetAt(2, element)); \
+    /* Clear */ \
+    EXPECT_EQ(NOERROR, base->Clear()); \
+    EXPECT_EQ(NOERROR, base->IsEmpty(empty)); \
+    EXPECT_TRUE(empty); \
+    /* GetElementType still correct after Clear */ \
+    EXPECT_EQ(NOERROR, base->GetElementType(type)); \
+    EXPECT_EQ(EnumValue, type); \
+}
+
+TEST_TYPED_STDVECTOR(ByteStdVectorTest, CStdVectorByte, IID_IStdVectorByte,
+        IStdVectorByte, Byte, EStdVectorElementType::BYTE, (Byte)1, (Byte)2, (Byte)3)
+
+TEST_TYPED_STDVECTOR(CharStdVectorTest, CStdVectorChar, IID_IStdVectorChar,
+        IStdVectorChar, Char, EStdVectorElementType::CHAR, U'A', U'B', U'C')
+
+TEST_TYPED_STDVECTOR(ShortStdVectorTest, CStdVectorShort, IID_IStdVectorShort,
+        IStdVectorShort, Short, EStdVectorElementType::SHORT, (Short)10, (Short)20, (Short)30)
+
+TEST_TYPED_STDVECTOR(IntegerStdVectorTest, CStdVectorInteger, IID_IStdVectorInteger,
+        IStdVectorInteger, Integer, EStdVectorElementType::INTEGER, 100, 200, 300)
+
+TEST_TYPED_STDVECTOR(LongStdVectorTest, CStdVectorLong, IID_IStdVectorLong,
+        IStdVectorLong, Long, EStdVectorElementType::LONG, (Long)1000000, (Long)2000000, (Long)3000000)
+
+TEST_TYPED_STDVECTOR(FloatStdVectorTest, CStdVectorFloat, IID_IStdVectorFloat,
+        IStdVectorFloat, Float, EStdVectorElementType::FLOAT, 1.5f, 2.5f, 3.5f)
+
+TEST_TYPED_STDVECTOR(DoubleStdVectorTest, CStdVectorDouble, IID_IStdVectorDouble,
+        IStdVectorDouble, Double, EStdVectorElementType::DOUBLE, 1.25, 2.25, 3.25)
+
+TEST_TYPED_STDVECTOR(BooleanStdVectorTest, CStdVectorBoolean, IID_IStdVectorBoolean,
+        IStdVectorBoolean, Boolean, EStdVectorElementType::BOOLEAN, true, false, true)
+
+TEST_TYPED_STDVECTOR(HANDLEStdVectorTest, CStdVectorHANDLE, IID_IStdVectorHANDLE,
+        IStdVectorHANDLE, HANDLE, EStdVectorElementType::HANDLE_VALUE,
+        (HANDLE)0x1, (HANDLE)0x2, (HANDLE)0x3)
+
+//=========================================================================
+// Interface vector tests (interface lifetime management)
+//=========================================================================
+
+TEST(InterfaceStdVectorTest, PushBackAndGetAtTest)
 {
-    AutoPtr<IStdVector> vec1 = CreateStdVector();
-    AutoPtr<IStdVector> vec2 = CreateStdVector();
-
-    int a = 1;
-    int b = 2;
-    vec1->PushBack(reinterpret_cast<HANDLE>(&a));
-    vec1->PushBack(reinterpret_cast<HANDLE>(&b));
-
-    int c = 3;
-    vec2->PushBack(reinterpret_cast<HANDLE>(&c));
-
-    ECode ec = vec1->Swap(vec2.Get());
+    AutoPtr<IStdVectorInterface> vec;
+    ECode ec = CStdVectorInterface::New(IID_IStdVectorInterface, (IInterface**)&vec);
     EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(vec != nullptr);
+
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
+    EStdVectorElementType type;
+    EXPECT_EQ(NOERROR, base->GetElementType(type));
+    EXPECT_EQ(EStdVectorElementType::INTERFACE, type);
+
+    AutoPtr<IStdString> str;
+    CStdString::New(String("hello"), IID_IStdString, (IInterface**)&str);
+    ASSERT_TRUE(str != nullptr);
+
+    EXPECT_EQ(NOERROR, vec->PushBack(str.Get()));
+    EXPECT_EQ(NOERROR, vec->PushBack(str.Get()));
 
     Integer size;
-    vec1->GetSize(size);
-    EXPECT_EQ(1, size);
-    vec2->GetSize(size);
+    EXPECT_EQ(NOERROR, base->GetSize(size));
     EXPECT_EQ(2, size);
 
-    HANDLE h;
-    vec1->GetAt(0, h);
-    EXPECT_EQ(reinterpret_cast<HANDLE>(&c), h);
-    vec2->GetAt(0, h);
-    EXPECT_EQ(reinterpret_cast<HANDLE>(&a), h);
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, vec->GetAt(0, element));
+    ASSERT_TRUE(element != nullptr);
+
+    // the element must be the same object we pushed in
+    AutoPtr<IStdString> back = IStdString::Probe(element.Get());
+    ASSERT_TRUE(back != nullptr);
+
+    String text;
+    back->ToString(text);
+    EXPECT_STREQ(String("hello").string(), text.string());
 }
 
-TEST(StdVectorTest, SwapNonStdVectorObjectTest)
+TEST(InterfaceStdVectorTest, SetAtAndLifetimeTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    // an object that does not implement IStdVector
-    AutoPtr<IStringTokenizer> tokenizer;
-    CStringTokenizer::New(String("a,b,c"), String(","),
-            IID_IStringTokenizer, (IInterface**)&tokenizer);
-    ASSERT_TRUE(tokenizer != nullptr);
-
-    ECode ec = vec->Swap(tokenizer.Get());
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
-}
-
-TEST(StdVectorTest, CompareToEqualTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
-    AutoPtr<IStdVector> same = CreateStdVector();
-
-    int a = 1;
-    int b = 2;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-    vec->PushBack(reinterpret_cast<HANDLE>(&b));
-    same->PushBack(reinterpret_cast<HANDLE>(&a));
-    same->PushBack(reinterpret_cast<HANDLE>(&b));
-
-    Integer result;
-    ECode ec = vec->CompareTo(same.Get(), result);
+    AutoPtr<IStdVectorInterface> vec;
+    ECode ec = CStdVectorInterface::New(IID_IStdVectorInterface, (IInterface**)&vec);
     EXPECT_EQ(NOERROR, ec);
-    EXPECT_EQ(0, result);
+    ASSERT_TRUE(vec != nullptr);
 
-    // compare with itself
-    ec = vec->CompareTo(vec.Get(), result);
-    EXPECT_EQ(NOERROR, ec);
-    EXPECT_EQ(0, result);
+    AutoPtr<IStdString> str;
+    CStdString::New(String("hello"), IID_IStdString, (IInterface**)&str);
+    ASSERT_TRUE(str != nullptr);
+
+    vec->PushBack(str.Get());
+
+    AutoPtr<IStdString> other;
+    CStdString::New(String("world"), IID_IStdString, (IInterface**)&other);
+    ASSERT_TRUE(other != nullptr);
+
+    EXPECT_EQ(NOERROR, vec->SetAt(0, other.Get()));
+
+    // drop our local reference; the container must keep the element alive
+    other = nullptr;
+    str = nullptr;
+
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, vec->GetAt(0, element));
+    ASSERT_TRUE(element != nullptr);
+
+    AutoPtr<IStdString> back = IStdString::Probe(element.Get());
+    ASSERT_TRUE(back != nullptr);
+
+    String text;
+    back->ToString(text);
+    EXPECT_STREQ(String("world").string(), text.string());
 }
 
-TEST(StdVectorTest, CompareToDifferentSizeTest)
+TEST(InterfaceStdVectorTest, EraseReleasesReferenceTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
-    AutoPtr<IStdVector> longer = CreateStdVector();
-
-    int a = 1;
-    int b = 2;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-    vec->PushBack(reinterpret_cast<HANDLE>(&b));
-
-    longer->PushBack(reinterpret_cast<HANDLE>(&a));
-    longer->PushBack(reinterpret_cast<HANDLE>(&b));
-    longer->PushBack(reinterpret_cast<HANDLE>(&a));
-
-    Integer result;
-    vec->CompareTo(longer.Get(), result);
-    EXPECT_LT(result, 0);
-
-    longer->CompareTo(vec.Get(), result);
-    EXPECT_GT(result, 0);
-}
-
-TEST(StdVectorTest, CompareToNullTest)
-{
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    int a = 1;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-
-    Integer result;
-    ECode ec = vec->CompareTo(nullptr, result);
+    AutoPtr<IStdVectorInterface> vec;
+    ECode ec = CStdVectorInterface::New(IID_IStdVectorInterface, (IInterface**)&vec);
     EXPECT_EQ(NOERROR, ec);
-    EXPECT_EQ(-1, result);
+    ASSERT_TRUE(vec != nullptr);
+
+    AutoPtr<IStdString> str;
+    CStdString::New(String("hello"), IID_IStdString, (IInterface**)&str);
+    ASSERT_TRUE(str != nullptr);
+
+    vec->PushBack(str.Get());
+
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
+    Integer size;
+    base->GetSize(size);
+    EXPECT_EQ(1, size);
+
+    EXPECT_EQ(NOERROR, vec->Erase(0));
+    base->GetSize(size);
+    EXPECT_EQ(0, size);
+
+    // the element is gone; GetFront/GetBack must fail
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetFront(element));
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetBack(element));
 }
 
-TEST(StdVectorTest, CompareToNonStdVectorObjectTest)
+TEST(InterfaceStdVectorTest, InsertAndClearTest)
 {
-    AutoPtr<IStdVector> vec = CreateStdVector();
-
-    int a = 1;
-    vec->PushBack(reinterpret_cast<HANDLE>(&a));
-
-    // an object that does not implement IStdVector
-    AutoPtr<IStringTokenizer> tokenizer;
-    CStringTokenizer::New(String("a,b,c"), String(","),
-            IID_IStringTokenizer, (IInterface**)&tokenizer);
-    ASSERT_TRUE(tokenizer != nullptr);
-
-    Integer result;
-    ECode ec = vec->CompareTo(tokenizer.Get(), result);
+    AutoPtr<IStdVectorInterface> vec;
+    ECode ec = CStdVectorInterface::New(IID_IStdVectorInterface, (IInterface**)&vec);
     EXPECT_EQ(NOERROR, ec);
-    EXPECT_EQ(-1, result);
+    ASSERT_TRUE(vec != nullptr);
+
+    AutoPtr<IStdString> str;
+    CStdString::New(String("hello"), IID_IStdString, (IInterface**)&str);
+    ASSERT_TRUE(str != nullptr);
+
+    AutoPtr<IStdString> other;
+    CStdString::New(String("world"), IID_IStdString, (IInterface**)&other);
+    ASSERT_TRUE(other != nullptr);
+
+    vec->PushBack(other.Get());
+    EXPECT_EQ(NOERROR, vec->Insert(0, str.Get()));
+
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec.Get());
+    ASSERT_TRUE(base != nullptr);
+
+    Integer size;
+    base->GetSize(size);
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, vec->GetAt(0, element));
+    AutoPtr<IStdString> back = IStdString::Probe(element.Get());
+    ASSERT_TRUE(back != nullptr);
+    String text;
+    back->ToString(text);
+    EXPECT_STREQ(String("hello").string(), text.string());
+
+    // clear releases all held references
+    EXPECT_EQ(NOERROR, base->Clear());
+    base->GetSize(size);
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetAt(0, element));
 }
+
+//=========================================================================
+// main
+//=========================================================================
 
 int main(int argc, char **argv)
 {

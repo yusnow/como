@@ -14,171 +14,62 @@
 // limitations under the License.
 //=========================================================================
 
+enum como::util::EStdVectorElementType;
+
 namespace como {
 namespace util {
 
+/*
+ * The base interface of all typed std::vector containers. It only declares
+ * the container common operations that are independent of the element type.
+ * The typed element operations are provided by the sub-interfaces, such as
+ * como::util::IStdVectorChar, como::util::IStdVectorInteger and so on.
+ */
 [
-    uuid(d12e1f0a-4ee9-47c4-add0-12b59a4b9a7a),
     version(0.1.0)
 ]
 interface IStdVector
 {
     /**
-     * Returns the std::vector<void*> wrapped by this object.
-     *
-     * @param stdvec the wrapped std::vector
+     * Gets the element type of this container.
      */
-    GetStdVector(
-        [out] HANDLE& stdvec);
+    GetElementType(
+        [out] EStdVectorElementType& type);
 
     /**
-     * Sets the std::vector<void*> wrapped by this object (copy).
-     *
-     * @param stdvec the std::vector to be wrapped
-     */
-    SetStdVector(
-        [in] HANDLE stdvec);
-
-    /**
-     * Returns the number of elements in the wrapped vector.
-     *
-     * @param size the number of elements
+     * Gets the number of elements in this container.
      */
     GetSize(
         [out] Integer& size);
 
     /**
-     * Returns whether the wrapped vector is empty.
-     *
-     * @param empty true if empty, otherwise false
+     * Tests whether this container has no elements.
      */
     IsEmpty(
         [out] Boolean& empty);
 
     /**
-     * Returns the capacity of the wrapped vector.
-     *
-     * @param capacity the capacity
+     * Gets the number of elements the container has currently allocated space for.
      */
     GetCapacity(
         [out] Integer& capacity);
 
     /**
-     * Reserves memory for at least the given number of elements.
-     *
-     * @param capacity the minimum capacity
+     * Requests that the container capacity be at least enough to contain capacity elements.
      */
     Reserve(
         [in] Integer capacity);
 
     /**
-     * Resizes the wrapped vector to the given size.
-     *
-     * @param size the new size
+     * Changes the number of elements stored.
      */
     Resize(
         [in] Integer size);
 
     /**
-     * Resizes the wrapped vector to the given size,
-     * filling newly added elements with the given value.
-     *
-     * @param size the new size
-     * @param value the value used to fill new elements
-     */
-    Resize(
-        [in] Integer size,
-        [in] HANDLE value);
-
-    /**
-     * Returns the element at the specified position.
-     *
-     * @param index the index
-     * @param element the element
-     */
-    GetAt(
-        [in] Integer index,
-        [out] HANDLE& element);
-
-    /**
-     * Sets the element at the specified position.
-     *
-     * @param index the index
-     * @param element the element to be stored
-     */
-    SetAt(
-        [in] Integer index,
-        [in] HANDLE element);
-
-    /**
-     * Returns the first element of the wrapped vector.
-     *
-     * @param element the first element
-     */
-    GetFront(
-        [out] HANDLE& element);
-
-    /**
-     * Returns the last element of the wrapped vector.
-     *
-     * @param element the last element
-     */
-    GetBack(
-        [out] HANDLE& element);
-
-    /**
-     * Appends an element to the end of the wrapped vector.
-     *
-     * @param element the element to append
-     */
-    PushBack(
-        [in] HANDLE element);
-
-    /**
-     * Removes the last element of the wrapped vector.
-     */
-    PopBack();
-
-    /**
-     * Inserts an element at the specified position.
-     *
-     * @param index the index at which to insert
-     * @param element the element to insert
-     */
-    Insert(
-        [in] Integer index,
-        [in] HANDLE element);
-
-    /**
-     * Removes the element at the specified position.
-     *
-     * @param index the index of the element to remove
-     */
-    Erase(
-        [in] Integer index);
-
-    /**
-     * Removes all elements from the wrapped vector.
+     * Erases all elements from the container.
      */
     Clear();
-
-    /**
-     * Swaps the contents of this vector with another IStdVector.
-     *
-     * @param other the other vector
-     */
-    Swap(
-        [in] IInterface* other);
-
-    /**
-     * Compares this vector with another IStdVector element-wise.
-     *
-     * @param other the other object
-     * @param result the comparison result (negative / zero / positive)
-     */
-    CompareTo(
-        [in] IInterface* other,
-        [out] Integer& result);
 }
 
 }

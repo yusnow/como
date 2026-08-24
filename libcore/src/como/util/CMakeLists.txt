@@ -47,6 +47,16 @@ set(SOURCES
     CalendarFactory.cpp
     CStdString.cpp
     CStdVector.cpp
+    CStdVectorBoolean.cpp
+    CStdVectorByte.cpp
+    CStdVectorChar.cpp
+    CStdVectorDouble.cpp
+    CStdVectorFloat.cpp
+    CStdVectorHANDLE.cpp
+    CStdVectorInteger.cpp
+    CStdVectorInterface.cpp
+    CStdVectorLong.cpp
+    CStdVectorShort.cpp
     Collections.cpp
     Currency.cpp
     Date.cpp

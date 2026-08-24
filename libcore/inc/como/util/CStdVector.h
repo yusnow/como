@@ -19,9 +19,9 @@
 
 #include "como/core/SyncObject.h"
 #include "como.util.IStdVector.h"
+#include "como.util.IStdVectorHANDLE.h"
 #include "_como_util_CStdVector.h"
-#include <comostring.h>
-#include <vector>
+#include "como/util/CStdVectorBase.h"
 
 using como::core::SyncObject;
 
@@ -31,6 +31,8 @@ namespace util {
 Coclass(CStdVector)
     , public SyncObject
     , public IStdVector
+    , public IStdVectorHANDLE
+    , public CStdVectorBase<HANDLE>
 {
 public:
     COMO_INTERFACE_DECL();
@@ -45,62 +47,9 @@ public:
     ECode SetStdVector(
         /* [in] */ HANDLE stdvec) override;
 
-    ECode GetSize(
-        /* [out] */ Integer& size) override;
+    STDVECTOR_BASE_DECL();
 
-    ECode IsEmpty(
-        /* [out] */ Boolean& empty) override;
-
-    ECode GetCapacity(
-        /* [out] */ Integer& capacity) override;
-
-    ECode Reserve(
-        /* [in] */ Integer capacity) override;
-
-    ECode Resize(
-        /* [in] */ Integer size) override;
-
-    ECode Resize(
-        /* [in] */ Integer size,
-        /* [in] */ HANDLE value) override;
-
-    ECode GetAt(
-        /* [in] */ Integer index,
-        /* [out] */ HANDLE& element) override;
-
-    ECode SetAt(
-        /* [in] */ Integer index,
-        /* [in] */ HANDLE element) override;
-
-    ECode GetFront(
-        /* [out] */ HANDLE& element) override;
-
-    ECode GetBack(
-        /* [out] */ HANDLE& element) override;
-
-    ECode PushBack(
-        /* [in] */ HANDLE element) override;
-
-    ECode PopBack() override;
-
-    ECode Insert(
-        /* [in] */ Integer index,
-        /* [in] */ HANDLE element) override;
-
-    ECode Erase(
-        /* [in] */ Integer index) override;
-
-    ECode Clear() override;
-
-    ECode Swap(
-        /* [in] */ IInterface* other) override;
-
-    ECode CompareTo(
-        /* [in] */ IInterface* other,
-        /* [out] */ Integer& result) override;
-
-private:
-    std::vector<void*> mVector;
+    STDVECTOR_TYPE_DECL(HANDLE, HANDLE);
 };
 
 } // namespace util

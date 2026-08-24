@@ -1,0 +1,103 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+/*
+ * @Involve interface como::util::IStdVector
+ * A typed std::vector container whose element type is HANDLE. The HANDLE
+ * elements are opaque values (pointers or boxed integers) and the container
+ * never manages their lifetime.
+ */
+[
+    version(0.1.0)
+]
+interface IStdVectorHANDLE
+{
+    /**
+     * Gets the element at the specified position.
+     */
+    GetAt(
+        [in] Integer index,
+        [out] HANDLE& element);
+
+    /**
+     * Replaces the element at the specified position.
+     */
+    SetAt(
+        [in] Integer index,
+        [in] HANDLE element);
+
+    /**
+     * Gets a reference to the first element in the container.
+     */
+    GetFront(
+        [out] HANDLE& element);
+
+    /**
+     * Gets a reference to the last element in the container.
+     */
+    GetBack(
+        [out] HANDLE& element);
+
+    /**
+     * Appends the given element to the end of the container.
+     */
+    PushBack(
+        [in] HANDLE element);
+
+    /**
+     * Removes the last element of the container.
+     */
+    PopBack();
+
+    /**
+     * Inserts the given element at the specified position.
+     */
+    Insert(
+        [in] Integer index,
+        [in] HANDLE element);
+
+    /**
+     * Removes the element at the specified position.
+     */
+    Erase(
+        [in] Integer index);
+
+    /**
+     * Resizes the container to contain size elements. Newly added elements
+     * are initialized with the given value.
+     */
+    Resize(
+        [in] Integer size,
+        [in] HANDLE element);
+
+    /**
+     * Exposes the underlying std::vector<HANDLE> pointer for interop purposes.
+     */
+    GetStdVector(
+        [out] HANDLE& stdvec);
+
+    /**
+     * Replaces the content with the given std::vector<HANDLE> pointer.
+     */
+    SetStdVector(
+        [in] HANDLE stdvec);
+}
+
+}
+}

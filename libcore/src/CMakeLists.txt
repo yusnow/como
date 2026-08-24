@@ -121,6 +121,16 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleTimeZone.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdString.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVector.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorBoolean.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorByte.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorChar.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorDouble.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorFloat.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorHANDLE.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorInteger.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorInterface.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorShort.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStringTokenizer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeMap.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeSet.cpp

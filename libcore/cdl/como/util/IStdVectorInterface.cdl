@@ -1,0 +1,96 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+/*
+ * @Involve interface como::util::IStdVector
+ * A typed std::vector container whose elements are interface pointers.
+ * The container takes the ownership of the added interfaces and manages
+ * their lifetime automatically (equivalent to std::vector<AutoPtr<IInterface>>).
+ */
+[
+    version(0.1.0)
+]
+interface IStdVectorInterface
+{
+    /**
+     * Gets the element at the specified position. The returned interface
+     * reference is owned by the container.
+     */
+    GetAt(
+        [in] Integer index,
+        [out] IInterface&& element);
+
+    /**
+     * Replaces the element at the specified position. The container takes
+     * the ownership of the given interface.
+     */
+    SetAt(
+        [in] Integer index,
+        [in] IInterface* element);
+
+    /**
+     * Gets a reference to the first element in the container.
+     */
+    GetFront(
+        [out] IInterface&& element);
+
+    /**
+     * Gets a reference to the last element in the container.
+     */
+    GetBack(
+        [out] IInterface&& element);
+
+    /**
+     * Appends the given element to the end of the container and takes its
+     * ownership.
+     */
+    PushBack(
+        [in] IInterface* element);
+
+    /**
+     * Removes the last element of the container and releases its ownership.
+     */
+    PopBack();
+
+    /**
+     * Inserts the given element at the specified position and takes its
+     * ownership.
+     */
+    Insert(
+        [in] Integer index,
+        [in] IInterface* element);
+
+    /**
+     * Removes the element at the specified position and releases its
+     * ownership.
+     */
+    Erase(
+        [in] Integer index);
+
+    /**
+     * Resizes the container to contain size elements. Newly added elements
+     * are initialized with the given interface.
+     */
+    Resize(
+        [in] Integer size,
+        [in] IInterface* element);
+}
+
+}
+}
