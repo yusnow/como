@@ -47,6 +47,26 @@ interface IStdString
         [in] HANDLE stdstr);
 
     /**
+     * Sets the wrapped string from a COMO String.
+     *
+     * The COMO String is converted into the wrapped std::string.
+     *
+     * @param str the COMO String to be set
+     */
+    SetString(
+        [in] String str);
+
+    /**
+     * Appends a COMO String to the wrapped string.
+     *
+     * The COMO String is converted into the wrapped std::string first.
+     *
+     * @param str the COMO String to append
+     */
+    Append(
+        [in] String str);
+
+    /**
      * Returns the length of the wrapped string.
      *
      * @param length the length
@@ -63,6 +83,186 @@ interface IStdString
     GetCharAt(
         [in] Integer index,
         [out] Char& c);
+
+    /**
+     * Returns the numeric (byte) value of the character at the specified
+     * position.  Corresponds to JavaScript's String.prototype.charCodeAt.
+     *
+     * @param index the index
+     * @param code the numeric value of the character
+     */
+    GetCharCodeAt(
+        [in] Integer index,
+        [out] Integer& code);
+
+    /**
+     * Returns the byte index within this string of the first occurrence
+     * of the given substring, or -1 if not found.  Corresponds to
+     * JavaScript's String.prototype.indexOf.
+     *
+     * @param str the substring to search for
+     * @param index the byte index of the first occurrence, or -1
+     */
+    IndexOf(
+        [in] String str,
+        [out] Integer& index);
+
+    /**
+     * Returns the byte index within this string of the last occurrence
+     * of the given substring, or -1 if not found.  Corresponds to
+     * JavaScript's String.prototype.lastIndexOf.
+     *
+     * @param str the substring to search for
+     * @param index the byte index of the last occurrence, or -1
+     */
+    LastIndexOf(
+        [in] String str,
+        [out] Integer& index);
+
+    /**
+     * Returns whether this string starts with the given prefix.
+     * Corresponds to JavaScript's String.prototype.startsWith.
+     *
+     * @param prefix the prefix to test
+     * @param result true if this string starts with prefix
+     */
+    StartsWith(
+        [in] String prefix,
+        [out] Boolean& result);
+
+    /**
+     * Returns whether this string ends with the given suffix.
+     * Corresponds to JavaScript's String.prototype.endsWith.
+     *
+     * @param suffix the suffix to test
+     * @param result true if this string ends with suffix
+     */
+    EndsWith(
+        [in] String suffix,
+        [out] Boolean& result);
+
+    /**
+     * Returns whether this string contains the given substring.
+     * Corresponds to JavaScript's String.prototype.includes.
+     *
+     * @param str the substring to search for
+     * @param result true if this string contains str
+     */
+    Contains(
+        [in] String str,
+        [out] Boolean& result);
+
+    /**
+     * Returns the substring that begins at the specified start index and
+     * extends to the character at end - 1.  Corresponds to JavaScript's
+     * String.prototype.substring.
+     *
+     * @param start the beginning index, inclusive
+     * @param end the ending index, exclusive
+     * @param str the resulting substring
+     */
+    Substring(
+        [in] Integer start,
+        [in] Integer end,
+        [out] String& str);
+
+    /**
+     * Returns a new string with all characters converted to lowercase.
+     * Corresponds to JavaScript's String.prototype.toLowerCase.
+     *
+     * @param str the resulting lowercase string
+     */
+    ToLowerCase(
+        [out] String& str);
+
+    /**
+     * Returns a new string with all characters converted to uppercase.
+     * Corresponds to JavaScript's String.prototype.toUpperCase.
+     *
+     * @param str the resulting uppercase string
+     */
+    ToUpperCase(
+        [out] String& str);
+
+    /**
+     * Returns a copy of this string with leading and trailing whitespace
+     * removed.  Corresponds to JavaScript's String.prototype.trim.
+     *
+     * @param str the resulting trimmed string
+     */
+    Trim(
+        [out] String& str);
+
+    /**
+     * Returns a copy of this string with leading whitespace removed.
+     * Corresponds to JavaScript's String.prototype.trimStart.
+     *
+     * @param str the resulting string
+     */
+    TrimStart(
+        [out] String& str);
+
+    /**
+     * Returns a copy of this string with trailing whitespace removed.
+     * Corresponds to JavaScript's String.prototype.trimEnd.
+     *
+     * @param str the resulting string
+     */
+    TrimEnd(
+        [out] String& str);
+
+    /**
+     * Returns a new string which contains the specified number of copies
+     * of this string concatenated together.  Corresponds to JavaScript's
+     * String.prototype.repeat.
+     *
+     * @param count the number of copies
+     * @param str the resulting repeated string
+     */
+    Repeat(
+        [in] Integer count,
+        [out] String& str);
+
+    /**
+     * Returns a new string with all occurrences of target replaced by
+     * replacement.  Corresponds to JavaScript's String.prototype.replaceAll.
+     *
+     * @param target the substring to be replaced
+     * @param replacement the replacement substring
+     * @param str the resulting string
+     */
+    Replace(
+        [in] String target,
+        [in] String replacement,
+        [out] String& str);
+
+    /**
+     * Returns a new string that pads this string on the left to the given
+     * target byte length with the given pad string.  Corresponds to
+     * JavaScript's String.prototype.padStart.
+     *
+     * @param targetLength the target byte length of the result
+     * @param padString the string to pad with
+     * @param str the resulting padded string
+     */
+    PadStart(
+        [in] Integer targetLength,
+        [in] String padString,
+        [out] String& str);
+
+    /**
+     * Returns a new string that pads this string on the right to the given
+     * target byte length with the given pad string.  Corresponds to
+     * JavaScript's String.prototype.padEnd.
+     *
+     * @param targetLength the target byte length of the result
+     * @param padString the string to pad with
+     * @param str the resulting padded string
+     */
+    PadEnd(
+        [in] Integer targetLength,
+        [in] String padString,
+        [out] String& str);
 
     /**
      * Compares this string with another IInterface.

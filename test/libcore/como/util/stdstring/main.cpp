@@ -234,6 +234,345 @@ TEST(StdStringTest, ToStringTest)
     EXPECT_STREQ("hello world", out.string());
 }
 
+TEST(StdStringTest, SetStringTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello"));
+
+    ECode ec = str->SetString(String("world"));
+    EXPECT_EQ(NOERROR, ec);
+
+    Integer length;
+    str->GetLength(length);
+    EXPECT_EQ(5, length);
+
+    String out;
+    str->ToString(out);
+    EXPECT_STREQ("world", out.string());
+}
+
+TEST(StdStringTest, SetStringNullTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello"));
+
+    ECode ec = str->SetString(String(nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    String out;
+    str->ToString(out);
+    EXPECT_STREQ("hello", out.string());
+}
+
+TEST(StdStringTest, AppendStringTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello"));
+
+    ECode ec = str->Append(String(", world!"));
+    EXPECT_EQ(NOERROR, ec);
+
+    Integer length;
+    str->GetLength(length);
+    EXPECT_EQ(13, length);
+
+    String out;
+    str->ToString(out);
+    EXPECT_STREQ("hello, world!", out.string());
+}
+
+TEST(StdStringTest, AppendStringNullTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello"));
+
+    ECode ec = str->Append(String(nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    Integer length;
+    str->GetLength(length);
+    EXPECT_EQ(5, length);
+}
+
+TEST(StdStringTest, GetCharCodeAtTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("abc"));
+
+    Integer code;
+    ECode ec = str->GetCharCodeAt(0, code);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ('a', code);
+
+    str->GetCharCodeAt(2, code);
+    EXPECT_EQ('c', code);
+
+    ec = str->GetCharCodeAt(-1, code);
+    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+
+    ec = str->GetCharCodeAt(3, code);
+    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, IndexOfTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world"));
+
+    Integer index;
+    ECode ec = str->IndexOf(String("world"), index);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ(6, index);
+
+    ec = str->IndexOf(String("o"), index);
+    EXPECT_EQ(4, index);
+
+    ec = str->IndexOf(String("xyz"), index);
+    EXPECT_EQ(-1, index);
+
+    ec = str->IndexOf(String(nullptr), index);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, LastIndexOfTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world hello"));
+
+    Integer index;
+    ECode ec = str->LastIndexOf(String("hello"), index);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ(12, index);
+
+    ec = str->LastIndexOf(String("o"), index);
+    EXPECT_EQ(16, index);
+
+    ec = str->LastIndexOf(String("xyz"), index);
+    EXPECT_EQ(-1, index);
+
+    ec = str->LastIndexOf(String(nullptr), index);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, StartsWithTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world"));
+
+    Boolean result;
+    ECode ec = str->StartsWith(String("hello"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->StartsWith(String("world"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_FALSE(result);
+
+    ec = str->StartsWith(String(""), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->StartsWith(String(nullptr), result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, EndsWithTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world"));
+
+    Boolean result;
+    ECode ec = str->EndsWith(String("world"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->EndsWith(String("hello"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_FALSE(result);
+
+    ec = str->EndsWith(String(""), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->EndsWith(String(nullptr), result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, ContainsTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world"));
+
+    Boolean result;
+    ECode ec = str->Contains(String("world"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->Contains(String("xyz"), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_FALSE(result);
+
+    ec = str->Contains(String(""), result);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(result);
+
+    ec = str->Contains(String(nullptr), result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, SubstringTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world"));
+
+    String out;
+    ECode ec = str->Substring(0, 5, out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello", out.string());
+
+    ec = str->Substring(6, 11, out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("world", out.string());
+
+    ec = str->Substring(-1, 5, out);
+    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+
+    ec = str->Substring(3, 2, out);
+    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+
+    ec = str->Substring(0, 100, out);
+    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, ToLowerCaseTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("HeLLo WorLD"));
+
+    String out;
+    ECode ec = str->ToLowerCase(out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello world", out.string());
+}
+
+TEST(StdStringTest, ToUpperCaseTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("HeLLo WorLD"));
+
+    String out;
+    ECode ec = str->ToUpperCase(out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("HELLO WORLD", out.string());
+}
+
+TEST(StdStringTest, TrimTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("  hello world  "));
+
+    String out;
+    ECode ec = str->Trim(out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello world", out.string());
+}
+
+TEST(StdStringTest, TrimStartTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("  \t\nhello"));
+
+    String out;
+    ECode ec = str->TrimStart(out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello", out.string());
+}
+
+TEST(StdStringTest, TrimEndTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello \t\n "));
+
+    String out;
+    ECode ec = str->TrimEnd(out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello", out.string());
+}
+
+TEST(StdStringTest, RepeatTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("ab"));
+
+    String out;
+    ECode ec = str->Repeat(3, out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("ababab", out.string());
+
+    ec = str->Repeat(0, out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("", out.string());
+
+    ec = str->Repeat(-1, out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, ReplaceTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("hello world hello"));
+
+    String out;
+    ECode ec = str->Replace(String("hello"), String("hi"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hi world hi", out.string());
+
+    ec = str->Replace(String("xyz"), String("abc"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello world hello", out.string());
+
+    ec = str->Replace(String(nullptr), String("abc"), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    ec = str->Replace(String("hello"), String(nullptr), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    ec = str->Replace(String(""), String("abc"), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, PadStartTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("5"));
+
+    String out;
+    ECode ec = str->PadStart(3, String("0"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("005", out.string());
+
+    ec = str->PadStart(3, String("ab"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("ab5", out.string());
+
+    // already long enough
+    ec = str->PadStart(1, String("0"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("5", out.string());
+
+    ec = str->PadStart(3, String(nullptr), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    ec = str->PadStart(3, String(""), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(StdStringTest, PadEndTest)
+{
+    AutoPtr<IStdString> str = CreateStdString(String("5"));
+
+    String out;
+    ECode ec = str->PadEnd(3, String("0"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("500", out.string());
+
+    ec = str->PadEnd(3, String("ab"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("5ab", out.string());
+
+    // already long enough
+    ec = str->PadEnd(1, String("0"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("5", out.string());
+
+    ec = str->PadEnd(3, String(nullptr), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+
+    ec = str->PadEnd(3, String(""), out);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

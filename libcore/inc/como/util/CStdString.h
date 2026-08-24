@@ -49,12 +49,81 @@ public:
     ECode Append(
         /* [in] */ HANDLE stdstr) override;
 
+    ECode SetString(
+        /* [in] */ const String& str) override;
+
+    ECode Append(
+        /* [in] */ const String& str) override;
+
     ECode GetLength(
         /* [out] */ Integer& length) override;
 
     ECode GetCharAt(
         /* [in] */ Integer index,
         /* [out] */ Char& c) override;
+
+    ECode GetCharCodeAt(
+        /* [in] */ Integer index,
+        /* [out] */ Integer& code) override;
+
+    ECode IndexOf(
+        /* [in] */ const String& str,
+        /* [out] */ Integer& index) override;
+
+    ECode LastIndexOf(
+        /* [in] */ const String& str,
+        /* [out] */ Integer& index) override;
+
+    ECode StartsWith(
+        /* [in] */ const String& prefix,
+        /* [out] */ Boolean& result) override;
+
+    ECode EndsWith(
+        /* [in] */ const String& suffix,
+        /* [out] */ Boolean& result) override;
+
+    ECode Contains(
+        /* [in] */ const String& str,
+        /* [out] */ Boolean& result) override;
+
+    ECode Substring(
+        /* [in] */ Integer start,
+        /* [in] */ Integer end,
+        /* [out] */ String& str) override;
+
+    ECode ToLowerCase(
+        /* [out] */ String& str) override;
+
+    ECode ToUpperCase(
+        /* [out] */ String& str) override;
+
+    ECode Trim(
+        /* [out] */ String& str) override;
+
+    ECode TrimStart(
+        /* [out] */ String& str) override;
+
+    ECode TrimEnd(
+        /* [out] */ String& str) override;
+
+    ECode Repeat(
+        /* [in] */ Integer count,
+        /* [out] */ String& str) override;
+
+    ECode Replace(
+        /* [in] */ const String& target,
+        /* [in] */ const String& replacement,
+        /* [out] */ String& str) override;
+
+    ECode PadStart(
+        /* [in] */ Integer targetLength,
+        /* [in] */ const String& padString,
+        /* [out] */ String& str) override;
+
+    ECode PadEnd(
+        /* [in] */ Integer targetLength,
+        /* [in] */ const String& padString,
+        /* [out] */ String& str) override;
 
     ECode CompareTo(
         /* [in] */ IInterface* other,
