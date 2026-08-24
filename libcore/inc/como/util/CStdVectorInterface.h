@@ -28,13 +28,11 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-typedef AutoPtr<IInterface> IInterfacePtr;
-
 Coclass(CStdVectorInterface)
     , public SyncObject
     , public IStdVector
     , public IStdVectorInterface
-    , public CStdVectorBase<IInterfacePtr>
+    , public CStdVectorBase<AutoPtr<IInterface>>
 {
 public:
     COMO_INTERFACE_DECL();
@@ -45,7 +43,44 @@ public:
 
     STDVECTOR_BASE_DECL();
 
-    STDVECTOR_TYPE_DECL(IInterfacePtr, IInterface*);
+    /*
+     * The element methods are declared by hand instead of expanding the
+     * STDVECTOR_TYPE_DECL macro, because an interface element owns the
+     * lifetime of the referred object. Following the reflection helpers,
+     * every input element is a raw IInterface* that the implementation
+     * takes over with an AutoPtr<IInterface>; every output element is
+     * returned through an AutoPtr<IInterface>& reference.
+     */
+
+    ECode GetAt(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override;
+
+    ECode SetAt(
+        /* [in] */ Integer index,
+        /* [in] */ IInterface* element) override;
+
+    ECode GetFront(
+        /* [out] */ AutoPtr<IInterface>& element) override;
+
+    ECode GetBack(
+        /* [out] */ AutoPtr<IInterface>& element) override;
+
+    ECode PushBack(
+        /* [in] */ IInterface* element) override;
+
+    ECode PopBack() override;
+
+    ECode Insert(
+        /* [in] */ Integer index,
+        /* [in] */ IInterface* element) override;
+
+    ECode Erase(
+        /* [in] */ Integer index) override;
+
+    ECode Resize(
+        /* [in] */ Integer size,
+        /* [in] */ IInterface* element) override;
 };
 
 } // namespace util
