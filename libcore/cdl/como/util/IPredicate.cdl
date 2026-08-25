@@ -1,0 +1,39 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+/*
+ * A boolean-valued callback used by filtering operations such as
+ * IStdVectorInterface::Filter. It tests whether an element should be kept.
+ */
+[
+    uuid(59a2089b-5b70-4f29-b6f6-f0d027ef1656),
+    version(0.1.0)
+]
+interface IPredicate
+{
+    /**
+     * Tests the given value and reports whether it matches the condition.
+     */
+    Test(
+        [in] IInterface* value,
+        [out] Boolean& matched);
+}
+
+}
+}

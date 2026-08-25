@@ -1,0 +1,41 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+/*
+ * A two-argument callback used by reduction operations such as
+ * IStdVectorInterface::Reduce. It combines two operands (the accumulated
+ * value and the current element) and produces the next accumulated value.
+ */
+[
+    uuid(44dea8c8-fdd5-4111-9022-20e325f76c99),
+    version(0.1.0)
+]
+interface IBinaryOperator
+{
+    /**
+     * Combines lhs and rhs and produces the result.
+     */
+    Apply(
+        [in] IInterface* lhs,
+        [in] IInterface* rhs,
+        [out] IInterface&& result);
+}
+
+}
+}

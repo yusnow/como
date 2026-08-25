@@ -16,6 +16,10 @@
 
 #include "como/util/CStdVectorInterface.h"
 
+#include "como.util.IBinaryOperator.h"
+#include "como.util.IFunction.h"
+#include "como.util.IPredicate.h"
+
 namespace como {
 namespace util {
 
@@ -129,6 +133,75 @@ ECode CStdVectorInterface::Resize(
         return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mVector.resize(static_cast<size_t>(size), AutoPtr<IInterface>(element));
+    return NOERROR;
+}
+
+ECode CStdVectorInterface::Filter(
+    /* [in] */ IInterface* predicate,
+    /* [out] */ AutoPtr<IStdVectorInterface>& result)
+{
+    AutoPtr<IPredicate> pred = IPredicate::Probe(predicate);
+    if (pred == nullptr) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    AutoPtr<CStdVectorInterface> filtered = new CStdVectorInterface();
+    for (AutoPtr<IInterface>& element : mVector) {
+        Boolean matched = false;
+        ECode ec = pred->Test(element.Get(), matched);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        if (matched) {
+            filtered->mVector.push_back(element);
+        }
+    }
+    result = filtered;
+    return NOERROR;
+}
+
+ECode CStdVectorInterface::Map(
+    /* [in] */ IInterface* mapper,
+    /* [out] */ AutoPtr<IStdVectorInterface>& result)
+{
+    AutoPtr<IFunction> fn = IFunction::Probe(mapper);
+    if (fn == nullptr) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    AutoPtr<CStdVectorInterface> mapped = new CStdVectorInterface();
+    for (AutoPtr<IInterface>& element : mVector) {
+        AutoPtr<IInterface> output;
+        ECode ec = fn->Call(element.Get(), output);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        mapped->mVector.push_back(output);
+    }
+    result = mapped;
+    return NOERROR;
+}
+
+ECode CStdVectorInterface::Reduce(
+    /* [in] */ IInterface* reducer,
+    /* [in] */ IInterface* identity,
+    /* [out] */ AutoPtr<IInterface>& result)
+{
+    AutoPtr<IBinaryOperator> op = IBinaryOperator::Probe(reducer);
+    if (op == nullptr) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    AutoPtr<IInterface> accumulator = identity;
+    for (AutoPtr<IInterface>& element : mVector) {
+        AutoPtr<IInterface> next;
+        ECode ec = op->Apply(accumulator.Get(), element.Get(), next);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        accumulator = next;
+    }
+    result = accumulator;
     return NOERROR;
 }
 

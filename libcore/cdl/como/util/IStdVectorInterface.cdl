@@ -90,6 +90,34 @@ interface IStdVectorInterface
     Resize(
         [in] Integer size,
         [in] IInterface* element);
+
+    /**
+     * Keeps only the elements for which the given predicate returns TRUE,
+     * in their original order. The elements of the result are shared with
+     * this container.
+     */
+    Filter(
+        [in] IInterface* predicate,
+        [out] IStdVectorInterface&& result);
+
+    /**
+     * Applies the given function to every element in order and collects the
+     * produced interfaces into a new container.
+     */
+    Map(
+        [in] IInterface* mapper,
+        [out] IStdVectorInterface&& result);
+
+    /**
+     * Accumulates the elements from left to right. The reducer combines the
+     * accumulated value (lhs) with the current element (rhs) and produces
+     * the next accumulated value; the identity is used as the initial
+     * accumulator. For an empty container the identity is returned.
+     */
+    Reduce(
+        [in] IInterface* reducer,
+        [in] IInterface* identity,
+        [out] IInterface&& result);
 }
 
 }

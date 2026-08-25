@@ -31,12 +31,13 @@ set(GENERATED_SOURCES
     ${LIBCORE_COMO_UTIL_STDVECTOR_OBJ_DIR}/libcore.cpp)
 
 IMPORT_LIBRARY(comort.so)
+IMPORT_LIBRARY(libcore.so)
 IMPORT_GTEST()
 
 add_executable(testStdVector
     ${SOURCES}
     ${GENERATED_SOURCES})
-target_link_libraries(testStdVector comort.so ${GTEST_LIBS})
+target_link_libraries(testStdVector comort.so libcore.so ${GTEST_LIBS})
 add_dependencies(testStdVector libtest)
 
 add_custom_command(

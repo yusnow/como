@@ -81,6 +81,27 @@ public:
     ECode Resize(
         /* [in] */ Integer size,
         /* [in] */ IInterface* element) override;
+
+    /*
+     * The functional operations below accept their callbacks as interface
+     * pointers (IPredicate/IFunction/IBinaryOperator), because COMO
+     * interface parameters cannot carry C++ function objects. The callbacks
+     * are probed on the caller side and every produced interface is taken
+     * over by an AutoPtr.
+     */
+
+    ECode Filter(
+        /* [in] */ IInterface* predicate,
+        /* [out] */ AutoPtr<IStdVectorInterface>& result) override;
+
+    ECode Map(
+        /* [in] */ IInterface* mapper,
+        /* [out] */ AutoPtr<IStdVectorInterface>& result) override;
+
+    ECode Reduce(
+        /* [in] */ IInterface* reducer,
+        /* [in] */ IInterface* identity,
+        /* [out] */ AutoPtr<IInterface>& result) override;
 };
 
 } // namespace util

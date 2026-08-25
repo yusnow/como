@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/CoreUtils.h"
+#include "como/core/SyncObject.h"
 #include "como.util.CStdVector.h"
 #include "como.util.CStdVectorBoolean.h"
 #include "como.util.CStdVectorByte.h"
@@ -39,6 +41,9 @@
 #include "como.util.IStdVectorLong.h"
 #include "como.util.IStdVectorShort.h"
 #include "como.util.IStdString.h"
+#include "como.util.IBinaryOperator.h"
+#include "como.util.IFunction.h"
+#include "como.util.IPredicate.h"
 #include "como.util.IStringTokenizer.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -85,6 +90,15 @@ using como::util::IStdVectorShort;
 using como::util::IID_IStdVectorShort;
 using como::util::IStringTokenizer;
 using como::util::IID_IStringTokenizer;
+using como::util::IBinaryOperator;
+using como::util::IID_IBinaryOperator;
+using como::util::IFunction;
+using como::util::IID_IFunction;
+using como::util::IPredicate;
+using como::util::IID_IPredicate;
+using como::core::CoreUtils;
+using como::core::IInteger;
+using como::core::SyncObject;
 
 //=========================================================================
 // Base interface (IStdVector) tests
@@ -880,6 +894,362 @@ TEST(InterfaceStdVectorTest, InsertAndClearTest)
     base->GetSize(size);
     EXPECT_EQ(0, size);
     EXPECT_EQ(core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, vec->GetAt(0, element));
+}
+
+//=========================================================================
+// Callback implementations for Filter / Map / Reduce
+//=========================================================================
+
+class PositivePredicate
+    : public SyncObject
+    , public IPredicate
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Test(
+        /* [in] */ IInterface* value,
+        /* [out] */ Boolean& matched) override;
+};
+
+COMO_INTERFACE_IMPL_1(PositivePredicate, SyncObject, IPredicate);
+
+ECode PositivePredicate::Test(
+    /* [in] */ IInterface* value,
+    /* [out] */ Boolean& matched)
+{
+    IInteger* boxed = IInteger::Probe(value);
+    if (boxed == nullptr) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    matched = (CoreUtils::Unbox(boxed) > 0);
+    return NOERROR;
+}
+
+class DoubleMapper
+    : public SyncObject
+    , public IFunction
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Call(
+        /* [in] */ IInterface* input,
+        /* [out] */ AutoPtr<IInterface>& output) override;
+};
+
+COMO_INTERFACE_IMPL_1(DoubleMapper, SyncObject, IFunction);
+
+ECode DoubleMapper::Call(
+    /* [in] */ IInterface* input,
+    /* [out] */ AutoPtr<IInterface>& output)
+{
+    IInteger* boxed = IInteger::Probe(input);
+    if (boxed == nullptr) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    output = CoreUtils::Box(CoreUtils::Unbox(boxed) * 2);
+    return NOERROR;
+}
+
+class StringLengthMapper
+    : public SyncObject
+    , public IFunction
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Call(
+        /* [in] */ IInterface* input,
+        /* [out] */ AutoPtr<IInterface>& output) override;
+};
+
+COMO_INTERFACE_IMPL_1(StringLengthMapper, SyncObject, IFunction);
+
+ECode StringLengthMapper::Call(
+    /* [in] */ IInterface* input,
+    /* [out] */ AutoPtr<IInterface>& output)
+{
+    AutoPtr<IStdString> str = IStdString::Probe(input);
+    if (str == nullptr) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    Integer length;
+    str->GetLength(length);
+    output = CoreUtils::Box(length);
+    return NOERROR;
+}
+
+class SumReducer
+    : public SyncObject
+    , public IBinaryOperator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Apply(
+        /* [in] */ IInterface* lhs,
+        /* [in] */ IInterface* rhs,
+        /* [out] */ AutoPtr<IInterface>& result) override;
+};
+
+COMO_INTERFACE_IMPL_1(SumReducer, SyncObject, IBinaryOperator);
+
+ECode SumReducer::Apply(
+    /* [in] */ IInterface* lhs,
+    /* [in] */ IInterface* rhs,
+    /* [out] */ AutoPtr<IInterface>& result)
+{
+    IInteger* l = IInteger::Probe(lhs);
+    IInteger* r = IInteger::Probe(rhs);
+    if (l == nullptr || r == nullptr) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    result = CoreUtils::Box(CoreUtils::Unbox(l) + CoreUtils::Unbox(r));
+    return NOERROR;
+}
+
+//=========================================================================
+// Filter / Map / Reduce tests
+//=========================================================================
+
+static AutoPtr<IStdVectorInterface> CreateInterfaceVector()
+{
+    AutoPtr<IStdVectorInterface> vec;
+    ECode ec = CStdVectorInterface::New(IID_IStdVectorInterface, (IInterface**)&vec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(vec != nullptr);
+    return vec;
+}
+
+static void PushInteger(
+    /* [in] */ IStdVectorInterface* vec,
+    /* [in] */ Integer value)
+{
+    AutoPtr<IInteger> boxed = CoreUtils::Box(value);
+    ASSERT_TRUE(boxed != nullptr);
+    ECode ec = vec->PushBack(boxed.Get());
+    EXPECT_EQ(NOERROR, ec);
+}
+
+static Integer GetBoxedInteger(
+    /* [in] */ IStdVectorInterface* vec,
+    /* [in] */ Integer index)
+{
+    AutoPtr<IInterface> element;
+    ECode ec = vec->GetAt(index, element);
+    EXPECT_EQ(NOERROR, ec);
+    AutoPtr<IInteger> boxed = IInteger::Probe(element.Get());
+    EXPECT_TRUE(boxed != nullptr);
+    return CoreUtils::Unbox(boxed.Get());
+}
+
+static Integer GetVectorSize(
+    /* [in] */ IStdVectorInterface* vec)
+{
+    AutoPtr<IStdVector> base = IStdVector::Probe(vec);
+    EXPECT_TRUE(base != nullptr);
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, base->GetSize(size));
+    return size;
+}
+
+TEST(InterfaceStdVectorFilterTest, KeepsMatchingElementsTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), -3);
+    PushInteger(vec.Get(), 1);
+    PushInteger(vec.Get(), 5);
+    PushInteger(vec.Get(), -2);
+
+    AutoPtr<IPredicate> predicate = new PositivePredicate();
+    ASSERT_TRUE(predicate != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Filter(predicate.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(2, GetVectorSize(result.Get()));
+    EXPECT_EQ(1, GetBoxedInteger(result.Get(), 0));
+    EXPECT_EQ(5, GetBoxedInteger(result.Get(), 1));
+
+    // the source vector is not modified
+    EXPECT_EQ(4, GetVectorSize(vec.Get()));
+}
+
+TEST(InterfaceStdVectorFilterTest, EmptySourceTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+
+    AutoPtr<IPredicate> predicate = new PositivePredicate();
+    ASSERT_TRUE(predicate != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Filter(predicate.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(0, GetVectorSize(result.Get()));
+}
+
+TEST(InterfaceStdVectorFilterTest, NoMatchTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), -1);
+    PushInteger(vec.Get(), -2);
+
+    AutoPtr<IPredicate> predicate = new PositivePredicate();
+    ASSERT_TRUE(predicate != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Filter(predicate.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(0, GetVectorSize(result.Get()));
+}
+
+TEST(InterfaceStdVectorFilterTest, NullPredicateTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), 1);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Filter(nullptr, result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(InterfaceStdVectorMapTest, TransformsElementsTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), 1);
+    PushInteger(vec.Get(), 2);
+    PushInteger(vec.Get(), 3);
+
+    AutoPtr<IFunction> mapper = new DoubleMapper();
+    ASSERT_TRUE(mapper != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Map(mapper.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(3, GetVectorSize(result.Get()));
+    EXPECT_EQ(2, GetBoxedInteger(result.Get(), 0));
+    EXPECT_EQ(4, GetBoxedInteger(result.Get(), 1));
+    EXPECT_EQ(6, GetBoxedInteger(result.Get(), 2));
+
+    // the source vector is not modified
+    EXPECT_EQ(1, GetBoxedInteger(vec.Get(), 0));
+}
+
+TEST(InterfaceStdVectorMapTest, EmptySourceTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+
+    AutoPtr<IFunction> mapper = new DoubleMapper();
+    ASSERT_TRUE(mapper != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Map(mapper.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(0, GetVectorSize(result.Get()));
+}
+
+TEST(InterfaceStdVectorMapTest, NullMapperTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), 1);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Map(nullptr, result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(InterfaceStdVectorMapTest, CrossTypeMappingTest)
+{
+    // map IStdString elements into boxed Integer lengths
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+
+    AutoPtr<IStdString> str;
+    CStdString::New(String("abc"), IID_IStdString, (IInterface**)&str);
+    ASSERT_TRUE(str != nullptr);
+    EXPECT_EQ(NOERROR, vec->PushBack(str.Get()));
+
+    AutoPtr<IStdString> other;
+    CStdString::New(String("hello"), IID_IStdString, (IInterface**)&other);
+    ASSERT_TRUE(other != nullptr);
+    EXPECT_EQ(NOERROR, vec->PushBack(other.Get()));
+
+    AutoPtr<IFunction> mapper = new StringLengthMapper();
+    ASSERT_TRUE(mapper != nullptr);
+
+    AutoPtr<IStdVectorInterface> result;
+    ECode ec = vec->Map(mapper.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    EXPECT_EQ(2, GetVectorSize(result.Get()));
+    EXPECT_EQ(3, GetBoxedInteger(result.Get(), 0));
+    EXPECT_EQ(5, GetBoxedInteger(result.Get(), 1));
+}
+
+TEST(InterfaceStdVectorReduceTest, SumsValuesTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), 1);
+    PushInteger(vec.Get(), 2);
+    PushInteger(vec.Get(), 3);
+    PushInteger(vec.Get(), 4);
+
+    AutoPtr<IBinaryOperator> reducer = new SumReducer();
+    ASSERT_TRUE(reducer != nullptr);
+    AutoPtr<IInteger> identity = CoreUtils::Box(0);
+    ASSERT_TRUE(identity != nullptr);
+
+    AutoPtr<IInterface> result;
+    ECode ec = vec->Reduce(reducer.Get(), identity.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    AutoPtr<IInteger> boxed = IInteger::Probe(result.Get());
+    ASSERT_TRUE(boxed != nullptr);
+    EXPECT_EQ(10, CoreUtils::Unbox(boxed.Get()));
+}
+
+TEST(InterfaceStdVectorReduceTest, EmptySourceReturnsIdentityTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+
+    AutoPtr<IBinaryOperator> reducer = new SumReducer();
+    ASSERT_TRUE(reducer != nullptr);
+    AutoPtr<IInteger> identity = CoreUtils::Box(42);
+    ASSERT_TRUE(identity != nullptr);
+
+    AutoPtr<IInterface> result;
+    ECode ec = vec->Reduce(reducer.Get(), identity.Get(), result);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(result != nullptr);
+
+    AutoPtr<IInteger> boxed = IInteger::Probe(result.Get());
+    ASSERT_TRUE(boxed != nullptr);
+    EXPECT_EQ(42, CoreUtils::Unbox(boxed.Get()));
+}
+
+TEST(InterfaceStdVectorReduceTest, NullReducerTest)
+{
+    AutoPtr<IStdVectorInterface> vec = CreateInterfaceVector();
+    PushInteger(vec.Get(), 1);
+
+    AutoPtr<IInteger> identity = CoreUtils::Box(0);
+    ASSERT_TRUE(identity != nullptr);
+
+    AutoPtr<IInterface> result;
+    ECode ec = vec->Reduce(nullptr, identity.Get(), result);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 }
 
 //=========================================================================
