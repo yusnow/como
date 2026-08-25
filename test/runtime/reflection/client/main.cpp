@@ -57,6 +57,9 @@ TEST(ReflectionTest, TestComponentGetConstants)
         constants[i]->GetValue(value);
         TypeKind kind;
         type->GetTypeKind(kind);
+        TypeKind directKind;
+        constants[i]->GetTypeKind(directKind);
+        EXPECT_EQ(kind, directKind);
         switch (i) {
             case 0: {
                 EXPECT_STREQ("", ns.string());

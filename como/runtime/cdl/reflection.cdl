@@ -361,6 +361,9 @@ interface IMetaConstant
     GetType(
         [out] IMetaType&& type);
 
+    GetTypeKind(
+        [out] TypeKind& kind);
+
     GetValue(
         [out] IMetaValue&& value);
 }
@@ -460,6 +463,9 @@ interface IMetaParameter
 
     GetType(
         [out] IMetaType&& type);
+
+    GetTypeKind(
+        [out] TypeKind& kind);
 }
 
 [
@@ -495,6 +501,9 @@ interface IMetaValue
 {
     GetType(
         [out] IMetaType&& type);
+
+    GetTypeKind(
+        [out] TypeKind& kind);
 
     GetBooleanValue(
         [out] Boolean& value);

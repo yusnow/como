@@ -33,6 +33,9 @@ public:
     ECode GetType(
         /* [out] */ AutoPtr<IMetaType>& type) override;
 
+    ECode GetTypeKind(
+        /* [out] */ TypeKind& kind) override;
+
     ECode GetBooleanValue(
         /* [out] */ Boolean& value) override;
 

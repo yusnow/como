@@ -43,6 +43,9 @@ public:
     ECode GetType(
         /* [out] */ AutoPtr<IMetaType>& type) override;
 
+    ECode GetTypeKind(
+        /* [out] */ TypeKind& kind) override;
+
     ECode GetValue(
         /* [out] */ AutoPtr<IMetaValue>& value) override;
 

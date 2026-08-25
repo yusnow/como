@@ -27,6 +27,12 @@ ECode CMetaValue::GetType(
     return NOERROR;
 }
 
+ECode CMetaValue::GetTypeKind(
+    /* [out] */ TypeKind& kind)
+{
+    return mType->GetTypeKind(kind);
+}
+
 ECode CMetaValue::GetBooleanValue(
     /* [out] */ Boolean& value)
 {

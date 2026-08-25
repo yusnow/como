@@ -53,6 +53,9 @@ public:
     ECode GetType(
         /* [out] */ AutoPtr<IMetaType>& type) override;
 
+    ECode GetTypeKind(
+        /* [out] */ TypeKind& kind) override;
+
     inline static CMetaParameter *From(
         /* [in] */ IMetaParameter *comp);
 

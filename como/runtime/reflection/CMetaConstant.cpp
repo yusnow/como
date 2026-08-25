@@ -70,6 +70,12 @@ ECode CMetaConstant::GetType(
     return NOERROR;
 }
 
+ECode CMetaConstant::GetTypeKind(
+    /* [out] */ TypeKind& kind)
+{
+    return mType->GetTypeKind(kind);
+}
+
 ECode CMetaConstant::GetValue(
     /* [out] */ AutoPtr<IMetaValue>& value)
 {

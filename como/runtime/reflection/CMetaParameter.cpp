@@ -83,6 +83,12 @@ ECode CMetaParameter::GetType(
     return NOERROR;
 }
 
+ECode CMetaParameter::GetTypeKind(
+    /* [out] */ TypeKind& kind)
+{
+    return mType->GetTypeKind(kind);
+}
+
 IOAttribute CMetaParameter::BuildIOAttribute(
     /* [in] */ unsigned char properties)
 {
