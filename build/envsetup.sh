@@ -115,7 +115,7 @@ function como_linux_common()
     export LIB_PATH=$BIN_PATH
     export COMORT_PATH=$BIN_PATH/comort.so
     export CLASS_PATH=$BIN_PATH/libcore.so
-    export COMO_ROOT=
+    export COMO_ROOT=$ROOT
     export CDLC=$ROOT/tools/"$ARCH"/cdlc
 
     # to disable some config
@@ -202,7 +202,8 @@ function como_android_aarch64()
     export DATA_PATH=
     export COMORT_PATH=$BIN_PATH/comort.so
     export CLASS_PATH=
-    export COMO_ROOT=
+    export COMO_ROOT=$ROOT
+
 
     # The host environment supports only x64
     export CDLC=$ROOT/tools/x64/cdlc
@@ -250,7 +251,8 @@ function como_openEuler_aarch64()
     export COMORT_PATH=$BIN_PATH/comort.so
     export CLASS_PATH=$BIN_PATH/libcore.so
     export CLASS_PATH=
-    export COMO_ROOT=
+    export COMO_ROOT=$ROOT
+
     export LIB_PATH=$BIN_PATH
 
     # to disable some config
@@ -312,7 +314,8 @@ function como_openEuler_riscv()
     export DATA_PATH=
     export COMORT_PATH=$BIN_PATH/comort.so
     export CLASS_PATH=
-    export COMO_ROOT=
+    export COMO_ROOT=$ROOT
+
 
     # The host environment supports only x64
     export CDLC=$ROOT/tools/x64/cdlc
