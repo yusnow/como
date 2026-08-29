@@ -29,7 +29,13 @@ COMO_OBJECT_IMPL(CStdString);
 ECode CStdString::Constructor(
     /* [in] */ const String& str)
 {
-    mString = str.string() != nullptr ? str.string() : "";
+    const char* s = str.string();
+    if (nullptr == s) {
+        mString = s;
+    }
+    else {
+        mString = "";
+    }
     return NOERROR;
 }
 
@@ -120,7 +126,12 @@ ECode CStdString::IndexOf(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     size_t pos = mString.find(str.string());
-    index = (pos == std::string::npos) ? -1 : static_cast<Integer>(pos);
+    if (pos == std::string::npos) {
+        index = -1;
+    }
+    else {
+        index = static_cast<Integer>(pos);
+    }
     return NOERROR;
 }
 
@@ -132,7 +143,12 @@ ECode CStdString::LastIndexOf(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     size_t pos = mString.rfind(str.string());
-    index = (pos == std::string::npos) ? -1 : static_cast<Integer>(pos);
+    if (pos == std::string::npos) {
+        index = -1;
+    }
+    else {
+        index = static_cast<Integer>(pos);
+    }
     return NOERROR;
 }
 
@@ -181,7 +197,7 @@ ECode CStdString::Substring(
     /* [in] */ Integer end,
     /* [out] */ String& str)
 {
-    if (start < 0 || end < start || end > static_cast<Integer>(mString.length())) {
+    if ((start < 0) || (end < start) || (end > static_cast<Integer>(mString.length()))) {
         return como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     str = mString.substr(start, end - start).c_str();
@@ -214,12 +230,12 @@ ECode CStdString::Trim(
     size_t begin = 0;
     while (begin < mString.length()
             && std::isspace(static_cast<unsigned char>(mString[begin]))) {
-        ++begin;
+        begin++;
     }
     size_t end = mString.length();
-    while (end > begin
+    while ((end > begin)
             && std::isspace(static_cast<unsigned char>(mString[end - 1]))) {
-        --end;
+        end--;
     }
     str = mString.substr(begin, end - begin).c_str();
     return NOERROR;
@@ -229,9 +245,9 @@ ECode CStdString::TrimStart(
     /* [out] */ String& str)
 {
     size_t begin = 0;
-    while (begin < mString.length()
+    while ((begin < mString.length())
             && std::isspace(static_cast<unsigned char>(mString[begin]))) {
-        ++begin;
+        begin++;
     }
     str = mString.substr(begin).c_str();
     return NOERROR;
@@ -241,8 +257,8 @@ ECode CStdString::TrimEnd(
     /* [out] */ String& str)
 {
     size_t end = mString.length();
-    while (end > 0 && std::isspace(static_cast<unsigned char>(mString[end - 1]))) {
-        --end;
+    while ((end > 0) && std::isspace(static_cast<unsigned char>(mString[end - 1]))) {
+        end--;
     }
     str = mString.substr(0, end).c_str();
     return NOERROR;
@@ -257,7 +273,7 @@ ECode CStdString::Repeat(
     }
     std::string repeated;
     repeated.reserve(mString.length() * static_cast<size_t>(count));
-    for (Integer i = 0; i < count; ++i) {
+    for (Integer i = 0;  i < count;  i++) {
         repeated.append(mString);
     }
     str = repeated.c_str();
