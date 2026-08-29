@@ -14,22 +14,6 @@
 // limitations under the License.
 //=========================================================================
 
-//=========================================================================
-// Copyright (C) 2012 The Elastos Open Source Project
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//      http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-//=========================================================================
-
 #include "comoshbuf.h"
 #include "comotypes.h"
 #include "ucase.h"
@@ -72,7 +56,7 @@ static char* AllocFromUTF8(
     if (0 == byteSize) {
         return GetEmptyString();
     }
-    if (byteSize > INT_MAX) {
+    if (byteSize >= INT_MAX) {
         Logger::E("String", "Invalid buffer size %zu", byteSize);
         return nullptr;
     }
@@ -1125,7 +1109,7 @@ ECode String::WriteCharArray(
     /* [in] */ Integer start,
     /* [in] */ Integer length)
 {
-    if ((start < 0) || start > charArray.GetLength() || length < 0) {
+    if ((start < 0) || (start > charArray.GetLength()) || (length < 0)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1190,7 +1174,7 @@ Integer String::LastByteIndexOfInternal(
 
 startSearchForLastChar:
     while (true) {
-        while ((i >= min) && mString[i] != strLastChar) {
+        while ((i >= min) && (mString[i] != strLastChar)) {
             i--;
         }
         if (i < min) {
@@ -1369,6 +1353,32 @@ ECode String::Reserve(
     if (size_ != sb->GetSize()) {
         ClearCounted();
     }
+
+    return NOERROR;
+}
+
+ECode String::BorrowIntoEmpty(
+    /* [in] */ char *data,
+    /* [in] */ Integer length)
+{
+    if ((nullptr != mString) || (0 != mCharCount)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if ((length <= 0) || (length >= INT_MAX)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    mString = (char *)data;
+    mCharCount = length;
+
+    return NOERROR;
+}
+
+ECode String::ReturnToEmpty()
+{
+    mString = nullptr;
+    mCharCount = 0;
 
     return NOERROR;
 }

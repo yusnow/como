@@ -336,6 +336,46 @@ public:
     ECode Reserve(
         /* [in] */ size_t newCapacity);
 
+    /**
+     * Borrow an externally-owned character buffer into this empty String
+     *
+     * Makes this String reference the caller-provided buffer
+     * [data, data + length) **without copying it and without taking ownership**.
+     * The caller must guarantee that the buffer stays valid and unmodified for
+     * the entire borrowed period, and this String must not be mutated while it
+     * is in the borrowed state.
+     *
+     * This is the only entry into the borrowed state. It requires this String
+     * to be empty (owning no buffer); otherwise the operation fails with
+     * E_ILLEGAL_ARGUMENT_EXCEPTION and the String is left unchanged.
+     *
+     * State transition: Empty -> Borrowed
+     *
+     * @param[in] data   Pointer to the external buffer to borrow.
+     * @param[in] length Number of bytes to borrow from the buffer.
+     * @return NOERROR on success, or E_ILLEGAL_ARGUMENT_EXCEPTION if this String
+     *         is not empty.
+     * @see ReturnToEmpty
+     */
+    ECode BorrowIntoEmpty(
+        /* [in] */ char* data,
+        /* [in] */ Integer length);
+
+    /**
+     * Return the borrowed buffer and restore this String to the empty state
+     *
+     * Ends the borrowed relationship established by BorrowIntoEmpty() and resets
+     * this String to the empty state. No memory is freed here: the borrowed
+     * buffer is never owned by this String, so ownership always remains with
+     * the caller.
+     *
+     * State transition: Borrowed -> Empty
+     *
+     * @return NOERROR on success.
+     * @see BorrowIntoEmpty
+     */
+    ECode ReturnToEmpty();
+
     size_t GetCapacity() const;
 private:
     ECode WriteCharArray(
