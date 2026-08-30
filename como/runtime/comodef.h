@@ -177,6 +177,31 @@ inline int ArrayLength(const T (&)[N])
  * statement, using C++ style casts make the code difficult to read.
  */
 
+/**
+ * COMO_INTERFACE_IMPL_1(ClassName, SuperclassName, InterfaceName)
+ *
+ * Generates the implementation of the IInterface methods (AddRef, Release,
+ * Probe, GetInterfaceID) for a coclass implementing a SINGLE interface.
+ * Reference counting is delegated to the heavyweight Object base class
+ * (via RefBase), which provides thread-safe strong references
+ * (IncStrong / DecStrong) and supports weak references
+ * (IWeakReferenceSource).
+ *
+ * Compared with COMO_INTERFACE_IMPL_LIGHT_1:
+ *  - Reference counting: Object/RefBase is designed for objects that may be
+ *    shared across threads, hosted in an RPC proxy, or tracked by weak
+ *    references; LightRefBase only increments/decrements an atomic counter
+ *    and deletes the object when it drops to zero, so it is lighter but not
+ *    thread-safe beyond the counter itself.
+ *  - Function-safety support: the non-light version additionally recognizes
+ *    IID_IComoFunctionSafetyObject in Probe() and GetInterfaceID(), enabling
+ *    the IComoFunctionSafetyObject feature; the light version omits it.
+ *
+ * Use COMO_INTERFACE_IMPL_1 for regular coclasses that require thread-safe
+ * reference counting and/or function-safety support. Use the _LIGHT_ variant
+ * for lightweight, typically single-threaded internal objects to reduce
+ * overhead.
+ */
 #ifndef COMO_INTERFACE_IMPL_1
 #define COMO_INTERFACE_IMPL_1(ClassName, SuperclassName, InterfaceName)       \
     Integer ClassName::AddRef(                             \
@@ -686,6 +711,19 @@ inline int ArrayLength(const T (&)[N])
     }
 #endif
 
+/**
+ * COMO_INTERFACE_IMPL_LIGHT_1(ClassName, SuperclassName, InterfaceName)
+ *
+ * Lightweight variant of COMO_INTERFACE_IMPL_1. Reference counting is
+ * delegated to LightRefBase (atomic counter, direct "delete this" on zero),
+ * which is NOT thread-safe beyond the counter itself and provides no weak
+ * reference support. Probe()/GetInterfaceID() only handle IID_IInterface and
+ * IID_##InterfaceName; the IComoFunctionSafetyObject branch is omitted.
+ *
+ * Use it for lightweight internal objects whose lifetime is confined to a
+ * single thread or a local scope. See the COMO_INTERFACE_IMPL_1 comment for
+ * the full comparison.
+ */
 #ifndef COMO_INTERFACE_IMPL_LIGHT_1
 #define COMO_INTERFACE_IMPL_LIGHT_1(ClassName, SuperclassName, InterfaceName) \
     Integer ClassName::AddRef(                             \
