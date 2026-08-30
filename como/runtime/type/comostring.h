@@ -14,22 +14,6 @@
 // limitations under the License.
 //=========================================================================
 
-//=========================================================================
-// Copyright (C) 2012 The Elastos Open Source Project
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//      http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-//=========================================================================
-
 #ifndef __COMO_STRING_H__
 #define __COMO_STRING_H__
 
@@ -67,6 +51,21 @@ template<typename T> class Array;
  * // std::thread t2([&] { s.append("B"); });
  * // t1 and t2 must be synchronized externally
  * @endcode
+ *
+ * @note When a String is used as an input parameter of a COMO interface
+ *       method, it is declared as ` [in] const String& value `:
+ * @code
+ * ECode Foo(
+ *     [in] const String& value);
+ * @endcode
+ *       Inside the implementation, only **const** member functions can be
+ *       invoked on such a parameter, e.g.:
+ * @code
+ * Integer length = value.GetLength();
+ * @endcode
+ *       This `const` qualifier does not merely mean "the parameter must not
+ *       be modified". It is a declaration in the API type system: the member
+ *       function is callable on a const String.
  */
 class COM_PUBLIC String
 {
