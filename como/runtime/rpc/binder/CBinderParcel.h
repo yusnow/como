@@ -25,7 +25,7 @@ namespace como {
 extern const CoclassID CID_CBinderParcel;
 
 COCLASS_ID(6d46b393-621b-4f0c-853b-1622885ed78d)
-class CBinderParcel
+class alignas(8) CBinderParcel
     : public Object
     , public IParcel
 {

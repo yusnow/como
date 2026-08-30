@@ -39,6 +39,45 @@
 
 namespace como {
 
+/**
+ * CZMQParcel -- an ABI-aware parameter container for remote / cross-runtime
+ * function calls.
+ *
+ * COMO does NOT use Parcel as a generic serialization format. Instead, Parcel
+ * carries the arguments of an interface method call (typed scalars, strings,
+ * arrays, interface references, ...) and lays them out following the same
+ * alignment rules as the target platform ABI:
+ *
+ *  - 8-byte values (Long, Double, pointers, ...) are read/written on 8-byte
+ *    boundaries, see ReadAligned<T>() / WriteAligned<T>() (ALIGN8);
+ *  - generic data blocks are padded to 4-byte boundaries, see Read() /
+ *    Write() / WriteInplace() (ALIGN4).
+ *
+ * This is the key design decision:
+ *
+ *  - Because naturally aligned access is used, consecutive reads and writes
+ *    on the Parcel are cache-friendly: the whole argument list lives in ONE
+ *    contiguous memory region (mData), so the CPU sees sequential access with
+ *    good spatial locality, higher cache-line utilization, effective hardware
+ *    prefetching and cheap memcpy, instead of random pointer chasing across
+ *    scattered heap objects.
+ *  - The small amount of space wasted by alignment padding is an acceptable
+ *    price for a same-machine component call: local bandwidth is not the
+ *    bottleneck, while CPU efficiency, cache hit rate and call latency are.
+ *
+ * In other words, Parcel optimizes the "compute call path" rather than the
+ * "data representation". Unlike protobuf / FlatBuffers / Cap'n Proto, which
+ * define a fixed data schema for storage or wire transfer, Parcel makes the
+ * ABI layout rules explicit so that a remote or cross-runtime invocation can
+ * re-assemble the exact argument list cheaply.
+ *
+ * Parcel only describes HOW the parameters are physically laid out; the
+ * semantic meaning (parameter type, ownership, lifecycle) is provided by the
+ * component metadata (see the TypeKind tags used by ReadArray/WriteArray).
+ * Layout plus metadata together make Parcel a computation-call carrier that
+ * works across languages and runtimes.
+ */
+
 // $ ./comouuid --cpp -cityhash como::CZMQParcel
 // {0x05f9c0ab,0xf3d6,0x9666,0x0a8a,{0x31,0x03,0x7f,0x69,0xcd,0xdd}}
 const CoclassID CID_CZMQParcel =

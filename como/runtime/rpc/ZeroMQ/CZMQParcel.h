@@ -41,7 +41,7 @@ namespace como {
 extern const CoclassID CID_CZMQParcel;
 
 COCLASS_ID(abc0f905-d6f3-6696-8a0a-31037f69cddd)
-class CZMQParcel
+class alignas(8) CZMQParcel
     : public Object
     , public IParcel
 {

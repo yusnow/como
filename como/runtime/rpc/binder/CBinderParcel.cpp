@@ -22,6 +22,37 @@
 
 namespace como {
 
+/**
+ * CBinderParcel -- an ABI-aware parameter container for remote / cross-runtime
+ * function calls.
+ *
+ * COMO does NOT use Parcel as a generic serialization format. Instead, Parcel
+ * carries the arguments of an interface method call (typed scalars, strings,
+ * arrays, interface references, ...).
+ *
+ * CBinderParcel is the Android binder transport implementation: it delegates
+ * the physical layout to android::Parcel, the same layout engine used by the
+ * Android Binder framework, which keeps the whole argument list in ONE
+ * contiguous memory region and follows the target platform ABI alignment
+ * rules (8-byte values on 8-byte boundaries, 4-byte padding for generic data
+ * blocks). Consecutive reads and writes on the Parcel are therefore
+ * cache-friendly: the CPU sees sequential access with good spatial locality,
+ * higher cache-line utilization and effective hardware prefetching, instead
+ * of random pointer chasing across scattered heap objects.
+ *
+ * In other words, Parcel optimizes the "compute call path" rather than the
+ * "data representation". Unlike protobuf / FlatBuffers / Cap'n Proto, which
+ * define a fixed data schema for storage or wire transfer, Parcel makes the
+ * ABI layout rules explicit so that a remote or cross-runtime invocation can
+ * re-assemble the exact argument list cheaply.
+ *
+ * Parcel only describes HOW the parameters are physically laid out; the
+ * semantic meaning (parameter type, ownership, lifecycle) is provided by the
+ * component metadata (see the TypeKind tags used by ReadArray/WriteArray).
+ * Layout plus metadata together make Parcel a computation-call carrier that
+ * works across languages and runtimes.
+ */
+
 const CoclassID CID_CBinderParcel =
         {{0x6d46b393,0x621b,0x4f0c,0x853b,{0x16,0x22,0x88,0x5e,0xd7,0x8d}}, &CID_COMORuntime};
 

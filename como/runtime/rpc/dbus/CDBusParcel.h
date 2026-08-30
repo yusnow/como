@@ -41,7 +41,7 @@ namespace como {
 extern const CoclassID CID_CDbusParcel;
 
 COCLASS_ID(28208469-8814-49af-80f7-8b147391fb94)
-class CDBusParcel
+class alignas(8) CDBusParcel
     : public Object
     , public IParcel
 {
