@@ -38,6 +38,7 @@
 #include <gtest/gtest.h>
 
 using namespace como;
+using namespace como::util;
 using como::core::CBoolean;
 using como::core::CByte;
 using como::core::CChar;
@@ -56,8 +57,18 @@ using como::core::IFloat;
 using como::core::IInteger;
 using como::core::ILong;
 using como::core::IShort;
+using como::core::IID_IBoolean;
+using como::core::IID_IByte;
+using como::core::IID_IChar;
+using como::core::IID_ICharSequence;
+using como::core::IID_IDouble;
+using como::core::IID_IFloat;
+using como::core::IID_IInteger;
+using como::core::IID_ILong;
+using como::core::IID_IShort;
 using como::util::BoxedDataTypeUtils;
 using como::util::CTreeMap;
+using como::util::IID_ITreeMap;
 using como::util::ITreeMap;
 
 TEST(BoxedDataTypeUtilsTest, TestNull)

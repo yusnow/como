@@ -28,7 +28,7 @@ namespace util {
  * IInteger, ICharSequence, ...) and the TypeKind enumeration defined in
  * comotypekind.h.
  */
-class BoxedDataTypeUtils
+class COM_PUBLIC BoxedDataTypeUtils
 {
 public:
     /**
