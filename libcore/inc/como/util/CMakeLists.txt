@@ -27,6 +27,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/CalendarFactory.h 
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/EmptyArray.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/LocaleFactory.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/TimeZoneFactory.h ${INC_DIR}/como/util)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/BoxedDataTypeUtils.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarSystemFactory.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarUtils.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/regex/PatternFactory.h ${INC_DIR}/como/util/regex)

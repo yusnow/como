@@ -85,6 +85,7 @@ set(SOURCES
     Vector.cpp
     XMLUtils.cpp
     MemUtils.cpp
+    BoxedDataTypeUtils.cpp
     util.cpp)
 
 add_library(como_util STATIC

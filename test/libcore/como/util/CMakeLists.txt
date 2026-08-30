@@ -29,6 +29,7 @@ add_subdirectory(stdstring)
 add_subdirectory(stdvector)
 add_subdirectory(stringtokenizer)
 add_subdirectory(treemap)
+add_subdirectory(boxeddatatypeutils)
 add_subdirectory(vector)
 
 add_subdirectory(concurrent)
