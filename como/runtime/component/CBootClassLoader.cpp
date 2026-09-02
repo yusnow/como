@@ -279,6 +279,25 @@ ECode CBootClassLoader::FindComponent(
         return E_COMPONENT_IO_EXCEPTION;
     }
 
+    // Validate the section header table before using e_shoff/e_shnum/
+    // e_shstrndx. A malformed or hostile .so may carry zero or inconsistent
+    // values, which would lead to malloc(0) plus out-of-bounds access via
+    // "shdrs + e_shstrndx" later.
+    if (ehdr.e_shnum == 0) {
+        Logger::E(TAG, "\"%s\" has no section header table.", compFile.string());
+        fclose(fd);
+        compPath = nullptr;
+        return E_COMPONENT_IO_EXCEPTION;
+    }
+
+    if (ehdr.e_shstrndx >= ehdr.e_shnum) {
+        Logger::E(TAG, "The section header string table index of \"%s\" is out of range.",
+                                                                  compFile.string());
+        fclose(fd);
+        compPath = nullptr;
+        return E_COMPONENT_IO_EXCEPTION;
+    }
+
     if (fseek(fd, ehdr.e_shoff, SEEK_SET) == -1) {
         Logger::E(TAG, "Seek \"%s\" file failed.", compFile.string());
         fclose(fd);
@@ -331,9 +350,21 @@ ECode CBootClassLoader::FindComponent(
     }
 
     Elf64_Shdr* mdSec = nullptr;
+    const char* mdSecName = ".metadata";
     for (int i = 0;  i < ehdr.e_shnum;  i++) {
+        // A corrupt sh_name may point beyond the string table and make the
+        // comparison below read out of bounds. Skip such entries, and also
+        // require the whole ".metadata\0" to fit inside the table so that
+        // strncmp never reads past the allocated buffer.
+        if (shdrs[i].sh_name >= strShdr->sh_size) {
+            continue;
+        }
+        if ((strShdr->sh_size - shdrs[i].sh_name) < sizeof(".metadata")) {
+            continue;
+        }
+
         const char* secName = strTable + shdrs[i].sh_name;
-        if (! strncmp(secName, ".metadata", 9)) {
+        if (! strncmp(secName, mdSecName, sizeof(".metadata") - 1)) {
             mdSec = shdrs + i;
             break;
         }
