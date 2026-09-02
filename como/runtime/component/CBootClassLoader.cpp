@@ -94,7 +94,7 @@ ECode CBootClassLoader::LoadComponent(
 
         if (nullptr == handle) {
             Logger::E(TAG, "Dlopen \"%s\" failed. The reason is %s.",
-                                                path.string(), dlerror(errno));
+                                                path.string(), dlerror());
             component = nullptr;
             return E_COMPONENT_IO_EXCEPTION;
         }
@@ -173,7 +173,7 @@ ECode CBootClassLoader::LoadComponent(
     void *handle = dlopen(compPath.string(), RTLD_NOW);
     if (nullptr == handle) {
         Logger::E(TAG, "Dlopen \"%s\" failed. The reason is %s.",
-                                            compPath.string(), dlerror(errno));
+                                            compPath.string(), dlerror());
         component = nullptr;
         return E_COMPONENT_IO_EXCEPTION;
     }
