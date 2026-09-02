@@ -85,7 +85,7 @@ ECode CBootClassLoader::LoadComponent(
         if (-1 == index) {
             for (Long i = 0;  i < mComponentPath.GetSize();  i++) {
                 String filePath = mComponentPath.Get(i) + "/" + path;
-                handle = dlopen(path.string(), RTLD_NOW);
+                handle = dlopen(filePath.string(), RTLD_NOW);
                 if (handle != nullptr) {
                     break;
                 }
@@ -94,7 +94,7 @@ ECode CBootClassLoader::LoadComponent(
 
         if (nullptr == handle) {
             Logger::E(TAG, "Dlopen \"%s\" failed. The reason is %s.",
-                                                path.string(), strerror(errno));
+                                                path.string(), dlerror(errno));
             component = nullptr;
             return E_COMPONENT_IO_EXCEPTION;
         }
@@ -173,7 +173,7 @@ ECode CBootClassLoader::LoadComponent(
     void *handle = dlopen(compPath.string(), RTLD_NOW);
     if (nullptr == handle) {
         Logger::E(TAG, "Dlopen \"%s\" failed. The reason is %s.",
-                                            compPath.string(), strerror(errno));
+                                            compPath.string(), dlerror(errno));
         component = nullptr;
         return E_COMPONENT_IO_EXCEPTION;
     }
@@ -547,7 +547,7 @@ void CBootClassLoader::InitComponentPath()
     if (! cpath.IsEmpty()) {
         Integer index = cpath.IndexOf(":");
         while (index != -1) {
-            mComponentPath.Add(cpath.Substring(0, index - 1));
+            mComponentPath.Add(cpath.Substring(0, index));
             cpath = cpath.Substring(index + 1);
             index = cpath.IndexOf(":");
         }
