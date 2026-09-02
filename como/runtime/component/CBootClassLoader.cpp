@@ -128,7 +128,7 @@ ECode CBootClassLoader::LoadComponent(
         IMetaComponent* mc = mComponents.Get(compId.mUuid);
         if (nullptr == mc) {
             mComponents.Put(compId.mUuid, component);
-            mComponentPaths.Put(path, component);
+            CacheComponentPath(compId.mUuid, path, component);
         }
         else {
             ec = mc->LoadComponent(component);
@@ -138,7 +138,7 @@ ECode CBootClassLoader::LoadComponent(
                 return ec;
             }
 
-            mComponentPaths.Put(path, mc);
+            CacheComponentPath(compId.mUuid, path, mc);
             component = mc;
         }
     }
@@ -206,7 +206,7 @@ ECode CBootClassLoader::LoadComponent(
         IMetaComponent* mc = mComponents.Get(compId.mUuid);
         if (nullptr == mc) {
             mComponents.Put(compId.mUuid, component);
-            mComponentPaths.Put(compPath, component);
+            CacheComponentPath(compId.mUuid, compPath, component);
         }
         else {
             ec = mc->LoadComponent(component);
@@ -216,7 +216,7 @@ ECode CBootClassLoader::LoadComponent(
                 return ec;
             }
 
-            mComponentPaths.Put(compPath, mc);
+            CacheComponentPath(compId.mUuid, compPath, mc);
             component = mc;
         }
     }
@@ -393,12 +393,42 @@ ECode CBootClassLoader::UnloadComponent(
         int ret = dlclose(mcObj->mComponent->mSoHandle);
         if (0 == ret) {
             mComponents.Remove(compId.mUuid);
-            mComponentPaths.Remove(mcObj->mUri);
+
+            // Remove the entry in mComponentPaths with the same key that was
+            // used at Put time. The key is the disk path (the argument of
+            // LoadComponent(String) or the path resolved by FindComponent),
+            // not the component uri, so locate it through mComponentPathKeys
+            // which records the mapping from uuid to the registered key.
+            String pathKey = mComponentPathKeys.Get(compId.mUuid);
+            if (!pathKey.IsNull()) {
+                mComponentPaths.Remove(pathKey);
+                mComponentPathKeys.Remove(compId.mUuid);
+            }
+
             mcObj->mComponent->mSoHandle = nullptr;
             return NOERROR;
         }
     }
     return E_COMPONENT_UNLOAD_EXCEPTION;
+}
+
+void CBootClassLoader::CacheComponentPath(
+    /* [in] */ const UUID& uuid,
+    /* [in] */ const String& path,
+    /* [in] */ IMetaComponent* component)
+{
+    // Keep at most one active entry per component in mComponentPaths. When the
+    // same component is registered again with another path (e.g. once by its
+    // relative name and once by its absolute path), drop the previous key first
+    // so that the recorded key in mComponentPathKeys is always the actual one
+    // used by the latest Put, and UnloadComponent can remove it precisely.
+    String oldPath = mComponentPathKeys.Get(uuid);
+    if ((! oldPath.IsNull()) && (! oldPath.Equals(path))) {
+        mComponentPaths.Remove(oldPath);
+    }
+
+    mComponentPaths.Put(path, component);
+    mComponentPathKeys.Put(uuid, path);
 }
 
 ECode CBootClassLoader::LoadMetadata(

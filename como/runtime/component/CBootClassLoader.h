@@ -83,6 +83,17 @@ private:
         /* [in] */ const ComponentID& compId,
         /* [out] */ String& compPath);
 
+    /**
+     * Registers the path of a loaded component into the path cache and records
+     * the mapping from the component's uuid to the registered key, so that
+     * UnloadComponent can remove the entry with the same key that was put.
+     * The caller must hold mComponentsLock.
+     */
+    void CacheComponentPath(
+        /* [in] */ const UUID& uuid,
+        /* [in] */ const String& path,
+        /* [in] */ IMetaComponent* component);
+
 private:
     static const String          TAG;
     static AutoPtr<IClassLoader> sInstance;
@@ -91,6 +102,7 @@ private:
     ArrayList<String>                mComponentPath;
     HashMap<UUID, IMetaComponent*>   mComponents;
     HashMap<String, IMetaComponent*> mComponentPaths;
+    HashMap<UUID, String>            mComponentPathKeys;
     Mutex                            mComponentsLock;
 };
 
