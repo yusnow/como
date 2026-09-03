@@ -47,6 +47,37 @@ TEST(StringTest, TestReserve)
     EXPECT_STREQ("tongji university", str.string());
 }
 
+// LockBuffer() must not hand out a writable pointer to a SharedBuffer that is
+// shared with other Strings (refs > 1). Otherwise operator+= writes through the
+// shared buffer and silently corrupts the other owners.
+TEST(StringTest, TestAppendCopyOnWrite)
+{
+    String a("hello");
+    ASSERT_EQ(a.Reserve(64), NOERROR);      // private buffer with spare capacity
+    String b(a);                            // now the buffer is shared (refs == 2)
+
+    a += " world";                          // fits the spare capacity
+
+    EXPECT_STREQ("hello world", a.string());
+    EXPECT_STREQ("hello", b.string());      // b must not have been modified
+    EXPECT_EQ(a.GetByteLength(), (Integer)strlen("hello world"));
+    EXPECT_EQ(b.GetByteLength(), (Integer)strlen("hello"));
+}
+
+TEST(StringTest, TestAppendStringCopyOnWrite)
+{
+    String a("hello");
+    ASSERT_EQ(a.Reserve(64), NOERROR);
+    String b(a);
+
+    String tail(" world");
+    a += tail;                              // operator+=(const String&)
+
+    EXPECT_STREQ("hello world", a.string());
+    EXPECT_STREQ("hello", b.string());
+    EXPECT_EQ(b.GetByteLength(), (Integer)strlen("hello"));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

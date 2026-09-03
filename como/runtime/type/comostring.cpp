@@ -1203,12 +1203,21 @@ char* String::LockBuffer(
 
     SharedBuffer* buf;
     if (mString != nullptr) {
-        if (byteSize < SharedBuffer::GetBufferFromData(mString)->GetCapacity()) {
-            SharedBuffer::GetBufferFromData(mString)->SetSize(byteSize + 1);
+        SharedBuffer* sb = SharedBuffer::GetBufferFromData(mString);
+        if ((byteSize < sb->GetCapacity()) && sb->OnlyOwner()) {
+            // This is our private buffer and it has enough spare capacity,
+            // so hand out a writable pointer without copying.
+            sb->SetSize(byteSize + 1);
             return mString;
         }
 
-        buf = SharedBuffer::GetBufferFromData(mString)->EditResize(byteSize + 1);
+        // The buffer either lacks the required capacity or is shared with
+        // other Strings (refs > 1). In the latter case we must NOT hand out
+        // a writable pointer to the shared buffer: the caller will write
+        // through it and silently corrupt every other owner. EditResize()
+        // performs copy-on-write when refs > 1 and always returns a private,
+        // writable buffer.
+        buf = sb->EditResize(byteSize + 1);
     }
     else {
         buf = SharedBuffer::Alloc(byteSize + 1);
