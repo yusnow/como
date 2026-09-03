@@ -169,7 +169,7 @@ String CMetaType::BuildName(
             typeStr = "TypeKind";
             break;
         default:
-            Logger::E(TAG, "The type is not supported in BuildName.");
+            Logger::E(TAG, "The type (%d) is not supported in BuildName.", mt->mKind);
             break;
     }
 
