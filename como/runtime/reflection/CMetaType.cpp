@@ -31,17 +31,29 @@ CMetaType::CMetaType(
 {
     int N = mt->mProperties & TYPE_NUMBER_MASK;
     if (1 == N) {
-        mMode = ((mt->mProperties >> 2) & TYPE_POINTER)
-                ? TypeModification::POINTER : TypeModification::REFERENCE;
-    }
-    else if (2 == N) {
-        if ((mt->mProperties >> 2) & TYPE_POINTER) {
-            mMode = ((mt->mProperties >> 4) & TYPE_POINTER)
-                ? TypeModification::POINTER_POINTER : TypeModification::POINTER_REFERENCE;
+        if ((mt->mProperties >> 2) & TYPE_POINTER != 0) {
+            mMode = TypeModification::POINTER;
         }
         else {
-            mMode = ((mt->mProperties >> 4) & TYPE_POINTER)
-                ? TypeModification::REFERENCE_POINTER : TypeModification::REFERENCE_REFERENCE;
+            mMode = TypeModification::REFERENCE;
+        }
+    }
+    else if (2 == N) {
+        if ((mt->mProperties >> 2) & TYPE_POINTER != 0) {
+            if ((mt->mProperties >> 4) & TYPE_POINTER != 0) {
+                mMode = TypeModification::POINTER_POINTER;
+            }
+            else {
+                mMode = TypeModification::POINTER_REFERENCE;
+            }
+        }
+        else {
+            if ((mt->mProperties >> 4) & TYPE_POINTER != 0) {
+                mMode = TypeModification::REFERENCE_POINTER;
+            }
+            else {
+                 mMode = TypeModification::REFERENCE_REFERENCE;
+            }
         }
     }
     else if (N > 2) {
@@ -129,20 +141,20 @@ String CMetaType::BuildName(
             typeStr = "Boolean";
             break;
         case TypeKind::String:
-            typeStr = mMode == TypeModification::NAKED ?
-                                        "const String&" : "String";
+            typeStr = ((mMode == TypeModification::NAKED) ?
+                                        "const String&" : "String");
             break;
         case TypeKind::CoclassID:
-            typeStr = mMode == TypeModification::NAKED ?
-                                        "const CoclassID&" : "CoclassID";
+            typeStr = ((mMode == TypeModification::NAKED) ?
+                                        "const CoclassID&" : "CoclassID");
             break;
         case TypeKind::ComponentID:
-            typeStr = mMode == TypeModification::NAKED ?
-                                        "const ComponentID&" : "ComponentID";
+            typeStr = ((mMode == TypeModification::NAKED) ?
+                                        "const ComponentID&" : "ComponentID");
             break;
         case TypeKind::InterfaceID:
-            typeStr = mMode == TypeModification::NAKED ?
-                                        "const InterfaceID&" : "InterfaceID";
+            typeStr = ((mMode == TypeModification::NAKED) ?
+                                        "const InterfaceID&" : "InterfaceID");
             break;
         case TypeKind::HANDLE:
             typeStr = "HANDLE";
@@ -162,8 +174,12 @@ String CMetaType::BuildName(
             typeStr = mc->mInterfaces[mt->mIndex]->mName;
             break;
         case TypeKind::Triple:
-            typeStr = mMode == TypeModification::NAKED ?
-                                        "const Triple&" : "Triple";
+            if (mMode == TypeModification::NAKED) {
+                typeStr = "const Triple&";
+            }
+            else {
+                typeStr = "Triple";
+            }
             break;
         case TypeKind::TypeKind:
             typeStr = "TypeKind";
