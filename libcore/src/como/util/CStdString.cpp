@@ -31,10 +31,10 @@ ECode CStdString::Constructor(
 {
     const char* s = str.string();
     if (nullptr == s) {
-        mString = s;
+        mString = "";
     }
     else {
-        mString = "";
+        mString = s;
     }
     return NOERROR;
 }
