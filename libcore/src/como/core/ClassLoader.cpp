@@ -47,11 +47,11 @@ ECode ClassLoader::LoadCoclass(
     /* [out] */ AutoPtr<IMetaCoclass>& klass)
 {
     klass = FindLoadedCoclass(fullName);
-    if (klass == nullptr) {
+    if (nullptr == klass) {
         if (mParent != nullptr) {
             mParent->LoadCoclass(fullName, klass);
         }
-        if (klass == nullptr) {
+        if (nullptr == klass) {
             FAIL_RETURN(FindCoclass(fullName, klass));
         }
         mLoadedCoclasses->Put(CoreUtils::Box(fullName), klass);
@@ -62,12 +62,14 @@ ECode ClassLoader::LoadCoclass(
 AutoPtr<IClassLoader> ClassLoader::CreateSystemClassLoader()
 {
     String classPath;
-    System::GetProperty("como.class.path", ".", classPath);
+    System::GetProperty("como.class.path", "", classPath);
 
     AutoPtr<IClassLoader> bcl, cl;
     CoGetBootClassLoader(bcl);
-    if (FAILED(CPathClassLoader::New(classPath, bcl, IID_IClassLoader, (IInterface**)&cl)))
+    if (FAILED(CPathClassLoader::New(classPath, bcl, IID_IClassLoader,
+                                                          (IInterface**)&cl))) {
         return nullptr;
+    }
 
     CHECK(cl != nullptr);
     return cl;
@@ -100,11 +102,11 @@ ECode ClassLoader::LoadInterface(
     /* [out] */ AutoPtr<IMetaInterface>& intf)
 {
     intf = FindLoadedInterface(fullName);
-    if (intf == nullptr) {
+    if (nullptr == intf) {
         if (mParent != nullptr) {
             mParent->LoadInterface(fullName, intf);
         }
-        if (intf == nullptr) {
+        if (nullptr == intf) {
             FAIL_RETURN(FindInterface(fullName, intf));
             mLoadedInterfaces->Put(CoreUtils::Box(fullName), intf);
         }

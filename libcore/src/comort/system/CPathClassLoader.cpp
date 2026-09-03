@@ -46,7 +46,7 @@ ECode CPathClassLoader::FindCoclass(
     /* [out] */ AutoPtr<IMetaCoclass>& klass)
 {
     for (Integer i = 0;  i < mComponents.GetLength();  i++) {
-        if (mComponents[i] == nullptr) {
+        if (nullptr == mComponents[i]) {
             continue;
         }
         mComponents[i]->GetCoclass(fullName, klass);
@@ -61,8 +61,8 @@ ECode CPathClassLoader::FindInterface(
     /* [in] */ const String& fullName,
     /* [out] */ AutoPtr<IMetaInterface>& intf)
 {
-    for (Integer i = 0; i < mComponents.GetLength(); i++) {
-        if (mComponents[i] == nullptr) {
+    for (Integer i = 0;  i < mComponents.GetLength();  i++) {
+        if (nullptr == mComponents[i]) {
             continue;
         }
         mComponents[i]->GetInterface(fullName, intf);
@@ -79,13 +79,15 @@ ECode CPathClassLoader::LoadComponentsInClassPath()
     GetParent(parent);
 
     mComponents = Array<IMetaComponent*>(mClassPath.GetLength());
-    if (mComponents.IsEmpty())
+    if (mComponents.IsEmpty()) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
-    for (Integer i = 0; i < mClassPath.GetLength(); i++) {
+    for (Integer i = 0;  i < mClassPath.GetLength();  i++) {
         AutoPtr<IMetaComponent> component;
+
         String path = mClassPath[i];
-        if (!path.IsEmpty()) {
+        if (! path.IsEmpty()) {
             parent->LoadComponent(path, component);
         }
         mComponents.Set(i, component.Get());
