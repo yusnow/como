@@ -69,7 +69,7 @@ public:
     AutoPtr<IMetaType>  mElementType;
     TypeModification    mMode = TypeModification::NAKED;
     String              mExternalModuleName;
-    unsigned char       mProperties;
+    unsigned char       mProperties = 0;
 
 private:
     static const char *TAG;
