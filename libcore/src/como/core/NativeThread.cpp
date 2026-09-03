@@ -1055,20 +1055,35 @@ void NativeThread::SetUpAlternateSignalStack()
 #elif defined(__linux__)
 static void SigAltStack(stack_t* newStack, stack_t* oldStack)
 {
-    if (sigaltstack(newStack, oldStack) == -1) {
-        Logger::E("NativeThread", "sigaltstack failed");
+    int ret = sigaltstack(newStack, oldStack);
+    if (-1 == ret) {
+        int err = errno;
+
+        Logger::E("NativeThread",
+                  "sigaltstack failed: errno=%d, strerror=%s",
+                  err, strerror(err));
     }
 }
 
-// The default SIGSTKSZ on linux is 8K.  If we do any logging in a signal
-// handler or do a stack unwind, this is too small.  We allocate 32K
-// instead of the minimum signal stack size.
-// TODO: We shouldn't do logging (with locks) in signal handlers.
-static int kHostAltSigStackSize =
-            32 * KB < MINSIGSTKSZ ? MINSIGSTKSZ : 32 * KB;
-
 void NativeThread::SetUpAlternateSignalStack()
 {
+    // The default SIGSTKSZ on linux is 8K.  If we do any logging in a signal
+    // handler or do a stack unwind, this is too small.  We allocate 32K
+    // instead of the minimum signal stack size.
+    // TODO: We shouldn't do logging (with locks) in signal handlers.
+    //
+    // IMPORTANT: this must be a function-local static, not a namespace-scope
+    // one. When compiled with _GNU_SOURCE on glibc >= 2.34, MINSIGSTKSZ
+    // expands to sysconf(_SC_MINSIGSTKSZ), a runtime call, so a namespace-
+    // scope initializer is not a compile-time constant and runs from
+    // .init_array. A worker thread may then reach this code before
+    // libcore.so's dynamic init completes and observe ss_size = 0, which
+    // makes sigaltstack() fail with ENOMEM ("sigaltstack failed"). A local
+    // static is initialized on first use (thread-safe) and is guaranteed to
+    // hold a valid value by the time it is read here.
+    static int kHostAltSigStackSize =
+            32 * KB < MINSIGSTKSZ ? MINSIGSTKSZ : 32 * KB;
+
     // Create and set an alternate signal stack.
     stack_t ss;
     ss.ss_sp = new uint8_t[kHostAltSigStackSize];
