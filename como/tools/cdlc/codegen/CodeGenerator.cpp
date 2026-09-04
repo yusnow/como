@@ -373,6 +373,7 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
                 ) {
             continue;
         }
+        builder.Append(Properties::INDENT).AppendFormat("// Signature: %s\n", mm->mSignature);
         builder.Append(Properties::INDENT).Append("static ECode New(\n");
         for (int j = 0;  j < mm->mParameterNumber;  j++) {
             builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat(EmitParameter(mm->mParameters[j]));
