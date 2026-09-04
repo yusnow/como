@@ -363,9 +363,15 @@ Integer CMetaInterface::BuildInterfaceMethod(
     for (Integer i = 0;  i < mi->mMethodNumber;  i++) {
         AutoPtr<CMetaMethod> mmObj = new CMetaMethod(mOwner->mMetadata,
                                          this, startIndex + i, mi->mMethods[i]);
-        // Methods in all interfaces return values of type ECode,
-        // so mmObj->mReturnType shouldn't be nullptr here.
-        if ((nullptr == mmObj) || (nullptr == mmObj->mReturnType)) {
+        /**
+         * mReturnType may legitimately be nullptr: methods of external
+         * COMORuntime interfaces (e.g. como::IClassLoader, como::IMetaComponent)
+         * carry a returnTypeIndex of -1 in the module metadata, because their
+         * types are not in this component's type table. Such methods must stay
+         * in the method list to keep the index/vtable mapping intact.
+         */
+        //if ((nullptr == mmObj) || (nullptr == mmObj->mReturnType)) {
+        if (nullptr == mmObj) {
             for (Integer j = i - 1;  j >= 0;  j--) {
                 delete mMethods[j];
             }

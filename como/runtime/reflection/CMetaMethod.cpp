@@ -69,15 +69,23 @@ CMetaMethod::CMetaMethod(
     }
     else {
 #endif
-        mReturnType = new CMetaType(mc, mc->mTypes[mm->mReturnTypeIndex]);
-        if (nullptr == mReturnType) {
-            Logger::E("CMetaMethod::CMetaMethod",
-                      "E_OUT_OF_MEMORY_ERROR, %s", mName.string());
-        }
-
-        if (nullptr == CMetaType::From(mReturnType)->mName) {
-            delete CMetaType::From(mReturnType);
+        if (-1 == mm->mReturnTypeIndex) {
+            // ECode return, or the return type is not present in the metadata
+            // type table (e.g. methods of external COMORuntime interfaces).
+            // No CMetaType can be built; leave mReturnType null.
             mReturnType = nullptr;
+        }
+        else {
+            mReturnType = new CMetaType(mc, mc->mTypes[mm->mReturnTypeIndex]);
+            if (nullptr == mReturnType) {
+                Logger::E("CMetaMethod::CMetaMethod",
+                          "E_OUT_OF_MEMORY_ERROR, %s", mName.string());
+            }
+
+            if (nullptr == CMetaType::From(mReturnType)->mName) {
+                delete CMetaType::From(mReturnType);
+                mReturnType = nullptr;
+            }
         }
 #ifdef NOT_REFLECTION_TYPE_EXTERNAL
     }

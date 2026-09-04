@@ -39,12 +39,20 @@ CMetaParameter::CMetaParameter(
     , mIndex(index)
 {
     mIOAttr = BuildIOAttribute(mp->mProperties);
-    mType = new CMetaType(mc, mc->mTypes[mp->mTypeIndex]);
-    if ((nullptr == mType) || (nullptr == CMetaType::From(mType)->mName)) {
-        Logger::E("CMetaParameter::CMetaParameter", "new CMetaType error");
-
-        // The caller uses mType to determine whether the construct is wrong
+    if (-1 == mp->mTypeIndex) {
+        // The parameter type is not present in the metadata type table (e.g.
+        // parameters of external COMORuntime interfaces). No CMetaType can be
+        // built; leave mType null.
         mType = nullptr;
+    }
+    else {
+        mType = new CMetaType(mc, mc->mTypes[mp->mTypeIndex]);
+        if ((nullptr == mType) || (nullptr == CMetaType::From(mType)->mName)) {
+            Logger::E("CMetaParameter::CMetaParameter", "new CMetaType error");
+
+            // The caller uses mType to determine whether the construct is wrong
+            mType = nullptr;
+        }
     }
 }
 

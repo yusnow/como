@@ -592,7 +592,10 @@ ECode CMetaCoclass::BuildInterfaceMethodLocked(
     }
     for (;  i < N;  i++) {
         AutoPtr<IMetaMethod> mmObj;
-        FAIL_RETURN(miObj->GetMethod(i, mmObj));
+        ECode ec_ = miObj->GetMethod(i, mmObj);
+        if (FAILED(ec_)) {
+            return ec_;
+        }
         if (nullptr == (IMetaMethod *)mmObj) {
             return E_RUNTIME_EXCEPTION;
         }
