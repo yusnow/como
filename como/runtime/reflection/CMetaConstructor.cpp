@@ -250,14 +250,27 @@ ECode CMetaConstructor::InvokeImpl(
 #endif
     VObject* vobj = reinterpret_cast<VObject*>(thisObject->Probe(
             *reinterpret_cast<InterfaceID*>(&mClassObjectInterface->mUuid)));
-    reinterpret_cast<HANDLE*>(params)[0] = reinterpret_cast<HANDLE>(vobj);
-    HANDLE methodAddr = vobj->mVtab->mMethods[mIndex];
-
-    if (nullptr == invokeImpl) {
-        return invoke(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+    if (nullptr == vobj) {
+        return E_RUNTIME_EXCEPTION;
     }
+    reinterpret_cast<HANDLE*>(params)[0] = reinterpret_cast<HANDLE>(vobj);
+    /**
+     * Every COMO interface has at least four methods occupying the first
+     * vtable slots: AddRef, Release, Probe, GetInterfaceID (see
+     * CMetaCoclass::BuildInterfaceMethodLocked).  mIndex here is the index
+     * among the *declared* methods of the class object interface, so the
+     * real vtable slot is mIndex + 4.
+     */
+    HANDLE methodAddr = vobj->mVtab->mMethods[mIndex + 4];
 
-    return invokeImpl(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+    ECode ret;
+    if (nullptr == invokeImpl) {
+        ret = invoke(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+    }
+    else {
+        ret = invokeImpl(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+    }
+    return ret;
 }
 
 ECode CMetaConstructor::Invoke(
@@ -330,6 +343,7 @@ ECode CMetaConstructor::CreateObject(
     /* [in] */ IArgumentList* argList,
     /* [out] */ AutoPtr<IInterface>& object)
 {
+    object = nullptr;
     AutoPtr<IClassObject> clsObj;
     ECode ec = CoAcquireClassFactory(mOwner->mCid, mOwner->mOwner->mLoader, clsObj);
     if (FAILED(ec)) {
@@ -337,12 +351,19 @@ ECode CMetaConstructor::CreateObject(
         return ec;
     }
 
-    FAIL_RETURN(argList->SetInputArgumentOfInterfaceID(
-                                  mParameters.GetLength() - 2, IID_IInterface));
-    FAIL_RETURN(argList->SetOutputArgumentOfInterface(
-               mParameters.GetLength() - 1, reinterpret_cast<HANDLE>(&object)));
+    ec = argList->SetInputArgumentOfInterfaceID(
+                                  mParameters.GetLength() - 2, IID_IInterface);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ec = argList->SetOutputArgumentOfInterface(
+               mParameters.GetLength() - 1, reinterpret_cast<HANDLE>(&object));
+    if (FAILED(ec)) {
+        return ec;
+    }
 
-    return Invoke(clsObj, argList);
+    ec = Invoke(clsObj, argList);
+    return ec;
 }
 
 ECode CMetaConstructor::SetOpaque(
