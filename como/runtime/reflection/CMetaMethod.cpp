@@ -303,15 +303,19 @@ ECode CMetaMethod::InvokeImpl(
 #else
     #error Unknown Architecture
 #endif
-    if (0 == mMethodAddr) {
-        VObject* vobj = reinterpret_cast<VObject*>(thisObject->Probe(mOwner->mIid));
-        mVobj = reinterpret_cast<HANDLE>(vobj);
-        reinterpret_cast<HANDLE*>(params)[0] = mVobj;
-        mMethodAddr = vobj->mVtab->mMethods[mIndex];
+    // Resolve the target vtable from the ACTUAL caller every time.
+    // CMetaMethod instances are shared at the interface level across every
+    // coclass that implements the interface (and thus across all instances of
+    // those classes), so caching thisObject/mMethodAddr on the first call
+    // would route every later invocation - of any instance, of any class
+    // behind the same interface - to that first object's vtable entry.
+    VObject* vobj = reinterpret_cast<VObject*>(thisObject->Probe(mOwner->mIid));
+    if (nullptr == vobj) {
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        reinterpret_cast<HANDLE*>(params)[0] = mVobj;
-    }
+    mVobj = reinterpret_cast<HANDLE>(vobj);
+    reinterpret_cast<HANDLE*>(params)[0] = mVobj;
+    mMethodAddr = vobj->mVtab->mMethods[mIndex];
 
     if (nullptr == invokeImpl) {
         return invoke(mMethodAddr, params, paramNum + 1, stackParamNum, paramInfos);
