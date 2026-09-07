@@ -24,7 +24,6 @@ namespace util {
  * @Involve interface como::core::IComparable
  */
 [
-    uuid(7eab4e43-ab92-4309-a542-55d17a8dd6da),
     version(0.1.0)
 ]
 interface IJapaneseImperialCalendar

@@ -22,7 +22,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(b03ae37d-1d06-4a25-8d44-9790d292c9bf),
     version(0.1.0)
 ]
 interface IStackTrace

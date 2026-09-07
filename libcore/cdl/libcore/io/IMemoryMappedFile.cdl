@@ -23,7 +23,6 @@ namespace io {
  * @Involve interface como::core::IAutoCloseable;
  */
 [
-    uuid(c3142383-5fa7-4fe7-a98e-c5e5bf321c58),
     version(0.1.0)
 ]
 interface IMemoryMappedFile

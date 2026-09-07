@@ -25,7 +25,6 @@ interface IMatchResult;
 interface IPattern;
 
 [
-    uuid(59e2bbf1-fc3a-4525-9eb0-cfa32d7c75c7),
     version(0.1.0)
 ]
 interface IMatcher

@@ -23,7 +23,6 @@ namespace concurrent {
  * @Involve interface como::io:ISerializable
  */
 [
-    uuid(100a074a-b631-4d9f-80a8-f83c67655f5a),
     version(0.1.0)
 ]
 interface IThreadLocalRandom

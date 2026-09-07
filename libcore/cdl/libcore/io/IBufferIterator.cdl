@@ -18,7 +18,6 @@ namespace libcore {
 namespace io {
 
 [
-    uuid(c76aba68-5070-4475-9dea-232106fa27ea),
     version(0.1.0)
 ]
 interface IBufferIterator

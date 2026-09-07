@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(7f59e8cb-ee27-4e7c-9d1a-98c8e7371fde),
     version(0.1.0)
 ]
 interface IIterator

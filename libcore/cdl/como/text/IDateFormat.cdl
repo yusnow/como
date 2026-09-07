@@ -32,7 +32,6 @@ namespace text {
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
  */
 [
-    uuid(09b0ec7d-890c-4dda-80dd-e2c32807eda6),
     version(0.1.0)
 ]
 interface IDateFormatField
@@ -47,7 +46,6 @@ interface IDateFormatField
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(4f4122b6-8d1a-4454-ac93-22e858ec23c8),
     version(0.1.0)
 ]
 interface IDateFormat

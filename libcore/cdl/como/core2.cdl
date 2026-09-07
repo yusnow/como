@@ -20,7 +20,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(df471c09-381f-40c4-9e24-c92b31dd9146),
     version(0.1.0)
 ]
 coclass CBoolean
@@ -34,7 +33,6 @@ coclass CBoolean
 }
 
 [
-    uuid(bdf665c0-8a7a-4621-ba55-e6a097dfc85d),
     version(0.1.0)
 ]
 coclass CByte
@@ -49,7 +47,6 @@ coclass CByte
 }
 
 [
-    uuid(f30fd610-ee65-4fc0-8191-e840c7f73125),
     version(0.1.0)
 ]
 coclass CChar
@@ -63,7 +60,6 @@ coclass CChar
 }
 
 [
-    uuid(38abe6d2-1428-4a97-8177-b24d09593d15),
     version(0.1.0)
 ]
 coclass CDouble
@@ -78,7 +74,6 @@ coclass CDouble
 }
 
 [
-    uuid(569b10e8-38d5-41f6-a89a-36fcde449413),
     version(0.1.0)
 ]
 coclass CFloat
@@ -93,7 +88,6 @@ coclass CFloat
 }
 
 [
-    uuid(55469170-d13e-4567-9435-3bf4c5ebf1e4),
     version(0.1.0)
 ]
 coclass CInteger
@@ -108,7 +102,6 @@ coclass CInteger
 }
 
 [
-    uuid(bc8830e2-23f7-4a25-b61e-dbc9cce385b2),
     version(0.1.0)
 ]
 coclass CLong
@@ -123,7 +116,6 @@ coclass CLong
 }
 
 [
-    uuid(cdff023b-ba1b-4e14-bf1b-8ebf9fe80214),
     version(0.1.0)
 ]
 coclass CShort
@@ -138,7 +130,6 @@ coclass CShort
 }
 
 [
-    uuid(16a75841-ffee-43a5-bd5c-4f8362361b35),
     version(0.1.0)
 ]
 coclass CStackTrace
@@ -153,7 +144,6 @@ coclass CStackTrace
 }
 
 [
-    uuid(c2fee305-a2bb-453a-9248-473bbef55fd0),
     version(0.1.0)
 ]
 coclass CStackTraceElement
@@ -171,7 +161,6 @@ coclass CStackTraceElement
 }
 
 [
-    uuid(10e6419e-b8d0-44be-b309-54086eb3e560),
     version(0.1.0)
 ]
 coclass CString
@@ -186,7 +175,6 @@ coclass CString
 }
 
 [
-    uuid(8c3a55f1-63c5-4abd-b68c-46773877a655),
     version(0.1.0)
 ]
 coclass CStringBuffer
@@ -208,7 +196,6 @@ coclass CStringBuffer
 }
 
 [
-    uuid(cbc6b55a-c06e-4ddc-b7f8-f0cc0bf94ff9),
     version(0.1.0)
 ]
 coclass CStringBuilder

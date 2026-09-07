@@ -18,7 +18,6 @@ namespace jing {
 namespace system {
 
 [
-    uuid(fb748f0e-2fb2-4ff6-b346-fe1dec4a8cf7),
     version(0.1.0)
 ]
 interface IStructFlock

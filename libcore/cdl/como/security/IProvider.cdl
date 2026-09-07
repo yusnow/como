@@ -20,7 +20,6 @@ namespace como {
 namespace security {
 
 [
-    uuid(598540a9-9845-4be4-ab0e-36f817026101),
     version(0.1.0)
 ]
 interface IProviderService
@@ -41,7 +40,6 @@ interface IProviderService
  * @Involve interface como::io::ISerializable;
  */
 [
-    uuid(5175ea7f-5a2b-480e-b8c5-37bef4036c6a),
     version(0.1.0)
 ]
 interface IProvider

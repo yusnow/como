@@ -23,7 +23,6 @@ namespace core {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(aff422d9-b895-444e-9c5c-688893da14d4),
     version(0.1.0)
 ]
 interface IByte

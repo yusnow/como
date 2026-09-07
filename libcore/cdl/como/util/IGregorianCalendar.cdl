@@ -26,7 +26,6 @@ namespace util {
  * @Involve interface como::core::IComparable
  */
 [
-    uuid(d6e54cfc-072f-4dba-98c3-b73d0931a53b),
     version(0.1.0)
 ]
 interface IGregorianCalendar

@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(0092917c-ba7e-4c8b-9212-e9456faed2d8),
     version(0.1.0)
 ]
 interface IBoolean

@@ -27,7 +27,6 @@ namespace io {
  * @involve interface como::core::IAutoCloseable
  */
 [
-    uuid(680fba48-d41b-4a09-9b10-7077eada7b89),
     version(0.1.0)
 ]
 interface IPrintWriter

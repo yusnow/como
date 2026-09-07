@@ -31,7 +31,6 @@ namespace como {
 namespace security {
 
 [
-    uuid(c9a89c69-63a6-4636-b77a-97c83ba380ee),
     version(0.1.0)
 ]
 coclass CPermissions
@@ -41,7 +40,6 @@ coclass CPermissions
 }
 
 [
-    uuid(16dff384-5829-41c6-9b2e-71d3ccd7bd97),
     version(0.1.0)
 ]
 coclass CSecureRandom
@@ -59,7 +57,6 @@ coclass CSecureRandom
 namespace action {
 
 [
-    uuid(b2412c80-ec7f-46de-a4de-6ade765814da),
     version(0.1.0)
 ]
 coclass CGetPropertyAction

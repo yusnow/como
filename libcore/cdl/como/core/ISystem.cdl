@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(d71de27f-2b2d-4df3-b57f-f20d169e8368),
     version(0.1.0)
 ]
 interface ISystem

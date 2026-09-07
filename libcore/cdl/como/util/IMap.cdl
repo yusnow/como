@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(7eb63931-9e1d-4a39-b51f-a8e793aa98d7),
     version(0.1.0)
 ]
 interface IMapEntry
@@ -45,7 +44,6 @@ interface ICollection;
 interface ISet;
 
 [
-    uuid(76e49571-40d6-45f2-bb74-17045d67e64f),
     version(0.1.0)
 ]
 interface IMap

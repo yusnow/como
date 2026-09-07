@@ -20,7 +20,6 @@ namespace libcore {
 namespace icu {
 
 [
-    uuid(b3ead832-20d3-43cd-9246-7654f4626ae4),
     version(0.1.0)
 ]
 interface ILocaleData

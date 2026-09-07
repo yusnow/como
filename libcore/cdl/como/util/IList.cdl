@@ -26,7 +26,6 @@ interface IListIterator;
  * @Involve interface como::core::IIterable;
  */
 [
-    uuid(1e687607-efae-42a7-8ce2-24e51c81a616),
     version(0.1.0)
 ]
 interface IList

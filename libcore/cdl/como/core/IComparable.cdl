@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(0a64e9a5-54ac-4cbd-a638-452ee2d134bd),
     version(0.1.0)
 ]
 interface IComparable

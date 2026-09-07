@@ -57,7 +57,6 @@ enum ITimeZoneNamesNameType
 }
 
 [
-    uuid(b1f01233-3da2-4b26-a041-519317137cf7),
     version(0.1.0)
 ]
 interface ITimeZoneNames

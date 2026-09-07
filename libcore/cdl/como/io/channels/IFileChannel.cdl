@@ -19,7 +19,6 @@ namespace io {
 namespace channels {
 
 [
-    uuid(b13cff36-f461-4a6f-807b-66c9a45d6531),
     version(0.1.0)
 ]
 interface IFileChannel

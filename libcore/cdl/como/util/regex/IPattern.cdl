@@ -23,7 +23,6 @@ namespace regex {
 interface IMatcher;
 
 [
-    uuid(89258176-0af5-40ce-80bb-0b661dde40bf),
     version(0.1.0)
 ]
 interface IPattern

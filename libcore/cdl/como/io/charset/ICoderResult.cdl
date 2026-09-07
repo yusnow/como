@@ -19,7 +19,6 @@ namespace io {
 namespace charset {
 
 [
-    uuid(038b7c78-8610-4986-8aee-b9e1a56971a5),
     version(0.1.0)
 ]
 interface ICoderResult

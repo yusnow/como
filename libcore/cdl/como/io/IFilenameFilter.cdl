@@ -20,7 +20,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(0b2dca26-5399-4264-b1cb-af295694925b),
     version(0.1.0)
 ]
 interface IFilenameFilter

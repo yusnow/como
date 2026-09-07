@@ -20,7 +20,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(8cfda583-fcd6-4532-9674-e2ecd536a17a),
     version(0.1.0)
 ]
 interface IReadable

@@ -31,7 +31,6 @@ interface IListIterator;
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(d0dcbefa-d6ac-4f0e-96b7-e7697606f877),
     version(0.1.0)
 ]
 interface IArrayList

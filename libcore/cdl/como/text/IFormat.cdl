@@ -26,14 +26,12 @@ namespace text {
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
  */
 [
-    uuid(e895ef85-dd19-4c51-849a-f94b0c21ae4b),
     version(0.1.0)
 ]
 interface IFormatField
 {}
 
 [
-    uuid(0579f322-5ab7-4c43-84b5-dbc4313db1fd),
     version(0.1.0)
 ]
 interface IFormatFieldDelegate
@@ -59,7 +57,6 @@ interface IFormatFieldDelegate
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(3ca986f7-ad84-4023-8f5f-b3c836266040),
     version(0.1.0)
 ]
 interface IFormat

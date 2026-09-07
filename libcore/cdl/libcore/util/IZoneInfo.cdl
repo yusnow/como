@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(b06cc99d-8828-4e83-bb05-3ab04ac4b77b),
     version(0.1.0)
 ]
 interface IZoneInfo
@@ -41,7 +40,6 @@ interface IZoneInfo
 }
 
 [
-    uuid(0b21624c-3400-44e0-84bc-d44dea940c9b),
     version(0.1.0)
 ]
 interface IZoneInfoWallTime

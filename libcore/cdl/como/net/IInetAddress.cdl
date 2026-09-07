@@ -18,7 +18,6 @@ namespace como {
 namespace net {
 
 [
-    uuid(390d3888-705a-4934-9752-9071c3bbaae1),
     version(0.1.0)
 ]
 interface IInetAddress

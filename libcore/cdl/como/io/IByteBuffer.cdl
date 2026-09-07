@@ -30,7 +30,6 @@ namespace io {
  * @Involve interface como::core::IComparable;
  */
 [
-    uuid(0a78992f-b55e-40bc-933b-f35b1046cc45),
     version(0.1.0)
 ]
 interface IByteBuffer

@@ -21,7 +21,6 @@ namespace util {
  * @Involve interface como::util::IIterator
  */
 [
-    uuid(e8665718-bf0d-4054-850c-a30098de04b8),
     version(0.1.0)
 ]
 interface IListIterator

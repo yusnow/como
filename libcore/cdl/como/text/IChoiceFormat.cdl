@@ -27,7 +27,6 @@ namespace text {
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(54f82f1f-4aaf-45b6-891d-77083bff1058),
     version(0.1.0)
 ]
 interface IChoiceFormat

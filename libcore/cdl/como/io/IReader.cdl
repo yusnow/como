@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(04cb516b-ee71-448c-b78d-00b208308ab6),
     version(0.1.0)
 ]
 interface IReader

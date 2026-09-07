@@ -20,7 +20,6 @@ namespace como {
 namespace misc {
 
 [
-    uuid(6bb0744f-9dfe-451c-a68b-3e2c3bde5aa3),
     version(0.1.0)
 ]
 interface IFloatingDecimalBinaryToASCIIConverter
@@ -52,7 +51,6 @@ interface IFloatingDecimalBinaryToASCIIConverter
 }
 
 [
-    uuid(691e4ffb-5b88-40de-ae6e-12072672fbbc),
     version(0.1.0)
 ]
 interface IFloatingDecimalASCIIToBinaryConverter

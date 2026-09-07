@@ -24,7 +24,6 @@ namespace calendar {
  * @Involve interface como::util::calendar::ICalendarDate
  */
 [
-    uuid(30757418-7756-453b-9f1f-c88de7ef583c),
     version(0.1.0)
 ]
 interface IBaseCalendarDate
@@ -45,7 +44,6 @@ interface IBaseCalendarDate
  * @Involve interface como::util::calendar::ICalendarSystem
  */
 [
-    uuid(6fcbaf39-7d01-4928-8647-002fadd1c00d),
     version(0.1.0)
 ]
 interface IBaseCalendar

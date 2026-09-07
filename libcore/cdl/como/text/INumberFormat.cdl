@@ -30,7 +30,6 @@ namespace text {
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
  */
 [
-    uuid(ac155c23-610f-4673-9597-e1f18f85288c),
     version(0.1.0)
 ]
 interface INumberFormatField
@@ -42,7 +41,6 @@ interface INumberFormatField
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(69ff7998-7fb1-4f1b-940d-30ad8d233113),
     version(0.1.0)
 ]
 interface INumberFormat

@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(0a5ffe64-d284-4772-852c-962cee7a9604),
     version(0.1.0)
 ]
 interface IArray

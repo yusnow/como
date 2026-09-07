@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(7feae7f1-d729-413f-a0ce-fb212beb2010),
     version(0.1.0)
 ]
 interface IDataInput

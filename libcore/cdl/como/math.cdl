@@ -28,7 +28,6 @@ namespace como {
 namespace math {
 
 [
-    uuid(c0f44da4-575b-44e6-b234-2208a28582ae),
     version(0.1.0)
 ]
 coclass CBigDecimal
@@ -102,7 +101,6 @@ coclass CBigDecimal
 }
 
 [
-    uuid(7a1ab981-ac06-4343-9746-db146876d3ac),
     version(0.1.0)
 ]
 coclass CBigInteger
@@ -137,7 +135,6 @@ coclass CBigInteger
 }
 
 [
-    uuid(5542bfb6-c4d8-4fb2-a9b9-9683c61ad170),
     version(0.1.0)
 ]
 coclass CMathContext

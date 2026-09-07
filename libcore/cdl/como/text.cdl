@@ -39,7 +39,6 @@ namespace como {
 namespace text {
 
 [
-    uuid(812928e8-cbef-4bbe-a33d-792341c3d681),
     version(0.1.0)
 ]
 coclass CAttributedCharacterIteratorAttribute
@@ -51,7 +50,6 @@ coclass CAttributedCharacterIteratorAttribute
 }
 
 [
-    uuid(d90f0463-63bb-43dd-8ae6-69152b0fcbd1),
     version(0.1.0)
 ]
 coclass CAttributedString
@@ -81,7 +79,6 @@ coclass CAttributedString
 }
 
 [
-    uuid(026a67bd-0d05-4263-8612-b5accc480ec5),
     version(0.1.0)
 ]
 coclass CChoiceFormat
@@ -101,7 +98,6 @@ coclass CChoiceFormat
 }
 
 [
-    uuid(43ac1b62-c9d8-4345-a293-f27cf49427f0),
     version(0.1.0)
 ]
 coclass CDateFormatField
@@ -115,7 +111,6 @@ coclass CDateFormatField
 }
 
 [
-    uuid(352faae6-83f5-4544-81fc-8c7d44ba3038),
     version(0.1.0)
 ]
 coclass CDateFormatSymbols
@@ -131,7 +126,6 @@ coclass CDateFormatSymbols
 }
 
 [
-    uuid(5eade1e5-5963-4f1b-bfc1-9f1f9ae4b52f),
     version(0.1.0)
 ]
 coclass CDecimalFormat
@@ -153,7 +147,6 @@ coclass CDecimalFormat
 }
 
 [
-    uuid(81e790a2-a790-4776-b726-8502d7271000),
     version(0.1.0)
 ]
 coclass CDecimalFormatSymbols
@@ -169,7 +162,6 @@ coclass CDecimalFormatSymbols
 }
 
 [
-    uuid(6081b56d-7a1b-4676-8122-f28f2e319c49),
     version(0.1.0)
 ]
 coclass CFieldPosition
@@ -188,7 +180,6 @@ coclass CFieldPosition
 }
 
 [
-    uuid(c74cde6a-9a42-4772-8c23-760a83a68429),
     version(0.1.0)
 ]
 coclass CMessageFormat
@@ -207,7 +198,6 @@ coclass CMessageFormat
 }
 
 [
-    uuid(5dd60879-0252-4319-a926-70517a5484e1),
     version(0.1.0)
 ]
 coclass CParsePosition
@@ -219,7 +209,6 @@ coclass CParsePosition
 }
 
 [
-    uuid(abcdea41-9127-42d0-a5e0-ac4f1bb9d249),
     version(0.1.0)
 ]
 coclass CSimpleDateFormat

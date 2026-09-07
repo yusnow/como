@@ -20,7 +20,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(f6e25f86-4f88-4e18-bd93-e1dea5bcf946),
     version(0.1.0)
 ]
 interface IInterruptible

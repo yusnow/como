@@ -18,7 +18,6 @@ namespace como {
 namespace security {
 
 [
-    uuid(c00bdb94-3e39-4c44-b87e-d602f0a9581f),
     version(0.1.0)
 ]
 interface IGuard

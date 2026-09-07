@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(7ddf21a8-3891-484e-a23b-2ad9cedabf17),
     version(0.1.0)
 ]
 interface ISynchronize

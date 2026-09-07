@@ -21,7 +21,6 @@ namespace security {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(0af71205-21f9-4a74-8e20-f778ba65638a),
     version(0.1.0)
 ]
 interface ISecureRandomSpi

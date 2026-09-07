@@ -21,7 +21,6 @@ namespace security {
 namespace cca {
 
 [
-    uuid(70795130-9314-4e18-b3a8-4241278b579b),
     version(0.1.0)
 ]
 interface IProviderList

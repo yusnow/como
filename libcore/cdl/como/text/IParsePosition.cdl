@@ -18,7 +18,6 @@ namespace como {
 namespace text {
 
 [
-    uuid(945c1201-ef77-48a8-9e96-6797d1e47c1c),
     version(0.1.0)
 ]
 interface IParsePosition

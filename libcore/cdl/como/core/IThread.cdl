@@ -34,7 +34,6 @@ interface IThread;
 interface IThreadGroup;
 
 [
-    uuid(fb0ec407-baa3-47ed-9a3f-fe666ee9fca0),
     version(0.1.0)
 ]
 interface IThread

@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(6fa00f5d-080c-422d-a1ac-4f051be6e1f7),
     version(0.1.0)
 ]
 interface IChar

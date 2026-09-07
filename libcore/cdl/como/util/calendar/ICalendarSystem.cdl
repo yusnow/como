@@ -25,7 +25,6 @@ namespace util {
 namespace calendar {
 
 [
-    uuid(203ce39d-2cb3-45ec-a618-5f674a2494b8),
     version(0.1.0)
 ]
 interface ICalendarSystem

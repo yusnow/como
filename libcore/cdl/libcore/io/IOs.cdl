@@ -40,7 +40,6 @@ namespace libcore {
 namespace io {
 
 [
-    uuid(4ed1247b-e111-490f-88a9-b5caa0f4d4bb),
     version(0.1.0)
 ]
 interface IOs

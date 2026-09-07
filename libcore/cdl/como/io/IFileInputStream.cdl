@@ -26,7 +26,6 @@ namespace io {
  * @Involve como::core::IAutoCloseable
  */
 [
-    uuid(4062b7ff-4bea-4200-a9f6-8d2b706956fc),
     version(0.1.0)
 ]
 interface IFileInputStream

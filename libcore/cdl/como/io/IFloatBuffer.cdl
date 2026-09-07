@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(6cac7adc-080b-417f-ab85-d0821bf88423),
     version(0.1.0)
 ]
 interface IFloatBuffer

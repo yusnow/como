@@ -22,7 +22,6 @@ namespace io {
  * @Involve como::core::IAutoCloseable
  */
 [
-    uuid(ffea83b0-bb5d-4a13-b9e8-9a430b97e854),
     version(0.1.0)
 ]
 interface IInputStream

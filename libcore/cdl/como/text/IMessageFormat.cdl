@@ -27,7 +27,6 @@ namespace text {
  * @Involve interface como::text::IFormatField
  */
 [
-    uuid(484a7e85-38ac-427a-b6b6-2ec6e6d51176),
     version(0.1.0)
 ]
 interface IMessageFormatField {
@@ -39,7 +38,6 @@ interface IMessageFormatField {
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(207d608f-1ca5-4ae1-8723-b36e26f25048),
     version(0.1.0)
 ]
 interface IMessageFormat

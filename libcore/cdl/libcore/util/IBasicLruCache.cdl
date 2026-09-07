@@ -21,7 +21,6 @@ namespace libcore {
 namespace util {
 
 [
-    uuid(d37e56e3-e7c2-43f8-bbc1-aefb351ba869),
     version(0.1.0)
 ]
 interface IBasicLruCache

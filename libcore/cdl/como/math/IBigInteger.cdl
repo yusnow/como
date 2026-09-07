@@ -23,7 +23,6 @@ namespace math {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(9860031d-a5ad-446b-a7ef-24b75fe6daa1),
     version(0.1.0)
 ]
 interface IBigInteger

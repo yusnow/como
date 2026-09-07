@@ -26,7 +26,6 @@ namespace libcore {
 namespace io {
 
 [
-    uuid(e20a68e0-d3fa-4415-ba77-b6e663f1ac8c),
     version(0.1.0)
 ]
 interface IoBridge

@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(21107670-c69c-4bab-b7a2-476469271786),
     version(0.1.0)
 ]
 interface ICharSequence

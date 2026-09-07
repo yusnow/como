@@ -27,7 +27,6 @@ namespace io {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(64d64034-3b89-4cc0-b446-d20c3a6a0f8f),
     version(0.1.0)
 ]
 interface IFile

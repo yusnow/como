@@ -22,7 +22,6 @@ namespace como {
 namespace misc {
 
 [
-    uuid(e8cd20cc-761f-4006-9741-fe8cf701c009),
     version(0.1.0)
 ]
 coclass CFDBigInteger

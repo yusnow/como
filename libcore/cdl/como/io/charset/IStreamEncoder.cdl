@@ -26,7 +26,6 @@ namespace charset {
  * interface como::io::IFlushable;
  */
 [
-    uuid(9fb9b9f9-552f-482a-be03-453649bd9232),
     version(0.1.0)
 ]
 interface IStreamEncoder

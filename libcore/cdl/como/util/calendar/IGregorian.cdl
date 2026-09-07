@@ -23,7 +23,6 @@ namespace calendar {
  * @Involve interface como::util::calendar::ICalendarSystem
  */
 [
-    uuid(3a5186e5-3c8f-434b-909d-025dff364f78),
     version(0.1.0)
 ]
 interface IGregorian

@@ -20,7 +20,6 @@ namespace como {
 namespace misc {
 
 [
-    uuid(c73b8a00-75d5-4c5b-a2e1-cd34e8c0fb35),
     version(0.1.0)
 ]
 interface IFDBigInteger

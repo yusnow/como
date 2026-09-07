@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::core::IIterable
  */
 [
-    uuid(87972ee6-547a-4ae5-b17d-a7e8f8ec794a),
     version(0.1.0)
 ]
 interface ISortedSet

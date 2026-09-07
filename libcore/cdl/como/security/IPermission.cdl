@@ -24,7 +24,6 @@ namespace security {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(93cc3a78-0afc-4b41-999c-aaa643c6e1a3),
     version(0.1.0)
 ]
 interface IPermission

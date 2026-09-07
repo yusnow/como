@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(b916c8bb-1d3e-4c7b-9d68-794c586a5e46),
     version(0.1.0)
 ]
 interface ILinkedHashMap

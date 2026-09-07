@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(b25cfd17-1013-406e-b0cd-74be7637571c),
     version(0.1.0)
 ]
 interface IThreadGroup

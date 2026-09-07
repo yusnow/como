@@ -20,7 +20,6 @@ namespace como {
 namespace math {
 
 [
-    uuid(897ee44a-413c-4bd7-981a-f8106bb19648),
     version(0.1.0)
 ]
 interface IMathContext

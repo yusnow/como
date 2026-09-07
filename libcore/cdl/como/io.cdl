@@ -71,7 +71,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(cf7b3ffb-46ce-44fc-9057-d8ec03c820b7),
     version(0.1.0)
 ]
 coclass CBufferedWriter
@@ -92,7 +91,6 @@ coclass CBufferedWriter
 }
 
 [
-    uuid(69455e4d-56b1-43b1-98b1-e4907e332a4f),
     version(0.1.0)
 ]
 coclass CByteArrayOutputStream
@@ -110,7 +108,6 @@ coclass CByteArrayOutputStream
 }
 
 [
-    uuid(160997fd-1165-46dd-a47a-8a000bcd1916),
     version(0.1.0)
 ]
 coclass CDirectByteBuffer
@@ -129,7 +126,6 @@ coclass CDirectByteBuffer
 }
 
 [
-    uuid(0d9c5571-7eaa-44e1-815f-c6af421c780d),
     version(0.1.0)
 ]
 coclass CFile
@@ -162,7 +158,6 @@ coclass CFile
 }
 
 [
-    uuid(3e291dd3-0c31-4526-8ef9-fe61bc1e508e),
     version(0.1.0)
 ]
 coclass CFileDescriptor
@@ -176,7 +171,6 @@ coclass CFileDescriptor
 }
 
 [
-    uuid(28063bc3-48b2-43f4-b159-c4c65475b844),
     version(0.1.0)
 ]
 coclass CFileInputStream
@@ -201,7 +195,6 @@ coclass CFileInputStream
 }
 
 [
-    uuid(6d5f9b98-ce5c-4e30-a5ca-c0c74e0dc8fd),
     version(0.1.0)
 ]
 coclass CFileOutputStream
@@ -235,7 +228,6 @@ coclass CFileOutputStream
 }
 
 [
-    uuid(3f1442a5-ce76-40b3-8889-c9431c810c1d),
     version(0.1.0)
 ]
 coclass COutputStreamWriter
@@ -264,7 +256,6 @@ coclass COutputStreamWriter
 }
 
 [
-    uuid(5de87670-f240-43cd-b06d-a758b4914e76),
     version(0.1.0)
 ]
 coclass CPrintWriter
@@ -301,7 +292,6 @@ coclass CPrintWriter
 }
 
 [
-    uuid(2a886435-1ec8-4311-be20-03cff45b0dc8),
     version(0.1.0)
 ]
 coclass CStringWriter

@@ -25,7 +25,6 @@ namespace io {
  * interface como::io::IFlushable;
  */
 [
-    uuid(3bebf7a8-0001-4ad5-8b5a-b0353070b31d),
     version(0.1.0)
 ]
 interface IOutputStreamWriter

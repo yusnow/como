@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(ce78effd-c715-4669-96bc-18d4dd278d77),
     version(0.1.0)
 ]
 interface ITimeZoneGetter

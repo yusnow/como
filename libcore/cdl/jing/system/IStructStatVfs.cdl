@@ -18,7 +18,6 @@ namespace jing {
 namespace system {
 
 [
-    uuid(972141c2-82c3-418f-b759-cdea5f530b95),
     version(0.1.0)
 ]
 interface IStructStatVfs

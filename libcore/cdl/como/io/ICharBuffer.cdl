@@ -25,7 +25,6 @@ namespace io {
  * @Involve interface como::core::IReadable;
  */
 [
-    uuid(c1f712ff-c3af-4ac8-9ffa-1439d81831c8),
     version(0.1.0)
 ]
 interface ICharBuffer

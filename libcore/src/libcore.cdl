@@ -15,7 +15,6 @@
 //=========================================================================
 
 [
-    uuid(3657416d-4638-4843-a0b9-eb7ef1794495),
     uri("http://como.org/component/library/libcore.so")
 ]
 module libcore

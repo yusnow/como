@@ -35,7 +35,6 @@ interface ISet;
  * @Involve interface como::io::ISerializable;
  */
 [
-    uuid(417c6542-16e1-4542-b387-3f5075d73bee),
     version(0.1.0)
 ]
 interface IProperties

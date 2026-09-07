@@ -23,7 +23,6 @@ namespace util {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(2a48ddd4-009a-4f55-86bd-825b421ead3c),
     version(0.1.0)
 ]
 interface ISimpleTimeZone

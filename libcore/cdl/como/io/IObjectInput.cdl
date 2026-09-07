@@ -22,7 +22,6 @@ namespace io {
  * @Involve interface como::core::IAutoCloseable
  */
 [
-    uuid(bd7676a1-7d70-4404-9df0-d33ed812e903),
     version(0.1.0)
 ]
 interface IObjectInput

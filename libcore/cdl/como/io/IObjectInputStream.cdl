@@ -22,7 +22,6 @@ namespace io {
  * @Involve interface como::io::IObjectInput
  */
 [
-    uuid(4ee12392-6cb7-445c-bfce-a3f24150e2df),
     version(0.1.0)
 ]
 interface IObjectInputStream

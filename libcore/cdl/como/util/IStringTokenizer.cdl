@@ -21,7 +21,6 @@ namespace util {
  * @Involve interface como::util::IEnumeration
  */
 [
-    uuid(8283c934-d3ce-4a7b-ad50-a97f757ce121),
     version(0.1.0)
 ]
 interface IStringTokenizer

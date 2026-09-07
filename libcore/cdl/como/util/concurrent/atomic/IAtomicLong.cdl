@@ -24,7 +24,6 @@ namespace atomic {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(991e8db3-d281-4acc-926b-ad1b1e3e2688),
     version(0.1.0)
 ]
 interface IAtomicLong

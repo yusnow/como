@@ -21,7 +21,6 @@ namespace io {
  * @involve interface como::core::IAutoCloseable
  */
 [
-    uuid(dcd6e9cb-b6b5-4840-9e62-9cb25b17f07e),
     version(0.1.0)
 ]
 interface ICloseable

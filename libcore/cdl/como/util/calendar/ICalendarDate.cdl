@@ -27,7 +27,6 @@ namespace calendar {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(251aa366-dca8-48c5-b0d7-27a33657ae75),
     version(0.1.0)
 ]
 interface ICalendarDate

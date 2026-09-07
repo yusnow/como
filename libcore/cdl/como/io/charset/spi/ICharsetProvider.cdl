@@ -23,7 +23,6 @@ namespace charset {
 namespace spi {
 
 [
-    uuid(f91b6b3c-3f96-47ce-bd91-4cde64a84f07),
     version(0.1.0)
 ]
 interface ICharsetProvider

@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::core::IIterable;
  */
 [
-    uuid(1e4c819a-2017-4394-b0f4-75bbdd19e58a),
     version(0.1.0)
 ]
 interface IDeque

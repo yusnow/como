@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(1a03d7ff-b6c9-4cb2-a30a-af6a5c6733e2),
     version(0.1.0)
 ]
 interface IFileDescriptor

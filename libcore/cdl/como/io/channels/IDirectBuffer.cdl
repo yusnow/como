@@ -19,7 +19,6 @@ namespace io {
 namespace channels {
 
 [
-    uuid(feb0f6eb-d808-4e28-8d3e-f4cf0786dfed),
     version(0.1.0)
 ]
 interface IDirectBuffer

@@ -21,7 +21,6 @@ namespace util {
  * @Involve interface como::io:ISerializable
  */
 [
-    uuid(b262d480-e46b-49c2-acba-98478d810a12),
     version(0.1.0)
 ]
 interface IRandom

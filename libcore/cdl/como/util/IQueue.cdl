@@ -22,7 +22,6 @@ namespace util {
  * @Involve interface como::core::IIterable;
  */
 [
-    uuid(361efe2d-dc2c-4234-aaa3-275ff00515f5),
     version(0.1.0)
 ]
 interface IQueue

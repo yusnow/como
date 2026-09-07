@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(37267664-24c7-460b-9a4f-4beb7ea72276),
     version(0.1.0)
 ]
 interface IServiceLoader

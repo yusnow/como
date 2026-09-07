@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::util::IMap
  */
 [
-    uuid(d29b6732-8fdc-45ed-93c1-3fe8207030e1),
     version(0.1.0)
 ]
 interface ISortedMap

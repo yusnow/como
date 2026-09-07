@@ -24,7 +24,6 @@ namespace util {
  * produced object.
  */
 [
-    uuid(938dad3d-6e76-437f-b9bb-97ab6e55e66d),
     version(0.1.0)
 ]
 interface IFunction

@@ -21,7 +21,6 @@ namespace text {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(42437f78-3feb-49cb-94e4-fa4dd4c7ee67),
     version(0.1.0)
 ]
 interface ICharacterIterator

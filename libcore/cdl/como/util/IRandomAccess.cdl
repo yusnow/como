@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(071151aa-f5e7-44df-a448-0aaf9204595c),
     version(0.1.0)
 ]
 interface IRandomAccess

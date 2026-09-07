@@ -23,7 +23,6 @@ namespace core {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(2108de07-543c-4cc5-9a59-d25121b4568e),
     version(0.1.0)
 ]
 interface IInteger

@@ -22,7 +22,6 @@ namespace libcore {
 namespace util {
 
 [
-    uuid(b9bc96e1-babc-46c0-86f4-79c914e06ef9),
     version(0.1.0)
 ]
 coclass CZoneInfoWallTime

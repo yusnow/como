@@ -22,7 +22,6 @@ namespace como {
 namespace math {
 
 [
-    uuid(51317f66-2236-494c-9eef-da37c95a2845),
     version(0.1.0)
 ]
 interface IBigDecimal

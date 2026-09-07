@@ -20,7 +20,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(22b24f1e-45ec-4669-86c8-a75cd6af7e2a),
     version(0.1.0)
 ]
 interface IRuntime

@@ -27,7 +27,6 @@ namespace text {
  * @Involve interface como::core::ICloneable;
  */
 [
-    uuid(e2b13317-e567-4a78-96d1-caacffa88817),
     version(0.1.0)
 ]
 interface ISimpleDateFormat

@@ -28,7 +28,6 @@ namespace util {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(496d3da5-9000-439e-bd01-3cf04a043f44),
     version(0.1.0)
 ]
 interface IVector

@@ -25,7 +25,6 @@ namespace io {
 namespace charset {
 
 [
-    uuid(1b6e3b85-c728-4a3f-a840-1d7b0eacc764),
     version(0.1.0)
 ]
 interface ICharsetEncoder

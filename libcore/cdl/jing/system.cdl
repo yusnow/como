@@ -35,7 +35,6 @@ namespace jing {
 namespace system {
 
 [
-    uuid(37213cfe-2bfc-4572-b06e-e2fba3837c36),
     version(0.1.0)
 ]
 coclass CStructStat

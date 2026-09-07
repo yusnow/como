@@ -23,7 +23,6 @@ namespace io {
  * @Involve interface como::core::IComparable;
  */
 [
-    uuid(baf614cd-d39d-4b89-8e62-fdd571c56d80),
     version(0.1.0)
 ]
 interface IMappedByteBuffer

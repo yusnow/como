@@ -26,7 +26,6 @@ namespace concurrent {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(7f68ef50-b944-403d-a1d3-1fe5c81c094e),
     version(0.1.0)
 ]
 interface IConcurrentHashMap

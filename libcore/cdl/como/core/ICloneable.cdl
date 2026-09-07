@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(5ff88e9d-b164-4ac5-b923-194ba8de7d3b),
     version(0.1.0)
 ]
 interface ICloneable

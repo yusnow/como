@@ -18,7 +18,6 @@ namespace jing {
 namespace system {
 
 [
-    uuid(8fa6e1d2-7213-478c-91b0-586df09a4fa9),
     version(0.1.0)
 ]
 interface IStructLinger

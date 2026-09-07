@@ -27,7 +27,6 @@ namespace io {
  * @involve interface como::core::IAutoCloseable
  */
 [
-    uuid(29322ab7-52c0-4dea-afbd-8d6961eb6334),
     version(0.1.0)
 ]
 interface IStringWriter

@@ -20,7 +20,6 @@ namespace core {
 interface ICharSequence;
 
 [
-    uuid(46d6e833-cb8a-4b12-9e3c-bfc25bf7c8f7),
     version(0.1.0)
 ]
 interface IAppendable

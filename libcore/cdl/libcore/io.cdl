@@ -26,7 +26,6 @@ namespace libcore {
 namespace io {
 
 [
-    uuid(cfaed610-0e3c-4e2a-a533-2fccc50ae541),
     version(0.1.0)
 ]
 coclass CLibcore
@@ -35,7 +34,6 @@ coclass CLibcore
 }
 
 [
-    uuid(4fd4ee55-6fc3-4dd2-af89-e1a560cf707c),
     version(0.1.0)
 ]
 coclass CMemoryMappedFile

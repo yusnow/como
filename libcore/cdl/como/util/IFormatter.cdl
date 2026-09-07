@@ -32,7 +32,6 @@ enum FormatterBigDecimalLayoutForm
  * @Involve interface como::core::IAutoCloseable
  */
 [
-    uuid(20aae661-0408-4d5e-a0ef-77e433774fac),
     version(0.1.0)
 ]
 interface IFormatter

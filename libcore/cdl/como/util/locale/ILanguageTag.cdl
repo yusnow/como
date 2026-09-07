@@ -21,7 +21,6 @@ namespace util {
 namespace locale {
 
 [
-    uuid(527ad6e7-ef79-4133-8fc1-a38b614827ba),
     version(0.1.0)
 ]
 interface ILanguageTag

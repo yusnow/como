@@ -27,7 +27,6 @@ namespace util {
  * @Involve interface como::core::IIterable
  */
 [
-    uuid(d9a99667-b9b3-43bb-94dc-7645f7313c57),
     version(0.1.0)
 ]
 interface INavigableSet

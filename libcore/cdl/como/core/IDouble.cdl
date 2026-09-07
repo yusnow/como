@@ -23,7 +23,6 @@ namespace core {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(6aeffb3e-f757-44b6-a71f-2ddc607f11c8),
     version(0.1.0)
 ]
 interface IDouble

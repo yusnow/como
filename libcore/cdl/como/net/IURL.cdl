@@ -18,7 +18,6 @@ namespace como {
 namespace net {
 
 [
-    uuid(2e31c79e-ae8b-4124-8705-2267c7fe6159),
     version(0.1.0)
 ]
 interface IURL

@@ -19,7 +19,6 @@ namespace io {
 namespace charset {
 
 [
-    uuid(332505d1-4cc1-444f-b9b2-aaa989287442),
     version(0.1.0)
 ]
 interface ICodingErrorAction

@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(831a7565-e7f6-4b29-af91-f8c0f012f441),
     version(0.1.0)
 ]
 interface IPrintStream

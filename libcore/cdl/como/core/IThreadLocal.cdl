@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(8d3b5361-18be-40a4-8a8d-7ded4ac1824f),
     version(0.1.0)
 ]
 interface IThreadLocal

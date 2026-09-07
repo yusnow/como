@@ -21,7 +21,6 @@ namespace como {
 namespace text {
 
 [
-    uuid(a847451b-46f3-441e-ba9f-ed0b37e5ebfa),
     version(0.1.0)
 ]
 interface IFieldPosition

@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(cd28eb63-cfb9-4123-9f7f-6c9203d65300),
     version(0.1.0)
 ]
 interface IFlushable

@@ -22,7 +22,6 @@ namespace io {
  * @Involve interface como::core::IComparable;
  */
 [
-    uuid(017a5ce6-c447-4245-b1da-fc0d41c4e256),
     version(0.1.0)
 ]
 interface IIntegerBuffer

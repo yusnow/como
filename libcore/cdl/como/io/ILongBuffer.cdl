@@ -22,7 +22,6 @@ namespace io {
  * @Involve interface como::core::IComparable;
  */
 [
-    uuid(e0f0ef95-b242-4716-bae7-d4e047fda555),
     version(0.1.0)
 ]
 interface ILongBuffer

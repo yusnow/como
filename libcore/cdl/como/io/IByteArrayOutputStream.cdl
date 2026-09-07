@@ -26,7 +26,6 @@ namespace io {
  * @involve como::io::IFlushable
  */
 [
-    uuid(266680ff-0a52-4a45-8222-10da4c4b9178),
     version(0.1.0)
 ]
 interface IByteArrayOutputStream

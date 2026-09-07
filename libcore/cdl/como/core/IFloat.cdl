@@ -23,7 +23,6 @@ namespace core {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(b39e1aff-9fc5-45b2-850b-a0c070167916),
     version(0.1.0)
 ]
 interface IFloat

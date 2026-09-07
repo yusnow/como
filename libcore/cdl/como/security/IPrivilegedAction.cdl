@@ -18,7 +18,6 @@ namespace como {
 namespace security {
 
 [
-    uuid(69b1afca-4562-40d1-bb20-44c95743e6f9),
     version(0.1.0)
 ]
 interface IPrivilegedAction

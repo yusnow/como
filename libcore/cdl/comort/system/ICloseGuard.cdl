@@ -20,7 +20,6 @@ namespace comort {
 namespace system {
 
 [
-    uuid(c2d11c90-b701-4375-81aa-87a5d7c6d3d8),
     version(0.1.0)
 ]
 interface ICloseGuardReporter
@@ -31,7 +30,6 @@ interface ICloseGuardReporter
 }
 
 [
-    uuid(34ef05c4-3333-4275-848c-f33b0d7d0a56),
     version(0.1.0)
 ]
 interface ICloseGuardTracker
@@ -44,7 +42,6 @@ interface ICloseGuardTracker
 }
 
 [
-    uuid(40008bce-3e40-4fe0-bfc7-fe3be7585246),
     version(0.1.0)
 ]
 interface ICloseGuard

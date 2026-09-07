@@ -20,7 +20,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(23187573-410c-46a8-b371-ebe00ab19fcc),
     version(0.1.0)
 ]
 interface ICurrency

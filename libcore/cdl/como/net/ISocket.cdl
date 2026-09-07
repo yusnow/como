@@ -20,7 +20,6 @@ namespace como {
 namespace net {
 
 [
-    uuid(f4fdb078-b1ff-4b56-b035-548922030829),
     version(0.1.0)
 ]
 interface ISocket

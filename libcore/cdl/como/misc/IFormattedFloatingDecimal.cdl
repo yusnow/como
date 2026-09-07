@@ -26,7 +26,6 @@ enum FormattedFloatingDecimalForm
 }
 
 [
-    uuid(cbc7370a-2d3d-4078-a719-b02b84562a72),
     version(0.1.0)
 ]
 interface IFormattedFloatingDecimal

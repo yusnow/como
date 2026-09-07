@@ -23,7 +23,6 @@ namespace util {
 namespace calendar {
 
 [
-    uuid(38c2ed16-4b95-4936-8eab-d418362dd202),
     version(0.1.0)
 ]
 interface IEra

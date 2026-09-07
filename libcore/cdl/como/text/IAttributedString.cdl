@@ -22,7 +22,6 @@ namespace como {
 namespace text {
 
 [
-    uuid(b3004d6b-0223-4bcb-8b6d-7824de3aeb3a),
     version(0.1.0)
 ]
 interface IAttributedString

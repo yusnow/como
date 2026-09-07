@@ -53,7 +53,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(bc5be123-34ab-4373-ab98-31c3e3c68b1b),
     version(0.1.0)
 ]
 coclass CArray
@@ -66,7 +65,6 @@ coclass CArray
 }
 
 [
-    uuid(f608b0cd-d0af-4adb-a2a4-6f241136b992),
     version(0.1.0)
 ]
 coclass CArrayHolder
@@ -78,7 +76,6 @@ coclass CArrayHolder
 }
 
 [
-    uuid(6cdec0e6-ee66-4ba3-b167-e8d45e029fbd),
     version(0.1.0)
 ]
 coclass CSystem
@@ -87,7 +84,6 @@ coclass CSystem
 }
 
 [
-    uuid(339a8069-7448-4d12-9c50-d45497fb245b),
     version(0.1.0)
 ]
 coclass CThread
@@ -109,7 +105,6 @@ coclass CThread
 }
 
 [
-    uuid(730c7375-05c3-4b86-933c-ab2808164280),
     version(0.1.0)
 ]
 coclass CThreadGroup
@@ -128,7 +123,6 @@ coclass CThreadGroup
 }
 
 [
-    uuid(dce1a0c3-b23d-4b89-bdaf-8a1bf581ee44),
     version(0.1.0)
 ]
 coclass CThreadLocal

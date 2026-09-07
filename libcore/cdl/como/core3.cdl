@@ -22,7 +22,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(106e254e-0909-4238-8db4-2e343715c9ad),
     version(0.1.0)
 ]
 coclass CRuntimePermission

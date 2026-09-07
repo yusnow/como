@@ -18,7 +18,6 @@ namespace comort {
 namespace system {
 
 [
-    uuid(17faccd7-40f0-43ba-a68a-b127bf175642),
     version(0.1.0)
 ]
 interface IBlockGuardPolicy
@@ -36,7 +35,6 @@ interface IBlockGuardPolicy
 }
 
 [
-    uuid(eca31f7d-c4f5-4bb4-af3e-c015af278c29),
     version(0.1.0)
 ]
 interface IBlockGuard

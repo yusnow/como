@@ -21,7 +21,6 @@ namespace security {
 namespace cca {
 
 [
-    uuid(2c685889-e192-41fe-953b-2dbffc54203a),
     version(0.1.0)
 ]
 interface IInstance
@@ -34,7 +33,6 @@ interface IInstance
 }
 
 [
-    uuid(b8e28501-8a94-4767-b5e9-60e6793f49f8),
     version(0.1.0)
 ]
 interface IInstanceFactory

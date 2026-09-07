@@ -19,7 +19,6 @@ namespace util {
 namespace regex {
 
 [
-    uuid(37d33b90-45d9-4b01-88e8-982e7e830c21),
     version(0.1.0)
 ]
 interface IMatchResult

@@ -20,7 +20,6 @@ namespace core {
 interface IStringBuffer;
 
 [
-    uuid(29904f3a-9219-4613-b6b2-1fc42ac75eb9),
     version(0.1.0)
 ]
 interface IStringBuilder

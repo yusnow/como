@@ -21,7 +21,6 @@ interface IMap;
 interface ISet;
 
 [
-    uuid(b60ce103-12d2-4b1f-ae56-b5d5feec23d2),
     version(0.1.0)
 ]
 interface IHashtable

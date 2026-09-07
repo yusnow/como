@@ -22,7 +22,6 @@ namespace util {
  * IStdVectorInterface::Filter. It tests whether an element should be kept.
  */
 [
-    uuid(59a2089b-5b70-4f29-b6f6-f0d027ef1656),
     version(0.1.0)
 ]
 interface IPredicate

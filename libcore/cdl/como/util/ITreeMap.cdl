@@ -25,7 +25,6 @@ namespace util {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(ae691caf-3a86-4ef7-bc4e-b88a659e1c37),
     version(0.1.0)
 ]
 interface ITreeMap

@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(6a87e3db-c2aa-470c-9638-4a2d31dfdd35),
     version(0.1.0)
 ]
 interface IDate

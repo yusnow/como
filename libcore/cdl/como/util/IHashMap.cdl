@@ -23,7 +23,6 @@ namespace util {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(3b25617c-5ccc-428c-8daf-1bdc855ce1a8),
     version(0.1.0)
 ]
 interface IHashMap

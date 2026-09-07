@@ -27,7 +27,6 @@ namespace util {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(4f2e0d90-13b0-4ac9-857a-caaf328e4216),
     version(0.1.0)
 ]
 interface IHashSet

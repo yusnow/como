@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(8aa5bea0-252a-454a-8089-94aa534785bc),
     version(0.1.0)
 ]
 interface IAutoCloseable

@@ -25,7 +25,6 @@ interface IIterator;
  * @Involve interface como::core::IIterable
  */
 [
-    uuid(163ff32d-c566-4666-8b18-73b5062751c0),
     version(0.1.0)
 ]
 interface ISet

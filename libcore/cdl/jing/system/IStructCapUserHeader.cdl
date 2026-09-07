@@ -18,7 +18,6 @@ namespace jing {
 namespace system {
 
 [
-    uuid(5505012a-d88d-44f9-a1fe-7a2d12e2dff8),
     version(0.1.0)
 ]
 interface IStructCapUserHeader

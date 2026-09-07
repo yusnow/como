@@ -26,7 +26,6 @@ namespace util {
  * @Involve interface como::util::IMap
  */
 [
-    uuid(db174312-1174-4777-8e66-e6f72359d0b8),
     version(0.1.0)
 ]
 interface INavigableMap

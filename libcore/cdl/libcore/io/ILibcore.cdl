@@ -20,7 +20,6 @@ namespace libcore {
 namespace io {
 
 [
-    uuid(f3f6610a-f7dc-40e0-a25d-daa20e1829bf),
     version(0.1.0)
 ]
 interface ILibcore

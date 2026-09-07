@@ -27,7 +27,6 @@ namespace util {
  * @Involve interface como::util::IQueue;
  */
 [
-    uuid(116514aa-3d9b-480a-a3f1-77b8cfab8ae2),
     version(0.1.0)
 ]
 interface ILinkedList

@@ -30,7 +30,6 @@ namespace charset {
  * interface como::core::IComparable
  */
 [
-    uuid(8f4224e5-badb-44aa-828b-f92bd0ad6740),
     version(0.1.0)
 ]
 interface ICharset

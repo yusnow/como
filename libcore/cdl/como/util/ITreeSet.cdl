@@ -27,7 +27,6 @@ namespace util {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(b5f35c25-6d72-4112-a137-9f6816d78e7e),
     version(0.1.0)
 ]
 interface ITreeSet

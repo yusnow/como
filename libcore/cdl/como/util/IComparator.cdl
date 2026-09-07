@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(c548a9de-f3d8-4acb-83f3-00c65c1b56b2),
     version(0.1.0)
 ]
 interface IComparator

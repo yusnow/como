@@ -22,7 +22,6 @@ namespace text {
  * @Involve interface como::core::ICloneable
  */
 [
-    uuid(b2e89609-5020-4f1a-ae3b-3406c4021da1),
     version(0.1.0)
 ]
 interface IDateFormatSymbols

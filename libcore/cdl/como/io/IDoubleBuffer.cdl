@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(23485c78-6782-4d5f-8d30-55cf6a6e5dde),
     version(0.1.0)
 ]
 interface IDoubleBuffer

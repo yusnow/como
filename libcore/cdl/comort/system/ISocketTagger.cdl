@@ -22,7 +22,6 @@ namespace comort {
 namespace system {
 
 [
-    uuid(bcf86319-3e1c-4c50-93cd-daea5797f296),
     version(0.1.0)
 ]
 interface ISocketTagger

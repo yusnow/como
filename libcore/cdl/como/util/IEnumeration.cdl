@@ -18,7 +18,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(63be1916-f500-4d5b-bf81-9fc21e9bee32),
     version(0.1.0)
 ]
 interface IEnumeration

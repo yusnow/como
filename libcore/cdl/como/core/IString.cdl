@@ -18,7 +18,6 @@ namespace como {
 namespace core {
 
 [
-    uuid(d676d0a0-4708-49b6-9b97-a0a6be4223cd),
     version(0.1.0)
 ]
 interface IString

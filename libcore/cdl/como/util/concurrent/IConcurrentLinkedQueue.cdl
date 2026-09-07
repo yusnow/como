@@ -24,7 +24,6 @@ namespace concurrent {
  * @Involve interface como::core::IIterable;
  */
 [
-    uuid(685b592e-da44-4fc4-96c8-42585d92d865),
     version(0.1.0)
 ]
 interface IConcurrentLinkedQueue

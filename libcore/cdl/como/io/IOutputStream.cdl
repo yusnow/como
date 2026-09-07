@@ -23,7 +23,6 @@ namespace io {
  * @involve como::io::IFlushable
  */
 [
-    uuid(46274ade-a4d4-4200-8d95-59b40160cf68),
     version(0.1.0)
 ]
 interface IOutputStream

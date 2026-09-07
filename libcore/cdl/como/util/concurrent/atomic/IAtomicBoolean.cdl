@@ -23,7 +23,6 @@ namespace atomic {
  * @Involve interface como::io::ISerializable
  */
 [
-    uuid(2251febf-a611-4962-9d23-b6e505a3d4d8),
     version(0.1.0)
 ]
 interface IAtomicBoolean

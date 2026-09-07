@@ -20,7 +20,6 @@ namespace como {
 namespace util {
 
 [
-    uuid(a509a4a4-6b8d-43fa-8364-e748406d9b5a),
     version(0.1.0)
 ]
 interface IFormattable

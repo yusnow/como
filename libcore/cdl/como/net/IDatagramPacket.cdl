@@ -18,7 +18,6 @@ namespace como {
 namespace net {
 
 [
-    uuid(74feab7b-a39b-47a8-bbc7-6af9897c36e9),
     version(0.1.0)
 ]
 interface IDatagramPacket

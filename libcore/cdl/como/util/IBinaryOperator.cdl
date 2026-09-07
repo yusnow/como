@@ -23,7 +23,6 @@ namespace util {
  * value and the current element) and produces the next accumulated value.
  */
 [
-    uuid(44dea8c8-fdd5-4111-9022-20e325f76c99),
     version(0.1.0)
 ]
 interface IBinaryOperator

@@ -18,7 +18,6 @@ namespace como {
 namespace io {
 
 [
-    uuid(079172f5-93a1-40bb-beae-a08786d9b9aa),
     version(0.1.0)
 ]
 interface IByteOrder
