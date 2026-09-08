@@ -25,10 +25,12 @@ include_directories(
     ${COMPONENT_OBJ_DIR})
 
 set(SOURCES
-    CMethodTester.cpp)
+    CMethodTester.cpp
+    CMethodIdTester.cpp)
 
 set(GENERATED_SOURCES
     ${COMPONENT_OBJ_DIR}/_como_test_reflection_CMethodTester.cpp
+    ${COMPONENT_OBJ_DIR}/_como_test_reflection_CMethodIdTester.cpp
     ${COMPONENT_OBJ_DIR}/ReflectionTestUnitPub.cpp
     ${COMPONENT_OBJ_DIR}/MetadataWrapper.cpp)
 

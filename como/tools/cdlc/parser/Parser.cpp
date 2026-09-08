@@ -2261,20 +2261,22 @@ bool Parser::ParseCoclassBody(
     /* [in] */ CoclassType* klass)
 {
     bool result = true;
+    String tokenInfoLastStringValue;
 
-    TokenInfo tokenInfo = mTokenizer.PeekToken();
+    TokenInfo tokenInfo = mTokenizer.PeekToken(Token::FRAMAC_BLOCK);
     if (tokenInfo.mToken != Token::BRACES_OPEN) {
         LogError(tokenInfo, "\"{\" is expected.");
         result = false;
     }
     mTokenizer.GetToken();
 
-    tokenInfo = mTokenizer.PeekToken();
+    tokenInfo = mTokenizer.PeekToken(Token::FRAMAC_BLOCK);
     while ((tokenInfo.mToken != Token::BRACES_CLOSE) &&
                                     (tokenInfo.mToken != Token::END_OF_FILE)) {
         switch (tokenInfo.mToken) {
             case Token::CONSTRUCTOR: {
-                result = ParseConstructor(klass) && result;
+                result = ParseConstructor(klass, tokenInfoLastStringValue) && result;
+                tokenInfoLastStringValue = "";
                 break;
             }
             case Token::INTERFACE: {
@@ -2291,6 +2293,13 @@ bool Parser::ParseCoclassBody(
                 }
                 break;
             }
+            case Token::FRAMAC_BLOCK: {
+                tokenInfo = mTokenizer.GetToken(Token::FRAMAC_BLOCK);
+                if (! Options::disableContractBlock) {
+                    tokenInfoLastStringValue = tokenInfo.mStringValue;
+                }
+                break;
+            }
             default: {
                 LogError(tokenInfo, "Constructors or interfaces are expected.");
                 mTokenizer.GetToken();
@@ -2303,7 +2312,7 @@ bool Parser::ParseCoclassBody(
             LogError(tokenInfo, "ParseCoclassBody fail.");
             return false;
         }
-        tokenInfo = mTokenizer.PeekToken();
+        tokenInfo = mTokenizer.PeekToken(Token::FRAMAC_BLOCK);
     }
     if (tokenInfo.mToken == Token::END_OF_FILE) {
         LogError(tokenInfo, "\"}\" is expected.");
@@ -2317,7 +2326,8 @@ bool Parser::ParseCoclassBody(
 }
 
 bool Parser::ParseConstructor(
-    /* [in] */ CoclassType* klass)
+    /* [in] */ CoclassType* klass,
+    /* [in] */ String& strContractBlock)
 {
     bool result = true;
 
@@ -2333,6 +2343,12 @@ bool Parser::ParseConstructor(
     AutoPtr<Method> method = new Method();
     method->SetName("Constructor");
     method->SetReturnType(FindType("como::ECode", false));
+    if (strContractBlock.IsEmpty()) {
+        method->SetStrContractBlock(String(""));
+    }
+    else {
+        method->SetStrContractBlock(strContractBlock);
+    }
 
     tokenInfo = mTokenizer.PeekToken();
     while ((tokenInfo.mToken != Token::PARENTHESES_CLOSE) &&

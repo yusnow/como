@@ -223,7 +223,8 @@ private:
         /* [in] */ CoclassType* klass);
 
     bool ParseConstructor(
-        /* [in] */ CoclassType* klass);
+        /* [in] */ CoclassType* klass,
+        /* [in] */ String& strContractBlock);
 
     bool ParseInterface(
         /* [in] */ CoclassType* klass);

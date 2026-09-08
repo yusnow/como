@@ -143,18 +143,26 @@ TEST(ReflectionTest, TestComponentGetCoclasses)
     CoGetComponentMetadata(CID_ReflectionTestUnit, nullptr, mc);
     Integer klassNumber;
     mc->GetCoclassNumber(klassNumber);
-    EXPECT_EQ(1, klassNumber);
+    EXPECT_EQ(2, klassNumber);
     Array<IMetaCoclass*> klasses(klassNumber);
     mc->GetAllCoclasses(klasses);
+    Boolean bFoundMethodTester = false;
+    Boolean bFoundMethodIdTester = false;
     for (Integer i = 0; i < klasses.GetLength(); i++) {
         String name, ns;
         klasses[i]->GetName(name);
         klasses[i]->GetNamespace(ns);
-        if (i == 0) {
-            EXPECT_STREQ("como::test::reflection", ns.string());
-            EXPECT_STREQ("CMethodTester", name.string());
+        if (ns.Equals("como::test::reflection") &&
+                                    name.Equals("CMethodTester")) {
+            bFoundMethodTester = true;
+        }
+        else if (ns.Equals("como::test::reflection") &&
+                                    name.Equals("CMethodIdTester")) {
+            bFoundMethodIdTester = true;
         }
     }
+    EXPECT_TRUE(bFoundMethodTester);
+    EXPECT_TRUE(bFoundMethodIdTester);
 }
 
 TEST(ReflectionTest, TestComponentGetInterfaces)
@@ -168,6 +176,8 @@ TEST(ReflectionTest, TestComponentGetInterfaces)
 
     Array<IMetaInterface*> interfaces(interfaceNumber);
     mc->GetAllInterfaces(interfaces);
+    Boolean bFoundMethodTest = false;
+    Boolean bFoundMethodIdTest = false;
     for (Integer i = 0; i < interfaces.GetLength(); i++) {
         String name, ns;
         int totalNumber, declaredNumber;
@@ -179,13 +189,21 @@ TEST(ReflectionTest, TestComponentGetInterfaces)
         Char ch;
         interfaces[i]->IsExternal(ch);
         printf("Namespace: \"%s\", Name: \"%s\", IsExternal: 0x%x\n", ns.string(), name.string(), ch);
-        if (1 == i) {
-            EXPECT_STREQ("como::test::reflection", ns.string());
-            EXPECT_STREQ("IMethodTest", name.string());
+        if (ns.Equals("como::test::reflection") &&
+                                    name.Equals("IMethodTest")) {
             EXPECT_EQ(10, totalNumber);
             EXPECT_EQ(6, declaredNumber);
+            bFoundMethodTest = true;
+        }
+        else if (ns.Equals("como::test::reflection") &&
+                                    name.Equals("IMethodIdTest")) {
+            EXPECT_EQ(6, totalNumber);
+            EXPECT_EQ(2, declaredNumber);
+            bFoundMethodIdTest = true;
         }
     }
+    EXPECT_TRUE(bFoundMethodTest);
+    EXPECT_TRUE(bFoundMethodIdTest);
 }
 
 TEST(ReflectionTest, TestInterfaceGetDeclaredMethods)
@@ -708,6 +726,75 @@ TEST(ReflectionTest, TestGetStrContractBlock)
         ec = declaredMethods[i]->GetStrContractBlock(strContractBlock);
         EXPECT_EQ(NOERROR, ec);
         printf("method \"%s\" ContractBlock: \n%s\n", name.string(), strContractBlock.string());
+    }
+}
+
+TEST(ReflectionTest, TestGetStrContractBlockOfOverloadMethods)
+{
+    AutoPtr<IMetaComponent> mc;
+    CoGetComponentMetadata(CID_ReflectionTestUnit, nullptr, mc);
+
+    AutoPtr<IMetaInterface> intf;
+    mc->GetInterface("como::test::reflection::IMethodIdTest", intf);
+    EXPECT_NE(nullptr, intf);
+
+    Integer declaredNumber;
+    intf->GetDeclaredMethodNumber(declaredNumber);
+    EXPECT_EQ(2, declaredNumber);
+    Array<IMetaMethod*> declaredMethods(declaredNumber);
+    intf->GetDeclaredMethods(declaredMethods);
+    for (Integer i = 0; i < declaredNumber; i++) {
+        String name, signature, strContractBlock;
+        ECode ec = declaredMethods[i]->GetName(name);
+        EXPECT_EQ(NOERROR, ec);
+        (void)declaredMethods[i]->GetSignature(signature);
+        ec = declaredMethods[i]->GetStrContractBlock(strContractBlock);
+        EXPECT_EQ(NOERROR, ec);
+        printf("method \"%s\" signature \"%s\" ContractBlock: \n%s\n",
+            name.string(), signature.string(), strContractBlock.string());
+        if (i == 0) {
+            EXPECT_STREQ("Add", name.string());
+            EXPECT_STREQ("(III&)E", signature.string());
+            EXPECT_STREQ("#Add_1", strContractBlock.string());
+        }
+        else if (i == 1) {
+            EXPECT_STREQ("Add", name.string());
+            EXPECT_STREQ("(DDD&)E", signature.string());
+            EXPECT_STREQ("#Add_2", strContractBlock.string());
+        }
+    }
+}
+
+TEST(ReflectionTest, TestGetStrContractBlockOfConstructors)
+{
+    AutoPtr<IMetaComponent> mc;
+    CoGetComponentMetadata(CID_ReflectionTestUnit, nullptr, mc);
+
+    AutoPtr<IMetaCoclass> klass;
+    mc->GetCoclass("como::test::reflection::CMethodIdTester", klass);
+    EXPECT_NE(nullptr, klass);
+
+    Integer constructorNumber;
+    klass->GetConstructorNumber(constructorNumber);
+    EXPECT_EQ(2, constructorNumber);
+    Array<IMetaConstructor*> constructors(constructorNumber);
+    klass->GetAllConstructors(constructors);
+    for (Integer i = 0; i < constructorNumber; i++) {
+        String name, signature, strContractBlock;
+        ECode ec = constructors[i]->GetName(name);
+        EXPECT_EQ(NOERROR, ec);
+        (void)constructors[i]->GetSignature(signature);
+        ec = constructors[i]->GetStrContractBlock(strContractBlock);
+        EXPECT_EQ(NOERROR, ec);
+        printf("constructor \"%s\" signature \"%s\" ContractBlock: \n%s\n",
+            name.string(), signature.string(), strContractBlock.string());
+        EXPECT_STREQ("Constructor", name.string());
+        if (i == 0) {
+            EXPECT_STREQ("#Constructor_1", strContractBlock.string());
+        }
+        else if (i == 1) {
+            EXPECT_STREQ("#Constructor_2", strContractBlock.string());
+        }
     }
 }
 

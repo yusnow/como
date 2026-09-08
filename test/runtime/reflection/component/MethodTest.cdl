@@ -108,6 +108,41 @@ coclass CMethodTester
     interface IMethodTest;
 }
 
+[
+    uuid(3f9c14e2-5a8b-4c1d-9e6f-2a7b0d4c8e12),
+    version(0.1.0)
+]
+interface IMethodIdTest
+{
+    //@#Add_1
+    Add(
+        [in] Integer x,
+        [in] Integer y,
+        [out] Integer& sum);
+
+    //@#Add_2
+    Add(
+        [in] Double x,
+        [in] Double y,
+        [out] Double& sum);
+}
+
+[
+    uuid(7a1b3c5d-8e2f-4a6b-9c3d-1e5f7a9b2c4d),
+    version(0.1.0)
+]
+coclass CMethodIdTester
+{
+    //@#Constructor_1
+    Constructor();
+
+    //@#Constructor_2
+    Constructor(
+        [in] Integer init);
+
+    interface IMethodIdTest;
+}
+
 }
 }
 }
