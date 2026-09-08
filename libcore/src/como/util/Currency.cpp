@@ -98,10 +98,16 @@ AutoPtr<ICurrency> Currency::GetInstance(
 
     String currencyCode = ICU::GetCurrencyCode(country);
     if (currencyCode.IsNull()) {
-        Logger::E("Currency", "Unsupported ISO 3166 country: %s", Object::ToString(locale).string());
-        CHECK(0);
+        // The ICU resource data (icudt*.dat) may be unavailable in some embedded
+        // environments (e.g. ark_js_vm on a plain Linux host). Callers such as
+        // DecimalFormatSymbols::Initialize already handle a null currency by
+        // falling back to the generic defaults (XXX / the currency placeholder),
+        // so degrade gracefully instead of aborting the process.
+        Logger::E("Currency", "Cannot resolve currency for country: %s (ICU currency data unavailable?)",
+                  country.IsNull() ? "(null)" : country.string());
+        return nullptr;
     }
-    else if (currencyCode.Equals("XXX")) {
+    if (currencyCode.Equals("XXX")) {
         return nullptr;
     }
     return GetInstance(currencyCode);

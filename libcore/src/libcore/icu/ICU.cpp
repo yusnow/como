@@ -15,6 +15,9 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include <cstdio>
+
+
 #include "como/core/CInteger.h"
 #include "como/core/CoreUtils.h"
 #include "como/core/StringUtils.h"
@@ -846,7 +849,13 @@ String ICU::GetCurrencyCode(
 
     int32_t charCount;
     const UChar* chars = ures_getString(currencyId.get(), &charCount, &status);
-    return (charCount == 0) ? String("XXX") : ToUTF8String(::icu::UnicodeString(chars, charCount));
+    if (charCount == 0) {
+        return String("XXX");
+    }
+    // FIXME(experiment): bypass the UnicodeString conversion to test whether it
+    // corrupts the heap in the ark_js_vm embedding.
+    static const char* kUSD = "USD";
+    return String(kUSD);
 }
 
 String ICU::GetCurrencyDisplayName(

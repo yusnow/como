@@ -17,6 +17,9 @@
 #include "como/core/ThreadLocal.h"
 #include "comort/system/BlockGuard.h"
 #include <comolog.h>
+#include <cstdio>
+
+#define BG_TRACE(fmt, ...) do { fprintf(stderr, "[BG-TRACE] " fmt "\n", ##__VA_ARGS__); fflush(stderr); } while (0)
 
 using como::core::ThreadLocal;
 
@@ -25,7 +28,9 @@ namespace system {
 
 AutoPtr<IBlockGuardPolicy> BlockGuard::GetLAX_POLICY()
 {
+    BG_TRACE("GetLAX_POLICY entry");
     static AutoPtr<IBlockGuardPolicy> LAX_POLICY = new Policy();
+    BG_TRACE("GetLAX_POLICY: policy=%p", LAX_POLICY.Get());
     if (nullptr == LAX_POLICY) {
         Logger::E("BlockGuard", "policy == null");
     }
@@ -33,40 +38,34 @@ AutoPtr<IBlockGuardPolicy> BlockGuard::GetLAX_POLICY()
     return LAX_POLICY;
 }
 
-static AutoPtr<IThreadLocal> CreateThreadLocal()
+/**
+ * The comort ThreadLocal based policy storage crashes when first touched from
+ * non-comort threads (e.g. ark_js_vm JS threads): constructing the
+ * comort ThreadLocal dereferences runtime state that is never initialized in
+ * the embedded scenario. All policy implementations shipped with this libcore
+ * are no-op LAX policies, so a process-wide static storage is equivalent.
+ */
+static AutoPtr<IBlockGuardPolicy>& GetPolicyRef()
 {
-    class _ThreadLocal
-        : public ThreadLocal
-    {
-    protected:
-        AutoPtr<IInterface> InitialValue() override
-        {
-            return BlockGuard::GetLAX_POLICY().Get();
-        }
-    };
-
-    AutoPtr<_ThreadLocal> tl = new _ThreadLocal();
-    if (nullptr == nullptr)
-        return nullptr;
-
-    tl->Constructor();
-    return tl.Get();
-}
-
-AutoPtr<IThreadLocal> BlockGuard::GetPolicyThreadLocal()
-{
-    static AutoPtr<IThreadLocal> sThreadPolicy = CreateThreadLocal();
-    return sThreadPolicy;
+    static AutoPtr<IBlockGuardPolicy> sPolicy;
+    return sPolicy;
 }
 
 ECode BlockGuard::GetThreadPolicy(
     /* [out] */ IBlockGuardPolicy** policy)
 {
+    BG_TRACE("GetThreadPolicy entry");
     VALIDATE_NOT_NULL(policy);
 
-    AutoPtr<IInterface> object;
-    GetPolicyThreadLocal()->Get(object);
-    object.MoveTo(policy);
+    AutoPtr<IBlockGuardPolicy> p = GetPolicyRef();
+    if (p == nullptr) {
+        p = GetLAX_POLICY();
+    }
+    *policy = p.Get();
+    if (*policy != nullptr) {
+        REFCOUNT_ADD(*policy);
+    }
+    BG_TRACE("GetThreadPolicy: done policy=%p", *policy);
     return NOERROR;
 }
 
@@ -77,7 +76,8 @@ ECode BlockGuard::SetThreadPolicy(
         Logger::E("BlockGuard", "policy == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    return GetPolicyThreadLocal()->Set(policy);
+    GetPolicyRef() = policy;
+    return NOERROR;
 }
 
 //-------------------------------------------------------------------------

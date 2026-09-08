@@ -187,8 +187,11 @@ ECode SimpleDateFormat::Constructor(
     mPattern = pattern;
     mFormatData = DateFormatSymbols::GetInstanceRef(locale);
     mLocale = locale;
-    Initialize(locale);
-    return NOERROR;
+    // Must propagate the compilation failure: returning NOERROR while the
+    // object is only half-initialized (empty mCompiledPattern, no number
+    // format/calendar setup) makes the runtime free an invalid pointer right
+    // after construction and corrupts the heap.
+    return Initialize(locale);
 }
 
 ECode SimpleDateFormat::Constructor(
@@ -227,10 +230,12 @@ ECode SimpleDateFormat::Constructor(
         String df, tf;
         localeData->GetDateFormat(dateStyle, &df);
         localeData->GetTimeFormat(timeStyle, &tf);
-        Array<IInterface*> dateTimeArgs(2);
-        dateTimeArgs[0] = CoreUtils::Box(df);
-        dateTimeArgs[1] = CoreUtils::Box(tf);
-        MessageFormat::Format(String("{0} {1}"), &dateTimeArgs, mPattern);
+        // Combine date and time patterns directly instead of routing the two
+        // strings through MessageFormat::Format("{0} {1}", ...). That call
+        // passes the arguments through an ArrayHolder that releases the boxed
+        // elements it never acquired, which over-releases the CString objects
+        // and corrupts the heap shortly afterwards.
+        mPattern = df + String(" ") + tf;
     }
     else if (timeStyle >= 0) {
         localeData->GetTimeFormat(timeStyle, &mPattern);
@@ -275,7 +280,10 @@ void SimpleDateFormat::InitializeCalendar(
         // However, the calendar should use the current default TimeZone.
         // If this is not contained in the locale zone strings, then the zone
         // will be formatted using generic GMT+/-H:MM nomenclature.
-        mCalendar = Calendar::GetInstance(TimeZone::GetDefault(), locale);
+        auto tz = TimeZone::GetDefault();
+        mCalendar = Calendar::GetInstance(tz, locale);
+    }
+    else {
     }
 }
 

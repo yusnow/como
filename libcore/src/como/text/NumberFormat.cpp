@@ -393,7 +393,7 @@ ECode NumberFormat::GetInstance(
     }
     if (numberPatterns.IsNull()) {
         AutoPtr<ILocaleData> data;
-        LocaleData::Get(desiredLocale, &data);
+        ECode ecLD = LocaleData::Get(desiredLocale, &data);
         numberPatterns = Array<String>(4);
         String pattern;
         data->GetNumberPattern(&pattern);
@@ -410,7 +410,10 @@ ECode NumberFormat::GetInstance(
     AutoPtr<IDecimalFormatSymbols> symbols = DecimalFormatSymbols::GetInstance(desiredLocale);
     Integer entry = (choice == INTEGERSTYLE) ? NUMBERSTYLE : choice;
     AutoPtr<IDecimalFormat> format;
-    CDecimalFormat::New(numberPatterns[entry], symbols, IID_IDecimalFormat, (IInterface**)&format);
+    ECode ecDF = CDecimalFormat::New(numberPatterns[entry], symbols, IID_IDecimalFormat, (IInterface**)&format);
+    if (FAILED(ecDF)) {
+        return ecDF;
+    }
 
     if (choice == INTEGERSTYLE) {
         INumberFormat::Probe(format)->SetMaximumFractionDigits(0);
