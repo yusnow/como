@@ -114,13 +114,13 @@ coclass CMethodTester
 ]
 interface IMethodIdTest
 {
-    //@#Add_1
+    //@Add_1
     Add(
         [in] Integer x,
         [in] Integer y,
         [out] Integer& sum);
 
-    //@#Add_2
+    //@Add_2
     Add(
         [in] Double x,
         [in] Double y,
@@ -133,10 +133,10 @@ interface IMethodIdTest
 ]
 coclass CMethodIdTester
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer init);
 
