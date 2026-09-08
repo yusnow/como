@@ -19,7 +19,7 @@
 
 #include <comoapi.h>
 #include <comoobj.h>
-#include "_como_test_reflection_CMethodTester.h"
+#include "_como_test_reflection_CMethodIdTester.h"
 
 namespace como {
 namespace test {
