@@ -20,7 +20,6 @@
 #include "util/AutoPtr.h"
 #include "util/File.h"
 #include "util/Logger.h"
-#include "util/Properties.h"
 #include "util/StringBuilder.h"
 #include "util/UUID.h"
 #include <cstdlib>
@@ -36,7 +35,7 @@ CodeGenerator::CodeGenerator()
 {
     mLicense =
             "//=========================================================================\n"
-            "// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project\n"
+            "// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project\n"
             "//\n"
             "// Licensed under the Apache License, Version 2.0 (the \"License\");\n"
             "// you may not use this file except in compliance with the License.\n"
@@ -212,6 +211,11 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
         builder.AppendFormat("#define %s\n", defMacro.string());
         builder.Append("\n");
 
+        builder.Append("#include <comoapi.h>\n");
+        builder.Append("#include <comoclsobj.h>\n");
+        builder.Append("#include \"_cdlc_generated_all.h\"\n");
+        builder.Append("\n");
+
         builder.Append("using namespace como;\n");
         builder.Append("\n");
 
@@ -231,6 +235,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
         }
         builder.Append("{\n"
                        "public:\n");
+        builder.Append(Properties::INDENT).AppendFormat("%s();\n\n", mk->mName);
+        builder.Append(Properties::INDENT).AppendFormat("~%s();\n\n", mk->mName);
         builder.Append(Properties::INDENT).AppendFormat("COMO_INTERFACE_DECL();\n\n");
 
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
@@ -413,11 +419,14 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
         builder.Append(mOwner->mLicense);
         builder.Append("\n");
 
+        String path_h = String::Format("%s.h", mk->mName);
+        builder.AppendFormat("#include \"%s\"\n", path_h.string());
+        builder.Append("\n");
+
         builder.Append("using namespace como;\n");
         builder.Append("\n");
 
         builder.Append(EmitNamespaceBegin(mk->mNamespace));
-        builder.Append("\n");
 
         builder.AppendFormat("COMO_INTERFACE_IMPL_%d(%s, Object", mk->mInterfaceNumber - 1, mk->mName);
         como::MetaInterface* mi;
@@ -443,11 +452,11 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
                     continue;
                 }
 
-                builder.Append(Properties::INDENT).AppendFormat("ECode %s::%s(", mi->mName, mm->mName);
+                builder.AppendFormat("ECode %s::%s(", mi->mName, mm->mName);
                 for (int k = 0;  k < mm->mParameterNumber;  k++) {
                     builder.Append("\n");
-                    builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat("%s",
-                            EmitParameter(mm->mParameters[k]).string());
+                    builder.Append(Properties::INDENT).AppendFormat("%s",
+                                    EmitParameter(mm->mParameters[k]).string());
                     if (k != mm->mParameterNumber - 1) {
                         builder.Append(",");
                     }

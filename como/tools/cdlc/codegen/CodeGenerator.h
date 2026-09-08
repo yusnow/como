@@ -21,6 +21,7 @@
 #include "util/LightRefBase.h"
 #include "util/String.h"
 #include "util/File.h"
+#include "util/Properties.h"
 
 namespace cdlc {
 
@@ -291,6 +292,12 @@ void CodeGenerator::SetDirectory(
     /* [in] */ const String& directory)
 {
     mDirectory = directory;
+
+    switch (mMode & Properties::BUILD_MODE_MASK) {
+        case Properties::BUILD_MODE_DRAFTCODE:
+        case Properties::BUILD_MODE_COMPONENT | Properties::BUILD_MODE_DRAFTCODE:
+            return;
+    }
 
     String path = String::Format("%s/_cdlc_generated_all.cpp", mDirectory.string());
     mFile = new File(path, File::WRITE);

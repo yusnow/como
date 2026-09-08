@@ -240,9 +240,9 @@ int main(int argc, char** argv)
         }
 
         CodeGenerator generator;
-        generator.SetDirectory(options.GetCodegenDirectory());
         generator.SetMetadata(component.get());
         generator.SetMode(Properties::Get().GetMode());
+        generator.SetDirectory(options.GetCodegenDirectory());
         generator.Generate();
     }
 
