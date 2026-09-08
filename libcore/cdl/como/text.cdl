@@ -54,21 +54,26 @@ coclass CAttributedCharacterIteratorAttribute
 ]
 coclass CAttributedString
 {
+    //@#Constructor_1
     Constructor(
         [in] String text);
 
+    //@#Constructor_2
     Constructor(
         [in] String text,
         [in] IMap* attributes);
 
+    //@#Constructor_3
     Constructor(
         [in] IAttributedCharacterIterator* text);
 
+    //@#Constructor_4
     Constructor(
         [in] IAttributedCharacterIterator* text,
         [in] Integer beginIndex,
         [in] Integer endIndex);
 
+    //@#Constructor_5
     Constructor(
         [in] IAttributedCharacterIterator* text,
         [in] Integer beginIndex,
@@ -83,9 +88,11 @@ coclass CAttributedString
 ]
 coclass CChoiceFormat
 {
+    //@#Constructor_1
     Constructor(
         [in] String newPattern);
 
+    //@#Constructor_2
     Constructor(
         [in] Array<Double> limits,
         [in] Array<String> formats);
@@ -115,8 +122,10 @@ coclass CDateFormatField
 ]
 coclass CDateFormatSymbols
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] ILocale* locale);
 
@@ -130,11 +139,14 @@ coclass CDateFormatSymbols
 ]
 coclass CDecimalFormat
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] String pattern);
 
+    //@#Constructor_3
     Constructor(
         [in] String pattern,
         [in] IDecimalFormatSymbols* symbols);
@@ -151,8 +163,10 @@ coclass CDecimalFormat
 ]
 coclass CDecimalFormatSymbols
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] ILocale* locale);
 
@@ -166,12 +180,15 @@ coclass CDecimalFormatSymbols
 ]
 coclass CFieldPosition
 {
+    //@#Constructor_1
     Constructor(
         [in] Integer field);
 
+    //@#Constructor_2
     Constructor(
         [in] IFormatField* attribute);
 
+    //@#Constructor_3
     Constructor(
         [in] IFormatField* attribute,
         [in] Integer field);
@@ -184,9 +201,11 @@ coclass CFieldPosition
 ]
 coclass CMessageFormat
 {
+    //@#Constructor_1
     Constructor(
         [in] String pattern);
 
+    //@#Constructor_2
     Constructor(
         [in] String pattern,
         [in] ILocale* locale);
@@ -213,15 +232,19 @@ coclass CParsePosition
 ]
 coclass CSimpleDateFormat
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] String pattern);
 
+    //@#Constructor_3
     Constructor(
         [in] String pattern,
         [in] ILocale* locale);
 
+    //@#Constructor_4
     Constructor(
         [in] String pattern,
         [in] IDateFormatSymbols* formatSymbols);

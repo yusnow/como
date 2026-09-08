@@ -31,11 +31,14 @@ interface IStackTrace
     GetStackTrace(
         [out, callee] Array<IStackTraceElement*>* stack);
 
+    //@#PrintStackTrace_1
     PrintStackTrace();
 
+    //@#PrintStackTrace_2
     PrintStackTrace(
         [in] IPrintStream* s);
 
+    //@#PrintStackTrace_3
     PrintStackTrace(
         [in] IPrintWriter* s);
 }

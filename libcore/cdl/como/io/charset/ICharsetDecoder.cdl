@@ -29,10 +29,12 @@ namespace charset {
 ]
 interface ICharsetDecoder
 {
+    //@#Decode_1
     Decode(
         [in] IByteBuffer* bb,
         [out] ICharBuffer&& cb);
 
+    //@#Decode_2
     Decode(
         [in] IByteBuffer* bb,
         [out] ICharBuffer* cb,

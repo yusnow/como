@@ -54,11 +54,13 @@ interface IOs
         [in] Integer mode,
         [out] Boolean* result);
 
+    //@#Bind_1
     Bind(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* address,
         [in] Integer port);
 
+    //@#Bind_2
     Bind(
         [in] IFileDescriptor* fd,
         [in] ISocketAddress* address);
@@ -83,11 +85,13 @@ interface IOs
     Close(
         [in] IFileDescriptor* fd);
 
+    //@#Connect_1
     Connect(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* address,
         [in] Integer port);
 
+    //@#Connect_2
     Connect(
         [in] IFileDescriptor* fd,
         [in] ISocketAddress* address);
@@ -393,6 +397,7 @@ interface IOs
         [in] Long arg5,
         [out] Integer* prctl);
 
+    //@#Pread_1
     Pread(
         [in] IFileDescriptor* fd,
         [out] Array<Byte>& bytes,
@@ -401,12 +406,14 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    //@#Pread_2
     Pread(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
         [in] Long offset,
         [out] Integer* num);
 
+    //@#Pwrite_1
     Pwrite(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,
@@ -415,12 +422,14 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    //@#Pwrite_2
     Pwrite(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
         [in] Long offset,
         [out] Integer* num);
 
+    //@#Read_1
     Read(
         [in] IFileDescriptor* fd,
         [out] Array<Byte>& bytes,
@@ -428,6 +437,7 @@ interface IOs
         [in] Integer byteCount,
         [out] Integer* num);
 
+    //@#Read_2
     Read(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
@@ -448,6 +458,7 @@ interface IOs
         [out] Array<Integer>& byteCounts,
         [out] Integer* num);
 
+    //@#Recvfrom_1
     Recvfrom(
         [in] IFileDescriptor* fd,
         [out] Array<Byte>& bytes,
@@ -457,6 +468,7 @@ interface IOs
         [in] IInetSocketAddress* srcAddress,
         [out] Integer* num);
 
+    //@#Recvfrom_2
     Recvfrom(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
@@ -475,6 +487,7 @@ interface IOs
         [in] String oldPath,
         [in] String newPath);
 
+    //@#Sendto_1
     Sendto(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,
@@ -485,6 +498,7 @@ interface IOs
         [in] Integer port,
         [out] Integer* result);
 
+    //@#Sendto_2
     Sendto(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,
@@ -494,6 +508,7 @@ interface IOs
         [in] ISocketAddress* address,
         [out] Integer* result);
 
+    //@#Sendto_3
     Sendto(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
@@ -662,6 +677,7 @@ interface IOs
         [in] Integer options,
         [out] Integer* result);
 
+    //@#Write_1
     Write(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,
@@ -669,6 +685,7 @@ interface IOs
         [in] Integer byteCount,
         [out] Integer* num);
 
+    //@#Write_2
     Write(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,

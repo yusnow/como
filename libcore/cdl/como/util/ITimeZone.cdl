@@ -36,18 +36,22 @@ interface ITimeZone
     GetID(
         [out] String& id);
 
+    //@#GetDisplayName_1
     GetDisplayName(
         [out] String& name);
 
+    //@#GetDisplayName_2
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
+    //@#GetDisplayName_3
     GetDisplayName(
         [in] Boolean daylight,
         [in] Integer style,
         [out] String& name);
 
+    //@#GetDisplayName_4
     GetDisplayName(
         [in] Boolean daylightTime,
         [in] Integer style,
@@ -57,10 +61,12 @@ interface ITimeZone
     GetDSTSavings(
         [out] Integer& savingTime);
 
+    //@#GetOffset_1
     GetOffset(
         [in] Long date,
         [out] Integer& offset);
 
+    //@#GetOffset_2
     GetOffset(
         [in] Integer era,
         [in] Integer year,

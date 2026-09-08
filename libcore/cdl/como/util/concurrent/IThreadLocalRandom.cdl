@@ -27,10 +27,12 @@ namespace concurrent {
 ]
 interface IThreadLocalRandom
 {
+    //@#NextDouble_1
     NextDouble(
         [in] Double bound,
         [out] Double& value);
 
+    //@#NextDouble_2
     NextDouble(
         [in] Double origin,
         [in] Double bound,
@@ -41,10 +43,12 @@ interface IThreadLocalRandom
         [in] Integer bound,
         [out] Integer& value);
 
+    //@#NextLong_1
     NextLong(
         [in] Long bound,
         [out] Long& value);
 
+    //@#NextLong_2
     NextLong(
         [in] Long origin,
         [in] Long bound,

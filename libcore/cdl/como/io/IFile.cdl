@@ -106,20 +106,25 @@ interface IFile
     LastModified(
         [out] Long& time);
 
+    //@#List_1
     List(
         [out, callee] Array<String>* files);
 
+    //@#List_2
     List(
         [in] IFilenameFilter* filter,
         [out, callee] Array<String>* files);
 
+    //@#ListFiles_1
     ListFiles(
         [out, callee] Array<IFile*>* files);
 
+    //@#ListFiles_2
     ListFiles(
         [in] IFilenameFilter* filter,
         [out, callee] Array<IFile*>* files);
 
+    //@#ListFiles_3
     ListFiles(
         [in] IFileFilter* filter,
         [out, callee] Array<IFile*>* files);
@@ -134,10 +139,12 @@ interface IFile
         [in] IFile* dest,
         [out] Boolean& succeeded);
 
+    //@#SetExecutable_1
     SetExecutable(
         [in] Boolean executable,
         [out] Boolean& succeeded);
 
+    //@#SetExecutable_2
     SetExecutable(
         [in] Boolean executable,
         [in] Boolean ownerOnly,
@@ -150,19 +157,23 @@ interface IFile
     SetReadOnly(
         [out] Boolean& succeeded);
 
+    //@#SetReadable_1
     SetReadable(
         [in] Boolean readable,
         [out] Boolean& succeeded);
 
+    //@#SetReadable_2
     SetReadable(
         [in] Boolean readable,
         [in] Boolean ownerOnly,
         [out] Boolean& succeeded);
 
+    //@#SetWritable_1
     SetWritable(
         [in] Boolean writable,
         [out] Boolean& succeeded);
 
+    //@#SetWritable_2
     SetWritable(
         [in] Boolean writable,
         [in] Boolean ownerOnly,

@@ -34,16 +34,20 @@ interface IShortBuffer
     Duplicate(
         [out] IShortBuffer&& buffer);
 
+    //@#Get_1
     Get(
         [out] Short& s);
 
+    //@#Get_2
     Get(
         [in] Integer index,
         [out] Short& s);
 
+    //@#Get_3
     Get(
         [out] Array<Short>& dst);
 
+    //@#Get_4
     Get(
         [out] Array<Short>& dst,
         [in] Integer offset,
@@ -55,21 +59,26 @@ interface IShortBuffer
     HasArray(
         [out] Boolean& result);
 
+    //@#Put_1
     Put(
         [in] Short s);
 
+    //@#Put_2
     Put(
         [in] Integer index,
         [in] Short s);
 
+    //@#Put_3
     Put(
         [in] Array<Short> src);
 
+    //@#Put_4
     Put(
         [in] Array<Short> src,
         [in] Integer offset,
         [in] Integer length);
 
+    //@#Put_5
     Put(
         [in] IShortBuffer* src);
 

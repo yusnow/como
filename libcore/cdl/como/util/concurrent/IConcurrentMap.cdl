@@ -36,11 +36,13 @@ interface IConcurrentMap
         [in] IInterface* value,
         [out] Boolean* result = nullptr);
 
+    //@#Replace_1
     Replace(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    //@#Replace_2
     Replace(
         [in] IInterface* key,
         [in] IInterface* oldValue,

@@ -75,9 +75,11 @@ interface IConcurrentLinkedQueue
     Poll(
         [out] IInterface&& head);
 
+    //@#Remove_1
     Remove(
         [out] IInterface** head = nullptr);
 
+    //@#Remove_2
     Remove(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
@@ -90,9 +92,11 @@ interface IConcurrentLinkedQueue
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    //@#ToArray_1
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
+    //@#ToArray_2
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

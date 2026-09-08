@@ -32,64 +32,80 @@ namespace math {
 ]
 coclass CBigDecimal
 {
+    //@#Constructor_1
     Constructor(
         [in] Array<Char> arr,
         [in] Integer offset,
         [in] Integer len);
 
+    //@#Constructor_2
     Constructor(
         [in] Array<Char> arr,
         [in] Integer offset,
         [in] Integer len,
         [in] IMathContext* mc);
 
+    //@#Constructor_3
     Constructor(
         [in] Array<Char> arr);
 
+    //@#Constructor_4
     Constructor(
         [in] Array<Char> arr,
         [in] IMathContext* mc);
 
+    //@#Constructor_5
     Constructor(
         [in] String value);
 
+    //@#Constructor_6
     Constructor(
         [in] String value,
         [in] IMathContext* mc);
 
+    //@#Constructor_7
     Constructor(
         [in] Double value);
 
+    //@#Constructor_8
     Constructor(
         [in] Double value,
         [in] IMathContext* mc);
 
+    //@#Constructor_9
     Constructor(
         [in] IBigInteger* value);
 
+    //@#Constructor_10
     Constructor(
         [in] IBigInteger* value,
         [in] IMathContext* mc);
 
+    //@#Constructor_11
     Constructor(
         [in] IBigInteger* unscaledValue,
         [in] Integer scale);
 
+    //@#Constructor_12
     Constructor(
         [in] IBigInteger* unscaledValue,
         [in] Integer scale,
         [in] IMathContext* mc);
 
+    //@#Constructor_13
     Constructor(
         [in] Integer value);
 
+    //@#Constructor_14
     Constructor(
         [in] Integer value,
         [in] IMathContext* mc);
 
+    //@#Constructor_15
     Constructor(
         [in] Long value);
 
+    //@#Constructor_16
     Constructor(
         [in] Long value,
         [in] IMathContext* mc);
@@ -105,26 +121,32 @@ coclass CBigDecimal
 ]
 coclass CBigInteger
 {
+    //@#Constructor_1
     Constructor(
         [in] Integer numBits,
         [in] IRandom* random);
 
+    //@#Constructor_2
     Constructor(
         [in] Integer bitLength,
         [in] Integer certainty,
         [in] IRandom* random);
 
+    //@#Constructor_3
     Constructor(
         [in] String value);
 
+    //@#Constructor_4
     Constructor(
         [in] String value,
         [in] Integer radix);
 
+    //@#Constructor_5
     Constructor(
         [in] Integer signum,
         [in] Array<Byte> magnitude);
 
+    //@#Constructor_6
     Constructor(
         [in] Array<Byte> value);
 
@@ -139,13 +161,16 @@ coclass CBigInteger
 ]
 coclass CMathContext
 {
+    //@#Constructor_1
     Constructor(
         [in] Integer precision);
 
+    //@#Constructor_2
     Constructor(
         [in] Integer precision,
         [in] RoundingMode roundingMode);
 
+    //@#Constructor_3
     Constructor(
         [in] String s);
 

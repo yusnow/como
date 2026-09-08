@@ -134,8 +134,10 @@ coclass CShort
 ]
 coclass CStackTrace
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] String message);
 
@@ -179,14 +181,18 @@ coclass CString
 ]
 coclass CStringBuffer
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] Integer capacity);
 
+    //@#Constructor_3
     Constructor(
         [in] String str);
 
+    //@#Constructor_4
     Constructor(
         [in] ICharSequence* seq);
 
@@ -200,14 +206,18 @@ coclass CStringBuffer
 ]
 coclass CStringBuilder
 {
+    //@#Constructor_1
     Constructor();
 
+    //@#Constructor_2
     Constructor(
         [in] Integer capacity);
 
+    //@#Constructor_3
     Constructor(
         [in] String str);
 
+    //@#Constructor_4
     Constructor(
         [in] ICharSequence* seq);
 

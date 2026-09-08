@@ -39,24 +39,30 @@ interface ISet;
 ]
 interface IProperties
 {
+    //@#GetProperty_1
     GetProperty(
         [in] String key,
         [out] String& value);
 
+    //@#GetProperty_2
     GetProperty(
         [in] String key,
         [in] String defaultValue,
         [out] String& value);
 
+    //@#List_1
     List(
         [in] IPrintStream* outstream);
 
+    //@#List_2
     List(
         [in] IPrintWriter* outwriter);
 
+    //@#Load_1
     Load(
         [in] IInputStream* instream);
 
+    //@#Load_2
     Load(
         [in] IReader* reader);
 
@@ -78,18 +84,22 @@ interface IProperties
     StringPropertyNames(
         [out] ISet&& names);
 
+    //@#Store_1
     Store(
         [in] IOutputStream* outstream,
         [in] String comment);
 
+    //@#Store_2
     Store(
         [in] IWriter* writer,
         [in] String comment);
 
+    //@#StoreToXML_1
     StoreToXML(
         [in] IOutputStream* os,
         [in] String comment);
 
+    //@#StoreToXML_2
     StoreToXML(
         [in] IOutputStream* os,
         [in] String comment,

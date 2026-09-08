@@ -29,18 +29,22 @@ namespace charset {
 ]
 interface ICharsetEncoder
 {
+    //@#CanEncode_1
     CanEncode(
         [in] Char c,
         [out] Boolean& result);
 
+    //@#CanEncode_2
     CanEncode(
         [in] ICharSequence* cs,
         [out] Boolean& result);
 
+    //@#Encode_1
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer&& bb);
 
+    //@#Encode_2
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer* bb,
