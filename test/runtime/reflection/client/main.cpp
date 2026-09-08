@@ -755,12 +755,12 @@ TEST(ReflectionTest, TestGetStrContractBlockOfOverloadMethods)
         if (i == 0) {
             EXPECT_STREQ("Add", name.string());
             EXPECT_STREQ("(III&)E", signature.string());
-            EXPECT_STREQ("#Add_1", strContractBlock.string());
+            EXPECT_STREQ("Add_1", strContractBlock.string());
         }
         else if (i == 1) {
             EXPECT_STREQ("Add", name.string());
             EXPECT_STREQ("(DDD&)E", signature.string());
-            EXPECT_STREQ("#Add_2", strContractBlock.string());
+            EXPECT_STREQ("Add_2", strContractBlock.string());
         }
     }
 }
@@ -790,10 +790,10 @@ TEST(ReflectionTest, TestGetStrContractBlockOfConstructors)
             name.string(), signature.string(), strContractBlock.string());
         EXPECT_STREQ("Constructor", name.string());
         if (i == 0) {
-            EXPECT_STREQ("#Constructor_1", strContractBlock.string());
+            EXPECT_STREQ("Constructor_1", strContractBlock.string());
         }
         else if (i == 1) {
-            EXPECT_STREQ("#Constructor_2", strContractBlock.string());
+            EXPECT_STREQ("Constructor_2", strContractBlock.string());
         }
     }
 }
