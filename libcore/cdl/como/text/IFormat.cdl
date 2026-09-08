@@ -36,7 +36,7 @@ interface IFormatField
 ]
 interface IFormatFieldDelegate
 {
-    //@#Formatted_1
+    //@Formatted_1
     Formatted(
         [in] IFormatField* attr,
         [in] IInterface* value,
@@ -44,7 +44,7 @@ interface IFormatFieldDelegate
         [in] Integer end,
         [in] IStringBuffer* buffer);
 
-    //@#Formatted_2
+    //@Formatted_2
     Formatted(
         [in] Integer fieldID,
         [in] IFormatField* attr,
@@ -63,12 +63,12 @@ interface IFormatFieldDelegate
 ]
 interface IFormat
 {
-    //@#Format_1
+    //@Format_1
     Format(
         [in] IInterface* obj,
         [out] String& string);
 
-    //@#Format_2
+    //@Format_2
     Format(
         [in] IInterface* obj,
         [in, out] IStringBuffer* toAppendTo,
@@ -78,12 +78,12 @@ interface IFormat
         [in] IInterface* obj,
         [out] IAttributedCharacterIterator&& it);
 
-    //@#ParseObject_1
+    //@ParseObject_1
     ParseObject(
         [in] String source,
         [out] IInterface&& object);
 
-    //@#ParseObject_2
+    //@ParseObject_2
     ParseObject(
         [in] String source,
         [in] IParsePosition* pos,

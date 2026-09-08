@@ -61,11 +61,11 @@ interface IConcurrentHashMap
     GetHashCode(
         [out] Long& hash);
 
-    //@#GetKeySet_1
+    //@GetKeySet_1
     GetKeySet(
         [out] ISet&& keys);
 
-    //@#GetKeySet_2
+    //@GetKeySet_2
     GetKeySet(
         [in] IInterface* mappedValue,
         [out] ISet&& keys);
@@ -98,24 +98,24 @@ interface IConcurrentHashMap
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
-    //@#Remove_1
+    //@Remove_1
     Remove(
         [in] IInterface* key,
         [out] IInterface** prevValue = nullptr);
 
-    //@#Remove_2
+    //@Remove_2
     Remove(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] Boolean* result = nullptr);
 
-    //@#Replace_1
+    //@Replace_1
     Replace(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
-    //@#Replace_2
+    //@Replace_2
     Replace(
         [in] IInterface* key,
         [in] IInterface* oldValue,

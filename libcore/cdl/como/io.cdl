@@ -75,11 +75,11 @@ namespace io {
 ]
 coclass CBufferedWriter
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] IWriter* outW);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IWriter* outW,
         [in] Integer sz);
@@ -97,10 +97,10 @@ coclass CBufferedWriter
 ]
 coclass CByteArrayOutputStream
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer size);
 
@@ -134,32 +134,32 @@ coclass CDirectByteBuffer
 ]
 coclass CFile
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] String pathname);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] String parent,
         [in] String child);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IFile* parent,
         [in] String child);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IURI* urii);
 
     // @hide
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] String pathname,
         [in] Integer prefixLength);
 
     // @hide
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] String child,
         [in] IFile* parent);
@@ -172,10 +172,10 @@ coclass CFile
 ]
 coclass CFileDescriptor
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer descriptor);
 
@@ -187,19 +187,19 @@ coclass CFileDescriptor
 ]
 coclass CFileInputStream
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] String name);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IFile* file);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IFileDescriptor* fdObj);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IFileDescriptor* fdObj,
         [in] Boolean isFdOwner);
@@ -215,29 +215,29 @@ coclass CFileInputStream
 ]
 coclass CFileOutputStream
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] String name);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] String name,
         [in] Boolean append);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IFile* file);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IFile* file,
         [in] Boolean append);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] IFileDescriptor* fdObj);
 
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] IFileDescriptor* fdObj,
         [in] Boolean isFdOwner);
@@ -254,21 +254,21 @@ coclass CFileOutputStream
 ]
 coclass COutputStreamWriter
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] IOutputStream* outstream,
         [in] String charsetName);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IOutputStream* outstream);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IOutputStream* outstream,
         [in] ICharset* cs);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IOutputStream* outstream,
         [in] ICharsetEncoder* enc);
@@ -286,38 +286,38 @@ coclass COutputStreamWriter
 ]
 coclass CPrintWriter
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] IWriter* outstream);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IWriter* outstream,
         [in] Boolean autoFlush);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IOutputStream* outstream);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IOutputStream* outstream,
         [in] Boolean autoFlush);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] String fileName);
 
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] String fileName,
         [in] String csn);
 
-    //@#Constructor_7
+    //@Constructor_7
     Constructor(
         [in] IFile* file);
 
-    //@#Constructor_8
+    //@Constructor_8
     Constructor(
         [in] IFile* file,
         [in] String csn);
@@ -330,10 +330,10 @@ coclass CPrintWriter
 ]
 coclass CStringWriter
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialSize);
 

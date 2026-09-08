@@ -114,14 +114,14 @@ namespace util {
 ]
 coclass CArrayList
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] ICollection* c);
 
@@ -139,20 +139,20 @@ coclass CArrayList
 ]
 coclass CDate
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Long date);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer year,
         [in] Integer month,
         [in] Integer date);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -160,7 +160,7 @@ coclass CDate
         [in] Integer hrs,
         [in] Integer min);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -169,7 +169,7 @@ coclass CDate
         [in] Integer min,
         [in] Integer sec);
 
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] String s);
 
@@ -184,66 +184,66 @@ coclass CDate
 ]
 coclass CFormatter
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IAppendable* a);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] ILocale* l);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IAppendable* a,
         [in] ILocale* l);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] String fileName);
 
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] String fileName,
         [in] String csn);
 
-    //@#Constructor_7
+    //@Constructor_7
     Constructor(
         [in] String fileName,
         [in] String csn,
         [in] ILocale* l);
 
-    //@#Constructor_8
+    //@Constructor_8
     Constructor(
         [in] IFile* file);
 
-    //@#Constructor_9
+    //@Constructor_9
     Constructor(
         [in] IFile* file,
         [in] String csn);
 
-    //@#Constructor_10
+    //@Constructor_10
     Constructor(
         [in] IFile* file,
         [in] String csn,
         [in] ILocale* l);
 
-    //@#Constructor_11
+    //@Constructor_11
     Constructor(
         [in] IPrintStream* ps);
 
-    //@#Constructor_12
+    //@Constructor_12
     Constructor(
         [in] IOutputStream* os);
 
-    //@#Constructor_13
+    //@Constructor_13
     Constructor(
         [in] IOutputStream* os,
         [in] String csn);
 
-    //@#Constructor_14
+    //@Constructor_14
     Constructor(
         [in] IOutputStream* os,
         [in] String csn,
@@ -260,29 +260,29 @@ coclass CFormatter
 ]
 coclass CGregorianCalendar
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] ITimeZone* zone);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] ILocale* locale);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] ITimeZone* zone,
         [in] ILocale* locale);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] Integer year,
         [in] Integer month,
         [in] Integer dayOfMonth);
 
-    //@#Constructor_6
+    //@Constructor_6
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -290,7 +290,7 @@ coclass CGregorianCalendar
         [in] Integer hourOfDay,
         [in] Integer minute);
 
-    //@#Constructor_7
+    //@Constructor_7
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -311,18 +311,18 @@ coclass CGregorianCalendar
 ]
 coclass CHashMap
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IMap* m);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
@@ -338,23 +338,23 @@ coclass CHashMap
 ]
 coclass CHashSet
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] ICollection* c);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
@@ -373,19 +373,19 @@ coclass CHashSet
 ]
 coclass CHashtable
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] IMap* t);
 
@@ -401,25 +401,25 @@ coclass CHashtable
 ]
 coclass CLinkedHashMap
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
         [in] Boolean accessOrder);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] IMap* m);
 
@@ -435,18 +435,18 @@ coclass CLinkedHashMap
 ]
 coclass CLinkedHashSet
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] ICollection* c);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
@@ -465,10 +465,10 @@ coclass CLinkedHashSet
 ]
 coclass CLinkedList
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] ICollection* c);
 
@@ -485,18 +485,18 @@ coclass CLinkedList
 ]
 coclass CLocale
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] String language,
         [in] String country,
         [in] String variant);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] String language,
         [in] String country);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] String language);
 
@@ -520,10 +520,10 @@ coclass CLocaleBuilder
 ]
 coclass CProperties
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IProperties* defaults);
 
@@ -554,10 +554,10 @@ coclass CPropertyPermission
 ]
 coclass CRandom
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Long seed);
 
@@ -570,12 +570,12 @@ coclass CRandom
 ]
 coclass CSimpleEntry
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] IInterface* key,
         [in] IInterface* value);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IMapEntry* entry);
 
@@ -588,12 +588,12 @@ coclass CSimpleEntry
 ]
 coclass CSimpleImmutableEntry
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] IInterface* key,
         [in] IInterface* value);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IMapEntry* entry);
 
@@ -606,12 +606,12 @@ coclass CSimpleImmutableEntry
 ]
 coclass CSimpleTimeZone
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] Integer rawOffset,
         [in] String id);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -624,7 +624,7 @@ coclass CSimpleTimeZone
         [in] Integer endDayOfWeek,
         [in] Integer endTime);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -638,7 +638,7 @@ coclass CSimpleTimeZone
         [in] Integer endTime,
         [in] Integer dstSavings);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -797,18 +797,18 @@ coclass CStdVectorShort
 ]
 coclass CStringTokenizer
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor(
         [in] String str,
         [in] String delim,
         [in] Boolean returnDelims);
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] String str,
         [in] String delim);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] String str);
 
@@ -821,18 +821,18 @@ coclass CStringTokenizer
 ]
 coclass CTreeMap
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IComparator* comparator);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] IMap* m);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] ISortedMap* m);
 
@@ -849,18 +849,18 @@ coclass CTreeMap
 ]
 coclass CTreeSet
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] IComparator* comparator);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] ICollection* c);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] ISortedSet* s);
 
@@ -879,19 +879,19 @@ coclass CTreeSet
 ]
 coclass CVector
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity,
         [in] Integer capacityIncrement);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] ICollection* c);
 
@@ -970,10 +970,10 @@ namespace concurrent {
 ]
 coclass CConcurrentLinkedQueue
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] ICollection* c);
 
@@ -988,25 +988,25 @@ coclass CConcurrentLinkedQueue
 ]
 coclass CConcurrentHashMap
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialCapacity);
 
-    //@#Constructor_3
+    //@Constructor_3
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
-    //@#Constructor_4
+    //@Constructor_4
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
         [in] Integer concurrencyLevel);
 
-    //@#Constructor_5
+    //@Constructor_5
     Constructor(
         [in] IMap* m);
 
@@ -1023,10 +1023,10 @@ namespace atomic {
 ]
 coclass CAtomicBoolean
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Boolean initialValue);
 
@@ -1039,10 +1039,10 @@ coclass CAtomicBoolean
 ]
 coclass CAtomicInteger
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Integer initialValue);
 
@@ -1056,10 +1056,10 @@ coclass CAtomicInteger
 ]
 coclass CAtomicLong
 {
-    //@#Constructor_1
+    //@Constructor_1
     Constructor();
 
-    //@#Constructor_2
+    //@Constructor_2
     Constructor(
         [in] Long initialValue);
 

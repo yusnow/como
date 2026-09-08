@@ -30,17 +30,17 @@ namespace io {
 ]
 interface IWriter
 {
-    //@#Append_1
+    //@Append_1
     Append(
         [in] ICharSequence* csq);
 
-    //@#Append_2
+    //@Append_2
     Append(
         [in] ICharSequence* csq,
         [in] Integer start,
         [in] Integer end);
 
-    //@#Append_3
+    //@Append_3
     Append(
         [in] Char c);
 
@@ -48,25 +48,25 @@ interface IWriter
 
     Flush();
 
-    //@#Write_1
+    //@Write_1
     Write(
         [in] Integer c);
 
-    //@#Write_2
+    //@Write_2
     Write(
         [in] Array<Char> buffer);
 
-    //@#Write_3
+    //@Write_3
     Write(
         [in] Array<Char> buffer,
         [in] Integer off,
         [in] Integer len);
 
-    //@#Write_4
+    //@Write_4
     Write(
         [in] String str);
 
-    //@#Write_5
+    //@Write_5
     Write(
         [in] String str,
         [in] Integer off,

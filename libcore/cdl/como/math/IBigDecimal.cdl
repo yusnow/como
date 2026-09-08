@@ -42,21 +42,21 @@ interface IBigDecimal
 
     const Integer ROUND_UNNECESSARY = 7;
 
-    //@#Abs_1
+    //@Abs_1
     Abs(
         [out] IBigDecimal&& value);
 
-    //@#Abs_2
+    //@Abs_2
     Abs(
         [in] IMathContext* mc,
         [out] IBigDecimal&& value);
 
-    //@#Add_1
+    //@Add_1
     Add(
         [in] IBigDecimal* augend,
         [out] IBigDecimal&& result);
 
-    //@#Add_2
+    //@Add_2
     Add(
         [in] IBigDecimal* augend,
         [in] IMathContext* mc,
@@ -65,60 +65,60 @@ interface IBigDecimal
     ByteValueExact(
         [out] Byte& value);
 
-    //@#Divide_1
+    //@Divide_1
     Divide(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
-    //@#Divide_2
+    //@Divide_2
     Divide(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
-    //@#Divide_3
+    //@Divide_3
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer roundingMode,
         [out] IBigDecimal&& result);
 
-    //@#Divide_4
+    //@Divide_4
     Divide(
         [in] IBigDecimal* divisor,
         [in] RoundingMode roundingMode,
         [out] IBigDecimal&& result);
 
-    //@#Divide_5
+    //@Divide_5
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer scale,
         [in] Integer roundingMode,
         [out] IBigDecimal&& result);
 
-    //@#Divide_6
+    //@Divide_6
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer scale,
         [in] RoundingMode roundingMode,
         [out] IBigDecimal&& result);
 
-    //@#DivideAndRemainder_1
+    //@DivideAndRemainder_1
     DivideAndRemainder(
         [in] IBigDecimal* divisor,
         [out, callee] Array<IBigDecimal*>* quotAndRem);
 
-    //@#DivideAndRemainder_2
+    //@DivideAndRemainder_2
     DivideAndRemainder(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out, callee] Array<IBigDecimal*>* quotAndRem);
 
-    //@#DivideToIntegralValue_1
+    //@DivideToIntegralValue_1
     DivideToIntegralValue(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
-    //@#DivideToIntegralValue_2
+    //@DivideToIntegralValue_2
     DivideToIntegralValue(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
@@ -146,41 +146,41 @@ interface IBigDecimal
         [in] Integer n,
         [out] IBigDecimal&& value);
 
-    //@#Multiply_1
+    //@Multiply_1
     Multiply(
         [in] IBigDecimal* multiplicand,
         [out] IBigDecimal&& result);
 
-    //@#Multiply_2
+    //@Multiply_2
     Multiply(
         [in] IBigDecimal* multiplicand,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
-    //@#Negate_1
+    //@Negate_1
     Negate(
         [out] IBigDecimal&& value);
 
-    //@#Negate_2
+    //@Negate_2
     Negate(
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
-    //@#Plus_1
+    //@Plus_1
     Plus(
         [out] IBigDecimal&& value);
 
-    //@#Plus_2
+    //@Plus_2
     Plus(
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
-    //@#Pow_1
+    //@Pow_1
     Pow(
         [in] Integer n,
         [out] IBigDecimal&& value);
 
-    //@#Pow_2
+    //@Pow_2
     Pow(
         [in] Integer n,
         [in] IMathContext* mc,
@@ -189,12 +189,12 @@ interface IBigDecimal
     Precision(
         [out] Integer& precision);
 
-    //@#Remainder_1
+    //@Remainder_1
     Remainder(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
-    //@#Remainder_2
+    //@Remainder_2
     Remainder(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
@@ -211,18 +211,18 @@ interface IBigDecimal
         [in] Integer n,
         [out] IBigDecimal&& value);
 
-    //@#SetScale_1
+    //@SetScale_1
     SetScale(
         [in] Integer newScale,
         [out] IBigDecimal&& value);
 
-    //@#SetScale_2
+    //@SetScale_2
     SetScale(
         [in] Integer newScale,
         [in] Integer roundingMode,
         [out] IBigDecimal&& result);
 
-    //@#SetScale_3
+    //@SetScale_3
     SetScale(
         [in] Integer newScale,
         [in] RoundingMode roundingMode,
@@ -237,12 +237,12 @@ interface IBigDecimal
     StripTrailingZeros(
         [out] IBigDecimal&& value);
 
-    //@#Subtract_1
+    //@Subtract_1
     Subtract(
         [in] IBigDecimal* subtrahend,
         [out] IBigDecimal&& result);
 
-    //@#Subtract_2
+    //@Subtract_2
     Subtract(
         [in] IBigDecimal* subtrahend,
         [in] IMathContext* mc,

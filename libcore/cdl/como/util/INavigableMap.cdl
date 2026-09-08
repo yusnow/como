@@ -55,12 +55,12 @@ interface INavigableMap
         [in] IInterface* key,
         [out] IInterface&& floorkey);
 
-    //@#HeadMap_1
+    //@HeadMap_1
     HeadMap(
         [in] IInterface* toKey,
         [out] ISortedMap&& headmap);
 
-    //@#HeadMap_2
+    //@HeadMap_2
     HeadMap(
         [in] IInterface* key,
         [in] Boolean inclusive,
@@ -94,13 +94,13 @@ interface INavigableMap
     PollLastEntry(
         [out] IMapEntry&& entry);
 
-    //@#SubMap_1
+    //@SubMap_1
     SubMap(
         [in] IInterface* fromKey,
         [in] IInterface* toKey,
         [out] ISortedMap&& submap);
 
-    //@#SubMap_2
+    //@SubMap_2
     SubMap(
         [in] IInterface* fromKey,
         [in] Boolean fromInclusive,
@@ -108,12 +108,12 @@ interface INavigableMap
         [in] Boolean toInclusive,
         [out] INavigableMap&& submap);
 
-    //@#TailMap_1
+    //@TailMap_1
     TailMap(
         [in] IInterface* fromKey,
         [out] ISortedMap&& tailmap);
 
-    //@#TailMap_2
+    //@TailMap_2
     TailMap(
         [in] IInterface* fromKey,
         [in] Boolean inclusive,

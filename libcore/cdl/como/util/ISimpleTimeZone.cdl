@@ -48,20 +48,20 @@ interface ISimpleTimeZone
     SetDSTSavings(
         [in] Integer millisSavedDuringDST);
 
-    //@#SetEndRule_1
+    //@SetEndRule_1
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
         [in] Integer endTime);
 
-    //@#SetEndRule_2
+    //@SetEndRule_2
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
         [in] Integer endDayOfWeek,
         [in] Integer endTime);
 
-    //@#SetEndRule_3
+    //@SetEndRule_3
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
@@ -69,20 +69,20 @@ interface ISimpleTimeZone
         [in] Integer endTime,
         [in] Boolean after);
 
-    //@#SetStartRule_1
+    //@SetStartRule_1
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,
         [in] Integer startTime);
 
-    //@#SetStartRule_2
+    //@SetStartRule_2
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,
         [in] Integer startDayOfWeek,
         [in] Integer startTime);
 
-    //@#SetStartRule_3
+    //@SetStartRule_3
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,

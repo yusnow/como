@@ -30,14 +30,14 @@ interface ISynchronize
 
     NotifyAll();
 
-    //@#Wait_1
+    //@Wait_1
     Wait();
 
-    //@#Wait_2
+    //@Wait_2
     Wait(
         [in] Long millis);
 
-    //@#Wait_3
+    //@Wait_3
     Wait(
         [in] Long millis,
         [in] Integer nanos);

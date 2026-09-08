@@ -34,98 +34,98 @@ interface IPrintWriter
     CheckError(
         [out] Boolean& hasErrors);
 
-    //@#Format_1
+    //@Format_1
     Format(
         [in] String format,
         [in] Array<IInterface*>* args);
 
-    //@#Format_2
+    //@Format_2
     Format(
         [in] ILocale* l,
         [in] String format,
         [in] Array<IInterface*>* args);
 
-    //@#Print_1
+    //@Print_1
     Print(
         [in] Boolean b);
 
     PrintChar(
         [in] Char c);
 
-    //@#Print_2
+    //@Print_2
     Print(
         [in] Integer i);
 
-    //@#Print_3
+    //@Print_3
     Print(
         [in] Long l);
 
-    //@#Print_4
+    //@Print_4
     Print(
         [in] Float f);
 
-    //@#Print_5
+    //@Print_5
     Print(
         [in] Double d);
 
-    //@#Print_6
+    //@Print_6
     Print(
         [in] Array<Char> s);
 
-    //@#Print_7
+    //@Print_7
     Print(
         [in] String s);
 
-    //@#Print_8
+    //@Print_8
     Print(
         [in] IInterface* obj);
 
-    //@#Printf_1
+    //@Printf_1
     Printf(
         [in] String format,
         [in] Array<IInterface*>* args);
 
-    //@#Printf_2
+    //@Printf_2
     Printf(
         [in] ILocale* l,
         [in] String format,
         [in] Array<IInterface*>* args);
 
-    //@#Println_1
+    //@Println_1
     Println();
 
-    //@#Println_2
+    //@Println_2
     Println(
         [in] Boolean b);
 
     PrintCharln(
         [in] Char c);
 
-    //@#Println_3
+    //@Println_3
     Println(
         [in] Integer i);
 
-    //@#Println_4
+    //@Println_4
     Println(
         [in] Long l);
 
-    //@#Println_5
+    //@Println_5
     Println(
         [in] Float f);
 
-    //@#Println_6
+    //@Println_6
     Println(
         [in] Double x);
 
-    //@#Println_7
+    //@Println_7
     Println(
         [in] Array<Char> s);
 
-    //@#Println_8
+    //@Println_8
     Println(
         [in] String s);
 
-    //@#Println_9
+    //@Println_9
     Println(
         [in] IInterface* obj);
 }

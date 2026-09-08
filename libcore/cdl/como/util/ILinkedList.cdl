@@ -31,22 +31,22 @@ namespace util {
 ]
 interface ILinkedList
 {
-    //@#Add_1
+    //@Add_1
     Add(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
-    //@#Add_2
+    //@Add_2
     Add(
         [in] Integer index,
         [in] IInterface* obj);
 
-    //@#AddAll_1
+    //@AddAll_1
     AddAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
-    //@#AddAll_2
+    //@AddAll_2
     AddAll(
         [in] Integer index,
         [in] ICollection* c,
@@ -131,16 +131,16 @@ interface ILinkedList
     Push(
         [in] IInterface* e);
 
-    //@#Remove_1
+    //@Remove_1
     Remove(
         [out] IInterface** e = nullptr);
 
-    //@#Remove_2
+    //@Remove_2
     Remove(
         [in] IInterface* obj,
         [out] Boolean* result = nullptr);
 
-    //@#Remove_3
+    //@Remove_3
     Remove(
         [in] Integer index,
         [out] IInterface** obj = nullptr);

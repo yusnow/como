@@ -36,39 +36,39 @@ interface IMatcher
     AppendTail(
         [in] IStringBuffer* sb);
 
-    //@#End_1
+    //@End_1
     End(
         [out] Integer& index);
 
-    //@#End_2
+    //@End_2
     End(
         [in] Integer group,
         [out] Integer& index);
 
-    //@#End_3
+    //@End_3
     End(
         [in] String name,
         [out] Integer& index);
 
-    //@#Find_1
+    //@Find_1
     Find(
         [out] Boolean& result);
 
-    //@#Find_2
+    //@Find_2
     Find(
         [in] Integer start,
         [out] Boolean& result);
 
-    //@#Group_1
+    //@Group_1
     Group(
         [out] String& subseq);
 
-    //@#Group_2
+    //@Group_2
     Group(
         [in] Integer group,
         [out] String& subseq);
 
-    //@#Group_3
+    //@Group_3
     Group(
         [in] String name,
         [out] String& subseq);
@@ -115,23 +115,23 @@ interface IMatcher
     RequireEnd(
         [out] Boolean& result);
 
-    //@#Reset_1
+    //@Reset_1
     Reset();
 
-    //@#Reset_2
+    //@Reset_2
     Reset(
         [in] ICharSequence* input);
 
-    //@#Start_1
+    //@Start_1
     Start(
         [out] Integer& index);
 
-    //@#Start_2
+    //@Start_2
     Start(
         [in] Integer group,
         [out] Integer& index);
 
-    //@#Start_3
+    //@Start_3
     Start(
         [in] String name,
         [out] Integer& index);

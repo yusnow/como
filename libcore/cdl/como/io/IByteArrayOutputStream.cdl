@@ -38,11 +38,11 @@ interface IByteArrayOutputStream
     ToByteArray(
         [out, callee] Array<Byte>* array);
 
-    //@#ToString_1
+    //@ToString_1
     ToString(
         [out] String& desc);
 
-    //@#ToString_2
+    //@ToString_2
     ToString(
         [in] String charsetName,
         [out] String& desc);

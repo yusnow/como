@@ -173,12 +173,12 @@ interface IDateFormat
      */
     const Integer DEFAULT = MEDIUM;
 
-    //@#Format_1
+    //@Format_1
     Format(
         [in] IDate* date,
         [out] String& result);
 
-    //@#Format_2
+    //@Format_2
     Format(
         [in] IDate* date,
         [in, out] IStringBuffer* toAppendTo,
@@ -196,12 +196,12 @@ interface IDateFormat
     IsLenient(
         [out] Boolean& lenient);
 
-    //@#Parse_1
+    //@Parse_1
     Parse(
         [in] String source,
         [out] IDate&& date);
 
-    //@#Parse_2
+    //@Parse_2
     Parse(
         [in] String source,
         [in] IParsePosition* pos,

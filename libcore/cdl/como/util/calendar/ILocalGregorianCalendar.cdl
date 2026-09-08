@@ -27,12 +27,12 @@ namespace calendar {
 ]
 interface ILocalGregorianCalendar
 {
-    //@#IsLeapYear_1
+    //@IsLeapYear_1
     IsLeapYear(
         [in] Integer gregorianYear,
         [out] Boolean& leapYear);
 
-    //@#IsLeapYear_2
+    //@IsLeapYear_2
     IsLeapYear(
         [in] IEra* era,
         [in] Integer year,

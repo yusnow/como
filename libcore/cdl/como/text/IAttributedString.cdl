@@ -26,12 +26,12 @@ namespace text {
 ]
 interface IAttributedString
 {
-    //@#AddAttribute_1
+    //@AddAttribute_1
     AddAttribute(
         [in] IAttributedCharacterIterator::IAttribute* attribute,
         [in] IInterface* value);
 
-    //@#AddAttribute_2
+    //@AddAttribute_2
     AddAttribute(
         [in] IAttributedCharacterIterator::IAttribute* attribute,
         [in] IInterface* value,
@@ -43,16 +43,16 @@ interface IAttributedString
         [in] Integer beginIndex,
         [in] Integer endIndex);
 
-    //@#GetIterator_1
+    //@GetIterator_1
     GetIterator(
         [out] IAttributedCharacterIterator&& it);
 
-    //@#GetIterator_2
+    //@GetIterator_2
     GetIterator(
         [in] Array<IAttributedCharacterIterator::IAttribute*> attributes,
         [out] IAttributedCharacterIterator&& it);
 
-    //@#GetIterator_3
+    //@GetIterator_3
     GetIterator(
         [in] Array<IAttributedCharacterIterator::IAttribute*> attributes,
         [in] Integer beginIndex,

@@ -28,11 +28,11 @@ interface IPrintStream
     Print(
         [in] String s);
 
-    //@#Println_1
+    //@Println_1
     Println(
         [in] String s);
 
-    //@#Println_2
+    //@Println_2
     Println(
         [in] IInterface* x);
 }
