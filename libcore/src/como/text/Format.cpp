@@ -20,6 +20,9 @@
 #include "como/text/CParsePosition.h"
 #include "como/text/Format.h"
 #include <comolog.h>
+#include <cstdio>
+
+#define FMT_TRACE(fmt, ...) do { fprintf(stderr, "[FMT-TRACE] " fmt "\n", ##__VA_ARGS__); fflush(stderr); } while (0)
 
 using como::core::CStringBuffer;
 using como::core::IID_ICloneable;
@@ -36,11 +39,19 @@ ECode BaseFormat::Format(
     /* [in] */ IInterface* obj,
     /* [out] */ String& string)
 {
+    FMT_TRACE("BaseFormat::Format entry obj=%p", obj);
     AutoPtr<IStringBuffer> sb;
-    CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
+    ECode ec1 = CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
+    FMT_TRACE("BaseFormat::Format: after CStringBuffer::New ec=0x%x sb=%p", (unsigned)ec1, sb.Get());
     AutoPtr<IFieldPosition> fp;
-    CFieldPosition::New(0, IID_IFieldPosition, (IInterface**)&fp);
-    FAIL_RETURN(Format(obj, sb, fp));
+    ECode ec2 = CFieldPosition::New(0, IID_IFieldPosition, (IInterface**)&fp);
+    FMT_TRACE("BaseFormat::Format: after CFieldPosition::New ec=0x%x fp=%p", (unsigned)ec2, fp.Get());
+    if (FAILED(ec1) || FAILED(ec2)) {
+        return FAILED(ec1) ? ec1 : ec2;
+    }
+    ECode ec3 = Format(obj, sb, fp);
+    FMT_TRACE("BaseFormat::Format: after virtual Format ec=0x%x", (unsigned)ec3);
+    FAIL_RETURN(ec3);
     return sb->ToString(string);
 }
 

@@ -25,6 +25,8 @@
 #include "como.core.ICharSequence.h"
 #include "libcore/icu/ICU.h"
 #include "libcore/icu/LocaleData.h"
+#include <cstdio>
+
 
 using como::core::CoreUtils;
 using como::core::E_NULL_POINTER_EXCEPTION;
@@ -498,8 +500,16 @@ void DecimalFormatSymbols::Initialize(
         }
         else {
             mCurrency->GetSymbol(locale, mCurrencySymbol);
-            data.Set(1, CoreUtils::Box(mIntlCurrencySymbol));
-            data.Set(2, CoreUtils::Box(mCurrencySymbol));
+            // Keep the boxed strings alive beyond this scope: data[] elements are
+            // plain pointers and the cached IArray does not retain them. The
+            // extra reference is intentionally never released (process-lifetime
+            // cache), matching the convention used for data[0] (a leaked wrapper).
+            AutoPtr<ICharSequence> boxedIntl = CoreUtils::Box(mIntlCurrencySymbol);
+            AutoPtr<ICharSequence> boxedSym = CoreUtils::Box(mCurrencySymbol);
+            REFCOUNT_ADD(boxedIntl.Get());
+            REFCOUNT_ADD(boxedSym.Get());
+            data.Set(1, boxedIntl.Get());
+            data.Set(2, boxedSym.Get());
             needCacheUpdate = true;
         }
     }

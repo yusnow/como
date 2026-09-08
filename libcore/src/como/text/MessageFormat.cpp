@@ -416,11 +416,15 @@ ECode MessageFormat::Format(
 {
     AutoPtr<IArrayHolder> argumentsholder;
     if (arguments != nullptr){
-        CArrayHolder::New(*arguments, IID_IArrayHolder, (IInterface**)&argumentsholder);
+        ECode ecHold = CArrayHolder::New(*arguments, IID_IArrayHolder, (IInterface**)&argumentsholder);
     }
     AutoPtr<IFormat> temp;
-    CMessageFormat::New(pattern, IID_IFormat, (IInterface**)&temp);
-    return temp->Format(argumentsholder, message);
+    ECode ecNew = CMessageFormat::New(pattern, IID_IFormat, (IInterface**)&temp);
+    if (FAILED(ecNew)) {
+        return ecNew;
+    }
+    ECode ecFmt = temp->Format(argumentsholder, message);
+    return ecFmt;
 }
 
 ECode MessageFormat::Format(
@@ -643,7 +647,7 @@ ECode MessageFormat::Subformat(
     Integer last;
     result->GetLength(last);
     for (Integer i = 0; i <= mMaxOffset; ++i) {
-        result->Append(mPattern.Substring(lastOffset, mOffsets[i]));
+        ECode ecSub = result->Append(mPattern.Substring(lastOffset, mOffsets[i]));
         lastOffset = mOffsets[i];
         Integer argumentNumber = mArgumentNumbers[i];
         if (arguments.IsNull() || argumentNumber >= arguments.GetLength()) {
