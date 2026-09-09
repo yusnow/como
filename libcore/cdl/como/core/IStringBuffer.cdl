@@ -22,59 +22,59 @@ namespace core {
 ]
 interface IStringBuffer
 {
-    //@Append_1#
+    //@IStringBuffer_1#
     Append(
         [in] IInterface* obj);
 
-    //@Append_2#
+    //@IStringBuffer_2#
     Append(
         [in] String str);
 
-    //@Append_3#
+    //@IStringBuffer_3#
     Append(
         [in] IStringBuffer* sb);
 
-    //@Append_4#
+    //@IStringBuffer_4#
     Append(
         [in] ICharSequence* s);
 
-    //@Append_5#
+    //@IStringBuffer_5#
     Append(
         [in] ICharSequence* s,
         [in] Integer start,
         [in] Integer end);
 
-    //@Append_6#
+    //@IStringBuffer_6#
     Append(
         [in] Array<Char> str);
 
-    //@Append_7#
+    //@IStringBuffer_7#
     Append(
         [in] Array<Char> str,
         [in] Integer offset,
         [in] Integer len);
 
-    //@Append_8#
+    //@IStringBuffer_8#
     Append(
         [in] Boolean b);
 
-    //@Append_9#
+    //@IStringBuffer_9#
     Append(
         [in] Integer i);
 
-    //@Append_10#
+    //@IStringBuffer_10#
     Append(
         [in] Long l);
 
-    //@Append_11#
+    //@IStringBuffer_11#
     Append(
         [in] Float f);
 
-    //@Append_12#
+    //@IStringBuffer_12#
     Append(
         [in] Double d);
 
-    //@Append_13#
+    //@IStringBuffer_13#
     Append(
         [in] Char c);
 
@@ -109,87 +109,87 @@ interface IStringBuffer
         [in] Integer end,
         [in] String str);
 
-    //@Insert_1#
+    //@IStringBuffer_1#
     Insert(
         [in] Integer index,
         [in] Array<Char> str,
         [in] Integer offset,
         [in] Integer len);
 
-    //@Insert_2#
+    //@IStringBuffer_2#
     Insert(
         [in] Integer offset,
         [in] IInterface* obj);
 
-    //@Insert_3#
+    //@IStringBuffer_3#
     Insert(
         [in] Integer offset,
         [in] String str);
 
-    //@Insert_4#
+    //@IStringBuffer_4#
     Insert(
         [in] Integer offset,
         [in] Array<Char> str);
 
-    //@Insert_5#
+    //@IStringBuffer_5#
     Insert(
         [in] Integer dstOffset,
         [in] ICharSequence* s);
 
-    //@Insert_6#
+    //@IStringBuffer_6#
     Insert(
         [in] Integer dstOffset,
         [in] ICharSequence* s,
         [in] Integer start,
         [in] Integer end);
 
-    //@Insert_7#
+    //@IStringBuffer_7#
     Insert(
         [in] Integer offset,
         [in] Boolean b);
 
-    //@Insert_8#
+    //@IStringBuffer_8#
     Insert(
         [in] Integer offset,
         [in] Char c);
 
-    //@Insert_9#
+    //@IStringBuffer_9#
     Insert(
         [in] Integer offset,
         [in] Integer i);
 
-    //@Insert_10#
+    //@IStringBuffer_10#
     Insert(
         [in] Integer offset,
         [in] Long l);
 
-    //@Insert_11#
+    //@IStringBuffer_11#
     Insert(
         [in] Integer offset,
         [in] Float f);
 
-    //@Insert_12#
+    //@IStringBuffer_12#
     Insert(
         [in] Integer offset,
         [in] Double d);
 
-    //@IndexOf_1#
+    //@IStringBuffer_1#
     IndexOf(
         [in] String str,
         [out] Integer& idx);
 
-    //@IndexOf_2#
+    //@IStringBuffer_2#
     IndexOf(
         [in] String str,
         [in] Integer fromIndex,
         [out] Integer& idx);
 
-    //@LastIndexOf_1#
+    //@IStringBuffer_1#
     LastIndexOf(
         [in] String str,
         [out] Integer& idx);
 
-    //@LastIndexOf_2#
+    //@IStringBuffer_2#
     LastIndexOf(
         [in] String str,
         [in] Integer fromIndex,
@@ -209,12 +209,12 @@ interface IStringBuffer
         [in] Integer end,
         [out] ICharSequence&& subcsq);
 
-    //@Substring_1#
+    //@IStringBuffer_1#
     Substring(
         [in] Integer start,
         [out] String& str);
 
-    //@Substring_2#
+    //@IStringBuffer_2#
     Substring(
         [in] Integer start,
         [in] Integer end,

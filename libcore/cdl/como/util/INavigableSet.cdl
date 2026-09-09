@@ -48,12 +48,12 @@ interface INavigableSet
     GetIterator(
         [out] IIterator&& it);
 
-    //@HeadSet_1#
+    //@INavigableSet_1#
     HeadSet(
         [in] IInterface* toElement,
         [out] ISortedSet&& headset);
 
-    //@HeadSet_2#
+    //@INavigableSet_2#
     HeadSet(
         [in] IInterface* toElement,
         [in] Boolean inclusive,
@@ -73,13 +73,13 @@ interface INavigableSet
     PollLast(
         [out] IInterface&& e);
 
-    //@SubSet_1#
+    //@INavigableSet_1#
     SubSet(
         [in] IInterface* fromElement,
         [in] IInterface* toElement,
         [out] ISortedSet&& subset);
 
-    //@SubSet_2#
+    //@INavigableSet_2#
     SubSet(
         [in] IInterface* fromElement,
         [in] Boolean fromInclusive,
@@ -87,12 +87,12 @@ interface INavigableSet
         [in] Boolean toInclusive,
         [out] INavigableSet&& subset);
 
-    //@TailSet_1#
+    //@INavigableSet_1#
     TailSet(
         [in] IInterface* fromElement,
         [out] ISortedSet&& tailset);
 
-    //@TailSet_2#
+    //@INavigableSet_2#
     TailSet(
         [in] IInterface* fromElement,
         [in] Boolean inclusive,

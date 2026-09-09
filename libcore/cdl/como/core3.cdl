@@ -26,11 +26,11 @@ namespace core {
 ]
 coclass CRuntimePermission
 {
-    //@Constructor_1#
+    //@CRuntimePermission_1#
     Constructor(
         [in] String name);
 
-    //@Constructor_2#
+    //@CRuntimePermission_2#
     Constructor(
         [in] String name,
         [in] String actions);

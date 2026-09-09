@@ -30,20 +30,20 @@ interface IFloatBuffer
     Duplicate(
         [out] IFloatBuffer&& buffer);
 
-    //@Get_1#
+    //@IFloatBuffer_1#
     Get(
         [out] Float& f);
 
-    //@Get_2#
+    //@IFloatBuffer_2#
     Get(
         [in] Integer index,
         [out] Float& f);
 
-    //@Get_3#
+    //@IFloatBuffer_3#
     Get(
         [out] Array<Float>& dst);
 
-    //@Get_4#
+    //@IFloatBuffer_4#
     Get(
         [out] Array<Float>& dst,
         [in] Integer offset,
@@ -55,26 +55,26 @@ interface IFloatBuffer
     HasArray(
         [out] Boolean& result);
 
-    //@Put_1#
+    //@IFloatBuffer_1#
     Put(
         [in] Float f);
 
-    //@Put_2#
+    //@IFloatBuffer_2#
     Put(
         [in] Integer index,
         [in] Float f);
 
-    //@Put_3#
+    //@IFloatBuffer_3#
     Put(
         [in] Array<Float> src);
 
-    //@Put_4#
+    //@IFloatBuffer_4#
     Put(
         [in] Array<Float> src,
         [in] Integer offset,
         [in] Integer length);
 
-    //@Put_5#
+    //@IFloatBuffer_5#
     Put(
         [in] IFloatBuffer* src);
 

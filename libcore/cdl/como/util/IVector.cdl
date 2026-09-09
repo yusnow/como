@@ -32,22 +32,22 @@ namespace util {
 ]
 interface IVector
 {
-    //@Add_1#
+    //@IVector_1#
     Add(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
-    //@Add_2#
+    //@IVector_2#
     Add(
         [in] Integer index,
         [in] IInterface* obj);
 
-    //@AddAll_1#
+    //@IVector_1#
     AddAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
-    //@AddAll_2#
+    //@IVector_2#
     AddAll(
         [in] Integer index,
         [in] ICollection* c,
@@ -95,11 +95,11 @@ interface IVector
     GetLastElement(
         [out] IInterface&& element);
 
-    //@GetListIterator_1#
+    //@IVector_1#
     GetListIterator(
         [out] IListIterator&& it);
 
-    //@GetListIterator_2#
+    //@IVector_2#
     GetListIterator(
         [in] Integer index,
         [out] IListIterator&& it);
@@ -107,12 +107,12 @@ interface IVector
     GetSize(
         [out] Integer& size);
 
-    //@IndexOf_1#
+    //@IVector_1#
     IndexOf(
         [in] IInterface* obj,
         [out] Integer& index);
 
-    //@IndexOf_2#
+    //@IVector_2#
     IndexOf(
         [in] IInterface* obj,
         [in] Integer fromIndex,
@@ -125,23 +125,23 @@ interface IVector
     IsEmpty(
         [out] Boolean& empty);
 
-    //@LastIndexOf_1#
+    //@IVector_1#
     LastIndexOf(
         [in] IInterface* obj,
         [out] Integer& index);
 
-    //@LastIndexOf_2#
+    //@IVector_2#
     LastIndexOf(
         [in] IInterface* obj,
         [in] Integer fromIndex,
         [out] Integer& index);
 
-    //@Remove_1#
+    //@IVector_1#
     Remove(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
 
-    //@Remove_2#
+    //@IVector_2#
     Remove(
         [in] Integer index,
         [out] IInterface** obj = nullptr);
@@ -180,11 +180,11 @@ interface IVector
         [in] Integer toIndex,
         [out] IList&& subList);
 
-    //@ToArray_1#
+    //@IVector_1#
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
-    //@ToArray_2#
+    //@IVector_2#
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

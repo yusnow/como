@@ -53,13 +53,13 @@ interface IPattern
     GetPattern(
         [out] String& pattStr);
 
-    //@Split_1#
+    //@IPattern_1#
     Split(
         [in] ICharSequence* input,
         [in] Integer limit,
         [out, callee] Array<String>* strArray);
 
-    //@Split_2#
+    //@IPattern_2#
     Split(
         [in] ICharSequence* input,
         [out, callee] Array<String>* strArray);

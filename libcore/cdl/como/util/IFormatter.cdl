@@ -40,12 +40,12 @@ interface IFormatter
 
     Flush();
 
-    //@Format_1#
+    //@IFormatter_1#
     Format(
         [in] String format,
         [in] Array<IInterface*>* args);
 
-    //@Format_2#
+    //@IFormatter_2#
     Format(
         [in] ILocale* l,
         [in] String format,

@@ -37,11 +37,11 @@ interface IStringTokenizer
     NextElement(
         [out] IInterface&& element);
 
-    //@NextToken_1#
+    //@IStringTokenizer_1#
     NextToken(
         [out] String& token);
 
-    //@NextToken_2#
+    //@IStringTokenizer_2#
     NextToken(
         [in] String delim,
         [out] String& token);

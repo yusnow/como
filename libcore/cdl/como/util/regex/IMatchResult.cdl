@@ -23,20 +23,20 @@ namespace regex {
 ]
 interface IMatchResult
 {
-    //@End_1#
+    //@IMatchResult_1#
     End(
         [out] Integer& index);
 
-    //@End_2#
+    //@IMatchResult_2#
     End(
         [in] Integer group,
         [out] Integer& index);
 
-    //@Group_1#
+    //@IMatchResult_1#
     Group(
         [out] String& subseq);
 
-    //@Group_2#
+    //@IMatchResult_2#
     Group(
         [in] Integer group,
         [out] String& subseq);
@@ -44,11 +44,11 @@ interface IMatchResult
     GroupCount(
         [out] Integer& number);
 
-    //@Start_1#
+    //@IMatchResult_1#
     Start(
         [out] Integer& index);
 
-    //@Start_2#
+    //@IMatchResult_2#
     Start(
         [in] Integer group,
         [out] Integer& index);

@@ -40,11 +40,11 @@ interface IRandom
     NextGaussian(
         [out] Double& value);
 
-    //@NextInteger_1#
+    //@IRandom_1#
     NextInteger(
         [out] Integer& value);
 
-    //@NextInteger_2#
+    //@IRandom_2#
     NextInteger(
         [in] Integer bound,
         [out] Integer& value);

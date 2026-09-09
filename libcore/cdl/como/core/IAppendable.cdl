@@ -24,17 +24,17 @@ interface ICharSequence;
 ]
 interface IAppendable
 {
-    //@Append_1#
+    //@IAppendable_1#
     Append(
         [in] ICharSequence* csq);
 
-    //@Append_2#
+    //@IAppendable_2#
     Append(
         [in] ICharSequence* csq,
         [in] Integer start,
         [in] Integer end);
 
-    //@Append_3#
+    //@IAppendable_3#
     Append(
         [in] Char c);
 }

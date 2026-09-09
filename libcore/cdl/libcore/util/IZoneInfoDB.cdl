@@ -35,11 +35,11 @@ interface IZoneInfoDBTzData
 {
     Close();
 
-    //@GetAvailableIDs_1#
+    //@IZoneInfoDBTzData_1#
     GetAvailableIDs(
         [out, callee] Array<String>* ids);
 
-    //@GetAvailableIDs_2#
+    //@IZoneInfoDBTzData_2#
     GetAvailableIDs(
         [in] Integer rawUtcOffset,
         [out, callee] Array<String>* ids);

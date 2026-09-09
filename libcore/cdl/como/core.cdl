@@ -88,10 +88,10 @@ coclass CSystem
 ]
 coclass CThread
 {
-    //@Constructor_1#
+    //@CThread_1#
     Constructor();
 
-    //@Constructor_2#
+    //@CThread_2#
     Constructor(
         [in] IThreadGroup* group,
         [in] String name,
@@ -99,7 +99,7 @@ coclass CThread
         [in] Boolean daemon);
 
     // @hide
-    //@Constructor_3#
+    //@CThread_3#
     Constructor(
         [in] HANDLE peer);
 
@@ -113,14 +113,14 @@ coclass CThread
 coclass CThreadGroup
 {
     // @hide
-    //@Constructor_1#
+    //@CThreadGroup_1#
     Constructor();
 
-    //@Constructor_2#
+    //@CThreadGroup_2#
     Constructor(
         [in] String name);
 
-    //@Constructor_3#
+    //@CThreadGroup_3#
     Constructor(
         [in] IThreadGroup* parent,
         [in] String name);

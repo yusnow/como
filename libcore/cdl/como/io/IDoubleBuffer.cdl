@@ -30,20 +30,20 @@ interface IDoubleBuffer
     Duplicate(
         [out] IDoubleBuffer&& buffer);
 
-    //@Get_1#
+    //@IDoubleBuffer_1#
     Get(
         [out] Double& d);
 
-    //@Get_2#
+    //@IDoubleBuffer_2#
     Get(
         [in] Integer index,
         [out] Double& d);
 
-    //@Get_3#
+    //@IDoubleBuffer_3#
     Get(
         [out] Array<Double>& dst);
 
-    //@Get_4#
+    //@IDoubleBuffer_4#
     Get(
         [out] Array<Double>& dst,
         [in] Integer offset,
@@ -55,26 +55,26 @@ interface IDoubleBuffer
     HasArray(
         [out] Boolean& result);
 
-    //@Put_1#
+    //@IDoubleBuffer_1#
     Put(
         [in] Double d);
 
-    //@Put_2#
+    //@IDoubleBuffer_2#
     Put(
         [in] Integer index,
         [in] Double d);
 
-    //@Put_3#
+    //@IDoubleBuffer_3#
     Put(
         [in] Array<Double> src);
 
-    //@Put_4#
+    //@IDoubleBuffer_4#
     Put(
         [in] Array<Double> src,
         [in] Integer offset,
         [in] Integer length);
 
-    //@Put_5#
+    //@IDoubleBuffer_5#
     Put(
         [in] IDoubleBuffer* src);
 

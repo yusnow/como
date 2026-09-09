@@ -146,10 +146,10 @@ interface ICalendar
         [in] IInterface* when,
         [out] Boolean& before);
 
-    //@Clear_1#
+    //@ICalendar_1#
     Clear();
 
-    //@Clear_2#
+    //@ICalendar_2#
     Clear(
         [in] Integer field);
 
@@ -227,28 +227,28 @@ interface ICalendar
     IsWeekDateSupported(
         [out] Boolean& supported);
 
-    //@Roll_1#
+    //@ICalendar_1#
     Roll(
         [in] Integer field,
         [in] Boolean up);
 
-    //@Roll_2#
+    //@ICalendar_2#
     Roll(
         [in] Integer field,
         [in] Integer amount);
 
-    //@Set_1#
+    //@ICalendar_1#
     Set(
         [in] Integer field,
         [in] Integer value);
 
-    //@Set_2#
+    //@ICalendar_2#
     Set(
         [in] Integer year,
         [in] Integer month,
         [in] Integer date);
 
-    //@Set_3#
+    //@ICalendar_3#
     Set(
         [in] Integer year,
         [in] Integer month,
@@ -256,7 +256,7 @@ interface ICalendar
         [in] Integer hourOfDay,
         [in] Integer minute);
 
-    //@Set_4#
+    //@ICalendar_4#
     Set(
         [in] Integer year,
         [in] Integer month,

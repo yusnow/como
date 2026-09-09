@@ -163,11 +163,11 @@ interface ICalendarDate
     SetStandardTime(
         [in] Boolean standardTime);
 
-    //@SetTimeOfDay_1#
+    //@ICalendarDate_1#
     SetTimeOfDay(
         [in] Long fraction);
 
-    //@SetTimeOfDay_2#
+    //@ICalendarDate_2#
     SetTimeOfDay(
         [in] Integer hours,
         [in] Integer minutes,

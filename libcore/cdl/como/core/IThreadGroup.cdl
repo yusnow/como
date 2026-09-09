@@ -39,23 +39,23 @@ interface IThreadGroup
 
     Destroy();
 
-    //@Enumerate_1#
+    //@IThreadGroup_1#
     Enumerate(
         [out] Array<IThread*>& list,
         [out] Integer& count);
 
-    //@Enumerate_2#
+    //@IThreadGroup_2#
     Enumerate(
         [out] Array<IThread*>& list,
         [in] Boolean recurse,
         [out] Integer& count);
 
-    //@Enumerate_3#
+    //@IThreadGroup_3#
     Enumerate(
         [out] Array<IThreadGroup*>& list,
         [out] Integer& count);
 
-    //@Enumerate_4#
+    //@IThreadGroup_4#
     Enumerate(
         [out] Array<IThreadGroup*>& list,
         [in] Boolean recurse,

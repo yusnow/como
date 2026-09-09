@@ -36,21 +36,21 @@ interface ICalendarSystem
     GetEras(
         [out, callee] Array<IEra*>* eras);
 
-    //@GetCalendarDate_1#
+    //@ICalendarSystem_1#
     GetCalendarDate(
         [out] ICalendarDate&& date);
 
-    //@GetCalendarDate_2#
+    //@ICalendarSystem_2#
     GetCalendarDate(
         [in] Long millis,
         [out] ICalendarDate&& date);
 
-    //@GetCalendarDate_3#
+    //@ICalendarSystem_3#
     GetCalendarDate(
         [in] Long millis,
         [in] ICalendarDate* date);
 
-    //@GetCalendarDate_4#
+    //@ICalendarSystem_4#
     GetCalendarDate(
         [in] Long millis,
         [in] ITimeZone* zone,
@@ -84,11 +84,11 @@ interface ICalendarSystem
         [in] ICalendarDate* date,
         [out] Integer& months);
 
-    //@NewCalendarDate_1#
+    //@ICalendarSystem_1#
     NewCalendarDate(
         [out] ICalendarDate&& date);
 
-    //@NewCalendarDate_2#
+    //@ICalendarSystem_2#
     NewCalendarDate(
         [in] ITimeZone* zone,
         [out] ICalendarDate&& date);

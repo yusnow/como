@@ -48,30 +48,30 @@ interface IAttributedCharacterIterator
     GetAttributes(
         [out] IMap&& attributes);
 
-    //@GetRunLimit_1#
+    //@IAttributedCharacterIterator_1#
     GetRunLimit(
         [out] Integer& index);
 
-    //@GetRunLimit_2#
+    //@IAttributedCharacterIterator_2#
     GetRunLimit(
         [in] IAttribute* attribute,
         [out] Integer& index);
 
-    //@GetRunLimit_3#
+    //@IAttributedCharacterIterator_3#
     GetRunLimit(
         [in] ISet* attributes,
         [out] Integer& index);
 
-    //@GetRunStart_1#
+    //@IAttributedCharacterIterator_1#
     GetRunStart(
         [out] Integer& index);
 
-    //@GetRunStart_2#
+    //@IAttributedCharacterIterator_2#
     GetRunStart(
         [in] IAttribute* attribute,
         [out] Integer& index);
 
-    //@GetRunStart_3#
+    //@IAttributedCharacterIterator_3#
     GetRunStart(
         [in] ISet* attributes,
         [out] Integer& index);

@@ -35,22 +35,22 @@ interface IListIterator;
 ]
 interface IArrayList
 {
-    //@Add_1#
+    //@IArrayList_1#
     Add(
         [in] IInterface* obj,
         [out] Boolean* result = nullptr);
 
-    //@Add_2#
+    //@IArrayList_2#
     Add(
         [in] Integer index,
         [in] IInterface* obj);
 
-    //@AddAll_1#
+    //@IArrayList_1#
     AddAll(
         [in] ICollection* c,
         [out] Boolean* result = nullptr);
 
-    //@AddAll_2#
+    //@IArrayList_2#
     AddAll(
         [in] Integer index,
         [in] ICollection* c,
@@ -83,11 +83,11 @@ interface IArrayList
     GetIterator(
         [out] IIterator&& it);
 
-    //@GetListIterator_1#
+    //@IArrayList_1#
     GetListIterator(
         [out] IListIterator&& it);
 
-    //@GetListIterator_2#
+    //@IArrayList_2#
     GetListIterator(
         [in] Integer index,
         [out] IListIterator&& it);
@@ -106,12 +106,12 @@ interface IArrayList
         [in] IInterface* obj,
         [out] Integer& index);
 
-    //@Remove_1#
+    //@IArrayList_1#
     Remove(
         [in] IInterface* obj,
         [out] Boolean* result = nullptr);
 
-    //@Remove_2#
+    //@IArrayList_2#
     Remove(
         [in] Integer index,
         [out] IInterface** obj = nullptr);
@@ -134,11 +134,11 @@ interface IArrayList
         [in] Integer toIndex,
         [out] IList&& subList);
 
-    //@ToArray_1#
+    //@IArrayList_1#
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
-    //@ToArray_2#
+    //@IArrayList_2#
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

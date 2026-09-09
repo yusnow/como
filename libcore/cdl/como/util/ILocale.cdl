@@ -96,47 +96,47 @@ interface ILocale
     GetCountry(
         [out] String& country);
 
-    //@GetDisplayCountry_1#
+    //@ILocale_1#
     GetDisplayCountry(
         [out] String& country);
 
-    //@GetDisplayCountry_2#
+    //@ILocale_2#
     GetDisplayCountry(
         [in] ILocale* locale,
         [out] String& country);
 
-    //@GetDisplayLanguage_1#
+    //@ILocale_1#
     GetDisplayLanguage(
         [out] String& language);
 
-    //@GetDisplayLanguage_2#
+    //@ILocale_2#
     GetDisplayLanguage(
         [in] ILocale* locale,
         [out] String& language);
 
-    //@GetDisplayName_1#
+    //@ILocale_1#
     GetDisplayName(
         [out] String& name);
 
-    //@GetDisplayName_2#
+    //@ILocale_2#
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
-    //@GetDisplayScript_1#
+    //@ILocale_1#
     GetDisplayScript(
         [out] String& script);
 
-    //@GetDisplayScript_2#
+    //@ILocale_2#
     GetDisplayScript(
         [in] ILocale* inLocale,
         [out] String& script);
 
-    //@GetDisplayVariant_1#
+    //@ILocale_1#
     GetDisplayVariant(
         [out] String& variant);
 
-    //@GetDisplayVariant_2#
+    //@ILocale_2#
     GetDisplayVariant(
         [in] ILocale* inLocale,
         [out] String& variant);

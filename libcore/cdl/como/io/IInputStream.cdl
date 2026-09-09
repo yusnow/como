@@ -37,16 +37,16 @@ interface IInputStream
     Mark(
         [in] Integer readLimit);
 
-    //@Read_1#
+    //@IInputStream_1#
     Read(
         [out] Integer& value);
 
-    //@Read_2#
+    //@IInputStream_2#
     Read(
         [out] Array<Byte>& buffer,
         [out] Integer& number);
 
-    //@Read_3#
+    //@IInputStream_3#
     Read(
         [out] Array<Byte>& buffer,
         [in] Integer offset,

@@ -45,13 +45,13 @@ interface IMessageFormat
     ApplyPattern(
         [in] String pattern);
 
-    //@Format_1#
+    //@IMessageFormat_1#
     Format(
         [in] Array<IInterface*> arguments,
         [out] IStringBuffer* result,
         [in] IFieldPosition* pos);
 
-    //@Format_2#
+    //@IMessageFormat_2#
     Format(
         [in] IInterface* arguments,
         [in] IStringBuffer* result,
@@ -70,12 +70,12 @@ interface IMessageFormat
     GetLocale(
         [out] ILocale&& locale);
 
-    //@Parse_1#
+    //@IMessageFormat_1#
     Parse(
         [in] String source,
         [out, callee] Array<IInterface*>* result);
 
-    //@Parse_2#
+    //@IMessageFormat_2#
     Parse(
         [in] String source,
         [in] IParsePosition* pos,
