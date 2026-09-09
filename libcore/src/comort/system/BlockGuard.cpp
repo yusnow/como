@@ -17,9 +17,6 @@
 #include "como/core/ThreadLocal.h"
 #include "comort/system/BlockGuard.h"
 #include <comolog.h>
-#include <cstdio>
-
-#define BG_TRACE(fmt, ...) do { fprintf(stderr, "[BG-TRACE] " fmt "\n", ##__VA_ARGS__); fflush(stderr); } while (0)
 
 using como::core::ThreadLocal;
 
@@ -28,9 +25,7 @@ namespace system {
 
 AutoPtr<IBlockGuardPolicy> BlockGuard::GetLAX_POLICY()
 {
-    BG_TRACE("GetLAX_POLICY entry");
     static AutoPtr<IBlockGuardPolicy> LAX_POLICY = new Policy();
-    BG_TRACE("GetLAX_POLICY: policy=%p", LAX_POLICY.Get());
     if (nullptr == LAX_POLICY) {
         Logger::E("BlockGuard", "policy == null");
     }
@@ -54,7 +49,6 @@ static AutoPtr<IBlockGuardPolicy>& GetPolicyRef()
 ECode BlockGuard::GetThreadPolicy(
     /* [out] */ IBlockGuardPolicy** policy)
 {
-    BG_TRACE("GetThreadPolicy entry");
     VALIDATE_NOT_NULL(policy);
 
     AutoPtr<IBlockGuardPolicy> p = GetPolicyRef();
@@ -65,7 +59,6 @@ ECode BlockGuard::GetThreadPolicy(
     if (*policy != nullptr) {
         REFCOUNT_ADD(*policy);
     }
-    BG_TRACE("GetThreadPolicy: done policy=%p", *policy);
     return NOERROR;
 }
 
