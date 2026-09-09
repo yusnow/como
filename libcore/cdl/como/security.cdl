@@ -44,10 +44,10 @@ coclass CPermissions
 ]
 coclass CSecureRandom
 {
-    //@Constructor_1
+    //@Constructor_1#
     Constructor();
 
-    //@Constructor_2
+    //@Constructor_2#
     Constructor(
         [in] Array<Byte> seed);
 
@@ -63,11 +63,11 @@ namespace action {
 ]
 coclass CGetPropertyAction
 {
-    //@Constructor_1
+    //@Constructor_1#
     Constructor(
         [in] String theProp);
 
-    //@Constructor_2
+    //@Constructor_2#
     Constructor(
         [in] String theProp,
         [in] String defaultVal);

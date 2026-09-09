@@ -26,27 +26,27 @@ namespace system {
 ]
 interface ISocketTagger
 {
-    //@Tag_1
+    //@Tag_1#
     Tag(
         [in] IFileDescriptor* socketDescriptor);
 
-    //@Tag_2
+    //@Tag_2#
     Tag(
         [in] IDatagramSocket* socket);
 
-    //@Tag_3
+    //@Tag_3#
     Tag(
         [in] ISocket* socket);
 
-    //@Untag_1
+    //@Untag_1#
     Untag(
         [in] IFileDescriptor* socketDescriptor);
 
-    //@Untag_2
+    //@Untag_2#
     Untag(
         [in] IDatagramSocket* socket);
 
-    //@Untag_3
+    //@Untag_3#
     Untag(
         [in] ISocket* socket);
 }

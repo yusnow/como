@@ -45,23 +45,23 @@ interface INumberFormatField
 ]
 interface INumberFormat
 {
-    //@Format_1
+    //@Format_1#
     Format(
         [in] Long number,
         [out] String& str);
 
-    //@Format_2
+    //@Format_2#
     Format(
         [in] Double number,
         [out] String& str);
 
-    //@Format_3
+    //@Format_3#
     Format(
         [in] Long number,
         [in, out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* pos);
 
-    //@Format_4
+    //@Format_4#
     Format(
         [in] Double number,
         [in, out] IStringBuffer* toAppendTo,
@@ -91,12 +91,12 @@ interface INumberFormat
     IsParseIntegerOnly(
         [out] Boolean& value);
 
-    //@Parse_1
+    //@Parse_1#
     Parse(
         [in] String source,
         [out] INumber&& number);
 
-    //@Parse_2
+    //@Parse_2#
     Parse(
         [in] String source,
         [in] IParsePosition* parsePosition,

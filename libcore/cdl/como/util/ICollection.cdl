@@ -73,11 +73,11 @@ interface ICollection
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
-    //@ToArray_1
+    //@ToArray_1#
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
-    //@ToArray_2
+    //@ToArray_2#
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

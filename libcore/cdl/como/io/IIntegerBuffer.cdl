@@ -34,20 +34,20 @@ interface IIntegerBuffer
     Duplicate(
         [out] IIntegerBuffer&& buffer);
 
-    //@Get_1
+    //@Get_1#
     Get(
         [out] Integer& i);
 
-    //@Get_2
+    //@Get_2#
     Get(
         [in] Integer index,
         [out] Integer& i);
 
-    //@Get_3
+    //@Get_3#
     Get(
         [out] Array<Integer>& dst);
 
-    //@Get_4
+    //@Get_4#
     Get(
         [out] Array<Integer>& dst,
         [in] Integer offset,
@@ -59,26 +59,26 @@ interface IIntegerBuffer
     HasArray(
         [out] Boolean& result);
 
-    //@Put_1
+    //@Put_1#
     Put(
         [in] Integer i);
 
-    //@Put_2
+    //@Put_2#
     Put(
         [in] Integer index,
         [in] Integer i);
 
-    //@Put_3
+    //@Put_3#
     Put(
         [in] Array<Integer> src);
 
-    //@Put_4
+    //@Put_4#
     Put(
         [in] Array<Integer> src,
         [in] Integer offset,
         [in] Integer length);
 
-    //@Put_5
+    //@Put_5#
     Put(
         [in] IIntegerBuffer* src);
 

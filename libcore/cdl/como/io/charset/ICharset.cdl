@@ -45,12 +45,12 @@ interface ICharset
         [in] IByteBuffer* bb,
         [out] ICharBuffer&& cb);
 
-    //@Encode_1
+    //@Encode_1#
     Encode(
         [in] String str,
         [out] IByteBuffer&& bb);
 
-    //@Encode_2
+    //@Encode_2#
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer&& bb);
@@ -58,11 +58,11 @@ interface ICharset
     GetAliases(
         [out] ISet&& aliases);
 
-    //@GetDisplayName_1
+    //@GetDisplayName_1#
     GetDisplayName(
         [out] String& name);
 
-    //@GetDisplayName_2
+    //@GetDisplayName_2#
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);

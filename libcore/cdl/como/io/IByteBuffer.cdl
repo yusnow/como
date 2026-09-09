@@ -60,66 +60,66 @@ interface IByteBuffer
     Duplicate(
         [out] IByteBuffer&& buffer);
 
-    //@Get_1
+    //@Get_1#
     Get(
         [out] Byte& b);
 
-    //@Get_2
+    //@Get_2#
     Get(
         [in] Integer index,
         [out] Byte& b);
 
-    //@Get_3
+    //@Get_3#
     Get(
         [out] Array<Byte>& dst);
 
-    //@Get_4
+    //@Get_4#
     Get(
         [out] Array<Byte>& dst,
         [in] Integer offset,
         [in] Integer length);
 
-    //@GetChar_1
+    //@GetChar_1#
     GetChar(
         [out] Char& c);
 
-    //@GetChar_2
+    //@GetChar_2#
     GetChar(
         [in] Integer index,
         [out] Char& c);
 
-    //@GetDouble_1
+    //@GetDouble_1#
     GetDouble(
         [out] Double& d);
 
-    //@GetDouble_2
+    //@GetDouble_2#
     GetDouble(
         [in] Integer index,
         [out] Double& d);
 
-    //@GetFloat_1
+    //@GetFloat_1#
     GetFloat(
         [out] Float& f);
 
-    //@GetFloat_2
+    //@GetFloat_2#
     GetFloat(
         [in] Integer index,
         [out] Float& f);
 
-    //@GetInteger_1
+    //@GetInteger_1#
     GetInteger(
         [out] Integer& i);
 
-    //@GetInteger_2
+    //@GetInteger_2#
     GetInteger(
         [in] Integer index,
         [out] Integer& i);
 
-    //@GetLong_1
+    //@GetLong_1#
     GetLong(
         [out] Long& l);
 
-    //@GetLong_2
+    //@GetLong_2#
     GetLong(
         [in] Integer index,
         [out] Long& l);
@@ -127,11 +127,11 @@ interface IByteBuffer
     GetOrder(
         [out] IByteOrder&& bo);
 
-    //@GetShort_1
+    //@GetShort_1#
     GetShort(
         [out] Short& s);
 
-    //@GetShort_2
+    //@GetShort_2#
     GetShort(
         [in] Integer index,
         [out] Short& s);
@@ -142,79 +142,79 @@ interface IByteBuffer
     IsAccessible(
         [out] Boolean& accessible);
 
-    //@Put_1
+    //@Put_1#
     Put(
         [in] Byte b);
 
-    //@Put_2
+    //@Put_2#
     Put(
         [in] Integer index,
         [in] Byte b);
 
-    //@Put_3
+    //@Put_3#
     Put(
         [in] IByteBuffer* src);
 
-    //@Put_4
+    //@Put_4#
     Put(
         [in] Array<Byte> src);
 
-    //@Put_5
+    //@Put_5#
     Put(
         [in] Array<Byte> src,
         [in] Integer offset,
         [in] Integer length);
 
-    //@PutChar_1
+    //@PutChar_1#
     PutChar(
         [in] Char value);
 
-    //@PutChar_2
+    //@PutChar_2#
     PutChar(
         [in] Integer index,
         [in] Char value);
 
-    //@PutDouble_1
+    //@PutDouble_1#
     PutDouble(
         [in] Double value);
 
-    //@PutDouble_2
+    //@PutDouble_2#
     PutDouble(
         [in] Integer index,
         [in] Double value);
 
-    //@PutFloat_1
+    //@PutFloat_1#
     PutFloat(
         [in] Float value);
 
-    //@PutFloat_2
+    //@PutFloat_2#
     PutFloat(
         [in] Integer index,
         [in] Float value);
 
-    //@PutInteger_1
+    //@PutInteger_1#
     PutInteger(
         [in] Integer value);
 
-    //@PutInteger_2
+    //@PutInteger_2#
     PutInteger(
         [in] Integer index,
         [in] Integer value);
 
-    //@PutLong_1
+    //@PutLong_1#
     PutLong(
         [in] Long value);
 
-    //@PutLong_2
+    //@PutLong_2#
     PutLong(
         [in] Integer index,
         [in] Long value);
 
-    //@PutShort_1
+    //@PutShort_1#
     PutShort(
         [in] Short value);
 
-    //@PutShort_2
+    //@PutShort_2#
     PutShort(
         [in] Integer index,
         [in] Short value);

@@ -31,15 +31,15 @@ interface IOutputStream
 
     Flush();
 
-    //@Write_1
+    //@Write_1#
     Write(
         [in] Integer byte);
 
-    //@Write_2
+    //@Write_2#
     Write(
         [in] Array<Byte> buffer);
 
-    //@Write_3
+    //@Write_3#
     Write(
         [in] Array<Byte> buffer,
         [in] Integer offset,

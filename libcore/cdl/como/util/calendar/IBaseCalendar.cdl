@@ -81,12 +81,12 @@ interface IBaseCalendar
         [in] ICalendarDate* date,
         [out] Long& days);
 
-    //@GetFixedDate_1
+    //@GetFixedDate_1#
     GetFixedDate(
         [in] ICalendarDate* date,
         [out] Long& fraction);
 
-    //@GetFixedDate_2
+    //@GetFixedDate_2#
     GetFixedDate(
         [in] Integer year,
         [in] Integer month,

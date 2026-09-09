@@ -34,13 +34,13 @@ interface IChoiceFormat
     ApplyPattern(
         [in] String newPattern);
 
-    //@Format_1
+    //@Format_1#
     Format(
         [in] Long number,
         [out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* status);
 
-    //@Format_2
+    //@Format_2#
     Format(
         [in] Double number,
         [out] IStringBuffer* toAppendTo,

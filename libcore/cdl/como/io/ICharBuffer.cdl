@@ -37,20 +37,20 @@ interface ICharBuffer
     Duplicate(
         [out] ICharBuffer&& buffer);
 
-    //@Get_1
+    //@Get_1#
     Get(
         [out] Char& c);
 
-    //@Get_2
+    //@Get_2#
     Get(
         [in] Integer index,
         [out] Char& c);
 
-    //@Get_3
+    //@Get_3#
     Get(
         [out] Array<Char>& dst);
 
-    //@Get_4
+    //@Get_4#
     Get(
         [out] Array<Char>& dst,
         [in] Integer offset,
@@ -62,47 +62,47 @@ interface ICharBuffer
     HasArray(
         [out] Boolean& result);
 
-    //@Put_1
+    //@Put_1#
     Put(
         [in] Char c);
 
-    //@Put_2
+    //@Put_2#
     Put(
         [in] Integer index,
         [in] Char c);
 
-    //@Put_3
+    //@Put_3#
     Put(
         [in] Array<Char> src);
 
-    //@Put_4
+    //@Put_4#
     Put(
         [in] Array<Char> src,
         [in] Integer offset,
         [in] Integer length);
 
-    //@Put_5
+    //@Put_5#
     Put(
         [in] String src);
 
-    //@Put_6
+    //@Put_6#
     Put(
         [in] String src,
         [in] Integer start,
         [in] Integer end);
 
-    //@Put_7
+    //@Put_7#
     Put(
         [in] ICharBuffer* src);
 
     Slice(
         [out] ICharBuffer&& buffer);
 
-    //@ToString_1
+    //@ToString_1#
     ToString(
         [out] String& desc);
 
-    //@ToString_2
+    //@ToString_2#
     ToString(
         [in] Integer start,
         [in] Integer end,

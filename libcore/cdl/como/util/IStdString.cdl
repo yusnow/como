@@ -43,7 +43,7 @@ interface IStdString
      *
      * @param stdstr the std::string to append
      */
-    //@Append_1
+    //@Append_1#
     Append(
         [in] HANDLE stdstr);
 
@@ -64,7 +64,7 @@ interface IStdString
      *
      * @param str the COMO String to append
      */
-    //@Append_2
+    //@Append_2#
     Append(
         [in] String str);
 

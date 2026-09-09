@@ -96,14 +96,14 @@ interface IThread
     IsInterrupted(
         [out] Boolean& interrupted);
 
-    //@Join_1
+    //@Join_1#
     Join();
 
-    //@Join_2
+    //@Join_2#
     Join(
         [in] Long millis);
 
-    //@Join_3
+    //@Join_3#
     Join(
         [in] Long millis,
         [in] Integer nanos);
