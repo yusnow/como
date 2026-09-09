@@ -1800,6 +1800,52 @@ AutoPtr<PostfixExpression> Parser::ParseIdentifier(
     return nullptr;
 }
 
+static bool IsValidCFunctionName(const char* str, size_t maxLen = 32)
+{
+    if ((nullptr == str) || (0 == maxLen)) {
+        return false;
+    }
+
+    size_t hashPos = 0;
+    for (;  hashPos < maxLen;  hashPos++) {
+        if ('\0' == str[hashPos]) {
+            return true;
+        }
+
+        if ('#' == str[hashPos]) {
+            break;
+        }
+    }
+
+    if (hashPos == maxLen) {
+        return true;
+    }
+
+    if (0 == hashPos) {
+        return false;
+    }
+
+    unsigned char c = static_cast<unsigned char>(str[0]);
+    if (! ((c >= 'A' && c <= 'Z') ||
+           (c >= 'a' && c <= 'z') ||
+           (c == '_'))) {
+        return false;
+    }
+
+    for (size_t i = 1;  i < hashPos;  i++) {
+        c = static_cast<unsigned char>(str[i]);
+
+        if (!((c >= 'A' && c <= 'Z') ||
+              (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') ||
+              (c == '_'))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool Parser::ParseMethod(
     /* [in] */ InterfaceType* interface,
     /* [in] */ String& strContractBlock)
@@ -1819,6 +1865,11 @@ bool Parser::ParseMethod(
         method->SetStrContractBlock(String(""));
     }
     else {
+        if (IsValidCFunctionName(strContractBlock.string())) {
+            Logger::E("Parser::ParseMethod",
+                      "The method ID \"%s\" defined in the Contract Block is not a valid function name.",
+                      strContractBlock.string());
+        }
         method->SetStrContractBlock(strContractBlock);
     }
 
