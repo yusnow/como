@@ -2039,6 +2039,10 @@ ECode SimpleDateFormat::ToPattern(
 ECode SimpleDateFormat::ToLocalizedPattern(
     /* [out] */ String& pattern)
 {
+    if (mFormatData == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     String localPatternChars;
     mFormatData->GetLocalPatternChars(localPatternChars);
     return TranslatePattern(mPattern, DateFormatSymbols::sPatternChars,

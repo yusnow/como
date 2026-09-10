@@ -431,7 +431,8 @@ ECode CMetaMethod::BuildAllParameters()
 
                 mParameters.Set(i, mpObj);
                 if ((mpObj->mIOAttr == IOAttribute::OUT) ||
-                                      (mpObj->mIOAttr == IOAttribute::IN_OUT)) {
+                                      (mpObj->mIOAttr == IOAttribute::IN_OUT) ||
+                                      (mpObj->mIOAttr == IOAttribute::OUT_CALLEE)) {
                     mHasOutArguments++;
                 }
             }

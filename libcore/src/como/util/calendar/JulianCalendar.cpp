@@ -61,7 +61,7 @@ ECode JulianCalendar::GetCalendarDate(
     /* [out] */ AutoPtr<ICalendarDate>& date)
 {
     NewCalendarDate(date);
-    return GetCalendarDate(millis, date);
+    return GetCalendarDate(millis, (ICalendarDate*)date);
 }
 
 ECode JulianCalendar::GetCalendarDate(
@@ -155,6 +155,10 @@ ECode JulianCalendar::GetCalendarDateFromFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Long fixedDate)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     JulianCalendar::Date* jdate = (JulianCalendar::Date*)date;
     Long fd = 4 * (fixedDate - JULIAN_EPOCH) + 1464;
     Integer year;

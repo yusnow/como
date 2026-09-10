@@ -67,6 +67,10 @@ ECode AbstractCalendar::SetEra(
     /* [in] */ ICalendarDate* date,
     /* [in] */ const String& eraName)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (mEras.IsNull()) {
         return NOERROR;
     }
@@ -100,7 +104,7 @@ ECode AbstractCalendar::GetCalendarDate(
     /* [out] */ AutoPtr<ICalendarDate>& date)
 {
     FAIL_RETURN(NewCalendarDate(date));
-    return GetCalendarDate(millis, date);
+    return GetCalendarDate(millis, (ICalendarDate*)date);
 }
 
 ECode AbstractCalendar::GetCalendarDate(
@@ -253,6 +257,10 @@ ECode AbstractCalendar::SetTimeOfDay(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Integer timeOfDay)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (timeOfDay < 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

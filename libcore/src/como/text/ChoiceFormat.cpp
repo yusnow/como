@@ -252,6 +252,15 @@ ECode ChoiceFormat::Format(
     /* [out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* status)
 {
+    if (toAppendTo == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    // An ill-formed pattern (see ApplyPattern) may leave no choices at all.
+    if (mChoiceFormats.GetLength() == 0) {
+        return toAppendTo->Append(String(""));
+    }
+
     Integer i;
     for (i = 0; i < mChoiceLimits.GetLength(); ++i) {
         if (number < mChoiceLimits[i]) {
@@ -261,6 +270,9 @@ ECode ChoiceFormat::Format(
     --i;
     if (i < 0) {
         i = 0;
+    }
+    if (i >= mChoiceFormats.GetLength()) {
+        i = mChoiceFormats.GetLength() - 1;
     }
     return toAppendTo->Append(mChoiceFormats[i]);
 }

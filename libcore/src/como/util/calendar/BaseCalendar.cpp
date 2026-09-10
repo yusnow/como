@@ -33,6 +33,10 @@ ECode BaseCalendar::Validate(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Boolean& result)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Date* bdate = (Date*)IBaseCalendarDate::Probe(date);
     Boolean normalized;
     if (bdate->IsNormalized(normalized), normalized) {
@@ -78,6 +82,10 @@ ECode BaseCalendar::Normalize(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Boolean* result)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Boolean normalized;
     if (date->IsNormalized(normalized), normalized) {
         if (result != nullptr) *result = true;
@@ -177,6 +185,10 @@ ECode BaseCalendar::GetYearLength(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Integer& days)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Date* bdate = (Date*)IBaseCalendarDate::Probe(date);
     Integer year;
     bdate->GetNormalizedYear(year);

@@ -106,6 +106,10 @@ ECode ByteArrayOutputStream::Write(
 ECode ByteArrayOutputStream::WriteTo(
     /* [in] */ IOutputStream* outs)
 {
+    if (outs == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoLock lock(this);
     return outs->Write(mBuf, 0, mCount);
 }
