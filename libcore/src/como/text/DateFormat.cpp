@@ -228,6 +228,10 @@ ECode DateFormat::GetNumberFormat(
 ECode DateFormat::SetTimeZone(
     /* [in] */ ITimeZone* timezone)
 {
+    if (mCalendar == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     mCalendar->SetTimeZone(timezone);
     return NOERROR;
 }
@@ -235,6 +239,10 @@ ECode DateFormat::SetTimeZone(
 ECode DateFormat::GetTimeZone(
     /* [out] */ AutoPtr<ITimeZone>& timezone)
 {
+    if (mCalendar == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     return mCalendar->GetTimeZone(timezone);
 }
 
@@ -251,6 +259,10 @@ ECode DateFormat::SetLenient(
 ECode DateFormat::IsLenient(
     /* [out] */ Boolean& lenient)
 {
+    if (mCalendar == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     return mCalendar->IsLenient(lenient);
 }
 

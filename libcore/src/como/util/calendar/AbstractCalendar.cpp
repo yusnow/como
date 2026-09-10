@@ -176,6 +176,10 @@ ECode AbstractCalendar::GetTime(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long* time)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Long gd;
     GetFixedDate(date, gd);
     Long ms = (gd - EPOCH_OFFSET) * DAY_IN_MILLIS + GetTimeOfDay(date);
