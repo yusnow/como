@@ -2416,7 +2416,7 @@ ECode ConcurrentHashMap::CollectionView::RemoveAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean modified = false;
@@ -2437,7 +2437,7 @@ ECode ConcurrentHashMap::CollectionView::RetainAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean modified = false;
@@ -2537,7 +2537,7 @@ ECode ConcurrentHashMap::KeySetView::Equals(
     /* [out] */ Boolean& result)
 {
     ISet* c = ISet::Probe(obj);
-    if (c == nullptr) {
+    if (nullptr == c) {
         result = false;
         return NOERROR;
     }
@@ -2787,7 +2787,7 @@ ECode ConcurrentHashMap::EntrySetView::Equals(
     /* [out] */ Boolean& result)
 {
     ISet* c = ISet::Probe(obj);
-    if (c == nullptr) {
+    if (nullptr == c) {
         result = false;
         return NOERROR;
     }

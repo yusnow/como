@@ -44,7 +44,7 @@ ECode CChar::CompareTo(
     /* [out] */ Integer& result)
 {
     IChar* c = IChar::Probe(other);
-    if (c == nullptr) {
+    if (nullptr == c) {
         result = -1;
         return NOERROR;
     }
@@ -60,7 +60,7 @@ ECode CChar::Equals(
     /* [out] */ Boolean& result)
 {
     IChar* c = IChar::Probe(other);
-    if (c == nullptr) {
+    if (nullptr == c) {
         result = false;
         return NOERROR;
     }

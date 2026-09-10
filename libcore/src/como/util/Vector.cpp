@@ -59,6 +59,9 @@ ECode Vector::Constructor()
 ECode Vector::Constructor(
     /* [in] */ ICollection* c)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     c->ToArray(&mElementData);
     mElementCount = mElementData.GetLength();
     return NOERROR;
@@ -611,6 +614,9 @@ ECode Vector::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     AutoLock lock(this);
 
     Array<IInterface*> a;
@@ -648,6 +654,9 @@ ECode Vector::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     AutoLock lock(this);
 
     mModCount++;

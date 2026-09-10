@@ -260,6 +260,9 @@ ECode AbstractCollection::ContainsAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean& result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     AutoPtr<IIterator> it;
     c->GetIterator(it);
     Boolean hasNext;
@@ -280,6 +283,9 @@ ECode AbstractCollection::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean modified = false;
     AutoPtr<IIterator> it;
     c->GetIterator(it);
@@ -300,6 +306,9 @@ ECode AbstractCollection::RemoveAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean modified = false;
     AutoPtr<IIterator> it;
     GetIterator(it);
@@ -321,6 +330,9 @@ ECode AbstractCollection::RetainAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean modified = false;
     AutoPtr<IIterator> it;
     GetIterator(it);

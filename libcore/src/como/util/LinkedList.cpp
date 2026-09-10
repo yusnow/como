@@ -297,6 +297,9 @@ ECode LinkedList::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(CheckPositionIndex(index));
 
     Array<IInterface*> a;

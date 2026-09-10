@@ -75,7 +75,7 @@ ECode AbstractQueue::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (c == (ICollection*)this) {

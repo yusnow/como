@@ -97,6 +97,9 @@ ECode AbstractSequentialList::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean modified = false;
     AutoPtr<IListIterator> it1;
     ECode ec = GetListIterator(index, it1);

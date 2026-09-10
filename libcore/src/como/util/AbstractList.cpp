@@ -233,6 +233,9 @@ ECode AbstractList::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(RangeCheckForAdd(index));
     Boolean modified = false;
     AutoPtr<IIterator> it;
@@ -686,6 +689,9 @@ ECode Sublist::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(RangeCheckForAdd(index));
     Integer cSize;
     c->GetSize(cSize);

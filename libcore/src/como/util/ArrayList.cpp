@@ -62,6 +62,9 @@ ECode ArrayList::Constructor()
 ECode ArrayList::Constructor(
     /* [in] */ ICollection* c)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     c->ToArray(&mElementData);
     if (mSize = mElementData.GetLength(), mSize == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
@@ -382,6 +385,9 @@ ECode ArrayList::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Array<IInterface*> a;
     c->ToArray(&a);
     Integer numNew = a.GetLength();
@@ -397,6 +403,9 @@ ECode ArrayList::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (index > mSize || index < 0) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -452,6 +461,9 @@ ECode ArrayList::RemoveAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean ret = BatchRemove(c, false);
     if (result != nullptr) *result = ret;
     return NOERROR;
@@ -461,6 +473,9 @@ ECode ArrayList::RetainAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean ret = BatchRemove(c, true);
     if (result != nullptr) *result = ret;
     return NOERROR;
@@ -833,6 +848,9 @@ ECode ArrayList::Sublist::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* result)
 {
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (index < 0 || index > mSize) {
         Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

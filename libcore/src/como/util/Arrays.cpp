@@ -173,7 +173,7 @@ Integer Arrays::BinarySearch0(
     /* [in] */ IInterface* key,
     /* [in] */ IComparator* c)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return BinarySearch0(a, fromIndex, toIndex, key);
     }
     Integer low = fromIndex;
