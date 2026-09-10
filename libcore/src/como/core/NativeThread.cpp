@@ -126,12 +126,17 @@ void* NativeThread::CreateCallback(
     {
         ScopedObjectAccess soa(self);
 
-        // Copy peer into self, deleting global reference when done.
+        // Copy the peer into self. The reference acquired when this native
+        // thread was created is deliberately kept in mTlsPtr.mPeer until
+        // NativeThread::Destroy() runs: the peer object owns the NativeObject
+        // stored in mTlsPtr.mOPeer, and nothing else keeps the peer alive for
+        // as long as this native thread runs (a ThreadGroup only stores raw
+        // pointers). Releasing it here would leave mOPeer dangling, for
+        // example when the host tears the runtime down while this thread is
+        // still starting up.
         CHECK(self->mTlsPtr.mPeer != nullptr);
         Thread* tPeer = reinterpret_cast<Thread*>(self->mTlsPtr.mPeer);
         self->mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(tPeer->mNativeObject);
-        tPeer->Release(reinterpret_cast<HANDLE>(self));
-        self->mTlsPtr.mPeer = 0;
         self->SetThreadName(tPeer->mName);
 
         self->SetNativePriority(tPeer->mPriority);
@@ -1004,12 +1009,6 @@ void NativeThread::Destroy()
     NativeThread* self = this;
     CHECK(self == NativeThread::Current());
 
-    if (mTlsPtr.mPeer != 0) {
-        Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
-        tPeer->Release(reinterpret_cast<HANDLE>(this));
-        mTlsPtr.mPeer = 0;
-    }
-
     if (mTlsPtr.mOPeer != nullptr) {
         ScopedObjectAccess soa(self);
         // We may need to call user-supplied managed code, do this before final clean-up.
@@ -1032,6 +1031,15 @@ void NativeThread::Destroy()
         }
 
         mTlsPtr.mOPeer = nullptr;
+    }
+
+    // Release the peer last: it owns the NativeObject that mTlsPtr.mOPeer
+    // pointed to, and this reference is what kept the peer alive for the whole
+    // lifetime of this native thread.
+    if (mTlsPtr.mPeer != 0) {
+        Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
+        mTlsPtr.mPeer = 0;
+        tPeer->Release(reinterpret_cast<HANDLE>(this));
     }
 }
 

@@ -445,7 +445,10 @@ inline pid_t NativeThread::GetTid() const
 inline NativeObject* NativeThread::GetPeer() const
 {
     CHECK(Current() == this);
-    CHECK(mTlsPtr.mPeer == nullptr);
+    // mTlsPtr.mPeer is only cleared in NativeThread::Destroy, so it cannot be
+    // used to detect whether the peer has been consumed yet; the peer is only
+    // usable once it has been copied into mTlsPtr.mOPeer.
+    CHECK(mTlsPtr.mOPeer != nullptr);
     return mTlsPtr.mOPeer;
 }
 
