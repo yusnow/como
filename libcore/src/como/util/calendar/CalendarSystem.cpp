@@ -18,6 +18,7 @@
 #include "como/core/ClassLoader.h"
 #include "como/core/CoreUtils.h"
 #include "como/util/CHashMap.h"
+#include "como/util/concurrent/CConcurrentHashMap.h"
 #include "como/util/CProperties.h"
 #include "como/util/calendar/CalendarSystem.h"
 #include "como/util/calendar/CGregorian.h"
@@ -29,6 +30,7 @@
 using como::core::AutoLock;
 using como::core::ClassLoader;
 using como::core::CoreUtils;
+using como::util::concurrent::CConcurrentHashMap;
 
 namespace como {
 namespace util {
@@ -59,6 +61,11 @@ ECode CalendarSystem::StaticInitialize()
             sNames->Put(CoreUtils::Box(String("gregorian")), gregorianClass);
             sNames->Put(CoreUtils::Box(String("japanese")), japaneseClass);
             sNames->Put(CoreUtils::Box(String("julian")), julianClass);
+
+            // sCalendars is read (and written back) by ForName below; it used to
+            // be left null, so the very first non-gregorian lookup crashed.
+            CConcurrentHashMap::New(3, como::util::concurrent::IID_IConcurrentMap,
+                    (IInterface**)&sCalendars);
 
             CGregorian::New(IID_IGregorian, (IInterface**)&GREGORIAN_INSTANCE);
 

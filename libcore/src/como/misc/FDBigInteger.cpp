@@ -469,6 +469,10 @@ ECode FDBigInteger::QuoRemIteration(
     /* [in] */ IFDBigInteger* s,
     /* [out] */ Integer& ret)
 {
+    if (s == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     CHECK(!mIsImmutable);
     // ensure that this and S have the same number of
     // digits. If S is properly normalized and q < 10 then
@@ -636,6 +640,10 @@ ECode FDBigInteger::LeftInplaceSub(
     /* [in] */ IFDBigInteger* subtrahend,
     /* [out] */ AutoPtr<IFDBigInteger>& value)
 {
+    if (subtrahend == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     CHECK(Size() >= From(subtrahend)->Size());
 
     AutoPtr<IFDBigInteger> minuend;
@@ -692,6 +700,10 @@ ECode FDBigInteger::RightInplaceSub(
     /* [in] */ IFDBigInteger* subtrahend,
     /* [out] */ AutoPtr<IFDBigInteger>& value)
 {
+    if (subtrahend == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     CHECK(Size() > From(subtrahend)->Size());
 
     AutoPtr<IFDBigInteger> minuend = this;
@@ -769,6 +781,10 @@ ECode FDBigInteger::Cmp(
     /* [in] */ IFDBigInteger* other,
     /* [out] */ Integer& result)
 {
+    if (other == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer aSize = mNWords + mOffset;
     Integer bSize = From(other)->mNWords + From(other)->mOffset;
     if (aSize > bSize) {
@@ -837,6 +853,10 @@ ECode FDBigInteger::AddAndCmp(
     /* [in] */ IFDBigInteger* y,
     /* [out] */ Integer& result)
 {
+    if ((x == nullptr) || (y == nullptr)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IFDBigInteger> big, small;
     Integer xSize = From(x)->Size();
     Integer ySize = From(y)->Size();

@@ -83,6 +83,10 @@ ECode Properties::SetProperty(
 ECode Properties::Load(
     /* [in] */ IReader* reader)
 {
+    if (reader == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     LineReader *reader_ = new LineReader(reader);
     if (nullptr == reader_)
         return E_OUT_OF_MEMORY_ERROR;
@@ -93,6 +97,10 @@ ECode Properties::Load(
 ECode Properties::Load(
     /* [in] */ IInputStream* instream)
 {
+    if (instream == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     LineReader *reader_ = new LineReader(instream);
     if (nullptr == reader_)
         return E_OUT_OF_MEMORY_ERROR;
@@ -426,6 +434,10 @@ ECode Properties::Store0(
 ECode Properties::LoadFromXML(
     /* [in] */ IInputStream* instream)
 {
+    if (instream == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     FAIL_RETURN(XMLUtils::Load(this, instream));
     return instream->Close();
 }
@@ -494,6 +506,10 @@ ECode Properties::StringPropertyNames(
 ECode Properties::List(
     /* [in] */ IPrintStream* outstream)
 {
+    if (outstream == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     outstream->Println(String("-- listing properties --"));
     AutoPtr<IHashtable> h;
     CHashtable::New(IID_IHashtable, (IInterface**)&h);
@@ -519,6 +535,10 @@ ECode Properties::List(
 ECode Properties::List(
     /* [in] */ IPrintWriter* outwriter)
 {
+    if (outwriter == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     outwriter->Println(String("-- listing properties --"));
     AutoPtr<IHashtable> h;
     CHashtable::New(IID_IHashtable, (IInterface**)&h);

@@ -392,6 +392,10 @@ ECode ConcurrentLinkedQueue::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (c == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (c == (ICollection*)this) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

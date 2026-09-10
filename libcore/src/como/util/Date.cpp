@@ -575,6 +575,10 @@ ECode Date::Before(
     /* [in] */ IDate* when,
     /* [out] */ Boolean& before)
 {
+    if (when == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     before = GetMillisOf(this) < GetMillisOf(when);
     return NOERROR;
 }
@@ -583,6 +587,10 @@ ECode Date::After(
     /* [in] */ IDate* when,
     /* [out] */ Boolean& after)
 {
+    if (when == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     after = GetMillisOf(this) > GetMillisOf(when);
     return NOERROR;
 }

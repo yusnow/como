@@ -168,6 +168,10 @@ ECode Calendar::GetTime(
 ECode Calendar::SetTime(
     /* [in] */ IDate* date)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Long time;
     date->GetTime(time);
     return SetTimeInMillis(time);
@@ -819,6 +823,10 @@ ECode Calendar::Roll(
 ECode Calendar::SetTimeZone(
     /* [in] */ ITimeZone* value)
 {
+    if (value == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     mZone = value;
     mSharedZone = false;
     /* Recompute the fields from the time using the new zone.  This also
@@ -1020,6 +1028,10 @@ ECode Calendar::GetActualMaximum(
 ECode Calendar::CloneImpl(
     /* [in] */ ICalendar* newObj)
 {
+    if (newObj == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Calendar* other = (Calendar*)newObj;
 
     other->mTime = mTime;
@@ -1041,7 +1053,12 @@ ECode Calendar::CloneImpl(
         other->mIsSet[i] = mIsSet[i];
     }
     AutoPtr<ITimeZone> zone;
-    ICloneable::Probe(mZone)->Clone(IID_ITimeZone, (IInterface**)&zone);
+    if (mZone != nullptr) {
+        ICloneable::Probe(mZone)->Clone(IID_ITimeZone, (IInterface**)&zone);
+    }
+    if (zone == nullptr) {
+        zone = TimeZone::GetDefault();
+    }
     other->mZone = zone;
     return NOERROR;
 }

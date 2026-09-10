@@ -131,10 +131,23 @@ ECode HashSet::Clear()
 ECode HashSet::CloneImpl(
     /* [in] */ IHashSet* newObj)
 {
+    if (newObj == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     HashSet* set = (HashSet*)newObj;
     AutoPtr<IHashMap> map;
-    FAIL_RETURN(ICloneable::Probe(set->mMap)->Clone(IID_IHashMap, (IInterface**)&map));
-    mMap = map;
+    // The destination is created with `new(addr) CXxx()` (see C LinkedHashSet::
+    // Clone / CHashSet::Clone in util.cpp), so its mMap is still null here.
+    // The map that must be cloned is THIS object's, and the clone belongs to
+    // the destination -- the previous code read the (null) destination map and
+    // stored the result back into the source.
+    if (mMap == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    FAIL_RETURN(ICloneable::Probe(mMap)->Clone(IID_IHashMap, (IInterface**)&map));
+    set->mMap = map;
     return NOERROR;
 }
 

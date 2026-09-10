@@ -149,6 +149,10 @@ ECode TreeSet::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (c == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer size;
     if ((IMap::Probe(mMap)->GetSize(size), size == 0) &&
             (c->GetSize(size), size > 0) &&

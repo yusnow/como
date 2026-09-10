@@ -325,6 +325,10 @@ ECode Hashtable::Remove(
 ECode Hashtable::PutAll(
     /* [in] */ IMap* m)
 {
+    if (m == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoLock lock(this);
 
     AutoPtr<ISet> entries;

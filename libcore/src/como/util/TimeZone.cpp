@@ -427,36 +427,25 @@ AutoPtr<ITimeZone> TimeZone::GetDefault()
 
 AutoPtr<ITimeZone> TimeZone::GetDefaultRef()
 {
-    fprintf(stderr, "[TZ-TRACE] GetDefaultRef entry\n"); fflush(stderr);
     VOLATILE_GET(AutoPtr<ITimeZone> tz, sDefaultTimeZone);
     if (tz == nullptr) {
         AutoPtr<ITimeZoneGetter> tzGetter = TimeZoneGetter::GetInstance();
-        fprintf(stderr, "[TZ-TRACE] tzGetter=%p\n", tzGetter.Get()); fflush(stderr);
         String zoneName;
         if (tzGetter != nullptr) {
             ECode ec = tzGetter->GetId(zoneName);
-            fprintf(stderr, "[TZ-TRACE] after GetId ec=0x%x zoneName='%s'\n",
-                    (unsigned)ec, zoneName.IsNull() ? "(null)" : zoneName.string()); fflush(stderr);
+            (void)ec;
         }
         if (!zoneName.IsNull()) {
             zoneName = zoneName.Trim();
         }
         if (zoneName.IsEmpty()) {
             ECode ec = IoUtils::ReadFileAsString(String("/etc/timezone"), &zoneName);
-            fprintf(stderr, "[TZ-TRACE] ReadFileAsString ec=0x%x zoneName='%s'\n",
-                    (unsigned)ec, zoneName.IsNull() ? "(null)" : zoneName.string()); fflush(stderr);
             if (FAILED(ec)) {
                 zoneName = "GMT";
             }
         }
-        fprintf(stderr, "[TZ-TRACE] before GetTimeZone, zoneName='%s'\n",
-                zoneName.IsNull() ? "(null)" : zoneName.string()); fflush(stderr);
         TimeZone::GetTimeZone(zoneName, (ITimeZone**)&tz);
-        fprintf(stderr, "[TZ-TRACE] after GetTimeZone, tz=%p\n", tz.Get()); fflush(stderr);
         VOLATILE_SET(sDefaultTimeZone, tz);
-    }
-    else {
-        fprintf(stderr, "[TZ-TRACE] cached tz=%p\n", tz.Get()); fflush(stderr);
     }
     return tz;
 }

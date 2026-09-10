@@ -270,6 +270,13 @@ ECode LinkedHashMap::Clear()
 ECode LinkedHashMap::GetEldest(
     /* [out] */ AutoPtr<IMapEntry>& entry)
 {
+    // Converting a null LinkedHashMapEntry* to IMapEntry* goes through a
+    // pointer adjustment, which turns null into a non-null garbage pointer.
+    if (mHead.Get() == nullptr) {
+        entry = nullptr;
+        return NOERROR;
+    }
+
     entry = mHead.Get();
     return NOERROR;
 }

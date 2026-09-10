@@ -365,6 +365,10 @@ ECode ConcurrentHashMap::PutVal(
 ECode ConcurrentHashMap::PutAll(
     /* [in] */ IMap* m)
 {
+    if (m == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer size;
     m->GetSize(size);
     TryPresize(size);

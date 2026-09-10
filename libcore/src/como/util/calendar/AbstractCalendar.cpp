@@ -287,6 +287,10 @@ ECode AbstractCalendar::GetNthDayOfWeek(
     /* [in] */ ICalendarDate* inDate,
     /* [out] */ AutoPtr<ICalendarDate>& outDate)
 {
+    if (inDate == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<ICalendarDate> ndate;
     ICloneable::Probe(inDate)->Clone(IID_ICalendarDate, (IInterface**)&ndate);
     Normalize(ndate);

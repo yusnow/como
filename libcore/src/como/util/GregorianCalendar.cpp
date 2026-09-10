@@ -197,6 +197,10 @@ ECode GregorianCalendar::Constructor(
 ECode GregorianCalendar::SetGregorianChange(
     /* [in] */ IDate* date)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Long cutoverTime;
     date->GetTime(cutoverTime);
     if (cutoverTime == mGregorianCutover) {

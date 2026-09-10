@@ -342,7 +342,7 @@ ECode Vector::GetElementAt(
     AutoLock lock(this);
 
     if (index >= mElementCount) {
-        Logger::E("Vector", "%s >= %s", index, mElementCount);
+        Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 

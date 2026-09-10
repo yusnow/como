@@ -69,18 +69,28 @@ ECode OutputStreamWriter::Constructor(
 ECode OutputStreamWriter::GetEncoding(
     /* [out] */ String& name)
 {
+    if (mSe == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return mSe->GetEncoding(name);
 }
 
 ECode OutputStreamWriter::FlushBuffer()
 {
+    if (mSe == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return mSe->FlushBuffer();
 }
 
 ECode OutputStreamWriter::Write(
     /* [in] */ Integer c)
 {
-    return IWriter::Probe(mSe)->Write(c);
+    AutoPtr<IWriter> writer = IWriter::Probe(mSe);
+    if (writer == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return writer->Write(c);
 }
 
 ECode OutputStreamWriter::Write(
@@ -88,7 +98,11 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return IWriter::Probe(mSe)->Write(buffer, off, len);
+    AutoPtr<IWriter> writer = IWriter::Probe(mSe);
+    if (writer == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return writer->Write(buffer, off, len);
 }
 
 ECode OutputStreamWriter::Write(
@@ -96,17 +110,29 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return IWriter::Probe(mSe)->Write(str, off, len);
+    AutoPtr<IWriter> writer = IWriter::Probe(mSe);
+    if (writer == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return writer->Write(str, off, len);
 }
 
 ECode OutputStreamWriter::Flush()
 {
-    return IWriter::Probe(mSe)->Flush();
+    AutoPtr<IWriter> writer = IWriter::Probe(mSe);
+    if (writer == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return writer->Flush();
 }
 
 ECode OutputStreamWriter::Close()
 {
-    return IWriter::Probe(mSe)->Close();
+    AutoPtr<IWriter> writer = IWriter::Probe(mSe);
+    if (writer == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return writer->Close();
 }
 
 } // namespace io

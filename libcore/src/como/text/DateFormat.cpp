@@ -241,6 +241,10 @@ ECode DateFormat::GetTimeZone(
 ECode DateFormat::SetLenient(
     /* [in] */ Boolean lenient)
 {
+    if (mCalendar == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     return mCalendar->SetLenient(lenient);
 }
 

@@ -112,6 +112,10 @@ void HashMap::PutMapEntries(
     /* [in] */ IMap* m,
     /* [in] */ Boolean evict)
 {
+    if (m == nullptr) {
+        return;
+    }
+
     Integer s;
     m->GetSize(s);
     if (s > 0) {
@@ -391,6 +395,10 @@ void HashMap::TreeifyBin(
 ECode HashMap::PutAll(
     /* [in] */ IMap* m)
 {
+    if (m == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     PutMapEntries(m, true);
     return NOERROR;
 }

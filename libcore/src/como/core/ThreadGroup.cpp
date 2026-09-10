@@ -388,7 +388,9 @@ ECode ThreadGroup::Interrupt()
         AutoLock lock(this);
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
-            mThreads[i]->Interrupt();
+            if (mThreads[i] != nullptr) {
+                mThreads[i]->Interrupt();
+            }
         }
         ngroupsSnapshot = mNgroups;
         if (! mGroups.IsEmpty()) {
@@ -400,7 +402,9 @@ ECode ThreadGroup::Interrupt()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        groupsSnapshot[i]->Interrupt();
+        if (groupsSnapshot[i] != nullptr) {
+            groupsSnapshot[i]->Interrupt();
+        }
     }
     return NOERROR;
 }
@@ -428,6 +432,9 @@ Boolean ThreadGroup::StopOrSuspend(
 
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
+            if (mThreads[i] == nullptr) {
+                continue;
+            }
             if (mThreads[i] == us) {
                 suicide = true;
             }
@@ -448,6 +455,9 @@ Boolean ThreadGroup::StopOrSuspend(
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+        if (groupsSnapshot[i] == nullptr) {
+            continue;
+        }
         suicide = From(groupsSnapshot[i])->StopOrSuspend(suspend) || suicide;
     }
 
@@ -463,7 +473,9 @@ ECode ThreadGroup::Resume()
 
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
-            mThreads[i]->Resume();
+            if (mThreads[i] != nullptr) {
+                mThreads[i]->Resume();
+            }
         }
         ngroupsSnapshot = mNgroups;
         if (! mGroups.IsEmpty()) {
@@ -475,7 +487,9 @@ ECode ThreadGroup::Resume()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        groupsSnapshot[i]->Resume();
+        if (groupsSnapshot[i] != nullptr) {
+            groupsSnapshot[i]->Resume();
+        }
     }
     return NOERROR;
 }
@@ -508,7 +522,9 @@ ECode ThreadGroup::Destroy()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        groupsSnapshot[i]->Destroy();
+        if (groupsSnapshot[i] != nullptr) {
+            groupsSnapshot[i]->Destroy();
+        }
     }
     if (mParent != nullptr) {
         From(mParent)->Remove(this);
@@ -666,6 +682,10 @@ ECode ThreadGroup::List(
     /* [in] */ IPrintStream* out,
     /* [in] */ Integer indent)
 {
+    if (out == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer ngroupsSnapshot = 0;
     Array<IThreadGroup*> groupsSnapshot;
     {

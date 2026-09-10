@@ -466,6 +466,10 @@ void SimpleDateFormat::ParseAmbiguousDatesAsAfter(
 ECode SimpleDateFormat::Set2DigitYearStart(
     /* in] */ IDate* startDate)
 {
+    if (startDate == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Long time;
     startDate->GetTime(time);
     AutoPtr<IDate> newDate;

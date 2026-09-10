@@ -197,6 +197,10 @@ ECode BaseCalendar::GetMonthLength(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Integer& days)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Date* bdate = (Date*)IBaseCalendarDate::Probe(date);
     Integer month;
     bdate->GetMonth(month);
@@ -226,6 +230,10 @@ ECode BaseCalendar::GetDayOfYear(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long& days)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Date* bdate = (Date*)IBaseCalendarDate::Probe(date);
     Integer y, m, dom;
     bdate->GetNormalizedYear(y);
@@ -249,6 +257,10 @@ ECode BaseCalendar::GetFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long& fraction)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Boolean normalized;
     if (date->IsNormalized(normalized), !normalized) {
         NormalizeMonth(date);
@@ -331,6 +343,10 @@ ECode BaseCalendar::GetCalendarDateFromFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Long fixedDate)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Date* bdate = (Date*)IBaseCalendarDate::Probe(date);
     Integer year;
     Long jan1;

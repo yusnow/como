@@ -67,6 +67,10 @@ ECode AbstractSet::RemoveAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
+    if (c == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Boolean modified = false;
 
     Integer othSize, thisSize;

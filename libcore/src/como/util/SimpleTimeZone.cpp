@@ -549,6 +549,10 @@ ECode SimpleTimeZone::InDaylightTime(
     /* [in] */ IDate* date,
     /* [out] */ Boolean& result)
 {
+    if (date == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Long time;
     date->GetTime(time);
     Integer offset;

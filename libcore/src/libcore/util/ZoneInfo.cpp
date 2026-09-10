@@ -628,6 +628,10 @@ ECode ZoneInfo::WallTime::Localtime(
     /* [in] */ Integer timeSeconds,
     /* [in] */ IZoneInfo* zoneInfo)
 {
+    if (zoneInfo == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     ZoneInfo* zoneInfoObj = (ZoneInfo*)zoneInfo;
 
     Integer offsetSeconds = zoneInfoObj->mRawOffset / 1000;

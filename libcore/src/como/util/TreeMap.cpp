@@ -146,6 +146,10 @@ ECode TreeMap::LastKey(
 ECode TreeMap::PutAll(
     /* [in] */ IMap* map)
 {
+    if (map == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer mapSize;
     map->GetSize(mapSize);
     if (mSize == 0 && mapSize != 0 && ISortedMap::Probe(map) != nullptr) {
@@ -710,6 +714,10 @@ ECode TreeMap::SubMap(
     /* [in] */ Boolean toInclusive,
     /* [out] */ AutoPtr<INavigableMap>& submap)
 {
+    if ((fromKey == nullptr) || (toKey == nullptr)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<AscendingSubMap> m = new AscendingSubMap();
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
@@ -752,6 +760,10 @@ ECode TreeMap::SubMap(
     /* [in] */ IInterface* toKey,
     /* [out] */ AutoPtr<ISortedMap>& submap)
 {
+    if ((fromKey == nullptr) || (toKey == nullptr)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<INavigableMap> m;
     SubMap(fromKey, true, toKey, false, m);
     submap = std::move(m);
