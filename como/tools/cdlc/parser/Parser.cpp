@@ -1826,8 +1826,8 @@ static bool IsValidCFunctionName(const char* str, size_t maxLen = 32)
     }
 
     unsigned char c = static_cast<unsigned char>(str[0]);
-    if (! ((c >= 'A' && c <= 'Z') ||
-           (c >= 'a' && c <= 'z') ||
+    if (! (((c >= 'A') && (c <= 'Z')) ||
+           ((c >= 'a') && (c <= 'z')) ||
            (c == '_'))) {
         return false;
     }
@@ -1835,10 +1835,10 @@ static bool IsValidCFunctionName(const char* str, size_t maxLen = 32)
     for (size_t i = 1;  i < hashPos;  i++) {
         c = static_cast<unsigned char>(str[i]);
 
-        if (!((c >= 'A' && c <= 'Z') ||
-              (c >= 'a' && c <= 'z') ||
-              (c >= '0' && c <= '9') ||
-              (c == '_'))) {
+        if (! (((c >= 'A') && (c <= 'Z')) ||
+               ((c >= 'a') && (c <= 'z')) ||
+               ((c >= '0') && (c <= '9')) ||
+               (c == '_'))) {
             return false;
         }
     }
@@ -1865,7 +1865,7 @@ bool Parser::ParseMethod(
         method->SetStrContractBlock(String(""));
     }
     else {
-        if (IsValidCFunctionName(strContractBlock.string())) {
+        if (! IsValidCFunctionName(strContractBlock.string())) {
             Logger::E("Parser::ParseMethod",
                       "The method ID \"%s\" defined in the Contract Block is not a valid function name.",
                       strContractBlock.string());

@@ -1,0 +1,423 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como/io/InputStream.h"
+#include "como/io/OutputStream.h"
+#include "como/util/Base64.h"
+#include <comosp.h>
+#include <gtest/gtest.h>
+#include <string.h>
+
+using namespace como;
+using como::util::Base64;
+using como::util::IBase64Decoder;
+using como::util::IBase64Encoder;
+
+namespace {
+
+// The test vectors of RFC 4648 section 10.
+const char* PLAIN[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
+const char* CODED[] = { "", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy" };
+
+Array<Byte> Bytes(
+    /* [in] */ const char* text)
+{
+    Integer length = (Integer)strlen(text);
+    Array<Byte> bytes(length);
+    for (Integer i = 0;  i < length;  i++) {
+        bytes[i] = (Byte)text[i];
+    }
+    return bytes;
+}
+
+String Ascii(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    Integer length = (Integer)bytes.GetLength();
+    if (length == 0) {
+        return String("");
+    }
+    Array<Char> chars(length);
+    for (Integer i = 0;  i < length;  i++) {
+        chars[i] = (Char)(bytes[i] & 0xff);
+    }
+    return String(chars, 0, length);
+}
+
+/**
+ * Collects everything written to it, so Encoder::Wrap can be exercised without
+ * a coclass and the metadata registry. Only Write(Integer) is pure virtual,
+ * OutputStream supplies flush and close.
+ */
+class ArrayOutputStream
+    : public io::OutputStream
+{
+public:
+    ECode Write(
+        /* [in] */ Integer byte) override
+    {
+        Ensure(1);
+        mData[mCount++] = (Byte)(byte & 0xff);
+        return NOERROR;
+    }
+
+    ECode Write(
+        /* [in] */ const Array<Byte>& buffer,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer size) override
+    {
+        Ensure(size);
+        for (Integer i = 0;  i < size;  i++) {
+            mData[mCount++] = buffer[offset + i];
+        }
+        return NOERROR;
+    }
+
+    ECode Close() override
+    {
+        mClosed = true;
+        return NOERROR;
+    }
+
+    Boolean IsClosed() const
+    {
+        return mClosed;
+    }
+
+    Array<Byte> Data() const
+    {
+        Array<Byte> copy(mCount);
+        for (Integer i = 0;  i < mCount;  i++) {
+            copy[i] = mData[i];
+        }
+        return copy;
+    }
+
+private:
+    void Ensure(
+        /* [in] */ Integer extra)
+    {
+        Integer needed = mCount + extra;
+        if (needed <= (Integer)mData.GetLength()) {
+            return;
+        }
+        Integer capacity = (Integer)mData.GetLength() * 2;
+        if (capacity < needed) {
+            capacity = needed;
+        }
+        Array<Byte> bigger(capacity);
+        for (Integer i = 0;  i < mCount;  i++) {
+            bigger[i] = mData[i];
+        }
+        mData = bigger;
+    }
+
+    Array<Byte> mData = Array<Byte>(64);
+    Integer mCount = 0;
+    Boolean mClosed = false;
+};
+
+/**
+ * Feeds a fixed byte array, so Decoder::Wrap can be exercised without touching
+ * the file system. Read(Integer) is the only pure virtual one.
+ */
+class ArrayInputStream
+    : public io::InputStream
+{
+public:
+    inline ArrayInputStream(
+        /* [in] */ const Array<Byte>& data)
+        : mData(data)
+        , mPos(0)
+    {}
+
+    ECode Read(
+        /* [out] */ Integer& value) override
+    {
+        if (mPos >= (Integer)mData.GetLength()) {
+            value = -1;
+            return NOERROR;
+        }
+        value = (Integer)mData[mPos++] & 0xff;
+        return NOERROR;
+    }
+
+    ECode Read(
+        /* [out] */ Array<Byte>& buffer,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer size,
+        /* [out] */ Integer& number) override
+    {
+        Integer remaining = (Integer)mData.GetLength() - mPos;
+        if (remaining <= 0) {
+            number = -1;
+            return NOERROR;
+        }
+        Integer n = (size < remaining) ? size : remaining;
+        for (Integer i = 0;  i < n;  i++) {
+            buffer[offset + i] = mData[mPos + i];
+        }
+        mPos += n;
+        number = n;
+        return NOERROR;
+    }
+
+private:
+    Array<Byte> mData;
+    Integer mPos;
+};
+
+} // namespace
+
+TEST(Base64Test, Rfc4648Basic)
+{
+    AutoPtr<IBase64Encoder> encoder = Base64::GetEncoder();
+    AutoPtr<IBase64Decoder> decoder = Base64::GetDecoder();
+
+    for (Integer i = 0;  i < 7;  i++) {
+        String encoded;
+        ASSERT_TRUE(SUCCEEDED(encoder->EncodeToString(Bytes(PLAIN[i]), encoded)));
+        EXPECT_EQ((Integer)strlen(CODED[i]), encoded.GetLength());
+        EXPECT_STREQ(CODED[i], encoded.string());
+
+        Array<Byte> decoded;
+        ASSERT_TRUE(SUCCEEDED(decoder->Decode(String(CODED[i]), decoded)));
+        ASSERT_EQ((Long)strlen(PLAIN[i]), decoded.GetLength());
+        EXPECT_STREQ(PLAIN[i], Ascii(decoded).string());
+    }
+}
+
+TEST(Base64Test, UrlSafeAlphabet)
+{
+    // 0xFB 0xFF 0xBF uses both characters that differ between the two
+    // alphabets, '+' and '/' become '-' and '_'.
+    Array<Byte> data(3);
+    data[0] = (Byte)0xfb;
+    data[1] = (Byte)0xff;
+    data[2] = (Byte)0xbf;
+
+    String basic, url;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->EncodeToString(data, basic)));
+    ASSERT_TRUE(SUCCEEDED(Base64::GetUrlEncoder()->EncodeToString(data, url)));
+    EXPECT_STREQ("+/+/", basic.string());
+    EXPECT_STREQ("-_-_", url.string());
+
+    Array<Byte> decoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetUrlDecoder()->Decode(url, decoded)));
+    ASSERT_EQ(3L, decoded.GetLength());
+    EXPECT_EQ((Byte)0xfb, decoded[0]);
+    EXPECT_EQ((Byte)0xff, decoded[1]);
+    EXPECT_EQ((Byte)0xbf, decoded[2]);
+}
+
+TEST(Base64Test, WithoutPadding)
+{
+    AutoPtr<IBase64Encoder> encoder;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->WithoutPadding(encoder)));
+
+    String encoded;
+    ASSERT_TRUE(SUCCEEDED(encoder->EncodeToString(Bytes("foob"), encoded)));
+    EXPECT_STREQ("Zm9vYg", encoded.string());
+
+    // An encoder that already omits padding is handed back unchanged.
+    AutoPtr<IBase64Encoder> again;
+    ASSERT_TRUE(SUCCEEDED(encoder->WithoutPadding(again)));
+    EXPECT_EQ(encoder.Get(), again.Get());
+}
+
+TEST(Base64Test, MimeLineWrapping)
+{
+    // 60 zero bytes become 80 base64 characters: 76, CRLF, then 4.
+    Array<Byte> data(60);
+    for (Integer i = 0;  i < 60;  i++) {
+        data[i] = 0;
+    }
+
+    String encoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetMimeEncoder()->EncodeToString(data, encoded)));
+    EXPECT_EQ(82, encoded.GetLength());
+
+    Array<Char> chars(82);
+    for (Integer i = 0;  i < 76;  i++) {
+        chars[i] = 'A';
+    }
+    chars[76] = '\r';
+    chars[77] = '\n';
+    for (Integer i = 78;  i < 82;  i++) {
+        chars[i] = 'A';
+    }
+    String expected(chars, 0, 82);
+    EXPECT_STREQ(expected.string(), encoded.string());
+
+    // The MIME decoder skips the line separators.
+    Array<Byte> decoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetMimeDecoder()->Decode(encoded, decoded)));
+    ASSERT_EQ(60L, decoded.GetLength());
+    for (Integer i = 0;  i < 60;  i++) {
+        EXPECT_EQ(0, (Integer)decoded[i]);
+    }
+}
+
+TEST(Base64Test, WrapOutputStream)
+{
+    AutoPtr<ArrayOutputStream> sink = new ArrayOutputStream();
+    AutoPtr<io::IOutputStream> wrapped;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->Wrap(
+            (io::IOutputStream*)sink.Get(), wrapped)));
+
+    // "foobar" split across writes, so the leftover byte state machine is
+    // walked through all of its cases.
+    ASSERT_TRUE(SUCCEEDED(wrapped->Write((Integer)'f')));
+    ASSERT_TRUE(SUCCEEDED(wrapped->Write(Bytes("oob"))));
+    Array<Byte> rest = Bytes("ar");
+    ASSERT_TRUE(SUCCEEDED(wrapped->Write(rest, 0, 2)));
+    ASSERT_TRUE(SUCCEEDED(wrapped->Close()));
+
+    EXPECT_STREQ("Zm9vYmFy", Ascii(sink->Data()).string());
+    EXPECT_TRUE(sink->IsClosed());
+}
+
+TEST(Base64Test, WrapOutputStreamPadding)
+{
+    // A single byte leaves one leftover, closed with two characters and two
+    // padding bytes, like java.util.Base64.EncOutputStream.
+    {
+        AutoPtr<ArrayOutputStream> sink = new ArrayOutputStream();
+        AutoPtr<io::IOutputStream> wrapped;
+        ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->Wrap(
+                (io::IOutputStream*)sink.Get(), wrapped)));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Write(Bytes("f"))));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Close()));
+        EXPECT_STREQ("Zg==", Ascii(sink->Data()).string());
+    }
+
+    // Two bytes leave two leftovers, closed with three characters and one
+    // padding byte.
+    {
+        AutoPtr<ArrayOutputStream> sink = new ArrayOutputStream();
+        AutoPtr<io::IOutputStream> wrapped;
+        ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->Wrap(
+                (io::IOutputStream*)sink.Get(), wrapped)));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Write((Integer)'f')));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Write((Integer)'o')));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Close()));
+        EXPECT_STREQ("Zm8=", Ascii(sink->Data()).string());
+    }
+
+    // WithoutPadding drops both padding bytes.
+    {
+        AutoPtr<IBase64Encoder> encoder;
+        ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->WithoutPadding(encoder)));
+
+        AutoPtr<ArrayOutputStream> sink = new ArrayOutputStream();
+        AutoPtr<io::IOutputStream> wrapped;
+        ASSERT_TRUE(SUCCEEDED(encoder->Wrap(
+                (io::IOutputStream*)sink.Get(), wrapped)));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Write(Bytes("f"))));
+        ASSERT_TRUE(SUCCEEDED(wrapped->Close()));
+        EXPECT_STREQ("Zg", Ascii(sink->Data()).string());
+    }
+}
+
+TEST(Base64Test, WrapOutputStreamMimeLineWrapping)
+{
+    // 60 zero bytes become 80 base64 characters, wrapped at 76 with CRLF.
+    Array<Byte> data(60);
+    for (Integer i = 0;  i < 60;  i++) {
+        data[i] = 0;
+    }
+
+    AutoPtr<ArrayOutputStream> sink = new ArrayOutputStream();
+    AutoPtr<io::IOutputStream> wrapped;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetMimeEncoder()->Wrap(
+            (io::IOutputStream*)sink.Get(), wrapped)));
+    ASSERT_TRUE(SUCCEEDED(wrapped->Write(data)));
+    ASSERT_TRUE(SUCCEEDED(wrapped->Close()));
+
+    EXPECT_EQ(82, (Integer)sink->Data().GetLength());
+    String encoded = Ascii(sink->Data());
+    EXPECT_EQ((Char)'\r', encoded.GetChar(76));
+    EXPECT_EQ((Char)'\n', encoded.GetChar(77));
+}
+
+TEST(Base64Test, WrapInputStream)
+{
+    AutoPtr<ArrayInputStream> source = new ArrayInputStream(Bytes("Zm9vYmFy"));
+    AutoPtr<io::IInputStream> wrapped;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Wrap(
+            (io::IInputStream*)source.Get(), wrapped)));
+
+    // One byte at a time first, then a block read, so both Read paths and the
+    // buffered leftover bits are covered.
+    Integer value = 0;
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(value)));
+    EXPECT_EQ((Integer)'f', value);
+
+    Array<Byte> block(5);
+    Integer number = 0;
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(block, 0, 5, number)));
+    ASSERT_EQ(5, number);
+    const char* expected = "oobar";
+    for (Integer i = 0;  i < number;  i++) {
+        EXPECT_EQ((Byte)expected[i], block[i]);
+    }
+
+    // The stream is at eof now.
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(value)));
+    EXPECT_EQ(-1, value);
+}
+
+TEST(Base64Test, DecodeRejectsIllegalInput)
+{
+    AutoPtr<IBase64Decoder> decoder = Base64::GetDecoder();
+
+    // The bulk decode reports an illegal character the way the Java
+    // decode(byte[]) does, with IllegalArgumentException.
+    Array<Byte> decoded;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            decoder->Decode(String("Zm9v!"), decoded));
+
+    // A MIME decoder skips what a strict one rejects.
+    Array<Byte> mime;
+    EXPECT_TRUE(SUCCEEDED(Base64::GetMimeDecoder()->Decode(String("Zm9v!"), mime)));
+    EXPECT_STREQ("foo", Ascii(mime).string());
+}
+
+TEST(Base64Test, WrapInputStreamRejectsIllegalInput)
+{
+    // The stream flavour reports it the way DecInputStream does in Java, with
+    // an IOException, because that is what a reader can act on.
+    AutoPtr<ArrayInputStream> source = new ArrayInputStream(Bytes("Zm9v!"));
+    AutoPtr<io::IInputStream> wrapped;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Wrap(
+            (io::IInputStream*)source.Get(), wrapped)));
+
+    Integer value = 0;
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(value)));
+    EXPECT_EQ((Integer)'f', value);
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(value)));
+    EXPECT_EQ((Integer)'o', value);
+    ASSERT_TRUE(SUCCEEDED(wrapped->Read(value)));
+    EXPECT_EQ((Integer)'o', value);
+
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, wrapped->Read(value));
+}
+
+int main(int argc, char **argv)
+{
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}

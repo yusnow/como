@@ -1,0 +1,44 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace libcore {
+namespace io {
+
+/**
+ * Hook for customizing how DropBox events are reported, the COMO counterpart
+ * of the nested interface libcore.io.DropBox.Reporter.
+ *
+ * Java installs an Android-specific implementation through
+ * DropBox.setReporter() from ActivityThread; in COMO an implementation is any
+ * coclass that implements this interface and is handed to DropBox::SetReporter.
+ */
+[
+    version(0.1.0)
+]
+interface IReporter
+{
+    AddData(
+        [in] String tag,
+        [in] Array<Byte> data,
+        [in] Integer flags);
+
+    AddText(
+        [in] String tag,
+        [in] String data);
+}
+
+}
+}

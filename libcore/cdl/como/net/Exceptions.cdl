@@ -1,0 +1,29 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace net {
+
+const Integer E_SOCKET_EXCEPTION = 0x80010400;
+const Integer E_SOCKET_TIMEOUT_EXCEPTION = 0x80010401;
+const Integer E_BIND_EXCEPTION = 0x80010402;
+const Integer E_CONNECT_EXCEPTION = 0x80010403;
+const Integer E_NO_ROUTE_TO_HOST_EXCEPTION = 0x80010404;
+const Integer E_PORT_UNREACHABLE_EXCEPTION = 0x80010405;
+const Integer E_UNKNOWN_HOST_EXCEPTION = 0x80010406;
+
+}
+}

@@ -1,0 +1,88 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::io::IOutputStream;
+
+namespace como {
+namespace io {
+
+/*
+ * The COMO counterpart of java.io.DataOutput: it turns the primitive types
+ * into a portable byte sequence, most significant byte first.
+ *
+ * The byte oriented Write(Integer), Write(Array<Byte>) and
+ * Write(Array<Byte>, Integer, Integer) are the ones IOutputStream already
+ * declares, so following the convention of IFileInputStream and
+ * IByteArrayInputStream they are not repeated here and every value below is
+ * written through that stream interface.
+ *
+ * @Involve interface como::io::IOutputStream
+ * @Involve interface como::io::IFlushable
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface IDataOutput
+{
+    //@IDataOutput_1#
+    WriteBoolean(
+        [in] Boolean value);
+
+    //@IDataOutput_2#
+    WriteByte(
+        [in] Integer value);
+
+    //@IDataOutput_3#
+    WriteShort(
+        [in] Integer value);
+
+    //@IDataOutput_4#
+    WriteChar(
+        [in] Integer value);
+
+    //@IDataOutput_5#
+    WriteInt(
+        [in] Integer value);
+
+    //@IDataOutput_6#
+    WriteLong(
+        [in] Long value);
+
+    //@IDataOutput_7#
+    WriteFloat(
+        [in] Float value);
+
+    //@IDataOutput_8#
+    WriteDouble(
+        [in] Double value);
+
+    //@IDataOutput_9#
+    WriteBytes(
+        [in] String s);
+
+    //@IDataOutput_10#
+    WriteChars(
+        [in] String s);
+
+    //@IDataOutput_11#
+    WriteUTF(
+        [in] String s);
+}
+
+}
+}

@@ -1,0 +1,51 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace libcore {
+namespace io {
+
+// java.net has its own socket options similar to the underlying Unix ones.
+// These are the selectors understood by IoBridge::GetSocketOption and
+// IoBridge::SetSocketOption; they mirror java.net.SocketOptions.
+// A trailing underscore keeps them apart from the POSIX macros of the same
+// name provided by <netinet/in.h>, <netinet/tcp.h> and <sys/socket.h>.
+const Integer TCP_NODELAY_ = 0x0001;
+const Integer SO_BINDADDR_ = 0x000F;
+const Integer SO_REUSEADDR_ = 0x04;
+const Integer SO_BROADCAST_ = 0x0020;
+const Integer IP_MULTICAST_IF_ = 0x10;
+const Integer IP_MULTICAST_IF2_ = 0x1f;
+const Integer IP_MULTICAST_LOOP_ = 0x12;
+const Integer IP_TOS_ = 0x3;
+const Integer SO_LINGER_ = 0x0080;
+const Integer SO_TIMEOUT_ = 0x1006;
+const Integer SO_SNDBUF_ = 0x1001;
+const Integer SO_RCVBUF_ = 0x1002;
+const Integer SO_KEEPALIVE_ = 0x0008;
+const Integer SO_OOBINLINE_ = 0x1003;
+
+// Options which only exist in java.net, see libcore.io.IoBridge.
+const Integer JAVA_IP_MULTICAST_TTL_ = 17;
+const Integer JAVA_MCAST_JOIN_GROUP_ = 19;
+const Integer JAVA_MCAST_LEAVE_GROUP_ = 20;
+const Integer JAVA_MCAST_JOIN_SOURCE_GROUP_ = 21;
+const Integer JAVA_MCAST_LEAVE_SOURCE_GROUP_ = 22;
+const Integer JAVA_MCAST_BLOCK_SOURCE_ = 23;
+const Integer JAVA_MCAST_UNBLOCK_SOURCE_ = 24;
+const Integer JAVA_IP_TTL_ = 25;
+
+}
+}

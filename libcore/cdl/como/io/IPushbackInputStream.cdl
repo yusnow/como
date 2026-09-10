@@ -1,0 +1,59 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::io::IInputStream;
+
+namespace como {
+namespace io {
+
+/*
+ * The COMO counterpart of java.io.PushbackInputStream: an input stream that
+ * can hand bytes back so that the next read sees them again. A tokenizer, for
+ * instance, can read one byte past the end of an identifier and then push it
+ * back instead of having to buffer it itself.
+ *
+ * The byte oriented Read, Skip, Available, Mark, Reset, IsMarkSupported and
+ * Close methods belong to IInputStream, and the pushback aware behaviour this
+ * class gives them is reached through that same interface, so following the
+ * convention of IFileInputStream and IByteArrayInputStream they are not
+ * repeated here.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface IPushbackInputStream
+{
+    //@IPushbackInputStream_1#
+    Unread(
+        [in] Integer b);
+
+    //@IPushbackInputStream_2#
+    Unread(
+        [in] Array<Byte> buffer);
+
+    //@IPushbackInputStream_3#
+    Unread(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer size);
+}
+
+}
+}
