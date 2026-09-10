@@ -19,9 +19,16 @@ project(BufferedWriterTest CXX)
 set(LIBCORE_COMO_IO_BW_SRC_DIR ${LIBCORE_COMO_IO_SRC_DIR}/bufferedwriter)
 set(LIBCORE_COMO_IO_BW_OBJ_DIR ${LIBCORE_COMO_IO_OBJ_DIR}/bufferedwriter)
 
+# Besides CBufferedWriter, which is reached through its coclass, this test
+# checks the line.separator system property through como::core::System.
+# como::core::System is a plain C++ class rather than a coclass, so libcore's
+# own headers (libcore/inc) and the interfaces generated into the libcore
+# object directory are needed as well.
 include_directories(
     ./
     ${INC_DIR}
+    ${PROJECT_DIR}/libcore/inc
+    ${OBJ_DIR}/libcore/src
     ${LIBCORE_COMO_IO_BW_OBJ_DIR})
 
 set(SOURCES

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CoreUtils.h"
+#include "como/core/System.h"
 #include "como.core.IAppendable.h"
 #include "como.core.ICharSequence.h"
 #include "como.core.IStringBuffer.h"
@@ -32,6 +33,7 @@ using como::core::CoreUtils;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::IAppendable;
 using como::core::ICharSequence;
+using como::core::System;
 using como::io::CBufferedWriter;
 using como::io::CStringWriter;
 using como::io::E_IO_EXCEPTION;
@@ -246,16 +248,21 @@ TEST(BufferedWriterTest, NewLineWritesTheLineSeparator)
     ASSERT_FALSE(under.IsNull());
 
     // line.separator is hardcoded to "\n" in HardcodedSystemProperties, so it
-    // is the same on every platform libcore runs on.
+    // is the same on every platform libcore runs on. Reading it instead of
+    // hardcoding it also keeps the check on the property table itself.
+    String separator;
+    ASSERT_TRUE(SUCCEEDED(System::GetProperty(String("line.separator"), separator)));
+    ASSERT_FALSE(separator.IsEmpty());
+
     ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("line"))));
     ASSERT_TRUE(SUCCEEDED(under.mBw->NewLine()));
     ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
-    ExpectReceived(down, "line\n");
+    ExpectReceived(down, String("line") + separator);
 
     // A newline on its own brings nothing else along.
     ASSERT_TRUE(SUCCEEDED(under.mBw->NewLine()));
     ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
-    ExpectReceived(down, "line\n\n");
+    ExpectReceived(down, String("line") + separator + separator);
 }
 
 TEST(BufferedWriterTest, EveryWriteOverloadUsesTheBuffer)

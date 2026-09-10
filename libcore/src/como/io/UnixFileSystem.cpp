@@ -66,15 +66,6 @@ UnixFileSystem::UnixFileSystem()
     ec |= CGetPropertyAction::New(String("como.home"),
                                 IID_IPrivilegedAction, (IInterface**)&hmAction);
     if (FAILED(ec)) {
-        //@ `Whether mSlash`
-        // Whether the new operation is successful needs to check mSlash is not '\0'
-        // The system property table is not necessarily available in the COMO
-        // host (System::StaticInitialize() is only run by NativeRuntime), so
-        // fall back to the Unix constants instead of leaving the separator
-        // unset: an unset '\0' separator makes File::GetName/GetParent (and
-        // Canonicalize's path joining) mis-split every absolute path.
-        mSlash = U'/';
-        mColon = U':';
         return;
     }
 
@@ -82,29 +73,17 @@ UnixFileSystem::UnixFileSystem()
     ec |= AccessController::DoPrivileged(fsAction, fsRet);
     ec |= AccessController::DoPrivileged(psAction, psRet);
     ec |= AccessController::DoPrivileged(hmAction, hmRet);
-    if (SUCCEEDED(ec)) {
-        String sep = CoreUtils::Unbox(ICharSequence::Probe(fsRet));
-        String psep = CoreUtils::Unbox(ICharSequence::Probe(psRet));
-        mCcmHome = CoreUtils::Unbox(ICharSequence::Probe(hmRet));
+    if (FAILED(ec)) {
+        return;
+    }
 
-        //@ `Whether mSlash`
-        // A successful privileged action does not guarantee that the property
-        // was found: in the COMO host the system property table is empty, so
-        // GetPropertyAction yields a null value and reading its first char
-        // leaves the separator unset ('\0'). An unset separator makes
-        // File::GetName / File::GetParent mis-split every absolute path (e.g.
-        // GetParent("/tmp/a/b") returns "/"), so fall back to the Unix
-        // platform constants when the value is missing.
-        mSlash = sep.IsEmpty() ? U'/' : sep.GetChar(0);
-        mColon = psep.IsEmpty() ? U':' : psep.GetChar(0);
-    }
-    else {
-        // `Whether mSlash`
-        // See above: the property lookup fails when System's property table has
-        // not been initialized, so use the Unix platform constants.
-        mSlash = U'/';
-        mColon = U':';
-    }
+    // The separators are hardcoded in HardcodedSystemProperties, so the table
+    // always has them.
+    String sep = CoreUtils::Unbox(ICharSequence::Probe(fsRet));
+    String psep = CoreUtils::Unbox(ICharSequence::Probe(psRet));
+    mCcmHome = CoreUtils::Unbox(ICharSequence::Probe(hmRet));
+    mSlash = sep.GetChar(0);
+    mColon = psep.GetChar(0);
 }
 
 ECode UnixFileSystem::GetSeparator(

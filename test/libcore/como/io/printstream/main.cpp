@@ -145,11 +145,15 @@ static UnderTest MakePrintStreamOver(
  * The line.separator system property, which is the separator a freshly
  * constructed stream picks up. It is hardcoded to "\n" in
  * HardcodedSystemProperties, so it is the same on every platform libcore runs
- * on.
+ * on. Reading it here instead of hardcoding it also keeps System's property
+ * table honest: the tests below fail when it does not hold the separator.
  */
 static String LineSeparator()
 {
-    return String("\n");
+    String separator;
+    System::GetProperty(String("line.separator"), separator);
+    EXPECT_FALSE(separator.IsEmpty());
+    return separator;
 }
 
 /**

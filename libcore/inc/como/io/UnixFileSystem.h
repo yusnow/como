@@ -196,7 +196,8 @@ private:
         /* [in] */ Integer t);
 
 private:
-    // Whether the new operation is successful needs to check mSlash is not '\0'
+    // file.separator and path.separator are hardcoded in HardcodedSystemProperties,
+    // so the two below always hold the first char of a real property value.
     Char mSlash;
 
     Char mColon;

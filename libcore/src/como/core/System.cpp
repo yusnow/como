@@ -61,6 +61,17 @@ INIT_PROI_1 AutoPtr<IProperties> System::sProps;
 INIT_PROI_1 AutoPtr<IProperties> System::sUnchangeableProps;
 INIT_PROI_1 String System::sLineSeparator;
 
+// Guards the one-shot bootstrap of the property table: a lookup performed
+// while the table is being built must not re-enter the build.
+static Boolean sInitializing = false;
+
+static CONS_PROI_4 void StaticInitializeSystem()
+{
+    if (FAILED(System::StaticInitialize())) {
+        Logger::E("System", "Failed to initialize the system properties.");
+    }
+}
+
 AutoPtr<IPrintStream> System::NewPrintStream(
     /* [in] */ Boolean isErr,
     /* [in] */ const String& encodingKey)
@@ -83,9 +94,7 @@ AutoPtr<IPrintStream> System::NewPrintStream(
     }
 
     String encoding;
-    if (sProps != nullptr) {
-        sProps->GetProperty(encodingKey, encoding);
-    }
+    GetProperty(encodingKey, encoding);
 
     AutoPtr<IPrintStream> ps;
     ECode ec;
@@ -211,6 +220,9 @@ ECode System::SetUnchangeableSystemProperty(
     /* [in] */ const String& value)
 {
     FAIL_RETURN(CheckKey(key));
+    if (sUnchangeableProps == nullptr) {
+        FAIL_RETURN(StaticInitialize());
+    }
     IHashtable::Probe(sUnchangeableProps)->Put(CoreUtils::Box(key), CoreUtils::Box(value));
     return NOERROR;
 }
@@ -259,6 +271,15 @@ ECode System::GetProperty(
         FAIL_RETURN(sm->CheckPropertyAccess(key));
     }
 
+    // The property table is built by the library constructor, but a host which
+    // does not start the COMO runtime (NativeRuntime) never runs it, so make
+    // sure it exists before it is read: a missing table is the reason every
+    // caller used to keep its own fallback for a property that was really
+    // there.
+    if (sProps == nullptr) {
+        FAIL_RETURN(StaticInitialize());
+    }
+
     return sProps->GetProperty(key, value);
 }
 
@@ -271,6 +292,10 @@ ECode System::GetProperty(
     AutoPtr<ISecurityManager> sm = GetSecurityManager();
     if (sm != nullptr) {
         FAIL_RETURN(sm->CheckPropertyAccess(key));
+    }
+
+    if (sProps == nullptr) {
+        FAIL_RETURN(StaticInitialize());
     }
 
     return sProps->GetProperty(key, def, value);
@@ -333,14 +358,24 @@ ECode System::Log(
 
 ECode System::StaticInitialize()
 {
+    if (sProps != nullptr || sInitializing) {
+        return NOERROR;
+    }
+
+    sInitializing = true;
+
     sUnchangeableProps = InitUnchangeableSystemProperties();
     sProps = InitProperties();
-    if (nullptr == sProps)
+    if (nullptr == sProps) {
+        sInitializing = false;
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     AddLegacyLocaleSystemProperties();
 
     sProps->GetProperty("line.separator", sLineSeparator);
+
+    sInitializing = false;
 
     return NOERROR;
 }

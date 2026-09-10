@@ -15,7 +15,6 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
-#include "como/core/CoreUtils.h"
 #include "como/core/StringUtils.h"
 #include "como/core/System.h"
 #include "como/core/Thread.h"
@@ -25,25 +24,17 @@
 #include "como/io/COutputStreamWriter.h"
 #include "como/io/PrintWriter.h"
 #include "como/io/charset/Charset.h"
-#include "como/security/AccessController.h"
-#include "como/security/action/CGetPropertyAction.h"
 #include "como/util/CFormatter.h"
 #include "como/util/Locale.h"
 #include "como.core.IThread.h"
-#include "como.security.IPrivilegedAction.h"
 #include <comolog.h>
 
 using como::core::AutoLock;
-using como::core::CoreUtils;
 using como::core::IThread;
 using como::core::StringUtils;
 using como::core::System;
 using como::core::Thread;
 using como::io::charset::Charset;
-using como::security::AccessController;
-using como::security::IPrivilegedAction;
-using como::security::IID_IPrivilegedAction;
-using como::security::action::CGetPropertyAction;
 using como::util::CFormatter;
 using como::util::IID_IFormatter;
 using como::util::Locale;
@@ -79,21 +70,7 @@ ECode PrintWriter::Constructor(
 
     mOut = outstream;
     mAutoFlush = autoFlush;
-    AutoPtr<IPrivilegedAction> lsAction;
-    FAIL_RETURN(CGetPropertyAction::New(String("line.separator"),
-                                IID_IPrivilegedAction, (IInterface**)&lsAction));
-    AutoPtr<IInterface> lsRet;
-    FAIL_RETURN(AccessController::DoPrivileged(lsAction, lsRet));
-    mLineSeparator = CoreUtils::Unbox(ICharSequence::Probe(lsRet));
-    // The privileged lookup may leave the separator empty, the same way it does
-    // for PrintStream: fall back on the one the runtime knows about, and on the
-    // one every platform understands.
-    if (mLineSeparator.IsEmpty()) {
-        mLineSeparator = System::GetLineSeparator();
-    }
-    if (mLineSeparator.IsEmpty()) {
-        mLineSeparator = String("\n");
-    }
+    System::GetProperty(String("line.separator"), mLineSeparator);
     return NOERROR;
 }
 

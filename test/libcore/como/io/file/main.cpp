@@ -51,6 +51,26 @@ TEST(FileTest, TestDelete)
     EXPECT_TRUE(deleted);
 }
 
+// Splitting a path relies on the separator UnixFileSystem reads from the
+// file.separator system property. When that property is missing the separator
+// stays unset ('\0') and every absolute path collapses down to its first
+// character, so this checks the property is really installed as well.
+TEST(FileTest, TestGetParentKeepsTheParentDirectory)
+{
+    AutoPtr<IFile> f;
+    CFile::New(String("/tmp/a/b"), IID_IFile, (IInterface**)&f);
+
+    String parent;
+    f->GetParent(parent);
+    ASSERT_FALSE(parent.IsNull());
+    EXPECT_STREQ("/tmp/a", parent.string());
+
+    String name;
+    f->GetName(name);
+    ASSERT_FALSE(name.IsNull());
+    EXPECT_STREQ("b", name.string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

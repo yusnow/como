@@ -51,15 +51,6 @@ ECode BufferedWriter::Constructor(
     mNextChar = 0;
 
     System::GetProperty("line.separator", mLineSeparator);
-    // The lookup above may leave the separator empty, the same way it does for
-    // PrintStream: fall back on the one the runtime knows about, and on the one
-    // every platform understands.
-    if (mLineSeparator.IsEmpty()) {
-        mLineSeparator = System::GetLineSeparator();
-    }
-    if (mLineSeparator.IsEmpty()) {
-        mLineSeparator = String("\n");
-    }
     return NOERROR;
 }
 

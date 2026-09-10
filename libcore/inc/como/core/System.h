@@ -32,6 +32,8 @@ using como::util::Properties;
 namespace como {
 namespace core {
 
+static CONS_PROI_4 void StaticInitializeSystem();
+
 class COM_PUBLIC System
 {
 protected:
