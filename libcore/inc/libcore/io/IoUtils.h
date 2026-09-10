@@ -65,6 +65,14 @@ public:
         /* [in] */ const String& absolutePath,
         /* [out] */ String* content);
 
+    /**
+     * Turns the given file descriptor into a blocking or non-blocking one.
+     * Equivalent to the reference implementation IoUtils.setBlocking().
+     */
+    static ECode SetBlocking(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ Boolean blocking);
+
 private:
     IoUtils();
 };

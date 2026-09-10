@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::net::IInetAddress;
+
 namespace jing {
 namespace system {
 
@@ -21,7 +23,15 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructGroupReq
-{}
+{
+    /** Interface index, or 0. Corresponds to C's {@code struct group_req.gr_interface}. */
+    GetGrInterface(
+        [out] Integer& grInterface);
+
+    /** IPv4 or IPv6 multicast address to join or leave. */
+    GetGrGroup(
+        [out] IInetAddress&& grGroup);
+}
 
 }
 }

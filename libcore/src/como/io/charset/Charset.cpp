@@ -237,7 +237,13 @@ AutoPtr<IIterator> Charset::GetProviders()
         ECode GetNext(
             /* [out] */ Boolean& hasNext)
         {
+            // mI is null when no ICharsetProvider service is installed, in which
+            // case the iteration is simply empty.
             while (mNext == nullptr) {
+                if (mI == nullptr) {
+                    hasNext = false;
+                    return NOERROR;
+                }
                 if (mI->HasNext(hasNext), !hasNext) {
                     return NOERROR;
                 }

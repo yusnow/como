@@ -31,6 +31,8 @@ include "jing/system/IStructTimeval.cdl"
 include "jing/system/IStructUcred.cdl"
 include "jing/system/IStructUtsname.cdl"
 
+interface como::net::IInetAddress;
+
 namespace jing {
 namespace system {
 
@@ -55,6 +57,202 @@ coclass CStructStat
         [in] Long st_blocks);
 
     interface IStructStat;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructStatVfs
+{
+    Constructor(
+        [in] Long f_bsize,
+        [in] Long f_frsize,
+        [in] Long f_blocks,
+        [in] Long f_bfree,
+        [in] Long f_bavail,
+        [in] Long f_files,
+        [in] Long f_ffree,
+        [in] Long f_favail,
+        [in] Long f_fsid,
+        [in] Long f_flag,
+        [in] Long f_namemax);
+
+    interface IStructStatVfs;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructUtsname
+{
+    Constructor(
+        [in] String sysname,
+        [in] String nodename,
+        [in] String release,
+        [in] String ver,
+        [in] String machine);
+
+    interface IStructUtsname;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructPasswd
+{
+    Constructor(
+        [in] String pw_name,
+        [in] Integer pw_uid,
+        [in] Integer pw_gid,
+        [in] String pw_dir,
+        [in] String pw_shell);
+
+    interface IStructPasswd;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructFlock
+{
+    Constructor(
+        [in] Short l_type,
+        [in] Short l_whence,
+        [in] Long l_start,
+        [in] Long l_len,
+        [in] Integer l_pid);
+
+    interface IStructFlock;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructPollfd
+{
+    Constructor(
+        [in] como::io::IFileDescriptor* fd,
+        [in] Short events,
+        [in] Short revents);
+
+    interface IStructPollfd;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructLinger
+{
+    Constructor(
+        [in] Integer l_onoff,
+        [in] Integer l_linger);
+
+    interface IStructLinger;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructTimeval
+{
+    Constructor(
+        [in] Long tv_sec,
+        [in] Long tv_usec);
+
+    interface IStructTimeval;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructUcred
+{
+    Constructor(
+        [in] Integer pid,
+        [in] Integer uid,
+        [in] Integer gid);
+
+    interface IStructUcred;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructCapUserHeader
+{
+    Constructor(
+        [in] Integer ver,
+        [in] Integer pid);
+
+    interface IStructCapUserHeader;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructCapUserData
+{
+    Constructor(
+        [in] Integer effective,
+        [in] Integer permitted,
+        [in] Integer inheritable);
+
+    interface IStructCapUserData;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructAddrinfo
+{
+    Constructor(
+        [in] Integer aiFlags,
+        [in] Integer aiFamily,
+        [in] Integer aiSocktype,
+        [in] Integer aiProtocol);
+
+    interface IStructAddrinfo;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructGroupReq
+{
+    Constructor(
+        [in] Integer grInterface,
+        [in] IInetAddress* grGroup);
+
+    interface IStructGroupReq;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructGroupSourceReq
+{
+    Constructor(
+        [in] Integer gsrInterface,
+        [in] IInetAddress* gsrGroup,
+        [in] IInetAddress* gsrSource);
+
+    interface IStructGroupSourceReq;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStructIfaddrs
+{
+    Constructor(
+        [in] String ifaName,
+        [in] Integer ifaFlags,
+        [in] IInetAddress* ifaAddr,
+        [in] IInetAddress* ifaNetmask,
+        [in] IInetAddress* ifaBroadaddr,
+        [in] Array<Byte> hwaddr);
+
+    interface IStructIfaddrs;
 }
 
 }

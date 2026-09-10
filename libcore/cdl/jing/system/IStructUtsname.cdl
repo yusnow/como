@@ -21,7 +21,27 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructUtsname
-{}
+{
+    /** Name of this implementation of the operating system. */
+    GetSysname(
+        [out] String* sysname);
+
+    /** Name of this node within an implementation-defined communications network. */
+    GetNodename(
+        [out] String* nodename);
+
+    /** Current release level of this implementation. */
+    GetRelease(
+        [out] String* release);
+
+    /** Current version level of this release. */
+    GetVersion(
+        [out] String* ver);
+
+    /** Name of the hardware type on which the system is running. */
+    GetMachine(
+        [out] String* machine);
+}
 
 }
 }

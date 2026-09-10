@@ -21,7 +21,51 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructStatVfs
-{}
+{
+    /** File system block size. */
+    GetBsize(
+        [out] Long* bsize);
+
+    /** Fundamental file system block size. */
+    GetFrsize(
+        [out] Long* frsize);
+
+    /** Total number of blocks on file system in units of f_frsize. */
+    GetBlocks(
+        [out] Long* blocks);
+
+    /** Total number of free blocks. */
+    GetBfree(
+        [out] Long* bfree);
+
+    /** Number of free blocks available to non-privileged process. */
+    GetBavail(
+        [out] Long* bavail);
+
+    /** Total number of file serial numbers. */
+    GetFiles(
+        [out] Long* files);
+
+    /** Total number of free file serial numbers. */
+    GetFfree(
+        [out] Long* ffree);
+
+    /** Number of free file serial numbers available to non-privileged process. */
+    GetFavail(
+        [out] Long* favail);
+
+    /** File system ID. */
+    GetFsid(
+        [out] Long* fsid);
+
+    /** Bit mask of f_flag values. */
+    GetFlag(
+        [out] Long* flag);
+
+    /** Maximum filename length. */
+    GetNamemax(
+        [out] Long* namemax);
+}
 
 }
 }

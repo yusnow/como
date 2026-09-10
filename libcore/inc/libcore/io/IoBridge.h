@@ -17,9 +17,17 @@
 #ifndef __LIBCORE_IO_IOBRIDGE_H__
 #define __LIBCORE_IO_IOBRIDGE_H__
 
+#include "como.io.IByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
+#include "como.net.IDatagramPacket.h"
+#include "como.net.IInetAddress.h"
+#include "como.net.IInetSocketAddress.h"
 
+using como::io::IByteBuffer;
 using como::io::IFileDescriptor;
+using como::net::IDatagramPacket;
+using como::net::IInetAddress;
+using como::net::IInetSocketAddress;
 
 namespace libcore {
 namespace io {
@@ -30,10 +38,52 @@ public:
     static ECode CloseAndSignalBlockedThreads(
         /* [in] */ IFileDescriptor* fd);
 
+    static ECode Available(
+        /* [in] */ IFileDescriptor* fd,
+        /* [out] */ Integer* number);
+
+    static ECode Bind(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IInetAddress* address,
+        /* [in] */ Integer port);
+
+    static ECode Connect(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IInetAddress* inetAddress,
+        /* [in] */ Integer port);
+
+    static ECode Connect(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IInetAddress* inetAddress,
+        /* [in] */ Integer port,
+        /* [in] */ Integer timeoutMs);
+
+    static ECode GetLocalInetSocketAddress(
+        /* [in] */ IFileDescriptor* fd,
+        /* [out] */ IInetSocketAddress** socket);
+
+    static ECode GetSocketOption(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ Integer option,
+        /* [out] */ IInterface** socket);
+
+    static ECode IsConnected(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IInetAddress* inetAddress,
+        /* [in] */ Integer port,
+        /* [in] */ Integer timeoutMs,
+        /* [in] */ Integer remainingTimeoutMs,
+        /* [out] */ Boolean* connected);
+
     static ECode Open(
         /* [in] */ const String& path,
         /* [in] */ Integer flags,
         /* [out] */ IFileDescriptor** fd);
+
+    static ECode Poll(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ Integer events,
+        /* [in] */ Integer timeout);
 
     static ECode Read(
         /* [in] */ IFileDescriptor* fd,
@@ -41,6 +91,55 @@ public:
         /* [in] */ Integer byteOffset,
         /* [in] */ Integer byteCount,
         /* [out] */ Integer* number);
+
+    static ECode Recvfrom(
+        /* [in] */ Boolean isRead,
+        /* [in] */ IFileDescriptor* fd,
+        /* [out] */ Array<Byte>& bytes,
+        /* [in] */ Integer byteOffset,
+        /* [in] */ Integer byteCount,
+        /* [in] */ Integer flags,
+        /* [in] */ IDatagramPacket* packet,
+        /* [in] */ Boolean isConnected,
+        /* [out] */ Integer* number);
+
+    static ECode Recvfrom(
+        /* [in] */ Boolean isRead,
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IByteBuffer* buffer,
+        /* [in] */ Integer flags,
+        /* [in] */ IDatagramPacket* packet,
+        /* [in] */ Boolean isConnected,
+        /* [out] */ Integer* number);
+
+    static ECode Sendto(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ const Array<Byte>& bytes,
+        /* [in] */ Integer byteOffset,
+        /* [in] */ Integer byteCount,
+        /* [in] */ Integer flags,
+        /* [in] */ IInetAddress* inetAddress,
+        /* [in] */ Integer port,
+        /* [out] */ Integer* number);
+
+    static ECode Sendto(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ IByteBuffer* buffer,
+        /* [in] */ Integer flags,
+        /* [in] */ IInetAddress* inetAddress,
+        /* [in] */ Integer port,
+        /* [out] */ Integer* number);
+
+    static ECode SetSocketOption(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ Integer option,
+        /* [in] */ IInterface* value);
+
+    static ECode Socket(
+        /* [in] */ Integer domain,
+        /* [in] */ Integer type,
+        /* [in] */ Integer protocol,
+        /* [out] */ IFileDescriptor** fd);
 
     static ECode Write(
         /* [in] */ IFileDescriptor* fd,

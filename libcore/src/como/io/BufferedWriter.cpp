@@ -51,6 +51,15 @@ ECode BufferedWriter::Constructor(
     mNextChar = 0;
 
     System::GetProperty("line.separator", mLineSeparator);
+    // The lookup above may leave the separator empty, the same way it does for
+    // PrintStream: fall back on the one the runtime knows about, and on the one
+    // every platform understands.
+    if (mLineSeparator.IsEmpty()) {
+        mLineSeparator = System::GetLineSeparator();
+    }
+    if (mLineSeparator.IsEmpty()) {
+        mLineSeparator = String("\n");
+    }
     return NOERROR;
 }
 
@@ -166,10 +175,19 @@ ECode BufferedWriter::Close()
         return NOERROR;
     }
 
-    FAIL_RETURN(FlushBuffer());
+    // The pending characters are handed over first, and the writer behind is
+    // closed even when that fails, the way java.io.BufferedWriter does it.
+    // Leaving it open would keep whatever it still buffers, which is how a
+    // writer on a file ends up empty.
+    ECode ecFlush = FlushBuffer();
+    ECode ecClose = mOut->Close();
     mOut = nullptr;
     mCb.Clear();
-    return NOERROR;
+
+    if (FAILED(ecFlush)) {
+        return ecFlush;
+    }
+    return ecClose;
 }
 
 } // namespace io

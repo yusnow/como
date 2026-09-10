@@ -32,7 +32,9 @@ set(SOURCES
     CharsetEncoderICU.cpp
     CharsetICU.cpp
     CoderResult.cpp
+    CodingErrorAction.cpp
     StandardCharsets.cpp
+    StreamDecoder.cpp
     StreamEncoder.cpp)
 
 add_library(como_io_charset STATIC

@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::io::IFileDescriptor;
+
 namespace jing {
 namespace system {
 
@@ -21,7 +23,28 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructPollfd
-{}
+{
+    /** The file descriptor to poll. */
+    GetFd(
+        [out] IFileDescriptor&& fd);
+
+    SetFd(
+        [in] IFileDescriptor* fd);
+
+    /** The events we're interested in. */
+    GetEvents(
+        [out] Short* events);
+
+    SetEvents(
+        [in] Short events);
+
+    /** The events that actually occurred. */
+    GetRevents(
+        [out] Short* revents);
+
+    SetRevents(
+        [in] Short revents);
+}
 
 }
 }

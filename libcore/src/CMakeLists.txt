@@ -30,6 +30,7 @@ include_directories(
     ../inc/como/io/charset
     ../inc/como/math
     ../inc/como/misc
+    ../inc/como/net
     ../inc/como/security
     ../inc/como/security/action
     ../inc/como/text
@@ -74,19 +75,32 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_core_CThread.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CThreadGroup.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CThreadLocal.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CBufferedInputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CBufferedReader.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CBufferedOutputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CBufferedWriter.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CDataInputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CDataOutputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CByteArrayInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CByteArrayOutputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CCharArrayReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CDirectByteBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFile.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFileDescriptor.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFileInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFileOutputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CInputStreamReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_COutputStreamWriter.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CPrintStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CPrintWriter.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CPushbackInputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CStringReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CStringWriter.cpp
     ${GENERATED_SOURCES_BN}
     ${LIBCORE_OBJ_DIR}/_como_math_CMathContext.cpp
     ${LIBCORE_OBJ_DIR}/_como_misc_CFDBigInteger.cpp
+    ${LIBCORE_OBJ_DIR}/_como_net_CInetAddress.cpp
+    ${LIBCORE_OBJ_DIR}/_como_net_CInetSocketAddress.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_CPermissions.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_CSecureRandom.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_action_CGetPropertyAction.cpp
@@ -147,7 +161,21 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CMemoryMappedFile.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_util_CZoneInfoWallTime.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructAddrinfo.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructCapUserData.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructCapUserHeader.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructFlock.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructGroupReq.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructGroupSourceReq.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructIfaddrs.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructLinger.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructPasswd.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructPollfd.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructStat.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructStatVfs.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructTimeval.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructUcred.cpp
+    ${LIBCORE_OBJ_DIR}/_jing_system_CStructUtsname.cpp
     ${LIBCORE_OBJ_DIR}/_comort_system_CPathClassLoader.cpp
     ${LIBCORE_OBJ_DIR}/libcorePub.cpp
     ${LIBCORE_OBJ_DIR}/MetadataWrapper.cpp)
@@ -171,6 +199,7 @@ set(LIBCORE_LINK_LIBS
     como_io_charset
     como_math
     como_misc
+    como_net
     como_security
     como_text
     como_util
@@ -285,6 +314,10 @@ elseif($ENV{PLATFORM} STREQUAL "android")
         fdlibm.a)
 endif()
 
+# Regenerate the component metadata whenever one of the interface
+# definition files changes.
+file(GLOB_RECURSE LIBCORE_CDL_SOURCES "${LIBCORE_DIR}/cdl/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -295,7 +328,10 @@ add_custom_command(
         -split
         -d ${LIBCORE_OBJ_DIR}
         -i "${LIBCORE_DIR}/cdl/"
-        -c "${LIBCORE_DIR}/src/libcore.cdl")
+        -c "${LIBCORE_DIR}/src/libcore.cdl"
+    DEPENDS
+        ${LIBCORE_CDL_SOURCES}
+        "${LIBCORE_DIR}/src/libcore.cdl")
 
 MKDIR(libcore ${INC_DIR}/core)
 

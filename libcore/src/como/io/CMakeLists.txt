@@ -29,7 +29,11 @@ include_directories(
 set(SOURCES
     Bits.cpp
     Buffer.cpp
+    BufferedInputStream.cpp
+    BufferedReader.cpp
+    BufferedOutputStream.cpp
     BufferedWriter.cpp
+    ByteArrayInputStream.cpp
     ByteArrayOutputStream.cpp
     ByteBuffer.cpp
     ByteBufferAsCharBuffer.cpp
@@ -41,6 +45,9 @@ set(SOURCES
     ByteBufferFactory.cpp
     ByteOrder.cpp
     CharBuffer.cpp
+    CharArrayReader.cpp
+    DataInputStream.cpp
+    DataOutputStream.cpp
     DeleteOnExitHook.cpp
     DirectByteBuffer.cpp
     DoubleBuffer.cpp
@@ -50,6 +57,8 @@ set(SOURCES
     FileInputStream.cpp
     FileOutputStream.cpp
     FileSystem.cpp
+    FilterInputStream.cpp
+    FilterOutputStream.cpp
     FloatBuffer.cpp
     HeapByteBuffer.cpp
     HeapCharBuffer.cpp
@@ -59,14 +68,19 @@ set(SOURCES
     HeapLongBuffer.cpp
     HeapShortBuffer.cpp
     InputStream.cpp
+    InputStreamReader.cpp
     IntegerBuffer.cpp
     LongBuffer.cpp
     MappedByteBuffer.cpp
     OutputStream.cpp
     OutputStreamWriter.cpp
+    PrintStream.cpp
     PrintWriter.cpp
+    PushbackInputStream.cpp
+    Reader.cpp
     ShortBuffer.cpp
     StringCharBuffer.cpp
+    StringReader.cpp
     StringWriter.cpp
     UnixFileSystem.cpp
     Writer.cpp

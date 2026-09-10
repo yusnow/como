@@ -21,7 +21,23 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructAddrinfo
-{}
+{
+    /** Flags describing the kind of lookup to be done. (Such as AI_ADDRCONFIG.) */
+    GetAiFlags(
+        [out] Integer& aiFlags);
+
+    /** Desired address family for results. (Such as AF_INET6 for IPv6.) */
+    GetAiFamily(
+        [out] Integer& aiFamily);
+
+    /** Socket type. (Such as SOCK_DGRAM. 0 means "any".) */
+    GetAiSocktype(
+        [out] Integer& aiSocktype);
+
+    /** Protocol. (Such as IPPROTO_IPV6. 0 means "any".) */
+    GetAiProtocol(
+        [out] Integer& aiProtocol);
+}
 
 }
 }

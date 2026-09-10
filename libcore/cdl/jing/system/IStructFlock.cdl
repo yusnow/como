@@ -21,7 +21,42 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructFlock
-{}
+{
+    /** Type of lock: F_RDLCK, F_WRLCK, F_UNLCK. */
+    GetType(
+        [out] Short* type);
+
+    SetType(
+        [in] Short type);
+
+    /** How to interpret l_start: SEEK_SET, SEEK_CUR, SEEK_END. */
+    GetWhence(
+        [out] Short* whence);
+
+    SetWhence(
+        [in] Short whence);
+
+    /** Starting offset for lock. */
+    GetStart(
+        [out] Long* start);
+
+    SetStart(
+        [in] Long start);
+
+    /** Number of bytes to lock. */
+    GetLen(
+        [out] Long* len);
+
+    SetLen(
+        [in] Long len);
+
+    /** PID of process blocking our lock (F_GETLK only). */
+    GetPid(
+        [out] Integer* pid);
+
+    SetPid(
+        [in] Integer pid);
+}
 
 }
 }

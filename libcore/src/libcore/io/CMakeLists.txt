@@ -27,6 +27,7 @@ set(SOURCES
     AsynchronousCloseMonitor.cpp
     BlockGuardOs.cpp
     CLibcore.cpp
+    DropBox.cpp
     ForwardingOs.cpp
     IoBridge.cpp
     IoTracker.cpp
@@ -36,6 +37,7 @@ set(SOURCES
     Memory.cpp
     MemoryMappedFile.cpp
     NioBufferIterator.cpp
+    Streams.cpp
     io.cpp)
 
 add_library(libcore_io STATIC

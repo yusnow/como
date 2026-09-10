@@ -29,7 +29,7 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class OutputStream
+class COM_PUBLIC OutputStream
     : public SyncObject
     , public IOutputStream
     , public IFlushable

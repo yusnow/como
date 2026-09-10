@@ -21,7 +21,27 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructPasswd
-{}
+{
+    /** User name. */
+    GetName(
+        [out] String* name);
+
+    /** User ID. */
+    GetUid(
+        [out] Integer* uid);
+
+    /** Group ID. */
+    GetGid(
+        [out] Integer* gid);
+
+    /** Initial working directory. */
+    GetDir(
+        [out] String* dir);
+
+    /** Program to use as shell. */
+    GetShell(
+        [out] String* shell);
+}
 
 }
 }

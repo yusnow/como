@@ -32,7 +32,7 @@ using como::util::Properties;
 namespace como {
 namespace core {
 
-class System
+class COM_PUBLIC System
 {
 protected:
     class PropertiesWithNonOverrideableDefaults
@@ -52,6 +52,8 @@ protected:
 
 public:
     static AutoPtr<IPrintStream> GetOut();
+
+    static AutoPtr<IPrintStream> GetErr();
 
     static AutoPtr<ISecurityManager> GetSecurityManager();
 
@@ -96,6 +98,15 @@ private:
 
     static AutoPtr<IProperties> SetDefaultChangeableProperties(
         /* [in] */ IProperties* p);
+
+    /**
+     * Builds the PrintStream behind GetOut and GetErr: a buffered stream on
+     * top of the standard file descriptor, flushing on every newline, with the
+     * encoding the platform properties ask for when they name one.
+     */
+    static AutoPtr<IPrintStream> NewPrintStream(
+        /* [in] */ Boolean isErr,
+        /* [in] */ const String& encodingKey);
 
     static ECode AddLegacyLocaleSystemProperties();
 

@@ -17,8 +17,12 @@
 #include "como/core/CoreUtils.h"
 #include "como/core/HardcodedSystemProperties.h"
 #include "como/core/System.h"
+#include "como/io/CBufferedOutputStream.h"
+#include "como/io/CFileOutputStream.h"
+#include "como/io/CPrintStream.h"
 #include "como/io/CPrintWriter.h"
 #include "como/io/CStringWriter.h"
+#include "como/io/FileDescriptor.h"
 #include "como/util/CLocale.h"
 #include "como/util/CProperties.h"
 #include "como.io.IPrintWriter.h"
@@ -29,10 +33,18 @@
 #include <time.h>
 #include <sys/time.h>
 
+using como::io::CBufferedOutputStream;
+using como::io::CFileOutputStream;
+using como::io::CPrintStream;
 using como::io::CPrintWriter;
 using como::io::CStringWriter;
+using como::io::FileDescriptor;
+using como::io::IFileDescriptor;
+using como::io::IOutputStream;
 using como::io::IPrintWriter;
 using como::io::IStringWriter;
+using como::io::IID_IOutputStream;
+using como::io::IID_IPrintStream;
 using como::io::IID_IPrintWriter;
 using como::io::IID_IStringWriter;
 using como::util::CLocale;
@@ -49,10 +61,59 @@ INIT_PROI_1 AutoPtr<IProperties> System::sProps;
 INIT_PROI_1 AutoPtr<IProperties> System::sUnchangeableProps;
 INIT_PROI_1 String System::sLineSeparator;
 
+AutoPtr<IPrintStream> System::NewPrintStream(
+    /* [in] */ Boolean isErr,
+    /* [in] */ const String& encodingKey)
+{
+    AutoPtr<IFileDescriptor> fd = isErr ? FileDescriptor::GetERR()
+                                        : FileDescriptor::GetOUT();
+    if (fd == nullptr) {
+        return nullptr;
+    }
+
+    AutoPtr<IOutputStream> fos;
+    if (FAILED(CFileOutputStream::New(fd, IID_IOutputStream, (IInterface**)&fos))) {
+        return nullptr;
+    }
+
+    AutoPtr<IOutputStream> bos;
+    if (FAILED(CBufferedOutputStream::New(fos, 128,
+                                    IID_IOutputStream, (IInterface**)&bos))) {
+        return nullptr;
+    }
+
+    String encoding;
+    if (sProps != nullptr) {
+        sProps->GetProperty(encodingKey, encoding);
+    }
+
+    AutoPtr<IPrintStream> ps;
+    ECode ec;
+    if (encoding.IsNull() || encoding.IsEmpty()) {
+        ec = CPrintStream::New(bos, true, IID_IPrintStream, (IInterface**)&ps);
+    }
+    else {
+        ec = CPrintStream::New(bos, true, encoding,
+                                    IID_IPrintStream, (IInterface**)&ps);
+    }
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    return ps;
+}
+
 AutoPtr<IPrintStream> System::GetOut()
 {
-    static AutoPtr<IPrintStream> sOut;
+    static AutoPtr<IPrintStream> sOut =
+                    NewPrintStream(false, String("stdout.encoding"));
     return sOut;
+}
+
+AutoPtr<IPrintStream> System::GetErr()
+{
+    static AutoPtr<IPrintStream> sErr =
+                    NewPrintStream(true, String("stderr.encoding"));
+    return sErr;
 }
 
 AutoPtr<ISecurityManager> System::GetSecurityManager()

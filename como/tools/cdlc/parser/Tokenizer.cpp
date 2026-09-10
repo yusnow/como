@@ -844,7 +844,10 @@ TokenInfo Tokenizer::ReadNumber(
         TokenInfo tokenInfo(Token::NUMBER_FLOATINGPOINT,
                             mReader->GetCurrentFilePath());
         tokenInfo.mStringValue = number;
-        tokenInfo.mIntegralValue = atof(number.string());
+        // A floating point literal must land in mFloatingPointValue; writing it
+        // into mIntegralValue instead left every Double/Float constant (and any
+        // expression built from them, such as `1.0 / 0.0`) evaluating to zero.
+        tokenInfo.mFloatingPointValue = strtod(number.string(), nullptr);
         tokenInfo.mScientificNotation = scientificNotation;
         return tokenInfo;
     }

@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::net::IInetAddress;
+
 namespace como {
 namespace net {
 
@@ -21,7 +23,42 @@ namespace net {
     version(0.1.0)
 ]
 interface IDatagramPacket
-{}
+{
+    /**
+     * Gets the address of the machine to which this datagram is being sent,
+     * or from which it was received.
+     */
+    GetAddress(
+        [out] IInetAddress** address);
+
+    /**
+     * Sets the IP address of the machine to which this datagram is being sent,
+     * or from which it was received.
+     */
+    SetAddress(
+        [in] IInetAddress* address);
+
+    /**
+     * Gets the port number of the machine to which this datagram is being sent,
+     * or from which it was received.
+     */
+    GetPort(
+        [out] Integer* port);
+
+    /**
+     * Sets the port number of the machine to which this datagram is being sent,
+     * or from which it was received.
+     */
+    SetPort(
+        [in] Integer port);
+
+    /**
+     * Sets the length of the datagram that was actually received. Used by the
+     * receiver side to report the real size of the received datagram.
+     */
+    SetReceivedLength(
+        [in] Integer length);
+}
 
 }
 }

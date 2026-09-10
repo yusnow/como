@@ -14,14 +14,87 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::io::IInputStream;
+
 namespace como {
 namespace io {
 
+/*
+ * The COMO counterpart of java.io.DataInput: it reads back the portable byte
+ * sequence written by IDataOutput, most significant byte first. It is the
+ * exact mirror of that interface, so the two fit together byte for byte.
+ *
+ * The byte oriented Read(Integer) and Read(Array<Byte>, Integer, Integer,
+ * Integer) belong to IInputStream and are therefore not repeated here.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 [
     version(0.1.0)
 ]
 interface IDataInput
-{}
+{
+    //@IDataInput_1#
+    ReadFully(
+        [out] Array<Byte>& buffer);
+
+    //@IDataInput_2#
+    ReadFully(
+        [out] Array<Byte>& buffer,
+        [in] Integer offset,
+        [in] Integer size);
+
+    //@IDataInput_3#
+    SkipBytes(
+        [in] Integer count,
+        [out] Integer& number);
+
+    //@IDataInput_4#
+    ReadBoolean(
+        [out] Boolean& value);
+
+    //@IDataInput_5#
+    ReadByte(
+        [out] Byte& value);
+
+    //@IDataInput_6#
+    ReadUnsignedByte(
+        [out] Integer& value);
+
+    //@IDataInput_7#
+    ReadShort(
+        [out] Short& value);
+
+    //@IDataInput_8#
+    ReadUnsignedShort(
+        [out] Integer& value);
+
+    //@IDataInput_9#
+    ReadChar(
+        [out] Char& value);
+
+    //@IDataInput_10#
+    ReadInt(
+        [out] Integer& value);
+
+    //@IDataInput_11#
+    ReadLong(
+        [out] Long& value);
+
+    //@IDataInput_12#
+    ReadFloat(
+        [out] Float& value);
+
+    //@IDataInput_13#
+    ReadDouble(
+        [out] Double& value);
+
+    //@IDataInput_14#
+    ReadUTF(
+        [out] String& value);
+}
 
 }
 }

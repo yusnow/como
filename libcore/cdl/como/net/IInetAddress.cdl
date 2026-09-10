@@ -21,7 +21,19 @@ namespace net {
     version(0.1.0)
 ]
 interface IInetAddress
-{}
+{
+    // Gets the raw IP address in network byte order.
+    GetAddress(
+        [out] Array<Byte>& address);
+
+    // Gets the address family, AF_INET or AF_INET6.
+    GetFamily(
+        [out] Integer& family);
+
+    // Gets the host name, if known.
+    GetHostName(
+        [out] String& hostName);
+}
 
 }
 }

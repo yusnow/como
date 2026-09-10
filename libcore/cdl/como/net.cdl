@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+include "como/net/Exceptions.cdl"
 include "como/net/IDatagramPacket.cdl"
 include "como/net/IDatagramSocket.cdl"
 include "como/net/IInetAddress.cdl"
@@ -22,3 +23,34 @@ include "como/net/ISocket.cdl"
 include "como/net/ISocketAddress.cdl"
 include "como/net/IURI.cdl"
 include "como/net/IURL.cdl"
+
+namespace como {
+namespace net {
+
+[
+    version(0.1.0)
+]
+coclass CInetAddress
+{
+    Constructor(
+        [in] Array<Byte> address,
+        [in] Integer family,
+        [in] String hostName);
+
+    interface IInetAddress;
+}
+
+[
+    version(0.1.0)
+]
+coclass CInetSocketAddress
+{
+    Constructor(
+        [in] IInetAddress* address,
+        [in] Integer port);
+
+    interface IInetSocketAddress;
+}
+
+}
+}

@@ -17,14 +17,47 @@
 namespace como {
 namespace io {
 
+/**
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
 [
     version(0.1.0)
 ]
 interface IReader
 {
+    Close();
+
+    IsMarkSupported(
+        [out] Boolean& supported);
+
+    IsReady(
+        [out] Boolean& ready);
+
+    Mark(
+        [in] Integer readAheadLimit);
+
+    //@IReader_1#
     Read(
-        [out] Array<Char> buffer,
+        [out] Integer& c);
+
+    //@IReader_2#
+    Read(
+        [out] Array<Char>& buffer,
         [out] Integer& number);
+
+    //@IReader_3#
+    Read(
+        [out] Array<Char>& buffer,
+        [in] Integer offset,
+        [in] Integer size,
+        [out] Integer& number);
+
+    Reset();
+
+    Skip(
+        [in] Long count,
+        [out] Long& number);
 }
 
 }

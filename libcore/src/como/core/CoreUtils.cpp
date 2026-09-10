@@ -233,7 +233,10 @@ Array<Short> CoreUtils::ToUTF16Chars(
         return Array<Short>::Null();
 
     for (Long i = 0; i < size; i++) {
-        utf16chars[i] = chars[i];
+        // Short is the signed 16 bit carrier of an (unsigned) UTF-16 code unit,
+        // so narrow explicitly by masking instead of relying on the truncation
+        // of a plain assignment.
+        utf16chars[i] = (Short)(unsigned short)chars[i];
     }
     return utf16chars;
 }
@@ -249,7 +252,9 @@ ECode CoreUtils::ToChars(
     Long size = chars.GetLength() <= utf16chars.GetLength() ?
                                     chars.GetLength() : utf16chars.GetLength();
     for (Long i = 0;  i < size;  i++) {
-        chars[i] = utf16chars[i];
+        // UTF-16 code units are unsigned. Sign extending them here would turn
+        // e.g. the high surrogate 0xD83D into 0xFFFFD83D in a 32 bit Char.
+        chars[i] = (Char)(unsigned short)utf16chars[i];
     }
     return NOERROR;
 }

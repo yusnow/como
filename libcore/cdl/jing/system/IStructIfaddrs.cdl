@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::net::IInetAddress;
+
 namespace jing {
 namespace system {
 
@@ -21,7 +23,31 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructIfaddrs
-{}
+{
+    /** Name of the interface. */
+    GetIfaName(
+        [out] String& ifaName);
+
+    /** Flags describing the interface. */
+    GetIfaFlags(
+        [out] Integer& ifaFlags);
+
+    /** Address of the interface. */
+    GetIfaAddr(
+        [out] IInetAddress&& ifaAddr);
+
+    /** Netmask of the interface. */
+    GetIfaNetmask(
+        [out] IInetAddress&& ifaNetmask);
+
+    /** Broadcast address of the interface. */
+    GetIfaBroadaddr(
+        [out] IInetAddress&& ifaBroadaddr);
+
+    /** Hardware address of the interface. */
+    GetHwaddr(
+        [out] Array<Byte>& hwaddr);
+}
 
 }
 }

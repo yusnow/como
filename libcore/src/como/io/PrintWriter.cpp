@@ -17,6 +17,7 @@
 #include "como/core/AutoLock.h"
 #include "como/core/CoreUtils.h"
 #include "como/core/StringUtils.h"
+#include "como/core/System.h"
 #include "como/core/Thread.h"
 #include "como/io/CBufferedWriter.h"
 #include "como/io/CFile.h"
@@ -36,6 +37,7 @@ using como::core::AutoLock;
 using como::core::CoreUtils;
 using como::core::IThread;
 using como::core::StringUtils;
+using como::core::System;
 using como::core::Thread;
 using como::io::charset::Charset;
 using como::security::AccessController;
@@ -83,6 +85,15 @@ ECode PrintWriter::Constructor(
     AutoPtr<IInterface> lsRet;
     FAIL_RETURN(AccessController::DoPrivileged(lsAction, lsRet));
     mLineSeparator = CoreUtils::Unbox(ICharSequence::Probe(lsRet));
+    // The privileged lookup may leave the separator empty, the same way it does
+    // for PrintStream: fall back on the one the runtime knows about, and on the
+    // one every platform understands.
+    if (mLineSeparator.IsEmpty()) {
+        mLineSeparator = System::GetLineSeparator();
+    }
+    if (mLineSeparator.IsEmpty()) {
+        mLineSeparator = String("\n");
+    }
     return NOERROR;
 }
 

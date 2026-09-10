@@ -23,23 +23,20 @@ namespace como {
 namespace io {
 namespace charset {
 
+/**
+ * The three coding error actions defined by java.nio.charset.CodingErrorAction.
+ *
+ * They are immutable process-wide singletons and ICharsetDecoder compares them
+ * by identity, so every getter keeps returning the very same object.
+ */
 class CodingErrorAction
 {
 public:
-    static AutoPtr<ICodingErrorAction> GetIGNORE()
-    {
-        return nullptr;
-    }
+    static AutoPtr<ICodingErrorAction> GetIGNORE();
 
-    static AutoPtr<ICodingErrorAction> GetREPLACE()
-    {
-        return nullptr;
-    }
+    static AutoPtr<ICodingErrorAction> GetREPLACE();
 
-    static AutoPtr<ICodingErrorAction> GetREPORT()
-    {
-        return nullptr;
-    }
+    static AutoPtr<ICodingErrorAction> GetREPORT();
 };
 
 } // namespace charset

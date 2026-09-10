@@ -18,6 +18,7 @@ set(LIBCORE_COMO_UTIL_SRC_DIR ${LIBCORE_COMO_SRC_DIR}/util)
 set(LIBCORE_COMO_UTIL_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/util)
 
 add_subdirectory(arraylist)
+add_subdirectory(base64)
 add_subdirectory(calendar)
 add_subdirectory(date)
 add_subdirectory(formatter)

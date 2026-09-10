@@ -16,6 +16,8 @@
 
 include "como/util/Exceptions.cdl"
 include "como/util/IArrayList.cdl"
+include "como/util/IBase64Decoder.cdl"
+include "como/util/IBase64Encoder.cdl"
 include "como/util/ICalendar.cdl"
 include "como/util/ICollection.cdl"
 include "como/util/IComparator.cdl"

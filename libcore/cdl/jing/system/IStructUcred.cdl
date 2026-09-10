@@ -21,7 +21,19 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructUcred
-{}
+{
+    /** Process ID. */
+    GetPid(
+        [out] Integer* pid);
+
+    /** User ID. */
+    GetUid(
+        [out] Integer* uid);
+
+    /** Group ID. */
+    GetGid(
+        [out] Integer* gid);
+}
 
 }
 }

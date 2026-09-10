@@ -21,7 +21,19 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructCapUserData
-{}
+{
+    /** Effective capability set. */
+    GetEffective(
+        [out] Integer* effective);
+
+    /** Permitted capability set. */
+    GetPermitted(
+        [out] Integer* permitted);
+
+    /** Inheritable capability set. */
+    GetInheritable(
+        [out] Integer* inheritable);
+}
 
 }
 }

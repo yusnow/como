@@ -24,7 +24,21 @@ include_directories(
     ${LIBCORE_OBJ_DIR})
 
 set(SOURCES
+    CStructAddrinfo.cpp
+    CStructCapUserData.cpp
+    CStructCapUserHeader.cpp
+    CStructFlock.cpp
+    CStructGroupReq.cpp
+    CStructGroupSourceReq.cpp
+    CStructIfaddrs.cpp
+    CStructLinger.cpp
+    CStructPasswd.cpp
+    CStructPollfd.cpp
     CStructStat.cpp
+    CStructStatVfs.cpp
+    CStructTimeval.cpp
+    CStructUcred.cpp
+    CStructUtsname.cpp
     OsConstants.cpp)
 
 add_library(jing_system STATIC

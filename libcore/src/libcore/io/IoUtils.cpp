@@ -21,6 +21,7 @@
 #include "libcore/io/Libcore.h"
 #include "jing/system/OsConstants.h"
 #include "jing.system.IStructStat.h"
+#include <fcntl.h>
 
 using como::core::StringFactory;
 using como::io::E_IO_EXCEPTION;
@@ -46,6 +47,28 @@ void IoUtils::CloseQuietly(
     /* [in] */ IFileDescriptor* fd)
 {
     IoUtils::Close(fd);
+}
+
+ECode IoUtils::SetBlocking(
+    /* [in] */ IFileDescriptor* fd,
+    /* [in] */ Boolean blocking)
+{
+    Integer flags;
+    ECode ec = Libcore::GetOs()->FcntlVoid(fd, F_GETFL, &flags);
+    if (FAILED(ec)) {
+        return E_IO_EXCEPTION;
+    }
+
+    if (!blocking) {
+        flags |= O_NONBLOCK;
+    }
+    else {
+        flags &= ~O_NONBLOCK;
+    }
+
+    Integer result;
+    ec = Libcore::GetOs()->FcntlInt(fd, F_SETFL, flags, &result);
+    return SUCCEEDED(ec) ? ec : E_IO_EXCEPTION;
 }
 
 ECode IoUtils::ReadFileAsString(

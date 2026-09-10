@@ -167,19 +167,33 @@ ECode CharsetEncoderICU::ImplFlush(
         ImplReset();
         return ec;
     }
+
+    // The Java version updates the output buffer position and resets the
+    // converter in a finally block, so both happen on every exit path. Without
+    // the position update the bytes ICU produced would be invisible to the
+    // caller.
     if (ICU::U_FAILURE(error)) {
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
-            return NOERROR;
         }
         else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
             if (mData[INVALID_CHAR_COUNT] > 0) {
                 result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
-                return NOERROR;
+            }
+            else {
+                result = CoderResult::GetUNDERFLOW();
             }
         }
+        else {
+            result = CoderResult::GetUNDERFLOW();
+        }
     }
-    result = CoderResult::GetUNDERFLOW();
+    else {
+        result = CoderResult::GetUNDERFLOW();
+    }
+
+    SetPosition(bb);
+    ImplReset();
     return NOERROR;
 }
 
@@ -206,24 +220,32 @@ ECode CharsetEncoderICU::EncodeLoop(
         SetPosition(bb);
         return ec;
     }
+
+    // Both buffer positions must be updated on *every* exit path. The Java
+    // implementation does this in a finally block; missing it here leaves the
+    // output buffer looking untouched, so the encoded bytes are silently lost.
     if (ICU::U_FAILURE(error)) {
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
-            return NOERROR;
         }
         else if (error == ICU::U_INVALID_CHAR_FOUND_) {
             result = CoderResult::UnmappableForLength(mData[INVALID_CHAR_COUNT]);
-            return NOERROR;
         }
         else if (error == ICU::U_ILLEGAL_CHAR_FOUND_) {
             result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
-            return NOERROR;
         }
         else {
+            SetPosition(cb);
+            SetPosition(bb);
             return E_ASSERTION_ERROR;
         }
     }
-    result = CoderResult::GetUNDERFLOW();
+    else {
+        result = CoderResult::GetUNDERFLOW();
+    }
+
+    SetPosition(cb);
+    SetPosition(bb);
     return NOERROR;
 }
 

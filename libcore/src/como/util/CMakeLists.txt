@@ -43,6 +43,7 @@ set(SOURCES
     AbstractSet.cpp
     ArrayList.cpp
     Arrays.cpp
+    Base64.cpp
     Calendar.cpp
     CalendarFactory.cpp
     CStdString.cpp

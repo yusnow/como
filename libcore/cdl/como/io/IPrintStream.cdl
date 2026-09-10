@@ -14,9 +14,18 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::util::ILocale;
+
 namespace como {
 namespace io {
 
+/**
+ * @Involve interface como::io::IOutputStream;
+ * @Involve interface como::core::IAppendable;
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::io::IFlushable;
+ * @Involve interface como::core::IAutoCloseable;
+ */
 [
     version(0.1.0)
 ]
@@ -25,14 +34,98 @@ interface IPrintStream
     CheckError(
         [out] Boolean& hasErrors);
 
+    //@IPrintStream_1#
+    Format(
+        [in] String format,
+        [in] Array<IInterface*>* args);
+
+    //@IPrintStream_2#
+    Format(
+        [in] ILocale* l,
+        [in] String format,
+        [in] Array<IInterface*>* args);
+
+    //@IPrintStream_1#
+    Print(
+        [in] Boolean b);
+
+    PrintChar(
+        [in] Char c);
+
+    //@IPrintStream_2#
+    Print(
+        [in] Integer i);
+
+    //@IPrintStream_3#
+    Print(
+        [in] Long l);
+
+    //@IPrintStream_4#
+    Print(
+        [in] Float f);
+
+    //@IPrintStream_5#
+    Print(
+        [in] Double d);
+
+    //@IPrintStream_6#
+    Print(
+        [in] Array<Char> s);
+
+    //@IPrintStream_7#
     Print(
         [in] String s);
 
+    //@IPrintStream_8#
+    Print(
+        [in] IInterface* obj);
+
     //@IPrintStream_1#
+    Printf(
+        [in] String format,
+        [in] Array<IInterface*>* args);
+
+    //@IPrintStream_2#
+    Printf(
+        [in] ILocale* l,
+        [in] String format,
+        [in] Array<IInterface*>* args);
+
+    //@IPrintStream_1#
+    Println();
+
+    //@IPrintStream_2#
+    Println(
+        [in] Boolean b);
+
+    PrintCharln(
+        [in] Char c);
+
+    //@IPrintStream_3#
+    Println(
+        [in] Integer i);
+
+    //@IPrintStream_4#
+    Println(
+        [in] Long l);
+
+    //@IPrintStream_5#
+    Println(
+        [in] Float f);
+
+    //@IPrintStream_6#
+    Println(
+        [in] Double d);
+
+    //@IPrintStream_7#
+    Println(
+        [in] Array<Char> s);
+
+    //@IPrintStream_8#
     Println(
         [in] String s);
 
-    //@IPrintStream_2#
+    //@IPrintStream_9#
     Println(
         [in] IInterface* x);
 }

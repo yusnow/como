@@ -28,7 +28,7 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class InputStream
+class COM_PUBLIC InputStream
     : public SyncObject
     , public IInputStream
     , public ICloseable

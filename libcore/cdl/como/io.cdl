@@ -17,13 +17,20 @@
 include "como/io/Errors.cdl"
 include "como/io/Exceptions.cdl"
 include "como/io/IBuffer.cdl"
+include "como/io/IBufferedInputStream.cdl"
+include "como/io/IBufferedReader.cdl"
 include "como/io/IBufferedWriter.cdl"
+include "como/io/IBufferedOutputStream.cdl"
+include "como/io/IByteArrayInputStream.cdl"
 include "como/io/IByteArrayOutputStream.cdl"
 include "como/io/IByteBuffer.cdl"
 include "como/io/IByteOrder.cdl"
 include "como/io/ICharBuffer.cdl"
 include "como/io/ICloseable.cdl"
 include "como/io/IDataInput.cdl"
+include "como/io/IDataInputStream.cdl"
+include "como/io/IDataOutput.cdl"
+include "como/io/IDataOutputStream.cdl"
 include "como/io/IDoubleBuffer.cdl"
 include "como/io/IFile.cdl"
 include "como/io/IFileDescriptor.cdl"
@@ -34,6 +41,7 @@ include "como/io/IFilenameFilter.cdl"
 include "como/io/IFloatBuffer.cdl"
 include "como/io/IFlushable.cdl"
 include "como/io/IInputStream.cdl"
+include "como/io/IInputStreamReader.cdl"
 include "como/io/IIntegerBuffer.cdl"
 include "como/io/IInterruptible.cdl"
 include "como/io/ILongBuffer.cdl"
@@ -44,6 +52,7 @@ include "como/io/IOutputStream.cdl"
 include "como/io/IOutputStreamWriter.cdl"
 include "como/io/IPrintStream.cdl"
 include "como/io/IPrintWriter.cdl"
+include "como/io/IPushbackInputStream.cdl"
 include "como/io/IReader.cdl"
 include "como/io/ISerializable.cdl"
 include "como/io/IShortBuffer.cdl"
@@ -56,6 +65,7 @@ include "como/io/charset/ICharsetDecoder.cdl"
 include "como/io/charset/ICharsetEncoder.cdl"
 include "como/io/charset/ICodingErrorAction.cdl"
 include "como/io/charset/ICoderResult.cdl"
+include "como/io/charset/IStreamDecoder.cdl"
 include "como/io/charset/IStreamEncoder.cdl"
 include "como/io/charset/spi/ICharsetProvider.cdl"
 
@@ -64,11 +74,52 @@ interface como::core::IAutoCloseable;
 interface como::core::IComparable;
 interface como::io::channels::IDirectBuffer;
 interface como::io::charset::ICharset;
+interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;
 interface como::net::IURI;
 
 namespace como {
 namespace io {
+
+[
+    version(0.1.0)
+]
+coclass CBufferedReader
+{
+    //@CBufferedReader_1#
+    Constructor(
+        [in] IReader* reader);
+
+    //@CBufferedReader_2#
+    Constructor(
+        [in] IReader* reader,
+        [in] Integer size);
+
+    interface IBufferedReader;
+    interface IReader;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CBufferedInputStream
+{
+    //@CBufferedInputStream_1#
+    Constructor(
+        [in] IInputStream* inputStream);
+
+    //@CBufferedInputStream_2#
+    Constructor(
+        [in] IInputStream* inputStream,
+        [in] Integer size);
+
+    interface IBufferedInputStream;
+    interface IInputStream;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
 
 [
     version(0.1.0)
@@ -95,6 +146,48 @@ coclass CBufferedWriter
 [
     version(0.1.0)
 ]
+coclass CBufferedOutputStream
+{
+    //@CBufferedOutputStream_1#
+    Constructor(
+        [in] IOutputStream* outputStream);
+
+    //@CBufferedOutputStream_2#
+    Constructor(
+        [in] IOutputStream* outputStream,
+        [in] Integer size);
+
+    interface IBufferedOutputStream;
+    interface IOutputStream;
+    interface IFlushable;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CByteArrayInputStream
+{
+    //@CByteArrayInputStream_1#
+    Constructor(
+        [in] Array<Byte> buffer);
+
+    //@CByteArrayInputStream_2#
+    Constructor(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer length);
+
+    interface IByteArrayInputStream;
+    interface IInputStream;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
 coclass CByteArrayOutputStream
 {
     //@CByteArrayOutputStream_1#
@@ -105,6 +198,59 @@ coclass CByteArrayOutputStream
         [in] Integer size);
 
     interface IByteArrayOutputStream;
+    interface IOutputStream;
+    interface IFlushable;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CCharArrayReader
+{
+    //@CCharArrayReader_1#
+    Constructor(
+        [in] Array<Char> buffer);
+
+    //@CCharArrayReader_2#
+    Constructor(
+        [in] Array<Char> buffer,
+        [in] Integer offset,
+        [in] Integer length);
+
+    interface IReader;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CDataInputStream
+{
+    //@CDataInputStream_1#
+    Constructor(
+        [in] IInputStream* inputStream);
+
+    interface IDataInputStream;
+    interface IDataInput;
+    interface IInputStream;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CDataOutputStream
+{
+    //@CDataOutputStream_1#
+    Constructor(
+        [in] IOutputStream* outputStream);
+
+    interface IDataOutputStream;
+    interface IDataOutput;
     interface IOutputStream;
     interface IFlushable;
     interface ICloseable;
@@ -252,6 +398,36 @@ coclass CFileOutputStream
 [
     version(0.1.0)
 ]
+coclass CInputStreamReader
+{
+    //@CInputStreamReader_1#
+    Constructor(
+        [in] IInputStream* instream);
+
+    //@CInputStreamReader_2#
+    Constructor(
+        [in] IInputStream* instream,
+        [in] String charsetName);
+
+    //@CInputStreamReader_3#
+    Constructor(
+        [in] IInputStream* instream,
+        [in] ICharset* cs);
+
+    //@CInputStreamReader_4#
+    Constructor(
+        [in] IInputStream* instream,
+        [in] ICharsetDecoder* dec);
+
+    interface IInputStreamReader;
+    interface IReader;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
 coclass COutputStreamWriter
 {
     //@COutputStreamWriter_1#
@@ -323,6 +499,86 @@ coclass CPrintWriter
         [in] String csn);
 
     interface IPrintWriter;
+}
+
+[
+    version(0.1.0)
+]
+coclass CPrintStream
+{
+    //@CPrintStream_1#
+    Constructor(
+        [in] IOutputStream* outstream);
+
+    //@CPrintStream_2#
+    Constructor(
+        [in] IOutputStream* outstream,
+        [in] Boolean autoFlush);
+
+    //@CPrintStream_3#
+    Constructor(
+        [in] IOutputStream* outstream,
+        [in] Boolean autoFlush,
+        [in] String encoding);
+
+    //@CPrintStream_4#
+    Constructor(
+        [in] String fileName);
+
+    //@CPrintStream_5#
+    Constructor(
+        [in] String fileName,
+        [in] String csn);
+
+    //@CPrintStream_6#
+    Constructor(
+        [in] IFile* file);
+
+    //@CPrintStream_7#
+    Constructor(
+        [in] IFile* file,
+        [in] String csn);
+
+    interface IPrintStream;
+    interface IOutputStream;
+    interface IAppendable;
+    interface IFlushable;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CPushbackInputStream
+{
+    //@CPushbackInputStream_1#
+    Constructor(
+        [in] IInputStream* inputStream);
+
+    //@CPushbackInputStream_2#
+    Constructor(
+        [in] IInputStream* inputStream,
+        [in] Integer size);
+
+    interface IPushbackInputStream;
+    interface IInputStream;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStringReader
+{
+    //@CStringReader_1#
+    Constructor(
+        [in] String str);
+
+    interface IReader;
+    interface ICloseable;
+    interface IAutoCloseable;
 }
 
 [

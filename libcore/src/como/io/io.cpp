@@ -14,15 +14,26 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/io/CBufferedInputStream.h"
+#include "como/io/CBufferedReader.h"
+#include "como/io/CBufferedOutputStream.h"
 #include "como/io/CBufferedWriter.h"
+#include "como/io/CByteArrayInputStream.h"
+#include "como/io/CDataInputStream.h"
+#include "como/io/CDataOutputStream.h"
 #include "como/io/CByteArrayOutputStream.h"
+#include "como/io/CCharArrayReader.h"
 #include "como/io/CDirectByteBuffer.h"
 #include "como/io/CFile.h"
 #include "como/io/CFileDescriptor.h"
 #include "como/io/CFileInputStream.h"
 #include "como/io/CFileOutputStream.h"
+#include "como/io/CInputStreamReader.h"
 #include "como/io/COutputStreamWriter.h"
+#include "como/io/CPrintStream.h"
 #include "como/io/CPrintWriter.h"
+#include "como/io/CPushbackInputStream.h"
+#include "como/io/CStringReader.h"
 #include "como/io/CStringWriter.h"
 #include <comoapi.h>
 #include <new>
@@ -30,8 +41,15 @@
 namespace como {
 namespace io {
 
+COMO_OBJECT_IMPL(CBufferedInputStream);
+COMO_OBJECT_IMPL(CBufferedReader);
+COMO_OBJECT_IMPL(CBufferedOutputStream);
 COMO_OBJECT_IMPL(CBufferedWriter);
+COMO_OBJECT_IMPL(CByteArrayInputStream);
 COMO_OBJECT_IMPL(CByteArrayOutputStream);
+COMO_OBJECT_IMPL(CCharArrayReader);
+COMO_OBJECT_IMPL(CDataInputStream);
+COMO_OBJECT_IMPL(CDataOutputStream);
 
 COMO_OBJECT_IMPL(CDirectByteBuffer);
 ECode CDirectByteBuffer::New(
@@ -175,8 +193,12 @@ COMO_OBJECT_IMPL(CFile);
 COMO_OBJECT_IMPL(CFileDescriptor);
 COMO_OBJECT_IMPL(CFileInputStream);
 COMO_OBJECT_IMPL(CFileOutputStream);
+COMO_OBJECT_IMPL(CInputStreamReader);
 COMO_OBJECT_IMPL(COutputStreamWriter);
+COMO_OBJECT_IMPL(CPrintStream);
 COMO_OBJECT_IMPL(CPrintWriter);
+COMO_OBJECT_IMPL(CPushbackInputStream);
+COMO_OBJECT_IMPL(CStringReader);
 COMO_OBJECT_IMPL(CStringWriter);
 
 } // namespace io

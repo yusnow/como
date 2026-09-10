@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::net::IInetAddress;
+
 namespace jing {
 namespace system {
 
@@ -21,7 +23,19 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructGroupSourceReq
-{}
+{
+    /** Interface index, or 0. */
+    GetGsrInterface(
+        [out] Integer& gsrInterface);
+
+    /** IPv4 or IPv6 multicast address to join or leave. */
+    GetGsrGroup(
+        [out] IInetAddress&& gsrGroup);
+
+    /** IPv4 or IPv6 address to add to the filter. */
+    GetGsrSource(
+        [out] IInetAddress&& gsrSource);
+}
 
 }
 }

@@ -21,7 +21,15 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructTimeval
-{}
+{
+    /** Seconds. */
+    GetSec(
+        [out] Long* sec);
+
+    /** Microseconds. */
+    GetUsec(
+        [out] Long* usec);
+}
 
 }
 }

@@ -125,14 +125,28 @@ ECode ThreadLocal::Remove()
 AutoPtr<ThreadLocal::ThreadLocalMap> ThreadLocal::GetMap(
     /* [in] */ IThread* t)
 {
-    return Thread::From(t)->mThreadLocals;
+    Thread* thread = Thread::From(t);
+    // The current native thread is not necessarily backed by a managed Thread
+    // (for instance when a plain C++ program drives the runtime). In that case
+    // there is no map to look into.
+    if (thread == nullptr) {
+        return nullptr;
+    }
+    return thread->mThreadLocals;
 }
 
 void ThreadLocal::CreateMap(
     /* [in] */ IThread* t,
     /* [in] */ IInterface* firstValue)
 {
-    Thread::From(t)->mThreadLocals = new ThreadLocalMap(this, firstValue);
+    Thread* thread = Thread::From(t);
+    if (thread == nullptr) {
+        // Nowhere to store the value, so the thread local simply behaves as if
+        // it had not been set. InitialValue() has already been returned to the
+        // caller by SetInitialValue().
+        return;
+    }
+    thread->mThreadLocals = new ThreadLocalMap(this, firstValue);
 }
 
 //-------------------------------------------------------------------------

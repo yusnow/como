@@ -21,7 +21,18 @@ namespace system {
     version(0.1.0)
 ]
 interface IStructCapUserHeader
-{}
+{
+    /** Version of the capability data structure. */
+    GetVersion(
+        [out] Integer* ver);
+
+    SetVersion(
+        [in] Integer ver);
+
+    /** Process ID. */
+    GetPid(
+        [out] Integer* pid);
+}
 
 }
 }

@@ -21,7 +21,27 @@ namespace net {
     version(0.1.0)
 ]
 interface IInetSocketAddress
-{}
+{
+    // Gets the IP address of the endpoint.
+    GetAddress(
+        [out] IInetAddress&& address);
+
+    // Gets the port number of the endpoint.
+    GetPort(
+        [out] Integer& port);
+
+    // Gets the host name of the endpoint, if known.
+    GetHostName(
+        [out] String& hostName);
+
+    // Sets the IP address of the endpoint.
+    SetAddress(
+        [in] IInetAddress* address);
+
+    // Sets the port number of the endpoint.
+    SetPort(
+        [in] Integer port);
+}
 
 }
 }
