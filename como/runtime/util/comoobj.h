@@ -129,10 +129,10 @@ public:
     inline static void* IntfToRefBasePtr(IInterface* intf);
 
 private:
-    IMetaComponent* mComponent;
+    IMetaComponent* mComponent = nullptr;
     String mCoclassName;
-    AutoPtr<IObjectObserver> mObserver;
-    Integer mObjSize;
+    AutoPtr<IObjectObserver> mObserver = nullptr;
+    Integer mObjSize = 0;
 };
 
 /**
