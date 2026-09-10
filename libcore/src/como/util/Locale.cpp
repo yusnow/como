@@ -1314,6 +1314,9 @@ ECode Locale::Builder::Constructor()
 ECode Locale::Builder::SetLocale(
     /* [in] */ ILocale* locale)
 {
+    if (locale == nullptr) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Locale* l = (Locale*)locale;
     ECode ec = mLocaleBuilder->SetLocale(l->mBaseLocale, l->mLocaleExtensions);
     return SUCCEEDED(ec) ? ec : E_ILLFORMED_LOCALE_EXCEPTION;

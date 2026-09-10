@@ -53,7 +53,9 @@ static void PutStringArray(
     CArray::New(IID_ICharSequence, 2, IID_IArray, (IInterface**)&strArray);
     strArray->Set(0, key);
     strArray->Set(1, value);
-    map->Put(key, value);
+    // The value stored in the GRANDFATHERED map must be the String[] itself;
+    // LanguageTag::Parse() reads it back as an IArray and fetches index 1.
+    map->Put(key, strArray);
 }
 
 static AutoPtr<IMap> CreateGRANDFATHERED()

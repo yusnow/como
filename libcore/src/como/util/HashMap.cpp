@@ -322,10 +322,17 @@ Array<HashMap::Node*> HashMap::Resize()
                     ((TreeNode*)e.Get())->Split(this, newTab, j, oldCap);
                 }
                 else {
-                    Node* loHead = nullptr;
-                    Node* loTail = nullptr;
-                    Node* hiHead = nullptr;
-                    Node* hiTail = nullptr;
+                    // Node::mNext is an AutoPtr<Node>, so the head/tail of the
+                    // lo/hi lists must also hold a reference. Otherwise, when
+                    // loTail->mNext is relinked, the node it used to point at
+                    // (which is now owned by the *other* list) may drop to a
+                    // zero refcount and be destroyed while hiHead/hiTail still
+                    // reference it (use-after-free). Same approach as
+                    // TreeNode::Split().
+                    AutoPtr<Node> loHead;
+                    AutoPtr<Node> loTail;
+                    AutoPtr<Node> hiHead;
+                    AutoPtr<Node> hiTail;
                     Node* next = nullptr;
                     do {
                         next = e->mNext;
