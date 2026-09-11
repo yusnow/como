@@ -748,6 +748,33 @@ TEST(DataStreamTest, ReadPastEndOfStreamReportsEOF)
     EXPECT_EQ(E_EOF_EXCEPTION, in->ReadUTF(stringValue));
 }
 
+TEST(DataStreamTest, InputStreamInterfaceExposesDataInputMethods)
+{
+    // IDataInputStream declares the whole IDataInput contract a second time,
+    // so the values can be read through it without probing for IDataInput.
+    Array<Byte> bytes = MakeBytes({ 0x01, 0x80, 0x00, 0x00, 0x00, 0x2A });
+    ASSERT_FALSE(bytes.IsNull());
+
+    AutoPtr<IDataInputStream> stream;
+    ASSERT_TRUE(Open(bytes, stream) != nullptr);
+
+    Boolean flag = false;
+    ASSERT_TRUE(SUCCEEDED(stream->ReadBoolean(flag)));
+    EXPECT_TRUE(flag);
+
+    Byte signedByte = 0;
+    ASSERT_TRUE(SUCCEEDED(stream->ReadByte(signedByte)));
+    EXPECT_EQ(-128, (Integer)signedByte);
+
+    Integer value = 0;
+    ASSERT_TRUE(SUCCEEDED(stream->ReadInt(value)));
+    EXPECT_EQ(42, value);
+
+    // Reading past the end reports end of stream through the same interface.
+    Char c = 0;
+    EXPECT_EQ(E_EOF_EXCEPTION, stream->ReadChar(c));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

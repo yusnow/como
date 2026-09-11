@@ -54,6 +54,10 @@ public:
 
     ECode Read(
         /* [out] */ Array<Byte>& buffer,
+        /* [out] */ Integer& number) override;
+
+    ECode Read(
+        /* [out] */ Array<Byte>& buffer,
         /* [in] */ Integer offset,
         /* [in] */ Integer size,
         /* [out] */ Integer& number) override;

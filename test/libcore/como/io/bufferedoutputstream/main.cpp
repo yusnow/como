@@ -16,6 +16,7 @@
 
 #include "como.io.CBufferedOutputStream.h"
 #include "como.io.CByteArrayOutputStream.h"
+#include "como.io.IBufferedOutputStream.h"
 #include "como.io.IByteArrayOutputStream.h"
 #include "como.io.ICloseable.h"
 #include "como.io.IOutputStream.h"
@@ -28,6 +29,7 @@ using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CBufferedOutputStream;
 using como::io::CByteArrayOutputStream;
 using como::io::E_IO_EXCEPTION;
+using como::io::IBufferedOutputStream;
 using como::io::IByteArrayOutputStream;
 using como::io::ICloseable;
 using como::io::IID_IByteArrayOutputStream;
@@ -338,6 +340,43 @@ TEST(BufferedOutputStreamTest, ConstructorRejectsBadArguments)
             sinkOut, 0, IID_IOutputStream, (IInterface**)&out));
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, CBufferedOutputStream::New(
             sinkOut, -8, IID_IOutputStream, (IInterface**)&out));
+}
+
+TEST(BufferedOutputStreamTest, InterfaceExposesStreamMethods)
+{
+    // IBufferedOutputStream declares the byte oriented methods a second time,
+    // so a caller holding that interface must not have to probe for
+    // IOutputStream; this walks the whole surface through the interface.
+    AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+    ASSERT_TRUE(sink != nullptr);
+    AutoPtr<IOutputStream> out = MakeBuffered(sink, 8);
+    ASSERT_TRUE(out != nullptr);
+
+    IBufferedOutputStream* buffered = IBufferedOutputStream::Probe(out);
+    ASSERT_TRUE(buffered != nullptr);
+
+    Array<Byte> expected(7);
+    ASSERT_FALSE(expected.IsNull());
+    for (Integer i = 0;  i < 3;  i++) {
+        expected[i] = (Byte)Expected(i);
+        ASSERT_TRUE(SUCCEEDED(buffered->Write(expected[i])));
+    }
+    EXPECT_EQ(0, SinkSize(sink));
+
+    ASSERT_TRUE(SUCCEEDED(buffered->Flush()));
+    EXPECT_EQ(3, SinkSize(sink));
+
+    // Write(buffer) is the overload the class inherits instead of overriding,
+    // so it is the one that depends on the new declaration.
+    Array<Byte> block = MakeBytes(4);
+    ASSERT_TRUE(SUCCEEDED(buffered->Write(block)));
+    for (Integer i = 0;  i < 4;  i++) {
+        expected[3 + i] = block[i];
+    }
+
+    ASSERT_TRUE(SUCCEEDED(buffered->Close()));
+    ExpectSink(sink, expected, 7);
+    EXPECT_EQ(E_IO_EXCEPTION, buffered->Write(Expected(9)));
 }
 
 int main(int argc, char **argv)

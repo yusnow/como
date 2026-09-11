@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.io.CByteArrayInputStream.h"
+#include "como.io.IByteArrayInputStream.h"
 #include "como.io.ICloseable.h"
 #include "como.io.IInputStream.h"
 #include <comosp.h>
@@ -23,6 +24,7 @@
 using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::io::CByteArrayInputStream;
+using como::io::IByteArrayInputStream;
 using como::io::ICloseable;
 using como::io::IID_IInputStream;
 using como::io::IInputStream;
@@ -322,6 +324,58 @@ TEST(ByteArrayInputStreamTest, EmptyStream)
     Integer available = 0;
     ASSERT_TRUE(SUCCEEDED(in->Available(available)));
     EXPECT_EQ(0, available);
+}
+
+TEST(ByteArrayInputStreamTest, InterfaceExposesStreamMethods)
+{
+    // IByteArrayInputStream declares the byte oriented methods a second time,
+    // so a caller holding that interface must not have to probe for
+    // IInputStream; this walks the whole surface through the interface.
+    Array<Byte> bytes = MakeBytes();
+    ASSERT_FALSE(bytes.IsNull());
+
+    AutoPtr<IInputStream> in;
+    ASSERT_TRUE(SUCCEEDED(CByteArrayInputStream::New(
+            bytes, IID_IInputStream, (IInterface**)&in)));
+
+    IByteArrayInputStream* array = IByteArrayInputStream::Probe(in);
+    ASSERT_TRUE(array != nullptr);
+
+    Integer available = 0;
+    ASSERT_TRUE(SUCCEEDED(array->Available(available)));
+    EXPECT_EQ(kRawLength, available);
+
+    Integer value = 0;
+    ASSERT_TRUE(SUCCEEDED(array->Read(value)));
+    EXPECT_EQ(0x00, value);
+
+    // Read(buffer, number) is the overload the class inherits instead of
+    // overriding, so it is the one that depends on the new declaration.
+    Array<Byte> buffer(3);
+    Integer n = 0;
+    ASSERT_TRUE(SUCCEEDED(array->Read(buffer, n)));
+    ASSERT_EQ(3, n);
+    EXPECT_EQ(0x41, (Integer)(buffer[0] & 0xff));
+    EXPECT_EQ(0x7F, (Integer)(buffer[1] & 0xff));
+    EXPECT_EQ(0x80, (Integer)(buffer[2] & 0xff));
+
+    ASSERT_TRUE(SUCCEEDED(array->Mark(0)));
+    Long skipped = -1;
+    ASSERT_TRUE(SUCCEEDED(array->Skip(1, skipped)));
+    EXPECT_EQ(1, skipped);
+
+    ASSERT_TRUE(SUCCEEDED(array->Reset()));
+    ASSERT_TRUE(SUCCEEDED(array->Read(value)));
+    EXPECT_EQ(0xFE, value);
+
+    Boolean supported = false;
+    ASSERT_TRUE(SUCCEEDED(array->IsMarkSupported(supported)));
+    EXPECT_TRUE(supported);
+
+    ASSERT_TRUE(SUCCEEDED(array->Close()));
+    // Closing a ByteArrayInputStream has no effect, as in Java.
+    ASSERT_TRUE(SUCCEEDED(array->Read(value)));
+    EXPECT_EQ(0xFF, value);
 }
 
 int main(int argc, char **argv)

@@ -18,6 +18,19 @@ namespace como {
 namespace io {
 
 /*
+ * The COMO counterpart of java.io.ByteArrayInputStream: it reads the bytes
+ * that were handed to it at construction time. Because the whole input is
+ * already in memory, every read is satisfied from the array, Skip moves within
+ * the array instead of over the file descriptor, and Mark/Reset work without
+ * limit until Reset is called.
+ *
+ * Besides the constructor and the fields it reads from, java.io.
+ * ByteArrayInputStream only overrides the byte oriented methods of
+ * InputStream, therefore every method declared here is also declared by
+ * IInputStream. They are repeated so that this interface describes the whole
+ * API of the class: a caller that only holds an IByteArrayInputStream can read
+ * the stream directly, without having to probe for IInputStream first.
+ *
  * @Involve interface como::io::IInputStream
  * @Involve interface como::io::ICloseable
  * @Involve interface como::core::IAutoCloseable
@@ -26,7 +39,40 @@ namespace io {
     version(0.1.0)
 ]
 interface IByteArrayInputStream
-{}
+{
+    Available(
+        [out] Integer& number);
+
+    Close();
+
+    IsMarkSupported(
+        [out] Boolean& supported);
+
+    Mark(
+        [in] Integer readLimit);
+
+    //@IByteArrayInputStream_1#
+    Read(
+        [out] Integer& value);
+
+    //@IByteArrayInputStream_2#
+    Read(
+        [out] Array<Byte>& buffer,
+        [out] Integer& number);
+
+    //@IByteArrayInputStream_3#
+    Read(
+        [out] Array<Byte>& buffer,
+        [in] Integer offset,
+        [in] Integer size,
+        [out] Integer& number);
+
+    Reset();
+
+    Skip(
+        [in] Long byteCount,
+        [out] Long& number);
+}
 
 }
 }

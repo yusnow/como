@@ -61,6 +61,9 @@ public:
         /* [in] */ Integer byte) override;
 
     ECode Write(
+        /* [in] */ const Array<Byte>& buffer) override;
+
+    ECode Write(
         /* [in] */ const Array<Byte>& buffer,
         /* [in] */ Integer offset,
         /* [in] */ Integer size) override;

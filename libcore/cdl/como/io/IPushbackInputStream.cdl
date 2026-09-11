@@ -27,8 +27,7 @@ namespace io {
  *
  * The byte oriented Read, Skip, Available, Mark, Reset, IsMarkSupported and
  * Close methods belong to IInputStream, and the pushback aware behaviour this
- * class gives them is reached through that same interface, so following the
- * convention of IFileInputStream and IByteArrayInputStream they are not
+ * class gives them is reached through that same interface, so they are not
  * repeated here.
  *
  * @Involve interface como::io::IInputStream

@@ -16,6 +16,7 @@
 
 #include "como.io.CBufferedInputStream.h"
 #include "como.io.CByteArrayInputStream.h"
+#include "como.io.IBufferedInputStream.h"
 #include "como.io.ICloseable.h"
 #include "como.io.IInputStream.h"
 #include <comosp.h>
@@ -26,6 +27,7 @@ using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CBufferedInputStream;
 using como::io::CByteArrayInputStream;
 using como::io::E_IO_EXCEPTION;
+using como::io::IBufferedInputStream;
 using como::io::ICloseable;
 using como::io::IID_IInputStream;
 using como::io::IInputStream;
@@ -381,6 +383,66 @@ TEST(BufferedInputStreamTest, ConstructorRejectsBadArguments)
             raw, 0, IID_IInputStream, (IInterface**)&in));
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, CBufferedInputStream::New(
             raw, -4, IID_IInputStream, (IInterface**)&in));
+}
+
+TEST(BufferedInputStreamTest, InterfaceExposesStreamMethods)
+{
+    // IBufferedInputStream declares the byte oriented methods a second time,
+    // so a caller holding that interface must not have to probe for
+    // IInputStream; this walks the whole surface through the interface.
+    Array<Byte> source = MakeSource();
+    ASSERT_FALSE(source.IsNull());
+
+    AutoPtr<IInputStream> raw;
+    ASSERT_TRUE(SUCCEEDED(CByteArrayInputStream::New(
+            source, IID_IInputStream, (IInterface**)&raw)));
+
+    AutoPtr<IInputStream> in;
+    ASSERT_TRUE(SUCCEEDED(CBufferedInputStream::New(
+            raw, 8, IID_IInputStream, (IInterface**)&in)));
+
+    IBufferedInputStream* buffered = IBufferedInputStream::Probe(in);
+    ASSERT_TRUE(buffered != nullptr);
+
+    Boolean supported = false;
+    ASSERT_TRUE(SUCCEEDED(buffered->IsMarkSupported(supported)));
+    EXPECT_TRUE(supported);
+
+    ASSERT_TRUE(SUCCEEDED(buffered->Mark(100)));
+
+    Integer value = 0;
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_TRUE(SUCCEEDED(buffered->Read(value)));
+        EXPECT_EQ(Expected(i), value) << "byte at index " << i;
+    }
+
+    ASSERT_TRUE(SUCCEEDED(buffered->Reset()));
+    ASSERT_TRUE(SUCCEEDED(buffered->Read(value)));
+    EXPECT_EQ(Expected(0), value);
+
+    // Read(buffer, number) is the overload the class inherits instead of
+    // overriding, so it is the one that depends on the new declaration.
+    Array<Byte> buffer(6);
+    Integer n = 0;
+    ASSERT_TRUE(SUCCEEDED(buffered->Read(buffer, n)));
+    EXPECT_EQ(6, n);
+    for (Integer i = 0;  i < 6;  i++) {
+        EXPECT_EQ(Expected(1 + i), (Integer)(buffer[i] & 0xff)) << "byte at index " << i;
+    }
+
+    // A mark is still in effect, so Skip only consumes the single byte the
+    // buffer still holds, exactly as java.io.BufferedInputStream does.
+    Long skipped = -1;
+    ASSERT_TRUE(SUCCEEDED(buffered->Skip(3, skipped)));
+    EXPECT_EQ(1, skipped);
+
+    // One byte before the reset, six after it and one skipped.
+    Integer available = 0;
+    ASSERT_TRUE(SUCCEEDED(buffered->Available(available)));
+    EXPECT_EQ(kSourceLength - 8, available);
+
+    ASSERT_TRUE(SUCCEEDED(buffered->Close()));
+    EXPECT_EQ(E_IO_EXCEPTION, buffered->Read(value));
 }
 
 int main(int argc, char **argv)

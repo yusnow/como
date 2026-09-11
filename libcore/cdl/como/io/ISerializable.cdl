@@ -17,6 +17,12 @@
 namespace como {
 namespace io {
 
+/*
+ * The COMO counterpart of java.io.Serializable: a marker interface that says
+ * an object may be turned into a byte stream and read back later. It carries
+ * no behavior of its own, exactly like the Java interface it mirrors, so it
+ * deliberately declares no method.
+ */
 [
     version(0.1.0)
 ]

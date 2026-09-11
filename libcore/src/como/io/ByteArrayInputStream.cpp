@@ -75,6 +75,15 @@ ECode ByteArrayInputStream::Read(
 
 ECode ByteArrayInputStream::Read(
     /* [out] */ Array<Byte>& buffer,
+    /* [out] */ Integer& number)
+{
+    // The whole array read belongs to InputStream, so the loop lives there and
+    // dispatches back into the array backed Read(buffer, offset, size, number).
+    return InputStream::Read(buffer, number);
+}
+
+ECode ByteArrayInputStream::Read(
+    /* [out] */ Array<Byte>& buffer,
     /* [in] */ Integer offset,
     /* [in] */ Integer size,
     /* [out] */ Integer& number)

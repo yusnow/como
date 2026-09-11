@@ -86,6 +86,14 @@ ECode BufferedOutputStream::Write(
 }
 
 ECode BufferedOutputStream::Write(
+    /* [in] */ const Array<Byte>& buffer)
+{
+    // The whole array write belongs to OutputStream, so the loop lives there
+    // and dispatches back into the buffered Write(buffer, offset, size).
+    return FilterOutputStream::Write(buffer);
+}
+
+ECode BufferedOutputStream::Write(
     /* [in] */ const Array<Byte>& buffer,
     /* [in] */ Integer offset,
     /* [in] */ Integer size)

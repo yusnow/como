@@ -138,6 +138,15 @@ ECode BufferedInputStream::Read(
 
 ECode BufferedInputStream::Read(
     /* [out] */ Array<Byte>& buffer,
+    /* [out] */ Integer& number)
+{
+    // The whole array read belongs to InputStream, so the loop lives there and
+    // dispatches back into the buffered Read(buffer, offset, size, number).
+    return FilterInputStream::Read(buffer, number);
+}
+
+ECode BufferedInputStream::Read(
+    /* [out] */ Array<Byte>& buffer,
     /* [in] */ Integer offset,
     /* [in] */ Integer size,
     /* [out] */ Integer& number)

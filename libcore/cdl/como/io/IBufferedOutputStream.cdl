@@ -18,6 +18,19 @@ namespace como {
 namespace io {
 
 /*
+ * The COMO counterpart of java.io.BufferedOutputStream: it collects the bytes
+ * written to another output stream in an internal buffer, so that a series of
+ * small writes does not turn into a series of small writes to the underlying
+ * stream. The buffered bytes are handed over to the underlying stream when the
+ * buffer is full, on Flush and on Close.
+ *
+ * Besides the constructor, java.io.BufferedOutputStream only overrides the
+ * byte oriented methods of OutputStream, therefore every method declared here
+ * is also declared by IOutputStream. They are repeated so that this interface
+ * describes the whole API of the class: a caller that only holds an
+ * IBufferedOutputStream can write the stream directly, without having to probe
+ * for IOutputStream first.
+ *
  * @Involve interface como::io::IOutputStream
  * @Involve interface como::io::IFlushable
  * @Involve interface como::io::ICloseable
@@ -27,7 +40,25 @@ namespace io {
     version(0.1.0)
 ]
 interface IBufferedOutputStream
-{}
+{
+    Close();
+
+    Flush();
+
+    //@IBufferedOutputStream_1#
+    Write(
+        [in] Integer byte);
+
+    //@IBufferedOutputStream_2#
+    Write(
+        [in] Array<Byte> buffer);
+
+    //@IBufferedOutputStream_3#
+    Write(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer size);
+}
 
 }
 }

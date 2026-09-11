@@ -18,6 +18,16 @@ namespace como {
 namespace io {
 
 /*
+ * The COMO counterpart of java.io.DataInputStream: it reads back the portable
+ * byte sequence written by IDataOutput, most significant byte first. It is the
+ * exact mirror of that interface, so the two fit together byte for byte.
+ *
+ * java.io.DataInputStream declares the whole IDataInput contract itself, so
+ * those methods are repeated here: a caller that only holds an
+ * IDataInputStream can read the values directly, without having to probe for
+ * IDataInput first. The byte oriented methods it inherits from InputStream
+ * belong to IInputStream and are therefore not repeated.
+ *
  * @Involve interface como::io::IDataInput
  * @Involve interface como::io::IInputStream
  * @Involve interface como::io::ICloseable
@@ -27,7 +37,66 @@ namespace io {
     version(0.1.0)
 ]
 interface IDataInputStream
-{}
+{
+    //@IDataInputStream_1#
+    ReadFully(
+        [out] Array<Byte>& buffer);
+
+    //@IDataInputStream_2#
+    ReadFully(
+        [out] Array<Byte>& buffer,
+        [in] Integer offset,
+        [in] Integer size);
+
+    //@IDataInputStream_3#
+    SkipBytes(
+        [in] Integer count,
+        [out] Integer& number);
+
+    //@IDataInputStream_4#
+    ReadBoolean(
+        [out] Boolean& value);
+
+    //@IDataInputStream_5#
+    ReadByte(
+        [out] Byte& value);
+
+    //@IDataInputStream_6#
+    ReadUnsignedByte(
+        [out] Integer& value);
+
+    //@IDataInputStream_7#
+    ReadShort(
+        [out] Short& value);
+
+    //@IDataInputStream_8#
+    ReadUnsignedShort(
+        [out] Integer& value);
+
+    //@IDataInputStream_9#
+    ReadChar(
+        [out] Char& value);
+
+    //@IDataInputStream_10#
+    ReadInt(
+        [out] Integer& value);
+
+    //@IDataInputStream_11#
+    ReadLong(
+        [out] Long& value);
+
+    //@IDataInputStream_12#
+    ReadFloat(
+        [out] Float& value);
+
+    //@IDataInputStream_13#
+    ReadDouble(
+        [out] Double& value);
+
+    //@IDataInputStream_14#
+    ReadUTF(
+        [out] String& value);
+}
 
 }
 }

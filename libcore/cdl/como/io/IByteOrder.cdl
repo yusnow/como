@@ -17,11 +17,24 @@
 namespace como {
 namespace io {
 
+/*
+ * The COMO counterpart of java.nio.ByteOrder: it tells whether a multi-byte
+ * value is stored most significant byte first (BIG_ENDIAN) or least
+ * significant byte first (LITTLE_ENDIAN). The two orders are the only
+ * instances of the class and are obtained from ByteOrder, whose
+ * NativeOrder() reports the order of the machine the code runs on.
+ *
+ * The class adds nothing to the description of an order, so the interface
+ * only knows how to name the order it denotes.
+ */
 [
     version(0.1.0)
 ]
 interface IByteOrder
-{}
+{
+    ToString(
+        [out] String& desc);
+}
 
 }
 }

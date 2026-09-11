@@ -18,6 +18,18 @@ namespace como {
 namespace io {
 
 /*
+ * The COMO counterpart of java.io.ObjectInputStream: it reads back the object
+ * graph and the primitive values that were written by an ObjectOutputStream.
+ *
+ * Only the part of the Java API that maps onto the COMO type system is
+ * declared here. The protected hook methods (resolveClass, resolveProxyClass,
+ * resolveObject, readClassDescriptor, readObjectOverride and
+ * readStreamHeader) stay out of the interface, and so do the methods whose
+ * parameter or return type has no COMO counterpart yet: java.io.
+ * ObjectInputStream.GetField, ObjectInputStream.ObjectInputValidation,
+ * ObjectStreamClass and Class. Until those interfaces exist, the field
+ * description and the validator are carried as IInterface.
+ *
  * @Involve interface como::io::IInputStream
  * @Involve interface como::io::IObjectInput
  */
@@ -25,7 +37,23 @@ namespace io {
     version(0.1.0)
 ]
 interface IObjectInputStream
-{}
+{
+    DefaultReadObject();
+
+    ReadFields(
+        [out] IInterface&& fields);
+
+    //@IObjectInputStream_1#
+    ReadObject(
+        [out] IInterface&& object);
+
+    ReadUnshared(
+        [out] IInterface&& object);
+
+    RegisterValidation(
+        [in] IInterface* validator,
+        [in] Integer priority);
+}
 
 }
 }
