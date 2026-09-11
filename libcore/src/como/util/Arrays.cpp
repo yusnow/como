@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2026 C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -544,6 +544,28 @@ ECode Arrays::CopyOf(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Array<IInterface*> copy(newLength);
+    if (copy.IsNull())
+        return E_OUT_OF_MEMORY_ERROR;
+
+    Integer N = Math::Min((Integer)original.GetLength(), newLength);
+    for (Integer i = 0;  i < N;  i++) {
+        copy.Set(i, original[i]);
+    }
+    *newArray = copy;
+    return NOERROR;
+}
+
+ECode Arrays::CopyOf(
+    /* [in] */ const Array<Long>& original,
+    /* [in] */ Integer newLength,
+    /* [out, callee] */ Array<Long>* newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+
+    if (newLength < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    Array<Long> copy(newLength);
     if (copy.IsNull())
         return E_OUT_OF_MEMORY_ERROR;
 

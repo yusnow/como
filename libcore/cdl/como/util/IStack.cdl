@@ -1,0 +1,72 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+/*
+ * The COMO counterpart of java.util.Stack, which is a last-in-first-out stack
+ * built on top of Vector.
+ *
+ * @Involve interface como::util::IVector
+ * @Involve interface como::util::IList
+ * @Involve interface como::util::ICollection
+ * @Involve interface como::util::IRandomAccess
+ * @Involve interface como::core::IIterable
+ * @Involve interface como::core::ICloneable
+ * @Involve interface como::io::ISerializable
+ */
+[
+    version(0.1.0)
+]
+interface IStack
+{
+    /**
+     * Tests if this stack is empty.
+     */
+    Empty(
+        [out] Boolean& empty);
+
+    /**
+     * Looks at the object at the top of this stack without removing it.
+     */
+    Peek(
+        [out] IInterface&& obj);
+
+    /**
+     * Removes the object at the top of this stack and returns it.
+     */
+    Pop(
+        [out] IInterface&& obj);
+
+    /**
+     * Pushes an item onto the top of this stack.
+     */
+    Push(
+        [in] IInterface* obj,
+        [out] IInterface&& pushed);
+
+    /**
+     * Returns the 1-based position where an object is on this stack, or -1
+     * when the object is not on this stack.
+     */
+    Search(
+        [in] IInterface* obj,
+        [out] Integer& index);
+}
+
+}
+}

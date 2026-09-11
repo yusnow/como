@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/CArrayList.h"
+#include "como/util/CBitSet.h"
 #include "como/util/CDate.h"
 #include "como/util/CFormatter.h"
 #include "como/util/CGregorianCalendar.h"
@@ -26,15 +27,19 @@
 #include "como/util/CLinkedList.h"
 #include "como/util/CLocale.h"
 #include "como/util/CLocaleBuilder.h"
+#include "como/util/CObservable.h"
 #include "como/util/CProperties.h"
 #include "como/util/CPropertyPermission.h"
 #include "como/util/CRandom.h"
 #include "como/util/CSimpleEntry.h"
 #include "como/util/CSimpleImmutableEntry.h"
 #include "como/util/CSimpleTimeZone.h"
+#include "como/util/CStack.h"
+#include "como/util/CStringJoiner.h"
 #include "como/util/CStringTokenizer.h"
 #include "como/util/CTreeMap.h"
 #include "como/util/CTreeSet.h"
+#include "como/util/CUUID.h"
 #include "como/util/CVector.h"
 #include "como/util/calendar/CEra.h"
 #include "como/util/calendar/CGregorian.h"
@@ -78,6 +83,38 @@ ECode CArrayList::Clone(
     AutoPtr<IMetaComponent> comp;
     clsObject->GetMetadata(comp);
     newObj->AttachMetadata(comp, String("como::util::CArrayList"));
+    *obj = newObj->Probe(iid);
+    REFCOUNT_ADD(*obj);
+
+    return NOERROR;
+}
+
+COMO_OBJECT_IMPL(CBitSet);
+ECode CBitSet::Clone(
+    /* [in] */ const InterfaceID& iid,
+    /* [out] */ IInterface** obj)
+{
+    VALIDATE_NOT_NULL(obj);
+
+    AutoPtr<IClassObject> clsObject;
+    ECode ec = CoAcquireClassFactory(CID_CBitSet, nullptr, clsObject);
+    if (FAILED(ec))
+        return ec;
+
+    void* addr = calloc(sizeof(CBitSet), 1);
+    if (addr == nullptr)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    CBitSet* newObj = new(addr) CBitSet();
+    ec = BitSet::CloneImpl(newObj);
+    if (FAILED(ec)) {
+        free(addr);
+        return ec;
+    }
+
+    AutoPtr<IMetaComponent> comp;
+    clsObject->GetMetadata(comp);
+    newObj->AttachMetadata(comp, String("como::util::CBitSet"));
     *obj = newObj->Probe(iid);
     REFCOUNT_ADD(*obj);
 
@@ -531,6 +568,8 @@ ECode CLocale::New(
 
 COMO_OBJECT_IMPL(CLocaleBuilder);
 
+COMO_OBJECT_IMPL(CObservable);
+
 COMO_OBJECT_IMPL(CProperties);
 ECode CProperties::Clone(
     /* [in] */ const InterfaceID& iid,
@@ -628,6 +667,40 @@ ECode CSimpleTimeZone::New(
     return NOERROR;
 };
 
+COMO_OBJECT_IMPL(CStack);
+ECode CStack::Clone(
+    /* [in] */ const InterfaceID& iid,
+    /* [out] */ IInterface** obj)
+{
+    VALIDATE_NOT_NULL(obj);
+
+    AutoPtr<IClassObject> clsObject;
+    ECode ec = CoAcquireClassFactory(CID_CStack, nullptr, clsObject);
+    if (FAILED(ec))
+        return ec;
+
+    void* addr = calloc(sizeof(CStack), 1);
+    if (addr == nullptr)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    CStack* newObj = new(addr) CStack();
+    ec = Stack::CloneImpl(newObj);
+    if (FAILED(ec)) {
+        free(addr);
+        return ec;
+    }
+
+    AutoPtr<IMetaComponent> comp;
+    clsObject->GetMetadata(comp);
+    newObj->AttachMetadata(comp, String("como::util::CStack"));
+    *obj = newObj->Probe(iid);
+    REFCOUNT_ADD(*obj);
+
+    return NOERROR;
+}
+
+COMO_OBJECT_IMPL(CStringJoiner);
+
 COMO_OBJECT_IMPL(CStringTokenizer);
 
 COMO_OBJECT_IMPL(CTreeMap);
@@ -720,6 +793,38 @@ ECode CTreeSet::New(
     _obj->AttachMetadata(comp, String("como::util::CTreeSet"));
     *object = _obj->Probe(iid);
     REFCOUNT_ADD(*object);
+
+    return NOERROR;
+}
+
+COMO_OBJECT_IMPL(CUUID);
+ECode CUUID::Clone(
+    /* [in] */ const InterfaceID& iid,
+    /* [out] */ IInterface** obj)
+{
+    VALIDATE_NOT_NULL(obj);
+
+    AutoPtr<IClassObject> clsObject;
+    ECode ec = CoAcquireClassFactory(CID_CUUID, nullptr, clsObject);
+    if (FAILED(ec))
+        return ec;
+
+    void* addr = calloc(sizeof(CUUID), 1);
+    if (addr == nullptr)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    CUUID* newObj = new(addr) CUUID();
+    ec = UUID::CloneImpl(newObj);
+    if (FAILED(ec)) {
+        free(addr);
+        return ec;
+    }
+
+    AutoPtr<IMetaComponent> comp;
+    clsObject->GetMetadata(comp);
+    newObj->AttachMetadata(comp, String("como::util::CUUID"));
+    *obj = newObj->Probe(iid);
+    REFCOUNT_ADD(*obj);
 
     return NOERROR;
 }

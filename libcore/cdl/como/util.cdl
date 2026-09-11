@@ -18,6 +18,7 @@ include "como/util/Exceptions.cdl"
 include "como/util/IArrayList.cdl"
 include "como/util/IBase64Decoder.cdl"
 include "como/util/IBase64Encoder.cdl"
+include "como/util/IBitSet.cdl"
 include "como/util/ICalendar.cdl"
 include "como/util/ICollection.cdl"
 include "como/util/IComparator.cdl"
@@ -45,6 +46,8 @@ include "como/util/ILocale.cdl"
 include "como/util/IMap.cdl"
 include "como/util/INavigableMap.cdl"
 include "como/util/INavigableSet.cdl"
+include "como/util/IObservable.cdl"
+include "como/util/IObserver.cdl"
 include "como/util/IPredicate.cdl"
 include "como/util/IProperties.cdl"
 include "como/util/IQueue.cdl"
@@ -55,6 +58,7 @@ include "como/util/ISet.cdl"
 include "como/util/ISimpleTimeZone.cdl"
 include "como/util/ISortedMap.cdl"
 include "como/util/ISortedSet.cdl"
+include "como/util/IStack.cdl"
 include "como/util/IStdString.cdl"
 include "como/util/IStdVector.cdl"
 include "como/util/IStdVectorBoolean.cdl"
@@ -67,11 +71,13 @@ include "como/util/IStdVectorInteger.cdl"
 include "como/util/IStdVectorInterface.cdl"
 include "como/util/IStdVectorLong.cdl"
 include "como/util/IStdVectorShort.cdl"
+include "como/util/IStringJoiner.cdl"
 include "como/util/IStringTokenizer.cdl"
 include "como/util/ITimeZone.cdl"
 include "como/util/ITimeZoneGetter.cdl"
 include "como/util/ITreeMap.cdl"
 include "como/util/ITreeSet.cdl"
+include "como/util/IUUID.cdl"
 include "como/util/IVector.cdl"
 include "como/util/calendar/IBaseCalendar.cdl"
 include "como/util/calendar/ICalendarDate.cdl"
@@ -95,6 +101,7 @@ include "como/util/regex/IPattern.cdl"
 
 interface como::core::IAppendable;
 interface como::core::IAutoCloseable;
+interface como::core::ICharSequence;
 interface como::core::ICloneable;
 interface como::core::IComparable;
 interface como::core::IIterable;
@@ -134,6 +141,22 @@ coclass CArrayList
     interface IIterable;
     interface ICloneable;
     interface ISerializable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CBitSet
+{
+    //@CBitSet_1#
+    Constructor(
+        [in] Integer nbits);
+
+    //@CBitSet_2#
+    Constructor();
+
+    interface IBitSet;
+    interface ICloneable;
 }
 
 [
@@ -520,6 +543,16 @@ coclass CLocaleBuilder
 [
     version(0.1.0)
 ]
+coclass CObservable
+{
+    Constructor();
+
+    interface IObservable;
+}
+
+[
+    version(0.1.0)
+]
 coclass CProperties
 {
     //@CProperties_1#
@@ -660,6 +693,23 @@ coclass CSimpleTimeZone
     interface ITimeZone;
     interface ISerializable;
     interface ICloneable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CStack
+{
+    Constructor();
+
+    interface IStack;
+    interface IVector;
+    interface IList;
+    interface ICollection;
+    interface IRandomAccess;
+    interface IIterable;
+    interface ICloneable;
+    interface ISerializable;
 }
 
 [
@@ -821,6 +871,24 @@ coclass CStringTokenizer
 [
     version(0.1.0)
 ]
+coclass CStringJoiner
+{
+    //@CStringJoiner_1#
+    Constructor(
+        [in] ICharSequence* delimiter);
+
+    //@CStringJoiner_2#
+    Constructor(
+        [in] ICharSequence* delimiter,
+        [in] ICharSequence* prefix,
+        [in] ICharSequence* suffix);
+
+    interface IStringJoiner;
+}
+
+[
+    version(0.1.0)
+]
 coclass CTreeMap
 {
     //@CTreeMap_1#
@@ -874,6 +942,25 @@ coclass CTreeSet
     interface IIterable;
     interface ICloneable;
     interface ISerializable;
+}
+
+[
+    version(0.1.0)
+]
+coclass CUUID
+{
+    //@CUUID_1#
+    Constructor(
+        [in] Long mostSigBits,
+        [in] Long leastSigBits);
+
+    //@CUUID_2#
+    Constructor(
+        [in] String name);
+
+    interface IUUID;
+    interface IComparable;
+    interface ICloneable;
 }
 
 [

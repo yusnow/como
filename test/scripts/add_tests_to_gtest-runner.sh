@@ -50,6 +50,7 @@ testCases=" \
 ./test/libcore/como/util/calendar/testCalendar \
 ./test/libcore/como/util/date/testDate \
 ./test/libcore/como/util/formatter/testFormatter \
+./test/libcore/como/util/uuid/testUUID \
 ./test/libcore/como/text/attributedstring/testAttributedString \
 ./test/libcore/libcore/util/zoneinfo/testZoneInfo"
 

@@ -480,6 +480,7 @@ ECode Vector::CloneImpl(
     AutoLock lock(this);
 
     Vector* v = (Vector*)newObj;
+    v->mElementCount = mElementCount;
     Arrays::CopyOf(mElementData, mElementCount, &v->mElementData);
     v->mModCount = 0;
     return NOERROR;

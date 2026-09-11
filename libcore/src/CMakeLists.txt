@@ -116,6 +116,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_text_CParsePosition.cpp
     ${LIBCORE_OBJ_DIR}/_como_text_CSimpleDateFormat.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CArrayList.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CBitSet.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CDate.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CFormatter.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CGregorianCalendar.cpp
@@ -127,12 +128,14 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_CLinkedList.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CLocale.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CLocaleBuilder.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CObservable.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CProperties.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CPropertyPermission.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CRandom.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleEntry.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleImmutableEntry.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CSimpleTimeZone.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStack.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdString.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVector.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorBoolean.cpp
@@ -145,9 +148,11 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorInterface.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorLong.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStdVectorShort.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CStringJoiner.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CStringTokenizer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeMap.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CTreeSet.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CUUID.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CVector.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_calendar_CEra.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_calendar_CGregorian.cpp

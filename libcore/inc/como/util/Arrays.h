@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -100,6 +100,11 @@ public:
         /* [in] */ const Array<Byte>& original,
         /* [in] */ Integer newLength,
         /* [out, callee] */ Array<Byte>* newArray);
+
+    static ECode CopyOf(
+        /* [in] */ const Array<Long>& original,
+        /* [in] */ Integer newLength,
+        /* [out, callee] */ Array<Long>* newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<Integer>& original,

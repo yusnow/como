@@ -1,0 +1,74 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+
+interface IObserver;
+
+/*
+ * The COMO counterpart of java.util.Observable. An observable object can have
+ * one or more observers, which are notified when the observable object
+ * changes.
+ *
+ * @Involve interface como::IObject
+ */
+[
+    version(0.1.0)
+]
+interface IObservable
+{
+    /**
+     * Adds an observer to the set of observers of this object, provided that
+     * it is not the same as some observer already in the set.
+     */
+    AddObserver(
+        [in] IObserver* o);
+
+    /**
+     * Returns the number of observers of this object.
+     */
+    CountObservers(
+        [out] Integer& number);
+
+    /**
+     * Deletes an observer from the set of observers of this object.
+     */
+    DeleteObserver(
+        [in] IObserver* o);
+
+    /**
+     * Clears the observer list so that this object no longer has any
+     * observers.
+     */
+    DeleteObservers();
+
+    /**
+     * Tests if this object has changed.
+     */
+    HasChanged(
+        [out] Boolean& changed);
+
+    //@IObservable_1#
+    NotifyObservers();
+
+    //@IObservable_2#
+    NotifyObservers(
+        [in] IInterface* arg);
+}
+
+}
+}

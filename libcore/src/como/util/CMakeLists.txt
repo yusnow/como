@@ -44,6 +44,7 @@ set(SOURCES
     ArrayList.cpp
     Arrays.cpp
     Base64.cpp
+    BitSet.cpp
     Calendar.cpp
     CalendarFactory.cpp
     CStdString.cpp
@@ -73,9 +74,12 @@ set(SOURCES
     LinkedList.cpp
     Locale.cpp
     LocaleFactory.cpp
+    Observable.cpp
     Properties.cpp
     Random.cpp
     SimpleTimeZone.cpp
+    Stack.cpp
+    StringJoiner.cpp
     StringTokenizer.cpp
     TimeZone.cpp
     TimeZoneFactory.cpp
@@ -83,6 +87,8 @@ set(SOURCES
     TreeMap.cpp
     TreeNode.cpp
     TreeSet.cpp
+    UUID.cpp
+    UUIDFactory.cpp
     Vector.cpp
     XMLUtils.cpp
     MemUtils.cpp
