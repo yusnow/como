@@ -148,6 +148,14 @@ public:
 public:
     static AutoPtr<IZoneInfoDBTzData> GetInstance();
 
+    ECode LoadTzData(
+        /* [in] */ const String& path,
+        /* [out] */ IZoneInfoDBTzData** db) override;
+
+    ECode LoadTzDataWithFallback(
+        /* [in] */ const Array<String>& paths,
+        /* [out] */ IZoneInfoDBTzData** db) override;
+
 private:
     ZoneInfoDB();
 };

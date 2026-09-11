@@ -74,8 +74,9 @@ ECode Pattern::Compile(
     /* [out] */ AutoPtr<IPattern>& pattern)
 {
     AutoPtr<Pattern> pObj = new Pattern();
-    if (nullptr != pObj)
+    if (nullptr == pObj) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     FAIL_RETURN(pObj->Constructor(regex, 0));
     pattern = (IPattern*)pObj;
@@ -88,8 +89,9 @@ ECode Pattern::Compile(
     /* [out] */ AutoPtr<IPattern>& pattern)
 {
     AutoPtr<Pattern> pObj = new Pattern();
-    if (nullptr != pObj)
+    if (nullptr == pObj) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     FAIL_RETURN(pObj->Constructor(regex, flags));
     pattern = (IPattern*)pObj;
@@ -117,7 +119,7 @@ ECode Pattern::Matcher(
     /* [out] */ AutoPtr<IMatcher>& matcher)
 {
     AutoPtr<como::util::regex::Matcher> mObj = new como::util::regex::Matcher();
-    if (nullptr != mObj) {
+    if (nullptr == mObj) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -159,7 +161,7 @@ ECode Pattern::Split(
     input->ToString(inputStr);
     Array<String> fast;
     FastSplit(mPattern, inputStr, limit, &fast);
-    if (!fast.IsEmpty()) {
+    if (! fast.IsEmpty()) {
         *strArray = fast;
         return NOERROR;
     }
@@ -199,8 +201,9 @@ ECode Pattern::Split(
         String str;
         input->ToString(str);
         *strArray = Array<String>(1);
-        if ((*strArray).IsNull())
+        if ((*strArray).IsNull()) {
             return E_OUT_OF_MEMORY_ERROR;
+        }
 
         strArray->Set(0, str);
         return NOERROR;
@@ -276,8 +279,9 @@ ECode Pattern::FastSplit(
     // array, We returns an array containing the empty string.
     if (input.IsEmpty()) {
         *strArray = Array<String>(1);
-        if (strArray->IsNull())
+        if (strArray->IsNull()) {
             return E_OUT_OF_MEMORY_ERROR;
+        }
 
         strArray->Set(0, String(""));
         return NOERROR;

@@ -137,6 +137,14 @@ ECode ZoneInfoDB::TzData::GetBufferIterator(
         return NOERROR;
     }
 
+    // The emergency fallback database holds no zone data at all: it only
+    // reports the hard-coded "GMT" zone, which TimeZone handles on its own.
+    // Report "no data" instead of dereferencing the missing mapped file.
+    if (mMappedFile == nullptr) {
+        *it = nullptr;
+        return NOERROR;
+    }
+
     Integer byteOffset = mByteOffsets[index];
     mMappedFile->BigEndianIterator(it);
     (*it)->Skip(byteOffset);
@@ -493,6 +501,28 @@ AutoPtr<IZoneInfoDBTzData> ZoneInfoDB::GetInstance()
     static const AutoPtr<IZoneInfoDBTzData> DATA =
             TzData::LoadTzDataWithFallback(TimeZoneDataFiles::GetTimeZoneFilePaths(TZDATA_FILE));
     return DATA;
+}
+
+ECode ZoneInfoDB::LoadTzData(
+    /* [in] */ const String& path,
+    /* [out] */ IZoneInfoDBTzData** db)
+{
+    VALIDATE_NOT_NULL(db);
+
+    AutoPtr<IZoneInfoDBTzData> tzData = TzData::LoadTzData(path);
+    tzData.MoveTo(db);
+    return NOERROR;
+}
+
+ECode ZoneInfoDB::LoadTzDataWithFallback(
+    /* [in] */ const Array<String>& paths,
+    /* [out] */ IZoneInfoDBTzData** db)
+{
+    VALIDATE_NOT_NULL(db);
+
+    AutoPtr<IZoneInfoDBTzData> tzData = TzData::LoadTzDataWithFallback(paths);
+    tzData.MoveTo(db);
+    return NOERROR;
 }
 
 }

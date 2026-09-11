@@ -37,17 +37,20 @@ TEST(CalendarTest, TestCGregorian)
     AutoPtr<ICalendarSystem> gcal;
     CalendarSystemFactory::ForName("gregorian", gcal);
 
-    AutoPtr<ISystem> sys;
-    CSystem::New(IID_ISystem, (IInterface**)&sys);
-    Long millis;
-    sys->GetCurrentTimeMillis(millis);
+    // Use a fixed instant so that the result does not depend on the wall clock.
+    Long millis = 1500000000000LL;
     AutoPtr<ICalendarDate> date;
     ECode ec = gcal->GetCalendarDate(millis, date);
     EXPECT_TRUE(ec == NOERROR && date != nullptr);
     String dateStr = Object::ToString(date);
-    ec = gcal->GetCalendarDate(date);
+
+    // Re-computing the very same instant into the very same date must be
+    // idempotent. Note that the one argument overload
+    // GetCalendarDate(AutoPtr<ICalendarDate>&) fills the date with the current
+    // time, so the two argument overload has to be used here.
+    ec = gcal->GetCalendarDate(millis, (ICalendarDate*)date);
     EXPECT_TRUE(ec == NOERROR && date != nullptr);
-    EXPECT_STRNE(dateStr.string(), Object::ToString(date).string());
+    EXPECT_STREQ(dateStr.string(), Object::ToString(date).string());
 }
 
 int main(int argc, char **argv)

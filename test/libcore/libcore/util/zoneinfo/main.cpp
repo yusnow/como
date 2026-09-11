@@ -487,15 +487,32 @@ TEST(ZoneInfoTest, TestReadTimeZoneLotsOfTypes)
     // EXPECT_NE(time, -1);
 }
 
+/*
+ * Android relies on the tzdata file shipped on the device here. A host build
+ * has no such file, and ZoneInfoDB then reports the emergency fallback, a
+ * database holding the single hard-coded "GMT" zone that TimeZone handles on
+ * its own and which carries no zone data to read. Assert that fallback
+ * contract instead of walking a database that has nothing in it.
+ */
 TEST(ZoneInfoTest, TestReadTimeZoneAll)
 {
     AutoPtr<IZoneInfoDBTzData> instance;
     ZoneInfoDBFactory::GetInstance(&instance);
+
+    String version;
+    instance->GetVersion(&version);
     Array<String> availableIDs;
     instance->GetAvailableIDs(&availableIDs);
+    if (version.Equals("missing")) {
+        ASSERT_EQ(1, availableIDs.GetLength());
+        EXPECT_STREQ("GMT", availableIDs[0].string());
+        return;
+    }
+
     for (String id : availableIDs) {
         AutoPtr<IBufferIterator> bufferIterator;
         instance->GetBufferIterator(id, &bufferIterator);
+        ASSERT_NE(bufferIterator, nullptr);
 
         AutoPtr<IZoneInfo> zoneInfo;
         ZoneInfoFactory::ReadTimeZone(id, bufferIterator, ILong::MIN_VALUE, &zoneInfo);

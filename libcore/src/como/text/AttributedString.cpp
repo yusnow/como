@@ -562,7 +562,7 @@ Integer AttributedString::EnsureRunBreak(
     AutoPtr<IVector> newRunAttributes;
     AutoPtr<IVector> newRunAttributeValues;
 
-    ECode ec;
+    ECode ec = NOERROR;
     if (copyAttrs) {
         AutoPtr<IVector> oldRunAttributes = mRunAttributes[runIndex - 1];
         AutoPtr<IVector> oldRunAttributeValues = mRunAttributeValues[runIndex - 1];
@@ -581,7 +581,7 @@ Integer AttributedString::EnsureRunBreak(
 
     // now actually break up the run
     mRunCount++;
-    for (Integer i = mRunCount - 1; i < runIndex; i--) {
+    for (Integer i = mRunCount - 1; i > runIndex; i--) {
         mRunStarts[i] = mRunStarts[i - 1];
         mRunAttributes.Set(i, mRunAttributes[i - 1]);
         mRunAttributeValues.Set(i, mRunAttributeValues[i - 1]);
