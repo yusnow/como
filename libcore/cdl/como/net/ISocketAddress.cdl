@@ -17,6 +17,18 @@
 namespace como {
 namespace net {
 
+/*
+ * The COMO counterpart of java.net.SocketAddress: the immutable, protocol
+ * independent address used by sockets for binding, connecting and as return
+ * value of the socket accessors. Protocol specific addresses, such as
+ * IInetSocketAddress, derive from it.
+ *
+ * java.net.SocketAddress is an abstract class without a single method of its
+ * own, so this interface deliberately declares no method either: it only marks
+ * the objects that may be handed to ISocket.
+ *
+ * @Involve interface como::io::ISerializable
+ */
 [
     version(0.1.0)
 ]

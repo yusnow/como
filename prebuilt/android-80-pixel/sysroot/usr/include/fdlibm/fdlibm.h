@@ -17,9 +17,19 @@ extern "C" {
 #ifndef __LITTLE_ENDIAN
 /* Sometimes it's necessary to define __LITTLE_ENDIAN explicitly
    but these catch some common cases. */
-#if defined(i386) || defined(i486) || \
+#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && \
+    (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+/* GCC/Clang always provide these, so this covers every little endian
+   target (x86_64, aarch64, riscv64, ...) without relying on the
+   obsolete machine name macros below. */
+#define __LITTLE_ENDIAN
+#elif defined(i386) || defined(i486) || \
 	defined(intel) || defined(x86) || defined(i86pc) || \
-	defined(__alpha) || defined(__osf__) || defined(__MIPSEL__)
+	defined(__alpha) || defined(__osf__) || defined(__MIPSEL__) || \
+    defined(__arm) || defined(__arm__) || defined(_M_ARM) || \
+    defined(__riscv) || defined(__i386__) || defined(__x86_64__) || \
+    defined(__amd64__) || defined(_M_IX86) || defined(_M_X64) || \
+    defined(_M_AMD64) || defined(__aarch64__) || defined(__loongarch__)
 #define __LITTLE_ENDIAN
 #endif
 #endif

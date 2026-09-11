@@ -408,7 +408,9 @@ ECode DateFormat::Field::ReadResolve(
         return E_INVALID_OBJECT_EXCEPTION;
     }
 
-    GetInstanceMap()->Get(CoreUtils::Box(GetName()), obj);
+    String name;
+    GetName(name);
+    GetInstanceMap()->Get(CoreUtils::Box(name), obj);
     if (obj == nullptr) {
         Logger::E("DateFormat::Field", "unknown attribute name");
         return E_INVALID_OBJECT_EXCEPTION;

@@ -32,11 +32,42 @@ interface IInstance
         [out] IProvider&& provider);
 }
 
+/*
+ * The factory behind IProvider: it looks an algorithm up in the registered
+ * providers and hands back the IInstance that wraps the concrete
+ * implementation together with the provider it came from.
+ *
+ * The three overloads mirror InstanceFactory::GetInstance(): the algorithm may
+ * be resolved against the default provider, against a provider named
+ * explicitly, or against an already resolved IProvider.
+ *
+ * @Involve interface como::security::IProvider
+ */
 [
     version(0.1.0)
 ]
 interface IInstanceFactory
-{}
+{
+    GetInstance(
+        [in] String type,
+        [in] InterfaceID iid,
+        [in] String algorithm,
+        [out] IInstance** instance);
+
+    GetInstance(
+        [in] String type,
+        [in] InterfaceID iid,
+        [in] String algorithm,
+        [in] String provider,
+        [out] IInstance** instance);
+
+    GetInstance(
+        [in] String type,
+        [in] InterfaceID iid,
+        [in] String algorithm,
+        [in] IProvider* provider,
+        [out] IInstance** instance);
+}
 
 }
 }

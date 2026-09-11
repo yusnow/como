@@ -17,5 +17,6 @@
 set(LIBCORE_COMO_CORE_SRC_DIR ${LIBCORE_COMO_SRC_DIR}/core)
 set(LIBCORE_COMO_CORE_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/core)
 
+add_subdirectory(stacktraceelement)
 add_subdirectory(stringutils)
 add_subdirectory(thread)

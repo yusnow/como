@@ -14,15 +14,164 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::util::ILocale;
+interface libcore::icu::ILocaleData;
+
 namespace libcore {
 namespace icu {
 
+/*
+ * The COMO counterpart of libcore.icu.ICU: the gateway to the ICU4C services
+ * used by the locale, currency and date time classes.
+ *
+ * libcore.icu.ICU is a utility class, every method of it is static, and the
+ * same holds for the C++ ICU class behind this interface. They are declared
+ * here as ordinary methods, the way ISystem declares the static methods of
+ * java.lang.System, so that the whole API of the class is described in one
+ * place and may be served by a component later on.
+ *
+ * @Involve interface como::util::ILocale
+ * @Involve interface libcore::icu::ILocaleData
+ */
 [
     version(0.1.0)
 ]
 interface IICU
 {
+    GetAvailableCurrencyCodes(
+        [out, callee] Array<String>* codes);
 
+    GetAvailableLocales(
+        [out, callee] Array<ILocale*>* locales);
+
+    //@IICU_1#
+    GetBestDateTimePattern(
+        [in] String skeleton,
+        [in] ILocale* locale,
+        [out] String& pattern);
+
+    GetBestDateTimePattern(
+        [in] String skeleton,
+        [in] String languageTag,
+        [out] String& pattern);
+
+    GetCldrVersion(
+        [out] String& ver);
+
+    GetCurrencyCode(
+        [in] String countryCode,
+        [out] String& code);
+
+    //@IICU_2#
+    GetCurrencyDisplayName(
+        [in] ILocale* locale,
+        [in] String currencyCode,
+        [out] String& name);
+
+    GetCurrencyDisplayName(
+        [in] String languageTag,
+        [in] String currencyCode,
+        [out] String& name);
+
+    GetCurrencyFractionDigits(
+        [in] String currencyCode,
+        [out] Integer& digits);
+
+    GetCurrencyNumericCode(
+        [in] String currencyCode,
+        [out] Integer& code);
+
+    //@IICU_3#
+    GetCurrencySymbol(
+        [in] ILocale* locale,
+        [in] String currencyCode,
+        [out] String& symbol);
+
+    GetCurrencySymbol(
+        [in] String languageTag,
+        [in] String currencyCode,
+        [out] String& symbol);
+
+    GetDefaultLocale(
+        [out] String& languageTag);
+
+    GetDisplayCountry(
+        [in] ILocale* targetLocale,
+        [in] ILocale* locale,
+        [out] String& name);
+
+    GetDisplayLanguage(
+        [in] ILocale* targetLocale,
+        [in] ILocale* locale,
+        [out] String& name);
+
+    GetDisplayScript(
+        [in] ILocale* targetLocale,
+        [in] ILocale* locale,
+        [out] String& name);
+
+    GetDisplayVariant(
+        [in] ILocale* targetLocale,
+        [in] ILocale* locale,
+        [out] String& name);
+
+    GetICUVersion(
+        [out] String& ver);
+
+    GetISO3Country(
+        [in] String languageTag,
+        [out] String& code);
+
+    GetISO3Language(
+        [in] String languageTag,
+        [out] String& code);
+
+    GetISOCountries(
+        [out, callee] Array<String>* countries);
+
+    GetISOLanguages(
+        [out, callee] Array<String>* languages);
+
+    GetTZDataVersion(
+        [out] String& ver);
+
+    GetUnicodeVersion(
+        [out] String& ver);
+
+    InitLocaleData(
+        [in] String languageTag,
+        [in] ILocaleData* localeData,
+        [out] Boolean& initialized);
+
+    LocaleFromIcuLocaleId(
+        [in] String localeId,
+        [out] ILocale&& locale);
+
+    LocalesFromStrings(
+        [in] Array<String> localeNames,
+        [out, callee] Array<ILocale*>* locales);
+
+    SetDefaultLocale(
+        [in] String languageTag);
+
+    ToLowerCase(
+        [in] String str,
+        [in] ILocale* locale,
+        [out] String& lower);
+
+    U_FAILURE(
+        [in] Integer error,
+        [out] Boolean& failure);
+
+    const Integer U_ZERO_ERROR_ = 0;
+
+    const Integer U_INVALID_CHAR_FOUND_ = 10;
+
+    const Integer U_TRUNCATED_CHAR_FOUND_ = 11;
+
+    const Integer U_ILLEGAL_CHAR_FOUND_ = 12;
+
+    const Integer U_BUFFER_OVERFLOW_ERROR_ = 15;
 }
 
 }

@@ -23,14 +23,6 @@ namespace util {
 [
     version(0.1.0)
 ]
-interface IZoneInfoDB
-{
-    const String TZDATA_FILE = "tzdata";
-}
-
-[
-    version(0.1.0)
-]
 interface IZoneInfoDBTzData
 {
     Close();
@@ -63,6 +55,29 @@ interface IZoneInfoDBTzData
         [out] IZoneInfo** zone);
 
     Validate();
+}
+
+/*
+ * The COMO counterpart of libcore.util.ZoneInfoDB: the entry point of the
+ * tzdata file. The database itself is exposed through IZoneInfoDBTzData, and
+ * the two loaders below are the static factories of the Java class.
+ *
+ * @Involve interface libcore::util::IZoneInfoDBTzData
+ */
+[
+    version(0.1.0)
+]
+interface IZoneInfoDB
+{
+    const String TZDATA_FILE = "tzdata";
+
+    LoadTzData(
+        [in] String path,
+        [out] IZoneInfoDBTzData** db);
+
+    LoadTzDataWithFallback(
+        [in] Array<String> paths,
+        [out] IZoneInfoDBTzData** db);
 }
 
 }

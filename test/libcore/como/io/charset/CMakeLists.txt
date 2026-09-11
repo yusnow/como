@@ -18,3 +18,4 @@ set(LIBCORE_COMO_IO_CHARSET_SRC_DIR ${LIBCORE_COMO_IO_SRC_DIR}/charset)
 set(LIBCORE_COMO_IO_CHARSET_OBJ_DIR ${LIBCORE_COMO_IO_OBJ_DIR}/charset)
 
 add_subdirectory(charset)
+add_subdirectory(codingerroraction)

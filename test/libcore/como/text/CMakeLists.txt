@@ -18,3 +18,4 @@ set(LIBCORE_COMO_TEXT_SRC_DIR ${LIBCORE_COMO_SRC_DIR}/text)
 set(LIBCORE_COMO_TEXT_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/text)
 
 add_subdirectory(attributedstring)
+add_subdirectory(attributedcharacteriteratorattribute)

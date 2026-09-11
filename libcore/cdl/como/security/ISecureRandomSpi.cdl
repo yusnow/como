@@ -18,13 +18,31 @@ namespace como {
 namespace security {
 
 /*
+ * The COMO counterpart of java.security.SecureRandomSpi: the service provider
+ * interface that every cryptographically strong pseudo random number
+ * generator has to implement.
+ *
+ * The three engine methods are exactly the abstract methods of the Java class.
+ * In Java they are protected, here they are declared by the interface so that
+ * ISecureRandom can reach them through the interface pointer of any provider.
+ *
  * @Involve interface como::io::ISerializable
  */
 [
     version(0.1.0)
 ]
 interface ISecureRandomSpi
-{}
+{
+    EngineGenerateSeed(
+        [in] Integer numBytes,
+        [out, callee] Array<Byte>* seed);
+
+    EngineNextBytes(
+        [out] Array<Byte>& bytes);
+
+    EngineSetSeed(
+        [in] Array<Byte> seed);
+}
 
 }
 }

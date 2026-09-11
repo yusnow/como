@@ -17,11 +17,72 @@
 namespace como {
 namespace net {
 
+/*
+ * The COMO counterpart of java.net.URL: an immutable, uniform resource
+ * locator built from the protocol, host, port, file, reference and user info
+ * parts, which may all be queried separately or as a whole.
+ *
+ * java.net.URL also declares getContent(), openConnection() and openStream(),
+ * as well as the static set()/setURLStreamHandlerFactory() hooks. They are
+ * deliberately not declared here because they need an IURLConnection, an
+ * IInputStream and an IURLStreamHandlerFactory, none of which COMO provides
+ * yet.
+ *
+ * @Involve interface como::IObject
+ * @Involve interface como::io::ISerializable
+ */
 [
     version(0.1.0)
 ]
 interface IURL
-{}
+{
+    Equals(
+        [in] IInterface* obj,
+        [out] Boolean& same);
+
+    GetAuthority(
+        [out] String& authority);
+
+    GetDefaultPort(
+        [out] Integer& port);
+
+    GetFile(
+        [out] String& file);
+
+    GetHashCode(
+        [out] Long& hash);
+
+    GetHost(
+        [out] String& host);
+
+    GetPath(
+        [out] String& path);
+
+    GetPort(
+        [out] Integer& port);
+
+    GetProtocol(
+        [out] String& protocol);
+
+    GetQuery(
+        [out] String& query);
+
+    GetRef(
+        [out] String& ref);
+
+    GetUserInfo(
+        [out] String& userInfo);
+
+    SameFile(
+        [in] IURL* other,
+        [out] Boolean& same);
+
+    ToExternalForm(
+        [out] String& form);
+
+    ToString(
+        [out] String& desc);
+}
 
 }
 }

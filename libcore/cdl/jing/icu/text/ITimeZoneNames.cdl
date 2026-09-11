@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::util::ISet;
+
 namespace jing {
 namespace icu {
 namespace text {
@@ -56,12 +58,59 @@ enum ITimeZoneNamesNameType
     EXEMPLAR_LOCATION,
 }
 
+/*
+ * The COMO counterpart of android.icu.text.TimeZoneNames: the service that
+ * translates a time zone or a metazone identifier into a localized display
+ * name.
+ *
+ * The interface is the one of the ICU4J class: a time zone may be looked up
+ * directly, through its metazone, or through the exemplar location it is
+ * named after, and the available metazones may be enumerated. TimeZoneNames
+ * hands the instances out, one per locale.
+ *
+ * @Involve interface como::IObject
+ */
 [
     version(0.1.0)
 ]
 interface ITimeZoneNames
 {
+    GetAvailableMetaZoneIDs(
+        [out] ISet&& ids);
 
+    GetAvailableMetaZoneIDs(
+        [in] String tzID,
+        [out] ISet&& ids);
+
+    GetDisplayName(
+        [in] String tzID,
+        [in] ITimeZoneNamesNameType type,
+        [in] Long date,
+        [out] String& name);
+
+    GetExemplarLocationName(
+        [in] String tzID,
+        [out] String& name);
+
+    GetMetaZoneDisplayName(
+        [in] String mzID,
+        [in] ITimeZoneNamesNameType type,
+        [out] String& name);
+
+    GetMetaZoneID(
+        [in] String tzID,
+        [in] Long date,
+        [out] String& mzID);
+
+    GetReferenceZoneID(
+        [in] String mzID,
+        [in] String region,
+        [out] String& tzID);
+
+    GetTimeZoneDisplayName(
+        [in] String tzID,
+        [in] ITimeZoneNamesNameType type,
+        [out] String& name);
 }
 
 }

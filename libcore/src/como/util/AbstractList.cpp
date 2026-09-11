@@ -341,7 +341,9 @@ ECode AbstractList::Equals(
 ECode AbstractList::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = 1;
+    // Same as Java List.hashCode(): accumulate in 32-bit int, so that
+    // overflow wraps, then widen the result to Long.
+    Integer hashCode = 1;
     AutoPtr<IIterator> it;
     FAIL_RETURN(GetIterator(it));
 
@@ -349,8 +351,9 @@ ECode AbstractList::GetHashCode(
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        hash = 31 * hash + (e == nullptr ? 0 : Object::GetHashCode(e));
+        hashCode = 31 * hashCode + (e == nullptr ? 0 : (Integer)Object::GetHashCode(e));
     }
+    hash = hashCode;
     return NOERROR;
 }
 

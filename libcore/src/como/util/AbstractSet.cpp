@@ -49,7 +49,9 @@ ECode AbstractSet::Equals(
 ECode AbstractSet::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = 0;
+    // Same as Java Set.hashCode(): accumulate in 32-bit int, so that
+    // overflow wraps, then widen the result to Long.
+    Integer hashCode = 0;
     AutoPtr<IIterator> it;
     GetIterator(it);
     Boolean hasNext;
@@ -57,9 +59,10 @@ ECode AbstractSet::GetHashCode(
         AutoPtr<IInterface> obj;
         it->Next(obj);
         if (obj != nullptr) {
-            hash += Object::GetHashCode(obj);
+            hashCode += (Integer)Object::GetHashCode(obj);
         }
     }
+    hash = hashCode;
     return NOERROR;
 }
 
@@ -117,7 +120,7 @@ ECode AbstractSet::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    return AbstractCollection::Add(c, changed);
+    return AbstractCollection::AddAll(c, changed);
 }
 
 ECode AbstractSet::Clear()

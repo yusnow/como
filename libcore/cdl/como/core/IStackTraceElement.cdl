@@ -17,11 +17,30 @@
 namespace como {
 namespace core {
 
+/*
+ * The COMO counterpart of java.lang.StackTraceElement: one frame of a stack
+ * trace.
+ *
+ * The resemblance stops at the name. java.lang.StackTraceElement is filled in
+ * by the virtual machine from Java level frames and therefore exposes
+ * getClassName()/getMethodName()/getFileName()/getLineNumber(); the COMO
+ * element is filled in by NativeBacktrace from native frames and keeps the
+ * frame number, the program counter, the shared object, the symbol and the
+ * offset inside it instead. Printing a trace is the only operation both
+ * sides share, which is why ToString() is the single method declared here,
+ * and the only one StackTraceElement implements.
+ *
+ * @Involve interface como::IObject
+ * @Involve interface como::io::ISerializable
+ */
 [
     version(0.1.0)
 ]
 interface IStackTraceElement
-{}
+{
+    ToString(
+        [out] String& desc);
+}
 
 }
 }

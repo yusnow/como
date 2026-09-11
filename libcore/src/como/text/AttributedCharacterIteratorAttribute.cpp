@@ -71,9 +71,46 @@ ECode AttributedCharacterIteratorAttribute::ToString(
     return NOERROR;
 }
 
-String AttributedCharacterIteratorAttribute::GetName()
+ECode AttributedCharacterIteratorAttribute::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& same)
 {
-    return mName;
+    if (obj == (IInterface*)((IAttributedCharacterIterator::IAttribute*)this)) {
+        same = true;
+        return NOERROR;
+    }
+
+    IAttributedCharacterIterator::IAttribute* other =
+            IAttributedCharacterIterator::IAttribute::Probe(obj);
+    if (other == nullptr) {
+        same = false;
+        return NOERROR;
+    }
+
+    // java.text.AttributedCharacterIterator.Attribute defines both equals()
+    // and hashCode() on the name of the attribute, so that two attributes
+    // which share a name are interchangeable even if they were declared by
+    // different classes.
+    String name, otherName;
+    GetName(name);
+    other->GetName(otherName);
+    same = (name == otherName);
+    return NOERROR;
+}
+
+ECode AttributedCharacterIteratorAttribute::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    AutoPtr<IInterface> boxed = CoreUtils::Box(mName);
+    hash = Object::GetHashCode(boxed);
+    return NOERROR;
+}
+
+ECode AttributedCharacterIteratorAttribute::GetName(
+    /* [out] */ String& name)
+{
+    name = mName;
+    return NOERROR;
 }
 
 ECode AttributedCharacterIteratorAttribute::ReadResolve(
@@ -86,7 +123,9 @@ ECode AttributedCharacterIteratorAttribute::ReadResolve(
         return E_INVALID_OBJECT_EXCEPTION;
     }
 
-    GetInstanceMap()->Get(CoreUtils::Box(GetName()), obj);
+    String name;
+    GetName(name);
+    GetInstanceMap()->Get(CoreUtils::Box(name), obj);
     if (obj == nullptr) {
         Logger::E("AttributedCharacterIteratorAttribute", "unknown attribute name");
         return E_INVALID_OBJECT_EXCEPTION;

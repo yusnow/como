@@ -30,13 +30,38 @@ namespace text {
 interface IAttributedCharacterIterator
 {
     /*
+     * The COMO counterpart of java.text.AttributedCharacterIterator.Attribute:
+     * the key that identifies an attribute, such as the LANGUAGE or READING
+     * keys of the AttributedString family.
+     *
+     * An attribute is identified by its name, and java.text.
+     * AttributedCharacterIterator.Attribute makes both equals() and hashCode()
+     * final so that two attributes with the same name always compare equal,
+     * whichever class declares them. That contract is what Equals() and
+     * GetHashCode() implement here, getName() is declared as GetName(), and
+     * the remaining method is the inherited toString().
+     *
+     * @Involve interface como::IObject
      * @Involve interface como::io::ISerializable
      */
     [
         version(0.1.0)
     ]
     interface IAttribute
-    {}
+    {
+        Equals(
+            [in] IInterface* obj,
+            [out] Boolean& same);
+
+        GetHashCode(
+            [out] Long& hash);
+
+        GetName(
+            [out] String& name);
+
+        ToString(
+            [out] String& desc);
+    }
 
     GetAllAttributeKeys(
         [out] ISet&& keys);

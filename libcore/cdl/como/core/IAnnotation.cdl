@@ -14,15 +14,40 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::IMetaCoclass;
+
 namespace como {
 namespace core {
 
+/*
+ * The COMO counterpart of java.lang.annotation.Annotation: the common
+ * interface extended by every annotation type.
+ *
+ * java.lang.annotation.Annotation only declares the four methods that every
+ * annotation shares, and they are the ones declared here. Note that C++ has no
+ * java.lang.Class, so annotationType() is mapped onto the component metadata
+ * of the annotation, the same way IObject::GetCoclass() exposes it.
+ *
+ * @Involve interface como::IObject
+ */
 [
     version(0.1.0)
 ]
 interface IAnnotation
-{}
+{
+    Equals(
+        [in] IInterface* obj,
+        [out] Boolean& same);
+
+    GetAnnotationType(
+        [out] IMetaCoclass&& type);
+
+    GetHashCode(
+        [out] Long& hash);
+
+    ToString(
+        [out] String& desc);
+}
 
 }
 }
-

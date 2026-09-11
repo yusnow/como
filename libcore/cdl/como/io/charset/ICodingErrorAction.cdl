@@ -18,11 +18,23 @@ namespace como {
 namespace io {
 namespace charset {
 
+/*
+ * The COMO counterpart of java.nio.charset.CodingErrorAction: a typesafe
+ * enumeration that tells a decoder or an encoder how to react to a coding
+ * error. The three instances are the IGNORE/REPLACE/REPORT singletons returned
+ * by CodingErrorAction, and they are compared by identity.
+ *
+ * java.nio.charset.CodingErrorAction only declares toString(); its COMO
+ * counterpart is exposed as GetName().
+ */
 [
     version(0.1.0)
 ]
 interface ICodingErrorAction
-{}
+{
+    GetName(
+        [out] String& name);
+}
 
 }
 }

@@ -37,6 +37,16 @@ public:
     ECode Constructor(
         /* [in] */ const String& name);
 
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& same) override;
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override;
+
+    ECode GetName(
+        /* [out] */ String& name) override;
+
     ECode ToString(
         /* [out] */ String& str) override;
 
@@ -50,8 +60,6 @@ public:
         /* [out] */ IAttributedCharacterIterator::IAttribute** attribute);
 
 protected:
-    virtual String GetName();
-
     virtual ECode ReadResolve(
         /* [out] */ AutoPtr<IInterface>& obj);
 

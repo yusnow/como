@@ -32,11 +32,11 @@ namespace charset {
 class CodingErrorAction
 {
 public:
-    static AutoPtr<ICodingErrorAction> GetIGNORE();
+    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetIGNORE();
 
-    static AutoPtr<ICodingErrorAction> GetREPLACE();
+    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetREPLACE();
 
-    static AutoPtr<ICodingErrorAction> GetREPORT();
+    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetREPORT();
 };
 
 } // namespace charset

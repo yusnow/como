@@ -17,6 +17,23 @@
 namespace como {
 namespace util {
 
+/*
+ * The COMO counterpart of java.util.LinkedHashSet: a hash table and linked
+ * list implementation of ISet, with a predictable, insertion ordered
+ * iteration. The order is not affected when an element is reinserted, only
+ * when it is removed and added again.
+ *
+ * java.util.LinkedHashSet adds no method of its own to HashSet apart from
+ * spliterator(), which has no COMO counterpart, so the whole API of the class
+ * is the one it inherits from IHashSet, of which it is a drop in replacement.
+ *
+ * @Involve interface como::util::IHashSet
+ * @Involve interface como::util::ISet
+ * @Involve interface como::util::ICollection
+ * @Involve interface como::core::IIterable
+ * @Involve interface como::core::ICloneable
+ * @Involve interface como::io::ISerializable
+ */
 [
     version(0.1.0)
 ]

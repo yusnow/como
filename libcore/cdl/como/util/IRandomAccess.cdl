@@ -17,6 +17,16 @@
 namespace como {
 namespace util {
 
+/*
+ * The COMO counterpart of java.util.RandomAccess: a marker interface used by
+ * list implementations to announce that they support fast, in general
+ * constant time, random access. Generic algorithms probe for it before they
+ * apply an indexing algorithm that would be quadratic on a sequential access
+ * list.
+ *
+ * java.util.RandomAccess declares no method at all, so this interface is
+ * deliberately empty as well.
+ */
 [
     version(0.1.0)
 ]

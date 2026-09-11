@@ -14,14 +14,36 @@
 // limitations under the License.
 //=========================================================================
 
+interface como::util::IIterator;
+
 namespace como {
 namespace util {
 
+/*
+ * The COMO counterpart of java.util.ServiceLoader: the lazily consulted
+ * locator of the implementations of a service interface. A service is
+ * obtained with ServiceLoader::Load(), which looks the requested component up
+ * and hands back the IServiceLoader that a caller enumerates with
+ * GetIterator().
+ *
+ * The Java class also declares the static load()/loadInstalled() factories,
+ * which the C++ side exposes as ServiceLoader::Load().
+ *
+ * @Involve interface como::IObject
+ */
 [
     version(0.1.0)
 ]
 interface IServiceLoader
-{}
+{
+    GetIterator(
+        [out] IIterator&& it);
+
+    Reload();
+
+    ToString(
+        [out] String& desc);
+}
 
 }
 }
