@@ -32,6 +32,19 @@ interface IRuntime
 
     Exit(
         [in] Integer status);
+
+    Halt(
+        [in] Integer status);
+
+    RemoveShutdownHook(
+        [in] IThread* hook,
+        [out] Boolean& removed);
+
+    TraceInstructions(
+        [in] Boolean on);
+
+    TraceMethodCalls(
+        [in] Boolean on);
 }
 
 }

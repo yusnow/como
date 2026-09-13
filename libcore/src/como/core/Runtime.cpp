@@ -21,6 +21,7 @@
 #include "libcore/io/Libcore.h"
 #include "jing/system/OsConstants.h"
 #include <comolog.h>
+#include <unistd.h>
 
 using como::util::CArrayList;
 using como::util::IID_IList;
@@ -126,6 +127,57 @@ ECode Runtime::AvailableProcessors(
     Long result;
     Libcore::GetOs()->Sysconf(OsConstants::_SC_NPROCESSORS_CONF_, &result);
     ncpu = result;
+    return NOERROR;
+}
+
+ECode Runtime::Halt(
+    /* [in] */ Integer status)
+{
+    /**
+     * The other half of Exit(): the process stops right here, without
+     * running the shutdown hooks, which is the whole reason halt() is
+     * there besides exit().
+     */
+    _exit(status);
+}
+
+ECode Runtime::RemoveShutdownHook(
+    /* [in] */ IThread* hook,
+    /* [out] */ Boolean& removed)
+{
+    if (hook == nullptr) {
+        Logger::E("Runtime", "hook == null");
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    if (mShuttingDown) {
+        Logger::E("Runtime", "Process already shutting down");
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
+    AutoLock lock(ISynchronize::Probe(mShutdownHooks));
+
+    Boolean result;
+    if (mShutdownHooks->Remove(hook, &result), result) {
+        removed = true;
+    }
+    else {
+        /** Not registered is not an error, the caller is told so. */
+        removed = false;
+    }
+
+    return NOERROR;
+}
+
+ECode Runtime::TraceInstructions(
+    /* [in] */ Boolean on)
+{
+    return NOERROR;
+}
+
+ECode Runtime::TraceMethodCalls(
+    /* [in] */ Boolean on)
+{
     return NOERROR;
 }
 

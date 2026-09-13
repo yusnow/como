@@ -46,6 +46,24 @@ public:
     ECode AvailableProcessors(
         /* [out] */ Integer& ncpu) override;
 
+    ECode Halt(
+        /* [in] */ Integer status) override;
+
+    ECode RemoveShutdownHook(
+        /* [in] */ IThread* hook,
+        /* [out] */ Boolean& removed) override;
+
+    /**
+     * Java hands the two trace switches to the virtual machine and
+     * allows it to ignore them; ignoring them is what the reference
+     * implementation does, so there is nothing to trace here either.
+     */
+    ECode TraceInstructions(
+        /* [in] */ Boolean on) override;
+
+    ECode TraceMethodCalls(
+        /* [in] */ Boolean on) override;
+
 private:
     Runtime();
 

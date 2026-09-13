@@ -64,6 +64,7 @@ set(SOURCES
     ClassLoader.cpp
     CLong.cpp
     CMath.cpp
+    CRuntime.cpp
     CoreUtils.cpp
     CShort.cpp
     CString.cpp

@@ -19,6 +19,7 @@ set(LIBCORE_COMO_CORE_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/core)
 
 add_subdirectory(character)
 add_subdirectory(math)
+add_subdirectory(runtime)
 add_subdirectory(stacktraceelement)
 add_subdirectory(stringutils)
 add_subdirectory(thread)

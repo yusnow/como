@@ -11,22 +11,22 @@ implementation and the verification can be compared.
 
 | item | count |
 | --- | --- |
-| .cdl files | 263 |
+| .cdl files | 264 |
 | namespaces | 24 |
-| interfaces | 252 |
-| coclasses | 130 |
+| interfaces | 253 |
+| coclasses | 132 |
 | enums | 5 |
-| methods | 2407 |
+| methods | 2470 |
 | constructors | 294 |
-| constants | 242 |
+| constants | 244 |
 | C++ classes in inc/ | 306 |
-| test targets in test/ | 129 |
+| test targets in test/ | 131 |
 
 ### 1.1 Namespaces
 
 | namespace | interfaces | coclasses | enums | methods | ctors | consts |
 | --- | --- | --- | --- | --- | --- | --- |
-| como::core | 33 | 21 | 1 | 293 | 31 | 101 |
+| como::core | 34 | 23 | 1 | 356 | 31 | 103 |
 | como::io | 42 | 21 | 0 | 385 | 63 | 0 |
 | como::io::channels | 2 | 0 | 0 | 3 | 0 | 0 |
 | como::io::charset | 7 | 0 | 0 | 55 | 0 | 0 |
@@ -72,10 +72,11 @@ implementation and the verification can be compared.
 | IInteger | como::core | - | - | 8 | 0 | 3 | IInteger.cdl |
 | IIterable | como::core | - | - | 1 | 0 | 0 | IIterable.cdl |
 | ILong | como::core | - | - | 8 | 0 | 3 | ILong.cdl |
+| IMath | como::core | - | - | 59 | 0 | 2 | IMath.cdl |
 | INumber | como::core | - | - | 6 | 0 | 0 | INumber.cdl |
 | IReadable | como::core | - | - | 1 | 0 | 0 | IReadable.cdl |
 | IRunnable | como::core | - | - | 1 | 0 | 0 | IRunnable.cdl |
-| IRuntime | como::core | - | - | 3 | 0 | 0 | IRuntime.cdl |
+| IRuntime | como::core | - | - | 7 | 0 | 0 | IRuntime.cdl |
 | ISecurityManager | como::core | - | - | 6 | 0 | 0 | ISecurityManager.cdl |
 | IShort | como::core | - | - | 8 | 0 | 2 | IShort.cdl |
 | IStackTrace | como::core | - | - | 5 | 0 | 0 | IStackTrace.cdl |
@@ -591,6 +592,72 @@ implementation and the verification can be compared.
 | Long MAX_VALUE | const | - | - |
 | Integer SIZE | const | - | - |
 
+### como::core::IMath
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| Abs | method | MISSING | in Integer a; out Integer& result |
+| Abs | method | MISSING | in Long a; out Long& result |
+| Abs | method | MISSING | in Float a; out Float& result |
+| Abs | method | MISSING | in Double a; out Double& result |
+| Max | method | MISSING | in Integer a; in Integer b; out Integer& result |
+| Max | method | MISSING | in Long a; in Long b; out Long& result |
+| Max | method | MISSING | in Float a; in Float b; out Float& result |
+| Max | method | MISSING | in Double a; in Double b; out Double& result |
+| Min | method | MISSING | in Integer a; in Integer b; out Integer& result |
+| Min | method | MISSING | in Long a; in Long b; out Long& result |
+| Min | method | MISSING | in Float a; in Float b; out Float& result |
+| Min | method | MISSING | in Double a; in Double b; out Double& result |
+| Signum | method | MISSING | in Float a; out Float& result |
+| Signum | method | MISSING | in Double a; out Double& result |
+| Sin | method | MISSING | in Double a; out Double& result |
+| Cos | method | MISSING | in Double a; out Double& result |
+| Tan | method | MISSING | in Double a; out Double& result |
+| Asin | method | MISSING | in Double a; out Double& result |
+| Acos | method | MISSING | in Double a; out Double& result |
+| Atan | method | MISSING | in Double a; out Double& result |
+| Atan2 | method | MISSING | in Double y; in Double x; out Double& result |
+| Sinh | method | MISSING | in Double a; out Double& result |
+| Cosh | method | MISSING | in Double a; out Double& result |
+| Tanh | method | MISSING | in Double a; out Double& result |
+| Exp | method | MISSING | in Double a; out Double& result |
+| Expm1 | method | MISSING | in Double a; out Double& result |
+| Log | method | MISSING | in Double a; out Double& result |
+| Log10 | method | MISSING | in Double a; out Double& result |
+| Log1p | method | MISSING | in Double a; out Double& result |
+| Sqrt | method | MISSING | in Double a; out Double& result |
+| Cbrt | method | MISSING | in Double a; out Double& result |
+| Pow | method | MISSING | in Double a; in Double b; out Double& result |
+| Hypot | method | MISSING | in Double a; in Double b; out Double& result |
+| Ceil | method | MISSING | in Double a; out Double& result |
+| Floor | method | MISSING | in Double a; out Double& result |
+| Rint | method | MISSING | in Double a; out Double& result |
+| Round | method | MISSING | in Double a; out Long& result |
+| Round | method | MISSING | in Float a; out Integer& result |
+| ToRadians | method | MISSING | in Double angdeg; out Double& result |
+| ToDegrees | method | MISSING | in Double angrad; out Double& result |
+| IEEEremainder | method | MISSING | in Double f1; in Double f2; out Double& result |
+| Random | method | MISSING | out Double& result |
+| CopySign | method | MISSING | in Double magnitude; in Double sign; out Double& result |
+| CopySign | method | MISSING | in Float magnitude; in Float sign; out Float& result |
+| GetExponent | method | MISSING | in Double d; out Integer& result |
+| GetExponent | method | MISSING | in Float f; out Integer& result |
+| NextAfter | method | MISSING | in Double start; in Double direction; out Double& result |
+| NextUp | method | MISSING | in Double d; out Double& result |
+| NextDown | method | MISSING | in Double d; out Double& result |
+| Ulp | method | MISSING | in Double d; out Double& result |
+| Ulp | method | MISSING | in Float f; out Float& result |
+| IsNaN | method | MISSING | in Double v; out Boolean& result |
+| IsNaN | method | MISSING | in Float v; out Boolean& result |
+| IsInfinite | method | MISSING | in Double v; out Boolean& result |
+| IsFinite | method | MISSING | in Double d; out Boolean& result |
+| FloorDiv | method | MISSING | in Integer x; in Integer y; out Integer& result |
+| FloorDiv | method | MISSING | in Long x; in Long y; out Long& result |
+| FloorMod | method | MISSING | in Integer x; in Integer y; out Integer& result |
+| FloorMod | method | MISSING | in Long x; in Long y; out Long& result |
+| Double E | const | - | - |
+| Double PI | const | - | - |
+
 ### como::core::INumber
 
 | member | kind | id | parameters |
@@ -621,6 +688,10 @@ implementation and the verification can be compared.
 | AddShutdownHook | method | MISSING | in IThread* hook |
 | AvailableProcessors | method | MISSING | out Integer& ncpu |
 | Exit | method | MISSING | in Integer status |
+| Halt | method | MISSING | in Integer status |
+| RemoveShutdownHook | method | MISSING | in IThread* hook; out Boolean& removed |
+| TraceInstructions | method | MISSING | in Boolean on |
+| TraceMethodCalls | method | MISSING | in Boolean on |
 
 ### como::core::ISecurityManager
 
@@ -4314,6 +4385,8 @@ involves: como::core::IAutoCloseable
 | CStringBuilder | como::core | 4 | ISerializable, ICharSequence, IStringBuilder | core2.cdl |
 | CRuntimePermission | como::core | 2 | IPermission, IGuard, ISerializable | core3.cdl |
 | CCharacter | como::core | 0 | ICharacter | core4.cdl |
+| CMath | como::core | 0 | IMath | core4.cdl |
+| CRuntime | como::core | 0 | IRuntime | core4.cdl |
 | CBufferedReader | como::io | 2 | IBufferedReader, IReader, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedInputStream | como::io | 2 | IBufferedInputStream, IInputStream, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedWriter | como::io | 2 | IBufferedWriter, IWriter, IAppendable, ICloseable, IFlushable, IAutoCloseable | io.cdl |
@@ -5699,6 +5772,8 @@ involves: como::core::IAutoCloseable
 | libcore/como |  |  |
 | libcore/como/core |  |  |
 | libcore/como/core/character | CharacterTest | testCharacter |
+| libcore/como/core/math | MathTest | testMath |
+| libcore/como/core/runtime | RuntimeTest | testRuntime |
 | libcore/como/core/stacktraceelement | StackTraceElementTest | testStackTraceElement |
 | libcore/como/core/stringutils | StringUtilsTest | testStringUtils |
 | libcore/como/core/thread |  |  |
@@ -5916,6 +5991,65 @@ involves: como::core::IAutoCloseable
 - como::core::ILong::IntegerValue has no `//@NAME_N#` contract block (line 60 of ILong.cdl).
 - como::core::ILong::LongValue has no `//@NAME_N#` contract block (line 63 of ILong.cdl).
 - como::core::ILong::ShortValue has no `//@NAME_N#` contract block (line 66 of ILong.cdl).
+- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 65 of IMath.cdl).
+- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 73 of IMath.cdl).
+- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 81 of IMath.cdl).
+- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 89 of IMath.cdl).
+- como::core::IMath::Max has no `//@NAME_N#` contract block (line 96 of IMath.cdl).
+- como::core::IMath::Max has no `//@NAME_N#` contract block (line 104 of IMath.cdl).
+- como::core::IMath::Max has no `//@NAME_N#` contract block (line 113 of IMath.cdl).
+- como::core::IMath::Max has no `//@NAME_N#` contract block (line 122 of IMath.cdl).
+- como::core::IMath::Min has no `//@NAME_N#` contract block (line 130 of IMath.cdl).
+- como::core::IMath::Min has no `//@NAME_N#` contract block (line 138 of IMath.cdl).
+- como::core::IMath::Min has no `//@NAME_N#` contract block (line 147 of IMath.cdl).
+- como::core::IMath::Min has no `//@NAME_N#` contract block (line 156 of IMath.cdl).
+- como::core::IMath::Signum has no `//@NAME_N#` contract block (line 166 of IMath.cdl).
+- como::core::IMath::Signum has no `//@NAME_N#` contract block (line 175 of IMath.cdl).
+- como::core::IMath::Sin has no `//@NAME_N#` contract block (line 179 of IMath.cdl).
+- como::core::IMath::Cos has no `//@NAME_N#` contract block (line 183 of IMath.cdl).
+- como::core::IMath::Tan has no `//@NAME_N#` contract block (line 187 of IMath.cdl).
+- como::core::IMath::Asin has no `//@NAME_N#` contract block (line 191 of IMath.cdl).
+- como::core::IMath::Acos has no `//@NAME_N#` contract block (line 195 of IMath.cdl).
+- como::core::IMath::Atan has no `//@NAME_N#` contract block (line 199 of IMath.cdl).
+- como::core::IMath::Atan2 has no `//@NAME_N#` contract block (line 207 of IMath.cdl).
+- como::core::IMath::Sinh has no `//@NAME_N#` contract block (line 212 of IMath.cdl).
+- como::core::IMath::Cosh has no `//@NAME_N#` contract block (line 216 of IMath.cdl).
+- como::core::IMath::Tanh has no `//@NAME_N#` contract block (line 220 of IMath.cdl).
+- como::core::IMath::Exp has no `//@NAME_N#` contract block (line 224 of IMath.cdl).
+- como::core::IMath::Expm1 has no `//@NAME_N#` contract block (line 232 of IMath.cdl).
+- como::core::IMath::Log has no `//@NAME_N#` contract block (line 236 of IMath.cdl).
+- como::core::IMath::Log10 has no `//@NAME_N#` contract block (line 240 of IMath.cdl).
+- como::core::IMath::Log1p has no `//@NAME_N#` contract block (line 248 of IMath.cdl).
+- como::core::IMath::Sqrt has no `//@NAME_N#` contract block (line 252 of IMath.cdl).
+- como::core::IMath::Cbrt has no `//@NAME_N#` contract block (line 259 of IMath.cdl).
+- como::core::IMath::Pow has no `//@NAME_N#` contract block (line 263 of IMath.cdl).
+- como::core::IMath::Hypot has no `//@NAME_N#` contract block (line 272 of IMath.cdl).
+- como::core::IMath::Ceil has no `//@NAME_N#` contract block (line 281 of IMath.cdl).
+- como::core::IMath::Floor has no `//@NAME_N#` contract block (line 289 of IMath.cdl).
+- como::core::IMath::Rint has no `//@NAME_N#` contract block (line 298 of IMath.cdl).
+- como::core::IMath::Round has no `//@NAME_N#` contract block (line 307 of IMath.cdl).
+- como::core::IMath::Round has no `//@NAME_N#` contract block (line 316 of IMath.cdl).
+- como::core::IMath::ToRadians has no `//@NAME_N#` contract block (line 323 of IMath.cdl).
+- como::core::IMath::ToDegrees has no `//@NAME_N#` contract block (line 330 of IMath.cdl).
+- como::core::IMath::IEEEremainder has no `//@NAME_N#` contract block (line 339 of IMath.cdl).
+- como::core::IMath::Random has no `//@NAME_N#` contract block (line 349 of IMath.cdl).
+- como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 355 of IMath.cdl).
+- como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 363 of IMath.cdl).
+- como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 373 of IMath.cdl).
+- como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 382 of IMath.cdl).
+- como::core::IMath::NextAfter has no `//@NAME_N#` contract block (line 391 of IMath.cdl).
+- como::core::IMath::NextUp has no `//@NAME_N#` contract block (line 400 of IMath.cdl).
+- como::core::IMath::NextDown has no `//@NAME_N#` contract block (line 408 of IMath.cdl).
+- como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 417 of IMath.cdl).
+- como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 426 of IMath.cdl).
+- como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 433 of IMath.cdl).
+- como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 440 of IMath.cdl).
+- como::core::IMath::IsInfinite has no `//@NAME_N#` contract block (line 447 of IMath.cdl).
+- como::core::IMath::IsFinite has no `//@NAME_N#` contract block (line 455 of IMath.cdl).
+- como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 463 of IMath.cdl).
+- como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 472 of IMath.cdl).
+- como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 481 of IMath.cdl).
+- como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 490 of IMath.cdl).
 - como::core::INumber::ByteValue has no `//@NAME_N#` contract block (line 28 of INumber.cdl).
 - como::core::INumber::DoubleValue has no `//@NAME_N#` contract block (line 31 of INumber.cdl).
 - como::core::INumber::FloatValue has no `//@NAME_N#` contract block (line 34 of INumber.cdl).
@@ -5927,6 +6061,10 @@ involves: como::core::IAutoCloseable
 - como::core::IRuntime::AddShutdownHook has no `//@NAME_N#` contract block (line 27 of IRuntime.cdl).
 - como::core::IRuntime::AvailableProcessors has no `//@NAME_N#` contract block (line 30 of IRuntime.cdl).
 - como::core::IRuntime::Exit has no `//@NAME_N#` contract block (line 33 of IRuntime.cdl).
+- como::core::IRuntime::Halt has no `//@NAME_N#` contract block (line 36 of IRuntime.cdl).
+- como::core::IRuntime::RemoveShutdownHook has no `//@NAME_N#` contract block (line 39 of IRuntime.cdl).
+- como::core::IRuntime::TraceInstructions has no `//@NAME_N#` contract block (line 43 of IRuntime.cdl).
+- como::core::IRuntime::TraceMethodCalls has no `//@NAME_N#` contract block (line 46 of IRuntime.cdl).
 - como::core::ISecurityManager::CheckDelete has no `//@NAME_N#` contract block (line 27 of ISecurityManager.cdl).
 - como::core::ISecurityManager::CheckExec has no `//@NAME_N#` contract block (line 30 of ISecurityManager.cdl).
 - como::core::ISecurityManager::CheckPermission has no `//@NAME_N#` contract block (line 33 of ISecurityManager.cdl).

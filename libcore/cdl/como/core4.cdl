@@ -39,5 +39,13 @@ coclass CMath
     interface IMath;
 }
 
+[
+    version(0.1.0)
+]
+coclass CRuntime
+{
+    interface IRuntime;
+}
+
 }
 }

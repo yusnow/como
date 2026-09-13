@@ -1,15 +1,15 @@
 {
   "component": "libcore",
   "generated_by": "tools/libcore_inventory.py",
-  "cdl_file_count": 263,
+  "cdl_file_count": 264,
   "namespaces": {
     "como::core": {
-      "interface": 33,
-      "coclass": 21,
+      "interface": 34,
+      "coclass": 23,
       "enum": 1,
-      "method": 293,
+      "method": 356,
       "ctor": 31,
-      "const": 101
+      "const": 103
     },
     "como::io": {
       "interface": 42,
@@ -2367,6 +2367,1046 @@
       "file": "ILong.cdl"
     },
     {
+      "name": "IMath",
+      "namespace": "como::core",
+      "parent": "",
+      "involves": [],
+      "methods": [
+        {
+          "kind": "method",
+          "name": "Abs",
+          "line": 65,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer a"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Abs",
+          "line": 73,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Long a"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Abs",
+          "line": 81,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float a"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Abs",
+          "line": 89,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Max",
+          "line": 96,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer a"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer b"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Max",
+          "line": 104,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Long a"
+            },
+            {
+              "direction": "in",
+              "decl": "Long b"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Max",
+          "line": 113,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float a"
+            },
+            {
+              "direction": "in",
+              "decl": "Float b"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Max",
+          "line": 122,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "in",
+              "decl": "Double b"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Min",
+          "line": 130,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer a"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer b"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Min",
+          "line": 138,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Long a"
+            },
+            {
+              "direction": "in",
+              "decl": "Long b"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Min",
+          "line": 147,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float a"
+            },
+            {
+              "direction": "in",
+              "decl": "Float b"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Min",
+          "line": 156,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "in",
+              "decl": "Double b"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Signum",
+          "line": 166,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float a"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Signum",
+          "line": 175,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Sin",
+          "line": 179,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Cos",
+          "line": 183,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Tan",
+          "line": 187,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Asin",
+          "line": 191,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Acos",
+          "line": 195,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Atan",
+          "line": 199,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Atan2",
+          "line": 207,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double y"
+            },
+            {
+              "direction": "in",
+              "decl": "Double x"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Sinh",
+          "line": 212,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Cosh",
+          "line": 216,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Tanh",
+          "line": 220,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Exp",
+          "line": 224,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Expm1",
+          "line": 232,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Log",
+          "line": 236,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Log10",
+          "line": 240,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Log1p",
+          "line": 248,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Sqrt",
+          "line": 252,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Cbrt",
+          "line": 259,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Pow",
+          "line": 263,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "in",
+              "decl": "Double b"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Hypot",
+          "line": 272,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "in",
+              "decl": "Double b"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Ceil",
+          "line": 281,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Floor",
+          "line": 289,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Rint",
+          "line": 298,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Round",
+          "line": 307,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double a"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Round",
+          "line": 316,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float a"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToRadians",
+          "line": 323,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double angdeg"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToDegrees",
+          "line": 330,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double angrad"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IEEEremainder",
+          "line": 339,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double f1"
+            },
+            {
+              "direction": "in",
+              "decl": "Double f2"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Random",
+          "line": 349,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "CopySign",
+          "line": 355,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double magnitude"
+            },
+            {
+              "direction": "in",
+              "decl": "Double sign"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "CopySign",
+          "line": 363,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float magnitude"
+            },
+            {
+              "direction": "in",
+              "decl": "Float sign"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetExponent",
+          "line": 373,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double d"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetExponent",
+          "line": 382,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float f"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "NextAfter",
+          "line": 391,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double start"
+            },
+            {
+              "direction": "in",
+              "decl": "Double direction"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "NextUp",
+          "line": 400,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double d"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "NextDown",
+          "line": 408,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double d"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Ulp",
+          "line": 417,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double d"
+            },
+            {
+              "direction": "out",
+              "decl": "Double& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Ulp",
+          "line": 426,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float f"
+            },
+            {
+              "direction": "out",
+              "decl": "Float& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsNaN",
+          "line": 433,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double v"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsNaN",
+          "line": 440,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Float v"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsInfinite",
+          "line": 447,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double v"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsFinite",
+          "line": 455,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Double d"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "FloorDiv",
+          "line": 463,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer x"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer y"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "FloorDiv",
+          "line": 472,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Long x"
+            },
+            {
+              "direction": "in",
+              "decl": "Long y"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "FloorMod",
+          "line": 481,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer x"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer y"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "FloorMod",
+          "line": 490,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Long x"
+            },
+            {
+              "direction": "in",
+              "decl": "Long y"
+            },
+            {
+              "direction": "out",
+              "decl": "Long& result"
+            }
+          ],
+          "id": ""
+        }
+      ],
+      "ctors": [],
+      "consts": [
+        {
+          "kind": "const",
+          "type": "Double",
+          "name": "E",
+          "line": 53
+        },
+        {
+          "kind": "const",
+          "type": "Double",
+          "name": "PI",
+          "line": 59
+        }
+      ],
+      "file": "IMath.cdl"
+    },
+    {
       "name": "INumber",
       "namespace": "como::core",
       "parent": "",
@@ -2532,6 +3572,58 @@
             {
               "direction": "in",
               "decl": "Integer status"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Halt",
+          "line": 36,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer status"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "RemoveShutdownHook",
+          "line": 39,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "IThread* hook"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& removed"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "TraceInstructions",
+          "line": 43,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Boolean on"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "TraceMethodCalls",
+          "line": 46,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Boolean on"
             }
           ],
           "id": ""
@@ -38274,7 +39366,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 61,
+          "line": 62,
           "params": [
             {
               "direction": "in",
@@ -38300,7 +39392,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 73,
+          "line": 74,
           "params": [
             {
               "direction": "in",
@@ -38332,14 +39424,14 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 93,
+          "line": 94,
           "params": [],
           "id": "CThread_1#"
         },
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 96,
+          "line": 97,
           "params": [
             {
               "direction": "in",
@@ -38363,7 +39455,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 104,
+          "line": 105,
           "params": [
             {
               "direction": "in",
@@ -38385,14 +39477,14 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 118,
+          "line": 119,
           "params": [],
           "id": "CThreadGroup_1#"
         },
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 121,
+          "line": 122,
           "params": [
             {
               "direction": "in",
@@ -38404,7 +39496,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 125,
+          "line": 126,
           "params": [
             {
               "direction": "in",
@@ -38430,7 +39522,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 137,
+          "line": 138,
           "params": [],
           "id": "CThreadGroup_3#"
         }
@@ -38888,6 +39980,24 @@
       "file": "core4.cdl",
       "involves": [
         "ICharacter"
+      ],
+      "constructors": []
+    },
+    {
+      "name": "CMath",
+      "namespace": "como::core",
+      "file": "core4.cdl",
+      "involves": [
+        "IMath"
+      ],
+      "constructors": []
+    },
+    {
+      "name": "CRuntime",
+      "namespace": "como::core",
+      "file": "core4.cdl",
+      "involves": [
+        "IRuntime"
       ],
       "constructors": []
     },
@@ -46255,6 +47365,16 @@
       "target": "testCharacter"
     },
     {
+      "dir": "libcore/como/core/math",
+      "project": "MathTest",
+      "target": "testMath"
+    },
+    {
+      "dir": "libcore/como/core/runtime",
+      "project": "RuntimeTest",
+      "target": "testRuntime"
+    },
+    {
       "dir": "libcore/como/core/stacktraceelement",
       "project": "StackTraceElementTest",
       "target": "testStackTraceElement"
@@ -46938,6 +48058,65 @@
     "como::core::ILong::IntegerValue has no `//@NAME_N#` contract block (line 60 of ILong.cdl).",
     "como::core::ILong::LongValue has no `//@NAME_N#` contract block (line 63 of ILong.cdl).",
     "como::core::ILong::ShortValue has no `//@NAME_N#` contract block (line 66 of ILong.cdl).",
+    "como::core::IMath::Abs has no `//@NAME_N#` contract block (line 65 of IMath.cdl).",
+    "como::core::IMath::Abs has no `//@NAME_N#` contract block (line 73 of IMath.cdl).",
+    "como::core::IMath::Abs has no `//@NAME_N#` contract block (line 81 of IMath.cdl).",
+    "como::core::IMath::Abs has no `//@NAME_N#` contract block (line 89 of IMath.cdl).",
+    "como::core::IMath::Max has no `//@NAME_N#` contract block (line 96 of IMath.cdl).",
+    "como::core::IMath::Max has no `//@NAME_N#` contract block (line 104 of IMath.cdl).",
+    "como::core::IMath::Max has no `//@NAME_N#` contract block (line 113 of IMath.cdl).",
+    "como::core::IMath::Max has no `//@NAME_N#` contract block (line 122 of IMath.cdl).",
+    "como::core::IMath::Min has no `//@NAME_N#` contract block (line 130 of IMath.cdl).",
+    "como::core::IMath::Min has no `//@NAME_N#` contract block (line 138 of IMath.cdl).",
+    "como::core::IMath::Min has no `//@NAME_N#` contract block (line 147 of IMath.cdl).",
+    "como::core::IMath::Min has no `//@NAME_N#` contract block (line 156 of IMath.cdl).",
+    "como::core::IMath::Signum has no `//@NAME_N#` contract block (line 166 of IMath.cdl).",
+    "como::core::IMath::Signum has no `//@NAME_N#` contract block (line 175 of IMath.cdl).",
+    "como::core::IMath::Sin has no `//@NAME_N#` contract block (line 179 of IMath.cdl).",
+    "como::core::IMath::Cos has no `//@NAME_N#` contract block (line 183 of IMath.cdl).",
+    "como::core::IMath::Tan has no `//@NAME_N#` contract block (line 187 of IMath.cdl).",
+    "como::core::IMath::Asin has no `//@NAME_N#` contract block (line 191 of IMath.cdl).",
+    "como::core::IMath::Acos has no `//@NAME_N#` contract block (line 195 of IMath.cdl).",
+    "como::core::IMath::Atan has no `//@NAME_N#` contract block (line 199 of IMath.cdl).",
+    "como::core::IMath::Atan2 has no `//@NAME_N#` contract block (line 207 of IMath.cdl).",
+    "como::core::IMath::Sinh has no `//@NAME_N#` contract block (line 212 of IMath.cdl).",
+    "como::core::IMath::Cosh has no `//@NAME_N#` contract block (line 216 of IMath.cdl).",
+    "como::core::IMath::Tanh has no `//@NAME_N#` contract block (line 220 of IMath.cdl).",
+    "como::core::IMath::Exp has no `//@NAME_N#` contract block (line 224 of IMath.cdl).",
+    "como::core::IMath::Expm1 has no `//@NAME_N#` contract block (line 232 of IMath.cdl).",
+    "como::core::IMath::Log has no `//@NAME_N#` contract block (line 236 of IMath.cdl).",
+    "como::core::IMath::Log10 has no `//@NAME_N#` contract block (line 240 of IMath.cdl).",
+    "como::core::IMath::Log1p has no `//@NAME_N#` contract block (line 248 of IMath.cdl).",
+    "como::core::IMath::Sqrt has no `//@NAME_N#` contract block (line 252 of IMath.cdl).",
+    "como::core::IMath::Cbrt has no `//@NAME_N#` contract block (line 259 of IMath.cdl).",
+    "como::core::IMath::Pow has no `//@NAME_N#` contract block (line 263 of IMath.cdl).",
+    "como::core::IMath::Hypot has no `//@NAME_N#` contract block (line 272 of IMath.cdl).",
+    "como::core::IMath::Ceil has no `//@NAME_N#` contract block (line 281 of IMath.cdl).",
+    "como::core::IMath::Floor has no `//@NAME_N#` contract block (line 289 of IMath.cdl).",
+    "como::core::IMath::Rint has no `//@NAME_N#` contract block (line 298 of IMath.cdl).",
+    "como::core::IMath::Round has no `//@NAME_N#` contract block (line 307 of IMath.cdl).",
+    "como::core::IMath::Round has no `//@NAME_N#` contract block (line 316 of IMath.cdl).",
+    "como::core::IMath::ToRadians has no `//@NAME_N#` contract block (line 323 of IMath.cdl).",
+    "como::core::IMath::ToDegrees has no `//@NAME_N#` contract block (line 330 of IMath.cdl).",
+    "como::core::IMath::IEEEremainder has no `//@NAME_N#` contract block (line 339 of IMath.cdl).",
+    "como::core::IMath::Random has no `//@NAME_N#` contract block (line 349 of IMath.cdl).",
+    "como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 355 of IMath.cdl).",
+    "como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 363 of IMath.cdl).",
+    "como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 373 of IMath.cdl).",
+    "como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 382 of IMath.cdl).",
+    "como::core::IMath::NextAfter has no `//@NAME_N#` contract block (line 391 of IMath.cdl).",
+    "como::core::IMath::NextUp has no `//@NAME_N#` contract block (line 400 of IMath.cdl).",
+    "como::core::IMath::NextDown has no `//@NAME_N#` contract block (line 408 of IMath.cdl).",
+    "como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 417 of IMath.cdl).",
+    "como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 426 of IMath.cdl).",
+    "como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 433 of IMath.cdl).",
+    "como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 440 of IMath.cdl).",
+    "como::core::IMath::IsInfinite has no `//@NAME_N#` contract block (line 447 of IMath.cdl).",
+    "como::core::IMath::IsFinite has no `//@NAME_N#` contract block (line 455 of IMath.cdl).",
+    "como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 463 of IMath.cdl).",
+    "como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 472 of IMath.cdl).",
+    "como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 481 of IMath.cdl).",
+    "como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 490 of IMath.cdl).",
     "como::core::INumber::ByteValue has no `//@NAME_N#` contract block (line 28 of INumber.cdl).",
     "como::core::INumber::DoubleValue has no `//@NAME_N#` contract block (line 31 of INumber.cdl).",
     "como::core::INumber::FloatValue has no `//@NAME_N#` contract block (line 34 of INumber.cdl).",
@@ -46949,6 +48128,10 @@
     "como::core::IRuntime::AddShutdownHook has no `//@NAME_N#` contract block (line 27 of IRuntime.cdl).",
     "como::core::IRuntime::AvailableProcessors has no `//@NAME_N#` contract block (line 30 of IRuntime.cdl).",
     "como::core::IRuntime::Exit has no `//@NAME_N#` contract block (line 33 of IRuntime.cdl).",
+    "como::core::IRuntime::Halt has no `//@NAME_N#` contract block (line 36 of IRuntime.cdl).",
+    "como::core::IRuntime::RemoveShutdownHook has no `//@NAME_N#` contract block (line 39 of IRuntime.cdl).",
+    "como::core::IRuntime::TraceInstructions has no `//@NAME_N#` contract block (line 43 of IRuntime.cdl).",
+    "como::core::IRuntime::TraceMethodCalls has no `//@NAME_N#` contract block (line 46 of IRuntime.cdl).",
     "como::core::ISecurityManager::CheckDelete has no `//@NAME_N#` contract block (line 27 of ISecurityManager.cdl).",
     "como::core::ISecurityManager::CheckExec has no `//@NAME_N#` contract block (line 30 of ISecurityManager.cdl).",
     "como::core::ISecurityManager::CheckPermission has no `//@NAME_N#` contract block (line 33 of ISecurityManager.cdl).",

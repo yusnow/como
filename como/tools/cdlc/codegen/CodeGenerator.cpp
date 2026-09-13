@@ -2635,6 +2635,21 @@ String CodeGenerator::Emitter::EmitInterfaceConstantsInCpp(
                 builder.AppendFormat("const %s %s::%s = %s;\n", EmitType(mt, MODE_VARIABLE).string(),
                         mi->mName, mc->mName, EmitValue(mt, &mc->mValue).string());
             }
+            else {
+                /**
+                 * The remaining constants are declared in the interface as
+                 * `static constexpr T X = value;`. The project does not use
+                 * C++17, so such a member is only a declaration: as soon as
+                 * a client ODR-uses it - binding it to a reference, as
+                 * `EXPECT_EQ(expected, IFoo::X)` does, or taking its
+                 * address - the linker asks for the definition and the
+                 * client fails to link with "undefined reference to
+                 * IFoo::X". Repeating the name here, without an
+                 * initializer, is the definition the standard asks for.
+                 */
+                builder.AppendFormat("constexpr %s %s::%s;\n",
+                        EmitType(mt, MODE_VARIABLE).string(), mi->mName, mc->mName);
+            }
         }
         needBlankLine = true;
     }
