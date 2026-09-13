@@ -1,15 +1,15 @@
 {
   "component": "libcore",
   "generated_by": "tools/libcore_inventory.py",
-  "cdl_file_count": 261,
+  "cdl_file_count": 263,
   "namespaces": {
     "como::core": {
-      "interface": 32,
-      "coclass": 20,
+      "interface": 33,
+      "coclass": 21,
       "enum": 1,
-      "method": 262,
+      "method": 293,
       "ctor": 31,
-      "const": 40
+      "const": 101
     },
     "como::io": {
       "interface": 42,
@@ -37,10 +37,10 @@
     },
     "como::net": {
       "interface": 8,
-      "coclass": 2,
+      "coclass": 3,
       "enum": 0,
-      "method": 39,
-      "ctor": 2,
+      "method": 48,
+      "ctor": 3,
       "const": 0
     },
     "como::security": {
@@ -780,6 +780,892 @@
       "ctors": [],
       "consts": [],
       "file": "ICharSequence.cdl"
+    },
+    {
+      "name": "ICharacter",
+      "namespace": "como::core",
+      "parent": "",
+      "involves": [],
+      "methods": [
+        {
+          "kind": "method",
+          "name": "Compare",
+          "line": 356,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char x"
+            },
+            {
+              "direction": "in",
+              "decl": "Char y"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Digit",
+          "line": 365,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer radix"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& value"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ForDigit",
+          "line": 374,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Integer digit"
+            },
+            {
+              "direction": "in",
+              "decl": "Integer radix"
+            },
+            {
+              "direction": "out",
+              "decl": "Char& ch"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetDirectionality",
+          "line": 382,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Byte& directionality"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetName",
+          "line": 390,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "String& name"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetNumericValue",
+          "line": 398,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& value"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetType",
+          "line": 405,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& type"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "HashCode",
+          "line": 412,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char value"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& hash"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsAlphabetic",
+          "line": 419,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsBmpCodePoint",
+          "line": 427,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsDefined",
+          "line": 435,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsDigit",
+          "line": 442,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsIdeographic",
+          "line": 450,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsIdentifierIgnorable",
+          "line": 458,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsISOControl",
+          "line": 465,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsLetter",
+          "line": 472,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsLetterOrDigit",
+          "line": 479,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsLowerCase",
+          "line": 486,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsMirrored",
+          "line": 494,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsSpaceChar",
+          "line": 501,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsSupplementaryCodePoint",
+          "line": 509,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsTitleCase",
+          "line": 516,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsUnicodeIdentifierStart",
+          "line": 523,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsUnicodeIdentifierPart",
+          "line": 531,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsUpperCase",
+          "line": 538,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsValidCodePoint",
+          "line": 545,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "IsWhitespace",
+          "line": 552,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Boolean& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToLowerCase",
+          "line": 559,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Char& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToUpperCase",
+          "line": 566,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Char& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToTitleCase",
+          "line": 573,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "Char& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToString",
+          "line": 580,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "Char ch"
+            },
+            {
+              "direction": "out",
+              "decl": "String& str"
+            }
+          ],
+          "id": ""
+        }
+      ],
+      "ctors": [],
+      "consts": [
+        {
+          "kind": "const",
+          "type": "Integer",
+          "name": "MIN_RADIX",
+          "line": 43
+        },
+        {
+          "kind": "const",
+          "type": "Integer",
+          "name": "MAX_RADIX",
+          "line": 48
+        },
+        {
+          "kind": "const",
+          "type": "Integer",
+          "name": "MIN_CODE_POINT",
+          "line": 53
+        },
+        {
+          "kind": "const",
+          "type": "Integer",
+          "name": "MAX_CODE_POINT",
+          "line": 58
+        },
+        {
+          "kind": "const",
+          "type": "Integer",
+          "name": "MIN_SUPPLEMENTARY_CODE_POINT",
+          "line": 64
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MIN_HIGH_SURROGATE",
+          "line": 70
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MAX_HIGH_SURROGATE",
+          "line": 76
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MIN_LOW_SURROGATE",
+          "line": 82
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MAX_LOW_SURROGATE",
+          "line": 88
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MIN_SURROGATE",
+          "line": 94
+        },
+        {
+          "kind": "const",
+          "type": "Char",
+          "name": "MAX_SURROGATE",
+          "line": 100
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "UNASSIGNED",
+          "line": 105
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "UPPERCASE_LETTER",
+          "line": 110
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "LOWERCASE_LETTER",
+          "line": 115
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "TITLECASE_LETTER",
+          "line": 120
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "MODIFIER_LETTER",
+          "line": 125
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "OTHER_LETTER",
+          "line": 130
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "NON_SPACING_MARK",
+          "line": 135
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "ENCLOSING_MARK",
+          "line": 140
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "COMBINING_SPACING_MARK",
+          "line": 145
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DECIMAL_DIGIT_NUMBER",
+          "line": 150
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "LETTER_NUMBER",
+          "line": 155
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "OTHER_NUMBER",
+          "line": 160
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "SPACE_SEPARATOR",
+          "line": 165
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "LINE_SEPARATOR",
+          "line": 170
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "PARAGRAPH_SEPARATOR",
+          "line": 175
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "CONTROL",
+          "line": 180
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "FORMAT",
+          "line": 185
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "PRIVATE_USE",
+          "line": 190
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "SURROGATE",
+          "line": 195
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DASH_PUNCTUATION",
+          "line": 200
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "START_PUNCTUATION",
+          "line": 205
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "END_PUNCTUATION",
+          "line": 210
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "CONNECTOR_PUNCTUATION",
+          "line": 215
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "OTHER_PUNCTUATION",
+          "line": 220
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "MATH_SYMBOL",
+          "line": 225
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "CURRENCY_SYMBOL",
+          "line": 230
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "MODIFIER_SYMBOL",
+          "line": 235
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "OTHER_SYMBOL",
+          "line": 240
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "INITIAL_QUOTE_PUNCTUATION",
+          "line": 245
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "FINAL_QUOTE_PUNCTUATION",
+          "line": 250
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_UNDEFINED",
+          "line": 256
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_LEFT_TO_RIGHT",
+          "line": 261
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_RIGHT_TO_LEFT",
+          "line": 266
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC",
+          "line": 271
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_EUROPEAN_NUMBER",
+          "line": 276
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR",
+          "line": 281
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR",
+          "line": 286
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_ARABIC_NUMBER",
+          "line": 291
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_COMMON_NUMBER_SEPARATOR",
+          "line": 296
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_NONSPACING_MARK",
+          "line": 301
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_BOUNDARY_NEUTRAL",
+          "line": 306
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_PARAGRAPH_SEPARATOR",
+          "line": 311
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_SEGMENT_SEPARATOR",
+          "line": 316
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_WHITESPACE",
+          "line": 321
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_OTHER_NEUTRALS",
+          "line": 326
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING",
+          "line": 331
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE",
+          "line": 336
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING",
+          "line": 341
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE",
+          "line": 346
+        },
+        {
+          "kind": "const",
+          "type": "Byte",
+          "name": "DIRECTIONALITY_POP_DIRECTIONAL_FORMAT",
+          "line": 351
+        }
+      ],
+      "file": "ICharacter.cdl"
     },
     {
       "name": "ICloneable",
@@ -12631,7 +13517,7 @@
         {
           "kind": "method",
           "name": "GetAuthority",
-          "line": 25,
+          "line": 42,
           "params": [
             {
               "direction": "out",
@@ -12643,7 +13529,7 @@
         {
           "kind": "method",
           "name": "GetFragment",
-          "line": 28,
+          "line": 45,
           "params": [
             {
               "direction": "out",
@@ -12654,8 +13540,20 @@
         },
         {
           "kind": "method",
+          "name": "GetHost",
+          "line": 48,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "String& host"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
           "name": "GetPath",
-          "line": 31,
+          "line": 51,
           "params": [
             {
               "direction": "out",
@@ -12666,8 +13564,20 @@
         },
         {
           "kind": "method",
+          "name": "GetPort",
+          "line": 54,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "Integer& port"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
           "name": "GetQuery",
-          "line": 34,
+          "line": 57,
           "params": [
             {
               "direction": "out",
@@ -12679,7 +13589,7 @@
         {
           "kind": "method",
           "name": "GetScheme",
-          "line": 37,
+          "line": 60,
           "params": [
             {
               "direction": "out",
@@ -12690,8 +13600,32 @@
         },
         {
           "kind": "method",
+          "name": "GetSchemeSpecificPart",
+          "line": 63,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "String& schemeSpecificPart"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "GetUserInfo",
+          "line": 66,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "String& userInfo"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
           "name": "IsAbsolute",
-          "line": 40,
+          "line": 69,
           "params": [
             {
               "direction": "out",
@@ -12703,11 +13637,83 @@
         {
           "kind": "method",
           "name": "IsOpaque",
-          "line": 43,
+          "line": 72,
           "params": [
             {
               "direction": "out",
               "decl": "Boolean& opaque"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "ToString",
+          "line": 75,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "String& desc"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "CompareTo",
+          "line": 79,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "IURI* that"
+            },
+            {
+              "direction": "out",
+              "decl": "Integer& result"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Normalize",
+          "line": 87,
+          "params": [
+            {
+              "direction": "out",
+              "decl": "IURI&& normalized"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Relativize",
+          "line": 94,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "IURI* that"
+            },
+            {
+              "direction": "out",
+              "decl": "IURI&& relative"
+            }
+          ],
+          "id": ""
+        },
+        {
+          "kind": "method",
+          "name": "Resolve",
+          "line": 102,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "IURI* that"
+            },
+            {
+              "direction": "out",
+              "decl": "IURI&& resolved"
             }
           ],
           "id": ""
@@ -37268,7 +38274,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 60,
+          "line": 61,
           "params": [
             {
               "direction": "in",
@@ -37294,7 +38300,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 72,
+          "line": 73,
           "params": [
             {
               "direction": "in",
@@ -37326,14 +38332,14 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 92,
+          "line": 93,
           "params": [],
           "id": "CThread_1#"
         },
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 95,
+          "line": 96,
           "params": [
             {
               "direction": "in",
@@ -37357,7 +38363,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 103,
+          "line": 104,
           "params": [
             {
               "direction": "in",
@@ -37379,14 +38385,14 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 117,
+          "line": 118,
           "params": [],
           "id": "CThreadGroup_1#"
         },
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 120,
+          "line": 121,
           "params": [
             {
               "direction": "in",
@@ -37398,7 +38404,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 124,
+          "line": 125,
           "params": [
             {
               "direction": "in",
@@ -37424,7 +38430,7 @@
         {
           "kind": "ctor",
           "name": "Constructor",
-          "line": 136,
+          "line": 137,
           "params": [],
           "id": "CThreadGroup_3#"
         }
@@ -37875,6 +38881,15 @@
           "id": "CRuntimePermission_2#"
         }
       ]
+    },
+    {
+      "name": "CCharacter",
+      "namespace": "como::core",
+      "file": "core4.cdl",
+      "involves": [
+        "ICharacter"
+      ],
+      "constructors": []
     },
     {
       "name": "CBufferedReader",
@@ -39535,6 +40550,28 @@
             {
               "direction": "in",
               "decl": "Integer port"
+            }
+          ],
+          "id": ""
+        }
+      ]
+    },
+    {
+      "name": "CURI",
+      "namespace": "como::net",
+      "file": "net.cdl",
+      "involves": [
+        "IURI"
+      ],
+      "constructors": [
+        {
+          "kind": "ctor",
+          "name": "Constructor",
+          "line": 60,
+          "params": [
+            {
+              "direction": "in",
+              "decl": "String spec"
             }
           ],
           "id": ""
@@ -45213,6 +46250,11 @@
       "target": ""
     },
     {
+      "dir": "libcore/como/core/character",
+      "project": "CharacterTest",
+      "target": "testCharacter"
+    },
+    {
       "dir": "libcore/como/core/stacktraceelement",
       "project": "StackTraceElementTest",
       "target": "testStackTraceElement"
@@ -45341,6 +46383,16 @@
       "dir": "libcore/como/math/biginteger",
       "project": "BigIntegerTest",
       "target": "testBigInteger"
+    },
+    {
+      "dir": "libcore/como/net",
+      "project": "",
+      "target": ""
+    },
+    {
+      "dir": "libcore/como/net/uri",
+      "project": "URITest",
+      "target": "testURI"
     },
     {
       "dir": "libcore/como/text",
@@ -45816,6 +46868,37 @@
     "como::core::ICharSequence::GetLength has no `//@NAME_N#` contract block (line 29 of ICharSequence.cdl).",
     "como::core::ICharSequence::SubSequence has no `//@NAME_N#` contract block (line 32 of ICharSequence.cdl).",
     "como::core::ICharSequence::ToString has no `//@NAME_N#` contract block (line 37 of ICharSequence.cdl).",
+    "como::core::ICharacter::Compare has no `//@NAME_N#` contract block (line 356 of ICharacter.cdl).",
+    "como::core::ICharacter::Digit has no `//@NAME_N#` contract block (line 365 of ICharacter.cdl).",
+    "como::core::ICharacter::ForDigit has no `//@NAME_N#` contract block (line 374 of ICharacter.cdl).",
+    "como::core::ICharacter::GetDirectionality has no `//@NAME_N#` contract block (line 382 of ICharacter.cdl).",
+    "como::core::ICharacter::GetName has no `//@NAME_N#` contract block (line 390 of ICharacter.cdl).",
+    "como::core::ICharacter::GetNumericValue has no `//@NAME_N#` contract block (line 398 of ICharacter.cdl).",
+    "como::core::ICharacter::GetType has no `//@NAME_N#` contract block (line 405 of ICharacter.cdl).",
+    "como::core::ICharacter::HashCode has no `//@NAME_N#` contract block (line 412 of ICharacter.cdl).",
+    "como::core::ICharacter::IsAlphabetic has no `//@NAME_N#` contract block (line 419 of ICharacter.cdl).",
+    "como::core::ICharacter::IsBmpCodePoint has no `//@NAME_N#` contract block (line 427 of ICharacter.cdl).",
+    "como::core::ICharacter::IsDefined has no `//@NAME_N#` contract block (line 435 of ICharacter.cdl).",
+    "como::core::ICharacter::IsDigit has no `//@NAME_N#` contract block (line 442 of ICharacter.cdl).",
+    "como::core::ICharacter::IsIdeographic has no `//@NAME_N#` contract block (line 450 of ICharacter.cdl).",
+    "como::core::ICharacter::IsIdentifierIgnorable has no `//@NAME_N#` contract block (line 458 of ICharacter.cdl).",
+    "como::core::ICharacter::IsISOControl has no `//@NAME_N#` contract block (line 465 of ICharacter.cdl).",
+    "como::core::ICharacter::IsLetter has no `//@NAME_N#` contract block (line 472 of ICharacter.cdl).",
+    "como::core::ICharacter::IsLetterOrDigit has no `//@NAME_N#` contract block (line 479 of ICharacter.cdl).",
+    "como::core::ICharacter::IsLowerCase has no `//@NAME_N#` contract block (line 486 of ICharacter.cdl).",
+    "como::core::ICharacter::IsMirrored has no `//@NAME_N#` contract block (line 494 of ICharacter.cdl).",
+    "como::core::ICharacter::IsSpaceChar has no `//@NAME_N#` contract block (line 501 of ICharacter.cdl).",
+    "como::core::ICharacter::IsSupplementaryCodePoint has no `//@NAME_N#` contract block (line 509 of ICharacter.cdl).",
+    "como::core::ICharacter::IsTitleCase has no `//@NAME_N#` contract block (line 516 of ICharacter.cdl).",
+    "como::core::ICharacter::IsUnicodeIdentifierStart has no `//@NAME_N#` contract block (line 523 of ICharacter.cdl).",
+    "como::core::ICharacter::IsUnicodeIdentifierPart has no `//@NAME_N#` contract block (line 531 of ICharacter.cdl).",
+    "como::core::ICharacter::IsUpperCase has no `//@NAME_N#` contract block (line 538 of ICharacter.cdl).",
+    "como::core::ICharacter::IsValidCodePoint has no `//@NAME_N#` contract block (line 545 of ICharacter.cdl).",
+    "como::core::ICharacter::IsWhitespace has no `//@NAME_N#` contract block (line 552 of ICharacter.cdl).",
+    "como::core::ICharacter::ToLowerCase has no `//@NAME_N#` contract block (line 559 of ICharacter.cdl).",
+    "como::core::ICharacter::ToUpperCase has no `//@NAME_N#` contract block (line 566 of ICharacter.cdl).",
+    "como::core::ICharacter::ToTitleCase has no `//@NAME_N#` contract block (line 573 of ICharacter.cdl).",
+    "como::core::ICharacter::ToString has no `//@NAME_N#` contract block (line 580 of ICharacter.cdl).",
     "como::core::ICloneable::Clone has no `//@NAME_N#` contract block (line 25 of ICloneable.cdl).",
     "como::core::IComparable::CompareTo has no `//@NAME_N#` contract block (line 25 of IComparable.cdl).",
     "como::core::IDouble::ByteValue has no `//@NAME_N#` contract block (line 82 of IDouble.cdl).",
@@ -46138,13 +47221,22 @@
     "como::net::IInetSocketAddress::SetPort has no `//@NAME_N#` contract block (line 42 of IInetSocketAddress.cdl).",
     "como::net::ISocket::GetFileDescriptor has no `//@NAME_N#` contract block (line 27 of ISocket.cdl).",
     "como::net::ISocket::IsClosed has no `//@NAME_N#` contract block (line 30 of ISocket.cdl).",
-    "como::net::IURI::GetAuthority has no `//@NAME_N#` contract block (line 25 of IURI.cdl).",
-    "como::net::IURI::GetFragment has no `//@NAME_N#` contract block (line 28 of IURI.cdl).",
-    "como::net::IURI::GetPath has no `//@NAME_N#` contract block (line 31 of IURI.cdl).",
-    "como::net::IURI::GetQuery has no `//@NAME_N#` contract block (line 34 of IURI.cdl).",
-    "como::net::IURI::GetScheme has no `//@NAME_N#` contract block (line 37 of IURI.cdl).",
-    "como::net::IURI::IsAbsolute has no `//@NAME_N#` contract block (line 40 of IURI.cdl).",
-    "como::net::IURI::IsOpaque has no `//@NAME_N#` contract block (line 43 of IURI.cdl).",
+    "como::net::IURI::GetAuthority has no `//@NAME_N#` contract block (line 42 of IURI.cdl).",
+    "como::net::IURI::GetFragment has no `//@NAME_N#` contract block (line 45 of IURI.cdl).",
+    "como::net::IURI::GetHost has no `//@NAME_N#` contract block (line 48 of IURI.cdl).",
+    "como::net::IURI::GetPath has no `//@NAME_N#` contract block (line 51 of IURI.cdl).",
+    "como::net::IURI::GetPort has no `//@NAME_N#` contract block (line 54 of IURI.cdl).",
+    "como::net::IURI::GetQuery has no `//@NAME_N#` contract block (line 57 of IURI.cdl).",
+    "como::net::IURI::GetScheme has no `//@NAME_N#` contract block (line 60 of IURI.cdl).",
+    "como::net::IURI::GetSchemeSpecificPart has no `//@NAME_N#` contract block (line 63 of IURI.cdl).",
+    "como::net::IURI::GetUserInfo has no `//@NAME_N#` contract block (line 66 of IURI.cdl).",
+    "como::net::IURI::IsAbsolute has no `//@NAME_N#` contract block (line 69 of IURI.cdl).",
+    "como::net::IURI::IsOpaque has no `//@NAME_N#` contract block (line 72 of IURI.cdl).",
+    "como::net::IURI::ToString has no `//@NAME_N#` contract block (line 75 of IURI.cdl).",
+    "como::net::IURI::CompareTo has no `//@NAME_N#` contract block (line 79 of IURI.cdl).",
+    "como::net::IURI::Normalize has no `//@NAME_N#` contract block (line 87 of IURI.cdl).",
+    "como::net::IURI::Relativize has no `//@NAME_N#` contract block (line 94 of IURI.cdl).",
+    "como::net::IURI::Resolve has no `//@NAME_N#` contract block (line 102 of IURI.cdl).",
     "como::net::IURL::Equals has no `//@NAME_N#` contract block (line 39 of IURL.cdl).",
     "como::net::IURL::GetAuthority has no `//@NAME_N#` contract block (line 43 of IURL.cdl).",
     "como::net::IURL::GetDefaultPort has no `//@NAME_N#` contract block (line 46 of IURL.cdl).",

@@ -1,0 +1,586 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The contract of the character capabilities of the Unicode data base,
+ * the counterpart of java.lang.Character.
+ *
+ * A COMO Char holds a Unicode code point, a Java char holds a UTF-16 code
+ * unit. The methods that Java declares twice (once for a char and once
+ * for a code point) therefore share a single signature here, and the
+ * surrogate constants are kept because the UTF-16 oriented algorithms of
+ * the string classes still need them.
+ *
+ * The members of this interface are the static members of
+ * java.lang.Character. There is no state, an instance is only a handle
+ * on the shared Unicode data base, so that the capability can be passed
+ * through C++, FFI, ArkTS and RPC in the same way.
+ */
+[
+    version(0.1.1)
+]
+interface ICharacter
+{
+    /**
+     * The minimum radix available for conversion to and from strings.
+     */
+    const Integer MIN_RADIX = 2;
+
+    /**
+     * The maximum radix available for conversion to and from strings.
+     */
+    const Integer MAX_RADIX = 36;
+
+    /**
+     * The minimum value of a Unicode code point, constant U+0000.
+     */
+    const Integer MIN_CODE_POINT = 0x000000;
+
+    /**
+     * The maximum value of a Unicode code point, constant U+10FFFF.
+     */
+    const Integer MAX_CODE_POINT = 0x10FFFF;
+
+    /**
+     * The minimum value of a Unicode supplementary code point,
+     * constant U+10000.
+     */
+    const Integer MIN_SUPPLEMENTARY_CODE_POINT = 0x010000;
+
+    /**
+     * The minimum value of a Unicode high-surrogate code unit in the
+     * UTF-16 encoding, constant U+D800.
+     */
+    const Char MIN_HIGH_SURROGATE = 0xD800;
+
+    /**
+     * The maximum value of a Unicode high-surrogate code unit in the
+     * UTF-16 encoding, constant U+DBFF.
+     */
+    const Char MAX_HIGH_SURROGATE = 0xDBFF;
+
+    /**
+     * The minimum value of a Unicode low-surrogate code unit in the
+     * UTF-16 encoding, constant U+DC00.
+     */
+    const Char MIN_LOW_SURROGATE = 0xDC00;
+
+    /**
+     * The maximum value of a Unicode low-surrogate code unit in the
+     * UTF-16 encoding, constant U+DFFF.
+     */
+    const Char MAX_LOW_SURROGATE = 0xDFFF;
+
+    /**
+     * The minimum value of a Unicode surrogate code unit in the UTF-16
+     * encoding, constant U+D800.
+     */
+    const Char MIN_SURROGATE = 0xD800;
+
+    /**
+     * The maximum value of a Unicode surrogate code unit in the UTF-16
+     * encoding, constant U+DFFF.
+     */
+    const Char MAX_SURROGATE = 0xDFFF;
+
+    /**
+     * General category "Cn" in the Unicode specification.
+     */
+    const Byte UNASSIGNED = 0;
+
+    /**
+     * General category "Lu" in the Unicode specification.
+     */
+    const Byte UPPERCASE_LETTER = 1;
+
+    /**
+     * General category "Ll" in the Unicode specification.
+     */
+    const Byte LOWERCASE_LETTER = 2;
+
+    /**
+     * General category "Lt" in the Unicode specification.
+     */
+    const Byte TITLECASE_LETTER = 3;
+
+    /**
+     * General category "Lm" in the Unicode specification.
+     */
+    const Byte MODIFIER_LETTER = 4;
+
+    /**
+     * General category "Lo" in the Unicode specification.
+     */
+    const Byte OTHER_LETTER = 5;
+
+    /**
+     * General category "Mn" in the Unicode specification.
+     */
+    const Byte NON_SPACING_MARK = 6;
+
+    /**
+     * General category "Me" in the Unicode specification.
+     */
+    const Byte ENCLOSING_MARK = 7;
+
+    /**
+     * General category "Mc" in the Unicode specification.
+     */
+    const Byte COMBINING_SPACING_MARK = 8;
+
+    /**
+     * General category "Nd" in the Unicode specification.
+     */
+    const Byte DECIMAL_DIGIT_NUMBER = 9;
+
+    /**
+     * General category "Nl" in the Unicode specification.
+     */
+    const Byte LETTER_NUMBER = 10;
+
+    /**
+     * General category "No" in the Unicode specification.
+     */
+    const Byte OTHER_NUMBER = 11;
+
+    /**
+     * General category "Zs" in the Unicode specification.
+     */
+    const Byte SPACE_SEPARATOR = 12;
+
+    /**
+     * General category "Zl" in the Unicode specification.
+     */
+    const Byte LINE_SEPARATOR = 13;
+
+    /**
+     * General category "Zp" in the Unicode specification.
+     */
+    const Byte PARAGRAPH_SEPARATOR = 14;
+
+    /**
+     * General category "Cc" in the Unicode specification.
+     */
+    const Byte CONTROL = 15;
+
+    /**
+     * General category "Cf" in the Unicode specification.
+     */
+    const Byte FORMAT = 16;
+
+    /**
+     * General category "Co" in the Unicode specification.
+     */
+    const Byte PRIVATE_USE = 18;
+
+    /**
+     * General category "Cs" in the Unicode specification.
+     */
+    const Byte SURROGATE = 19;
+
+    /**
+     * General category "Pd" in the Unicode specification.
+     */
+    const Byte DASH_PUNCTUATION = 20;
+
+    /**
+     * General category "Ps" in the Unicode specification.
+     */
+    const Byte START_PUNCTUATION = 21;
+
+    /**
+     * General category "Pe" in the Unicode specification.
+     */
+    const Byte END_PUNCTUATION = 22;
+
+    /**
+     * General category "Pc" in the Unicode specification.
+     */
+    const Byte CONNECTOR_PUNCTUATION = 23;
+
+    /**
+     * General category "Po" in the Unicode specification.
+     */
+    const Byte OTHER_PUNCTUATION = 24;
+
+    /**
+     * General category "Sm" in the Unicode specification.
+     */
+    const Byte MATH_SYMBOL = 25;
+
+    /**
+     * General category "Sc" in the Unicode specification.
+     */
+    const Byte CURRENCY_SYMBOL = 26;
+
+    /**
+     * General category "Sk" in the Unicode specification.
+     */
+    const Byte MODIFIER_SYMBOL = 27;
+
+    /**
+     * General category "So" in the Unicode specification.
+     */
+    const Byte OTHER_SYMBOL = 28;
+
+    /**
+     * General category "Pi" in the Unicode specification.
+     */
+    const Byte INITIAL_QUOTE_PUNCTUATION = 29;
+
+    /**
+     * General category "Pf" in the Unicode specification.
+     */
+    const Byte FINAL_QUOTE_PUNCTUATION = 30;
+
+    /**
+     * Undefined bidirectional character type. Undefined {@code char}
+     * values have undefined directionality in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_UNDEFINED = -1;
+
+    /**
+     * Strong bidirectional character type "L" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_LEFT_TO_RIGHT = 0;
+
+    /**
+     * Strong bidirectional character type "R" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_RIGHT_TO_LEFT = 1;
+
+    /**
+     * Strong bidirectional character type "AL" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC = 2;
+
+    /**
+     * Weak bidirectional character type "EN" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_EUROPEAN_NUMBER = 3;
+
+    /**
+     * Weak bidirectional character type "ES" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR = 4;
+
+    /**
+     * Weak bidirectional character type "ET" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR = 5;
+
+    /**
+     * Weak bidirectional character type "AN" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_ARABIC_NUMBER = 6;
+
+    /**
+     * Weak bidirectional character type "CS" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_COMMON_NUMBER_SEPARATOR = 7;
+
+    /**
+     * Weak bidirectional character type "NSM" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_NONSPACING_MARK = 8;
+
+    /**
+     * Weak bidirectional character type "BN" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_BOUNDARY_NEUTRAL = 9;
+
+    /**
+     * Neutral bidirectional character type "B" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_PARAGRAPH_SEPARATOR = 10;
+
+    /**
+     * Neutral bidirectional character type "S" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_SEGMENT_SEPARATOR = 11;
+
+    /**
+     * Neutral bidirectional character type "WS" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_WHITESPACE = 12;
+
+    /**
+     * Neutral bidirectional character type "ON" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_OTHER_NEUTRALS = 13;
+
+    /**
+     * Strong bidirectional character type "LRE" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING = 14;
+
+    /**
+     * Strong bidirectional character type "LRO" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE = 15;
+
+    /**
+     * Strong bidirectional character type "RLE" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING = 16;
+
+    /**
+     * Strong bidirectional character type "RLO" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE = 17;
+
+    /**
+     * Weak bidirectional character type "PDF" in the Unicode specification.
+     */
+    const Byte DIRECTIONALITY_POP_DIRECTIONAL_FORMAT = 18;
+
+    /**
+     * Compares two Char values numerically.
+     */
+    Compare(
+        [in] Char x,
+        [in] Char y,
+        [out] Integer& result);
+
+    /**
+     * Returns the numeric value of the character {@code ch} in the
+     * specified radix.
+     */
+    Digit(
+        [in] Char ch,
+        [in] Integer radix,
+        [out] Integer& value);
+
+    /**
+     * Determines the character representation for a specific digit in
+     * the specified radix.
+     */
+    ForDigit(
+        [in] Integer digit,
+        [in] Integer radix,
+        [out] Char& ch);
+
+    /**
+     * Returns the directionality property of the character.
+     */
+    GetDirectionality(
+        [in] Char ch,
+        [out] Byte& directionality);
+
+    /**
+     * Returns the Unicode name of the character, or a null String when
+     * the code point is unassigned.
+     */
+    GetName(
+        [in] Char ch,
+        [out] String& name);
+
+    /**
+     * Returns the numeric value of the character as a nonnegative
+     * Integer, or -1 when the character does not have a numeric value.
+     */
+    GetNumericValue(
+        [in] Char ch,
+        [out] Integer& value);
+
+    /**
+     * Returns the general category of the character.
+     */
+    GetType(
+        [in] Char ch,
+        [out] Integer& type);
+
+    /**
+     * Returns a hash code for the character, it is the value itself.
+     */
+    HashCode(
+        [in] Char value,
+        [out] Integer& hash);
+
+    /**
+     * Determines whether the character is alphabetic.
+     */
+    IsAlphabetic(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode basic multilingual
+     * plane character.
+     */
+    IsBmpCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is defined in the Unicode
+     * specification.
+     */
+    IsDefined(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a digit.
+     */
+    IsDigit(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ideographic character, as
+     * defined by the Unicode standard.
+     */
+    IsIdeographic(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ignorable control character
+     * that may be part of a Java identifier.
+     */
+    IsIdentifierIgnorable(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ISO control character.
+     */
+    IsISOControl(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a letter.
+     */
+    IsLetter(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a letter or a digit.
+     */
+    IsLetterOrDigit(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a lowercase character.
+     */
+    IsLowerCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is mirrored according to the
+     * Unicode specification.
+     */
+    IsMirrored(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode space character.
+     */
+    IsSpaceChar(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode supplementary code
+     * point.
+     */
+    IsSupplementaryCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a titlecase character.
+     */
+    IsTitleCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character may start a Unicode identifier.
+     */
+    IsUnicodeIdentifierStart(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character may be part of a Unicode
+     * identifier.
+     */
+    IsUnicodeIdentifierPart(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an uppercase character.
+     */
+    IsUpperCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a valid Unicode code point.
+     */
+    IsValidCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode whitespace character.
+     */
+    IsWhitespace(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Returns the lowercase equivalent of the character.
+     */
+    ToLowerCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the uppercase equivalent of the character.
+     */
+    ToUpperCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the titlecase equivalent of the character.
+     */
+    ToTitleCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the String representation of the character.
+     */
+    ToString(
+        [in] Char ch,
+        [out] String& str);
+}
+
+}
+}

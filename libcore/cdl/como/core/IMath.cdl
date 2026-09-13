@@ -1,0 +1,497 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The contract of the elementary numeric functions, the counterpart of
+ * java.lang.Math (see ojluni java/lang/Math.java).
+ *
+ * java.lang.Math is a utility class, it holds no state, every one of its
+ * members is static. They are declared here as ordinary methods, the way
+ * ISystem and ICharacter declare the static members of their Java class,
+ * so that the capability can be passed through C++, FFI, ArkTS and RPC.
+ *
+ * The methods that Java inherits from StrictMath share the same
+ * implementation: every result is computed by the platform library of the
+ * C++ runtime, so the last ULP of a transcendental function is not
+ * guaranteed to match the fdlibm of OpenJDK. That deviation is recorded
+ * in docs/libcore/libcore_gap.md.
+ *
+ * A few members of java.lang.Math are deliberately not here, they belong
+ * to the type they operate on:
+ *   - the bit twiddling helpers (highestOneBit, bitCount, reverseBytes,
+ *     floatToIntBits, doubleToLongBits, ...) of Integer, Long, Float and
+ *     Double, exposed by their own contracts;
+ *   - the exact integer arithmetic (addExact, multiplyExact, toIntExact,
+ *     incrementExact, ...), which overflows and therefore belongs to the
+ *     boxed integer types.
+ */
+[
+    version(0.1.0)
+]
+interface IMath
+{
+    /**
+     * The Double value that is closer than any other to e, the base of
+     * the natural logarithms.
+     */
+    const Double E = 2.718281828459045;
+
+    /**
+     * The Double value that is closer than any other to pi, the ratio of
+     * the circumference of a circle to its diameter.
+     */
+    const Double PI = 3.141592653589793;
+
+    /**
+     * Returns the absolute value of an Integer, Integer.MIN_VALUE is
+     * returned unchanged because the result is not representable.
+     */
+    Abs(
+        [in] Integer a,
+        [out] Integer& result);
+
+    /**
+     * Returns the absolute value of a Long, Long.MIN_VALUE is returned
+     * unchanged because the result is not representable.
+     */
+    Abs(
+        [in] Long a,
+        [out] Long& result);
+
+    /**
+     * Returns the absolute value of a Float, a negative zero gives a
+     * positive zero and NaN gives NaN.
+     */
+    Abs(
+        [in] Float a,
+        [out] Float& result);
+
+    /**
+     * Returns the absolute value of a Double, a negative zero gives a
+     * positive zero and NaN gives NaN.
+     */
+    Abs(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the greater of two Integer values.
+     */
+    Max(
+        [in] Integer a,
+        [in] Integer b,
+        [out] Integer& result);
+
+    /**
+     * Returns the greater of two Long values.
+     */
+    Max(
+        [in] Long a,
+        [in] Long b,
+        [out] Long& result);
+
+    /**
+     * Returns the greater of two Float values, NaN is propagated and a
+     * positive zero is greater than a negative zero.
+     */
+    Max(
+        [in] Float a,
+        [in] Float b,
+        [out] Float& result);
+
+    /**
+     * Returns the greater of two Double values, NaN is propagated and a
+     * positive zero is greater than a negative zero.
+     */
+    Max(
+        [in] Double a,
+        [in] Double b,
+        [out] Double& result);
+
+    /**
+     * Returns the smaller of two Integer values.
+     */
+    Min(
+        [in] Integer a,
+        [in] Integer b,
+        [out] Integer& result);
+
+    /**
+     * Returns the smaller of two Long values.
+     */
+    Min(
+        [in] Long a,
+        [in] Long b,
+        [out] Long& result);
+
+    /**
+     * Returns the smaller of two Float values, NaN is propagated and a
+     * negative zero is smaller than a positive zero.
+     */
+    Min(
+        [in] Float a,
+        [in] Float b,
+        [out] Float& result);
+
+    /**
+     * Returns the smaller of two Double values, NaN is propagated and a
+     * negative zero is smaller than a positive zero.
+     */
+    Min(
+        [in] Double a,
+        [in] Double b,
+        [out] Double& result);
+
+    /**
+     * Returns the signum of the value: zero when it is zero, 1.0 when it
+     * is greater and -1.0 when it is smaller. The sign of a zero and NaN
+     * are returned unchanged.
+     */
+    Signum(
+        [in] Float a,
+        [out] Float& result);
+
+    /**
+     * Returns the signum of the value: zero when it is zero, 1.0 when it
+     * is greater and -1.0 when it is smaller. The sign of a zero and NaN
+     * are returned unchanged.
+     */
+    Signum(
+        [in] Double a,
+        [out] Double& result);
+
+    Sin(
+        [in] Double a,
+        [out] Double& result);
+
+    Cos(
+        [in] Double a,
+        [out] Double& result);
+
+    Tan(
+        [in] Double a,
+        [out] Double& result);
+
+    Asin(
+        [in] Double a,
+        [out] Double& result);
+
+    Acos(
+        [in] Double a,
+        [out] Double& result);
+
+    Atan(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the angle theta of the conversion of the rectangular
+     * coordinates (x, y) to polar coordinates (r, theta).
+     */
+    Atan2(
+        [in] Double y,
+        [in] Double x,
+        [out] Double& result);
+
+    Sinh(
+        [in] Double a,
+        [out] Double& result);
+
+    Cosh(
+        [in] Double a,
+        [out] Double& result);
+
+    Tanh(
+        [in] Double a,
+        [out] Double& result);
+
+    Exp(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns e raised to the power of the value, minus 1. The result is
+     * accurate for values close to zero.
+     */
+    Expm1(
+        [in] Double a,
+        [out] Double& result);
+
+    Log(
+        [in] Double a,
+        [out] Double& result);
+
+    Log10(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the natural logarithm of the value plus 1. The result is
+     * accurate for values close to zero.
+     */
+    Log1p(
+        [in] Double a,
+        [out] Double& result);
+
+    Sqrt(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the cube root of the value.
+     */
+    Cbrt(
+        [in] Double a,
+        [out] Double& result);
+
+    Pow(
+        [in] Double a,
+        [in] Double b,
+        [out] Double& result);
+
+    /**
+     * Returns sqrt(a * a + b * b) without the intermediate overflow or
+     * underflow.
+     */
+    Hypot(
+        [in] Double a,
+        [in] Double b,
+        [out] Double& result);
+
+    /**
+     * Returns the smallest Double value that is greater than or equal to
+     * the argument and is equal to a mathematical integer.
+     */
+    Ceil(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the largest Double value that is less than or equal to the
+     * argument and is equal to a mathematical integer.
+     */
+    Floor(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the Double value that is closest to the argument and is
+     * equal to a mathematical integer, ties are rounded to the even
+     * integer.
+     */
+    Rint(
+        [in] Double a,
+        [out] Double& result);
+
+    /**
+     * Returns the closest Long to the argument, ties are rounded up, so
+     * that it is floor(a + 0.5). NaN gives 0, the infinities give
+     * Long.MIN_VALUE and Long.MAX_VALUE.
+     */
+    Round(
+        [in] Double a,
+        [out] Long& result);
+
+    /**
+     * Returns the closest Integer to the argument, ties are rounded up,
+     * so that it is floor(a + 0.5). NaN gives 0, the infinities give
+     * Integer.MIN_VALUE and Integer.MAX_VALUE.
+     */
+    Round(
+        [in] Float a,
+        [out] Integer& result);
+
+    /**
+     * Converts an angle measured in degrees to radians.
+     */
+    ToRadians(
+        [in] Double angdeg,
+        [out] Double& result);
+
+    /**
+     * Converts an angle measured in radians to degrees.
+     */
+    ToDegrees(
+        [in] Double angrad,
+        [out] Double& result);
+
+    /**
+     * Computes the remainder of the IEEE 754 remainder operation, the
+     * result is the exact value of a - (b * n) where n is the integer
+     * closest to a / b, so that the result is in [-abs(b) / 2, abs(b) / 2].
+     */
+    IEEEremainder(
+        [in] Double f1,
+        [in] Double f2,
+        [out] Double& result);
+
+    /**
+     * Returns a Double value with a positive sign, greater than or equal
+     * to 0.0 and less than 1.0, drawn from the shared generator of the
+     * runtime.
+     */
+    Random(
+        [out] Double& result);
+
+    /**
+     * Returns the first argument with the sign of the second one.
+     */
+    CopySign(
+        [in] Double magnitude,
+        [in] Double sign,
+        [out] Double& result);
+
+    /**
+     * Returns the first argument with the sign of the second one.
+     */
+    CopySign(
+        [in] Float magnitude,
+        [in] Float sign,
+        [out] Float& result);
+
+    /**
+     * Returns the unbiased exponent used in the representation of the
+     * value, it is MAX_EXPONENT + 1 for the infinities and NaN and
+     * MIN_EXPONENT - 1 for the zeros and the subnormals.
+     */
+    GetExponent(
+        [in] Double d,
+        [out] Integer& result);
+
+    /**
+     * Returns the unbiased exponent used in the representation of the
+     * value, it is MAX_EXPONENT + 1 for the infinities and NaN and
+     * MIN_EXPONENT - 1 for the zeros and the subnormals.
+     */
+    GetExponent(
+        [in] Float f,
+        [out] Integer& result);
+
+    /**
+     * Returns the Double value adjacent to the first argument in the
+     * direction of the second one. An empty direction (the two arguments
+     * are equal) returns the second one, a NaN returns NaN.
+     */
+    NextAfter(
+        [in] Double start,
+        [in] Double direction,
+        [out] Double& result);
+
+    /**
+     * Returns the Double value adjacent to the argument in the direction
+     * of the positive infinity.
+     */
+    NextUp(
+        [in] Double d,
+        [out] Double& result);
+
+    /**
+     * Returns the Double value adjacent to the argument in the direction
+     * of the negative infinity.
+     */
+    NextDown(
+        [in] Double d,
+        [out] Double& result);
+
+    /**
+     * Returns the size of an ulp, the unit in the last place, of the
+     * argument: the distance between the value and the next value of a
+     * greater magnitude.
+     */
+    Ulp(
+        [in] Double d,
+        [out] Double& result);
+
+    /**
+     * Returns the size of an ulp, the unit in the last place, of the
+     * argument: the distance between the value and the next value of a
+     * greater magnitude.
+     */
+    Ulp(
+        [in] Float f,
+        [out] Float& result);
+
+    /**
+     * Determines whether the value is a Not-a-Number value.
+     */
+    IsNaN(
+        [in] Double v,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the value is a Not-a-Number value.
+     */
+    IsNaN(
+        [in] Float v,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the value is infinitely large in magnitude.
+     */
+    IsInfinite(
+        [in] Double v,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the value is finite, that is neither infinite
+     * nor NaN.
+     */
+    IsFinite(
+        [in] Double d,
+        [out] Boolean& result);
+
+    /**
+     * Returns the largest Integer value that is less than or equal to the
+     * algebraic quotient of the two arguments.
+     */
+    FloorDiv(
+        [in] Integer x,
+        [in] Integer y,
+        [out] Integer& result);
+
+    /**
+     * Returns the largest Long value that is less than or equal to the
+     * algebraic quotient of the two arguments.
+     */
+    FloorDiv(
+        [in] Long x,
+        [in] Long y,
+        [out] Long& result);
+
+    /**
+     * Returns the floor modulus of the two arguments, the result has the
+     * sign of the divisor.
+     */
+    FloorMod(
+        [in] Integer x,
+        [in] Integer y,
+        [out] Integer& result);
+
+    /**
+     * Returns the floor modulus of the two arguments, the result has the
+     * sign of the divisor.
+     */
+    FloorMod(
+        [in] Long x,
+        [in] Long y,
+        [out] Long& result);
+}
+
+}
+}

@@ -22,6 +22,7 @@
 #include "util/Logger.h"
 #include "util/StringBuilder.h"
 #include "util/UUID.h"
+#include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <unistd.h>
@@ -2349,6 +2350,53 @@ String CodeGenerator::Emitter::EmitType(
     return builder.ToString();
 }
 
+/**
+ * A floating point constant has to be emitted as the shortest text that
+ * still reads back to the very same value.
+ *
+ * The plain "%f" that was used for a value written in decimal notation
+ * keeps 6 digits after the point only, so a contract that declares
+ * `const Double PI = 3.141592653589793;` was compiled into 3.141593 by
+ * every client, and the metadata could not express the value it
+ * promised. A value written in scientific notation keeps its 17 (9 for
+ * a Float) significant digits, which round trips the value.
+ */
+static String EmitFloatingPointLiteral(
+    /* [in] */ double value,
+    /* [in] */ bool isFloat,
+    /* [in] */ bool scientific)
+{
+    char buffer[64];
+
+    if (isFloat) {
+        float f = (float)value;
+        if (scientific) {
+            snprintf(buffer, sizeof(buffer), "%.8e", (double)f);
+            return String(buffer);
+        }
+        for (int precision = 1;  precision <= 9;  precision++) {
+            snprintf(buffer, sizeof(buffer), "%.*g", precision, (double)f);
+            if (strtof(buffer, nullptr) == f) {
+                return String(buffer);
+            }
+        }
+    }
+    else {
+        if (scientific) {
+            snprintf(buffer, sizeof(buffer), "%.16e", value);
+            return String(buffer);
+        }
+        for (int precision = 1;  precision <= 17;  precision++) {
+            snprintf(buffer, sizeof(buffer), "%.*g", precision, value);
+            if (strtod(buffer, nullptr) == value) {
+                return String(buffer);
+            }
+        }
+    }
+
+    return String(buffer);
+}
+
 String CodeGenerator::Emitter::EmitValue(
     /* [in] */ como::MetaType* mt,
     /* [in] */ como::MetaValue* mv)
@@ -2406,8 +2454,8 @@ String CodeGenerator::Emitter::EmitValue(
             else if (mv->mProperties & VALUE_NAN) {
                 return "0.0f / 0.0f";
             }
-            return String::Format(((mv->mProperties & VALUE_SCIENTIFIC_NOTATION)
-                                  ? "%e" : "%f"), (float)mv->mFloatingPointValue);
+            return EmitFloatingPointLiteral(mv->mFloatingPointValue, true,
+                    (mv->mProperties & VALUE_SCIENTIFIC_NOTATION) != 0);
         }
         case como::TypeKind::Double: {
             if (mv->mProperties & VALUE_POSITIVE_INFINITY) {
@@ -2419,8 +2467,8 @@ String CodeGenerator::Emitter::EmitValue(
             else if (mv->mProperties & VALUE_NAN) {
                 return "0.0 / 0.0";
             }
-            return String::Format(((mv->mProperties & VALUE_SCIENTIFIC_NOTATION)
-                                  ? "%.16e" : "%f"), mv->mFloatingPointValue);
+            return EmitFloatingPointLiteral(mv->mFloatingPointValue, false,
+                    (mv->mProperties & VALUE_SCIENTIFIC_NOTATION) != 0);
         }
         case como::TypeKind::Boolean:
             return mv->mBooleanValue ? String("true") : String("false");

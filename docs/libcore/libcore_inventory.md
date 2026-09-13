@@ -11,29 +11,29 @@ implementation and the verification can be compared.
 
 | item | count |
 | --- | --- |
-| .cdl files | 261 |
+| .cdl files | 263 |
 | namespaces | 24 |
-| interfaces | 251 |
-| coclasses | 128 |
+| interfaces | 252 |
+| coclasses | 130 |
 | enums | 5 |
-| methods | 2367 |
-| constructors | 293 |
-| constants | 181 |
+| methods | 2407 |
+| constructors | 294 |
+| constants | 242 |
 | C++ classes in inc/ | 306 |
-| test targets in test/ | 126 |
+| test targets in test/ | 129 |
 
 ### 1.1 Namespaces
 
 | namespace | interfaces | coclasses | enums | methods | ctors | consts |
 | --- | --- | --- | --- | --- | --- | --- |
-| como::core | 32 | 20 | 1 | 262 | 31 | 40 |
+| como::core | 33 | 21 | 1 | 293 | 31 | 101 |
 | como::io | 42 | 21 | 0 | 385 | 63 | 0 |
 | como::io::channels | 2 | 0 | 0 | 3 | 0 | 0 |
 | como::io::charset | 7 | 0 | 0 | 55 | 0 | 0 |
 | como::io::charset::spi | 1 | 0 | 0 | 2 | 0 | 0 |
 | como::math | 3 | 3 | 1 | 85 | 25 | 8 |
 | como::misc | 4 | 1 | 1 | 26 | 1 | 0 |
-| como::net | 8 | 2 | 0 | 39 | 2 | 0 |
+| como::net | 8 | 3 | 0 | 48 | 3 | 0 |
 | como::security | 8 | 2 | 0 | 22 | 2 | 0 |
 | como::security::action | 0 | 1 | 0 | 0 | 2 | 0 |
 | como::security::cca | 3 | 0 | 0 | 6 | 0 | 0 |
@@ -64,6 +64,7 @@ implementation and the verification can be compared.
 | IByte | como::core | - | - | 8 | 0 | 3 | IByte.cdl |
 | IChar | como::core | - | - | 2 | 0 | 0 | IChar.cdl |
 | ICharSequence | como::core | - | - | 4 | 0 | 0 | ICharSequence.cdl |
+| ICharacter | como::core | - | - | 31 | 0 | 61 | ICharacter.cdl |
 | ICloneable | como::core | - | - | 1 | 0 | 0 | ICloneable.cdl |
 | IComparable | como::core | - | - | 1 | 0 | 0 | IComparable.cdl |
 | IDouble | como::core | - | - | 10 | 0 | 9 | IDouble.cdl |
@@ -152,7 +153,7 @@ implementation and the verification can be compared.
 | IInetSocketAddress | como::net | - | - | 5 | 0 | 0 | IInetSocketAddress.cdl |
 | ISocket | como::net | - | - | 2 | 0 | 0 | ISocket.cdl |
 | ISocketAddress | como::net | - | - | 0 | 0 | 0 | ISocketAddress.cdl |
-| IURI | como::net | - | - | 7 | 0 | 0 | IURI.cdl |
+| IURI | como::net | - | - | 16 | 0 | 0 | IURI.cdl |
 | IURL | como::net | - | - | 15 | 0 | 0 | IURL.cdl |
 | IGuard | como::security | - | - | 1 | 0 | 0 | IGuard.cdl |
 | IPermission | como::security | - | - | 5 | 0 | 0 | IPermission.cdl |
@@ -397,6 +398,103 @@ implementation and the verification can be compared.
 | GetLength | method | MISSING | out Integer& number |
 | SubSequence | method | MISSING | in Integer start; in Integer end; out ICharSequence&& subcsq |
 | ToString | method | MISSING | out String& str |
+
+### como::core::ICharacter
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| Compare | method | MISSING | in Char x; in Char y; out Integer& result |
+| Digit | method | MISSING | in Char ch; in Integer radix; out Integer& value |
+| ForDigit | method | MISSING | in Integer digit; in Integer radix; out Char& ch |
+| GetDirectionality | method | MISSING | in Char ch; out Byte& directionality |
+| GetName | method | MISSING | in Char ch; out String& name |
+| GetNumericValue | method | MISSING | in Char ch; out Integer& value |
+| GetType | method | MISSING | in Char ch; out Integer& type |
+| HashCode | method | MISSING | in Char value; out Integer& hash |
+| IsAlphabetic | method | MISSING | in Char ch; out Boolean& result |
+| IsBmpCodePoint | method | MISSING | in Char ch; out Boolean& result |
+| IsDefined | method | MISSING | in Char ch; out Boolean& result |
+| IsDigit | method | MISSING | in Char ch; out Boolean& result |
+| IsIdeographic | method | MISSING | in Char ch; out Boolean& result |
+| IsIdentifierIgnorable | method | MISSING | in Char ch; out Boolean& result |
+| IsISOControl | method | MISSING | in Char ch; out Boolean& result |
+| IsLetter | method | MISSING | in Char ch; out Boolean& result |
+| IsLetterOrDigit | method | MISSING | in Char ch; out Boolean& result |
+| IsLowerCase | method | MISSING | in Char ch; out Boolean& result |
+| IsMirrored | method | MISSING | in Char ch; out Boolean& result |
+| IsSpaceChar | method | MISSING | in Char ch; out Boolean& result |
+| IsSupplementaryCodePoint | method | MISSING | in Char ch; out Boolean& result |
+| IsTitleCase | method | MISSING | in Char ch; out Boolean& result |
+| IsUnicodeIdentifierStart | method | MISSING | in Char ch; out Boolean& result |
+| IsUnicodeIdentifierPart | method | MISSING | in Char ch; out Boolean& result |
+| IsUpperCase | method | MISSING | in Char ch; out Boolean& result |
+| IsValidCodePoint | method | MISSING | in Char ch; out Boolean& result |
+| IsWhitespace | method | MISSING | in Char ch; out Boolean& result |
+| ToLowerCase | method | MISSING | in Char ch; out Char& result |
+| ToUpperCase | method | MISSING | in Char ch; out Char& result |
+| ToTitleCase | method | MISSING | in Char ch; out Char& result |
+| ToString | method | MISSING | in Char ch; out String& str |
+| Integer MIN_RADIX | const | - | - |
+| Integer MAX_RADIX | const | - | - |
+| Integer MIN_CODE_POINT | const | - | - |
+| Integer MAX_CODE_POINT | const | - | - |
+| Integer MIN_SUPPLEMENTARY_CODE_POINT | const | - | - |
+| Char MIN_HIGH_SURROGATE | const | - | - |
+| Char MAX_HIGH_SURROGATE | const | - | - |
+| Char MIN_LOW_SURROGATE | const | - | - |
+| Char MAX_LOW_SURROGATE | const | - | - |
+| Char MIN_SURROGATE | const | - | - |
+| Char MAX_SURROGATE | const | - | - |
+| Byte UNASSIGNED | const | - | - |
+| Byte UPPERCASE_LETTER | const | - | - |
+| Byte LOWERCASE_LETTER | const | - | - |
+| Byte TITLECASE_LETTER | const | - | - |
+| Byte MODIFIER_LETTER | const | - | - |
+| Byte OTHER_LETTER | const | - | - |
+| Byte NON_SPACING_MARK | const | - | - |
+| Byte ENCLOSING_MARK | const | - | - |
+| Byte COMBINING_SPACING_MARK | const | - | - |
+| Byte DECIMAL_DIGIT_NUMBER | const | - | - |
+| Byte LETTER_NUMBER | const | - | - |
+| Byte OTHER_NUMBER | const | - | - |
+| Byte SPACE_SEPARATOR | const | - | - |
+| Byte LINE_SEPARATOR | const | - | - |
+| Byte PARAGRAPH_SEPARATOR | const | - | - |
+| Byte CONTROL | const | - | - |
+| Byte FORMAT | const | - | - |
+| Byte PRIVATE_USE | const | - | - |
+| Byte SURROGATE | const | - | - |
+| Byte DASH_PUNCTUATION | const | - | - |
+| Byte START_PUNCTUATION | const | - | - |
+| Byte END_PUNCTUATION | const | - | - |
+| Byte CONNECTOR_PUNCTUATION | const | - | - |
+| Byte OTHER_PUNCTUATION | const | - | - |
+| Byte MATH_SYMBOL | const | - | - |
+| Byte CURRENCY_SYMBOL | const | - | - |
+| Byte MODIFIER_SYMBOL | const | - | - |
+| Byte OTHER_SYMBOL | const | - | - |
+| Byte INITIAL_QUOTE_PUNCTUATION | const | - | - |
+| Byte FINAL_QUOTE_PUNCTUATION | const | - | - |
+| Byte DIRECTIONALITY_UNDEFINED | const | - | - |
+| Byte DIRECTIONALITY_LEFT_TO_RIGHT | const | - | - |
+| Byte DIRECTIONALITY_RIGHT_TO_LEFT | const | - | - |
+| Byte DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC | const | - | - |
+| Byte DIRECTIONALITY_EUROPEAN_NUMBER | const | - | - |
+| Byte DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR | const | - | - |
+| Byte DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR | const | - | - |
+| Byte DIRECTIONALITY_ARABIC_NUMBER | const | - | - |
+| Byte DIRECTIONALITY_COMMON_NUMBER_SEPARATOR | const | - | - |
+| Byte DIRECTIONALITY_NONSPACING_MARK | const | - | - |
+| Byte DIRECTIONALITY_BOUNDARY_NEUTRAL | const | - | - |
+| Byte DIRECTIONALITY_PARAGRAPH_SEPARATOR | const | - | - |
+| Byte DIRECTIONALITY_SEGMENT_SEPARATOR | const | - | - |
+| Byte DIRECTIONALITY_WHITESPACE | const | - | - |
+| Byte DIRECTIONALITY_OTHER_NEUTRALS | const | - | - |
+| Byte DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING | const | - | - |
+| Byte DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE | const | - | - |
+| Byte DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING | const | - | - |
+| Byte DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE | const | - | - |
+| Byte DIRECTIONALITY_POP_DIRECTIONAL_FORMAT | const | - | - |
 
 ### como::core::ICloneable
 
@@ -1711,11 +1809,20 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | --- | --- | --- | --- |
 | GetAuthority | method | MISSING | out String& authority |
 | GetFragment | method | MISSING | out String& fragment |
+| GetHost | method | MISSING | out String& host |
 | GetPath | method | MISSING | out String& path |
+| GetPort | method | MISSING | out Integer& port |
 | GetQuery | method | MISSING | out String& query |
 | GetScheme | method | MISSING | out String& scheme |
+| GetSchemeSpecificPart | method | MISSING | out String& schemeSpecificPart |
+| GetUserInfo | method | MISSING | out String& userInfo |
 | IsAbsolute | method | MISSING | out Boolean& absolute |
 | IsOpaque | method | MISSING | out Boolean& opaque |
+| ToString | method | MISSING | out String& desc |
+| CompareTo | method | MISSING | in IURI* that; out Integer& result |
+| Normalize | method | MISSING | out IURI&& normalized |
+| Relativize | method | MISSING | in IURI* that; out IURI&& relative |
+| Resolve | method | MISSING | in IURI* that; out IURI&& resolved |
 
 ### como::net::IURL
 
@@ -4206,6 +4313,7 @@ involves: como::core::IAutoCloseable
 | CStringBuffer | como::core | 4 | ISerializable, ICharSequence, IStringBuffer | core2.cdl |
 | CStringBuilder | como::core | 4 | ISerializable, ICharSequence, IStringBuilder | core2.cdl |
 | CRuntimePermission | como::core | 2 | IPermission, IGuard, ISerializable | core3.cdl |
+| CCharacter | como::core | 0 | ICharacter | core4.cdl |
 | CBufferedReader | como::io | 2 | IBufferedReader, IReader, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedInputStream | como::io | 2 | IBufferedInputStream, IInputStream, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedWriter | como::io | 2 | IBufferedWriter, IWriter, IAppendable, ICloseable, IFlushable, IAutoCloseable | io.cdl |
@@ -4233,6 +4341,7 @@ involves: como::core::IAutoCloseable
 | CFDBigInteger | como::misc | 1 | IFDBigInteger | misc.cdl |
 | CInetAddress | como::net | 1 | IInetAddress | net.cdl |
 | CInetSocketAddress | como::net | 1 | IInetSocketAddress | net.cdl |
+| CURI | como::net | 1 | IURI | net.cdl |
 | CPermissions | como::security | 0 | IPermissionCollection, ISerializable | security.cdl |
 | CSecureRandom | como::security | 2 | ISecureRandom, IRandom, ISerializable | security.cdl |
 | CGetPropertyAction | como::security::action | 2 | IPrivilegedAction | security.cdl |
@@ -4668,6 +4777,12 @@ involves: como::core::IAutoCloseable
 | id | parameters |
 | --- | --- |
 | MISSING | in IInetAddress* address; in Integer port |
+
+#### como::net::CURI
+
+| id | parameters |
+| --- | --- |
+| MISSING | in String spec |
 
 #### como::security::CSecureRandom
 
@@ -5583,6 +5698,7 @@ involves: como::core::IAutoCloseable
 | libcore |  |  |
 | libcore/como |  |  |
 | libcore/como/core |  |  |
+| libcore/como/core/character | CharacterTest | testCharacter |
 | libcore/como/core/stacktraceelement | StackTraceElementTest | testStackTraceElement |
 | libcore/como/core/stringutils | StringUtilsTest | testStringUtils |
 | libcore/como/core/thread |  |  |
@@ -5609,6 +5725,8 @@ involves: como::core::IAutoCloseable
 | libcore/como/math |  |  |
 | libcore/como/math/bigdecimal | BigDecimalTest | testBigDecimal |
 | libcore/como/math/biginteger | BigIntegerTest | testBigInteger |
+| libcore/como/net |  |  |
+| libcore/como/net/uri | URITest | testURI |
 | libcore/como/text |  |  |
 | libcore/como/text/attributedcharacteriteratorattribute | AttributedCharacterIteratorAttributeTest | testAttributedCharacterIteratorAttribute |
 | libcore/como/text/attributedstring | AttributedStringTest | testAttributedString |
@@ -5728,6 +5846,37 @@ involves: como::core::IAutoCloseable
 - como::core::ICharSequence::GetLength has no `//@NAME_N#` contract block (line 29 of ICharSequence.cdl).
 - como::core::ICharSequence::SubSequence has no `//@NAME_N#` contract block (line 32 of ICharSequence.cdl).
 - como::core::ICharSequence::ToString has no `//@NAME_N#` contract block (line 37 of ICharSequence.cdl).
+- como::core::ICharacter::Compare has no `//@NAME_N#` contract block (line 356 of ICharacter.cdl).
+- como::core::ICharacter::Digit has no `//@NAME_N#` contract block (line 365 of ICharacter.cdl).
+- como::core::ICharacter::ForDigit has no `//@NAME_N#` contract block (line 374 of ICharacter.cdl).
+- como::core::ICharacter::GetDirectionality has no `//@NAME_N#` contract block (line 382 of ICharacter.cdl).
+- como::core::ICharacter::GetName has no `//@NAME_N#` contract block (line 390 of ICharacter.cdl).
+- como::core::ICharacter::GetNumericValue has no `//@NAME_N#` contract block (line 398 of ICharacter.cdl).
+- como::core::ICharacter::GetType has no `//@NAME_N#` contract block (line 405 of ICharacter.cdl).
+- como::core::ICharacter::HashCode has no `//@NAME_N#` contract block (line 412 of ICharacter.cdl).
+- como::core::ICharacter::IsAlphabetic has no `//@NAME_N#` contract block (line 419 of ICharacter.cdl).
+- como::core::ICharacter::IsBmpCodePoint has no `//@NAME_N#` contract block (line 427 of ICharacter.cdl).
+- como::core::ICharacter::IsDefined has no `//@NAME_N#` contract block (line 435 of ICharacter.cdl).
+- como::core::ICharacter::IsDigit has no `//@NAME_N#` contract block (line 442 of ICharacter.cdl).
+- como::core::ICharacter::IsIdeographic has no `//@NAME_N#` contract block (line 450 of ICharacter.cdl).
+- como::core::ICharacter::IsIdentifierIgnorable has no `//@NAME_N#` contract block (line 458 of ICharacter.cdl).
+- como::core::ICharacter::IsISOControl has no `//@NAME_N#` contract block (line 465 of ICharacter.cdl).
+- como::core::ICharacter::IsLetter has no `//@NAME_N#` contract block (line 472 of ICharacter.cdl).
+- como::core::ICharacter::IsLetterOrDigit has no `//@NAME_N#` contract block (line 479 of ICharacter.cdl).
+- como::core::ICharacter::IsLowerCase has no `//@NAME_N#` contract block (line 486 of ICharacter.cdl).
+- como::core::ICharacter::IsMirrored has no `//@NAME_N#` contract block (line 494 of ICharacter.cdl).
+- como::core::ICharacter::IsSpaceChar has no `//@NAME_N#` contract block (line 501 of ICharacter.cdl).
+- como::core::ICharacter::IsSupplementaryCodePoint has no `//@NAME_N#` contract block (line 509 of ICharacter.cdl).
+- como::core::ICharacter::IsTitleCase has no `//@NAME_N#` contract block (line 516 of ICharacter.cdl).
+- como::core::ICharacter::IsUnicodeIdentifierStart has no `//@NAME_N#` contract block (line 523 of ICharacter.cdl).
+- como::core::ICharacter::IsUnicodeIdentifierPart has no `//@NAME_N#` contract block (line 531 of ICharacter.cdl).
+- como::core::ICharacter::IsUpperCase has no `//@NAME_N#` contract block (line 538 of ICharacter.cdl).
+- como::core::ICharacter::IsValidCodePoint has no `//@NAME_N#` contract block (line 545 of ICharacter.cdl).
+- como::core::ICharacter::IsWhitespace has no `//@NAME_N#` contract block (line 552 of ICharacter.cdl).
+- como::core::ICharacter::ToLowerCase has no `//@NAME_N#` contract block (line 559 of ICharacter.cdl).
+- como::core::ICharacter::ToUpperCase has no `//@NAME_N#` contract block (line 566 of ICharacter.cdl).
+- como::core::ICharacter::ToTitleCase has no `//@NAME_N#` contract block (line 573 of ICharacter.cdl).
+- como::core::ICharacter::ToString has no `//@NAME_N#` contract block (line 580 of ICharacter.cdl).
 - como::core::ICloneable::Clone has no `//@NAME_N#` contract block (line 25 of ICloneable.cdl).
 - como::core::IComparable::CompareTo has no `//@NAME_N#` contract block (line 25 of IComparable.cdl).
 - como::core::IDouble::ByteValue has no `//@NAME_N#` contract block (line 82 of IDouble.cdl).
@@ -6050,13 +6199,22 @@ involves: como::core::IAutoCloseable
 - como::net::IInetSocketAddress::SetPort has no `//@NAME_N#` contract block (line 42 of IInetSocketAddress.cdl).
 - como::net::ISocket::GetFileDescriptor has no `//@NAME_N#` contract block (line 27 of ISocket.cdl).
 - como::net::ISocket::IsClosed has no `//@NAME_N#` contract block (line 30 of ISocket.cdl).
-- como::net::IURI::GetAuthority has no `//@NAME_N#` contract block (line 25 of IURI.cdl).
-- como::net::IURI::GetFragment has no `//@NAME_N#` contract block (line 28 of IURI.cdl).
-- como::net::IURI::GetPath has no `//@NAME_N#` contract block (line 31 of IURI.cdl).
-- como::net::IURI::GetQuery has no `//@NAME_N#` contract block (line 34 of IURI.cdl).
-- como::net::IURI::GetScheme has no `//@NAME_N#` contract block (line 37 of IURI.cdl).
-- como::net::IURI::IsAbsolute has no `//@NAME_N#` contract block (line 40 of IURI.cdl).
-- como::net::IURI::IsOpaque has no `//@NAME_N#` contract block (line 43 of IURI.cdl).
+- como::net::IURI::GetAuthority has no `//@NAME_N#` contract block (line 42 of IURI.cdl).
+- como::net::IURI::GetFragment has no `//@NAME_N#` contract block (line 45 of IURI.cdl).
+- como::net::IURI::GetHost has no `//@NAME_N#` contract block (line 48 of IURI.cdl).
+- como::net::IURI::GetPath has no `//@NAME_N#` contract block (line 51 of IURI.cdl).
+- como::net::IURI::GetPort has no `//@NAME_N#` contract block (line 54 of IURI.cdl).
+- como::net::IURI::GetQuery has no `//@NAME_N#` contract block (line 57 of IURI.cdl).
+- como::net::IURI::GetScheme has no `//@NAME_N#` contract block (line 60 of IURI.cdl).
+- como::net::IURI::GetSchemeSpecificPart has no `//@NAME_N#` contract block (line 63 of IURI.cdl).
+- como::net::IURI::GetUserInfo has no `//@NAME_N#` contract block (line 66 of IURI.cdl).
+- como::net::IURI::IsAbsolute has no `//@NAME_N#` contract block (line 69 of IURI.cdl).
+- como::net::IURI::IsOpaque has no `//@NAME_N#` contract block (line 72 of IURI.cdl).
+- como::net::IURI::ToString has no `//@NAME_N#` contract block (line 75 of IURI.cdl).
+- como::net::IURI::CompareTo has no `//@NAME_N#` contract block (line 79 of IURI.cdl).
+- como::net::IURI::Normalize has no `//@NAME_N#` contract block (line 87 of IURI.cdl).
+- como::net::IURI::Relativize has no `//@NAME_N#` contract block (line 94 of IURI.cdl).
+- como::net::IURI::Resolve has no `//@NAME_N#` contract block (line 102 of IURI.cdl).
 - como::net::IURL::Equals has no `//@NAME_N#` contract block (line 39 of IURL.cdl).
 - como::net::IURL::GetAuthority has no `//@NAME_N#` contract block (line 43 of IURL.cdl).
 - como::net::IURL::GetDefaultPort has no `//@NAME_N#` contract block (line 46 of IURL.cdl).

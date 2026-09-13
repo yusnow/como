@@ -171,6 +171,126 @@ public:
         /* [in] */ Double d1,
         /* [in] */ Double d2);
 
+    /*
+     * The rest of the members of java.lang.Math. The elementary functions
+     * are computed by the platform library of the C++ runtime, so the last
+     * ULP of a transcendental function is not guaranteed to match the
+     * fdlibm of OpenJDK, see docs/libcore/libcore_gap.md.
+     */
+
+    static Float Abs(
+        /* [in] */ Float a);
+
+    static Float Signum(
+        /* [in] */ Float a);
+
+    static Double Signum(
+        /* [in] */ Double d);
+
+    static Double Sin(
+        /* [in] */ Double a);
+
+    static Double Cos(
+        /* [in] */ Double a);
+
+    static Double Tan(
+        /* [in] */ Double a);
+
+    static Double Asin(
+        /* [in] */ Double a);
+
+    static Double Acos(
+        /* [in] */ Double a);
+
+    static Double Atan(
+        /* [in] */ Double a);
+
+    static Double Atan2(
+        /* [in] */ Double y,
+        /* [in] */ Double x);
+
+    static Double Sinh(
+        /* [in] */ Double a);
+
+    static Double Cosh(
+        /* [in] */ Double a);
+
+    static Double Tanh(
+        /* [in] */ Double a);
+
+    static Double Exp(
+        /* [in] */ Double a);
+
+    static Double Expm1(
+        /* [in] */ Double a);
+
+    static Double Log1p(
+        /* [in] */ Double a);
+
+    static Double Cbrt(
+        /* [in] */ Double a);
+
+    static Double Hypot(
+        /* [in] */ Double a,
+        /* [in] */ Double b);
+
+    static Double Floor(
+        /* [in] */ Double a);
+
+    static Double Rint(
+        /* [in] */ Double a);
+
+    static Long Round(
+        /* [in] */ Double a);
+
+    static Integer Round(
+        /* [in] */ Float a);
+
+    static Double ToRadians(
+        /* [in] */ Double angdeg);
+
+    static Double ToDegrees(
+        /* [in] */ Double angrad);
+
+    static Float CopySign(
+        /* [in] */ Float magnitude,
+        /* [in] */ Float sign);
+
+    static Integer GetExponent(
+        /* [in] */ Float f);
+
+    static Double NextAfter(
+        /* [in] */ Double start,
+        /* [in] */ Double direction);
+
+    static Double NextUp(
+        /* [in] */ Double d);
+
+    static Double NextDown(
+        /* [in] */ Double d);
+
+    static Double Ulp(
+        /* [in] */ Double d);
+
+    static Float Ulp(
+        /* [in] */ Float f);
+
+    static Integer FloorDiv(
+        /* [in] */ Integer x,
+        /* [in] */ Integer y);
+
+    static Long FloorDiv(
+        /* [in] */ Long x,
+        /* [in] */ Long y);
+
+    static Integer FloorMod(
+        /* [in] */ Integer x,
+        /* [in] */ Integer y);
+
+    static Long FloorMod(
+        /* [in] */ Long x,
+        /* [in] */ Long y);
+
 private:
     static Double PowerOfTwoD(
         /* [in] */ Integer n);
@@ -282,6 +402,305 @@ inline Boolean Math::IsNaN(
     /* [in] */ Double v)
 {
     return isnan(v);
+}
+
+inline Float Math::Abs(
+    /* [in] */ Float a)
+{
+    return (a <= 0.0f) ? 0.0f - a : a;
+}
+
+inline Float Math::Signum(
+    /* [in] */ Float a)
+{
+    return (a == 0.0f || isnan(a)) ? a : copysignf(1.0f, a);
+}
+
+inline Double Math::Signum(
+    /* [in] */ Double d)
+{
+    return (d == 0.0 || isnan(d)) ? d : copysign(1.0, d);
+}
+
+inline Double Math::Sin(
+    /* [in] */ Double a)
+{
+    return sin(a);
+}
+
+inline Double Math::Cos(
+    /* [in] */ Double a)
+{
+    return cos(a);
+}
+
+inline Double Math::Tan(
+    /* [in] */ Double a)
+{
+    return tan(a);
+}
+
+inline Double Math::Asin(
+    /* [in] */ Double a)
+{
+    return asin(a);
+}
+
+inline Double Math::Acos(
+    /* [in] */ Double a)
+{
+    return acos(a);
+}
+
+inline Double Math::Atan(
+    /* [in] */ Double a)
+{
+    return atan(a);
+}
+
+inline Double Math::Atan2(
+    /* [in] */ Double y,
+    /* [in] */ Double x)
+{
+    return atan2(y, x);
+}
+
+inline Double Math::Sinh(
+    /* [in] */ Double a)
+{
+    return sinh(a);
+}
+
+inline Double Math::Cosh(
+    /* [in] */ Double a)
+{
+    return cosh(a);
+}
+
+inline Double Math::Tanh(
+    /* [in] */ Double a)
+{
+    return tanh(a);
+}
+
+inline Double Math::Exp(
+    /* [in] */ Double a)
+{
+    return exp(a);
+}
+
+inline Double Math::Expm1(
+    /* [in] */ Double a)
+{
+    return expm1(a);
+}
+
+inline Double Math::Log1p(
+    /* [in] */ Double a)
+{
+    return log1p(a);
+}
+
+inline Double Math::Cbrt(
+    /* [in] */ Double a)
+{
+    return cbrt(a);
+}
+
+inline Double Math::Hypot(
+    /* [in] */ Double a,
+    /* [in] */ Double b)
+{
+    return hypot(a, b);
+}
+
+inline Double Math::Floor(
+    /* [in] */ Double a)
+{
+    return floor(a);
+}
+
+inline Double Math::Rint(
+    /* [in] */ Double a)
+{
+    return rint(a);
+}
+
+inline Long Math::Round(
+    /* [in] */ Double a)
+{
+    if (isnan(a)) {
+        return 0;
+    }
+    // 2^63, the smallest Double that is out of the range of a Long
+    if (a >= 9223372036854775808.0) {
+        return 0x7fffffffffffffffll;
+    }
+    if (a <= -9223372036854775808.0) {
+        return 0x8000000000000000ll;
+    }
+    return (Long)floor(a + 0.5);
+}
+
+inline Integer Math::Round(
+    /* [in] */ Float a)
+{
+    if (isnan(a)) {
+        return 0;
+    }
+    // 2^31, the smallest Float that is out of the range of an Integer
+    if (a >= 2147483648.0f) {
+        return 0x7fffffff;
+    }
+    if (a <= -2147483648.0f) {
+        return (Integer)0x80000000;
+    }
+    return (Integer)floor(a + 0.5);
+}
+
+inline Double Math::ToRadians(
+    /* [in] */ Double angdeg)
+{
+    return angdeg / 180.0 * 3.141592653589793;
+}
+
+inline Double Math::ToDegrees(
+    /* [in] */ Double angrad)
+{
+    return angrad * 180.0 / 3.141592653589793;
+}
+
+inline Float Math::CopySign(
+    /* [in] */ Float magnitude,
+    /* [in] */ Float sign)
+{
+    return copysignf(magnitude, sign);
+}
+
+inline Integer Math::GetExponent(
+    /* [in] */ Float f)
+{
+    /*
+     * Bitwise convert f to int, mask out exponent bits, shift to the
+     * right and then subtract out float's bias adjust to get the true
+     * exponent value.
+     *
+     * IEEE-754 single precision is 1 sign bit, 8 exponent bits and 23
+     * fraction bits, and the bias is 127. The raw exponent field gives
+     * the right answer for the special cases as well: a NaN or an
+     * infinity holds 0xFF (255 - 127 = 128), while a zero or a
+     * subnormal holds 0 (0 - 127 = -127).
+     */
+    return ((FloatToRawIntegerBits(f) & 0x7F800000) >> 23) - 127;
+}
+
+inline Double Math::NextAfter(
+    /* [in] */ Double start,
+    /* [in] */ Double direction)
+{
+    if (isnan(start) || isnan(direction)) {
+        return start + direction;
+    }
+    if (start == direction) {
+        return direction;
+    }
+    if (start == 0.0) {
+        return (direction < 0.0) ? -4.9e-324 : 4.9e-324;
+    }
+    return (start < direction) ? nextafter(start, 1.0 / 0.0)
+                               : nextafter(start, -1.0 / 0.0);
+}
+
+inline Double Math::NextUp(
+    /* [in] */ Double d)
+{
+    if (isnan(d) || d == 1.0 / 0.0) {
+        return d;
+    }
+    if (d == 0.0) {
+        return 4.9e-324;                    // Double.MIN_VALUE
+    }
+    return (d > 0.0) ? nextafter(d, 1.0 / 0.0) : nextafter(d, 0.0);
+}
+
+inline Double Math::NextDown(
+    /* [in] */ Double d)
+{
+    if (isnan(d) || d == -1.0 / 0.0) {
+        return d;
+    }
+    if (d == 0.0) {
+        return -4.9e-324;                   // -Double.MIN_VALUE
+    }
+    return (d > 0.0) ? nextafter(d, 0.0) : nextafter(d, -1.0 / 0.0);
+}
+
+inline Double Math::Ulp(
+    /* [in] */ Double d)
+{
+    if (isnan(d) || isinf(d)) {
+        return fabs(d);
+    }
+    d = fabs(d);
+    if (d == 0.0) {
+        return 4.9e-324;                    // Double.MIN_VALUE
+    }
+    if (d == 1.7976931348623157e+308) {     // Double.MAX_VALUE
+        return 1.9958403095347198e+292;     // 2^971
+    }
+    return nextafter(d, 1.0 / 0.0) - d;
+}
+
+inline Float Math::Ulp(
+    /* [in] */ Float f)
+{
+    if (isnan(f) || isinf(f)) {
+        return fabsf(f);
+    }
+    f = fabsf(f);
+    if (f == 0.0f) {
+        return 1.4e-45f;                    // Float.MIN_VALUE
+    }
+    if (f == 3.4028235e+38f) {              // Float.MAX_VALUE
+        return 2.0282409e+31f;              // 2^104
+    }
+    return nextafterf(f, 1.0f / 0.0f) - f;
+}
+
+inline Integer Math::FloorDiv(
+    /* [in] */ Integer x,
+    /* [in] */ Integer y)
+{
+    Integer r = x / y;
+    if ((x ^ y) < 0 && (r * y != x)) {
+        r--;
+    }
+    return r;
+}
+
+inline Long Math::FloorDiv(
+    /* [in] */ Long x,
+    /* [in] */ Long y)
+{
+    Long r = x / y;
+    if ((x ^ y) < 0 && (r * y != x)) {
+        r--;
+    }
+    return r;
+}
+
+inline Integer Math::FloorMod(
+    /* [in] */ Integer x,
+    /* [in] */ Integer y)
+{
+    return x - FloorDiv(x, y) * y;
+}
+
+inline Long Math::FloorMod(
+    /* [in] */ Long x,
+    /* [in] */ Long y)
+{
+    return x - FloorDiv(x, y) * y;
 }
 
 } // namespace core

@@ -550,10 +550,11 @@ String MetadataDumper::DumpMetaValue(
             builder.AppendFormat("%lld", mv->mIntegralValue);
             break;
         case como::TypeKind::Float:
-            builder.AppendFormat("%f", (float)mv->mFloatingPointValue);
+            // 9 significant digits round trip a Float, 17 a Double
+            builder.AppendFormat("%.9g", (double)(float)mv->mFloatingPointValue);
             break;
         case como::TypeKind::Double:
-            builder.AppendFormat("%e", mv->mFloatingPointValue);
+            builder.AppendFormat("%.17g", mv->mFloatingPointValue);
             break;
         case como::TypeKind::String:
         case como::TypeKind::Enum:

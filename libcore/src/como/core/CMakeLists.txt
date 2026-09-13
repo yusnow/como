@@ -56,12 +56,14 @@ set(SOURCES
     CBoolean.cpp
     CByte.cpp
     CChar.cpp
+    CCharacter.cpp
     CDouble.cpp
     CFloat.cpp
     Character.cpp
     CInteger.cpp
     ClassLoader.cpp
     CLong.cpp
+    CMath.cpp
     CoreUtils.cpp
     CShort.cpp
     CString.cpp

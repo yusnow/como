@@ -112,8 +112,8 @@ Float Math::Max(
     /* [in] */ Float a,
     /* [in] */ Float b)
 {
-    if (isnan(a) || isnan(b)) {
-        // a or b is NaN
+    if (a != a) {
+        // a is NaN
         return a;
     }
     if ((a == 0.0f) &&
@@ -122,6 +122,8 @@ Float Math::Max(
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
+    // when b is the NaN the comparison is false and b is returned,
+    // which is what propagates it
     return (a >= b) ? a : b;
 }
 
@@ -129,8 +131,8 @@ Double Math::Max(
     /* [in] */ Double a,
     /* [in] */ Double b)
 {
-    if (isnan(a) || isnan(b)) {
-        // a or b is NaN
+    if (a != a) {
+        // a is NaN
         return a;
     }
     if ((a == 0.0) &&
@@ -163,8 +165,8 @@ Double Math::Min(
     /* [in] */ Double a,
     /* [in] */ Double b)
 {
-    if (isnan(a) || isnan(b)) {
-        // a or b is NaN
+    if (a != a) {
+        // a is NaN
         return a;
     }
     if ((a == 0.0) &&
@@ -173,6 +175,8 @@ Double Math::Min(
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
+    // when b is the NaN the comparison is false and b is returned,
+    // which is what propagates it
     return (a <= b) ? a : b;
 }
 
@@ -213,8 +217,14 @@ Double Math::CopySign(
     /* [in] */ Double magnitude,
     /* [in] */ Double sign)
 {
+    /*
+     * The result carries the sign of sign and the exponent and the
+     * significand of magnitude. Taking the sign of sign with
+     * SIGNIF_BIT_MASK instead of SIGN_BIT_MASK copies fraction bits of
+     * sign into the result and never makes it negative.
+     */
     return LongBitsToDouble((DoubleToRawLongBits(sign) &
-                                            (DoubleConsts::SIGNIF_BIT_MASK)) |
+                                            (DoubleConsts::SIGN_BIT_MASK)) |
                                             (DoubleToRawLongBits(magnitude) &
                                             (DoubleConsts::EXP_BIT_MASK |
                                             DoubleConsts::SIGNIF_BIT_MASK)));

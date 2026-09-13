@@ -60,10 +60,12 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_core_CBoolean.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CByte.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CChar.cpp
+    ${LIBCORE_OBJ_DIR}/_como_core_CCharacter.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CDouble.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CFloat.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_core_CMath.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CRuntimePermission.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CShort.cpp
     ${LIBCORE_OBJ_DIR}/_como_core_CStackTrace.cpp
