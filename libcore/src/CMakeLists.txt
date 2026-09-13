@@ -101,6 +101,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_misc_CFDBigInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_net_CInetAddress.cpp
     ${LIBCORE_OBJ_DIR}/_como_net_CInetSocketAddress.cpp
+    ${LIBCORE_OBJ_DIR}/_como_net_CURI.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_CPermissions.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_CSecureRandom.cpp
     ${LIBCORE_OBJ_DIR}/_como_security_action_CGetPropertyAction.cpp

@@ -25,7 +25,8 @@ include_directories(
 
 set(SOURCES
     CInetAddress.cpp
-    CInetSocketAddress.cpp)
+    CInetSocketAddress.cpp
+    CURI.cpp)
 
 add_library(como_net STATIC
     ${SOURCES})

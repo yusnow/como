@@ -17,6 +17,23 @@
 namespace como {
 namespace net {
 
+/*
+ * The COMO counterpart of java.net.URI: an immutable representation of a
+ * uniform resource identifier, together with the RFC 2396 parser that
+ * splits it into its components.
+ *
+ * java.net.URI also declares the static create() factory and the toURL()
+ * conversion. They are not declared here: create() is a convenience wrapper
+ * around the string constructor that has no counterpart in the C++ error
+ * model, and toURL() needs IURL.
+ *
+ * The components are reported decoded, that is with every sequence of
+ * escaped octets replaced by the UTF-8 encoded character it stands for,
+ * which is what java.net.URI does as well. ToString() gives back the
+ * original string, escapes and all.
+ *
+ * @Involve interface como::IObject
+ */
 [
     version(0.1.0)
 ]
@@ -28,8 +45,14 @@ interface IURI
     GetFragment(
         [out] String& fragment);
 
+    GetHost(
+        [out] String& host);
+
     GetPath(
         [out] String& path);
+
+    GetPort(
+        [out] Integer& port);
 
     GetQuery(
         [out] String& query);
@@ -37,11 +60,48 @@ interface IURI
     GetScheme(
         [out] String& scheme);
 
+    GetSchemeSpecificPart(
+        [out] String& schemeSpecificPart);
+
+    GetUserInfo(
+        [out] String& userInfo);
+
     IsAbsolute(
         [out] Boolean& absolute);
 
     IsOpaque(
         [out] Boolean& opaque);
+
+    ToString(
+        [out] String& desc);
+
+    /** Compares this URI with the given one, as java.net.URI.compareTo. */
+    CompareTo(
+        [in] IURI* that,
+        [out] Integer& result);
+
+    /**
+     * Returns a URI whose path is the normal form of this URI's path, or
+     * this URI itself when its path is already normal.
+     */
+    Normalize(
+        [out] IURI&& normalized);
+
+    /**
+     * Returns a relative URI representing the given URI against this one,
+     * or the given URI when it cannot be relativized against this one.
+     */
+    Relativize(
+        [in] IURI* that,
+        [out] IURI&& relative);
+
+    /**
+     * Resolves the given URI against this one, as java.net.URI.resolve. The
+     * given URI is returned as it is when it is absolute or opaque.
+     */
+    Resolve(
+        [in] IURI* that,
+        [out] IURI&& resolved);
 }
 
 }

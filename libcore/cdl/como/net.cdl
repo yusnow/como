@@ -52,5 +52,16 @@ coclass CInetSocketAddress
     interface IInetSocketAddress;
 }
 
+[
+    version(0.1.0)
+]
+coclass CURI
+{
+    Constructor(
+        [in] String spec);
+
+    interface IURI;
+}
+
 }
 }
