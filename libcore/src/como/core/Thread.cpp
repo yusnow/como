@@ -151,7 +151,7 @@ ECode Thread::Init(
     AutoPtr<IThread> parent;
     GetCurrentThread(&parent);
     AutoPtr<IThreadGroup> gg = g;
-    if (gg == nullptr) {
+    if (nullptr == gg) {
         parent->GetThreadGroup(gg);
     }
 
@@ -247,7 +247,7 @@ ECode Thread::NativeCreate(
 
 ECode Thread::Run()
 {
-    if (mTarget != nullptr) {
+    if (nullptr != mTarget) {
         return mTarget->Run();
     }
     return NOERROR;
@@ -255,7 +255,7 @@ ECode Thread::Run()
 
 void Thread::Exit()
 {
-    if (mGroup != nullptr) {
+    if (nullptr != mGroup) {
         mGroup->ThreadTerminated(this);
         mGroup = nullptr;
     }
@@ -280,7 +280,7 @@ ECode Thread::Interrupt()
         AutoLock lock(mBlockerLock);
 
         VOLATILE_GET(AutoPtr<IInterruptible> b, mBlocker);
-        if (b != nullptr) {
+        if (nullptr != b) {
             FAIL_RETURN(NativeInterrupt());
             return b->Interrupt(this);
         }
@@ -300,7 +300,7 @@ ECode Thread::IsInterrupted(
     NativeThread* self = NativeThread::Current();
     NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
     NativeThread* thread =  NativeThread::FromManagedThread(this);
-    interrupted = (thread != nullptr) ? thread->IsInterrupted() : false;
+    interrupted = (nullptr != thread) ? thread->IsInterrupted() : false;
     return NOERROR;
 }
 
@@ -336,7 +336,7 @@ ECode Thread::SetPriority(
     }
     AutoPtr<IThreadGroup> g;
     GetThreadGroup(g);
-    if (g != nullptr) {
+    if (nullptr != g) {
         Integer maxPriority;
         g->GetMaxPriority(maxPriority);
         if (newPriority > maxPriority) {
@@ -531,7 +531,7 @@ ECode Thread::ToString(
 {
     AutoPtr<IThreadGroup> g;
     GetThreadGroup(g);
-    if (g != nullptr) {
+    if (nullptr != g) {
         String name;
         GetName(name);
         Integer prio;
@@ -577,7 +577,7 @@ Boolean Thread::NativeHoldsLock(
     /* [in] */ IInterface* obj)
 {
     SyncObject* so = SyncObject::From(obj);
-    if (so == nullptr) {
+    if (nullptr == so) {
         Logger::E("Thread", "%p is not an object.");
         return false;
     }
@@ -642,7 +642,7 @@ void Thread::NativeSetName(
     Boolean timedOut;
     // Take suspend thread lock to avoid races with threads trying to suspend this one.
     NativeThread* thread = threadList->SuspendThreadByPeer(this, true, false, &timedOut);
-    if (thread != nullptr) {
+    if (nullptr != thread) {
         {
             ScopedObjectAccess soa(self);
             thread->SetThreadName(newName);
@@ -663,7 +663,7 @@ void Thread::NativeSetPriority(
     NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
 
     NativeThread* thread = NativeThread::FromManagedThread(this);
-    if (thread != nullptr) {
+    if (nullptr != thread) {
         thread->SetNativePriority(newPriority);
     }
 }
@@ -678,7 +678,7 @@ ThreadState Thread::NativeGetStatus(
     NativeMutex::AutoLock lock(soa.Self(), *Locks::sThreadListLock);
 
     NativeThread* thread = NativeThread::FromManagedThread(this);
-    if (thread != nullptr) {
+    if (nullptr != thread) {
         threadState = thread->GetState();
     }
     switch (threadState) {
@@ -705,7 +705,7 @@ ECode Thread::NativeInterrupt()
     NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
 
     NativeThread* thread = NativeThread::FromManagedThread(this);
-    if (thread != nullptr) {
+    if (nullptr != thread) {
         thread->Interrupt(self);
     }
     return NOERROR;

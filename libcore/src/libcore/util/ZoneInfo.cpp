@@ -496,7 +496,7 @@ ECode ZoneInfo::HasSameRules(
     /* [out] */ Boolean& result)
 {
     ZoneInfo* otherZone = (ZoneInfo*)IZoneInfo::Probe(other);
-    if (otherZone == nullptr) {
+    if (nullptr == otherZone) {
         result = false;
         return NOERROR;
     }
@@ -521,7 +521,7 @@ ECode ZoneInfo::Equals(
     /* [out] */ Boolean& same)
 {
     ZoneInfo* other = (ZoneInfo*)IZoneInfo::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -628,7 +628,7 @@ ECode ZoneInfo::WallTime::Localtime(
     /* [in] */ Integer timeSeconds,
     /* [in] */ IZoneInfo* zoneInfo)
 {
-    if (zoneInfo == nullptr) {
+    if (nullptr == zoneInfo) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -734,7 +734,7 @@ ECode ZoneInfo::WallTime::Mktime(
         AutoPtr<IInteger> result;
         ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex,
                 wallTimeSeconds, true, &result);
-        if (FAILED(ec) || result == nullptr) {
+        if (FAILED(ec) || nullptr == result) {
             *time = -1;
             return NOERROR;
         }
@@ -753,11 +753,11 @@ ECode ZoneInfo::WallTime::Mktime(
         *time = -1;
         return NOERROR;
     }
-    if (result == nullptr) {
+    if (nullptr == result) {
         ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex,
                 wallTimeSeconds, false, &result);
     }
-    if (FAILED(ec) || result == nullptr) {
+    if (FAILED(ec) || nullptr == result) {
         *time = -1;
         return NOERROR;
     }
@@ -887,7 +887,7 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
         Integer currentTransitionIndex = initialTransitionIndex + transitionIndexDelta;
         AutoPtr<OffsetInterval> offsetInterval;
         FAIL_RETURN(OffsetInterval::Create(zoneInfo, currentTransitionIndex, &offsetInterval));
-        if (offsetInterval == nullptr) {
+        if (nullptr == offsetInterval) {
             // No transition exists with the index we tried: Stop searching in the
             // current direction.
             clampTop |= (transitionIndexDelta > 0);
@@ -930,7 +930,7 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
                 AutoPtr<IInteger> returnValue;
                 FAIL_RETURN(TryOffsetAdjustments(zoneInfo, wallTimeSeconds, offsetInterval,
                         currentTransitionIndex, isDstToFind, &returnValue));
-                if (returnValue != nullptr) {
+                if (nullptr != returnValue) {
                     returnValue.MoveTo(time);
                     return NOERROR;
                 }

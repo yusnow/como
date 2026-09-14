@@ -96,14 +96,14 @@ ECode CalendarSystem::ForName(
     AutoPtr<IInterface> v;
     IMap::Probe(sCalendars)->Get(CoreUtils::Box(calendarName), v);
     AutoPtr<ICalendarSystem> cal = std::move(v);
-    if (cal != nullptr) {
+    if (nullptr != cal) {
         system = std::move(cal);
         return NOERROR;
     }
 
     sNames->Get(CoreUtils::Box(calendarName), v);
     AutoPtr<IMetaCoclass> calendarClass = std::move(v);
-    if (calendarClass == nullptr) {
+    if (nullptr == calendarClass) {
         system = nullptr;
         return NOERROR;
     }
@@ -123,14 +123,14 @@ ECode CalendarSystem::ForName(
             return E_RUNTIME_EXCEPTION;
         }
     }
-    if (cal == nullptr) {
+    if (nullptr == cal) {
         system = nullptr;
         return NOERROR;
     }
 
     AutoPtr<ICalendarSystem> cs;
     sCalendars->PutIfAbsent(CoreUtils::Box(calendarName), cal, (IInterface**)&cs);
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         system = std::move(cal);
     }
     else {

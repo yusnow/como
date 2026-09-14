@@ -322,7 +322,7 @@ ECode CharBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     CharBuffer* other = (CharBuffer*)ICharBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -360,7 +360,7 @@ ECode CharBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     CharBuffer* otherCB = (CharBuffer*)ICharBuffer::Probe(other);
-    if (otherCB == nullptr) {
+    if (nullptr == otherCB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -414,7 +414,7 @@ ECode CharBuffer::GetCharAt(
 ECode CharBuffer::Append(
     /* [in] */ ICharSequence* csq)
 {
-    if (csq == nullptr) {
+    if (nullptr == csq) {
         return Put("null");
     }
     else {
@@ -428,7 +428,7 @@ ECode CharBuffer::Append(
     /* [in] */ Integer end)
 {
     AutoPtr<ICharSequence> cs = csq;
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         FAIL_RETURN(CString::New("null", IID_ICharSequence, (IInterface**)&cs));
     }
     AutoPtr<ICharSequence> subcsq;

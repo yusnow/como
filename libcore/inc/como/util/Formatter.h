@@ -136,7 +136,7 @@ private:
         inline static IFormatString* Probe(
             /* [in] */ IInterface* object)
         {
-            if (object == nullptr) return nullptr;
+            if (nullptr == object) return nullptr;
             return (IFormatString*)object->Probe(IID_IFormatString);
         }
 

@@ -252,7 +252,7 @@ ECode ChoiceFormat::Format(
     /* [out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* status)
 {
-    if (toAppendTo == nullptr) {
+    if (nullptr == toAppendTo) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -349,7 +349,7 @@ ECode ChoiceFormat::Equals(
     /* [out] */ Boolean& same)
 {
     ChoiceFormat* other = (ChoiceFormat*)IChoiceFormat::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }

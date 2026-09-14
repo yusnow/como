@@ -640,13 +640,13 @@ ECode UnixFileSystem::List0(
     String path;
     f->GetPath(path);
     dir = opendir(path.string());
-    if (dir == nullptr) {
+    if (nullptr == dir) {
         *elements = Array<String>::Null();
         return NOERROR;
     }
 
     struct dirent64* ptr = (struct dirent64*)malloc(sizeof(struct dirent64) + (PATH_MAX + 1));
-    if (ptr == nullptr) {
+    if (nullptr == ptr) {
         closedir(dir);
         *elements = Array<String>::Null();
         return E_OUT_OF_MEMORY_ERROR;
@@ -655,7 +655,7 @@ ECode UnixFileSystem::List0(
     Integer len = 0;
     Integer maxLen = 16;
     Array<String> rv(maxLen);
-    while ((ptr = readdir64(dir)) != nullptr) {
+    while (nullptr != (ptr = readdir64(dir))) {
         if (!strcmp(ptr->d_name, ".") || !strcmp(ptr->d_name, "..")) {
             continue;
         }
@@ -812,7 +812,7 @@ ECode UnixFileSystem::ListRoots(
     VALIDATE_NOT_NULL(roots);
 
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         ECode ec = security->CheckRead(String("/"));
         if (FAILED(ec)) {
             *roots = Array<IFile*>(0);

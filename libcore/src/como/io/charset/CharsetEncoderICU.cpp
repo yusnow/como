@@ -90,7 +90,7 @@ Array<Byte> CharsetEncoderICU::MakeReplacement(
     AutoPtr<IInterface> v;
     GetDEFAULT_REPLACEMENTS()->Get(CoreUtils::Box(icuCanonicalName), v);
     AutoPtr<IArrayHolder> holder = std::move(v);
-    if (holder != nullptr) {
+    if (nullptr != holder) {
         Array<Byte> replacement;
         holder->GetArray(&replacement);
         return replacement.Clone();

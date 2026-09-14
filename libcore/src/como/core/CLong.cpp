@@ -86,7 +86,7 @@ ECode CLong::CompareTo(
     /* [out] */ Integer& result)
 {
     ILong* l = ILong::Probe(other);
-    if (l == nullptr) {
+    if (nullptr == l) {
         result = -1;
         return NOERROR;
     }
@@ -102,7 +102,7 @@ ECode CLong::Equals(
     /* [out] */ Boolean& result)
 {
     ILong* l = ILong::Probe(other);
-    if (l == nullptr) {
+    if (nullptr == l) {
         result = false;
         return NOERROR;
     }

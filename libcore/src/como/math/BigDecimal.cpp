@@ -480,7 +480,7 @@ ECode BigDecimal::Constructor(
     /* [in] */ IBigInteger* unscaledValue,
     /* [in] */ Integer scale)
 {
-    if (unscaledValue == nullptr) {
+    if (nullptr == unscaledValue) {
         Logger::E("BigDecimal", "unscaledValue == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -1818,7 +1818,7 @@ ECode BigDecimal::CompareTo(
     /* [out] */ Integer& result)
 {
     BigDecimal* otherObj = From(IBigDecimal::Probe(other));
-    if (otherObj == nullptr) {
+    if (nullptr == otherObj) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1873,7 +1873,7 @@ ECode BigDecimal::Equals(
     /* [out] */ Boolean& same)
 {
     BigDecimal* other = From(IBigDecimal::Probe(obj));
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -2638,7 +2638,7 @@ ECode BigDecimal::ZeroScaledBy(
 
 AutoPtr<IBigInteger> BigDecimal::GetUnscaledValue()
 {
-    if (mIntegerValue == nullptr) {
+    if (nullptr == mIntegerValue) {
         CBigInteger::ValueOf(mSmallValue, mIntegerValue);
     }
     return mIntegerValue;

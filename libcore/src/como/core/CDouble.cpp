@@ -100,7 +100,7 @@ ECode CDouble::CompareTo(
     /* [out] */ Integer& result)
 {
     IDouble* d = IDouble::Probe(other);
-    if (d == nullptr) {
+    if (nullptr == d) {
         result = -1;
         return NOERROR;
     }
@@ -116,7 +116,7 @@ ECode CDouble::Equals(
     /* [out] */ Boolean& result)
 {
     IDouble* d = IDouble::Probe(other);
-    if (d == nullptr) {
+    if (nullptr == d) {
         result = false;
         return NOERROR;
     }

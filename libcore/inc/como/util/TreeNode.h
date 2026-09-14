@@ -33,7 +33,7 @@ interface ITreeNode : public IInterface
     inline static ITreeNode* Probe(
         /* [in] */ IInterface* object)
     {
-        if (object == nullptr) return nullptr;
+        if (nullptr == object) return nullptr;
         return (ITreeNode*)object->Probe(IID_ITreeNode);
     }
 };
@@ -127,7 +127,7 @@ public:
 inline Boolean TreeNode::IsTreeNode(
     /* [in] */ HashMap::Node* node)
 {
-    return ITreeNode::Probe((IMapEntry*)node) != nullptr;
+    return nullptr != ITreeNode::Probe((IMapEntry*)node);
 }
 
 }

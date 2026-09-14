@@ -46,7 +46,7 @@ AutoPtr<ISocketTagger> SocketTagger::GetOrSet(
     };
 
     static AutoPtr<ISocketTagger> sTagger = new _SocketTagger();
-    if (tagger != nullptr) {
+    if (nullptr != tagger) {
         sTagger = tagger;
     }
     return sTagger;
@@ -103,7 +103,7 @@ ECode SocketTagger::Untag(
 ECode SocketTagger::Set(
     /* [in] */ ISocketTagger* tagger)
 {
-    if (tagger == nullptr) {
+    if (nullptr == tagger) {
         Logger::E("SocketTagger", "tagger == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }

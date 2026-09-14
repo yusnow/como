@@ -150,7 +150,7 @@ Integer Arrays::BinarySearch0(
     while (low <= high) {
         Integer mid = ((UInteger)(low + high)) >> 1;
         IComparable* midVal = IComparable::Probe(a[mid]);
-        CHECK(midVal != nullptr);
+        CHECK(nullptr != midVal);
         Integer cmp;
         midVal->CompareTo(key, cmp);
         if (cmp < 0) {
@@ -366,7 +366,7 @@ Boolean Arrays::Equals(
     for (Integer i = 0; i < length; i++) {
         IInterface* o1 = a[i];
         IInterface* o2 = a2[i];
-        if (!(o1 == nullptr ? o2 == nullptr : Object::Equals(o1, o2))) {
+        if (!(nullptr == o1 ? nullptr == o2 : Object::Equals(o1, o2))) {
             return false;
         }
     }
@@ -666,7 +666,7 @@ ECode ArraysArrayList::Set(
     /* [in] */ IInterface* obj,
     /* [out] */ IInterface** prevObj)
 {
-    if (prevObj != nullptr) {
+    if (nullptr != prevObj) {
         *prevObj = mA[index];
         REFCOUNT_ADD(*prevObj);
     }
@@ -679,8 +679,8 @@ ECode ArraysArrayList::IndexOf(
     /* [out] */ Integer& index)
 {
     for (Long i = 0; i < mA.GetLength(); i++) {
-        if (obj == nullptr) {
-            if (mA[i] == nullptr) {
+        if (nullptr == obj) {
+            if (nullptr == mA[i]) {
                 index = i;
                 return NOERROR;
             }
@@ -848,7 +848,7 @@ Integer Arrays::GetHashCode(
 
     Integer result = 1;
     for (IInterface* element : a) {
-        result = 31 * result + (element == nullptr ?
+        result = 31 * result + (nullptr == element ?
                 0 : Object::GetHashCode(element));
     }
 

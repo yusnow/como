@@ -93,7 +93,7 @@ ECode Runtime::Exit(
 ECode Runtime::AddShutdownHook(
     /* [in] */ IThread* hook)
 {
-    if (hook == nullptr) {
+    if (nullptr == hook) {
         Logger::E("Runtime", "hook == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -145,7 +145,7 @@ ECode Runtime::RemoveShutdownHook(
     /* [in] */ IThread* hook,
     /* [out] */ Boolean& removed)
 {
-    if (hook == nullptr) {
+    if (nullptr == hook) {
         Logger::E("Runtime", "hook == null");
         return E_NULL_POINTER_EXCEPTION;
     }

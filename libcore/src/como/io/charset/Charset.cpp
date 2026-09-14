@@ -140,7 +140,7 @@ void Charset::Cache(
         cache2->Get(CoreUtils::Box(canonicalName), v);
         AutoPtr<ICharset> canonicalCharset = std::move(v);
 
-        if (canonicalCharset != nullptr) {
+        if (nullptr != canonicalCharset) {
             cs = canonicalCharset;
         }
         else {
@@ -172,7 +172,7 @@ AutoPtr<IIterator> Charset::GetProviders()
         {
             AutoPtr<IServiceLoader> sl = ServiceLoader::Load(IID_ICharsetProvider);
             AutoPtr<IIterable> iit = IIterable::Probe(sl);
-            if (iit != nullptr)
+            if (nullptr != iit)
                 iit->GetIterator(mI);
         }
 
@@ -239,8 +239,8 @@ AutoPtr<IIterator> Charset::GetProviders()
         {
             // mI is null when no ICharsetProvider service is installed, in which
             // case the iteration is simply empty.
-            while (mNext == nullptr) {
-                if (mI == nullptr) {
+            while (nullptr == mNext) {
+                if (nullptr == mI) {
                     hasNext = false;
                     return NOERROR;
                 }
@@ -268,7 +268,7 @@ ECode Charset::LookupViaProviders(
     AutoPtr<IThreadLocal> gate = GetGate();
     AutoPtr<IInterface> value;
     gate->Get(value);
-    if (value != nullptr) {
+    if (nullptr != value) {
         cs = nullptr;
         return NOERROR;
     }
@@ -330,7 +330,7 @@ ECode Charset::LookupViaProviders(
                 i->Next(cp);
                 AutoPtr<ICharset> cs;
                 cp->CharsetForName(mCharsetName, cs);
-                if (cs != nullptr) {
+                if (nullptr != cs) {
                     result = cs;
                     return NOERROR;
                 }
@@ -361,7 +361,7 @@ ECode Charset::Lookup(
     }
 
     VOLATILE_GET(AutoPtr<IMapEntry> cached, sCache1);
-    if (cached != nullptr) {
+    if (nullptr != cached) {
         AutoPtr<IInterface> k;
         cached->GetKey(k);
         if (charsetName.Equals(CoreUtils::Unbox(ICharSequence::Probe(k)))) {
@@ -385,7 +385,7 @@ ECode Charset::Lookup2(
         AutoPtr<IInterface> v;
         cache2->Get(CoreUtils::Box(charsetName), v);
         cs = std::move(v);
-        if (cs != nullptr) {
+        if (nullptr != cs) {
             AutoPtr<IMapEntry> entry;
             CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry, (IInterface**)&entry);
             VOLATILE_SET(sCache1, entry);
@@ -394,13 +394,13 @@ ECode Charset::Lookup2(
     }
 
     NativeConverter::CharsetForName(charsetName, cs);
-    if (cs != nullptr) {
+    if (nullptr != cs) {
         Cache(charsetName, cs);
         return NOERROR;
     }
 
     LookupViaProviders(charsetName, cs);
-    if (cs != nullptr) {
+    if (nullptr != cs) {
         Cache(charsetName, cs);
         return NOERROR;
     }
@@ -416,7 +416,7 @@ ECode Charset::IsSupported(
 {
     AutoPtr<ICharset> cs;
     FAIL_RETURN(Lookup(charsetName, cs));
-    supported = cs != nullptr;
+    supported = nullptr != cs;
     return NOERROR;
 }
 
@@ -425,7 +425,7 @@ ECode Charset::ForName(
     /* [out] */ AutoPtr<ICharset>& cs)
 {
     FAIL_RETURN(Lookup(charsetName, cs));
-    if (cs != nullptr) {
+    if (nullptr != cs) {
         return NOERROR;
     }
     return E_UNSUPPORTED_CHARSET_EXCEPTION;
@@ -540,10 +540,10 @@ ECode Charset::AvailableCharsets(
 
 AutoPtr<ICharset> Charset::GetDefaultCharset()
 {
-    if (sDefaultCharset == nullptr) {
+    if (nullptr == sDefaultCharset) {
         AutoLock lock(sLock);
 
-        if (sDefaultCharset == nullptr) {
+        if (nullptr == sDefaultCharset) {
             sDefaultCharset = StandardCharsets::GetUTF_8();
         }
     }
@@ -578,7 +578,7 @@ ECode Charset::GetName(
 ECode Charset::GetAliases(
     /* [out] */ AutoPtr<ISet>& aliases)
 {
-    if (mAliasSet != nullptr) {
+    if (nullptr != mAliasSet) {
         aliases = mAliasSet;
         return NOERROR;
     }
@@ -627,7 +627,7 @@ ECode Charset::Decode(
     /* [out] */ AutoPtr<ICharBuffer>& cb)
 {
     AutoPtr<ICharsetDecoder> cd = ThreadLocalCoders::DecoderFor((ICharset*)this);
-    if (cd != nullptr) {
+    if (nullptr != cd) {
         cd->OnMalformedInput(CodingErrorAction::GetREPLACE());
         cd->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
         cd->Decode(bb, cb);
@@ -640,7 +640,7 @@ ECode Charset::Encode(
     /* [out] */ AutoPtr<IByteBuffer>& bb)
 {
     AutoPtr<ICharsetEncoder> ce = ThreadLocalCoders::EncoderFor((ICharset*)this);
-    if (ce != nullptr) {
+    if (nullptr != ce) {
         ce->OnMalformedInput(CodingErrorAction::GetREPLACE());
         ce->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
         ce->Encode(cb, bb);
@@ -662,7 +662,7 @@ ECode Charset::CompareTo(
     /* [out] */ Integer& result)
 {
     ICharset* othercs = ICharset::Probe(other);
-    if (othercs == nullptr) {
+    if (nullptr == othercs) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -687,7 +687,7 @@ ECode Charset::Equals(
     /* [out] */ Boolean& same)
 {
     ICharset* cs = ICharset::Probe(obj);
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         same = false;
         return NOERROR;
     }

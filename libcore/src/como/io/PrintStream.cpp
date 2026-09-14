@@ -62,7 +62,7 @@ ECode PrintStream::Constructor(
     /* [in] */ IOutputStream* out,
     /* [in] */ Boolean autoFlush)
 {
-    if (out == nullptr) {
+    if (nullptr == out) {
         Logger::E("PrintStream", "out is null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -141,7 +141,7 @@ ECode PrintStream::Constructor(
 
 ECode PrintStream::EnsureOpen()
 {
-    if (mOut == nullptr) {
+    if (nullptr == mOut) {
         Logger::E("PrintStream", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -164,13 +164,13 @@ void PrintStream::HandleError(
 ECode PrintStream::GetTextOut(
     /* [out] */ AutoPtr<IWriter>& textOut)
 {
-    if (mTextOut != nullptr) {
+    if (nullptr != mTextOut) {
         textOut = mTextOut;
         return NOERROR;
     }
 
     ECode ec;
-    if (mCharset != nullptr) {
+    if (nullptr != mCharset) {
         ec = COutputStreamWriter::New(mOut, mCharset,
                                         IID_IWriter, (IInterface**)&mTextOut);
     }
@@ -276,7 +276,7 @@ ECode PrintStream::Close()
     mClosing = true;
 
     ECode ec;
-    if (mTextOut != nullptr) {
+    if (nullptr != mTextOut) {
         AutoPtr<IWriter> textOut = mTextOut;
         mTextOut = nullptr;
         ec = textOut->Flush();
@@ -284,7 +284,7 @@ ECode PrintStream::Close()
             goto ERROR;
     }
 
-    if (mOut != nullptr) {
+    if (nullptr != mOut) {
         AutoPtr<IOutputStream> out = mOut;
         mOut = nullptr;
         ec = out->Close();
@@ -301,10 +301,10 @@ ERROR:
 ECode PrintStream::CheckError(
     /* [out] */ Boolean& hasErrors)
 {
-    if (mOut != nullptr) {
+    if (nullptr != mOut) {
         Flush();
     }
-    if (IPrintStream::Probe(mOut) != nullptr) {
+    if (nullptr != IPrintStream::Probe(mOut)) {
         return IPrintStream::Probe(mOut)->CheckError(hasErrors);
     }
     hasErrors = mTrouble;
@@ -624,7 +624,7 @@ ECode PrintStream::Format(
             goto ERROR;
 
         AutoPtr<ILocale> l;
-        if ((mFormatter == nullptr) ||
+        if ((nullptr == mFormatter) ||
                         (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
             mFormatter = nullptr;
             // A PrintStream is both an IAppendable and an IPrintStream, so the
@@ -663,7 +663,7 @@ ECode PrintStream::Format(
             goto ERROR;
 
         AutoPtr<ILocale> fl;
-        if ((mFormatter == nullptr) || (mFormatter->GetLocale(fl), fl != l)) {
+        if ((nullptr == mFormatter) || (mFormatter->GetLocale(fl), fl != l)) {
             mFormatter = nullptr;
             FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this), l,
                                     IID_IFormatter, (IInterface**)&mFormatter));
@@ -688,7 +688,7 @@ ERROR:
 ECode PrintStream::Append(
     /* [in] */ ICharSequence* csq)
 {
-    if (csq == nullptr) {
+    if (nullptr == csq) {
         return WriteString(String("null"));
     }
     return WriteString(CoreUtils::Unbox(csq));
@@ -700,7 +700,7 @@ ECode PrintStream::Append(
     /* [in] */ Integer end)
 {
     AutoPtr<ICharSequence> cs = csq;
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         cs = CoreUtils::Box(String("null"));
     }
     AutoPtr<ICharSequence> subcs;

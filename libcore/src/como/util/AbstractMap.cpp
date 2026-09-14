@@ -61,14 +61,14 @@ ECode AbstractMap::ContainsValue(
     AutoPtr<IIterator> it;
     FAIL_RETURN(entries->GetIterator(it));
 
-    if (value == nullptr) {
+    if (nullptr == value) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
             if (IMapEntry::Probe(e)->GetValue(v),
-                    v == nullptr) {
+                    nullptr == v) {
                 result = true;
                 return NOERROR;
             }
@@ -99,14 +99,14 @@ ECode AbstractMap::ContainsKey(
     GetEntrySet(entries);
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
-    if (key == nullptr) {
+    if (nullptr == key) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
             if (IMapEntry::Probe(e)->GetKey(k),
-                    k == nullptr) {
+                    nullptr == k) {
                 result = true;
                 return NOERROR;
             }
@@ -137,14 +137,14 @@ ECode AbstractMap::Get(
     GetEntrySet(entries);
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
-    if (key == nullptr) {
+    if (nullptr == key) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
             if (IMapEntry::Probe(e)->GetKey(k),
-                    k == nullptr) {
+                    nullptr == k) {
                 return IMapEntry::Probe(e)->GetValue(value);
             }
         }
@@ -184,22 +184,22 @@ ECode AbstractMap::Remove(
     GetEntrySet(entries);
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
-    if (key == nullptr) {
+    if (nullptr == key) {
         Boolean hasNext;
-        while (correctEntry == nullptr &&
+        while (nullptr == correctEntry &&
                 (it->HasNext(hasNext), hasNext)) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
             if (IMapEntry::Probe(e)->GetKey(k),
-                    k == nullptr) {
+                    nullptr == k) {
                 correctEntry = IMapEntry::Probe(e);
             }
         }
     }
     else {
         Boolean hasNext;
-        while (correctEntry == nullptr &&
+        while (nullptr == correctEntry &&
                 (it->HasNext(hasNext), hasNext)) {
             AutoPtr<IInterface> e;
             it->Next(e);
@@ -211,8 +211,8 @@ ECode AbstractMap::Remove(
         }
     }
 
-    if (correctEntry != nullptr) {
-        if (prevValue != nullptr) {
+    if (nullptr != correctEntry) {
+        if (nullptr != prevValue) {
             AutoPtr<IInterface> v;
             correctEntry->GetValue(v);
             v.MoveTo(prevValue);
@@ -220,7 +220,7 @@ ECode AbstractMap::Remove(
         it->Remove();
     }
     else {
-        if (prevValue != nullptr) *prevValue = nullptr;
+        if (nullptr != prevValue) *prevValue = nullptr;
     }
     return NOERROR;
 }
@@ -251,11 +251,11 @@ ECode AbstractMap::PutIfAbsent(
 {
     AutoPtr<IInterface> v;
     Get(key, v);
-    if (v == nullptr) {
+    if (nullptr == v) {
         FAIL_RETURN(Put(key, value, &v));
     }
 
-    if (prevValue != nullptr) {
+    if (nullptr != prevValue) {
         *prevValue = v;
         REFCOUNT_ADD(*prevValue);
     }
@@ -273,7 +273,7 @@ ECode AbstractMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
     AutoPtr<ISet> ks = mKeySet;
-    if (ks == nullptr) {
+    if (nullptr == ks) {
         class _Set
             : public AbstractSet
         {
@@ -400,7 +400,7 @@ ECode AbstractMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
     AutoPtr<ICollection> vals = mValues;
-    if (vals == nullptr) {
+    if (nullptr == vals) {
         class _Collection
             : public AbstractCollection
         {
@@ -532,7 +532,7 @@ ECode AbstractMap::Equals(
         return NOERROR;
     }
 
-    if (IMap::Probe(obj) == nullptr) {
+    if (nullptr == IMap::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -554,10 +554,10 @@ ECode AbstractMap::Equals(
         AutoPtr<IInterface> key, value;
         IMapEntry::Probe(e)->GetKey(key);
         IMapEntry::Probe(e)->GetValue(value);
-        if (value == nullptr) {
+        if (nullptr == value) {
             AutoPtr<IInterface> othValue;
             Boolean constains;
-            if ((m->Get(key, othValue), othValue != nullptr) ||
+            if ((m->Get(key, othValue), nullptr != othValue) ||
                     (m->ContainsKey(key, constains), !constains)) {
                 result = false;
                 return NOERROR;
@@ -684,7 +684,7 @@ ECode AbstractMap::SimpleEntry::SetValue(
 
     AutoPtr<IInterface> oldValue = mValue;
     mValue = value;
-    if (prevValue != nullptr) {
+    if (nullptr != prevValue) {
         oldValue.MoveTo(prevValue);
     }
     return NOERROR;
@@ -695,7 +695,7 @@ ECode AbstractMap::SimpleEntry::Equals(
     /* [out] */ Boolean& result)
 {
     IMapEntry* e = IMapEntry::Probe(object);
-    if (e == nullptr) {
+    if (nullptr == e) {
         result = false;
         return NOERROR;
     }
@@ -768,7 +768,7 @@ ECode AbstractMap::SimpleImmutableEntry::Equals(
     /* [out] */ Boolean& result)
 {
     IMapEntry* e = IMapEntry::Probe(object);
-    if (e == nullptr) {
+    if (nullptr == e) {
         result = false;
         return NOERROR;
     }

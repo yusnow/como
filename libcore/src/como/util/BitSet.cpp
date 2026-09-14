@@ -184,11 +184,11 @@ ECode BitSet::Equals(
     /* [out] */ Boolean& same)
 {
     same = false;
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         return NOERROR;
     }
     IBitSet* intf = IBitSet::Probe(obj);
-    if (intf == nullptr) {
+    if (nullptr == intf) {
         return NOERROR;
     }
 

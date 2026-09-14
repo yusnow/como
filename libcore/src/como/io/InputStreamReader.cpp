@@ -36,7 +36,7 @@ ECode InputStreamReader::Constructor(
     /* [in] */ IInputStream* in)
 {
     ISynchronize* lock = ISynchronize::Probe(in);
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(Reader::Constructor(lock));
@@ -51,7 +51,7 @@ ECode InputStreamReader::Constructor(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     ISynchronize* lock = ISynchronize::Probe(in);
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(Reader::Constructor(lock));
@@ -62,11 +62,11 @@ ECode InputStreamReader::Constructor(
     /* [in] */ IInputStream* in,
     /* [in] */ ICharset* cs)
 {
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     ISynchronize* lock = ISynchronize::Probe(in);
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(Reader::Constructor(lock));
@@ -77,11 +77,11 @@ ECode InputStreamReader::Constructor(
     /* [in] */ IInputStream* in,
     /* [in] */ ICharsetDecoder* dec)
 {
-    if (dec == nullptr) {
+    if (nullptr == dec) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     ISynchronize* lock = ISynchronize::Probe(in);
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(Reader::Constructor(lock));
@@ -91,7 +91,7 @@ ECode InputStreamReader::Constructor(
 ECode InputStreamReader::GetEncoding(
     /* [out] */ String& name)
 {
-    if (mSd == nullptr) {
+    if (nullptr == mSd) {
         name = String();
         return NOERROR;
     }
@@ -102,7 +102,7 @@ ECode InputStreamReader::Read(
     /* [out] */ Integer& c)
 {
     AutoPtr<IReader> reader = IReader::Probe(mSd);
-    if (reader == nullptr) {
+    if (nullptr == reader) {
         Logger::E("InputStreamReader", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -116,7 +116,7 @@ ECode InputStreamReader::Read(
     /* [out] */ Integer& number)
 {
     AutoPtr<IReader> reader = IReader::Probe(mSd);
-    if (reader == nullptr) {
+    if (nullptr == reader) {
         Logger::E("InputStreamReader", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -127,7 +127,7 @@ ECode InputStreamReader::IsReady(
     /* [out] */ Boolean& ready)
 {
     AutoPtr<IReader> reader = IReader::Probe(mSd);
-    if (reader == nullptr) {
+    if (nullptr == reader) {
         Logger::E("InputStreamReader", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -137,13 +137,13 @@ ECode InputStreamReader::IsReady(
 ECode InputStreamReader::Close()
 {
     AutoLock lock(mLock);
-    if (mSd == nullptr) {
+    if (nullptr == mSd) {
         return NOERROR;
     }
 
     AutoPtr<ICloseable> closeable = ICloseable::Probe(mSd);
     mSd = nullptr;
-    if (closeable == nullptr) {
+    if (nullptr == closeable) {
         return NOERROR;
     }
     return closeable->Close();

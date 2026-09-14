@@ -49,7 +49,7 @@ COMO_INTERFACE_IMPL_2(DataOutputStream, FilterOutputStream, IDataOutputStream, I
 ECode DataOutputStream::Constructor(
     /* [in] */ IOutputStream* outputStream)
 {
-    if (outputStream == nullptr) {
+    if (nullptr == outputStream) {
         return E_NULL_POINTER_EXCEPTION;
     }
 

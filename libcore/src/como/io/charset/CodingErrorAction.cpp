@@ -65,7 +65,7 @@ static ICodingErrorAction* CreateAction(
     /* [in] */ const char* name)
 {
     AutoPtr<CodingErrorActionImpl> action = new CodingErrorActionImpl();
-    if (action == nullptr) {
+    if (nullptr == action) {
         return nullptr;
     }
     action->Constructor(String(name));

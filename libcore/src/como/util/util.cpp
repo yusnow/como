@@ -70,7 +70,7 @@ ECode CArrayList::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CArrayList), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CArrayList* newObj = new(addr) CArrayList();
@@ -102,7 +102,7 @@ ECode CBitSet::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CBitSet), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CBitSet* newObj = new(addr) CBitSet();
@@ -134,7 +134,7 @@ ECode CDate::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CDate), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CDate* newObj = new(addr) CDate();
@@ -167,7 +167,7 @@ ECode CGregorianCalendar::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CGregorianCalendar), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CGregorianCalendar* newObj = new(addr) CGregorianCalendar();
     ec = GregorianCalendar::CloneImpl(newObj);
@@ -203,7 +203,7 @@ ECode CGregorianCalendar::New(
         return ec;
 
     void* addr = calloc(sizeof(CGregorianCalendar), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
@@ -237,7 +237,7 @@ ECode CGregorianCalendar::New(
         return ec;
 
     void* addr = calloc(sizeof(CGregorianCalendar), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
@@ -269,7 +269,7 @@ ECode CGregorianCalendar::New(
         return ec;
 
     void* addr = calloc(sizeof(CGregorianCalendar), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
@@ -301,7 +301,7 @@ ECode CHashMap::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CHashMap), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CHashMap* newObj = new(addr) CHashMap();
     ec = HashMap::CloneImpl(newObj);
@@ -332,7 +332,7 @@ ECode CHashSet::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CHashSet), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CHashSet* newObj = new(addr) CHashSet();
@@ -364,7 +364,7 @@ ECode CHashtable::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CHashtable), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CHashtable* newObj = new(addr) CHashtable();
@@ -396,7 +396,7 @@ ECode CLinkedHashMap::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CLinkedHashMap), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLinkedHashMap* newObj = new(addr) CLinkedHashMap();
@@ -428,7 +428,7 @@ ECode CLinkedHashSet::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CLinkedHashSet), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLinkedHashSet* newObj = new(addr) CLinkedHashSet();
@@ -460,7 +460,7 @@ ECode CLinkedList::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CLinkedList), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLinkedList* newObj = new(addr) CLinkedList();
@@ -492,7 +492,7 @@ ECode CLocale::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CLocale), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLocale* newObj = new(addr) CLocale();
@@ -521,7 +521,7 @@ ECode CLocale::New(
         return ec;
 
     void* addr = calloc(sizeof(CLocale), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLocale* _obj = new(addr) CLocale();
@@ -547,7 +547,7 @@ ECode CLocale::New(
         return ec;
 
     void* addr = calloc(sizeof(CLocale), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CLocale* _obj = new(addr) CLocale();
@@ -583,7 +583,7 @@ ECode CProperties::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CProperties), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CProperties* newObj = new(addr) CProperties();
@@ -620,7 +620,7 @@ ECode CSimpleTimeZone::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CSimpleTimeZone), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CSimpleTimeZone* newObj = new(addr) CSimpleTimeZone();
@@ -649,11 +649,11 @@ ECode CSimpleTimeZone::New(
         return ec;
 
     void* addr = calloc(sizeof(CSimpleTimeZone), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CSimpleTimeZone* _obj = new(addr) CSimpleTimeZone();
-    if (_obj == nullptr)  {
+    if (nullptr == _obj)  {
         free(addr);
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -680,7 +680,7 @@ ECode CStack::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CStack), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CStack* newObj = new(addr) CStack();
@@ -716,7 +716,7 @@ ECode CTreeMap::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CTreeMap), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CTreeMap* newObj = new(addr) CTreeMap();
@@ -748,7 +748,7 @@ ECode CTreeSet::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CTreeSet), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CTreeSet* newObj = new(addr) CTreeSet();
@@ -778,7 +778,7 @@ ECode CTreeSet::New(
         return ec;
 
     void* addr = calloc(sizeof(CTreeSet), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CTreeSet* _obj = new(addr) CTreeSet();
@@ -810,7 +810,7 @@ ECode CUUID::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CUUID), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CUUID* newObj = new(addr) CUUID();
@@ -842,7 +842,7 @@ ECode CVector::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CVector), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CVector* newObj = new(addr) CVector();

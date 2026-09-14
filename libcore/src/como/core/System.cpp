@@ -78,7 +78,7 @@ AutoPtr<IPrintStream> System::NewPrintStream(
 {
     AutoPtr<IFileDescriptor> fd = isErr ? FileDescriptor::GetERR()
                                         : FileDescriptor::GetOUT();
-    if (fd == nullptr) {
+    if (nullptr == fd) {
         return nullptr;
     }
 
@@ -184,7 +184,7 @@ AutoPtr<IProperties> System::InitProperties()
     if (FAILED(p->Constructor(sUnchangeableProps)))
         return nullptr;
 
-    if (SetDefaultChangeableProperties(p) == nullptr)
+    if (nullptr == SetDefaultChangeableProperties(p))
         return nullptr;
 
     return p.Get();
@@ -220,7 +220,7 @@ ECode System::SetUnchangeableSystemProperty(
     /* [in] */ const String& value)
 {
     FAIL_RETURN(CheckKey(key));
-    if (sUnchangeableProps == nullptr) {
+    if (nullptr == sUnchangeableProps) {
         FAIL_RETURN(StaticInitialize());
     }
     IHashtable::Probe(sUnchangeableProps)->Put(CoreUtils::Box(key), CoreUtils::Box(value));
@@ -267,7 +267,7 @@ ECode System::GetProperty(
 {
     FAIL_RETURN(CheckKey(key));
     AutoPtr<ISecurityManager> sm = GetSecurityManager();
-    if (sm != nullptr) {
+    if (nullptr != sm) {
         FAIL_RETURN(sm->CheckPropertyAccess(key));
     }
 
@@ -276,7 +276,7 @@ ECode System::GetProperty(
     // sure it exists before it is read: a missing table is the reason every
     // caller used to keep its own fallback for a property that was really
     // there.
-    if (sProps == nullptr) {
+    if (nullptr == sProps) {
         FAIL_RETURN(StaticInitialize());
     }
 
@@ -290,11 +290,11 @@ ECode System::GetProperty(
 {
     FAIL_RETURN(CheckKey(key));
     AutoPtr<ISecurityManager> sm = GetSecurityManager();
-    if (sm != nullptr) {
+    if (nullptr != sm) {
         FAIL_RETURN(sm->CheckPropertyAccess(key));
     }
 
-    if (sProps == nullptr) {
+    if (nullptr == sProps) {
         FAIL_RETURN(StaticInitialize());
     }
 
@@ -340,7 +340,7 @@ ECode System::Log(
     }
 
     Logger::Log(level, "System", "%s", message.string());
-    if (st != nullptr) {
+    if (nullptr != st) {
         AutoPtr<IStringWriter> sw;
         FAIL_RETURN(CStringWriter::New(IID_IStringWriter, (IInterface**)&sw));
 
@@ -358,7 +358,7 @@ ECode System::Log(
 
 ECode System::StaticInitialize()
 {
-    if (sProps != nullptr || sInitializing) {
+    if (nullptr != sProps || sInitializing) {
         return NOERROR;
     }
 

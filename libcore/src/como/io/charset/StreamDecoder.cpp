@@ -46,7 +46,7 @@ ECode StreamDecoder::ForInputStreamReader(
     String csn = charsetName;
     if (csn.IsNull()) {
         AutoPtr<ICharset> cs = Charset::GetDefaultCharset();
-        if (cs != nullptr) {
+        if (nullptr != cs) {
             cs->GetName(csn);
         }
     }
@@ -73,13 +73,13 @@ ECode StreamDecoder::ForInputStreamReader(
     VALIDATE_NOT_NULL(decoder);
     *decoder = nullptr;
 
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<ICharsetDecoder> dec;
     FAIL_RETURN(cs->NewDecoder(dec));
-    if (dec == nullptr) {
+    if (nullptr == dec) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     // InputStreamReader silently replaces unmappable input, exactly like the
@@ -99,12 +99,12 @@ ECode StreamDecoder::ForInputStreamReader(
     VALIDATE_NOT_NULL(decoder);
     *decoder = nullptr;
 
-    if (in == nullptr) {
+    if (nullptr == in) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<StreamDecoder> sd = new StreamDecoder();
-    if (sd == nullptr) {
+    if (nullptr == sd) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     FAIL_RETURN(sd->Constructor(in, lock, dec));
@@ -119,7 +119,7 @@ ECode StreamDecoder::Constructor(
     /* [in] */ ISynchronize* lock,
     /* [in] */ ICharsetDecoder* dec)
 {
-    if (in == nullptr || dec == nullptr) {
+    if (nullptr == in || nullptr == dec) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -147,10 +147,10 @@ ECode StreamDecoder::Constructor(
 String StreamDecoder::EncodingName()
 {
     AutoPtr<ICharset> cs = mCs;
-    if (cs == nullptr && mDecoder != nullptr) {
+    if (nullptr == cs && nullptr != mDecoder) {
         mDecoder->GetCharset(cs);
     }
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return String();
     }
 
@@ -245,7 +245,7 @@ ECode StreamDecoder::ImplClose()
     mIsOpen = false;
     mBytes = Array<Byte>();
     mBytesCount = 0;
-    if (mIn != nullptr) {
+    if (nullptr != mIn) {
         ECode ec = mIn->Close();
         mIn = nullptr;
         return ec;
@@ -262,7 +262,7 @@ ECode StreamDecoder::ImplRead(
     AutoPtr<ICharBuffer> cb;
     FAIL_RETURN(CharBuffer::Wrap(cbuf, off, end - off, &cb));
     IBuffer* cbb = IBuffer::Probe(cb);
-    if (cbb == nullptr) {
+    if (nullptr == cbb) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -272,7 +272,7 @@ ECode StreamDecoder::ImplRead(
     if (mNeedsFlush) {
         AutoPtr<ICoderResult> cr;
         FAIL_RETURN(mDecoder->Flush(cb, cr));
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 
@@ -303,13 +303,13 @@ ECode StreamDecoder::ImplRead(
         AutoPtr<IByteBuffer> bb;
         FAIL_RETURN(ByteBuffer::Wrap(mBytes, 0, mBytesCount, &bb));
         IBuffer* bbb = IBuffer::Probe(bb);
-        if (bbb == nullptr) {
+        if (nullptr == bbb) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 
         AutoPtr<ICoderResult> cr;
         FAIL_RETURN(mDecoder->Decode(bb, cb, eof, cr));
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 
@@ -364,7 +364,7 @@ ECode StreamDecoder::ImplRead(
     if (eof) {
         AutoPtr<ICoderResult> cr;
         FAIL_RETURN(mDecoder->Flush(cb, cr));
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 

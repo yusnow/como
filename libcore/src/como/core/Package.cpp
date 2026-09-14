@@ -43,7 +43,7 @@ ECode Package::GetAnnotation(
 ECode Package::GetAnnotations(
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -54,7 +54,7 @@ ECode Package::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -72,7 +72,7 @@ ECode Package::GetDeclaredAnnotation(
 ECode Package::GetDeclaredAnnotations(
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -83,7 +83,7 @@ ECode Package::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);

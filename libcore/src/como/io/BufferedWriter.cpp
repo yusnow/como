@@ -56,7 +56,7 @@ ECode BufferedWriter::Constructor(
 
 ECode BufferedWriter::EnsureOpen()
 {
-    if (mOut == nullptr) {
+    if (nullptr == mOut) {
         Logger::E("BufferedWriter", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -162,7 +162,7 @@ ECode BufferedWriter::Flush()
 ECode BufferedWriter::Close()
 {
     AutoLock lock(mLock);
-    if (mOut == nullptr) {
+    if (nullptr == mOut) {
         return NOERROR;
     }
 

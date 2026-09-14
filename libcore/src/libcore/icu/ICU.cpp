@@ -89,7 +89,7 @@ static Array<String> ToStringArray(
     /* [in] */ const char* const* strings)
 {
     size_t count = 0;
-    while (strings[count] != nullptr) {
+    while (nullptr != strings[count]) {
         count++;
     }
 
@@ -763,7 +763,7 @@ String ICU::GetBestDateTimePattern(
         AutoPtr<IInterface> value;
         cache->Get(CoreUtils::Box(key), value);
         AutoPtr<ICharSequence> pattern = std::move(value);
-        if (pattern == nullptr) {
+        if (nullptr == pattern) {
             pattern = CoreUtils::Box(GetBestDateTimePattern(skeleton, languageTag));
             cache->Put(CoreUtils::Box(key), pattern);
         }

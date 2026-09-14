@@ -242,7 +242,7 @@ ECode ShortBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     ShortBuffer* other = (ShortBuffer*)IShortBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -280,7 +280,7 @@ ECode ShortBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     ShortBuffer* otherSB = (ShortBuffer*)IShortBuffer::Probe(other);
-    if (otherSB == nullptr) {
+    if (nullptr == otherSB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

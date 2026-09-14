@@ -38,7 +38,7 @@ ECode CSecureRandom::New(
         return ec;
 
     void* addr = calloc(sizeof(CSecureRandom), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CSecureRandom* _obj = new(addr) CSecureRandom();

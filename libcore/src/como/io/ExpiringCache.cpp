@@ -73,7 +73,7 @@ String ExpiringCache::Get(
         Cleanup();
     }
     AutoPtr<Entry> entry = GetEntryFor(key);
-    if (entry != nullptr) {
+    if (nullptr != entry) {
         return entry->GetVal();
     }
     return String();
@@ -89,7 +89,7 @@ ECode ExpiringCache::Put(
         Cleanup();
     }
     AutoPtr<Entry> entry = GetEntryFor(key);
-    if (entry != nullptr) {
+    if (nullptr != entry) {
         entry->SetTimestamp(System::GetCurrentTimeMillis());
         entry->SetVal(val);
     }
@@ -117,7 +117,7 @@ AutoPtr<ExpiringCache::Entry> ExpiringCache::GetEntryFor(
     AutoPtr<IInterface> obj;
     mMap->Get(CoreUtils::Box(key), obj);
     Entry* entry = (Entry*)obj.Get();
-    if (entry != nullptr) {
+    if (nullptr != entry) {
         Long delta = System::GetCurrentTimeMillis() - entry->GetTimestamp();
         if (delta < 0 || delta >= mMillisUntilExpiration) {
             mMap->Remove(CoreUtils::Box(key));

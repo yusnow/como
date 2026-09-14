@@ -74,14 +74,14 @@ AutoPtr<ICurrency> Currency::GetInstance(
     AutoPtr<IInterface> v;
     instances->Get(CoreUtils::Box(currencyCode), v);
     AutoPtr<ICurrency> instance = std::move(v);
-    if (instance != nullptr) {
+    if (nullptr != instance) {
         return instance;
     }
     AutoPtr<Currency> currency = new Currency();
     currency->Constructor(currencyCode);
     instances->PutIfAbsent(CoreUtils::Box(currencyCode),
             (ICurrency*)currency.Get(), (IInterface**)&instance);
-    return (instance != nullptr ? instance.Get() : (ICurrency*)currency.Get());
+    return (nullptr != instance ? instance.Get() : (ICurrency*)currency.Get());
 }
 
 AutoPtr<ICurrency> Currency::GetInstance(
@@ -117,7 +117,7 @@ AutoPtr<ISet> Currency::GetAvailableCurrencies()
 {
     {
         AutoLock lock(sLock);
-        if (sAvailable == nullptr) {
+        if (nullptr == sAvailable) {
             CHashSet::New(IID_IHashSet, (IInterface**)&sAvailable);
             Array<String> currencyCodes = ICU::GetAvailableCurrencyCodes();
             for (String currencyCode : currencyCodes) {
@@ -147,7 +147,7 @@ ECode Currency::GetSymbol(
     /* [in] */ ILocale* locale,
     /* [out] */ String& symbol)
 {
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         Logger::E("Currency", "locale == null");
         return E_NULL_POINTER_EXCEPTION;
     }

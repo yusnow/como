@@ -245,7 +245,7 @@ ECode LongBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     LongBuffer* other = (LongBuffer*)ILongBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -283,7 +283,7 @@ ECode LongBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     LongBuffer* otherIB = (LongBuffer*)ILongBuffer::Probe(other);
-    if (otherIB == nullptr) {
+    if (nullptr == otherIB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

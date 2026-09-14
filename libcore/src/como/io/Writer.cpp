@@ -30,7 +30,7 @@ COMO_INTERFACE_IMPL_5(Writer, SyncObject, IWriter, IAppendable, ICloseable, IFlu
 
 Writer::~Writer()
 {
-    if ((mLock != nullptr) && (mLock != (ISynchronize*)this)) {
+    if ((nullptr != mLock) && (mLock != (ISynchronize*)this)) {
         REFCOUNT_RELEASE(mLock);
     }
 }
@@ -44,7 +44,7 @@ ECode Writer::Constructor()
 ECode Writer::Constructor(
     /* [in] */ ISynchronize* lock)
 {
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     mLock = lock;
@@ -104,7 +104,7 @@ ECode Writer::Write(
 ECode Writer::Append(
     /* [in] */ ICharSequence* csq)
 {
-    if (csq == nullptr) {
+    if (nullptr == csq) {
         return Write(String("null"));
     }
     else {
@@ -118,7 +118,7 @@ ECode Writer::Append(
     /* [in] */ Integer end)
 {
     AutoPtr<ICharSequence> cs = csq;
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         cs = CoreUtils::Box(String("null"));
     }
     AutoPtr<ICharSequence> subcs;

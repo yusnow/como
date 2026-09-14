@@ -35,7 +35,7 @@ ECode CFDBigInteger::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CFDBigInteger), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CFDBigInteger* _obj = new(addr) CFDBigInteger();

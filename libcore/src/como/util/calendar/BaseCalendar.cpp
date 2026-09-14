@@ -33,7 +33,7 @@ ECode BaseCalendar::Validate(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Boolean& result)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -82,13 +82,13 @@ ECode BaseCalendar::Normalize(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Boolean* result)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     Boolean normalized;
     if (date->IsNormalized(normalized), normalized) {
-        if (result != nullptr) *result = true;
+        if (nullptr != result) *result = true;
         return NOERROR;
     }
 
@@ -98,9 +98,9 @@ ECode BaseCalendar::Normalize(
 
     // If the date has a time zone, then we need to recalculate
     // the calendar fields. Let getTime() do it.
-    if (zi != nullptr) {
+    if (nullptr != zi) {
         GetTime(date);
-        if (result != nullptr) *result = true;
+        if (nullptr != result) *result = true;
         return NOERROR;
     }
 
@@ -154,7 +154,7 @@ ECode BaseCalendar::Normalize(
     date->SetZoneOffset(0);
     date->SetDaylightSaving(0);
     date->SetNormalized(true);
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 
@@ -185,7 +185,7 @@ ECode BaseCalendar::GetYearLength(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Integer& days)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -209,7 +209,7 @@ ECode BaseCalendar::GetMonthLength(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Integer& days)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -242,7 +242,7 @@ ECode BaseCalendar::GetDayOfYear(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long& days)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -269,7 +269,7 @@ ECode BaseCalendar::GetFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long& fraction)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -296,7 +296,7 @@ ECode BaseCalendar::GetFixedDate(
 
     Date* cache = (Date*)IBaseCalendarDate::Probe(date);
     // Look up the one year cache
-    if (cache != nullptr && cache->Hit(year)) {
+    if (nullptr != cache && cache->Hit(year)) {
         if (isJan1) {
             fraction = cache->GetCachedJan1();
             return NOERROR;
@@ -309,7 +309,7 @@ ECode BaseCalendar::GetFixedDate(
     Integer n = year - BASE_YEAR;
     if (n >= 0 && n < ArrayLength(FIXED_DATES)) {
         Long jan1 = FIXED_DATES[n];
-        if (cache != nullptr) {
+        if (nullptr != cache) {
             Boolean isLeap;
             IsLeapYear(year, isLeap);
             cache->SetCache(year, jan1, isLeap ? 366 : 365);
@@ -342,7 +342,7 @@ ECode BaseCalendar::GetFixedDate(
     }
 
     // If it's January 1, update the cache.
-    if (cache != nullptr && isJan1) {
+    if (nullptr != cache && isJan1) {
         Boolean isLeap;
         cache->SetCache(year, days, (IsLeapYear(year, isLeap), isLeap) ? 366 : 365);
     }
@@ -355,7 +355,7 @@ ECode BaseCalendar::GetCalendarDateFromFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Long fixedDate)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

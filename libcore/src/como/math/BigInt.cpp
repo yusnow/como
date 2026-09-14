@@ -335,7 +335,7 @@ static char* leadingZerosTrimmed(char* s)
 String BigInt::DecString()
 {
     char* tmpStr = BN_bn2dec(toBigNum(mBignum));
-    if (tmpStr == nullptr) {
+    if (nullptr == tmpStr) {
         CHECK(0);
         return String(nullptr);
     }
@@ -348,7 +348,7 @@ String BigInt::DecString()
 String BigInt::HexString()
 {
     char* tmpStr = BN_bn2hex(toBigNum(mBignum));
-    if (tmpStr == nullptr) {
+    if (nullptr == tmpStr) {
         CHECK(0);
         return String(nullptr);
     }
@@ -638,14 +638,14 @@ void BigInt::Division(
     /* [in] */ BigInt* remainder)
 {
     Long quot, rem;
-    if (quotient != nullptr) {
+    if (nullptr != quotient) {
         quotient->MakeValid();
         quot = quotient->mBignum;
     }
     else {
         quot = 0;
     }
-    if (remainder != nullptr) {
+    if (nullptr != remainder) {
         remainder->MakeValid();
         rem = remainder->mBignum;
     }

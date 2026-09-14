@@ -59,11 +59,11 @@ String Helpers::MapEntryToString(
 String Helpers::ObjectToString(
     /* [in] */ IInterface* x)
 {
-    if (x == nullptr) {
+    if (nullptr == x) {
         return "null";
     }
     IObject* o = IObject::Probe(x);
-    if (o == nullptr) {
+    if (nullptr == o) {
         return "null";
     }
     String s;

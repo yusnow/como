@@ -124,8 +124,8 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
             ScopedObjectAccess soa(self);
             NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
             thread = NativeThread::FromManagedThread(peer);
-            if (thread == nullptr) {
-                if (suspendedThread != nullptr) {
+            if (nullptr == thread) {
+                if (nullptr != suspendedThread) {
                     NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
                     // If we incremented the suspend count but the thread reset its peer, we need to
                     // re-decrement it since it is shutting down and may deadlock the runtime in
@@ -138,7 +138,7 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
                 return nullptr;
             }
             if (!Contains(thread)) {
-                CHECK(suspendedThread == nullptr);
+                CHECK(nullptr == suspendedThread);
                 Logger::V("NativeThreadList", "SuspendThreadByPeer failed for unattached thread: %p",
                         thread);
                 return nullptr;
@@ -154,7 +154,7 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
                         // which will allow this thread to be suspended.
                         continue;
                     }
-                    CHECK(suspendedThread == nullptr);
+                    CHECK(nullptr == suspendedThread);
                     suspendedThread = thread;
                     Boolean updated = suspendedThread->ModifySuspendCount(self, +1, nullptr, debugSuspension);
                     CHECK(updated);
@@ -180,7 +180,7 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
                 const uint64_t totalDelay = NanoTime() - startTime;
                 if (totalDelay >= mThreadSuspendTimeoutNs) {
                     Logger::W("NativeThreadList", "Thread suspension timed out %p", peer);
-                    if (suspendedThread != nullptr) {
+                    if (nullptr != suspendedThread) {
                         CHECK(suspendedThread == thread);
                         Boolean updated = suspendedThread->ModifySuspendCount(
                                 soa.Self(), -1, nullptr, debugSuspension);
@@ -234,8 +234,8 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
                     break;
                 }
             }
-            if (thread == nullptr) {
-                CHECK(suspendedThread == nullptr);
+            if (nullptr == thread) {
+                CHECK(nullptr == suspendedThread);
                 // There's a race in inflating a lock and the owner giving up ownership and then dying.
                 Logger::W("NativeThreadList", "No such thread id for suspend: %d", threadId);
                 return nullptr;
@@ -245,7 +245,7 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
             CHECK(Contains(thread));
             {
                 NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
-                if (suspendedThread == nullptr) {
+                if (nullptr == suspendedThread) {
                     if (self->GetSuspendCount() > 0) {
                         // We hold the suspend count lock but another thread is trying to suspend us. Its not
                         // safe to try to suspend another thread in case we get a cycle. Start the loop again
@@ -278,7 +278,7 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
                 const uint64_t totalDelay = NanoTime() - startTime;
                 if (totalDelay >= mThreadSuspendTimeoutNs) {
                     Logger::W("NativeThreadList", "Thread suspension timed out: %d", threadId);
-                    if (suspendedThread != nullptr) {
+                    if (nullptr != suspendedThread) {
                         Boolean updated = thread->ModifySuspendCount(soa.Self(), -1, nullptr, debugSuspension);
                         CHECK(updated);
                     }

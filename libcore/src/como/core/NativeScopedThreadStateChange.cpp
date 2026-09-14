@@ -28,11 +28,11 @@ ScopedThreadStateChange::ScopedThreadStateChange(
     , mThreadState(newThreadState)
     , mExpectedHasNoThread(false)
 {
-    if (UNLIKELY(mSelf == nullptr)) {
+    if (UNLIKELY(nullptr == mSelf)) {
         // Value chosen arbitrarily and won't be used in the destructor since thread_ == null.
         mOldThreadState = kTerminated;
         NativeRuntime* runtime = NativeRuntime::Current();
-        CHECK(runtime == nullptr || !runtime->IsStarted() || runtime->IsShuttingDown(mSelf));
+        CHECK(nullptr == runtime || !runtime->IsStarted() || runtime->IsShuttingDown(mSelf));
     }
     else {
         CHECK(self == Thread::Current());
@@ -56,10 +56,10 @@ ScopedThreadStateChange::ScopedThreadStateChange(
 
 ScopedThreadStateChange::~ScopedThreadStateChange()
 {
-    if (UNLIKELY(mSelf == nullptr)) {
+    if (UNLIKELY(nullptr == mSelf)) {
         if (!mExpectedHasNoThread) {
            NativeRuntime* runtime = NativeRuntime::Current();
-           Boolean shuttingDown = (runtime == nullptr) || runtime->IsShuttingDown(nullptr);
+           Boolean shuttingDown = (nullptr == runtime) || runtime->IsShuttingDown(nullptr);
            CHECK(shuttingDown);
         }
     }

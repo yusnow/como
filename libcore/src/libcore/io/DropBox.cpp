@@ -67,7 +67,7 @@ ECode _DefaultReporter::AddData(
     /* [in] */ Integer flags)
 {
     AutoPtr<IPrintStream> out = System::GetOut();
-    if (out == nullptr) {
+    if (nullptr == out) {
         return NOERROR;
     }
 
@@ -85,7 +85,7 @@ ECode _DefaultReporter::AddText(
     /* [in] */ const String& data)
 {
     AutoPtr<IPrintStream> out = System::GetOut();
-    if (out == nullptr) {
+    if (nullptr == out) {
         return NOERROR;
     }
     return out->Println(tag + ": " + data);
@@ -98,7 +98,7 @@ ECode _DefaultReporter::AddText(
 static AutoPtr<IReporter> GetOrCreateReporter()
 {
     pthread_mutex_lock(&sReporterLock);
-    if (sReporter == nullptr) {
+    if (nullptr == sReporter) {
         sReporter = new _DefaultReporter();
     }
     AutoPtr<IReporter> reporter = sReporter;
@@ -110,7 +110,7 @@ static AutoPtr<IReporter> GetOrCreateReporter()
 ECode DropBox::SetReporter(
     /* [in] */ IReporter* reporter)
 {
-    if (reporter == nullptr) {
+    if (nullptr == reporter) {
         // "reporter == null"
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -133,7 +133,7 @@ ECode DropBox::AddData(
     /* [in] */ Integer flags)
 {
     AutoPtr<IReporter> reporter = GetOrCreateReporter();
-    if (reporter == nullptr) {
+    if (nullptr == reporter) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     return reporter->AddData(tag, data, flags);
@@ -144,7 +144,7 @@ ECode DropBox::AddText(
     /* [in] */ const String& data)
 {
     AutoPtr<IReporter> reporter = GetOrCreateReporter();
-    if (reporter == nullptr) {
+    if (nullptr == reporter) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     return reporter->AddText(tag, data);

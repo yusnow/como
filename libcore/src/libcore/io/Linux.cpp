@@ -235,7 +235,7 @@ static Boolean InetAddressToSockaddr(
     /* [out] */ sockaddr_storage* ss,
     /* [out] */ socklen_t* len)
 {
-    if (address == nullptr) {
+    if (nullptr == address) {
         // Note: the IPv6 family is used for null addresses.
         memset(ss, 0, sizeof(*ss));
         ss->ss_family = AF_INET6;
@@ -319,11 +319,11 @@ static Boolean SocketAddressToSockaddr(
     /* [out] */ sockaddr_storage* ss,
     /* [out] */ socklen_t* len)
 {
-    if (socketAddress == nullptr) {
+    if (nullptr == socketAddress) {
         return false;
     }
     IInetSocketAddress* inetSocketAddress = IInetSocketAddress::Probe(socketAddress);
-    if (inetSocketAddress == nullptr) {
+    if (nullptr == inetSocketAddress) {
         Logger::E("Linux", "unsupported socket address");
         return false;
     }
@@ -345,11 +345,11 @@ static void* GetDirectBufferPointer(
     /* [out] */ Integer* remaining)
 {
     IDirectBuffer* directBuffer = IDirectBuffer::Probe(buffer);
-    if (directBuffer == nullptr) {
+    if (nullptr == directBuffer) {
         return nullptr;
     }
     IBuffer* baseBuffer = IBuffer::Probe(buffer);
-    if (baseBuffer == nullptr) {
+    if (nullptr == baseBuffer) {
         return nullptr;
     }
 
@@ -370,7 +370,7 @@ static Boolean FillInetSocketAddress(
     /* [in] */ IInetSocketAddress* srcAddress,
     /* [in] */ const sockaddr_storage& ss)
 {
-    if (srcAddress == nullptr) {
+    if (nullptr == srcAddress) {
         return true;
     }
 
@@ -406,8 +406,8 @@ ECode Linux::Accept(
     sockaddr_storage ss;
     socklen_t sl = sizeof(ss);
     memset(&ss, 0, sizeof(ss));
-    sockaddr* peer = (peerAddress != nullptr) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
-    socklen_t* peerLength = (peerAddress != nullptr) ? &sl : 0;
+    sockaddr* peer = (nullptr != peerAddress) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
+    socklen_t* peerLength = (nullptr != peerAddress) ? &sl : 0;
     int clientFd = NET_FAILURE_RETRY(&outEc, int, accept, javaFd, peer, peerLength);
     return NOERROR;
 }
@@ -551,7 +551,7 @@ ECode Linux::Capset(
     memset(capData, 0, sizeof(capData));
     for (size_t i = 0;  i < resultSize;  i++) {
         IStructCapUserData* value = data[i];
-        if (value == nullptr) {
+        if (nullptr == value) {
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
         Integer effective, permitted, inheritable;
@@ -715,7 +715,7 @@ ECode Linux::Environ(
     VALIDATE_NOT_NULL(env);
 
     size_t count = 0;
-    while (environ[count] != nullptr) {
+    while (nullptr != environ[count]) {
         count++;
     }
 
@@ -1105,7 +1105,7 @@ ECode Linux::Getpwnam(
     VALIDATE_NOT_NULL(pwnam);
 
     struct passwd* pw = getpwnam(name.string());
-    if (pw == nullptr) {
+    if (nullptr == pw) {
         Logger::E("Linux", "getpwnam failed, reason is: %s", strerror(errno));
         *pwnam = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1122,7 +1122,7 @@ ECode Linux::Getpwuid(
     VALIDATE_NOT_NULL(pwuid);
 
     struct passwd* pw = getpwuid(uid);
-    if (pw == nullptr) {
+    if (nullptr == pw) {
         Logger::E("Linux", "getpwuid failed, reason is: %s", strerror(errno));
         *pwuid = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1362,7 +1362,7 @@ ECode Linux::Getifaddrs(
 
     // Count results so we know how to size the output array.
     Integer count = 0;
-    for (ifaddrs* ifa = ifaddr;  ifa != nullptr;  ifa = ifa->ifa_next) {
+    for (ifaddrs* ifa = ifaddr;  nullptr != ifa;  ifa = ifa->ifa_next) {
         count++;
     }
 
@@ -1370,7 +1370,7 @@ ECode Linux::Getifaddrs(
 
     // Traverse the list and populate the output array.
     Integer index = 0;
-    for (ifaddrs* ifa = ifaddr;  ifa != nullptr;  ifa = ifa->ifa_next, index++) {
+    for (ifaddrs* ifa = ifaddr;  nullptr != ifa;  ifa = ifa->ifa_next, index++) {
         String name(ifa->ifa_name);
         Integer flags = ifa->ifa_flags;
         AutoPtr<IInetAddress> addr;
@@ -1385,7 +1385,7 @@ ECode Linux::Getifaddrs(
         sockaddr_storage* broadAddr =
                 reinterpret_cast<sockaddr_storage*>(ifa->ifa_broadaddr);
 
-        if (interfaceAddr != nullptr) {
+        if (nullptr != interfaceAddr) {
             switch (interfaceAddr->ss_family) {
                 case AF_INET:
                 case AF_INET6: {
@@ -1404,7 +1404,7 @@ ECode Linux::Getifaddrs(
                         *addrs = Array<IStructIfaddrs*>::Null();
                         return ec;
                     }
-                    if (broadAddr != nullptr && (ifa->ifa_flags & IFF_BROADCAST)) {
+                    if (nullptr != broadAddr && (ifa->ifa_flags & IFF_BROADCAST)) {
                         ec = MakeInetAddress(*broadAddr, broadAddr->ss_family,
                                 (IInetAddress**)&broad);
                         if (FAILED(ec)) {
@@ -1461,7 +1461,7 @@ ECode Linux::If_indextoname(
 
     char buf[IF_NAMESIZE];
     char* result = if_indextoname(index, buf);
-    if (result == nullptr) {
+    if (nullptr == result) {
         Logger::E("Linux", "if_indextoname failed, reason is: %s", strerror(errno));
         *name = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1554,14 +1554,14 @@ ECode Linux::IoctlInt(
 
     Integer nfd;
     fd->GetInt(nfd);
-    int intArg = (arg != nullptr) ? *arg : 0;
+    int intArg = (nullptr != arg) ? *arg : 0;
     int rc = TEMP_FAILURE_RETRY(ioctl(nfd, cmd, &intArg));
     if (rc == -1) {
         Logger::E("Linux", "ioctl failed, reason is: %s", strerror(errno));
         *result = -1;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    if (arg != nullptr) {
+    if (nullptr != arg) {
         *arg = intArg;
     }
     *result = rc;
@@ -1923,7 +1923,7 @@ ECode Linux::Pisces_Getaddrinfo(
 
     addrinfo aiHints;
     memset(&aiHints, 0, sizeof(aiHints));
-    if (hints != nullptr) {
+    if (nullptr != hints) {
         Integer value;
         hints->GetAiFlags(value);
         aiHints.ai_flags = value;
@@ -1949,7 +1949,7 @@ ECode Linux::Pisces_Getaddrinfo(
 
     // Count results so we know how to size the output array.
     Integer count = 0;
-    for (addrinfo* ai = addressList;  ai != nullptr;  ai = ai->ai_next) {
+    for (addrinfo* ai = addressList;  nullptr != ai;  ai = ai->ai_next) {
         if (ai->ai_family == AF_INET || ai->ai_family == AF_INET6) {
             count++;
         }
@@ -1958,7 +1958,7 @@ ECode Linux::Pisces_Getaddrinfo(
     Array<IInetAddress*> result(count);
 
     Integer index = 0;
-    for (addrinfo* ai = addressList;  ai != nullptr;  ai = ai->ai_next) {
+    for (addrinfo* ai = addressList;  nullptr != ai;  ai = ai->ai_next) {
         if (ai->ai_family != AF_INET && ai->ai_family != AF_INET6) {
             continue;
         }
@@ -1998,12 +1998,12 @@ ECode Linux::Poll(
     Long count = 0;
     for (Long i = 0;  i < arrayLength;  i++) {
         IStructPollfd* pollfd = fds[i];
-        if (pollfd == nullptr) {
+        if (nullptr == pollfd) {
             break;
         }
         AutoPtr<IFileDescriptor> javaFd;
         pollfd->GetFd(javaFd);
-        if (javaFd == nullptr) {
+        if (nullptr == javaFd) {
             break;
         }
         Integer nfd;
@@ -2137,7 +2137,7 @@ ECode Linux::Pread(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "pread not a direct buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2184,7 +2184,7 @@ ECode Linux::Pwrite(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "pwrite not a direct buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2228,7 +2228,7 @@ ECode Linux::Read(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "read not a direct buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2274,7 +2274,7 @@ ECode Linux::Realpath(
     VALIDATE_NOT_NULL(realpath);
 
     char* resolved = ::realpath(path.string(), nullptr);
-    if (resolved == nullptr) {
+    if (nullptr == resolved) {
         Logger::E("Linux", "realpath failed, reason is: %s", strerror(errno));
         *realpath = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -2297,13 +2297,13 @@ ECode Linux::Readv(
     std::vector<iovec> iovs;
     for (Integer i = 0;  i < bufferCount;  i++) {
         IByteBuffer* javaBuffer = IByteBuffer::Probe(buffers[i]);
-        if (javaBuffer == nullptr) {
+        if (nullptr == javaBuffer) {
             Logger::E("Linux", "readv not a byte buffer");
             *num = -1;
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
         IDirectBuffer* directBuffer = IDirectBuffer::Probe(javaBuffer);
-        if (directBuffer == nullptr) {
+        if (nullptr == directBuffer) {
             Logger::E("Linux", "readv not a direct buffer");
             *num = -1;
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2357,7 +2357,7 @@ ECode Linux::Recvfrom(
 {
     VALIDATE_NOT_NULL(num);
 
-    if (bytes.GetPayload() == nullptr) {
+    if (nullptr == bytes.GetPayload()) {
         Logger::E("Linux", "recvfrom null buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2366,8 +2366,8 @@ ECode Linux::Recvfrom(
     sockaddr_storage ss;
     socklen_t sl = sizeof(ss);
     memset(&ss, 0, sizeof(ss));
-    sockaddr* src = (srcAddress != nullptr) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
-    socklen_t* srcLength = (srcAddress != nullptr) ? &sl : nullptr;
+    sockaddr* src = (nullptr != srcAddress) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
+    socklen_t* srcLength = (nullptr != srcAddress) ? &sl : nullptr;
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd,
@@ -2398,7 +2398,7 @@ ECode Linux::Recvfrom(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "recvfrom not a direct buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2407,8 +2407,8 @@ ECode Linux::Recvfrom(
     sockaddr_storage ss;
     socklen_t sl = sizeof(ss);
     memset(&ss, 0, sizeof(ss));
-    sockaddr* src = (srcAddress != nullptr) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
-    socklen_t* srcLength = (srcAddress != nullptr) ? &sl : nullptr;
+    sockaddr* src = (nullptr != srcAddress) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
+    socklen_t* srcLength = (nullptr != srcAddress) ? &sl : nullptr;
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd,
@@ -2548,7 +2548,7 @@ ECode Linux::Sendto(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "sendto not a direct buffer");
         *result = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -2593,7 +2593,7 @@ ECode Linux::Sendfile(
 
     off_t offset = 0;
     off_t* offsetPtr = nullptr;
-    if (inOffset != nullptr) {
+    if (nullptr != inOffset) {
         offset = *inOffset;
         offsetPtr = &offset;
     }
@@ -2604,7 +2604,7 @@ ECode Linux::Sendfile(
         *result = -1;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    if (inOffset != nullptr) {
+    if (nullptr != inOffset) {
         *inOffset = offset;
     }
     *result = rc;
@@ -3055,7 +3055,7 @@ ECode Linux::Strerror(
     char buf[256];
     buf[0] = '\0';
     const char* msg = strerror_r(errnum, buf, sizeof(buf));
-    *strerr = String(msg != nullptr ? msg : buf);
+    *strerr = String(nullptr != msg ? msg : buf);
     return NOERROR;
 }
 
@@ -3182,7 +3182,7 @@ ECode Linux::Waitpid(
         *result = -1;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    if (status != nullptr) {
+    if (nullptr != status) {
         *status = wstatus;
     }
     *result = rc;
@@ -3210,7 +3210,7 @@ ECode Linux::Write(
 
     Integer position, remaining;
     void* data = GetDirectBufferPointer(buffer, &position, &remaining);
-    if (data == nullptr) {
+    if (nullptr == data) {
         Logger::E("Linux", "write not a direct buffer");
         *num = -1;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -3244,13 +3244,13 @@ ECode Linux::Writev(
     std::vector<iovec> iovs;
     for (Integer i = 0;  i < bufferCount;  i++) {
         IByteBuffer* javaBuffer = IByteBuffer::Probe(buffers[i]);
-        if (javaBuffer == nullptr) {
+        if (nullptr == javaBuffer) {
             Logger::E("Linux", "writev not a byte buffer");
             *result = -1;
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
         IDirectBuffer* directBuffer = IDirectBuffer::Probe(javaBuffer);
-        if (directBuffer == nullptr) {
+        if (nullptr == directBuffer) {
             Logger::E("Linux", "writev not a direct buffer");
             *result = -1;
             return E_ILLEGAL_ARGUMENT_EXCEPTION;

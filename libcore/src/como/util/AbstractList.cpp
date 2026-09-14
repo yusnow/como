@@ -133,7 +133,7 @@ ECode AbstractList::Add(
     Integer size;
     GetSize(size);
     FAIL_RETURN(Add(size, obj));
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 
@@ -166,11 +166,11 @@ ECode AbstractList::IndexOf(
     AutoPtr<IListIterator> it;
     FAIL_RETURN(GetListIterator(it));
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> next;
-            if (it->Next(next), next == nullptr) {
+            if (it->Next(next), nullptr == next) {
                 return it->GetPreviousIndex(index);
             }
         }
@@ -198,11 +198,11 @@ ECode AbstractList::LastIndexOf(
     AutoPtr<IListIterator> it;
     FAIL_RETURN(GetListIterator(it));
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Boolean hasPrev;
         while (it->HasPrevious(hasPrev), hasPrev) {
             AutoPtr<IInterface> prev;
-            if (it->Previous(prev), prev == nullptr) {
+            if (it->Previous(prev), nullptr == prev) {
                 return it->GetNextIndex(index);
             }
         }
@@ -247,7 +247,7 @@ ECode AbstractList::AddAll(
         Add(index++, e);
         modified = true;
     }
-    if (result != nullptr) {
+    if (nullptr != result) {
         *result = modified;
     }
     return NOERROR;
@@ -286,7 +286,7 @@ ECode AbstractList::SubList(
     /* [in] */ Integer toIndex,
     /* [out] */ AutoPtr<IList>& subList)
 {
-    if (Probe(IID_IRandomAccess) != nullptr) {
+    if (nullptr != Probe(IID_IRandomAccess)) {
         AutoPtr<RandomAccessSubList> list = new RandomAccessSubList();
         if (nullptr == list)
             return E_OUT_OF_MEMORY_ERROR;
@@ -314,7 +314,7 @@ ECode AbstractList::Equals(
         result = true;
         return NOERROR;
     }
-    if (IList::Probe(obj) == nullptr) {
+    if (nullptr == IList::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -329,7 +329,7 @@ ECode AbstractList::Equals(
         AutoPtr<IInterface> o1, o2;
         e1->Next(o1);
         e2->Next(o2);
-        if (!(o1 == nullptr ? o2 == nullptr : Object::Equals(o1, o2))) {
+        if (!(nullptr == o1 ? nullptr == o2 : Object::Equals(o1, o2))) {
             result = false;
             return NOERROR;
         }
@@ -351,7 +351,7 @@ ECode AbstractList::GetHashCode(
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        hashCode = 31 * hashCode + (e == nullptr ? 0 : (Integer)Object::GetHashCode(e));
+        hashCode = 31 * hashCode + (nullptr == e ? 0 : (Integer)Object::GetHashCode(e));
     }
     hash = hashCode;
     return NOERROR;
@@ -699,7 +699,7 @@ ECode Sublist::AddAll(
     Integer cSize;
     c->GetSize(cSize);
     if (cSize == 0) {
-        if (result != nullptr) *result = false;
+        if (nullptr != result) *result = false;
         return NOERROR;
     }
 
@@ -707,7 +707,7 @@ ECode Sublist::AddAll(
     mL->AddAll(index + mOffset, c, result);
     mModCount = mL->mModCount;
     mSize += cSize;
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 

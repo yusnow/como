@@ -49,7 +49,7 @@ ECode OutputStreamWriter::Constructor(
     /* [in] */ ICharset* cs)
 {
     Writer::Constructor(ISynchronize::Probe(out));
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return StreamEncoder::ForOutputStreamWriter(out, this, cs, &mSe);
@@ -60,7 +60,7 @@ ECode OutputStreamWriter::Constructor(
     /* [in] */ ICharsetEncoder* enc)
 {
     Writer::Constructor(ISynchronize::Probe(out));
-    if (enc == nullptr) {
+    if (nullptr == enc) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return StreamEncoder::ForOutputStreamWriter(out, this, enc, &mSe);
@@ -69,7 +69,7 @@ ECode OutputStreamWriter::Constructor(
 ECode OutputStreamWriter::GetEncoding(
     /* [out] */ String& name)
 {
-    if (mSe == nullptr) {
+    if (nullptr == mSe) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return mSe->GetEncoding(name);
@@ -77,7 +77,7 @@ ECode OutputStreamWriter::GetEncoding(
 
 ECode OutputStreamWriter::FlushBuffer()
 {
-    if (mSe == nullptr) {
+    if (nullptr == mSe) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return mSe->FlushBuffer();
@@ -87,7 +87,7 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer c)
 {
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
-    if (writer == nullptr) {
+    if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return writer->Write(c);
@@ -99,7 +99,7 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer len)
 {
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
-    if (writer == nullptr) {
+    if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return writer->Write(buffer, off, len);
@@ -111,7 +111,7 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer len)
 {
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
-    if (writer == nullptr) {
+    if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return writer->Write(str, off, len);
@@ -120,7 +120,7 @@ ECode OutputStreamWriter::Write(
 ECode OutputStreamWriter::Flush()
 {
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
-    if (writer == nullptr) {
+    if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return writer->Flush();
@@ -129,7 +129,7 @@ ECode OutputStreamWriter::Flush()
 ECode OutputStreamWriter::Close()
 {
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
-    if (writer == nullptr) {
+    if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     return writer->Close();

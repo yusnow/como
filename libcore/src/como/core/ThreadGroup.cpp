@@ -94,7 +94,7 @@ ECode ThreadGroup::GetName(
 ECode ThreadGroup::GetParent(
     /* [out] */ AutoPtr<IThreadGroup>& parent)
 {
-    if (mParent != nullptr) {
+    if (nullptr != mParent) {
         FAIL_RETURN(mParent->CheckAccess());
     }
     parent = mParent;
@@ -147,7 +147,7 @@ ECode ThreadGroup::SetMaxPriority(
         }
 
         mMaxPriority = pri;
-        if (mParent != nullptr) {
+        if (nullptr != mParent) {
             Integer pprior;
             mParent->GetMaxPriority(pprior);
             mMaxPriority = Math::Min(pri, pprior);
@@ -172,7 +172,7 @@ ECode ThreadGroup::ParentOf(
     /* [out] */ Boolean& result)
 {
     AutoPtr<IThreadGroup> group = g;
-    while (group != nullptr) {
+    while (nullptr != group) {
         if (group == (IThreadGroup*)this) {
             result = true;
             return NOERROR;
@@ -388,7 +388,7 @@ ECode ThreadGroup::Interrupt()
         AutoLock lock(this);
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
-            if (mThreads[i] != nullptr) {
+            if (nullptr != mThreads[i]) {
                 mThreads[i]->Interrupt();
             }
         }
@@ -402,7 +402,7 @@ ECode ThreadGroup::Interrupt()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        if (groupsSnapshot[i] != nullptr) {
+        if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Interrupt();
         }
     }
@@ -432,7 +432,7 @@ Boolean ThreadGroup::StopOrSuspend(
 
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
-            if (mThreads[i] == nullptr) {
+            if (nullptr == mThreads[i]) {
                 continue;
             }
             if (mThreads[i] == us) {
@@ -455,7 +455,7 @@ Boolean ThreadGroup::StopOrSuspend(
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        if (groupsSnapshot[i] == nullptr) {
+        if (nullptr == groupsSnapshot[i]) {
             continue;
         }
         suicide = From(groupsSnapshot[i])->StopOrSuspend(suspend) || suicide;
@@ -473,7 +473,7 @@ ECode ThreadGroup::Resume()
 
         FAIL_RETURN(CheckAccess());
         for (Integer i = 0;  i < mNthreads;  i++) {
-            if (mThreads[i] != nullptr) {
+            if (nullptr != mThreads[i]) {
                 mThreads[i]->Resume();
             }
         }
@@ -487,7 +487,7 @@ ECode ThreadGroup::Resume()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        if (groupsSnapshot[i] != nullptr) {
+        if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Resume();
         }
     }
@@ -513,7 +513,7 @@ ECode ThreadGroup::Destroy()
 
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
-        if (mParent != nullptr) {
+        if (nullptr != mParent) {
             mDestroyed = true;
             mNgroups = 0;
             mGroups.Clear();
@@ -522,11 +522,11 @@ ECode ThreadGroup::Destroy()
         }
     }
     for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
-        if (groupsSnapshot[i] != nullptr) {
+        if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Destroy();
         }
     }
-    if (mParent != nullptr) {
+    if (nullptr != mParent) {
         From(mParent)->Remove(this);
     }
     return NOERROR;
@@ -682,7 +682,7 @@ ECode ThreadGroup::List(
     /* [in] */ IPrintStream* out,
     /* [in] */ Integer indent)
 {
-    if (out == nullptr) {
+    if (nullptr == out) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

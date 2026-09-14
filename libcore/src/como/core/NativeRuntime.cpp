@@ -50,7 +50,7 @@ NativeRuntime::NativeRuntime()
 
 NativeRuntime::~NativeRuntime()
 {
-    CHECK(sInstance == nullptr || sInstance == this);
+    CHECK(nullptr == sInstance || sInstance == this);
     sInstance = nullptr;
 }
 
@@ -58,7 +58,7 @@ Boolean NativeRuntime::Create()
 {
     Locks::Init();
 
-    if (sInstance != nullptr) {
+    if (nullptr != sInstance) {
         return false;
     }
     sInstance = new NativeRuntime();
@@ -148,7 +148,7 @@ Boolean NativeRuntime::Init()
 
     NativeThread* self = NativeThread::Attach(String("main"), false, nullptr, false);
     CHECK(self->GetThreadId() == NativeThreadList::kMainThreadId);
-    CHECK(self != nullptr);
+    CHECK(nullptr != self);
 
     return true;
 }
@@ -157,14 +157,14 @@ void NativeRuntime::InitThreadGroups(
     /* [in] */ NativeThread* self)
 {
     mMainThreadGroup = CThreadGroup::GetMainThreadGroup();
-    CHECK(mMainThreadGroup != nullptr);
+    CHECK(nullptr != mMainThreadGroup);
     mSystemThreadGroup = CThreadGroup::GetSystemThreadGroup();
     CHECK(mSystemThreadGroup);
 }
 
 AutoPtr<IThreadGroup> NativeRuntime::GetMainThreadGroup() const
 {
-    CHECK(mMainThreadGroup != nullptr);
+    CHECK(nullptr != mMainThreadGroup);
     return mMainThreadGroup;
 }
 

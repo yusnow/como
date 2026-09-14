@@ -86,7 +86,7 @@ ECode CInteger::CompareTo(
     /* [out] */ Integer& result)
 {
     IInteger* i = IInteger::Probe(other);
-    if (i == nullptr) {
+    if (nullptr == i) {
         result = -1;
         return NOERROR;
     }
@@ -102,7 +102,7 @@ ECode CInteger::Equals(
     /* [out] */ Boolean& result)
 {
     IInteger* i = IInteger::Probe(other);
-    if (i == nullptr) {
+    if (nullptr == i) {
         result = false;
         return NOERROR;
     }

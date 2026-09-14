@@ -149,7 +149,7 @@ ECode MessageFormat::ApplyPattern(
             }
             else if (ch == '{' && !inQuote) {
                 part = SEG_INDEX;
-                if (segments[SEG_INDEX] == nullptr) {
+                if (nullptr == segments[SEG_INDEX]) {
                     AutoPtr<IStringBuilder> sb;
                     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
                     segments.Set(SEG_INDEX, sb);
@@ -170,7 +170,7 @@ ECode MessageFormat::ApplyPattern(
                 switch (ch) {
                     case ',':
                         if (part < SEG_MODIFIER) {
-                            if (segments[++part] == nullptr) {
+                            if (nullptr == segments[++part]) {
                                 AutoPtr<IStringBuilder> sb;
                                 CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
                                 segments.Set(part, sb);
@@ -237,10 +237,10 @@ ECode MessageFormat::ToPattern(
         result->Append(U'{');
         result->Append(mArgumentNumbers[i]);
         AutoPtr<IFormat> fmt = mFormats[i];
-        if (fmt == nullptr) {
+        if (nullptr == fmt) {
             // do nothing, string format
         }
-        else if (INumberFormat::Probe(fmt) != nullptr) {
+        else if (nullptr != INumberFormat::Probe(fmt)) {
             AutoPtr<INumberFormat> format;
             FAIL_RETURN(NumberFormat::GetInstance(mLocale, format));
             if (Object::Equals(fmt, format)) {
@@ -265,12 +265,12 @@ ECode MessageFormat::ToPattern(
                             result->Append(String(",number,integer"));
                         }
                         else {
-                            if (IDecimalFormat::Probe(fmt) != nullptr) {
+                            if (nullptr != IDecimalFormat::Probe(fmt)) {
                                 IDecimalFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",number,"));
                                 result->Append(*pattern);
                             }
-                            else if (IChoiceFormat::Probe(fmt) != nullptr) {
+                            else if (nullptr != IChoiceFormat::Probe(fmt)) {
                                 IChoiceFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",choice,"));
                                 result->Append(*pattern);
@@ -283,7 +283,7 @@ ECode MessageFormat::ToPattern(
                 }
             }
         }
-        else if (IDateFormat::Probe(fmt) != nullptr) {
+        else if (nullptr != IDateFormat::Probe(fmt)) {
             Integer index;
             for (index = MODIFIER_DEFAULT; index < DATE_TIME_MODIFIERS.GetLength(); index++) {
                 AutoPtr<IDateFormat> df;
@@ -300,7 +300,7 @@ ECode MessageFormat::ToPattern(
                 }
             }
             if (index >= DATE_TIME_MODIFIERS.GetLength()) {
-                if (ISimpleDateFormat::Probe(fmt) != nullptr) {
+                if (nullptr != ISimpleDateFormat::Probe(fmt)) {
                     ISimpleDateFormat::Probe(fmt)->ToPattern(pattern);
                     result->Append(String(",date,"));
                     result->Append(pattern);
@@ -415,7 +415,7 @@ ECode MessageFormat::Format(
     /* [out] */ String& message)
 {
     AutoPtr<IArrayHolder> argumentsholder;
-    if (arguments != nullptr){
+    if (nullptr != arguments){
         ECode ecHold = CArrayHolder::New(*arguments, IID_IArrayHolder, (IInterface**)&argumentsholder);
     }
     AutoPtr<IFormat> temp;
@@ -433,7 +433,7 @@ ECode MessageFormat::Format(
     /* [in] */ IFieldPosition* pos)
 {
     Array<IInterface*> argumentsArray;
-    if (IArrayHolder::Probe(arguments) != nullptr) {
+    if (nullptr != IArrayHolder::Probe(arguments)) {
         IArrayHolder::Probe(arguments)->GetArray(&argumentsArray);
     }
     return Subformat(argumentsArray, result, pos, nullptr);
@@ -443,7 +443,7 @@ ECode MessageFormat::FormatToCharacterIterator(
     /* [in] */ IInterface* arguments,
     /* [out] */ AutoPtr<IAttributedCharacterIterator>& cit)
 {
-    if (IArrayHolder::Probe(arguments) == nullptr) {
+    if (nullptr == IArrayHolder::Probe(arguments)) {
         Logger::E("MessageFormat", "formatToCharacterIterator must be passed non-null object");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -503,7 +503,7 @@ ECode MessageFormat::Parse(
         }
 
         // now use format
-        if (mFormats[i] == nullptr) {
+        if (nullptr == mFormats[i]) {
             // string format
             // if at end, use longest possible match
             // otherwise uses first match to intervening string
@@ -598,7 +598,7 @@ ECode MessageFormat::CloneImpl(
 
     other->mFormats = mFormats.Clone();
     for (Integer i = 0; i < mFormats.GetLength(); ++i) {
-        if (mFormats[i] != nullptr) {
+        if (nullptr != mFormats[i]) {
             other->mFormats.Set(i, (IFormat*)CoreUtils::Clone(mFormats[i], IID_IFormat).Get());
         }
     }
@@ -617,7 +617,7 @@ ECode MessageFormat::Equals(
         same = true;
         return NOERROR;
     }
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -659,12 +659,12 @@ ECode MessageFormat::Subformat(
         AutoPtr<IInterface> obj = arguments[argumentNumber];
         String arg;
         AutoPtr<IFormat> subFormatter;
-        if (obj == nullptr) {
+        if (nullptr == obj) {
             arg = "null";
         }
-        else if (mFormats[i] != nullptr) {
+        else if (nullptr != mFormats[i]) {
             subFormatter = mFormats[i];
-            if (IChoiceFormat::Probe(subFormatter) != nullptr) {
+            if (nullptr != IChoiceFormat::Probe(subFormatter)) {
                 mFormats[i]->Format(obj, arg);
                 if (arg.IndexOf(U'{') >= 0) {
                     subFormatter = nullptr;
@@ -675,18 +675,18 @@ ECode MessageFormat::Subformat(
                 }
             }
         }
-        else if (INumber::Probe(obj) != nullptr) {
+        else if (nullptr != INumber::Probe(obj)) {
             AutoPtr<INumberFormat> nf;
             NumberFormat::GetInstance(mLocale, nf);
             subFormatter = std::move(nf);
         }
-        else if (IDate::Probe(obj) != nullptr) {
+        else if (nullptr != IDate::Probe(obj)) {
             AutoPtr<IDateFormat> df;
             DateFormat::GetDateTimeInstance(
                     IDateFormat::SHORT, IDateFormat::SHORT, mLocale, df);
             subFormatter = std::move(df);
         }
-        else if (IString::Probe(obj) != nullptr) {
+        else if (nullptr != IString::Probe(obj)) {
             IString::Probe(obj)->ToString(arg);
         }
         else {
@@ -700,7 +700,7 @@ ECode MessageFormat::Subformat(
         // is non-null indicating we should format obj using it,
         // or arg is non-null and we should use it as the value.
 
-        if (characterIterators != nullptr) {
+        if (nullptr != characterIterators) {
             // If characterIterators is non-null, it indicates we need
             // to get the CharacterIterator from the child formatter.
             Integer length;
@@ -713,7 +713,7 @@ ECode MessageFormat::Subformat(
                 characterIterators->Add(acit);
                 result->GetLength(last);
             }
-            if (subFormatter != nullptr) {
+            if (nullptr != subFormatter) {
                 AutoPtr<IAttributedCharacterIterator> subIterator;
                 subFormatter->FormatToCharacterIterator(obj, subIterator);
 
@@ -740,12 +740,12 @@ ECode MessageFormat::Subformat(
             }
         }
         else {
-            if (subFormatter != nullptr) {
+            if (nullptr != subFormatter) {
                 subFormatter->Format(obj, arg);
             }
             result->GetLength(last);
             result->Append(arg);
-            if (i == 0 && fp != nullptr) {
+            if (i == 0 && nullptr != fp) {
                 AutoPtr<IFormatField> ff;
                 fp->GetFieldAttribute(ff);
                 if (Object::Equals(Field::GetARGUMENT(), ff)) {
@@ -760,7 +760,7 @@ ECode MessageFormat::Subformat(
     }
     result->Append(mPattern.Substring(lastOffset, mPattern.GetLength()));
     Integer length;
-    if (characterIterators != nullptr && (result->GetLength(length), last != length)) {
+    if (nullptr != characterIterators && (result->GetLength(length), last != length)) {
         String substr;
         result->Substring(last, substr);
         AutoPtr<IAttributedCharacterIterator> acit;
@@ -794,7 +794,7 @@ ECode MessageFormat::MakeFormat(
     Array<String> segments(textSegments.GetLength());
     for (Integer i = 0; i < textSegments.GetLength(); i++) {
         IStringBuilder* oneseg = textSegments[i];
-        if (oneseg != nullptr) {
+        if (nullptr != oneseg) {
             oneseg->ToString(segments[i]);
         }
         else {

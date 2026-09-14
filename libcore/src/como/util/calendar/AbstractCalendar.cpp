@@ -67,7 +67,7 @@ ECode AbstractCalendar::SetEra(
     /* [in] */ ICalendarDate* date,
     /* [in] */ const String& eraName)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -77,7 +77,7 @@ ECode AbstractCalendar::SetEra(
     for (Integer i = 0; i < mEras.GetLength(); i++) {
         IEra* e = mEras[i];
         String name;
-        if (e != nullptr && (e->GetName(name), name.Equals(eraName))) {
+        if (nullptr != e && (e->GetName(name), name.Equals(eraName))) {
             date->SetEra(e);
             return NOERROR;
         }
@@ -128,7 +128,7 @@ ECode AbstractCalendar::GetCalendarDate(
     // adjust to local time if `date' has time zone.
     AutoPtr<ITimeZone> zi;
     date->GetZone(zi);
-    if (zi != nullptr) {
+    if (nullptr != zi) {
         Array<Integer> offsets(2);
         zi->GetOffset(millis, zoneOffset);
         zi->GetRawOffset(offsets[0]);
@@ -180,7 +180,7 @@ ECode AbstractCalendar::GetTime(
     /* [in] */ ICalendarDate* date,
     /* [out] */ Long* time)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -190,11 +190,11 @@ ECode AbstractCalendar::GetTime(
     Integer zoneOffset = 0;
     AutoPtr<ITimeZone> zi;
     date->GetZone(zi);
-    if (zi != nullptr) {
+    if (nullptr != zi) {
         Boolean result;
         if (date->IsNormalized(result), result) {
             date->GetZoneOffset(zoneOffset);
-            if (time != nullptr) *time = ms - zoneOffset;
+            if (nullptr != time) *time = ms - zoneOffset;
             return NOERROR;
         }
         // adjust time zone and daylight saving
@@ -220,7 +220,7 @@ ECode AbstractCalendar::GetTime(
     }
     ms -= zoneOffset;
     GetCalendarDate(ms, date);
-    if (time != nullptr) *time = ms;
+    if (nullptr != time) *time = ms;
     return NOERROR;
 }
 
@@ -257,7 +257,7 @@ ECode AbstractCalendar::SetTimeOfDay(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Integer timeOfDay)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -299,7 +299,7 @@ ECode AbstractCalendar::GetNthDayOfWeek(
     /* [in] */ ICalendarDate* inDate,
     /* [out] */ AutoPtr<ICalendarDate>& outDate)
 {
-    if (inDate == nullptr) {
+    if (nullptr == inDate) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

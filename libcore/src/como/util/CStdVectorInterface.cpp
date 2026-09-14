@@ -141,7 +141,7 @@ ECode CStdVectorInterface::Filter(
     /* [out] */ AutoPtr<IStdVectorInterface>& result)
 {
     AutoPtr<IPredicate> pred = IPredicate::Probe(predicate);
-    if (pred == nullptr) {
+    if (nullptr == pred) {
         return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -165,7 +165,7 @@ ECode CStdVectorInterface::Map(
     /* [out] */ AutoPtr<IStdVectorInterface>& result)
 {
     AutoPtr<IFunction> fn = IFunction::Probe(mapper);
-    if (fn == nullptr) {
+    if (nullptr == fn) {
         return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -188,7 +188,7 @@ ECode CStdVectorInterface::Reduce(
     /* [out] */ AutoPtr<IInterface>& result)
 {
     AutoPtr<IBinaryOperator> op = IBinaryOperator::Probe(reducer);
-    if (op == nullptr) {
+    if (nullptr == op) {
         return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

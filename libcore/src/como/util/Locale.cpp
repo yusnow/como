@@ -208,7 +208,7 @@ AutoPtr<ILocale> Locale::GetOrSetDefaultLocale(
     /* [in] */ ILocale* locale)
 {
     static AutoPtr<ILocale> sDefaultLocale = InitDefault();
-    if (locale != nullptr) {
+    if (nullptr != locale) {
         VOLATILE_SET(sDefaultLocale, locale);
     }
     VOLATILE_GET(AutoPtr<ILocale> l, sDefaultLocale);
@@ -278,7 +278,7 @@ AutoPtr<ILocale> Locale::GetInstance(
         return nullptr;
     }
 
-    if (extensions == nullptr) {
+    if (nullptr == extensions) {
         extensions = GetCompatibilityExtensions(language, script, country, variant);
     }
 
@@ -306,10 +306,10 @@ AutoPtr<ILocale> Locale::GetDefault(
 {
     if (category == Category::GetDISPLAY()) {
         VOLATILE_GET(AutoPtr<ILocale> l, sDefaultDisplayLocale);
-        if (l == nullptr) {
+        if (nullptr == l) {
             AutoLock lock(GetClassLock());
             VOLATILE_GET(l, sDefaultDisplayLocale);
-            if (l == nullptr) {
+            if (nullptr == l) {
                 l = InitDefault(category);
                 VOLATILE_SET(sDefaultDisplayLocale, l);
             }
@@ -318,10 +318,10 @@ AutoPtr<ILocale> Locale::GetDefault(
     }
     if (category == Category::GetFORMAT()) {
         VOLATILE_GET(AutoPtr<ILocale> l, sDefaultFormatLocale);
-        if (l == nullptr) {
+        if (nullptr == l) {
             AutoLock lock(GetClassLock());
             VOLATILE_GET(l, sDefaultFormatLocale);
-            if (l == nullptr) {
+            if (nullptr == l) {
                 l = InitDefault(category);
                 VOLATILE_SET(sDefaultFormatLocale, l);
             }
@@ -407,11 +407,11 @@ ECode Locale::SetDefault(
     /* [in] */ ILocaleCategory* category,
     /* [in] */ ILocale* newLocale)
 {
-    if (category == nullptr) {
+    if (nullptr == category) {
         Logger::E("Locale", "Category cannot be NULL");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    if (newLocale == nullptr) {
+    if (nullptr == newLocale) {
         Logger::E("Locale", "Can't set default locale to NULL");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -419,7 +419,7 @@ ECode Locale::SetDefault(
     AutoLock lock(GetClassLock());
 
     AutoPtr<ISecurityManager> sm = System::GetSecurityManager();
-    if (sm != nullptr) {
+    if (nullptr != sm) {
         AutoPtr<IPermission> pp;
         CPropertyPermission::New(String("user.language"), String("write"),
                 IID_IPermission, (IInterface**)&pp);
@@ -486,7 +486,7 @@ ECode Locale::HasExtensions(
 {
     VALIDATE_NOT_NULL(result);
 
-    *result = mLocaleExtensions != nullptr;
+    *result = nullptr != mLocaleExtensions;
     return NOERROR;
 }
 
@@ -545,7 +545,7 @@ ECode Locale::GetUnicodeLocaleType(
 ECode Locale::GetUnicodeLocaleKeys(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    if (mLocaleExtensions == nullptr) {
+    if (nullptr == mLocaleExtensions) {
         keys = Collections::GetEmptySet();
         return NOERROR;
     }
@@ -560,7 +560,7 @@ ECode Locale::ToString(
     Boolean s = (mBaseLocale->GetScript().GetLength() != 0);
     Boolean r = (mBaseLocale->GetRegion().GetLength() != 0);
     Boolean v = (mBaseLocale->GetVariant().GetLength() != 0);
-    Boolean e = (mLocaleExtensions != nullptr && mLocaleExtensions->GetID().GetLength() != 0);
+    Boolean e = (nullptr != mLocaleExtensions && mLocaleExtensions->GetID().GetLength() != 0);
 
     AutoPtr<IStringBuilder> result;
     CStringBuilder::New(mBaseLocale->GetLanguage(), IID_IStringBuilder, (IInterface**)&result);
@@ -675,7 +675,7 @@ AutoPtr<ILocale> Locale::ForLanguageTag(
     CHECK(SUCCEEDED(ec));
     AutoPtr<BaseLocale> base = bldr->GetBaseLocale();
     AutoPtr<LocaleExtensions> exts = bldr->GetLocaleExtensions();
-    if (exts == nullptr && (base->GetVariant().GetLength() > 0)) {
+    if (nullptr == exts && (base->GetVariant().GetLength() > 0)) {
         exts = GetCompatibilityExtensions(base->GetLanguage(), base->GetScript(),
                 base->GetRegion(), base->GetVariant());
     }
@@ -1091,7 +1091,7 @@ ECode Locale::GetHashCode(
     VOLATILE_GET(hash, mHashCodeValue);
     if (hash == 0) {
         mBaseLocale->GetHashCode(hash);
-        if (mLocaleExtensions != nullptr) {
+        if (nullptr != mLocaleExtensions) {
             Long lhc;
             mLocaleExtensions->GetHashCode(lhc);
             hash ^= lhc;
@@ -1109,7 +1109,7 @@ ECode Locale::Equals(
         same = true;
         return NOERROR;
     }
-    if (ILocale::Probe(obj) == nullptr) {
+    if (nullptr == ILocale::Probe(obj)) {
         same = false;
         return NOERROR;
     }
@@ -1118,8 +1118,8 @@ ECode Locale::Equals(
     if (mBaseLocale->Equals((IObject*)otherBase, same), !same) {
         return NOERROR;
     }
-    if (mLocaleExtensions == nullptr) {
-        same = l->mLocaleExtensions == nullptr;
+    if (nullptr == mLocaleExtensions) {
+        same = nullptr == l->mLocaleExtensions;
         return NOERROR;
     }
     return mLocaleExtensions->Equals((IObject*)l->mLocaleExtensions, same);
@@ -1199,7 +1199,7 @@ Locale::LocaleKey::LocaleKey(
     // Calculate the hash value here because it's always used.
     Long h;
     mBase->GetHashCode(h);
-    if (mExts != nullptr) {
+    if (nullptr != mExts) {
         Long eh;
         mExts->GetHashCode(eh);
         h ^= eh;
@@ -1224,7 +1224,7 @@ ECode Locale::LocaleKey::Equals(
         same = true;
         return NOERROR;
     }
-    if (obj->Probe(IID_LocaleKey) == nullptr) {
+    if (nullptr == obj->Probe(IID_LocaleKey)) {
         same = false;
         return NOERROR;
     }
@@ -1235,8 +1235,8 @@ ECode Locale::LocaleKey::Equals(
         same = false;
         return NOERROR;
     }
-    if (mExts == nullptr) {
-        same = other->mExts == nullptr;
+    if (nullptr == mExts) {
+        same = nullptr == other->mExts;
         return NOERROR;
     }
     return mExts->Equals((IObject*)other->mExts, same);
@@ -1314,7 +1314,7 @@ ECode Locale::Builder::Constructor()
 ECode Locale::Builder::SetLocale(
     /* [in] */ ILocale* locale)
 {
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Locale* l = (Locale*)locale;
@@ -1413,7 +1413,7 @@ ECode Locale::Builder::Build(
 {
     AutoPtr<BaseLocale> baseloc = mLocaleBuilder->GetBaseLocale();
     AutoPtr<LocaleExtensions> extensions = mLocaleBuilder->GetLocaleExtensions();
-    if (extensions == nullptr && baseloc->GetVariant().GetLength() > 0) {
+    if (nullptr == extensions && baseloc->GetVariant().GetLength() > 0) {
         extensions = Locale::GetCompatibilityExtensions(
                 baseloc->GetLanguage(), baseloc->GetScript(),
                 baseloc->GetRegion(), baseloc->GetVariant());

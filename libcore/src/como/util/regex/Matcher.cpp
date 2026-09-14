@@ -52,7 +52,7 @@ public:
     Boolean updateInput(const String& input)
     {
         // First, close the UText struct, since we're about to allocate a new one.
-        if (mUText != nullptr) {
+        if (nullptr != mUText) {
             utext_close(mUText);
             mUText = nullptr;
         }
@@ -75,7 +75,7 @@ public:
         // Make a copy of |input| on the native heap. This copy will be live
         // until the next call to updateInput or close.
         mUChars.reset(new UChar[inputChars.GetLength()]);
-        if (mUChars.get() == nullptr) {
+        if (nullptr == mUChars.get()) {
             Logger::E("Matcher", "Out of memory");
             return false;
         }
@@ -85,7 +85,7 @@ public:
         // Reset any errors that might have occurred on previous patches.
         mStatus = U_ZERO_ERROR;
         mUText = utext_openUChars(nullptr, mUChars.get(), inputChars.GetLength(), &mStatus);
-        if (mUText == nullptr) {
+        if (nullptr == mUText) {
             Logger::E("Matcher", "utext_openUChars failed");
             return false;
         }
@@ -100,7 +100,7 @@ public:
 
     ~MatcherState()
     {
-        if (mUText != nullptr) {
+        if (nullptr != mUText) {
             utext_close(mUText);
         }
     }

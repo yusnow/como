@@ -48,7 +48,7 @@ ECode BasicLruCache::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    if (key == nullptr) {
+    if (nullptr == key) {
         Logger::E("BasicLruCache", "key == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -57,7 +57,7 @@ ECode BasicLruCache::Get(
         AutoLock lock(this);
 
         mMap->Get(key, value);
-        if (value != nullptr) {
+        if (nullptr != value) {
             return NOERROR;
         }
     }
@@ -73,7 +73,7 @@ ECode BasicLruCache::Get(
         // equal keys. We will however attempt to trim the map twice, but that shouldn't be
         // a big deal since uses of this class aren't heavily contended (and this class
         // isn't design for such usage anyway).
-        if (result != nullptr) {
+        if (nullptr != result) {
             mMap->Put(key, result);
             TrimToSize(mMaxSize);
         }
@@ -88,11 +88,11 @@ ECode BasicLruCache::Put(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (key == nullptr) {
+    if (nullptr == key) {
         Logger::E("BasicLruCache", "key == null");
         return E_NULL_POINTER_EXCEPTION;
     }
-    else if (value == nullptr) {
+    else if (nullptr == value) {
         Logger::E("BasicLruCache", "value == null");
         return E_NULL_POINTER_EXCEPTION;
     }

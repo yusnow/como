@@ -66,7 +66,7 @@ ECode CDirectByteBuffer::New(
         return ec;
 
     void* addr = calloc(sizeof(CDirectByteBuffer), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
@@ -98,7 +98,7 @@ ECode CDirectByteBuffer::New(
         return ec;
 
     void* addr = calloc(sizeof(CDirectByteBuffer), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
@@ -134,7 +134,7 @@ ECode CDirectByteBuffer::New(
         return ec;
 
     void* addr = calloc(sizeof(CDirectByteBuffer), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
@@ -171,7 +171,7 @@ ECode CDirectByteBuffer::New(
         return ec;
 
     void* addr = calloc(sizeof(CDirectByteBuffer), 1);
-    if (addr == nullptr)
+    if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
     CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();

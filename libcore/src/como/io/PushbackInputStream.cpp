@@ -29,7 +29,7 @@ COMO_INTERFACE_IMPL_1(PushbackInputStream, FilterInputStream, IPushbackInputStre
 
 Boolean PushbackInputStream::EnsureOpen()
 {
-    if (mIn == nullptr) {
+    if (nullptr == mIn) {
         Logger::E("PushbackInputStream", "Stream closed");
         return false;
     }
@@ -49,7 +49,7 @@ ECode PushbackInputStream::Constructor(
     if (size <= 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    if (inputStream == nullptr) {
+    if (nullptr == inputStream) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -255,7 +255,7 @@ ECode PushbackInputStream::Close()
 {
     AutoLock lock(this);
 
-    if (mIn == nullptr) {
+    if (nullptr == mIn) {
         return NOERROR;
     }
 

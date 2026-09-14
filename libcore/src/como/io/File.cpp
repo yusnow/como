@@ -142,7 +142,7 @@ ECode File::Constructor(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FileSystem* fs = GetFS();
-    if (parent != nullptr) {
+    if (nullptr != parent) {
         String ppath;
         parent->GetPath(ppath);
         if (ppath.Equals("")) {
@@ -346,7 +346,7 @@ ECode File::CanRead(
     /* [out] */ Boolean& readable)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -360,7 +360,7 @@ ECode File::CanWrite(
     /* [out] */ Boolean& writeable)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -374,7 +374,7 @@ ECode File::Exists(
     /* [out] */ Boolean& existed)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -388,7 +388,7 @@ ECode File::IsDirectory(
     /* [out] */ Boolean& directory)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -405,7 +405,7 @@ ECode File::IsFile(
     /* [out] */ Boolean& file)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -422,7 +422,7 @@ ECode File::IsHidden(
     /* [out] */ Boolean& hidden)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -439,7 +439,7 @@ ECode File::LastModified(
     /* [out] */ Long& time)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -453,7 +453,7 @@ ECode File::GetLength(
     /* [out] */ Long& len)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -467,7 +467,7 @@ ECode File::CreateNewFile(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -483,7 +483,7 @@ ECode File::Delete(
     VALIDATE_NOT_NULL(succeeded);
 
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckDelete(mPath));
     }
     if (IsInvalid()) {
@@ -496,7 +496,7 @@ ECode File::Delete(
 ECode File::DeleteOnExit()
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckDelete(mPath));
     }
     if (IsInvalid()) {
@@ -512,7 +512,7 @@ ECode File::List(
     VALIDATE_NOT_NULL(files);
 
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
@@ -530,7 +530,7 @@ ECode File::List(
 
     Array<String> names;
     FAIL_RETURN(List(&names));
-    if (names.IsNull() || filter == nullptr) {
+    if (names.IsNull() || nullptr == filter) {
         *files = names;
         return NOERROR;
     }
@@ -586,7 +586,7 @@ ECode File::ListFiles(
     CArrayList::New(IID_IList, (IInterface**)&v);
     for (Integer i = 0; i < ss.GetLength(); i++) {
         Boolean accepted;
-        if (filter == nullptr ||
+        if (nullptr == filter ||
                 (filter->Accept(this, ss[i], accepted), accepted)) {
             AutoPtr<IFile> f;
             FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
@@ -614,7 +614,7 @@ ECode File::ListFiles(
         AutoPtr<IFile> f;
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
         Boolean accepted;
-        if (filter == nullptr || (filter->Accept(f, accepted), accepted)) {
+        if (nullptr == filter || (filter->Accept(f, accepted), accepted)) {
             v->Add(f);
         }
     }
@@ -625,7 +625,7 @@ ECode File::Mkdir(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -657,7 +657,7 @@ ECode File::Mkdirs(
 
     AutoPtr<IFile> parent;
     canonFile->GetParentFile(parent);
-    if (parent == nullptr) {
+    if (nullptr == parent) {
         succeeded = false;
         return NOERROR;
     }
@@ -676,12 +676,12 @@ ECode File::RenameTo(
     /* [in] */ IFile* dest,
     /* [out] */ Boolean& succeeded)
 {
-    if (dest == nullptr) {
+    if (nullptr == dest) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
         String dPath;
         dest->GetPath(dPath);
@@ -703,7 +703,7 @@ ECode File::SetLastModified(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -717,7 +717,7 @@ ECode File::SetReadOnly(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -733,7 +733,7 @@ ECode File::SetWritable(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -757,7 +757,7 @@ ECode File::SetReadable(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -781,7 +781,7 @@ ECode File::SetExecutable(
     /* [out] */ Boolean& succeeded)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(mPath));
     }
     if (IsInvalid()) {
@@ -803,7 +803,7 @@ ECode File::CanExecute(
     /* [out] */ Boolean& executable)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckExec(mPath));
     }
     if (IsInvalid()) {
@@ -823,7 +823,7 @@ ECode File::GetTotalSpace(
     /* [out] */ Long& space)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         AutoPtr<IPermission> perm;
         FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
                                          IID_IPermission, (IInterface**)&perm));
@@ -841,7 +841,7 @@ ECode File::GetFreeSpace(
     /* [out] */ Long& space)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         AutoPtr<IPermission> perm;
         FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
                                          IID_IPermission, (IInterface**)&perm));
@@ -859,7 +859,7 @@ ECode File::GetUsableSpace(
     /* [out] */ Long& space)
 {
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         AutoPtr<IPermission> perm;
         FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
                                          IID_IPermission, (IInterface**)&perm));
@@ -889,7 +889,7 @@ ECode File::CreateTempFile(
     }
 
     AutoPtr<IFile> tmpdir = directory;
-    if (tmpdir == nullptr) {
+    if (nullptr == tmpdir) {
         String dir;
         FAIL_RETURN(System::GetProperty("como.io.tmpdir", ".", dir));
         FAIL_RETURN(CFile::New(dir, IID_IFile, (IInterface**)&tmpdir));
@@ -930,7 +930,7 @@ ECode File::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (obj != nullptr && IFile::Probe(obj) != nullptr) {
+    if (nullptr != obj && nullptr != IFile::Probe(obj)) {
         Integer result;
         CompareTo(obj, result);
         same = result == 0;

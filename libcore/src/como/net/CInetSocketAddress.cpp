@@ -50,7 +50,7 @@ ECode CInetSocketAddress::GetPort(
 ECode CInetSocketAddress::GetHostName(
     /* [out] */ String& hostName)
 {
-    if (mAddress != nullptr) {
+    if (nullptr != mAddress) {
         return mAddress->GetHostName(hostName);
     }
     hostName = nullptr;

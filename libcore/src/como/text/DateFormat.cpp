@@ -55,10 +55,10 @@ ECode DateFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
-    if (IDate::Probe(obj) != nullptr) {
+    if (nullptr != IDate::Probe(obj)) {
         return Format(IDate::Probe(obj), toAppendTo, pos);
     }
-    else if (INumber::Probe(obj) != nullptr) {
+    else if (nullptr != INumber::Probe(obj)) {
         Long value;
         INumber::Probe(obj)->LongValue(value);
         AutoPtr<IDate> date;
@@ -228,7 +228,7 @@ ECode DateFormat::GetNumberFormat(
 ECode DateFormat::SetTimeZone(
     /* [in] */ ITimeZone* timezone)
 {
-    if (mCalendar == nullptr) {
+    if (nullptr == mCalendar) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -239,7 +239,7 @@ ECode DateFormat::SetTimeZone(
 ECode DateFormat::GetTimeZone(
     /* [out] */ AutoPtr<ITimeZone>& timezone)
 {
-    if (mCalendar == nullptr) {
+    if (nullptr == mCalendar) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -249,7 +249,7 @@ ECode DateFormat::GetTimeZone(
 ECode DateFormat::SetLenient(
     /* [in] */ Boolean lenient)
 {
-    if (mCalendar == nullptr) {
+    if (nullptr == mCalendar) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -259,7 +259,7 @@ ECode DateFormat::SetLenient(
 ECode DateFormat::IsLenient(
     /* [out] */ Boolean& lenient)
 {
-    if (mCalendar == nullptr) {
+    if (nullptr == mCalendar) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -282,7 +282,7 @@ ECode DateFormat::Equals(
         same = true;
         return NOERROR;
     }
-    if (obj == nullptr ||
+    if (nullptr == obj ||
             Object::GetCoclass((IObject*)this) != Object::GetCoclass(obj)) {
         same = false;
         return NOERROR;
@@ -411,7 +411,7 @@ ECode DateFormat::Field::ReadResolve(
     String name;
     GetName(name);
     GetInstanceMap()->Get(CoreUtils::Box(name), obj);
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("DateFormat::Field", "unknown attribute name");
         return E_INVALID_OBJECT_EXCEPTION;
     }

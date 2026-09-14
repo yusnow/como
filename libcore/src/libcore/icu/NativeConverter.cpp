@@ -99,16 +99,16 @@ static const char* GetICUCanonicalName(
 {
     UErrorCode error = U_ZERO_ERROR;
     const char* canonicalName = nullptr;
-    if ((canonicalName = ucnv_getCanonicalName(name, "MIME", &error)) != nullptr) {
+    if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "MIME", &error))) {
         return canonicalName;
     }
-    else if ((canonicalName = ucnv_getCanonicalName(name, "IANA", &error)) != nullptr) {
+    else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "IANA", &error))) {
         return canonicalName;
     }
-    else if ((canonicalName = ucnv_getCanonicalName(name, "", &error)) != nullptr) {
+    else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "", &error))) {
         return canonicalName;
     }
-    else if ((canonicalName = ucnv_getAlias(name, 0, &error)) != nullptr) {
+    else if (nullptr != (canonicalName = ucnv_getAlias(name, 0, &error))) {
         // We have some aliases in the form x-blah .. match those first.
         return canonicalName;
     }
@@ -130,10 +130,10 @@ String GetCcmCanonicalName(
 
     // Check to see if this is a well-known MIME or IANA name.
     const char* cName = nullptr;
-    if ((cName = ucnv_getStandardName(icuCanonicalName, "MIME", &status)) != nullptr) {
+    if (nullptr != (cName = ucnv_getStandardName(icuCanonicalName, "MIME", &status))) {
         return String(cName);
     }
-    else if ((cName = ucnv_getStandardName(icuCanonicalName, "IANA", &status)) != nullptr) {
+    else if (nullptr != (cName = ucnv_getStandardName(icuCanonicalName, "IANA", &status))) {
         return String(cName);
     }
 
@@ -142,7 +142,7 @@ String GetCcmCanonicalName(
     int32_t aliasCount = ucnv_countAliases(icuCanonicalName, &status);
     for (int i = 0; i < aliasCount; ++i) {
         const char* name = ucnv_getAlias(icuCanonicalName, i, &status);
-        if (name != nullptr && name[0] == 'x' && name[1] == '-') {
+        if (nullptr != name && name[0] == 'x' && name[1] == '-') {
             return String(name);
         }
     }
@@ -150,11 +150,11 @@ String GetCcmCanonicalName(
     // As a last resort, prepend "x-" to any alias and make that the canonical name.
     status = U_ZERO_ERROR;
     const char* name = ucnv_getStandardName(icuCanonicalName, "UTR22", &status);
-    if (name == nullptr && strchr(icuCanonicalName, ',') != nullptr) {
+    if (nullptr == name && nullptr != strchr(icuCanonicalName, ',')) {
         name = ucnv_getAlias(icuCanonicalName, 1, &status);
     }
     // If there is no UTR22 canonical name then just return the original name.
-    if (name == nullptr) {
+    if (nullptr == name) {
         name = icuCanonicalName;
     }
     std::unique_ptr<char[]> result(new char[2 + strlen(name) + 1]);
@@ -306,7 +306,7 @@ Array<Byte> NativeConverter::GetSubstitutionBytes(
     /* [in] */ HANDLE handle)
 {
     UConverter* cnv = ToUConverter(handle);
-    if (cnv == nullptr) {
+    if (nullptr == cnv) {
         return Array<Byte>::Null();
     }
     UErrorCode status = U_ZERO_ERROR;
@@ -325,21 +325,21 @@ Integer NativeConverter::GetMaxBytesPerChar(
     /* [in] */ HANDLE handle)
 {
     UConverter* cnv = ToUConverter(handle);
-    return (cnv != nullptr) ? ucnv_getMaxCharSize(cnv) : -1;
+    return (nullptr != cnv) ? ucnv_getMaxCharSize(cnv) : -1;
 }
 
 Integer NativeConverter::GetMinBytesPerChar(
     /* [in] */ HANDLE handle)
 {
     UConverter* cnv = ToUConverter(handle);
-    return (cnv != nullptr) ? ucnv_getMinCharSize(cnv) : -1;
+    return (nullptr != cnv) ? ucnv_getMinCharSize(cnv) : -1;
 }
 
 Float NativeConverter::GetAveBytesPerChar(
     /* [in] */ HANDLE handle)
 {
     UConverter* cnv = ToUConverter(handle);
-    return (cnv != nullptr) ? ((ucnv_getMaxCharSize(cnv) + ucnv_getMinCharSize(cnv)) / 2.0) : -1;
+    return (nullptr != cnv) ? ((ucnv_getMaxCharSize(cnv) + ucnv_getMinCharSize(cnv)) / 2.0) : -1;
 }
 
 Float NativeConverter::GetAveCharsPerByte(
@@ -389,7 +389,7 @@ ECode NativeConverter::CharsetForName(
     }
 
     const char* icuCanonicalName = GetICUCanonicalName(charsetName.string());
-    if (icuCanonicalName == nullptr) {
+    if (nullptr == icuCanonicalName) {
         cs = nullptr;
         return NOERROR;
     }
@@ -553,7 +553,7 @@ ECode NativeConverter::SetCallbackDecode(
 
     DecoderCallbackContext* callbackContext = const_cast<DecoderCallbackContext*>(
             reinterpret_cast<const DecoderCallbackContext*>(oldCallbackContext));
-    if (callbackContext == nullptr) {
+    if (nullptr == callbackContext) {
         callbackContext = new DecoderCallbackContext;
     }
 
@@ -598,7 +598,7 @@ static void encoderReplaceCallback(const void* rawContext,
         UConverterFromUnicodeArgs* fromArgs, const UChar*, int32_t, UChar32,
         UConverterCallbackReason, UErrorCode * err)
 {
-    if (rawContext == nullptr) {
+    if (nullptr == rawContext) {
         return;
     }
     const EncoderCallbackContext* context = reinterpret_cast<const EncoderCallbackContext*>(rawContext);
@@ -635,7 +635,7 @@ ECode NativeConverter::SetCallbackEncode(
 
     EncoderCallbackContext* callbackContext = const_cast<EncoderCallbackContext*>(
             reinterpret_cast<const EncoderCallbackContext*>(oldCallbackContext));
-    if (callbackContext == nullptr) {
+    if (nullptr == callbackContext) {
         callbackContext = new EncoderCallbackContext;
     }
 

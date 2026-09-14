@@ -33,7 +33,7 @@ ECode AbstractSet::Equals(
         return NOERROR;
     }
 
-    if (ISet::Probe(obj) == nullptr) {
+    if (nullptr == ISet::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -58,7 +58,7 @@ ECode AbstractSet::GetHashCode(
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> obj;
         it->Next(obj);
-        if (obj != nullptr) {
+        if (nullptr != obj) {
             hashCode += (Integer)Object::GetHashCode(obj);
         }
     }
@@ -70,7 +70,7 @@ ECode AbstractSet::RemoveAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -103,7 +103,7 @@ ECode AbstractSet::RemoveAll(
             }
         }
     }
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = modified;
     }
     return NOERROR;

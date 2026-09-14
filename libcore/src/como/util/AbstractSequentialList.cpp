@@ -54,7 +54,7 @@ ECode AbstractSequentialList::Set(
     AutoPtr<IInterface> oldObj;
     it->Next(oldObj);
     it->Set(obj);
-    if (prevObj != nullptr) {
+    if (nullptr != prevObj) {
         oldObj.MoveTo(prevObj);
     }
     return NOERROR;
@@ -86,7 +86,7 @@ ECode AbstractSequentialList::Remove(
     AutoPtr<IInterface> oldObj;
     it->Next(oldObj);
     it->Remove();
-    if (obj != nullptr) {
+    if (nullptr != obj) {
         oldObj.MoveTo(obj);
     }
     return NOERROR;
@@ -116,7 +116,7 @@ ECode AbstractSequentialList::AddAll(
         it1->Add(obj);
         modified = true;
     }
-    if (result != nullptr) {
+    if (nullptr != result) {
         *result = modified;
     }
     return NOERROR;

@@ -225,7 +225,7 @@ ECode SecureRandom::GetSeed(
     /* [in] */ Integer numBytes,
     /* [out, callee] */ Array<Byte>* seed)
 {
-    if (sSeedGenerator == nullptr) {
+    if (nullptr == sSeedGenerator) {
         FAIL_RETURN(CSecureRandom::New(IID_ISecureRandom, (IInterface**)&sSeedGenerator));
     }
     return sSeedGenerator->GenerateSeed(numBytes, seed);
@@ -256,9 +256,9 @@ String SecureRandom::GetPrngAlgorithm()
     AutoPtr<IProviderList> pl = Providers::GetProviderList();
     AutoPtr<IList> ps;
 
-    if (pl != nullptr) {
+    if (nullptr != pl) {
         pl->Providers(ps);
-        if (ps != nullptr) {
+        if (nullptr != ps) {
             FOR_EACH(IProvider*, p, IProvider::Probe, ps) {
                 AutoPtr<ISet> ss;
                 p->GetServices(ss);

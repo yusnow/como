@@ -112,7 +112,7 @@ ECode JulianCalendar::GetFixedDate(
 
     BaseCalendar::Date* cache = (BaseCalendar::Date*)IBaseCalendarDate::Probe(date);
     // Look up the one year cache
-    if (cache != nullptr && cache->Hit(year)) {
+    if (nullptr != cache && cache->Hit(year)) {
         if (isJan1) {
             fraction = cache->GetCachedJan1();
             return NOERROR;
@@ -143,7 +143,7 @@ ECode JulianCalendar::GetFixedDate(
     }
 
     // If it's January 1, update the cache.
-    if (cache != nullptr && isJan1) {
+    if (nullptr != cache && isJan1) {
         cache->SetCache(year, days, CalendarUtils::IsJulianLeapYear(year) ? 366 : 365);
     }
 
@@ -155,7 +155,7 @@ ECode JulianCalendar::GetCalendarDateFromFixedDate(
     /* [in] */ ICalendarDate* date,
     /* [in] */ Long fixedDate)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -261,7 +261,7 @@ ECode JulianCalendar::Date::Constructor(
 ECode JulianCalendar::Date::SetEra(
     /* [in] */ IEra* era)
 {
-    if (era == nullptr) {
+    if (nullptr == era) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (era != GetEras()[0] || era != GetEras()[1]) {
@@ -317,7 +317,7 @@ ECode JulianCalendar::Date::ToString(
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
     AutoPtr<IEra> era;
     GetEra(era);
-    if (era != nullptr) {
+    if (nullptr != era) {
         String abbr;
         era->GetAbbreviation(abbr);
         if (!abbr.IsNull()) {

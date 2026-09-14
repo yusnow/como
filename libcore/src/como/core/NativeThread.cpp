@@ -97,7 +97,7 @@ void* NativeThread::CreateCallback(
 {
     NativeThread* self = reinterpret_cast<NativeThread*>(arg);
     NativeRuntime* runtime = NativeRuntime::Current();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         Logger::E("NativeThread", "Thread attaching to non-existent runtime: %s",
                 self->ShortDump().string());
         return nullptr;
@@ -134,7 +134,7 @@ void* NativeThread::CreateCallback(
         // pointers). Releasing it here would leave mOPeer dangling, for
         // example when the host tears the runtime down while this thread is
         // still starting up.
-        CHECK(self->mTlsPtr.mPeer != nullptr);
+        CHECK(nullptr != self->mTlsPtr.mPeer);
         Thread* tPeer = reinterpret_cast<Thread*>(self->mTlsPtr.mPeer);
         self->mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(tPeer->mNativeObject);
         self->SetThreadName(tPeer->mName);
@@ -308,7 +308,7 @@ ECode NativeThread::CreateNativeThread(
     /* [in] */ size_t stackSize,
     /* [in] */ Boolean daemon)
 {
-    CHECK(peer != nullptr);
+    CHECK(nullptr != peer);
     NativeThread* self = Current();
 
     Logger::V("NativeThread", "Creating native thread for %s",
@@ -378,7 +378,7 @@ Boolean NativeThread::Init(
     // (When we create a new thread from managed code, we allocate the Thread* in Thread::Create so
     // we can handshake with the corresponding native thread when it's ready.) Check this native
     // thread hasn't been through here already...
-    CHECK(NativeThread::Current() == nullptr);
+    CHECK(nullptr == NativeThread::Current());
 
     // Set pthread_self_ ahead of pthread_setspecific, that makes Thread::Current function, this
     // avoids pthread_self_ ever being invalid when discovered from Thread::Current().
@@ -451,7 +451,7 @@ NativeThread* NativeThread::Attach(
     /* [in] */ PeerAction peerAction)
 {
     NativeRuntime* runtime = NativeRuntime::Current();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         Logger::E("NativeThread", "Thread attaching to non-existent runtime: %s",
                 threadName.string());
         return nullptr;
@@ -543,7 +543,7 @@ ECode NativeThread::CreatePeer(
 {
     NativeRuntime* runtime = NativeRuntime::Current();
     CHECK(runtime->IsStarted());
-    if (threadGroup == nullptr) {
+    if (nullptr == threadGroup) {
         threadGroup = runtime->GetMainThreadGroup();
     }
     Integer threadPriority = GetNativePriority();
@@ -677,7 +677,7 @@ String NativeThread::ShortDump() const
 
 String NativeThread::GetThreadName()
 {
-    if (mTlsPtr.mOPeer == nullptr) {
+    if (nullptr == mTlsPtr.mOPeer) {
         return String();
     }
     Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
@@ -722,7 +722,7 @@ Boolean NativeThread::ModifySuspendCount(
     /* [in] */ AtomicInteger* suspendBarrier,
     /* [in] */ Boolean forDebugger)
 {
-    if (delta > 0 && suspendBarrier != nullptr) {
+    if (delta > 0 && nullptr != suspendBarrier) {
     // When delta > 0 (requesting a suspend), ModifySuspendCountInternal() may fail either if
     // active_suspend_barriers is full or we are in the middle of a thread flip. Retry in a loop.
         while (true) {
@@ -792,10 +792,10 @@ Boolean NativeThread::ModifySuspendCountInternal(
     }
 
     uint16_t flags = kSuspendRequest;
-    if (delta > 0 && suspendBarrier != nullptr) {
+    if (delta > 0 && nullptr != suspendBarrier) {
         uint32_t availableBarrier = kMaxSuspendBarriers;
         for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
-            if (mTlsPtr.mActiveSuspendBarriers[i] == nullptr) {
+            if (nullptr == mTlsPtr.mActiveSuspendBarriers[i]) {
                 availableBarrier = i;
                 break;
             }
@@ -868,7 +868,7 @@ Boolean NativeThread::PassActiveSuspendBarriers(
     uint32_t barrierCount = 0;
     for (uint32_t i = 0;  i < kMaxSuspendBarriers;  i++) {
         AtomicInteger* pendingThreads = passBarriers[i];
-        if (pendingThreads != nullptr) {
+        if (nullptr != pendingThreads) {
 
             Boolean done = false;
             do {
@@ -988,7 +988,7 @@ void NativeThread::Startup()
 
     pthread_key_create(&sPthreadKeySelf, NativeThread::ThreadExitCallback);
 
-    if (pthread_getspecific(sPthreadKeySelf) != nullptr) {
+    if (nullptr != pthread_getspecific(sPthreadKeySelf)) {
         Logger::E("NativeThread", "Newly created pthread TLS slot is not nullptr");
     }
 }
@@ -1009,7 +1009,7 @@ void NativeThread::Destroy()
     NativeThread* self = this;
     CHECK(self == NativeThread::Current());
 
-    if (mTlsPtr.mOPeer != nullptr) {
+    if (nullptr != mTlsPtr.mOPeer) {
         ScopedObjectAccess soa(self);
         // We may need to call user-supplied managed code, do this before final clean-up.
         RemoveFromThreadGroup(soa);
@@ -1018,14 +1018,14 @@ void NativeThread::Destroy()
                 mTlsPtr.mOPeer->mCcmObject);
         tPeer->mNative = 0;
         NativeRuntime* runtime = NativeRuntime::Current();
-        if (runtime != nullptr) {
+        if (nullptr != runtime) {
             runtime->GetRuntimeCallbacks()->ThreadDeath(self);
         }
 
         // Thread.join() is implemented as an Object.wait() on the Thread.lock
         // object. Signal anyone who is waiting.
         SyncObject* lock = &tPeer->mLock;
-        if (lock != nullptr) {
+        if (nullptr != lock) {
             AutoLock locker(lock);
             lock->NotifyAll();
         }
@@ -1049,7 +1049,7 @@ void NativeThread::RemoveFromThreadGroup(
     Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
             mTlsPtr.mOPeer->mCcmObject);
     IThreadGroup* group = tPeer->mGroup;
-    if (group != nullptr) {
+    if (nullptr != group) {
         ScopedThreadStateChange tsc(soa.Self(), kNative);
         group->ThreadTerminated(tPeer);
     }
@@ -1097,7 +1097,7 @@ void NativeThread::SetUpAlternateSignalStack()
     ss.ss_sp = new uint8_t[kHostAltSigStackSize];
     ss.ss_size = kHostAltSigStackSize;
     ss.ss_flags = 0;
-    CHECK(ss.ss_sp != nullptr);
+    CHECK(nullptr != ss.ss_sp);
     SigAltStack(&ss, nullptr);
 
     // Double-check that it worked.
@@ -1143,7 +1143,7 @@ void NativeThread::Notify()
 void NativeThread::NotifyLocked(
     /* [in] */ NativeThread* self)
 {
-    if (mWaitMonitor != nullptr) {
+    if (nullptr != mWaitMonitor) {
         mWaitCond->Signal(self);
     }
 }
@@ -1229,7 +1229,7 @@ int NativeThread::GetNativePriority()
 Boolean NativeThread::HoldsLock(
     /* [in] */ NativeObject* object)
 {
-    return object != nullptr && object->GetLockOwnerThreadId() == GetThreadId();
+    return nullptr != object && object->GetLockOwnerThreadId() == GetThreadId();
 }
 
 Boolean NativeThread::ProtectStack(

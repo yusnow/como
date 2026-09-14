@@ -28,7 +28,7 @@ UStringEnumeration* UStringEnumeration::fromUEnumeration(
         return nullptr;
     }
     UStringEnumeration* result = new UStringEnumeration(uenumToAdopt);
-    if (result == nullptr) {
+    if (nullptr == result) {
         status = U_MEMORY_ALLOCATION_ERROR;
         uenum_close(uenumToAdopt);
         return nullptr;

@@ -37,7 +37,7 @@ ECode BufferedOutputStream::Constructor(
     /* [in] */ IOutputStream* outputStream,
     /* [in] */ Integer size)
 {
-    if (outputStream == nullptr) {
+    if (nullptr == outputStream) {
         return E_NULL_POINTER_EXCEPTION;
     }
     if (size <= 0) {
@@ -55,7 +55,7 @@ ECode BufferedOutputStream::Constructor(
 
 ECode BufferedOutputStream::EnsureOpen()
 {
-    if (mBuf.IsNull() || (mOut == nullptr)) {
+    if (mBuf.IsNull() || (nullptr == mOut)) {
         Logger::E("BufferedOutputStream", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -137,7 +137,7 @@ ECode BufferedOutputStream::Close()
 {
     AutoLock lock(this);
 
-    if (mOut == nullptr) {
+    if (nullptr == mOut) {
         return NOERROR;
     }
 

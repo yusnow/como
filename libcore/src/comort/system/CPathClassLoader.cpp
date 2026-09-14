@@ -50,7 +50,7 @@ ECode CPathClassLoader::FindCoclass(
             continue;
         }
         mComponents[i]->GetCoclass(fullName, klass);
-        if (klass != nullptr) {
+        if (nullptr != klass) {
             return NOERROR;
         }
     }
@@ -66,7 +66,7 @@ ECode CPathClassLoader::FindInterface(
             continue;
         }
         mComponents[i]->GetInterface(fullName, intf);
-        if (intf != nullptr) {
+        if (nullptr != intf) {
             return NOERROR;
         }
     }

@@ -107,11 +107,11 @@ AutoPtr<IDateFormatSymbols> DateFormatSymbols::GetCachedInstance(
     AutoPtr<IInterface> v;
     IMap::Probe(cachedInstances)->Get(locale, v);
     AutoPtr<IDateFormatSymbols> ref = std::move(v);
-    if (ref == nullptr) {
+    if (nullptr == ref) {
         CDateFormatSymbols::New(locale, IID_IDateFormatSymbols, (IInterface**)&ref);
         AutoPtr<IDateFormatSymbols> x;
         cachedInstances->PutIfAbsent(locale, ref, (IInterface**)&x);
-        if (x != nullptr) {
+        if (nullptr != x) {
             ref = x;
         }
     }
@@ -330,7 +330,7 @@ ECode DateFormatSymbols::Equals(
         same = true;
         return NOERROR;
     }
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -368,7 +368,7 @@ void DateFormatSymbols::InitializeData(
     AutoPtr<IInterface> v;
     IMap::Probe(GetCachedInstances())->Get(mLocale, v);
     AutoPtr<IDateFormatSymbols> ref = std::move(v);
-    if (ref != nullptr) {
+    if (nullptr != ref) {
         CopyMembers((DateFormatSymbols*)ref.Get(), this);
         return;
     }

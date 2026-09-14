@@ -339,11 +339,11 @@ ECode TimeZone::GetTimeZone(
     ZoneInfoDB::GetInstance()->MakeTimeZone(id, &zoneInfo);
     AutoPtr<ITimeZone> tz = ITimeZone::Probe(zoneInfo);
 
-    if (tz == nullptr && id.GetLength() > 3 && id.StartsWith("GMT")) {
+    if (nullptr == tz && id.GetLength() > 3 && id.StartsWith("GMT")) {
         FAIL_RETURN(GetCustomTimeZone(id, &tz));
     }
 
-    if (tz != nullptr) {
+    if (nullptr != tz) {
         tz.MoveTo(zone);
         return NOERROR;
     }
@@ -428,10 +428,10 @@ AutoPtr<ITimeZone> TimeZone::GetDefault()
 AutoPtr<ITimeZone> TimeZone::GetDefaultRef()
 {
     VOLATILE_GET(AutoPtr<ITimeZone> tz, sDefaultTimeZone);
-    if (tz == nullptr) {
+    if (nullptr == tz) {
         AutoPtr<ITimeZoneGetter> tzGetter = TimeZoneGetter::GetInstance();
         String zoneName;
-        if (tzGetter != nullptr) {
+        if (nullptr != tzGetter) {
             ECode ec = tzGetter->GetId(zoneName);
             (void)ec;
         }
@@ -456,14 +456,14 @@ ECode TimeZone::SetDefault(
     AutoLock lock(GetClassLock());
 
     AutoPtr<ISecurityManager> sm = System::GetSecurityManager();
-    if (sm != nullptr) {
+    if (nullptr != sm) {
         AutoPtr<IPermission> perm;
         FAIL_RETURN(CPropertyPermission::New(String("user.timeZone"),
                     String("write"), IID_IPermission, (IInterface**)&perm));
         FAIL_RETURN(sm->CheckPermission(perm));
     }
 
-    sDefaultTimeZone = timeZone != nullptr ?
+    sDefaultTimeZone = nullptr != timeZone ?
             (ITimeZone*)CoreUtils::Clone(timeZone, IID_ITimeZone).Get() : nullptr;
     return NOERROR;
 }
@@ -472,7 +472,7 @@ ECode TimeZone::HasSameRules(
     /* [in] */ ITimeZone* other,
     /* [out] */ Boolean& result)
 {
-    if (other == nullptr) {
+    if (nullptr == other) {
         result = false;
         return NOERROR;
     }

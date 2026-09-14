@@ -477,7 +477,7 @@ ECode ThreadLocalRandom::NextGaussian(
     // Use nextLocalGaussian instead of nextGaussian field
     AutoPtr<IInterface> d;
     GetNextLocalGaussian()->Get(d);
-    if (d != nullptr) {
+    if (nullptr != d) {
         GetNextLocalGaussian()->Set(nullptr);
         value = CoreUtils::Unbox(IDouble::Probe(d));
         return NOERROR;

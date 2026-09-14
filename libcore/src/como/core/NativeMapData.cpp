@@ -165,14 +165,14 @@ const MapEntry* MapData::Find(
 bool MapData::ReadMaps()
 {
     FILE* fp = fopen("/proc/self/maps", "re");
-    if (fp == nullptr) {
+    if (nullptr == fp) {
         return false;
     }
 
     Array<Byte> buffer(1024);
-    while (fgets(reinterpret_cast<char*>(buffer.GetPayload()), buffer.GetLength(), fp) != nullptr) {
+    while (nullptr != fgets(reinterpret_cast<char*>(buffer.GetPayload()), buffer.GetLength(), fp)) {
         MapEntry* entry = ParseLine(buffer.GetPayload());
-        if (entry == nullptr) {
+        if (nullptr == entry) {
             fclose(fp);
             return false;
         }

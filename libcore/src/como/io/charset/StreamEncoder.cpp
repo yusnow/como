@@ -48,7 +48,7 @@ ECode StreamEncoder::ForOutputStreamWriter(
     String csn = charsetName;
     if (csn.IsNull()) {
         AutoPtr<ICharset> cs = Charset::GetDefaultCharset();
-        if (cs != nullptr) {
+        if (nullptr != cs) {
             cs->GetName(csn);
         }
     }
@@ -75,13 +75,13 @@ ECode StreamEncoder::ForOutputStreamWriter(
     VALIDATE_NOT_NULL(encoder);
     *encoder = nullptr;
 
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<ICharsetEncoder> enc;
     FAIL_RETURN(cs->NewEncoder(enc));
-    if (enc == nullptr) {
+    if (nullptr == enc) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     // OutputStreamWriter silently replaces what the charset cannot represent,
@@ -101,12 +101,12 @@ ECode StreamEncoder::ForOutputStreamWriter(
     VALIDATE_NOT_NULL(encoder);
     *encoder = nullptr;
 
-    if (out == nullptr) {
+    if (nullptr == out) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<StreamEncoder> se = new StreamEncoder();
-    if (se == nullptr) {
+    if (nullptr == se) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     FAIL_RETURN(se->Constructor(out, lock, enc));
@@ -121,7 +121,7 @@ ECode StreamEncoder::Constructor(
     /* [in] */ ISynchronize* lock,
     /* [in] */ ICharsetEncoder* enc)
 {
-    if (out == nullptr || enc == nullptr) {
+    if (nullptr == out || nullptr == enc) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -142,10 +142,10 @@ ECode StreamEncoder::Constructor(
 String StreamEncoder::EncodingName()
 {
     AutoPtr<ICharset> cs = mCs;
-    if (cs == nullptr && mEncoder != nullptr) {
+    if (nullptr == cs && nullptr != mEncoder) {
         mEncoder->GetCharset(cs);
     }
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return String();
     }
 
@@ -180,7 +180,7 @@ ECode StreamEncoder::EnsureOpen()
 ECode StreamEncoder::WriteBytes()
 {
     IBuffer* bb = IBuffer::Probe(mBb);
-    if (bb == nullptr) {
+    if (nullptr == bb) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -204,12 +204,12 @@ ECode StreamEncoder::FlushLeftoverChar(
         return NOERROR;
     }
 
-    if (mLcb == nullptr) {
+    if (nullptr == mLcb) {
         FAIL_RETURN(CharBuffer::Allocate(2, &mLcb));
     }
     else {
         IBuffer* lcb = IBuffer::Probe(mLcb);
-        if (lcb == nullptr) {
+        if (nullptr == lcb) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
         FAIL_RETURN(lcb->Clear());
@@ -218,9 +218,9 @@ ECode StreamEncoder::FlushLeftoverChar(
     if (mHaveLeftoverChar) {
         FAIL_RETURN(mLcb->Put(mLeftoverChar));
     }
-    if (cb != nullptr) {
+    if (nullptr != cb) {
         IBuffer* cbb = IBuffer::Probe(cb);
-        if (cbb == nullptr) {
+        if (nullptr == cbb) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
         Boolean hasRemaining = false;
@@ -233,7 +233,7 @@ ECode StreamEncoder::FlushLeftoverChar(
     }
 
     IBuffer* lcb = IBuffer::Probe(mLcb);
-    if (lcb == nullptr) {
+    if (nullptr == lcb) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(lcb->Flip());
@@ -247,7 +247,7 @@ ECode StreamEncoder::FlushLeftoverChar(
 
         AutoPtr<ICoderResult> cr;
         FAIL_RETURN(mEncoder->Encode(mLcb, mBb, endOfInput, cr));
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 
@@ -287,7 +287,7 @@ ECode StreamEncoder::ImplWrite(
     }
 
     IBuffer* cbb = IBuffer::Probe(cb);
-    if (cbb == nullptr) {
+    if (nullptr == cbb) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -300,7 +300,7 @@ ECode StreamEncoder::ImplWrite(
 
         AutoPtr<ICoderResult> cr;
         FAIL_RETURN(mEncoder->Encode(cb, mBb, false, cr));
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
 
@@ -339,7 +339,7 @@ ECode StreamEncoder::ImplFlushBuffer()
     // ST_CODING state and refuse the next Encode(). Flushing it is the job of
     // ImplClose(), exactly as in the Java implementation.
     IBuffer* bb = IBuffer::Probe(mBb);
-    if (bb == nullptr) {
+    if (nullptr == bb) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Integer pos = 0;
@@ -419,7 +419,7 @@ ECode StreamEncoder::Write(
     }
 
     AutoPtr<ICharSequence> cs = CoreUtils::Box(str);
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     AutoPtr<ICharBuffer> cb;
@@ -460,7 +460,7 @@ ECode StreamEncoder::ImplClose()
             mEncoder->Reset();
             return ec;
         }
-        if (cr == nullptr) {
+        if (nullptr == cr) {
             mEncoder->Reset();
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
@@ -493,7 +493,7 @@ ECode StreamEncoder::ImplClose()
     mIsOpen = false;
     mBytes = Array<Byte>();
     mBb = nullptr;
-    if (mOut != nullptr) {
+    if (nullptr != mOut) {
         ECode e = mOut->Close();
         mOut = nullptr;
         return e;

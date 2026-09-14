@@ -224,7 +224,7 @@ ECode AttributedString::Constructor(
     /* [in] */ const String& text,
     /* [in] */ IMap* attributes)
 {
-    if (text.IsNull() || attributes == nullptr) {
+    if (text.IsNull() || nullptr == attributes) {
         return E_NULL_POINTER_EXCEPTION;
     }
     mText = text;
@@ -291,7 +291,7 @@ ECode AttributedString::Constructor(
     /* [in] */ Integer endIndex,
     /* [in] */ const Array<IAttributedCharacterIterator::IAttribute*>& attributes)
 {
-    if (text == nullptr) {
+    if (nullptr == text) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -357,8 +357,8 @@ ECode AttributedString::Constructor(
             AutoPtr<IInterface> value;
             text->GetAttribute(attributeKey, value);
 
-            if (value != nullptr) {
-                if (IAnnotation::Probe(value) != nullptr) {
+            if (nullptr != value) {
+                if (nullptr != IAnnotation::Probe(value)) {
                     if (start >= beginIndex && limit <= endIndex) {
                         FAIL_RETURN(AddAttribute(attributeKey, value, start - beginIndex, limit - beginIndex));
                     }
@@ -398,7 +398,7 @@ ECode AttributedString::AddAttribute(
     /* [in] */ IAttributedCharacterIterator::IAttribute* attribute,
     /* [in] */ IInterface* value)
 {
-    if (attribute == nullptr) {
+    if (nullptr == attribute) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -418,7 +418,7 @@ ECode AttributedString::AddAttribute(
     /* [in] */ Integer beginIndex,
     /* [in] */ Integer endIndex)
 {
-    if (attribute == nullptr) {
+    if (nullptr == attribute) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -436,7 +436,7 @@ ECode AttributedString::AddAttributes(
     /* [in] */ Integer beginIndex,
     /* [in] */ Integer endIndex)
 {
-    if (attributes == nullptr) {
+    if (nullptr == attributes) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -566,11 +566,11 @@ Integer AttributedString::EnsureRunBreak(
     if (copyAttrs) {
         AutoPtr<IVector> oldRunAttributes = mRunAttributes[runIndex - 1];
         AutoPtr<IVector> oldRunAttributeValues = mRunAttributeValues[runIndex - 1];
-        if (oldRunAttributes != nullptr) {
+        if (nullptr != oldRunAttributes) {
             ec = CVector::New(ICollection::Probe(oldRunAttributes), IID_IVector,
                                                 (IInterface**)&newRunAttributes);
         }
-        if (oldRunAttributeValues != nullptr) {
+        if (nullptr != oldRunAttributeValues) {
             ec = CVector::New(ICollection::Probe(oldRunAttributeValues),
                                 IID_IVector, (IInterface**)&newRunAttributeValues);
         }
@@ -601,7 +601,7 @@ void AttributedString::AddAttributeRunData(
 {
     for (Integer i = beginRunIndex; i < endRunIndex; i++) {
         Integer keyValueIndex = -1;
-        if (mRunAttributes[i] == nullptr) {
+        if (nullptr == mRunAttributes[i]) {
             AutoPtr<IVector> newRunAttributes, newRunAttributeValues;
             CVector::New(IID_IVector, (IInterface**)&newRunAttributes);
             CVector::New(IID_IVector, (IInterface**)&newRunAttributeValues);
@@ -673,7 +673,7 @@ AutoPtr<IInterface> AttributedString::GetAttribute(
 
     AutoPtr<IVector> currentRunAttributes = mRunAttributes[runIndex];
     AutoPtr<IVector> currentRunAttributeValues = mRunAttributeValues[runIndex];
-    if (currentRunAttributes == nullptr) {
+    if (nullptr == currentRunAttributes) {
         return nullptr;
     }
     Integer attributeIndex;
@@ -695,7 +695,7 @@ AutoPtr<IInterface> AttributedString::GetAttributeCheckRange(
     /* [in] */ Integer endIndex)
 {
     AutoPtr<IInterface> value = GetAttribute(attribute, runIndex);
-    if (IAnnotation::Probe(value) != nullptr) {
+    if (nullptr != IAnnotation::Probe(value)) {
         if (beginIndex > 0) {
             Integer currIndex = runIndex;
             Integer runStart = mRunStarts[currIndex];
@@ -776,7 +776,7 @@ void AttributedString::SetAttributes(
 
     Integer index = EnsureRunBreak(offset, false);
     Integer size;
-    if (attrs != nullptr && (attrs->GetSize(size), size > 0)) {
+    if (nullptr != attrs && (attrs->GetSize(size), size > 0)) {
         AutoPtr<IVector> runAttrs, runValues;
         CVector::New(size, IID_IVector, (IInterface**)&runAttrs);
         CVector::New(size, IID_IVector, (IInterface**)&runValues);
@@ -804,9 +804,9 @@ Boolean AttributedString::MapsDiffer(
     /* [in] */ IMap* last,
     /* [in] */ IMap* attrs)
 {
-    if (last == nullptr) {
+    if (nullptr == last) {
         Integer size;
-        return (attrs != nullptr && (attrs->GetSize(size), size > 0));
+        return (nullptr != attrs && (attrs->GetSize(size), size > 0));
     }
     Boolean isEqual;
     IObject::Probe(last)->Equals(attrs, isEqual);
@@ -849,7 +849,7 @@ ECode AttributedString::AttributedStringIterator::Equals(
         same = true;
         return NOERROR;
     }
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -960,7 +960,7 @@ ECode AttributedString::AttributedStringIterator::SetIndex(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Char ch = InternalSetIndex(position);
-    if (currChar != nullptr) {
+    if (nullptr != currChar) {
         *currChar = ch;
     }
     return NOERROR;
@@ -1104,7 +1104,7 @@ ECode AttributedString::AttributedStringIterator::GetRunLimit(
 ECode AttributedString::AttributedStringIterator::GetAttributes(
     /* [out] */ AutoPtr<IMap>& attributes)
 {
-    if (mOwner->mRunAttributes.IsNull() || mCurrentRunIndex == -1 || mOwner->mRunAttributes[mCurrentRunIndex] == nullptr) {
+    if (mOwner->mRunAttributes.IsNull() || mCurrentRunIndex == -1 || nullptr == mOwner->mRunAttributes[mCurrentRunIndex]) {
         attributes = nullptr;
         return CHashtable::New(IID_IMap, (IInterface**)&attributes);
     }
@@ -1128,7 +1128,7 @@ ECode AttributedString::AttributedStringIterator::GetAllAttributeKeys(
         while (i < mOwner->mRunCount) {
             if (mOwner->mRunStarts[i] < mEndIndex && (i == mOwner->mRunCount - 1 || mOwner->mRunStarts[i + 1] > mBeginIndex)) {
                 AutoPtr<IVector> currentRunAttributes = mOwner->mRunAttributes[i];
-                if (currentRunAttributes != nullptr) {
+                if (nullptr != currentRunAttributes) {
                     Integer j;
                     currentRunAttributes->GetSize(j);
                     while (j-- > 0) {
@@ -1228,10 +1228,10 @@ ECode AttributedString::AttributeMap::GetEntrySet(
             AutoPtr<IInterface> key, value;
             mOwner->mRunAttributes[mRunIndex]->Get(i, key);
             mOwner->mRunAttributeValues[mRunIndex]->Get(i, value);
-            if (IAnnotation::Probe(value) != nullptr) {
+            if (nullptr != IAnnotation::Probe(value)) {
                 value = mOwner->GetAttributeCheckRange(IAttributedCharacterIterator::IAttribute::Probe(key),
                         mRunIndex, mBeginIndex, mEndIndex);
-                if (value == nullptr) {
+                if (nullptr == value) {
                     continue;
                 }
             }

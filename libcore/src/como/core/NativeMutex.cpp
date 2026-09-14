@@ -39,7 +39,7 @@ pid_t GetTid()
 static inline uint64_t SafeGetTid(
     /* [in] */ const NativeThread* self)
 {
-    if (self != nullptr) {
+    if (nullptr != self) {
         return static_cast<uint64_t>(self->GetTid());
     }
     else {
@@ -57,7 +57,7 @@ BaseMutex::BaseMutex(
 void BaseMutex::RegisterAsLocked(
     /* [in] */ NativeThread* self)
 {
-    if (UNLIKELY(self == nullptr)) {
+    if (UNLIKELY(nullptr == self)) {
         return;
     }
     // Don't record monitors as they are outside the scope of analysis.
@@ -70,7 +70,7 @@ void BaseMutex::RegisterAsLocked(
 void BaseMutex::RegisterAsUnlocked(
     /* [in] */ NativeThread* self)
 {
-    if (UNLIKELY(self == nullptr)) {
+    if (UNLIKELY(nullptr == self)) {
         return;
     }
     if (mLevel != kMonitorLock) {
@@ -117,7 +117,7 @@ NativeMutex::~NativeMutex()
 void NativeMutex::ExclusiveLock(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self == nullptr || self == NativeThread::Current());
+    CHECK(nullptr == self || self == NativeThread::Current());
 
     if (!mRecursive || !IsExclusiveHeld(self)) {
         Boolean done = false;
@@ -185,7 +185,7 @@ void NativeMutex::ExclusiveUnlock(
 Boolean NativeMutex::IsExclusiveHeld(
     /* [in] */ const NativeThread* self) const
 {
-    CHECK(self == nullptr || self == Thread::Current());
+    CHECK(nullptr == self || self == Thread::Current());
     Boolean result = (GetExclusiveOwnerTid() == SafeGetTid(self));
     return result;
 }
@@ -218,7 +218,7 @@ NativeConditionVariable::NativeConditionVariable(
 void NativeConditionVariable::Broadcast(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self == nullptr || self == NativeThread::Current());
+    CHECK(nullptr == self || self == NativeThread::Current());
     // TODO: enable below, there's a race in thread creation that causes false
     // failures currently. guard_.AssertExclusiveHeld(self);
     CHECK(mGuard.GetExclusiveOwnerTid() == SafeGetTid(self));
@@ -246,7 +246,7 @@ void NativeConditionVariable::Broadcast(
 void NativeConditionVariable::Signal(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self == nullptr || self == NativeThread::Current());
+    CHECK(nullptr == self || self == NativeThread::Current());
 
     mGuard.AssertExclusiveHeld(self);
     if (mNumWaiters > 0) {
@@ -273,7 +273,7 @@ void NativeConditionVariable::Wait(
 void NativeConditionVariable::WaitHoldingLocks(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self == nullptr || self == Thread::Current());
+    CHECK(nullptr == self || self == Thread::Current());
 
     mGuard.AssertExclusiveHeld(self);
 
@@ -308,7 +308,7 @@ Boolean NativeConditionVariable::TimedWait(
     /* [in] */ int64_t ms,
     /* [in] */ int32_t ns)
 {
-    CHECK(self == nullptr || self == Thread::Current());
+    CHECK(nullptr == self || self == Thread::Current());
 
     Boolean timedOut = false;
     mGuard.AssertExclusiveHeld(self);
@@ -361,28 +361,28 @@ NativeMutex* Locks::sThreadSuspendCountLock = nullptr;
 
 ECode Locks::Init()
 {
-    CHECK(sMutatorLock == nullptr);
+    CHECK(nullptr == sMutatorLock);
     sMutatorLock = new NativeMutatorMutex(String("mutator lock"), kMutatorLock);
 
-    CHECK(sRuntimeShutdownLock == nullptr);
+    CHECK(nullptr == sRuntimeShutdownLock);
     sRuntimeShutdownLock = new NativeMutex(String("runtime shutdown lock"),
                                                             kRuntimeShutdownLock);
-    CHECK(sThreadListLock == nullptr);
+    CHECK(nullptr == sThreadListLock);
     sThreadListLock = new NativeMutex(String("thread list lock"), kThreadListLock);
 
-    CHECK(sAllocatedMonitorIdsLock == nullptr);
+    CHECK(nullptr == sAllocatedMonitorIdsLock);
     sAllocatedMonitorIdsLock = new NativeMutex(String("allocated monitor ids lock"),
                                                                     kMonitorPoolLock);
 
-    CHECK(sAllocatedThreadIdsLock == nullptr);
+    CHECK(nullptr == sAllocatedThreadIdsLock);
     sAllocatedThreadIdsLock = new NativeMutex(String("allocated thread ids lock"),
                                                             kAllocatedThreadIdsLock);
     if (kRuntimeISA == kX86_64) {
-        CHECK(sModifyLdtLock == nullptr);
+        CHECK(nullptr == sModifyLdtLock);
         sModifyLdtLock = new NativeMutex(String("modify_ldt lock"), kModifyLdtLock);
     }
 
-    CHECK(sThreadSuspendCountLock == nullptr);
+    CHECK(nullptr == sThreadSuspendCountLock);
     sThreadSuspendCountLock = new NativeMutex(String("thread suspend count lock"),
                                                             kThreadSuspendCountLock);
     sThreadExitCond = new NativeConditionVariable(

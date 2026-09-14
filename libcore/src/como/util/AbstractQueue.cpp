@@ -31,7 +31,7 @@ ECode AbstractQueue::Add(
     Boolean result;
     Offer(e, &result);
     if (result) {
-        if (changed != nullptr) *changed = result;
+        if (nullptr != changed) *changed = result;
         return NOERROR;
     }
     Logger::E("AbstractQueue", "Queue full");
@@ -43,8 +43,8 @@ ECode AbstractQueue::Remove(
 {
     AutoPtr<IInterface> x;
     Poll(x);
-    if (x != nullptr) {
-        if (head != nullptr) {
+    if (nullptr != x) {
+        if (nullptr != head) {
             x.MoveTo(head);
         }
         return NOERROR;
@@ -56,7 +56,7 @@ ECode AbstractQueue::Element(
     /* [out] */ AutoPtr<IInterface>& head)
 {
     Peek(head);
-    if (head != nullptr) {
+    if (nullptr != head) {
         return NOERROR;
     }
     return E_NO_SUCH_ELEMENT_EXCEPTION;
@@ -65,7 +65,7 @@ ECode AbstractQueue::Element(
 ECode AbstractQueue::Clear()
 {
     AutoPtr<IInterface> x;
-    while (Poll(x), x != nullptr) {
+    while (Poll(x), nullptr != x) {
         x = nullptr;
     }
     return NOERROR;
@@ -89,7 +89,7 @@ ECode AbstractQueue::AddAll(
             modified = true;
         }
     } END_FOR_EACH()
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = modified;
     }
     return NOERROR;

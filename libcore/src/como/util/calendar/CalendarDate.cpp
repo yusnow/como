@@ -413,7 +413,7 @@ ECode CalendarDate::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (ICalendarDate::Probe(obj) == nullptr) {
+    if (nullptr == ICalendarDate::Probe(obj)) {
         same = false;
         return NOERROR;
     }
@@ -423,8 +423,8 @@ ECode CalendarDate::Equals(
         same = false;
         return NOERROR;
     }
-    Boolean hasZone = mZoneinfo != nullptr;
-    Boolean thatHasZone = that->mZoneinfo != nullptr;
+    Boolean hasZone = nullptr != mZoneinfo;
+    Boolean thatHasZone = nullptr != that->mZoneinfo;
     if (hasZone != thatHasZone) {
         same = false;
         return NOERROR;
@@ -459,10 +459,10 @@ ECode CalendarDate::GetHashCode(
     Integer era = 0;
     AutoPtr<IEra> e;
     GetEra(e);
-    if (e != nullptr) {
+    if (nullptr != e) {
         era = Object::GetHashCode(e);
     }
-    Integer zone = mZoneinfo != nullptr ? Object::GetHashCode(mZoneinfo) : 0;
+    Integer zone = nullptr != mZoneinfo ? Object::GetHashCode(mZoneinfo) : 0;
     hash = (Integer) h * (Integer)(h >> 32) ^ era ^ normalized ^ zone;
     return NOERROR;
 }

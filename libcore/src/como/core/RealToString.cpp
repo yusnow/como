@@ -32,7 +32,7 @@ String RealToString::ResultOrSideEffect(
     /* [in] */ IStringBuilder* sb,
     /* [in] */ const String& s)
 {
-    if (sb != nullptr) {
+    if (nullptr != sb) {
         sb->Append(s);
         return String();
     }
@@ -101,7 +101,7 @@ String RealToString::ConvertFloat(
         BigIntDigitGenerator(f, pow, e == 0, numBits);
     }
     AutoPtr<IStringBuilder> dst = sb;
-    if (dst == nullptr) {
+    if (nullptr == dst) {
         CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&dst);
     }
     if (inputNumber >= 1e7f || inputNumber <= -1e7f
@@ -112,7 +112,7 @@ String RealToString::ConvertFloat(
         FreeFormat(dst, positive);
     }
     String s;
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         dst->ToString(s);
     }
     return s;
@@ -182,7 +182,7 @@ String RealToString::ConvertDouble(
         BigIntDigitGenerator(f, pow, e == 0, numBits);
     }
     AutoPtr<IStringBuilder> dst = sb;
-    if (dst == nullptr) {
+    if (nullptr == dst) {
         CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&dst);
     }
     if (inputNumber >= 1e7 || inputNumber <= -1e7
@@ -193,7 +193,7 @@ String RealToString::ConvertDouble(
         FreeFormat(dst, positive);
     }
     String s;
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         dst->ToString(s);
     }
     return s;

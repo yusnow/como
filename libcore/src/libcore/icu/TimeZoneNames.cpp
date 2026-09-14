@@ -187,7 +187,7 @@ ECode TimeZoneNames::GetZoneStrings(
     VALIDATE_NOT_NULL(zoneStrings);
 
     AutoPtr<ILocale> aLocale = locale;
-    if (aLocale == nullptr) {
+    if (nullptr == aLocale) {
         aLocale = como::util::Locale::GetDefault();
     }
     AutoPtr<IInterface> v;

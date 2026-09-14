@@ -99,7 +99,7 @@ COMO_INTERFACE_IMPL_4(BigInteger, SyncObject, IBigInteger, INumber, IComparable,
 ECode BigInteger::Constructor(
     /* [in] */ BigInt* bigInt)
 {
-    if (bigInt == nullptr || bigInt->GetNativeBIGNUM() == 0) {
+    if (nullptr == bigInt || bigInt->GetNativeBIGNUM() == 0) {
         return E_ASSERTION_ERROR;
     }
     SetBigInt(bigInt);
@@ -749,7 +749,7 @@ ECode BigInteger::CompareTo(
     /* [out] */ Integer& result)
 {
     BigInteger* value = (BigInteger*)IBigInteger::Probe(other);
-    if (value == nullptr) {
+    if (nullptr == value) {
         result = -1;
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -802,7 +802,7 @@ ECode BigInteger::Equals(
         same = true;
         return NOERROR;
     }
-    if (value == nullptr) {
+    if (nullptr == value) {
         same = false;
         return NOERROR;
     }

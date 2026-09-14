@@ -30,7 +30,7 @@ COMO_INTERFACE_IMPL_2(DataInputStream, FilterInputStream, IDataInputStream, IDat
 ECode DataInputStream::Constructor(
     /* [in] */ IInputStream* inputStream)
 {
-    if (inputStream == nullptr) {
+    if (nullptr == inputStream) {
         return E_NULL_POINTER_EXCEPTION;
     }
 

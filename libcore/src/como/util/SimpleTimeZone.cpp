@@ -549,7 +549,7 @@ ECode SimpleTimeZone::InDaylightTime(
     /* [in] */ IDate* date,
     /* [out] */ Boolean& result)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -607,7 +607,7 @@ ECode SimpleTimeZone::Equals(
 {
     SimpleTimeZone* that = (SimpleTimeZone*)ISimpleTimeZone::Probe(obj);
 
-    if (that == nullptr) {
+    if (nullptr == that) {
         same = false;
         return NOERROR;
     }
@@ -635,7 +635,7 @@ ECode SimpleTimeZone::HasSameRules(
 {
     SimpleTimeZone* that = (SimpleTimeZone*)other;
 
-    if (that == nullptr) {
+    if (nullptr == that) {
         result = false;
         return NOERROR;
     }

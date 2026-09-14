@@ -72,10 +72,10 @@ ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::AppendTo(
 {
     VALIDATE_NOT_NULL(buf);
 
-    if (IStringBuilder::Probe(buf) != nullptr) {
+    if (nullptr != IStringBuilder::Probe(buf)) {
         return IStringBuilder::Probe(buf)->Append(mImage);
     }
-    else if (IStringBuffer::Probe(buf) != nullptr) {
+    else if (nullptr != IStringBuffer::Probe(buf)) {
         return IStringBuffer::Probe(buf)->Append(mImage);
     }
     else {
@@ -160,10 +160,10 @@ ECode FloatingDecimal::BinaryToASCIIBuffer::AppendTo(
     /* [in] */ IAppendable* buf)
 {
     Integer len = GetChars(mBuffer);
-    if (IStringBuilder::Probe(buf) != nullptr) {
+    if (nullptr != IStringBuilder::Probe(buf)) {
         IStringBuilder::Probe(buf)->Append(mBuffer, 0, len);
     }
-    else if (IStringBuffer::Probe(buf) != nullptr) {
+    else if (nullptr != IStringBuffer::Probe(buf)) {
         IStringBuffer::Probe(buf)->Append(mBuffer, 0, len);
     }
     else {
@@ -1127,7 +1127,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         Ulp2 -= common2;
         // do multiplications by powers of 5 and 2
         AutoPtr<IFDBigInteger> bigB = CFDBigInteger::ValueOfMulPow52(bigBbits, B5, B2);
-        if (bigD == nullptr || prevD2 != D2) {
+        if (nullptr == bigD || prevD2 != D2) {
             bigD0->LeftShift(D2, tempVal);
             bigD = std::move(tempVal);
             prevD2 = D2;
@@ -1446,7 +1446,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         Ulp2 -= common2;
         // do multiplications by powers of 5 and 2
         AutoPtr<IFDBigInteger> bigB = FDBigInteger::ValueOfMulPow52(bigBbits, B5, B2);
-        if (bigD == nullptr || prevD2 != D2) {
+        if (nullptr == bigD || prevD2 != D2) {
             bigD0->LeftShift(D2, tempVal);
             bigD = std::move(tempVal);
             prevD2 = D2;

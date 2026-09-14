@@ -123,10 +123,10 @@ ECode CharsetEncoder::IsLegalReplacement(
 {
     AutoPtr<IWeakReference> wr = mCachedDecoder;
     AutoPtr<ICharsetDecoder> dec;
-    if (wr != nullptr) {
+    if (nullptr != wr) {
         wr->Resolve(IID_ICharsetDecoder, (IInterface**)&dec);
     }
-    if (dec == nullptr) {
+    if (nullptr == dec) {
         AutoPtr<ICharset> cs;
         GetCharset(cs);
         cs->NewDecoder(dec);
@@ -163,7 +163,7 @@ ECode CharsetEncoder::GetMalformedInputAction(
 ECode CharsetEncoder::OnMalformedInput(
     /* [in] */ ICodingErrorAction* newAction)
 {
-    if (newAction == nullptr) {
+    if (nullptr == newAction) {
         Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -182,7 +182,7 @@ ECode CharsetEncoder::GetUnmappableCharacterAction(
 ECode CharsetEncoder::OnUnmappableCharacter(
     /* [in] */ ICodingErrorAction* newAction)
 {
-    if (newAction == nullptr) {
+    if (nullptr == newAction) {
         Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -410,7 +410,7 @@ ECode CharsetEncoder::CanEncode(
     /* [out] */ Boolean& result)
 {
     AutoPtr<ICharBuffer> cb;
-    if (ICharBuffer::Probe(cs) != nullptr) {
+    if (nullptr != ICharBuffer::Probe(cs)) {
         ICharBuffer::Probe(cs)->Duplicate(cb);
     }
     else {

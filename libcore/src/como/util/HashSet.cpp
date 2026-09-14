@@ -105,8 +105,8 @@ ECode HashSet::Add(
 {
     AutoPtr<IInterface> prevVal;
     mMap->Put(obj, GetPRESENT(), &prevVal);
-    if (modified != nullptr) {
-        *modified = prevVal == nullptr;
+    if (nullptr != modified) {
+        *modified = nullptr == prevVal;
     }
     return NOERROR;
 }
@@ -117,7 +117,7 @@ ECode HashSet::Remove(
 {
     AutoPtr<IInterface> prevVal;
     mMap->Remove(obj, &prevVal);
-    if (contained != nullptr) {
+    if (nullptr != contained) {
         *contained = IInterface::Equals(prevVal, GetPRESENT());
     }
     return NOERROR;
@@ -131,7 +131,7 @@ ECode HashSet::Clear()
 ECode HashSet::CloneImpl(
     /* [in] */ IHashSet* newObj)
 {
-    if (newObj == nullptr) {
+    if (nullptr == newObj) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -142,7 +142,7 @@ ECode HashSet::CloneImpl(
     // The map that must be cloned is THIS object's, and the clone belongs to
     // the destination -- the previous code read the (null) destination map and
     // stored the result back into the source.
-    if (mMap == nullptr) {
+    if (nullptr == mMap) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

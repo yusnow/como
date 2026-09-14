@@ -73,7 +73,7 @@ ECode DeleteOnExitHook::Add(
 {
     AutoLock lock(GetClassLock());
 
-    if (FILES == nullptr) {
+    if (nullptr == FILES) {
         Logger::E("DeleteOnExitHook", "Shutdown in progress");
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }

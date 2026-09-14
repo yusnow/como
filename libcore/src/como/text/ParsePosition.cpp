@@ -60,7 +60,7 @@ ECode ParsePosition::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (IParsePosition::Probe(obj) == nullptr) {
+    if (nullptr == IParsePosition::Probe(obj)) {
         same = false;
         return NOERROR;
     }

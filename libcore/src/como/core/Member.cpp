@@ -37,7 +37,7 @@ ECode Member::GetAnnotation(
 ECode Member::GetAnnotations(
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -48,7 +48,7 @@ ECode Member::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -66,7 +66,7 @@ ECode Member::GetDeclaredAnnotation(
 ECode Member::GetDeclaredAnnotations(
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -77,7 +77,7 @@ ECode Member::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *annotations = Array<IAnnotation*>(0);
@@ -95,7 +95,7 @@ ECode Member::IsAnnotationPresent(
 ECode Member::GetTypeParameters(
     /* [out, callee] */ Array<ITypeVariable*>* params)
 {
-    if (params == nullptr) {
+    if (nullptr == params) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     *params = Array<ITypeVariable*>(0);
@@ -154,7 +154,7 @@ ECode Member::SetAccessible(
 ECode Member::GetTypeName(
     /* [out] */ String& name)
 {
-    if (mDeclaringClass == nullptr) {
+    if (nullptr == mDeclaringClass) {
         name = String();
         return NOERROR;
     }

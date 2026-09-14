@@ -140,7 +140,7 @@ ECode ZoneInfoDB::TzData::GetBufferIterator(
     // The emergency fallback database holds no zone data at all: it only
     // reports the hard-coded "GMT" zone, which TimeZone handles on its own.
     // Report "no data" instead of dereferencing the missing mapped file.
-    if (mMappedFile == nullptr) {
+    if (nullptr == mMappedFile) {
         *it = nullptr;
         return NOERROR;
     }
@@ -306,7 +306,7 @@ ECode ZoneInfoDB::TzData::Validate()
     for (String id : ids) {
         AutoPtr<IZoneInfo> zoneInfo;
         FAIL_RETURN(MakeTimeZoneUncached(id, &zoneInfo));
-        if (zoneInfo == nullptr) {
+        if (nullptr == zoneInfo) {
             Logger::E("ZoneInfoDB", "Unable to find data for ID=%s", id.string());
             return E_IO_EXCEPTION;
         }
@@ -320,7 +320,7 @@ ECode ZoneInfoDB::TzData::MakeTimeZoneUncached(
 {
     AutoPtr<IBufferIterator> it;
     GetBufferIterator(id, &it);
-    if (it == nullptr) {
+    if (nullptr == it) {
         *zoneInfo = nullptr;
         return NOERROR;
     }
@@ -412,7 +412,7 @@ ECode ZoneInfoDB::TzData::MakeTimeZone(
     AutoPtr<IInterface> v;
     mCache->Get(CoreUtils::Box(id), v);
     AutoPtr<IZoneInfo> zoneInfo = std::move(v);
-    if (zoneInfo == nullptr) {
+    if (nullptr == zoneInfo) {
         *zone = nullptr;
         return NOERROR;
     }
@@ -432,7 +432,7 @@ ECode ZoneInfoDB::TzData::HasTimeZone(
     FAIL_RETURN(CheckNotClosed());
     AutoPtr<IInterface> zoneInfo;
     mCache->Get(CoreUtils::Box(id), zoneInfo);
-    *result = zoneInfo != nullptr;
+    *result = nullptr != zoneInfo;
     return NOERROR;
 }
 
@@ -444,7 +444,7 @@ ECode ZoneInfoDB::TzData::Close()
         mIds.Clear();
         mByteOffsets.Clear();
         mRawUtcOffsetsCache.Clear();
-        if (mMappedFile != nullptr) {
+        if (nullptr != mMappedFile) {
             IAutoCloseable::Probe(mMappedFile)->Close();
         }
         mMappedFile = nullptr;

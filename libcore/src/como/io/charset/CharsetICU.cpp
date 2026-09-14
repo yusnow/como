@@ -53,7 +53,7 @@ ECode CharsetICU::Contains(
     /* [in] */ ICharset* cs,
     /* [out] */ Boolean& contains)
 {
-    if (cs == nullptr) {
+    if (nullptr == cs) {
         contains = false;
         return NOERROR;
     }

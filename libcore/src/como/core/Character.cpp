@@ -357,7 +357,7 @@ String Character::GetName(
         return String();
     }
     AutoPtr<UnicodeBlock> block = UnicodeBlock::Of(c);
-    if (block != nullptr) {
+    if (nullptr != block) {
         // return block.toString().replace('_', ' ') + " "
         //        + Integer.toHexString(codePoint).toUpperCase(Locale.ENGLISH);
     }

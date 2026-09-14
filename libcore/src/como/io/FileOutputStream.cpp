@@ -58,7 +58,7 @@ FileOutputStream::~FileOutputStream()
 {
     mGuard->WarnIfOpen();
 
-    if (mFd != nullptr) {
+    if (nullptr != mFd) {
         if (mFd == FileDescriptor::GetOUT() || mFd == FileDescriptor::GetERR()) {
             Flush();
         }
@@ -100,7 +100,7 @@ ECode FileOutputStream::Constructor(
     /* [in] */ Boolean append)
 {
     String name;
-    if (file == nullptr || (file->GetPath(name), name.IsNull())) {
+    if (nullptr == file || (file->GetPath(name), name.IsNull())) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (CFile::From(file)->IsInvalid()) {
@@ -108,7 +108,7 @@ ECode FileOutputStream::Constructor(
         return E_FILE_NOT_FOUND_EXCEPTION;
     }
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckWrite(name));
     }
     FAIL_RETURN(CFileDescriptor::New(IID_IFileDescriptor, (IInterface**)&mFd));
@@ -134,7 +134,7 @@ ECode FileOutputStream::Constructor(
     /* [in] */ IFileDescriptor* fdObj,
     /* [in] */ Boolean isFdOwner)
 {
-    if (fdObj == nullptr) {
+    if (nullptr == fdObj) {
         Logger::E("FileOutputStream", "fdObj == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -202,7 +202,7 @@ ECode FileOutputStream::Close()
 
     mGuard->Close();
 
-    if (mChannel != nullptr) {
+    if (nullptr != mChannel) {
         /*
          * Decrement FD use count associated with the channel
          * The use count is incremented whenever a new channel
@@ -220,7 +220,7 @@ ECode FileOutputStream::Close()
 ECode FileOutputStream::GetFD(
     /* [out] */ AutoPtr<IFileDescriptor>& fd)
 {
-    if (mFd != nullptr) {
+    if (nullptr != mFd) {
         fd = mFd;
         return NOERROR;
     }

@@ -85,7 +85,7 @@ void AsynchronousCloseMonitor::SignalBlockedThreads(
     /* [in] */ Integer fd)
 {
     std::lock_guard<std::mutex> lock(blockedThreadListMutex);
-    for (AsynchronousCloseMonitor* it = blockedThreadList; it != nullptr; it = it->mNext) {
+    for (AsynchronousCloseMonitor* it = blockedThreadList; nullptr != it; it = it->mNext) {
         if (it->mFd == fd) {
             it->mSignaled = true;
             pthread_kill(it->mThread, BLOCKED_THREAD_SIGNAL);
@@ -105,7 +105,7 @@ AsynchronousCloseMonitor::AsynchronousCloseMonitor(
     // Insert ourselves at the head of the intrusive doubly-linked list...
     mPrev = nullptr;
     mNext = blockedThreadList;
-    if (mNext != nullptr) {
+    if (nullptr != mNext) {
         mNext->mPrev = this;
     }
     blockedThreadList = this;
@@ -115,10 +115,10 @@ AsynchronousCloseMonitor::~AsynchronousCloseMonitor()
 {
     std::lock_guard<std::mutex> lock(blockedThreadListMutex);
     // Unlink ourselves from the intrusive doubly-linked list...
-    if (mNext != nullptr) {
+    if (nullptr != mNext) {
         mNext->mPrev = mPrev;
     }
-    if (mPrev == nullptr) {
+    if (nullptr == mPrev) {
         blockedThreadList = mNext;
     }
     else {

@@ -82,7 +82,7 @@ ECode AttributedCharacterIteratorAttribute::Equals(
 
     IAttributedCharacterIterator::IAttribute* other =
             IAttributedCharacterIterator::IAttribute::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -126,7 +126,7 @@ ECode AttributedCharacterIteratorAttribute::ReadResolve(
     String name;
     GetName(name);
     GetInstanceMap()->Get(CoreUtils::Box(name), obj);
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("AttributedCharacterIteratorAttribute", "unknown attribute name");
         return E_INVALID_OBJECT_EXCEPTION;
     }

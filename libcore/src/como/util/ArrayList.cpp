@@ -171,9 +171,9 @@ ECode ArrayList::IndexOf(
     /* [in] */ IInterface* obj,
     /* [out] */ Integer& index)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         for (Integer i = 0; i < mSize; i++) {
-            if (mElementData[i] == nullptr) {
+            if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
@@ -195,9 +195,9 @@ ECode ArrayList::LastIndexOf(
     /* [in] */ IInterface* obj,
     /* [out] */ Integer& index)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         for (Integer i = mSize - 1; i >= 0; i--) {
-            if (mElementData[i] == nullptr) {
+            if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
@@ -239,7 +239,7 @@ ECode ArrayList::ToArray(
 
     Array<IInterface*> newArray(mSize);
     for (Integer i = 0; i < mSize; i++) {
-        newArray.Set(i, mElementData[i] != nullptr ?
+        newArray.Set(i, nullptr != mElementData[i] ?
                 mElementData[i]->Probe(iid) : nullptr);
     }
     *objs = newArray;
@@ -269,7 +269,7 @@ ECode ArrayList::Set(
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (prevObj != nullptr) {
+    if (nullptr != prevObj) {
         *prevObj = mElementData[index];
         REFCOUNT_ADD(*prevObj);
     }
@@ -283,7 +283,7 @@ ECode ArrayList::Add(
 {
     EnsureCapacityInternal(mSize + 1);
     mElementData.Set(mSize++, obj);
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 
@@ -315,7 +315,7 @@ ECode ArrayList::Remove(
     }
 
     mModCount++;
-    if (obj != nullptr) {
+    if (nullptr != obj) {
         *obj = mElementData[index];
         REFCOUNT_ADD(*obj);
     }
@@ -334,11 +334,11 @@ ECode ArrayList::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* result)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         for (Integer index = 0; index < mSize; index++) {
-            if (mElementData[index] == nullptr) {
+            if (nullptr == mElementData[index]) {
                 FastRemove(index);
-                if (result != nullptr) *result = true;
+                if (nullptr != result) *result = true;
                 return NOERROR;
             }
         }
@@ -347,12 +347,12 @@ ECode ArrayList::Remove(
         for (Integer index = 0; index < mSize; index++) {
             if (Object::Equals(obj, mElementData[index])) {
                 FastRemove(index);
-                if (result != nullptr) *result = true;
+                if (nullptr != result) *result = true;
                 return NOERROR;
             }
         }
     }
-    if (result != nullptr) *result = false;
+    if (nullptr != result) *result = false;
     return NOERROR;
 }
 
@@ -394,7 +394,7 @@ ECode ArrayList::AddAll(
     EnsureCapacityInternal(mSize + numNew);
     mElementData.Copy(mSize, a, 0, numNew);
     mSize += numNew;
-    if (result != nullptr) *result = numNew != 0;
+    if (nullptr != result) *result = numNew != 0;
     return NOERROR;
 }
 
@@ -424,7 +424,7 @@ ECode ArrayList::AddAll(
 
     mElementData.Copy(index, a, 0, numNew);
     mSize += numNew;
-    if (result != nullptr) *result = numNew != 0;
+    if (nullptr != result) *result = numNew != 0;
     return NOERROR;
 }
 
@@ -465,7 +465,7 @@ ECode ArrayList::RemoveAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean ret = BatchRemove(c, false);
-    if (result != nullptr) *result = ret;
+    if (nullptr != result) *result = ret;
     return NOERROR;
 }
 
@@ -477,7 +477,7 @@ ECode ArrayList::RetainAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean ret = BatchRemove(c, true);
-    if (result != nullptr) *result = ret;
+    if (nullptr != result) *result = ret;
     return NOERROR;
 }
 
@@ -755,7 +755,7 @@ ECode ArrayList::Sublist::Set(
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
     Array<IInterface*>& elementData = mOwner->mElementData;
-    if (prevObj != nullptr) {
+    if (nullptr != prevObj) {
         *prevObj = elementData[mOffset + index];
         REFCOUNT_ADD(*prevObj);
     }
@@ -858,7 +858,7 @@ ECode ArrayList::Sublist::AddAll(
     Integer cSize;
     c->GetSize(cSize);
     if (cSize == 0) {
-        if (result != nullptr) *result = false;
+        if (nullptr != result) *result = false;
         return NOERROR;
     }
 
@@ -868,7 +868,7 @@ ECode ArrayList::Sublist::AddAll(
     mParent->AddAll(mParentOffset + index, c);
     mModCount = mParent->mModCount;
     mSize += cSize;
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 

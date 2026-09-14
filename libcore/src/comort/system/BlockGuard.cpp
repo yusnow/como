@@ -52,11 +52,11 @@ ECode BlockGuard::GetThreadPolicy(
     VALIDATE_NOT_NULL(policy);
 
     AutoPtr<IBlockGuardPolicy> p = GetPolicyRef();
-    if (p == nullptr) {
+    if (nullptr == p) {
         p = GetLAX_POLICY();
     }
     *policy = p.Get();
-    if (*policy != nullptr) {
+    if (nullptr != *policy) {
         REFCOUNT_ADD(*policy);
     }
     return NOERROR;
@@ -65,7 +65,7 @@ ECode BlockGuard::GetThreadPolicy(
 ECode BlockGuard::SetThreadPolicy(
     /* [in] */ IBlockGuardPolicy* policy)
 {
-    if (policy == nullptr) {
+    if (nullptr == policy) {
         Logger::E("BlockGuard", "policy == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }

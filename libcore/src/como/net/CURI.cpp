@@ -333,10 +333,10 @@ private:
         Integer p = start;
         while (p < end) {
             Char c = mChars[p];
-            if (err != nullptr && InSet(c, err)) {
+            if (nullptr != err && InSet(c, err)) {
                 return -1;
             }
-            if (stop != nullptr && InSet(c, stop)) {
+            if (nullptr != stop && InSet(c, stop)) {
                 break;
             }
             p++;

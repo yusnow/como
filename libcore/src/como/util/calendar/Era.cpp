@@ -84,7 +84,7 @@ ECode Era::GetSince(
     /* [in] */ ITimeZone* zone,
     /* [out] */ Long& time)
 {
-    if (zone == nullptr || !mLocalTime) {
+    if (nullptr == zone || !mLocalTime) {
         time = mSince;
         return NOERROR;
     }
@@ -112,7 +112,7 @@ ECode Era::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (IEra::Probe(obj) == nullptr) {
+    if (nullptr == IEra::Probe(obj)) {
         same = false;
         return NOERROR;
     }

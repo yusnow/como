@@ -70,7 +70,7 @@ void LinkedHashMap::LinkNodeLast(
 {
     AutoPtr<LinkedHashMapEntry> last = mTail;
     mTail = p;
-    if (last == nullptr) {
+    if (nullptr == last) {
         mHead = p;
     }
     else {
@@ -85,13 +85,13 @@ void LinkedHashMap::TransferLinks(
 {
     LinkedHashMapEntry* b = dst->mBefore = src->mBefore;
     LinkedHashMapEntry* a = dst->mAfter = src->mAfter;
-    if (b == nullptr) {
+    if (nullptr == b) {
         mHead = dst;
     }
     else {
         b->mAfter = dst;
     }
-    if (a == nullptr) {
+    if (nullptr == a) {
         mTail = dst;
     }
     else {
@@ -168,13 +168,13 @@ ECode LinkedHashMap::AfterNodeRemoval(
     LinkedHashMapEntry* b = p->mBefore;
     LinkedHashMapEntry* a = p->mAfter;
     p->mBefore = p->mAfter = nullptr;
-    if (b == nullptr) {
+    if (nullptr == b) {
         mHead = a;
     }
     else {
         b->mAfter = a;
     }
-    if (a == nullptr) {
+    if (nullptr == a) {
         mTail = b;
     }
     else {
@@ -187,7 +187,7 @@ ECode LinkedHashMap::AfterNodeInsertion(
     /* [in] */ Boolean evict)
 {
     LinkedHashMapEntry* first;
-    if (evict && (first = mHead, first != nullptr) && RemoveEldestEntry(first)) {
+    if (evict && (first = mHead, nullptr != first) && RemoveEldestEntry(first)) {
         IInterface* key = first->mKey;
         RemoveNode(Hash(key), key, nullptr, false, true);
     }
@@ -203,19 +203,19 @@ ECode LinkedHashMap::AfterNodeAccess(
         LinkedHashMapEntry* b = p->mBefore;
         LinkedHashMapEntry* a = p->mAfter;
         p->mAfter = nullptr;
-        if (b == nullptr) {
+        if (nullptr == b) {
             mHead = a;
         }
         else {
             b->mAfter = a;
         }
-        if (a != nullptr) {
+        if (nullptr != a) {
             a->mBefore = b;
         }
         else {
             last = b;
         }
-        if (last == nullptr) {
+        if (nullptr == last) {
             mHead = p;
         }
         else {
@@ -232,10 +232,10 @@ ECode LinkedHashMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    for (LinkedHashMapEntry* e = mHead; e != nullptr; e = e->mAfter) {
+    for (LinkedHashMapEntry* e = mHead; nullptr != e; e = e->mAfter) {
         IInterface* v = e->mValue;
         if (IInterface::Equals(v, value) ||
-                              (value != nullptr && Object::Equals(v, value))) {
+                              (nullptr != value && Object::Equals(v, value))) {
             result = true;
             return NOERROR;
         }
@@ -249,7 +249,7 @@ ECode LinkedHashMap::Get(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     AutoPtr<Node> e = GetNode(Hash(key), key);
-    if (e == nullptr) {
+    if (nullptr == e) {
         value = nullptr;
         return NOERROR;
     }
@@ -272,7 +272,7 @@ ECode LinkedHashMap::GetEldest(
 {
     // Converting a null LinkedHashMapEntry* to IMapEntry* goes through a
     // pointer adjustment, which turns null into a non-null garbage pointer.
-    if (mHead.Get() == nullptr) {
+    if (nullptr == mHead.Get()) {
         entry = nullptr;
         return NOERROR;
     }
@@ -290,10 +290,10 @@ Boolean LinkedHashMap::RemoveEldestEntry(
 ECode LinkedHashMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    if (mKeySet == nullptr) {
+    if (nullptr == mKeySet) {
         mKeySet = new LinkedKeySet(this);
 
-        if (mKeySet == nullptr)
+        if (nullptr == mKeySet)
             return E_OUT_OF_MEMORY_ERROR;
     }
     keys = mKeySet;
@@ -303,10 +303,10 @@ ECode LinkedHashMap::GetKeySet(
 ECode LinkedHashMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
-    if (mValues == nullptr) {
+    if (nullptr == mValues) {
         mValues = new LinkedValues(this);
 
-        if (mValues == nullptr)
+        if (nullptr == mValues)
             return E_OUT_OF_MEMORY_ERROR;
     }
     values = mValues;
@@ -316,10 +316,10 @@ ECode LinkedHashMap::GetValues(
 ECode LinkedHashMap::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
-    if (mEntrySet == nullptr) {
+    if (nullptr == mEntrySet) {
         mEntrySet = new LinkedEntrySet(this);
 
-        if (mEntrySet == nullptr)
+        if (nullptr == mEntrySet)
             return E_OUT_OF_MEMORY_ERROR;
     }
     entries = mEntrySet;
@@ -371,7 +371,7 @@ ECode LinkedHashMap::LinkedKeySet::Remove(
 {
     AutoPtr<Node> node = mOwner->RemoveNode(
             Hash(obj), obj, nullptr, false, true);
-    if (contained != nullptr) *contained = node != nullptr;
+    if (nullptr != contained) *contained = nullptr != node;
     return NOERROR;
 }
 
@@ -428,7 +428,7 @@ ECode LinkedHashMap::LinkedEntrySet::Contains(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (IMapEntry::Probe(obj) == nullptr) {
+    if (nullptr == IMapEntry::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -436,7 +436,7 @@ ECode LinkedHashMap::LinkedEntrySet::Contains(
     AutoPtr<IInterface> key;
     e->GetKey(key);
     AutoPtr<Node> candiate = mOwner->GetNode(Hash(key), key);
-    result = candiate != nullptr && Object::Equals((IMapEntry*)candiate.Get(), e);
+    result = nullptr != candiate && Object::Equals((IMapEntry*)candiate.Get(), e);
     return NOERROR;
 }
 
@@ -446,7 +446,7 @@ ECode LinkedHashMap::LinkedEntrySet::Remove(
 {
     AutoPtr<Node> node = mOwner->RemoveNode(
             Hash(obj), obj, nullptr, false, true);
-    if (contained != nullptr) *contained = node != nullptr;
+    if (nullptr != contained) *contained = nullptr != node;
     return NOERROR;
 }
 
@@ -457,7 +457,7 @@ COMO_INTERFACE_IMPL_LIGHT_1(LinkedHashMap::LinkedHashIterator, LightRefBase, IIt
 ECode LinkedHashMap::LinkedHashIterator::HasNext(
     /* [out] */ Boolean& result)
 {
-    result = mNext != nullptr;
+    result = nullptr != mNext;
     return NOERROR;
 }
 
@@ -468,7 +468,7 @@ ECode LinkedHashMap::LinkedHashIterator::GetNextNode(
     if (mOwner->mModCount != mExpectedModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    if (e == nullptr) {
+    if (nullptr == e) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
     mCurrent = e;
@@ -480,7 +480,7 @@ ECode LinkedHashMap::LinkedHashIterator::GetNextNode(
 ECode LinkedHashMap::LinkedHashIterator::Remove()
 {
     AutoPtr<Node> p = mCurrent.Get();
-    if (p == nullptr) {
+    if (nullptr == p) {
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }
     if (mOwner->mModCount != mExpectedModCount) {

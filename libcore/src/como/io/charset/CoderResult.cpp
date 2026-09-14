@@ -191,7 +191,7 @@ AutoPtr<ICoderResult> CoderResult::Cache::Get(
         return nullptr;
     }
     AutoLock lock(this);
-    if (mCache == nullptr) {
+    if (nullptr == mCache) {
         CHashMap::New(IID_IMap, (IInterface**)&mCache);
     }
     AutoPtr<IInteger> k = CoreUtils::Box(len);
@@ -199,10 +199,10 @@ AutoPtr<ICoderResult> CoderResult::Cache::Get(
     mCache->Get(k, v);
     AutoPtr<IWeakReference> w = std::move(v);
     AutoPtr<ICoderResult> e;
-    if (w != nullptr) {
+    if (nullptr != w) {
         w->Resolve(IID_ICoderResult, (IInterface**)&e);
     }
-    if (e == nullptr) {
+    if (nullptr == e) {
         e = Create(len);
         IWeakReferenceSource::Probe(e)->GetWeakReference(w);
         mCache->Put(k, w);

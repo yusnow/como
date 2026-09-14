@@ -33,7 +33,7 @@ Boolean Objects::Equals(
     if (a == b) {
         return true;
     }
-    if ((a == nullptr) || (b == nullptr)) {
+    if ((nullptr == a) || (nullptr == b)) {
         return false;
     }
     return Object::Equals(a, b);
@@ -46,13 +46,13 @@ Boolean Objects::DeepEquals(
     if (a == b) {
         return true;
     }
-    if ((a == nullptr) || (b == nullptr)) {
+    if ((nullptr == a) || (nullptr == b)) {
         return false;
     }
 
     IArray* arrayA = IArray::Probe(a);
     IArray* arrayB = IArray::Probe(b);
-    if ((arrayA == nullptr) || (arrayB == nullptr)) {
+    if ((nullptr == arrayA) || (nullptr == arrayB)) {
         return Object::Equals(a, b);
     }
 
@@ -79,7 +79,7 @@ Boolean Objects::DeepEquals(
 Integer Objects::GetHashCode(
     /* [in] */ IInterface* o)
 {
-    return (o == nullptr) ? 0 : (Integer)Object::GetHashCode(o);
+    return (nullptr == o) ? 0 : (Integer)Object::GetHashCode(o);
 }
 
 Integer Objects::Hash(
@@ -116,7 +116,7 @@ String Objects::ToString(
     /* [in] */ IInterface* o,
     /* [in] */ const String& nullDefault)
 {
-    return (o == nullptr) ? nullDefault : Object::ToString(o);
+    return (nullptr == o) ? nullDefault : Object::ToString(o);
 }
 
 ECode Objects::Compare(
@@ -125,7 +125,7 @@ ECode Objects::Compare(
     /* [in] */ IComparator* c,
     /* [out] */ Integer& result)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         Logger::E("Objects", "The comparator must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -135,7 +135,7 @@ ECode Objects::Compare(
 ECode Objects::RequireNonNull(
     /* [in] */ IInterface* obj)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("Objects", "The object must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -146,7 +146,7 @@ ECode Objects::RequireNonNull(
     /* [in] */ IInterface* obj,
     /* [in] */ const String& message)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("Objects", "%s", message.string());
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -160,7 +160,7 @@ ECode Objects::RequireNonNull(
 {
     VALIDATE_NOT_NULL(result);
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("Objects", "%s", message.string());
         *result = nullptr;
         return E_NULL_POINTER_EXCEPTION;
@@ -173,13 +173,13 @@ ECode Objects::RequireNonNull(
 Boolean Objects::IsNull(
     /* [in] */ IInterface* o)
 {
-    return o == nullptr;
+    return nullptr == o;
 }
 
 Boolean Objects::NonNull(
     /* [in] */ IInterface* o)
 {
-    return o != nullptr;
+    return nullptr != o;
 }
 
 ECode Objects::CheckIndex(
@@ -230,7 +230,7 @@ ECode Objects::CheckFromIndexSize(
 Integer Objects::HashArray(
     /* [in] */ IInterface* o)
 {
-    return (o == nullptr) ? 0 : (Integer)Object::GetHashCode(o);
+    return (nullptr == o) ? 0 : (Integer)Object::GetHashCode(o);
 }
 
 } // namespace util

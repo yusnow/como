@@ -122,8 +122,8 @@ ECode TreeSet::Add(
 {
     AutoPtr<IInterface> oldValue;
     IMap::Probe(mMap)->Put(obj, GetPRESENT(), &oldValue);
-    if (modified != nullptr) {
-        *modified = oldValue == nullptr;
+    if (nullptr != modified) {
+        *modified = nullptr == oldValue;
     }
     return NOERROR;
 }
@@ -134,7 +134,7 @@ ECode TreeSet::Remove(
 {
     AutoPtr<IInterface> oldValue;
     IMap::Probe(mMap)->Remove(obj, &oldValue);
-    if (contained != nullptr) {
+    if (nullptr != contained) {
         *contained = oldValue == GetPRESENT();
     }
     return NOERROR;
@@ -149,23 +149,23 @@ ECode TreeSet::AddAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean* changed)
 {
-    if (c == nullptr) {
+    if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     Integer size;
     if ((IMap::Probe(mMap)->GetSize(size), size == 0) &&
             (c->GetSize(size), size > 0) &&
-            ISortedSet::Probe(c) != nullptr &&
-            ITreeMap::Probe(mMap) != nullptr) {
+            nullptr != ISortedSet::Probe(c) &&
+            nullptr != ITreeMap::Probe(mMap)) {
         ISortedSet* set = ISortedSet::Probe(c);
         TreeMap* map = (TreeMap*)ITreeMap::Probe(mMap);
         AutoPtr<IComparator> cc, mc;
         set->Comparator(cc);
         map->Comparator(mc);
-        if (cc == mc || (cc != nullptr && Object::Equals(cc, mc))) {
+        if (cc == mc || (nullptr != cc && Object::Equals(cc, mc))) {
             map->AddAllForTreeSet(set, GetPRESENT());
-            if (changed != nullptr) {
+            if (nullptr != changed) {
                 *changed = true;
             }
             return NOERROR;
@@ -291,7 +291,7 @@ ECode TreeSet::PollFirst(
 {
     AutoPtr<IMapEntry> entry;
     mMap->PollFirstEntry(entry);
-    if (entry == nullptr) {
+    if (nullptr == entry) {
         e = nullptr;
         return NOERROR;
     }
@@ -303,7 +303,7 @@ ECode TreeSet::PollLast(
 {
     AutoPtr<IMapEntry> entry;
     mMap->PollLastEntry(entry);
-    if (entry == nullptr) {
+    if (nullptr == entry) {
         e = nullptr;
         return NOERROR;
     }

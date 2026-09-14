@@ -61,7 +61,7 @@ ECode MappedByteBuffer::Constructor(
 
 ECode MappedByteBuffer::CheckMapped()
 {
-    if (mFd == nullptr) {
+    if (nullptr == mFd) {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
     return NOERROR;

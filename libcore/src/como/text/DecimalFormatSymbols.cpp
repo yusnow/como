@@ -284,7 +284,7 @@ ECode DecimalFormatSymbols::GetCurrency(
 ECode DecimalFormatSymbols::SetCurrency(
     /* [in] */ ICurrency* currency)
 {
-    if (currency == nullptr) {
+    if (nullptr == currency) {
         return E_NULL_POINTER_EXCEPTION;
     }
     mCurrency = currency;
@@ -366,7 +366,7 @@ ECode DecimalFormatSymbols::Equals(
 {
     DecimalFormatSymbols* other =
         (DecimalFormatSymbols*)IDecimalFormatSymbols::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -426,7 +426,7 @@ void DecimalFormatSymbols::Initialize(
     AutoPtr<IInterface> value;
     GetCachedLocaleData()->Get(locale, value);
     Array<IInterface*> data;
-    if (value != nullptr) {
+    if (nullptr != value) {
         data = CoreUtils::Unbox(IArray::Probe(value));
     }
     if (data.IsNull()) {
@@ -492,9 +492,9 @@ void DecimalFormatSymbols::Initialize(
     if (!country.Equals("")) {
         mCurrency = Currency::GetInstance(locale);
     }
-    if (mCurrency != nullptr) {
+    if (nullptr != mCurrency) {
         mCurrency->GetCurrencyCode(mIntlCurrencySymbol);
-        if (data[1] != nullptr && CoreUtils::Unbox(
+        if (nullptr != data[1] && CoreUtils::Unbox(
                 ICharSequence::Probe(data[1])).Equals(mIntlCurrencySymbol)) {
             mCurrencySymbol = CoreUtils::Unbox(ICharSequence::Probe(data[2]));
         }

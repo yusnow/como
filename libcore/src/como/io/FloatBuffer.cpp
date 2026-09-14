@@ -245,7 +245,7 @@ ECode FloatBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     FloatBuffer* other = (FloatBuffer*)IFloatBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -290,7 +290,7 @@ ECode FloatBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     FloatBuffer* otherIB = (FloatBuffer*)IFloatBuffer::Probe(other);
-    if (otherIB == nullptr) {
+    if (nullptr == otherIB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

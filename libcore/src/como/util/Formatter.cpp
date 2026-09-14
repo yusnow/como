@@ -129,7 +129,7 @@ ECode Formatter::ToCharset(
 AutoPtr<IAppendable> Formatter::NonNullAppendable(
     /* [in] */ IAppendable* a)
 {
-    if (a == nullptr) {
+    if (nullptr == a) {
         AutoPtr<IAppendable> sb;
         if (FAILED(CStringBuilder::New(IID_IAppendable, (IInterface**)&sb)))
             return nullptr;
@@ -262,7 +262,7 @@ ECode Formatter::Constructor(
 ECode Formatter::Constructor(
     /* [in] */ IPrintStream* ps)
 {
-    if (ps == nullptr) {
+    if (nullptr == ps) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     AutoPtr<ILocale> l = Locale::GetDefault(Locale::Category::GetFORMAT());
@@ -303,7 +303,7 @@ ECode Formatter::Constructor(
 Char Formatter::GetZero(
     /* [in] */ ILocale* l)
 {
-    if ((l != nullptr) && (!Object::Equals(l, Locale::GetUS()))) {
+    if ((nullptr != l) && (!Object::Equals(l, Locale::GetUS()))) {
         AutoPtr<IDecimalFormatSymbols> dfs = DecimalFormatSymbols::GetInstance(l);
         Char c;
         dfs->GetZeroDigit(c);
@@ -341,7 +341,7 @@ ECode Formatter::ToString(
 ECode Formatter::Flush()
 {
     FAIL_RETURN(EnsureOpen());
-    if (IFlushable::Probe(mA) != nullptr) {
+    if (nullptr != IFlushable::Probe(mA)) {
         ECode ec = IFlushable::Probe(mA)->Flush();
         if (FAILED(ec)) {
             mLastException = ec;
@@ -352,10 +352,10 @@ ECode Formatter::Flush()
 
 ECode Formatter::Close()
 {
-    if (mA == nullptr) {
+    if (nullptr == mA) {
         return NOERROR;
     }
-    if (ICloseable::Probe(mA) != nullptr) {
+    if (nullptr != ICloseable::Probe(mA)) {
         ECode ec = ICloseable::Probe(mA)->Close();
         if (FAILED(ec)) {
             mLastException = ec;
@@ -367,7 +367,7 @@ ECode Formatter::Close()
 
 ECode Formatter::EnsureOpen()
 {
-    if (mA == nullptr) {
+    if (nullptr == mA) {
         return E_FORMATTER_CLOSED_EXCEPTION;
     }
     return NOERROR;
@@ -414,10 +414,10 @@ ECode Formatter::Format(
                 break;
             }
             case -1: { // relative index
-                if (last < 0 || (args != nullptr && last > args->GetLength() - 1)) {
+                if (last < 0 || (nullptr != args && last > args->GetLength() - 1)) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
                 }
-                ECode ec = fs->Print((args == nullptr ? nullptr : (*args)[last]), l);
+                ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[last]), l);
                 if (FAILED(ec)) {
                     mLastException = ec;
                 }
@@ -426,10 +426,10 @@ ECode Formatter::Format(
             case 0: { // ordinary index
                 lasto++;
                 last = lasto;
-                if (args != nullptr && lasto > args->GetLength() - 1) {
+                if (nullptr != args && lasto > args->GetLength() - 1) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
                 }
-                ECode ec = fs->Print((args == nullptr ? nullptr : (*args)[lasto]), l);
+                ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[lasto]), l);
                 if (FAILED(ec)) {
                     mLastException = ec;
                 }
@@ -437,10 +437,10 @@ ECode Formatter::Format(
             }
             default: { // explicit index
                 last = index - 1;
-                if (args != nullptr && last > args->GetLength() - 1) {
+                if (nullptr != args && last > args->GetLength() - 1) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
                 }
-                ECode ec = fs->Print((args == nullptr ? nullptr : (*args)[last]), l);
+                ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[last]), l);
                 if (FAILED(ec)) {
                     mLastException = ec;
                 }
@@ -811,30 +811,30 @@ ECode Formatter::FormatSpecifier::PrintInteger(
     /* [in] */ IInterface* arg,
     /* [in] */ ILocale* l)
 {
-    if (arg == nullptr) {
+    if (nullptr == arg) {
         return Print(String("null"));
     }
-    else if (IByte::Probe(arg) != nullptr) {
+    else if (nullptr != IByte::Probe(arg)) {
         Byte value;
         IByte::Probe(arg)->ByteValue(value);
         return Print(value, l);
     }
-    else if (IShort::Probe(arg) != nullptr) {
+    else if (nullptr != IShort::Probe(arg)) {
         Short value;
         IShort::Probe(arg)->ShortValue(value);
         return Print(value, l);
     }
-    else if (IInteger::Probe(arg) != nullptr) {
+    else if (nullptr != IInteger::Probe(arg)) {
         Integer value;
         IInteger::Probe(arg)->IntegerValue(value);
         return Print(value, l);
     }
-    else if (ILong::Probe(arg) != nullptr) {
+    else if (nullptr != ILong::Probe(arg)) {
         Long value;
         ILong::Probe(arg)->LongValue(value);
         return Print(value, l);
     }
-    else if (IBigInteger::Probe(arg) != nullptr) {
+    else if (nullptr != IBigInteger::Probe(arg)) {
         return Print(IBigInteger::Probe(arg), l);
     }
     else {
@@ -846,20 +846,20 @@ ECode Formatter::FormatSpecifier::PrintFloat(
     /* [in] */ IInterface* arg,
     /* [in] */ ILocale* l)
 {
-    if (arg == nullptr) {
+    if (nullptr == arg) {
         return Print(String("null"));
     }
-    else if (IFloat::Probe(arg) != nullptr) {
+    else if (nullptr != IFloat::Probe(arg)) {
         Float value;
         IFloat::Probe(arg)->FloatValue(value);
         return Print(value, l);
     }
-    else if (IDouble::Probe(arg) != nullptr) {
+    else if (nullptr != IDouble::Probe(arg)) {
         Double value;
         IDouble::Probe(arg)->DoubleValue(value);
         return Print(value, l);
     }
-    else if (IBigDecimal::Probe(arg) != nullptr) {
+    else if (nullptr != IBigDecimal::Probe(arg)) {
         return Print(IBigDecimal::Probe(arg), l);
     }
     else {
@@ -871,20 +871,20 @@ ECode Formatter::FormatSpecifier::PrintDateTime(
     /* [in] */ IInterface* arg,
     /* [in] */ ILocale* l)
 {
-    if (arg == nullptr) {
+    if (nullptr == arg) {
         return Print(String("null"));
     }
     AutoPtr<ICalendar> cal;
 
-    if (ILong::Probe(arg) != nullptr) {
-        cal = Calendar::GetInstance(l == nullptr ? Locale::GetUS().Get() : l);
+    if (nullptr != ILong::Probe(arg)) {
+        cal = Calendar::GetInstance(nullptr == l ? Locale::GetUS().Get() : l);
         cal->SetTimeInMillis(CoreUtils::Unbox(ILong::Probe(arg)));
     }
-    else if (IDate::Probe(arg) != nullptr) {
-        cal = Calendar::GetInstance(l == nullptr ? Locale::GetUS().Get() : l);
+    else if (nullptr != IDate::Probe(arg)) {
+        cal = Calendar::GetInstance(nullptr == l ? Locale::GetUS().Get() : l);
         cal->SetTime(IDate::Probe(arg));
     }
-    else if (ICalendar::Probe(arg) != nullptr) {
+    else if (nullptr != ICalendar::Probe(arg)) {
         cal = (ICalendar*)CoreUtils::Clone(arg, IID_ICalendar).Get();
         cal->SetLenient(true);
     }
@@ -897,16 +897,16 @@ ECode Formatter::FormatSpecifier::PrintDateTime(
 ECode Formatter::FormatSpecifier::PrintCharacter(
     /* [in] */ IInterface* arg)
 {
-    if (arg == nullptr) {
+    if (nullptr == arg) {
         return Print(String("null"));
     }
     String s;
-    if (IChar::Probe(arg) != nullptr) {
+    if (nullptr != IChar::Probe(arg)) {
         Char c;
         IChar::Probe(arg)->GetValue(c);
         s = String::ValueOf(c);
     }
-    else if (IByte::Probe(arg) != nullptr) {
+    else if (nullptr != IByte::Probe(arg)) {
         Byte i;
         IByte::Probe(arg)->ByteValue(i);
         if (Character::IsValidCodePoint(i)) {
@@ -916,7 +916,7 @@ ECode Formatter::FormatSpecifier::PrintCharacter(
             return E_ILLEGAL_FORMAT_CODE_POINT_EXCEPTION;
         }
     }
-    else if (IShort::Probe(arg) != nullptr) {
+    else if (nullptr != IShort::Probe(arg)) {
         Short i;
         IShort::Probe(arg)->ShortValue(i);
         if (Character::IsValidCodePoint(i)) {
@@ -926,7 +926,7 @@ ECode Formatter::FormatSpecifier::PrintCharacter(
             return E_ILLEGAL_FORMAT_CODE_POINT_EXCEPTION;
         }
     }
-    else if (IInteger::Probe(arg) != nullptr) {
+    else if (nullptr != IInteger::Probe(arg)) {
         Integer i;
         IInteger::Probe(arg)->IntegerValue(i);
         if (Character::IsValidCodePoint(i)) {
@@ -946,7 +946,7 @@ ECode Formatter::FormatSpecifier::PrintString(
     /* [in] */ IInterface* arg,
     /* [in] */ ILocale* l)
 {
-    if (IFormattable::Probe(arg) != nullptr) {
+    if (nullptr != IFormattable::Probe(arg)) {
         AutoPtr<IFormatter> fmt = mOwner;
         AutoPtr<ILocale> ll;
         FAIL_RETURN(fmt->GetLocale(ll));
@@ -961,7 +961,7 @@ ECode Formatter::FormatSpecifier::PrintString(
         if (mF->Contains(Flags::GetALTERNATE())) {
             return FailMismatch(Flags::GetALTERNATE(), U's');
         }
-        if (arg == nullptr) {
+        if (nullptr == arg) {
             return Print(String("null"));
         }
         else {
@@ -975,8 +975,8 @@ ECode Formatter::FormatSpecifier::PrintBoolean(
     /* [in] */ IInterface* arg)
 {
     String s;
-    if (arg != nullptr) {
-        s = (IBoolean::Probe(arg) != nullptr) ?
+    if (nullptr != arg) {
+        s = (nullptr != IBoolean::Probe(arg)) ?
                 Object::ToString(arg) :
                 StringUtils::ToString(true);
     }
@@ -990,7 +990,7 @@ ECode Formatter::FormatSpecifier::PrintHashCode(
     /* [in] */ IInterface* arg)
 {
     String s;
-    if (arg == nullptr) {
+    if (nullptr == arg) {
         s = "null";
     }
     else {
@@ -1547,7 +1547,7 @@ ECode Formatter::FormatSpecifier::Print(
         }
         LocalizedMagnitude(sb, mant, f, newW, l);
 
-        AutoPtr<ILocale> separatorLocale = (l != nullptr) ? l : Locale::GetDefault().Get();
+        AutoPtr<ILocale> separatorLocale = (nullptr != l) ? l : Locale::GetDefault().Get();
         AutoPtr<ILocaleData> localeData;
         LocaleData::Get(separatorLocale, &localeData);
         String exponentSeparator;
@@ -2080,7 +2080,7 @@ ECode Formatter::FormatSpecifier::Print(
     /* [in] */ ILocale* l)
 {
     AutoPtr<IStringBuilder> sb = _sb;
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     }
     switch(c) {
@@ -2122,14 +2122,14 @@ ECode Formatter::FormatSpecifier::Print(
         }
         case DateTime::AM_PM: { // 'p' (am or pm)
             Array<String> ampm { String("AM"), String("PM") };
-            if (l != nullptr && l != Locale::GetUS()) {
+            if (nullptr != l && l != Locale::GetUS()) {
                 AutoPtr<IDateFormatSymbols> dfs = DateFormatSymbols::GetInstance(l);
                 dfs->GetAmPmStrings(&ampm);
             }
             Integer i;
             t->Get(ICalendar::AM_PM, i);
             String s = ampm[i];
-            sb->Append(s.ToLowerCase(/* l != nullptr ? l : Locale::GetUS() */));
+            sb->Append(s.ToLowerCase(/* nullptr != l ? l : Locale::GetUS() */));
             break;
         }
         case DateTime::SECONDS_SINCE_EPOCH: { // 's' (0 - 99...?)
@@ -2171,7 +2171,7 @@ ECode Formatter::FormatSpecifier::Print(
             t->Get(ICalendar::DST_OFFSET, i);
             String disName;
             tz->GetDisplayName(i != 0, ITimeZone::SHORT,
-                    (l == nullptr) ? Locale::GetUS().Get() : l, disName);
+                    (nullptr == l) ? Locale::GetUS().Get() : l, disName);
             sb->Append(disName);
             break;
         }
@@ -2181,7 +2181,7 @@ ECode Formatter::FormatSpecifier::Print(
         case DateTime::NAME_OF_DAY: {      // 'A'
             Integer i;
             t->Get(ICalendar::DAY_OF_WEEK, i);
-            AutoPtr<ILocale> lt = ((l == nullptr) ? Locale::GetUS().Get() : l);
+            AutoPtr<ILocale> lt = ((nullptr == l) ? Locale::GetUS().Get() : l);
             AutoPtr<IDateFormatSymbols> dfs = DateFormatSymbols::GetInstance(lt);
             if (c == DateTime::NAME_OF_DAY) {
                 Array<String> weekdays;
@@ -2200,7 +2200,7 @@ ECode Formatter::FormatSpecifier::Print(
         case DateTime::NAME_OF_MONTH: {        // 'B'
             Integer i;
             t->Get(ICalendar::MONTH, i);
-            AutoPtr<ILocale> lt = ((l == nullptr) ? Locale::GetUS().Get() : l);
+            AutoPtr<ILocale> lt = ((nullptr == l) ? Locale::GetUS().Get() : l);
             AutoPtr<IDateFormatSymbols> dfs = DateFormatSymbols::GetInstance(lt);
             if (c == DateTime::NAME_OF_MONTH) {
                 Array<String> months;
@@ -2285,7 +2285,7 @@ ECode Formatter::FormatSpecifier::Print(
             AutoPtr<IStringBuilder> tsb;
             CStringBuilder::New(IID_IStringBuilder, (IInterface**)&tsb);
             Print(tsb, t, DateTime::AM_PM, l);
-            sb->Append(Object::ToString(tsb).ToUpperCase(/*l != nullptr ? l : Locale::GetUS().Get()*/));
+            sb->Append(Object::ToString(tsb).ToUpperCase(/*nullptr != l ? l : Locale::GetUS().Get()*/));
             break;
         }
         case DateTime::DATE_TIME: { // 'c' (Sat Nov 04 12:02:33 EST 1999)
@@ -2340,7 +2340,7 @@ Char Formatter::FormatSpecifier::GetZero(
 {
     AutoPtr<ILocale> ll;
     mOwner->GetLocale(ll);
-    if ((l != nullptr) && !Object::Equals(l, ll)) {
+    if ((nullptr != l) && !Object::Equals(l, ll)) {
         AutoPtr<IDecimalFormatSymbols> dfs = DecimalFormatSymbols::GetInstance(l);
         Char c;
         dfs->GetZeroDigit(c);
@@ -2368,7 +2368,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     /* [in] */ ILocale* l)
 {
     AutoPtr<IStringBuilder> sb = _sb;
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     }
     Integer begin;
@@ -2391,7 +2391,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     }
 
     if (dot < len) {
-        if (l == nullptr || Object::Equals(l, Locale::GetUS())) {
+        if (nullptr == l || Object::Equals(l, Locale::GetUS())) {
             decSep = U'.';
         }
         else {
@@ -2401,7 +2401,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     }
 
     if (f->Contains(Flags::GetGROUP())) {
-        if (l == nullptr || Object::Equals(l, Locale::GetUS())) {
+        if (nullptr == l || Object::Equals(l, Locale::GetUS())) {
             grpSep = U',';
             grpSize = 3;
         }
@@ -2555,7 +2555,7 @@ ECode Formatter::FormatSpecifierParser::Advance(
         return E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION;
     }
     Char ch = mFormat.GetChar(mCursor++);
-    if (c != nullptr) {
+    if (nullptr != c) {
         *c = ch;
     }
     return NOERROR;
@@ -2575,7 +2575,7 @@ Array<Char> Formatter::BigDecimalLayout::LayoutChars()
 {
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(ICharSequence::Probe(mMant), IID_IStringBuilder, (IInterface**)&sb);
-    if (mExp != nullptr) {
+    if (nullptr != mExp) {
         sb->Append(U'E');
         sb->Append(mExp);
     }
@@ -2585,7 +2585,7 @@ Array<Char> Formatter::BigDecimalLayout::LayoutChars()
 Array<Char> Formatter::BigDecimalLayout::ToCharArray(
     /* [in] */ IStringBuilder* sb)
 {
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         return Array<Char>::Null();
     }
     Integer size;

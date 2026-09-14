@@ -70,7 +70,7 @@ ECode CString::CompareTo(
     /* [out] */ Integer& result)
 {
     ICharSequence* o = ICharSequence::Probe(other);
-    if (o == nullptr) {
+    if (nullptr == o) {
         result = -1;
         return NOERROR;
     }
@@ -86,7 +86,7 @@ ECode CString::Equals(
     /* [out] */ Boolean& result)
 {
     ICharSequence* o = ICharSequence::Probe(obj);
-    if (o == nullptr) {
+    if (nullptr == o) {
         result = false;
         return NOERROR;
     }

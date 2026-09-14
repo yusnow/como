@@ -31,7 +31,7 @@ ECode Method::Constructor(
     /* [in] */ IMetaMethod* method,
     /* [in] */ IClass* declaringClass)
 {
-    if (method == nullptr) {
+    if (nullptr == method) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -63,7 +63,7 @@ ECode Method::GetDefaultValue(
 ECode Method::GetExceptionTypes(
     /* [out, callee] */ Array<IClass*>* types)
 {
-    if (types == nullptr) {
+    if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     /*
@@ -84,7 +84,7 @@ ECode Method::GetMetadata(
 ECode Method::GetParameterTypes(
     /* [out, callee] */ Array<IClass*>* types)
 {
-    if (types == nullptr) {
+    if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -124,7 +124,7 @@ ECode Method::GetParameterTypes(
         }
 
         AutoPtr<IClass> klass;
-        if (mDeclaringClass != nullptr) {
+        if (nullptr != mDeclaringClass) {
             ec = mDeclaringClass->GetClassOf(paramType, klass);
             if (FAILED(ec)) {
                 return ec;
@@ -160,7 +160,7 @@ ECode Method::Invoke(
     /* [in] */ IInterface* object,
     /* [in] */ IArgumentList* arguments)
 {
-    if (object == nullptr) {
+    if (nullptr == object) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return mMethod->Invoke(object, arguments);

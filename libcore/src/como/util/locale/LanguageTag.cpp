@@ -101,7 +101,7 @@ AutoPtr<ILanguageTag> LanguageTag::Parse(
     /* [in] */ const String& languageTag,
     /* [in] */ ParseStatus* sts)
 {
-    if (sts == nullptr) {
+    if (nullptr == sts) {
         sts = new ParseStatus();
     }
     else {
@@ -114,7 +114,7 @@ AutoPtr<ILanguageTag> LanguageTag::Parse(
     GetGRANDFATHERED()->Get(CoreUtils::Box(
             LocaleUtils::ToLowerString(languageTag)), v);
     AutoPtr<IArray> gfmap = std::move(v);
-    if (gfmap != nullptr) {
+    if (nullptr != gfmap) {
         AutoPtr<IInterface> text;
         gfmap->Get(1, text);
         itr = new StringTokenIterator();
@@ -429,13 +429,13 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
             if (!IsVariant(var)) {
                 break;
             }
-            if (variants == nullptr) {
+            if (nullptr == variants) {
                 CArrayList::New(IID_IList, (IInterface**)&variants);
             }
             variants->Add(CoreUtils::Box(var));
             varitr->Next();
         }
-        if (variants != nullptr) {
+        if (nullptr != variants) {
             tag->mVariants = variants;
             hasSubtag = true;
         }
@@ -466,7 +466,7 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
     AutoPtr<IList> extensions;
     String privateuse;
 
-    if (localeExtensions != nullptr) {
+    if (nullptr != localeExtensions) {
         AutoPtr<ISet> locextKeys = localeExtensions->GetKeys();
         AutoPtr<IIterator> it;
         locextKeys->GetIterator(it);
@@ -480,7 +480,7 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
                 privateuse = ext->GetValue();
             }
             else {
-                if (extensions == nullptr) {
+                if (nullptr == extensions) {
                     CArrayList::New(IID_IList, (IInterface**)&extensions);
                 }
                 extensions->Add(CoreUtils::Box(String::Format("%c%s%s",
@@ -489,7 +489,7 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
         }
     }
 
-    if (extensions != nullptr) {
+    if (nullptr != extensions) {
         tag->mExtensions = extensions;
         hasSubtag = true;
     }

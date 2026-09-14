@@ -26,7 +26,7 @@ COMO_INTERFACE_IMPL_2(AbstractStringBuilder, SyncObject, IAppendable, ICharSeque
 
 AbstractStringBuilder::~AbstractStringBuilder()
 {
-    if (mValue != nullptr) {
+    if (nullptr != mValue) {
         free(mValue);
     }
 }
@@ -35,7 +35,7 @@ ECode AbstractStringBuilder::Constructor(
     /* [in] */ Integer capacity)
 {
     mValue = (char*)malloc(capacity);
-    if (mValue == nullptr) {
+    if (nullptr == mValue) {
         Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -73,7 +73,7 @@ ECode AbstractStringBuilder::EnsureCapacityInternal(
         char* oldValue = mValue;
         Integer newCapacity = NewCapacity(minimumCapacity);
         mValue = (char*)malloc(newCapacity);
-        if (mValue == nullptr) {
+        if (nullptr == mValue) {
             Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
             return E_OUT_OF_MEMORY_ERROR;
         }
@@ -103,7 +103,7 @@ ECode AbstractStringBuilder::TrimToSize()
     if (mByteCount < mCapacity) {
         char* oldValue = mValue;
         mValue = (char*)malloc(mByteCount);
-        if (mValue == nullptr) {
+        if (nullptr == mValue) {
             Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
             return E_OUT_OF_MEMORY_ERROR;
         }
@@ -271,7 +271,7 @@ ECode AbstractStringBuilder::Append(
 ECode AbstractStringBuilder::Append(
     /* [in] */ IStringBuffer* sb)
 {
-    if (sb == nullptr) {
+    if (nullptr == sb) {
         return AppendNull();
     }
     String str;
@@ -282,7 +282,7 @@ ECode AbstractStringBuilder::Append(
 ECode AbstractStringBuilder::Append(
     /* [in] */ ICharSequence* s)
 {
-    if (s == nullptr) {
+    if (nullptr == s) {
         return AppendNull();
     }
 
@@ -309,7 +309,7 @@ ECode AbstractStringBuilder::Append(
     /* [in] */ Integer start,
     /* [in] */ Integer end)
 {
-    if (s == nullptr) {
+    if (nullptr == s) {
         return AppendNull();
     }
     Integer len;
@@ -679,7 +679,7 @@ ECode AbstractStringBuilder::Insert(
     /* [in] */ ICharSequence* s)
 {
     String str("null");
-    if (s != nullptr) {
+    if (nullptr != s) {
         s->ToString(str);
     }
     return Insert(dstOffset, str);
@@ -695,7 +695,7 @@ ECode AbstractStringBuilder::Insert(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     String str("null");
-    if (s != nullptr) {
+    if (nullptr != s) {
         s->ToString(str);
     }
     if (start < 0 || end < 0 || start > end || end > str.GetLength()) {
@@ -791,9 +791,9 @@ ECode AbstractStringBuilder::IndexOf(
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
-        if (i >= fromIndex && psub == nullptr) {
+        if (i >= fromIndex && nullptr == psub) {
             psub = strstr(p, str.string());
-            if (psub == nullptr) {
+            if (nullptr == psub) {
                 idx = -1;
                 break;
             }
@@ -828,7 +828,7 @@ ECode AbstractStringBuilder::Reverse()
 {
     if (mByteCount > 0) {
         char* tmpStr = (char*)malloc(mByteCount);
-        if (tmpStr == nullptr) {
+        if (nullptr == tmpStr) {
             Logger::E("AbstractStringBuilder", "Out of memory.");
             return E_OUT_OF_MEMORY_ERROR;
         }

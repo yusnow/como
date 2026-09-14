@@ -236,7 +236,7 @@ ECode LocalGregorianCalendar::Validate(
     LocalGregorianCalendar::Date* ldate = (LocalGregorianCalendar::Date*)date;
     AutoPtr<IEra> era;
     ldate->GetEra(era);
-    if (era != nullptr) {
+    if (nullptr != era) {
         if (!ValidateEra(era)) {
             result = false;
             return NOERROR;
@@ -295,7 +295,7 @@ ECode LocalGregorianCalendar::Normalize(
 {
     Boolean normalized;
     if (date->IsNormalized(normalized), normalized) {
-        if (result != nullptr) *result = true;
+        if (nullptr != result) *result = true;
         return NOERROR;
     }
 
@@ -379,7 +379,7 @@ ECode LocalGregorianCalendar::Normalize(
         ldate->SetNormalizedYear(year);
     }
     ldate->SetNormalized(true);
-    if (result != nullptr) *result = true;
+    if (nullptr != result) *result = true;
     return NOERROR;
 }
 
@@ -398,7 +398,7 @@ void LocalGregorianCalendar::NormalizeYear(
     // e.g., Showa 90 becomes 2015 (1926 + 90 - 1).
     AutoPtr<IEra> era;
     ldate->GetEra(era);
-    if (era == nullptr || !ValidateEra(era)) {
+    if (nullptr == era || !ValidateEra(era)) {
         Integer year;
         ldate->GetYear(year);
         ldate->SetNormalizedYear(year);
@@ -426,7 +426,7 @@ ECode LocalGregorianCalendar::IsLeapYear(
     /* [in] */ Integer year,
     /* [out] */ Boolean& leapYear)
 {
-    if (era == nullptr) {
+    if (nullptr == era) {
         return IsLeapYear(year, leapYear);
     }
     AutoPtr<ICalendarDate> sinceDate;
@@ -526,7 +526,7 @@ ECode LocalGregorianCalendar::Date::ToString(
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
     AutoPtr<IEra> era;
     GetEra(era);
-    if (era != nullptr) {
+    if (nullptr != era) {
         String abbr;
         era->GetAbbreviation(abbr);
         if (!abbr.IsNull()) {

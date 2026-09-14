@@ -62,8 +62,8 @@ ECode CArray::Set(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (element != nullptr &&
-            element->Probe(mElementTypeId) == nullptr) {
+    if (nullptr != element &&
+            nullptr == element->Probe(mElementTypeId)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

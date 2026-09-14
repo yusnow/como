@@ -186,7 +186,7 @@ String LocaleExtensions::GetExtensionValue(
 {
     AutoPtr<IInterface> value;
     mExtensionMap->Get(CoreUtils::Box(LocaleUtils::ToLower(key)), value);
-    if (value == nullptr) {
+    if (nullptr == value) {
         return String();
     }
     return ((Extension*)IObject::Probe(value))->GetValue();
@@ -196,7 +196,7 @@ AutoPtr<ISet> LocaleExtensions::GetUnicodeLocaleAttributes()
 {
     AutoPtr<IInterface> value;
     mExtensionMap->Get(CoreUtils::Box(UnicodeLocaleExtension::SINGLETON), value);
-    if (value == nullptr) {
+    if (nullptr == value) {
         return Collections::GetEmptySet();
     }
     return ((UnicodeLocaleExtension*)IObject::Probe(value))->GetUnicodeLocaleAttributes();
@@ -206,7 +206,7 @@ AutoPtr<ISet> LocaleExtensions::GetUnicodeLocaleKeys()
 {
     AutoPtr<IInterface> value;
     mExtensionMap->Get(CoreUtils::Box(UnicodeLocaleExtension::SINGLETON), value);
-    if (value == nullptr) {
+    if (nullptr == value) {
         return Collections::GetEmptySet();
     }
     return ((UnicodeLocaleExtension*)IObject::Probe(value))->GetUnicodeLocaleKeys();
@@ -217,7 +217,7 @@ String LocaleExtensions::GetUnicodeLocaleType(
 {
     AutoPtr<IInterface> value;
     mExtensionMap->Get(CoreUtils::Box(UnicodeLocaleExtension::SINGLETON), value);
-    if (value == nullptr) {
+    if (nullptr == value) {
         return String();
     }
     return ((UnicodeLocaleExtension*)IObject::Probe(value))->GetUnicodeLocaleType(
@@ -267,7 +267,7 @@ String LocaleExtensions::ToID(
             buf->Append(extension);
         }
     } END_FOR_EACH()
-    if (privuse != nullptr) {
+    if (nullptr != privuse) {
         Integer len;
         if (buf->GetLength(len), len > 0) {
             buf->Append(ILanguageTag::SEP);
@@ -301,7 +301,7 @@ ECode LocaleExtensions::Equals(
         same = true;
         return NOERROR;
     }
-    if (obj->Probe(IID_LocaleExtensions) == nullptr) {
+    if (nullptr == obj->Probe(IID_LocaleExtensions)) {
         same = false;
         return NOERROR;
     }

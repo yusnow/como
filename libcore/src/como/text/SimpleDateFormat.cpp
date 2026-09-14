@@ -179,7 +179,7 @@ ECode SimpleDateFormat::Constructor(
     /* [in] */ const String& pattern,
     /* [in] */ ILocale* locale)
 {
-    if (pattern.IsNull() || locale == nullptr) {
+    if (pattern.IsNull() || nullptr == locale) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -198,7 +198,7 @@ ECode SimpleDateFormat::Constructor(
     /* [in] */ const String& pattern,
     /* [in] */ IDateFormatSymbols* formatSymbols)
 {
-    if (pattern.IsNull() || formatSymbols == nullptr) {
+    if (pattern.IsNull() || nullptr == formatSymbols) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -216,7 +216,7 @@ ECode SimpleDateFormat::Constructor(
     /* [in] */ Integer dateStyle,
     /* [in] */ ILocale* locale)
 {
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -259,7 +259,7 @@ ECode SimpleDateFormat::Initialize(
     AutoPtr<IInterface> v;
     IMap::Probe(GetCachedNumberFormatData())->Get(locale, v);
     mNumberFormat = std::move(v);
-    if (mNumberFormat == nullptr) {
+    if (nullptr == mNumberFormat) {
         NumberFormat::GetIntegerInstance(locale, mNumberFormat);
         mNumberFormat->SetGroupingUsed(false);
 
@@ -274,8 +274,8 @@ ECode SimpleDateFormat::Initialize(
 void SimpleDateFormat::InitializeCalendar(
     /* [in] */ ILocale* locale)
 {
-    if (mCalendar == nullptr) {
-        CHECK(locale != nullptr);
+    if (nullptr == mCalendar) {
+        CHECK(nullptr != locale);
         // The format object must be constructed using the symbols for this zone.
         // However, the calendar should use the current default TimeZone.
         // If this is not contained in the locale zone strings, then the zone
@@ -331,7 +331,7 @@ ECode SimpleDateFormat::Compile(
                     lastTag = -1;
                     count = 0;
                 }
-                if (tmpBuffer == nullptr) {
+                if (nullptr == tmpBuffer) {
                     CStringBuilder::New(length, IID_IStringBuilder, (IInterface**)&tmpBuffer);
                 }
                 else {
@@ -466,7 +466,7 @@ void SimpleDateFormat::ParseAmbiguousDatesAsAfter(
 ECode SimpleDateFormat::Set2DigitYearStart(
     /* in] */ IDate* startDate)
 {
-    if (startDate == nullptr) {
+    if (nullptr == startDate) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -540,17 +540,17 @@ ECode SimpleDateFormat::FormatToCharacterIterator(
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
     AutoPtr<CharacterIteratorFieldDelegate> delegate = new CharacterIteratorFieldDelegate();
 
-    if (IDate::Probe(obj) != nullptr) {
+    if (nullptr != IDate::Probe(obj)) {
         FAIL_RETURN(Format(IDate::Probe(obj), sb, delegate.Get()));
     }
-    else if (INumber::Probe(obj) != nullptr) {
+    else if (nullptr != INumber::Probe(obj)) {
         Long value;
         INumber::Probe(obj)->LongValue(value);
         AutoPtr<IDate> date;
         CDate::New(value, IID_IDate, (IInterface**)&date);
         FAIL_RETURN(Format(date, sb, delegate.Get()));
     }
-    else if (obj == nullptr) {
+    else if (nullptr == obj) {
         Logger::E("SimpleDateFormat", "formatToCharacterIterator must be passed non-null object");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -624,7 +624,7 @@ ECode SimpleDateFormat::SubFormat(
         case DateFormatSymbols::PATTERN_WEEK_YEAR: // 'Y'
         case DateFormatSymbols::PATTERN_YEAR: // 'y'
         {
-            if (IGregorianCalendar::Probe(mCalendar) != nullptr) {
+            if (nullptr != IGregorianCalendar::Probe(mCalendar)) {
                 if (count != 2) {
                     ZeroPaddingNumber(value, count, maxIntCount, buffer);
                 }
@@ -1198,7 +1198,7 @@ Integer SimpleDateFormat::MatchString(
     /* [in] */ IMap* data,
     /* [in] */ CalendarBuilder* calb)
 {
-    if (data != nullptr) {
+    if (nullptr != data) {
         String bestMatch;
 
         AutoPtr<ISet> keys;
@@ -1253,7 +1253,7 @@ Integer SimpleDateFormat::SubParseZoneString(
 
 AutoPtr<ITimeZoneNames> SimpleDateFormat::GetTimeZoneNames()
 {
-    if (mTimeZoneNames == nullptr) {
+    if (nullptr == mTimeZoneNames) {
         mTimeZoneNames = TimeZoneNames::GetInstance(mLocale);
     }
     return mTimeZoneNames;
@@ -1304,7 +1304,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
             TimeZone::GetTimeZone(zoneNames[0], &tz);
         }
     }
-    if (tz == nullptr) {
+    if (nullptr == tz) {
         TimeZone::GetDefault()->GetID(tzID);
         zoneIndex = DateFormatSymbols::From(mFormatData)->GetZoneIndex(tzID);
         if (zoneIndex != -1) {
@@ -1318,7 +1318,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
         }
     }
 
-    if (tz == nullptr) {
+    if (nullptr == tz) {
         Integer len = zoneStrings.GetLength();
         for (Integer i = 0; i < len; i++) {
             zoneNames = zoneStrings[i];
@@ -1331,7 +1331,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
             }
         }
     }
-    if (tz != nullptr) { // Matched any ?
+    if (nullptr != tz) { // Matched any ?
         if (!Object::Equals(tz, currentTimeZone)) {
             SetTimeZone(tz);
         }
@@ -1488,8 +1488,8 @@ Integer SimpleDateFormat::SubParse(
             else {
                 mNumberFormat->Parse(text, pos, number);
             }
-            if (number == nullptr) {
-                if (patternCharIndex != DateFormatSymbols::PATTERN_YEAR || IGregorianCalendar::Probe(mCalendar) != nullptr) {
+            if (nullptr == number) {
+                if (patternCharIndex != DateFormatSymbols::PATTERN_YEAR || nullptr != IGregorianCalendar::Probe(mCalendar)) {
                     goto PARSING_FAILED;
                 }
             }
@@ -1533,13 +1533,13 @@ Integer SimpleDateFormat::SubParse(
             case DateFormatSymbols::PATTERN_WEEK_YEAR: // 'Y'
             case DateFormatSymbols::PATTERN_YEAR: // 'y'
             {
-                if (IGregorianCalendar::Probe(mCalendar) == nullptr) {
+                if (nullptr == IGregorianCalendar::Probe(mCalendar)) {
                     // calendar might have text representations for year values,
                     // such as "\u5143" in JapaneseImperialCalendar.
                     Integer style = (count >= 4) ? ICalendar::LONG : ICalendar::SHORT;
                     AutoPtr<IMap> map;
                     mCalendar->GetDisplayNames(field, style, mLocale, map);
-                    if (map != nullptr) {
+                    if (nullptr != map) {
                         if ((index = MatchString(text, start, field, map, calb)) > 0) {
                             return index;
                         }
@@ -1810,7 +1810,7 @@ Integer SimpleDateFormat::SubParse(
                 else {
                     mNumberFormat->Parse(text, pos, number);
                 }
-                if (number != nullptr) {
+                if (nullptr != number) {
                     if (patternCharIndex == DateFormatSymbols::PATTERN_MILLISECOND) {
                         // Fractional seconds must be treated specially. We must always
                         // normalize them to their fractional second value [0, 1) before we attempt
@@ -1976,7 +1976,7 @@ Boolean SimpleDateFormat::UseDateFormatSymbols()
     if (mUseDateFormatSymbols) {
         return true;
     }
-    return IsGregorianCalendar() || mLocale == nullptr;
+    return IsGregorianCalendar() || nullptr == mLocale;
 }
 
 Boolean SimpleDateFormat::IsGregorianCalendar()
@@ -2039,7 +2039,7 @@ ECode SimpleDateFormat::ToPattern(
 ECode SimpleDateFormat::ToLocalizedPattern(
     /* [out] */ String& pattern)
 {
-    if (mFormatData == nullptr) {
+    if (nullptr == mFormatData) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -2124,7 +2124,7 @@ ECode SimpleDateFormat::Equals(
 
 void SimpleDateFormat::CheckNegativeNumberExpression()
 {
-    if ((IDecimalFormat::Probe(mNumberFormat) != nullptr) &&
+    if ((nullptr != IDecimalFormat::Probe(mNumberFormat)) &&
             !Object::Equals(mNumberFormat, mOriginalNumberFormat)) {
         String numberPattern;
         IDecimalFormat::Probe(mNumberFormat)->ToPattern(numberPattern);

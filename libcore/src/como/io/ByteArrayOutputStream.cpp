@@ -106,7 +106,7 @@ ECode ByteArrayOutputStream::Write(
 ECode ByteArrayOutputStream::WriteTo(
     /* [in] */ IOutputStream* outs)
 {
-    if (outs == nullptr) {
+    if (nullptr == outs) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

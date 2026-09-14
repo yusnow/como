@@ -86,7 +86,7 @@ ECode CByte::CompareTo(
     /* [out] */ Integer& result)
 {
     IByte* b = IByte::Probe(other);
-    if (b == nullptr) {
+    if (nullptr == b) {
         result = -1;
         return NOERROR;
     }
@@ -102,7 +102,7 @@ ECode CByte::Equals(
     /* [out] */ Boolean& result)
 {
     IByte* b = IByte::Probe(other);
-    if (b == nullptr) {
+    if (nullptr == b) {
         result = false;
         return NOERROR;
     }

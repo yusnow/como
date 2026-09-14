@@ -35,7 +35,7 @@ ECode CBigDecimal::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CBigDecimal), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CBigDecimal* _obj = new(addr) CBigDecimal();
     ec = _obj->Constructor(smallValue, scale);
@@ -62,7 +62,7 @@ ECode CBigDecimal::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CBigDecimal), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CBigDecimal* _obj = new(addr) CBigDecimal();
     ec = _obj->Constructor(smallValue, scale);
@@ -89,7 +89,7 @@ ECode CBigInteger::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CBigInteger* _obj = new(addr) CBigInteger();
     ec = _obj->Constructor(bigInt);
@@ -116,7 +116,7 @@ ECode CBigInteger::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CBigInteger* _obj = new(addr) CBigInteger();
     ec = _obj->Constructor(sign, value);
@@ -144,7 +144,7 @@ ECode CBigInteger::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CBigInteger* _obj = new(addr) CBigInteger();
     ec = _obj->Constructor(sign, numberLength, digits);

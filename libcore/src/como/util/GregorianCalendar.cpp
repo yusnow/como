@@ -197,7 +197,7 @@ ECode GregorianCalendar::Constructor(
 ECode GregorianCalendar::SetGregorianChange(
     /* [in] */ IDate* date)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -300,7 +300,7 @@ ECode GregorianCalendar::Equals(
     /* [out] */ Boolean& same)
 {
     IGregorianCalendar* gregory = IGregorianCalendar::Probe(obj);
-    if (gregory == nullptr) {
+    if (nullptr == gregory) {
         same = false;
         return NOERROR;
     }
@@ -1433,7 +1433,7 @@ ECode GregorianCalendar::CloneImpl(
     other->mCachedFixedDate = mCachedFixedDate;
 
     other->mGdate = (IBaseCalendarDate*)CoreUtils::Clone(mGdate, IID_IBaseCalendarDate).Get();
-    if (mCdate != nullptr) {
+    if (nullptr != mCdate) {
         if (mCdate != mGdate) {
             other->mCdate = (IBaseCalendarDate*)CoreUtils::Clone(mCdate, IID_IBaseCalendarDate).Get();
         }
@@ -1450,7 +1450,7 @@ ECode GregorianCalendar::GetTimeZone(
     Calendar::GetTimeZone(zone);
     // To share the zone by CalendarDates
     ICalendarDate::Probe(mGdate)->SetZone(zone);
-    if (mCdate != nullptr && mCdate != mGdate) {
+    if (nullptr != mCdate && mCdate != mGdate) {
         ICalendarDate::Probe(mCdate)->SetZone(zone);
     }
     return NOERROR;
@@ -1462,7 +1462,7 @@ ECode GregorianCalendar::SetTimeZone(
     Calendar::SetTimeZone(zone);
     // To share the zone by CalendarDates
     ICalendarDate::Probe(mGdate)->SetZone(zone);
-    if (mCdate != nullptr && mCdate != mGdate) {
+    if (nullptr != mCdate && mCdate != mGdate) {
         ICalendarDate::Probe(mCdate)->SetZone(zone);
     }
     return NOERROR;
@@ -1667,7 +1667,7 @@ ECode GregorianCalendar::ComputeFields()
         Integer fieldMask = ~mask & ALL_FIELDS;
         // We have to call computTime in case calsys == null in
         // order to set calsys and cdate. (6263644)
-        if (fieldMask != 0 || mCalsys == nullptr) {
+        if (fieldMask != 0 || nullptr == mCalsys) {
             mask |= ComputeFields(fieldMask,
                     mask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK));
             CHECK(mask == ALL_FIELDS);
@@ -1692,7 +1692,7 @@ Integer GregorianCalendar::ComputeFields(
         mZoneOffsets = Array<Integer>(2);
     }
     if (tzMask != (ZONE_OFFSET_MASK | DST_OFFSET_MASK)) {
-        if (IZoneInfo::Probe(tz) != nullptr) {
+        if (nullptr != IZoneInfo::Probe(tz)) {
             IZoneInfo* zoneInfo = IZoneInfo::Probe(tz);
             zoneInfo->GetOffsetsByUtcTime(mTime, mZoneOffsets, &zoneOffset);
         }
@@ -2138,7 +2138,7 @@ ECode GregorianCalendar::ComputeTime()
                 // The date is in an "overlapping" period. No way
                 // to disambiguate it. Determine it using the
                 // previous date calculation.
-                if (mCalsys == IBaseCalendar::Probe(GetGcal()) || mCalsys == nullptr) {
+                if (mCalsys == IBaseCalendar::Probe(GetGcal()) || nullptr == mCalsys) {
                     fixedDate = gfd;
                 }
                 else {
@@ -2243,7 +2243,7 @@ Long GregorianCalendar::AdjustForZoneAndDaylightSavingsTime(
         Long standardTimeInZone = utcTimeInMillis - gmtOffset;
 
         // Retrieve the correct zone and DST offsets from the time zone.
-        if (IZoneInfo::Probe(zone) != nullptr) {
+        if (nullptr != IZoneInfo::Probe(zone)) {
             // Android-changed: libcore ZoneInfo uses different method to get offsets.
             IZoneInfo* zoneInfo = IZoneInfo::Probe(zone);
             zoneInfo->GetOffsetsByUtcTime(standardTimeInZone, mZoneOffsets);
@@ -2449,7 +2449,7 @@ AutoPtr<GregorianCalendar> GregorianCalendar::GetNormalizedCalendar()
 AutoPtr<IBaseCalendar> GregorianCalendar::GetJulianCalendarSystem()
 {
     AutoLock lock(sJcalLock);
-    if (sJcal == nullptr) {
+    if (nullptr == sJcal) {
         AutoPtr<ICalendarSystem> cs;
         CalendarSystem::ForName("julian", cs);
         sJcal = IJulianCalendar::Probe(cs);

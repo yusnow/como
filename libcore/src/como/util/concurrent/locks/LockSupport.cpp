@@ -35,7 +35,7 @@ void LockSupport::SetBlocker(
 ECode LockSupport::Unpark(
     /* [in] */ IThread* thread)
 {
-    if (thread != nullptr) {
+    if (nullptr != thread) {
         return thread->Unpark();
     }
     return NOERROR;

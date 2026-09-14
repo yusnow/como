@@ -73,8 +73,8 @@ ECode Properties::SetProperty(
 {
     AutoPtr<IInterface> old;
     FAIL_RETURN(Put(CoreUtils::Box(key), CoreUtils::Box(value),
-                                        prevValue == nullptr ? nullptr : &old));
-    if (prevValue != nullptr) {
+                                        nullptr == prevValue ? nullptr : &old));
+    if (nullptr != prevValue) {
         *prevValue = CoreUtils::Unbox(ICharSequence::Probe(old));
     }
     return NOERROR;
@@ -83,7 +83,7 @@ ECode Properties::SetProperty(
 ECode Properties::Load(
     /* [in] */ IReader* reader)
 {
-    if (reader == nullptr) {
+    if (nullptr == reader) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -97,7 +97,7 @@ ECode Properties::Load(
 ECode Properties::Load(
     /* [in] */ IInputStream* instream)
 {
-    if (instream == nullptr) {
+    if (nullptr == instream) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -379,7 +379,7 @@ ECode Properties::Store(
 {
     AutoPtr<IBufferedWriter> bw =
             IBufferedWriter::Probe(writer);
-    if (bw == nullptr) {
+    if (nullptr == bw) {
         FAIL_RETURN(CBufferedWriter::New(writer, IID_IBufferedWriter, (IInterface**)&bw));
     }
     return Store0(bw, comments, false);
@@ -434,7 +434,7 @@ ECode Properties::Store0(
 ECode Properties::LoadFromXML(
     /* [in] */ IInputStream* instream)
 {
-    if (instream == nullptr) {
+    if (nullptr == instream) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -464,10 +464,10 @@ ECode Properties::GetProperty(
     AutoPtr<IInterface> oval;
     Hashtable::Get(CoreUtils::Box(key), oval);
     String sval;
-    if (IString::Probe(oval) != nullptr) {
+    if (nullptr != IString::Probe(oval)) {
         ICharSequence::Probe(oval)->ToString(sval);
     }
-    if (sval.IsNull() && mDefaults != nullptr) {
+    if (sval.IsNull() && nullptr != mDefaults) {
         mDefaults->GetProperty(key, sval);
     }
     value = sval;
@@ -506,7 +506,7 @@ ECode Properties::StringPropertyNames(
 ECode Properties::List(
     /* [in] */ IPrintStream* outstream)
 {
-    if (outstream == nullptr) {
+    if (nullptr == outstream) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -535,7 +535,7 @@ ECode Properties::List(
 ECode Properties::List(
     /* [in] */ IPrintWriter* outwriter)
 {
-    if (outwriter == nullptr) {
+    if (nullptr == outwriter) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -564,7 +564,7 @@ ECode Properties::List(
 void Properties::Enumerate(
     /* [in] */ IHashtable* h)
 {
-    if (mDefaults != nullptr) {
+    if (nullptr != mDefaults) {
         ((Properties*)mDefaults.Get())->Enumerate(h);
     }
     AutoPtr<IEnumeration> e;
@@ -582,7 +582,7 @@ void Properties::Enumerate(
 void Properties::EnumerateStringProperties(
     /* [in] */ IHashtable* h)
 {
-    if (mDefaults != nullptr) {
+    if (nullptr != mDefaults) {
         ((Properties*)mDefaults.Get())->EnumerateStringProperties(h);
     }
     AutoPtr<IEnumeration> e;
@@ -593,7 +593,7 @@ void Properties::EnumerateStringProperties(
         e->NextElement(okey);
         AutoPtr<IInterface> oval;
         Get(okey, oval);
-        if (IString::Probe(okey) != nullptr && IString::Probe(oval) != nullptr) {
+        if (nullptr != IString::Probe(okey) && nullptr != IString::Probe(oval)) {
             h->Put(okey, oval);
         }
     }
@@ -637,7 +637,7 @@ ECode Properties::LineReader::ReadLine(
 
     while (true) {
         if (mInOff >= mInLimit) {
-            if (mInStream == nullptr) {
+            if (nullptr == mInStream) {
                 FAIL_RETURN(mReader->Read(mInCharBuf, mInLimit));
             }
             else {
@@ -654,7 +654,7 @@ ECode Properties::LineReader::ReadLine(
                 return len;
             }
         }
-        if (mInStream != nullptr) {
+        if (nullptr != mInStream) {
             //The line below is equivalent to calling a
             //ISO8859-1 decoder.
             c = (Char) (0xff & mInByteBuf[mInOff++]);
@@ -715,7 +715,7 @@ ECode Properties::LineReader::ReadLine(
                 continue;
             }
             if (mInOff >= mInLimit) {
-                if (mInStream == nullptr) {
+                if (nullptr == mInStream) {
                     FAIL_RETURN(mReader->Read(mInCharBuf, mInLimit));
                 }
                 else {

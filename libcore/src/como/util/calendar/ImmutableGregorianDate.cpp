@@ -35,7 +35,7 @@ IInterface* ImmutableGregorianDate::Probe(
 ECode ImmutableGregorianDate::Constructor(
     /* [in] */ IBaseCalendarDate* date)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     mDate = (BaseCalendar::Date*)date;
@@ -301,7 +301,7 @@ ECode ImmutableGregorianDate::Equals(
         same = true;
         return NOERROR;
     }
-    if (obj->Probe(IID_ImmutableGregorianDate) == nullptr) {
+    if (nullptr == obj->Probe(IID_ImmutableGregorianDate)) {
         same = false;
         return NOERROR;
     }

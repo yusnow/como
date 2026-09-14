@@ -51,7 +51,7 @@ ECode AtomicBoolean::CompareAndSet(
 {
     Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
                                             (expect ? 1 : 0), (update ? 1 : 0));
-    if (succeeded != nullptr) {
+    if (nullptr != succeeded) {
         *succeeded = result;
     }
     return NOERROR;
@@ -64,7 +64,7 @@ ECode AtomicBoolean::WeakCompareAndSet(
 {
     Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
                                             (expect ? 1 : 0), (update ? 1 : 0));
-    if (succeeded != nullptr) {
+    if (nullptr != succeeded) {
         *succeeded = result;
     }
     return NOERROR;

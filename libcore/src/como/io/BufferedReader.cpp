@@ -42,7 +42,7 @@ ECode BufferedReader::Constructor(
     /* [in] */ IReader* in,
     /* [in] */ Integer size)
 {
-    if (in == nullptr) {
+    if (nullptr == in) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (size <= 0) {
@@ -61,7 +61,7 @@ ECode BufferedReader::Constructor(
 
 ECode BufferedReader::EnsureOpen()
 {
-    if (mIn == nullptr) {
+    if (nullptr == mIn) {
         Logger::E("BufferedReader", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -255,7 +255,7 @@ ECode BufferedReader::ReadLine(
             FAIL_RETURN(Fill());
         }
         if (mNextChar >= mNChars) {  // EOF
-            if (s != nullptr) {
+            if (nullptr != s) {
                 String str;
                 s->ToString(str);
                 line = str.IsEmpty() ? String() : str;
@@ -289,7 +289,7 @@ ECode BufferedReader::ReadLine(
         mNextChar = i;
 
         if (eol) {
-            if (s == nullptr) {
+            if (nullptr == s) {
                 line = String(mCb, startChar, i - startChar);
             }
             else {
@@ -303,7 +303,7 @@ ECode BufferedReader::ReadLine(
             return NOERROR;
         }
 
-        if (s == nullptr) {
+        if (nullptr == s) {
             CStringBuffer::New(IID_IStringBuffer, (IInterface**)&s);
         }
         s->Append(mCb, startChar, i - startChar);
@@ -422,7 +422,7 @@ ECode BufferedReader::Reset()
 ECode BufferedReader::Close()
 {
     AutoLock lock(mLock);
-    if (mIn == nullptr) {
+    if (nullptr == mIn) {
         return NOERROR;
     }
     ECode ec = mIn->Close();

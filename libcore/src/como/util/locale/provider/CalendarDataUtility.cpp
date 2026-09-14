@@ -145,7 +145,7 @@ ECode CalendarDataUtility::RetrieveFieldValueNamesImpl(
         }
 
         AutoPtr<IInterface> prev;
-        if (retNames->Put(CoreUtils::Box(names[i]), CoreUtils::Box(i + offset), &prev), prev != nullptr) {
+        if (retNames->Put(CoreUtils::Box(names[i]), CoreUtils::Box(i + offset), &prev), nullptr != prev) {
             // Duplicate names indicate that the names would be ambiguous. Skip this style for
             // ALL_STYLES. In other cases this results in null being returned in
             // retrieveValueNames(), which is required by Calendar.getDisplayNames().

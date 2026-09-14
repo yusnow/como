@@ -47,12 +47,12 @@ ECode AbstractCollection::Contains(
 {
     AutoPtr<IIterator> it;
     GetIterator(it);
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
-            if (e == nullptr) {
+            if (nullptr == e) {
                 result = true;
                 return NOERROR;
             }
@@ -123,7 +123,7 @@ ECode AbstractCollection::ToArray(
         }
         AutoPtr<IInterface> e;
         it->Next(e);
-        r.Set(i, e != nullptr ? e->Probe(iid) : nullptr);
+        r.Set(i, nullptr != e ? e->Probe(iid) : nullptr);
     }
     Boolean hasNext;
     it->HasNext(hasNext);
@@ -228,14 +228,14 @@ ECode AbstractCollection::Remove(
 {
     AutoPtr<IIterator> it;
     GetIterator(it);
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
-            if (e == nullptr) {
+            if (nullptr == e) {
                 it->Remove();
-                if (changed != nullptr) *changed = true;
+                if (nullptr != changed) *changed = true;
                 return NOERROR;
             }
         }
@@ -247,12 +247,12 @@ ECode AbstractCollection::Remove(
             it->Next(e);
             if (Object::Equals(obj, e)) {
                 it->Remove();
-                if (changed != nullptr) *changed = true;
+                if (nullptr != changed) *changed = true;
                 return NOERROR;
             }
         }
     }
-    if (changed != nullptr) *changed = false;
+    if (nullptr != changed) *changed = false;
     return NOERROR;
 }
 
@@ -298,7 +298,7 @@ ECode AbstractCollection::AddAll(
             modified = true;
         }
     }
-    if (changed != nullptr) *changed = modified;
+    if (nullptr != changed) *changed = modified;
     return NOERROR;
 }
 
@@ -322,7 +322,7 @@ ECode AbstractCollection::RemoveAll(
             modified = true;
         }
     }
-    if (changed != nullptr) *changed = modified;
+    if (nullptr != changed) *changed = modified;
     return NOERROR;
 }
 
@@ -346,7 +346,7 @@ ECode AbstractCollection::RetainAll(
             modified = true;
         }
     }
-    if (changed != nullptr) *changed = modified;
+    if (nullptr != changed) *changed = modified;
     return NOERROR;
 }
 

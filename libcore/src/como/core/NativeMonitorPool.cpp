@@ -33,7 +33,7 @@ NativeMonitorPool::NativeMonitorPool()
 
 ECode NativeMonitorPool::AllocateChunk()
 {
-    CHECK(mFirstFree == nullptr);
+    CHECK(nullptr == mFirstFree);
 
     if (mNumChunks == mCurrentChunkListCapacity) {
         if (mCurrentChunkListCapacity != 0) {
@@ -45,7 +45,7 @@ ECode NativeMonitorPool::AllocateChunk()
         if (nullptr == newList)
             return E_OUT_OF_MEMORY_ERROR;
 
-        CHECK(mMonitorChunks[mCurrentChunkListIndex] == nullptr);
+        CHECK(nullptr == mMonitorChunks[mCurrentChunkListIndex]);
         mMonitorChunks[mCurrentChunkListIndex] = newList;
         mNumChunks = 0;
     }
@@ -54,7 +54,7 @@ ECode NativeMonitorPool::AllocateChunk()
     if (nullptr == chunk)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CHECK(chunk != nullptr);
+    CHECK(nullptr != chunk);
     CHECK(reinterpret_cast<uintptr_t>(chunk) % kMonitorAlignment == 0);
 
     // Add the chunk.
@@ -115,7 +115,7 @@ NativeMonitor* NativeMonitorPool::CreateMonitorInPool(
     NativeMutex::AutoLock lock(self, *Locks::sAllocatedMonitorIdsLock);
 
     // Enough space, or need to resize?
-    if (mFirstFree == nullptr) {
+    if (nullptr == mFirstFree) {
         if (FAILED(AllocateChunk()))
             return nullptr;
     }

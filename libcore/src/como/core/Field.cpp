@@ -31,7 +31,7 @@ ECode Field::Constructor(
     /* [in] */ IMetaConstant* constant,
     /* [in] */ IClass* declaringClass)
 {
-    if (constant == nullptr) {
+    if (nullptr == constant) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -62,7 +62,7 @@ ECode Field::GetType(
     if (FAILED(ec)) {
         return ec;
     }
-    if (mDeclaringClass == nullptr) {
+    if (nullptr == mDeclaringClass) {
         type = nullptr;
         return NOERROR;
     }

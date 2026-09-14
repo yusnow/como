@@ -96,14 +96,14 @@ ECode FieldPosition::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (IFieldPosition::Probe(obj) == nullptr) {
+    if (nullptr == IFieldPosition::Probe(obj)) {
         same = false;
         return NOERROR;
     }
 
     FieldPosition* other = (FieldPosition*)IFieldPosition::Probe(obj);
-    if (mAttribute == nullptr) {
-        if (other->mAttribute != nullptr) {
+    if (nullptr == mAttribute) {
+        if (nullptr != other->mAttribute) {
             same = false;
             return NOERROR;
         }
@@ -137,7 +137,7 @@ ECode FieldPosition::ToString(
 Boolean FieldPosition::MatchesField(
     /* [in]*/ IFormatField* attribute)
 {
-    if (mAttribute != nullptr) {
+    if (nullptr != mAttribute) {
         return Object::Equals(mAttribute, attribute);
     }
     return false;
@@ -147,7 +147,7 @@ Boolean FieldPosition::MatchesField(
     /* [in] */ IFormatField* attribute,
     /* [in] */ Integer field)
 {
-    if (mAttribute != nullptr) {
+    if (nullptr != mAttribute) {
         return Object::Equals(mAttribute, attribute);
     }
     return field == mField;

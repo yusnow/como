@@ -118,7 +118,7 @@ static ECode PostRecvfrom(
         *number = -1;
         return NOERROR;
     }
-    if (packet != nullptr) {
+    if (nullptr != packet) {
         packet->SetReceivedLength(byteCount);
 
         Integer port;
@@ -264,7 +264,7 @@ static Boolean BooleanValueOf(
     /* [in] */ IInterface* value)
 {
     IBoolean* boxed = IBoolean::Probe(value);
-    return (boxed != nullptr) && CoreUtils::Unbox(boxed);
+    return (nullptr != boxed) && CoreUtils::Unbox(boxed);
 }
 
 /**
@@ -274,7 +274,7 @@ static Integer IntegerValueOf(
     /* [in] */ IInterface* value)
 {
     IInteger* boxed = IInteger::Probe(value);
-    return (boxed != nullptr) ? CoreUtils::Unbox(boxed) : 0;
+    return (nullptr != boxed) ? CoreUtils::Unbox(boxed) : 0;
 }
 
 /**
@@ -284,7 +284,7 @@ static Integer IntegerValueOf(
 static Boolean IsInet4Address(
     /* [in] */ IInetAddress* address)
 {
-    if (address == nullptr) {
+    if (nullptr == address) {
         return false;
     }
     Integer family = 0;
@@ -314,7 +314,7 @@ static Integer GetGroupSourceReqOp(
 ECode IoBridge::CloseAndSignalBlockedThreads(
     /* [in] */ IFileDescriptor* fd)
 {
-    if (fd == nullptr) {
+    if (nullptr == fd) {
         return NOERROR;
     }
     Boolean valid;
@@ -438,12 +438,12 @@ ECode IoBridge::GetLocalInetSocketAddress(
 
     AutoPtr<ISocketAddress> localAddress;
     ECode ec = Libcore::GetOs()->Getsockname(fd, (ISocketAddress**)&localAddress);
-    if (FAILED(ec) || localAddress == nullptr) {
+    if (FAILED(ec) || nullptr == localAddress) {
         return E_SOCKET_EXCEPTION;
     }
 
     IInetSocketAddress* inetSocketAddress = IInetSocketAddress::Probe(localAddress);
-    if (inetSocketAddress == nullptr) {
+    if (nullptr == inetSocketAddress) {
         return E_SOCKET_EXCEPTION;
     }
 
@@ -557,12 +557,12 @@ ECode IoBridge::GetSocketOption(
         {
             AutoPtr<ISocketAddress> localAddress;
             ec = os->Getsockname(fd, (ISocketAddress**)&localAddress);
-            if (FAILED(ec) || localAddress == nullptr) {
+            if (FAILED(ec) || nullptr == localAddress) {
                 return E_SOCKET_EXCEPTION;
             }
             IInetSocketAddress* inetSocketAddress =
                     IInetSocketAddress::Probe(localAddress);
-            if (inetSocketAddress == nullptr) {
+            if (nullptr == inetSocketAddress) {
                 return E_SOCKET_EXCEPTION;
             }
             AutoPtr<IInetAddress> address;
@@ -747,7 +747,7 @@ ECode IoBridge::Recvfrom(
     VALIDATE_NOT_NULL(number);
 
     AutoPtr<IInetSocketAddress> srcAddress;
-    if (packet != nullptr) {
+    if (nullptr != packet) {
         ECode ec = CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress,
                 (IInterface**)&srcAddress);
         if (FAILED(ec)) {
@@ -777,7 +777,7 @@ ECode IoBridge::Recvfrom(
     VALIDATE_NOT_NULL(number);
 
     AutoPtr<IInetSocketAddress> srcAddress;
-    if (packet != nullptr) {
+    if (nullptr != packet) {
         ECode ec = CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress,
                 (IInterface**)&srcAddress);
         if (FAILED(ec)) {
@@ -806,7 +806,7 @@ ECode IoBridge::Sendto(
 {
     VALIDATE_NOT_NULL(number);
 
-    Boolean isDatagram = (inetAddress != nullptr);
+    Boolean isDatagram = (nullptr != inetAddress);
     if (!isDatagram && byteCount <= 0) {
         *number = 0;
         return NOERROR;
@@ -832,11 +832,11 @@ ECode IoBridge::Sendto(
 {
     VALIDATE_NOT_NULL(number);
 
-    Boolean isDatagram = (inetAddress != nullptr);
+    Boolean isDatagram = (nullptr != inetAddress);
     if (!isDatagram) {
         Integer remaining = 0;
         AutoPtr<IBuffer> baseBuffer = IBuffer::Probe(buffer);
-        if (baseBuffer != nullptr) {
+        if (nullptr != baseBuffer) {
             baseBuffer->Remaining(remaining);
         }
         if (remaining == 0) {
@@ -930,7 +930,7 @@ ECode IoBridge::SetSocketOption(
             // linger time in seconds.
             Boolean on = false;
             Integer seconds = 0;
-            if (IInteger::Probe(value) != nullptr) {
+            if (nullptr != IInteger::Probe(value)) {
                 on = true;
                 seconds = IntegerValueOf(value);
                 if (seconds > 65535) {
@@ -988,7 +988,7 @@ ECode IoBridge::SetSocketOption(
         case JAVA_MCAST_LEAVE_GROUP_:
         {
             IStructGroupReq* groupReq = IStructGroupReq::Probe(value);
-            if (groupReq == nullptr) {
+            if (nullptr == groupReq) {
                 return E_SOCKET_EXCEPTION;
             }
             AutoPtr<IInetAddress> group;
@@ -1006,7 +1006,7 @@ ECode IoBridge::SetSocketOption(
         {
             IStructGroupSourceReq* groupSourceReq =
                     IStructGroupSourceReq::Probe(value);
-            if (groupSourceReq == nullptr) {
+            if (nullptr == groupSourceReq) {
                 return E_SOCKET_EXCEPTION;
             }
             AutoPtr<IInetAddress> group;

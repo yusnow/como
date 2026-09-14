@@ -31,7 +31,7 @@ COMO_INTERFACE_IMPL_1(StringJoiner, SyncObject, IStringJoiner);
 ECode StringJoiner::Constructor(
     /* [in] */ ICharSequence* delimiter)
 {
-    if (delimiter == nullptr) {
+    if (nullptr == delimiter) {
         Logger::E("StringJoiner", "The delimiter must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -47,15 +47,15 @@ ECode StringJoiner::Constructor(
     /* [in] */ ICharSequence* prefix,
     /* [in] */ ICharSequence* suffix)
 {
-    if (prefix == nullptr) {
+    if (nullptr == prefix) {
         Logger::E("StringJoiner", "The prefix must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (delimiter == nullptr) {
+    if (nullptr == delimiter) {
         Logger::E("StringJoiner", "The delimiter must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (suffix == nullptr) {
+    if (nullptr == suffix) {
         Logger::E("StringJoiner", "The suffix must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -79,7 +79,7 @@ ECode StringJoiner::Add(
 ECode StringJoiner::GetLength(
     /* [out] */ Integer& length)
 {
-    if (mValue != nullptr) {
+    if (nullptr != mValue) {
         Integer len;
         FAIL_RETURN(mValue->GetLength(len));
         length = len + mSuffix.GetLength();
@@ -96,7 +96,7 @@ ECode StringJoiner::Merge(
     VALIDATE_NOT_NULL(other);
 
     StringJoiner* joiner = (StringJoiner*)other;
-    if (joiner->mValue != nullptr) {
+    if (nullptr != joiner->mValue) {
         String str;
         FAIL_RETURN(joiner->mValue->ToString(str));
 
@@ -110,7 +110,7 @@ ECode StringJoiner::Merge(
 ECode StringJoiner::SetEmptyValue(
     /* [in] */ ICharSequence* emptyValue)
 {
-    if (emptyValue == nullptr) {
+    if (nullptr == emptyValue) {
         Logger::E("StringJoiner", "The empty value must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -120,7 +120,7 @@ ECode StringJoiner::SetEmptyValue(
 ECode StringJoiner::ToString(
     /* [out] */ String& desc)
 {
-    if (mValue == nullptr) {
+    if (nullptr == mValue) {
         desc = mEmptyValue;
         return NOERROR;
     }
@@ -135,7 +135,7 @@ ECode StringJoiner::ToString(
 ECode StringJoiner::PrepareBuilder(
     /* [out] */ AutoPtr<IStringBuilder>& builder)
 {
-    if (mValue != nullptr) {
+    if (nullptr != mValue) {
         FAIL_RETURN(mValue->Append(mDelimiter));
     }
     else {

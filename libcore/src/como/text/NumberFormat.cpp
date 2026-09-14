@@ -75,13 +75,13 @@ ECode NumberFormat::Format(
     /* [in] */ IFieldPosition* pos)
 {
     Integer bitLength;
-    if (ILong::Probe(number) != nullptr ||
-        IInteger::Probe(number) != nullptr ||
-        IShort::Probe(number) != nullptr ||
-        IByte::Probe(number) != nullptr ||
-        IAtomicInteger::Probe(number) != nullptr ||
-        IAtomicLong::Probe(number) != nullptr ||
-        (IBigInteger::Probe(number) != nullptr &&
+    if (nullptr != ILong::Probe(number) ||
+        nullptr != IInteger::Probe(number) ||
+        nullptr != IShort::Probe(number) ||
+        nullptr != IByte::Probe(number) ||
+        nullptr != IAtomicInteger::Probe(number) ||
+        nullptr != IAtomicLong::Probe(number) ||
+        (nullptr != IBigInteger::Probe(number) &&
             (IBigInteger::Probe(number)->BitLength(bitLength), bitLength< 64))) {
         Long value;
         INumber::Probe(number)->LongValue(value);
@@ -232,7 +232,7 @@ ECode NumberFormat::Equals(
     /* [out] */ Boolean& same)
 {
     NumberFormat* other = (NumberFormat*)INumberFormat::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -388,7 +388,7 @@ ECode NumberFormat::GetInstance(
     AutoPtr<IInterface> data;
     GetCachedLocaleData()->Get(desiredLocale, data);
     Array<String> numberPatterns;
-    if (data != nullptr) {
+    if (nullptr != data) {
         numberPatterns = ((StringArrayWrapper*)data.Get())->mValues;
     }
     if (numberPatterns.IsNull()) {

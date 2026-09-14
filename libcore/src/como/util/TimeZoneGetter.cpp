@@ -44,7 +44,7 @@ COMO_INTERFACE_IMPL_1(TimeZoneGetter, SyncObject, ITimeZoneGetter);
 
 AutoPtr<ITimeZoneGetter> TimeZoneGetter::GetInstance()
 {
-    if (sInstance == nullptr) {
+    if (nullptr == sInstance) {
         sInstance = new DefaultTimeZoneGetter();
     }
     return sInstance;
@@ -53,7 +53,7 @@ AutoPtr<ITimeZoneGetter> TimeZoneGetter::GetInstance()
 ECode TimeZoneGetter::SetInstance(
     /* [in] */ ITimeZoneGetter* getter)
 {
-    if (getter == nullptr) {
+    if (nullptr == getter) {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
     sInstance = getter;

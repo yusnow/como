@@ -49,14 +49,14 @@ ECode LocaleObjectCache::Get(
     CleanStaleEntries();
     AutoPtr<IInterface> entry;
     IMap::Probe(mMap)->Get(key, entry);
-    if (entry != nullptr) {
+    if (nullptr != entry) {
         CacheEntry::From(entry)->mValue->Resolve(
                 IID_IInterface, &v);
     }
-    if (v == nullptr) {
+    if (nullptr == v) {
         AutoPtr<IInterface> normalizedKey = NormalizeKey(key);
         AutoPtr<IInterface> newVal = CreateObject(key);
-        if (key == nullptr || newVal == nullptr) {
+        if (nullptr == key || nullptr == newVal) {
             *value = nullptr;
             return NOERROR;
         }
@@ -64,13 +64,13 @@ ECode LocaleObjectCache::Get(
         AutoPtr<CacheEntry> newEntry = new CacheEntry(key, newVal, IQueue::Probe(mQueue));
         entry = nullptr;
         mMap->PutIfAbsent(key, newEntry.Get(), &entry);
-        if (entry == nullptr) {
+        if (nullptr == entry) {
             v = newVal;
         }
         else {
             CacheEntry::From(entry)->mValue->Resolve(
                     IID_IInterface, &v);
-            if (v == nullptr) {
+            if (nullptr == v) {
                 IMap::Probe(mMap)->Put(key, newEntry.Get());
                 v = newVal;
             }
@@ -87,7 +87,7 @@ AutoPtr<IInterface> LocaleObjectCache::Put(
     AutoPtr<CacheEntry> entry = new CacheEntry(key, value, IQueue::Probe(mQueue));
     AutoPtr<IInterface> oldEntry;
     IMap::Probe(mMap)->Put(key, entry, &oldEntry);
-    if (oldEntry == nullptr) {
+    if (nullptr == oldEntry) {
         return nullptr;
     }
     AutoPtr<IInterface> v;
@@ -102,7 +102,7 @@ void LocaleObjectCache::CleanStaleEntries()
     while (true) {
         AutoPtr<IInterface> obj;
         mQueue->Poll(obj);
-        if (obj == nullptr) {
+        if (nullptr == obj) {
             return;
         }
         map->Remove(CacheEntry::From(obj)->mKey);

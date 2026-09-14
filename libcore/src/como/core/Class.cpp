@@ -102,7 +102,7 @@ static Boolean ExtendsInterface(
     /* [in] */ IMetaInterface* intf,
     /* [in] */ IMetaInterface* base)
 {
-    if (intf == nullptr || base == nullptr) {
+    if (nullptr == intf || nullptr == base) {
         return false;
     }
 
@@ -111,7 +111,7 @@ static Boolean ExtendsInterface(
         return false;
     }
 
-    while (intf != nullptr) {
+    while (nullptr != intf) {
         InterfaceID id;
         if (FAILED(intf->GetInterfaceID(id))) {
             return false;
@@ -143,7 +143,7 @@ static Boolean NamesSameTypes(
 
     for (Integer i = 0; i < left.GetLength(); i++) {
         IClass* one = left[i];
-        if (one == nullptr) {
+        if (nullptr == one) {
             return false;
         }
 
@@ -179,19 +179,19 @@ ECode Class::Constructor(
     }
 
     AutoPtr<IClassLoader> classLoader;
-    if (loader != nullptr) {
+    if (nullptr != loader) {
         classLoader = loader;
     }
     else {
         classLoader = ClassLoader::GetSystemClassLoader();
     }
-    if (classLoader == nullptr) {
+    if (nullptr == classLoader) {
         return E_CLASS_NOT_FOUND_EXCEPTION;
     }
 
     AutoPtr<IMetaCoclass> coclass;
     ECode ec = classLoader->LoadCoclass(className, coclass);
-    if (SUCCEEDED(ec) && coclass != nullptr) {
+    if (SUCCEEDED(ec) && nullptr != coclass) {
         mKind = ClassKind::COCLASS;
         mCoclass = coclass;
         mLoader = classLoader;
@@ -201,7 +201,7 @@ ECode Class::Constructor(
 
     AutoPtr<IMetaInterface> intf;
     ec = classLoader->LoadInterface(className, intf);
-    if (SUCCEEDED(ec) && intf != nullptr) {
+    if (SUCCEEDED(ec) && nullptr != intf) {
         mKind = ClassKind::INTERFACE;
         mInterface = intf;
         mLoader = classLoader;
@@ -221,7 +221,7 @@ ECode Class::Constructor(
     /* [in] */ TypeKind kind)
 {
     const char* name = NameOfTypeKind(kind);
-    if (name == nullptr) {
+    if (nullptr == name) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -236,7 +236,7 @@ ECode Class::Constructor(
 ECode Class::Constructor(
     /* [in] */ IClass* componentType)
 {
-    if (componentType == nullptr) {
+    if (nullptr == componentType) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -261,7 +261,7 @@ ECode Class::Constructor(
 ECode Class::Constructor(
     /* [in] */ IMetaCoclass* klass)
 {
-    if (klass == nullptr) {
+    if (nullptr == klass) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -275,7 +275,7 @@ ECode Class::Constructor(
 ECode Class::Constructor(
     /* [in] */ IMetaInterface* intf)
 {
-    if (intf == nullptr) {
+    if (nullptr == intf) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -289,7 +289,7 @@ ECode Class::Constructor(
 ECode Class::Constructor(
     /* [in] */ IMetaEnumeration* enumeration)
 {
-    if (enumeration == nullptr) {
+    if (nullptr == enumeration) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -305,7 +305,7 @@ ECode Class::Equals(
     /* [out] */ Boolean& same)
 {
     same = false;
-    if (other == nullptr) {
+    if (nullptr == other) {
         return NOERROR;
     }
 
@@ -327,22 +327,22 @@ ECode Class::IsInstance(
     /* [out] */ Boolean& result)
 {
     result = false;
-    if (object == nullptr) {
+    if (nullptr == object) {
         return NOERROR;
     }
 
-    if (mKind == ClassKind::COCLASS && mCoclass != nullptr) {
+    if (mKind == ClassKind::COCLASS && nullptr != mCoclass) {
         CoclassID id;
         FAIL_RETURN(mCoclass->GetCoclassID(id));
 
         AutoPtr<IObject> obj = IObject::Probe(object);
-        if (obj == nullptr) {
+        if (nullptr == obj) {
             return NOERROR;
         }
 
         AutoPtr<IMetaCoclass> klass;
         FAIL_RETURN(obj->GetCoclass(klass));
-        if (klass == nullptr) {
+        if (nullptr == klass) {
             return NOERROR;
         }
 
@@ -350,10 +350,10 @@ ECode Class::IsInstance(
         FAIL_RETURN(klass->GetCoclassID(otherID));
         result = (otherID == id);
     }
-    else if (mKind == ClassKind::INTERFACE && mInterface != nullptr) {
+    else if (mKind == ClassKind::INTERFACE && nullptr != mInterface) {
         InterfaceID id;
         FAIL_RETURN(mInterface->GetInterfaceID(id));
-        result = (object->Probe(id) != nullptr);
+        result = (nullptr != object->Probe(id));
     }
 
     return NOERROR;
@@ -364,7 +364,7 @@ ECode Class::Cast(
     /* [out] */ AutoPtr<IInterface>& result)
 {
     result = nullptr;
-    if (object == nullptr) {
+    if (nullptr == object) {
         /* a null reference is an instance of every type, the way a cast
            of null is one in a Java program */
         return NOERROR;
@@ -375,12 +375,12 @@ ECode Class::Cast(
      * this type is the answer, for a coclass type it is the argument the
      * caller already holds.
      */
-    if (mKind == ClassKind::INTERFACE && mInterface != nullptr) {
+    if (mKind == ClassKind::INTERFACE && nullptr != mInterface) {
         InterfaceID id;
         FAIL_RETURN(mInterface->GetInterfaceID(id));
 
         IInterface* intf = object->Probe(id);
-        if (intf == nullptr) {
+        if (nullptr == intf) {
             return E_CLASS_CAST_EXCEPTION;
         }
 
@@ -388,7 +388,7 @@ ECode Class::Cast(
         return NOERROR;
     }
 
-    if (mKind == ClassKind::COCLASS && mCoclass != nullptr) {
+    if (mKind == ClassKind::COCLASS && nullptr != mCoclass) {
         Boolean instance = false;
         FAIL_RETURN(IsInstance(object, instance));
         if (!instance) {
@@ -408,7 +408,7 @@ ECode Class::IsAssignableFrom(
     /* [out] */ Boolean& result)
 {
     result = false;
-    if (other == nullptr) {
+    if (nullptr == other) {
         return NOERROR;
     }
 
@@ -423,20 +423,20 @@ ECode Class::IsAssignableFrom(
      * An interface takes what extends it: the type of the given class
      * object serves this interface, either itself or through a base of it.
      */
-    if (mKind != ClassKind::INTERFACE || mInterface == nullptr) {
+    if (mKind != ClassKind::INTERFACE || nullptr == mInterface) {
         return NOERROR;
     }
 
     AutoPtr<IMetaInterface> intf;
     FAIL_RETURN(other->GetInterface(intf));
-    if (intf != nullptr) {
+    if (nullptr != intf) {
         result = ExtendsInterface(intf, mInterface);
         return NOERROR;
     }
 
     AutoPtr<IMetaCoclass> klass;
     FAIL_RETURN(other->GetCoclass(klass));
-    if (klass == nullptr) {
+    if (nullptr == klass) {
         return NOERROR;
     }
 
@@ -450,7 +450,7 @@ ECode Class::IsAssignableFrom(
     FAIL_RETURN(klass->GetAllInterfaces(interfaces));
 
     for (Integer i = 0; i < number; i++) {
-        if (interfaces[i] != nullptr && ExtendsInterface(interfaces[i], mInterface)) {
+        if (nullptr != interfaces[i] && ExtendsInterface(interfaces[i], mInterface)) {
             result = true;
             break;
         }
@@ -464,7 +464,7 @@ ECode Class::AsSubclass(
     /* [out] */ AutoPtr<IClass>& result)
 {
     result = nullptr;
-    if (klass == nullptr) {
+    if (nullptr == klass) {
         return E_CLASS_CAST_EXCEPTION;
     }
 
@@ -484,7 +484,7 @@ ECode Class::NewInstance(
 {
     object = nullptr;
 
-    if (mKind != ClassKind::COCLASS || mCoclass == nullptr) {
+    if (mKind != ClassKind::COCLASS || nullptr == mCoclass) {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
 
@@ -496,13 +496,13 @@ ECode Class::NewInstance(
     FAIL_RETURN(GetConstructors(&constructors));
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
-        if (constructors[i] == nullptr) {
+        if (nullptr == constructors[i]) {
             continue;
         }
 
         AutoPtr<IMetaConstructor> metaConstructor;
         FAIL_RETURN(constructors[i]->GetMetadata(metaConstructor));
-        if (metaConstructor == nullptr) {
+        if (nullptr == metaConstructor) {
             continue;
         }
 
@@ -619,14 +619,14 @@ ECode Class::GetGenericSuperclass(
 ECode Class::GetInterfaces(
     /* [out, callee] */ Array<IClass*>* interfaces)
 {
-    if (interfaces == nullptr) {
+    if (nullptr == interfaces) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (!mInterfacesBuilt) {
         Array<IClass*> list;
 
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             Integer number = 0;
             FAIL_RETURN(mCoclass->GetInterfaceNumber(number));
             list = Array<IClass*>(number);
@@ -634,7 +634,7 @@ ECode Class::GetInterfaces(
                 Array<IMetaInterface*> metaInterfaces(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(metaInterfaces));
                 for (Integer i = 0; i < number; i++) {
-                    if (metaInterfaces[i] == nullptr) {
+                    if (nullptr == metaInterfaces[i]) {
                         continue;
                     }
                     AutoPtr<IClass> intf;
@@ -644,10 +644,10 @@ ECode Class::GetInterfaces(
                 }
             }
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             AutoPtr<IMetaInterface> base;
             FAIL_RETURN(mInterface->GetBaseInterface(base));
-            if (base != nullptr) {
+            if (nullptr != base) {
                 list = Array<IClass*>(1);
                 AutoPtr<IClass> intf;
                 FAIL_RETURN(CClass::New(base, IID_IClass, (IInterface**)&intf));
@@ -673,7 +673,7 @@ ECode Class::GetInterfaces(
 ECode Class::GetGenericInterfaces(
     /* [out, callee] */ Array<IType*>* interfaces)
 {
-    if (interfaces == nullptr) {
+    if (nullptr == interfaces) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -768,11 +768,11 @@ ECode Class::IsSynthetic(
 ECode Class::GetEnumConstants(
     /* [out, callee] */ Array<IMetaEnumerator*>* constants)
 {
-    if (constants == nullptr) {
+    if (nullptr == constants) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    if (mEnumeration == nullptr) {
+    if (nullptr == mEnumeration) {
         *constants = Array<IMetaEnumerator*>(0);
         return NOERROR;
     }
@@ -795,7 +795,7 @@ ECode Class::GetEnumConstants(
 ECode Class::GetClasses(
     /* [out, callee] */ Array<IClass*>* classes)
 {
-    if (classes == nullptr) {
+    if (nullptr == classes) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -845,7 +845,7 @@ ECode Class::GetEnclosingMethod(
 ECode Class::GetSigners(
     /* [out, callee] */ Array<IInterface*>* signers)
 {
-    if (signers == nullptr) {
+    if (nullptr == signers) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -861,7 +861,7 @@ ECode Class::GetSigners(
 ECode Class::GetMethods(
     /* [out, callee] */ Array<IMethod*>* methods)
 {
-    if (methods == nullptr) {
+    if (nullptr == methods) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -869,14 +869,14 @@ ECode Class::GetMethods(
         Array<IMetaInterface*> interfaces;
         Integer size = 0;
 
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             Integer number = 0;
             FAIL_RETURN(mCoclass->GetInterfaceNumber(number));
             if (number > 0) {
                 interfaces = Array<IMetaInterface*>(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(interfaces));
                 for (Integer i = 0; i < number; i++) {
-                    if (interfaces[i] == nullptr) {
+                    if (nullptr == interfaces[i]) {
                         continue;
                     }
                     Integer count = 0;
@@ -885,19 +885,19 @@ ECode Class::GetMethods(
                 }
             }
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             FAIL_RETURN(mInterface->GetMethodNumber(size));
         }
 
         Array<IMethod*> list(size);
         Integer count = 0;
 
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             for (Integer i = 0; i < interfaces.GetLength(); i++) {
                 AppendMethods(interfaces[i], false, list, count);
             }
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             AppendMethods(mInterface, false, list, count);
         }
 
@@ -913,16 +913,16 @@ ECode Class::GetMethods(
 ECode Class::GetDeclaredMethods(
     /* [out, callee] */ Array<IMethod*>* methods)
 {
-    if (methods == nullptr) {
+    if (nullptr == methods) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (!mDeclaredMethodsBuilt) {
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             /* the interfaces a coclass serves declare all of its methods */
             FAIL_RETURN(GetMethods(&mDeclaredMethods));
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             Integer size = 0;
             FAIL_RETURN(mInterface->GetDeclaredMethodNumber(size));
 
@@ -933,7 +933,7 @@ ECode Class::GetDeclaredMethods(
                 Array<IMetaMethod*> metaMethods(size);
                 FAIL_RETURN(mInterface->GetDeclaredMethods(metaMethods));
                 for (Integer i = 0; i < size; i++) {
-                    if (metaMethods[i] == nullptr) {
+                    if (nullptr == metaMethods[i]) {
                         continue;
                     }
                     AutoPtr<IMethod> method;
@@ -970,7 +970,7 @@ ECode Class::GetMethod(
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
-        if (candidate == nullptr) {
+        if (nullptr == candidate) {
             continue;
         }
 
@@ -1006,7 +1006,7 @@ ECode Class::GetDeclaredMethod(
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
-        if (candidate == nullptr) {
+        if (nullptr == candidate) {
             continue;
         }
 
@@ -1033,14 +1033,14 @@ ECode Class::GetDeclaredMethod(
 ECode Class::GetConstructors(
     /* [out, callee] */ Array<IConstructor*>* constructors)
 {
-    if (constructors == nullptr) {
+    if (nullptr == constructors) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (!mConstructorsBuilt) {
         Array<IConstructor*> list;
 
-        if (mKind == ClassKind::COCLASS && mCoclass != nullptr) {
+        if (mKind == ClassKind::COCLASS && nullptr != mCoclass) {
             Integer number = 0;
             FAIL_RETURN(mCoclass->GetConstructorNumber(number));
             list = Array<IConstructor*>(number);
@@ -1048,7 +1048,7 @@ ECode Class::GetConstructors(
                 Array<IMetaConstructor*> metaConstructors(number);
                 FAIL_RETURN(mCoclass->GetAllConstructors(metaConstructors));
                 for (Integer i = 0; i < number; i++) {
-                    if (metaConstructors[i] == nullptr) {
+                    if (nullptr == metaConstructors[i]) {
                         continue;
                     }
                     AutoPtr<IConstructor> constructor;
@@ -1076,7 +1076,7 @@ ECode Class::GetConstructors(
 ECode Class::GetDeclaredConstructors(
     /* [out, callee] */ Array<IConstructor*>* constructors)
 {
-    if (constructors == nullptr) {
+    if (nullptr == constructors) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1103,7 +1103,7 @@ ECode Class::GetConstructor(
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
         IConstructor* candidate = constructors[i];
-        if (candidate == nullptr) {
+        if (nullptr == candidate) {
             continue;
         }
 
@@ -1129,14 +1129,14 @@ ECode Class::GetDeclaredConstructor(
 ECode Class::GetFields(
     /* [out, callee] */ Array<IField*>* fields)
 {
-    if (fields == nullptr) {
+    if (nullptr == fields) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (!mFieldsBuilt) {
         Array<IField*> list;
 
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             Integer number = 0;
             FAIL_RETURN(mCoclass->GetConstantNumber(number));
             list = Array<IField*>(number);
@@ -1144,7 +1144,7 @@ ECode Class::GetFields(
                 Array<IMetaConstant*> constants(number);
                 FAIL_RETURN(mCoclass->GetAllConstants(constants));
                 for (Integer i = 0; i < number; i++) {
-                    if (constants[i] == nullptr) {
+                    if (nullptr == constants[i]) {
                         continue;
                     }
                     AutoPtr<IField> field;
@@ -1154,7 +1154,7 @@ ECode Class::GetFields(
                 }
             }
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             Integer number = 0;
             FAIL_RETURN(mInterface->GetConstantNumber(number));
             list = Array<IField*>(number);
@@ -1177,16 +1177,16 @@ ECode Class::GetFields(
 ECode Class::GetDeclaredFields(
     /* [out, callee] */ Array<IField*>* fields)
 {
-    if (fields == nullptr) {
+    if (nullptr == fields) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (!mDeclaredFieldsBuilt) {
-        if (mCoclass != nullptr) {
+        if (nullptr != mCoclass) {
             /* the constants a coclass declares are the ones it holds */
             FAIL_RETURN(GetFields(&mDeclaredFields));
         }
-        else if (mInterface != nullptr) {
+        else if (nullptr != mInterface) {
             /*
              * The metadata of an interface holds the constants of its base
              * interface as well, and a constant the base interface declares
@@ -1210,17 +1210,17 @@ ECode Class::GetDeclaredFields(
 
             for (Integer i = 0; i < number; i++) {
                 IMetaConstant* constant = constants[i];
-                if (constant == nullptr) {
+                if (nullptr == constant) {
                     continue;
                 }
 
-                if (base != nullptr) {
+                if (nullptr != base) {
                     String name;
                     FAIL_RETURN(constant->GetName(name));
 
                     AutoPtr<IMetaConstant> inherited;
                     if (SUCCEEDED(base->GetConstant(name, inherited)) &&
-                            inherited != nullptr) {
+                            nullptr != inherited) {
                         continue;
                     }
                 }
@@ -1266,17 +1266,17 @@ ECode Class::GetField(
     field = nullptr;
 
     AutoPtr<IMetaConstant> constant;
-    if (mCoclass != nullptr) {
+    if (nullptr != mCoclass) {
         FAIL_RETURN(mCoclass->GetConstant(name, constant));
     }
-    else if (mInterface != nullptr) {
+    else if (nullptr != mInterface) {
         FAIL_RETURN(mInterface->GetConstant(name, constant));
     }
     else {
         return E_CONST_NOT_FOUND_EXCEPTION;
     }
 
-    if (constant == nullptr) {
+    if (nullptr == constant) {
         return E_CONST_NOT_FOUND_EXCEPTION;
     }
 
@@ -1289,7 +1289,7 @@ ECode Class::GetDeclaredField(
 {
     field = nullptr;
 
-    if (mInterface != nullptr) {
+    if (nullptr != mInterface) {
         /*
          * A constant the base interface declares is inherited by the
          * interface, so the interface declares one name only when the base
@@ -1297,10 +1297,10 @@ ECode Class::GetDeclaredField(
          */
         AutoPtr<IMetaInterface> base;
         FAIL_RETURN(mInterface->GetBaseInterface(base));
-        if (base != nullptr) {
+        if (nullptr != base) {
             AutoPtr<IMetaConstant> inherited;
             if (SUCCEEDED(base->GetConstant(name, inherited)) &&
-                    inherited != nullptr) {
+                    nullptr != inherited) {
                 return E_CONST_NOT_FOUND_EXCEPTION;
             }
         }
@@ -1410,7 +1410,7 @@ ECode Class::GetArrayClass(
     /* [out] */ AutoPtr<IClass>& klass)
 {
     klass = nullptr;
-    if (componentType == nullptr) {
+    if (nullptr == componentType) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1500,7 +1500,7 @@ ECode Class::ToString(
             break;
         case ClassKind::PRIMITIVE: {
             const char* name = PrintedNameOfTypeKind(mPrimitiveKind);
-            str = (name != nullptr) ? String(name) : mName;
+            str = (nullptr != name) ? String(name) : mName;
             break;
         }
         default:
@@ -1543,7 +1543,7 @@ ECode Class::GetAnnotation(
 ECode Class::GetAnnotations(
     /* [out, callee] */ Array<IAnnotation*>* annotations)
 {
-    if (annotations == nullptr) {
+    if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1592,7 +1592,7 @@ ECode Class::IsAnnotationPresent(
 ECode Class::GetTypeParameters(
     /* [out, callee] */ Array<ITypeVariable*>* params)
 {
-    if (params == nullptr) {
+    if (nullptr == params) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1604,15 +1604,15 @@ ECode Class::GetTypeParameters(
 
 void Class::BuildNames()
 {
-    if (mCoclass != nullptr) {
+    if (nullptr != mCoclass) {
         mCoclass->GetName(mName);
         mCoclass->GetNamespace(mNamespace);
     }
-    else if (mInterface != nullptr) {
+    else if (nullptr != mInterface) {
         mInterface->GetName(mName);
         mInterface->GetNamespace(mNamespace);
     }
-    else if (mEnumeration != nullptr) {
+    else if (nullptr != mEnumeration) {
         mEnumeration->GetName(mName);
         mEnumeration->GetNamespace(mNamespace);
     }
@@ -1630,13 +1630,13 @@ void Class::BuildNames()
 
 AutoPtr<IClassLoader> Class::GetComponentClassLoader()
 {
-    if (mLoader != nullptr) {
+    if (nullptr != mLoader) {
         return mLoader;
     }
 
-    if (mCoclass != nullptr) {
+    if (nullptr != mCoclass) {
         AutoPtr<IClassLoader> loader;
-        if (SUCCEEDED(mCoclass->GetClassLoader(loader)) && loader != nullptr) {
+        if (SUCCEEDED(mCoclass->GetClassLoader(loader)) && nullptr != loader) {
             return loader;
         }
     }
@@ -1665,7 +1665,7 @@ ECode Class::ClassOfParameter(
     /* [out] */ AutoPtr<IClass>& klass)
 {
     klass = nullptr;
-    if (param == nullptr) {
+    if (nullptr == param) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1680,7 +1680,7 @@ ECode Class::ClassOfMetaType(
     /* [out] */ AutoPtr<IClass>& klass)
 {
     klass = nullptr;
-    if (type == nullptr) {
+    if (nullptr == type) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1720,7 +1720,7 @@ ECode Class::MatchesParameters(
     /* [out] */ Boolean& matches)
 {
     matches = false;
-    if (method == nullptr) {
+    if (nullptr == method) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1736,7 +1736,7 @@ ECode Class::MatchesParameters(
 
         AutoPtr<IClass> klass;
         FAIL_RETURN(ClassOfParameter(param, klass));
-        if (klass == nullptr) {
+        if (nullptr == klass) {
             return NOERROR;
         }
 
@@ -1758,7 +1758,7 @@ void Class::AppendConstants(
     /* [in, out] */ Array<IField*>& fields,
     /* [in, out] */ Integer& count)
 {
-    if (intf == nullptr || count >= fields.GetLength()) {
+    if (nullptr == intf || count >= fields.GetLength()) {
         return;
     }
 
@@ -1780,7 +1780,7 @@ void Class::AppendConstants(
 
     for (Integer i = 0; i < number && count < fields.GetLength(); i++) {
         AutoPtr<IMetaConstant> constant;
-        if (FAILED(intf->GetConstant(i, constant)) || constant == nullptr) {
+        if (FAILED(intf->GetConstant(i, constant)) || nullptr == constant) {
             continue;
         }
 
@@ -1801,7 +1801,7 @@ void Class::AppendMethods(
     /* [in, out] */ Array<IMethod*>& methods,
     /* [in, out] */ Integer& count)
 {
-    if (intf == nullptr || count >= methods.GetLength()) {
+    if (nullptr == intf || count >= methods.GetLength()) {
         return;
     }
 
@@ -1823,7 +1823,7 @@ void Class::AppendMethods(
 
     for (Integer i = 0; i < number && count < methods.GetLength(); i++) {
         AutoPtr<IMetaMethod> metaMethod;
-        if (FAILED(intf->GetMethod(i, metaMethod)) || metaMethod == nullptr) {
+        if (FAILED(intf->GetMethod(i, metaMethod)) || nullptr == metaMethod) {
             continue;
         }
 
@@ -1844,7 +1844,7 @@ ECode Class::NewPrimitiveClass(
 {
     klass = nullptr;
 
-    if (NameOfTypeKind(kind) == nullptr) {
+    if (nullptr == NameOfTypeKind(kind)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

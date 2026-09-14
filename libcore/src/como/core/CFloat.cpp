@@ -100,7 +100,7 @@ ECode CFloat::CompareTo(
     /* [out] */ Integer& result)
 {
     IFloat* f = IFloat::Probe(other);
-    if (f == nullptr) {
+    if (nullptr == f) {
         result = -1;
         return NOERROR;
     }
@@ -116,7 +116,7 @@ ECode CFloat::Equals(
     /* [out] */ Boolean& result)
 {
     IFloat* f = IFloat::Probe(other);
-    if (f == nullptr) {
+    if (nullptr == f) {
         result = false;
         return NOERROR;
     }

@@ -37,7 +37,7 @@ ECode BufferedInputStream::Constructor(
     /* [in] */ IInputStream* inputStream,
     /* [in] */ Integer size)
 {
-    if (inputStream == nullptr) {
+    if (nullptr == inputStream) {
         return E_NULL_POINTER_EXCEPTION;
     }
     if (size <= 0) {
@@ -58,7 +58,7 @@ ECode BufferedInputStream::Constructor(
 
 ECode BufferedInputStream::EnsureOpen()
 {
-    if (mBuf.IsNull() || (mIn == nullptr)) {
+    if (mBuf.IsNull() || (nullptr == mIn)) {
         Logger::E("BufferedInputStream", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -308,7 +308,7 @@ ECode BufferedInputStream::Close()
     mBuf = Array<Byte>();
     AutoPtr<IInputStream> in = mIn;
     mIn = nullptr;
-    if (in != nullptr) {
+    if (nullptr != in) {
         return in->Close();
     }
     return NOERROR;

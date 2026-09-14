@@ -242,7 +242,7 @@ ECode IntegerBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     IntegerBuffer* other = (IntegerBuffer*)IIntegerBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -280,7 +280,7 @@ ECode IntegerBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     IntegerBuffer* otherIB = (IntegerBuffer*)IIntegerBuffer::Probe(other);
-    if (otherIB == nullptr) {
+    if (nullptr == otherIB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

@@ -46,31 +46,31 @@ TypeKind BoxedDataTypeUtils::GetBoxTypeKind(
         return TypeKind::Unknown;
     }
 
-    if (IChar::Probe(obj) != nullptr) {
+    if (nullptr != IChar::Probe(obj)) {
         return TypeKind::Char;
     }
-    if (IByte::Probe(obj) != nullptr) {
+    if (nullptr != IByte::Probe(obj)) {
         return TypeKind::Byte;
     }
-    if (IShort::Probe(obj) != nullptr) {
+    if (nullptr != IShort::Probe(obj)) {
         return TypeKind::Short;
     }
-    if (IInteger::Probe(obj) != nullptr) {
+    if (nullptr != IInteger::Probe(obj)) {
         return TypeKind::Integer;
     }
-    if (ILong::Probe(obj) != nullptr) {
+    if (nullptr != ILong::Probe(obj)) {
         return TypeKind::Long;
     }
-    if (IFloat::Probe(obj) != nullptr) {
+    if (nullptr != IFloat::Probe(obj)) {
         return TypeKind::Float;
     }
-    if (IDouble::Probe(obj) != nullptr) {
+    if (nullptr != IDouble::Probe(obj)) {
         return TypeKind::Double;
     }
-    if (IBoolean::Probe(obj) != nullptr) {
+    if (nullptr != IBoolean::Probe(obj)) {
         return TypeKind::Boolean;
     }
-    if (ICharSequence::Probe(obj) != nullptr) {
+    if (nullptr != ICharSequence::Probe(obj)) {
         return TypeKind::String;
     }
 

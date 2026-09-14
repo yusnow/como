@@ -209,7 +209,7 @@ ECode JapaneseImperialCalendar::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (IJapaneseImperialCalendar::Probe(obj) == nullptr) {
+    if (nullptr == IJapaneseImperialCalendar::Probe(obj)) {
         same = false;
         return NOERROR;
     }
@@ -965,7 +965,7 @@ ECode JapaneseImperialCalendar::GetDisplayNames(
     GetCalendarType(type);
     CalendarDataUtility::RetrieveFieldValueNames(type, field, style, locale, names);
     // If strings[] has fewer than eras[], get more names from eras[].
-    if (names != nullptr) {
+    if (nullptr != names) {
         if (field == ERA) {
             Integer size;
             names->GetSize(size);
@@ -1330,7 +1330,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                     Long jan1 = GetFixedDateJan1((LocalGregorianCalendar::Date*)jd.Get(), fd);
                     value = GetWeekNumber(jan1, fd);
                 }
-                else if ((date->GetEra(daEra), daEra) == nullptr &&
+                else if (nullptr == (date->GetEra(daEra), daEra) &&
                         (date->GetYear(daY), daY) == (GetMinimum(YEAR, jdY), jdY)) {
                     AutoPtr<ICalendarDate> d;
                     GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
@@ -2184,7 +2184,7 @@ Long JapaneseImperialCalendar::GetFixedDateJan1(
     AutoPtr<IEra> era;
     date->GetEra(era);
     Integer y;
-    if (era != nullptr && (date->GetYear(y), y) == 1) {
+    if (nullptr != era && (date->GetYear(y), y) == 1) {
         for (Integer eraIndex = GetEraIndex(date); eraIndex > 0; eraIndex--) {
             AutoPtr<ICalendarDate> d;
             sEras[eraIndex]->GetSinceDate(d);

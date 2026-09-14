@@ -170,7 +170,7 @@ ECode Date::CloneImpl(
     Date* dateObj = (Date*)newObj;
 
     dateObj->mFastTime = mFastTime;
-    if (mCdate != nullptr) {
+    if (nullptr != mCdate) {
         AutoPtr<IBaseCalendarDate> cdate;
         ICloneable::Probe(mCdate)->Clone(IID_IBaseCalendarDate, (IInterface**)&cdate);
         dateObj->mCdate = cdate;
@@ -556,7 +556,7 @@ ECode Date::GetTime(
 Long Date::GetTimeImpl()
 {
     Boolean normalized;
-    if (mCdate != nullptr &&
+    if (nullptr != mCdate &&
             (ICalendarDate::Probe(mCdate)->IsNormalized(normalized), !normalized)) {
         Normalize();
     }
@@ -575,7 +575,7 @@ ECode Date::Before(
     /* [in] */ IDate* when,
     /* [out] */ Boolean& before)
 {
-    if (when == nullptr) {
+    if (nullptr == when) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -587,7 +587,7 @@ ECode Date::After(
     /* [in] */ IDate* when,
     /* [out] */ Boolean& after)
 {
-    if (when == nullptr) {
+    if (nullptr == when) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -599,7 +599,7 @@ ECode Date::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    if (IDate::Probe(obj) == nullptr) {
+    if (nullptr == IDate::Probe(obj)) {
         same = false;
         return NOERROR;
     }
@@ -616,7 +616,7 @@ Long Date::GetMillisOf(
 {
     Date* dateObj = From(date);
     Boolean normalized;
-    if (dateObj->mCdate == nullptr ||
+    if (nullptr == dateObj->mCdate ||
             (ICalendarDate::Probe(dateObj->mCdate)->IsNormalized(normalized),
                                                                   normalized)) {
         return dateObj->mFastTime;
@@ -632,7 +632,7 @@ ECode Date::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
-    if (IDate::Probe(other) == nullptr) {
+    if (nullptr == IDate::Probe(other)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -686,7 +686,7 @@ ECode Date::ToString(
     FAIL_RETURN(sb->Append(U' ')); // ss
     AutoPtr<ITimeZone> zi;
     date->GetZone(zi);
-    if (zi != nullptr) {
+    if (nullptr != zi) {
         Boolean daylight;
         date->IsDaylightTime(daylight);
         String name;
@@ -755,7 +755,7 @@ ECode Date::GetTimezoneOffset(
     /* [out] */ Integer& tzOffset)
 {
     Integer zoneOffset;
-    if (mCdate == nullptr) {
+    if (nullptr == mCdate) {
         AutoPtr<ICalendar> cal;
         CGregorianCalendar::New(mFastTime, IID_ICalendar, (IInterface**)&cal);
         Integer zoff, doff;
@@ -773,7 +773,7 @@ ECode Date::GetTimezoneOffset(
 
 AutoPtr<IBaseCalendarDate> Date::GetCalendarDate()
 {
-    if (mCdate == nullptr) {
+    if (nullptr == mCdate) {
         AutoPtr<IBaseCalendar> cal = GetCalendarSystem(mFastTime);
         AutoPtr<ICalendarDate> cdate;
         ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime,
@@ -785,7 +785,7 @@ AutoPtr<IBaseCalendarDate> Date::GetCalendarDate()
 
 AutoPtr<IBaseCalendarDate> Date::Normalize()
 {
-    if (mCdate == nullptr) {
+    if (nullptr == mCdate) {
         AutoPtr<IBaseCalendar> cal = GetCalendarSystem(mFastTime);
         AutoPtr<ICalendarDate> cdate;
         ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime,
@@ -841,7 +841,7 @@ AutoPtr<IBaseCalendarDate> Date::Normalize(
     // cutover year so that we don't need to worry about the
     // transition here.
     if (y == 1582 || y > 280000000 || y < -280000000) {
-        if (tz == nullptr) {
+        if (nullptr == tz) {
             TimeZone::GetTimeZone(String("GMT"), &tz);
         }
         AutoPtr<ICalendar> gc;
@@ -905,11 +905,11 @@ AutoPtr<IBaseCalendar> Date::GetCalendarSystem(
 AutoPtr<IBaseCalendar> Date::GetCalendarSystem(
     /* [in] */ IBaseCalendarDate* cdate)
 {
-    if (sJcal == nullptr) {
+    if (nullptr == sJcal) {
         return GetGcal();
     }
     AutoPtr<IEra> era;
-    if (ICalendarDate::Probe(cdate)->GetEra(era), era != nullptr) {
+    if (ICalendarDate::Probe(cdate)->GetEra(era), nullptr != era) {
         return sJcal;
     }
     return GetGcal();
@@ -919,7 +919,7 @@ AutoPtr<IBaseCalendar> Date::GetJulianCalendar()
 {
     AutoLock lock(GetClassLock());
 
-    if (sJcal == nullptr) {
+    if (nullptr == sJcal) {
         AutoPtr<ICalendarSystem> system;
         CalendarSystem::ForName("julian", system);
         sJcal = IBaseCalendar::Probe(system);

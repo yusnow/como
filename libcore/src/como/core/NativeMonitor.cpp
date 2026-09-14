@@ -42,7 +42,7 @@ NativeMonitor::NativeMonitor(
 {
     // We should only inflate a lock if the owner is ourselves or suspended. This avoids a race
     // with the owner unlocking the thin-lock.
-    CHECK(owner == nullptr || owner == self || owner->IsSuspended());
+    CHECK(nullptr == owner || owner == self || owner->IsSuspended());
     // The identity hash code is set for the life time of the monitor.
 }
 
@@ -50,7 +50,7 @@ Boolean NativeMonitor::Install(
     /* [in] */ NativeThread* self)
 {
     NativeMutex::AutoLock lock(self, mMonitorLock);
-    CHECK(mOwner == nullptr || mOwner == self || mOwner->IsSuspended());
+    CHECK(nullptr == mOwner || mOwner == self || mOwner->IsSuspended());
     // Propagate the lock state.
     NativeLockWord lw(GetObject()->GetLockWord(false));
     switch (lw.GetState()) {
@@ -81,16 +81,16 @@ void NativeMonitor::AppendToWaitSet(
     /* [in] */ NativeThread* thread)
 {
     CHECK(owner_ == Thread::Current());
-    CHECK(thread != nullptr);
-    CHECK(thread->GetWaitNext() == nullptr);
-    if (mWaitSet == nullptr) {
+    CHECK(nullptr != thread);
+    CHECK(nullptr == thread->GetWaitNext());
+    if (nullptr == mWaitSet) {
         mWaitSet = thread;
         return;
     }
 
     // push_back.
     NativeThread* t = mWaitSet;
-    while (t->GetWaitNext() != nullptr) {
+    while (nullptr != t->GetWaitNext()) {
         t = t->GetWaitNext();
     }
     t->SetWaitNext(thread);
@@ -100,8 +100,8 @@ void NativeMonitor::RemoveFromWaitSet(
     /* [in] */ NativeThread* thread)
 {
     CHECK(owner_ == Thread::Current());
-    CHECK(thread != nullptr);
-    if (mWaitSet == nullptr) {
+    CHECK(nullptr != thread);
+    if (nullptr == mWaitSet) {
         return;
     }
     if (mWaitSet == thread) {
@@ -111,7 +111,7 @@ void NativeMonitor::RemoveFromWaitSet(
     }
 
     NativeThread* t = mWaitSet;
-    while (t->GetWaitNext() != nullptr) {
+    while (nullptr != t->GetWaitNext()) {
         if (t->GetWaitNext() == thread) {
             t->SetWaitNext(thread->GetWaitNext());
             thread->SetWaitNext(nullptr);
@@ -124,7 +124,7 @@ void NativeMonitor::RemoveFromWaitSet(
 Boolean NativeMonitor::TryLockLocked(
     /* [in] */ NativeThread* self)
 {
-    if (mOwner == nullptr) {
+    if (nullptr == mOwner) {
         mOwner = self;
         CHECK(mLockCount == 0);
     }
@@ -164,7 +164,7 @@ ECode NativeMonitor::Lock(
             {
                 // Reacquire monitor_lock_ without mutator_lock_ for Wait.
                 NativeMutex::AutoLock lock2(self, mMonitorLock);
-                if (mOwner != nullptr) {  // Did the owner_ give the lock up?
+                if (nullptr != mOwner) {  // Did the owner_ give the lock up?
                     originalOwnerThreadId = mOwner->GetThreadId();
                     mMonitorContenders.Wait(self);  // Still contended so wait.
                 }
@@ -180,7 +180,7 @@ ECode NativeMonitor::Lock(
 static String ThreadToString(
     /* [in] */ NativeThread* thread)
 {
-    if (thread == nullptr) {
+    if (nullptr == thread) {
         return String("nullptr");
     }
     return thread->ShortDump();
@@ -204,14 +204,14 @@ ECode NativeMonitor::FailedUnlock(
         NativeThread* foundOwner = threadList->FindThreadByThreadId(foundOwnerThreadId);
 
         // Re-read owner now that we hold lock.
-        NativeThread* currentOwner = (monitor != nullptr) ? monitor->GetOwner() : nullptr;
-        if (currentOwner != nullptr) {
+        NativeThread* currentOwner = (nullptr != monitor) ? monitor->GetOwner() : nullptr;
+        if (nullptr != currentOwner) {
             currentOwnerThreadId = currentOwner->GetThreadId();
         }
         // Get short descriptions of the threads involved.
         currentOwnerString = ThreadToString(currentOwner);
-        expectedOwnerString = expectedOwner != nullptr ? ThreadToString(expectedOwner) : String("unnamed");
-        foundOwnerString = foundOwner != nullptr ? ThreadToString(foundOwner) : String("unnamed");
+        expectedOwnerString = nullptr != expectedOwner ? ThreadToString(expectedOwner) : String("unnamed");
+        foundOwnerString = nullptr != foundOwner ? ThreadToString(foundOwner) : String("unnamed");
     }
 
     if (currentOwnerThreadId == 0) {
@@ -268,12 +268,12 @@ ECode NativeMonitor::FailedUnlock(
 ECode NativeMonitor::Unlock(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self != nullptr);
+    CHECK(nullptr != self);
     uint32_t ownerThreadId = 0;
     {
         NativeMutex::AutoLock lock(self, mMonitorLock);
         NativeThread* owner = mOwner;
-        if (owner != nullptr) {
+        if (nullptr != owner) {
             ownerThreadId = owner->GetThreadId();
         }
         if (owner == self) {
@@ -300,7 +300,7 @@ ECode NativeMonitor::Wait(
     /* [in] */ Boolean interruptShouldThrow,
     /* [in] */ NativeThreadState why)
 {
-    CHECK(self != nullptr);
+    CHECK(nullptr != self);
     CHECK(why == kTimedWaiting || why == kWaiting || why == kSleeping);
 
     mMonitorLock.Lock(self);
@@ -349,7 +349,7 @@ ECode NativeMonitor::Wait(
         // Set wait_monitor_ to the monitor object we will be waiting on. When wait_monitor_ is
         // non-null a notifying or interrupting thread must signal the thread's wait_cond_ to wake it
         // up.
-        CHECK(self->GetWaitMonitor() == nullptr);
+        CHECK(nullptr == self->GetWaitMonitor());
         self->SetWaitMonitor(this);
 
         // Release the monitor lock.
@@ -379,7 +379,7 @@ ECode NativeMonitor::Wait(
         // and diagnostic purposes. (If you reset this earlier, stack dumps will claim that threads
         // are waiting on "null".)
         NativeMutex::AutoLock lock(self, *self->GetWaitMutex());
-        CHECK(self->GetWaitMonitor() != nullptr);
+        CHECK(nullptr != self->GetWaitMonitor());
         self->SetWaitMonitor(nullptr);
     }
 
@@ -429,11 +429,11 @@ void NativeMonitor::Inflate(
     /* [in] */ NativeThread* owner,
     /* [in] */ NativeObject* obj)
 {
-    CHECK(self != nullptr);
-    CHECK(obj != nullptr);
+    CHECK(nullptr != self);
+    CHECK(nullptr != obj);
     // Allocate and acquire a new monitor.
     NativeMonitor* m = NativeMonitorPool::CreateMonitor(self, owner, obj);
-    CHECK(m != nullptr);
+    CHECK(nullptr != m);
     if (m->Install(self)) {
         Logger::V("NativeMonitor", "monitor: thread%d created monitor %p for object %p",
                 owner->GetThreadId(), m, obj);
@@ -464,7 +464,7 @@ void NativeMonitor::InflateThinLocked(
         self->TransitionFromRunnableToSuspended(kBlocked);
         NativeThread* owner = threadList->SuspendThreadByThreadId(ownerThreadId, false, &timedOut);
         self->TransitionFromSuspendedToRunnable();
-        if (owner != nullptr) {
+        if (nullptr != owner) {
             // We succeeded in suspending the thread, check the lock's status didn't change.
             lockWord = obj->GetLockWord(true);
             if (lockWord.GetState() == NativeLockWord::kThinLocked &&
@@ -483,8 +483,8 @@ ECode NativeMonitor::MonitorEnter(
     /* [in] */ NativeObject* obj,
     /* [in] */ Boolean trylock)
 {
-    CHECK(self != nullptr);
-    CHECK(obj != nullptr);
+    CHECK(nullptr != self);
+    CHECK(nullptr != obj);
     uint32_t threadId = self->GetThreadId();
     size_t contentionCount = 0;
     while (true) {
@@ -570,8 +570,8 @@ ECode NativeMonitor::MonitorExit(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeObject* obj)
 {
-    CHECK(self != nullptr);
-    CHECK(obj != nullptr);
+    CHECK(nullptr != self);
+    CHECK(nullptr != obj);
     self->AssertThreadSuspensionIsAllowable();
     while (true) {
         NativeLockWord lockWord = obj->GetLockWord(true);
@@ -617,19 +617,19 @@ ECode NativeMonitor::MonitorExit(
 ECode NativeMonitor::Notify(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self != nullptr);
+    CHECK(nullptr != self);
     NativeMutex::AutoLock lock(self, mMonitorLock);
     if (mOwner != self) {
         Logger::E("NativeLockWord", "object not locked by thread before Notify()");
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
-    while (mWaitSet != nullptr) {
+    while (nullptr != mWaitSet) {
         NativeThread* thread = mWaitSet;
         mWaitSet = thread->GetWaitNext();
         thread->SetWaitNext(nullptr);
 
         NativeMutex::AutoLock waitLock(self, *thread->GetWaitMutex());
-        if (thread->GetWaitMonitor() != nullptr) {
+        if (nullptr != thread->GetWaitMonitor()) {
             thread->GetWaitConditionVariable()->Signal(self);
             return NOERROR;
         }
@@ -640,13 +640,13 @@ ECode NativeMonitor::Notify(
 ECode NativeMonitor::NotifyAll(
     /* [in] */ NativeThread* self)
 {
-    CHECK(self != nullptr);
+    CHECK(nullptr != self);
     NativeMutex::AutoLock lock(self, mMonitorLock);
     if (mOwner != self) {
         Logger::E("NativeLockWord", "object not locked by thread before NotifyAll()");
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
-    while (mWaitSet != nullptr) {
+    while (nullptr != mWaitSet) {
         NativeThread* thread = mWaitSet;
         mWaitSet = thread->GetWaitNext();
         thread->SetWaitNext(nullptr);
@@ -663,8 +663,8 @@ ECode NativeMonitor::Wait(
     /* [in] */ Boolean interruptShouldThrow,
     /* [in] */ NativeThreadState why)
 {
-    CHECK(self != nullptr);
-    CHECK(obj != nullptr);
+    CHECK(nullptr != self);
+    CHECK(nullptr != obj);
     NativeLockWord lockWord = obj->GetLockWord(true);
     while (lockWord.GetState() != NativeLockWord::kFatLocked) {
         switch (lockWord.GetState()) {
@@ -702,8 +702,8 @@ ECode NativeMonitor::DoNotify(
     /* [in] */ NativeObject* obj,
     /* [in] */ Boolean notifyAll)
 {
-    CHECK(self != nullptr);
-    CHECK(obj != nullptr);
+    CHECK(nullptr != self);
+    CHECK(nullptr != obj);
     NativeLockWord lockWord = obj->GetLockWord(true);
     switch (lockWord.GetState()) {
         case NativeLockWord::kUnlocked: {
@@ -741,7 +741,7 @@ ECode NativeMonitor::DoNotify(
 uint32_t NativeMonitor::GetLockOwnerThreadId(
     /* [in] */ NativeObject* obj)
 {
-    CHECK(obj != nullptr);
+    CHECK(nullptr != obj);
     NativeLockWord lockWord = obj->GetLockWord(true);
     switch (lockWord.GetState()) {
         case NativeLockWord::kUnlocked:
@@ -762,7 +762,7 @@ uint32_t NativeMonitor::GetOwnerThreadId()
 {
     NativeMutex::AutoLock lock(NativeThread::Current(), mMonitorLock);
     NativeThread* owner = mOwner;
-    if (owner != nullptr) {
+    if (nullptr != owner) {
         return owner->GetThreadId();
     }
     else {

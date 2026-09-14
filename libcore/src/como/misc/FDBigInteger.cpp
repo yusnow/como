@@ -469,7 +469,7 @@ ECode FDBigInteger::QuoRemIteration(
     /* [in] */ IFDBigInteger* s,
     /* [out] */ Integer& ret)
 {
-    if (s == nullptr) {
+    if (nullptr == s) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -640,7 +640,7 @@ ECode FDBigInteger::LeftInplaceSub(
     /* [in] */ IFDBigInteger* subtrahend,
     /* [out] */ AutoPtr<IFDBigInteger>& value)
 {
-    if (subtrahend == nullptr) {
+    if (nullptr == subtrahend) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -700,7 +700,7 @@ ECode FDBigInteger::RightInplaceSub(
     /* [in] */ IFDBigInteger* subtrahend,
     /* [out] */ AutoPtr<IFDBigInteger>& value)
 {
-    if (subtrahend == nullptr) {
+    if (nullptr == subtrahend) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -781,7 +781,7 @@ ECode FDBigInteger::Cmp(
     /* [in] */ IFDBigInteger* other,
     /* [out] */ Integer& result)
 {
-    if (other == nullptr) {
+    if (nullptr == other) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -853,7 +853,7 @@ ECode FDBigInteger::AddAndCmp(
     /* [in] */ IFDBigInteger* y,
     /* [out] */ Integer& result)
 {
-    if ((x == nullptr) || (y == nullptr)) {
+    if ((nullptr == x) || (nullptr == y)) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

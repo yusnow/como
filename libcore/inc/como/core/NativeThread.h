@@ -448,7 +448,7 @@ inline NativeObject* NativeThread::GetPeer() const
     // mTlsPtr.mPeer is only cleared in NativeThread::Destroy, so it cannot be
     // used to detect whether the peer has been consumed yet; the peer is only
     // usable once it has been copied into mTlsPtr.mOPeer.
-    CHECK(mTlsPtr.mOPeer != nullptr);
+    CHECK(nullptr != mTlsPtr.mOPeer);
     return mTlsPtr.mOPeer;
 }
 

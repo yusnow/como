@@ -45,7 +45,7 @@ AutoPtr<ICloseGuardReporter> CloseGuard::GetOrSetREPORTER(
 {
     // needn't check the new result
     static AutoPtr<ICloseGuardReporter> REPORTER = new DefaultReporter();
-    if (reporter != nullptr) {
+    if (nullptr != reporter) {
         REPORTER = reporter;
     }
     return REPORTER;
@@ -57,7 +57,7 @@ AutoPtr<ICloseGuardTracker> CloseGuard::GetOrSetTRACKER(
     // needn't check the new result
     static AutoPtr<ICloseGuardTracker> DEFAULT_TRACKER = new DefaultTracker();
     static AutoPtr<ICloseGuardTracker> TRACKER = DEFAULT_TRACKER;
-    if (tracker != nullptr) {
+    if (nullptr != tracker) {
         TRACKER = tracker;
     }
     return TRACKER;
@@ -74,7 +74,7 @@ AutoPtr<ICloseGuard> CloseGuard::Get()
 ECode CloseGuard::SetReporter(
     /* [in] */ ICloseGuardReporter* reporter)
 {
-    if (reporter == nullptr) {
+    if (nullptr == reporter) {
         Logger::E("CloseGuard", "reporter == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -85,7 +85,7 @@ ECode CloseGuard::SetReporter(
 ECode CloseGuard::SetTracker(
     /* [in] */ ICloseGuardTracker* tracker)
 {
-    if (tracker == nullptr) {
+    if (nullptr == tracker) {
         Logger::E("CloseGuard", "tracker == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -119,7 +119,7 @@ ECode CloseGuard::Close()
 
 ECode CloseGuard::WarnIfOpen()
 {
-    if (mAllocationSite == nullptr || !ENABLED) {
+    if (nullptr == mAllocationSite || !ENABLED) {
         return NOERROR;
     }
 

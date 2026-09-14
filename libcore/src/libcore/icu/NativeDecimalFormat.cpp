@@ -53,7 +53,7 @@ AutoPtr<NativeDecimalFormat::FieldPositionIterator>
 NativeDecimalFormat::FieldPositionIterator::ForFieldPosition(
     /* [in] */ IFieldPosition* fp)
 {
-    return (fp != nullptr) ? new FieldPositionIterator() : nullptr;
+    return (nullptr != fp) ? new FieldPositionIterator() : nullptr;
 }
 
 Boolean NativeDecimalFormat::FieldPositionIterator::Next()
@@ -240,7 +240,7 @@ ECode NativeDecimalFormat::FormatBigDecimal(
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(value), fpi, result));
-    if (fpi != nullptr && field != nullptr) {
+    if (nullptr != fpi && nullptr != field) {
         UpdateFieldPosition(field, fpi);
     }
     return NOERROR;
@@ -253,7 +253,7 @@ ECode NativeDecimalFormat::FormatBigInteger(
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(value), fpi, result));
-    if (fpi != nullptr && field != nullptr) {
+    if (nullptr != fpi && nullptr != field) {
         UpdateFieldPosition(field, fpi);
     }
     return NOERROR;
@@ -266,7 +266,7 @@ ECode NativeDecimalFormat::FormatLong(
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatLong(mAddress, value, fpi, result));
-    if (fpi != nullptr && field != nullptr) {
+    if (nullptr != fpi && nullptr != field) {
         UpdateFieldPosition(field, fpi);
     }
     return NOERROR;
@@ -279,7 +279,7 @@ ECode NativeDecimalFormat::FormatDouble(
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDouble(mAddress, value, fpi, result));
-    if (fpi != nullptr && field != nullptr) {
+    if (nullptr != fpi && nullptr != field) {
         UpdateFieldPosition(field, fpi);
     }
     return NOERROR;
@@ -328,19 +328,19 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
     /* [out] */ AutoPtr<IAttributedCharacterIterator>& it)
 {
     INumber* number = INumber::Probe(object);
-    if (number == nullptr) {
+    if (nullptr == number) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<FieldPositionIterator> fpIter = new FieldPositionIterator();
     String text;
-    if (IBigInteger::Probe(number) != nullptr ||
-            IBigDecimal::Probe(number) != nullptr) {
+    if (nullptr != IBigInteger::Probe(number) ||
+            nullptr != IBigDecimal::Probe(number)) {
         Array<Char> out;
         FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(number), fpIter, &out));
         text = String::ValueOf(out);
     }
-    else if (IDouble::Probe(number) != nullptr ||
-            IFloat::Probe(number) != nullptr) {
+    else if (nullptr != IDouble::Probe(number) ||
+            nullptr != IFloat::Probe(number)) {
         Double dv;
         number->DoubleValue(dv);
         Array<Char> out;
@@ -726,7 +726,7 @@ static Array<Char> FormatResult(
     /* [in] */ U_ICU_NAMESPACE::FieldPositionIterator* fpi,
     /* [in] */ NativeDecimalFormat::FieldPositionIterator* fieldPositionIterator)
 {
-    if (fpi != nullptr) {
+    if (nullptr != fpi) {
         std::vector<Integer> data;
         U_ICU_NAMESPACE::FieldPosition fp;
         while (fpi->next(fp)) {
@@ -902,7 +902,7 @@ ECode NativeDecimalFormat::Open(
             zeroDigit);
     U_ICU_NAMESPACE::DecimalFormat* fmt = new U_ICU_NAMESPACE::DecimalFormat(
             U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), symbols, parseError, status);
-    if (fmt == nullptr) {
+    if (nullptr == fmt) {
         delete symbols;
     }
     FAIL_RETURN(MaybeThrowIcuException("DecimalFormat::DecimalFormat", status));
@@ -1084,7 +1084,7 @@ Boolean NativeDecimalFormat::Equals(
     if (this == other) {
         return true;
     }
-    if (other == nullptr) {
+    if (nullptr == other) {
         return false;
     }
     if (mAddress == other->mAddress) {

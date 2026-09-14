@@ -89,7 +89,7 @@ HANDLE CreateNativeObject(
     /* [in] */ HANDLE comoObject)
 {
     NativeObject* obj = new NativeObject(comoObject);
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("nativeapi", "Out of memory.");
     }
     return reinterpret_cast<HANDLE>(obj);
@@ -99,7 +99,7 @@ void DestroyNativeObject(
     /* [in] */ HANDLE handle)
 {
     NativeObject* obj = reinterpret_cast<NativeObject*>(handle);
-    if (obj != nullptr) {
+    if (nullptr != obj) {
         delete obj;
     }
 }

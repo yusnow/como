@@ -106,7 +106,7 @@ ECode CharsetDecoder::GetMalformedInputAction(
 ECode CharsetDecoder::OnMalformedInput(
     /* [in] */ ICodingErrorAction* newAction)
 {
-    if (newAction == nullptr) {
+    if (nullptr == newAction) {
         Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -125,7 +125,7 @@ ECode CharsetDecoder::GetUnmappableCharacterAction(
 ECode CharsetDecoder::OnUnmappableCharacter(
     /* [in] */ ICodingErrorAction* newAction)
 {
-    if (newAction == nullptr) {
+    if (nullptr == newAction) {
         Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

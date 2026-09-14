@@ -43,7 +43,7 @@ ECode Constructor::Init(
     /* [in] */ IMetaConstructor* constructor,
     /* [in] */ IClass* declaringClass)
 {
-    if (constructor == nullptr) {
+    if (nullptr == constructor) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -62,7 +62,7 @@ ECode Constructor::Init(
 ECode Constructor::GetExceptionTypes(
     /* [out, callee] */ Array<IClass*>* types)
 {
-    if (types == nullptr) {
+    if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     /*
@@ -84,7 +84,7 @@ ECode Constructor::GetMetadata(
 ECode Constructor::GetParameterTypes(
     /* [out, callee] */ Array<IClass*>* types)
 {
-    if (types == nullptr) {
+    if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -127,7 +127,7 @@ ECode Constructor::GetParameterTypes(
         }
 
         AutoPtr<IClass> klass;
-        if (mDeclaringClass != nullptr) {
+        if (nullptr != mDeclaringClass) {
             ec = mDeclaringClass->GetClassOf(paramType, klass);
             if (FAILED(ec)) {
                 return ec;

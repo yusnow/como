@@ -42,7 +42,7 @@ ECode CAttributedCharacterIteratorAttribute::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CAttributedCharacterIteratorAttribute), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CAttributedCharacterIteratorAttribute* _obj = new(addr) CAttributedCharacterIteratorAttribute();
     ec = _obj->Constructor(name);
@@ -71,7 +71,7 @@ ECode CAttributedString::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CAttributedString), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CAttributedString* _obj = new(addr) CAttributedString();
     ec = _obj->Constructor(iterators);
@@ -99,7 +99,7 @@ ECode CChoiceFormat::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CChoiceFormat), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CChoiceFormat* cfObj = new(addr) CChoiceFormat();
     ec = ChoiceFormat::CloneImpl(cfObj);
@@ -127,7 +127,7 @@ ECode CDateFormatField::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CDateFormatField), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CDateFormatField* _obj = new(addr) CDateFormatField();
     ec = _obj->Constructor(name, calendarField);
@@ -155,7 +155,7 @@ ECode CDateFormatSymbols::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CDateFormatSymbols), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CDateFormatSymbols* dfsObj = new(addr) CDateFormatSymbols();
     ec = DateFormatSymbols::CloneImpl(dfsObj);
@@ -183,7 +183,7 @@ ECode CDecimalFormat::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CDecimalFormat), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CDecimalFormat* dfObj = new(addr) CDecimalFormat();
     ec = DecimalFormat::CloneImpl(dfObj);
@@ -211,7 +211,7 @@ ECode CDecimalFormatSymbols::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CDecimalFormatSymbols), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CDecimalFormatSymbols* dfsObj = new(addr) CDecimalFormatSymbols();
     ec = DecimalFormatSymbols::CloneImpl(dfsObj);
@@ -241,7 +241,7 @@ ECode CMessageFormat::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CMessageFormat), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CMessageFormat* mfObj = new(addr) CMessageFormat();
     ec = MessageFormat::CloneImpl(mfObj);
@@ -272,7 +272,7 @@ ECode CSimpleDateFormat::New(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CSimpleDateFormat), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CSimpleDateFormat* sdfObj = new(addr) CSimpleDateFormat();
     ec = sdfObj->Constructor(timeStyle, dateStyle, loc);
@@ -299,7 +299,7 @@ ECode CSimpleDateFormat::Clone(
     if (FAILED(ec)) return ec;
 
     void* addr = calloc(sizeof(CSimpleDateFormat), 1);
-    if (addr == nullptr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
 
     CSimpleDateFormat* sdfObj = new(addr) CSimpleDateFormat();
     ec = CSimpleDateFormat::CloneImpl(sdfObj);

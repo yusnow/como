@@ -293,13 +293,13 @@ ECode Base64::Encoder::Wrap(
     /* [in] */ io::IOutputStream* os,
     /* [out] */ AutoPtr<io::IOutputStream>& stream)
 {
-    if (os == nullptr) {
+    if (nullptr == os) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<EncOutputStream> eos =
             new EncOutputStream(os, mIsURL, mNewline, mLineMax, mDoPadding);
-    if (eos == nullptr) {
+    if (nullptr == eos) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -649,12 +649,12 @@ ECode Base64::Decoder::Wrap(
     /* [in] */ io::IInputStream* is,
     /* [out] */ AutoPtr<io::IInputStream>& stream)
 {
-    if (is == nullptr) {
+    if (nullptr == is) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<DecInputStream> dis = new DecInputStream(is, mIsURL, mIsMIME);
-    if (dis == nullptr) {
+    if (nullptr == dis) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 

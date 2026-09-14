@@ -140,7 +140,7 @@ ECode MathContext::Equals(
     /* [out] */ Boolean& same)
 {
     MathContext* other = (MathContext*)IMathContext::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }

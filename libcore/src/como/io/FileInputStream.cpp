@@ -60,7 +60,7 @@ FileInputStream::~FileInputStream()
 {
     mGuard->WarnIfOpen();
 
-    if (mFd != nullptr && mFd != FileDescriptor::GetIN()) {
+    if (nullptr != mFd && mFd != FileDescriptor::GetIN()) {
         Close();
     }
 }
@@ -79,11 +79,11 @@ ECode FileInputStream::Constructor(
     /* [in] */ IFile* file)
 {
     String name;
-    if (file != nullptr) {
+    if (nullptr != file) {
         file->GetPath(name);
     }
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
-    if (security != nullptr) {
+    if (nullptr != security) {
         FAIL_RETURN(security->CheckRead(name));
     }
     if (name.IsNull()) {
@@ -116,7 +116,7 @@ ECode FileInputStream::Constructor(
     /* [in] */ IFileDescriptor* fdObj,
     /* [in] */ Boolean isFdOwner)
 {
-    if (fdObj == nullptr) {
+    if (nullptr == fdObj) {
         Logger::E("FileInputStream", "fdObj == nullptr");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
@@ -270,7 +270,7 @@ ECode FileInputStream::Close()
 
     mGuard->Close();
 
-    if (mChannel != nullptr) {
+    if (nullptr != mChannel) {
         /*
          * Decrement the FD use count associated with the channel
          * The use count is incremented whenever a new channel
@@ -288,7 +288,7 @@ ECode FileInputStream::Close()
 ECode FileInputStream::GetFD(
     /* [out] */ AutoPtr<IFileDescriptor>& fd)
 {
-    if (mFd != nullptr) {
+    if (nullptr != mFd) {
         fd = mFd;
         return NOERROR;
     }

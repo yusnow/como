@@ -112,7 +112,7 @@ ECode BaseLocale::Equals(
         same = true;
         return NOERROR;
     }
-    if (obj->Probe(IID_BaseLocale) == nullptr) {
+    if (nullptr == obj->Probe(IID_BaseLocale)) {
         same = false;
         return NOERROR;
     }
@@ -298,7 +298,7 @@ ECode BaseLocale::Key::Equals(
         return NOERROR;
     }
 
-    if (obj->Probe(IID_BaseLocaleKey) != nullptr) {
+    if (nullptr != obj->Probe(IID_BaseLocaleKey)) {
         Key* oth = (Key*)IComparable::Probe(obj);
         same = mHash == oth->mHash &&
                 LocaleUtils::CaseIgnoreMatch(oth->mLang, mLang) &&

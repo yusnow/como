@@ -80,7 +80,7 @@ ECode AtomicInteger::CompareAndSet(
 {
     Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
                                                                 expect, update);
-    if (succeeded != nullptr) {
+    if (nullptr != succeeded) {
         *succeeded = result;
     }
     return NOERROR;
@@ -93,7 +93,7 @@ ECode AtomicInteger::WeakCompareAndSet(
 {
     Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
                                                                 expect, update);
-    if (succeeded != nullptr) {
+    if (nullptr != succeeded) {
         *succeeded = result;
     }
     return NOERROR;

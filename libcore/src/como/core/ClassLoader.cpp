@@ -48,7 +48,7 @@ ECode ClassLoader::LoadCoclass(
 {
     klass = FindLoadedCoclass(fullName);
     if (nullptr == klass) {
-        if (mParent != nullptr) {
+        if (nullptr != mParent) {
             mParent->LoadCoclass(fullName, klass);
         }
         if (nullptr == klass) {
@@ -71,7 +71,7 @@ AutoPtr<IClassLoader> ClassLoader::CreateSystemClassLoader()
         return nullptr;
     }
 
-    CHECK(cl != nullptr);
+    CHECK(nullptr != cl);
     return cl;
 }
 
@@ -103,7 +103,7 @@ ECode ClassLoader::LoadInterface(
 {
     intf = FindLoadedInterface(fullName);
     if (nullptr == intf) {
-        if (mParent != nullptr) {
+        if (nullptr != mParent) {
             mParent->LoadInterface(fullName, intf);
         }
         if (nullptr == intf) {
@@ -133,7 +133,7 @@ ECode ClassLoader::LoadComponent(
     /* [in] */ const String& path,
     /* [out] */ AutoPtr<IMetaComponent>& component)
 {
-    if (mParent != nullptr) {
+    if (nullptr != mParent) {
         return mParent->LoadComponent(path, component);
     }
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
@@ -143,7 +143,7 @@ ECode ClassLoader::LoadComponent(
     /* [in] */ const ComponentID& compId,
     /* [out] */ AutoPtr<IMetaComponent>& component)
 {
-    if (mParent != nullptr) {
+    if (nullptr != mParent) {
         return mParent->LoadComponent(compId, component);
     }
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
@@ -152,7 +152,7 @@ ECode ClassLoader::LoadComponent(
 ECode ClassLoader::UnloadComponent(
     /* [in] */ const ComponentID& compId)
 {
-    if (mParent != nullptr) {
+    if (nullptr != mParent) {
         return mParent->UnloadComponent(compId);
     }
     return E_UNSUPPORTED_OPERATION_EXCEPTION;

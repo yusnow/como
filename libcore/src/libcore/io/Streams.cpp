@@ -84,7 +84,7 @@ ECode Streams::ReadSingleByte(
     /* [in] */ IInputStream* in,
     /* [out] */ Integer* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = -1;
@@ -122,7 +122,7 @@ ECode Streams::ReadFully(
     if (byteCount == 0) {
         return NOERROR;
     }
-    if (in == nullptr) {
+    if (nullptr == in) {
         // "in == null"
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -151,7 +151,7 @@ ECode Streams::ReadFully(
     /* [in] */ IInputStream* in,
     /* [out, callee] */ Array<Byte>* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -166,7 +166,7 @@ ECode Streams::ReadFullyNoClose(
     /* [in] */ IInputStream* in,
     /* [out, callee] */ Array<Byte>* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = Array<Byte>::Null();
@@ -198,7 +198,7 @@ ECode Streams::ReadFully(
     /* [in] */ IReader* reader,
     /* [out] */ String* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = String();
@@ -235,7 +235,7 @@ ECode Streams::ReadFully(
     // NOTE: como::io::IReader does not expose Close(), so it is reached
     //       through ICloseable the way java.io.Reader does.
     ICloseable* closeable = ICloseable::Probe(reader);
-    ECode ecClose = (closeable != nullptr) ? closeable->Close() : NOERROR;
+    ECode ecClose = (nullptr != closeable) ? closeable->Close() : NOERROR;
     return FAILED(ecClose) ? ecClose : ec;
 }
 
@@ -260,7 +260,7 @@ ECode Streams::SkipByReading(
     /* [in] */ Long byteCount,
     /* [out] */ Long* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = 0;
@@ -297,7 +297,7 @@ ECode Streams::Copy(
     /* [in] */ IOutputStream* out,
     /* [out] */ Integer* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = 0;
@@ -327,7 +327,7 @@ ECode Streams::ReadAsciiLine(
     /* [in] */ IInputStream* in,
     /* [out] */ String* result)
 {
-    if (result == nullptr) {
+    if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = String();

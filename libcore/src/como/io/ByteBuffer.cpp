@@ -326,7 +326,7 @@ ECode ByteBuffer::Equals(
     /* [out] */ Boolean& same)
 {
     ByteBuffer* other = (ByteBuffer*)IByteBuffer::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         same = false;
         return NOERROR;
     }
@@ -364,7 +364,7 @@ ECode ByteBuffer::CompareTo(
     /* [out] */ Integer& result)
 {
     ByteBuffer* otherBB = (ByteBuffer*)IByteBuffer::Probe(other);
-    if (otherBB == nullptr) {
+    if (nullptr == otherBB) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 

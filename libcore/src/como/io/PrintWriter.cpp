@@ -90,7 +90,7 @@ ECode PrintWriter::Constructor(
     FAIL_RETURN(Constructor(bw, autoFlush));
 
     // save print stream for error propagation
-    if (IPrintStream::Probe(outstream) != nullptr) {
+    if (nullptr != IPrintStream::Probe(outstream)) {
         mPsOut = IPrintStream::Probe(outstream);
     }
     return NOERROR;
@@ -152,7 +152,7 @@ ECode PrintWriter::Constructor(
 
 ECode PrintWriter::EnsureOpen()
 {
-    if (mOut == nullptr) {
+    if (nullptr == mOut) {
         Logger::E("PrintWriter", "Stream closed");
         return E_IO_EXCEPTION;
     }
@@ -184,7 +184,7 @@ ECode PrintWriter::Close()
     {
         AutoLock lock(mLock);
 
-        if (mOut == nullptr) {
+        if (nullptr == mOut) {
             return NOERROR;
         }
 
@@ -204,13 +204,13 @@ ERROR:
 ECode PrintWriter::CheckError(
     /* [out] */ Boolean& hasErrors)
 {
-    if (mOut != nullptr) {
+    if (nullptr != mOut) {
         Flush();
     }
-    if (IPrintWriter::Probe(mOut) != nullptr) {
+    if (nullptr != IPrintWriter::Probe(mOut)) {
         return IPrintWriter::Probe(mOut)->CheckError(hasErrors);
     }
-    else if (mPsOut != nullptr) {
+    else if (nullptr != mPsOut) {
         return mPsOut->CheckError(hasErrors);
     }
     hasErrors = mTrouble;
@@ -533,7 +533,7 @@ ECode PrintWriter::Format(
             goto ERROR;
 
         AutoPtr<ILocale> l;
-        if ((mFormatter == nullptr) ||
+        if ((nullptr == mFormatter) ||
                         (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
             mFormatter = nullptr;
             FAIL_RETURN(CFormatter::New(this, IID_IFormatter, (IInterface**)&mFormatter));
@@ -576,7 +576,7 @@ ECode PrintWriter::Format(
             goto ERROR;
 
         AutoPtr<ILocale> fl;
-        if ((mFormatter == nullptr) || (mFormatter->GetLocale(fl), fl != l)) {
+        if ((nullptr == mFormatter) || (mFormatter->GetLocale(fl), fl != l)) {
             mFormatter = nullptr;
             FAIL_RETURN(CFormatter::New(this, l, IID_IFormatter, (IInterface**)&mFormatter));
         }

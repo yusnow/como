@@ -70,9 +70,9 @@ ECode ThreadLocal::Get(
     AutoPtr<IThread> t;
     Thread::GetCurrentThread(&t);
     AutoPtr<ThreadLocalMap> map = GetMap(t);
-    if (map != nullptr) {
+    if (nullptr != map) {
         AutoPtr<ThreadLocalMap::Entry> e = map->GetEntry(this);
-        if (e != nullptr) {
+        if (nullptr != e) {
             value = e->mValue;
             return NOERROR;
         }
@@ -87,7 +87,7 @@ ECode ThreadLocal::SetInitialValue(
     AutoPtr<IThread> t;
     Thread::GetCurrentThread(&t);
     AutoPtr<ThreadLocalMap> map = GetMap(t);
-    if (map != nullptr) {
+    if (nullptr != map) {
         map->Set(this, value);
     }
     else {
@@ -102,7 +102,7 @@ ECode ThreadLocal::Set(
     AutoPtr<IThread> t;
     Thread::GetCurrentThread(&t);
     AutoPtr<ThreadLocalMap> map = GetMap(t);
-    if (map != nullptr) {
+    if (nullptr != map) {
         map->Set(this, value);
     }
     else {
@@ -116,7 +116,7 @@ ECode ThreadLocal::Remove()
     AutoPtr<IThread> t;
     Thread::GetCurrentThread(&t);
     AutoPtr<ThreadLocalMap> map = GetMap(t);
-    if (map != nullptr) {
+    if (nullptr != map) {
         map->Remove(this);
     }
     return NOERROR;
@@ -129,7 +129,7 @@ AutoPtr<ThreadLocal::ThreadLocalMap> ThreadLocal::GetMap(
     // The current native thread is not necessarily backed by a managed Thread
     // (for instance when a plain C++ program drives the runtime). In that case
     // there is no map to look into.
-    if (thread == nullptr) {
+    if (nullptr == thread) {
         return nullptr;
     }
     return thread->mThreadLocals;
@@ -140,7 +140,7 @@ void ThreadLocal::CreateMap(
     /* [in] */ IInterface* firstValue)
 {
     Thread* thread = Thread::From(t);
-    if (thread == nullptr) {
+    if (nullptr == thread) {
         // Nowhere to store the value, so the thread local simply behaves as if
         // it had not been set. InitialValue() has already been returned to the
         // caller by SetInitialValue().
@@ -189,7 +189,7 @@ ThreadLocal::ThreadLocalMap::GetEntry(
     Integer i = key->mThreadLocalHashCode & (mTable.GetLength() - 1);
     AutoPtr<Entry> e = mTable[i];
     AutoPtr<IThreadLocal> tl;
-    if (e != nullptr && e->mKey != nullptr &&
+    if (nullptr != e && nullptr != e->mKey &&
             (e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl),
             ThreadLocal::From(tl) == key)) {
         return e;
@@ -207,16 +207,16 @@ ThreadLocal::ThreadLocalMap::GetEntryAfterMiss(
 {
     Integer len = mTable.GetLength();
 
-    while (e != nullptr) {
+    while (nullptr != e) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
         if (k == key) {
             return e;
         }
-        if (k == nullptr) {
+        if (nullptr == k) {
             ExpungeStaleEntry(i);
         }
         else {
@@ -235,10 +235,10 @@ void ThreadLocal::ThreadLocalMap::Set(
     Integer len = tab.GetLength();
     Integer i = key->mThreadLocalHashCode & (len - 1);
 
-    for (Entry* e = tab[i]; e != nullptr;
+    for (Entry* e = tab[i]; nullptr != e;
             e = tab[i = GetNextIndex(i, len)]) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
@@ -248,7 +248,7 @@ void ThreadLocal::ThreadLocalMap::Set(
             return;
         }
 
-        if (k == nullptr) {
+        if (nullptr == k) {
             ReplaceStaleEntry(key, value, i);
             return;
         }
@@ -266,10 +266,10 @@ void ThreadLocal::ThreadLocalMap::Remove(
 {
     Integer len = mTable.GetLength();
     Integer i = key->mThreadLocalHashCode & (len - 1);
-    for (Entry* e = mTable[i]; e != nullptr;
+    for (Entry* e = mTable[i]; nullptr != e;
             e = mTable[i = GetNextIndex(i, len)]) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
@@ -292,14 +292,14 @@ void ThreadLocal::ThreadLocalMap::ReplaceStaleEntry(
 
     Integer slotToExpunge = staleSlot;
     for (Integer i = GetPrevIndex(staleSlot, len);
-            (e = tab[i], e != nullptr);
+            (e = tab[i], nullptr != e);
             i = GetPrevIndex(i, len)) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
-        if (k == nullptr) {
+        if (nullptr == k) {
             slotToExpunge = i;
         }
     }
@@ -307,10 +307,10 @@ void ThreadLocal::ThreadLocalMap::ReplaceStaleEntry(
     // Find either the key or trailing null slot of run, whichever
     // occurs first
     for (Integer i = GetNextIndex(staleSlot, len);
-            (e = tab[i], e != nullptr);
+            (e = tab[i], nullptr != e);
             i = GetNextIndex(i, len)) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
@@ -337,7 +337,7 @@ void ThreadLocal::ThreadLocalMap::ReplaceStaleEntry(
         // If we didn't find stale entry on backward scan, the
         // first stale entry seen while scanning for key is the
         // first still present in the run.
-        if (k == nullptr && slotToExpunge == staleSlot) {
+        if (nullptr == k && slotToExpunge == staleSlot) {
             slotToExpunge = i;
         }
     }
@@ -367,14 +367,14 @@ Integer ThreadLocal::ThreadLocalMap::ExpungeStaleEntry(
     AutoPtr<Entry> e;
     Integer i;
     for (i = GetNextIndex(staleSlot, len);
-            (e = tab[i], e != nullptr);
+            (e = tab[i], nullptr != e);
             i = GetNextIndex(i, len)) {
         AutoPtr<IThreadLocal> tl;
-        if (e->mKey != nullptr) {
+        if (nullptr != e->mKey) {
             e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
         }
         ThreadLocal* k = ThreadLocal::From(tl);
-        if (k == nullptr) {
+        if (nullptr == k) {
             e->mValue = nullptr;
             tab.Set(i, nullptr);
             mSize--;
@@ -386,7 +386,7 @@ Integer ThreadLocal::ThreadLocalMap::ExpungeStaleEntry(
 
                 // Unlike Knuth 6.4 Algorithm R, we must scan until
                 // null because multiple entries could have been stale.
-                while (tab[h] != nullptr) {
+                while (nullptr != tab[h]) {
                     h = GetNextIndex(h, len);
                 }
                 tab.Set(h, e);
@@ -406,9 +406,9 @@ Boolean ThreadLocal::ThreadLocalMap::CleanSomeSlots(
         i = GetNextIndex(i, len);
         Entry* e = mTable[i];
         AutoPtr<IThreadLocal> tl;
-        if (e != nullptr && (e->mKey == nullptr ||
+        if (nullptr != e && (nullptr == e->mKey ||
                 (e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl),
-                tl == nullptr))) {
+                nullptr == tl))) {
             n = len;
             removed = true;
             i = ExpungeStaleEntry(i);
@@ -437,18 +437,18 @@ void ThreadLocal::ThreadLocalMap::Resize()
 
     for (Integer j = 0; j < oldLen; ++j) {
         Entry* e = oldTab[j];
-        if (e != nullptr) {
+        if (nullptr != e) {
             AutoPtr<IThreadLocal> tl;
-            if (e->mKey != nullptr) {
+            if (nullptr != e->mKey) {
                 e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl);
             }
             ThreadLocal* k = ThreadLocal::From(tl);
-            if (k == nullptr) {
+            if (nullptr == k) {
                 e->mValue = nullptr;
             }
             else {
                 Integer h = k->mThreadLocalHashCode & (newLen - 1);
-                while (newTab[h] != nullptr) {
+                while (nullptr != newTab[h]) {
                     h = GetNextIndex(h, newLen);
                 }
                 newTab.Set(h, e);
@@ -468,9 +468,9 @@ void ThreadLocal::ThreadLocalMap::ExpungeStaleEntries()
     for (Integer j = 0; j < len; j++) {
         Entry* e = mTable[j];
         AutoPtr<IThreadLocal> tl;
-        if (e != nullptr && (e->mKey == nullptr ||
+        if (nullptr != e && (nullptr == e->mKey ||
                 (e->mKey->Resolve(IID_IThreadLocal, (IInterface**)&tl),
-                tl == nullptr))) {
+                nullptr == tl))) {
             ExpungeStaleEntry(j);
         }
     }

@@ -136,14 +136,14 @@ ECode Hashtable::Contains(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    if (value == nullptr) {
+    if (nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoLock lock(this);
 
     for (Integer i = mTable.GetLength() - 1;  i >= 0;  i--) {
-        for (HashtableEntry* e = mTable[i];  e != nullptr;  e = e->mNext) {
+        for (HashtableEntry* e = mTable[i];  nullptr != e;  e = e->mNext) {
             if (Object::Equals(e->mValue, value)) {
                 result = true;
                 return NOERROR;
@@ -169,7 +169,7 @@ ECode Hashtable::ContainsKey(
 
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
-    for (HashtableEntry* e = mTable[index];  e != nullptr;  e = e->mNext) {
+    for (HashtableEntry* e = mTable[index];  nullptr != e;  e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             result = true;
             return NOERROR;
@@ -187,7 +187,7 @@ ECode Hashtable::Get(
 
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
-    for (HashtableEntry* e = mTable[index];  e != nullptr;  e = e->mNext) {
+    for (HashtableEntry* e = mTable[index];  nullptr != e;  e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             value = e->mValue;
             return NOERROR;
@@ -218,7 +218,7 @@ void Hashtable::Rehash()
     mTable = newMap;
 
     for (Integer i = oldCapacity - 1;  i > 0;  i--) {
-        for (HashtableEntry* old = oldMap[i]; old != nullptr;) {
+        for (HashtableEntry* old = oldMap[i]; nullptr != old;) {
             HashtableEntry* e = old;
             old = old->mNext;
 
@@ -261,7 +261,7 @@ ECode Hashtable::Put(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (value == nullptr) {
+    if (nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -271,9 +271,9 @@ ECode Hashtable::Put(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
-    for (;  entry != nullptr;  entry = entry->mNext) {
+    for (;  nullptr != entry;  entry = entry->mNext) {
         if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
-            if (prevValue != nullptr) {
+            if (nullptr != prevValue) {
                 *prevValue = entry->mValue;
                 REFCOUNT_ADD(*prevValue);
             }
@@ -283,7 +283,7 @@ ECode Hashtable::Put(
     }
 
     AddEntry(hash, key, value, index);
-    if (prevValue != nullptr)
+    if (nullptr != prevValue)
         *prevValue = nullptr;
 
     return NOERROR;
@@ -298,17 +298,17 @@ ECode Hashtable::Remove(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     AutoPtr<HashtableEntry> e = mTable[index];
-    for (HashtableEntry* prev = nullptr;  e != nullptr;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             mModCount++;
-            if (prev != nullptr) {
+            if (nullptr != prev) {
                 prev->mNext = e->mNext;
             }
             else {
                 mTable.Set(index, e->mNext);
             }
             mCount--;
-            if (prevValue != nullptr) {
+            if (nullptr != prevValue) {
                 *prevValue = e->mValue;
                 REFCOUNT_ADD(*prevValue);
             }
@@ -316,7 +316,7 @@ ECode Hashtable::Remove(
             return NOERROR;
         }
     }
-    if (prevValue != nullptr)
+    if (nullptr != prevValue)
         *prevValue = nullptr;
 
     return NOERROR;
@@ -325,7 +325,7 @@ ECode Hashtable::Remove(
 ECode Hashtable::PutAll(
     /* [in] */ IMap* m)
 {
-    if (m == nullptr) {
+    if (nullptr == m) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -375,7 +375,7 @@ ECode Hashtable::CloneImpl(
 
     t->mTable = Array<HashtableEntry*>(mTable.GetLength());
     for (Integer i = mTable.GetLength() - 1;  i >=0;  i--) {
-        if (mTable[i] != nullptr) {
+        if (nullptr != mTable[i]) {
             t->mTable.Set(i, mTable[i]->Clone());
         }
     }
@@ -429,7 +429,7 @@ ECode Hashtable::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
     VOLATILE_GET(AutoPtr<ISet> keySet, mKeySet);
-    if (keySet == nullptr) {
+    if (nullptr == keySet) {
         keySet = Collections::CreateSynchronizedSet(new KeySet(this), this);
         if (nullptr == keySet)
             return E_OUT_OF_MEMORY_ERROR;
@@ -444,7 +444,7 @@ ECode Hashtable::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
     VOLATILE_GET(AutoPtr<ISet> entrySet, mEntrySet);
-    if (entrySet == nullptr) {
+    if (nullptr == entrySet) {
         entrySet = Collections::CreateSynchronizedSet(new EntrySet(this), this);
         if (nullptr == entrySet)
             return E_OUT_OF_MEMORY_ERROR;
@@ -459,7 +459,7 @@ ECode Hashtable::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
     VOLATILE_GET(AutoPtr<ICollection> valueColl, mValues);
-    if (valueColl == nullptr) {
+    if (nullptr == valueColl) {
         valueColl = Collections::CreateSynchronizedCollection(
                                                 new ValueCollection(this), this);
         if (nullptr == valueColl)
@@ -482,7 +482,7 @@ ECode Hashtable::Equals(
         return NOERROR;
     }
 
-    if (IMap::Probe(obj) == nullptr) {
+    if (nullptr == IMap::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -505,10 +505,10 @@ ECode Hashtable::Equals(
         AutoPtr<IInterface> key, value;
         e->GetKey(key);
         e->GetValue(value);
-        if (value == nullptr) {
+        if (nullptr == value) {
             AutoPtr<IInterface> v1;
             Boolean contains;
-            if ((t->Get(key, v1), v1 != nullptr) ||
+            if ((t->Get(key, v1), nullptr != v1) ||
                                 (t->ContainsKey(key, contains), !contains)) {
                 result = false;
                 return NOERROR;
@@ -550,7 +550,7 @@ ECode Hashtable::GetHashCode(
     mLoadFactor = -mLoadFactor; // Mark hashCode computation in progress
     for (Integer i = 0; i < mTable.GetLength(); i++) {
         HashtableEntry* entry = mTable[i];
-        while (entry != nullptr) {
+        while (nullptr != entry) {
             Long eh;
             entry->GetHashCode(eh);
             hash += eh;
@@ -568,7 +568,7 @@ ECode Hashtable::PutIfAbsent(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (value == nullptr) {
+    if (nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -577,13 +577,13 @@ ECode Hashtable::PutIfAbsent(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
-    for (;  entry != nullptr;  entry = entry->mNext) {
+    for (;  nullptr != entry;  entry = entry->mNext) {
         if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
             IInterface* old = entry->mValue;
-            if (old == nullptr) {
+            if (nullptr == old) {
                 entry->mValue = value;
             }
-            if (prevValue != nullptr) {
+            if (nullptr != prevValue) {
                 *prevValue = old;
                 REFCOUNT_ADD(*prevValue);
             }
@@ -592,7 +592,7 @@ ECode Hashtable::PutIfAbsent(
     }
 
     AddEntry(hash, key, value, index);
-    if (prevValue != nullptr) *prevValue = nullptr;
+    if (nullptr != prevValue) *prevValue = nullptr;
     return NOERROR;
 }
 
@@ -636,7 +636,7 @@ ECode Hashtable::KeySet::Remove(
 
     AutoPtr<IInterface> prevValue;
     mOwner->Remove(obj, &prevValue);
-    *contained = prevValue != nullptr;
+    *contained = nullptr != prevValue;
 
     return NOERROR;
 }
@@ -675,7 +675,7 @@ ECode Hashtable::EntrySet::Contains(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (IMapEntry::Probe(obj) == nullptr) {
+    if (nullptr == IMapEntry::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -686,7 +686,7 @@ ECode Hashtable::EntrySet::Contains(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
-    for (HashtableEntry* e = mOwner->mTable[index];  e != nullptr;  e = e->mNext) {
+    for (HashtableEntry* e = mOwner->mTable[index];  nullptr != e;  e = e->mNext) {
         if (e->mHash == hash && Object::Equals(e, entry)) {
             result = true;
             return NOERROR;
@@ -702,7 +702,7 @@ ECode Hashtable::EntrySet::Remove(
 {
     VALIDATE_NOT_NULL(changed);
 
-    if (IMapEntry::Probe(obj) == nullptr) {
+    if (nullptr == IMapEntry::Probe(obj)) {
         *changed = false;
         return NOERROR;
     }
@@ -714,10 +714,10 @@ ECode Hashtable::EntrySet::Remove(
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
     AutoPtr<HashtableEntry> e = mOwner->mTable[index];
-    for (HashtableEntry* prev = nullptr;  e != nullptr;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
         if (e->mHash == hash && Object::Equals(e, entry)) {
             mOwner->mModCount++;
-            if (prev != nullptr) {
+            if (nullptr != prev) {
                 prev->mNext = e->mNext;
             }
             else {
@@ -786,7 +786,7 @@ COMO_INTERFACE_IMPL_LIGHT_1(Hashtable::HashtableEntry, LightRefBase, IMapEntry);
 AutoPtr<Hashtable::HashtableEntry> Hashtable::HashtableEntry::Clone()
 {
     return new HashtableEntry(mHash, mKey, mValue,
-                                (mNext == nullptr ? nullptr : mNext->Clone()));
+                                (nullptr == mNext ? nullptr : mNext->Clone()));
 }
 
 ECode Hashtable::HashtableEntry::GetKey(
@@ -807,11 +807,11 @@ ECode Hashtable::HashtableEntry::SetValue(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (value == nullptr) {
+    if (nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    if (prevValue != nullptr) {
+    if (nullptr != prevValue) {
         *prevValue = mValue;
         REFCOUNT_ADD(*prevValue);
     }
@@ -823,7 +823,7 @@ ECode Hashtable::HashtableEntry::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (IMapEntry::Probe(obj) == nullptr) {
+    if (nullptr == IMapEntry::Probe(obj)) {
         result = false;
         return NOERROR;
     }
@@ -832,8 +832,8 @@ ECode Hashtable::HashtableEntry::Equals(
     AutoPtr<IInterface> key, value;
     e->GetKey(key);
     e->GetValue(value);
-    result = (mKey == nullptr ? key == nullptr : Object::Equals(mKey, key)) &&
-            (mValue == nullptr ? value == nullptr : Object::Equals(mValue, value));
+    result = (nullptr == mKey ? nullptr == key : Object::Equals(mKey, key)) &&
+            (nullptr == mValue ? nullptr == value : Object::Equals(mValue, value));
     return NOERROR;
 }
 
@@ -858,12 +858,12 @@ ECode Hashtable::Enumerator::HasMoreElements(
 {
     AutoPtr<HashtableEntry> e = mEntry;
     Integer i = mIndex;
-    while ((e == nullptr) && (i > 0)) {
+    while ((nullptr == e) && (i > 0)) {
         e = mTable[--i];
     }
     mEntry = e;
     mIndex = i;
-    result = e != nullptr;
+    result = nullptr != e;
     return NOERROR;
 }
 
@@ -872,12 +872,12 @@ ECode Hashtable::Enumerator::NextElement(
 {
     AutoPtr<HashtableEntry> et = mEntry;
     Integer i = mIndex;
-    while ((et == nullptr) && (i > 0)) {
+    while ((nullptr == et) && (i > 0)) {
         et = mTable[--i];
     }
     mEntry = et;
     mIndex = i;
-    if (et != nullptr) {
+    if (nullptr != et) {
         HashtableEntry* e = mLastReturned = mEntry;
         mEntry = e->mNext;
         object = mType == KEYS ? e->mKey : (mType == VALUES ? e->mValue : e);
@@ -906,7 +906,7 @@ ECode Hashtable::Enumerator::Remove()
     if (!mIterator) {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
-    if (mLastReturned == nullptr) {
+    if (nullptr == mLastReturned) {
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }
     if (mOwner->mModCount != mExpectedModCount) {
@@ -919,11 +919,11 @@ ECode Hashtable::Enumerator::Remove()
     Integer index = (mLastReturned->mHash & 0x7FFFFFFF) % tab.GetLength();
 
     HashtableEntry* e = tab[index];
-    for (HashtableEntry* prev = nullptr;  e != nullptr;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
         if (e == mLastReturned) {
             mOwner->mModCount++;
             mExpectedModCount++;
-            if (prev == nullptr) {
+            if (nullptr == prev) {
                 tab.Set(index, e->mNext);
             }
             else {

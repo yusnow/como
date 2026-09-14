@@ -622,7 +622,7 @@ ECode BlockGuardOs::Sendto(
 {
     VALIDATE_NOT_NULL(result);
 
-    if (inetAddress != nullptr) {
+    if (nullptr != inetAddress) {
         AutoPtr<IBlockGuardPolicy> policy;
         BlockGuard::GetThreadPolicy(&policy);
         FAIL_RETURN(policy->OnNetwork());

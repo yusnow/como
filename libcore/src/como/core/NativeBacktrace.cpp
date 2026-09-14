@@ -144,8 +144,8 @@ int DumpBacktrace(
         uintptr_t rel_pc = offset;
         const MapEntry* entry = sMapData.Find(frames[frame_num], &rel_pc);
 
-        const char* soname = (entry != nullptr) ? entry->mName.string() : info.dli_fname;
-        if (soname == nullptr) {
+        const char* soname = (nullptr != entry) ? entry->mName.string() : info.dli_fname;
+        if (nullptr == soname) {
             soname = "<unknown>";
         }
 
@@ -162,9 +162,9 @@ int DumpBacktrace(
          */
         HANDLE thisPointer = reinterpret_cast<HANDLE>(frameSps[frame_num]);
 
-        if (symbol != nullptr) {
+        if (nullptr != symbol) {
             char* demangled_symbol = __cxa_demangle(symbol, nullptr, nullptr, nullptr);
-            const char* best_name = (demangled_symbol != nullptr) ? demangled_symbol : symbol;
+            const char* best_name = (nullptr != demangled_symbol) ? demangled_symbol : symbol;
 
             ec = CStackTraceElement::New(frame_num, rel_pc, soname, best_name,
                                          frames[frame_num] - offset, thisPointer,

@@ -86,7 +86,7 @@ ECode CShort::CompareTo(
     /* [out] */ Integer& result)
 {
     IShort* s = IShort::Probe(other);
-    if (s == nullptr) {
+    if (nullptr == s) {
         result = -1;
         return NOERROR;
     }
@@ -102,7 +102,7 @@ ECode CShort::Equals(
     /* [out] */ Boolean& result)
 {
     IShort* s = IShort::Probe(other);
-    if (s == nullptr) {
+    if (nullptr == s) {
         result = false;
         return NOERROR;
     }

@@ -174,7 +174,7 @@ String CoreUtils::Unbox(
     /* [in] */ ICharSequence* seq)
 {
     String str;
-    if (seq != nullptr) {
+    if (nullptr != seq) {
         seq->ToString(str);
     }
     return str;
@@ -201,7 +201,7 @@ Array<String> CoreUtils::Unbox(
 Array<IInterface*> CoreUtils::Unbox(
     /* [in] */ IArray* arrObj)
 {
-    if (arrObj == nullptr) {
+    if (nullptr == arrObj) {
         return Array<IInterface*>::Null();
     }
 
@@ -276,7 +276,7 @@ AutoPtr<IInterface> CoreUtils::Clone(
     /* [in] */ const InterfaceID& iid)
 {
     ICloneable* cloneable = ICloneable::Probe(obj);
-    if (cloneable == nullptr) {
+    if (nullptr == cloneable) {
         return nullptr;
     }
     AutoPtr<IInterface> clone;

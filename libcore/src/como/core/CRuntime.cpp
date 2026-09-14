@@ -34,7 +34,7 @@ ECode CRuntime::AddShutdownHook(
     /* [in] */ IThread* hook)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -45,7 +45,7 @@ ECode CRuntime::AvailableProcessors(
     /* [out] */ Integer& ncpu)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -56,7 +56,7 @@ ECode CRuntime::Exit(
     /* [in] */ Integer status)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -67,7 +67,7 @@ ECode CRuntime::Halt(
     /* [in] */ Integer status)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -79,7 +79,7 @@ ECode CRuntime::RemoveShutdownHook(
     /* [out] */ Boolean& removed)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -90,7 +90,7 @@ ECode CRuntime::TraceInstructions(
     /* [in] */ Boolean on)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -101,7 +101,7 @@ ECode CRuntime::TraceMethodCalls(
     /* [in] */ Boolean on)
 {
     AutoPtr<IRuntime> runtime = GetRuntimeInstance();
-    if (runtime == nullptr) {
+    if (nullptr == runtime) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 

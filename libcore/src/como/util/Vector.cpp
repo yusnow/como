@@ -276,9 +276,9 @@ ECode Vector::IndexOf(
 {
     AutoLock lock(this);
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         for (Integer i = fromIndex; i < mElementCount; i++) {
-            if (mElementData[i] == nullptr) {
+            if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
@@ -315,9 +315,9 @@ ECode Vector::LastIndexOf(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         for (Integer i = fromIndex; i >= 0; i--) {
-            if (mElementData[i] == nullptr) {
+            if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
@@ -450,12 +450,12 @@ ECode Vector::RemoveElement(
     IndexOf(obj, i);
     if (i >= 0) {
         RemoveElementAt(i);
-        if (changed != nullptr) {
+        if (nullptr != changed) {
             *changed = true;
         }
         return NOERROR;
     }
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = false;
     }
     return NOERROR;
@@ -538,7 +538,7 @@ ECode Vector::Set(
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (prevObj != nullptr) {
+    if (nullptr != prevObj) {
         ElementData(index).MoveTo(prevObj);
     }
     mElementData.Set(index, obj);
@@ -554,7 +554,7 @@ ECode Vector::Add(
     mModCount++;
     EnsureCapacityHelper(mElementCount + 1);
     mElementData.Set(mElementCount++, obj);
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = true;
     }
     return NOERROR;
@@ -584,7 +584,7 @@ ECode Vector::Remove(
     if (index >= mElementCount) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
-    if (obj != nullptr) {
+    if (nullptr != obj) {
         *obj = ElementData(index);
         REFCOUNT_ADD(*obj);
     }
@@ -626,7 +626,7 @@ ECode Vector::AddAll(
     EnsureCapacityHelper(mElementCount + numNew);
     mElementData.Copy(mElementCount, a, 0, numNew);
     mElementCount += numNew;
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = numNew != 0;
     }
     return NOERROR;
@@ -676,7 +676,7 @@ ECode Vector::AddAll(
     }
     mElementData.Copy(index, a, 0, numNew);
     mElementCount += numNew;
-    if (changed != nullptr) {
+    if (nullptr != changed) {
         *changed = numNew != 0;
     }
     return NOERROR;

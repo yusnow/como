@@ -30,7 +30,7 @@ COMO_INTERFACE_IMPL_3(Reader, SyncObject, IReader, ICloseable, IAutoCloseable);
 
 Reader::~Reader()
 {
-    if ((mLock != nullptr) && (mLock != (ISynchronize*)this)) {
+    if ((nullptr != mLock) && (mLock != (ISynchronize*)this)) {
         REFCOUNT_RELEASE(mLock);
     }
 }
@@ -44,7 +44,7 @@ ECode Reader::Constructor()
 ECode Reader::Constructor(
     /* [in] */ ISynchronize* lock)
 {
-    if (lock == nullptr) {
+    if (nullptr == lock) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     mLock = lock;

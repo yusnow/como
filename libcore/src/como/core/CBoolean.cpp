@@ -44,7 +44,7 @@ ECode CBoolean::CompareTo(
     /* [out] */ Integer& result)
 {
     IBoolean* bo = IBoolean::Probe(other);
-    if (bo == nullptr) {
+    if (nullptr == bo) {
         result = -1;
         return NOERROR;
     }
@@ -59,7 +59,7 @@ ECode CBoolean::Equals(
     /* [out] */ Boolean& result)
 {
     IBoolean* bo = IBoolean::Probe(other);
-    if (bo == nullptr) {
+    if (nullptr == bo) {
         result = false;
         return NOERROR;
     }

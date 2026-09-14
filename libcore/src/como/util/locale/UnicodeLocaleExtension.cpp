@@ -65,13 +65,13 @@ UnicodeLocaleExtension::UnicodeLocaleExtension(
     /* [in] */ ISortedMap* keywords)
     : Extension(SINGLETON)
 {
-    if (attributes != nullptr) {
+    if (nullptr != attributes) {
         mAttributes = ISet::Probe(attributes);
     }
     else {
         mAttributes = Collections::GetEmptySet();
     }
-    if (keywords != nullptr) {
+    if (nullptr != keywords) {
         mKeywords = IMap::Probe(keywords);
     }
     else {

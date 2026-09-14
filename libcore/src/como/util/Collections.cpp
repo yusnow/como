@@ -35,7 +35,7 @@ void Collections::Reverse(
 {
     Integer size;
     list->GetSize(size);
-    if (size < REVERSE_THRESHOLD || IRandomAccess::Probe(list) != nullptr) {
+    if (size < REVERSE_THRESHOLD || nullptr != IRandomAccess::Probe(list)) {
         for (Integer i = 0, mid = size >> 1, j = size - 1; i < mid; i++, j--) {
             Swap(list, i, j);
         }
@@ -74,7 +74,7 @@ AutoPtr<ISet> Collections::CreateUnmodifiableSet(
 AutoPtr<IList> Collections::CreateUnmodifiableList(
     /* [in] */ IList* list)
 {
-    return (IRandomAccess::Probe(list) != nullptr) ?
+    return (nullptr != IRandomAccess::Probe(list)) ?
             new UnmodifiableRandomAccessList(list) :
             new UnmodifiableList(list);
 }
@@ -97,7 +97,7 @@ AutoPtr<IList> Collections::CreateSynchronizedList(
     /* [in] */ IList* l,
     /* [in] */ ISynchronize* mutex)
 {
-    if (IRandomAccess::Probe(l) != nullptr) {
+    if (nullptr != IRandomAccess::Probe(l)) {
         return new SynchronizedRandomAccessList(l, mutex);
     }
     else {
@@ -146,11 +146,11 @@ AutoPtr<IComparator> Collections::ReverseOrder()
 AutoPtr<IComparator> Collections::ReverseOrder(
     /* [in] */ IComparator* cmp)
 {
-    if (cmp == nullptr) {
+    if (nullptr == cmp) {
         return ReverseOrder();
     }
 
-    if (cmp->Probe(IID_ReverseComparator2) != nullptr) {
+    if (nullptr != cmp->Probe(IID_ReverseComparator2)) {
         return ((ReverseComparator2*)cmp)->mCmp;
     }
 
@@ -1441,7 +1441,7 @@ ECode Collections::EmptyList::Equals(
     /* [out] */ Boolean& result)
 {
     IList* other = IList::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         result = false;
         return NOERROR;
     }
@@ -1530,7 +1530,7 @@ ECode Collections::EmptyMap::Equals(
     /* [out] */ Boolean& result)
 {
     IMap* other = IMap::Probe(obj);
-    if (other == nullptr) {
+    if (nullptr == other) {
         result = false;
         return NOERROR;
     }
@@ -1594,7 +1594,7 @@ ECode Collections::ReverseComparator2::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& isEqual)
 {
-    if (obj->Probe(IID_ReverseComparator2) == nullptr) {
+    if (nullptr == obj->Probe(IID_ReverseComparator2)) {
         isEqual = false;
         return NOERROR;
     }

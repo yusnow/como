@@ -160,22 +160,22 @@ ECode DecimalFormat::Format(
     /* [in] */ IFieldPosition* pos)
 {
     Integer bitLen;
-    if (ILong::Probe(number) != nullptr ||
-        IInteger::Probe(number) != nullptr ||
-        IShort::Probe(number) != nullptr ||
-        IByte::Probe(number) != nullptr ||
-        IAtomicInteger::Probe(number) != nullptr ||
-        IAtomicLong::Probe(number) != nullptr ||
-        (IBigInteger::Probe(number) != nullptr &&
+    if (nullptr != ILong::Probe(number) ||
+        nullptr != IInteger::Probe(number) ||
+        nullptr != IShort::Probe(number) ||
+        nullptr != IByte::Probe(number) ||
+        nullptr != IAtomicInteger::Probe(number) ||
+        nullptr != IAtomicLong::Probe(number) ||
+        (nullptr != IBigInteger::Probe(number) &&
         (IBigInteger::Probe(number)->BitLength(bitLen), bitLen < 64))) {
         Long lv;
         INumber::Probe(number)->LongValue(lv);
         return Format(lv, toAppendTo, pos);
     }
-    else if (IBigDecimal::Probe(number) != nullptr) {
+    else if (nullptr != IBigDecimal::Probe(number)) {
         return Format(IBigDecimal::Probe(number), toAppendTo, pos);
     }
-    else if (IBigInteger::Probe(number) != nullptr) {
+    else if (nullptr != IBigInteger::Probe(number)) {
         return Format(IBigInteger::Probe(number), toAppendTo, pos);
     }
     else if (INumber::Probe(number)) {
@@ -255,7 +255,7 @@ ECode DecimalFormat::FormatToCharacterIterator(
 {
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         Logger::E("DecimalFormat", "object == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -278,13 +278,13 @@ ECode DecimalFormat::Parse(
 
     AutoPtr<INumber> n;
     ndf->Parse(source, pos, &n);
-    if (n == nullptr) {
+    if (nullptr == n) {
         number = nullptr;
         return NOERROR;
     }
     Boolean isParseBigDecimal;
     if (IsParseBigDecimal(isParseBigDecimal), isParseBigDecimal) {
-        if (ILong::Probe(n) != nullptr) {
+        if (nullptr != ILong::Probe(n)) {
             Long lv;
             n->LongValue(lv);
             number = nullptr;
@@ -292,14 +292,14 @@ ECode DecimalFormat::Parse(
         }
         IDouble* db = IDouble::Probe(n);
         Boolean value;
-        if (db != nullptr && (db->IsInfinite(value), !value) &&
+        if (nullptr != db && (db->IsInfinite(value), !value) &&
                 (db->IsNaN(value), !value)) {
             String str = Object::ToString(n);
             number = nullptr;
             return CBigDecimal::New(str, IID_INumber, (IInterface**)&number);
 
         }
-        if (IBigInteger::Probe(n) != nullptr) {
+        if (nullptr != IBigInteger::Probe(n)) {
             String str = Object::ToString(n);
             number = nullptr;
             return CBigDecimal::New(str, IID_INumber, (IInterface**)&number);
@@ -308,7 +308,7 @@ ECode DecimalFormat::Parse(
         return NOERROR;
     }
 
-    if (IBigDecimal::Probe(n) != nullptr || IBigInteger::Probe(n) != nullptr) {
+    if (nullptr != IBigDecimal::Probe(n) || nullptr != IBigInteger::Probe(n)) {
         Double dv;
         n->DoubleValue(dv);
         number = nullptr;
@@ -537,7 +537,7 @@ ECode DecimalFormat::Equals(
     /* [out] */ Boolean& same)
 {
     DecimalFormat* df = (DecimalFormat*)IDecimalFormat::Probe(obj);
-    if (df == nullptr) {
+    if (nullptr == df) {
         same = false;
         return NOERROR;
     }
@@ -760,12 +760,12 @@ void DecimalFormat::AdjustForCurrencyDefaultFractionDigits()
 {
     AutoPtr<ICurrency> currency;
     mSymbols->GetCurrency(currency);
-    if (currency == nullptr) {
+    if (nullptr == currency) {
         String currencySymbol;
         mSymbols->GetInternationalCurrencySymbol(currencySymbol);
         currency = Currency::GetInstance(currencySymbol);
     }
-    if (currency != nullptr) {
+    if (nullptr != currency) {
         Integer digits;
         currency->GetDefaultFractionDigits(digits);
         if (digits != -1) {

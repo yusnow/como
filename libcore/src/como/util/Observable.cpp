@@ -37,7 +37,7 @@ ECode Observable::Constructor()
 ECode Observable::AddObserver(
     /* [in] */ IObserver* o)
 {
-    if (o == nullptr) {
+    if (nullptr == o) {
         Logger::E("Observable", "The observer must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -101,7 +101,7 @@ ECode Observable::NotifyObservers(
 
     for (Integer i = (Integer)arrLocal.GetLength() - 1;  i >= 0;  i--) {
         IObserver* observer = IObserver::Probe(arrLocal[i]);
-        if (observer == nullptr) {
+        if (nullptr == observer) {
             continue;
         }
         FAIL_RETURN(observer->Update(this, arg));

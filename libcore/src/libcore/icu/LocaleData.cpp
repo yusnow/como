@@ -71,7 +71,7 @@ COMO_INTERFACE_IMPL_1(LocaleData, SyncObject, ILocaleData);
 AutoPtr<ILocale> LocaleData::MapInvalidAndNullLocales(
     /* [in] */ ILocale* locale)
 {
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         return CLocale::GetDefault();
     }
 
@@ -99,7 +99,7 @@ ECode LocaleData::GetInner(
     /* [in] */ ILocale* locale,
     /* [out] */ ILocaleData** data)
 {
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         Logger::E("LocaleData", "locale == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -113,7 +113,7 @@ ECode LocaleData::GetInner(
         AutoPtr<IInterface> value;
         localeDataCache->Get(CoreUtils::Box(languageTag), value);
         AutoPtr<ILocaleData> localeData = std::move(value);
-        if (localeData != nullptr && data != nullptr) {
+        if (nullptr != localeData && nullptr != data) {
             localeData.MoveTo(data);
             return NOERROR;
         }
@@ -127,12 +127,12 @@ ECode LocaleData::GetInner(
         AutoPtr<IInterface> value;
         localeDataCache->Get(key, value);
         AutoPtr<ILocaleData> localeData = std::move(value);
-        if (localeData != nullptr && data != nullptr) {
+        if (nullptr != localeData && nullptr != data) {
             localeData.MoveTo(data);
             return NOERROR;
         }
         localeDataCache->Put(key, newLocaleData);
-        if (data != nullptr) {
+        if (nullptr != data) {
             newLocaleData.MoveTo(data);
         }
         return NOERROR;
@@ -390,7 +390,7 @@ ECode LocaleData::GetTimeFormat(
 
     switch(style) {
         case IDateFormat::SHORT:
-            if (DateFormat::sIs24Hour == nullptr) {
+            if (nullptr == DateFormat::sIs24Hour) {
                 *timeFormat = mShortTimeFormat;
                 return NOERROR;
             }
@@ -400,7 +400,7 @@ ECode LocaleData::GetTimeFormat(
                 return NOERROR;
             }
         case IDateFormat::MEDIUM:
-            if (DateFormat::sIs24Hour == nullptr) {
+            if (nullptr == DateFormat::sIs24Hour) {
                 *timeFormat = mMediumTimeFormat;
                 return NOERROR;
             }

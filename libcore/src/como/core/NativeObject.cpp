@@ -50,7 +50,7 @@ void NativeObject::SetLockWord(
 String NativeObject::PrettyTypeOf(
     /* [in] */ NativeObject* obj)
 {
-    if (obj == nullptr) {
+    if (nullptr == obj) {
         return String("null");
     }
     return obj->PrettyTypeOf();

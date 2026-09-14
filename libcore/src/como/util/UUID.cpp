@@ -264,7 +264,7 @@ ECode UUID::CompareTo(
     /* [out] */ Integer& result)
 {
     UUID* id = (UUID*)IUUID::Probe(other);
-    if (id == nullptr) {
+    if (nullptr == id) {
         Logger::E("UUID", "The object to compare with is not a UUID.");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -283,7 +283,7 @@ ECode UUID::Equals(
     /* [out] */ Boolean& same)
 {
     UUID* id = (UUID*)IUUID::Probe(obj);
-    same = (id != nullptr)
+    same = (nullptr != id)
             && (mMostSigBits == id->mMostSigBits)
             && (mLeastSigBits == id->mLeastSigBits);
     return NOERROR;
@@ -383,7 +383,7 @@ ECode UUID::RandomUUID(
     ECode ec = CSecureRandom::New(IID_ISecureRandom, (IInterface**)&secureRandom);
     if (SUCCEEDED(ec)) {
         IRandom* random = IRandom::Probe(secureRandom);
-        if (random != nullptr) {
+        if (nullptr != random) {
             ec = random->NextBytes(randomBytes);
         }
         else {

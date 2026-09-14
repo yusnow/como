@@ -91,7 +91,7 @@ ECode Calendar::Constructor(
     /* [in] */ ILocale* locale)
 {
     AutoPtr<ILocale> aLocale = locale;
-    if (aLocale == nullptr) {
+    if (nullptr == aLocale) {
         aLocale = CLocale::GetDefault();
     }
     mFields = Array<Integer>(FIELD_COUNT);
@@ -168,7 +168,7 @@ ECode Calendar::GetTime(
 ECode Calendar::SetTime(
     /* [in] */ IDate* date)
 {
-    if (date == nullptr) {
+    if (nullptr == date) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -394,7 +394,7 @@ ECode Calendar::GetDisplayNames(
         AutoPtr<IMap> map;
         FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(calendarType, field, style, locale, map));
 
-        if (map == nullptr) {
+        if (nullptr == map) {
             if (IsNarrowFormatStyle(style)) {
                 FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(calendarType, field,
                         ToStandaloneStyle(style), locale, map));
@@ -455,7 +455,7 @@ ECode Calendar::CheckDisplayNameParams(
     if (baseStyle == 3) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    if (locale == nullptr) {
+    if (nullptr == locale) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     *result = IsFieldSet(fieldMask, field);
@@ -740,7 +740,7 @@ ECode Calendar::Equals(
         return NOERROR;
     }
     Calendar* that = (Calendar*)ICalendar::Probe(obj);
-    if (that == nullptr) {
+    if (nullptr == that) {
         same = false;
         return NOERROR;
     }
@@ -769,7 +769,7 @@ ECode Calendar::Before(
     /* [out] */ Boolean& before)
 {
     ICalendar* cal = ICalendar::Probe(when);
-    if (cal == nullptr) {
+    if (nullptr == cal) {
         before = false;
         return NOERROR;
     }
@@ -784,7 +784,7 @@ ECode Calendar::After(
     /* [out] */ Boolean& after)
 {
     ICalendar* cal = ICalendar::Probe(when);
-    if (cal == nullptr) {
+    if (nullptr == cal) {
         after = false;
         return NOERROR;
     }
@@ -798,7 +798,7 @@ ECode Calendar::CompareTo(
     /* [in] */ IInterface* another,
     /* [out] */ Integer& result)
 {
-    if (ICalendar::Probe(another) == nullptr) {
+    if (nullptr == ICalendar::Probe(another)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     result = CompareTo(GetMillisOf((Calendar*)ICalendar::Probe(another)));
@@ -823,7 +823,7 @@ ECode Calendar::Roll(
 ECode Calendar::SetTimeZone(
     /* [in] */ ITimeZone* value)
 {
-    if (value == nullptr) {
+    if (nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -1028,7 +1028,7 @@ ECode Calendar::GetActualMaximum(
 ECode Calendar::CloneImpl(
     /* [in] */ ICalendar* newObj)
 {
-    if (newObj == nullptr) {
+    if (nullptr == newObj) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -1053,10 +1053,10 @@ ECode Calendar::CloneImpl(
         other->mIsSet[i] = mIsSet[i];
     }
     AutoPtr<ITimeZone> zone;
-    if (mZone != nullptr) {
+    if (nullptr != mZone) {
         ICloneable::Probe(mZone)->Clone(IID_ITimeZone, (IInterface**)&zone);
     }
-    if (zone == nullptr) {
+    if (nullptr == zone) {
         zone = TimeZone::GetDefault();
     }
     other->mZone = zone;
@@ -1149,7 +1149,7 @@ void Calendar::SetWeekCountData(
     AutoPtr<IInterface> v;
     IMap::Probe(GetCachedLocaleData())->Get(desiredLocale, v);
     AutoPtr<IArray> data = std::move(v);
-    if (data == nullptr) {
+    if (nullptr == data) {
         CArray::New(IID_IInteger, 2, IID_IArray, (IInterface**)&data);
         AutoPtr<ILocaleData> localeData;
         LocaleData::Get(desiredLocale, &localeData);

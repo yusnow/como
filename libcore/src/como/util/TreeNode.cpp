@@ -35,7 +35,7 @@ TreeNode::TreeNode(
 AutoPtr<TreeNode> TreeNode::Root()
 {
     for (TreeNode* r = this, *p;;) {
-        if (p = r->mParent, p == nullptr) {
+        if (p = r->mParent, nullptr == p) {
             return r;
         }
         r = p;
@@ -47,20 +47,20 @@ void TreeNode::MoveRootToFront(
     /* [in] */ TreeNode* root)
 {
     Integer n;
-    if (root != nullptr && !tab.IsNull() && (n = tab.GetLength(), n > 0)) {
+    if (nullptr != root && !tab.IsNull() && (n = tab.GetLength(), n > 0)) {
         Integer index = (n - 1) & root->mHash;
         AutoPtr<TreeNode> first = (TreeNode*)tab[index];
         if (root != first) {
             AutoPtr<Node> rn;
             tab.Set(index, root);
             AutoPtr<TreeNode> rp = root->mPrev;
-            if (rn = root->mNext, rn != nullptr) {
+            if (rn = root->mNext, nullptr != rn) {
                 ((TreeNode*)rn.Get())->mPrev = rp;
             }
-            if (rp != nullptr) {
+            if (nullptr != rp) {
                 rp->mNext = rn;
             }
-            if (first != nullptr) {
+            if (nullptr != first) {
                 first->mPrev = root;
             }
             root->mNext = first;
@@ -90,25 +90,25 @@ AutoPtr<TreeNode> TreeNode::Find(
             p = pr;
         }
         else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                                      (k != nullptr && Object::Equals(k, pk))) {
+                                      (nullptr != k && Object::Equals(k, pk))) {
             return p;
         }
-        else if (pl == nullptr) {
+        else if (nullptr == pl) {
             p = pr;
         }
-        else if (pr == nullptr) {
+        else if (nullptr == pr) {
             p = pl;
         }
         else if (compare && (dir = HashMap::CompareComparables(k, pk), dir != 0)) {
             p = dir < 0 ? pl : pr;
         }
-        else if (q = pr->Find(h, k, compare), q != nullptr) {
+        else if (q = pr->Find(h, k, compare), nullptr != q) {
             return q;
         }
         else {
             p = pl;
         }
-    } while (p != nullptr);
+    } while (nullptr != p);
     return nullptr;
 }
 
@@ -116,7 +116,7 @@ AutoPtr<TreeNode> TreeNode::GetTreeNode(
     /* [in] */ Integer h,
     /* [in] */ IInterface* k)
 {
-    AutoPtr<TreeNode> node = mParent != nullptr ? Root() : AutoPtr<TreeNode>(this);
+    AutoPtr<TreeNode> node = nullptr != mParent ? Root() : AutoPtr<TreeNode>(this);
     return node->Find(h, k, false);
 }
 
@@ -126,7 +126,7 @@ Integer TreeNode::TieBreakOrder(
 {
     Integer d = 0;
     String aKlsName, bKlsName;
-    if (a == nullptr || b == nullptr || (aKlsName = Object::GetCoclassName(a),
+    if (nullptr == a || nullptr == b || (aKlsName = Object::GetCoclassName(a),
                                     bKlsName = Object::GetCoclassName(b),
                                     d = aKlsName.Compare(bKlsName), a == 0)) {
         d = Object::GetHashCode(a) <= Object::GetHashCode(b) ? -1 : 1;
@@ -138,10 +138,10 @@ void TreeNode::Treeify(
     /* [in] */ Array<Node*>& tab)
 {
     AutoPtr<TreeNode> root;
-    for (TreeNode* x = this, *next;  x != nullptr;  x = next) {
+    for (TreeNode* x = this, *next;  nullptr != x;  x = next) {
         next = (TreeNode*)x->mNext.Get();
         x->mLeft = x->mRight = nullptr;
-        if (root == nullptr) {
+        if (nullptr == root) {
             x->mParent = nullptr;
             x->mRed = false;
             root = x;
@@ -159,14 +159,14 @@ void TreeNode::Treeify(
                 else if (ph < h) {
                     dir = 1;
                 }
-                else if ((kc == nullptr &&
-                        (kc = IComparable::Probe(k), kc == nullptr)) ||
+                else if ((nullptr == kc &&
+                        (kc = IComparable::Probe(k), nullptr == kc)) ||
                         (dir = HashMap::CompareComparables(k, pk), dir == 0)) {
                     dir = TieBreakOrder(k, pk);
                 }
 
                 TreeNode* xp = p;
-                if (p = (dir <= 0) ? p->mLeft : p->mRight, p == nullptr) {
+                if (p = (dir <= 0) ? p->mLeft : p->mRight, nullptr == p) {
                     x->mParent = xp;
                     if (dir <= 0) {
                         xp->mLeft = x;
@@ -188,9 +188,9 @@ AutoPtr<HashMap::Node> TreeNode::Untreeify(
 {
     AutoPtr<Node> hd;
     Node* tl = nullptr;
-    for (Node* q = this; q != nullptr; q = q->mNext) {
+    for (Node* q = this; nullptr != q; q = q->mNext) {
         AutoPtr<Node> p = map->ReplacementNode(q, nullptr);
-        if (tl == nullptr) {
+        if (nullptr == tl) {
             hd = p;
         }
         else {
@@ -210,7 +210,7 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
 {
     IComparable* kc = nullptr;
     Boolean searched = false;
-    AutoPtr<TreeNode> root = (mParent != nullptr) ? Root() : AutoPtr<TreeNode>(this);
+    AutoPtr<TreeNode> root = (nullptr != mParent) ? Root() : AutoPtr<TreeNode>(this);
     for (TreeNode* p = root;;) {
         Integer dir, ph;
         IInterface* pk;
@@ -221,19 +221,19 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
             dir = 1;
         }
         else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                                      (k != nullptr && Object::Equals(k, pk))) {
+                                      (nullptr != k && Object::Equals(k, pk))) {
             return p;
         }
-        else if ((kc == nullptr &&
-                        (kc = IComparable::Probe(k), kc == nullptr)) ||
+        else if ((nullptr == kc &&
+                        (kc = IComparable::Probe(k), nullptr == kc)) ||
                         (dir = HashMap::CompareComparables(k, pk), dir == 0)) {
             if (! searched) {
                 TreeNode* q, *ch;
                 searched = true;
-                if (((ch = p->mLeft, ch != nullptr) &&
-                                    (q = ch->Find(h, k, kc), q != nullptr)) ||
-                                    ((ch = p->mRight, ch != nullptr) &&
-                                    (q = ch->Find(h, k, kc), q != nullptr))) {
+                if (((ch = p->mLeft, nullptr != ch) &&
+                                    (q = ch->Find(h, k, kc), nullptr != q)) ||
+                                    ((ch = p->mRight, nullptr != ch) &&
+                                    (q = ch->Find(h, k, kc), nullptr != q))) {
                     return q;
                 }
             }
@@ -241,7 +241,7 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
         }
 
         TreeNode* xp = p;
-        if (p = (dir <= 0) ? p->mLeft : p->mRight, p == nullptr) {
+        if (p = (dir <= 0) ? p->mLeft : p->mRight, nullptr == p) {
             Node* xpn = xp->mNext;
             AutoPtr<TreeNode> x = map->NewTreeNode(h, k, v, xpn);
             if (dir <= 0) {
@@ -252,7 +252,7 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
             }
             xp->mNext = x;
             x->mParent = x->mPrev = xp;
-            if (xpn != nullptr) {
+            if (nullptr != xpn) {
                 ((TreeNode*)xpn)->mPrev = x;
             }
             MoveRootToFront(tab, BalanceInsertion(root, x));
@@ -278,24 +278,24 @@ void TreeNode::RemoveTreeNode(
     TreeNode* rl;
     TreeNode* succ = (TreeNode*)mNext.Get();
     TreeNode* pred = mPrev;
-    if (pred == nullptr) {
+    if (nullptr == pred) {
         first = succ;
         tab.Set(index, first);
     }
     else {
         pred->mNext = succ;
     }
-    if (succ != nullptr) {
+    if (nullptr != succ) {
         succ->mPrev = pred;
     }
-    if (first == nullptr) {
+    if (nullptr == first) {
         return;
     }
-    if (root->mParent != nullptr) {
+    if (nullptr != root->mParent) {
         root = root->Root();
     }
-    if (root == nullptr || root->mRight == nullptr ||
-                    (rl = root->mLeft, rl == nullptr) || rl->mLeft == nullptr) {
+    if (nullptr == root || nullptr == root->mRight ||
+                    (rl = root->mLeft, nullptr == rl) || nullptr == rl->mLeft) {
         tab.Set(index, first->Untreeify(map)); // too small
         return;
     }
@@ -303,9 +303,9 @@ void TreeNode::RemoveTreeNode(
     TreeNode* pl = mLeft;
     TreeNode* pr = mRight;
     TreeNode* replacement;
-    if (pl != nullptr && pr != nullptr) {
+    if (nullptr != pl && nullptr != pr) {
         TreeNode* s = pr, *sl;
-        while (sl = s->mLeft, sl != nullptr) { // find successor
+        while (sl = s->mLeft, nullptr != sl) { // find successor
             s = sl;
         }
         Boolean c = s->mRed;
@@ -319,7 +319,7 @@ void TreeNode::RemoveTreeNode(
         }
         else {
             TreeNode* sp = s->mParent;
-            if (p->mParent = sp, p->mParent != nullptr) {
+            if (p->mParent = sp, nullptr != p->mParent) {
                 if (s == sp->mLeft) {
                     sp->mLeft = p;
                 }
@@ -327,18 +327,18 @@ void TreeNode::RemoveTreeNode(
                     sp->mRight = p;
                 }
             }
-            if (s->mRight = pr, s->mRight != nullptr) {
+            if (s->mRight = pr, nullptr != s->mRight) {
                 pr->mParent = s;
             }
         }
         p->mLeft = nullptr;
-        if (p->mRight = sr, p->mRight != nullptr) {
+        if (p->mRight = sr, nullptr != p->mRight) {
             sr->mParent = p;
         }
-        if (s->mLeft = pl, s->mLeft != nullptr) {
+        if (s->mLeft = pl, nullptr != s->mLeft) {
             pl->mParent = s;
         }
-        if (s->mParent = pp, s->mParent == nullptr) {
+        if (s->mParent = pp, nullptr == s->mParent) {
             root = s;
         }
         else if (p == pp->mLeft) {
@@ -347,17 +347,17 @@ void TreeNode::RemoveTreeNode(
         else {
             pp->mRight = s;
         }
-        if (sr != nullptr) {
+        if (nullptr != sr) {
             replacement = sr;
         }
         else {
             replacement = p;
         }
     }
-    else if (pl != nullptr) {
+    else if (nullptr != pl) {
         replacement = pl;
     }
-    else if (pr != nullptr) {
+    else if (nullptr != pr) {
         replacement = pr;
     }
     else {
@@ -365,7 +365,7 @@ void TreeNode::RemoveTreeNode(
     }
     if (replacement != p) {
         TreeNode* pp = replacement->mParent = p->mParent;
-        if (pp == nullptr) {
+        if (nullptr == pp) {
             root = replacement;
         }
         else if (p == pp->mLeft) {
@@ -382,7 +382,7 @@ void TreeNode::RemoveTreeNode(
     if (replacement == p) {  // detach
         TreeNode* pp = p->mParent;
         p->mParent = nullptr;
-        if (pp != nullptr) {
+        if (nullptr != pp) {
             if (p == pp->mLeft) {
                 pp->mLeft = nullptr;
             }
@@ -409,11 +409,11 @@ void TreeNode::Split(
     AutoPtr<TreeNode> hiHead;
     TreeNode *hiTail = nullptr;
     Integer lc = 0, hc = 0;
-    for (AutoPtr<TreeNode> e = b, next; e != nullptr; e = next) {
+    for (AutoPtr<TreeNode> e = b, next; nullptr != e; e = next) {
         next = (TreeNode*)e->mNext.Get();
         e->mNext = nullptr;
         if ((e->mHash & bit) == 0) {
-            if (e->mPrev = loTail, e->mPrev == nullptr) {
+            if (e->mPrev = loTail, nullptr == e->mPrev) {
                 loHead = e;
             }
             else {
@@ -423,7 +423,7 @@ void TreeNode::Split(
             ++lc;
         }
         else {
-            if (e->mPrev = hiTail, e->mPrev == nullptr) {
+            if (e->mPrev = hiTail, nullptr == e->mPrev) {
                 hiHead = e;
             }
             else {
@@ -434,24 +434,24 @@ void TreeNode::Split(
         }
     }
 
-    if (loHead != nullptr) {
+    if (nullptr != loHead) {
         if (lc <= HashMap::UNTREEIFY_THRESHOLD) {
             tab.Set(index, loHead->Untreeify(map));
         }
         else {
             tab.Set(index, loHead);
-            if (hiHead != nullptr) { // (else is already treeified)
+            if (nullptr != hiHead) { // (else is already treeified)
                 loHead->Treeify(tab);
             }
         }
     }
-    if (hiHead != nullptr) {
+    if (nullptr != hiHead) {
         if (hc <= HashMap::UNTREEIFY_THRESHOLD) {
             tab.Set(index + bit, hiHead->Untreeify(map));
         }
         else {
             tab.Set(index + bit, hiHead);
-            if (loHead != nullptr) {
+            if (nullptr != loHead) {
                 hiHead->Treeify(tab);
             }
         }
@@ -463,11 +463,11 @@ AutoPtr<TreeNode> TreeNode::RotateLeft(
     /* [in] */ TreeNode* p)
 {
     TreeNode* r, *pp, *rl;
-    if (p != nullptr && (r = p->mRight, r != nullptr)) {
-        if (rl = p->mRight = r->mLeft, rl != nullptr) {
+    if (nullptr != p && (r = p->mRight, nullptr != r)) {
+        if (rl = p->mRight = r->mLeft, nullptr != rl) {
             rl->mParent = p;
         }
-        if (pp = r->mParent = p->mParent, pp == nullptr) {
+        if (pp = r->mParent = p->mParent, nullptr == pp) {
             root = r;
             root->mRed = false;
         }
@@ -488,11 +488,11 @@ AutoPtr<TreeNode> TreeNode::RotateRight(
     /* [in] */ TreeNode* p)
 {
     TreeNode* l, *pp, *lr;
-    if (p != nullptr && (l = p->mLeft, l != nullptr)) {
-        if (lr = p->mLeft = l->mRight, lr != nullptr) {
+    if (nullptr != p && (l = p->mLeft, nullptr != l)) {
+        if (lr = p->mLeft = l->mRight, nullptr != lr) {
             lr->mParent = p;
         }
-        if (pp = l->mParent = p->mParent, pp == nullptr) {
+        if (pp = l->mParent = p->mParent, nullptr == pp) {
             root = l;
             root->mRed = false;
         }
@@ -514,15 +514,15 @@ AutoPtr<TreeNode> TreeNode::BalanceInsertion(
 {
     x->mRed = true;
     for (TreeNode* xp, *xpp, *xppl, *xppr;;) {
-        if (xp = x->mParent, xp == nullptr) {
+        if (xp = x->mParent, nullptr == xp) {
             x->mRed = false;
             return x;
         }
-        else if (!xp->mRed || (xpp = xp->mParent, xpp == nullptr)) {
+        else if (!xp->mRed || (xpp = xp->mParent, nullptr == xpp)) {
             return root;
         }
         if (xppl = xpp->mLeft, xp == xppl) {
-            if ((xppr = xpp->mRight, xppr != nullptr) && xppr->mRed) {
+            if ((xppr = xpp->mRight, nullptr != xppr) && xppr->mRed) {
                 xppr->mRed = false;
                 xp->mRed = false;
                 xpp->mRed = true;
@@ -531,11 +531,11 @@ AutoPtr<TreeNode> TreeNode::BalanceInsertion(
             else {
                 if (x == xp->mRight) {
                     root = RotateLeft(root, x = xp);
-                    xpp = (xp = x->mParent) == nullptr ? nullptr : xp->mParent;
+                    xpp = nullptr == (xp = x->mParent) ? nullptr : xp->mParent;
                 }
-                if (xp != nullptr) {
+                if (nullptr != xp) {
                     xp->mRed = false;
-                    if (xpp != nullptr) {
+                    if (nullptr != xpp) {
                         xpp->mRed = true;
                         root = RotateRight(root, xpp);
                     }
@@ -543,7 +543,7 @@ AutoPtr<TreeNode> TreeNode::BalanceInsertion(
             }
         }
         else {
-            if (xppl != nullptr && xppl->mRed) {
+            if (nullptr != xppl && xppl->mRed) {
                 xppl->mRed = false;
                 xp->mRed = false;
                 xpp->mRed = true;
@@ -552,11 +552,11 @@ AutoPtr<TreeNode> TreeNode::BalanceInsertion(
             else {
                 if (x == xp->mLeft) {
                     root = RotateRight(root, x = xp);
-                    xpp = (xp = x->mParent) == nullptr ? nullptr : xp->mParent;
+                    xpp = nullptr == (xp = x->mParent) ? nullptr : xp->mParent;
                 }
-                if (xp != nullptr) {
+                if (nullptr != xp) {
                     xp->mRed = false;
-                    if (xpp != nullptr) {
+                    if (nullptr != xpp) {
                         xpp->mRed = true;
                         root = RotateLeft(root, xpp);
                     }
@@ -571,10 +571,10 @@ AutoPtr<TreeNode> TreeNode::BalanceDeletion(
     /* [in] */ TreeNode* x)
 {
     for (TreeNode* xp, *xpl, *xpr;;)  {
-        if (x == nullptr || x == root) {
+        if (nullptr == x || x == root) {
             return root;
         }
-        else if (xp = x->mParent, xp == nullptr) {
+        else if (xp = x->mParent, nullptr == xp) {
             x->mRed = false;
             return x;
         }
@@ -583,38 +583,38 @@ AutoPtr<TreeNode> TreeNode::BalanceDeletion(
             return root;
         }
         else if (xpl = xp->mLeft, xpl == x) {
-            if ((xpr = xp->mRight, xpr != nullptr) && xpr->mRed) {
+            if ((xpr = xp->mRight, nullptr != xpr) && xpr->mRed) {
                 xpr->mRed = false;
                 xp->mRed = true;
                 root = RotateLeft(root, xp);
-                xpr = (xp = x->mParent) == nullptr ? nullptr : xp->mRight;
+                xpr = nullptr == (xp = x->mParent) ? nullptr : xp->mRight;
             }
-            if (xpr == nullptr) {
+            if (nullptr == xpr) {
                 x = xp;
             }
             else {
                 TreeNode* sl = xpr->mLeft, *sr = xpr->mRight;
-                if ((sr == nullptr || !sr->mRed) &&
-                    (sl == nullptr || !sl->mRed)) {
+                if ((nullptr == sr || !sr->mRed) &&
+                    (nullptr == sl || !sl->mRed)) {
                     xpr->mRed = true;
                     x = xp;
                 }
                 else {
-                    if (sr == nullptr || !sr->mRed) {
-                        if (sl != nullptr) {
+                    if (nullptr == sr || !sr->mRed) {
+                        if (nullptr != sl) {
                             sl->mRed = false;
                         }
                         xpr->mRed = true;
                         root = RotateRight(root, xpr);
-                        xpr = (xp = x->mParent) == nullptr ?
+                        xpr = nullptr == (xp = x->mParent) ?
                             nullptr : xp->mRight;
                     }
-                    if (xpr != nullptr) {
-                        xpr->mRed = (xp == nullptr) ? false : xp->mRed;
-                        if ((sr = xpr->mRight) != nullptr)
+                    if (nullptr != xpr) {
+                        xpr->mRed = (nullptr == xp) ? false : xp->mRed;
+                        if (nullptr != (sr = xpr->mRight))
                             sr->mRed = false;
                     }
-                    if (xp != nullptr) {
+                    if (nullptr != xp) {
                         xp->mRed = false;
                         root = RotateLeft(root, xp);
                     }
@@ -623,39 +623,39 @@ AutoPtr<TreeNode> TreeNode::BalanceDeletion(
             }
         }
         else { // symmetric
-            if (xpl != nullptr && xpl->mRed) {
+            if (nullptr != xpl && xpl->mRed) {
                 xpl->mRed = false;
                 xp->mRed = true;
                 root = RotateRight(root, xp);
-                xpl = (xp = x->mParent) == nullptr ? nullptr : xp->mLeft;
+                xpl = nullptr == (xp = x->mParent) ? nullptr : xp->mLeft;
             }
-            if (xpl == nullptr) {
+            if (nullptr == xpl) {
                 x = xp;
             }
             else {
                 TreeNode* sl = xpl->mLeft, *sr = xpl->mRight;
-                if ((sl == nullptr || !sl->mRed) &&
-                    (sr == nullptr || !sr->mRed)) {
+                if ((nullptr == sl || !sl->mRed) &&
+                    (nullptr == sr || !sr->mRed)) {
                     xpl->mRed = true;
                     x = xp;
                 }
                 else {
-                    if (sl == nullptr || !sl->mRed) {
-                        if (sr != nullptr) {
+                    if (nullptr == sl || !sl->mRed) {
+                        if (nullptr != sr) {
                             sr->mRed = false;
                         }
                         xpl->mRed = true;
                         root = RotateLeft(root, xpl);
-                        xpl = (xp = x->mParent) == nullptr ?
+                        xpl = nullptr == (xp = x->mParent) ?
                             nullptr : xp->mLeft;
                     }
-                    if (xpl != nullptr) {
-                        xpl->mRed = (xp == nullptr) ? false : xp->mRed;
-                        if (sl = xpl->mLeft, sl != nullptr) {
+                    if (nullptr != xpl) {
+                        xpl->mRed = (nullptr == xp) ? false : xp->mRed;
+                        if (sl = xpl->mLeft, nullptr != sl) {
                             sl->mRed = false;
                         }
                     }
-                    if (xp != nullptr) {
+                    if (nullptr != xp) {
                         xp->mRed = false;
                         root = RotateRight(root, xp);
                     }
@@ -671,28 +671,28 @@ Boolean TreeNode::CheckInvariants(
 {
     TreeNode* tp = t->mParent, *tl = t->mLeft, *tr = t->mRight,
                                *tb = t->mPrev, *tn = (TreeNode*)t->mNext.Get();
-    if (tb != nullptr && t != tb->mNext) {
+    if (nullptr != tb && t != tb->mNext) {
         return false;
     }
-    if (tn != nullptr && t != tn->mPrev) {
+    if (nullptr != tn && t != tn->mPrev) {
         return false;
     }
-    if (tp != nullptr && t != tp->mLeft && t != tp->mRight) {
+    if (nullptr != tp && t != tp->mLeft && t != tp->mRight) {
         return false;
     }
-    if (tl != nullptr && (t != tl->mParent || tl->mHash > t->mHash)) {
+    if (nullptr != tl && (t != tl->mParent || tl->mHash > t->mHash)) {
         return false;
     }
-    if (tr != nullptr && (t != tr->mParent || tr->mHash < t->mHash)) {
+    if (nullptr != tr && (t != tr->mParent || tr->mHash < t->mHash)) {
         return false;
     }
-    if (t->mRed && tl != nullptr && tl->mRed && tr != nullptr && tr->mRed) {
+    if (t->mRed && nullptr != tl && tl->mRed && nullptr != tr && tr->mRed) {
         return false;
     }
-    if (tl != nullptr && !CheckInvariants(tl)) {
+    if (nullptr != tl && !CheckInvariants(tl)) {
         return false;
     }
-    if (tr != nullptr && !CheckInvariants(tr)) {
+    if (nullptr != tr && !CheckInvariants(tr)) {
         return false;
     }
     return true;

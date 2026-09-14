@@ -50,7 +50,7 @@ ECode StackTraceElement::ToString(
     /* [out] */ String& desc)
 {
     char buf[1024];
-    if (mSymbol != nullptr) {
+    if (nullptr != mSymbol) {
         /* The result of `buf` is similar to this:
             #0  pc 0x7f635454d795 ./lib/libdebug/libdebug.so (libdebugfunccrash+0x1b)
             #1  pc 0x7f635454d7b3 ./lib/libdebug/libdebug.so (libdebugfunc5+0x15)
