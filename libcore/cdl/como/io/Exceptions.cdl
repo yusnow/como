@@ -17,22 +17,65 @@
 namespace como {
 namespace io {
 
+/**
+ * The ECodes that stand for the exceptions of java.io and java.nio, the
+ * counterparts of the classes of libcore/luni java/io and java/nio. Where a
+ * Java method throws one of those types, the COMO method of this package
+ * answers the corresponding constant below as the ECode of the call, so
+ * the caller compares the answer against a constant instead of catching
+ * a type. The names keep the Java class name with the Exception suffix
+ * spelled out, and the values start at 0x80010300 and run in one block.
+ */
+
+/** Stands for java.io.IOException, the general failure of an input or output operation. */
 const Integer E_IO_EXCEPTION = 0x80010300;
+
+/** Stands for java.io.SyncFailedException, the failure of Sync to push the data of a file descriptor to its device. */
 const Integer E_IO_SYNC_FAILED_EXCEPTION = 0x80010301;
+
+/** Stands for java.io.FileNotFoundException, the file a stream was meant to open does not exist or can not be opened. */
 const Integer E_FILE_NOT_FOUND_EXCEPTION = 0x80010302;
+
+/** Stands for java.io.IOError thrown when Skip is asked for only part of a FileInputStream, the caller has to skip for itself. */
 const Integer E_USE_MANUAL_SKIP_EXCEPTION = 0x80010303;
+
+/** Stands for java.io.InterruptedIOException, the operation was given up because the thread that waited for it was interrupted. */
 const Integer E_INTERRUPTED_IO_EXCEPTION = 0x80010304;
+
+/** Stands for java.io.UnsupportedEncodingException, the name of the charset a reader or writer was built with is not known. */
 const Integer E_UNSUPPORTED_ENCODING_EXCEPTION = 0x80010305;
+
+/** Stands for java.io.InvalidObjectException, the byte sequence read back can not be turned into the object it claims to be. */
 const Integer E_INVALID_OBJECT_EXCEPTION = 0x80010306;
+
+/** Stands for java.nio.InvalidMarkException, Reset was called but no mark is recorded or the mark was discarded. */
 const Integer E_INVALID_MARK_EXCEPTION = 0x80010307;
+
+/** Stands for java.nio.BufferUnderflowException, a read asked for more elements than are left between the position and the limit. */
 const Integer E_BUFFER_UNDERFLOW_EXCEPTION = 0x80010308;
+
+/** Stands for java.nio.BufferOverflowException, a write had more elements than are left between the position and the limit. */
 const Integer E_BUFFER_OVERFLOW_EXCEPTION = 0x80010309;
+
+/** Stands for java.nio.ReadOnlyBufferException, a write or a write view was asked of a buffer that refuses every write. */
 const Integer E_READ_ONLY_BUFFER_EXCEPTION = 0x8001030a;
+
+/** Stands for java.nio.charset.UnsupportedCharsetException, no charset of the given name is installed in this process. */
 const Integer E_UNSUPPORTED_CHARSET_EXCEPTION = 0x8001030b;
+
+/** Stands for java.nio.charset.IllegalCharsetNameException, the name handed to Charset.ForName is not a legal charset name. */
 const Integer E_ILLEGAL_CHARSET_NAME_EXCEPTION = 0x8001030c;
+
+/** Stands for java.nio.charset.MalformedInputException, the bytes to decode are not a sequence of the charset in use. */
 const Integer E_MALFORMED_INPUT_EXCEPTION = 0x8001030d;
+
+/** Stands for java.nio.charset.UnmappableCharacterException, the chars to encode have no byte sequence in the charset in use. */
 const Integer E_UNMAPPABLE_CHARACTER_EXCEPTION = 0x8001030e;
+
+/** Stands for java.io.EOFException, the end of the input was reached before the bytes a value is read from were all there. */
 const Integer E_EOF_EXCEPTION = 0x8001030f;
+
+/** Stands for java.io.UTFDataFormatException, the bytes a modified UTF-8 string was read from are not well formed. */
 const Integer E_UTF_DATA_FORMAT_EXCEPTION = 0x80010310;
 
 }

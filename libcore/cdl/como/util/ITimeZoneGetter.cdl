@@ -17,11 +17,26 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the thing outside java.util that states the name of the
+ * time zone the program is running in, the counterpart of
+ * org.apache.harmony.luni.internal.util.TimezoneGetter, see libcore/luni
+ * org/apache/harmony/luni/internal/util/TimezoneGetter.java. A platform that
+ * keeps the zone in a place of its own hands one of these to java.util,
+ * which asks it when it must know the zone in force and has not been told
+ * one.
+ */
 [
     version(0.1.0)
 ]
 interface ITimeZoneGetter
 {
+    /**
+     * Answers the name of the time zone in force, written as the zone names
+     * of the platform are written.
+     *
+     * Always answers NOERROR.
+     */
     GetId(
         [out] String& name);
 }

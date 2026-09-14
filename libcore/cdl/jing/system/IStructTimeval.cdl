@@ -17,6 +17,13 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description of a stretch of time, the counterpart
+ * of C's struct timeval.
+ *
+ * The stretch is stated as a number of whole seconds together with the number
+ * of microseconds that lie beyond those seconds.
+ */
 [
     version(0.1.0)
 ]

@@ -18,6 +18,15 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of the Julian calendar, the counterpart of
+ * sun.util.calendar.JulianCalendar, see libcore/luni
+ * sun/util/calendar/JulianCalendar.java. It reckons the same way the
+ * Gregorian calendar does apart from the length of the year, every fourth
+ * year being a leap year here without the century rule the Gregorian
+ * reckoning has, which is what makes the two calendars drift apart; it
+ * holds a year before the common one and a year after it as its two eras.
+ */
 /*
  * @Involve interface como::util::calendar::IBaseCalendar
  * @Involve interface como::util::calendar::ICalendarSystem
@@ -27,6 +36,12 @@ namespace calendar {
 ]
 interface IJulianCalendar
 {
+    /**
+     * Tells whether the given year of the Julian reckoning is a leap year,
+     * which it is when the year is divisible by four.
+     *
+     * Always answers NOERROR.
+     */
     IsLeapYear(
         [in] Integer jyear,
         [out] Boolean& leapYear);

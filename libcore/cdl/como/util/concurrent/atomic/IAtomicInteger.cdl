@@ -19,6 +19,19 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
+/**
+ * The contract of a count of 32 bits that several threads may read and
+ * change at once without a lock around it, the counterpart of
+ * java.util.concurrent.atomic.AtomicInteger, see libcore/luni
+ * java/util/concurrent/atomic/AtomicInteger.java. Every call is one that may
+ * not be broken in the middle by another thread, so a count that is shared
+ * is changed by the calls that add, take away or compare and set rather than
+ * by reading, changing and writing back.
+ *
+ * The calls that add and answer, and those that answer and then add, differ
+ * only in which of the two values they hand back, which is what a caller
+ * needs when it uses the count to number things.
+ */
 /*
  * @Involve interface como:core::INumber
  * @Involve interface como::io::ISerializable
@@ -28,44 +41,116 @@ namespace atomic {
 ]
 interface IAtomicInteger
 {
+    /**
+     * Adds delta to the count and answers the count as it is afterwards.
+     *
+     * Always answers NOERROR.
+     */
     AddAndGet(
         [in] Integer delta,
         [out] Integer& value);
 
+    /**
+     * Makes the count be update only when it is expect at the moment of the
+     * call, which is how a caller changes a shared count only when nobody
+     * else has changed it since it was read.
+     *
+     * Answers through succeeded whether the count was made update. Always
+     * answers NOERROR.
+     */
     CompareAndSet(
         [in] Integer expect,
         [in] Integer update,
         [out] Boolean* succeeded = nullptr);
 
+    /**
+     * Takes one away from the count and answers the count as it is
+     * afterwards.
+     *
+     * Always answers NOERROR.
+     */
     DecrementAndGet(
         [out] Integer& value);
 
+    /**
+     * Answers the count as it is at the moment of the call.
+     *
+     * Always answers NOERROR.
+     */
     Get(
         [out] Integer& value);
 
+    /**
+     * Adds delta to the count and answers the count as it was beforehand.
+     *
+     * Always answers NOERROR.
+     */
     GetAndAdd(
         [in] Integer delta,
         [out] Integer& prevValue);
 
+    /**
+     * Takes one away from the count and answers the count as it was
+     * beforehand.
+     *
+     * Always answers NOERROR.
+     */
     GetAndDecrement(
         [out] Integer& prevValue);
 
+    /**
+     * Adds one to the count and answers the count as it was beforehand.
+     *
+     * Always answers NOERROR.
+     */
     GetAndIncrement(
         [out] Integer& prevValue);
 
+    /**
+     * Makes the count be the given value and answers the count as it was
+     * beforehand.
+     *
+     * Always answers NOERROR.
+     */
     GetAndSet(
         [in] Integer newValue,
         [out] Integer& prevValue);
 
+    /**
+     * Adds one to the count and answers the count as it is afterwards.
+     *
+     * Always answers NOERROR.
+     */
     IncrementAndGet(
         [out] Integer& value);
 
+    /**
+     * Makes the count be the given value in the end, without the ordering a
+     * Set has, which a caller uses when it is about to hand the count over
+     * to another thread and a plain write would be quicker; the name spells
+     * LazySet.
+     *
+     * Always answers NOERROR.
+     */
     LzaySet(
         [in] Integer value);
 
+    /**
+     * Makes the count be the given value.
+     *
+     * Always answers NOERROR.
+     */
     Set(
         [in] Integer value);
 
+    /**
+     * Makes the count be update only when it is expect, like CompareAndSet,
+     * but may answer false and change nothing even when the count is expect,
+     * which is what a caller accepts on a machine where the stronger call
+     * costs more.
+     *
+     * Always answers NOERROR.
+     */
     WeakCompareAndSet(
         [in] Integer expect,
         [in] Integer update,

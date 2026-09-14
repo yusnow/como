@@ -19,6 +19,23 @@ interface como::io::IInputStream;
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.DataInput, see libcore/luni
+ * java/io/DataInput.java: it reads back the portable byte
+ * sequence written by IDataOutput, most significant byte first. It is the
+ * exact mirror of that interface, so the two fit together byte for byte.
+ *
+ * The byte oriented Read(Integer) and Read(Array<Byte>, Integer, Integer,
+ * Integer) belong to IInputStream and are therefore not repeated here.
+ *
+ * Where the Java interface raises IOException or EOFException the method
+ * answers E_IO_EXCEPTION or E_EOF_EXCEPTION, and every answer comes back
+ * through an [out] parameter.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 /*
  * The COMO counterpart of java.io.DataInput: it reads back the portable byte
  * sequence written by IDataOutput, most significant byte first. It is the
@@ -37,61 +54,163 @@ namespace io {
 interface IDataInput
 {
     //@IDataInput_1#
+    /**
+     * Reads bytes until the given array is full, unlike the plain Read of
+     * IInputStream which is satisfied with what it gets. The array must
+     * already have the size that is to be read.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before the array is
+     * full, and E_IO_EXCEPTION when the input fails.
+     */
     ReadFully(
         [out] Array<Byte>& buffer);
 
     //@IDataInput_2#
+    /**
+     * Reads exactly size bytes into buffer, the first one landing at
+     * offset.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before all of them were
+     * read, and E_IO_EXCEPTION when the input fails.
+     */
     ReadFully(
         [out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size);
 
     //@IDataInput_3#
+    /**
+     * Moves over exactly count bytes, unlike the plain Skip of
+     * IInputStream which may skip fewer.
+     *
+     * Answers through number how many bytes were skipped, always count,
+     * and answers 0 when count is not positive. Returns
+     * E_EOF_EXCEPTION when the input ends before all of them were
+     * skipped, and E_IO_EXCEPTION when the input fails.
+     */
     SkipBytes(
         [in] Integer count,
         [out] Integer& number);
 
     //@IDataInput_4#
+    /**
+     * Reads one byte and answers it as a boolean: false for 0 and true
+     * for any other value.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before the byte, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadBoolean(
         [out] Boolean& value);
 
     //@IDataInput_5#
+    /**
+     * Reads one byte and answers it as a signed value.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before the byte, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadByte(
         [out] Byte& value);
 
     //@IDataInput_6#
+    /**
+     * Reads one byte and answers it as an unsigned value between 0 and
+     * 255, so that the sign of the Java byte does not get in the way.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before the byte, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadUnsignedByte(
         [out] Integer& value);
 
     //@IDataInput_7#
+    /**
+     * Reads two bytes, most significant one first, and answers them as a
+     * signed value.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before both bytes, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadShort(
         [out] Short& value);
 
     //@IDataInput_8#
+    /**
+     * Reads two bytes, most significant one first, and answers them as an
+     * unsigned value between 0 and 65535.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before both bytes, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadUnsignedShort(
         [out] Integer& value);
 
     //@IDataInput_9#
+    /**
+     * Reads two bytes, most significant one first, and answers them as a
+     * char.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before both bytes, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadChar(
         [out] Char& value);
 
     //@IDataInput_10#
+    /**
+     * Reads four bytes, most significant one first, and answers them as a
+     * signed value.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before all four bytes,
+     * and E_IO_EXCEPTION when the input fails.
+     */
     ReadInt(
         [out] Integer& value);
 
     //@IDataInput_11#
+    /**
+     * Reads eight bytes, most significant one first, and answers them as
+     * a signed value.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before all eight bytes,
+     * and E_IO_EXCEPTION when the input fails.
+     */
     ReadLong(
         [out] Long& value);
 
     //@IDataInput_12#
+    /**
+     * Reads four bytes, most significant one first, and answers them as a
+     * float of the IEEE 754 single precision format.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before all four bytes,
+     * and E_IO_EXCEPTION when the input fails.
+     */
     ReadFloat(
         [out] Float& value);
 
     //@IDataInput_13#
+    /**
+     * Reads eight bytes, most significant one first, and answers them as
+     * a double of the IEEE 754 double precision format.
+     *
+     * Returns E_EOF_EXCEPTION when the input ends before all eight bytes,
+     * and E_IO_EXCEPTION when the input fails.
+     */
     ReadDouble(
         [out] Double& value);
 
     //@IDataInput_14#
+    /**
+     * Reads a string in the modified UTF-8 form that WriteUTF writes: a
+     * two byte unsigned length, most significant one first, followed by
+     * that many bytes where the NUL char takes two bytes.
+     *
+     * Returns E_UTF_DATA_FORMAT_EXCEPTION when the bytes are not well
+     * formed, E_EOF_EXCEPTION when the input ends early, and
+     * E_IO_EXCEPTION when the input fails.
+     */
     ReadUTF(
         [out] String& value);
 }

@@ -18,6 +18,15 @@ namespace como {
 namespace util {
 namespace concurrent {
 
+/**
+ * The contract of a table that several threads may use at once, the
+ * counterpart of java.util.concurrent.ConcurrentMap, see libcore/luni
+ * java/util/concurrent/ConcurrentMap.java. It answers IMap and adds the
+ * calls that change a pair only when the pair is what the caller says it is,
+ * which is how two threads make one change between them without a lock: the
+ * one that finds the pair as it expected makes it the new one, and the other
+ * learns that it did not.
+ */
 /*
  * @Involve interface como::util::IMap
  */
@@ -26,23 +35,57 @@ namespace concurrent {
 ]
 interface IConcurrentMap
 {
+    /**
+     * Makes the given key map to the given value only when it is not already
+     * in the table, so that a value put in by another thread is not
+     * overwritten.
+     *
+     * Answers through prevValue the value the key maps to, which is the new
+     * one when the key was not there and the old one when it was. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null.
+     */
     PutIfAbsent(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Drops the pair of the given key only when it maps to the given value,
+     * so that a pair put in by another thread is left alone.
+     *
+     * Answers through result whether a pair was dropped. Returns
+     * E_NULL_POINTER_EXCEPTION when the key is null, and answers false when
+     * the value is null.
+     */
     Remove(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] Boolean* result = nullptr);
 
     //@IConcurrentMap_1#
+    /**
+     * Makes the given key map to the given value, in the place of whatever it
+     * mapped to before; unlike Put it does nothing when the key is not
+     * already in the table.
+     *
+     * Answers the value that was there through prevValue when the caller asks
+     * for it. Returns E_NULL_POINTER_EXCEPTION when the key or the value is
+     * null.
+     */
     Replace(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
     //@IConcurrentMap_2#
+    /**
+     * Makes the given key map to the new value only when it maps to the old
+     * one, so that a pair put in by another thread is left alone.
+     *
+     * Answers through result whether a pair was replaced. Returns
+     * E_NULL_POINTER_EXCEPTION when the key, the old value or the new value
+     * is null.
+     */
     Replace(
         [in] IInterface* key,
         [in] IInterface* oldValue,

@@ -20,65 +20,184 @@ namespace util {
 interface IMap;
 interface ISet;
 
+/**
+ * The contract of the table that is safe to hand to more than one thread,
+ * the counterpart of java.util.Hashtable, see libcore/luni
+ * java/util/Hashtable.java. It answers both IMap and IDictionary, so it
+ * can be used by the newer code and by the older code at once, and unlike
+ * IMap it carries the calls of both in their own names: Get is there once
+ * and Contains once for the values and once for the keys.
+ *
+ * Every call of it is synchronized on the table itself, so several
+ * threads may use one table without locking around it. Neither a null key
+ * nor a null value is allowed, which is where it differs from CHashMap;
+ * CProperties is the table built on it that holds text settings.
+ */
 [
     version(0.1.0)
 ]
 interface IHashtable
 {
+    /**
+     * Drops every pair of the table, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether some key of the table maps to a value that is equal to
+     * the given one; the walk visits every pair, so it costs as much as
+     * the size of the table. It is ContainsValue under the name
+     * IDictionary gives it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the value is null.
+     */
     Contains(
         [in] IInterface* value,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the table maps the given key.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     ContainsKey(
         [in] IInterface* key,
         [out] Boolean& result);
 
+    /**
+     * Tells whether some key of the table maps to a value that is equal to
+     * the given one.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the value is null.
+     */
     ContainsValue(
         [in] IInterface* value,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the given object is a table that holds the same pairs;
+     * it is the equality of java.util.Map rather than the identity of the
+     * handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the value that the given key maps to, or a null handle when
+     * the table holds no such key; unlike the same call of IMap it
+     * answers no null value, because a null value can not be put in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     Get(
         [in] IInterface* key,
         [out] IInterface&& value);
 
+    /**
+     * Answers an enumeration of the values the table holds, in whatever
+     * order the walk answers them; it is the form IDictionary uses.
+     *
+     * Always answers NOERROR.
+     */
     GetElements(
         [out] IEnumeration&& elements);
 
+    /**
+     * Answers the pairs of the table as a set of entries, which shares the
+     * table.
+     *
+     * Always answers NOERROR.
+     */
     GetEntrySet(
         [out] ISet&& entries);
 
+    /**
+     * Answers the hash of the table, computed from the hashes of its
+     * pairs.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers an enumeration of the keys the table holds, which is the
+     * form IDictionary uses.
+     *
+     * Always answers NOERROR.
+     */
     GetKeys(
         [out] IEnumeration&& keys);
 
+    /**
+     * Answers the values of the table as a collection, which shares the
+     * table.
+     *
+     * Always answers NOERROR.
+     */
     GetValues(
         [out] ICollection&& values);
 
+    /**
+     * Answers the keys of the table as a set, which shares the table and
+     * is the form IMap uses.
+     *
+     * Always answers NOERROR.
+     */
     GetKeySet(
         [out] ISet&& keys);
 
+    /**
+     * Answers how many pairs the table holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Tells whether the table holds no pair at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& result);
 
+    /**
+     * Makes the given key map to the given value, in the place of whatever
+     * it mapped to before.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null.
+     */
     Put(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Makes every pair of the map m be a pair of this table, replacing
+     * what this table already mapped those keys to.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when m holds a null key or a null
+     * value.
+     */
     PutAll(
         [in] IMap* m);
 
+    /**
+     * Drops the pair of the given key, if the table holds one.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     Remove(
         [in] IInterface* key,
         [out] IInterface** prevValue = nullptr);

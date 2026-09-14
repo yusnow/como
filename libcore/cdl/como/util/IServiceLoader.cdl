@@ -19,7 +19,7 @@ interface como::util::IIterator;
 namespace como {
 namespace util {
 
-/*
+/**
  * The COMO counterpart of java.util.ServiceLoader: the lazily consulted
  * locator of the implementations of a service interface. A service is
  * obtained with ServiceLoader::Load(), which looks the requested component up
@@ -36,11 +36,29 @@ namespace util {
 ]
 interface IServiceLoader
 {
+    /**
+     * Answers an iterator over the implementations of the service that have
+     * been found, each of which is built as it is asked for rather than all
+     * of them at once.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Drops what has been found so far and looks for the implementations
+     * afresh, so that one built after the loader was made is found too.
+     *
+     * Always answers NOERROR.
+     */
     Reload();
 
+    /**
+     * Answers a text that names the service this loader looks for.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 }

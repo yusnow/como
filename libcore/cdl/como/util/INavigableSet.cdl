@@ -20,6 +20,20 @@ interface como::util::ISortedSet;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a set whose elements are in order and that can be
+ * walked in either direction, the counterpart of
+ * java.util.NavigableSet, see libcore/luni java/util/NavigableSet.java. It adds
+ * to ISortedSet the questions the order makes possible: which element is
+ * nearest a given one, what comes before or after it, and the whole set
+ * read the other way round.
+ *
+ * Of the pair of calls that answer the element nearest another, the one
+ * that begins with Floor answers the nearest that is not larger and the
+ * one that begins with Ceiling the nearest that is not smaller; Lower and
+ * Higher are the strict forms, which leave out an element that is equal.
+ * CTreeSet is the class of this package that answers this interface.
+ */
 /*
  * @Involve interface como::util::ISortedSet
  * @Involve interface como::util::ISet
@@ -31,55 +45,159 @@ namespace util {
 ]
 interface INavigableSet
 {
+    /**
+     * Answers the smallest element that is not smaller than the given one,
+     * or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the
+     * elements of the set.
+     */
     Ceiling(
         [in] IInterface* e,
         [out] IInterface&& ceilingE);
 
+    /**
+     * Answers an iterator that walks from the largest element to the
+     * smallest.
+     *
+     * Always answers NOERROR.
+     */
     GetDescendingIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers a view of the set with its elements in the descending order,
+     * which shares the set; the view of a view is the set in the original
+     * order again.
+     *
+     * Always answers NOERROR.
+     */
     DescendingSet(
         [out] INavigableSet&& set);
 
+    /**
+     * Answers the largest element that is not larger than the given one,
+     * or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the
+     * elements of the set.
+     */
     Floor(
         [in] IInterface* e,
         [out] IInterface&& floorE);
 
+    /**
+     * Answers an iterator over the elements from the smallest to the
+     * largest, which is fail-fast in the sense of ICollection.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
     //@INavigableSet_1#
+    /**
+     * Answers a view of the part of the set whose elements are smaller
+     * than toElement, which is the ISortedSet reading of the call and
+     * shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toElement is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the set has an order that is not
+     * the one of its elements, and E_CLASS_CAST_EXCEPTION when toElement
+     * can not be compared with the elements of the set.
+     */
     HeadSet(
         [in] IInterface* toElement,
         [out] ISortedSet&& headset);
 
     //@INavigableSet_2#
+    /**
+     * Answers a view of the part of the set whose elements are smaller
+     * than toElement, or not larger than it when inclusive is true; unlike
+     * the ISortedSet reading it answers a set that can be walked in either
+     * direction, and it shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toElement is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the
+     * elements of the set.
+     */
     HeadSet(
         [in] IInterface* toElement,
         [in] Boolean inclusive,
         [out] INavigableSet&& headset);
 
+    /**
+     * Answers the smallest element that is larger than the given one, or a
+     * null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the
+     * elements of the set.
+     */
     Higher(
         [in] IInterface* e,
         [out] IInterface&& higherE);
 
+    /**
+     * Answers the largest element that is smaller than the given one, or a
+     * null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the
+     * elements of the set.
+     */
     Lower(
         [in] IInterface* e,
         [out] IInterface&& lowerE);
 
+    /**
+     * Takes the smallest element out of the set and answers it, or answers
+     * a null handle when the set is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollFirst(
         [out] IInterface&& e);
 
+    /**
+     * Takes the largest element out of the set and answers it, or answers
+     * a null handle when the set is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollLast(
         [out] IInterface&& e);
 
     //@INavigableSet_1#
+    /**
+     * Answers a view of the part of the set whose elements run from
+     * fromElement, included, to toElement, excluded, which is the
+     * ISortedSet reading of the call and shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either element is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromElement is larger than
+     * toElement, and E_CLASS_CAST_EXCEPTION when an element can not be
+     * compared with the elements of the set.
+     */
     SubSet(
         [in] IInterface* fromElement,
         [in] IInterface* toElement,
         [out] ISortedSet&& subset);
 
     //@INavigableSet_2#
+    /**
+     * Answers a view of the part of the set whose elements run from
+     * fromElement to toElement, each end included or excluded as its flag
+     * says; unlike the ISortedSet reading it answers a set that can be
+     * walked in either direction, and it shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either element is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromElement is larger than
+     * toElement, and E_CLASS_CAST_EXCEPTION when an element can not be
+     * compared with the elements of the set.
+     */
     SubSet(
         [in] IInterface* fromElement,
         [in] Boolean fromInclusive,
@@ -88,11 +206,30 @@ interface INavigableSet
         [out] INavigableSet&& subset);
 
     //@INavigableSet_1#
+    /**
+     * Answers a view of the part of the set whose elements are not smaller
+     * than fromElement, which is the ISortedSet reading of the call and
+     * shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromElement is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the elements
+     * of the set.
+     */
     TailSet(
         [in] IInterface* fromElement,
         [out] ISortedSet&& tailset);
 
     //@INavigableSet_2#
+    /**
+     * Answers a view of the part of the set whose elements are not smaller
+     * than fromElement, or larger than it when inclusive is false; unlike
+     * the ISortedSet reading it answers a set that can be walked in either
+     * direction, and it shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromElement is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the elements
+     * of the set.
+     */
     TailSet(
         [in] IInterface* fromElement,
         [in] Boolean inclusive,

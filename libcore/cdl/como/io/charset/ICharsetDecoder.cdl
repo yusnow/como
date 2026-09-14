@@ -24,63 +24,206 @@ namespace como {
 namespace io {
 namespace charset {
 
+/**
+ * The contract of the object that turns bytes into chars step by step,
+ * the counterpart of java.nio.charset.CharsetDecoder, see libcore/luni
+ * java/nio/charset/CharsetDecoder.java. A caller builds one through the
+ * NewDecoder of an ICharset when it wants to decide for itself what to do
+ * with input the charset can not read, instead of letting the convenience
+ * Decode of ICharset replace it.
+ *
+ * The decoder moves over the input from the position to the limit of the
+ * byte buffer and writes into the char buffer from its position to its
+ * limit, and it answers an ICoderResult that says whether it ran out of
+ * input, ran out of room or refused the input. It is not thread safe: one
+ * decoder belongs to one caller, which is why the convenience calls of
+ * ICharset keep their decoders per thread.
+ *
+ * The calls that change the setup, OnMalformedInput, OnUnmappableCharacter
+ * and ReplaceWith, are only allowed while no decoding is in progress, and
+ * Reset puts the decoder back into the state it had when it was built.
+ */
 [
     version(0.1.0)
 ]
 interface ICharsetDecoder
 {
     //@ICharsetDecoder_1#
+    /**
+     * Decodes the whole of bb, from its position to its limit, and
+     * answers the chars that came of it as a new buffer that is ready to
+     * be read. Reset is called first, so a decoder that was left halfway
+     * through is put back into shape, and the result is flushed at the
+     * end, so that a byte sequence that was cut in two by the end of the
+     * input is not silently dropped.
+     *
+     * The byte buffer is moved to its limit. The char buffer grows as
+     * needed when the output turns out to be longer than the average
+     * chars per byte says. Returns the ECode of the input the decoder
+     * refused, that is E_MALFORMED_INPUT_EXCEPTION or
+     * E_UNMAPPABLE_CHARACTER_EXCEPTION when it was set to report, and
+     * E_ILLEGAL_STATE_EXCEPTION when it was left by a previous call in a
+     * state it can not continue from.
+     */
     Decode(
         [in] IByteBuffer* bb,
         [out] ICharBuffer&& cb);
 
     //@ICharsetDecoder_2#
+    /**
+     * Decodes one step: it reads bytes from bb and writes chars into cb,
+     * moving the position of each of them, and it stops when one of the
+     * two runs out of room, when endOfInput says the last byte has been
+     * handed over, or when it meets input it will not accept.
+     *
+     * Answers through result what stopped it, and answers
+     * E_ILLEGAL_STATE_EXCEPTION when a previous step is still in progress.
+     */
     Decode(
         [in] IByteBuffer* bb,
         [out] ICharBuffer* cb,
         [in] Boolean endOfInput,
         [out] ICoderResult&& result);
 
+    /**
+     * Asks the decoder, which has read all the input, to write out what it
+     * still holds inside, such as the chars of a byte sequence that was cut
+     * in two when the input ended. It is the call that has to follow the
+     * last Decode, and a caller that forgets it loses the chars a stateful
+     * charset still had in hand.
+     *
+     * Answers through result an underflow when there was nothing left to
+     * write. Returns E_ILLEGAL_STATE_EXCEPTION when a decoding step is
+     * still in progress.
+     */
     Flush(
         [out] ICharBuffer* cb,
         [out] ICoderResult&& result);
 
+    /**
+     * Answers the average number of chars a byte of this charset becomes,
+     * which is what sizes the output buffer of a one shot decode. A
+     * decoder that has no such ratio answers 1.
+     *
+     * Always answers NOERROR.
+     */
     GetAverageCharsPerByte(
         [out] Float& averageCharsPerByte);
 
+    /**
+     * Answers the charset this decoder belongs to.
+     *
+     * Always answers NOERROR.
+     */
     GetCharset(
         [out] ICharset&& cs);
 
+    /**
+     * Answers the charset the decoder found by itself, which only makes
+     * sense for a decoder that detects the charset from the bytes.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION for the decoders of the
+     * charsets of this package, which never auto detect.
+     */
     GetDetectedCharset(
         [out] ICharset&& cs);
 
+    /**
+     * Answers what this decoder does with input that is not a sequence of
+     * its charset, which is ICodingErrorAction::IGNORE, REPLACE or REPORT
+     * unless it was changed with OnMalformedInput.
+     *
+     * Always answers NOERROR.
+     */
     GetMalformedInputAction(
         [out] ICodingErrorAction&& action);
 
+    /**
+     * Answers the largest number of chars a single byte of this charset
+     * can become, which is what a caller sizes a char buffer for when it
+     * must not under size it.
+     *
+     * Always answers NOERROR.
+     */
     GetMaxCharsPerByte(
         [out] Float& maxCharsPerByte);
 
+    /**
+     * Answers the string this decoder writes for input it cannot read
+     * when it was set to replace it, which is "?" unless it was changed
+     * with ReplaceWith.
+     *
+     * Always answers NOERROR.
+     */
     GetReplacement(
         [out] String& replacement);
 
+    /**
+     * Answers what this decoder does with a char that the charset has no
+     * bytes for, in the sense of GetMalformedInputAction.
+     *
+     * Always answers NOERROR.
+     */
     GetUnmappableCharacterAction(
         [out] ICodingErrorAction&& action);
 
+    /**
+     * Tells whether this decoder finds out the charset of the bytes by
+     * itself. The decoders of the charsets of this package answer false.
+     *
+     * Always answers NOERROR.
+     */
     IsAutoDetecting(
         [out] Boolean& autoDetecting);
 
+    /**
+     * Tells whether an auto detecting decoder has already recognised the
+     * charset of the bytes it read.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION for the decoders of the
+     * charsets of this package, which never auto detect.
+     */
     IsCharsetDetected(
         [out] Boolean& charsetDetected);
 
+    /**
+     * Sets what to do with input that is not a sequence of this charset:
+     * skip it, write the replacement for it, or report it, which the
+     * decoding calls then answer as E_MALFORMED_INPUT_EXCEPTION.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newAction is null.
+     */
     OnMalformedInput(
         [in] ICodingErrorAction* newAction);
 
+    /**
+     * Sets what to do with a char that has no byte sequence in this
+     * charset, in the sense of OnMalformedInput.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newAction is null.
+     */
     OnUnmappableCharacter(
         [in] ICodingErrorAction* newAction);
 
+    /**
+     * Sets the string to write for input that can not be read, which is
+     * what the decoder does when it was set to replace.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newReplacement is null or
+     * empty, and when it is longer than the max chars per byte of this
+     * decoder, so that it could never fit where a single byte was to be
+     * turned into chars.
+     */
     ReplaceWith(
         [in] String newReplacement);
 
+    /**
+     * Puts the decoder back into the state it had when it was built, so
+     * that it may be used for the next run of input; the actions and the
+     * replacement are kept.
+     *
+     * Always answers NOERROR.
+     */
     Reset();
 }
 

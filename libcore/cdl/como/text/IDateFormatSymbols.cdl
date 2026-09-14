@@ -17,6 +17,15 @@
 namespace como {
 namespace text {
 
+/**
+ * The contract of the words and texts a date is written with, the
+ * counterpart of java.text.DateFormatSymbols, see libcore/luni
+ * java/text/DateFormatSymbols.java. Where the writing of a date needs a
+ * word rather than a digit - the months, the days of the week, the halves of
+ * the day, the ages, and the names of the places that keep time - the word
+ * is taken from here, so that one working may write dates in the words of
+ * one place and another in the words of another.
+ */
 /*
  * @Involve interface como::io::ISerializable
  * @Involve interface como::core::ICloneable
@@ -26,51 +35,143 @@ namespace text {
 ]
 interface IDateFormatSymbols
 {
+    /**
+     * Answers the two texts that stand for the morning and the afternoon,
+     * the morning first.
+     *
+     * Always answers NOERROR.
+     */
     GetAmPmStrings(
         [out, callee] Array<String>* ampm);
 
+    /**
+     * Answers the texts that name the ages, such as "BC" and "AD".
+     *
+     * Always answers NOERROR.
+     */
     GetEras(
         [out, callee] Array<String>* eras);
 
+    /**
+     * Answers the characters a pattern for a date is written with in the
+     * place where these symbols are used.
+     *
+     * Always answers NOERROR.
+     */
     GetLocalPatternChars(
         [out] String& localPatternChars);
 
+    /**
+     * Answers the texts that name the months, with a spare place before the
+     * first so that a month may be used as its number.
+     *
+     * Always answers NOERROR.
+     */
     GetMonths(
         [out, callee] Array<String>* months);
 
+    /**
+     * Answers the short texts that name the months, with the same spare place
+     * before the first.
+     *
+     * Always answers NOERROR.
+     */
     GetShortMonths(
         [out, callee] Array<String>* months);
 
+    /**
+     * Answers the short texts that name the days of the week, with a spare
+     * place before the first so that a day may be used as its number.
+     *
+     * Always answers NOERROR.
+     */
     GetShortWeekdays(
         [out, callee] Array<String>* weekdays);
 
+    /**
+     * Answers the texts that name the days of the week, with the same spare
+     * place before the first.
+     *
+     * Always answers NOERROR.
+     */
     GetWeekdays(
         [out, callee] Array<String>* weekdays);
 
+    /**
+     * Answers the texts that name the places that keep time, one row for
+     * each place, the first of the row being its name apart from the times of
+     * year and the rest being the names it is written by.
+     *
+     * Always answers NOERROR.
+     */
     GetZoneStrings(
         [out, callee] Array<Array<String>>* zoneStrings);
 
+    /**
+     * States the two texts that stand for the morning and the afternoon.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetAmPmStrings(
         [in] Array<String> newAmpms);
 
+    /**
+     * States the texts that name the ages.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetEras(
         [in] Array<String> newEras);
 
+    /**
+     * States the characters a pattern for a date is written with in the place
+     * where these symbols are used.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given text is null.
+     */
     SetLocalPatternChars(
         [in] String newLocalPatternChars);
 
+    /**
+     * States the texts that name the months.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetMonths(
         [in] Array<String> newMonths);
 
+    /**
+     * States the short texts that name the months.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetShortMonths(
         [in] Array<String> newShortMonths);
 
+    /**
+     * States the short texts that name the days of the week.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetShortWeekdays(
         [in] Array<String> newShortWeekdays);
 
+    /**
+     * States the texts that name the days of the week.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetWeekdays(
         [in] Array<String> newWeekdays);
 
+    /**
+     * States the texts that name the places that keep time, one row for each
+     * place.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when a row is not of the form this call
+     * takes.
+     */
     SetZoneStrings(
         [in] Array<Array<String>> newZoneStrings);
 }

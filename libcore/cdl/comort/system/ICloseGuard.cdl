@@ -19,38 +19,96 @@ interface como::core::IStackTrace;
 namespace comort {
 namespace system {
 
+/**
+ * The contract of the thing that deals with a thing that was never closed,
+ * the counterpart of dalvik.system.CloseGuard.Reporter, see libcore/luni
+ * dalvik/system/CloseGuard.java. It is told what was left open and where it
+ * was obtained, and deals with it as it sees fit - writing a note, or taking
+ * the matter further.
+ */
 [
     version(0.1.0)
 ]
 interface ICloseGuardReporter
 {
+    /**
+     * Deals with a thing that was never closed, the given text saying what
+     * was left open and the given place saying where it was obtained.
+     *
+     * Always answers NOERROR.
+     */
     Report(
         [in] String message,
         [in] IStackTrace* allocationSite);
 }
 
+/**
+ * The contract of a caller that is told when a thing that must be closed is
+ * obtained and when it is closed, the counterpart of
+ * dalvik.system.CloseGuard.Tracker, see libcore/luni dalvik/system/CloseGuard.java.
+ * It is used to gather together, for a whole program, the things still open,
+ * so that the places they leak from may be seen at a glance.
+ */
 [
     version(0.1.0)
 ]
 interface ICloseGuardTracker
 {
+    /**
+     * Is told that a thing that must be closed was obtained, the given place
+     * saying where.
+     *
+     * Always answers NOERROR.
+     */
     Open(
         [in] IStackTrace* allocationSite);
 
+    /**
+     * Is told that the thing obtained at the given place was closed.
+     *
+     * Always answers NOERROR.
+     */
     Close(
         [in] IStackTrace* allocationSite);
 }
 
+/**
+ * The contract of a caller that notes where it obtained a thing which must be
+ * closed, the counterpart of dalvik.system.CloseGuard, see libcore/luni
+ * dalvik/system/CloseGuard.java. A caller states here what it obtained and
+ * from where, closes it when it is done, and asks, as it is itself dropped,
+ * whether anything was left open; a thing left open is reported so that the
+ * fault is seen rather than passing unnoticed.
+ */
 [
     version(0.1.0)
 ]
 interface ICloseGuard
 {
+    /**
+     * Makes a note that the thing this caller was guarding has been closed,
+     * so that it will not be reported afterwards.
+     *
+     * Always answers NOERROR.
+     */
     Close();
 
+    /**
+     * Makes a note of the place the thing being guarded was obtained from,
+     * under the given name for what closes it, so that it may be reported
+     * should it never be closed.
+     *
+     * Always answers NOERROR.
+     */
     Open(
         [in] String closer);
 
+    /**
+     * Reports the thing being guarded when it was never closed, then makes
+     * the note anew so that the reporting may be asked for again.
+     *
+     * Always answers NOERROR.
+     */
     WarnIfOpen();
 }
 

@@ -19,6 +19,12 @@ interface como::io::IFileDescriptor;
 namespace jing {
 namespace system {
 
+/**
+ * The contract of one file a caller asks the system to watch, see libcore/luni
+ * libcore/io/Os.java. A caller states here which file to watch and which
+ * happenings at it are of interest, and the system fills in which of them
+ * were found when the watching was done.
+ */
 [
     version(0.1.0)
 ]
@@ -28,6 +34,11 @@ interface IStructPollfd
     GetFd(
         [out] IFileDescriptor&& fd);
 
+    /**
+     * States the file to watch.
+     *
+     * Always answers NOERROR.
+     */
     SetFd(
         [in] IFileDescriptor* fd);
 
@@ -35,6 +46,11 @@ interface IStructPollfd
     GetEvents(
         [out] Short* events);
 
+    /**
+     * States which happenings at the file are of interest.
+     *
+     * Always answers NOERROR.
+     */
     SetEvents(
         [in] Short events);
 
@@ -42,6 +58,12 @@ interface IStructPollfd
     GetRevents(
         [out] Short* revents);
 
+    /**
+     * States which happenings were found, which the system fills in once the
+     * watching is done.
+     *
+     * Always answers NOERROR.
+     */
     SetRevents(
         [in] Short revents);
 }

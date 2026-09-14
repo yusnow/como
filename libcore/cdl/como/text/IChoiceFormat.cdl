@@ -20,6 +20,16 @@ interface como::text::IFieldPosition;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a working that picks one text out of several by the size of
+ * a number, the counterpart of java.text.ChoiceFormat, see libcore/luni
+ * java/text/ChoiceFormat.java. It is what a text with places in it uses to
+ * write such forms as "no files", "one file", "2 files": a row of limits and
+ * a row of texts, one longer than the other, the text whose limit the number
+ * has reached being the one answered.
+ *
+ * It answers INumberFormat and gives the number no written form of its own.
+ */
 /*
  * @Involve interface como::text::INumberFormat;
  * @Involve interface como::text::IFormat;
@@ -31,31 +41,78 @@ namespace text {
 ]
 interface IChoiceFormat
 {
+    /**
+     * States the limits and the texts this working picks between, both being
+     * written in one text with the number sign between each limit and its
+     * text.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the text is not of the form
+     * this call takes.
+     */
     ApplyPattern(
         [in] String newPattern);
 
     //@IChoiceFormat_1#
+    /**
+     * Picks the text the given whole number reaches and writes it onto the
+     * end of the given text, telling through the given place where it was
+     * written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Long number,
         [out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* status);
 
     //@IChoiceFormat_2#
+    /**
+     * Picks the text the given number with a point reaches and writes it onto
+     * the end of the given text, telling through the given place where it was
+     * written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Double number,
         [out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* status);
 
+    /**
+     * Answers the texts this working picks between, in the order their limits
+     * rise.
+     *
+     * Always answers NOERROR.
+     */
     GetFormats(
         [out, callee] Array<String>* formats);
 
+    /**
+     * Answers the limits this working picks by, in rising order, each limit
+     * being the least number that reaches the text standing with it.
+     *
+     * Always answers NOERROR.
+     */
     GetLimits(
         [out, callee] Array<Double>* limits);
 
+    /**
+     * States the limits and the texts this working picks between, the two
+     * rows being of the same length and each limit standing with its text.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the two rows are not of the
+     * same length or either of them is empty.
+     */
     SetChoices(
         [in] Array<Double> limits,
         [in] Array<String> formats);
 
+    /**
+     * Answers the limits and the texts this working picks between, written in
+     * one text with the number sign between each limit and its text.
+     *
+     * Always answers NOERROR.
+     */
     ToPattern(
         [out] String& pattern);
 }

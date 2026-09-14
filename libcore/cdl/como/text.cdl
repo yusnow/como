@@ -38,42 +38,80 @@ interface como::util::IMap;
 namespace como {
 namespace text {
 
+/**
+ * The counterpart of java.text.AttributedCharacterIterator.Attribute, see
+ * libcore/luni java/text/AttributedCharacterIterator.java. It holds the marks that
+ * the named values of a text are known by - the language it is written in,
+ * the way it is read aloud, the place it came from and so on - and it is the
+ * class the workings of texts build their own marks on.
+ */
 [
     version(0.1.0)
 ]
 coclass CAttributedCharacterIteratorAttribute
 {
+    /**
+     * The marks of this kind are the ones the workings of texts declare, so
+     * there is no way to build one from outside; this constructor is stated
+     * to be absent on purpose.
+     */
     Constructor() = delete;
 
     interface IAttributedCharacterIterator::IAttribute;
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.text.AttributedString, see libcore/luni
+ * java/text/AttributedString.java. It is a text whose characters carry
+ * named values of their own, built either from a text of the language or
+ * from a reading of a text, so that a caller may lay marks over a text
+ * without copying it.
+ */
 [
     version(0.1.0)
 ]
 coclass CAttributedString
 {
     //@CAttributedString_1#
+    /**
+     * Builds a text that carries no marks from the given text.
+     */
     Constructor(
         [in] String text);
 
     //@CAttributedString_2#
+    /**
+     * Builds a text from the given text with the given marks over the whole
+     * of it.
+     */
     Constructor(
         [in] String text,
         [in] IMap* attributes);
 
     //@CAttributedString_3#
+    /**
+     * Builds a text from the whole of the given reading, taking with it every
+     * mark the characters carry.
+     */
     Constructor(
         [in] IAttributedCharacterIterator* text);
 
     //@CAttributedString_4#
+    /**
+     * Builds a text from the given part of the given reading, taking with it
+     * every mark the characters carry.
+     */
     Constructor(
         [in] IAttributedCharacterIterator* text,
         [in] Integer beginIndex,
         [in] Integer endIndex);
 
     //@CAttributedString_5#
+    /**
+     * Builds a text from the given part of the given reading, taking with it
+     * only the given marks.
+     */
     Constructor(
         [in] IAttributedCharacterIterator* text,
         [in] Integer beginIndex,
@@ -83,16 +121,30 @@ coclass CAttributedString
     interface IAttributedString;
 }
 
+/**
+ * The counterpart of java.text.ChoiceFormat, see libcore/luni
+ * java/text/ChoiceFormat.java. It is a working that picks one text out of
+ * several by the size of a number, built either from limits and texts or
+ * from the one text that holds both.
+ */
 [
     version(0.1.0)
 ]
 coclass CChoiceFormat
 {
     //@CChoiceFormat_1#
+    /**
+     * Builds a working that picks between the limits and the texts the given
+     * text holds.
+     */
     Constructor(
         [in] String newPattern);
 
     //@CChoiceFormat_2#
+    /**
+     * Builds a working that picks between the given texts by the given
+     * limits, each limit standing with its text.
+     */
     Constructor(
         [in] Array<Double> limits,
         [in] Array<String> formats);
@@ -104,11 +156,22 @@ coclass CChoiceFormat
     interface ICloneable;
 }
 
+/**
+ * The counterpart of java.text.DateFormat.Field, see libcore/luni
+ * java/text/DateFormat.java. It holds the marks that the parts of a written
+ * date are read by - the year, the month, the day, the hour and so on - and
+ * each of them also names the part of a date it stands for.
+ */
 [
     version(0.1.0)
 ]
 coclass CDateFormatField
 {
+    /**
+     * The marks of this kind are the ones the workings of dates declare, so
+     * there is no way to build one from outside; this constructor is stated
+     * to be absent on purpose.
+     */
     Constructor() = delete;
 
     interface IDateFormatField;
@@ -117,15 +180,27 @@ coclass CDateFormatField
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.text.DateFormatSymbols, see libcore/luni
+ * java/text/DateFormatSymbols.java. It holds the words a date is written
+ * with in one place - the names of the months and the days, the halves of
+ * the day, the ages and the names of the places that keep time.
+ */
 [
     version(0.1.0)
 ]
 coclass CDateFormatSymbols
 {
     //@CDateFormatSymbols_1#
+    /**
+     * Builds the words used where the program is running.
+     */
     Constructor();
 
     //@CDateFormatSymbols_2#
+    /**
+     * Builds the words used in the given place.
+     */
     Constructor(
         [in] ILocale* locale);
 
@@ -134,19 +209,37 @@ coclass CDateFormatSymbols
     interface ICloneable;
 }
 
+/**
+ * The counterpart of java.text.DecimalFormat, see libcore/luni
+ * java/text/DecimalFormat.java. It is a working of numbers that writes them
+ * by a pattern, built without a pattern, with a pattern, or with a pattern
+ * and the characters and texts of a place of its own.
+ */
 [
     version(0.1.0)
 ]
 coclass CDecimalFormat
 {
     //@CDecimalFormat_1#
+    /**
+     * Builds a working that follows the pattern a number is usually written
+     * by in the place where the program is running.
+     */
     Constructor();
 
     //@CDecimalFormat_2#
+    /**
+     * Builds a working that follows the given pattern, the characters and
+     * texts being those of the place where the program is running.
+     */
     Constructor(
         [in] String pattern);
 
     //@CDecimalFormat_3#
+    /**
+     * Builds a working that follows the given pattern, using the given
+     * characters and texts to write it.
+     */
     Constructor(
         [in] String pattern,
         [in] IDecimalFormatSymbols* symbols);
@@ -158,15 +251,28 @@ coclass CDecimalFormat
     interface como::core::ICloneable;
 }
 
+/**
+ * The counterpart of java.text.DecimalFormatSymbols, see libcore/luni
+ * java/text/DecimalFormatSymbols.java. It holds the characters and texts a
+ * number is written with in one place - what stands for the point, for
+ * grouping, for the sign of a negative number, for a sum of money and the
+ * like.
+ */
 [
     version(0.1.0)
 ]
 coclass CDecimalFormatSymbols
 {
     //@CDecimalFormatSymbols_1#
+    /**
+     * Builds the characters and texts used where the program is running.
+     */
     Constructor();
 
     //@CDecimalFormatSymbols_2#
+    /**
+     * Builds the characters and texts used in the given place.
+     */
     Constructor(
         [in] ILocale* locale);
 
@@ -175,20 +281,36 @@ coclass CDecimalFormatSymbols
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.text.FieldPosition, see libcore/luni
+ * java/text/FieldPosition.java. It is what a caller hands in to be told
+ * where one part of a written text was placed, the part being named either
+ * by the mark the working declares or by the working's own number for it.
+ */
 [
     version(0.1.0)
 ]
 coclass CFieldPosition
 {
     //@CFieldPosition_1#
+    /**
+     * Asks about the part the given working knows by the given number.
+     */
     Constructor(
         [in] Integer field);
 
     //@CFieldPosition_2#
+    /**
+     * Asks about the part the given mark stands for.
+     */
     Constructor(
         [in] IFormatField* attribute);
 
     //@CFieldPosition_3#
+    /**
+     * Asks about the part the given mark stands for, which the given working
+     * knows by the given number.
+     */
     Constructor(
         [in] IFormatField* attribute,
         [in] Integer field);
@@ -196,16 +318,31 @@ coclass CFieldPosition
     interface IFieldPosition;
 }
 
+/**
+ * The counterpart of java.text.MessageFormat, see libcore/luni
+ * java/text/MessageFormat.java. It is a working that writes a text with
+ * places in it and reads the values back out of a written text, built from
+ * the pattern and, when the caller wishes, the place whose forms are used
+ * for the values.
+ */
 [
     version(0.1.0)
 ]
 coclass CMessageFormat
 {
     //@CMessageFormat_1#
+    /**
+     * Builds a working that follows the given pattern, the forms being those
+     * of the place where the program is running.
+     */
     Constructor(
         [in] String pattern);
 
     //@CMessageFormat_2#
+    /**
+     * Builds a working that follows the given pattern, the forms being those
+     * of the given place.
+     */
     Constructor(
         [in] String pattern,
         [in] ILocale* locale);
@@ -216,35 +353,66 @@ coclass CMessageFormat
     interface ICloneable;
 }
 
+/**
+ * The counterpart of java.text.ParsePosition, see libcore/luni
+ * java/text/ParsePosition.java. It is a place in a text that is being read,
+ * used by a caller that tries one reading after another on the same text.
+ */
 [
     version(0.1.0)
 ]
 coclass CParsePosition
 {
+    /**
+     * Builds a place at the given place in the text, which is where reading
+     * is to begin.
+     */
     Constructor(
         [in] Integer index);
 
     interface IParsePosition;
 }
 
+/**
+ * The counterpart of java.text.SimpleDateFormat, see libcore/luni
+ * java/text/SimpleDateFormat.java. It is a working of dates that writes and
+ * reads them by a pattern, built without a pattern or with one, and with the
+ * place whose words are used or with the words given outright.
+ */
 [
     version(0.1.0)
 ]
 coclass CSimpleDateFormat
 {
     //@CSimpleDateFormat_1#
+    /**
+     * Builds a working that follows the pattern a date is usually written by
+     * in the place where the program is running.
+     */
     Constructor();
 
     //@CSimpleDateFormat_2#
+    /**
+     * Builds a working that follows the given pattern, the words being those
+     * of the place where the program is running.
+     */
     Constructor(
         [in] String pattern);
 
     //@CSimpleDateFormat_3#
+    /**
+     * Builds a working that follows the given pattern, the words being those
+     * of the given place.
+     */
     Constructor(
         [in] String pattern,
         [in] ILocale* locale);
 
     //@CSimpleDateFormat_4#
+    /**
+     * Builds a working that follows the given pattern, writing dates with the
+     * given words.
+     */
     Constructor(
         [in] String pattern,
         [in] IDateFormatSymbols* formatSymbols);

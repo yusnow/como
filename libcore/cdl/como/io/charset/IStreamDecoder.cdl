@@ -19,6 +19,19 @@ namespace io {
 namespace charset {
 
 /**
+ * The contract of a reader that turns the bytes of an input stream into
+ * chars, the counterpart of the internal sun.nio.cs.StreamDecoder, see
+ * libcore/luni java/nio/charset/StreamDecoder.java. It is what an
+ * IInputStreamReader is built on: the reader hands the bytes it reads
+ * over to a decoder of the charset it was given and answers the chars
+ * that come back, so that a caller of the reader never sees a byte.
+ *
+ * This is not part of the public API of java.nio; a caller reaches it
+ * through a reader, which is why only the call that asks for the
+ * encoding is declared here and the reading calls are the ones of
+ * IReader.
+ */
+/**
  * @Involve
  * @involve como::io::IReader
  * interface como::io::ICloseable;
@@ -28,6 +41,14 @@ namespace charset {
 ]
 interface IStreamDecoder
 {
+    /**
+     * Answers the name of the charset this decoder reads with, or an
+     * empty string once the underlying stream was closed; java.io
+     * answers null in that case, COMO answers the empty string so that a
+     * caller has no null to look out for.
+     *
+     * Always answers NOERROR.
+     */
     GetEncoding(
         [out] String& str);
 }

@@ -17,6 +17,26 @@
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.BufferedInputStream, see libcore/luni
+ * java/io/BufferedInputStream.java: it reads the bytes of another input
+ * stream through an internal buffer, so that a series of small reads does
+ * not turn into a series of small reads of the underlying stream.
+ *
+ * Besides the constructor, java.io.BufferedInputStream only overrides the byte
+ * oriented methods of InputStream, therefore every method declared here is
+ * also declared by IInputStream. They are repeated so that this interface
+ * describes the whole API of the class: a caller that only holds an
+ * IBufferedInputStream can read the stream directly, without having to probe
+ * for IInputStream first.
+ *
+ * Where the Java class raises IOException the method answers its ECode, and
+ * the answers come back through [out] parameters.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 /*
  * The COMO counterpart of java.io.BufferedInputStream: it reads the bytes of
  * another input stream through an internal buffer, so that a series of small
@@ -38,35 +58,100 @@ namespace io {
 ]
 interface IBufferedInputStream
 {
+    /**
+     * Answers with the number of bytes that can be read without having to
+     * ask the underlying stream for more, that is the bytes left in the
+     * buffer plus what that stream reports as available.
+     *
+     * Returns E_IO_EXCEPTION when the underlying stream fails.
+     */
     Available(
         [out] Integer& number);
 
+    /**
+     * Closes the underlying stream and releases the buffer. Calling it a
+     * second time has no effect.
+     *
+     * Returns E_IO_EXCEPTION when closing the underlying stream fails.
+     */
     Close();
 
+    /**
+     * BufferedInputStream supports mark, so this answers true; it is what
+     * tells a caller that Mark and Reset may be used.
+     *
+     * Always answers NOERROR.
+     */
     IsMarkSupported(
         [out] Boolean& supported);
 
+    /**
+     * Records the current position so that a later Reset returns to it. The
+     * whole content of the buffer is kept, and readLimit bytes are kept
+     * readable once the buffer has been refilled, because a buffered stream
+     * can honour a mark far beyond what a plain stream can.
+     *
+     * Always answers NOERROR.
+     */
     Mark(
         [in] Integer readLimit);
 
     //@IBufferedInputStream_1#
+    /**
+     * Reads the next byte. The value is a signed byte widened to Integer,
+     * and -1 means the end of the stream was reached.
+     *
+     * Returns E_IO_EXCEPTION when the underlying stream fails.
+     */
     Read(
         [out] Integer& value);
 
     //@IBufferedInputStream_2#
+    /**
+     * Reads bytes into the given array until it is full, the end of the
+     * stream is reached or the underlying stream would block.
+     *
+     * Answers through number how many bytes were read, and -1 when the end
+     * of the stream was reached before any byte could be read. Returns
+     * E_IO_EXCEPTION when the underlying stream fails.
+     */
     Read(
         [out] Array<Byte>& buffer,
         [out] Integer& number);
 
     //@IBufferedInputStream_3#
+    /**
+     * Reads at most size bytes into buffer, the first one landing at
+     * offset.
+     *
+     * Answers through number how many bytes were read, and -1 when the end
+     * of the stream was reached before any byte could be read. Returns
+     * E_IO_EXCEPTION when the underlying stream fails.
+     */
     Read(
         [out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);
 
+    /**
+     * Returns the position to the mark, refilling the buffer from the
+     * underlying stream when needed and re-reading it as many times as it
+     * takes to reach that position.
+     *
+     * Returns E_IO_EXCEPTION when no mark was set, or when the underlying
+     * stream fails.
+     */
     Reset();
 
+    /**
+     * Moves over byteCount bytes, the buffer first and the underlying
+     * stream afterwards.
+     *
+     * Answers through number how many bytes were really skipped; a value
+     * smaller than byteCount means the end of the stream was reached.
+     * Returns E_IO_EXCEPTION when the underlying stream fails.
+     */
     Skip(
         [in] Long byteCount,
         [out] Long& number);

@@ -36,11 +36,25 @@ interface como::net::IInetAddress;
 namespace jing {
 namespace system {
 
+/**
+ * The counterpart of the C structure stat, see libcore/luni
+ * libcore/io/Os.java. It gathers the facts the system keeps about one file -
+ * which device it stands on, which number it has there, what may be done with
+ * it, its size, and the three moments it was last written to, changed and
+ * read - so that a caller may see all of them at once.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructStat
 {
+    /**
+     * Builds the facts about a file from each of them stated one by one: the
+     * device it stands on, its number on that device, what may be done with
+     * it, how many names it has, the user and the group it belongs to, the
+     * device it stands for when it is a device, its size, and the three
+     * moments it was last read, written and changed.
+     */
     Constructor(
         [in] Long st_dev,
         [in] Long st_ino,
@@ -59,11 +73,24 @@ coclass CStructStat
     interface IStructStat;
 }
 
+/**
+ * The counterpart of the C structure statvfs, see libcore/luni
+ * libcore/io/Os.java. It gathers the facts the system keeps about the whole
+ * of the file system one file stands on - how large its blocks are, how many
+ * of them there are, how many are free and how many may be used by this
+ * caller, how many files it may hold and the like.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructStatVfs
 {
+    /**
+     * Builds the facts about a file system from each of them stated one by
+     * one: the sizes of its blocks, how many of them there are and how many
+     * are free and may be used, how many files it may hold and how many are
+     * free, its number, its ways of working and how long a name it allows.
+     */
     Constructor(
         [in] Long f_bsize,
         [in] Long f_frsize,
@@ -80,11 +107,23 @@ coclass CStructStatVfs
     interface IStructStatVfs;
 }
 
+/**
+ * The counterpart of the C structure utsname, see libcore/luni
+ * libcore/io/Os.java. It gathers the names the system knows itself by: the
+ * name of the system, the name it is known by among other systems, the
+ * version of its core, the version of the whole of it, and the kind of
+ * machine it runs on.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructUtsname
 {
+    /**
+     * Builds the names of the system from the name of the system, the name it
+     * is known by among other systems, the version of its core, the version
+     * of the whole of it and the kind of machine it runs on.
+     */
     Constructor(
         [in] String sysname,
         [in] String nodename,
@@ -95,11 +134,23 @@ coclass CStructUtsname
     interface IStructUtsname;
 }
 
+/**
+ * The counterpart of the C structure passwd, see libcore/luni
+ * libcore/io/Os.java. It gathers the facts the system keeps about one user of
+ * the machine: the name they are known by, the numbers that stand for the
+ * user and for the group they belong to, and the places their own files
+ * stand.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructPasswd
 {
+    /**
+     * Builds the facts about a user from the name they are known by, the
+     * numbers that stand for the user and for their group, the place their
+     * own files stand and the program run when they enter.
+     */
     Constructor(
         [in] String pw_name,
         [in] Integer pw_uid,
@@ -110,11 +161,22 @@ coclass CStructPasswd
     interface IStructPasswd;
 }
 
+/**
+ * The counterpart of the C structure flock, see libcore/luni
+ * libcore/io/Os.java. It says how a part of a file is to be held by one
+ * caller against others: which manner of holding is wanted, from what place
+ * the part is counted, where the part begins and how long it is.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructFlock
 {
+    /**
+     * Builds the stating of a holding of part of a file from the manner of
+     * holding, the place the count begins at, where the part begins, how long
+     * it is and which process asks to hold it.
+     */
     Constructor(
         [in] Short l_type,
         [in] Short l_whence,
@@ -125,11 +187,21 @@ coclass CStructFlock
     interface IStructFlock;
 }
 
+/**
+ * The counterpart of the C structure pollfd, see libcore/luni
+ * libcore/io/Os.java. It is one file a caller asks the system to watch: the
+ * file itself, the happenings the caller cares about, and the happenings that
+ * were found when the watching was done.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructPollfd
 {
+    /**
+     * Builds one file to watch from the file itself, the happenings the
+     * caller asks to be told about and the happenings that were found.
+     */
     Constructor(
         [in] como::io::IFileDescriptor* fd,
         [in] Short events,
@@ -138,11 +210,20 @@ coclass CStructPollfd
     interface IStructPollfd;
 }
 
+/**
+ * The counterpart of the C structure linger, see libcore/luni
+ * libcore/io/Os.java. It says whether a socket that is dropped still tries to
+ * send what it has been given, and if so for how long.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructLinger
 {
+    /**
+     * Builds the stating of whether a socket lingers from whether it does,
+     * and the length of time it lingers.
+     */
     Constructor(
         [in] Integer l_onoff,
         [in] Integer l_linger);
@@ -150,11 +231,21 @@ coclass CStructLinger
     interface IStructLinger;
 }
 
+/**
+ * The counterpart of the C structure timeval, see libcore/luni
+ * libcore/io/Os.java. It is a length of time held as whole seconds together
+ * with the millionth parts of a second that are left over, which is how the
+ * system states the times it waits for.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructTimeval
 {
+    /**
+     * Builds a length of time from the whole seconds and the millionth parts
+     * of a second that are left over.
+     */
     Constructor(
         [in] Long tv_sec,
         [in] Long tv_usec);
@@ -162,11 +253,22 @@ coclass CStructTimeval
     interface IStructTimeval;
 }
 
+/**
+ * The counterpart of the C structure ucred, see libcore/luni
+ * libcore/io/Os.java. It says which process sent a message that arrived over
+ * a socket kept within this machine, and which user and group that process
+ * stood for, which a program may check before believing what it was told.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructUcred
 {
+    /**
+     * Builds the facts about the sender of a message from the number of the
+     * process, the number of the user it stood for and the number of the
+     * group it stood for.
+     */
     Constructor(
         [in] Integer pid,
         [in] Integer uid,
@@ -175,11 +277,21 @@ coclass CStructUcred
     interface IStructUcred;
 }
 
+/**
+ * The counterpart of the C structure cap_user_header, see libcore/luni
+ * libcore/io/Os.java. It is the beginning of a request about the powers a
+ * process holds: which form of the request is used and which process the
+ * request speaks of.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructCapUserHeader
 {
+    /**
+     * Builds the beginning of a request about the powers of a process from
+     * the form of the request and the number of the process.
+     */
     Constructor(
         [in] Integer ver,
         [in] Integer pid);
@@ -187,11 +299,22 @@ coclass CStructCapUserHeader
     interface IStructCapUserHeader;
 }
 
+/**
+ * The counterpart of the C structure cap_user_data, see libcore/luni
+ * libcore/io/Os.java. It gathers the three sets of powers a process may hold:
+ * the powers it is using now, the powers it may take up, and the powers that
+ * pass on to any program it starts.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructCapUserData
 {
+    /**
+     * Builds the powers of a process from the powers it is using now, the
+     * powers it may take up and the powers that pass on to the programs it
+     * starts.
+     */
     Constructor(
         [in] Integer effective,
         [in] Integer permitted,
@@ -200,11 +323,22 @@ coclass CStructCapUserData
     interface IStructCapUserData;
 }
 
+/**
+ * The counterpart of the C structure addrinfo, see libcore/luni
+ * libcore/io/Os.java. It says how the system is to look up an address: which
+ * matters are wanted, which family of addresses, which manner of socket and
+ * which manner of sending, so that one name may be looked up in many ways.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructAddrinfo
 {
+    /**
+     * Builds the stating of how an address is to be looked up from the
+     * matters wanted, the family of addresses, the manner of socket and the
+     * manner of sending.
+     */
     Constructor(
         [in] Integer aiFlags,
         [in] Integer aiFamily,
@@ -214,11 +348,20 @@ coclass CStructAddrinfo
     interface IStructAddrinfo;
 }
 
+/**
+ * The counterpart of the C structure group_req, see libcore/luni
+ * libcore/io/Os.java. It asks that this machine begin taking in the messages
+ * sent to one group over one of its network interfaces.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructGroupReq
 {
+    /**
+     * Builds the asking from the interface it speaks of and the group to be
+     * taken in.
+     */
     Constructor(
         [in] Integer grInterface,
         [in] IInetAddress* grGroup);
@@ -226,11 +369,21 @@ coclass CStructGroupReq
     interface IStructGroupReq;
 }
 
+/**
+ * The counterpart of the C structure group_source_req, see libcore/luni
+ * libcore/io/Os.java. It asks that this machine begin taking in the messages
+ * sent from one particular place to one group over one of its network
+ * interfaces, rather than from anywhere.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructGroupSourceReq
 {
+    /**
+     * Builds the asking from the interface it speaks of, the group to be
+     * taken in and the place the messages must come from.
+     */
     Constructor(
         [in] Integer gsrInterface,
         [in] IInetAddress* gsrGroup,
@@ -239,11 +392,24 @@ coclass CStructGroupSourceReq
     interface IStructGroupSourceReq;
 }
 
+/**
+ * The counterpart of the C structure ifaddrs, see libcore/luni
+ * libcore/io/Os.java. It gathers the facts about one of the network
+ * interfaces of this machine: the name it is known by, how it is working,
+ * its own address, the mask that says which part of the address stands for
+ * the network and which for the machine, the address all machines on the
+ * network hear, and the address the hardware itself is known by.
+ */
 [
     version(0.1.0)
 ]
 coclass CStructIfaddrs
 {
+    /**
+     * Builds the facts about a network interface from its name, how it is
+     * working, its own address, its network mask, the address all machines on
+     * the network hear and the address of the hardware.
+     */
     Constructor(
         [in] String ifaName,
         [in] Integer ifaFlags,

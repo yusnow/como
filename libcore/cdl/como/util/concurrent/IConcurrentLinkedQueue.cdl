@@ -18,6 +18,20 @@ namespace como {
 namespace util {
 namespace concurrent {
 
+/**
+ * The contract of a queue that several threads may use at once without a
+ * lock around it, the counterpart of
+ * java.util.concurrent.ConcurrentLinkedQueue, see libcore/luni
+ * java/util/concurrent/ConcurrentLinkedQueue.java. It answers IQueue, so
+ * elements are added at the tail and taken from the head, and it is built on
+ * a linked chain rather than on an array, which is what lets it have no
+ * bound: Offer never fails for want of room, whatever the queue holds.
+ *
+ * A walk over the queue is weakly consistent rather than fail-fast, so a
+ * change made while it runs does not report E_CONCURRENT_MODIFICATION, it
+ * only means that a step may answer an element that has since been dropped
+ * or miss one that has since been added.
+ */
 /*
  * @Involve interface como::util::IQueue
  * @Involve interface como::util::ICollection;
@@ -28,75 +42,199 @@ namespace concurrent {
 ]
 interface IConcurrentLinkedQueue
 {
+    /**
+     * Adds the object to the tail of the queue, which is another name for
+     * Offer.
+     *
+     * Answers true through changed when the queue changed. Returns
+     * E_NULL_POINTER_EXCEPTION when the object is null.
+     */
     Add(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Adds every element of the collection c to the tail of this queue, in
+     * the order its iterator answers them.
+     *
+     * Answers true through changed when the queue changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c or one of its elements is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when c is this queue.
+     */
     AddAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Drops every element of the queue, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether the queue holds an element equal to the given object.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the queue holds every element of the collection c.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
     ContainsAll(
         [in] ICollection* c,
         [out] Boolean& result);
 
+    /**
+     * Answers the element at the head of the queue without dropping it; it
+     * is Peek with an error in the place of a null answer.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the queue is empty.
+     */
     Element(
         [out] IInterface&& head);
 
+    /**
+     * Tells whether the given object is a queue with the same elements in
+     * the same order, which is the equality of java.util.Collection rather
+     * than the identity of the handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the hash of the queue, computed from the hashes of its
+     * elements, so that two equal queues answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers an iterator over the elements, which is weakly consistent as
+     * described above rather than fail-fast.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers how many elements the queue holds; the count costs a walk and
+     * is a count the queue held while the walk was going on.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Tells whether the queue holds no element at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& empty);
 
+    /**
+     * Adds the element to the tail of the queue; the queue has no bound, so
+     * it never answers false for want of room.
+     *
+     * Answers true through changed. Returns E_NULL_POINTER_EXCEPTION when
+     * the element is null.
+     */
     Offer(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Answers the element at the head of the queue without dropping it, or
+     * a null handle when the queue is empty.
+     *
+     * Always answers NOERROR.
+     */
     Peek(
         [out] IInterface&& head);
 
+    /**
+     * Answers the element at the head of the queue and drops it, or a null
+     * handle when the queue is empty.
+     *
+     * Always answers NOERROR.
+     */
     Poll(
         [out] IInterface&& head);
 
     //@IConcurrentLinkedQueue_1#
+    /**
+     * Answers the element at the head of the queue and drops it; it is Poll
+     * with an error in the place of a null answer.
+     *
+     * Answers the element through head when the caller asks for it. Returns
+     * E_NO_SUCH_ELEMENT_EXCEPTION when the queue is empty.
+     */
     Remove(
         [out] IInterface** head = nullptr);
 
     //@IConcurrentLinkedQueue_2#
+    /**
+     * Drops one element equal to the given object, if the queue holds one.
+     *
+     * Answers true through changed when such an element was there. Always
+     * answers NOERROR.
+     */
     Remove(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Drops every element that is also an element of the collection c, so
+     * that what is left is the difference of the two.
+     *
+     * Answers true through changed when the queue changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
     RemoveAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Drops every element that is not an element of the collection c, so
+     * that what is left is the part the two have in common.
+     *
+     * Answers true through changed when the queue changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
     RetainAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
     //@IConcurrentLinkedQueue_1#
+    /**
+     * Answers the elements as a new array, from the head to the tail; the
+     * array is the caller's to keep.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
     //@IConcurrentLinkedQueue_2#
+    /**
+     * Answers the elements as a new array of the given interface, from the
+     * head to the tail; the objects are asked to answer that interface.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

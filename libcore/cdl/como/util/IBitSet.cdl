@@ -31,118 +31,318 @@ namespace util {
 ]
 interface IBitSet
 {
+    /**
+     * Keeps in this set only the bits that are set in both, that is the
+     * logical and of the two; this set grows if the other one is longer
+     * and has set bits beyond its end.
+     *
+     * Always answers NOERROR.
+     */
     And(
         [in] IBitSet* set);
 
+    /**
+     * Clears in this set every bit that is set in the other one, that is
+     * the logical and of this set with the complement of the other.
+     *
+     * Always answers NOERROR.
+     */
     AndNot(
         [in] IBitSet* set);
 
+    /**
+     * Answers how many bits of the set are set, which is not the same as
+     * Length and not the same as Size.
+     *
+     * Always answers NOERROR.
+     */
     Cardinality(
         [out] Integer& number);
 
     //@IBitSet_1#
+    /**
+     * Clears every bit of the set, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
     //@IBitSet_2#
+    /**
+     * Clears the bit at the given index; an index past the end of the set
+     * changes nothing.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative.
+     */
     Clear(
         [in] Integer bitIndex);
 
     //@IBitSet_3#
+    /**
+     * Clears the bits from fromIndex, included, to toIndex, excluded; the
+     * set grows if toIndex is past its end, so that the range is there and
+     * clear.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is
+     * negative or when fromIndex is larger than toIndex.
+     */
     Clear(
         [in] Integer fromIndex,
         [in] Integer toIndex);
 
+    /**
+     * Tells whether the given object is a bit set of the same length that
+     * has the same bits set, which is the equality of java.util.BitSet
+     * rather than the identity of the handle; the room the two take does
+     * not enter into it.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& same);
 
     //@IBitSet_1#
+    /**
+     * Sets every bit that is clear and clears every bit that is set, up to
+     * the length of the set; the bits beyond it are not touched, so the
+     * set does not grow.
+     *
+     * Always answers NOERROR.
+     */
     Flip();
 
     //@IBitSet_2#
+    /**
+     * Sets the bit at the given index if it is clear and clears it if it
+     * is set; the set grows when the index is past its end.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative.
+     */
     Flip(
         [in] Integer bitIndex);
 
     //@IBitSet_3#
+    /**
+     * Turns over every bit from fromIndex, included, to toIndex, excluded.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is
+     * negative or when fromIndex is larger than toIndex.
+     */
     Flip(
         [in] Integer fromIndex,
         [in] Integer toIndex);
 
     //@IBitSet_1#
+    /**
+     * Tells whether the bit at the given index is set; an index past the
+     * end of the set is clear.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative.
+     */
     Get(
         [in] Integer bitIndex,
         [out] Boolean& value);
 
     //@IBitSet_2#
+    /**
+     * Answers a new bit set that holds the bits of this one from
+     * fromIndex, included, to toIndex, excluded; the two sets do not share
+     * anything afterwards.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is
+     * negative or when fromIndex is larger than toIndex.
+     */
     Get(
         [in] Integer fromIndex,
         [in] Integer toIndex,
         [out] IBitSet&& set);
 
+    /**
+     * Answers the hash of the set, which is computed from the bits that
+     * are set and not from the room that is taken, so that two equal sets
+     * answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Tells whether the two sets have at least one set bit in common.
+     *
+     * Always answers NOERROR.
+     */
     Intersects(
         [in] IBitSet* set,
         [out] Boolean& result);
 
+    /**
+     * Tells whether no bit of the set is set.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& empty);
 
+    /**
+     * Answers the index of the highest set bit plus one, or 0 when no bit
+     * is set: it is the length a caller needs, not the room the set takes,
+     * so it does not change when the set is built with more room than it
+     * uses.
+     *
+     * Always answers NOERROR.
+     */
     Length(
         [out] Integer& length);
 
+    /**
+     * Answers the index of the first bit that is clear at or after
+     * fromIndex; there is always one, so no -1 is ever answered, and an
+     * index past the end of the set is answered as it is.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when fromIndex is negative.
+     */
     NextClearBit(
         [in] Integer fromIndex,
         [out] Integer& index);
 
+    /**
+     * Answers the index of the first bit that is set at or after
+     * fromIndex, or -1 when there is none.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when fromIndex is negative.
+     */
     NextSetBit(
         [in] Integer fromIndex,
         [out] Integer& index);
 
+    /**
+     * Sets in this set every bit that is set in the other one, that is the
+     * logical or of the two; this set grows if the other one is longer and
+     * has set bits beyond its end.
+     *
+     * Always answers NOERROR.
+     */
     Or(
         [in] IBitSet* set);
 
+    /**
+     * Answers the index of the last bit that is clear at or before
+     * fromIndex, or -1 when there is none; a fromIndex past the end of the
+     * set is taken as the end of the set.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when fromIndex is smaller
+     * than -1.
+     */
     PreviousClearBit(
         [in] Integer fromIndex,
         [out] Integer& index);
 
+    /**
+     * Answers the index of the last bit that is set at or before
+     * fromIndex, or -1 when there is none; a fromIndex past the end of the
+     * set is taken as the end of the set, so the highest set bit is
+     * answered.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when fromIndex is smaller
+     * than -1.
+     */
     PreviousSetBit(
         [in] Integer fromIndex,
         [out] Integer& index);
 
     //@IBitSet_1#
+    /**
+     * Sets the bit at the given index; the set grows when the index is
+     * past its end.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative.
+     */
     Set(
         [in] Integer bitIndex);
 
     //@IBitSet_2#
+    /**
+     * Sets the bit at the given index to the given value; the set grows
+     * when the index is past its end, whatever the value is.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative.
+     */
     Set(
         [in] Integer bitIndex,
         [in] Boolean value);
 
     //@IBitSet_3#
+    /**
+     * Sets every bit from fromIndex, included, to toIndex, excluded; the
+     * set grows if toIndex is past its end.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is
+     * negative or when fromIndex is larger than toIndex.
+     */
     Set(
         [in] Integer fromIndex,
         [in] Integer toIndex);
 
     //@IBitSet_4#
+    /**
+     * Sets every bit from fromIndex, included, to toIndex, excluded, to
+     * the given value; the set grows if toIndex is past its end.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is
+     * negative or when fromIndex is larger than toIndex.
+     */
     Set(
         [in] Integer fromIndex,
         [in] Integer toIndex,
         [in] Boolean value);
 
+    /**
+     * Answers how many bits the set can hold without growing, which is the
+     * room it takes in bits and not what Length answers.
+     *
+     * Always answers NOERROR.
+     */
     Size(
         [out] Integer& size);
 
+    /**
+     * Answers the set as a new array of bytes in the order
+     * java.util.BitSet writes them, that is with the lowest bits of the
+     * lowest byte first, and of the length that Length asks for.
+     *
+     * Always answers NOERROR.
+     */
     ToByteArray(
         [out, callee] Array<Byte>* bytes);
 
+    /**
+     * Answers the set as a new array of longs, one word per entry and the
+     * lowest word first, with the trailing words that are all zero left
+     * out.
+     *
+     * Always answers NOERROR.
+     */
     ToLongArray(
         [out, callee] Array<Long>* longs);
 
+    /**
+     * Answers the set as text in the form java.util.BitSet writes, such as
+     * "{1, 3, 42}", which names the bits that are set in rising order.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 
+    /**
+     * Sets in this set every bit that is set in one of the two sets and
+     * not in both, that is the logical exclusive or; this set grows if the
+     * other one is longer and has set bits beyond its end.
+     *
+     * Always answers NOERROR.
+     */
     Xor(
         [in] IBitSet* set);
 }

@@ -19,11 +19,29 @@ interface como::io::IFile;
 namespace como {
 namespace io {
 
+/**
+ * The contract of a filter that decides whether a directory entry
+ * belongs to a listing by name, the counterpart of
+ * java.io.FilenameFilter, see libcore/luni java/io/FilenameFilter.java. It is
+ * handed to the IFile::List(IFilenameFilter*) and the
+ * IFile::ListFiles(IFilenameFilter*) overloads, which ask it about
+ * every entry of a directory.
+ *
+ * The Java method answers with a boolean; COMO answers through an [out]
+ * Boolean and the call itself reports only a failure of the filter.
+ */
 [
     version(0.1.0)
 ]
 interface IFilenameFilter
 {
+    /**
+     * Answers whether the entry called name, found in the directory dir,
+     * should be kept in the listing. dir is the directory the listing
+     * was asked of and name is one of its entry names.
+     *
+     * Always answers NOERROR.
+     */
     Accept(
         [in] IFile* dir,
         [in] String name,

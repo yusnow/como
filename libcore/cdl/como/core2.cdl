@@ -19,11 +19,22 @@ interface como::io::ISerializable;
 namespace como {
 namespace core {
 
+/**
+ * The coclass of java.lang.Boolean: it wraps the Boolean value it was
+ * created with in an immutable object. The object serves ISerializable
+ * and IComparable the way java.lang.Boolean does. Like every COMO object
+ * it has no static member, and there is no cache: each creation makes a
+ * new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CBoolean
 {
+    /**
+     * Creates a Boolean object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
            [in] Boolean value);
 
@@ -32,11 +43,22 @@ coclass CBoolean
    interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Byte: it wraps the Byte value it was created
+ * with in an immutable object. The object serves INumber, ISerializable
+ * and IComparable the way java.lang.Byte does. Like every COMO object it
+ * has no static member, and there is no cache: each creation makes a new
+ * object.
+ */
 [
     version(0.1.0)
 ]
 coclass CByte
 {
+    /**
+     * Creates a Byte object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Byte value);
 
@@ -46,11 +68,22 @@ coclass CByte
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Character: it wraps the Char value it was
+ * created with in an immutable object. The object serves ISerializable
+ * and IComparable the way java.lang.Character does. Like every COMO
+ * object it has no static member, and there is no cache: each creation
+ * makes a new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CChar
 {
+    /**
+     * Creates a Char object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Char value);
 
@@ -59,11 +92,22 @@ coclass CChar
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Double: it wraps the Double value it was
+ * created with in an immutable object. The object serves INumber,
+ * ISerializable and IComparable the way java.lang.Double does. Like
+ * every COMO object it has no static member, and there is no cache: each
+ * creation makes a new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CDouble
 {
+    /**
+     * Creates a Double object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Double value);
 
@@ -73,11 +117,22 @@ coclass CDouble
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Float: it wraps the Float value it was
+ * created with in an immutable object. The object serves INumber,
+ * ISerializable and IComparable the way java.lang.Float does. Like every
+ * COMO object it has no static member, and there is no cache: each
+ * creation makes a new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CFloat
 {
+    /**
+     * Creates a Float object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Float value);
 
@@ -87,11 +142,22 @@ coclass CFloat
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Integer: it wraps the Integer value it was
+ * created with in an immutable object. The object serves INumber,
+ * ISerializable and IComparable the way java.lang.Integer does. Like
+ * every COMO object it has no static member, and there is no cache: each
+ * creation makes a new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CInteger
 {
+    /**
+     * Creates an Integer object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Integer value);
 
@@ -101,11 +167,22 @@ coclass CInteger
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Long: it wraps the Long value it was created
+ * with in an immutable object. The object serves INumber, ISerializable
+ * and IComparable the way java.lang.Long does. Like every COMO object it
+ * has no static member, and there is no cache: each creation makes a new
+ * object.
+ */
 [
     version(0.1.0)
 ]
 coclass CLong
 {
+    /**
+     * Creates a Long object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Long value);
 
@@ -115,11 +192,22 @@ coclass CLong
     interface IComparable;
 }
 
+/**
+ * The coclass of java.lang.Short: it wraps the Short value it was
+ * created with in an immutable object. The object serves INumber,
+ * ISerializable and IComparable the way java.lang.Short does. Like every
+ * COMO object it has no static member, and there is no cache: each
+ * creation makes a new object.
+ */
 [
     version(0.1.0)
 ]
 coclass CShort
 {
+    /**
+     * Creates a Short object that holds value. The value is copied and
+     * never changes; always answers NOERROR.
+     */
     Constructor(
         [in] Short value);
 
@@ -129,14 +217,30 @@ coclass CShort
     interface IComparable;
 }
 
+/**
+ * The coclass of IStackTrace, a snapshot of the call stack of the thread
+ * that created it. It has no exact counterpart in the Java API: a Java
+ * program reaches a stack trace through java.lang.Throwable, which
+ * carries a message and an array of java.lang.StackTraceElement, while
+ * this object holds a message and the elements without being a
+ * throwable.
+ */
 [
     version(0.1.0)
 ]
 coclass CStackTrace
 {
+    /**
+     * Creates a stack trace that holds the frames of the calling thread.
+     * Always answers NOERROR.
+     */
     //@CStackTrace_1#
     Constructor();
 
+    /**
+     * Creates a stack trace that holds the frames of the calling thread
+     * and keeps the given message. Always answers NOERROR.
+     */
     //@CStackTrace_2#
     Constructor(
         [in] String message);
@@ -145,11 +249,23 @@ coclass CStackTrace
     interface ISerializable;
 }
 
+/**
+ * The coclass of java.lang.StackTraceElement, one frame of a stack trace.
+ * Where the Java element carries a class name, a method name, a file name
+ * and a line number, this object carries what a native frame has: its
+ * index, its program counter, the shared object it lies in, the symbol
+ * it is in and the offset from that symbol, and the this pointer.
+ */
 [
     version(0.1.0)
 ]
 coclass CStackTraceElement
 {
+    /**
+     * Creates a frame with the given index, program counter, shared
+     * object name, symbol, offset from the symbol and this pointer. The
+     * arguments are copied and never change; always answers NOERROR.
+     */
     Constructor(
         [in] Integer no,
         [in] HANDLE  pc,
@@ -162,11 +278,24 @@ coclass CStackTraceElement
     interface ISerializable;
 }
 
+/**
+ * The coclass of java.lang.String, an immutable sequence of Char. The
+ * Java class is full of static members, String.valueOf and String.format
+ * among them; this coclass has none, a client creates the object from a
+ * COMO String and reads it through IString or ICharSequence. Failure is
+ * the ECode a method returns, an index out of range being
+ * E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION.
+ */
 [
     version(0.1.0)
 ]
 coclass CString
 {
+    /**
+     * Creates a string object that holds str. A COMO String value is
+     * immutable, so the object does not change afterwards; always answers
+     * NOERROR.
+     */
     Constructor(
         [in] String str);
 
@@ -176,22 +305,45 @@ coclass CString
     interface IString;
 }
 
+/**
+ * The coclass of java.lang.StringBuffer, a mutable sequence of Char that
+ * several threads may edit at once: every method takes the lock of the
+ * object, the way the Java class synchronizes its methods. A client
+ * creates one and edits it through IStringBuffer.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringBuffer
 {
+    /**
+     * Creates an empty buffer. The COMO implementation reserves its fixed
+     * initial capacity and always answers NOERROR.
+     */
     //@CStringBuffer_1#
     Constructor();
 
+    /**
+     * Creates an empty buffer. The COMO implementation ignores capacity
+     * and reserves its fixed initial capacity instead; always answers
+     * NOERROR.
+     */
     //@CStringBuffer_2#
     Constructor(
         [in] Integer capacity);
 
+    /**
+     * Creates a buffer that holds the characters of str. Always answers
+     * NOERROR.
+     */
     //@CStringBuffer_3#
     Constructor(
         [in] String str);
 
+    /**
+     * Creates a buffer that holds the characters of the sequence seq,
+     * which must not be null. Always answers NOERROR.
+     */
     //@CStringBuffer_4#
     Constructor(
         [in] ICharSequence* seq);
@@ -201,22 +353,45 @@ coclass CStringBuffer
     interface IStringBuffer;
 }
 
+/**
+ * The coclass of java.lang.StringBuilder, a mutable sequence of Char for
+ * one thread to edit, the counterpart of the synchronized CStringBuffer.
+ * A client creates one and edits it through IStringBuilder. Like every
+ * COMO object it has no static member.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringBuilder
 {
+    /**
+     * Creates an empty builder. The COMO implementation reserves its
+     * fixed initial capacity and always answers NOERROR.
+     */
     //@CStringBuilder_1#
     Constructor();
 
+    /**
+     * Creates an empty builder. The COMO implementation ignores capacity
+     * and reserves its fixed initial capacity instead; always answers
+     * NOERROR.
+     */
     //@CStringBuilder_2#
     Constructor(
         [in] Integer capacity);
 
+    /**
+     * Creates a builder that holds the characters of str. Always answers
+     * NOERROR.
+     */
     //@CStringBuilder_3#
     Constructor(
         [in] String str);
 
+    /**
+     * Creates a builder that holds the characters of the sequence seq,
+     * which must not be null. Always answers NOERROR.
+     */
     //@CStringBuilder_4#
     Constructor(
         [in] ICharSequence* seq);

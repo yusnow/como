@@ -17,11 +17,23 @@
 namespace como {
 namespace security {
 
+/**
+ * The contract of a doing that is to be made on a caller's behalf, the
+ * counterpart of java.security.PrivilegedAction, see libcore/luni
+ * java/security/PrivilegedAction.java. A caller that wishes something done
+ * states the doing as a thing in its own right and hands it over, so that
+ * whoever makes the doing may first ask whether it is allowed.
+ */
 [
     version(0.1.0)
 ]
 interface IPrivilegedAction
 {
+    /**
+     * Makes the doing and answers whatever it comes to.
+     *
+     * Always answers NOERROR.
+     */
     Run(
         [out] IInterface&& result);
 }

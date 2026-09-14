@@ -17,16 +17,47 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a variable that has one value per thread, the
+ * counterpart of java.lang.ThreadLocal (see libcore/luni
+ * java/lang/ThreadLocal.java).
+ *
+ * A value is stored with Set and read back with Get, and the value a
+ * thread reads is the one that thread wrote: the threads share the
+ * object but never the value. A thread that has set no value answers
+ * with the initial value, which this contract makes a null handle.
+ *
+ * The Java class is generic and its members carry the type parameter; a
+ * COMO component has no generics, so a value is an IInterface handle
+ * and the caller resolves it to the type it stored.
+ *
+ * A native thread that the runtime does not back with a managed Thread
+ * has nowhere to keep a value: a Get on such a thread answers the
+ * initial value and a Set changes nothing.
+ */
 [
     version(0.1.0)
 ]
 interface IThreadLocal
 {
+    /**
+     * Answers with the value this thread has for the variable. A thread
+     * that has set none answers with the initial value, a null handle,
+     * and that value is kept as the value of the thread.
+     */
     Get(
         [out] IInterface&& value);
 
+    /**
+     * Removes the value this thread has for the variable. Removing a
+     * value that is not there changes nothing.
+     */
     Remove();
 
+    /**
+     * Sets the value this thread has for the variable to value. A null
+     * handle is a value like another and is read back by Get.
+     */
     Set(
         [in] IInterface* value);
 }

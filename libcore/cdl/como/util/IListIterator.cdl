@@ -17,6 +17,22 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the object that walks a list, the counterpart of
+ * java.util.ListIterator, see libcore/luni java/util/ListIterator.java. It does
+ * what IIterator does and on top of that walks backwards, reports the
+ * index it stands at, and can put an element in or change the one it last
+ * answered.
+ *
+ * The iterator stands between two elements: Next answers the one behind
+ * it and moves it forward, Previous answers the one in front of it and
+ * moves it back, and the two may be called in turn as often as the caller
+ * likes, so a walk may go back and forth over the list.
+ *
+ * Like IIterator it belongs to one caller and to one walk, and the list
+ * must not be changed while the walk is going on except through the calls
+ * of the iterator itself.
+ */
 /*
  * @Involve interface como::util::IIterator
  */
@@ -25,29 +41,93 @@ namespace util {
 ]
 interface IListIterator
 {
+    /**
+     * Puts the object into the list at the place the iterator stands,
+     * between the element it last answered and the next one, and moves the
+     * iterator so that the new element is behind it.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the iterator does not
+     * allow the call.
+     */
     Add(
         [in] IInterface* object);
 
+    /**
+     * Answers the index of the element that Next would answer, which is
+     * also the index the iterator stands in front of.
+     *
+     * Always answers NOERROR.
+     */
     GetNextIndex(
         [out] Integer& index);
 
+    /**
+     * Answers the index of the element that Previous would answer, which
+     * is one less than GetNextIndex.
+     *
+     * Always answers NOERROR.
+     */
     GetPreviousIndex(
         [out] Integer& index);
 
+    /**
+     * Tells whether there is an element in front of the iterator for Next
+     * to answer.
+     *
+     * Always answers NOERROR.
+     */
     HasNext(
         [out] Boolean& result);
 
+    /**
+     * Tells whether there is an element behind the iterator for Previous
+     * to answer.
+     *
+     * Always answers NOERROR.
+     */
     HasPrevious(
         [out] Boolean& result);
 
+    /**
+     * Answers the element in front of the iterator and moves it past that
+     * element.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the walk has no next
+     * element.
+     */
     Next(
         [out] IInterface&& object);
 
+    /**
+     * Moves the iterator back over one element and answers it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the walk has no previous
+     * element.
+     */
     Previous(
         [out] IInterface&& object);
 
+    /**
+     * Removes from the list the element that the last Next or Previous
+     * answered; it may be called once for each such answer and not after
+     * Add.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when neither Next nor Previous was
+     * called, or when the element was already removed or an element was
+     * added since, and E_UNSUPPORTED_OPERATION_EXCEPTION when the iterator
+     * does not allow the call.
+     */
     Remove();
 
+    /**
+     * Puts the object into the list in the place of the element that the
+     * last Next or Previous answered, without moving the iterator.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when neither Next nor Previous was
+     * called, or when the element was already removed or an element was
+     * added since, and E_UNSUPPORTED_OPERATION_EXCEPTION when the iterator
+     * does not allow the call.
+     */
     Set(
         [in] IInterface* object);
 }

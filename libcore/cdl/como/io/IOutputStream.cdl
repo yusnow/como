@@ -17,6 +17,23 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a destination of bytes, the counterpart of
+ * java.io.OutputStream, see libcore/luni java/io/OutputStream.java. A stream
+ * takes its bytes one at a time or in pieces, and it is the caller that
+ * asks it to push what it holds (Flush) and to let its destination go
+ * (Close).
+ *
+ * The namespace declares this contract and lets the streams be combined
+ * through it: a stream that writes to another stream takes an
+ * IOutputStream, so a print stream can write to a file through a
+ * buffer. The coclasses that implement it are
+ * CByteArrayOutputStream, CBufferedOutputStream, CFileOutputStream,
+ * CDataOutputStream and CPrintStream.
+ *
+ * There is no inheritance and no exception here: what java.io makes
+ * throw IOException is answered as an ECode.
+ */
 /*
  * @involve como::io::ICloseable
  * @involve como::core::IAutoCloseable
@@ -27,18 +44,57 @@ namespace io {
 ]
 interface IOutputStream
 {
+    /**
+     * Releases the destination of this stream, so that what it holds
+     * reaches it. Closing a stream that is already closed has nothing
+     * to do and answers NOERROR, and a failure does not undo the close:
+     * the call may be made once more.
+     *
+     * Returns E_IO_EXCEPTION when the release fails.
+     */
     Close();
 
+    /**
+     * Pushes what this stream holds in memory to its destination, so
+     * that everything written so far is really there; this is also the
+     * call that makes each stream of a chain hand its bytes to the next
+     * one. A stream that has nothing to hold answers NOERROR.
+     *
+     * Returns the ECode of the destination when the push fails.
+     */
     Flush();
 
+    /**
+     * Writes one byte: the low 8 bits of byte, the higher bits being
+     * ignored.
+     *
+     * Returns E_IO_EXCEPTION when this stream is closed, or when the
+     * destination fails.
+     */
     //@IOutputStream_1#
     Write(
         [in] Integer byte);
 
+    /**
+     * Writes all the bytes of buffer, which is the same as writing them
+     * from offset 0 to the end.
+     *
+     * Returns E_IO_EXCEPTION when this stream is closed, or when the
+     * destination fails.
+     */
     //@IOutputStream_2#
     Write(
         [in] Array<Byte> buffer);
 
+    /**
+     * Writes size bytes of buffer, the first of them at offset, so that
+     * buffer and the streams that read it agree on a piece of it.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset or size is
+     * negative, or when size bytes do not fit in buffer from offset, and
+     * E_IO_EXCEPTION when this stream is closed or the destination
+     * fails.
+     */
     //@IOutputStream_3#
     Write(
         [in] Array<Byte> buffer,

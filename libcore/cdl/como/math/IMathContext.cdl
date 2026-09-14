@@ -19,14 +19,34 @@ enum como::math::RoundingMode;
 namespace como {
 namespace math {
 
+/**
+ * The contract of the two settings a working with numbers to a stated
+ * fineness needs, the counterpart of java.math.MathContext, see libcore/luni
+ * java/math/MathContext.java. It states how many digits are kept, which is
+ * the precision, and how the last digit is to be settled when the number
+ * cannot be kept in full, which is the rounding mode; the calls of
+ * CBigDecimal that work to a fineness are told one of these rather than
+ * being left to choose.
+ */
 [
     version(0.1.0)
 ]
 interface IMathContext
 {
+    /**
+     * Answers the rounding mode, which is how the last digit kept is settled
+     * when the number cannot be kept in full.
+     *
+     * Always answers NOERROR.
+     */
     GetRoundingMode(
         [out] RoundingMode& roundingMode);
 
+    /**
+     * Answers how many digits are kept.
+     *
+     * Always answers NOERROR.
+     */
     GetPrecision(
         [out] Integer& precision);
 }

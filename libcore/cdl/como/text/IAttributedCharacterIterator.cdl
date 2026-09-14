@@ -20,6 +20,15 @@ interface como::util::ISet;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a reading of a text that carries marks of its own, the
+ * counterpart of java.text.AttributedCharacterIterator, see libcore/luni
+ * java/text/AttributedCharacterIterator.java. Each character of the text may
+ * carry any number of named values - the language it is written in, the way
+ * it is to be read aloud, the place it came from and the like - and the text
+ * being read falls into runs, each run being as long as the marks of its
+ * characters stay the same.
+ */
 /*
  * @Involve interface como::text::ICharacterIterator;
  * @Involve interface como::core::ICloneable
@@ -49,54 +58,132 @@ interface IAttributedCharacterIterator
     ]
     interface IAttribute
     {
+        /**
+         * Tells whether the given thing is a mark with the same name as this
+         * one, marks being the same by their names whatever class declares
+         * them.
+         *
+         * Always answers NOERROR.
+         */
         Equals(
             [in] IInterface* obj,
             [out] Boolean& same);
 
+        /**
+         * Answers the value that stands for this mark when it is used as a
+         * key, which is worked out from its name so that marks of the same
+         * name answer the same value.
+         *
+         * Always answers NOERROR.
+         */
         GetHashCode(
             [out] Long& hash);
 
+        /**
+         * Answers the name that tells one mark from another.
+         *
+         * Always answers NOERROR.
+         */
         GetName(
             [out] String& name);
 
+        /**
+         * Answers the name of this mark written as a text.
+         *
+         * Always answers NOERROR.
+         */
         ToString(
             [out] String& desc);
     }
 
+    /**
+     * Answers the marks of every value that stands anywhere in the text.
+     *
+     * Always answers NOERROR.
+     */
     GetAllAttributeKeys(
         [out] ISet&& keys);
 
+    /**
+     * Answers the value the given mark carries at the character the reading
+     * stands on, or a null handle when the mark carries none there.
+     *
+     * Always answers NOERROR.
+     */
     GetAttribute(
         [in] IAttribute* attribute,
         [out] IInterface&& value);
 
+    /**
+     * Answers every mark that carries a value at the character the reading
+     * stands on, together with the value each carries.
+     *
+     * Always answers NOERROR.
+     */
     GetAttributes(
         [out] IMap&& attributes);
 
     //@IAttributedCharacterIterator_1#
+    /**
+     * Answers the place just past the run the reading stands in, a run being
+     * as long as every character of it carries the same marks.
+     *
+     * Always answers NOERROR.
+     */
     GetRunLimit(
         [out] Integer& index);
 
     //@IAttributedCharacterIterator_2#
+    /**
+     * Answers the place just past the run of characters that carry the same
+     * value of the given mark as the character the reading stands on.
+     *
+     * Always answers NOERROR.
+     */
     GetRunLimit(
         [in] IAttribute* attribute,
         [out] Integer& index);
 
     //@IAttributedCharacterIterator_3#
+    /**
+     * Answers the place just past the run of characters that carry the same
+     * values of all the given marks as the character the reading stands on.
+     *
+     * Always answers NOERROR.
+     */
     GetRunLimit(
         [in] ISet* attributes,
         [out] Integer& index);
 
     //@IAttributedCharacterIterator_1#
+    /**
+     * Answers the place of the first character of the run the reading stands
+     * in.
+     *
+     * Always answers NOERROR.
+     */
     GetRunStart(
         [out] Integer& index);
 
     //@IAttributedCharacterIterator_2#
+    /**
+     * Answers the place of the first character of the run that carries the
+     * same value of the given mark as the character the reading stands on.
+     *
+     * Always answers NOERROR.
+     */
     GetRunStart(
         [in] IAttribute* attribute,
         [out] Integer& index);
 
     //@IAttributedCharacterIterator_3#
+    /**
+     * Answers the place of the first character of the run that carries the
+     * same values of all the given marks as the character the reading stands
+     * on.
+     *
+     * Always answers NOERROR.
+     */
     GetRunStart(
         [in] ISet* attributes,
         [out] Integer& index);

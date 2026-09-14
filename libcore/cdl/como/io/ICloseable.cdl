@@ -17,6 +17,20 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of an object that holds a resource and can release it,
+ * the counterpart of java.io.Closeable, see libcore/luni java/io/Closeable.java.
+ * It is what lets a stream be released without knowing which kind of
+ * stream it is, and every stream of this namespace is reached through
+ * it as well as through its own interface.
+ *
+ * java.io.Closeable extends java.lang.AutoCloseable, and CDL has no
+ * interface inheritance, so the two are declared apart and an object
+ * that is closeable carries both, as the `@involve` line below says.
+ *
+ * A failure of the release is answered with the ECode of the failure,
+ * where java.io raises IOException.
+ */
 /*
  * @involve interface como::core::IAutoCloseable
  */
@@ -25,6 +39,15 @@ namespace io {
 ]
 interface ICloseable
 {
+    /**
+     * Releases the resource that this object holds, so that what the
+     * resource keeps in the operating system goes back to it. Closing
+     * an object that is already closed has nothing to do and answers
+     * NOERROR, and a failure does not undo the close: the call may be
+     * made once more.
+     *
+     * Returns E_IO_EXCEPTION when the release fails.
+     */
     Close();
 }
 

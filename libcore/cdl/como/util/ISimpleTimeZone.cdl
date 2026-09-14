@@ -17,6 +17,19 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of a time zone whose summer time rule a caller states
+ * itself, the counterpart of java.util.SimpleTimeZone, see libcore/luni
+ * java/util/SimpleTimeZone.java. Where the zones of ITimeZone come from
+ * the tables of the platform, this one is built from an offset and a rule
+ * the caller gives, which is what a program that follows its own calendar
+ * or a zone that is not in the tables needs.
+ *
+ * A rule is given as the end of the summer time period within one year -
+ * a month, the day in that month, and the day of the week that day has to
+ * fall on - which is how a rule such as "the last Sunday of March" is
+ * stated, and by the time of day the change takes place at.
+ */
 /*
  * @Involve interface como::util::ITimeZone
  * @Involve interface como::io::ISerializable
@@ -45,16 +58,39 @@ interface ISimpleTimeZone
      */
     const Integer UTC_TIME = 2;
 
+    /**
+     * States how much summer time the zone saves, in milliseconds; a value
+     * that is negative or larger than a day's worth is taken as the usual
+     * hour.
+     *
+     * Always answers NOERROR.
+     */
     SetDSTSavings(
         [in] Integer millisSavedDuringDST);
 
     //@ISimpleTimeZone_1#
+    /**
+     * States that summer time ends on the given day of the given month, at
+     * the given time of day, in the mode the zone was built with.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month is not one of
+     * the months or the day is out of range.
+     */
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
         [in] Integer endTime);
 
     //@ISimpleTimeZone_2#
+    /**
+     * States that summer time ends on the first given day of the week on
+     * or after the given day of the given month, at the given time of day,
+     * which is how a rule such as "the first Sunday of November" is
+     * stated.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month, the day or the
+     * day of the week is out of range.
+     */
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
@@ -62,6 +98,14 @@ interface ISimpleTimeZone
         [in] Integer endTime);
 
     //@ISimpleTimeZone_3#
+    /**
+     * States that summer time ends on the given day of the week on or
+     * after, or on or before, the given day of the given month, as the
+     * flag says, at the given time of day.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month, the day or the
+     * day of the week is out of range.
+     */
     SetEndRule(
         [in] Integer endMonth,
         [in] Integer endDay,
@@ -70,12 +114,26 @@ interface ISimpleTimeZone
         [in] Boolean after);
 
     //@ISimpleTimeZone_1#
+    /**
+     * States that summer time begins on the given day of the given month,
+     * at the given time of day, in the mode the zone was built with.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month is not one of
+     * the months or the day is out of range.
+     */
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,
         [in] Integer startTime);
 
     //@ISimpleTimeZone_2#
+    /**
+     * States that summer time begins on the first given day of the week on
+     * or after the given day of the given month, at the given time of day.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month, the day or the
+     * day of the week is out of range.
+     */
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,
@@ -83,6 +141,14 @@ interface ISimpleTimeZone
         [in] Integer startTime);
 
     //@ISimpleTimeZone_3#
+    /**
+     * States that summer time begins on the given day of the week on or
+     * after, or on or before, the given day of the given month, as the
+     * flag says, at the given time of day.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the month, the day or the
+     * day of the week is out of range.
+     */
     SetStartRule(
         [in] Integer startMonth,
         [in] Integer startDay,
@@ -90,6 +156,12 @@ interface ISimpleTimeZone
         [in] Integer startTime,
         [in] Boolean after);
 
+    /**
+     * States the year the rule begins to apply in; a summer time rule is
+     * not in force before it.
+     *
+     * Always answers NOERROR.
+     */
     SetStartYear(
         [in] Integer year);
 }

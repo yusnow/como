@@ -17,6 +17,13 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of how a part of a file is held by one caller against others,
+ * see libcore/luni libcore/io/Os.java. A caller states here which manner of holding
+ * is wanted, from what place the part is counted, where the part begins, how
+ * long it is, and which process already holds it when the caller is asking
+ * rather than taking.
+ */
 [
     version(0.1.0)
 ]
@@ -26,6 +33,12 @@ interface IStructFlock
     GetType(
         [out] Short* type);
 
+    /**
+     * States the manner of holding wanted, which is to read, to write, or to
+     * let go.
+     *
+     * Always answers NOERROR.
+     */
     SetType(
         [in] Short type);
 
@@ -33,6 +46,12 @@ interface IStructFlock
     GetWhence(
         [out] Short* whence);
 
+    /**
+     * States where the count of the part begins, which is the beginning of
+     * the file, the place the caller now stands, or the end of the file.
+     *
+     * Always answers NOERROR.
+     */
     SetWhence(
         [in] Short whence);
 
@@ -40,6 +59,11 @@ interface IStructFlock
     GetStart(
         [out] Long* start);
 
+    /**
+     * States where the part to be held begins.
+     *
+     * Always answers NOERROR.
+     */
     SetStart(
         [in] Long start);
 
@@ -47,6 +71,11 @@ interface IStructFlock
     GetLen(
         [out] Long* len);
 
+    /**
+     * States how long the part to be held is.
+     *
+     * Always answers NOERROR.
+     */
     SetLen(
         [in] Long len);
 
@@ -54,6 +83,12 @@ interface IStructFlock
     GetPid(
         [out] Integer* pid);
 
+    /**
+     * States the number of the process already holding the part, which the
+     * system fills in when the caller is asking rather than taking.
+     *
+     * Always answers NOERROR.
+     */
     SetPid(
         [in] Integer pid);
 }

@@ -19,6 +19,18 @@ interface como::util::IIterator;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a set that finds an element without walking the whole of
+ * it, the counterpart of java.util.HashSet, see libcore/luni
+ * java/util/HashSet.java. It answers ISet, so it holds each element at most
+ * once and decides whether an element is already there by its equality, and
+ * it is built on a hash table rather than on a tree, so the elements are
+ * found by their hash; the order an iteration answers them in is not stated
+ * and changes as the set grows.
+ *
+ * Adding an element that is already there leaves the set as it was, which
+ * the answer through modified states; a null element is allowed here.
+ */
 /*
  * @Involve interface como::util::ISet
  * @Involve interface como::util::ICollection
@@ -31,57 +43,149 @@ namespace util {
 ]
 interface IHashSet
 {
+    /**
+     * Adds the object to the set when it is not already there.
+     *
+     * Answers true through modified when the set changed. Always answers
+     * NOERROR.
+     */
     Add(
         [in] IInterface* obj,
         [out] Boolean* modified = nullptr);
 
+    /**
+     * Adds every element of the collection c to this set, in the order its
+     * iterator answers them.
+     *
+     * Answers true through changed when the set changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
     AddAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Drops every element of the set, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether the set holds an element equal to the given object.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the set holds every element of the collection c; an
+     * empty c makes it true.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
     ContainsAll(
         [in] ICollection* c,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the given object is a set with the same elements, which
+     * is the equality of java.util.Set rather than the identity of the
+     * handle; the order the elements are in does not enter into it.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the hash of the set, computed from the hashes of its elements,
+     * so that two equal sets answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers an iterator over the elements, which is fail-fast: when the
+     * set is changed while a walk is going on, by anything other than the
+     * iterator itself, the next step reports
+     * E_CONCURRENT_MODIFICATION_EXCEPTION.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers how many elements the set holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Tells whether the set holds no element at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& result);
 
+    /**
+     * Drops the element equal to the given object, if the set holds one.
+     *
+     * Answers true through contained when such an element was there. Always
+     * answers NOERROR.
+     */
     Remove(
         [in] IInterface* obj,
         [out] Boolean* contained = nullptr);
 
+    /**
+     * Drops every element that is also an element of the collection c, so
+     * that what is left is the difference of the two.
+     *
+     * Answers true through changed when the set changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
     RemoveAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Drops every element that is not an element of the collection c, so
+     * that what is left is the part the two have in common.
+     *
+     * Answers true through changed when the set changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
     RetainAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
     //@IHashSet_1#
+    /**
+     * Answers the elements as a new array, in the order an iterator walks
+     * them; the array is the caller's to keep.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
     //@IHashSet_2#
+    /**
+     * Answers the elements as a new array of the given interface; the
+     * objects are asked to answer that interface.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

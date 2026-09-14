@@ -35,34 +35,83 @@ namespace core {
 ]
 interface IModifier
 {
+    /**
+     * The bit a public declaration carries.
+     */
     const Integer PUBLIC = 0x00000001;
 
+    /**
+     * The bit a private declaration carries.
+     */
     const Integer PRIVATE = 0x00000002;
 
+    /**
+     * The bit a protected declaration carries.
+     */
     const Integer PROTECTED = 0x00000004;
 
+    /**
+     * The bit a static declaration carries.
+     */
     const Integer STATIC = 0x00000008;
 
+    /**
+     * The bit a final declaration carries.
+     */
     const Integer FINAL = 0x00000010;
 
+    /**
+     * The bit a synchronized declaration carries.
+     */
     const Integer SYNCHRONIZED = 0x00000020;
 
+    /**
+     * The bit a volatile field carries.
+     */
     const Integer VOLATILE = 0x00000040;
 
+    /**
+     * The bit a transient field carries.
+     */
     const Integer TRANSIENT = 0x00000080;
 
+    /**
+     * The bit a native method carries.
+     */
     const Integer NATIVE = 0x00000100;
 
+    /**
+     * The bit that marks an interface declaration.
+     */
     const Integer INTERFACE = 0x00000200;
 
+    /**
+     * The bit an abstract declaration carries.
+     */
     const Integer ABSTRACT = 0x00000400;
 
+    /**
+     * The bit a strictfp declaration carries.
+     */
     const Integer STRICT = 0x00000800;
 
+    /**
+     * The bit the compiler sets on a declaration it generated itself.
+     * The Java constant is hidden from the public API; here it is
+     * exposed with the others.
+     */
     const Integer SYNTHETIC = 0x00001000;
 
+    /**
+     * The bit that marks an annotation type. The Java constant is
+     * package private; here it is exposed with the others.
+     */
     const Integer ANNOTATION = 0x00002000;
 
+    /**
+     * The bit that marks an enum type. The Java constant is package
+     * private; here it is exposed with the others.
+     */
     const Integer ENUM = 0x00004000;
 
     /**

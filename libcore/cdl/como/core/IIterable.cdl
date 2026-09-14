@@ -19,11 +19,28 @@ interface como::util::IIterator;
 namespace como {
 namespace core {
 
+/**
+ * The contract of a collection whose elements can be visited one at a
+ * time, the counterpart of java.lang.Iterable, see libcore/luni
+ * java/lang/Iterable.java.
+ *
+ * Java expresses the element type with generics, Iterable<T>, and its
+ * iterator hands out T; COMO has no generics, so the iterator hands out
+ * IInterface and the caller probes the element for the interface it
+ * wants. The Java default member forEach is not here, a collection is
+ * walked with the iterator.
+ */
 [
     version(0.1.0)
 ]
 interface IIterable
 {
+    /**
+     * Answers with a fresh iterator over the elements of this
+     * collection, positioned before the first element.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 }

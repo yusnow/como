@@ -19,71 +19,231 @@ interface como::util::ISet;
 namespace como {
 namespace util {
 
+/**
+ * The contract of one of the two kinds of setting a locale comes from,
+ * the counterpart of java.util.Locale.Category, see libcore/luni
+ * java/util/Locale.java. There are two of them: the locale a program
+ * shows text in and the one it formats numbers and dates with, and each
+ * has its own settings, so a program may read French and write dates in
+ * the British style at once.
+ *
+ * The four calls answer the names of the system settings that hold the
+ * default language, script, country and variant of the category, such as
+ * "user.language.display" and "user.country.format", which is what the
+ * call of the locale that reads the default looks up.
+ */
 [
     version(0.1.0)
 ]
 interface ILocaleCategory
 {
+    /**
+     * Answers the name of the setting that holds the default language of
+     * this category.
+     *
+     * Always answers NOERROR.
+     */
     GetLanguageKey(
         [out] String& key);
 
+    /**
+     * Answers the name of the setting that holds the default script of
+     * this category.
+     *
+     * Always answers NOERROR.
+     */
     GetScriptKey(
         [out] String& key);
 
+    /**
+     * Answers the name of the setting that holds the default country of
+     * this category.
+     *
+     * Always answers NOERROR.
+     */
     GetCountryKey(
         [out] String& key);
 
+    /**
+     * Answers the name of the setting that holds the default variant of
+     * this category.
+     *
+     * Always answers NOERROR.
+     */
     GetVariantKey(
         [out] String& key);
 }
 
 interface ILocale;
 
+/**
+ * The contract of the object that builds a locale out of its parts, the
+ * counterpart of java.util.Locale.Builder, see libcore/luni
+ * java/util/Locale.java. A locale is built from a language, a script, a
+ * region, a variant, extensions and a set of attributes, and this is
+ * where those parts are stated one at a time and checked as they come;
+ * ILocale is the result, which does not change again.
+ *
+ * Every part is held as it arrives and the locale is put together once,
+ * at Build, so a caller that collects the parts of a locale from several
+ * places pays for the checks once. A part that is not of the expected
+ * form is refused by the call that states it, and a null part, which
+ * clears that part, is allowed where the part may be absent.
+ */
 [
     version(0.1.0)
 ]
 interface ILocaleBuilder
 {
+    /**
+     * Adds an attribute to the set of Unicode attributes of the locale
+     * being built, such as "ca" or "posix"; an attribute that is already
+     * there is left as it is.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the attribute is not
+     * alphanumeric of from three to eight chars, and
+     * E_NULL_POINTER_EXCEPTION when it is null.
+     */
     AddUnicodeLocaleAttribute(
         [in] String attribute);
 
+    /**
+     * Answers the locale that the parts stated so far make, which is
+     * checked as a whole here.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the parts do not go
+     * together, and E_NULL_POINTER_EXCEPTION when a part that has to be
+     * there is missing.
+     */
     Build(
         [out] ILocale&& locale);
 
+    /**
+     * Drops every part, so that the builder is as it was when it was
+     * built.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Drops the extensions and the Unicode attributes but keeps the
+     * language, the script, the region and the variant.
+     *
+     * Always answers NOERROR.
+     */
     ClearExtensions();
 
+    /**
+     * Removes an attribute from the set of Unicode attributes of the
+     * locale being built; an attribute that is not there is left alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the attribute is not
+     * alphanumeric of from three to eight chars, and
+     * E_NULL_POINTER_EXCEPTION when it is null.
+     */
     RemoveUnicodeLocaleAttribute(
         [in] String attribute);
 
+    /**
+     * Sets the extension of the given key to the given value, such as the
+     * "u" extension that holds the Unicode attributes; a null value drops
+     * the extension of that key, and the value of an extension is not
+     * checked here, only when the locale is built.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the key is not a letter
+     * or a digit.
+     */
     SetExtension(
         [in] Char key,
         [in] String value);
 
+    /**
+     * Sets the language of the locale being built; a null drops it, and an
+     * empty string states that it is absent.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the language is neither
+     * from two to eight letters nor empty.
+     */
     SetLanguage(
         [in] String language);
 
+    /**
+     * Sets every part of the locale being built from a language tag in the
+     * form that ToLanguageTag writes, such as "zh-Hans-CN-u-nu-hanidec";
+     * a null or an empty tag drops every part.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the tag is not well
+     * formed.
+     */
     SetLanguageTag(
         [in] String languageTag);
 
+    /**
+     * Sets every part of the locale being built from an existing locale,
+     * which is what a caller does when it changes one part of a locale and
+     * keeps the rest.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the locale is null.
+     */
     SetLocale(
         [in] ILocale* locale);
 
+    /**
+     * Sets the region of the locale being built; a null drops it, and an
+     * empty string states that it is absent.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the region is neither two
+     * letters, nor three digits, nor empty.
+     */
     SetRegion(
         [in] String region);
 
+    /**
+     * Sets the script of the locale being built; a null drops it, and an
+     * empty string states that it is absent.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the script is not four
+     * letters.
+     */
     SetScript(
         [in] String script);
 
+    /**
+     * Sets the Unicode keyword of the given key to the given type, such as
+     * the key "nu" and the type "hanidec" of the example above; a null
+     * type drops the keyword of that key.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the key is not two
+     * alphanumeric chars or the type is not of from three to eight.
+     */
     SetUnicodeLocaleKeyword(
         [in] String key,
         [in] String type);
 
+    /**
+     * Sets the variant of the locale being built; a null drops it, and an
+     * empty string states that it is absent.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the variant is not of the
+     * form a variant may take.
+     */
     SetVariant(
         [in] String variant);
 }
 
+/**
+ * The contract of a locale, the counterpart of java.util.Locale, see
+ * libcore/luni java/util/Locale.java. It names a language, a script, a region
+ * and a variant, and it is the argument that tells the formatting and
+ * parsing calls of this package which conventions to follow.
+ *
+ * A locale does not change once it is built; a caller that wants one out
+ * of parts it collects at different times uses ILocaleBuilder. The parts
+ * a locale can hold are the ones a language tag may hold, and the calls
+ * that begin with GetDisplay answer the text a caller shows, which is
+ * looked up in a table for the language the locale is asked in.
+ */
 /*
  * @Involve como::core::ICloneable
  * @Involve como::io::ISerializable
@@ -93,86 +253,228 @@ interface ILocaleBuilder
 ]
 interface ILocale
 {
+    /**
+     * Answers the region of the locale, such as "CN" or "US", or the empty
+     * string when it states none.
+     *
+     * Always answers NOERROR.
+     */
     GetCountry(
         [out] String& country);
 
     //@ILocale_1#
+    /**
+     * Answers the name of the region of the locale as a caller shows it,
+     * in the language of the locale itself; it is the same call in the
+     * sense of java.util.Locale, whose one argument form asks for the
+     * text in the default locale of the process.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayCountry(
         [out] String& country);
 
     //@ILocale_2#
+    /**
+     * Answers the name of the region of the locale as a caller shows it,
+     * looked up in the given locale; a region the tables do not hold is
+     * answered as it is.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayCountry(
         [in] ILocale* locale,
         [out] String& country);
 
     //@ILocale_1#
+    /**
+     * Answers the name of the language of the locale as a caller shows it,
+     * in the language of the locale itself.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayLanguage(
         [out] String& language);
 
     //@ILocale_2#
+    /**
+     * Answers the name of the language of the locale as a caller shows it,
+     * looked up in the given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayLanguage(
         [in] ILocale* locale,
         [out] String& language);
 
     //@ILocale_1#
+    /**
+     * Answers the whole locale as a caller shows it, that is its language
+     * and its region and the rest of its parts put together and looked up
+     * in the language of the locale itself, such as "中文 (中国)".
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [out] String& name);
 
     //@ILocale_2#
+    /**
+     * Answers the whole locale as a caller shows it, looked up in the
+     * given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
     //@ILocale_1#
+    /**
+     * Answers the name of the script of the locale as a caller shows it,
+     * in the language of the locale itself.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayScript(
         [out] String& script);
 
     //@ILocale_2#
+    /**
+     * Answers the name of the script of the locale as a caller shows it,
+     * looked up in the given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayScript(
         [in] ILocale* inLocale,
         [out] String& script);
 
     //@ILocale_1#
+    /**
+     * Answers the variant of the locale as a caller shows it, in the
+     * language of the locale itself.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayVariant(
         [out] String& variant);
 
     //@ILocale_2#
+    /**
+     * Answers the variant of the locale as a caller shows it, looked up in
+     * the given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayVariant(
         [in] ILocale* inLocale,
         [out] String& variant);
 
+    /**
+     * Answers the text of the extension of the given key, or the empty
+     * string when the locale holds no such extension; the key is one of
+     * the letters a language tag uses, such as "u" for the Unicode
+     * extensions.
+     *
+     * Always answers NOERROR.
+     */
     GetExtension(
         [in] Char key,
         [out] String& extension);
 
+    /**
+     * Answers the keys of the extensions the locale holds, which is a set
+     * of chars that does not change once it is answered.
+     *
+     * Always answers NOERROR.
+     */
     GetExtensionKeys(
         [out] ISet&& keys);
 
+    /**
+     * Answers the three letter name of the region of the locale, such as
+     * "CHN" for "CN", which is what a code that has to fit in three
+     * letters uses.
+     *
+     * Returns E_MISSING_RESOURCE_EXCEPTION when the tables hold no such
+     * name for the region.
+     */
     GetISO3Country(
         [out] String& country);
 
+    /**
+     * Answers the three letter name of the language of the locale, such as
+     * "zho" for "zh".
+     *
+     * Returns E_MISSING_RESOURCE_EXCEPTION when the tables hold no such
+     * name for the language.
+     */
     GetISO3Language(
         [out] String& language);
 
+    /**
+     * Answers the language of the locale, such as "zh" or "en", or the
+     * empty string when it states none.
+     *
+     * Always answers NOERROR.
+     */
     GetLanguage(
         [out] String& language);
 
+    /**
+     * Answers the script of the locale, such as "Hans" for the simplified
+     * one or "Latn", or the empty string when it states none.
+     *
+     * Always answers NOERROR.
+     */
     GetScript(
         [out] String& script);
 
+    /**
+     * Answers the Unicode attributes of the locale, which is a set of
+     * strings that does not change once it is answered.
+     *
+     * Always answers NOERROR.
+     */
     GetUnicodeLocaleAttributes(
         [out] ISet&& attrs);
 
+    /**
+     * Answers the keys of the Unicode keywords the locale holds, which is
+     * a set of strings that does not change once it is answered.
+     *
+     * Always answers NOERROR.
+     */
     GetUnicodeLocaleKeys(
         [out] ISet&& keys);
 
+    /**
+     * Answers the type that the Unicode keyword of the given key holds, or
+     * a null handle when the locale holds no such keyword.
+     *
+     * Always answers NOERROR.
+     */
     GetUnicodeLocaleType(
         [in] String key,
         [out] String& type);
 
+    /**
+     * Answers the variant of the locale, or the empty string when it
+     * states none.
+     *
+     * Always answers NOERROR.
+     */
     GetVariant(
         [out] String& variant);
 
+    /**
+     * Answers the locale as a language tag in the form of the BCP 47
+     * standard, such as "zh-Hans-CN-u-nu-hanidec", which is what a caller
+     * writes to a file or hands to another program.
+     *
+     * Always answers NOERROR.
+     */
     ToLanguageTag(
         [out] String& langTag);
 }

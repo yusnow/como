@@ -19,7 +19,7 @@ namespace core {
 
 /**
  * The contract of the elementary numeric functions, the counterpart of
- * java.lang.Math (see ojluni java/lang/Math.java).
+ * java.lang.Math (see libcore/luni java/lang/Math.java).
  *
  * java.lang.Math is a utility class, it holds no state, every one of its
  * members is static. They are declared here as ordinary methods, the way
@@ -190,26 +190,50 @@ interface IMath
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the trigonometric sine of an angle, the argument is in
+     * radians. A NaN or an infinity gives NaN.
+     */
     Sin(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the trigonometric cosine of an angle, the argument is in
+     * radians. A NaN or an infinity gives NaN.
+     */
     Cos(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the trigonometric tangent of an angle, the argument is in
+     * radians. A NaN or an infinity gives NaN.
+     */
     Tan(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the arc sine of the value, in the range -pi/2 to pi/2. A
+     * NaN gives NaN, a value outside the range -1 to 1 gives NaN.
+     */
     Asin(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the arc cosine of the value, in the range 0 to pi. A NaN
+     * gives NaN, a value outside the range -1 to 1 gives NaN.
+     */
     Acos(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the arc tangent of the value, in the range -pi/2 to pi/2.
+     * A NaN gives NaN, an infinity gives a result of the magnitude pi/2.
+     */
     Atan(
         [in] Double a,
         [out] Double& result);
@@ -223,18 +247,35 @@ interface IMath
         [in] Double x,
         [out] Double& result);
 
+    /**
+     * Returns the hyperbolic sine of the value, (e^a - e^-a) / 2. A NaN
+     * or an infinity gives NaN, the sign of a zero is kept.
+     */
     Sinh(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the hyperbolic cosine of the value, (e^a + e^-a) / 2. A
+     * NaN or an infinity gives an infinity.
+     */
     Cosh(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the hyperbolic tangent of the value, sinh(a) / cosh(a). A
+     * NaN gives NaN, an infinity gives 1.0 or -1.0, the sign of a zero
+     * is kept.
+     */
     Tanh(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns e raised to the power of the value. A NaN gives NaN, an
+     * infinity gives an infinity or a zero.
+     */
     Exp(
         [in] Double a,
         [out] Double& result);
@@ -247,10 +288,20 @@ interface IMath
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the natural logarithm of the value. A NaN or a value
+     * smaller than zero gives NaN, a zero gives negative infinity, an
+     * infinity gives positive infinity.
+     */
     Log(
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the base 10 logarithm of the value. A NaN or a value
+     * smaller than zero gives NaN, a zero gives negative infinity, an
+     * infinity gives positive infinity.
+     */
     Log10(
         [in] Double a,
         [out] Double& result);
@@ -263,6 +314,11 @@ interface IMath
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the correctly rounded positive square root of the value. A
+     * NaN or a value smaller than zero gives NaN, an infinity gives
+     * positive infinity.
+     */
     Sqrt(
         [in] Double a,
         [out] Double& result);
@@ -274,6 +330,10 @@ interface IMath
         [in] Double a,
         [out] Double& result);
 
+    /**
+     * Returns the value of the first argument raised to the power of the
+     * second one, following the IEEE 754 rules for the special cases.
+     */
     Pow(
         [in] Double a,
         [in] Double b,

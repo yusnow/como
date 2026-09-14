@@ -17,15 +17,36 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a boxed Boolean value, the counterpart of
+ * java.lang.Boolean, see libcore/luni java/lang/Boolean.java.
+ *
+ * The Java static members and the constructors are absent, an IBoolean
+ * is produced by the C++ runtime when a Boolean has to cross a boundary.
+ */
 [
     version(0.1.0)
 ]
 interface IBoolean
 {
+    /**
+     * Compares this boxed Boolean with another one, using the order
+     * Boolean.compareTo uses: false comes before true. Answers -1 when
+     * this value is false and the other one is true, 1 in the opposite
+     * case and zero when the two are equal. A null object or an object
+     * that is not an IBoolean is not rejected, it answers -1.
+     *
+     * Always answers NOERROR.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);
 
+    /**
+     * Answers with the Boolean this object boxes.
+     *
+     * Always answers NOERROR.
+     */
     GetValue(
         [out] Boolean& value);
 }

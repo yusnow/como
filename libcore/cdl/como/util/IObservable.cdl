@@ -19,7 +19,7 @@ namespace util {
 
 interface IObserver;
 
-/*
+/**
  * The COMO counterpart of java.util.Observable. An observable object can have
  * one or more observers, which are notified when the observable object
  * changes.
@@ -63,9 +63,23 @@ interface IObservable
         [out] Boolean& changed);
 
     //@IObservable_1#
+    /**
+     * Tells every observer that this object has changed and then states that
+     * it has not, so that one change is told once; the observers are told in
+     * no stated order.
+     *
+     * Always answers NOERROR.
+     */
     NotifyObservers();
 
     //@IObservable_2#
+    /**
+     * Tells every observer that this object has changed, passing on the given
+     * object so that an observer may learn what the change was, and then
+     * states that it has not changed.
+     *
+     * Always answers NOERROR.
+     */
     NotifyObservers(
         [in] IInterface* arg);
 }

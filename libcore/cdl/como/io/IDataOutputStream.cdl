@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,6 +17,13 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of the stream that writes the primitive values of the
+ * data format, the counterpart of java.io.DataOutputStream, see libcore/luni
+ * java/io/DataOutputStream.java. It adds to IDataOutput the one member
+ * that only a stream which counts its bytes can answer: Size, the number
+ * of bytes written so far.
+ */
 /*
  * @Involve interface como::io::IDataOutput
  * @Involve interface como::io::IOutputStream
@@ -29,6 +36,13 @@ namespace io {
 ]
 interface IDataOutputStream
 {
+    /**
+     * Answers how many bytes this stream has written since it was
+     * created, which is what the reader of the values needs to know to
+     * find them again, since no value carries its own size.
+     *
+     * Always answers NOERROR.
+     */
     Size(
         [out] Integer& size);
 }

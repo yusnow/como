@@ -20,40 +20,96 @@ interface libcore::util::IZoneInfo;
 namespace libcore {
 namespace util {
 
+/**
+ * The contract of the gathered rules every place follows for keeping time,
+ * the counterpart of libcore.util.ZoneInfoDB.TzData, see libcore/luni
+ * libcore/util/ZoneInfoDB.java. It is the whole of the data as it is kept on
+ * disk, already read and checked, from which the rules of any one place are
+ * cut out as they are asked for.
+ */
 [
     version(0.1.0)
 ]
 interface IZoneInfoDBTzData
 {
+    /**
+     * Drops this data and lets go of the file it stands on.
+     *
+     * Always answers NOERROR.
+     */
     Close();
 
     //@IZoneInfoDBTzData_1#
+    /**
+     * Answers the names of every place the data knows of, in order.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableIDs(
         [out, callee] Array<String>* ids);
 
     //@IZoneInfoDBTzData_2#
+    /**
+     * Answers the names of the places whose offset from the time at the
+     * greenwich line is the given one, counted in seconds.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableIDs(
         [in] Integer rawUtcOffset,
         [out, callee] Array<String>* ids);
 
+    /**
+     * Answers a reading of the rules the given place follows, as they are
+     * kept, or a null handle when no place of that name is known.
+     *
+     * Always answers NOERROR.
+     */
     GetBufferIterator(
         [in] String id,
         [out] IBufferIterator** it);
 
+    /**
+     * Answers the version of the data.
+     *
+     * Always answers NOERROR.
+     */
     GetVersion(
         [out] String* ver);
 
+    /**
+     * Answers the table that says which name each place is written by and
+     * which name it is also known by.
+     *
+     * Always answers NOERROR.
+     */
     GetZoneTab(
         [out] String* zoneTab);
 
+    /**
+     * Tells whether the data knows a place of the given name.
+     *
+     * Always answers NOERROR.
+     */
     HasTimeZone(
         [in] String id,
         [out] Boolean* result);
 
+    /**
+     * Answers the rules the given place follows, or a null handle when no
+     * place of that name is known.
+     *
+     * Always answers NOERROR.
+     */
     MakeTimeZone(
         [in] String id,
         [out] IZoneInfo** zone);
 
+    /**
+     * Checks that the data is whole and may be used.
+     *
+     * Returns E_IO_EXCEPTION when the data is not whole.
+     */
     Validate();
 }
 
@@ -69,12 +125,27 @@ interface IZoneInfoDBTzData
 ]
 interface IZoneInfoDB
 {
+    /**
+     * The name of the file the gathered rules are kept in.
+     */
     const String TZDATA_FILE = "tzdata";
 
+    /**
+     * Answers the gathered rules kept at the given path.
+     *
+     * Returns E_IO_EXCEPTION when the file cannot be read.
+     */
     LoadTzData(
         [in] String path,
         [out] IZoneInfoDBTzData** db);
 
+    /**
+     * Answers the gathered rules kept at the first of the given paths that
+     * may be read, which is how a program takes the rules of the place it was
+     * built for and falls back when they are not there.
+     *
+     * Returns E_IO_EXCEPTION when none of the files can be read.
+     */
     LoadTzDataWithFallback(
         [in] Array<String> paths,
         [out] IZoneInfoDBTzData** db);

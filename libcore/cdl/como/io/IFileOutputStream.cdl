@@ -20,6 +20,13 @@ interface como::io::channels::IFileChannel;
 namespace como {
 namespace io {
 
+/**
+ * The contract of the output stream that writes the bytes of a file, the
+ * counterpart of java.io.FileOutputStream, see libcore/luni
+ * java/io/FileOutputStream.java. It adds to IOutputStream what only a
+ * file stream can answer: the descriptor that the file is open with, and
+ * the channel that writes the same file through that descriptor.
+ */
 /*
  * @involve como::io::IOutputStream
  * @involve como::io::ICloseable
@@ -31,9 +38,27 @@ namespace io {
 ]
 interface IFileOutputStream
 {
+    /**
+     * Answers the channel that writes this file, creating it the first
+     * time it is asked for and keeping it for the calls that follow, so
+     * the same channel comes back every time. The channel and this
+     * stream share the descriptor of the file, and the two of them end
+     * together: closing the stream closes the descriptor that both use.
+     *
+     * Returns E_FILE_NOT_FOUND_EXCEPTION when the channel cannot be
+     * opened.
+     */
     GetChannel(
         [out] IFileChannel&& channel);
 
+    /**
+     * Answers the descriptor that this stream writes the file with; it
+     * is the object and not a copy, so changing its number changes what
+     * the stream writes.
+     *
+     * Returns E_IO_EXCEPTION when the stream holds no descriptor, which
+     * is the case once the file has been released.
+     */
     GetFD(
         [out] IFileDescriptor&& fd);
 }

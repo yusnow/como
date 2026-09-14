@@ -27,11 +27,22 @@ include "como/net/IURL.cdl"
 namespace como {
 namespace net {
 
+/**
+ * The counterpart of java.net.InetAddress, see libcore/luni
+ * java/net/InetAddress.java. It stands for the name a machine is known by on
+ * a network, together with the bytes that say where it is; it is made from
+ * those bytes together with which family of addresses they belong to and the
+ * name the machine is known by.
+ */
 [
     version(0.1.0)
 ]
 coclass CInetAddress
 {
+    /**
+     * Builds the name of a machine from the bytes that say where it is, the
+     * family those bytes belong to and the name the machine is known by.
+     */
     Constructor(
         [in] Array<Byte> address,
         [in] Integer family,
@@ -40,11 +51,21 @@ coclass CInetAddress
     interface IInetAddress;
 }
 
+/**
+ * The counterpart of java.net.InetSocketAddress, see libcore/luni
+ * java/net/InetSocketAddress.java. It is the name of a machine together with
+ * the number of a door on it, which is what one end of a joined socket is
+ * known by.
+ */
 [
     version(0.1.0)
 ]
 coclass CInetSocketAddress
 {
+    /**
+     * Builds the name of one end of a socket from the machine it stands on and
+     * the number of the door there.
+     */
     Constructor(
         [in] IInetAddress* address,
         [in] Integer port);
@@ -52,11 +73,23 @@ coclass CInetSocketAddress
     interface IInetSocketAddress;
 }
 
+/**
+ * The counterpart of java.net.URI, see libcore/luni java/net/URI.java. It is a name
+ * that says where a thing is, built from the text of that name; the text is
+ * read in the way the standard states, and a text that does not follow the
+ * standard is refused rather than taken as best it can.
+ */
 [
     version(0.1.0)
 ]
 coclass CURI
 {
+    /**
+     * Builds the name of a thing from the given text.
+     *
+     * Returns E_URI_SYNTAX_EXCEPTION when the text does not follow the way
+     * such names are written.
+     */
     Constructor(
         [in] String spec);
 

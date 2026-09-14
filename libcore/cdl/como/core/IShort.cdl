@@ -17,6 +17,29 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a boxed short, the counterpart of java.lang.Short (see
+ * libcore/luni java/lang/Short.java).
+ *
+ * An object of this type holds one short and is created through the
+ * coclass CShort, the way a Java short is wrapped in a Short; the
+ * interface is the box interface the boxing utilities recognize.
+ * java.lang.Short is final, a CDL declaration carries no modifier.
+ *
+ * The differences a user of the contract has to know:
+ *
+ * - A Java method answers with the primitive value; here the value is
+ *   written to the out parameter and the ECode of the call is returned.
+ *   No member of this contract can fail, so every one answers NOERROR.
+ * - A CDL interface has no static member, so the static members of
+ *   java.lang.Short (parseShort, toString, the bit conversions) are not
+ *   declared here; the bounds above are CDL constants and the decimal
+ *   text of a short is written by Append(Integer) of IStringBuilder.
+ * - Equals and GetHashCode are not declared here but come from IObject,
+ *   the base of every interface; CShort compares the two values and
+ *   answers with the value itself for the hash, which is the rule of
+ *   java.lang.Short.hashCode as well.
+ */
 /*
  * @Involve interface como::core::INumber
  * @Involve interface como::core::IComparable
@@ -39,28 +62,70 @@ interface IShort
      */
     const Short MAX_VALUE = 32767;
 
+    /**
+     * Answers with the value of this object as a Byte: the low 8 bits of
+     * the two's complement of the short, the narrowing conversion Java
+     * calls Short.byteValue.
+     */
     ByteValue(
         [out] Byte& value);
 
+    /**
+     * Compares the value of this object with another boxed short
+     * numerically, the counterpart of Short.compareTo(Short): the result
+     * is negative, zero or positive when this value is less than, equal
+     * to or greater than the other one.
+     *
+     * A null argument, and an argument that does not answer IShort, give
+     * a result of -1 rather than the NullPointerException or the
+     * ClassCastException of the Java method.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);
 
+    /**
+     * Answers with the value of this object as a Double, the widening
+     * conversion Java calls Short.doubleValue, which is exact.
+     */
     DoubleValue(
         [out] Double& value);
 
+    /**
+     * Answers with the value of this object as a Float, the widening
+     * conversion Java calls Short.floatValue, which is exact.
+     */
     FloatValue(
         [out] Float& value);
 
+    /**
+     * Answers with the value this object boxes, the one ShortValue
+     * answers with; it is the way a conversion utility reads a boxed
+     * value.
+     */
     GetValue(
         [out] Short& value);
 
+    /**
+     * Answers with the value of this object as an Integer, the widening
+     * conversion Java calls Short.intValue, which is exact and keeps the
+     * sign of the short.
+     */
     IntegerValue(
         [out] Integer& value);
 
+    /**
+     * Answers with the value of this object as a Long, the widening
+     * conversion Java calls Short.longValue, which is exact and keeps
+     * the sign of the short.
+     */
     LongValue(
         [out] Long& value);
 
+    /**
+     * Answers with the value itself, the primitive this object boxes,
+     * the counterpart of Short.shortValue.
+     */
     ShortValue(
         [out] Short& value);
 }

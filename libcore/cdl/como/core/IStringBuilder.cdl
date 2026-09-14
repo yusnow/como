@@ -19,98 +19,269 @@ namespace core {
 
 interface IStringBuffer;
 
+/**
+ * The contract of a mutable sequence of characters, the counterpart
+ * of java.lang.StringBuilder (see libcore/luni java/lang/StringBuilder.java
+ * and the AbstractStringBuilder it shares with StringBuffer).
+ *
+ * The sequence counts its characters in Char, and a COMO Char is one
+ * Unicode code point (see ICharacter), so the length of the sequence
+ * is the number of characters it holds and not the number of UTF-16
+ * code units of the Java class.
+ *
+ * Two conventions of java.lang.StringBuilder are not kept:
+ *
+ * - The methods of the append and insert families answer with the
+ * sequence itself in Java, so that a program can chain the calls. A
+ * COMO method answers with an ECode and changes the object in place
+ * instead: the caller keeps the handle it already holds and writes
+ * one statement per call.
+ *
+ * - What a Java method throws is returned as an ECode:
+ * E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION for the
+ * StringIndexOutOfBoundsException of an index that is out of range,
+ * E_INDEX_OUT_OF_BOUNDS_EXCEPTION where the Java method throws
+ * IndexOutOfBoundsException, and E_OUT_OF_MEMORY_ERROR where an
+ * allocation fails.
+ *
+ * The text of a Float and of a Double is the one the C++ runtime
+ * prints for "%f", which is not the text of Float.toString and
+ * Double.toString: the digits of an ordinary value can differ, and
+ * the special values are not spelled the way Java spells them.
+ *
+ * The objects also answer ISerializable, the java.io.Serializable of
+ * the Java class.
+ */
 [
     version(0.1.0)
 ]
 interface IStringBuilder
 {
+    /**
+     * Appends the text of an object, the counterpart of
+     * StringBuilder.append(Object): the text is the one the object
+     * answers with ToString, and the four characters "null" when the
+     * argument is a null pointer.
+     */
     //@IStringBuilder_1#
     Append(
         [in] IInterface* obj);
 
+    /**
+     * Appends the characters of str, in order, the sequence growing by
+     * the length of the argument. A null argument appends the four
+     * characters "null".
+     */
     //@IStringBuilder_2#
     Append(
         [in] String str);
 
+    /**
+     * Appends the characters of a buffer, in order. A null argument
+     * appends the four characters "null".
+     */
     //@IStringBuilder_3#
     Append(
         [in] IStringBuffer* sb);
 
+    /**
+     * Appends the characters of a character sequence, in order. A null
+     * argument appends the four characters "null".
+     */
     //@IStringBuilder_4#
     Append(
         [in] ICharSequence* s);
 
+    /**
+     * Appends the characters of a character sequence from start
+     * (inclusive) to end (exclusive). A null argument appends the four
+     * characters "null" and the range is not looked at.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is negative,
+     * when start is greater than end, or when end is past the last
+     * character of the sequence.
+     */
     //@IStringBuilder_5#
     Append(
         [in] ICharSequence* s,
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Appends the characters of an array, in order.
+     */
     //@IStringBuilder_6#
     Append(
         [in] Array<Char> str);
 
+    /**
+     * Appends len characters of an array, taken from offset, the sequence
+     * growing by len.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the range does not lie
+     * in the array: offset or len negative, or the range running past the
+     * end of the array.
+     */
     //@IStringBuilder_7#
     Append(
         [in] Array<Char> str,
         [in] Integer offset,
         [in] Integer len);
 
+    /**
+     * Appends "true" or "false", the text Boolean.toString answers with.
+     */
     //@IStringBuilder_8#
     Append(
         [in] Boolean b);
 
+    /**
+     * Appends the decimal text of an integer, the one Integer.toString
+     * answers with.
+     */
     //@IStringBuilder_9#
     Append(
         [in] Integer i);
 
+    /**
+     * Appends the decimal text of a long, the one Long.toString answers
+     * with.
+     */
     //@IStringBuilder_10#
     Append(
         [in] Long l);
 
+    /**
+     * Appends the text of a float, printed the way the C++ runtime prints
+     * "%f" and not the way Float.toString prints it (see the note on the
+     * interface).
+     */
     //@IStringBuilder_11#
     Append(
         [in] Float f);
 
+    /**
+     * Appends the text of a double, printed the way the C++ runtime
+     * prints "%f" and not the way Double.toString prints it (see the note
+     * on the interface).
+     */
     //@IStringBuilder_12#
     Append(
         [in] Double d);
 
+    /**
+     * Appends one character, the sequence growing by one.
+     */
     //@IStringBuilder_13#
     Append(
         [in] Char c);
 
+    /**
+     * Removes the characters from start (inclusive) to end (exclusive),
+     * the characters that follow closing the gap. An end past the last
+     * character means the end of the sequence, and start equal to end
+     * changes nothing.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is
+     * negative or greater than end.
+     */
     Delete(
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Removes the character at index, the sequence being one character
+     * shorter.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or not less than the length of the sequence.
+     */
     DeleteCharAt(
         [in] Integer index);
 
+    /**
+     * Makes room for at least minimumCapacity characters without a new
+     * allocation: the capacity becomes the larger of the argument and
+     * twice the old capacity plus two, and a non-positive argument
+     * changes nothing.
+     *
+     * A later operation may still reduce the capacity below the value
+     * asked for here.
+     *
+     * Always answers NOERROR.
+     */
     EnsureCapacity(
         [in] Integer minimumCapacity);
 
+    /**
+     * Returns the room available for characters before the next
+     * allocation. The capacity is never less than the length of the
+     * sequence.
+     *
+     * Always answers NOERROR.
+     */
     GetCapacity(
         [out] Integer& capacity);
 
+    /**
+     * Returns the character at index, the first character of the sequence
+     * being at index 0.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or not less than the length of the sequence.
+     */
     GetCharAt(
         [in] Integer index,
         [out] Char& c);
 
+    /**
+     * Copies the characters from start (inclusive) to end (exclusive)
+     * into a destination array, the first of them going to dstStart, the
+     * way java.lang.AbstractStringBuilder.getChars writes into the array
+     * it is given. The array belongs to the caller, it is not allocated
+     * here and its length is not checked.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start or end is
+     * negative, when start is greater than end, or when end is past the
+     * last character of the sequence.
+     */
     GetChars(
         [in] Integer start,
         [in] Integer end,
         [out] Array<Char>& dst,
         [in] Integer dstStart);
 
+    /**
+     * Returns the number of characters in the sequence.
+     *
+     * Always answers NOERROR.
+     */
     GetLength(
         [out] Integer& number);
 
+    /**
+     * Replaces the characters from start (inclusive) to end (exclusive)
+     * with the characters of str, the sequence growing or shrinking by
+     * the difference of the two lengths. An end past the last character
+     * means the end of the sequence.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is
+     * negative, when start is past the last character of the sequence, or
+     * when start is greater than end.
+     */
     Replace(
         [in] Integer start,
         [in] Integer end,
         [in] String str);
 
+    /**
+     * Inserts len characters of an array, taken from offset, at index,
+     * the characters that follow moving up.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or past the last character of the sequence, or when the
+     * range does not lie in the array.
+     */
     //@IStringBuilder_1#
     Insert(
         [in] Integer index,
@@ -118,26 +289,65 @@ interface IStringBuilder
         [in] Integer offset,
         [in] Integer len);
 
+    /**
+     * Inserts the text of an object at offset, the counterpart of
+     * StringBuilder.insert(int, Object): the text is the one the object
+     * answers with ToString, and the four characters "null" when the
+     * argument is a null pointer.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_2#
     Insert(
         [in] Integer offset,
         [in] IInterface* obj);
 
+    /**
+     * Inserts the characters of str at offset, the characters that follow
+     * moving up. A null argument inserts the four characters "null".
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_3#
     Insert(
         [in] Integer offset,
         [in] String str);
 
+    /**
+     * Inserts the characters of an array at offset, in order.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_4#
     Insert(
         [in] Integer offset,
         [in] Array<Char> str);
 
+    /**
+     * Inserts the characters of a character sequence at dstOffset. A null
+     * argument inserts the four characters "null".
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when dstOffset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_5#
     Insert(
         [in] Integer dstOffset,
         [in] ICharSequence* s);
 
+    /**
+     * Inserts the characters of a character sequence from start
+     * (inclusive) to end (exclusive) at dstOffset. A null argument stands
+     * for the four characters "null", and the range is then checked
+     * against those four.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when dstOffset is negative
+     * or past the last character of the sequence, or when the range does
+     * not lie in the sequence.
+     */
     //@IStringBuilder_6#
     Insert(
         [in] Integer dstOffset,
@@ -145,86 +355,203 @@ interface IStringBuilder
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Inserts "true" or "false" at offset.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_7#
     Insert(
         [in] Integer offset,
         [in] Boolean b);
 
+    /**
+     * Inserts one character at offset.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_8#
     Insert(
         [in] Integer offset,
         [in] Char c);
 
+    /**
+     * Inserts the decimal text of an integer at offset.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_9#
     Insert(
         [in] Integer offset,
         [in] Integer i);
 
+    /**
+     * Inserts the decimal text of a long at offset.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_10#
     Insert(
         [in] Integer offset,
         [in] Long l);
 
+    /**
+     * Inserts the text of a float at offset, printed the way the C++
+     * runtime prints "%f" (see the note on the interface).
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_11#
     Insert(
         [in] Integer offset,
         [in] Float f);
 
+    /**
+     * Inserts the text of a double at offset, printed the way the C++
+     * runtime prints "%f" (see the note on the interface).
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_12#
     Insert(
         [in] Integer offset,
         [in] Double d);
 
+    /**
+     * Returns the index of the first occurrence of str in the sequence,
+     * or -1 when it does not occur.
+     */
     //@IStringBuilder_1#
     IndexOf(
         [in] String str,
         [out] Integer& idx);
 
+    /**
+     * Returns the index of the first occurrence of str at or after
+     * fromIndex, or -1 when there is none.
+     */
     //@IStringBuilder_2#
     IndexOf(
         [in] String str,
         [in] Integer fromIndex,
         [out] Integer& idx);
 
+    /**
+     * Returns the index of the last occurrence of str in the sequence, or
+     * -1 when it does not occur.
+     */
     //@IStringBuilder_1#
     LastIndexOf(
         [in] String str,
         [out] Integer& idx);
 
+    /**
+     * Returns the index of the last occurrence of str at or before
+     * fromIndex, or -1 when there is none.
+     */
     //@IStringBuilder_2#
     LastIndexOf(
         [in] String str,
         [in] Integer fromIndex,
         [out] Integer& idx);
 
+    /**
+     * Reverses the sequence, the character that was last becoming first.
+     * A COMO Char being a whole character, there is no surrogate pair to
+     * keep together the way the Java method does.
+     *
+     * Always answers NOERROR.
+     */
     Reverse();
 
+    /**
+     * Sets the character at index to ch.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or not less than the length of the sequence.
+     */
     SetCharAt(
         [in] Integer index,
         [in] Char ch);
 
+    /**
+     * Sets the length of the sequence: the character at index k below
+     * newLength is the one that was there, the characters past newLength
+     * go away, and a newLength greater than the current length adds null
+     * characters.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when newLength is
+     * negative.
+     */
     SetLength(
         [in] Integer newLength);
 
+    /**
+     * Returns a new character sequence that is the range from start
+     * (inclusive) to end (exclusive) of this one, the counterpart of
+     * StringBuilder.subSequence. The object is a CString, a copy taken
+     * while the call runs, so it does not follow the later changes of the
+     * builder.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start or end is
+     * negative, when start is greater than end, or when end is past the
+     * last character of the sequence.
+     */
     SubSequence(
         [in] Integer start,
         [in] Integer end,
         [out] ICharSequence&& subcsq);
 
+    /**
+     * Returns a new string that holds the characters of the sequence from
+     * start (inclusive) to its end. The Java method shares the characters
+     * of the builder, a COMO String is a value and the answer is a copy.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is
+     * negative or past the last character of the sequence.
+     */
     //@IStringBuilder_1#
     Substring(
         [in] Integer start,
         [out] String& str);
 
+    /**
+     * Returns a new string that holds the characters of the sequence from
+     * start (inclusive) to end (exclusive), a copy for the reason above.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start or end is
+     * negative, when start is greater than end, or when end is past the
+     * last character of the sequence.
+     */
     //@IStringBuilder_2#
     Substring(
         [in] Integer start,
         [in] Integer end,
         [out] String& str);
 
+    /**
+     * Returns a new string holding the characters of the sequence as they
+     * are at this moment.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& str);
 
+    /**
+     * Asks the sequence to give back the room it does not use, so that
+     * the capacity may become the length. A call is free to change
+     * nothing, and a later call to GetCapacity may still report the
+     * capacity it reported before.
+     *
+     * Always answers NOERROR.
+     */
     TrimToSize();
 }
 

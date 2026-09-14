@@ -35,16 +35,46 @@ namespace core {
 ]
 interface IAnnotation
 {
+    /**
+     * Answers whether the given object is an annotation of the same type
+     * as this one with equal members, the counterpart of
+     * Annotation.equals. A null object or an object of another annotation
+     * type answers false.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& same);
 
+    /**
+     * Answers with the metadata of the annotation type of this
+     * annotation, the counterpart of Annotation.annotationType(). C++
+     * has no java.lang.Class, so the component metadata of the annotation
+     * is answered instead, see the remark on the type.
+     *
+     * Always answers NOERROR.
+     */
     GetAnnotationType(
         [out] IMetaCoclass&& type);
 
+    /**
+     * Answers with the hash code of this annotation, the value
+     * Annotation.hashCode() defines, that is the sum of the hash codes
+     * of its members.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers with the textual representation of this annotation, the
+     * value Annotation.toString() defines, that is its type followed by
+     * its members in parentheses.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 }

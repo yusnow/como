@@ -17,11 +17,25 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of an object whose body is run by a thread, the
+ * counterpart of java.lang.Runnable, see libcore/luni java/lang/Runnable.java.
+ *
+ * The body is a single method with no argument and no answer, so an
+ * implementation carries its state in the object itself. A runnable is
+ * handed to a thread through the thread contract.
+ */
 [
     version(0.1.0)
 ]
 interface IRunnable
 {
+    /**
+     * Runs the body of this runnable, the counterpart of Runnable.run.
+     * The ECode the implementation returns is the result of the body;
+     * the Java method declares no checked exception, so nothing else is
+     * reported.
+     */
     Run();
 }
 

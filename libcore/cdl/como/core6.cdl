@@ -52,34 +52,75 @@ namespace core {
 ]
 coclass CClass
 {
+    /**
+     * Creates the handle that stands for no type. The members that
+     * describe a type answer E_UNSUPPORTED_OPERATION_EXCEPTION on it and
+     * GetKind answers UNKNOWN; always answers NOERROR.
+     */
     //@CClass_1#
     Constructor();
 
+    /**
+     * Creates the class object of the declared type named by className.
+     * Answers E_CLASS_NOT_FOUND_EXCEPTION when the name is empty or when
+     * no type of that name can be loaded.
+     */
     //@CClass_2#
     Constructor(
         [in] String className);
 
+    /**
+     * Creates the class object of the declared type named by className,
+     * loaded through loader, or through the system loader when loader is
+     * null. Answers E_CLASS_NOT_FOUND_EXCEPTION when the name is empty or
+     * the type cannot be found.
+     */
     //@CClass_3#
     Constructor(
         [in] String className,
         [in] IClassLoader* loader);
 
+    /**
+     * Creates the class object of the built-in type named by kind.
+     * Answers E_ILLEGAL_ARGUMENT_EXCEPTION when kind names no built-in
+     * type.
+     */
     //@CClass_4#
     Constructor(
         [in] TypeKind kind);
 
+    /**
+     * Creates the class object of the array type whose element type is
+     * componentType, named after it. The component must not be null,
+     * otherwise the result is E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     //@CClass_5#
     Constructor(
         [in] IClass* componentType);
 
+    /**
+     * Creates the class object of the coclass described by the metadata
+     * klass. The metadata must not be null, otherwise the result is
+     * E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     //@CClass_6#
     Constructor(
         [in] IMetaCoclass* klass);
 
+    /**
+     * Creates the class object of the interface described by the metadata
+     * intf. The metadata must not be null, otherwise the result is
+     * E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     //@CClass_7#
     Constructor(
         [in] IMetaInterface* intf);
 
+    /**
+     * Creates the class object of the enumeration described by the
+     * metadata enumeration. The metadata must not be null, otherwise the
+     * result is E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     //@CClass_8#
     Constructor(
         [in] IMetaEnumeration* enumeration);
@@ -96,6 +137,11 @@ coclass CClass
 ]
 coclass CMethod
 {
+    /**
+     * Creates the method object of the metadata method, declared by
+     * declaringClass. The metadata must not be null, otherwise the result
+     * is E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     Constructor(
         [in] IMetaMethod* method,
         [in] IClass* declaringClass);
@@ -112,6 +158,11 @@ coclass CMethod
 ]
 coclass CConstructor
 {
+    /**
+     * Creates the constructor object of the metadata constructor,
+     * declared by declaringClass. The metadata must not be null,
+     * otherwise the result is E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     Constructor(
         [in] IMetaConstructor* constructor,
         [in] IClass* declaringClass);
@@ -128,6 +179,11 @@ coclass CConstructor
 ]
 coclass CField
 {
+    /**
+     * Creates the field object of the metadata constant, declared by
+     * declaringClass. The metadata must not be null, otherwise the result
+     * is E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
     Constructor(
         [in] IMetaConstant* constant,
         [in] IClass* declaringClass);
@@ -144,6 +200,10 @@ coclass CField
 ]
 coclass CModifier
 {
+    /**
+     * Creates the object that answers the modifier masks. It holds no
+     * state; always answers NOERROR.
+     */
     Constructor();
 
     interface IModifier;
@@ -157,6 +217,10 @@ coclass CModifier
 ]
 coclass CPackage
 {
+    /**
+     * Creates the package object of the CDL namespace named by name, and
+     * keeps the name as given. Always answers NOERROR.
+     */
     Constructor(
         [in] String name);
 

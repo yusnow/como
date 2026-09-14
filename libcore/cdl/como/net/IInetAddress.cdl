@@ -17,20 +17,35 @@
 namespace como {
 namespace net {
 
+/**
+ * The contract of the name a machine is known by on a network, the
+ * counterpart of java.net.InetAddress, see libcore/luni java/net/InetAddress.java.
+ * It holds both the name a reader understands and the bytes that say where
+ * the machine is, which is what a socket is given.
+ */
 [
     version(0.1.0)
 ]
 interface IInetAddress
 {
-    // Gets the raw IP address in network byte order.
+    /**
+     * Answers the bytes that say where the machine is, in the order the
+     * network sends them.
+     */
     GetAddress(
         [out] Array<Byte>& address);
 
-    // Gets the address family, AF_INET or AF_INET6.
+    /**
+     * Answers which family of addresses these bytes belong to, that of the
+     * four-byte addresses or that of the sixteen-byte ones.
+     */
     GetFamily(
         [out] Integer& family);
 
-    // Gets the host name, if known.
+    /**
+     * Answers the name the machine is known by, or a null handle when it is
+     * not known.
+     */
     GetHostName(
         [out] String& hostName);
 }

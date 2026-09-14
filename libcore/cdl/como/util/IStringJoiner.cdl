@@ -19,7 +19,7 @@ interface como::core::ICharSequence;
 namespace como {
 namespace util {
 
-/*
+/**
  * The COMO counterpart of java.util.StringJoiner, which is used to construct a
  * sequence of characters separated by a delimiter and optionally starting with
  * a supplied prefix and ending with a supplied suffix.
@@ -56,6 +56,11 @@ interface IStringJoiner
     SetEmptyValue(
         [in] ICharSequence* emptyValue);
 
+    /**
+     * Returns the string representation of this joiner, which is the prefix,
+     * the parts added so far joined by the delimiter, and the suffix; when
+     * no part has been added, the empty value is answered instead.
+     */
     ToString(
         [out] String& desc);
 }

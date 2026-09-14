@@ -19,14 +19,27 @@ interface como::io::IFileDescriptor;
 namespace como {
 namespace net {
 
+/**
+ * The contract of one end of a joined line between two machines, the
+ * counterpart of java.net.Socket, see libcore/luni java/net/Socket.java. It is the
+ * end a caller reads from and writes to, and what it is held on beneath is
+ * the file the system gave for it.
+ */
 [
     version(0.1.0)
 ]
 interface ISocket
 {
+    /**
+     * Answers the file the system gave for this end of the line, which is
+     * what the reading and the writing are made through.
+     */
     GetFileDescriptor(
         [out] IFileDescriptor&& fd);
 
+    /**
+     * Tells whether this end of the line has been dropped.
+     */
     IsClosed(
         [out] Boolean& closed);
 }

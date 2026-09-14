@@ -17,11 +17,29 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of an object that can make a copy of itself, the
+ * counterpart of java.lang.Cloneable, see libcore/luni java/lang/Cloneable.java.
+ * In Java Cloneable is only a marker and the copy is made by
+ * Object.clone(); in COMO the copy operation is declared here.
+ *
+ * The copy is a new object; whether it shares mutable state with this
+ * one depends on the implementation. The caller names with iid the
+ * interface it wants the copy through, which is how a component object
+ * hands back one of its faces.
+ */
 [
     version(0.1.0)
 ]
 interface ICloneable
 {
+    /**
+     * Answers with a new object that is a copy of this one, exposed
+     * through the interface named by iid.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION if obj is null, and
+     * E_OUT_OF_MEMORY_ERROR when the copy cannot be allocated.
+     */
     Clone(
         [in] InterfaceID iid,
         [out] IInterface** obj);

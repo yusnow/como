@@ -22,48 +22,132 @@ namespace regex {
 
 interface IMatcher;
 
+/**
+ * The contract of a rule written as text that tells which strings it stands
+ * for, the counterpart of java.util.regex.Pattern, see libcore/luni
+ * java/util/regex/Pattern.java. The text is read once, when the pattern is
+ * built, and what comes of it is kept, so that the same rule may be put
+ * against many strings without being read again; IMatcher is what is put
+ * against one string.
+ *
+ * The flags below change how the text is read and are handed to the call
+ * that builds the pattern; they may also be written into the text itself.
+ */
 [
     version(0.1.0)
 ]
 interface IPattern
 {
+    /**
+     * The flag that makes only the line feed end a line, which is what a
+     * text written on an older machine wants.
+     */
     const Integer UNIX_LINES = 0x01;
 
+    /**
+     * The flag that makes a letter stand for the same letter written the
+     * other way, so that a rule need not name both.
+     */
     const Integer CASE_INSENSITIVE = 0x02;
 
+    /**
+     * The flag that lets the text hold notes to a reader, which the reading
+     * passes over.
+     */
     const Integer COMMENTS = 0x04;
 
+    /**
+     * The flag that makes the marks for the beginning and the end of a line
+     * stand at the beginning and the end of each line rather than of the
+     * whole string.
+     */
     const Integer MULTILINE = 0x08;
 
+    /**
+     * The flag that makes the whole text stand for itself, with none of the
+     * marks meaning anything beyond the characters they are written with.
+     */
     const Integer LITERAL = 0x10;
 
+    /**
+     * The flag that makes the mark for any character stand for a line ending
+     * as well, which it does not by default.
+     */
     const Integer DOTALL = 0x20;
 
+    /**
+     * The flag that, together with CASE_INSENSITIVE, makes a letter stand
+     * for the same letter of any language rather than of one.
+     */
     const Integer UNICODE_CASE = 0x40;
 
+    /**
+     * The flag that makes two characters that stand for the same written
+     * symbol, one of them put together and one of them not, be the same in
+     * the matching.
+     */
     const Integer CANON_EQ = 0x80;
 
+    /**
+     * Answers the flags this pattern was built with, as the sum of the
+     * constants above.
+     *
+     * Always answers NOERROR.
+     */
     Flags(
         [out] Integer& flags);
 
+    /**
+     * Answers a matcher that puts this pattern against the given string; the
+     * matcher may be put against another string afterwards without the
+     * pattern being read again.
+     *
+     * Always answers NOERROR.
+     */
     Matcher(
         [in] ICharSequence* input,
         [out] IMatcher&& matcher);
 
+    /**
+     * Answers the text this pattern was built from.
+     *
+     * Always answers NOERROR.
+     */
     GetPattern(
         [out] String& pattStr);
 
     //@IPattern_1#
+    /**
+     * Answers the parts the given string splits into about what this pattern
+     * stands for, as an array of strings; a limit greater than zero stops
+     * after that many parts, a limit of zero takes off the empty strings at
+     * the end, and a limit less than zero keeps them.
+     *
+     * Always answers NOERROR.
+     */
     Split(
         [in] ICharSequence* input,
         [in] Integer limit,
         [out, callee] Array<String>* strArray);
 
     //@IPattern_2#
+    /**
+     * Answers the parts the given string splits into about what this pattern
+     * stands for, with the empty strings at the end taken off; it is Split
+     * with a limit of zero.
+     *
+     * Always answers NOERROR.
+     */
     Split(
         [in] ICharSequence* input,
         [out, callee] Array<String>* strArray);
 
+    /**
+     * Answers the text this pattern was built from, which is what GetPattern
+     * answers.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& pattStr);
 }

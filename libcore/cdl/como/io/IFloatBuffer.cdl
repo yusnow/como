@@ -17,67 +17,197 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a buffer of floats, the counterpart of
+ * java.nio.FloatBuffer, see libcore/luni java/nio/FloatBuffer.java. It is what
+ * a caller gets from the AsFloatBuffer of an IByteBuffer, or builds for
+ * itself to walk over a run of floats with a position, a limit and a
+ * mark; the IBuffer side of the contract is the one every buffer shares.
+ *
+ * The no argument Get and Put work at the position and move it on; the
+ * calls with an index work at that index and leave the position alone. A
+ * float takes four bytes, which is what the byte order of GetOrder says
+ * about the four bytes a buffer over an IByteBuffer was read from.
+ *
+ * Where java.nio raises an exception the call answers its ECode:
+ * E_BUFFER_OVERFLOW_EXCEPTION when a write has more than is left,
+ * E_BUFFER_UNDERFLOW_EXCEPTION when a read asks for more than is left,
+ * E_READ_ONLY_BUFFER_EXCEPTION on a write to a read only buffer, and
+ * E_ILLEGAL_ARGUMENT_EXCEPTION when an index, an offset or a length does
+ * not describe a real range of the buffer or of the source.
+ */
 [
     version(0.1.0)
 ]
 interface IFloatBuffer
 {
+    /**
+     * Answers a buffer that shares the floats of this one and refuses
+     * every write. The floats are the ones from the current position to
+     * the limit, and the new buffer starts with position zero and its
+     * limit at the number of floats left.
+     *
+     * Always answers NOERROR.
+     */
     AsReadOnlyBuffer(
         [out] IFloatBuffer&& buffer);
 
+    /**
+     * Moves the floats that are still to be read to the front of the
+     * buffer, then sets the position to the number of floats that were
+     * moved, the limit to the capacity and discards the mark.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only.
+     */
     Compact();
 
+    /**
+     * Answers a buffer that shares the floats of this one and has its own
+     * position, limit and mark, both starting at the values of this one.
+     * A change of a float through one is seen through the other.
+     *
+     * Always answers NOERROR.
+     */
     Duplicate(
         [out] IFloatBuffer&& buffer);
 
     //@IFloatBuffer_1#
+    /**
+     * Reads the float at the position and moves the position one float
+     * on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when the position is at the
+     * limit.
+     */
     Get(
         [out] Float& f);
 
     //@IFloatBuffer_2#
+    /**
+     * Reads the float at index without touching the position.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is
+     * not below the limit.
+     */
     Get(
         [in] Integer index,
         [out] Float& f);
 
     //@IFloatBuffer_3#
+    /**
+     * Reads as many floats as the array has room for, from the position
+     * on, and moves the position that many floats on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer floats than the
+     * size of the array are left.
+     */
     Get(
         [out] Array<Float>& dst);
 
     //@IFloatBuffer_4#
+    /**
+     * Reads length floats into dst, the first one landing at offset, and
+     * moves the position length floats on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than length floats
+     * are left.
+     */
     Get(
         [out] Array<Float>& dst,
         [in] Integer offset,
         [in] Integer length);
 
+    /**
+     * Answers with the byte order in which the floats of a buffer that
+     * was made over a IByteBuffer were read from its bytes: big endian,
+     * which is what a new buffer starts in, or little endian. A buffer
+     * whose floats are in memory answers the native order of the machine.
+     *
+     * Always answers NOERROR.
+     */
     GetOrder(
         [out] IByteOrder&& bo);
 
+    /**
+     * Tells whether the floats of this buffer live in an array that can
+     * be reached through the GetArray and GetArrayOffset of IBuffer. A
+     * read only buffer answers false even when it was built over an
+     * array.
+     *
+     * Always answers NOERROR.
+     */
     HasArray(
         [out] Boolean& result);
 
     //@IFloatBuffer_1#
+    /**
+     * Writes the float at the position and moves the position one float
+     * on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when the position is at the limit.
+     */
     Put(
         [in] Float f);
 
     //@IFloatBuffer_2#
+    /**
+     * Writes the float at index and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is not
+     * below the limit.
+     */
     Put(
         [in] Integer index,
         [in] Float f);
 
     //@IFloatBuffer_3#
+    /**
+     * Writes the whole array from the position on and moves the position
+     * on by the size of the array.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when fewer floats than the size of
+     * the array are left.
+     */
     Put(
         [in] Array<Float> src);
 
     //@IFloatBuffer_4#
+    /**
+     * Writes length floats of src, the first one taken at offset, from
+     * the position on, and moves the position length floats on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when fewer than length floats are
+     * left.
+     */
     Put(
         [in] Array<Float> src,
         [in] Integer offset,
         [in] Integer length);
 
     //@IFloatBuffer_5#
+    /**
+     * Writes the floats that src has between its position and its limit,
+     * and moves both positions on by that many floats.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when src is this buffer, and
+     * E_BUFFER_OVERFLOW_EXCEPTION when src has more floats left than this
+     * buffer has room for.
+     */
     Put(
         [in] IFloatBuffer* src);
 
+    /**
+     * Answers a buffer that starts at the position of this one and ends
+     * at its limit, over the same floats. The new buffer has position
+     * zero and its limit at the number of floats left, and starts with no
+     * mark.
+     *
+     * Always answers NOERROR.
+     */
     Slice(
         [out] IFloatBuffer&& buffer);
 }

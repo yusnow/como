@@ -17,6 +17,27 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a buffer of chars, the counterpart of
+ * java.nio.CharBuffer, see libcore/luni java/nio/CharBuffer.java. It is the
+ * buffer a charset decoder fills, and because it also is a char sequence
+ * it can be handed to anything that takes one, which is why this
+ * interface carries the calls of ICharSequence besides the ones of
+ * IBuffer.
+ *
+ * The no argument Get and Put work at the position and move it on; the
+ * calls with an index work at that index and leave the position alone.
+ * Unlike the other typed buffers it can also be filled from a string,
+ * through Put(String) and Put(String, start, end), and it can hand the
+ * chars between two indices out as a string through ToString.
+ *
+ * Where java.nio raises an exception the call answers its ECode:
+ * E_BUFFER_OVERFLOW_EXCEPTION when a write has more than is left,
+ * E_BUFFER_UNDERFLOW_EXCEPTION when a read asks for more than is left,
+ * E_READ_ONLY_BUFFER_EXCEPTION on a write to a read only buffer, and
+ * E_ILLEGAL_ARGUMENT_EXCEPTION when an index, an offset or a length does
+ * not describe a real range of the buffer or of the source.
+ */
 /*
  * @Involve interface como::io::IBuffer;
  * @Involve interface como::core::IComparable;
@@ -29,80 +50,221 @@ namespace io {
 ]
 interface ICharBuffer
 {
+    /**
+     * Answers a buffer that shares the chars of this one and refuses
+     * every write, whatever this buffer allows. The chars are the ones
+     * from the current position to the limit, and the new buffer starts
+     * with position zero and its limit at the number of chars left.
+     *
+     * Always answers NOERROR.
+     */
     AsReadOnlyBuffer(
         [out] ICharBuffer&& buffer);
 
+    /**
+     * Moves the chars that are still to be read to the front of the
+     * buffer, then sets the position to the number of chars that were
+     * moved, the limit to the capacity and discards the mark.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only.
+     */
     Compact();
 
+    /**
+     * Answers a buffer that shares the chars of this one and has its own
+     * position, limit and mark, both starting at the values of this one.
+     * A change of a char through one of them is seen through the other.
+     *
+     * Always answers NOERROR.
+     */
     Duplicate(
         [out] ICharBuffer&& buffer);
 
     //@ICharBuffer_1#
+    /**
+     * Reads the char at the position and moves the position one char on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when the position is at the
+     * limit.
+     */
     Get(
         [out] Char& c);
 
     //@ICharBuffer_2#
+    /**
+     * Reads the char at index without touching the position.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is
+     * not below the limit.
+     */
     Get(
         [in] Integer index,
         [out] Char& c);
 
     //@ICharBuffer_3#
+    /**
+     * Reads as many chars as the array has room for, from the position
+     * on, and moves the position that many chars on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer chars than the size
+     * of the array are left.
+     */
     Get(
         [out] Array<Char>& dst);
 
     //@ICharBuffer_4#
+    /**
+     * Reads length chars into dst, the first one landing at offset, and
+     * moves the position length chars on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than length chars
+     * are left.
+     */
     Get(
         [out] Array<Char>& dst,
         [in] Integer offset,
         [in] Integer length);
 
+    /**
+     * Answers with the byte order in which the chars of a buffer that
+     * was made over a IByteBuffer were read from its bytes: big endian,
+     * which is what a new buffer starts in, or little endian. A buffer
+     * whose chars are in memory answers the native order of the machine.
+     *
+     * Always answers NOERROR.
+     */
     GetOrder(
         [out] IByteOrder&& bo);
 
+    /**
+     * Tells whether the chars of this buffer live in an array that can be
+     * reached through the GetArray and GetArrayOffset of IBuffer. A read
+     * only buffer answers false even when it was built over an array.
+     *
+     * Always answers NOERROR.
+     */
     HasArray(
         [out] Boolean& result);
 
     //@ICharBuffer_1#
+    /**
+     * Writes the char at the position and moves the position one char on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when the position is at the limit.
+     */
     Put(
         [in] Char c);
 
     //@ICharBuffer_2#
+    /**
+     * Writes the char at index and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is not
+     * below the limit.
+     */
     Put(
         [in] Integer index,
         [in] Char c);
 
     //@ICharBuffer_3#
+    /**
+     * Writes the whole array from the position on and moves the position
+     * on by the size of the array.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when fewer chars than the size of
+     * the array are left.
+     */
     Put(
         [in] Array<Char> src);
 
     //@ICharBuffer_4#
+    /**
+     * Writes length chars of src, the first one taken at offset, from the
+     * position on, and moves the position length chars on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when fewer than length chars are
+     * left.
+     */
     Put(
         [in] Array<Char> src,
         [in] Integer offset,
         [in] Integer length);
 
     //@ICharBuffer_5#
+    /**
+     * Writes the whole string from the position on and moves the position
+     * on by the number of chars of the string.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_BUFFER_OVERFLOW_EXCEPTION when fewer chars than the string
+     * has are left.
+     */
     Put(
         [in] String src);
 
     //@ICharBuffer_6#
+    /**
+     * Writes the chars of the string from start on and up to end, that is
+     * end - start chars, and moves the position that many chars on. An
+     * empty range writes nothing and does not look at whether the buffer
+     * is read only.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when start or end is not a
+     * real index of the string or when start is greater than end,
+     * E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only, and
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than end - start chars are
+     * left.
+     */
     Put(
         [in] String src,
         [in] Integer start,
         [in] Integer end);
 
     //@ICharBuffer_7#
+    /**
+     * Writes the chars that src has between its position and its limit,
+     * and moves both positions on by that many chars.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when src is this buffer, and
+     * E_BUFFER_OVERFLOW_EXCEPTION when src has more chars left than this
+     * buffer has room for.
+     */
     Put(
         [in] ICharBuffer* src);
 
+    /**
+     * Answers a buffer that starts at the position of this one and ends
+     * at its limit, over the same chars. The new buffer has position zero
+     * and its limit at the number of chars left, and starts with no mark.
+     *
+     * Always answers NOERROR.
+     */
     Slice(
         [out] ICharBuffer&& buffer);
 
     //@ICharBuffer_1#
+    /**
+     * Answers a string holding the chars between the position and the
+     * limit; this is the call the char sequence side of this buffer uses.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 
     //@ICharBuffer_2#
+    /**
+     * Answers a string holding the length chars that start at start
+     * without moving the position, or an empty string when length is not
+     * positive.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the range is not entirely
+     * inside this buffer.
+     */
     ToString(
         [in] Integer start,
         [in] Integer end,

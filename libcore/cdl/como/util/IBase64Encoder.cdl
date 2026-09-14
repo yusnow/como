@@ -36,20 +36,47 @@ namespace util {
 interface IBase64Encoder
 {
     //@IBase64Encoder_1#
+    /**
+     * Answers a new array that holds the given bytes written as the scheme
+     * of this encoder states.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the source array is null.
+     */
     Encode(
         [in] Array<Byte> src,
         [out] Array<Byte>& dst);
 
     //@IBase64Encoder_2#
+    /**
+     * Writes the given bytes into the given array, which must be large
+     * enough, and answers how many bytes were written.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either array is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the array dst is too small to hold
+     * what the bytes come to.
+     */
     Encode(
         [in] Array<Byte> src,
         [in] Array<Byte> dst,
         [out] Integer& number);
 
+    /**
+     * Answers the given bytes written as the scheme of this encoder states,
+     * as a string.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the source array is null.
+     */
     EncodeToString(
         [in] Array<Byte> src,
         [out] String& dst);
 
+    /**
+     * Answers an encoder like this one that leaves off the marks which pad
+     * the last group out, which is what a caller wants when the text is to
+     * be read back without them.
+     *
+     * Always answers NOERROR.
+     */
     WithoutPadding(
         [out] IBase64Encoder&& encoder);
 

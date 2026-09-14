@@ -20,37 +20,104 @@ namespace como {
 namespace util {
 namespace locale {
 
+/**
+ * The contract of the tag that names a language together with whatever else
+ * is needed to tell it from another, the counterpart of
+ * sun.util.locale.LanguageTag, see libcore/luni
+ * sun/util/locale/LanguageTag.java. A tag is written as its parts joined by
+ * SEP, the language first and then, in the order in which they are present,
+ * the script, the region, the variants, the extensions and the private
+ * part, as BCP 47 states them; a tag that names nothing in particular is
+ * UNDETERMINED.
+ *
+ * The parts are answered as they were written rather than turned into the
+ * ones a locale would hold, so a tag is what a caller reads to tell one
+ * locale string from another.
+ */
 [
     version(0.1.0)
 ]
 interface ILanguageTag
 {
+    /**
+     * The part that stands for what private agreements state; it is written
+     * as "x".
+     */
     const String PRIVATEUSE = "x";
 
+    /**
+     * The mark that begins a variant of a private agreement; it is written
+     * as "lvariant".
+     */
     const String PRIVUSE_VARIANT_PREFIX = "lvariant";
 
+    /**
+     * The mark that joins the parts of a tag; it is written as "-".
+     */
     const String SEP = "-";
 
+    /**
+     * The tag that names no language in particular; it is written as "und".
+     */
     const String UNDETERMINED = "und";
 
+    /**
+     * Answers the extensions of the tag, which are the parts that state
+     * something beyond the language, the script and the region, in the order
+     * they are written.
+     *
+     * Always answers NOERROR.
+     */
     GetExtensions(
         [out] IList&& extensions);
 
+    /**
+     * Answers the extended language subtags of the tag, which are the parts
+     * that narrow the language down, in the order they are written.
+     *
+     * Always answers NOERROR.
+     */
     GetExtlangs(
         [out] IList&& extlangs);
 
+    /**
+     * Answers the language of the tag, or UNDETERMINED when it names none.
+     *
+     * Always answers NOERROR.
+     */
     GetLanguage(
         [out] String& language);
 
+    /**
+     * Answers the private part of the tag, which is what an agreement
+     * outside the stated ones uses, or a null string when there is none.
+     *
+     * Always answers NOERROR.
+     */
     GetPrivateuse(
         [out] String& privateuse);
 
+    /**
+     * Answers the region of the tag, or a null string when there is none.
+     *
+     * Always answers NOERROR.
+     */
     GetRegion(
         [out] String& region);
 
+    /**
+     * Answers the script of the tag, or a null string when there is none.
+     *
+     * Always answers NOERROR.
+     */
     GetScript(
         [out] String& script);
 
+    /**
+     * Answers the variants of the tag, in the order they are written.
+     *
+     * Always answers NOERROR.
+     */
     GetVariants(
         [out] IList&& variants);
 }

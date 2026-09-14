@@ -20,6 +20,21 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of a destination for chars, the counterpart of
+ * java.io.Writer, see libcore/luni java/io/Writer.java. It is the char
+ * sibling of IOutputStream and the base of every COMO text writer.
+ *
+ * Append and Write both add chars. Append takes a character sequence
+ * and answers the writer itself in Java, Write takes the pieces of a
+ * text and answers nothing. A concrete writer only has to provide the
+ * Write of a buffer slice and Close; the rest is written in terms of
+ * them.
+ *
+ * Java reports a failure by throwing IOException, while a COMO writer
+ * reports it in the ECode of the call. Array<Char> is a COMO array,
+ * Char is a code point and String is the COMO string class.
+ */
+/**
  * @Involve interface como::core::IAppendable;
  * @Involve interface como::io::ICloseable;
  * @Involve interface como::io::IFlushable;
@@ -30,42 +45,83 @@ namespace io {
 ]
 interface IWriter
 {
+    /**
+     * Appends the chars of csq to this writer. A null csq appends the
+     * four chars "null" instead of failing.
+     */
     //@IWriter_1#
     Append(
         [in] ICharSequence* csq);
 
+    /**
+     * Appends the chars of csq from start, included, to end, excluded.
+     * A null csq is treated as the four chars "null" before the range
+     * is taken.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when the range
+     * does not lie inside the sequence.
+     */
     //@IWriter_2#
     Append(
         [in] ICharSequence* csq,
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Appends the single char c.
+     */
     //@IWriter_3#
     Append(
         [in] Char c);
 
+    /**
+     * Flushes whatever this writer still holds and releases the
+     * resources behind it, so that further writes fail. Closing an
+     * already closed writer is harmless.
+     */
     Close();
 
+    /**
+     * Hands over every char this writer still holds to its destination.
+     */
     Flush();
 
+    /**
+     * Writes the single char whose code is c.
+     */
     //@IWriter_1#
     Write(
         [in] Integer c);
 
+    /**
+     * Writes every char of buffer.
+     */
     //@IWriter_2#
     Write(
         [in] Array<Char> buffer);
 
+    /**
+     * Writes len chars of buffer starting at off.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when off or len is
+     * negative or when the slice reaches past the end of the buffer.
+     */
     //@IWriter_3#
     Write(
         [in] Array<Char> buffer,
         [in] Integer off,
         [in] Integer len);
 
+    /**
+     * Writes every char of str.
+     */
     //@IWriter_4#
     Write(
         [in] String str);
 
+    /**
+     * Writes len chars of str starting at off.
+     */
     //@IWriter_5#
     Write(
         [in] String str,

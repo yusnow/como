@@ -22,6 +22,25 @@ interface como::util::ITimeZone;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a calendar, the counterpart of java.util.Calendar, see
+ * libcore/luni java/util/Calendar.java. It turns a moment into the fields a
+ * caller reads - the year, the month, the day, the hour - and back, in a
+ * time zone and under the rules of a calendar system, and it is what
+ * CDate is not: a date answers one moment, a calendar answers the fields
+ * of it and lets them be set one at a time.
+ *
+ * The fields are held in the calendar and are only turned into a moment
+ * when one is asked for; a field that was not set is taken from the
+ * moment the calendar was set to. After a call that changes a field only
+ * the changed fields are out of step, the rest are worked out again on
+ * demand, which is why a caller that sets several fields pays for the
+ * reckoning once rather than for every call.
+ *
+ * A calendar is not safe to use from more than one thread while one of
+ * them is changing it; a caller that wants one per thread builds one per
+ * thread.
+ */
 /*
  * @Involve interface como::io::ISerializable
  * @Involve interface como::core::ICloneable
@@ -32,223 +51,611 @@ namespace util {
 ]
 interface ICalendar
 {
+    /**
+     * The field of the era, which is an index into the eras the calendar
+     * system states, such as the era before the common one and the one
+     * after it.
+     */
     const Integer ERA = 0;
 
+    /**
+     * The field of the year, which is counted from the beginning of the
+     * era in the way the calendar system states.
+     */
     const Integer YEAR = 1;
 
+    /**
+     * The field of the month, counted from 0 for the first month; a
+     * calendar that has a thirteenth month names it UNDECIMBER.
+     */
     const Integer MONTH = 2;
 
+    /**
+     * The field of the week within the year, counted from 0; which day
+     * begins a week and how many days the first week must have are stated
+     * by SetFirstDayOfWeek and SetMinimalDaysInFirstWeek.
+     */
     const Integer WEEK_OF_YEAR = 3;
 
+    /**
+     * The field of the week within the month, counted from 0 and decided
+     * by the same two settings as WEEK_OF_YEAR.
+     */
     const Integer WEEK_OF_MONTH = 4;
 
+    /**
+     * The field of the day of the month, counted from 1.
+     */
     const Integer DATE = 5;
 
+    /**
+     * The field of the day of the month, counted from 1; it is another
+     * name for DATE, and the two may be used one for the other.
+     */
     const Integer DAY_OF_MONTH = 5;
 
+    /**
+     * The field of the day within the year, counted from 1.
+     */
     const Integer DAY_OF_YEAR = 6;
 
+    /**
+     * The field of the day of the week, which is one of the constants from
+     * SUNDAY to SATURDAY.
+     */
     const Integer DAY_OF_WEEK = 7;
 
+    /**
+     * The field of which day of the week within the month it is, counted
+     * from 1, so that the third Tuesday of a month is 3 here whatever the
+     * day of the month is.
+     */
     const Integer DAY_OF_WEEK_IN_MONTH = 8;
 
+    /**
+     * The field that says whether the hour is before or after noon, which
+     * is AM or PM.
+     */
     const Integer AM_PM = 9;
 
+    /**
+     * The field of the hour within the half of the day, counted from 0 to
+     * 11; it is the hour a caller reads on a clock that has a dial.
+     */
     const Integer HOUR = 10;
 
+    /**
+     * The field of the hour of the day, counted from 0 to 23.
+     */
     const Integer HOUR_OF_DAY = 11;
 
+    /**
+     * The field of the minute within the hour, counted from 0 to 59.
+     */
     const Integer MINUTE = 12;
 
+    /**
+     * The field of the second within the minute, counted from 0 to 59.
+     */
     const Integer SECOND = 13;
 
+    /**
+     * The field of the millisecond within the second, counted from 0 to
+     * 999.
+     */
     const Integer MILLISECOND = 14;
 
+    /**
+     * The field of the offset of the time zone from UTC, in milliseconds;
+     * the offset it holds does not include the summer time offset, which
+     * is DST_OFFSET.
+     */
     const Integer ZONE_OFFSET = 15;
 
+    /**
+     * The field of the summer time offset, in milliseconds; it is 0 when
+     * the time zone does not save any time at that moment.
+     */
     const Integer DST_OFFSET = 16;
 
+    /**
+     * How many fields a calendar has, which is what a caller sizes a table
+     * of fields by; it is a count and not a field of its own.
+     */
     const Integer FIELD_COUNT = 17;
 
+    /**
+     * The day of the week that the first day of the week of the western
+     * calendar is, and the first of the seven constants that name the days.
+     */
     const Integer SUNDAY = 1;
 
+    /**
+     * The day of the week of Monday.
+     */
     const Integer MONDAY = 2;
 
+    /**
+     * The day of the week of Tuesday.
+     */
     const Integer TUESDAY = 3;
 
+    /**
+     * The day of the week of Wednesday.
+     */
     const Integer WEDNESDAY = 4;
 
+    /**
+     * The day of the week of Thursday.
+     */
     const Integer THURSDAY = 5;
 
+    /**
+     * The day of the week of Friday.
+     */
     const Integer FRIDAY = 6;
 
+    /**
+     * The day of the week of Saturday.
+     */
     const Integer SATURDAY = 7;
 
+    /**
+     * The first month of the year, whose number is 0.
+     */
     const Integer JANUARY = 0;
 
+    /**
+     * The month of February, whose number is 1.
+     */
     const Integer FEBRUARY = 1;
 
+    /**
+     * The month of March, whose number is 2.
+     */
     const Integer MARCH = 2;
 
+    /**
+     * The month of April, whose number is 3.
+     */
     const Integer APRIL = 3;
 
+    /**
+     * The month of May, whose number is 4.
+     */
     const Integer MAY = 4;
 
+    /**
+     * The month of June, whose number is 5.
+     */
     const Integer JUNE = 5;
 
+    /**
+     * The month of July, whose number is 6.
+     */
     const Integer JULY = 6;
 
+    /**
+     * The month of August, whose number is 7.
+     */
     const Integer AUGUST = 7;
 
+    /**
+     * The month of September, whose number is 8.
+     */
     const Integer SEPTEMBER = 8;
 
+    /**
+     * The month of October, whose number is 9.
+     */
     const Integer OCTOBER = 9;
 
+    /**
+     * The month of November, whose number is 10.
+     */
     const Integer NOVEMBER = 10;
 
+    /**
+     * The last month of the year, whose number is 11.
+     */
     const Integer DECEMBER = 11;
 
+    /**
+     * The thirteenth month, which a calendar that counts by the moon has;
+     * a calendar that has no such month never answers it.
+     */
     const Integer UNDECIMBER = 12;
 
+    /**
+     * The first half of the day, from midnight to noon.
+     */
     const Integer AM = 0;
 
+    /**
+     * The second half of the day, from noon to midnight.
+     */
     const Integer PM = 1;
 
+    /**
+     * The style that asks a name for every style the tables hold, which is
+     * what a caller passes to GetDisplayNames when it wants the whole
+     * table rather than one form of a name.
+     */
     const Integer ALL_STYLES = 0;
 
+    /**
+     * The bit of a style that says whether the name stands on its own
+     * rather than inside a longer text, such as the name of a month on its
+     * own as against the name it takes inside a date; a style below this
+     * bit is a format, a style with it set is a standalone name.
+     */
     const Integer STANDALONE_MASK = 0x8000;
 
+    /**
+     * The style that asks for the short form of a name, such as "Jan".
+     */
     const Integer SHORT = 1;
 
+    /**
+     * The style that asks for the long form of a name, such as "January".
+     */
     const Integer LONG = 2;
 
+    /**
+     * The style that asks for the narrow form of a name, such as "J",
+     * which is the shortest form the tables hold.
+     */
     const Integer NARROW_FORMAT = 4;
 
+    /**
+     * The style that asks for the narrow form of a name as it stands on
+     * its own, which is NARROW_FORMAT with the standalone bit set.
+     */
     const Integer NARROW_STANDALONE = NARROW_FORMAT | STANDALONE_MASK;
 
+    /**
+     * The style that asks for the short form of a name as it appears
+     * inside a longer text; it is another name for SHORT.
+     */
     const Integer SHORT_FORMAT = 1;
 
+    /**
+     * The style that asks for the long form of a name as it appears inside
+     * a longer text; it is another name for LONG.
+     */
     const Integer LONG_FORMAT = 2;
 
+    /**
+     * The style that asks for the short form of a name as it stands on its
+     * own, which is SHORT with the standalone bit set.
+     */
     const Integer SHORT_STANDALONE = SHORT | STANDALONE_MASK;
 
+    /**
+     * The style that asks for the long form of a name as it stands on its
+     * own, which is LONG with the standalone bit set.
+     */
     const Integer LONG_STANDALONE = LONG | STANDALONE_MASK;
 
+    /**
+     * Adds the amount to the given field, keeping the rules of the
+     * calendar: adding a day to the last day of a month is the first day
+     * of the next one, and adding a month to the 31st of a month that has
+     * no 31st day is the last day of the month it lands in.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     Add(
         [in] Integer field,
         [in] Integer amount);
 
+    /**
+     * Tells whether the moment this calendar holds is later than the moment
+     * the given object holds, which is a date or a calendar.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the object is neither.
+     */
     After(
         [in] IInterface* when,
         [out] Boolean& after);
 
+    /**
+     * Tells whether the moment this calendar holds is earlier than the
+     * moment the given object holds.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the object is neither a
+     * date nor a calendar.
+     */
     Before(
         [in] IInterface* when,
         [out] Boolean& before);
 
     //@ICalendar_1#
+    /**
+     * Clears every field of the calendar, so that none of them is set and
+     * the moment it holds stays as it was until a field is set again.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
     //@ICalendar_2#
+    /**
+     * Clears the given field, so that it is taken from the moment the
+     * calendar holds rather than from what a previous call set.
+     *
+     * Always answers NOERROR.
+     */
     Clear(
         [in] Integer field);
 
+    /**
+     * Answers the value of the given field, working it out from the moment
+     * the calendar holds when it was not set.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     Get(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the largest value the given field has at the moment this
+     * calendar holds, which is what the field may take rather than the
+     * largest value any moment gives it: the actual maximum of
+     * DAY_OF_MONTH is 29 in a leap February and 28 in any other.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     GetActualMaximum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the smallest value the given field has at the moment this
+     * calendar holds, in the sense of GetActualMaximum.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     GetActualMinimum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the name of the calendar system, such as "gregory" or
+     * "japanese", or the empty string when the system states no name.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarType(
         [out] String& type);
 
+    /**
+     * Answers the name of the given field as a caller shows it in the
+     * given locale and style, such as "January" or "Jan" for the month;
+     * the name of a field that has no name is the value of the field
+     * written as text.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field or the style is
+     * not one that the calendar can name.
+     */
     GetDisplayName(
         [in] Integer field,
         [in] Integer style,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the names of the given field in the given locale and style
+     * as a map, each name against the value of the field it stands for;
+     * with ALL_STYLES the map holds every style the tables have.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field or the style is
+     * not one that the calendar can name.
+     */
     GetDisplayNames(
         [in] Integer field,
         [in] Integer style,
         [in] ILocale* locale,
         [out] IMap&& names);
 
+    /**
+     * Answers which day a week begins on, as one of the constants from
+     * SUNDAY to SATURDAY; it is the setting the two fields of a week are
+     * worked out with.
+     *
+     * Always answers NOERROR.
+     */
     GetFirstDayOfWeek(
         [out] Integer& value);
 
+    /**
+     * Answers the largest of the smallest values the given field may take,
+     * which is the value a table of a user interface uses to size itself
+     * when it must hold every moment.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     GetGreatestMinimum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the smallest of the largest values the given field may take,
+     * in the sense of GetGreatestMinimum.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one of
+     * the fields of a calendar.
+     */
     GetLeastMaximum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the largest value the given field may take over every
+     * moment, such as 23 for HOUR_OF_DAY and 31 for DAY_OF_MONTH.
+     *
+     * Always answers NOERROR.
+     */
     GetMaximum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers how many days the first week of the year must have at least,
+     * which with GetFirstDayOfWeek decides which week is the first one.
+     *
+     * Always answers NOERROR.
+     */
     GetMinimalDaysInFirstWeek(
         [out] Integer& value);
 
+    /**
+     * Answers the smallest value the given field may take over every
+     * moment, such as 0 for HOUR_OF_DAY and 1 for DAY_OF_MONTH.
+     *
+     * Always answers NOERROR.
+     */
     GetMinimum(
         [in] Integer field,
         [out] Integer& value);
 
+    /**
+     * Answers the moment this calendar holds as a date.
+     *
+     * Always answers NOERROR.
+     */
     GetTime(
         [out] IDate&& date);
 
+    /**
+     * Answers the moment this calendar holds as the number of
+     * milliseconds since the first of January 1970, midnight, UTC.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeInMillis(
         [out] Long& time);
 
+    /**
+     * Answers the time zone this calendar works in.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeZone(
         [out] ITimeZone&& zone);
 
+    /**
+     * Answers how many weeks the week year of the moment this calendar
+     * holds has, which is 52 or 53 depending on the two week settings.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the calendar system
+     * does not count by weeks.
+     */
     GetWeeksInWeekYear(
         [out] Integer& weeks);
 
+    /**
+     * Answers the week year of the moment this calendar holds, which may
+     * differ from YEAR by one at the two ends of a year: a day at the end
+     * of December may belong to the first week of the next week year.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the calendar system
+     * does not count by weeks.
+     */
     GetWeekYear(
         [out] Integer& weekYear);
 
+    /**
+     * Tells whether the calendar takes a value that is out of the range of
+     * its field as a move into the next or previous field rather than as
+     * an error: with a lenient calendar, the 32nd of January is the first
+     * of February, while a strict one refuses it.
+     *
+     * Always answers NOERROR.
+     */
     IsLenient(
         [out] Boolean& lenient);
 
+    /**
+     * Tells whether the given field holds a value that was set or worked
+     * out, as against one that was cleared.
+     *
+     * Always answers NOERROR.
+     */
     IsSet(
         [in] Integer field,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the calendar system counts by weeks, which is what
+     * says whether GetWeekYear and GetWeeksInWeekYear answer anything.
+     *
+     * Always answers NOERROR.
+     */
     IsWeekDateSupported(
         [out] Boolean& supported);
 
     //@ICalendar_1#
+    /**
+     * Moves the given field up or down by one without changing the larger
+     * fields, which is not the same as Add: rolling the month of the 31st
+     * of January up gives the 28th or the 29th of February, since the day
+     * of the month is not rolled over too.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field cannot be
+     * rolled.
+     */
     Roll(
         [in] Integer field,
         [in] Boolean up);
 
     //@ICalendar_2#
+    /**
+     * Moves the given field up when the amount is positive and down when it
+     * is negative, in the sense of the form of Roll that takes a flag.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field cannot be
+     * rolled.
+     */
     Roll(
         [in] Integer field,
         [in] Integer amount);
 
     //@ICalendar_1#
+    /**
+     * Sets the given field to the given value; whether a value out of range
+     * is refused or taken as a move into the next field is stated by
+     * IsLenient.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the field is not one that
+     * may be set.
+     */
     Set(
         [in] Integer field,
         [in] Integer value);
 
     //@ICalendar_2#
+    /**
+     * Sets the year, the month and the day of the month at once; the time
+     * of day and the millisecond are set to zero.
+     */
     Set(
         [in] Integer year,
         [in] Integer month,
         [in] Integer date);
 
     //@ICalendar_3#
+    /**
+     * Sets the year, the month, the day of the month, the hour of the day
+     * and the minute at once; the second and the millisecond are set to
+     * zero.
+     */
     Set(
         [in] Integer year,
         [in] Integer month,
@@ -257,6 +664,10 @@ interface ICalendar
         [in] Integer minute);
 
     //@ICalendar_4#
+    /**
+     * Sets the year, the month, the day of the month, the hour of the day,
+     * the minute and the second at once; the millisecond is set to zero.
+     */
     Set(
         [in] Integer year,
         [in] Integer month,
@@ -265,24 +676,70 @@ interface ICalendar
         [in] Integer minute,
         [in] Integer second);
 
+    /**
+     * States which day a week begins on, as one of the constants from
+     * SUNDAY to SATURDAY; it is used the next time the two fields of a week
+     * are worked out.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the value is not one of
+     * those constants.
+     */
     SetFirstDayOfWeek(
         [in] Integer value);
 
+    /**
+     * States whether a value that is out of the range of its field is taken
+     * as a move into the next field or refused, in the sense of IsLenient.
+     *
+     * Always answers NOERROR.
+     */
     SetLenient(
         [in] Boolean lenient);
 
+    /**
+     * States how many days the first week of the year must have at least,
+     * which is 1 or larger and at most 7.
+     *
+     * Always answers NOERROR.
+     */
     SetMinimalDaysInFirstWeek(
         [in] Integer value);
 
+    /**
+     * Makes the calendar hold the moment of the given date.
+     *
+     * Always answers NOERROR.
+     */
     SetTime(
         [in] IDate* date);
 
+    /**
+     * Makes the calendar hold the moment of the given number of
+     * milliseconds since the first of January 1970, midnight, UTC.
+     *
+     * Always answers NOERROR.
+     */
     SetTimeInMillis(
         [in] Long millis);
 
+    /**
+     * Makes the calendar work in the given time zone from now on; the
+     * moment it holds does not change, so the fields it answers may.
+     *
+     * Always answers NOERROR.
+     */
     SetTimeZone(
         [in] ITimeZone* zone);
 
+    /**
+     * Makes the calendar hold the day that the given week year, week of
+     * the year and day of the week name, which is the way a caller states
+     * a moment when it counts by weeks.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the calendar system
+     * does not count by weeks, and E_ILLEGAL_ARGUMENT_EXCEPTION when the
+     * week year is out of range.
+     */
     SetWeekDate(
         [in] Integer weekYear,
         [in] Integer weekOfYear,

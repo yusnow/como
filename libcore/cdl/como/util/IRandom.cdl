@@ -17,6 +17,18 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of a source of numbers chosen without a rule, the
+ * counterpart of java.util.Random, see libcore/luni java/util/Random.java. It
+ * keeps a seed of 48 bits that a stated rule moves forward on every number
+ * it answers, so the numbers look unrelated to one another while the whole
+ * run repeats exactly when the same seed is set again; that is what a test
+ * wants when it must be run twice the same way.
+ *
+ * The numbers it answers are those of one thread. A source that several
+ * threads share wants a source built for that, not a call to one of these
+ * from each thread.
+ */
 /*
  * @Involve interface como::io:ISerializable
  */
@@ -25,33 +37,89 @@ namespace util {
 ]
 interface IRandom
 {
+    /**
+     * Answers a boolean chosen without a rule, one of the two being as
+     * likely as the other.
+     *
+     * Always answers NOERROR.
+     */
     NextBoolean(
         [out] Boolean& value);
 
+    /**
+     * Fills the given array with bytes chosen without a rule; the array must
+     * already be of the length the caller wants filled.
+     *
+     * Always answers NOERROR.
+     */
     NextBytes(
         [out] Array<Byte>& bytes);
 
+    /**
+     * Answers a number chosen without a rule from 0.0 up to but not
+     * including 1.0.
+     *
+     * Always answers NOERROR.
+     */
     NextDouble(
         [out] Double& value);
 
+    /**
+     * Answers a number chosen without a rule from 0.0 up to but not
+     * including 1.0, of less room than NextDouble has.
+     *
+     * Always answers NOERROR.
+     */
     NextFloat(
         [out] Float& value);
 
+    /**
+     * Answers a number chosen without a rule from the common bell curve,
+     * which is 0.0 on the average and 1.0 as its spread; a caller that asks
+     * for many such numbers gets a run that repeats once in a long while.
+     *
+     * Always answers NOERROR.
+     */
     NextGaussian(
         [out] Double& value);
 
     //@IRandom_1#
+    /**
+     * Answers an integer chosen without a rule, every one of the integers
+     * being as likely as any other.
+     *
+     * Always answers NOERROR.
+     */
     NextInteger(
         [out] Integer& value);
 
     //@IRandom_2#
+    /**
+     * Answers an integer chosen without a rule from 0 up to but not
+     * including the given bound, every one of that many being as likely as
+     * any other; it is the call a caller uses to pick one of a few.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the bound is not positive.
+     */
     NextInteger(
         [in] Integer bound,
         [out] Integer& value);
 
+    /**
+     * Answers a long chosen without a rule, every one of the longs being as
+     * likely as any other.
+     *
+     * Always answers NOERROR.
+     */
     NextLong(
         [out] Long& value);
 
+    /**
+     * States the seed the numbers run on, so that a source set the same way
+     * twice answers the same run of numbers.
+     *
+     * Always answers NOERROR.
+     */
     SetSeed(
         [in] Long seed);
 }

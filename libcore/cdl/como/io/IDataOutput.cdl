@@ -19,6 +19,26 @@ interface como::io::IOutputStream;
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.DataOutput, see libcore/luni
+ * java/io/DataOutput.java: it turns the primitive types
+ * into a portable byte sequence, most significant byte first.
+ *
+ * The byte oriented Write(Integer), Write(Array<Byte>) and
+ * Write(Array<Byte>, Integer, Integer) are the ones IOutputStream already
+ * declares, so following the convention of IFileInputStream and
+ * IByteArrayInputStream they are not repeated here and every value below is
+ * written through that stream interface.
+ *
+ * Where the Java interface raises IOException the method answers its ECode,
+ * so every method below answers the ECode of the destination rather than
+ * being unable to fail.
+ *
+ * @Involve interface como::io::IOutputStream
+ * @Involve interface como::io::IFlushable
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 /*
  * The COMO counterpart of java.io.DataOutput: it turns the primitive types
  * into a portable byte sequence, most significant byte first.
@@ -40,46 +60,112 @@ namespace io {
 interface IDataOutput
 {
     //@IDataOutput_1#
+    /**
+     * Writes one byte: 1 for true and 0 for false.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteBoolean(
         [in] Boolean value);
 
     //@IDataOutput_2#
+    /**
+     * Writes the low 8 bits of the given value, that is the byte the
+     * matching ReadByte reads back.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteByte(
         [in] Integer value);
 
     //@IDataOutput_3#
+    /**
+     * Writes two bytes, most significant one first.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteShort(
         [in] Integer value);
 
     //@IDataOutput_4#
+    /**
+     * Writes two bytes, most significant one first, that is the char the
+     * matching ReadChar reads back.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteChar(
         [in] Integer value);
 
     //@IDataOutput_5#
+    /**
+     * Writes four bytes, most significant one first.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteInt(
         [in] Integer value);
 
     //@IDataOutput_6#
+    /**
+     * Writes eight bytes, most significant one first.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteLong(
         [in] Long value);
 
     //@IDataOutput_7#
+    /**
+     * Writes the float as its four IEEE 754 single precision bytes, most
+     * significant one first.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteFloat(
         [in] Float value);
 
     //@IDataOutput_8#
+    /**
+     * Writes the double as its eight IEEE 754 double precision bytes, most
+     * significant one first.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteDouble(
         [in] Double value);
 
     //@IDataOutput_9#
+    /**
+     * Writes one byte per char, the low 8 bits of each, which is the pair
+     * of ReadUnsignedByte rather than of ReadChar.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteBytes(
         [in] String s);
 
     //@IDataOutput_10#
+    /**
+     * Writes two bytes per char, most significant one first, which is the
+     * pair of ReadChar.
+     *
+     * Returns the ECode of the destination when it fails.
+     */
     WriteChars(
         [in] String s);
 
     //@IDataOutput_11#
+    /**
+     * Writes the string in the modified UTF-8 form that ReadUTF reads
+     * back: a two byte unsigned length, most significant one first,
+     * followed by that many bytes where the NUL char takes two bytes so
+     * that a NUL byte can never appear inside.
+     *
+     * Returns E_UTF_DATA_FORMAT_EXCEPTION when the string is longer than
+     * 65535 bytes in that form, and the ECode of the destination when it
+     * fails.
+     */
     WriteUTF(
         [in] String s);
 }

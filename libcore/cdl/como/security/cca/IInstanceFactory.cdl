@@ -20,14 +20,31 @@ namespace como {
 namespace security {
 namespace cca {
 
+/**
+ * The contract of one working that has been found and made ready, the
+ * counterpart of the thing InstanceFactory hands back, see libcore/luni
+ * java/security/Provider.java. It holds both the working itself and the
+ * supplier it came from, so that a caller given a working may also say who
+ * offers it.
+ */
 [
     version(0.1.0)
 ]
 interface IInstance
 {
+    /**
+     * Answers the working itself.
+     *
+     * Always answers NOERROR.
+     */
     GetImpl(
         [out] IInterface&& impl);
 
+    /**
+     * Answers the supplier this working came from.
+     *
+     * Always answers NOERROR.
+     */
     GetProvider(
         [out] IProvider&& provider);
 }
@@ -49,6 +66,13 @@ interface IInstance
 interface IInstanceFactory
 {
     //@IInstanceFactory_1#
+    /**
+     * Looks the named working up among the suppliers that are registered and
+     * answers it, the suppliers being asked in the order they were
+     * registered.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when no supplier offers the working.
+     */
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,
@@ -56,6 +80,13 @@ interface IInstanceFactory
         [out] IInstance** instance);
 
     //@IInstanceFactory_2#
+    /**
+     * Looks the named working up among the workings offered by the supplier
+     * of the given name, and answers it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when no supplier of that name offers
+     * the working.
+     */
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,
@@ -64,6 +95,13 @@ interface IInstanceFactory
         [out] IInstance** instance);
 
     //@IInstanceFactory_3#
+    /**
+     * Looks the named working up among the workings offered by the given
+     * supplier, and answers it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when that supplier does not offer the
+     * working.
+     */
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,

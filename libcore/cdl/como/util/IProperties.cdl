@@ -27,6 +27,21 @@ namespace util {
 interface IEnumeration;
 interface ISet;
 
+/**
+ * The contract of a table of settings that may be written to and read from
+ * a stream and that falls back on another table of settings, the
+ * counterpart of java.util.Properties, see libcore/luni
+ * java/util/Properties.java. It answers IHashtable, so a key is a string
+ * and a value is a string, and it adds the calls that read the pairs from a
+ * text or an XML stream and write them back out.
+ *
+ * A call that finds no pair in the table itself looks in the defaults it was
+ * built with, if any, so a set of settings may be laid over another; a
+ * property whose key is not found at all is answered as a null string rather
+ * than reported as an error. The text form is the one a caller writes by
+ * hand, so a line that holds several keys, the escapes and the continuation
+ * of a long line all belong to the reading and the writing here.
+ */
 /*
  * @Involve interface como::util::IHashtable;
  * @Involve interface como::util::IDictionary;
@@ -40,66 +55,168 @@ interface ISet;
 interface IProperties
 {
     //@IProperties_1#
+    /**
+     * Answers the string that the given key maps to, looking in the defaults
+     * of the table when it is not there, or a null string when neither holds
+     * the key.
+     *
+     * Always answers NOERROR.
+     */
     GetProperty(
         [in] String key,
         [out] String& value);
 
     //@IProperties_2#
+    /**
+     * Answers the string that the given key maps to, looking in the defaults
+     * of the table when it is not there, or the given default string when
+     * neither holds the key.
+     *
+     * Always answers NOERROR.
+     */
     GetProperty(
         [in] String key,
         [in] String defaultValue,
         [out] String& value);
 
     //@IProperties_1#
+    /**
+     * Writes the pairs of the table, in no stated order, to the given stream
+     * together with a heading; it is the older name for Store and is meant
+     * for a caller that looks at the output itself.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the stream is null.
+     */
     List(
         [in] IPrintStream* outstream);
 
     //@IProperties_2#
+    /**
+     * Writes the pairs of the table, in no stated order, to the given writer
+     * together with a heading; it is the older name for Store and is meant
+     * for a caller that looks at the output itself.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the writer is null.
+     */
     List(
         [in] IPrintWriter* outwriter);
 
     //@IProperties_1#
+    /**
+     * Reads the pairs of the text form from the given stream and makes them
+     * pairs of this table, replacing what the keys already mapped to; the
+     * stream is not closed.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the stream is null.
+     */
     Load(
         [in] IInputStream* instream);
 
     //@IProperties_2#
+    /**
+     * Reads the pairs of the text form from the given reader and makes them
+     * pairs of this table, replacing what the keys already mapped to; the
+     * reader is not closed.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the reader is null.
+     */
     Load(
         [in] IReader* reader);
 
+    /**
+     * Reads the pairs of the XML form that StoreToXML writes from the given
+     * stream and makes them pairs of this table, replacing what the keys
+     * already mapped to; the stream is closed afterwards.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the stream is null.
+     */
     LoadFromXML(
         [in] IInputStream* instream);
 
+    /**
+     * Answers the names of the keys of the table and of its defaults as an
+     * enumeration, in which a key that both hold is answered once.
+     *
+     * Always answers NOERROR.
+     */
     PropertyNames(
         [out] IEnumeration&& names);
 
+    /**
+     * Writes the pairs of the table to the given stream in the text form; it
+     * is the older name for Store and, unlike it, does not flush the stream
+     * afterwards.
+     *
+     * Always answers NOERROR.
+     */
     Save(
         [in] IOutputStream* outstream,
         [in] String comments);
 
+    /**
+     * Makes the given key map to the given value, both of which must be
+     * strings.
+     *
+     * Answers the string that was there through prevValue when the caller
+     * asks for it. Always answers NOERROR.
+     */
     SetProperty(
         [in] String key,
         [in] String value,
         [out] String* prevValue = nullptr);
 
+    /**
+     * Answers the set of the keys of the table and of its defaults whose
+     * values are strings, which is the set a caller walks to read the
+     * settings.
+     *
+     * Always answers NOERROR.
+     */
     StringPropertyNames(
         [out] ISet&& names);
 
     //@IProperties_1#
+    /**
+     * Writes the pairs of the table to the given stream in the text form,
+     * with the given comment as a heading; the stream is flushed afterwards
+     * but not closed.
+     *
+     * Always answers NOERROR.
+     */
     Store(
         [in] IOutputStream* outstream,
         [in] String comment);
 
     //@IProperties_2#
+    /**
+     * Writes the pairs of the table to the given writer in the text form,
+     * with the given comment as a heading; the writer is flushed afterwards
+     * but not closed.
+     *
+     * Always answers NOERROR.
+     */
     Store(
         [in] IWriter* writer,
         [in] String comment);
 
     //@IProperties_1#
+    /**
+     * Writes the pairs of the table to the given stream in the XML form,
+     * with the given comment as a heading and UTF-8 as the encoding.
+     *
+     * Always answers NOERROR.
+     */
     StoreToXML(
         [in] IOutputStream* os,
         [in] String comment);
 
     //@IProperties_2#
+    /**
+     * Writes the pairs of the table to the given stream in the XML form,
+     * with the given comment as a heading and the given encoding.
+     *
+     * Always answers NOERROR.
+     */
     StoreToXML(
         [in] IOutputStream* os,
         [in] String comment,

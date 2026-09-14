@@ -17,6 +17,14 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that the system keeps of a path, the
+ * counterpart of C's struct stat, see libcore/luni libcore/io/StructStat.java.
+ *
+ * It says what the path stands for, how large it is, which device it lies on,
+ * which serial number it goes by, who owns it, and when it was last reached,
+ * changed and written.
+ */
 [
     version(0.1.0)
 ]

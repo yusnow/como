@@ -19,6 +19,15 @@ interface como::net::IInetAddress;
 namespace como {
 namespace net {
 
+/**
+ * The contract of one parcel of data that travels on its own over the network,
+ * the counterpart of java.net.DatagramPacket, see libcore/luni
+ * java/net/DatagramPacket.java.
+ *
+ * Beside the bytes it carries, a parcel keeps the address and the door of the
+ * far side it comes from or goes to, so that each parcel may find its own way
+ * without a connection being joined first.
+ */
 [
     version(0.1.0)
 ]

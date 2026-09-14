@@ -18,29 +18,94 @@ namespace como {
 namespace io {
 namespace charset {
 
+/**
+ * The contract of the outcome of one coding step, the counterpart of
+ * java.nio.charset.CoderResult, see libcore/luni
+ * java/nio/charset/CoderResult.java. A decoder or an encoder does not
+ * fail on the piece of input it cannot handle, it answers one of these
+ * and lets the caller decide what to do.
+ *
+ * An underflow or an overflow says that the input or the output ran out
+ * and that the very same call should be made again once more has been
+ * given or taken; a malformed or unmappable result says that the input
+ * itself is wrong. There are only four kinds of result, so the
+ * implementation hands out the same object for the same kind and length
+ * and a caller may compare them by identity.
+ */
 [
     version(0.1.0)
 ]
 interface ICoderResult
 {
+    /**
+     * Answers how many input units caused the error, which is the number
+     * of bytes or chars a caller should drop to skip past a malformed
+     * sequence or an unmappable char.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this result is an
+     * overflow or an underflow, which carry no length.
+     */
     GetLength(
         [out] Integer& length);
 
+    /**
+     * Tells whether this result stands for input that could not be
+     * handled, that is whether it is malformed or unmappable; an overflow
+     * and an underflow are not errors and answer false.
+     *
+     * Always answers NOERROR.
+     */
     IsError(
         [out] Boolean& error);
 
+    /**
+     * Tells whether the input is not a sequence of the charset in use,
+     * which is the error java.nio reports with MalformedInputException.
+     *
+     * Always answers NOERROR.
+     */
     IsMalformed(
         [out] Boolean& malformed);
 
+    /**
+     * Tells whether the output has no room left, so that the caller has to
+     * make room and call again; it is not a failure.
+     *
+     * Always answers NOERROR.
+     */
     IsOverflow(
         [out] Boolean& overflow);
 
+    /**
+     * Tells whether the input has no more units to give, so that the
+     * caller has to supply more and call again; it is not a failure.
+     *
+     * Always answers NOERROR.
+     */
     IsUnderflow(
         [out] Boolean& underflow);
 
+    /**
+     * Tells whether the input has chars that the charset has no bytes
+     * for, which is the error java.nio reports with
+     * UnmappableCharacterException.
+     *
+     * Always answers NOERROR.
+     */
     IsUnmappable(
         [out] Boolean& unmappable);
 
+    /**
+     * Answers the ECode that stands for what this result reports, which
+     * is how a decoder or an encoder that was asked to report instead of
+     * to ignore turns the result into the answer of the call:
+     * E_BUFFER_UNDERFLOW_EXCEPTION for an underflow,
+     * E_BUFFER_OVERFLOW_EXCEPTION for an overflow,
+     * E_MALFORMED_INPUT_EXCEPTION for a malformed input and
+     * E_UNMAPPABLE_CHARACTER_EXCEPTION for an unmappable char.
+     *
+     * Returns NOERROR when there is nothing to report.
+     */
     ThrowException();
 }
 

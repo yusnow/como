@@ -17,6 +17,18 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of a collection that is used in order, the counterpart of
+ * java.util.Queue, see libcore/luni java/util/Queue.java. An element goes in at
+ * one end, the tail, and comes out at the other, the head, so what comes
+ * out is the first that went in; the order is the one the collection
+ * states and CLinkedList follows it.
+ *
+ * The calls come in two of a kind: Add, Element and Remove fail when the
+ * queue is full or empty and report an ECode, while Offer, Peek and Poll
+ * answer a flag or a null handle instead. A caller that may have to wait
+ * or that is sure of the state of the queue uses the second kind.
+ */
 /*
  * @Involve interface como::util::ICollection;
  * @Involve interface como::core::IIterable;
@@ -26,23 +38,63 @@ namespace util {
 ]
 interface IQueue
 {
+    /**
+     * Adds the element at the tail of the queue, which is the form of the
+     * call that fails when there is no room.
+     *
+     * Answers true through changed when the element went in. Returns
+     * E_ILLEGAL_STATE_EXCEPTION when the queue is full.
+     */
     Add(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Answers the element at the head of the queue without taking it out.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the queue is empty.
+     */
     Element(
         [out] IInterface&& head);
 
+    /**
+     * Adds the element at the tail of the queue if there is room, and
+     * reports whether it went in rather than failing; it is the form of
+     * Add that a caller which may have to wait uses.
+     *
+     * Answers true through changed when the element went in. Always
+     * answers NOERROR.
+     */
     Offer(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Answers the element at the head of the queue without taking it out,
+     * or a null handle when the queue is empty; it is the form of Element
+     * that does not fail.
+     *
+     * Always answers NOERROR.
+     */
     Peek(
         [out] IInterface&& head);
 
+    /**
+     * Takes the element at the head of the queue out and answers it, or
+     * answers a null handle when the queue is empty.
+     *
+     * Always answers NOERROR.
+     */
     Poll(
         [out] IInterface&& head);
 
+    /**
+     * Takes the element at the head of the queue out, which is the form of
+     * the call that fails when the queue is empty.
+     *
+     * Answers the element through head when the caller asks for it.
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the queue is empty.
+     */
     Remove(
         [out] IInterface** head = nullptr);
 }

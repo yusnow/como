@@ -20,29 +20,76 @@ interface como::text::IFormatFieldDelegate;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a caller that asks to be told where one part of a written
+ * text was placed, the counterpart of java.text.FieldPosition, see libcore/luni
+ * java/text/FieldPosition.java. The caller states which part it cares about,
+ * either by the mark the working declares or by the working's own number for
+ * it, and the working that writes the text comes back stating where that part
+ * begins and where it ends.
+ */
 [
     version(0.1.0)
 ]
 interface IFieldPosition
 {
+    /**
+     * Answers where the part asked about begins in the written text.
+     *
+     * Always answers NOERROR.
+     */
     GetBeginIndex(
         [out] Integer& index);
 
+    /**
+     * Answers the place just past the end of the part asked about in the
+     * written text.
+     *
+     * Always answers NOERROR.
+     */
     GetEndIndex(
         [out] Integer& index);
 
+    /**
+     * Answers the working's own number for the part asked about.
+     *
+     * Always answers NOERROR.
+     */
     GetField(
         [out] Integer& field);
 
+    /**
+     * Answers the mark of the part asked about, or a null handle when the
+     * part is named only by the working's own number for it.
+     *
+     * Always answers NOERROR.
+     */
     GetFieldAttribute(
         [out] IFormatField&& attribute);
 
+    /**
+     * Answers the caller to be told where each part was written, which is how
+     * the working comes back with the places it found.
+     *
+     * Always answers NOERROR.
+     */
     GetFieldDelegate(
         [out] IFormatFieldDelegate&& delegate);
 
+    /**
+     * States where the part asked about begins in the written text.
+     *
+     * Always answers NOERROR.
+     */
     SetBeginIndex(
         [in] Integer index);
 
+    /**
+     * States the place just past the end of the part asked about in the
+     * written text.
+     *
+     * Always answers NOERROR.
+     */
     SetEndIndex(
         [in] Integer index);
 }

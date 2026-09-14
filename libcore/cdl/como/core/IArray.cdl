@@ -17,21 +17,59 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a runtime array whose elements are interface
+ * references, the counterpart of java.lang.reflect.Array, see libcore/luni
+ * java/lang/reflect/Array.java. It is the object form of a Java array of
+ * a known component type; that component type is carried as an
+ * InterfaceID rather than as a Class.
+ *
+ * The elements are IInterface references, the only element type a value
+ * can cross a boundary as; a boxed value or a component object is stored
+ * through the interface it exposes. The index is a Long, an array of
+ * COMO may be larger than the Integer limit of Java.
+ */
 [
     version(0.1.0)
 ]
 interface IArray
 {
+    /**
+     * Answers with the element stored at the given index, or null when
+     * the slot is empty.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is out of the
+     * range of the array.
+     */
     Get(
         [in] Long index,
         [out] IInterface&& element);
 
+    /**
+     * Answers with the number of elements the array holds.
+     *
+     * Always answers NOERROR.
+     */
     GetLength(
         [out] Long& size);
 
+    /**
+     * Answers with the InterfaceID every element of the array has to
+     * expose, the counterpart of the component type of the array.
+     *
+     * Always answers NOERROR.
+     */
     GetTypeId(
         [out] InterfaceID& id);
 
+    /**
+     * Stores element at the given index; a null element clears the slot.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is out of the
+     * range of the array, and E_ILLEGAL_ARGUMENT_EXCEPTION when a non
+     * null element does not expose the component interface of the array,
+     * the role ArrayStoreException plays in Java.
+     */
     Set(
         [in] Long index,
         [in] IInterface* element);

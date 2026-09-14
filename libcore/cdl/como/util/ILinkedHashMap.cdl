@@ -20,6 +20,16 @@ namespace como {
 namespace util {
 
 /**
+ * The contract of a table that keeps the order its pairs were put in, the
+ * counterpart of java.util.LinkedHashMap, see libcore/luni
+ * java/util/LinkedHashMap.java. It answers IMap and is built on the same
+ * hash table as CHashMap, but the pairs are threaded together as well, so a
+ * walk answers them in the order they were put in rather than in the order
+ * their hashes fall; a caller may state that the order of the last use is to
+ * be kept instead, which is what a bounded table of recently used things
+ * wants.
+ */
+/**
  * @Involve interface como::util::IMap
  * @Involve interface como::core::ICloneable
  * @Involve interface como::io::ISerializable
@@ -29,6 +39,12 @@ namespace util {
 ]
 interface ILinkedHashMap
 {
+    /**
+     * Answers the pair that comes first in the order of this table, which is
+     * the oldest one, or a null handle when the table is empty.
+     *
+     * Always answers NOERROR.
+     */
     GetEldest(
         [out] IMapEntry&& entry);
 }

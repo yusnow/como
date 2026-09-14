@@ -19,6 +19,25 @@ interface como::io::IOutputStream;
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.ByteArrayOutputStream, see libcore/luni
+ * java/io/ByteArrayOutputStream.java: an output stream that collects every
+ * byte written to it in a growing array in memory, so that the whole result
+ * can be asked for at once. The array grows as needed and nothing is ever
+ * sent anywhere until the caller hands it to another stream with WriteTo.
+ *
+ * The byte oriented Write, Close and Flush methods belong to IOutputStream,
+ * and the bytes written through them are the ones this interface then
+ * reports; they are therefore not repeated here.
+ *
+ * The class never fails: the storage is in memory, so no method of it
+ * answers anything but NOERROR.
+ *
+ * @Involve interface como::io::IOutputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ * @Involve interface como::io::IFlushable
+ */
 /*
  * @involve como::io::IOutputStream
  * @involve como::io::ICloseable
@@ -30,23 +49,62 @@ namespace io {
 ]
 interface IByteArrayOutputStream
 {
+    /**
+     * Empties the collected bytes so that the array starts over, keeping
+     * the array itself for reuse instead of giving it away. A Write after
+     * it starts from the beginning again.
+     *
+     * Always answers NOERROR.
+     */
     Reset();
 
+    /**
+     * Answers with the number of bytes collected so far, that is the size
+     * of the array ToByteArray would answer.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Answers with a fresh array holding a copy of the collected bytes, so
+     * that the caller may keep or change it without touching this stream.
+     * The stream itself keeps its content and may go on collecting more.
+     *
+     * Always answers NOERROR.
+     */
     ToByteArray(
         [out, callee] Array<Byte>* array);
 
     //@IByteArrayOutputStream_1#
+    /**
+     * Turns the collected bytes into a String, decoding them with the
+     * default charset of the process.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 
     //@IByteArrayOutputStream_2#
+    /**
+     * Turns the collected bytes into a String, decoding them with the
+     * named charset.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists in this process.
+     */
     ToString(
         [in] String charsetName,
         [out] String& desc);
 
+    /**
+     * Writes the whole collected content to another stream, as if the
+     * bytes had been written through that stream directly.
+     *
+     * Returns the ECode of the write when the destination fails.
+     */
     WriteTo(
         [in] IOutputStream* outs);
 }

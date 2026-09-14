@@ -20,6 +20,15 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of the value a calendar works with for the parts a calendar
+ * system reckons in its own way, the counterpart of the inner class Date of
+ * sun.util.calendar.BaseCalendar, see libcore/luni
+ * sun/util/calendar/BaseCalendar.java. It adds to ICalendarDate the
+ * normalized year, which is the year the date would have in the calendar
+ * the reckoning is finally done in, so that a localized calendar can stand
+ * for another one while the callers keep working in their own year numbers.
+ */
 /*
  * @Involve interface como::util::calendar::ICalendarDate
  */
@@ -28,18 +37,47 @@ namespace calendar {
 ]
 interface IBaseCalendarDate
 {
+    /**
+     * Answers the year the date would have in the calendar the reckoning is
+     * finally done in, which may differ from the year the date holds when
+     * an era of its own numbering is in use.
+     *
+     * Always answers NOERROR.
+     */
     GetNormalizedYear(
         [out] Integer& normalizedYear);
 
+    /**
+     * States the year, the month and the day of the month of the date in
+     * the numbering of the calendar the reckoning is finally done in, so
+     * that the date holds a year that stands on its own.
+     *
+     * Always answers NOERROR.
+     */
     SetNormalizedDate(
         [in] Integer normalizedYear,
         [in] Integer month,
         [in] Integer dayOfMonth);
 
+    /**
+     * States the year of the date in the numbering of the calendar the
+     * reckoning is finally done in; the month and the day are not touched.
+     *
+     * Always answers NOERROR.
+     */
     SetNormalizedYear(
         [in] Integer normalizedYear);
 }
 
+/**
+ * The greater part of the working of a calendar, the counterpart of
+ * sun.util.calendar.BaseCalendar, see libcore/luni
+ * sun/util/calendar/BaseCalendar.java. It turns the parts of a date into
+ * the number of days since a fixed day and back again, keeps the names of
+ * the months and the days of the week, and states the length of a year; a
+ * calendar that is not the Gregorian reckoning extends it and changes only
+ * what its own reckoning makes different.
+ */
 /*
  * @Involve interface como::util::calendar::ICalendarSystem
  */
@@ -48,45 +86,156 @@ interface IBaseCalendarDate
 ]
 interface IBaseCalendar
 {
+    /**
+     * The month of January, which is 1; the months run from JANUARY to
+     * DECEMBER, counted from 1.
+     */
     const Integer JANUARY = 1;
+
+    /**
+     * The month of February, which is 2.
+     */
     const Integer FEBRUARY = 2;
+
+    /**
+     * The month of March, which is 3.
+     */
     const Integer MARCH = 3;
+
+    /**
+     * The month of April, which is 4.
+     */
     const Integer APRIL = 4;
+
+    /**
+     * The month of May, which is 5.
+     */
     const Integer MAY = 5;
+
+    /**
+     * The month of June, which is 6.
+     */
     const Integer JUNE = 6;
+
+    /**
+     * The month of July, which is 7.
+     */
     const Integer JULY = 7;
+
+    /**
+     * The month of August, which is 8.
+     */
     const Integer AUGUST = 8;
+
+    /**
+     * The month of September, which is 9.
+     */
     const Integer SEPTEMBER = 9;
+
+    /**
+     * The month of October, which is 10.
+     */
     const Integer OCTOBER = 10;
+
+    /**
+     * The month of November, which is 11.
+     */
     const Integer NOVEMBER = 11;
+
+    /**
+     * The month of December, which is 12.
+     */
     const Integer DECEMBER = 12;
 
+    /**
+     * The day of the week of Sunday, which is 1; the days run from SUNDAY
+     * to SATURDAY, which is not the numbering java.util.Calendar uses.
+     */
     const Integer SUNDAY = 1;
+
+    /**
+     * The day of the week of Monday, which is 2.
+     */
     const Integer MONDAY = 2;
+
+    /**
+     * The day of the week of Tuesday, which is 3.
+     */
     const Integer TUESDAY = 3;
+
+    /**
+     * The day of the week of Wednesday, which is 4.
+     */
     const Integer WEDNESDAY = 4;
+
+    /**
+     * The day of the week of Thursday, which is 5.
+     */
     const Integer THURSDAY = 5;
+
+    /**
+     * The day of the week of Friday, which is 6.
+     */
     const Integer FRIDAY = 6;
+
+    /**
+     * The day of the week of Saturday, which is 7.
+     */
     const Integer SATURDAY = 7;
 
+    /**
+     * States the era, the year, the month, the day of the month, the day of
+     * the week and the day of the year of the given date from the number of
+     * days since the fixed day, in the reckoning of this calendar.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarDateFromFixedDate(
         [in] ICalendarDate* date,
         [in] Long fixedDate);
 
+    /**
+     * Answers the day of the week of the given date as one of the constants
+     * from SUNDAY to SATURDAY; the date must be in step, so a date that is
+     * out of step must be reckoned first.
+     *
+     * Always answers NOERROR.
+     */
     GetDayOfWeek(
         [in] ICalendarDate* date,
         [out] Integer& days);
 
+    /**
+     * Answers how far the given date is into its year, counted from 1; a
+     * date that is out of step is reckoned first.
+     *
+     * Always answers NOERROR.
+     */
     GetDayOfYear(
         [in] ICalendarDate* date,
         [out] Long& days);
 
     //@IBaseCalendar_1#
+    /**
+     * Answers the number of days from the fixed day to the given date; the
+     * date must be in step, and the fixed day is the day the count of this
+     * calendar starts from.
+     *
+     * Always answers NOERROR.
+     */
     GetFixedDate(
         [in] ICalendarDate* date,
         [out] Long& fraction);
 
     //@IBaseCalendar_2#
+    /**
+     * Answers the number of days from the fixed day to the day named by the
+     * given year, month and day of the month; the cache may hold a date of
+     * this calendar so that a year that is already known to be a leap year
+     * or not is not worked out again, and may be null.
+     *
+     * Always answers NOERROR.
+     */
     GetFixedDate(
         [in] Integer year,
         [in] Integer month,
@@ -94,6 +243,12 @@ interface IBaseCalendar
         [in] IBaseCalendarDate* cache,
         [out] Long& fraction);
 
+    /**
+     * Answers the year the given count of days falls in, in the reckoning of
+     * this calendar.
+     *
+     * Always answers NOERROR.
+     */
     GetYearFromFixedDate(
         [in] Long fixedDate,
         [out] Integer& year);

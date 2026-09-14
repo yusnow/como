@@ -17,20 +17,50 @@
 namespace como {
 namespace text {
 
+/**
+ * The contract of a place in a text that is being read, the counterpart of
+ * java.text.ParsePosition, see libcore/luni java/text/ParsePosition.java. A caller
+ * that reads a value out of a text hands one of these in, stating both where
+ * reading is to begin and where it is to pick up again; the reading comes
+ * back having moved the place past what it read, or having noted the place
+ * where it could not read, so that a caller may try one reading after another
+ * on the same text.
+ */
 [
     version(0.1.0)
 ]
 interface IParsePosition
 {
+    /**
+     * Answers the place where reading could not go on, or -1 when reading has
+     * had no trouble.
+     *
+     * Always answers NOERROR.
+     */
     GetErrorIndex(
         [out] Integer& index);
 
+    /**
+     * Answers the place reading is standing at.
+     *
+     * Always answers NOERROR.
+     */
     GetIndex(
         [out] Integer& index);
 
+    /**
+     * States the place where reading could not go on.
+     *
+     * Always answers NOERROR.
+     */
     SetErrorIndex(
         [in] Integer index);
 
+    /**
+     * States the place reading is standing at.
+     *
+     * Always answers NOERROR.
+     */
     SetIndex(
         [in] Integer index);
 }

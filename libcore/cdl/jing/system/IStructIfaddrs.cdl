@@ -19,6 +19,16 @@ interface como::net::IInetAddress;
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description of one network door that the machine
+ * carries, the counterpart of C's struct ifaddrs, see libcore/luni
+ * libcore/io/Os.java#getifaddrs.
+ *
+ * For each door it gives the name the system knows it by, the marks that say
+ * what it can do, the address it answers on, the mask that says which part of
+ * that address belongs to the same network, the address used to reach every
+ * machine at once, and the address burned into the machinery itself.
+ */
 [
     version(0.1.0)
 ]

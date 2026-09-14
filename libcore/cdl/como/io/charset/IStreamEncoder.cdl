@@ -19,6 +19,19 @@ namespace io {
 namespace charset {
 
 /**
+ * The contract of a writer that turns chars into the bytes of an output
+ * stream, the counterpart of the internal sun.nio.cs.StreamEncoder, see
+ * libcore/luni java/nio/charset/StreamEncoder.java. It is what an
+ * IOutputStreamWriter is built on: the writer collects the chars it is
+ * given, hands them to an encoder of its charset, and writes the bytes
+ * that come back to the output stream.
+ *
+ * This is not part of the public API of java.nio; a caller reaches it
+ * through a writer, which is why only the calls that push what is
+ * collected and that ask for the encoding are declared here, the rest
+ * being the ones of IWriter.
+ */
+/**
  * @Involve
  * @involve como::io::IWriter
  * interface como::core::IAppendable;
@@ -30,8 +43,25 @@ namespace charset {
 ]
 interface IStreamEncoder
 {
+    /**
+     * Encodes the chars that are collected in the buffer of this encoder
+     * and writes the bytes to the output stream, leaving the encoder
+     * ready to collect more. It is the call a Flush of the writer makes,
+     * and the call Close makes before it closes the stream.
+     *
+     * Returns E_IO_EXCEPTION when the output stream fails; the encoder is
+     * reset so that the chars that were not written are not written twice.
+     */
     FlushBuffer();
 
+    /**
+     * Answers the name of the charset this encoder writes with, or an
+     * empty string once the underlying stream was closed; java.io
+     * answers null in that case, COMO answers the empty string so that a
+     * caller has no null to look out for.
+     *
+     * Always answers NOERROR.
+     */
     GetEncoding(
         [out] String& str);
 }

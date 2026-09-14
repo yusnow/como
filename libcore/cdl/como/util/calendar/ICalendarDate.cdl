@@ -23,6 +23,21 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of the value a calendar works with, the counterpart of
+ * sun.util.calendar.CalendarDate, see libcore/luni
+ * sun/util/calendar/CalendarDate.java. It holds the parts of a moment -
+ * the era, the year, the month, the day of the month, the day of the
+ * week, the time of day and the offset of the zone - as separate numbers
+ * rather than as one count of milliseconds, which is what lets a calendar
+ * change one of them and leave the reckoning of the others until it is
+ * asked for one.
+ *
+ * This is not part of the public API of java.util; it is the object the
+ * calendar systems of the package pass among themselves, which is why the
+ * calls that set a part and the call that says whether the parts are in
+ * step are declared here rather than on ICalendar.
+ */
 /*
  * @Involve interface como::core::ICloneable
  */
@@ -31,155 +46,418 @@ namespace calendar {
 ]
 interface ICalendarDate
 {
+    /**
+     * The value a part of a date takes when it was not stated, which is
+     * the smallest an integer can be; a part that holds it is taken from
+     * the other parts when the date is used.
+     */
     const Integer FIELD_UNDEFINED = IInteger::MIN_VALUE;
 
+    /**
+     * The value the time of day takes when it was not stated, which is the
+     * smallest a long can be.
+     */
     const Long TIME_UNDEFINED = ILong::MIN_VALUE;
 
+    /**
+     * Adds the given year, month and day of the month to the date, keeping
+     * the rules of the calendar: the 31st of January plus one month is the
+     * last day of February.
+     *
+     * Always answers NOERROR.
+     */
     AddDate(
         [in] Integer year,
         [in] Integer month,
         [in] Integer dayOfMonth);
 
+    /**
+     * Adds the given number of days to the day of the month, which may
+     * move the date into another month or year.
+     *
+     * Always answers NOERROR.
+     */
     AddDayOfMonth(
         [in] Integer n);
 
+    /**
+     * Adds the given number of hours to the time of day, which may move
+     * the date on by a day.
+     *
+     * Always answers NOERROR.
+     */
     AddHours(
         [in] Integer n);
 
+    /**
+     * Adds the given number of milliseconds to the time of day.
+     *
+     * Always answers NOERROR.
+     */
     AddMillis(
         [in] Integer n);
 
+    /**
+     * Adds the given number of minutes to the time of day.
+     *
+     * Always answers NOERROR.
+     */
     AddMinutes(
         [in] Integer n);
 
+    /**
+     * Adds the given number of months to the month, which may move the
+     * date on by a year or more.
+     *
+     * Always answers NOERROR.
+     */
     AddMonth(
         [in] Integer n);
 
+    /**
+     * Adds the given number of seconds to the time of day.
+     *
+     * Always answers NOERROR.
+     */
     AddSeconds(
         [in] Integer n);
 
+    /**
+     * Adds the given hours, minutes, seconds and milliseconds to the time
+     * of day at once.
+     *
+     * Always answers NOERROR.
+     */
     AddTimeOfDay(
         [in] Integer hours,
         [in] Integer minutes,
         [in] Integer seconds,
         [in] Integer millis);
 
+    /**
+     * Adds the given number of years to the year; the 29th of February
+     * becomes the 28th when the year it lands in is not a leap year.
+     *
+     * Always answers NOERROR.
+     */
     AddYear(
         [in] Integer n);
 
+    /**
+     * Answers the summer time offset of the date, in milliseconds, which
+     * is 0 when the zone is not saving any at that moment.
+     *
+     * Always answers NOERROR.
+     */
     GetDaylightSaving(
         [out] Integer& ds);
 
+    /**
+     * Answers the day of the month of the date, counted from 1.
+     *
+     * Always answers NOERROR.
+     */
     GetDayOfMonth(
         [out] Integer& date);
 
+    /**
+     * Answers the day of the week of the date, as one of the constants of
+     * IBaseCalendar from SUNDAY to SATURDAY.
+     *
+     * Always answers NOERROR.
+     */
     GetDayOfWeek(
         [out] Integer& date);
 
+    /**
+     * Answers the era the date falls in.
+     *
+     * Always answers NOERROR.
+     */
     GetEra(
         [out] IEra&& era);
 
+    /**
+     * Answers the hour of the day of the time of the date, counted from 0
+     * to 23.
+     *
+     * Always answers NOERROR.
+     */
     GetHours(
         [out] Integer& hours);
 
+    /**
+     * Answers the millisecond within the second of the time of the date.
+     *
+     * Always answers NOERROR.
+     */
     GetMillis(
         [out] Integer& millis);
 
+    /**
+     * Answers the minute within the hour of the time of the date.
+     *
+     * Always answers NOERROR.
+     */
     GetMinutes(
         [out] Integer& minutes);
 
+    /**
+     * Answers the month of the date, counted from 0.
+     *
+     * Always answers NOERROR.
+     */
     GetMonth(
         [out] Integer& month);
 
+    /**
+     * Answers the second within the minute of the time of the date.
+     *
+     * Always answers NOERROR.
+     */
     GetSeconds(
         [out] Integer& seconds);
 
+    /**
+     * Answers the time of day of the date as the number of milliseconds
+     * since midnight, or TIME_UNDEFINED when it was not stated.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeOfDay(
         [out] Long& date);
 
+    /**
+     * Answers the year of the date, counted in the way the era states.
+     *
+     * Always answers NOERROR.
+     */
     GetYear(
         [out] Integer& year);
 
+    /**
+     * Answers the time zone the date was reckoned in.
+     *
+     * Always answers NOERROR.
+     */
     GetZone(
         [out] ITimeZone&& zone);
 
+    /**
+     * Answers how far the zone was from UTC at this date, in milliseconds,
+     * summer time included.
+     *
+     * Always answers NOERROR.
+     */
     GetZoneOffset(
         [out] Integer& offset);
 
+    /**
+     * Tells whether the time of this date is in the summer time of its
+     * zone.
+     *
+     * Always answers NOERROR.
+     */
     IsDaylightTime(
         [out] Boolean& daylightTime);
 
+    /**
+     * Tells whether the year of this date is a leap year, which the
+     * calendar states when it reckons the date rather than working out
+     * here.
+     *
+     * Always answers NOERROR.
+     */
     IsLeapYear(
         [out] Boolean& leapYear);
 
+    /**
+     * Tells whether the parts of the date are in step with one another,
+     * that is whether the day of the week and the time of day were worked
+     * out from the rest rather than left as they were.
+     *
+     * Always answers NOERROR.
+     */
     IsNormalized(
         [out] Boolean& normalized);
 
+    /**
+     * Tells whether the other date is the same day as this one, whatever
+     * the time of day and the era are.
+     *
+     * Always answers NOERROR.
+     */
     IsSameDate(
         [in] ICalendarDate* date,
         [out] Boolean& same);
 
+    /**
+     * Tells whether the time of this date is in the standard time of its
+     * zone, which is the opposite of IsDaylightTime.
+     *
+     * Always answers NOERROR.
+     */
     IsStandardTime(
         [out] Boolean& standardTime);
 
+    /**
+     * States the year, the month and the day of the month of the date at
+     * once; the day of the week is undecided from here on and is worked
+     * out when it is asked for.
+     *
+     * Always answers NOERROR.
+     */
     SetDate(
         [in] Integer year,
         [in] Integer month,
         [in] Integer dayOfMonth);
 
+    /**
+     * States the summer time offset of the date, in milliseconds.
+     *
+     * Always answers NOERROR.
+     */
     SetDaylightSaving(
         [in] Integer daylightSaving);
 
+    /**
+     * States the day of the month of the date, counted from 1.
+     *
+     * Always answers NOERROR.
+     */
     SetDayOfMonth(
         [in] Integer date);
 
+    /**
+     * States the day of the week of the date, which is what a calendar
+     * that reckons a date from a week year sets.
+     *
+     * Always answers NOERROR.
+     */
     SetDayOfWeek(
         [in] Integer dayOfWeek);
 
+    /**
+     * States the era of the date, which is what a calendar that counts its
+     * years within an era sets.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the era is null.
+     */
     SetEra(
         [in] IEra* era);
 
+    /**
+     * States the hour of the day of the date, counted from 0 to 23.
+     *
+     * Always answers NOERROR.
+     */
     SetHours(
         [in] Integer hours);
 
+    /**
+     * States whether the year of the date is a leap year, as the calendar
+     * found when it reckoned the date.
+     *
+     * Always answers NOERROR.
+     */
     SetLeapYear(
         [in] Boolean leapYear);
 
+    /**
+     * States the millisecond within the second of the date.
+     *
+     * Always answers NOERROR.
+     */
     SetMillis(
         [in] Integer millis);
 
+    /**
+     * States the minute within the hour of the date.
+     *
+     * Always answers NOERROR.
+     */
     SetMinutes(
         [in] Integer minutes);
 
+    /**
+     * States the month of the date, counted from 0.
+     *
+     * Always answers NOERROR.
+     */
     SetMonth(
         [in] Integer month);
 
+    /**
+     * States whether the parts of the date are in step with one another,
+     * which is what the calendar sets after it has worked them out.
+     *
+     * Always answers NOERROR.
+     */
     SetNormalized(
         [in] Boolean normalized);
 
+    /**
+     * States the second within the minute of the date.
+     *
+     * Always answers NOERROR.
+     */
     SetSeconds(
         [in] Integer seconds);
 
+    /**
+     * States whether the time of the date is in the standard time of its
+     * zone.
+     *
+     * Always answers NOERROR.
+     */
     SetStandardTime(
         [in] Boolean standardTime);
 
     //@ICalendarDate_1#
+    /**
+     * States the time of day of the date as the number of milliseconds
+     * since midnight, which is the form the calendars work in.
+     *
+     * Always answers NOERROR.
+     */
     SetTimeOfDay(
         [in] Long fraction);
 
     //@ICalendarDate_2#
+    /**
+     * States the hour, the minute, the second and the millisecond of the
+     * date at once.
+     *
+     * Always answers NOERROR.
+     */
     SetTimeOfDay(
         [in] Integer hours,
         [in] Integer minutes,
         [in] Integer seconds,
         [in] Integer millis);
 
+    /**
+     * States the year of the date.
+     *
+     * Always answers NOERROR.
+     */
     SetYear(
         [in] Integer year);
 
+    /**
+     * States the time zone the date is reckoned in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the zone is null.
+     */
     SetZone(
         [in] ITimeZone* zoneinfo);
 
+    /**
+     * States how far the zone is from UTC at this date, in milliseconds,
+     * summer time included.
+     *
+     * Always answers NOERROR.
+     */
     SetZoneOffset(
         [in] Integer offset);
 }

@@ -17,15 +17,38 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a boxed Char value, the counterpart of
+ * java.lang.Character, see libcore/luni java/lang/Character.java. Only the
+ * value and the ordering of a Character are here; classifying and
+ * converting characters is the separate capability of ICharacter.
+ *
+ * The Java static members and the constructors are absent, an IChar is
+ * produced by the C++ runtime when a Char has to cross a boundary.
+ */
 [
     version(0.1.0)
 ]
 interface IChar
 {
+    /**
+     * Compares this boxed Char with another one, in the unsigned order
+     * Character.compareTo uses. Answers a negative number when this
+     * value is smaller, zero when the two are equal and a positive
+     * number when it is greater. A null object or an object that is not
+     * an IChar is not rejected, it answers -1.
+     *
+     * Always answers NOERROR.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);
 
+    /**
+     * Answers with the Char this object boxes.
+     *
+     * Always answers NOERROR.
+     */
     GetValue(
         [out] Char& value);
 }

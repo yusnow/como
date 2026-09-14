@@ -24,68 +24,201 @@ namespace como {
 namespace io {
 namespace charset {
 
+/**
+ * The contract of the object that turns chars into bytes step by step,
+ * the counterpart of java.nio.charset.CharsetEncoder, see libcore/luni
+ * java/nio/charset/CharsetEncoder.java. A caller builds one through the
+ * NewEncoder of an ICharset when it wants to decide for itself what to do
+ * with a char the charset has no bytes for, instead of letting the
+ * convenience Encode of ICharset replace it.
+ *
+ * It is the exact mirror of ICharsetDecoder: it reads chars from the
+ * position of a char buffer, writes bytes into a byte buffer, and answers
+ * an ICoderResult that says whether it ran out of input, ran out of room
+ * or refused the input. It is not thread safe either, and the same rules
+ * about changing the setup and about Reset hold.
+ */
 [
     version(0.1.0)
 ]
 interface ICharsetEncoder
 {
     //@ICharsetEncoder_1#
+    /**
+     * Tells whether this encoder can turn the char into a byte sequence at
+     * all, which is the question a caller asks before it writes a char it
+     * is not sure about.
+     *
+     * Always answers NOERROR.
+     */
     CanEncode(
         [in] Char c,
         [out] Boolean& result);
 
     //@ICharsetEncoder_2#
+    /**
+     * Tells whether this encoder can turn every char of the sequence into
+     * a byte sequence, so that the sequence is safe to encode.
+     *
+     * Always answers NOERROR.
+     */
     CanEncode(
         [in] ICharSequence* cs,
         [out] Boolean& result);
 
     //@ICharsetEncoder_1#
+    /**
+     * Encodes the whole of cb, from its position to its limit, and answers
+     * the bytes that came of it as a new buffer that is ready to be read.
+     * Reset is called first and the result is flushed at the end, so a
+     * char sequence that was cut in two is not silently dropped.
+     *
+     * The char buffer is moved to its limit. The byte buffer grows as
+     * needed when the output turns out to be longer than the average
+     * bytes per char says. Returns the ECode of the char the encoder
+     * refused, that is E_UNMAPPABLE_CHARACTER_EXCEPTION when it was set to
+     * report, and E_ILLEGAL_STATE_EXCEPTION when it was left by a previous
+     * call in a state it can not continue from.
+     */
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer&& bb);
 
     //@ICharsetEncoder_2#
+    /**
+     * Encodes one step: it reads chars from cb and writes bytes into bb,
+     * moving the position of each of them, and it stops when one of the
+     * two runs out of room, when endOfInput says the last char has been
+     * handed over, or when it meets a char it will not accept.
+     *
+     * Answers through result what stopped it, and answers
+     * E_ILLEGAL_STATE_EXCEPTION when a previous step is still in progress.
+     */
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer* bb,
         [in] Boolean endOfInput,
         [out] ICoderResult&& result);
 
+    /**
+     * Asks the encoder, which has read all the input, to write out what it
+     * still holds inside, such as the byte sequence of a stateful charset
+     * that is only due at the end and the shift back to the initial state.
+     *
+     * Answers through result an underflow when there was nothing left to
+     * write. Returns E_ILLEGAL_STATE_EXCEPTION when an encoding step is
+     * still in progress.
+     */
     Flush(
         [out] IByteBuffer* bb,
         [out] ICoderResult&& result);
 
+    /**
+     * Answers the average number of bytes a char of this charset becomes,
+     * which is what sizes the output buffer of a one shot encode.
+     *
+     * Always answers NOERROR.
+     */
     GetAverageBytesPerChar(
         [out] Float& averageBytesPerChar);
 
+    /**
+     * Answers the charset this encoder belongs to.
+     *
+     * Always answers NOERROR.
+     */
     GetCharset(
         [out] ICharset&& cs);
 
+    /**
+     * Answers what this encoder does with input that is not a sequence of
+     * its charset, in the sense of the same call of ICharsetDecoder.
+     *
+     * Always answers NOERROR.
+     */
     GetMalformedInputAction(
         [out] ICodingErrorAction&& action);
 
+    /**
+     * Answers the largest number of bytes a single char of this charset
+     * can become, which is what a caller sizes a byte buffer for when it
+     * must not under size it.
+     *
+     * Always answers NOERROR.
+     */
     GetMaxBytesPerChar(
         [out] Float& maxBytesPerChar);
 
+    /**
+     * Answers the bytes this encoder writes for a char it can not encode
+     * when it was set to replace it, which is the byte of "?" unless it
+     * was changed with ReplaceWith.
+     *
+     * Always answers NOERROR.
+     */
     GetReplacement(
         [out, callee] Array<Byte>* replacement);
 
+    /**
+     * Answers what this encoder does with a char that has no byte
+     * sequence in this charset.
+     *
+     * Always answers NOERROR.
+     */
     GetUnmappableCharacterAction(
         [out] ICodingErrorAction&& action);
 
+    /**
+     * Tells whether the bytes could stand for the replacement, that is
+     * whether decoding them with this charset gives the replacement back.
+     * It is what a caller checks before it hands its own replacement over,
+     * because bytes that are not a sequence of this charset would turn
+     * into something else when the text is read again.
+     *
+     * Always answers NOERROR.
+     */
     IsLegalReplacement(
         [in] Array<Byte> repl,
         [out] Boolean& isLegal);
 
+    /**
+     * Sets what to do with input that is not a sequence of this charset:
+     * skip it, write the replacement for it, or report it, which the
+     * encoding calls then answer as an ECode.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newAction is null.
+     */
     OnMalformedInput(
         [in] ICodingErrorAction* newAction);
 
+    /**
+     * Sets what to do with a char that has no byte sequence in this
+     * charset, in the sense of OnMalformedInput.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newAction is null.
+     */
     OnUnmappableCharacter(
         [in] ICodingErrorAction* newAction);
 
+    /**
+     * Sets the bytes to write for a char that can not be encoded, which
+     * is what the encoder does when it was set to replace.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newReplacement is empty or
+     * longer than the max bytes per char of this encoder, and when those
+     * bytes are not legal for this charset in the sense of
+     * IsLegalReplacement.
+     */
     ReplaceWith(
         [in] Array<Byte> newReplacement);
 
+    /**
+     * Puts the encoder back into the state it had when it was built, so
+     * that it may be used for the next run of input; the actions and the
+     * replacement are kept.
+     *
+     * Always answers NOERROR.
+     */
     Reset();
 }
 

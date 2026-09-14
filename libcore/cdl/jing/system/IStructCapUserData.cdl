@@ -17,6 +17,15 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description of the special powers that a thread may
+ * hold, the counterpart of C's struct __user_cap_data_struct, see libcore/luni
+ * libcore/io/Os.java#capget.
+ *
+ * It holds three sets of marks: the powers the thread may use right now, the
+ * powers it is allowed to hold, and the powers that are passed on to the
+ * programs it starts later.
+ */
 [
     version(0.1.0)
 ]

@@ -19,6 +19,24 @@ interface como::io::IInputStream;
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.PushbackInputStream, see libcore/luni
+ * java/io/PushbackInputStream.java: an input stream that
+ * can hand bytes back so that the next read sees them again. A tokenizer, for
+ * instance, can read one byte past the end of an identifier and then push it
+ * back instead of having to buffer it itself.
+ *
+ * The byte oriented Read, Skip, Available, Mark, Reset, IsMarkSupported and
+ * Close methods belong to IInputStream, and the pushback aware behaviour this
+ * class gives them is reached through that same interface, so they are not
+ * repeated here.
+ *
+ * Where the Java class raises IOException the method answers its ECode.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 /*
  * The COMO counterpart of java.io.PushbackInputStream: an input stream that
  * can hand bytes back so that the next read sees them again. A tokenizer, for
@@ -40,14 +58,37 @@ namespace io {
 interface IPushbackInputStream
 {
     //@IPushbackInputStream_1#
+    /**
+     * Hands one byte back so that the next read of this stream answers it
+     * again. The bytes handed back are answered in reverse order, so a
+     * second Unread is read before the first one.
+     *
+     * Returns E_IO_EXCEPTION when the pushback buffer is full, the byte is
+     * dropped and the caller has no way to get it back.
+     */
     Unread(
         [in] Integer b);
 
     //@IPushbackInputStream_2#
+    /**
+     * Hands the whole array back, so that the next reads of this stream
+     * answer it again in order.
+     *
+     * Returns E_IO_EXCEPTION when the pushback buffer has no room left for
+     * the whole array; nothing is handed back in that case, which is where
+     * Java raises IOException too.
+     */
     Unread(
         [in] Array<Byte> buffer);
 
     //@IPushbackInputStream_3#
+    /**
+     * Hands size bytes of buffer back, the first one taken at offset, so
+     * that the next reads of this stream answer them again in order.
+     *
+     * Returns E_IO_EXCEPTION when the pushback buffer has no room left for
+     * all of them; nothing is handed back in that case.
+     */
     Unread(
         [in] Array<Byte> buffer,
         [in] Integer offset,

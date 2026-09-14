@@ -19,6 +19,14 @@ interface como::security::IPermissionCollection;
 namespace como {
 namespace security {
 
+/**
+ * The contract of the right to do one particular thing, the counterpart of
+ * java.security.Permission, see libcore/luni java/security/Permission.java. A
+ * permission has a name and, where it makes sense, a set of the actions it
+ * stands for; whether one permission includes another is settled by the kind
+ * of permission, since what "includes" means differs from one kind to the
+ * next.
+ */
 /*
  * @Involve interface como::security::IGuard
  * @Involve interface como::io::ISerializable
@@ -28,19 +36,48 @@ namespace security {
 ]
 interface IPermission
 {
+    /**
+     * Checks whether this permission allows the given thing to be done, and
+     * refuses the doing when it does not.
+     *
+     * Returns E_SECURITY_EXCEPTION when the given thing is not allowed.
+     */
     CheckGuard(
         [in] IInterface* object);
 
+    /**
+     * Answers the actions this permission stands for, written as a text, or a
+     * null handle when this kind of permission stands for actions.
+     *
+     * Always answers NOERROR.
+     */
     GetActions(
         [out] String& actions);
 
+    /**
+     * Answers the name of this permission.
+     *
+     * Always answers NOERROR.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Tells whether this permission allows whatever the given one allows, so
+     * that a caller holding this one need not be given the other.
+     *
+     * Always answers NOERROR.
+     */
     Implies(
         [in] IPermission* permission,
         [out] Boolean& result);
 
+    /**
+     * Answers a gathering fit for permissions of this kind, or a null handle
+     * when the kind has no gathering of its own and the general one will do.
+     *
+     * Always answers NOERROR.
+     */
     NewPermissionCollection(
         [out] IPermissionCollection&& permissions);
 }

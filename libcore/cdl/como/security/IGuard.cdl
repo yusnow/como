@@ -17,11 +17,24 @@
 namespace como {
 namespace security {
 
+/**
+ * The contract of a thing that stands before something else and decides
+ * whether it may be done, the counterpart of java.security.Guard, see libcore/luni
+ * java/security/Guard.java. A caller that must not be allowed to reach
+ * something asks the guard about the thing it means to reach, and the guard
+ * refuses when it may not.
+ */
 [
     version(0.1.0)
 ]
 interface IGuard
 {
+    /**
+     * Checks whether the given thing may be reached, and refuses when it may
+     * not.
+     *
+     * Returns E_SECURITY_EXCEPTION when the given thing may not be reached.
+     */
     CheckGuard(
         [in] IInterface* object);
 }

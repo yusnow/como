@@ -17,26 +17,79 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of the monitor of a COMO object, the counterpart of the
+ * lock and of the wait/notify protocol java.lang.Object carries. A
+ * client takes the lock of the object with Lock, releases it with
+ * Unlock, and suspends a thread with Wait until another thread calls
+ * Notify or NotifyAll on the same object.
+ *
+ * The members answer the ECode of the monitor operation instead of
+ * raising the exception java.lang.Object raises: a call that Java
+ * refuses with IllegalMonitorStateException answers
+ * E_ILLEGAL_MONITOR_STATE_EXCEPTION here, and a wait that an interrupt
+ * ends answers E_INTERRUPTED_EXCEPTION.
+ */
 [
     version(0.1.0)
 ]
 interface ISynchronize
 {
+    /**
+     * Takes the lock of the object, blocking the calling thread until the
+     * lock is free. Always answers NOERROR.
+     */
     Lock();
 
+    /**
+     * Releases the lock of the object, which the calling thread must
+     * hold. Answers E_ILLEGAL_MONITOR_STATE_EXCEPTION when the thread
+     * does not hold it.
+     */
     Unlock();
 
+    /**
+     * Wakes one of the threads that wait on the object. The calling
+     * thread must hold the lock, otherwise the answer is
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION.
+     */
     Notify();
 
+    /**
+     * Wakes every thread that waits on the object. The calling thread
+     * must hold the lock, otherwise the answer is
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION.
+     */
     NotifyAll();
 
+    /**
+     * Suspends the calling thread until another thread wakes it with
+     * Notify or NotifyAll. The thread must hold the lock, which is
+     * released while it waits and taken again before the call returns.
+     * Answers E_ILLEGAL_MONITOR_STATE_EXCEPTION when the lock is not
+     * held, E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
     //@ISynchronize_1#
     Wait();
 
+    /**
+     * Suspends the calling thread until another thread wakes it or until
+     * millis milliseconds elapse. The lock is released while it waits and
+     * taken again before the call returns. Answers
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the lock is not held,
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
     //@ISynchronize_2#
     Wait(
         [in] Long millis);
 
+    /**
+     * Suspends the calling thread until another thread wakes it or until
+     * millis milliseconds plus nanos nanoseconds elapse. The lock is
+     * released while it waits and taken again before the call returns.
+     * Answers E_ILLEGAL_MONITOR_STATE_EXCEPTION when the lock is not
+     * held, E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
     //@ISynchronize_3#
     Wait(
         [in] Long millis,

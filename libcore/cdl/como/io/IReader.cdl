@@ -18,6 +18,21 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of a source of chars, the counterpart of java.io.Reader,
+ * see libcore/luni java/io/Reader.java. A reader turns some underlying source
+ * (a file, a string, another stream) into a stream of characters.
+ *
+ * It is the char sibling of IInputStream: everything here is counted in
+ * chars, not in bytes. A concrete reader has to provide Close and the
+ * Read that fills a slice of a buffer; the shorter Read, Skip and the
+ * marking methods are expressed in terms of them.
+ *
+ * Java reports a failure by throwing IOException, while a COMO reader
+ * reports it in the ECode of the call and hands the result back through
+ * the [out] parameters. Array<Char> is a COMO array, Char is a code
+ * point and String is the COMO string class, not java.lang.String.
+ */
+/**
  * @Involve interface como::io::ICloseable;
  * @Involve interface como::core::IAutoCloseable
  */
@@ -26,26 +41,72 @@ namespace io {
 ]
 interface IReader
 {
+    /**
+     * Closes this reader and releases the resources it holds, so that
+     * further reads fail. What a second call does is left to the
+     * concrete reader; most of them simply do nothing the second time.
+     */
     Close();
 
+    /**
+     * Tells whether this reader understands Mark and Reset. The base
+     * implementation answers false, so a reader that can mark overrides
+     * it.
+     *
+     * Always answers NOERROR.
+     */
     IsMarkSupported(
         [out] Boolean& supported);
 
+    /**
+     * Tells whether the next Read can be answered without blocking.
+     * The base implementation answers false, which is the safe value.
+     *
+     * Always answers NOERROR.
+     */
     IsReady(
         [out] Boolean& ready);
 
+    /**
+     * Remembers the current position so that Reset can return to it,
+     * covering the next readAheadLimit chars. The base implementation
+     * does not support marking and answers E_IO_EXCEPTION.
+     *
+     * Returns E_IO_EXCEPTION when this reader cannot mark.
+     */
     Mark(
         [in] Integer readAheadLimit);
 
+    /**
+     * Reads one char and answers it, or -1 when there is no char left.
+     * c is only assigned when a char was read.
+     *
+     * Always answers NOERROR.
+     */
     //@IReader_1#
     Read(
         [out] Integer& c);
 
+    /**
+     * Reads chars into the whole buffer and answers how many were put
+     * there, or -1 when there is nothing left. It is the same call as
+     * Read(buffer, 0, buffer.GetLength(), number).
+     */
     //@IReader_2#
     Read(
         [out] Array<Char>& buffer,
         [out] Integer& number);
 
+    /**
+     * Reads at most size chars into buffer starting at offset and
+     * answers the number that were read, or -1 when there is nothing
+     * left. A reader answers 0 when it has nothing to give right now
+     * without blocking.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset or size is
+     * negative or when the slice reaches past the end of the buffer;
+     * this is the check the readers of this library perform.
+     */
     //@IReader_3#
     Read(
         [out] Array<Char>& buffer,
@@ -53,8 +114,21 @@ interface IReader
         [in] Integer size,
         [out] Integer& number);
 
+    /**
+     * Returns to the position remembered by the last Mark and drops the
+     * mark, so a second Reset without a new Mark fails.
+     *
+     * Returns E_IO_EXCEPTION when there is no mark, when it has been
+     * invalidated, or when this reader cannot mark.
+     */
     Reset();
 
+    /**
+     * Skips over up to count chars and answers how many were really
+     * skipped, which is fewer when the stream ends first.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when count is negative.
+     */
     Skip(
         [in] Long count,
         [out] Long& number);

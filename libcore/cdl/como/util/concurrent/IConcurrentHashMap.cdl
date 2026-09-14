@@ -20,6 +20,21 @@ namespace como {
 namespace util {
 namespace concurrent {
 
+/**
+ * The contract of a table that several threads may use at once without a
+ * lock around it, the counterpart of java.util.concurrent.ConcurrentHashMap,
+ * see libcore/luni java/util/concurrent/ConcurrentHashMap.java. It answers IMap as
+ * well, so it maps a key to a value and holds at most one value per key, but
+ * where the other tables of this package leave a half changed state to be
+ * seen, this one never does: a read answers what was there at one moment, a
+ * write to one key does not hold up a write to another, and a walk over the
+ * table is not made to fail by a change happening at the same time.
+ *
+ * A key and a value must not be null, which is where this table is stricter
+ * than CHashMap. Because a walk is free to see pairs that were dropped after
+ * it began, GetMappingCount is the call that states how many pairs there are
+ * when the count may be larger than an integer can hold.
+ */
 /*
  * @Involve interface como::util::concurrent::IConcurrentMap
  * @Involve interface como::util::IMap
@@ -30,92 +45,247 @@ namespace concurrent {
 ]
 interface IConcurrentHashMap
 {
+    /**
+     * Drops every pair of the table, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether some key of the table maps to a value equal to the given
+     * one; it is another name for ContainsValue.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the value is null.
+     */
     Contains(
         [in] IInterface* value,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the table maps the given key.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     ContainsKey(
         [in] IInterface* key,
         [out] Boolean& result);
 
+    /**
+     * Tells whether some key of the table maps to a value equal to the given
+     * one; the walk visits every pair, so it costs as much as the size of
+     * the table and a pair dropped while it runs may still be seen.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the value is null.
+     */
     ContainsValue(
         [in] IInterface* value,
         [out] Boolean& result);
 
+    /**
+     * Answers the values of the table as an enumeration, which is what an
+     * older caller uses in the place of a walk; it sees the values as they
+     * are when each step is taken.
+     *
+     * Always answers NOERROR.
+     */
     Elements(
         [out] IEnumeration&& elements);
 
+    /**
+     * Tells whether the given object is a table that holds the same pairs,
+     * which is the equality of java.util.Map rather than the identity of the
+     * handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the value that the given key maps to, or a null handle when
+     * the table holds no such key; a null answer alone does not say which of
+     * the two it is, ContainsKey is the call that does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     Get(
         [in] IInterface* key,
         [out] IInterface&& value);
 
+    /**
+     * Answers the pairs of the table as a set of entries, which shares the
+     * table; removing an entry drops its pair.
+     *
+     * Always answers NOERROR.
+     */
     GetEntrySet(
         [out] ISet&& entries);
 
+    /**
+     * Answers the hash of the table, computed from the hashes of its pairs,
+     * so that two equal tables answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
     //@IConcurrentHashMap_1#
+    /**
+     * Answers the keys of the table as a set, which shares the table;
+     * removing a key from the set drops its pair.
+     *
+     * Always answers NOERROR.
+     */
     GetKeySet(
         [out] ISet&& keys);
 
     //@IConcurrentHashMap_2#
+    /**
+     * Answers a view of the table as a set of keys that are said to map to
+     * the given value, which is what this table answers in the place of the
+     * mapping a caller would keep by hand.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the value is null.
+     */
     GetKeySet(
         [in] IInterface* mappedValue,
         [out] ISet&& keys);
 
+    /**
+     * Answers how many pairs the table holds as a long, which unlike GetSize
+     * does not stop at the largest integer; a count taken while the table is
+     * being changed is still a count it held at one moment.
+     *
+     * Always answers NOERROR.
+     */
     GetMappingCount(
         [out] Long& count);
 
+    /**
+     * Answers how many pairs the table holds, or the largest integer when
+     * that is more than an integer can hold.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Answers the values of the table as a collection, which shares the
+     * table; it is a collection rather than a set because two keys may map to
+     * equal values.
+     *
+     * Always answers NOERROR.
+     */
     GetValues(
         [out] ICollection&& values);
 
+    /**
+     * Tells whether the table holds no pair at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& result);
 
+    /**
+     * Answers the keys of the table as an enumeration, which is what an
+     * older caller uses in the place of a walk.
+     *
+     * Always answers NOERROR.
+     */
     Keys(
         [out] IEnumeration&& keys);
 
+    /**
+     * Makes the given key map to the given value, in the place of whatever
+     * it mapped to before.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null.
+     */
     Put(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Makes every pair of the table m be a pair of this table, replacing
+     * what this table already mapped those keys to.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the table m is null.
+     */
     PutAll(
         [in] IMap* m);
 
+    /**
+     * Makes the given key map to the given value only when it is not already
+     * in the table, so that a value put in by another thread is not
+     * overwritten.
+     *
+     * Answers through prevValue the value the key maps to, which is the new
+     * one when the key was not there and the old one when it was. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null.
+     */
     PutIfAbsent(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
     //@IConcurrentHashMap_1#
+    /**
+     * Drops the pair of the given key, if the table holds one.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     Remove(
         [in] IInterface* key,
         [out] IInterface** prevValue = nullptr);
 
     //@IConcurrentHashMap_2#
+    /**
+     * Drops the pair of the given key only when it maps to the given value,
+     * so that a pair put in by another thread is left alone.
+     *
+     * Answers through result whether a pair was dropped. Returns
+     * E_NULL_POINTER_EXCEPTION when the key is null, and answers false when
+     * the value is null.
+     */
     Remove(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] Boolean* result = nullptr);
 
     //@IConcurrentHashMap_1#
+    /**
+     * Makes the given key map to the given value, in the place of whatever
+     * it mapped to before; unlike Put it does nothing when the key is not
+     * already in the table.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null.
+     */
     Replace(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
     //@IConcurrentHashMap_2#
+    /**
+     * Makes the given key map to the new value only when it maps to the old
+     * one, so that a pair put in by another thread is left alone.
+     *
+     * Answers through result whether a pair was replaced. Returns
+     * E_NULL_POINTER_EXCEPTION when the key, the old value or the new value
+     * is null.
+     */
     Replace(
         [in] IInterface* key,
         [in] IInterface* oldValue,

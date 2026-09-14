@@ -19,11 +19,29 @@ interface como::io::ICharBuffer;
 namespace como {
 namespace core {
 
+/**
+ * The contract of a source of chars, the counterpart of
+ * java.lang.Readable, see libcore/luni java/lang/Readable.java. A string, a
+ * reader or any component that holds characters can be read through it.
+ *
+ * The Java method throws IOException when the source cannot be read; in
+ * COMO nothing is thrown, the ECode of the call reports the failure and
+ * the number only describes a successful read. The buffer is filled with
+ * as many chars as it can hold and as many as the source has left.
+ */
 [
     version(0.1.0)
 ]
 interface IReadable
 {
+    /**
+     * Reads chars from this source into the given buffer, up to the
+     * number of chars the buffer can still hold, and answers with the
+     * number of chars that were added, or -1 when the source has no char
+     * left to give.
+     *
+     * Always answers NOERROR.
+     */
     Read(
         [in] ICharBuffer* target,
         [out] Integer& number);

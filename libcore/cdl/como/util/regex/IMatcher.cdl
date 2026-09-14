@@ -24,127 +24,357 @@ namespace regex {
 interface IMatchResult;
 interface IPattern;
 
+/**
+ * The contract of the putting of one rule against one string, the
+ * counterpart of java.util.regex.Matcher, see libcore/luni
+ * java/util/regex/Matcher.java. A pattern may be put against many strings,
+ * but a matcher stands for one putting and keeps what came of it: the
+ * answer to the last call, the part of the string it stood for and the
+ * groups within it, so that the calls that answer those parts have
+ * something to answer from.
+ *
+ * A call that asks for a part of a match reports
+ * E_ILLEGAL_STATE_EXCEPTION when no match has been found yet, which is what
+ * a caller that has walked past the end of the string runs into; the way to
+ * put the matcher against a string afresh is Reset.
+ */
 [
     version(0.1.0)
 ]
 interface IMatcher
 {
+    /**
+     * Adds to the given buffer the part of the string from the end of the
+     * last match to the beginning of this one, and then this match with the
+     * groups named in the replacement filled in; it is one step of walking
+     * over a string and building another.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the replacement names a group
+     * the pattern does not hold.
+     */
     AppendReplacement(
         [in] IStringBuffer* sb,
         [in] String replacement);
 
+    /**
+     * Adds to the given buffer the rest of the string, from the end of the
+     * last match onwards; it is the last step of a walk that builds another
+     * string.
+     *
+     * Always answers NOERROR.
+     */
     AppendTail(
         [in] IStringBuffer* sb);
 
     //@IMatcher_1#
+    /**
+     * Answers where in the string the last match ended, which is one past
+     * its last character.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet.
+     */
     End(
         [out] Integer& index);
 
     //@IMatcher_2#
+    /**
+     * Answers where in the string the last match of the given group ended;
+     * group 0 is the whole match, and a group that took no part answers -1.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet. The
+     * group must be one the pattern holds.
+     */
     End(
         [in] Integer group,
         [out] Integer& index);
 
     //@IMatcher_3#
+    /**
+     * Answers where in the string the last match of the group of the given
+     * name ended, which is End for a pattern whose groups are named.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern holds no group of
+     * that name.
+     */
     End(
         [in] String name,
         [out] Integer& index);
 
     //@IMatcher_1#
+    /**
+     * Looks for the next part of the string this pattern stands for, from
+     * where the last match ended, and answers whether one was found; the
+     * first call starts at the beginning of the string.
+     *
+     * Always answers NOERROR.
+     */
     Find(
         [out] Boolean& result);
 
     //@IMatcher_2#
+    /**
+     * Makes the walk start again at the given place in the string and looks
+     * for the next part this pattern stands for from there.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that place is before the
+     * start of the string or past its end.
+     */
     Find(
         [in] Integer start,
         [out] Boolean& result);
 
     //@IMatcher_1#
+    /**
+     * Answers the part of the string the last match stood for; it is Group
+     * of group 0.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet.
+     */
     Group(
         [out] String& subseq);
 
     //@IMatcher_2#
+    /**
+     * Answers the part of the string the given group of the last match stood
+     * for, or a null string when that group took no part; group 0 is the
+     * whole match.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet. The
+     * group must be one the pattern holds.
+     */
     Group(
         [in] Integer group,
         [out] String& subseq);
 
     //@IMatcher_3#
+    /**
+     * Answers the part of the string the group of the given name of the last
+     * match stood for, or a null string when that group took no part.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern holds no group of
+     * that name.
+     */
     Group(
         [in] String name,
         [out] String& subseq);
 
+    /**
+     * Answers how many groups the pattern holds, not counting group 0, which
+     * is the whole match.
+     *
+     * Always answers NOERROR.
+     */
     GroupCount(
         [out] Integer& number);
 
+    /**
+     * Tells whether the marks for the beginning and the end of the string
+     * are held to the bounds of the region rather than to those of the whole
+     * string, which is what a matcher does by default.
+     *
+     * Always answers NOERROR.
+     */
     HasAnchoringBounds(
         [out] Boolean& result);
 
+    /**
+     * Tells whether the parts of the string outside the region are still
+     * taken into account where the pattern looks about it, which a matcher
+     * does not do by default.
+     *
+     * Always answers NOERROR.
+     */
     HasTransparentBounds(
         [out] Boolean& result);
 
+    /**
+     * Tells whether the last match looked as far into the string as it could
+     * before it answered, which tells a caller that adding characters might
+     * make it find more.
+     *
+     * Always answers NOERROR.
+     */
     HitEnd(
         [out] Boolean& result);
 
+    /**
+     * Puts the pattern against the beginning of the string and answers
+     * whether what it stands for is there, without having to reach the end
+     * of the string.
+     *
+     * Always answers NOERROR.
+     */
     LookingAt(
         [out] Boolean& result);
 
+    /**
+     * Puts the pattern against the whole string and answers whether the
+     * whole of it, from beginning to end, is what the pattern stands for.
+     *
+     * Always answers NOERROR.
+     */
     Matches(
         [out] Boolean& result);
 
+    /**
+     * Answers the pattern this matcher puts against the string.
+     *
+     * Always answers NOERROR.
+     */
     Pattern(
         [out] IPattern&& pattern);
 
+    /**
+     * Makes the matcher work within the given part of the string rather than
+     * the whole of it, which is how a caller puts a rule against one piece
+     * of a larger text.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the part is not within the
+     * string.
+     */
     Region(
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Answers where in the string the region the matcher works within
+     * begins.
+     *
+     * Always answers NOERROR.
+     */
     RegionStart(
         [out] Integer& start);
 
+    /**
+     * Answers where in the string the region the matcher works within ends,
+     * which is one past its last character.
+     *
+     * Always answers NOERROR.
+     */
     RegionEnd(
         [out] Integer& end);
 
+    /**
+     * Answers a new string in which every part the pattern stands for has
+     * been replaced by the given replacement with its groups filled in.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the replacement names a
+     * group the pattern does not hold.
+     */
     ReplaceAll(
         [in] String replacement,
         [out] String& str);
 
+    /**
+     * Answers a new string in which the first part the pattern stands for
+     * has been replaced by the given replacement with its groups filled in.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the replacement names a
+     * group the pattern does not hold.
+     */
     ReplaceFirst(
         [in] String replacement,
         [out] String& str);
 
+    /**
+     * Tells whether a match must reach the end of the string, which tells a
+     * caller that a longer string cannot be matched in the middle.
+     *
+     * Always answers NOERROR.
+     */
     RequireEnd(
         [out] Boolean& result);
 
     //@IMatcher_1#
+    /**
+     * Puts the matcher back against the whole of the string it was last
+     * given, as it was when it was first built.
+     *
+     * Always answers NOERROR.
+     */
     Reset();
 
     //@IMatcher_2#
+    /**
+     * Makes the matcher stand for the given string, over the whole of it,
+     * with no match yet.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the string is null.
+     */
     Reset(
         [in] ICharSequence* input);
 
     //@IMatcher_1#
+    /**
+     * Answers where in the string the last match began.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet.
+     */
     Start(
         [out] Integer& index);
 
     //@IMatcher_2#
+    /**
+     * Answers where in the string the given group of the last match began;
+     * group 0 is the whole match, and a group that took no part answers -1.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet. The
+     * group must be one the pattern holds.
+     */
     Start(
         [in] Integer group,
         [out] Integer& index);
 
     //@IMatcher_3#
+    /**
+     * Answers where in the string the group of the given name of the last
+     * match began, which is Start for a pattern whose groups are named.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern holds no group of
+     * that name.
+     */
     Start(
         [in] String name,
         [out] Integer& index);
 
+    /**
+     * Answers what the last match found, as a value that may be kept after
+     * the matcher has been put against another string.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no match has been found yet.
+     */
     ToMatchResult(
         [out] IMatchResult&& result);
 
+    /**
+     * States whether the marks for the beginning and the end of the string
+     * are held to the bounds of the region rather than to those of the whole
+     * string.
+     *
+     * Always answers NOERROR.
+     */
     UseAnchoringBounds(
         [in] Boolean value);
 
+    /**
+     * Makes the matcher put the given pattern against the string in place of
+     * the one it was built with, and start over.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is null.
+     */
     UsePattern(
         [in] IPattern* newPattern);
 
+    /**
+     * States whether the parts of the string outside the region are still
+     * taken into account where the pattern looks about it.
+     *
+     * Always answers NOERROR.
+     */
     UseTransparentBounds(
         [in] Boolean value);
 }

@@ -20,6 +20,13 @@ interface como::io::channels::IFileChannel;
 namespace como {
 namespace io {
 
+/**
+ * The contract of the input stream that reads the bytes of a file, the
+ * counterpart of java.io.FileInputStream, see libcore/luni
+ * java/io/FileInputStream.java. It adds to IInputStream what only a file
+ * stream can answer: the descriptor that the file is open with, and the
+ * channel that reads the same file through that descriptor.
+ */
 /*
  * @Involve interface como::io::IInputStream;
  * @Involve como::io::ICloseable
@@ -30,9 +37,27 @@ namespace io {
 ]
 interface IFileInputStream
 {
+    /**
+     * Answers the channel that reads this file, creating it the first
+     * time it is asked for and keeping it for the calls that follow, so
+     * the same channel comes back every time. The channel and this
+     * stream share the descriptor of the file, and the two of them end
+     * together: closing the stream closes the descriptor that both use.
+     *
+     * Returns E_FILE_NOT_FOUND_EXCEPTION when the channel cannot be
+     * opened.
+     */
     GetChannel(
         [out] IFileChannel&& channel);
 
+    /**
+     * Answers the descriptor that this stream reads the file with; it is
+     * the object and not a copy, so changing its number changes what the
+     * stream reads.
+     *
+     * Returns E_IO_EXCEPTION when the stream holds no descriptor, which
+     * is the case once the file has been released.
+     */
     GetFD(
         [out] IFileDescriptor&& fd);
 }

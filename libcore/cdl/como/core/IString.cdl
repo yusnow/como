@@ -17,27 +17,77 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of an immutable sequence of characters, the counterpart
+ * of java.lang.String, see libcore/luni java/lang/String.java.
+ *
+ * A COMO String is a UTF-8 encoded immutable value shared with the String
+ * builtin of the runtime; IString is the object form of the same text,
+ * the one a caller can pass across a component boundary. The comparison
+ * and the subsequence take an ICharSequence, so any character sequence
+ * may be compared with or carved out of a string, not only another
+ * IString.
+ *
+ * The static members of the Java class (valueOf, format, join, ...) are
+ * not here; they belong to the String utility surface of the runtime, not
+ * to an instance of the type.
+ */
 [
     version(0.1.0)
 ]
 interface IString
 {
+    /**
+     * Compares this string with another character sequence in the
+     * unsigned order of their chars, the order String.compareTo uses.
+     * Answers a negative number when this string comes before the other
+     * one, zero when the two texts are equal and a positive number
+     * otherwise. A null object or an object that is not an
+     * ICharSequence is not rejected, it answers -1.
+     *
+     * Always answers NOERROR.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);
 
+    /**
+     * Answers with the char at the given index.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or is not smaller than the length of the string.
+     */
     GetCharAt(
         [in] Integer index,
         [out] Char& c);
 
+    /**
+     * Answers with the number of chars of the string, that is the count
+     * of UTF-16 code units, the value String.length() gives.
+     *
+     * Always answers NOERROR.
+     */
     GetLength(
         [out] Integer& number);
 
+    /**
+     * Answers with a new character sequence holding the chars of this
+     * string from start, included, to end, excluded.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is
+     * negative, when start is not smaller than end, or when end is
+     * greater than the length of the string.
+     */
     SubSequence(
         [in] Integer start,
         [in] Integer end,
         [out] ICharSequence&& subcsq);
 
+    /**
+     * Answers with the text of this string as a COMO String value.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& str);
 }

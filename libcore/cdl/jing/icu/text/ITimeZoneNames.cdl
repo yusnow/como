@@ -20,6 +20,12 @@ namespace jing {
 namespace icu {
 namespace text {
 
+/**
+ * The forms the name of a place may be written in for a reader, either in
+ * full or shortly, and either as the name that holds for the whole year, the
+ * name that holds in the winter part of it, or the name that holds in the
+ * summer part.
+ */
 enum ITimeZoneNamesNameType
 {
     /**
@@ -68,6 +74,10 @@ enum ITimeZoneNamesNameType
  * named after, and the available metazones may be enumerated. TimeZoneNames
  * hands the instances out, one per locale.
  *
+ * A metazone is a name shared by several places that keep the same time, so
+ * that a reader in one of them sees one name rather than a name for every
+ * place; a place falls into and out of metazones as the rules change.
+ *
  * @Involve interface como::IObject
  */
 [
@@ -76,39 +86,84 @@ enum ITimeZoneNamesNameType
 interface ITimeZoneNames
 {
     //@ITimeZoneNames_1#
+    /**
+     * Answers the names of every metazone there is.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableMetaZoneIDs(
         [out] ISet&& ids);
 
     //@ITimeZoneNames_2#
+    /**
+     * Answers the names of every metazone the given place has ever fallen
+     * into.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableMetaZoneIDs(
         [in] String tzID,
         [out] ISet&& ids);
 
+    /**
+     * Answers the name of the given place at the given moment, in the given
+     * form.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] String tzID,
         [in] ITimeZoneNamesNameType type,
         [in] Long date,
         [out] String& name);
 
+    /**
+     * Answers the name of the place the given place is named after, which is
+     * how a reader is told which place is meant when many share a name.
+     *
+     * Always answers NOERROR.
+     */
     GetExemplarLocationName(
         [in] String tzID,
         [out] String& name);
 
+    /**
+     * Answers the name of the given metazone in the given form.
+     *
+     * Always answers NOERROR.
+     */
     GetMetaZoneDisplayName(
         [in] String mzID,
         [in] ITimeZoneNamesNameType type,
         [out] String& name);
 
+    /**
+     * Answers the metazone the given place falls into at the given moment.
+     *
+     * Always answers NOERROR.
+     */
     GetMetaZoneID(
         [in] String tzID,
         [in] Long date,
         [out] String& mzID);
 
+    /**
+     * Answers the place that stands for the given metazone in the given part
+     * of the world.
+     *
+     * Always answers NOERROR.
+     */
     GetReferenceZoneID(
         [in] String mzID,
         [in] String region,
         [out] String& tzID);
 
+    /**
+     * Answers the name of the given place in the given form, the name that
+     * holds for the whole year being the one answered.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeZoneDisplayName(
         [in] String tzID,
         [in] ITimeZoneNamesNameType type,

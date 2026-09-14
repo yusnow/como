@@ -19,6 +19,16 @@ interface libcore::io::IBufferIterator;
 namespace libcore {
 namespace util {
 
+/**
+ * The contract of the rules one place follows for keeping time, the
+ * counterpart of libcore.util.ZoneInfo, see libcore/luni
+ * libcore/util/ZoneInfo.java. The rules are held as the changes the place
+ * has made to its offset from the time at the greenwich line, each change
+ * saying when it took force and how far the offset from the greenwich line
+ * and the amount added in the summer part of the year stood after it; the
+ * workings of time walk these changes to say what the clock in that place
+ * reads at any time.
+ */
 /*
  * @Involve interface como::util::ITimeZone
  * @Involve interface como::io::ISerializable
@@ -29,86 +39,229 @@ namespace util {
 ]
 interface IZoneInfo
 {
+    /**
+     * Answers which change was in force at the given moment, counted in
+     * seconds from the first day of 1970 at the greenwich line.
+     *
+     * Answers through index the place of that change in the row of changes,
+     * or -1 when the given moment is before the first change of all.
+     */
     FindTransitionIndex(
         [in] Long seconds,
         [out] Integer* index);
 
+    /**
+     * Answers the two parts of the offset from the time at the greenwich line
+     * that were in force at the given moment, counted in milliseconds from
+     * the first day of 1970 at the greenwich line.
+     *
+     * Writes into the given row, which must hold room for two, the amount
+     * that is not added for the summer part of the year first and the amount
+     * that is added for it second; answers through total their sum, which is
+     * the whole offset.
+     */
     GetOffsetsByUtcTime(
         [in] Long utcTimeInMillis,
         [out] Array<Integer>& offsets,
         [out] Integer* total = nullptr);
 }
 
+/**
+ * The contract of a time as the clock on a wall in some place reads it, the
+ * counterpart of libcore.util.ZoneInfo.WallTime, see libcore/luni
+ * libcore/util/ZoneInfo.java. It holds the parts of a date and a time one by
+ * one - the year, the month, the day, the hour and so on - together with the
+ * two parts of the offset from the time at the greenwich line, and it may
+ * turn a moment into those parts and those parts back into a moment.
+ */
 [
     version(0.1.0)
 ]
 interface IZoneInfoWallTime
 {
+    /**
+     * Answers the whole offset from the time at the greenwich line, counted
+     * in seconds, both parts being added together.
+     *
+     * Always answers NOERROR.
+     */
     GetGmtOffset(
         [out] Integer* gmtoff);
 
+    /**
+     * Answers the hour of the day, from 0 to 23.
+     *
+     * Always answers NOERROR.
+     */
     GetHour(
         [out] Integer* hour);
 
+    /**
+     * Answers whether the time falls in the summer part of the year, 1 when
+     * it does, 0 when it does not and -1 when it has not been worked out.
+     *
+     * Always answers NOERROR.
+     */
     GetIsDst(
         [out] Integer* isDst);
 
+    /**
+     * Answers the minute of the hour, from 0 to 59.
+     *
+     * Always answers NOERROR.
+     */
     GetMinute(
         [out] Integer* minute);
 
+    /**
+     * Answers the month of the year, from 0 for the first to 11 for the last.
+     *
+     * Always answers NOERROR.
+     */
     GetMonth(
         [out] Integer* month);
 
+    /**
+     * Answers the day of the month, from 1 to 31.
+     *
+     * Always answers NOERROR.
+     */
     GetMonthDay(
         [out] Integer* monthDay);
 
+    /**
+     * Answers the second of the minute, from 0 to 59.
+     *
+     * Always answers NOERROR.
+     */
     GetSecond(
         [out] Integer* second);
 
+    /**
+     * Answers the day of the week, from 0 for Sunday to 6 for Saturday.
+     *
+     * Always answers NOERROR.
+     */
     GetWeekDay(
         [out] Integer* weekDay);
 
+    /**
+     * Answers the year, counted from the first day of 1970 at the greenwich
+     * line.
+     *
+     * Always answers NOERROR.
+     */
     GetYear(
         [out] Integer* year);
 
+    /**
+     * Answers the day of the year, from 0 for the first to 365 for the last.
+     *
+     * Always answers NOERROR.
+     */
     GetYearDay(
         [out] Integer* yearDay);
 
+    /**
+     * Fills in the parts of this wall time from the given moment and the
+     * rules of the given place, the moment being counted in seconds from the
+     * first day of 1970 at the greenwich line.
+     *
+     * Always answers NOERROR.
+     */
     Localtime(
         [in] Integer timeSeconds,
         [in] IZoneInfo* zoneInfo);
 
+    /**
+     * Answers the moment the parts of this wall time fall on under the rules
+     * of the given place, counted in seconds from the first day of 1970 at
+     * the greenwich line.
+     *
+     * Always answers NOERROR.
+     */
     Mktime(
         [in] IZoneInfo* zoneInfo,
         [out] Integer* time);
 
+    /**
+     * States the whole offset from the time at the greenwich line, counted in
+     * seconds.
+     *
+     * Always answers NOERROR.
+     */
     SetGmtOffset(
         [in] Integer gmtoff);
 
+    /**
+     * States the hour of the day.
+     *
+     * Always answers NOERROR.
+     */
     SetHour(
         [in] Integer hour);
 
+    /**
+     * States whether the time falls in the summer part of the year.
+     *
+     * Always answers NOERROR.
+     */
     SetIsDst(
         [in] Integer isDst);
 
+    /**
+     * States the minute of the hour.
+     *
+     * Always answers NOERROR.
+     */
     SetMinute(
         [in] Integer minute);
 
+    /**
+     * States the month of the year.
+     *
+     * Always answers NOERROR.
+     */
     SetMonth(
         [in] Integer month);
 
+    /**
+     * States the day of the month.
+     *
+     * Always answers NOERROR.
+     */
     SetMonthDay(
         [in] Integer monthDay);
 
+    /**
+     * States the second of the minute.
+     *
+     * Always answers NOERROR.
+     */
     SetSecond(
         [in] Integer second);
 
+    /**
+     * States the day of the week.
+     *
+     * Always answers NOERROR.
+     */
     SetWeekDay(
         [in] Integer weekDay);
 
+    /**
+     * States the year.
+     *
+     * Always answers NOERROR.
+     */
     SetYear(
         [in] Integer year);
 
+    /**
+     * States the day of the year.
+     *
+     * Always answers NOERROR.
+     */
     SetYearDay(
         [in] Integer yearDay);
 }

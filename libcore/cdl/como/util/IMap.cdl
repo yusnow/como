@@ -17,24 +17,63 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of one pair of a map, a key together with the value it
+ * maps to, the counterpart of java.util.Map.Entry, see libcore/luni
+ * java/util/Map.java. It is what an iteration over a map answers and what
+ * a caller builds to hand a pair around; the value of the pair may be
+ * changed through SetValue, so an entry is only as unchangeable as the
+ * map it came from.
+ */
 [
     version(0.1.0)
 ]
 interface IMapEntry
 {
+    /**
+     * Tells whether the given object is an entry with an equal key and an
+     * equal value; it is the equality of java.util.Map.Entry rather than
+     * the identity of the handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the hash of the pair, computed from the hashes of the key
+     * and the value, so that two equal entries answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers the key of the pair, which never changes.
+     *
+     * Always answers NOERROR.
+     */
     GetKey(
         [out] IInterface&& key);
 
+    /**
+     * Answers the value of the pair.
+     *
+     * Always answers NOERROR.
+     */
     GetValue(
         [out] IInterface&& value);
 
+    /**
+     * Makes the pair map to the given value in the place of what it mapped
+     * to before, which also changes the map the entry came from.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it. Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the
+     * entry does not allow the call.
+     */
     SetValue(
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
@@ -43,60 +82,175 @@ interface IMapEntry
 interface ICollection;
 interface ISet;
 
+/**
+ * The contract of a table that maps a key to a value, the counterpart of
+ * java.util.Map, see libcore/luni java/util/Map.java. It is the root of the
+ * tables of this package: CHashMap finds a key without walking the whole
+ * of it, CTreeMap keeps the keys in order, CConcurrentHashMap lets
+ * several threads use it at once and CHashtable answers it together with
+ * IDictionary.
+ *
+ * A key must have a hash and an equality that go together, and a map
+ * holds at most one value per key, so Put with a key that is already
+ * there replaces the value. Two maps are equal when they hold the same
+ * pairs, whatever order they are in, and the views a map answers - its
+ * keys, its values and its entries - share the map rather than copying
+ * it, so a change made through one of them is seen through the map.
+ */
 [
     version(0.1.0)
 ]
 interface IMap
 {
+    /**
+     * Drops every pair of the map, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether the map maps the given key, which is not the same as
+     * finding a key whose value is null.
+     *
+     * Always answers NOERROR.
+     */
     ContainsKey(
         [in] IInterface* key,
         [out] Boolean& result);
 
+    /**
+     * Tells whether some key of the map maps to a value that is equal to
+     * the given one; the walk visits every pair, so it costs as much as
+     * the size of the map.
+     *
+     * Always answers NOERROR.
+     */
     ContainsValue(
         [in] IInterface* value,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the given object is a map that holds the same pairs;
+     * it is the equality of java.util.Map rather than the identity of the
+     * handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the value that the given key maps to, or a null handle when
+     * the map holds no such key; a null answer alone does not say which of
+     * the two it is, ContainsKey is the call that does.
+     *
+     * Always answers NOERROR.
+     */
     Get(
         [in] IInterface* key,
         [out] IInterface&& value);
 
+    /**
+     * Answers the pairs of the map as a set of entries, which shares the
+     * map; an iteration over it answers the pairs in whatever order the
+     * map keeps them.
+     *
+     * Always answers NOERROR.
+     */
     GetEntrySet(
         [out] ISet&& entries);
 
+    /**
+     * Answers the hash of the map, computed from the hashes of its pairs,
+     * so that two equal maps answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers the keys of the map as a set, which shares the map; removing
+     * a key from the set drops its pair from the map.
+     *
+     * Always answers NOERROR.
+     */
     GetKeySet(
         [out] ISet&& keys);
 
+    /**
+     * Answers how many pairs the map holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Answers the values of the map as a collection, which shares the map;
+     * it is a collection rather than a set because two keys may map to
+     * equal values.
+     *
+     * Always answers NOERROR.
+     */
     GetValues(
         [out] ICollection&& values);
 
+    /**
+     * Tells whether the map holds no pair at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& result);
 
+    /**
+     * Makes the given key map to the given value, in the place of whatever
+     * it mapped to before.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null and the
+     * map does not allow it.
+     */
     Put(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Makes every pair of the map m be a pair of this map, replacing what
+     * this map already mapped those keys to.
+     *
+     * Always answers NOERROR.
+     */
     PutAll(
         [in] IMap* m);
 
+    /**
+     * Makes the given key map to the given value only when it is not
+     * already in the map, which is what a caller does when it builds a
+     * table of values that must not be replaced.
+     *
+     * Answers through prevValue the value the key maps to, which is the
+     * new one when the key was not there and the old one when it was, so
+     * that a caller can tell whether it was the one who put it in. Always
+     * answers NOERROR.
+     */
     PutIfAbsent(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Drops the pair of the given key, if the map holds one.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Always
+     * answers NOERROR.
+     */
     Remove(
         [in] IInterface* key,
         [out] IInterface** prevValue = nullptr);

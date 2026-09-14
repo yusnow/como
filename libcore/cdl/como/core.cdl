@@ -78,11 +78,26 @@ include "como/core/IClass.cdl"
 namespace como {
 namespace core {
 
+/**
+ * The coclass that stands for an array whose elements are references of
+ * one interface, the COMO way a buffer of objects is handed over. The
+ * Java counterpart is java.lang.reflect.Array: a Java program reads and
+ * writes an array through the static methods of that class, a COMO
+ * client creates this object and calls the methods of IArray on it.
+ * Like every coclass it has no static member and no exception, a
+ * failure is the ECode a method returns.
+ */
 [
     version(0.1.0)
 ]
 coclass CArray
 {
+    /**
+     * Creates an array of size slots, each holding a reference of the
+     * interface named by elemId. Answers E_ILLEGAL_ARGUMENT_EXCEPTION
+     * when size is negative, otherwise the object is ready to be filled
+     * through IArray::Set.
+     */
     Constructor(
         [in] InterfaceID elemId,
         [in] Long size);
@@ -90,17 +105,36 @@ coclass CArray
     interface IArray;
 }
 
+/**
+ * The coclass of IArrayHolder, a read only handle on a raw COMO array.
+ * It has no Java counterpart as a single type: it is the libcore only
+ * way to hand the backing store of a buffer to a caller, which a Java
+ * program reaches through java.nio.Buffer.array(). The handle is created
+ * around a Triple, the address of the first element, the element count
+ * and the element kind, and never changes it.
+ */
 [
     version(0.1.0)
 ]
 coclass CArrayHolder
 {
+    /**
+     * Creates a handle around the Triple array, a copy of the
+     * description of the raw array, which the handle never mutates.
+     * Always answers NOERROR.
+     */
     Constructor(
         [in] Triple array);
 
     interface IArrayHolder;
 }
 
+/**
+ * The coclass of java.lang.System. Only the two clocks of the Java class
+ * are exposed here. Like every COMO object it has no static member, so a
+ * client creates one and calls the methods of ISystem, and each answer
+ * comes back through an out parameter rather than as a returned value.
+ */
 [
     version(0.1.0)
 ]
@@ -109,14 +143,32 @@ coclass CSystem
     interface ISystem;
 }
 
+/**
+ * The coclass of java.lang.Thread, a thread of execution of a COMO
+ * program. The Java class carries a large set of static members that act
+ * on the current thread; this coclass has none, a client creates the
+ * thread it wants to run and reaches the current one through IThread.
+ * A method reports failure through the ECode it returns rather than
+ * through a thrown exception.
+ */
 [
     version(0.1.0)
 ]
 coclass CThread
 {
+    /**
+     * Creates a thread that inherits the group, the priority and the
+     * daemon flag of the calling thread and is named "Thread-n". The
+     * thread is not started, call IThread::Start to run it.
+     */
     //@CThread_1#
     Constructor();
 
+    /**
+     * Creates a thread in the given group, with the given name, priority
+     * and daemon flag. The group must not be null. The thread is not
+     * started; answers NOERROR.
+     */
     //@CThread_2#
     Constructor(
         [in] IThreadGroup* group,
@@ -124,6 +176,10 @@ coclass CThread
         [in] Integer priority,
         [in] Boolean daemon);
 
+    /**
+     * Creates a thread around an existing native thread and runs no
+     * target. Reserved for the runtime, the Java code hides it.
+     */
     // @hide
     //@CThread_3#
     Constructor(
@@ -133,19 +189,41 @@ coclass CThread
     interface IThread;
 }
 
+/**
+ * The coclass of java.lang.ThreadGroup, a tree of threads and of other
+ * groups. A COMO client creates a group, puts threads in it and
+ * interrupts, enumerates or destroys them. The access checks the Java
+ * class makes through the security manager answer NOERROR here, a COMO
+ * component carrying no security manager.
+ */
 [
     version(0.1.0)
 ]
 coclass CThreadGroup
 {
+    /**
+     * Creates the system thread group, the root of the group tree, named
+     * "system", with the maximal priority and without a parent. Reserved
+     * for the runtime, the Java code hides it.
+     */
     // @hide
     //@CThreadGroup_1#
     Constructor();
 
+    /**
+     * Creates a group whose parent is the group of the calling thread,
+     * the way java.lang.ThreadGroup(String) does. Answers NOERROR.
+     */
     //@CThreadGroup_2#
     Constructor(
         [in] String name);
 
+    /**
+     * Creates a group with the given parent and name, inheriting the
+     * maximal priority and the daemon flag of the parent, and adds the
+     * new group to the parent. The parent must not be null. Answers
+     * NOERROR.
+     */
     //@CThreadGroup_3#
     Constructor(
         [in] IThreadGroup* parent,
@@ -154,11 +232,22 @@ coclass CThreadGroup
     interface IThreadGroup;
 }
 
+/**
+ * The coclass of java.lang.ThreadLocal, a variable each thread reads and
+ * writes through the same object while the value it holds belongs to the
+ * thread alone. A COMO client creates one and calls the methods of
+ * IThreadLocal; the object starts with a null value, and a native thread
+ * that no managed Thread backs keeps no value at all.
+ */
 [
     version(0.1.0)
 ]
 coclass CThreadLocal
 {
+    /**
+     * Creates a thread local and gives it a hash code from which its slot
+     * in the per thread table is derived. Always answers NOERROR.
+     */
     Constructor();
 
     interface IThreadLocal;

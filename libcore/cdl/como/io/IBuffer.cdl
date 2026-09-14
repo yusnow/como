@@ -19,54 +19,190 @@ interface como::core::IArrayHolder;
 namespace como {
 namespace io {
 
+/**
+ * The contract of a buffer, the counterpart of java.nio.Buffer, see libcore/luni
+ * java/nio/Buffer.java. A buffer is a section of some storage described by
+ * four numbers: the capacity, the number of elements it can hold in all;
+ * the limit, the index of the first element that must not be read or
+ * written; the position, the index of the next element to read or write;
+ * and the mark, an index a later Reset can return to.
+ *
+ * A read takes the element at the position and moves the position one
+ * element further, a write does the same one element more. The base
+ * interface itself cannot reach an element: the typed Get and Put and the
+ * views live on the typed interfaces such as IByteBuffer and ICharBuffer.
+ *
+ * Nothing is thrown: the InvalidMarkException of Java becomes
+ * E_INVALID_MARK_EXCEPTION and the IllegalArgumentException of setLimit and
+ * setPosition becomes E_ILLEGAL_ARGUMENT_EXCEPTION, both reported with the
+ * ECode of the call, and the answers come back through [out] parameters.
+ * When the storage is a plain array, GetArray answers an IArrayHolder that
+ * carries it, which is the COMO way to name an array whose element type is
+ * known only at run time. The base interface declares no Duplicate, Slice
+ * or AsReadOnlyBuffer; those views belong to its typed subinterfaces.
+ */
 [
     version(0.1.0)
 ]
 interface IBuffer
 {
+    /**
+     * Prepares the buffer for a fresh sequence of reads or writes: it sets
+     * the position to zero, the limit to the capacity and discards the
+     * mark. The elements themselves are left untouched.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Prepares the buffer for reading the elements that were just written:
+     * it sets the limit to the current position, the position to zero and
+     * discards the mark.
+     *
+     * Always answers NOERROR.
+     */
     Flip();
 
+    /**
+     * Answers, through the holder, the array that backs this buffer. The
+     * holder is how COMO carries an array whose element type is known only
+     * at run time.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not
+     * backed by an array, and E_READ_ONLY_BUFFER_EXCEPTION when it is read
+     * only.
+     */
     GetArray(
         [out] IArrayHolder&& array);
 
+    /**
+     * Answers with the index in the backing array of the first element of
+     * this buffer, that is the point a read through the array has to start
+     * at.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not
+     * backed by an array, and E_READ_ONLY_BUFFER_EXCEPTION when it is read
+     * only.
+     */
     GetArrayOffset(
         [out] Integer& offset);
 
+    /**
+     * Answers with the number of elements this buffer can hold in all, a
+     * value that never changes once the buffer is made.
+     *
+     * Always answers NOERROR.
+     */
     GetCapacity(
         [out] Integer& capacity);
 
+    /**
+     * Answers with the index of the first element that must not be read or
+     * written. No element at or beyond the limit can be reached.
+     *
+     * Always answers NOERROR.
+     */
     GetLimit(
         [out] Integer& limit);
 
+    /**
+     * Answers with the index of the next element to read or write.
+     *
+     * Always answers NOERROR.
+     */
     GetPosition(
         [out] Integer& position);
 
+    /**
+     * Tells whether this buffer is backed by an array that can be read and
+     * written through GetArray. A read only buffer and a buffer over
+     * memory outside the heap answer false.
+     *
+     * Always answers NOERROR.
+     */
     HasArray(
         [out] Boolean& result);
 
+    /**
+     * Tells whether at least one element is left between the position and
+     * the limit.
+     *
+     * Always answers NOERROR.
+     */
     HasRemaining(
         [out] Boolean& result);
 
+    /**
+     * Tells whether the storage of this buffer is memory outside the heap
+     * rather than an array. A direct buffer has no array to give away.
+     *
+     * Always answers NOERROR.
+     */
     IsDirect(
         [out] Boolean& direct);
 
+    /**
+     * Tells whether this buffer refuses every write.
+     *
+     * Always answers NOERROR.
+     */
     IsReadOnly(
         [out] Boolean& readOnly);
 
+    /**
+     * Records the current position so that a later Reset can return to it.
+     * The mark is discarded by the calls that move the position or the
+     * limit past it.
+     *
+     * Always answers NOERROR.
+     */
     Mark();
 
+    /**
+     * Answers with the number of elements left to read or write, that is
+     * the distance from the position to the limit.
+     *
+     * Always answers NOERROR.
+     */
     Remaining(
         [out] Integer& remaining);
 
+    /**
+     * Returns the position to the value kept by the last Mark.
+     *
+     * Returns E_INVALID_MARK_EXCEPTION when no mark was set or the mark was
+     * discarded.
+     */
     Reset();
 
+    /**
+     * Prepares the buffer to be read or written again from its first
+     * element: it sets the position to zero and discards the mark; the
+     * limit is left as it is.
+     *
+     * Always answers NOERROR.
+     */
     Rewind();
 
+    /**
+     * Sets the limit, the index of the first element that must not be read
+     * or written. When the new limit is smaller than the position, the
+     * position is lowered to it, and a mark beyond the limit is discarded.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newLimit is negative or is
+     * greater than the capacity.
+     */
     SetLimit(
         [in] Integer newLimit);
 
+    /**
+     * Sets the position, the index of the next element to read or write. A
+     * mark beyond the new position is discarded.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newPosition is negative or
+     * is greater than the limit.
+     */
     SetPosition(
         [in] Integer newPosition);
 }

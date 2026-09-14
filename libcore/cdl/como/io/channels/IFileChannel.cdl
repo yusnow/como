@@ -18,11 +18,31 @@ namespace como {
 namespace io {
 namespace channels {
 
+/**
+ * The contract of a channel over a file, the counterpart of
+ * java.nio.channels.FileChannel, see libcore/luni
+ * java/nio/channels/FileChannel.java.
+ *
+ * Only the closing of the channel is declared so far: the reading and
+ * writing calls of java.nio.channels.FileChannel take and answer an
+ * IByteBuffer and are added here once the channel side of the package is
+ * filled in. A caller reaches the bytes of a file through the streams of
+ * como.io until then.
+ */
 [
     version(0.1.0)
 ]
 interface IFileChannel
 {
+    /**
+     * Closes the channel and releases the descriptor it holds, so that a
+     * resource that was opened with it is given back. Calling it a second
+     * time has no effect, and every later call answers
+     * E_ILLEGAL_STATE_EXCEPTION.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to close the
+     * descriptor.
+     */
     Close();
 }
 

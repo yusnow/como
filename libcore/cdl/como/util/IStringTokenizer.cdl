@@ -17,6 +17,17 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the cutting of a string into the parts between its marks,
+ * the counterpart of java.util.StringTokenizer, see libcore/luni
+ * java/util/StringTokenizer.java. It walks the string from the beginning,
+ * answering one part on each call, which is what a caller wants when it reads
+ * a line of fields one at a time; the marks are a set of characters rather
+ * than a rule, so a different set may be given for the parts that are left.
+ *
+ * It answers IEnumeration as well, so it may also be walked by a caller that
+ * knows no more about it than that.
+ */
 /*
  * @Involve interface como::util::IEnumeration
  */
@@ -25,23 +36,57 @@ namespace util {
 ]
 interface IStringTokenizer
 {
+    /**
+     * Answers how many parts are left, which costs a walk of what is left
+     * but does not move the walk on.
+     *
+     * Always answers NOERROR.
+     */
     CountTokens(
         [out] Integer& number);
 
+    /**
+     * Tells whether there is another part to answer; it is HasMoreTokens,
+     * which is the name a caller of IEnumeration uses.
+     *
+     * Always answers NOERROR.
+     */
     HasMoreElements(
         [out] Boolean& hasMore);
 
+    /**
+     * Tells whether there is another part to answer.
+     *
+     * Always answers NOERROR.
+     */
     HasMoreTokens(
         [out] Boolean& hasMore);
 
+    /**
+     * Answers the next part, as an object that holds a string.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when there is no part left.
+     */
     NextElement(
         [out] IInterface&& element);
 
     //@IStringTokenizer_1#
+    /**
+     * Answers the next part and moves the walk on past it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when there is no part left.
+     */
     NextToken(
         [out] String& token);
 
     //@IStringTokenizer_2#
+    /**
+     * States the marks to be used for the parts that are left and answers the
+     * next one, which is how a caller changes the marks in the middle of a
+     * walk.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when there is no part left.
+     */
     NextToken(
         [in] String delim,
         [out] String& token);

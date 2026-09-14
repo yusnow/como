@@ -17,11 +17,30 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of an object that pushes what it holds to its
+ * destination, the counterpart of java.io.Flushable, see libcore/luni
+ * java/io/Flushable.java. It is what lets a stream be pushed without
+ * knowing which kind of stream it is: the streams that hold bytes in a
+ * buffer, and the writers that hold chars before encoding them, are all
+ * reached through it.
+ *
+ * A failure of the push is answered with the ECode of the failure,
+ * where java.io raises IOException.
+ */
 [
     version(0.1.0)
 ]
 interface IFlushable
 {
+    /**
+     * Pushes what this object holds in memory to its destination, so
+     * that everything written so far is really there; this is also the
+     * call that makes each object of a chain hand its bytes to the next
+     * one. An object that has nothing to hold answers NOERROR.
+     *
+     * Returns the ECode of the destination when the push fails.
+     */
     Flush();
 }
 

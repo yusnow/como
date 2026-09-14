@@ -17,11 +17,27 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a resource that has to be released when it is no
+ * longer used, the counterpart of java.lang.AutoCloseable, see libcore/luni
+ * java/lang/AutoCloseable.java.
+ *
+ * In Java the type is the base of pretty much every stream, and a
+ * try-with-resources block is what closes them. COMO has no interface
+ * inheritance, so a class that is also a java.io.Closeable involves
+ * ICloseable as well, and both contracts carry the same Close method.
+ */
 [
     version(0.1.0)
 ]
 interface IAutoCloseable
 {
+    /**
+     * Releases the resource this object holds, the counterpart of
+     * AutoCloseable.close(). The Java method is declared to throw a
+     * Throwable; in COMO nothing is thrown, so the ECode of the call
+     * reports a failure of the release.
+     */
     Close();
 }
 

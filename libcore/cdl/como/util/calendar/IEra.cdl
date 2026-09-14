@@ -22,32 +22,82 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of an era of a calendar system, the counterpart of
+ * sun.util.calendar.Era, see libcore/luni sun/util/calendar/Era.java. An era is
+ * the stretch of time a calendar counts its years within, such as the years
+ * before the common one and the years after it, and it states the moment it
+ * began; the calendar systems that number their years in eras hand them
+ * out, and the localized calendars of java.util do.
+ */
 [
     version(0.1.0)
 ]
 interface IEra
 {
+    /**
+     * Answers the short form of the name of the era, such as "AD".
+     *
+     * Always answers NOERROR.
+     */
     GetAbbreviation(
         [out] String& abbr);
 
+    /**
+     * Answers the short form of the name of the era as it is to be shown in
+     * the given locale; the name is written here rather than taken from the
+     * locale, so the locale is not used.
+     *
+     * Always answers NOERROR.
+     */
     GetDiaplayAbbreviation(
         [in] ILocale* locale,
         [out] String& abbr);
 
+    /**
+     * Answers the name of the era as it is to be shown in the given locale;
+     * the name is written here rather than taken from the locale, so the
+     * locale is not used.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the name of the era, such as "Before Christ".
+     *
+     * Always answers NOERROR.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Answers the number of milliseconds since the common epoch at which
+     * the era began, counted in the given zone when the era is stated in
+     * local time and the zone is not null, and in UTC otherwise.
+     *
+     * Always answers NOERROR.
+     */
     GetSince(
         [in] ITimeZone* zone,
         [out] Long& time);
 
+    /**
+     * Answers the date at which the era began, in the Gregorian reckoning.
+     *
+     * Always answers NOERROR.
+     */
     GetSinceDate(
         [out] ICalendarDate&& date);
 
+    /**
+     * Tells whether the moment the era began is stated in local time rather
+     * than in UTC.
+     *
+     * Always answers NOERROR.
+     */
     IsLocalTime(
         [out] Boolean& result);
 }

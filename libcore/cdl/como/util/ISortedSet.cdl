@@ -19,6 +19,18 @@ interface como::util::IComparator;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a set whose elements are in order, the counterpart of
+ * java.util.SortedSet, see libcore/luni java/util/SortedSet.java. Because the
+ * elements are in order, an iteration answers them from the smallest to
+ * the largest, the first and the last can be asked for without a walk,
+ * and a part of the set can be asked for as a view that shares it.
+ *
+ * The order is the one the elements state themselves through IComparable,
+ * or the one a comparator the caller hands over states, which Comparator
+ * answers. CTreeSet is the class of this package that answers this
+ * interface, and INavigableSet is the richer one it answers as well.
+ */
 /*
  * @Involve interface como::util::ISet
  * @Involve interface como::util::ICollection
@@ -29,31 +41,86 @@ namespace util {
 ]
 interface ISortedSet
 {
+    /**
+     * Adds the element to the set if it is not there yet, which it finds
+     * by its place in the order rather than by its equality alone.
+     *
+     * Answers true through modified when the set changed. Always answers
+     * NOERROR.
+     */
     Add(
         [in] IInterface* obj,
         [out] Boolean* modified = nullptr);
 
+    /**
+     * Answers the comparator that states the order, or a null handle when
+     * the elements are ordered by the order they state themselves.
+     *
+     * Always answers NOERROR.
+     */
     Comparator(
         [out] IComparator&& comparator);
 
+    /**
+     * Answers the smallest element of the set.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the set is empty.
+     */
     First(
         [out] IInterface&& element);
 
+    /**
+     * Answers an iterator over the elements from the smallest to the
+     * largest, which is fail-fast in the sense of ICollection.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers a view of the part of the set whose elements are smaller
+     * than toElement, which shares the set rather than copying it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toElement is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the set has an order that is not
+     * the one of its elements, and E_CLASS_CAST_EXCEPTION when toElement
+     * can not be compared with the elements of the set.
+     */
     HeadSet(
         [in] IInterface* toElement,
         [out] ISortedSet&& headset);
 
+    /**
+     * Answers the largest element of the set.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the set is empty.
+     */
     Last(
         [out] IInterface&& element);
 
+    /**
+     * Answers a view of the part of the set whose elements run from
+     * fromElement, included, to toElement, excluded, which shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either element is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromElement is larger than
+     * toElement, and E_CLASS_CAST_EXCEPTION when an element can not be
+     * compared with the elements of the set.
+     */
     SubSet(
         [in] IInterface* fromElement,
         [in] IInterface* toElement,
         [out] ISortedSet&& subset);
 
+    /**
+     * Answers a view of the part of the set whose elements are not smaller
+     * than fromElement, which shares the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromElement is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the elements
+     * of the set.
+     */
     TailSet(
         [in] IInterface* fromElement,
         [out] ISortedSet&& tailset);

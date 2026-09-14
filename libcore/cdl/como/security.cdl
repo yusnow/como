@@ -30,6 +30,13 @@ interface como::util::IRandom;
 namespace como {
 namespace security {
 
+/**
+ * The counterpart of java.security.Permissions, see libcore/luni
+ * java/security/Permissions.java. It is a gathering that holds permissions of
+ * many kinds at once, each kind in a gathering of its own, so that a caller
+ * may ask one place whether something is allowed without knowing which kind
+ * of permission would allow it.
+ */
 [
     version(0.1.0)
 ]
@@ -39,15 +46,29 @@ coclass CPermissions
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.security.SecureRandom, see libcore/luni
+ * java/security/SecureRandom.java. It is a source of numbers that cannot be
+ * guessed, built either with a seed of its own or with none, in which case it
+ * is seeded from the working the system offers.
+ */
 [
     version(0.1.0)
 ]
 coclass CSecureRandom
 {
     //@CSecureRandom_1#
+    /**
+     * Builds a source of numbers that cannot be guessed, seeded from the
+     * working the system offers.
+     */
     Constructor();
 
     //@CSecureRandom_2#
+    /**
+     * Builds a source of numbers that cannot be guessed, seeded with the
+     * given bytes.
+     */
     Constructor(
         [in] Array<Byte> seed);
 
@@ -58,16 +79,29 @@ coclass CSecureRandom
 
 namespace action {
 
+/**
+ * The counterpart of java.security.action.GetPropertyAction, see libcore/luni
+ * java/security/.../GetPropertyAction.java. It is the doing that reads a
+ * setting of the program, kept as a thing in its own right so that it may be
+ * handed to a call that reads a setting on a caller's behalf.
+ */
 [
     version(0.1.0)
 ]
 coclass CGetPropertyAction
 {
     //@CGetPropertyAction_1#
+    /**
+     * Builds the doing that reads the setting of the given name.
+     */
     Constructor(
         [in] String theProp);
 
     //@CGetPropertyAction_2#
+    /**
+     * Builds the doing that reads the setting of the given name, answering
+     * the given text when the setting is not there.
+     */
     Constructor(
         [in] String theProp,
         [in] String defaultVal);

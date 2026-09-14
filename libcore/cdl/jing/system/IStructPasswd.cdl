@@ -17,6 +17,15 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that the system keeps of one account on
+ * the machine, the counterpart of C's struct passwd, see libcore/luni
+ * libcore/io/Os.java#getpwnam.
+ *
+ * It gives the name the account goes by, the user mark and the group mark that
+ * belong to it, the place it starts in, and the program that is run when it
+ * asks for a way to talk to the machine.
+ */
 [
     version(0.1.0)
 ]

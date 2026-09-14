@@ -19,30 +19,90 @@ interface como::core::IThread;
 namespace como {
 namespace core {
 
+/**
+ * The contract of the object that lets a program talk to the process it
+ * runs in, the counterpart of java.lang.Runtime (see libcore/luni
+ * java/lang/Runtime.java).
+ *
+ * There is one object of this interface for the process. The shutdown
+ * hooks are the threads an orderly Exit starts and waits for before the
+ * process ends; Halt ends the process without running them.
+ *
+ * The member java.lang.Runtime declares static, getRuntime, has no
+ * static member here. A method that Java answers with a value answers
+ * here through an out parameter, and a failure is an ECode whose name
+ * is the exception the same call raises in Java. Exit and Halt do not
+ * return.
+ */
 [
     version(0.1.0)
 ]
 interface IRuntime
 {
+    /**
+     * Registers a thread to be started when the process begins an
+     * orderly exit. The thread must not have been started yet, and a
+     * thread may be registered once.
+     *
+     * E_NULL_POINTER_EXCEPTION when hook is a null handle;
+     * E_ILLEGAL_STATE_EXCEPTION when the process has already begun to
+     * shut down; E_ILLEGAL_ARGUMENT_EXCEPTION when the thread has been
+     * started already or is registered already.
+     */
     AddShutdownHook(
         [in] IThread* hook);
 
+    /**
+     * Answers with the number of processors the runtime can use. The
+     * count may change while the program runs, so a caller should not
+     * keep it.
+     */
     AvailableProcessors(
         [out] Integer& ncpu);
 
+    /**
+     * Begins the orderly shutdown of the process: every registered
+     * shutdown hook is started and waited for, and the process then ends
+     * with the given status. A call after the shutdown has begun changes
+     * nothing. The call does not return when the process really ends.
+     */
     Exit(
         [in] Integer status);
 
+    /**
+     * Ends the process at once with the given status, without running
+     * the shutdown hooks. The call does not return.
+     */
     Halt(
         [in] Integer status);
 
+    /**
+     * Unregisters a thread that AddShutdownHook registered, and answers
+     * through removed whether the thread was registered: false means it
+     * was not, which is not an error.
+     *
+     * E_NULL_POINTER_EXCEPTION when hook is a null handle;
+     * E_ILLEGAL_STATE_EXCEPTION when the process has already begun to
+     * shut down.
+     */
     RemoveShutdownHook(
         [in] IThread* hook,
         [out] Boolean& removed);
 
+    /**
+     * Asks the runtime to trace the instructions it executes. Java hands
+     * the request to the virtual machine and allows it to be ignored,
+     * and ignoring it is what the reference implementation does: the
+     * member changes nothing.
+     */
     TraceInstructions(
         [in] Boolean on);
 
+    /**
+     * Asks the runtime to trace the method calls it makes, with the same
+     * latitude the Java method leaves to the virtual machine: the member
+     * changes nothing.
+     */
     TraceMethodCalls(
         [in] Boolean on);
 }

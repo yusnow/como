@@ -17,17 +17,41 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of whether a socket that is being dropped still tries to send
+ * what it has been given, see libcore/luni libcore/io/Os.java. When it does, it
+ * waits for the far end to acknowledge what was sent even after the caller
+ * has finished with it, which is what keeps a program from losing the last of
+ * what it says, and is also what can make it appear to hang.
+ */
 [
     version(0.1.0)
 ]
 interface IStructLinger
 {
+    /**
+     * Answers how long, counted in seconds, the socket waits for the far end
+     * before giving up.
+     *
+     * Always answers NOERROR.
+     */
     GetLinger(
         [out] Integer* linger);
 
+    /**
+     * Answers whether the socket lingers, as the number the system uses for
+     * it, nought standing for not lingering.
+     *
+     * Always answers NOERROR.
+     */
     GetOnoff(
         [out] Integer* onoff);
 
+    /**
+     * Tells whether the socket lingers when it is dropped.
+     *
+     * Always answers NOERROR.
+     */
     IsOn(
         [out] Boolean* on);
 }

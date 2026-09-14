@@ -118,19 +118,41 @@ interface como::security::IPermission;
 namespace como {
 namespace util {
 
+/**
+ * The coclass of a list that grows as elements are added, the counterpart
+ * of java.util.ArrayList, see libcore/luni java/util/ArrayList.java. Elements
+ * are answered by index without a walk, and an element may be put in at
+ * any place, which moves the ones behind it.
+ *
+ * It is not synchronized: a caller that hands one list to more than one
+ * thread at a time must do the locking itself, and IVector is the
+ * synchronized list of this package.
+ */
 [
     version(0.1.0)
 ]
 coclass CArrayList
 {
     //@CArrayList_1#
+    /**
+     * Constructs an empty list with the default initial capacity.
+     */
     Constructor();
 
     //@CArrayList_2#
+    /**
+     * Constructs an empty list with room for initialCapacity elements,
+     * which is what a caller that already knows how many it will add
+     * passes so that the array is not grown over and over.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CArrayList_3#
+    /**
+     * Constructs a list holding the elements of the collection, in the
+     * order its iterator answers them.
+     */
     Constructor(
         [in] ICollection* c);
 
@@ -143,41 +165,86 @@ coclass CArrayList
     interface ISerializable;
 }
 
+/**
+ * The coclass of a set of bits that grows as it is used, the counterpart
+ * of java.util.BitSet, see libcore/luni java/util/BitSet.java. A bit is named
+ * by its index, a negative index is not allowed, and the set grows by
+ * itself to hold every index that was set since it was built.
+ *
+ * It is not synchronized.
+ */
 [
     version(0.1.0)
 ]
 coclass CBitSet
 {
     //@CBitSet_1#
+    /**
+     * Constructs a set with room for nbits bits, all of them clear.
+     */
     Constructor(
         [in] Integer nbits);
 
     //@CBitSet_2#
+    /**
+     * Constructs an empty set, which grows on its own as bits are set.
+     */
     Constructor();
 
     interface IBitSet;
     interface ICloneable;
 }
 
+/**
+ * The coclass of a point in time, the counterpart of java.util.Date, see
+ * libcore/luni java/util/Date.java. A date holds the number of milliseconds
+ * since the first of January 1970, midnight, UTC, and the year, month and
+ * day a caller hands it are turned into that count with the help of the
+ * default time zone.
+ *
+ * The date is mutable: SetTime and the setters change it in place, and
+ * GetYear, GetMonth and GetDate answer the fields in the default time
+ * zone. A caller that needs a calendar rather than a stamp of time uses
+ * CGregorianCalendar.
+ */
 [
     version(0.1.0)
 ]
 coclass CDate
 {
     //@CDate_1#
+    /**
+     * Constructs a date for the moment it is built, in milliseconds.
+     */
     Constructor();
 
     //@CDate_2#
+    /**
+     * Constructs a date for the given number of milliseconds since the
+     * first of January 1970, midnight, UTC; a negative value is a moment
+     * before that.
+     */
     Constructor(
         [in] Long date);
 
     //@CDate_3#
+    /**
+     * Constructs a date for the given year, month and day of month, at
+     * midnight in the default time zone. The year is the year minus 1900
+     * and the month runs from 0 for January to 11 for December, which is
+     * the counting java.util.Date uses.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
         [in] Integer date);
 
     //@CDate_4#
+    /**
+     * Constructs a date for the given year, month, day of month, hour and
+     * minute, in the default time zone; the second and the millisecond
+     * are zero.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -186,6 +253,11 @@ coclass CDate
         [in] Integer min);
 
     //@CDate_5#
+    /**
+     * Constructs a date for the given year, month, day of month, hour,
+     * minute and second, in the default time zone; the millisecond is
+     * zero.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -195,6 +267,14 @@ coclass CDate
         [in] Integer sec);
 
     //@CDate_6#
+    /**
+     * Constructs a date from the text form that the deprecated parse
+     * method of java.util.Date understands, such as
+     * "Sat, 12 Aug 1995 13:30:00 GMT".
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the text is not of that
+     * form.
+     */
     Constructor(
         [in] String s);
 
@@ -204,71 +284,162 @@ coclass CDate
     interface ISerializable;
 }
 
+/**
+ * The coclass of a formatter, the counterpart of java.util.Formatter, see
+ * libcore/luni java/util/Formatter.java. It turns values into text under the
+ * control of a format string, which is the language Printf uses: a
+ * caller hands it the pieces and the format and it writes the result to
+ * the destination it was built with, one of an Appendable, a file, a
+ * print stream or an output stream.
+ *
+ * A formatter holds state between calls, so it belongs to one caller and
+ * is used from one thread at a time; Close has to be called when it is
+ * not needed any more, or the file or stream it was given stays open.
+ */
 [
     version(0.1.0)
 ]
 coclass CFormatter
 {
     //@CFormatter_1#
+    /**
+     * Constructs a formatter that writes to a new string builder, which
+     * the caller may take afterwards as the text that was written.
+     */
     Constructor();
 
     //@CFormatter_2#
+    /**
+     * Constructs a formatter that writes into the given appendable.
+     */
     Constructor(
         [in] IAppendable* a);
 
     //@CFormatter_3#
+    /**
+     * Constructs a formatter that writes to a new string builder and uses
+     * the given locale for the parts of the output that depend on it.
+     */
     Constructor(
         [in] ILocale* l);
 
     //@CFormatter_4#
+    /**
+     * Constructs a formatter that writes into the given appendable and
+     * uses the given locale.
+     */
     Constructor(
         [in] IAppendable* a,
         [in] ILocale* l);
 
     //@CFormatter_5#
+    /**
+     * Constructs a formatter that writes into a new file of the given
+     * name, in the default charset of the process, and that truncates the
+     * file if it is already there.
+     *
+     * Returns E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] String fileName);
 
     //@CFormatter_6#
+    /**
+     * Constructs a formatter that writes into a new file of the given
+     * name, in the given charset.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists, and E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] String fileName,
         [in] String csn);
 
     //@CFormatter_7#
+    /**
+     * Constructs a formatter that writes into a new file of the given
+     * name, in the given charset, and uses the given locale.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists, and E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] String fileName,
         [in] String csn,
         [in] ILocale* l);
 
     //@CFormatter_8#
+    /**
+     * Constructs a formatter that writes into the given file, in the
+     * default charset of the process, and that truncates the file if it
+     * is already there.
+     *
+     * Returns E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] IFile* file);
 
     //@CFormatter_9#
+    /**
+     * Constructs a formatter that writes into the given file, in the
+     * given charset.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists, and E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] IFile* file,
         [in] String csn);
 
     //@CFormatter_10#
+    /**
+     * Constructs a formatter that writes into the given file, in the
+     * given charset, and uses the given locale.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists, and E_IO_EXCEPTION when the file can not be opened.
+     */
     Constructor(
         [in] IFile* file,
         [in] String csn,
         [in] ILocale* l);
 
     //@CFormatter_11#
+    /**
+     * Constructs a formatter that writes to the given print stream, using
+     * the default locale of the process.
+     */
     Constructor(
         [in] IPrintStream* ps);
 
     //@CFormatter_12#
+    /**
+     * Constructs a formatter that writes to the given output stream, in
+     * the default charset of the process and the default locale.
+     */
     Constructor(
         [in] IOutputStream* os);
 
     //@CFormatter_13#
+    /**
+     * Constructs a formatter that writes to the given output stream, in
+     * the given charset.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists.
+     */
     Constructor(
         [in] IOutputStream* os,
         [in] String csn);
 
     //@CFormatter_14#
+    /**
+     * Constructs a formatter that writes to the given output stream, in
+     * the given charset, and uses the given locale.
+     *
+     * Returns E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name exists.
+     */
     Constructor(
         [in] IOutputStream* os,
         [in] String csn,
@@ -280,34 +451,73 @@ coclass CFormatter
     interface IAutoCloseable;
 }
 
+/**
+ * The coclass of a calendar in the Gregorian system, the counterpart of
+ * java.util.GregorianCalendar, see libcore/luni
+ * java/util/GregorianCalendar.java. It turns a point in time into fields
+ * such as year, month and day and back, in a time zone and for a locale,
+ * and it knows the summer time rules that go with the zone.
+ *
+ * The fields are held in the calendar and are only turned into a time
+ * when they are asked for as one, so a caller that sets several of them
+ * sets them all before it reads the time; after such a change only the
+ * fields that were changed are out of step, the rest are recomputed on
+ * demand.
+ */
 [
     version(0.1.0)
 ]
 coclass CGregorianCalendar
 {
     //@CGregorianCalendar_1#
+    /**
+     * Constructs a calendar for the default time zone and the default
+     * locale, set to the moment it is built.
+     */
     Constructor();
 
     //@CGregorianCalendar_2#
+    /**
+     * Constructs a calendar for the given time zone and the default
+     * locale, set to the moment it is built.
+     */
     Constructor(
         [in] ITimeZone* zone);
 
     //@CGregorianCalendar_3#
+    /**
+     * Constructs a calendar for the default time zone and the given
+     * locale, set to the moment it is built.
+     */
     Constructor(
         [in] ILocale* locale);
 
     //@CGregorianCalendar_4#
+    /**
+     * Constructs a calendar for the given time zone and locale, set to
+     * the moment it is built.
+     */
     Constructor(
         [in] ITimeZone* zone,
         [in] ILocale* locale);
 
     //@CGregorianCalendar_5#
+    /**
+     * Constructs a calendar for the default zone and locale, set to the
+     * given year, month and day of month; the time of day is midnight.
+     * The month runs from 0 for January to 11 for December.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
         [in] Integer dayOfMonth);
 
     //@CGregorianCalendar_6#
+    /**
+     * Constructs a calendar for the default zone and locale, set to the
+     * given year, month, day of month, hour and minute; the second and
+     * the millisecond are zero.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -316,6 +526,11 @@ coclass CGregorianCalendar
         [in] Integer minute);
 
     //@CGregorianCalendar_7#
+    /**
+     * Constructs a calendar for the default zone and locale, set to the
+     * given year, month, day of month, hour, minute and second; the
+     * millisecond is zero.
+     */
     Constructor(
         [in] Integer year,
         [in] Integer month,
@@ -331,23 +546,53 @@ coclass CGregorianCalendar
     interface IComparable;
 }
 
+/**
+ * The coclass of a map that finds a key without walking the whole of it,
+ * the counterpart of java.util.HashMap, see libcore/luni java/util/HashMap.java.
+ * A key must have a hash and an equality that go together, which the keys
+ * of this package have; the map holds at most one value per key and
+ * allows a null key and null values.
+ *
+ * The order in which an iteration answers the entries is not defined and
+ * may change as entries are added or removed; CLinkedHashMap is the map
+ * that keeps the order. The class is not synchronized.
+ */
 [
     version(0.1.0)
 ]
 coclass CHashMap
 {
     //@CHashMap_1#
+    /**
+     * Constructs an empty map with the default initial capacity and load
+     * factor.
+     */
     Constructor();
 
     //@CHashMap_2#
+    /**
+     * Constructs an empty map whose table has room for initialCapacity
+     * entries before it is grown, with the default load factor.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CHashMap_3#
+    /**
+     * Constructs a map holding the entries of the given map; when that map
+     * has more entries than the default capacity, the new table is sized
+     * after it.
+     */
     Constructor(
         [in] IMap* m);
 
     //@CHashMap_4#
+    /**
+     * Constructs an empty map with the given initial capacity and load
+     * factor. The load factor says how full the table may get before it
+     * is grown: a larger one uses less room and costs more time per
+     * lookup.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
@@ -358,28 +603,61 @@ coclass CHashMap
     interface ISerializable;
 }
 
+/**
+ * The coclass of a set that finds an element without walking the whole of
+ * it, the counterpart of java.util.HashSet, see libcore/luni
+ * java/util/HashSet.java. It is a CHashMap used as a set, so the same
+ * rule holds: an element must have a hash and an equality that go
+ * together. The order in which an iteration answers the elements is not
+ * defined.
+ *
+ * The class is not synchronized.
+ */
 [
     version(0.1.0)
 ]
 coclass CHashSet
 {
     //@CHashSet_1#
+    /**
+     * Constructs an empty set with the default initial capacity and load
+     * factor.
+     */
     Constructor();
 
     //@CHashSet_2#
+    /**
+     * Constructs a set holding the elements of the collection; when the
+     * collection has more elements than the default capacity, the new
+     * table is sized after it.
+     */
     Constructor(
         [in] ICollection* c);
 
     //@CHashSet_3#
+    /**
+     * Constructs an empty set whose table has room for initialCapacity
+     * elements before it is grown, with the default load factor.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CHashSet_4#
+    /**
+     * Constructs an empty set with the given initial capacity and load
+     * factor.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
     //@CHashSet_5#
+    /**
+     * Constructs an empty set with the given initial capacity and load
+     * factor, and with a name that tells one set from another when the
+     * same CHashMap is shared; the last argument is there to keep this
+     * constructor apart from the one above, as in java.util.HashSet.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
@@ -393,24 +671,52 @@ coclass CHashSet
     interface ICloneable;
 }
 
+/**
+ * The coclass of a map that finds a key without walking the whole of it
+ * and that is safe to hand to more than one thread, the counterpart of
+ * java.util.Hashtable, see libcore/luni java/util/Hashtable.java. Every call of
+ * it is synchronized on the map itself, so a caller does not have to
+ * lock; the price is that it is slower than CHashMap.
+ *
+ * Neither a null key nor a null value is allowed, which is where it
+ * differs from CHashMap; a null is an error and answers
+ * E_NULL_POINTER_EXCEPTION rather than being stored.
+ */
 [
     version(0.1.0)
 ]
 coclass CHashtable
 {
     //@CHashtable_1#
+    /**
+     * Constructs an empty table with the default initial capacity and
+     * load factor.
+     */
     Constructor();
 
     //@CHashtable_2#
+    /**
+     * Constructs an empty table whose table has room for initialCapacity
+     * entries before it is grown, with the default load factor.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CHashtable_3#
+    /**
+     * Constructs an empty table with the given initial capacity and load
+     * factor.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
     //@CHashtable_4#
+    /**
+     * Constructs a table holding the entries of the given map; when that
+     * map has more entries than the default capacity, the new table is
+     * sized after it.
+     */
     Constructor(
         [in] IMap* t);
 
@@ -421,30 +727,66 @@ coclass CHashtable
     interface ISerializable;
 }
 
+/**
+ * The coclass of a CHashMap that remembers the order in which its entries
+ * were put in, the counterpart of java.util.LinkedHashMap, see libcore/luni
+ * java/util/LinkedHashMap.java. An iteration answers the entries in that
+ * order, which is what a caller wants when it writes a map out and reads
+ * it back and the two have to look the same.
+ *
+ * When accessOrder is true the order is the order the entries were last
+ * looked up in rather than put in, with the least recently used entry
+ * first, which is what a cache built on this map needs.
+ */
 [
     version(0.1.0)
 ]
 coclass CLinkedHashMap
 {
     //@CLinkedHashMap_1#
+    /**
+     * Constructs an empty map with the default initial capacity and load
+     * factor, in which an iteration answers the entries in the order they
+     * were put in.
+     */
     Constructor();
 
     //@CLinkedHashMap_2#
+    /**
+     * Constructs an empty map with the given initial capacity, in which
+     * an iteration answers the entries in the order they were put in.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CLinkedHashMap_3#
+    /**
+     * Constructs an empty map with the given initial capacity and load
+     * factor, in which an iteration answers the entries in the order they
+     * were put in.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
     //@CLinkedHashMap_4#
+    /**
+     * Constructs an empty map with the given initial capacity and load
+     * factor. An iteration answers the entries in the order they were
+     * last looked up in, the least recently used first, when accessOrder
+     * is true, and in the order they were put in when it is false.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
         [in] Boolean accessOrder);
 
     //@CLinkedHashMap_5#
+    /**
+     * Constructs a map holding the entries of the given map, in the order
+     * that map answers them, and keeps that order in the entries put in
+     * afterwards.
+     */
     Constructor(
         [in] IMap* m);
 
@@ -455,23 +797,48 @@ coclass CLinkedHashMap
     interface ISerializable;
 }
 
+/**
+ * The coclass of a CHashSet that remembers the order in which its
+ * elements were put in, the counterpart of java.util.LinkedHashSet, see
+ * libcore/luni java/util/LinkedHashSet.java. An iteration answers the elements
+ * in that order, which is what a caller uses when the order of a set
+ * matters as much as the set itself.
+ */
 [
     version(0.1.0)
 ]
 coclass CLinkedHashSet
 {
     //@CLinkedHashSet_1#
+    /**
+     * Constructs an empty set with the default initial capacity and load
+     * factor, in which an iteration answers the elements in the order
+     * they were put in.
+     */
     Constructor();
 
     //@CLinkedHashSet_2#
+    /**
+     * Constructs a set holding the elements of the collection, in the
+     * order the collection answers them.
+     */
     Constructor(
         [in] ICollection* c);
 
     //@CLinkedHashSet_3#
+    /**
+     * Constructs an empty set with the given initial capacity, in which
+     * an iteration answers the elements in the order they were put in.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CLinkedHashSet_4#
+    /**
+     * Constructs an empty set with the given initial capacity and load
+     * factor, in which an iteration answers the elements in the order
+     * they were put in.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
@@ -485,15 +852,36 @@ coclass CLinkedHashSet
     interface ICloneable;
 }
 
+/**
+ * The coclass of a list that is walked by links rather than by an index,
+ * the counterpart of java.util.LinkedList, see libcore/luni
+ * java/util/LinkedList.java. It is what a caller uses when it adds and
+ * removes at the two ends of a long list: those two calls cost the same
+ * however long the list is, where CArrayList has to move the elements
+ * behind the place an element is put in.
+ *
+ * It is a list, a queue and a deque at once, so it can be walked from both
+ * ends. The class is not synchronized.
+ */
 [
     version(0.1.0)
 ]
 coclass CLinkedList
 {
     //@CLinkedList_1#
+    /**
+     * Constructs an empty list.
+     */
     Constructor();
 
     //@CLinkedList_2#
+    /**
+     * Constructs a list holding the elements of the collection, in the
+     * order its iterator answers them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the collection does not have
+     * an element or cannot be iterated.
+     */
     Constructor(
         [in] ICollection* c);
 
@@ -505,23 +893,44 @@ coclass CLinkedList
     interface IIterable;
 }
 
+/**
+ * The coclass of a locale, the counterpart of java.util.Locale, see libcore/luni
+ * java/util/Locale.java. A locale names a language, a country and a
+ * variant, and it is the argument that tells the formatting and parsing
+ * calls of this package which conventions to follow.
+ *
+ * A locale is immutable; a caller that wants to build one out of parts it
+ * collected at different times uses CLocaleBuilder instead, which does not
+ * copy the strings over and over.
+ */
 [
     version(0.1.0)
 ]
 coclass CLocale
 {
     //@CLocale_1#
+    /**
+     * Constructs a locale from a language, a country and a variant, each
+     * of which may be the empty string but not null.
+     */
     Constructor(
         [in] String language,
         [in] String country,
         [in] String variant);
 
     //@CLocale_2#
+    /**
+     * Constructs a locale from a language and a country, with no variant.
+     */
     Constructor(
         [in] String language,
         [in] String country);
 
     //@CLocale_3#
+    /**
+     * Constructs a locale from a language alone, with no country and no
+     * variant.
+     */
     Constructor(
         [in] String language);
 
@@ -530,35 +939,77 @@ coclass CLocale
     interface ICloneable;
 }
 
+/**
+ * The coclass that builds a locale out of its parts, the counterpart of
+ * java.util.Locale.Builder, see libcore/luni java/util/Locale.Builder.java. It
+ * is what a caller uses when it collects the parts of a locale one at a
+ * time and does not want a new locale for every step: it keeps the parts
+ * as they come and hands a locale over once, at Build.
+ */
 [
     version(0.1.0)
 ]
 coclass CLocaleBuilder
 {
+    /**
+     * Constructs a builder with every part empty.
+     */
     Constructor();
 
     interface ILocaleBuilder;
 }
 
+/**
+ * The coclass of an object that observers may be hung on, the counterpart
+ * of java.util.Observable, see libcore/luni java/util/Observable.java. It keeps
+ * a list of observers and a flag that says whether it changed; a caller
+ * sets the flag when its state changes and then calls NotifyObservers,
+ * which hands the change to every observer exactly once.
+ *
+ * The class is deprecated in Java because a program can watch an object
+ * without it knowing, through listeners of its own; it is kept here for
+ * the code that already uses it.
+ */
 [
     version(0.1.0)
 ]
 coclass CObservable
 {
+    /**
+     * Constructs an object with no observers and with the changed flag
+     * clear.
+     */
     Constructor();
 
     interface IObservable;
 }
 
+/**
+ * The coclass of a table of text settings, the counterpart of
+ * java.util.Properties, see libcore/luni java/util/Properties.java. A key and a
+ * value are strings, and the class adds to CHashtable the two calls that
+ * read such a table from a stream and write it back, in the format that
+ * a settings file uses.
+ *
+ * A table may carry another table as its defaults, which is what makes a
+ * set of settings build on another: a key that this table does not have
+ * is looked for in its defaults, and so on down the chain.
+ */
 [
     version(0.1.0)
 ]
 coclass CProperties
 {
     //@CProperties_1#
+    /**
+     * Constructs an empty table with no defaults.
+     */
     Constructor();
 
     //@CProperties_2#
+    /**
+     * Constructs an empty table whose defaults are the given table.
+     */
     Constructor(
         [in] IProperties* defaults);
 
@@ -570,11 +1021,26 @@ coclass CProperties
     interface ISerializable;
 }
 
+/**
+ * The coclass of the permission to read and write a system setting, the
+ * counterpart of java.util.PropertyPermission, see libcore/luni
+ * java/util/PropertyPermission.java. Its name is the name of the setting
+ * and the actions are "read" and "write", so that a security check can
+ * ask whether a piece of code may touch one setting in one of the two
+ * ways.
+ */
 [
     version(0.1.0)
 ]
 coclass CPropertyPermission
 {
+    /**
+     * Constructs the permission for the named setting with the given
+     * actions, such as "read" or "read,write".
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the name is empty or when
+     * an action is neither "read" nor "write".
+     */
     Constructor(
         [in] String name,
         [in] String actioins);
@@ -584,15 +1050,33 @@ coclass CPropertyPermission
     interface ISerializable;
 }
 
+/**
+ * The coclass of a source of numbers that look random, the counterpart of
+ * java.util.Random, see libcore/luni java/util/Random.java. It walks a state of
+ * 48 bits forward with a fixed formula, so a caller that hands it the
+ * same seed gets the same run of numbers; the numbers are good enough for
+ * a simulation or a game but must not be used for a key or a password.
+ *
+ * A caller that wants one source per thread, and no sharing between them,
+ * uses the ThreadLocalRandom of java.util.concurrent instead.
+ */
 [
     version(0.1.0)
 ]
 coclass CRandom
 {
     //@CRandom_1#
+    /**
+     * Constructs a source of random numbers, seeded from the clock so
+     * that two of them built at different moments give different runs.
+     */
     Constructor();
 
     //@CRandom_2#
+    /**
+     * Constructs a source of random numbers that starts from the given
+     * seed, so that the same seed gives the same run of numbers again.
+     */
     Constructor(
         [in] Long seed);
 
@@ -600,17 +1084,33 @@ coclass CRandom
     interface ISerializable;
 }
 
+/**
+ * The coclass of one key of a map together with its value, the
+ * counterpart of java.util.AbstractMap.SimpleEntry, see libcore/luni
+ * java/util/AbstractMap.java. It is what an iteration over a map answers,
+ * and it is what a caller builds when it wants to hand a pair around; the
+ * value may be set afterwards through the call of IMapEntry that changes
+ * it.
+ */
 [
     version(0.1.0)
 ]
 coclass CSimpleEntry
 {
     //@CSimpleEntry_1#
+    /**
+     * Constructs an entry of the given key and value, either of which may
+     * be null.
+     */
     Constructor(
         [in] IInterface* key,
         [in] IInterface* value);
 
     //@CSimpleEntry_2#
+    /**
+     * Constructs an entry that holds the same key and value as the given
+     * entry, which may be changed afterwards without touching it.
+     */
     Constructor(
         [in] IMapEntry* entry);
 
@@ -618,17 +1118,32 @@ coclass CSimpleEntry
     interface ISerializable;
 }
 
+/**
+ * The coclass of one key of a map together with its value, of which
+ * neither may be changed, the counterpart of
+ * java.util.AbstractMap.SimpleImmutableEntry, see libcore/luni
+ * java/util/AbstractMap.java. A caller that hands an entry out and must
+ * not have it changed by the receiver keeps it in this form.
+ */
 [
     version(0.1.0)
 ]
 coclass CSimpleImmutableEntry
 {
     //@CSimpleImmutableEntry_1#
+    /**
+     * Constructs an entry of the given key and value, either of which may
+     * be null.
+     */
     Constructor(
         [in] IInterface* key,
         [in] IInterface* value);
 
     //@CSimpleImmutableEntry_2#
+    /**
+     * Constructs an entry that holds the same key and value as the given
+     * entry.
+     */
     Constructor(
         [in] IMapEntry* entry);
 
@@ -636,17 +1151,38 @@ coclass CSimpleImmutableEntry
     interface ISerializable;
 }
 
+/**
+ * The coclass of a time zone whose summer time rule a caller states
+ * itself, the counterpart of java.util.SimpleTimeZone, see libcore/luni
+ * java/util/SimpleTimeZone.java. Where the zones of ITimeZone come from
+ * the tables of the platform, this one is built from the offset and the
+ * rule of the caller, which is what a program that follows its own
+ * calendar needs.
+ *
+ * The rule is given as the start and the end of the summer time period
+ * within one year: a month, the day in that month and the day of the week
+ * the day has to fall on, which is how a rule such as "the last Sunday of
+ * March" is stated.
+ */
 [
     version(0.1.0)
 ]
 coclass CSimpleTimeZone
 {
     //@CSimpleTimeZone_1#
+    /**
+     * Constructs a zone with the given offset from UTC in milliseconds
+     * and the given identifier, and with no summer time.
+     */
     Constructor(
         [in] Integer rawOffset,
         [in] String id);
 
     //@CSimpleTimeZone_2#
+    /**
+     * Constructs a zone with an offset and a summer time rule, and with
+     * the usual saving of one hour.
+     */
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -660,6 +1196,10 @@ coclass CSimpleTimeZone
         [in] Integer endTime);
 
     //@CSimpleTimeZone_3#
+    /**
+     * Constructs a zone with an offset and a summer time rule, and with
+     * the given saving in milliseconds.
+     */
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -674,6 +1214,12 @@ coclass CSimpleTimeZone
         [in] Integer dstSavings);
 
     //@CSimpleTimeZone_4#
+    /**
+     * Constructs a zone with an offset and a summer time rule, where the
+     * time of day the period starts and ends at is given in a mode of its
+     * own, either as UTC, as the standard time of the zone or as the
+     * summer time of the zone.
+     */
     Constructor(
         [in] Integer rawOffset,
         [in] String id,
@@ -695,11 +1241,24 @@ coclass CSimpleTimeZone
     interface ICloneable;
 }
 
+/**
+ * The coclass of a list that is used from one end only, the counterpart
+ * of java.util.Stack, see libcore/luni java/util/Stack.java. An element is
+ * pushed on the top and popped off it again, last in first out, which is
+ * what a caller uses for a walk that has to come back the way it went.
+ *
+ * It is a CVector underneath, so every call of a list is available too
+ * and an element can be reached by index; a caller that wants the same
+ * behavior without the rest of the list uses the deque of CLinkedList.
+ */
 [
     version(0.1.0)
 ]
 coclass CStack
 {
+    /**
+     * Constructs an empty stack.
+     */
     Constructor();
 
     interface IStack;
@@ -712,155 +1271,268 @@ coclass CStack
     interface ISerializable;
 }
 
+/**
+ * The coclass that carries a C++ string across an interface boundary, the
+ * counterpart of the std::string side of java.lang.String. A caller that
+ * has a std::string and has to hand it to a call that takes an IStdString
+ * builds one of these around it; the buffer is not copied again, so the
+ * std::string has to stay alive while the coclass does.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdString
 {
+    /**
+     * Constructs the wrapper around the given std::string.
+     */
     Constructor(
         [in] String str);
 
     interface IStdString;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<HANDLE> to a
+ * caller as an IStdVector, so that a container that already lives in the
+ * native side can be walked and changed without being copied into an
+ * IList.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVector
 {
+    /**
+     * Constructs an empty view over a std::vector of handles.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorHANDLE;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Boolean> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorBoolean
 {
+    /**
+     * Constructs an empty view over a std::vector of booleans.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorBoolean;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Byte> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorByte
 {
+    /**
+     * Constructs an empty view over a std::vector of bytes.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorByte;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Char> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorChar
 {
+    /**
+     * Constructs an empty view over a std::vector of chars.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorChar;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Double> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorDouble
 {
+    /**
+     * Constructs an empty view over a std::vector of doubles.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorDouble;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Float> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorFloat
 {
+    /**
+     * Constructs an empty view over a std::vector of floats.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorFloat;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<HANDLE> to a
+ * caller as an IStdVector, with the handles named for what they are.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorHANDLE
 {
+    /**
+     * Constructs an empty view over a std::vector of handles.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorHANDLE;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Integer> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorInteger
 {
+    /**
+     * Constructs an empty view over a std::vector of integers.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorInteger;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector of interface
+ * pointers to a caller as an IStdVector, which is what keeps the objects
+ * the elements point at alive while the vector does.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorInterface
 {
+    /**
+     * Constructs an empty view over a std::vector of interface pointers.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorInterface;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Long> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorLong
 {
+    /**
+     * Constructs an empty view over a std::vector of longs.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorLong;
 }
 
+/**
+ * The coclass that hands the elements of a C++ std::vector<Short> to a
+ * caller as an IStdVector.
+ */
 [
     version(0.1.0)
 ]
 coclass CStdVectorShort
 {
+    /**
+     * Constructs an empty view over a std::vector of shorts.
+     */
     Constructor();
 
     interface IStdVector;
     interface IStdVectorShort;
 }
 
+/**
+ * The coclass that cuts a string into pieces of a stated form, the
+ * counterpart of java.util.StringTokenizer, see libcore/luni
+ * java.util.StringTokenizer.java. A piece is a run of chars up to the
+ * next separator and the separators are the chars of a string the caller
+ * gives; it is an enumeration rather than an iterator, which is what the
+ * code written before java.util.Iterator uses.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringTokenizer
 {
     //@CStringTokenizer_1#
+    /**
+     * Constructs a tokenizer over the string, with the chars of delim as
+     * separators. When returnDelims is true the separators are handed out
+     * as pieces of their own, one char each, as well as the runs between
+     * them.
+     */
     Constructor(
         [in] String str,
         [in] String delim,
         [in] Boolean returnDelims);
 
     //@CStringTokenizer_2#
+    /**
+     * Constructs a tokenizer over the string, with the chars of delim as
+     * separators and without handing the separators out.
+     */
     Constructor(
         [in] String str,
         [in] String delim);
 
     //@CStringTokenizer_3#
+    /**
+     * Constructs a tokenizer over the string, with the separators that
+     * java.util.StringTokenizer uses when none are given, which are the
+     * whitespace chars together with the newline and the carriage return.
+     */
     Constructor(
         [in] String str);
 
@@ -868,16 +1540,34 @@ coclass CStringTokenizer
     interface IEnumeration;
 }
 
+/**
+ * The coclass that joins pieces of text with a separator between them,
+ * the counterpart of java.util.StringJoiner, see libcore/luni
+ * java.util.StringJoiner.java. It is what a caller uses to build text
+ * such as "a, b, c": the pieces are added one at a time, the separator
+ * only goes between them, and a prefix and a suffix may be stated once
+ * for the whole result.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringJoiner
 {
     //@CStringJoiner_1#
+    /**
+     * Constructs a joiner that puts the given text between the pieces,
+     * and nothing before the first or after the last; the text may be
+     * empty.
+     */
     Constructor(
         [in] ICharSequence* delimiter);
 
     //@CStringJoiner_2#
+    /**
+     * Constructs a joiner that puts the delimiter between the pieces, the
+     * prefix before the first and the suffix after the last; any of the
+     * three may be empty.
+     */
     Constructor(
         [in] ICharSequence* delimiter,
         [in] ICharSequence* prefix,
@@ -886,23 +1576,50 @@ coclass CStringJoiner
     interface IStringJoiner;
 }
 
+/**
+ * The coclass of a map whose keys are in order, the counterpart of
+ * java.util.TreeMap, see libcore/luni java/util/TreeMap.java. The order is the
+ * one the keys state themselves through IComparable, or the one a
+ * comparator the caller hands over states, and an iteration answers the
+ * entries in that order.
+ *
+ * Because the keys are in order the map can answer questions a hash map
+ * cannot: the first and the last entry, the entries before or after a
+ * given key, and a range of them. A null key is not allowed.
+ */
 [
     version(0.1.0)
 ]
 coclass CTreeMap
 {
     //@CTreeMap_1#
+    /**
+     * Constructs an empty map whose keys are ordered by the order they
+     * state themselves.
+     */
     Constructor();
 
     //@CTreeMap_2#
+    /**
+     * Constructs an empty map whose keys are ordered by the given
+     * comparator.
+     */
     Constructor(
         [in] IComparator* comparator);
 
     //@CTreeMap_3#
+    /**
+     * Constructs a map holding the entries of the given map, in the order
+     * the keys state themselves.
+     */
     Constructor(
         [in] IMap* m);
 
     //@CTreeMap_4#
+    /**
+     * Constructs a map holding the entries of the given sorted map, with
+     * the same order of keys.
+     */
     Constructor(
         [in] ISortedMap* m);
 
@@ -914,23 +1631,49 @@ coclass CTreeMap
     interface ISerializable;
 }
 
+/**
+ * The coclass of a set whose elements are in order, the counterpart of
+ * java.util.TreeSet, see libcore/luni java/util/TreeSet.java. The order is the
+ * one the elements state themselves through IComparable, or the one a
+ * comparator the caller hands over states, and an iteration answers the
+ * elements in that order.
+ *
+ * It is a CTreeMap used as a set, so it can also answer the first and the
+ * last element and a range of them. A null element is not allowed.
+ */
 [
     version(0.1.0)
 ]
 coclass CTreeSet
 {
     //@CTreeSet_1#
+    /**
+     * Constructs an empty set whose elements are ordered by the order they
+     * state themselves.
+     */
     Constructor();
 
     //@CTreeSet_2#
+    /**
+     * Constructs an empty set whose elements are ordered by the given
+     * comparator.
+     */
     Constructor(
         [in] IComparator* comparator);
 
     //@CTreeSet_3#
+    /**
+     * Constructs a set holding the elements of the collection, ordered by
+     * the order the elements state themselves.
+     */
     Constructor(
         [in] ICollection* c);
 
     //@CTreeSet_4#
+    /**
+     * Constructs a set holding the elements of the given sorted set, with
+     * the same order.
+     */
     Constructor(
         [in] ISortedSet* s);
 
@@ -944,17 +1687,36 @@ coclass CTreeSet
     interface ISerializable;
 }
 
+/**
+ * The coclass of a value that names a thing without a central authority,
+ * the counterpart of java.util.UUID, see libcore/luni java/util/UUID.java. It
+ * holds the 128 bits as two longs, and it can either be built from those
+ * bits or computed from a name and a namespace with the standard hash, so
+ * that the same name always gives the same value.
+ */
 [
     version(0.1.0)
 ]
 coclass CUUID
 {
     //@CUUID_1#
+    /**
+     * Constructs the value of the given 128 bits, the most significant 64
+     * of them first. The bits must be those of a version 1 to 5 value, or
+     * the value is not one that this class is meant to carry.
+     */
     Constructor(
         [in] Long mostSigBits,
         [in] Long leastSigBits);
 
     //@CUUID_2#
+    /**
+     * Constructs the value from the text form that ToString writes, such
+     * as "f81d4fae-7dec-11d0-a765-00a0c91e6bf6".
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the text is not of that
+     * form.
+     */
     Constructor(
         [in] String name);
 
@@ -963,24 +1725,51 @@ coclass CUUID
     interface ICloneable;
 }
 
+/**
+ * The coclass of a list that grows in steps and that is safe to hand to
+ * more than one thread, the counterpart of java.util.Vector, see libcore/luni
+ * java/util/Vector.java. Every call of it is synchronized on the list
+ * itself, so a caller does not have to lock; the price is that it is
+ * slower than CArrayList.
+ *
+ * When it has to grow, it grows by the capacity increment it was built
+ * with, or doubles when none was given.
+ */
 [
     version(0.1.0)
 ]
 coclass CVector
 {
     //@CVector_1#
+    /**
+     * Constructs an empty list with the default initial capacity, which
+     * doubles when it has to grow.
+     */
     Constructor();
 
     //@CVector_2#
+    /**
+     * Constructs an empty list with room for initialCapacity elements,
+     * which doubles when it has to grow.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CVector_3#
+    /**
+     * Constructs an empty list with room for initialCapacity elements,
+     * which grows by capacityIncrement elements at a time; a
+     * capacityIncrement that is not positive makes it double instead.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Integer capacityIncrement);
 
     //@CVector_4#
+    /**
+     * Constructs a list holding the elements of the collection, in the
+     * order its iterator answers them.
+     */
     Constructor(
         [in] ICollection* c);
 
@@ -995,11 +1784,28 @@ coclass CVector
 
 namespace calendar {
 
+/**
+ * The coclass of one era of a calendar, the counterpart of the era of
+ * java.util.calendar, see libcore/luni java/util/calendar/Era.java. It names a
+ * stretch of a calendar system, such as the era before the common one, by
+ * a full name and an abbreviation, and it says from which moment on the
+ * era counts.
+ *
+ * An era is immutable once it is built; the calendars of this package are
+ * the ones that hold and order them.
+ */
 [
     version(0.1.0)
 ]
 coclass CEra
 {
+    /**
+     * Constructs an era of the given name and abbreviation that begins at
+     * the given moment, counted in milliseconds since the first of January
+     * 1970, midnight, UTC; when localTime is true the moment is taken as
+     * the local time of the calendar rather than as UTC, which is how the
+     * calendars that count from a local moment state their first era.
+     */
     Constructor(
         [in] String name,
         [in] String abbr,
@@ -1009,12 +1815,27 @@ coclass CEra
     interface IEra;
 }
 
+/**
+ * The coclass of the Gregorian calendar system, the counterpart of
+ * sun.util.calendar.Gregorian, see libcore/luni
+ * sun/util/calendar/Gregorian.java. It is the calendar that holds the
+ * leap year rule of the Gregorian reform and turns a date into a day
+ * number and back; CGregorianCalendar is a calendar object built on it,
+ * and this coclass is the system underneath that a caller reaches for
+ * when it works with dates rather than with fields.
+ */
 [
     version(0.1.0)
 ]
 coclass CGregorian
 {
     // @hide
+    /**
+     * Constructs the calendar system; it holds no state that a caller may
+     * change, so one system serves every caller and the call is hidden
+     * because a system is reached through the singleton of the interface
+     * rather than built again.
+     */
     Constructor();
 
     interface IGregorian;
@@ -1022,12 +1843,26 @@ coclass CGregorian
     interface ICalendarSystem;
 }
 
+/**
+ * The coclass of the Julian calendar system, the counterpart of
+ * sun.util.calendar.JulianCalendar, see libcore/luni
+ * sun/util/calendar/JulianCalendar.java. It differs from CGregorian in
+ * the leap year rule: every fourth year is a leap year here, where the
+ * Gregorian rule leaves the years out that are divisible by 100 but not
+ * by 400. It is the system the dates before the reform are counted in.
+ */
 [
     version(0.1.0)
 ]
 coclass CJulianCalendar
 {
     // @hide
+    /**
+     * Constructs the calendar system; it holds no state that a caller may
+     * change, so one system serves every caller and the call is hidden
+     * because a system is reached through the singleton of the interface
+     * rather than built again.
+     */
     Constructor();
 
     interface IJulianCalendar;
@@ -1035,12 +1870,25 @@ coclass CJulianCalendar
     interface ICalendarSystem;
 }
 
+/**
+ * The coclass of a calendar system that follows the Gregorian rule but
+ * counts its years from a moment and in eras of its own, the counterpart
+ * of sun.util.calendar.LocalGregorianCalendar, see libcore/luni
+ * sun/util/calendar/LocalGregorianCalendar.java. It is what a calendar
+ * such as the one of Japan needs: the months and the leap years are the
+ * Gregorian ones, while the year is named after an era the caller states.
+ */
 [
     version(0.1.0)
 ]
 coclass CLocalGregorianCalendar
 {
     // @hide
+    /**
+     * Constructs a calendar system of the given name whose eras are the
+     * given ones, in the order they begin; the calendar answers the year
+     * of whichever era the moment falls in.
+     */
     Constructor(
         [in] String name,
         [in] Array<IEra*> eras);
@@ -1054,15 +1902,39 @@ coclass CLocalGregorianCalendar
 
 namespace concurrent {
 
+/**
+ * The coclass of a queue that more than one thread may use at the same
+ * time, the counterpart of
+ * java.util.concurrent.ConcurrentLinkedQueue, see libcore/luni
+ * java/util/concurrent/ConcurrentLinkedQueue.java. An element goes in at
+ * the tail and comes out at the head, first in first out, and neither the
+ * adding nor the taking waits for the other, so any number of threads may
+ * work with it without a lock.
+ *
+ * The queue has no limit: it grows as long as elements are added. An
+ * iteration over it is not a copy and does not lock the queue, so it may
+ * miss an element that was removed while it walked and is not a way to
+ * take the elements out.
+ */
 [
     version(0.1.0)
 ]
 coclass CConcurrentLinkedQueue
 {
     //@CConcurrentLinkedQueue_1#
+    /**
+     * Constructs an empty queue.
+     */
     Constructor();
 
     //@CConcurrentLinkedQueue_2#
+    /**
+     * Constructs a queue holding the elements of the collection, in the
+     * order its iterator answers them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the collection does not have
+     * an element or cannot be iterated.
+     */
     Constructor(
         [in] ICollection* c);
 
@@ -1072,30 +1944,68 @@ coclass CConcurrentLinkedQueue
     interface IIterable;
 }
 
+/**
+ * The coclass of a map that is safe to hand to more than one thread
+ * without locking around every call, the counterpart of
+ * java.util.concurrent.ConcurrentHashMap, see libcore/luni
+ * java/util/concurrent/ConcurrentHashMap.java. A read does not wait for a
+ * write and does not block it, so several threads may look up, add and
+ * remove at the same time and still see a map that is never broken.
+ *
+ * Neither a null key nor a null value is allowed. An iteration over it is
+ * not a copy and does not lock the map: it walks whatever the map held
+ * when it was built and may already miss an entry that was removed, which
+ * is what a caller gives up in exchange for never having to wait. A
+ * caller that needs the whole map at one moment takes a copy of it.
+ */
 [
     version(0.1.0)
 ]
 coclass CConcurrentHashMap
 {
     //@CConcurrentHashMap_1#
+    /**
+     * Constructs an empty map with the default initial capacity, load
+     * factor and concurrency level.
+     */
     Constructor();
 
     //@CConcurrentHashMap_2#
+    /**
+     * Constructs an empty map with the given initial capacity and the
+     * default load factor and concurrency level.
+     */
     Constructor(
         [in] Integer initialCapacity);
 
     //@CConcurrentHashMap_3#
+    /**
+     * Constructs an empty map with the given initial capacity and load
+     * factor, and with the default concurrency level.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor);
 
     //@CConcurrentHashMap_4#
+    /**
+     * Constructs an empty map with the given initial capacity, load factor
+     * and concurrency level. The concurrency level is how many writers the
+     * map is expected to have at a time; it sizes the parts the map is cut
+     * into, so a larger one costs more room and lets more threads write
+     * without meeting.
+     */
     Constructor(
         [in] Integer initialCapacity,
         [in] Float loadFactor,
         [in] Integer concurrencyLevel);
 
     //@CConcurrentHashMap_5#
+    /**
+     * Constructs a map holding the entries of the given map, with the
+     * default load factor and a concurrency level taken from the number of
+     * entries.
+     */
     Constructor(
         [in] IMap* m);
 
@@ -1107,15 +2017,30 @@ coclass CConcurrentHashMap
 
 namespace atomic {
 
+/**
+ * The coclass of a flag that more than one thread may change without
+ * meeting, the counterpart of java.util.concurrent.atomic.AtomicBoolean,
+ * see libcore/luni java/util/concurrent/atomic/AtomicBoolean.java. A call such
+ * as Set and Get is the same as writing a plain flag, and the calls that
+ * are the reason for the class are the ones that read and change in one
+ * step, such as CompareAndSet, which only change the flag when it still
+ * holds the value the caller expects.
+ */
 [
     version(0.1.0)
 ]
 coclass CAtomicBoolean
 {
     //@CAtomicBoolean_1#
+    /**
+     * Constructs the flag set to false.
+     */
     Constructor();
 
     //@CAtomicBoolean_2#
+    /**
+     * Constructs the flag set to the given value.
+     */
     Constructor(
         [in] Boolean initialValue);
 
@@ -1123,15 +2048,30 @@ coclass CAtomicBoolean
     interface ISerializable;
 }
 
+/**
+ * The coclass of a counter that more than one thread may change without
+ * meeting, the counterpart of
+ * java.util.concurrent.atomic.AtomicInteger, see libcore/luni
+ * java/util/concurrent/atomic/AtomicInteger.java. The calls that read and
+ * change in one step, such as CompareAndSet
+ * and GetAndIncrement, are the ones it exists for: a counter shared by
+ * several threads is increased without a lock and without losing a count.
+ */
 [
     version(0.1.0)
 ]
 coclass CAtomicInteger
 {
     //@CAtomicInteger_1#
+    /**
+     * Constructs the counter set to zero.
+     */
     Constructor();
 
     //@CAtomicInteger_2#
+    /**
+     * Constructs the counter set to the given value.
+     */
     Constructor(
         [in] Integer initialValue);
 
@@ -1140,15 +2080,28 @@ coclass CAtomicInteger
     interface ISerializable;
 }
 
+/**
+ * The coclass of a counter that more than one thread may change without
+ * meeting, of the same kind as CAtomicInteger but holding a long, the
+ * counterpart of java.util.concurrent.atomic.AtomicLong, see libcore/luni
+ * java/util/concurrent/atomic/AtomicLong.java. It is the one a caller uses
+ * when the count may pass what an integer can hold.
+ */
 [
     version(0.1.0)
 ]
 coclass CAtomicLong
 {
     //@CAtomicLong_1#
+    /**
+     * Constructs the counter set to zero.
+     */
     Constructor();
 
     //@CAtomicLong_2#
+    /**
+     * Constructs the counter set to the given value.
+     */
     Constructor(
         [in] Long initialValue);
 

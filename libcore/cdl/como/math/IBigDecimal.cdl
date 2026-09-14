@@ -21,74 +21,194 @@ enum como::math::RoundingMode;
 namespace como {
 namespace math {
 
+/**
+ * The contract of a number with a point that may stand anywhere, the
+ * counterpart of java.math.BigDecimal, see libcore/luni java/math/BigDecimal.java.
+ * It is held as a whole number and a count of the digits the point stands to
+ * the left of, which is the scale, so that a number written with a point is
+ * kept in full rather than as the nearest of the numbers of the language;
+ * money and any other sum that must add up exactly is worked with these.
+ *
+ * A call may state how many digits are to be kept and how the last is to be
+ * settled, either by a scale together with one of the rounding modes below,
+ * or by an IMathContext; a call that cannot keep the number in full and is
+ * given no such rule reports an error rather than settling one of its own.
+ */
 [
     version(0.1.0)
 ]
 interface IBigDecimal
 {
+    /**
+     * The rounding mode that moves the last digit kept away from zero.
+     */
     const Integer ROUND_UP = 0;
 
+    /**
+     * The rounding mode that drops the digits not kept, moving the last one
+     * kept towards zero.
+     */
     const Integer ROUND_DOWN = 1;
 
+    /**
+     * The rounding mode that moves the last digit kept towards the greater
+     * numbers.
+     */
     const Integer ROUND_CEILING = 2;
 
+    /**
+     * The rounding mode that moves the last digit kept towards the lesser
+     * numbers.
+     */
     const Integer ROUND_FLOOR = 3;
 
+    /**
+     * The rounding mode that takes the nearest number, a number halfway
+     * between two being moved away from zero.
+     */
     const Integer ROUND_HALF_UP = 4;
 
+    /**
+     * The rounding mode that takes the nearest number, a number halfway
+     * between two being moved towards zero.
+     */
     const Integer ROUND_HALF_DOWN = 5;
 
+    /**
+     * The rounding mode that takes the nearest number, a number halfway
+     * between two being moved to the one of the two whose last digit is even,
+     * which is how a long run of sums is kept from drifting upwards.
+     */
     const Integer ROUND_HALF_EVEN = 6;
 
+    /**
+     * The rounding mode that settles nothing and asks for the number to be
+     * kept in full, so that a call that must drop a digit reports an error.
+     */
     const Integer ROUND_UNNECESSARY = 7;
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number with the same value, without its sign when it is
+     * negative; the scale is not changed.
+     *
+     * Always answers NOERROR.
+     */
     Abs(
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the size of this number without its sign, kept to the digits
+     * and the rounding mode the given context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Abs(
         [in] IMathContext* mc,
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_1#
+    /**
+     * Answers the sum of this number and the given one, the scale being the
+     * greater of the two scales.
+     *
+     * Always answers NOERROR.
+     */
     Add(
         [in] IBigDecimal* augend,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the sum of this number and the given one, kept to the digits
+     * and the rounding mode the given context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Add(
         [in] IBigDecimal* augend,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number as the byte it stands for, which must have no
+     * part beyond the point.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number has a part beyond the
+     * point or cannot be held in a byte.
+     */
     ByteValueExact(
         [out] Byte& value);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number divided by the given one; the scale of the answer
+     * is the scale of this number, so the division must come to an end.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero, or when the
+     * division does not come to an end in the scale of this number.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number divided by the given one, kept to the digits and
+     * the rounding mode the given context states.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero, or when the
+     * digits cannot be kept without settling one of them and the context
+     * states that no settling is allowed.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_3#
+    /**
+     * Answers this number divided by the given one, the scale of the answer
+     * being that of this number and the last digit being settled by the given
+     * rounding mode, which is one of the constants above.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the rounding mode is not one of the
+     * constants.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer roundingMode,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_4#
+    /**
+     * Answers this number divided by the given one, the scale of the answer
+     * being that of this number and the last digit being settled by the given
+     * rounding mode.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [in] RoundingMode roundingMode,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_5#
+    /**
+     * Answers this number divided by the given one, the answer being kept to
+     * the given scale and the last digit being settled by the given rounding
+     * mode, which is one of the constants above.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the rounding mode is not one of the
+     * constants.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer scale,
@@ -96,6 +216,13 @@ interface IBigDecimal
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_6#
+    /**
+     * Answers this number divided by the given one, the answer being kept to
+     * the given scale and the last digit being settled by the given rounding
+     * mode.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Divide(
         [in] IBigDecimal* divisor,
         [in] Integer scale,
@@ -103,166 +230,426 @@ interface IBigDecimal
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_1#
+    /**
+     * Answers the whole part of this number divided by the given one and the
+     * part left over, as an array of two numbers in that order.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     DivideAndRemainder(
         [in] IBigDecimal* divisor,
         [out, callee] Array<IBigDecimal*>* quotAndRem);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the whole part of this number divided by the given one and the
+     * part left over, as an array of two numbers in that order, both kept to
+     * the digits and the rounding mode the given context states.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     DivideAndRemainder(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out, callee] Array<IBigDecimal*>* quotAndRem);
 
     //@IBigDecimal_1#
+    /**
+     * Answers the whole part of this number divided by the given one, which
+     * is the division without the part left over.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     DivideToIntegralValue(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the whole part of this number divided by the given one, kept to
+     * the digits and the rounding mode the given context states.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     DivideToIntegralValue(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number as the integer it stands for, which must have no
+     * part beyond the point.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number has a part beyond the
+     * point or cannot be held in an integer.
+     */
     IntegerValueExact(
         [out] Integer& value);
 
+    /**
+     * Answers this number as the long it stands for, which must have no part
+     * beyond the point.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number has a part beyond the
+     * point or cannot be held in a long.
+     */
     LongValueExact(
         [out] Long& value);
 
+    /**
+     * Answers whichever of this number and the given one is the greater; when
+     * the two are the same in value, the one with the lesser scale is
+     * answered.
+     *
+     * Always answers NOERROR.
+     */
     Max(
         [in] IBigDecimal* value,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers whichever of this number and the given one is the less; when
+     * the two are the same in value, the one with the lesser scale is
+     * answered.
+     *
+     * Always answers NOERROR.
+     */
     Min(
         [in] IBigDecimal* value,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number with the point moved the given number of places
+     * towards the lesser numbers; a negative number of places moves it the
+     * other way.
+     *
+     * Always answers NOERROR.
+     */
     MovePointLeft(
         [in] Integer n,
         [out] IBigDecimal&& value);
 
+    /**
+     * Answers this number with the point moved the given number of places
+     * towards the greater numbers; a negative number of places moves it the
+     * other way.
+     *
+     * Always answers NOERROR.
+     */
     MovePointRight(
         [in] Integer n,
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_1#
+    /**
+     * Answers the product of this number and the given one; the scale of the
+     * answer is the sum of the two scales.
+     *
+     * Always answers NOERROR.
+     */
     Multiply(
         [in] IBigDecimal* multiplicand,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the product of this number and the given one, kept to the
+     * digits and the rounding mode the given context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Multiply(
         [in] IBigDecimal* multiplicand,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number with its sign turned about; the scale is not
+     * changed.
+     *
+     * Always answers NOERROR.
+     */
     Negate(
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number with its sign turned about, kept to the digits and
+     * the rounding mode the given context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Negate(
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number itself; the scale is not changed.
+     *
+     * Always answers NOERROR.
+     */
     Plus(
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number kept to the digits and the rounding mode the given
+     * context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Plus(
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number raised to the given power, which must not be
+     * negative.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the power is negative.
+     */
     Pow(
         [in] Integer n,
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number raised to the given power, kept to the digits and
+     * the rounding mode the given context states.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the power is negative, or when the
+     * digits cannot be kept without settling one of them and the context
+     * states that no settling is allowed.
+     */
     Pow(
         [in] Integer n,
         [in] IMathContext* mc,
         [out] IBigDecimal&& value);
 
+    /**
+     * Answers how many digits are needed to write this number, not counting
+     * the point or a leading zero before it.
+     *
+     * Always answers NOERROR.
+     */
     Precision(
         [out] Integer& precision);
 
     //@IBigDecimal_1#
+    /**
+     * Answers the part of this number left over after the whole part of it
+     * divided by the given one has been taken away.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Remainder(
         [in] IBigDecimal* divisor,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers the part of this number left over after the whole part of it
+     * divided by the given one has been taken away, kept to the digits and the
+     * rounding mode the given context states.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Remainder(
         [in] IBigDecimal* divisor,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number kept to the digits and the rounding mode the given
+     * context states; it is the call other calls use to apply a context.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Round(
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers the count of digits the point stands to the left of, which may
+     * be negative so that the number is written with the point to the right
+     * of its last digit.
+     *
+     * Always answers NOERROR.
+     */
     Scale(
         [out] Integer& scale);
 
+    /**
+     * Answers this number with the number of digits the point stands to the
+     * left of changed by the given amount, which moves the point without
+     * moving any digit.
+     *
+     * Always answers NOERROR.
+     */
     ScaleByPowerOfTen(
         [in] Integer n,
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number with the count of digits the point stands to the
+     * left of made the given one; no digit may be lost, so this call is for
+     * adding digits rather than taking them away.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when digits would have to be dropped.
+     */
     SetScale(
         [in] Integer newScale,
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number with the count of digits the point stands to the
+     * left of made the given one, any digit that must be dropped being
+     * settled by the given rounding mode, which is one of the constants
+     * above.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the rounding mode is not one
+     * of the constants.
+     */
     SetScale(
         [in] Integer newScale,
         [in] Integer roundingMode,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_3#
+    /**
+     * Answers this number with the count of digits the point stands to the
+     * left of made the given one, any digit that must be dropped being
+     * settled by the given rounding mode.
+     *
+     * Always answers NOERROR.
+     */
     SetScale(
         [in] Integer newScale,
         [in] RoundingMode roundingMode,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number as the short it stands for, which must have no part
+     * beyond the point.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number has a part beyond the
+     * point or cannot be held in a short.
+     */
     ShortValueExact(
         [out] Short& value);
 
+    /**
+     * Answers 1, 0 or -1 as this number is greater than zero, is zero or is
+     * less than zero.
+     *
+     * Always answers NOERROR.
+     */
     Signum(
         [out] Integer& sign);
 
+    /**
+     * Answers this number with the zeros at the end of it taken off, which
+     * changes the scale but not the value; it is what makes two numbers that
+     * are written differently but are the same compare equal by their digits.
+     *
+     * Always answers NOERROR.
+     */
     StripTrailingZeros(
         [out] IBigDecimal&& value);
 
     //@IBigDecimal_1#
+    /**
+     * Answers this number less the given one, the scale being the greater of
+     * the two scales.
+     *
+     * Always answers NOERROR.
+     */
     Subtract(
         [in] IBigDecimal* subtrahend,
         [out] IBigDecimal&& result);
 
     //@IBigDecimal_2#
+    /**
+     * Answers this number less the given one, kept to the digits and the
+     * rounding mode the given context states.
+     *
+     * Requires the context. Returns E_ARITHMETIC_EXCEPTION when the digits
+     * cannot be kept without settling one of them and the context states that
+     * no settling is allowed.
+     */
     Subtract(
         [in] IBigDecimal* subtrahend,
         [in] IMathContext* mc,
         [out] IBigDecimal&& result);
 
+    /**
+     * Answers this number as a whole number, dropping the part beyond the
+     * point.
+     *
+     * Always answers NOERROR.
+     */
     ToBigInteger(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers this number as a whole number, which must have no part beyond
+     * the point.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number has a part beyond the
+     * point.
+     */
     ToBigIntegerExact(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers this number written with a point, the power of ten stated apart
+     * and being a multiple of three, which is the form an engineer writes
+     * large numbers in.
+     *
+     * Always answers NOERROR.
+     */
     ToEngineeringString(
         [out] String& desc);
 
+    /**
+     * Answers this number written with a point where it falls and no power of
+     * ten stated apart, whatever the scale, which is the form a reader checks
+     * a sum in.
+     *
+     * Always answers NOERROR.
+     */
     ToPlainString(
         [out] String& desc);
 
+    /**
+     * Answers the distance from this number to the number of the same scale
+     * with the next larger digits, which is the least amount this number may
+     * be changed by while its scale is kept.
+     *
+     * Always answers NOERROR.
+     */
     Ulp(
         [out] IBigDecimal&& value);
 
+    /**
+     * Answers this number as the whole number it is held as, without the
+     * count of digits the point stands to the left of.
+     *
+     * Always answers NOERROR.
+     */
     UnscaledValue(
         [out] IBigInteger&& value);
 }

@@ -19,6 +19,20 @@ interface como::util::IDate;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a calendar in the Gregorian system, the counterpart of
+ * java.util.GregorianCalendar, see libcore/luni
+ * java/util/GregorianCalendar.java. It turns a moment into the fields a
+ * caller reads and back, in a time zone and for a locale, and it knows
+ * the summer time rules of that zone.
+ *
+ * The calendar follows the reform of 1582: the days before the moment
+ * GetGregorianChange answers are counted by the Julian rule, in which
+ * every fourth year is a leap year, and the days from it on by the
+ * Gregorian rule, which leaves out the years divisible by 100 but not by
+ * 400. The moment itself is the 15th of October 1582 unless a caller
+ * changes it.
+ */
 /*
  * @Involve interface como::util::ICalendar
  * @Involve interface como::io::ISerializable
@@ -30,17 +44,45 @@ namespace util {
 ]
 interface IGregorianCalendar
 {
+    /**
+     * The era before the common one, which is the era of the years before
+     * the first of January of the year 1.
+     */
     const Integer BC = 0;
 
+    /**
+     * The era of the common years, which is the one this calendar is in
+     * for every moment of the present.
+     */
     const Integer AD = 1;
 
+    /**
+     * Answers the moment the Gregorian rule begins at, which is the 15th
+     * of October 1582 unless a caller changed it.
+     *
+     * Always answers NOERROR.
+     */
     GetGregorianChange(
         [out] IDate&& date);
 
+    /**
+     * Tells whether the given year is a leap year under the rule this
+     * calendar uses at that year, which depends on which side of the
+     * reform it falls.
+     *
+     * Always answers NOERROR.
+     */
     IsLeapYear(
         [in] Integer year,
         [out] Boolean& leap);
 
+    /**
+     * Makes the calendar follow the Gregorian rule from the given moment
+     * on, so that a caller that works with dates before the reform may put
+     * the change where its own calendar puts it.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the date is null.
+     */
     SetGregorianChange(
         [in] IDate* date);
 }

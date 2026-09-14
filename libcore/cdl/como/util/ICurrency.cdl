@@ -19,34 +19,89 @@ interface como::util::ILocale;
 namespace como {
 namespace util {
 
+/**
+ * The contract of the money a place uses, the counterpart of
+ * java.util.Currency, see libcore/luni java/util/Currency.java. It holds the code
+ * of three letters that names it, such as "USD", the number of digits a
+ * caller is to show after the point, and the sign and the name to show for
+ * it, which differ from one language to another.
+ *
+ * A currency is what a caller asks for by its code; the call that does so
+ * belongs to CCurrency, and what it answers is one of these.
+ */
 [
     version(0.1.0)
 ]
 interface ICurrency
 {
+    /**
+     * Answers the code of three letters that names this currency, such as
+     * "USD".
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyCode(
         [out] String& currency);
 
+    /**
+     * Answers how many digits are to be shown after the point for this
+     * currency, which is 2 for most of them and -1 for one that has no such
+     * number at all, such as the old currencies of precious metal.
+     *
+     * Always answers NOERROR.
+     */
     GetDefaultFractionDigits(
         [out] Integer& digits);
 
     //@ICurrency_1#
+    /**
+     * Answers the name of this currency to be shown to a reader of the
+     * language the program is running in; it is GetDisplayName for the
+     * language in force rather than one the caller names.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [out] String& displayName);
 
     //@ICurrency_2#
+    /**
+     * Answers the name of this currency to be shown to a reader of the given
+     * language.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& displayName);
 
+    /**
+     * Answers the number of three digits that names this currency as an
+     * older form of the standard does, or 0 when it has none.
+     *
+     * Always answers NOERROR.
+     */
     GetNumericCode(
         [out] Integer& numericCode);
 
     //@ICurrency_1#
+    /**
+     * Answers the sign to be shown for this currency to a reader of the
+     * language the program is running in; it is GetSymbol for the language
+     * in force rather than one the caller names.
+     *
+     * Always answers NOERROR.
+     */
     GetSymbol(
         [out] String& symbol);
 
     //@ICurrency_2#
+    /**
+     * Answers the sign to be shown for this currency to a reader of the
+     * given language.
+     *
+     * Always answers NOERROR.
+     */
     GetSymbol(
         [in] ILocale* locale,
         [out] String& symbol);

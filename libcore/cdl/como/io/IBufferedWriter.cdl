@@ -18,6 +18,14 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of the writer that holds its chars in a buffer, the
+ * counterpart of java.io.BufferedWriter, see libcore/luni
+ * java/io/BufferedWriter.java. It adds to IWriter the one member that
+ * only a buffered writer has: the line separator, which is not a char
+ * and may be more than one, so a writer that holds a buffer can write it
+ * as a piece.
+ */
+/**
  * @Involve
  * @involve como::io::IWriter
  * interface como::core::IAppendable;
@@ -29,6 +37,15 @@ namespace io {
 ]
 interface IBufferedWriter
 {
+    /**
+     * Writes the line separator of the platform, the sequence that its
+     * text files use to end a line, which is "\n" on Linux. The sequence
+     * is written as one piece, so it reaches the inner writer in one
+     * call whatever its length.
+     *
+     * Returns the ECode of the write, which is the one that the inner
+     * writer answers when the chars cannot be handed to it.
+     */
     NewLine();
 }
 

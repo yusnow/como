@@ -18,6 +18,15 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of a Gregorian calendar that counts its years in eras of its
+ * own, the counterpart of sun.util.calendar.LocalGregorianCalendar, see
+ * libcore/luni sun/util/calendar/LocalGregorianCalendar.java. It reckons the days
+ * of the Gregorian calendar but numbers the years within an era that began
+ * at a stated moment, which is what the Japanese imperial calendar is built
+ * on; a year it holds is kept together with the year the same day has in
+ * the Gregorian reckoning, so that a caller of either kind may read it.
+ */
 /*
  * @Involve interface como::util::calendar::IBaseCalendar
  * @Involve interface como::util::calendar::ICalendarSystem
@@ -28,11 +37,24 @@ namespace calendar {
 interface ILocalGregorianCalendar
 {
     //@ILocalGregorianCalendar_1#
+    /**
+     * Tells whether the given year of the Gregorian reckoning is a leap
+     * year.
+     *
+     * Always answers NOERROR.
+     */
     IsLeapYear(
         [in] Integer gregorianYear,
         [out] Boolean& leapYear);
 
     //@ILocalGregorianCalendar_2#
+    /**
+     * Tells whether the given year, counted within the given era, is a leap
+     * year; a null era states a year of the Gregorian reckoning rather than
+     * one of an era, so that the two overloads answer the same there.
+     *
+     * Always answers NOERROR.
+     */
     IsLeapYear(
         [in] IEra* era,
         [in] Integer year,

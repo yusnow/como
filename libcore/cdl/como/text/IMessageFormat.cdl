@@ -32,6 +32,15 @@ namespace text {
 interface IMessageFormatField {
 }
 
+/**
+ * The contract of a text with places in it that are filled in as it is
+ * written, the counterpart of java.text.MessageFormat, see libcore/luni
+ * java/text/MessageFormat.java. A pattern holds plain text and places
+ * written between braces, each of which names the value to be put there and
+ * may add a rule for how that value is to look - a number, a date, a choice
+ * among several texts, or a working of the caller's own. Reading works the
+ * other way, taking a written text and answering the values that filled it.
+ */
 /*
  * @Involve interface como::text::IFormat;
  * @Involve interface como::io::ISerializable;
@@ -42,67 +51,168 @@ interface IMessageFormatField {
 ]
 interface IMessageFormat
 {
+    /**
+     * States the pattern this working follows.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is not a pattern
+     * this working may write by.
+     */
     ApplyPattern(
         [in] String pattern);
 
     //@IMessageFormat_1#
+    /**
+     * Writes the given values into the text the pattern holds and onto the
+     * end of the given text, telling through the given place where the first
+     * value was written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Array<IInterface*> arguments,
         [out] IStringBuffer* result,
         [in] IFieldPosition* pos);
 
     //@IMessageFormat_2#
+    /**
+     * Writes the given single value into the text the pattern holds and onto
+     * the end of the given text, telling through the given place where the
+     * value was written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] IInterface* arguments,
         [in] IStringBuffer* result,
         [in] IFieldPosition* pos);
 
+    /**
+     * Answers the text the pattern holds with the given values written in,
+     * as a text that also tells where each of them was written.
+     *
+     * Always answers NOERROR.
+     */
     FormatToCharacterIterator(
         [in] IInterface* arguments,
         [out] IAttributedCharacterIterator&& cit);
 
+    /**
+     * Answers the workings used for the places of the pattern, in order.
+     *
+     * Always answers NOERROR.
+     */
     GetFormats(
         [out, callee] Array<IFormat*>* formats);
 
+    /**
+     * Answers the workings used for the values of the pattern, by the order
+     * the values are given in, which is not always the order the places
+     * appear in the text.
+     *
+     * Always answers NOERROR.
+     */
     GetFormatsByArgumentIndex(
         [out, callee] Array<IFormat*>* formats);
 
+    /**
+     * Answers the place this working was built for, which is the place whose
+     * forms it takes when none is stated otherwise.
+     *
+     * Always answers NOERROR.
+     */
     GetLocale(
         [out] ILocale&& locale);
 
     //@IMessageFormat_1#
+    /**
+     * Answers the values the given text fills the places of the pattern with.
+     *
+     * Returns E_PARSE_EXCEPTION when the given text does not begin with text
+     * the pattern may read.
+     */
     Parse(
         [in] String source,
         [out, callee] Array<IInterface*>* result);
 
     //@IMessageFormat_2#
+    /**
+     * Answers the values the given text fills the places of the pattern with,
+     * the given place telling where reading is to begin and being left
+     * stating where it stopped.
+     *
+     * Always answers NOERROR; text the pattern cannot read leaves the given
+     * place stating that nothing was read.
+     */
     Parse(
         [in] String source,
         [in] IParsePosition* pos,
         [out, callee] Array<IInterface*>* result);
 
+    /**
+     * Answers the value that fills the first place of the pattern, the given
+     * place telling where reading is to begin and being left stating where it
+     * stopped.
+     *
+     * Always answers NOERROR; text the pattern cannot read leaves the given
+     * place stating that nothing was read.
+     */
     ParseObject(
         [in] String source,
         [in] IParsePosition* pos,
         [out] IInterface&& result);
 
+    /**
+     * States the working used for the place that stands at the given place in
+     * the text of the pattern.
+     *
+     * Returns E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION when there is no place at
+     * that place in the text.
+     */
     SetFormat(
         [in] Integer formatElementIndex,
         [in] IFormat* newFormat);
 
+    /**
+     * States the working used for the value given at the given order.
+     *
+     * Returns E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION when the given order is
+     * negative.
+     */
     SetFormatByArgumentIndex(
         [in] Integer argumentIndex,
         [in] IFormat* newFormat);
 
+    /**
+     * States the workings used for the places of the pattern, in order.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given array is null.
+     */
     SetFormats(
         [in] Array<IFormat*> newFormats);
 
+    /**
+     * States the workings used for the values of the pattern, by the order
+     * the values are given in.
+     *
+     * Always answers NOERROR.
+     */
     SetFormatsByArgumentIndex(
         [in] Array<IFormat*> newFormats);
 
+    /**
+     * States the place this working was built for.
+     *
+     * Always answers NOERROR.
+     */
     SetLocale(
         [in] ILocale* locale);
 
+    /**
+     * Answers the pattern this working follows, which is the text the pattern
+     * holds with the places put back in their written form.
+     *
+     * Always answers NOERROR.
+     */
     ToPattern(
         [out] String& pattern);
 }

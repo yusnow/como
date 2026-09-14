@@ -21,15 +21,32 @@ interface como::security::IPermission;
 namespace como {
 namespace core {
 
+/**
+ * The coclass of java.lang.RuntimePermission, a permission over the
+ * runtime of the process. It answers IPermission and IGuard, so the code
+ * that guards a resource asks the object whether an action is allowed,
+ * and it is serializable. The Java class validates the name and keeps it
+ * and the actions; the COMO implementation keeps neither and always
+ * answers NOERROR.
+ */
 [
     version(0.1.0)
 ]
 coclass CRuntimePermission
 {
+    /**
+     * Creates a permission for the action named by name. The COMO
+     * implementation keeps no name and always answers NOERROR.
+     */
     //@CRuntimePermission_1#
     Constructor(
         [in] String name);
 
+    /**
+     * Creates a permission for the actions named by actions on the
+     * resource named by name. The COMO implementation keeps neither and
+     * always answers NOERROR.
+     */
     //@CRuntimePermission_2#
     Constructor(
         [in] String name,

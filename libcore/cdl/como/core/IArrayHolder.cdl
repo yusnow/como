@@ -17,36 +17,100 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a handle on a raw COMO array. There is no Java
+ * counterpart as a single type: it is the COMO way to hand a caller the
+ * backing store of a buffer, which a Java program reaches through
+ * java.nio.Buffer.array() or java.lang.reflect.Array. The array is
+ * described by a Triple, that is the address of the first element, the
+ * element count and the TypeKind of the elements.
+ *
+ * A holder is created around one such Triple and never mutates it; the
+ * receiver gets a copy of the Triple description.
+ *
+ * The counterpart of java.nio.Buffer, see libcore/luni java/nio/Buffer.java;
+ * this holder is a libcore only helper used by the buffer classes.
+ */
 [
     version(0.1.0)
 ]
 interface IArrayHolder
 {
+    /**
+     * The type value answered for an array whose element kind is not
+     * one of the known kinds.
+     */
     const Integer TYPE_UNKNOWN_ARRAY = 0;
 
+    /**
+     * The type value of an array of Char elements.
+     */
     const Integer TYPE_CHAR_ARRAY = 1;
 
+    /**
+     * The type value of an array of Byte elements.
+     */
     const Integer TYPE_BYTE_ARRAY = 2;
 
+    /**
+     * The type value of an array of Short elements.
+     */
     const Integer TYPE_SHORT_ARRAY = 3;
 
+    /**
+     * The type value of an array of Integer elements.
+     */
     const Integer TYPE_INTEGER_ARRAY = 4;
 
+    /**
+     * The type value of an array of Long elements.
+     */
     const Integer TYPE_LONG_ARRAY = 5;
 
+    /**
+     * The type value of an array of Float elements.
+     */
     const Integer TYPE_FLOAT_ARRAY = 6;
 
+    /**
+     * The type value of an array of Double elements.
+     */
     const Integer TYPE_DOUBLE_ARRAY = 7;
 
+    /**
+     * The type value of an array of Boolean elements.
+     */
     const Integer TYPE_BOOLEAN_ARRAY = 8;
 
+    /**
+     * The type value of an array of String elements.
+     */
     const Integer TYPE_STRING_ARRAY = 9;
 
+    /**
+     * The type value of an array of interface references. The COMO
+     * value is 17, an encoding internal to COMO.
+     */
     const Integer TYPE_INTERFACE_ARRAY = 17;
 
+    /**
+     * Answers with the Triple that describes the array this holder was
+     * created around: the address of the first element, the element
+     * count and the element kind.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION if array is null.
+     */
     GetArray(
         [out] Triple* array);
 
+    /**
+     * Answers with the TYPE_ constant that matches the element kind of
+     * the array: TYPE_CHAR_ARRAY for Char elements, TYPE_INTERFACE_ARRAY
+     * for interface references, and so on, or TYPE_UNKNOWN_ARRAY when
+     * the kind is not one of the known ones.
+     *
+     * Always answers NOERROR.
+     */
     GetArrayType(
         [out] Integer& type);
 }

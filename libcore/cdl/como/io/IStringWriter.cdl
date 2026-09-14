@@ -20,6 +20,13 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of the writer that collects its chars in a string buffer,
+ * the counterpart of java.io.StringWriter, see libcore/luni
+ * java/io/StringWriter.java. It adds to IWriter the two members that
+ * hand out what was written: the buffer itself, which is what the writer
+ * keeps writing to, and a string with a copy of the chars.
+ */
+/**
  * @Involve interfade como::io::IWriter;
  * @Involve interface como::core::IAppendable;
  * @Involve interface como::io::ICloseable;
@@ -31,9 +38,22 @@ namespace io {
 ]
 interface IStringWriter
 {
+    /**
+     * Answers the string buffer that this writer collects its chars in.
+     * It is the buffer itself and not a copy, so it grows with what is
+     * written later, and changing it changes what the writer holds.
+     *
+     * Always answers NOERROR.
+     */
     GetBuffer(
         [out] IStringBuffer&& buf);
 
+    /**
+     * Answers the chars that were written so far as one string, which is
+     * a copy of them: what is written later does not change it.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& str);
 }

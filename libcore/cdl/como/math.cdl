@@ -27,18 +27,39 @@ interface como::util::IRandom;
 namespace como {
 namespace math {
 
+/**
+ * The counterpart of java.math.BigDecimal, see libcore/luni
+ * java/math/BigDecimal.java. Each constructor builds the number from a
+ * different form: the digits of a text, a whole number with the count of
+ * digits the point stands to the left of, a number of the language taken to
+ * be exactly the value it stands for, or another number of this kind with a
+ * context that states how many digits are to be kept.
+ *
+ * A constructor given a form the number cannot take reports
+ * E_NUMBER_FORMAT_EXCEPTION, and one given a context reports
+ * E_ARITHMETIC_EXCEPTION when the digits cannot be kept in full and the
+ * context states that no digit may be settled.
+ */
 [
     version(0.1.0)
 ]
 coclass CBigDecimal
 {
     //@CBigDecimal_1#
+    /**
+     * Builds a number from the given part of the array of characters, which
+     * is read as the text of a number with a point.
+     */
     Constructor(
         [in] Array<Char> arr,
         [in] Integer offset,
         [in] Integer len);
 
     //@CBigDecimal_2#
+    /**
+     * Builds a number from the given part of the array of characters, kept to
+     * the digits and the rounding mode the given context states.
+     */
     Constructor(
         [in] Array<Char> arr,
         [in] Integer offset,
@@ -46,66 +67,126 @@ coclass CBigDecimal
         [in] IMathContext* mc);
 
     //@CBigDecimal_3#
+    /**
+     * Builds a number from the whole of the array of characters, which is
+     * read as the text of a number with a point.
+     */
     Constructor(
         [in] Array<Char> arr);
 
     //@CBigDecimal_4#
+    /**
+     * Builds a number from the whole of the array of characters, kept to the
+     * digits and the rounding mode the given context states.
+     */
     Constructor(
         [in] Array<Char> arr,
         [in] IMathContext* mc);
 
     //@CBigDecimal_5#
+    /**
+     * Builds a number from the given text, which is the form a number is
+     * usually written in.
+     */
     Constructor(
         [in] String value);
 
     //@CBigDecimal_6#
+    /**
+     * Builds a number from the given text, kept to the digits and the
+     * rounding mode the given context states.
+     */
     Constructor(
         [in] String value,
         [in] IMathContext* mc);
 
     //@CBigDecimal_7#
+    /**
+     * Builds the number that the given number of the language stands for
+     * exactly, which is not the number a reader would write, since the
+     * number of the language is itself the nearest of a set.
+     */
     Constructor(
         [in] Double value);
 
     //@CBigDecimal_8#
+    /**
+     * Builds the number that the given number of the language stands for
+     * exactly, kept to the digits and the rounding mode the given context
+     * states.
+     */
     Constructor(
         [in] Double value,
         [in] IMathContext* mc);
 
     //@CBigDecimal_9#
+    /**
+     * Builds a number of the same value as the given whole number, with the
+     * point standing to the right of its last digit.
+     */
     Constructor(
         [in] IBigInteger* value);
 
     //@CBigDecimal_10#
+    /**
+     * Builds a number of the same value as the given whole number, kept to
+     * the digits and the rounding mode the given context states.
+     */
     Constructor(
         [in] IBigInteger* value,
         [in] IMathContext* mc);
 
     //@CBigDecimal_11#
+    /**
+     * Builds a number held as the given whole number with the point standing
+     * the given count of digits to its left, which is the form the number is
+     * held in.
+     */
     Constructor(
         [in] IBigInteger* unscaledValue,
         [in] Integer scale);
 
     //@CBigDecimal_12#
+    /**
+     * Builds a number held as the given whole number with the point standing
+     * the given count of digits to its left, kept to the digits and the
+     * rounding mode the given context states.
+     */
     Constructor(
         [in] IBigInteger* unscaledValue,
         [in] Integer scale,
         [in] IMathContext* mc);
 
     //@CBigDecimal_13#
+    /**
+     * Builds a number of the same value as the given integer, with the point
+     * standing to the right of its last digit.
+     */
     Constructor(
         [in] Integer value);
 
     //@CBigDecimal_14#
+    /**
+     * Builds a number of the same value as the given integer, kept to the
+     * digits and the rounding mode the given context states.
+     */
     Constructor(
         [in] Integer value,
         [in] IMathContext* mc);
 
     //@CBigDecimal_15#
+    /**
+     * Builds a number of the same value as the given long, with the point
+     * standing to the right of its last digit.
+     */
     Constructor(
         [in] Long value);
 
     //@CBigDecimal_16#
+    /**
+     * Builds a number of the same value as the given long, kept to the digits
+     * and the rounding mode the given context states.
+     */
     Constructor(
         [in] Long value,
         [in] IMathContext* mc);
@@ -116,37 +197,75 @@ coclass CBigDecimal
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.math.BigInteger, see libcore/luni
+ * java/math/BigInteger.java. Each constructor builds a whole number of any
+ * size: from a text in a stated base, from a sign and a row of bytes in the
+ * twos complement form, or chosen at random, either as any number of a stated
+ * length or as one that is very likely to have no divisor but one and
+ * itself.
+ *
+ * A constructor given a text that is not the text of a number in the base it
+ * was told reports E_NUMBER_FORMAT_EXCEPTION, and one given a count of places
+ * that is negative reports E_ILLEGAL_ARGUMENT_EXCEPTION.
+ */
 [
     version(0.1.0)
 ]
 coclass CBigInteger
 {
     //@CBigInteger_1#
+    /**
+     * Builds a number chosen at random from zero up to but not including two
+     * raised to the given number of places, the choice being made with the
+     * given source of numbers.
+     */
     Constructor(
         [in] Integer numBits,
         [in] IRandom* random);
 
     //@CBigInteger_2#
+    /**
+     * Builds a number chosen at random that is very likely to have no divisor
+     * but one and itself, of at most the given number of places; the given
+     * certainty says how sure the choice is to be.
+     */
     Constructor(
         [in] Integer bitLength,
         [in] Integer certainty,
         [in] IRandom* random);
 
     //@CBigInteger_3#
+    /**
+     * Builds a number from the given text, which is read in the base ten.
+     */
     Constructor(
         [in] String value);
 
     //@CBigInteger_4#
+    /**
+     * Builds a number from the given text, which is read in the given base,
+     * from 2 to 36.
+     */
     Constructor(
         [in] String value,
         [in] Integer radix);
 
     //@CBigInteger_5#
+    /**
+     * Builds a number from the given sign and the given row of bytes, which
+     * is read in the twos complement form; a sign of -1, 0 or 1 is the sign
+     * of the number and the row of bytes is its size without the sign.
+     */
     Constructor(
         [in] Integer signum,
         [in] Array<Byte> magnitude);
 
     //@CBigInteger_6#
+    /**
+     * Builds a number from the given row of bytes, which is read in the twos
+     * complement form, the sign being the highest bit.
+     */
     Constructor(
         [in] Array<Byte> value);
 
@@ -156,21 +275,41 @@ coclass CBigInteger
     interface ISerializable;
 }
 
+/**
+ * The counterpart of java.math.MathContext, see libcore/luni
+ * java/math/MathContext.java. Each constructor states how many digits a
+ * working is to keep and how the last digit kept is to be settled; the
+ * settling that is taken when none is stated is to the nearest number, a
+ * number halfway between two being moved to the one whose last digit is even.
+ */
 [
     version(0.1.0)
 ]
 coclass CMathContext
 {
     //@CMathContext_1#
+    /**
+     * States how many digits are to be kept, the settling of the last digit
+     * being the one taken when none is stated.
+     */
     Constructor(
         [in] Integer precision);
 
     //@CMathContext_2#
+    /**
+     * States how many digits are to be kept and how the last digit kept is to
+     * be settled.
+     */
     Constructor(
         [in] Integer precision,
         [in] RoundingMode roundingMode);
 
     //@CMathContext_3#
+    /**
+     * States the two settings from the given text, which is the number of
+     * digits with the name of the settling after it, such as "34" or
+     * "34HALF_UP".
+     */
     Constructor(
         [in] String s);
 

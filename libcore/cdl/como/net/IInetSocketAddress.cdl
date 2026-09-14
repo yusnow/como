@@ -17,28 +17,46 @@
 namespace como {
 namespace net {
 
+/**
+ * The contract of one end of a socket, the counterpart of
+ * java.net.InetSocketAddress, see libcore/luni java/net/InetSocketAddress.java. It
+ * is the name of a machine together with the number of a door on it, which is
+ * what a caller hands to a call that joins or ties a socket.
+ */
 [
     version(0.1.0)
 ]
 interface IInetSocketAddress
 {
-    // Gets the IP address of the endpoint.
+    /**
+     * Answers the name of the machine at this end of the socket, or a null
+     * handle when it is not known.
+     */
     GetAddress(
         [out] IInetAddress&& address);
 
-    // Gets the port number of the endpoint.
+    /**
+     * Answers the number of the door at this end of the socket.
+     */
     GetPort(
         [out] Integer& port);
 
-    // Gets the host name of the endpoint, if known.
+    /**
+     * Answers the name of the machine at this end of the socket, or a null
+     * handle when it is not known.
+     */
     GetHostName(
         [out] String& hostName);
 
-    // Sets the IP address of the endpoint.
+    /**
+     * States the name of the machine at this end of the socket.
+     */
     SetAddress(
         [in] IInetAddress* address);
 
-    // Sets the port number of the endpoint.
+    /**
+     * States the number of the door at this end of the socket.
+     */
     SetPort(
         [in] Integer port);
 }

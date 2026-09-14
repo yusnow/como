@@ -19,6 +19,20 @@ interface como::util::IIterator;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a queue that has two ends, the counterpart of
+ * java.util.Deque, see libcore/luni java/util/Deque.java. An element may go in
+ * at either end and come out at either end, so the deque is a queue and a
+ * stack at once: what comes out at the far end is the first that went in,
+ * and what comes out at the near end is the last.
+ *
+ * Each of the two families of calls does the same thing in two ways: the
+ * ones that fail, such as AddLast and RemoveFirst, report an ECode when
+ * the deque is empty or full, while the ones that answer a value, such as
+ * OfferLast, PeekFirst and PollFirst, answer a flag or a null handle
+ * instead. A caller that may have to wait or that is sure of the state of
+ * the deque uses the second family.
+ */
 /*
  * @Involve interface como::util::IQueue;
  * @Involve interface como::util::ICollection;
@@ -29,87 +43,249 @@ namespace util {
 ]
 interface IDeque
 {
+    /**
+     * Adds the element at the tail of the deque, which is what the same
+     * call of IQueue does.
+     *
+     * Answers true through changed when the element went in. Always
+     * answers NOERROR, so it is the call to use when the deque has no
+     * limit or when the caller knows it is not full.
+     */
     Add(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Adds the element at the head of the deque, so that it is the next to
+     * come out at that end.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the deque is full.
+     */
     AddFirst(
         [in] IInterface* e);
 
+    /**
+     * Adds the element at the tail of the deque, in the sense of AddFirst.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the deque is full.
+     */
     AddLast(
         [in] IInterface* e);
 
+    /**
+     * Tells whether the deque holds an element that is equal to the given
+     * object; the walk runs from the head to the tail.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the element at the head of the deque without taking it out;
+     * it is the same element GetFirst answers.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     Element(
         [out] IInterface&& e);
 
+    /**
+     * Answers an iterator that walks from the tail of the deque to its
+     * head, that is the order in which the elements would come out of the
+     * head if they were pushed on it.
+     *
+     * Always answers NOERROR.
+     */
     GetDescendingIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers the element at the head of the deque without taking it out.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     GetFirst(
         [out] IInterface&& e);
 
+    /**
+     * Answers an iterator over the elements from the head to the tail.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers the element at the tail of the deque without taking it out.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     GetLast(
         [out] IInterface&& e);
 
+    /**
+     * Answers how many elements the deque holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Adds the element at the tail of the deque if there is room, and
+     * reports whether it went in rather than failing; it is the form of
+     * Add that a caller which may have to wait uses.
+     *
+     * Answers true through changed when the element went in. Always
+     * answers NOERROR.
+     */
     Offer(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Adds the element at the head of the deque if there is room, in the
+     * sense of Offer.
+     *
+     * Answers true through changed when the element went in. Always
+     * answers NOERROR.
+     */
     OfferFirst(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Adds the element at the tail of the deque if there is room, in the
+     * sense of Offer.
+     *
+     * Answers true through changed when the element went in. Always
+     * answers NOERROR.
+     */
     OfferLast(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Answers the element at the head of the deque without taking it out,
+     * or a null handle when the deque is empty; it is the form of Element
+     * that does not fail.
+     *
+     * Always answers NOERROR.
+     */
     Peek(
         [out] IInterface&& e);
 
+    /**
+     * Answers the element at the head of the deque without taking it out,
+     * or a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
     PeekFirst(
         [out] IInterface&& e);
 
+    /**
+     * Answers the element at the tail of the deque without taking it out,
+     * or a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
     PeekLast(
         [out] IInterface&& e);
 
+    /**
+     * Takes the element at the head of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
     Poll(
         [out] IInterface&& e);
 
+    /**
+     * Takes the element at the head of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollFirst(
         [out] IInterface&& e);
 
+    /**
+     * Takes the element at the tail of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollLast(
         [out] IInterface&& e);
 
+    /**
+     * Takes the element at the head of the deque out and answers it, which
+     * is what a stack does; it is RemoveFirst under the name the stack
+     * uses.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     Pop(
         [out] IInterface&& e);
 
+    /**
+     * Adds the element at the head of the deque, which is what a stack
+     * does; it is AddFirst under the name the stack uses.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the deque is full.
+     */
     Push(
         [in] IInterface* e);
 
+    /**
+     * Takes the element at the head of the deque out, that is RemoveFirst
+     * without the element being asked for.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     Remove(
         [out] IInterface** e = nullptr);
 
+    /**
+     * Takes the element at the head of the deque out and answers it
+     * through e when the caller asks for it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     RemoveFirst(
         [out] IInterface** e = nullptr);
 
+    /**
+     * Removes the first element, counting from the head, that is equal to
+     * the given object.
+     *
+     * Answers true through changed when such an element was there. Always
+     * answers NOERROR.
+     */
     RemoveFirstOccurrence(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Takes the element at the tail of the deque out and answers it
+     * through e when the caller asks for it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
     RemoveLast(
         [out] IInterface** e = nullptr);
 
+    /**
+     * Removes the last element, counting from the head, that is equal to
+     * the given object, that is the one nearest the tail.
+     *
+     * Answers true through changed when such an element was there. Always
+     * answers NOERROR.
+     */
     RemoveLastOccurrence(
         [in] IInterface* e,
         [out] Boolean* changed = nullptr);

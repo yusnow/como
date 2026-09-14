@@ -24,87 +24,227 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of a calendar system, the counterpart of
+ * sun.util.calendar.CalendarSystem, see libcore/luni
+ * sun/util/calendar/CalendarSystem.java. It is the reckoning itself rather
+ * than the fields a caller reads: it works out the length of a month or a
+ * year, the day of the week of a day, and the moment a date stands for, and
+ * it hands out dates of its own kind. The systems that have no fields of
+ * their own in java.util - the Gregorian, the Julian and the localized
+ * ones - answer it, and java.util.Calendar reaches them through it.
+ */
 [
     version(0.1.0)
 ]
 interface ICalendarSystem
 {
+    /**
+     * Answers the era of this calendar system with the given name, or null
+     * when it has none of that name.
+     *
+     * Always answers NOERROR.
+     */
     GetEra(
         [in] String eraName,
         [out] IEra&& era);
 
+    /**
+     * Answers the eras of this calendar system in the order it states them,
+     * which is empty for a system that does not count its years in eras.
+     *
+     * Always answers NOERROR.
+     */
     GetEras(
         [out, callee] Array<IEra*>* eras);
 
     //@ICalendarSystem_1#
+    /**
+     * Answers a new date of this calendar system set to the present moment
+     * in the zone the system was built with.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarDate(
         [out] ICalendarDate&& date);
 
     //@ICalendarSystem_2#
+    /**
+     * Answers a new date of this calendar system that stands for the given
+     * number of milliseconds since the common epoch, reckoned in the zone
+     * the system was built with.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarDate(
         [in] Long millis,
         [out] ICalendarDate&& date);
 
     //@ICalendarSystem_3#
+    /**
+     * States in the given date the parts that the given number of
+     * milliseconds since the common epoch stands for, reckoned in the zone
+     * the date already holds; the era, the year, the month, the day, the
+     * day of the week, the time of day and the offset are all set and the
+     * date is in step afterwards.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarDate(
         [in] Long millis,
         [in] ICalendarDate* date);
 
     //@ICalendarSystem_4#
+    /**
+     * Answers a new date of this calendar system that stands for the given
+     * number of milliseconds since the common epoch, reckoned in the given
+     * zone.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarDate(
         [in] Long millis,
         [in] ITimeZone* zone,
         [out] ICalendarDate&& date);
 
+    /**
+     * Answers how many days the month the given date falls in has, which
+     * takes the year into account so that February answers 29 in a leap
+     * year.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the month it holds is not one of
+     * the twelve.
+     */
     GetMonthLength(
         [in] ICalendarDate* date,
         [out] Integer& days);
 
+    /**
+     * Answers the name of this calendar system, such as "gregorian" or
+     * "julian".
+     *
+     * Always answers NOERROR.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Answers a new date of this calendar system that is the given day of
+     * the week of the given count within the month the given date falls in,
+     * so that the third Tuesday of that month is asked for with nth 3 and
+     * the constant of Tuesday.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given date is null.
+     */
     GetNthDayOfWeek(
         [in] Integer nth,
         [in] Integer dayOfWeek,
         [in] ICalendarDate* inDate,
         [out] ICalendarDate&& outDate);
 
+    /**
+     * Answers the number of milliseconds since the common epoch that the
+     * given date stands for, reckoned in the zone the date holds; the date
+     * is made to be in step first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null.
+     */
     GetTime(
         [in] ICalendarDate* date,
         [out] Long* time = nullptr);
 
+    /**
+     * Answers how many days there are in a week of this calendar system,
+     * which is 7 for the systems java.util offers.
+     *
+     * Always answers NOERROR.
+     */
     GetWeekLength(
         [out] Integer& weeks);
 
+    /**
+     * Answers how many days the year the given date falls in has.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null.
+     */
     GetYearLength(
         [in] ICalendarDate* date,
         [out] Integer& days);
 
+    /**
+     * Answers how many months the year the given date falls in has, which
+     * is 12 for the systems java.util offers.
+     *
+     * Always answers NOERROR.
+     */
     GetYearLengthInMonths(
         [in] ICalendarDate* date,
         [out] Integer& months);
 
     //@ICalendarSystem_1#
+    /**
+     * Answers a new date of this calendar system with every part unstated,
+     * which is what a caller that is about to state all of them asks for.
+     *
+     * Always answers NOERROR.
+     */
     NewCalendarDate(
         [out] ICalendarDate&& date);
 
     //@ICalendarSystem_2#
+    /**
+     * Answers a new date of this calendar system with every part unstated
+     * and the given zone, which is what a caller that is about to state the
+     * parts in a zone of its own asks for.
+     *
+     * Always answers NOERROR.
+     */
     NewCalendarDate(
         [in] ITimeZone* zone,
         [out] ICalendarDate&& date);
 
+    /**
+     * Makes the parts of the given date be in step with one another, so
+     * that the day of the week and the time of day are worked out from the
+     * rest; the answer says whether anything was changed.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null.
+     */
     Normalize(
         [in] ICalendarDate* date,
         [out] Boolean* result = nullptr);
 
+    /**
+     * States the era of the given date from its name, in the way this
+     * calendar system numbers its eras.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when this system has no era of that
+     * name.
+     */
     SetEra(
         [in] ICalendarDate* date,
         [in] String eraName);
 
+    /**
+     * States the time of day of the given date as the number of
+     * milliseconds since midnight, which is the form this system works in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the number of milliseconds is
+     * negative.
+     */
     SetTimeOfDay(
         [in] ICalendarDate* date,
         [in] Integer timeOfDay);
 
+    /**
+     * Tells whether the given date holds parts that make sense together,
+     * which is what a calendar checks before it reckons a date.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the date is null.
+     */
     Validate(
         [in] ICalendarDate* date,
         [out] Boolean& result);

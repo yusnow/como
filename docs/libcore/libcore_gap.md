@@ -92,6 +92,7 @@ LD_LIBRARY_PATH=. ./testXXX
 | G-07 | 缺少 `java.lang.Throwable` / `Exception` / `Error` 层次契约 | 改动前 `libcore/cdl/como/core/` 仅有 `Errors.cdl`（错误码常量）与 `Exceptions.cdl`，无 `IThrowable` / `IException` / `IError` | `Error / Result` 是 P0；失败对象无法作为一等公民跨边界传递 | **已回退（本轮）**：COMO 构件级没有异常机制——错误只经返回值 `ECode` 传递，跨边界不传异常对象，所以这一层的契约与实现全部删除（见第 7 节）。`Errors.cdl` / `Exceptions.cdl` 的错误码常量保留：它们是返回值的取值域；`IStackTrace` / `CStackTrace` / `IStackTraceElement` 也保留：描述的是栈信息，与异常机制无关。跨边界表达失败的方式是“返回码 + 需要时的上下文对象”，不是抛出对象 |
 | G-08 | `Character.UnicodeBlock` / `Character.Subset` 未契约化 | 本轮 `ICharacter` 只覆盖字符分类与转换；嵌套类型（`UnicodeBlock`）未纳入 | `UnicodeBlock.of()`、块枚举能力缺失 | OPEN |
 | G-09 | `ICharacter` 只按**码点**建模，UTF-16 代理对相关 API（`charCount`、`toChars`、`codePointAt`）未纳入 | `libcore/cdl/como/core/ICharacter.cdl` 保留代理常量但无相关方法 | 单/多码点转换需在 `String` 层补齐 | OPEN |
+| G-92 | 逐成员核对实现时发现的**越界 / 未初始化 / 空指针**缺陷（写用户注释的副产品，只记录未改） | 4 处，见第 10.4 节 A 组：`CArray::Get` / `Set` 的边界判定写成 `>`（应为 `>=`），`index == length` 能读写数组末尾之外一格；`AbstractStringBuilder::IndexOf` / `LastIndexOf` 在空序列或 `fromIndex` 越界时**不给 `idx` 出参赋值**；`IReadable::Read` 不校验 `target`；`CThread` / `CThreadGroup` / `CStringBuffer(ICharSequence*)` 的构造函数不校验 null 入参 | 用户按契约使用即可越界访问、读到未初始化的出参或段错误，且这些都不经 `ECode` 表达 | OPEN |
 
 ### P1
 
@@ -102,6 +103,8 @@ LD_LIBRARY_PATH=. ./testXXX
 | G-12 | 缺少 `java.nio.file`（`Path` / `Files` / `PathMatcher` 等） | `libcore/cdl/como/io/` 下只有 `IFile` / `IFileInputStream` / `channels` 等 | 现代文件 API 缺失 | OPEN |
 | G-13 | `java.util.Timer` / `TimerTask`、`Scanner` 未见契约 | `libcore/cdl/como/util/` 中无对应文件 | 定时与文本扫描能力缺失 | OPEN |
 | G-16 | `java.lang.StrictMath` 未契约化 | `libcore/inc/como/core/StrictMath.h` 只接出 `Log` / `Sqrt` 两个入口；`IMath` 已闭环，但“严格可重现”的 fdlibm 语义没有独立契约 | 依赖严格浮点结果的调用方无契约可用 | OPEN |
+| G-93 | 契约与实现的**语义偏差** 16 处（同一批核对发现；实现按 C++ 语义走，与 Java 文档不符） | 清单见第 10.4 节 B 组：浮点包装的 `CompareTo` / `Equals` / `GetHashCode` / `ToString` / 收窄转换、`Thread.setName("")`、`ThreadGroup.Stop/Suspend/Resume` 吞掉成员拒绝、`ParkFor` 是实例成员、`IThreadLocal` 静默丢值、`SubSequence` 拒绝 `start == end`、`DeleteCharAt(index == length)`、`IndexOf` 按字节匹配、`PrintStackTrace()` 空实现、`CStringBuilder(capacity)` 忽略入参、`CArray` 负数长度与元素类型错误的错误码、`CStackTrace(message)` 的消息取不回来 | 照 Java 文档理解契约会得到不同结果；注释已按**实现的实际行为**写明，并在类型块点出差异 | OPEN |
+| G-94 | 契约缺少**给使用者的注释**：`libcore/cdl` 3160 个成员里只有 908 个有注释，409 个类型里 213 个有 | `python3 tools/libcore_inventory.py --comments`：本轮前 555/3160（17.6%）、167/409（40.8%）；本轮后 908/3160（28.7%）、213/409（52.1%） | `.cdl` 是使用者读契约的唯一入口（注释不进代码生成），缺注释就只能去读实现 | **DONE（本轮：`como::core` 命名空间 100%，39 个文件 / 353 个成员块 / 46 个类型块）**；其余命名空间清单见第 10.3 节 |
 
 ### P2
 
@@ -428,4 +431,107 @@ G-04  ClassLoader 语义补齐（loadClass / findClass / getResource）
 G-16  StrictMath 契约化
 G-10  IObjects / IOptional / ICollections / IArrays
 G-08 / G-09  Character 嵌套类型与代理对 API
+G-94  其余命名空间的用户注释（como/io、como/util、como/text ...，见第 10.3 节缺口表）
 ```
+
+## 10. 本轮已闭环（工作单元：CDL 用户接口注释）
+
+目标：按 `/home/xilong/Android80/libcore` 的 Java（ojluni / luni）与 native 实现，为 `libcore/cdl` 的契约补“给使用者看的注释”。**只改 `.cdl`**，实现、头文件、生成物一律不动。
+
+### 10.1 注释口径（后续工作单元沿用）
+
+- 类型（interface / coclass / enum）的注释块放在属性块 `[ version(...) ]` **之上**；声明前若已有旧式 `/* @Involve ... */` 注释，块放在它之上，不重排旧注释。
+- 成员注释块紧贴声明；声明前有 `//@IType_N#` / `// @hide` 行注释时，块放在这些行**之上**，绝不插在标记与声明之间。
+- 类型块：先写 Java 对应物与源码路径（`ojluni java/lang/StringBuilder.java`），再写使用者必须知道的 COMO 差异（`ECode` 代替异常、出参代替返回值、无静态成员、无继承、无同步、`Char` 是码点……）；差异必须是核对过实现的事实。
+- 成员块：先写这个调用对使用者意味着什么；再另起一段写错误码 `Returns E_XXX_EXCEPTION when ...`；不会失败的成员以 `Always answers NOERROR.` 收尾（与 `IString.cdl` 既有写法一致）。
+- 英文、约 70 列、不用 `@param` / `@return` / HTML；不臆测、不写 TODO；实现与 Java 不符时**按实现的实际行为写**，并在类型块点出差异。
+- 注释不可能影响行为：`cdlc` 只产出方法表，不搬运注释（`strings libcore.so | grep "Always answers NOERROR"` 为 0），所以“注释块”与“代码”可以在同一提交里分开审。
+
+### 10.2 覆盖度与度量
+
+本轮给 `tools/libcore_inventory.py` 加了 `--comments`（只统计，不写 inventory），`tools/cdl_comment_check.py`（校验“只改了注释”）：
+
+```sh
+python3 tools/libcore_inventory.py --comments            # 全组件注释覆盖 + 每个文件的缺口
+python3 tools/cdl_comment_check.py <改动的 .cdl> ...     # 剥离注释后与 HEAD 的代码逐行比对
+```
+
+```text
+                        成员（已注释 / 总数）      类型（已注释 / 总数）
+本轮开始（HEAD 610b242c）     555 / 3160 (17.6%)        167 / 409 (40.8%)
+本轮结束                     908 / 3160 (28.7%)        213 / 409 (52.1%)
+```
+
+本轮范围：`como::core` 命名空间（`libcore/cdl/como/core/*.cdl` 全部 + `core.cdl` / `core2.cdl` / `core3.cdl` / `core4.cdl` / `core6.cdl`），39 个文件、353 个成员块、46 个类型块，该单元**已无缺口**。
+
+### 10.3 剩余缺口（下一个工作单元）
+
+```text
+cdl 子目录                       未注释成员 / 成员     未注释类型 / 类型
+como/util                              600 / 639            15 / 46
+como/io                                385 / 385             8 / 41
+como（聚合文件 util.cdl/io.cdl/...）    245 / 245            90 / 90
+como/text                              186 / 210             4 / 20
+libcore/io                             166 / 166             4 / 6
+como/util/calendar                     104 / 104             2 / 7
+como/math                               93 / 93              3 / 4
+libcore/icu                             69 / 69              1 / 2
+como/io/charset                         55 / 55              3 / 7
+como/util/regex                         53 / 53              3 / 3
+como/util/concurrent                    52 / 52              0 / 4
+libcore/util                            40 / 40              3 / 5
+como/net                                39 / 48              5 / 7
+como/util/concurrent/atomic             30 / 30              0 / 3
+comort/system                           27 / 27              6 / 6
+como/misc                               26 / 26              5 / 5
+como/security                           22 / 22              3 / 8
+jing + jing/system + jing/icu/text      35 / 102            31 / 32
+其余（util/locale 11、security/cca 6、io/channels 3、io/charset/spi 2、libcore 2、comort 1）  25 / 25  8 / 8
+```
+
+建议按命名空间切工作单元，顺序 `como/io` → `como/util` → `como/util/calendar` → `como/text` → `como/math` → ……；`como` 根目录下的 `util.cdl` / `io.cdl` / `text.cdl` / `math.cdl` 是 coclass 聚合文件，写类型块时对照 `libcore/src/como/<ns>/*.cpp` 与 `libcore/inc/como/<ns>/*.h`。
+
+### 10.4 核对实现时发现的契约/实现不一致（只记录，未改）
+
+**A 组：越界 / 未初始化 / 空指针（G-92，P0）**
+
+1. `CArray::Get` / `CArray::Set`（`libcore/src/como/core/CArray.cpp:49`、`:61`）：边界判定写成 `index < 0 || index > mElements.GetLength()`，应为 `>=`。`index == length` 通过校验后读写底层数组末尾之外一格。
+2. `AbstractStringBuilder::IndexOf` / `LastIndexOf`（`libcore/src/como/core/AbstractStringBuilder.cpp:772-830`）：空序列或 `fromIndex > length` 时循环一次都不执行，`idx` 出参从不赋值，调用方读到未初始化的值（Java 返回 -1）；另有 `strstr` 按字节匹配，首次字节命中若落在多字节字符中间，会漏掉后面本应对齐的命中。
+3. `IReadable::Read`（`libcore/src/como/core/CharBuffer.cpp:110-139`）：不校验 `target`，null 的 `ICharBuffer` 直接解引用（Java 抛 NullPointerException）。
+4. 构造函数不校验 null 入参：`CThread::Constructor(group, ...)`（`Thread.cpp:185-208`）、`CThreadGroup::Constructor(parent, ...)`（`ThreadGroup.cpp`）、`CStringBuffer` / `CStringBuilder` 的 `Constructor(ICharSequence*)`（`CStringBuffer.cpp:47-53`）直接解引用 `group` / `parent` / `seq`。
+
+**B 组：与 Java 语义不符（G-93，P1）**
+
+5. 浮点包装的 `CompareTo` 用 `==` / `>` / `<`，不是 `Double.compare` / `Float.compare`（`CDouble.cpp:110`、`CFloat.cpp:110`）：NaN 与 NaN 比得 -1（Java 0）、NaN 比任何值得 -1（Java 排最后）、`+0.0` 与 `-0.0` 得 0（Java 1）。
+6. 六个包装类的 `CompareTo` 对 null / 异类参数返回 -1 且 `NOERROR`（`CDouble.cpp:102-106` 等），Java 抛 NullPointerException / ClassCastException。
+7. 浮点包装的 `Equals` 用 `==`（`CDouble.cpp:126`、`CFloat.cpp:126`）：Java 比位模式（NaN 等于 NaN、`+0.0` 不等于 `-0.0`），这里恰好相反。
+8. 浮点包装 `GetHashCode` 是 `static_cast<Integer>(mValue)`（`CDouble.cpp:133`、`CFloat.cpp:133`），Java 是位模式 XOR；`CLong::GetHashCode` 取低 32 位（`CLong.cpp:119`），Java 是 `(int)(value ^ (value >>> 32))`。
+9. 浮点包装 `ToString` 用 `String::Format("%f")`（`CDouble.cpp:140`、`CFloat.cpp:140`），不是 `Double.toString` / `Float.toString`：位数、指数形式、`NaN` / `Infinity` 的拼写都不同。`IStringBuilder` / `IStringBuffer` 追加浮点同理。
+10. `double` / `float` → 整数的收窄用 C++ `static_cast`（`CDouble.cpp:38/45/52/59`、`CFloat.cpp:38/45/52/59`）：Java 由 JLS 5.1.3 明确规定（NaN → 0、越界取类型边界），C++ 里 NaN / 越界的转换是未定义行为。
+11. `IThread::SetName`（`Thread.cpp`）：空串也返回 `E_NULL_POINTER_EXCEPTION`，Java 只拒绝 null。
+12. `IThreadGroup::Stop` / `Suspend` / `Resume`（`ThreadGroup.cpp`）：忽略成员线程的返回值，`Resume` 永远 `NOERROR`；Java 只要有一个成员线程就会让整组抛出 UnsupportedOperationException。
+13. `IThread::ParkFor` / `ParkUntil` 是实例成员（Java 的 `park` / `parkNanos` / `parkUntil` 是静态、作用于当前线程）。
+14. `IStackTrace::PrintStackTrace()` 是空实现（`StackTrace.cpp:44-47`），Java 写到 `System.err`。
+15. `SubSequence`（`CString.cpp:58`）拒绝 `start == end`，且吞掉内层 `Substring` 的错误码（`AbstractStringBuilder.cpp:719`）：越界区间得到空串且 `NOERROR`；Java 允许空子序列、越界抛异常。
+16. `DeleteCharAt` 接受 `index == length` 且什么都不做（`AbstractStringBuilder.cpp:455-470`），Java 抛 StringIndexOutOfBoundsException。
+17. `Append(Array<Char>, offset, len)` 拒绝 `offset == length && len == 0`（`AbstractStringBuilder.cpp`），Java 接受。
+18. `GetChars` 把字符写进调用方给的数组、不校验长度，而 CDL 把它声明为 `[out] Array<Char>&`（`AbstractStringBuilder.cpp`）。
+19. `CStringBuilder(Integer)` / `CStringBuffer(Integer)` 忽略容量入参、固定按 16 申请（`CStringBuffer.cpp:34-38`）；Java 采纳容量并对负数抛 IllegalArgumentException。
+20. `CArray`：负数长度返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 NegativeArraySizeException），`Set` 的元素类型不符返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 ArrayStoreException）；`CStackTrace::Constructor(String)` 存入的消息没有任何成员能取回（Java 有 `getMessage`）；`CRuntimePermission` 既不保留名字也不保留 actions（`BasicPermission::Constructor` 把 `""` 转给 `Permission` 并丢弃 actions）。
+
+**已确认属于设计差异、已写进注释（不算缺陷）**：包装类没有静态成员、也没有 `valueOf` 缓存；`IModifier` 暴露了 Java 未公开的 `SYNTHETIC` / `ANNOTATION` / `ENUM`；`IArrayHolder::TYPE_INTERFACE_ARRAY` 是 COMO 内部类型编码；`IAutoCloseable` 与 `io::ICloseable` 因 CDL 无接口继承而并存；`ICloneable` 声明了拷贝操作（Java 里只是标记接口）；`CStackTraceElement` 装的是 native 帧信息（index / pc / soname / symbol / 偏移 / this 指针），与 `java.lang.StackTraceElement` 同名不同内容。
+
+### 10.5 验证方式与结果
+
+```sh
+python3 tools/cdl_comment_check.py <39 个改动文件>    # files with code changes: 0
+python3 tools/libcore_inventory.py --out /tmp/inv      # 265 interfaces / 138 coclasses / 6 enums / 3160 members, anomalies 0
+source build/envsetup.sh && como_linux_x64 && make libcore -j4
+make testRuntime testStack testArray testMath testCharacter testString -j4
+cd bin/target/como.linux.x64.rls && LD_LIBRARY_PATH=. ./testRuntime   # 6+4+14+12+8+4 = 48 个用例全过
+```
+
+- 39 个文件全部 `OK`，`files with code changes: 0`；成员总数仍是 3160、`anomalies: 0`。
+- `make libcore` 通过。注意：本轮期间 `out/` 与 `bin/target/` 的产物被外部清理过一次（08:33 前后），重建时 `comort_system.a` 曾因并行竞态报一次错，重跑即通过。
+- 全量 68 个 `test*` 中有 6 个失败：`testComoContext` / `testHashmapCache` / `testMempool1` / `testRPCCli` / `testRPCCli2` / `testRPCSrv`，与本轮无关（注释不进产物已由 `strings` 证实；RPC 三个用例依赖本地 `jing.servicemanager` 服务）。
+- 唯一一行非注释改动：`IThread.cdl` 原先缺文件末尾换行，本轮补齐。

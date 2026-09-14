@@ -21,6 +21,20 @@ interface ICollection;
 interface IIterator;
 interface IListIterator;
 
+/**
+ * The contract of a collection that holds its elements in order and lets
+ * them be reached by place, the counterpart of java.util.List, see libcore/luni
+ * java/util/List.java. It is what an algorithm that needs the n-th
+ * element, or that inserts in the middle, is written against; CArrayList
+ * and CLinkedList are the two ways the classes of this package answer it,
+ * and a caller that does not need a place uses ICollection instead.
+ *
+ * The place of an element is its index, counted from 0, and every call
+ * that takes an index answers E_INDEX_OUT_OF_BOUNDS_EXCEPTION when it is
+ * negative or past the end. Two lists are equal when they hold equal
+ * elements in the same order, and the hash is computed from the elements
+ * in that order.
+ */
 /*
  * @Involve interface como::util::ICollection;
  * @Involve interface como::core::IIterable;
@@ -31,106 +45,272 @@ interface IListIterator;
 interface IList
 {
     //@IList_1#
+    /**
+     * Appends the object to the end of the list; a list always grows, so
+     * the result flag is optional and, when it is asked for, is true.
+     *
+     * Always answers NOERROR.
+     */
     Add(
         [in] IInterface* obj,
         [out] Boolean* result = nullptr);
 
     //@IList_2#
+    /**
+     * Puts the object in at the given index and moves the element that was
+     * there and every element behind it one place up.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative
+     * or past the end of the list.
+     */
     Add(
         [in] Integer index,
         [in] IInterface* obj);
 
     //@IList_1#
+    /**
+     * Appends every element of the collection to the end of the list, in
+     * the order its iterator answers them.
+     *
+     * Answers true through result when the collection had at least one
+     * element. Always answers NOERROR.
+     */
     AddAll(
         [in] ICollection* c,
         [out] Boolean* result = nullptr);
 
     //@IList_2#
+    /**
+     * Puts every element of the collection in at the given index, in the
+     * order its iterator answers them, and moves the elements from that
+     * index on up by as many places.
+     *
+     * Answers true through result when the collection had at least one
+     * element. Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is
+     * negative or past the end of the list.
+     */
     AddAll(
         [in] Integer index,
         [in] ICollection* c,
         [out] Boolean* result = nullptr);
 
+    /**
+     * Removes every element of the list.
+     *
+     * Always answers NOERROR.
+     */
     Clear();
 
+    /**
+     * Tells whether the list holds an element that is equal to the given
+     * object.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the list holds every element of the collection; an
+     * empty collection makes it true.
+     *
+     * Always answers NOERROR.
+     */
     ContainsAll(
         [in] ICollection* c,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the given object is a list that holds an element equal
+     * to each of this one, in the same order; it is the equality of
+     * java.util.List rather than the identity of the handle.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the element at the given index.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative
+     * or not smaller than the size of the list.
+     */
     Get(
         [in] Integer index,
         [out] IInterface&& obj);
 
+    /**
+     * Answers the hash of the list, computed from the hashes of its
+     * elements in their order, so that two equal lists answer the same
+     * hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers an iterator over the elements in their order, which is
+     * fail-fast in the sense of ICollection.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
     //@IList_1#
+    /**
+     * Answers a list iterator over the elements from the first on; unlike
+     * the plain iterator it can walk backwards, report the index it stands
+     * at, and set or insert an element.
+     *
+     * Always answers NOERROR.
+     */
     GetListIterator(
         [out] IListIterator&& it);
 
     //@IList_2#
+    /**
+     * Answers a list iterator over the elements from the given index on.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is negative
+     * or larger than the size of the list.
+     */
     GetListIterator(
         [in] Integer index,
         [out] IListIterator&& it);
 
+    /**
+     * Answers how many elements the list holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Answers the index of the first element that is equal to the given
+     * object, or -1 when the list holds none.
+     *
+     * Always answers NOERROR.
+     */
     IndexOf(
         [in] IInterface* obj,
         [out] Integer& index);
 
+    /**
+     * Tells whether the list holds no element at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& empty);
 
+    /**
+     * Answers the index of the last element that is equal to the given
+     * object, or -1 when the list holds none.
+     *
+     * Always answers NOERROR.
+     */
     LastIndexOf(
         [in] IInterface* obj,
         [out] Integer& index);
 
     //@IList_1#
+    /**
+     * Removes the first element that is equal to the given object and
+     * moves the elements behind it one place down.
+     *
+     * Answers true through result when such an element was there. Always
+     * answers NOERROR.
+     */
     Remove(
         [in] IInterface* obj,
         [out] Boolean* result = nullptr);
 
     //@IList_2#
+    /**
+     * Removes the element at the given index and moves the elements behind
+     * it one place down.
+     *
+     * Answers the element that was there through obj when the caller asks
+     * for it. Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the index is
+     * negative or not smaller than the size of the list.
+     */
     Remove(
         [in] Integer index,
         [out] IInterface** obj = nullptr);
 
+    /**
+     * Removes every element that is also an element of the collection, so
+     * that what is left is the difference of the two.
+     *
+     * Answers true through result when the list changed. Always answers
+     * NOERROR.
+     */
     RemoveAll(
         [in] ICollection* c,
         [out] Boolean* result = nullptr);
 
+    /**
+     * Removes every element that is not an element of the collection, so
+     * that what is left is the part the two have in common.
+     *
+     * Answers true through result when the list changed. Always answers
+     * NOERROR.
+     */
     RetainAll(
         [in] ICollection* c,
         [out] Boolean* result = nullptr);
 
+    /**
+     * Puts the object in at the given index in the place of what is there,
+     * without moving any other element.
+     *
+     * Answers the element that was replaced through prevObj when the
+     * caller asks for it. Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the
+     * index is negative or not smaller than the size of the list.
+     */
     Set(
         [in] Integer index,
         [in] IInterface* obj,
         [out] IInterface** prevObj = nullptr);
 
+    /**
+     * Answers a view of the part of the list that runs from fromIndex,
+     * included, to toIndex, excluded; it shares the elements with this
+     * list rather than copying them.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when either index is out of
+     * range or when fromIndex is larger than toIndex.
+     */
     SubList(
         [in] Integer fromIndex,
         [in] Integer toIndex,
         [out] IList&& subList);
 
     //@IList_1#
+    /**
+     * Answers the elements as a new array, in their order.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
     //@IList_2#
+    /**
+     * Answers the elements as a new array of the given interface, in their
+     * order; the objects are asked to answer that interface and the call
+     * fails when one of them can not.
+     *
+     * Returns E_INTERFACE_NOT_FOUND_EXCEPTION or
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when an element does not have the
+     * interface.
+     */
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

@@ -20,6 +20,16 @@ interface como::text::IFieldPosition;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a working out of numbers that reads and writes them by a
+ * pattern, the counterpart of java.text.DecimalFormat, see libcore/luni
+ * java/text/DecimalFormat.java. The pattern states how the digits are laid
+ * out and where the point stands, and the symbols say which characters stand
+ * for them, so that a caller may keep one pattern while the way numbers are
+ * written changes from place to place.
+ *
+ * It answers INumberFormat and adds the calls a pattern needs.
+ */
 /*
  * @Involve interface como::text::INumberFormat;
  * @Involve interface como::text::IFormat;
@@ -31,81 +41,230 @@ namespace text {
 ]
 interface IDecimalFormat
 {
+    /**
+     * States the pattern this working follows, the pattern being written with
+     * the characters of the place where it is used rather than the ones a
+     * pattern is usually written with.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is not a pattern
+     * a number may be written by.
+     */
     ApplyLocalizedPattern(
         [in] String pattern);
 
+    /**
+     * States the pattern this working follows, which is the form patterns are
+     * usually written in.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is not a pattern
+     * a number may be written by.
+     */
     ApplyPattern(
         [in] String pattern);
 
+    /**
+     * Answers the characters and texts this working writes numbers with.
+     *
+     * Always answers NOERROR.
+     */
     GetDecimalFormatSymbols(
         [out] IDecimalFormatSymbols&& symbols);
 
+    /**
+     * Answers how many digits are grouped together when a long number is
+     * written with the grouping character.
+     *
+     * Always answers NOERROR.
+     */
     GetGroupingSize(
         [out] Integer& size);
 
+    /**
+     * Answers the number a written number is multiplied by before it is read
+     * back, which is what a pattern for hundredths or thousandths needs.
+     *
+     * Always answers NOERROR.
+     */
     GetMultiplier(
         [out] Integer& multiplier);
 
+    /**
+     * Answers the text written before a negative number.
+     *
+     * Always answers NOERROR.
+     */
     GetNegativePrefix(
         [out] String& prefix);
 
+    /**
+     * Answers the text written after a negative number.
+     *
+     * Always answers NOERROR.
+     */
     GetNegativeSuffix(
         [out] String& suffix);
 
+    /**
+     * Answers the text written before a number that is not negative.
+     *
+     * Always answers NOERROR.
+     */
     GetPositivePrefix(
         [out] String& prefix);
 
+    /**
+     * Answers the text written after a number that is not negative.
+     *
+     * Always answers NOERROR.
+     */
     GetPositiveSuffix(
         [out] String& suffix);
 
+    /**
+     * Tells whether the character that stands between the whole part and the
+     * part beyond the point is written even when there is no part beyond the
+     * point, which keeps a column of numbers lined up.
+     *
+     * Always answers NOERROR.
+     */
     IsDecimalSeparatorAlwaysShown(
         [out] Boolean& shown);
 
+    /**
+     * Tells whether the digits of a long number are grouped as it is written.
+     *
+     * Always answers NOERROR.
+     */
     IsGroupingUsed(
         [out] Boolean& used);
 
+    /**
+     * Tells whether reading a number answers a number with a point that is
+     * kept in full, rather than one of the numbers of the language.
+     *
+     * Always answers NOERROR.
+     */
     IsParseBigDecimal(
         [out] Boolean& value);
 
+    /**
+     * Tells whether reading stops at the point, so that only the whole part
+     * of a written number is taken.
+     *
+     * Always answers NOERROR.
+     */
     IsParseIntegerOnly(
         [out] Boolean& value);
 
+    /**
+     * States the characters and texts this working writes numbers with.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given symbols are null.
+     */
     SetDecimalFormatSymbols(
         [in] IDecimalFormatSymbols* symbols);
 
+    /**
+     * States whether the character between the whole part and the part beyond
+     * the point is written even when there is no part beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     SetDecimalSeparatorAlwaysShown(
         [in] Boolean shown);
 
+    /**
+     * States how many digits are grouped together when a long number is
+     * written with the grouping character.
+     *
+     * Always answers NOERROR.
+     */
     SetGroupingSize(
         [in] Integer size);
 
+    /**
+     * States whether the digits of a long number are grouped as it is
+     * written.
+     *
+     * Always answers NOERROR.
+     */
     SetGroupingUsed(
         [in] Boolean used);
 
+    /**
+     * States the number a written number is multiplied by before it is read
+     * back.
+     *
+     * Always answers NOERROR.
+     */
     SetMultiplier(
         [in] Integer multiplier);
 
+    /**
+     * States the text written before a negative number.
+     *
+     * Always answers NOERROR.
+     */
     SetNegativePrefix(
         [in] String prefix);
 
+    /**
+     * States the text written after a negative number.
+     *
+     * Always answers NOERROR.
+     */
     SetNegativeSuffix(
         [in] String suffix);
 
+    /**
+     * States whether reading a number answers a number with a point that is
+     * kept in full, rather than one of the numbers of the language.
+     *
+     * Always answers NOERROR.
+     */
     SetParseBigDecimal(
         [in] Boolean value);
 
+    /**
+     * States whether reading stops at the point, so that only the whole part
+     * of a written number is taken.
+     *
+     * Always answers NOERROR.
+     */
     SetParseIntegerOnly(
         [in] Boolean value);
 
+    /**
+     * States the text written before a number that is not negative.
+     *
+     * Always answers NOERROR.
+     */
     SetPositivePrefix(
         [in] String prefix);
 
+    /**
+     * States the text written after a number that is not negative.
+     *
+     * Always answers NOERROR.
+     */
     SetPositiveSuffix(
         [in] String suffix);
 
+    /**
+     * Answers the pattern this working follows, written with the characters
+     * of the place where it is used.
+     *
+     * Always answers NOERROR.
+     */
     ToLocalizedPattern(
         [out] String& pattern);
 
+    /**
+     * Answers the pattern this working follows, written in the form patterns
+     * are usually written in.
+     *
+     * Always answers NOERROR.
+     */
     ToPattern(
         [out] String& pattern);
 }

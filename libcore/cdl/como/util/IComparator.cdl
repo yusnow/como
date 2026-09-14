@@ -17,16 +17,39 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the rule that states which of two things comes first, the
+ * counterpart of java.util.Comparator, see libcore/luni
+ * java/util/Comparator.java. A caller that sorts or keeps in order is given
+ * one of these rather than being asked to work out the order itself, so the
+ * sorting calls of this package are told how to tell one thing from another
+ * apart from how the things themselves say so.
+ */
 [
     version(0.1.0)
 ]
 interface IComparator
 {
+    /**
+     * States which of the two given things comes first: a number less than
+     * zero when the first comes first, greater than zero when the second
+     * does, and zero when the two are the same in the order this rule
+     * states.
+     *
+     * Always answers NOERROR.
+     */
     Compare(
         [in] IInterface* o1,
         [in] IInterface* o2,
         [out] Integer& result);
 
+    /**
+     * Tells whether the given object is a rule that states the same order as
+     * this one, rather than the identity of the handle; a rule is equal to
+     * itself.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& isEqual);

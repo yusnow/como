@@ -20,6 +20,19 @@ interface como::util::ILocale;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a time zone, the counterpart of java.util.TimeZone, see
+ * libcore/luni java/util/TimeZone.java. It says how far a place is from UTC and
+ * whether and when it saves an hour of summer time, which is what turns a
+ * moment into the fields a caller reads and back.
+ *
+ * A zone has two offsets: the one it keeps all year, which GetRawOffset
+ * answers, and the one that is in force at a given moment, which
+ * GetOffset answers and which differs from the first by the summer time
+ * saving while that is in force. A zone is named by an identifier such as
+ * "Asia/Shanghai" or "GMT+08:00", and the zones come from the tables of
+ * the platform; ISimpleTimeZone is the zone a caller states for itself.
+ */
 /*
  * @Involve interface como::io::ISerializable
  * @Involve interface como::core::ICloneable
@@ -29,44 +42,105 @@ namespace util {
 ]
 interface ITimeZone
 {
+    /**
+     * The style that asks for the short name of the zone, such as "CST" or
+     * "GMT+08:00".
+     */
     const Integer SHORT = 0;
 
+    /**
+     * The style that asks for the long name of the zone, such as "China
+     * Standard Time".
+     */
     const Integer LONG = 1;
 
+    /**
+     * Answers the identifier of the zone, such as "Asia/Shanghai".
+     *
+     * Always answers NOERROR.
+     */
     GetID(
         [out] String& id);
 
     //@ITimeZone_1#
+    /**
+     * Answers the name of the zone as a caller shows it, in the long style
+     * and in the default locale, for the time it keeps all year and not
+     * for the summer time.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [out] String& name);
 
     //@ITimeZone_2#
+    /**
+     * Answers the name of the zone as a caller shows it in the long style,
+     * for the time it keeps all year, looked up in the given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
     //@ITimeZone_3#
+    /**
+     * Answers the name of the zone as a caller shows it, in the given
+     * style, for the time it saves in the summer when daylight is true and
+     * for the time it keeps all year when it is false.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] Boolean daylight,
         [in] Integer style,
         [out] String& name);
 
     //@ITimeZone_4#
+    /**
+     * Answers the name of the zone as a caller shows it in the given
+     * style, for the summer time or for the time kept all year, looked up
+     * in the given locale.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] Boolean daylightTime,
         [in] Integer style,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers how much summer time this zone saves, in milliseconds; a
+     * zone that saves none answers 0.
+     *
+     * Always answers NOERROR.
+     */
     GetDSTSavings(
         [out] Integer& savingTime);
 
     //@ITimeZone_1#
+    /**
+     * Answers how far this zone is from UTC at the given moment, in
+     * milliseconds, which is its own offset plus the summer time saving
+     * when that is in force at the moment.
+     *
+     * Always answers NOERROR.
+     */
     GetOffset(
         [in] Long date,
         [out] Integer& offset);
 
     //@ITimeZone_2#
+    /**
+     * Answers how far this zone is from UTC for the moment the given era,
+     * year, month, day of the month, day of the week and time of day name,
+     * in milliseconds; it is the form a calendar uses, which has the
+     * parts of a moment rather than a moment.
+     *
+     * Always answers NOERROR.
+     */
     GetOffset(
         [in] Integer era,
         [in] Integer year,
@@ -76,26 +150,71 @@ interface ITimeZone
         [in] Integer milliseconds,
         [out] Integer& offset);
 
+    /**
+     * Answers how far this zone is from UTC when no summer time is in
+     * force, in milliseconds; a zone east of UTC answers a positive
+     * number.
+     *
+     * Always answers NOERROR.
+     */
     GetRawOffset(
         [out] Integer& offset);
 
+    /**
+     * Tells whether the other zone keeps the same time as this one, that is
+     * whether it has the same offset all year and the same summer time
+     * rules; two identifiers that name the same rules answer true.
+     *
+     * Always answers NOERROR.
+     */
     HasSameRules(
         [in] ITimeZone* other,
         [out] Boolean& result);
 
+    /**
+     * Tells whether summer time is in force at the given moment.
+     *
+     * Always answers NOERROR.
+     */
     InDaylightTime(
         [in] IDate* date,
         [out] Boolean& result);
 
+    /**
+     * Tells whether this zone ever saves summer time, which is a different
+     * question from whether it is saving any right now: a zone in the
+     * northern half saves in July and a zone in the southern half does not,
+     * and both answer true here.
+     *
+     * Always answers NOERROR.
+     */
     ObservesDaylightTime(
         [out] Boolean& result);
 
+    /**
+     * States the identifier of the zone, such as "Asia/Shanghai"; it does
+     * not change the offsets the zone keeps.
+     *
+     * Always answers NOERROR.
+     */
     SetID(
         [in] String ID);
 
+    /**
+     * States how far the zone is from UTC when no summer time is in force,
+     * in milliseconds.
+     *
+     * Always answers NOERROR.
+     */
     SetRawOffset(
         [in] Integer offsetMillis);
 
+    /**
+     * Tells whether this zone saves summer time under the rules it follows
+     * now.
+     *
+     * Always answers NOERROR.
+     */
     UseDaylightTime(
         [out] Boolean& result);
 }

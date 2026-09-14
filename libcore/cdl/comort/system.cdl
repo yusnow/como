@@ -23,11 +23,22 @@ interface como::IClassLoader;
 namespace comort {
 namespace system {
 
+/**
+ * The counterpart of dalvik.system.PathClassLoader, see libcore/luni
+ * dalvik/system/PathClassLoader.java. It is a loader that finds classes in
+ * the places stated by a row of paths, asking another loader first when one
+ * is given, so that the classes in a program and those of the language
+ * standing beneath it are found in the order a reader expects.
+ */
 [
     version(0.1.0)
 ]
 coclass CPathClassLoader
 {
+    /**
+     * Builds a loader that looks for classes in the places the given row of
+     * paths stands for, asking the given loader first when one is given.
+     */
     Constructor (
         [in] String classPath,
         [in] IClassLoader* parent);

@@ -17,6 +17,27 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of the stream that reads back an object graph, the
+ * counterpart of java.io.ObjectInputStream, see libcore/luni
+ * java/io/ObjectInputStream.java. It reads what an IObjectOutputStream
+ * wrote: the classes, the fields and the primitive values, and it answers
+ * a graph of COMO objects whose fields are already set.
+ *
+ * It is more than a reader of values because a class may need to take
+ * part in its own reading: DefaultReadObject is what the ReadObject of a
+ * class calls to ask for the fields that belong to it, and ReadFields
+ * does the same for a class that wants the fields one by one before it
+ * builds the object. RegisterValidation names a validator that the stream
+ * calls back once the graph is whole, so that a caller can check it
+ * before it is handed out.
+ *
+ * Where the Java class raises IOException, ClassNotFoundException,
+ * OptionalDataException, InvalidObjectException or NotActiveException the
+ * method answers its ECode; the reading is strictly sequential, so a
+ * caller must ask for the same values in the same order the writing side
+ * wrote them.
+ */
 /*
  * The COMO counterpart of java.io.ObjectInputStream: it reads back the object
  * graph and the primitive values that were written by an ObjectOutputStream.
@@ -38,18 +59,68 @@ namespace io {
 ]
 interface IObjectInputStream
 {
+    /**
+     * Reads the fields of the class of the object being read that are not
+     * static and not transient, and puts them straight into the fields of
+     * this object. It is the call a ReadObject makes first, before it does
+     * anything of its own with the object.
+     *
+     * Returns E_INVALID_OBJECT_EXCEPTION when it is called while no
+     * object is being read, and E_IO_EXCEPTION when the stream fails.
+     */
     DefaultReadObject();
 
+    /**
+     * Reads the persistent fields of the class of the object being read
+     * and answers a description through which the caller asks for them
+     * one by one, in any order and any number of times, before it uses
+     * them or hands them over.
+     *
+     * The description is carried as an IInterface until
+     * java.io.ObjectInputStream.GetField has a COMO counterpart.
+     * Returns E_INVALID_OBJECT_EXCEPTION when it is called while no
+     * object is being read, and E_IO_EXCEPTION when the stream fails.
+     */
     ReadFields(
         [out] IInterface&& fields);
 
     //@IObjectInputStream_1#
+    /**
+     * Reads the next object from the stream, together with everything it
+     * refers to, and answers it. An object read this way is remembered,
+     * so a second reference to it in the stream answers the very same
+     * object instead of a copy.
+     *
+     * Returns E_INVALID_OBJECT_EXCEPTION when the bytes do not describe
+     * an object of a known class, and E_IO_EXCEPTION when the stream
+     * fails.
+     */
     ReadObject(
         [out] IInterface&& object);
 
+    /**
+     * Reads the next object from the stream but does not remember it, so
+     * that the stream may not refer to it again. It is what a caller uses
+     * when it does not want the object it reads to be reachable from
+     * another object of the same stream, because that is how a stream can
+     * smuggle in an object of a class the caller did not expect.
+     *
+     * Returns E_INVALID_OBJECT_EXCEPTION when the stream does refer to it
+     * again, and E_IO_EXCEPTION when the stream fails.
+     */
     ReadUnshared(
         [out] IInterface&& object);
 
+    /**
+     * Names a validator to be called back once the whole graph has been
+     * read, before ReadObject answers it. The validators are called in
+     * the order of their priority, the higher one first.
+     *
+     * The validator is carried as an IInterface until
+     * java.io.ObjectInputStream.ObjectInputValidation has a COMO
+     * counterpart. Returns E_INVALID_OBJECT_EXCEPTION when priority is not
+     * positive, and E_IO_EXCEPTION when the stream is not being read.
+     */
     RegisterValidation(
         [in] IInterface* validator,
         [in] Integer priority);

@@ -21,38 +21,85 @@ interface como::util::IMap;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a text that carries marks of its own, the counterpart of
+ * java.text.AttributedString, see libcore/luni java/text/AttributedString.java.
+ * Each character of the text may be given any number of named values, some of
+ * which are known to the workings of texts - the language, the way it is read
+ * aloud, the place it came from - and some of which are the caller's own, so
+ * that one text may be read in many ways by many workings.
+ */
 [
     version(0.1.0)
 ]
 interface IAttributedString
 {
     //@IAttributedString_1#
+    /**
+     * Gives the whole of the text the given value under the given mark.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the mark or the value is null.
+     */
     AddAttribute(
         [in] IAttributedCharacterIterator::IAttribute* attribute,
         [in] IInterface* value);
 
     //@IAttributedString_2#
+    /**
+     * Gives the given part of the text the given value under the given mark.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the mark or the value is null,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the given part is not a part of
+     * the text.
+     */
     AddAttribute(
         [in] IAttributedCharacterIterator::IAttribute* attribute,
         [in] IInterface* value,
         [in] Integer beginIndex,
         [in] Integer endIndex);
 
+    /**
+     * Gives the given part of the text every value the given working holds,
+     * each under its own mark.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given working is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the given part is not a part of the
+     * text.
+     */
     AddAttributes(
         [in] IMap* attributes,
         [in] Integer beginIndex,
         [in] Integer endIndex);
 
     //@IAttributedString_1#
+    /**
+     * Answers a reading of the whole of the text, with all the marks it
+     * carries.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IAttributedCharacterIterator&& it);
 
     //@IAttributedString_2#
+    /**
+     * Answers a reading of the whole of the text that carries only the given
+     * marks.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [in] Array<IAttributedCharacterIterator::IAttribute*> attributes,
         [out] IAttributedCharacterIterator&& it);
 
     //@IAttributedString_3#
+    /**
+     * Answers a reading of the given part of the text that carries only the
+     * given marks.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the given part is not a part
+     * of the text.
+     */
     GetIterator(
         [in] Array<IAttributedCharacterIterator::IAttribute*> attributes,
         [in] Integer beginIndex,

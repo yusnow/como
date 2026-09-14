@@ -30,11 +30,22 @@ namespace io {
 ]
 interface IReporter
 {
+    /**
+     * Reports the given bytes under the given tag, the given flags saying
+     * what manner of report this is.
+     *
+     * Always answers NOERROR.
+     */
     AddData(
         [in] String tag,
         [in] Array<Byte> data,
         [in] Integer flags);
 
+    /**
+     * Reports the given text under the given tag.
+     *
+     * Always answers NOERROR.
+     */
     AddText(
         [in] String tag,
         [in] String data);

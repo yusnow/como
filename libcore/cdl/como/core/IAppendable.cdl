@@ -19,21 +19,50 @@ namespace core {
 
 interface ICharSequence;
 
+/**
+ * The contract of a destination that chars and character sequences can
+ * be appended to, the counterpart of java.lang.Appendable, see libcore/luni
+ * java/lang/Appendable.java.
+ *
+ * Appending a null sequence writes the four chars "null", the way
+ * String.valueOf does, exactly what the Java append methods do. The
+ * failure of an append is reported with the ECode of the call, not with
+ * an IOException.
+ */
 [
     version(0.1.0)
 ]
 interface IAppendable
 {
+    /**
+     * Appends the chars of the given character sequence to this
+     * destination. A null csq appends the text null instead of failing.
+     *
+     * Always answers NOERROR.
+     */
     //@IAppendable_1#
     Append(
         [in] ICharSequence* csq);
 
+    /**
+     * Appends the chars of the given character sequence from start,
+     * included, to end, excluded. A null csq appends the text null.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when start is negative,
+     * when start is greater than end, or when end is greater than the
+     * length of the sequence.
+     */
     //@IAppendable_2#
     Append(
         [in] ICharSequence* csq,
         [in] Integer start,
         [in] Integer end);
 
+    /**
+     * Appends the given char to this destination.
+     *
+     * Always answers NOERROR.
+     */
     //@IAppendable_3#
     Append(
         [in] Char c);

@@ -31,6 +31,13 @@ coclass CCharacter
     interface ICharacter;
 }
 
+/**
+ * The coclass of IMath, the object that answers the elementary numeric
+ * functions of java.lang.Math. The Java class is a utility class whose
+ * members are all static; this object has no static member, a client
+ * creates one and calls the methods of IMath, each of which answers
+ * through an out parameter.
+ */
 [
     version(0.1.0)
 ]
@@ -39,6 +46,13 @@ coclass CMath
     interface IMath;
 }
 
+/**
+ * The coclass of IRuntime, the handle on the runtime of the process: a
+ * client reaches it to register shutdown hooks, ask for the processors,
+ * end the process or trace it. java.lang.Runtime is reached through the
+ * static getRuntime and carries static members; this object is created
+ * directly and has none.
+ */
 [
     version(0.1.0)
 ]

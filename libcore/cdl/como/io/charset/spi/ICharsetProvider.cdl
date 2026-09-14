@@ -22,14 +22,39 @@ namespace io {
 namespace charset {
 namespace spi {
 
+/**
+ * The contract of a supplier of charsets, the counterpart of
+ * java.nio.charset.spi.CharsetProvider, see libcore/luni
+ * java/nio/charset/spi/CharsetProvider.java. It is how a charset that is
+ * not one of the standard ones is added to a process: the charset lookup
+ * of ICharset asks every provider in turn, and the first one that knows
+ * the name answers it.
+ *
+ * A provider answers null rather than failing for a name it does not
+ * know, so that the lookup can go on to the next one.
+ */
 [
     version(0.1.0)
 ]
 interface ICharsetProvider
 {
+    /**
+     * Answers an iterator over the charsets this provider can supply, so
+     * that a caller can list them; the order is up to the provider.
+     *
+     * Always answers NOERROR.
+     */
     Charsets(
         [out] IIterator&& it);
 
+    /**
+     * Answers the charset of the given name, or null when neither the
+     * name nor one of its aliases belongs to this provider, which is how
+     * the lookup tells one provider from the next.
+     *
+     * Returns E_ILLEGAL_CHARSET_NAME_EXCEPTION when the name is not a
+     * legal charset name at all.
+     */
     CharsetForName(
         [in] String charsetName,
         [out] ICharset&& cs);

@@ -19,32 +19,89 @@ namespace util {
 
 interface IEnumeration;
 
+/**
+ * The contract of a table that maps a key to a value, in the form the
+ * first collections API used, the counterpart of java.util.Dictionary,
+ * see libcore/luni java/util/Dictionary.java. It is an abstract class in Java
+ * and an interface here, and IHashtable answers it; its calls are named
+ * Get, Put and Remove where IMap names them Get, Put and Remove with a
+ * value asked back, so a caller that works with a table of settings or a
+ * table of names and values of the older code uses this one.
+ *
+ * A key must have a hash and an equality that go together, and neither
+ * the keys nor the values are kept in any stated order.
+ */
 [
     version(0.1.0)
 ]
 interface IDictionary
 {
+    /**
+     * Answers the value that the given key maps to, or a null handle when
+     * the table holds no such key.
+     *
+     * Always answers NOERROR.
+     */
     Get(
         [in] IInterface* key,
         [out] IInterface&& value);
 
+    /**
+     * Answers an enumeration of the values the table holds, in whatever
+     * order the walk answers them.
+     *
+     * Always answers NOERROR.
+     */
     GetElements(
         [out] IEnumeration&& elements);
 
+    /**
+     * Answers an enumeration of the keys the table holds, in whatever
+     * order the walk answers them.
+     *
+     * Always answers NOERROR.
+     */
     GetKeys(
         [out] IEnumeration&& keys);
 
+    /**
+     * Answers how many keys the table holds, that is how many pairs it
+     * maps.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Tells whether the table holds no pair at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& result);
 
+    /**
+     * Makes the given key map to the given value, in the place of whatever
+     * it mapped to before.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Returns
+     * E_NULL_POINTER_EXCEPTION when the key or the value is null and the
+     * table does not allow it.
+     */
     Put(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Drops the pair of the given key, if the table holds one.
+     *
+     * Answers the value that was there through prevValue when the caller
+     * asks for it, or a null handle when the key was not there. Always
+     * answers NOERROR.
+     */
     Remove(
         [in] IInterface* key,
         [out] IInterface** prevValue = nullptr);

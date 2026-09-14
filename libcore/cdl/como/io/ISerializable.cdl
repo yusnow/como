@@ -17,6 +17,13 @@
 namespace como {
 namespace io {
 
+/**
+ * The marker that says an object may be turned into a byte stream and read
+ * back later, the counterpart of java.io.Serializable, see libcore/luni
+ * java/io/Serializable.java. A coclass implements it to declare that an
+ * IObjectOutputStream may write it and an IObjectInputStream may read it
+ * back, which is the only thing the marker is ever asked about.
+ */
 /*
  * The COMO counterpart of java.io.Serializable: a marker interface that says
  * an object may be turned into a byte stream and read back later. It carries

@@ -19,11 +19,32 @@ interface como::core::IThread;
 namespace como {
 namespace io {
 
+/**
+ * The contract of an object that can end an operation in which a thread
+ * is blocked, the counterpart of sun.nio.ch.Interruptible, see libcore/luni
+ * sun/nio/ch/Interruptible.java. It is what lets an interrupt reach an
+ * operation that waits in the operating system and would not look at
+ * the interrupt flag by itself, such as a read on a socket or a lock.
+ *
+ * The object installs itself on the thread it is about to block with
+ * IThread::BlockedOn, and IThread::Interrupt then calls Interrupt on it
+ * with that thread, so the two members come in pairs.
+ */
 [
     version(0.1.0)
 ]
 interface IInterruptible
 {
+    /**
+     * Asks this object to end the operation that t is blocked in, where
+     * t is the thread that was interrupted, the same thread that was
+     * given to IThread::BlockedOn. The interrupt flag of t is already
+     * set when the call arrives, so the object only has to wake the
+     * operation up and must not wait for it.
+     *
+     * Returns the ECode of the operation that had to be ended, which
+     * IThread::Interrupt then answers to its caller.
+     */
     Interrupt(
         [in] IThread* t);
 }

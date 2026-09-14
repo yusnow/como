@@ -18,14 +18,40 @@ namespace como {
 namespace io {
 namespace channels {
 
+/**
+ * The contract of a buffer whose bytes are outside the heap and can
+ * therefore be handed to native code, the counterpart of the direct
+ * buffer side of java.nio.ByteBuffer, see libcore/luni java/nio/ByteBuffer.java.
+ * It is what a caller asks a channel for when the bytes are to be passed
+ * on to a system call without being copied, and the address it answers is
+ * the address of the first byte of the buffer, not of the position.
+ *
+ * The address is only good while this buffer is alive and while its
+ * memory has not been given back; a caller that keeps it must keep the
+ * buffer too.
+ */
 [
     version(0.1.0)
 ]
 interface IDirectBuffer
 {
+    /**
+     * Answers the address of the first byte of the memory this buffer
+     * addresses, which is what a native call takes.
+     *
+     * Always answers NOERROR.
+     */
     GetAddress(
         [out] HANDLE& addr);
 
+    /**
+     * Answers the object this buffer carries with it, which is what keeps
+     * the memory it addresses alive, such as the file descriptor of a
+     * mapping. A caller that keeps the address must keep this object too,
+     * so that the memory is not given back underneath it.
+     *
+     * Always answers NOERROR.
+     */
     GetAttachment(
         [out] IInterface&& attachment);
 }

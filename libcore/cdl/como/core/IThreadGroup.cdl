@@ -17,89 +17,243 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a group of threads, the counterpart of
+ * java.lang.ThreadGroup (see libcore/luni java/lang/ThreadGroup.java).
+ *
+ * A group holds threads and other groups, and a group belongs to a
+ * parent group: the members of a group act on the threads and the
+ * groups below it, so Destroy destroys the groups below and Interrupt
+ * interrupts the threads below. The group at the top is the system
+ * group of the runtime, which no handle names.
+ *
+ * A method that Java answers with a value answers here through an out
+ * parameter, and a failure is an ECode whose name is the exception the
+ * same call raises in Java. The access check that the Java methods run
+ * through a SecurityManager answers yes in COMO.
+ *
+ * The members marked hidden in the Java source - Add, AddUnstarted,
+ * ThreadStartFailed and ThreadTerminated - are part of the contract
+ * because the runtime, and not a client, calls them.
+ */
 [
     version(0.1.0)
 ]
 interface IThreadGroup
 {
+    /**
+     * Answers with the number of threads that are alive in this group
+     * and in every group below it. A group that has been destroyed
+     * answers 0.
+     */
     ActiveCount(
         [out] Integer& count);
 
+    /**
+     * Answers with the number of groups in this group and in the groups
+     * below it. A group that has been destroyed answers 0.
+     */
     ActiveGroupCount(
         [out] Integer& count);
 
+    /**
+     * Adds a thread to this group. The member is internal to the
+     * runtime, and it is marked hidden in the Java source.
+     *
+     * E_ILLEGAL_THREAD_STATE_EXCEPTION when the group has been
+     * destroyed.
+     */
     // @hide
     Add(
         [in] IThread* t);
 
+    /**
+     * Counts a thread that has been created but not started yet, so that
+     * the group is not destroyed while such a thread is on its way. The
+     * member is internal to the runtime, and it is marked hidden in the
+     * Java source.
+     *
+     * E_ILLEGAL_THREAD_STATE_EXCEPTION when the group has been
+     * destroyed.
+     */
     // @hide
     AddUnstarted();
 
+    /**
+     * Tells whether the calling thread is allowed to modify this group.
+     * The question is always answered yes in COMO, and the Java method
+     * is a stub in the libcore/luni source for the same reason: there is no
+     * SecurityManager to ask.
+     */
     CheckAccess();
 
+    /**
+     * Destroys this group and every group below it. The member may only
+     * be used on a group that holds no thread.
+     *
+     * E_ILLEGAL_THREAD_STATE_EXCEPTION when the group has already been
+     * destroyed or still holds a thread.
+     */
     Destroy();
 
+    /**
+     * Puts into list the threads of this group and, because this
+     * overload carries no recursion flag, of the groups below it, until
+     * the array is full, and answers with the number of threads put
+     * there. The array belongs to the caller and is not grown, so the
+     * count may be smaller than the number of threads.
+     */
     //@IThreadGroup_1#
     Enumerate(
         [out] Array<IThread*>& list,
         [out] Integer& count);
 
+    /**
+     * Puts into list the threads of this group, and of the groups below
+     * it when recurse is true, until the array is full, and answers with
+     * the number of threads put there.
+     */
     //@IThreadGroup_2#
     Enumerate(
         [out] Array<IThread*>& list,
         [in] Boolean recurse,
         [out] Integer& count);
 
+    /**
+     * Puts into list the groups of this group and, because this overload
+     * carries no recursion flag, of the groups below it, until the array
+     * is full, and answers with the number of groups put there.
+     */
     //@IThreadGroup_3#
     Enumerate(
         [out] Array<IThreadGroup*>& list,
         [out] Integer& count);
 
+    /**
+     * Puts into list the groups of this group, and of the groups below
+     * it when recurse is true, until the array is full, and answers with
+     * the number of groups put there.
+     */
     //@IThreadGroup_4#
     Enumerate(
         [out] Array<IThreadGroup*>& list,
         [in] Boolean recurse,
         [out] Integer& count);
 
+    /**
+     * Answers with the maximum priority a thread of this group may
+     * have.
+     */
     GetMaxPriority(
         [out] Integer& priority);
 
+    /**
+     * Answers with the name of this group, the one it was created with.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Answers with the parent group of this group. The system group at
+     * the top has no parent and answers with a null handle.
+     */
     GetParent(
         [out] IThreadGroup&& parent);
 
+    /**
+     * Interrupts every thread of this group and of the groups below it.
+     */
     Interrupt();
 
+    /**
+     * Tells whether this group is a daemon group. A daemon group is
+     * destroyed automatically once its last thread has left and it holds
+     * neither a group nor an unstarted thread.
+     */
     IsDaemon(
         [out] Boolean& daemon);
 
+    /**
+     * Tells whether this group has been destroyed.
+     */
     IsDestroyed(
         [out] Boolean& destroyed);
 
+    /**
+     * Prints this group to the standard output, then its threads, then
+     * the groups below it, each one indented below the group that holds
+     * it.
+     */
     List();
 
+    /**
+     * Tells whether this group is g itself or one of its ancestors.
+     */
     ParentOf(
         [in] IThreadGroup* g,
         [out] Boolean& result);
 
+    /**
+     * Asks every thread of this group, and of the groups below it, to
+     * resume. The Java method of this name is deprecated and a single
+     * thread answers E_UNSUPPORTED_OPERATION_EXCEPTION; the group does
+     * not look at that answer and reports NOERROR.
+     */
     Resume();
 
+    /**
+     * Sets whether this group is a daemon group.
+     */
     SetDaemon(
         [in] Boolean daemon);
 
+    /**
+     * Sets the maximum priority a thread of this group may have. The
+     * argument is clamped to the range MIN_PRIORITY to MAX_PRIORITY of
+     * IThread, and a value above the maximum of the parent group is
+     * lowered to that maximum, the way the Java method works. The new
+     * maximum is passed down to the groups below.
+     */
     SetMaxPriority(
         [in] Integer pri);
 
+    /**
+     * Asks every thread of this group, and of the groups below it, to
+     * stop. The Java method of this name is deprecated and a single
+     * thread answers E_UNSUPPORTED_OPERATION_EXCEPTION; the group does
+     * not look at that answer.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the calling thread is
+     * itself a member of this group.
+     */
     Stop();
 
+    /**
+     * Asks every thread of this group, and of the groups below it, to
+     * suspend itself. The Java method of this name is deprecated and a
+     * single thread answers E_UNSUPPORTED_OPERATION_EXCEPTION; the group
+     * does not look at that answer.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the calling thread is
+     * itself a member of this group.
+     */
     Suspend();
 
+    /**
+     * Removes a thread whose start has failed from this group and counts
+     * it as unstarted again. The member is internal to the runtime, and
+     * it is marked hidden in the Java source.
+     */
     // @hide
     ThreadStartFailed(
         [in] IThread* t);
 
+    /**
+     * Removes a thread that has ended from this group and destroys the
+     * group when it is a daemon group that nothing is left in. The
+     * member is internal to the runtime, and it is marked hidden in the
+     * Java source.
+     */
     // @hide
     ThreadTerminated(
         [in] IThread* t);

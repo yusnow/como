@@ -20,6 +20,24 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of a writer that writes text in a convenient form, the
+ * counterpart of java.io.PrintWriter, see libcore/luni
+ * java/io/PrintWriter.java. It is the char sibling of IPrintStream: it
+ * takes every primitive type, a char array and an object, turns each of
+ * them into text and writes the text, but it writes through a writer
+ * instead of through an output stream.
+ *
+ * Like IPrintStream, none of its calls answers a failure: a write that
+ * fails is recorded, and CheckError is the call that reports it. Println
+ * adds the line separator of the platform, and Format and Printf write
+ * their arguments under the control of a format string, in the language
+ * of java.util.Formatter.
+ *
+ * The Append calls of IAppendable and the Write, Flush and Close of
+ * IWriter are reached through those interfaces and are therefore not
+ * repeated here.
+ */
+/**
  * @Involve interfade como::io::IWriter;
  * @Involve interface como::core::IAppendable;
  * @Involve interface como::io::ICloseable;
@@ -31,101 +49,236 @@ namespace io {
 ]
 interface IPrintWriter
 {
+    /**
+     * Pushes what has been written so far and answers whether a write has
+     * failed since this writer was built, or since the last CheckError.
+     *
+     * Always answers NOERROR: what it found comes back through hasErrors,
+     * and a writer that is itself an IPrintWriter passes the question on
+     * to that one.
+     */
     CheckError(
         [out] Boolean& hasErrors);
 
     //@IPrintWriter_1#
+    /**
+     * Writes the arguments under the control of the format string, using
+     * the default locale of the process, exactly as IString::Format does.
+     *
+     * Always answers NOERROR; a format string that does not fit its
+     * arguments, and a write that fails, are both recorded and reported
+     * by CheckError.
+     */
     Format(
         [in] String format,
         [in] Array<IInterface*>* args);
 
     //@IPrintWriter_2#
+    /**
+     * Writes the arguments under the control of the format string, using
+     * the given locale for the parts of the output that depend on it,
+     * such as the decimal separator.
+     *
+     * Always answers NOERROR; what fails is recorded and reported by
+     * CheckError.
+     */
     Format(
         [in] ILocale* l,
         [in] String format,
         [in] Array<IInterface*>* args);
 
     //@IPrintWriter_1#
+    /**
+     * Writes the text of the value: "true" or "false".
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Boolean b);
 
+    /**
+     * Writes the char, unchanged and with no encoding in between.
+     *
+     * Always answers NOERROR.
+     */
     PrintChar(
         [in] Char c);
 
     //@IPrintWriter_2#
+    /**
+     * Writes the text of the value, as a decimal number.
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Integer i);
 
     //@IPrintWriter_3#
+    /**
+     * Writes the text of the value, as a decimal number.
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Long l);
 
     //@IPrintWriter_4#
+    /**
+     * Writes the text of the value, as a decimal number.
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Float f);
 
     //@IPrintWriter_5#
+    /**
+     * Writes the text of the value, as a decimal number.
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Double d);
 
     //@IPrintWriter_6#
+    /**
+     * Writes the chars of the array.
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] Array<Char> s);
 
     //@IPrintWriter_7#
+    /**
+     * Writes the string; a null string is written as "null".
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] String s);
 
     //@IPrintWriter_8#
+    /**
+     * Writes the text of the object, which is what its ToString answers;
+     * a null object is written as "null".
+     *
+     * Always answers NOERROR.
+     */
     Print(
         [in] IInterface* obj);
 
     //@IPrintWriter_1#
+    /**
+     * Writes the arguments under the control of the format string; it is
+     * the same call as Format(String, Array<IInterface*>*).
+     *
+     * Always answers NOERROR.
+     */
     Printf(
         [in] String format,
         [in] Array<IInterface*>* args);
 
     //@IPrintWriter_2#
+    /**
+     * Writes the arguments under the control of the format string, using
+     * the given locale; it is the same call as
+     * Format(ILocale*, String, Array<IInterface*>*).
+     *
+     * Always answers NOERROR.
+     */
     Printf(
         [in] ILocale* l,
         [in] String format,
         [in] Array<IInterface*>* args);
 
     //@IPrintWriter_1#
+    /**
+     * Writes the line separator of the platform, and nothing else.
+     *
+     * Always answers NOERROR.
+     */
     Println();
 
     //@IPrintWriter_2#
+    /**
+     * Writes the text of the value and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Boolean b);
 
+    /**
+     * Writes the char and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     PrintCharln(
         [in] Char c);
 
     //@IPrintWriter_3#
+    /**
+     * Writes the text of the value and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Integer i);
 
     //@IPrintWriter_4#
+    /**
+     * Writes the text of the value and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Long l);
 
     //@IPrintWriter_5#
+    /**
+     * Writes the text of the value and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Float f);
 
     //@IPrintWriter_6#
+    /**
+     * Writes the text of the value and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Double x);
 
     //@IPrintWriter_7#
+    /**
+     * Writes the chars of the array and then the line separator.
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] Array<Char> s);
 
     //@IPrintWriter_8#
+    /**
+     * Writes the string and then the line separator; a null string is
+     * written as "null".
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] String s);
 
     //@IPrintWriter_9#
+    /**
+     * Writes the text of the object, which is what its ToString answers,
+     * and then the line separator; a null object is written as "null".
+     *
+     * Always answers NOERROR.
+     */
     Println(
         [in] IInterface* obj);
 }

@@ -17,6 +17,14 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that the system keeps of the storage
+ * that lies underneath a path, the counterpart of C's struct statvfs, see
+ * libcore/luni libcore/io/StructStatVfs.java.
+ *
+ * It says how large that storage is, how much room is still free on it, how
+ * many serial numbers it can hold, and how long a single name on it may be.
+ */
 [
     version(0.1.0)
 ]

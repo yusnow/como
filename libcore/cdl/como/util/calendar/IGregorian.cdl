@@ -18,6 +18,16 @@ namespace como {
 namespace util {
 namespace calendar {
 
+/**
+ * The contract of the Gregorian calendar as a calendar system, the
+ * counterpart of sun.util.calendar.Gregorian, see libcore/luni
+ * sun/util/calendar/Gregorian.java. It is what IBaseCalendar already
+ * states, down to the fixed day its count starts from, so it adds nothing
+ * of its own; it is named apart so that the calendar of the common
+ * reckoning can be told from the ones that reckon differently, and
+ * java.util.GregorianCalendar reaches the calendar system of that name
+ * through it.
+ */
 /*
  * @Involve interface como::util::calendar::IBaseCalendar
  * @Involve interface como::util::calendar::ICalendarSystem

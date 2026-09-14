@@ -27,15 +27,39 @@ namespace io {
 ]
 interface IMemoryMappedFile
 {
+    /**
+     * Answers a reading of this body of bytes that takes a whole number of
+     * several bytes with its greater place first, which is the way the
+     * greater number of the two is the one whose leading byte is greater.
+     *
+     * Always answers NOERROR.
+     */
     BigEndianIterator(
         [out] IBufferIterator** it);
 
+    /**
+     * Tells whether this body of bytes has been dropped, which is what
+     * happens when the caller that made it is finished with it.
+     *
+     * Always answers NOERROR.
+     */
     IsClosed(
         [out] Boolean* closed);
 
+    /**
+     * Answers a reading of this body of bytes that takes a whole number of
+     * several bytes with its lesser place first.
+     *
+     * Always answers NOERROR.
+     */
     LittleEndianIterator(
         [out] IBufferIterator** it);
 
+    /**
+     * Answers how many bytes this body holds.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer* size);
 }

@@ -17,6 +17,13 @@
 namespace como {
 namespace io {
 
+/**
+ * The ECode of java.nio.charset.CoderMalfunctionError, see libcore/luni
+ * java/nio/charset/CoderMalfunctionError.java. A charset decoder or
+ * encoder that finds its own internal state broken answers it; unlike
+ * the exceptions of Exceptions.cdl it says the coder itself is at
+ * fault, not the bytes it was handed.
+ */
 const Integer E_CODER_MALFUNCTION_ERROR = 0x80010200;
 
 }

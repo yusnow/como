@@ -17,6 +17,19 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a byte buffer over a region of a file that was mapped
+ * into memory, the counterpart of java.nio.MappedByteBuffer, see libcore/luni
+ * java/nio/MappedByteBuffer.java. It is what the Map of an IFileChannel
+ * answers, and it adds to IByteBuffer the three calls that only make
+ * sense for a mapping: writing a change back to the device, asking
+ * whether the pages are in physical memory, and asking for them to be
+ * brought in.
+ *
+ * A buffer that was not made from a file, that is one with no descriptor
+ * behind it, can do none of the three and answers
+ * E_UNSUPPORTED_OPERATION_EXCEPTION.
+ */
 /*
  * @Involve interface como::io::IByteBuffer;
  * @Involve interface como::io::IBuffer;
@@ -27,11 +40,42 @@ namespace io {
 ]
 interface IMappedByteBuffer
 {
+    /**
+     * Writes every change made through this buffer back to the storage
+     * device of the mapped file, and waits for it: the call does not
+     * answer until the device has the bytes. It is the guarantee java.io
+     * gives with a flush of a file channel, and it is what a caller uses
+     * before it lets another process read the file.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not
+     * a mapping of a file, and E_IO_EXCEPTION when the device refuses to
+     * write the pages back.
+     */
     Force();
 
+    /**
+     * Tells whether the whole mapped region is in physical memory right
+     * now; a false answer only says the pages may have to be read from
+     * the device, and it may become true at any time.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not a
+     * mapping of a file, E_OUT_OF_MEMORY_ERROR when there was no room to
+     * ask the system, and E_IO_EXCEPTION when the system refuses to
+     * answer.
+     */
     IsLoaded(
         [out] Boolean& loaded);
 
+    /**
+     * Asks the system to bring the whole mapped region into physical
+     * memory, and then touches one byte of every page so that a system
+     * that only counts the request as a hint still has to do the work. It
+     * is what a caller uses to pay the cost of the first read up front.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not a
+     * mapping of a file, and E_IO_EXCEPTION when the system refuses the
+     * request.
+     */
     Load();
 }
 

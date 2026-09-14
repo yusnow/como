@@ -17,6 +17,30 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a buffer of Short elements, the counterpart of
+ * java.nio.ShortBuffer, see libcore/luni java/nio/ShortBuffer.java. A buffer
+ * either owns an array of shorts or is a view of a ByteBuffer, which
+ * is how the bytes of a byte buffer are read and written two at a
+ * time.
+ *
+ * The state of a buffer, its position, limit, capacity, mark and the
+ * operations on them, is declared by IBuffer, which this contract
+ * involves; the members below only read and write the elements.
+ *
+ * Java answers a failure with an exception, COMO with the ECode of the
+ * call: BufferUnderflowException, BufferOverflowException,
+ * ReadOnlyBufferException and IndexOutOfBoundsException all become a
+ * returned code. A result Java returns is an [out] parameter, and the
+ * array behind a heap buffer is taken through IBuffer::GetArray, which
+ * hands out an IArrayHolder.
+ *
+ * A relative Get does not check the position against the limit, so a
+ * read with nothing left is not reported as an underflow; consult
+ * Remaining or HasRemaining before such a read. The object also
+ * answers IComparable, whose CompareTo answers the difference of the
+ * two elements, of the sign of the Java order but not always -1/0/1.
+ */
 /*
  * @Involve interface como::io::IBuffer;
  * @Involve interface como::core::IComparable;
@@ -26,62 +50,188 @@ namespace io {
 ]
 interface IShortBuffer
 {
+    /**
+     * Answers a read-only buffer that shares this buffer's content, so
+     * that a write made through this buffer is seen through the
+     * answer. The answer has its own position, limit, capacity and
+     * mark, copied from this buffer at the call.
+     *
+     * Always answers NOERROR.
+     */
     AsReadOnlyBuffer(
         [out] IShortBuffer&& buffer);
 
+    /**
+     * Compacts the buffer: the elements left between the position and
+     * the limit are moved to the front, the position is set just past
+     * them, the limit is set to the capacity and the mark is dropped.
+     * The content past the new position is not specified.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when the buffer is
+     * read-only.
+     */
     Compact();
 
+    /**
+     * Answers a buffer that shares this buffer's content and whether
+     * it is read-only, with its own position, limit, capacity and
+     * mark, copied from this buffer at the call. The elements are
+     * shared, they are not copied.
+     *
+     * Always answers NOERROR.
+     */
     Duplicate(
         [out] IShortBuffer&& buffer);
 
+    /**
+     * Reads the element at the current position and advances the
+     * position by one, so that the next relative read takes the next
+     * element.
+     *
+     * The position is not checked against the limit, see the note on
+     * the type.
+     */
     //@IShortBuffer_1#
     Get(
         [out] Short& s);
 
+    /**
+     * Reads the element at index, the position of the buffer being
+     * left where it is.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is negative
+     * or is not smaller than the limit.
+     */
     //@IShortBuffer_2#
     Get(
         [in] Integer index,
         [out] Short& s);
 
+    /**
+     * Reads as many elements as dst can hold, from the current
+     * position, and advances the position past them; the equivalent of
+     * Get(dst, 0, dst.GetLength()).
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer elements are
+     * left between the position and the limit than dst holds.
+     */
     //@IShortBuffer_3#
     Get(
         [out] Array<Short>& dst);
 
+    /**
+     * Reads length elements, from the current position, into dst
+     * starting at index offset, and advances the position by length.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the range does not
+     * lie in dst, and E_BUFFER_UNDERFLOW_EXCEPTION when fewer than
+     * length elements are left between the position and the limit.
+     */
     //@IShortBuffer_4#
     Get(
         [out] Array<Short>& dst,
         [in] Integer offset,
         [in] Integer length);
 
+    /**
+     * Answers the byte order that tells whether the two bytes of an
+     * element are stored most significant byte first. A heap buffer
+     * answers the little-endian order the runtime reports; a buffer
+     * that is a view of a ByteBuffer answers the order of that byte
+     * buffer.
+     *
+     * Always answers NOERROR.
+     */
     GetOrder(
         [out] IByteOrder&& bo);
 
+    /**
+     * Answers whether the buffer owns a Short array that can be taken
+     * out. A read-only buffer, and a buffer that is a view of a
+     * ByteBuffer, answer false.
+     *
+     * Always answers NOERROR.
+     */
     HasArray(
         [out] Boolean& result);
 
+    /**
+     * Writes the element at the current position and advances the
+     * position by one.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when the buffer is
+     * read-only, and E_BUFFER_OVERFLOW_EXCEPTION when the position has
+     * reached the limit.
+     */
     //@IShortBuffer_1#
     Put(
         [in] Short s);
 
+    /**
+     * Writes the element at index, the position of the buffer being
+     * left where it is.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when the buffer is
+     * read-only, and E_INDEX_OUT_OF_BOUNDS_EXCEPTION when index is
+     * negative or is not smaller than the limit.
+     */
     //@IShortBuffer_2#
     Put(
         [in] Integer index,
         [in] Short s);
 
+    /**
+     * Writes the elements of src, from its first to its last, at the
+     * current position, and advances the position by the length of
+     * src; the equivalent of Put(src, 0, src.GetLength()).
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when the buffer is
+     * read-only, and E_BUFFER_OVERFLOW_EXCEPTION when fewer elements
+     * are left than src holds.
+     */
     //@IShortBuffer_3#
     Put(
         [in] Array<Short> src);
 
+    /**
+     * Writes length elements of src, taken at index offset, at the
+     * current position, and advances the position by length.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when the buffer is
+     * read-only, E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the range does
+     * not lie in src, and E_BUFFER_OVERFLOW_EXCEPTION when fewer than
+     * length elements are left between the position and the limit.
+     */
     //@IShortBuffer_4#
     Put(
         [in] Array<Short> src,
         [in] Integer offset,
         [in] Integer length);
 
+    /**
+     * Writes the elements that src has left, from its position, at the
+     * current position, advancing both: the position of this buffer by
+     * the number of elements written, and the position of src the same
+     * way.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when src is this buffer,
+     * E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read-only, and
+     * E_BUFFER_OVERFLOW_EXCEPTION when src has more elements left than
+     * this buffer can take.
+     */
     //@IShortBuffer_5#
     Put(
         [in] IShortBuffer* src);
 
+    /**
+     * Answers a buffer that shares this buffer's content, starting at
+     * the current position and running for as many elements as are
+     * left between the position and the limit. The answer has position
+     * 0 and no mark, its limit and capacity are that number, and it is
+     * read-only when this buffer is.
+     *
+     * Always answers NOERROR.
+     */
     Slice(
         [out] IShortBuffer&& buffer);
 }

@@ -17,6 +17,26 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of a source of bytes, the counterpart of
+ * java.io.InputStream, see libcore/luni java/io/InputStream.java. A stream
+ * hands out its bytes one at a time or in pieces, and a read of a piece
+ * never promises to fill it: the call answers as soon as some byte is
+ * ready, and the number of bytes that were really read is an out
+ * parameter. The end of the stream is answered as -1.
+ *
+ * The namespace declares this contract and lets the streams be combined
+ * through it: a stream that reads from another stream takes an
+ * IInputStream, so a file stream can be read through a buffer, and a
+ * buffer through the readers of the io::charset side. The coclasses that
+ * implement it are CByteArrayInputStream, CBufferedInputStream,
+ * CFileInputStream, CDataInputStream, CPushbackInputStream and the
+ * object streams.
+ *
+ * There is no inheritance and no exception here: what java.io makes
+ * throw IOException is answered as an ECode, which the caller must look
+ * at, since a partial read is not a failure.
+ */
 /*
  * @Involve como::io::ICloseable
  * @Involve como::core::IAutoCloseable
@@ -26,26 +46,95 @@ namespace io {
 ]
 interface IInputStream
 {
+    /**
+     * Answers how many bytes can be read right now without blocking, 0
+     * when nothing is known and the end of the stream when there is
+     * nothing left. The answer is only a hint: it is neither a promise
+     * that a read of that size will not block, nor that so many bytes
+     * are still there when the read comes.
+     *
+     * Returns E_IO_EXCEPTION when this stream is closed, or when the
+     * source can no longer answer; the streams that hold their bytes in
+     * memory answer their remaining count with NOERROR.
+     */
     Available(
         [out] Integer& number);
 
+    /**
+     * Releases the source of this stream, so that what it holds in the
+     * operating system goes back to it. Closing a stream that is already
+     * closed has nothing to do and answers NOERROR, and a failure does
+     * not undo the close: the call may be made once more.
+     *
+     * Returns E_IO_EXCEPTION when the release fails.
+     */
     Close();
 
+    /**
+     * Tells whether Mark and Reset do something for this stream. The
+     * answer is true for the streams that hold their bytes in memory or
+     * in a buffer of their own, and false for the base implementation,
+     * the file streams and the pushback stream, which never go back.
+     *
+     * Always answers NOERROR.
+     */
     IsMarkSupported(
         [out] Boolean& supported);
 
+    /**
+     * Marks the current position, so that a later Reset comes back to
+     * it. readLimit is how many bytes may pass before the mark is
+     * dropped, and it is only a hint; a stream whose IsMarkSupported
+     * says false ignores the call.
+     *
+     * Always answers NOERROR.
+     */
     Mark(
         [in] Integer readLimit);
 
+    /**
+     * Reads one byte and answers it as an Integer in 0..255, or -1 when
+     * the end of the stream has been reached. One call per byte is
+     * expensive on a file or a socket: use one of the two forms that
+     * read a piece when more than one byte is wanted.
+     *
+     * Returns E_IO_EXCEPTION when this stream is closed, or when the
+     * source fails.
+     */
     //@IInputStream_1#
     Read(
         [out] Integer& value);
 
+    /**
+     * Reads up to buffer.GetLength() bytes into buffer and answers how
+     * many were read, which may be less than the size of the buffer; the
+     * bytes after that count are left as they were. The answer is -1
+     * when the end of the stream has already been reached, and buffer is
+     * then untouched.
+     *
+     * Returns E_IO_EXCEPTION when this stream is closed, or when the
+     * source fails.
+     */
     //@IInputStream_2#
     Read(
         [out] Array<Byte>& buffer,
         [out] Integer& number);
 
+    /**
+     * Reads up to size bytes into buffer, the first of them at offset,
+     * and answers how many were read; the answer is -1 when the end of
+     * the stream has already been reached, and 0 when size is 0. The
+     * call blocks until one byte is read or the end is met, it does not
+     * wait for the whole range to fill.
+     *
+     * A failure that happens after the first byte has been read is not
+     * answered: the number of bytes read so far comes back with NOERROR.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset or size is
+     * negative, or when size bytes do not fit in buffer from offset, and
+     * E_IO_EXCEPTION when this stream is closed or the source fails
+     * before the first byte is read.
+     */
     //@IInputStream_3#
     Read(
         [out] Array<Byte>& buffer,
@@ -53,8 +142,27 @@ interface IInputStream
         [in] Integer size,
         [out] Integer& number);
 
+    /**
+     * Comes back to the position that Mark took, so that the bytes after
+     * it are read again. The call is only useful on a stream whose
+     * IsMarkSupported says true.
+     *
+     * Returns E_IO_EXCEPTION when no mark was taken, when the mark was
+     * dropped because more than readLimit bytes passed, or when the
+     * stream never goes back, where java.io raises IOException.
+     */
     Reset();
 
+    /**
+     * Reads and drops up to byteCount bytes and answers how many were
+     * really dropped, which is less than byteCount when the end of the
+     * stream is met first. A byteCount of 0 or less answers 0 without
+     * touching the source.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the internal buffer cannot be
+     * allocated, and E_IO_EXCEPTION when this stream is closed or the
+     * source fails.
+     */
     Skip(
         [in] Long byteCount,
         [out] Long& number);

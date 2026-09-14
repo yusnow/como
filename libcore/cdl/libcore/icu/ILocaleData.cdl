@@ -19,112 +19,309 @@ interface como::core::IInteger;
 namespace libcore {
 namespace icu {
 
+/**
+ * The contract of the words and forms of one place gathered together, the
+ * counterpart of libcore.icu.LocaleData, see libcore/luni
+ * libcore/icu/LocaleData.java. One of these holds everything the workings of
+ * dates and numbers need to write in the manner of one place - the patterns a
+ * date and a number are written by, the names of the months and the days in
+ * their several lengths, the characters that stand for the point and for
+ * grouping, and the like - so that a working may be given the whole manner of
+ * a place in one thing.
+ *
+ * The names of months and days come in several sets, since a name written on
+ * its own may take a different form than the same name written inside a date.
+ */
 [
     version(0.1.0)
 ]
 interface ILocaleData
 {
+    /**
+     * Answers the texts that stand for the morning and the afternoon, the
+     * morning first.
+     *
+     * Always answers NOERROR.
+     */
     GetAmPm(
         [out, callee] Array<String>* ampm);
 
+    /**
+     * Answers the pattern a sum of money is written by.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyPattern(
         [out] String* pattern);
 
+    /**
+     * Answers the sign written for a sum of money.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencySymbol(
         [out] String* currencySymbol);
 
+    /**
+     * Answers the pattern a date is written by in the given form, from the
+     * shortest to the fullest.
+     *
+     * Always answers NOERROR.
+     */
     GetDateFormat(
         [in] Integer style,
         [out] String* dateFormat);
 
+    /**
+     * Answers the character that stands between the whole part of a number
+     * and the part beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     GetDecimalSeparator(
         [out] Char* decSeparator);
 
+    /**
+     * Answers the texts that name the ages.
+     *
+     * Always answers NOERROR.
+     */
     GetEras(
         [out, callee] Array<String>* eras);
 
+    /**
+     * Answers the text that stands before the power of ten of a number
+     * written in the exponent form.
+     *
+     * Always answers NOERROR.
+     */
     GetExponentSeparator(
         [out] String* expSeparator);
 
+    /**
+     * Answers the character that groups the digits of a long number.
+     *
+     * Always answers NOERROR.
+     */
     GetGroupingSeparator(
         [out] Char* grpSeparator);
 
+    /**
+     * Answers which day a week is taken to begin on.
+     *
+     * Always answers NOERROR.
+     */
     GetFirstDayOfWeek(
         [out] IInteger** day);
 
+    /**
+     * Answers the text that stands for a number greater than any number that
+     * can be written.
+     *
+     * Always answers NOERROR.
+     */
     GetInfinity(
         [out] String* infinity);
 
+    /**
+     * Answers the pattern a whole number is written by.
+     *
+     * Always answers NOERROR.
+     */
     GetIntegerPattern(
         [out] String* pattern);
 
+    /**
+     * Answers the three letters that name the currency.
+     *
+     * Always answers NOERROR.
+     */
     GetInternationalCurrencySymbol(
         [out] String* intlCurrencySymbol);
 
+    /**
+     * Answers the full names of the months.
+     *
+     * Always answers NOERROR.
+     */
     GetLongMonthNames(
         [out, callee] Array<String>* longMonthNames);
 
+    /**
+     * Answers the full names of the months in the form they take when written
+     * on their own rather than inside a date.
+     *
+     * Always answers NOERROR.
+     */
     GetLongStandAloneMonthNames(
         [out, callee] Array<String>* longStandAloneMonthNames);
 
+    /**
+     * Answers the full names of the days of the week in the form they take
+     * when written on their own.
+     *
+     * Always answers NOERROR.
+     */
     GetLongStandAloneWeekdayNames(
         [out, callee] Array<String>* longStandAloneWeekdayNames);
 
+    /**
+     * Answers the full names of the days of the week.
+     *
+     * Always answers NOERROR.
+     */
     GetLongWeekdayNames(
         [out, callee] Array<String>* longWeekdayNames);
 
+    /**
+     * Answers the least number of days the first week of a year must hold to
+     * be a week of that year.
+     *
+     * Always answers NOERROR.
+     */
     GetMinimalDaysInFirstWeek(
         [out] IInteger** days);
 
+    /**
+     * Answers the text that stands for a negative number.
+     *
+     * Always answers NOERROR.
+     */
     GetMinusSign(
         [out] String* sign);
 
+    /**
+     * Answers the text that stands for a value that is not a number.
+     *
+     * Always answers NOERROR.
+     */
     GetNaN(
         [out] String* nan);
 
+    /**
+     * Answers the pattern a number is written by.
+     *
+     * Always answers NOERROR.
+     */
     GetNumberPattern(
         [out] String* pattern);
 
+    /**
+     * Answers the character that separates the part of a pattern for a
+     * positive number from the part for a negative one.
+     *
+     * Always answers NOERROR.
+     */
     GetPatternSeparator(
         [out] Char* patSeparator);
 
+    /**
+     * Answers the text that stands for a hundredth.
+     *
+     * Always answers NOERROR.
+     */
     GetPercent(
         [out] String* percent);
 
+    /**
+     * Answers the pattern a number written as hundredths is written by.
+     *
+     * Always answers NOERROR.
+     */
     GetPercentPattern(
         [out] String* pattern);
 
+    /**
+     * Answers the character that stands for a thousandth.
+     *
+     * Always answers NOERROR.
+     */
     GetPerMill(
         [out] Char* perMill);
 
+    /**
+     * Answers the short names of the months.
+     *
+     * Always answers NOERROR.
+     */
     GetShortMonthNames(
         [out, callee] Array<String>* shortMonthNames);
 
+    /**
+     * Answers the short names of the months in the form they take when
+     * written on their own.
+     *
+     * Always answers NOERROR.
+     */
     GetShortStandAloneMonthNames(
         [out, callee] Array<String>* shortStandAloneMonthNames);
 
+    /**
+     * Answers the short names of the days of the week in the form they take
+     * when written on their own.
+     *
+     * Always answers NOERROR.
+     */
     GetShortStandAloneWeekdayNames(
         [out, callee] Array<String>* shortStandAloneWeekdayNames);
 
+    /**
+     * Answers the short names of the days of the week.
+     *
+     * Always answers NOERROR.
+     */
     GetShortWeekdayNames(
         [out, callee] Array<String>* shortWeekdayNames);
 
+    /**
+     * Answers the pattern a time of day is written by in the given form, from
+     * the shortest to the fullest.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeFormat(
         [in] Integer style,
         [out] String* timeFormat);
 
+    /**
+     * Answers the shortest names of the months.
+     *
+     * Always answers NOERROR.
+     */
     GetTinyMonthNames(
         [out, callee] Array<String>* tinyMonthNames);
 
+    /**
+     * Answers the shortest names of the months in the form they take when
+     * written on their own.
+     *
+     * Always answers NOERROR.
+     */
     GetTinyStandAloneMonthNames(
         [out, callee] Array<String>* tinyStandAloneMonthNames);
 
+    /**
+     * Answers the shortest names of the days of the week in the form they
+     * take when written on their own.
+     *
+     * Always answers NOERROR.
+     */
     GetTinyStandAloneWeekdayNames(
         [out, callee] Array<String>* tinyStandAloneWeekdayNames);
 
+    /**
+     * Answers the shortest names of the days of the week.
+     *
+     * Always answers NOERROR.
+     */
     GetTinyWeekdayNames(
         [out, callee] Array<String>* tinyWeekdayNames);
 
+    /**
+     * Answers the character that stands for zero.
+     *
+     * Always answers NOERROR.
+     */
     GetZeroDigit(
         [out] Char* zeroDigit);
 }

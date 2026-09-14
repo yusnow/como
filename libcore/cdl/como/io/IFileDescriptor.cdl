@@ -17,22 +17,71 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of the native number that an open file or socket is known
+ * by, the counterpart of java.io.FileDescriptor, see libcore/luni
+ * java/io/FileDescriptor.java. The object carries the number and does
+ * nothing else: it opens nothing, it closes nothing and it holds no
+ * position, so the streams that share one descriptor share the file and
+ * its position as well.
+ *
+ * The descriptor of the standard streams, which java.io exposes as the
+ * static members in, out and err, is not declared here: COMO has no
+ * static member and the streams of the namespace are reached through the
+ * coclasses that use them. The number can be an operating system
+ * descriptor, so a caller that has one can wrap it and hand it to a
+ * stream, see IFileInputStream and IFileOutputStream.
+ */
 [
     version(0.1.0)
 ]
 interface IFileDescriptor
 {
+    /**
+     * Answers the number of this descriptor as it is, which is -1 when
+     * it is not valid.
+     *
+     * Always answers NOERROR.
+     */
     GetInt(
         [out] Integer& fd);
 
+    /**
+     * Tells whether this descriptor is a socket. The answer is what the
+     * operating system says about the number, and a number that is not
+     * valid is not a socket.
+     *
+     * Always answers NOERROR.
+     */
     IsSocket(
         [out] Boolean& socket);
 
+    /**
+     * Changes the number of this descriptor, so that it names another
+     * open file or socket; the file that it named before is left as it
+     * is, and no check is done on the number.
+     *
+     * Always answers NOERROR.
+     */
     SetInt(
         [in] Integer fd);
 
+    /**
+     * Asks the operating system to write to the device what it still
+     * holds for this file, so that the content is really there and not
+     * only in the cache of the system. The call waits for the device to
+     * answer.
+     *
+     * Returns E_IO_SYNC_FAILED_EXCEPTION when the writing fails.
+     */
     Sync();
 
+    /**
+     * Tells whether this descriptor names an open file, which is false
+     * when the number is -1.
+     *
+     * Always answers NOERROR.
+     */
     Valid(
         [out] Boolean& valid);
 }

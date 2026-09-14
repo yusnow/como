@@ -17,6 +17,24 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a boxed number, the counterpart of java.lang.Number (see
+ * libcore/luni java/lang/Number.java).
+ *
+ * java.lang.Number is the abstract superclass of the six wrapper classes
+ * Byte, Short, Integer, Long, Float and Double; CDL has no implementation
+ * to inherit, so every wrapper declares the six conversions itself and
+ * serves INumber as well, which lets a program read any boxed number
+ * without knowing its class.
+ *
+ * A Java conversion answers with the primitive value; here the value is
+ * written to the out parameter and the ECode of the call is returned. The
+ * conversion itself is the one the serving class defines - a narrowing
+ * cast for a floating-point value, a widening or a truncating cast for an
+ * integral one - and that class documents it (see IByte, IShort,
+ * IInteger, ILong, IFloat and IDouble). No conversion of a platform
+ * number can fail, so every member answers NOERROR.
+ */
 /*
  * @Involve interface como::io::ISerializable
  */
@@ -25,21 +43,45 @@ namespace core {
 ]
 interface INumber
 {
+    /**
+     * Answers with the value of this number as a Byte, the conversion
+     * the serving class defines.
+     */
     ByteValue(
         [out] Byte& value);
 
+    /**
+     * Answers with the value of this number as a Double, the conversion
+     * the serving class defines.
+     */
     DoubleValue(
         [out] Double& value);
 
+    /**
+     * Answers with the value of this number as a Float, the conversion
+     * the serving class defines.
+     */
     FloatValue(
         [out] Float& value);
 
+    /**
+     * Answers with the value of this number as an Integer, the
+     * conversion the serving class defines.
+     */
     IntegerValue(
         [out] Integer& value);
 
+    /**
+     * Answers with the value of this number as a Long, the conversion
+     * the serving class defines.
+     */
     LongValue(
         [out] Long& value);
 
+    /**
+     * Answers with the value of this number as a Short, the conversion
+     * the serving class defines.
+     */
     ShortValue(
         [out] Short& value);
 }

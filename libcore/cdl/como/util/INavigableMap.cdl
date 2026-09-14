@@ -21,6 +21,19 @@ interface como::util::ISortedMap;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a map whose keys are in order and that can be walked in
+ * either direction, the counterpart of java.util.NavigableMap, see libcore/luni
+ * java/util/NavigableMap.java. It adds to ISortedMap the questions that
+ * the order makes possible: which key is nearest a given one, what comes
+ * before or after it, and a part of the map read the other way round.
+ *
+ * Of the pair of calls that answer a key nearest another, the one that
+ * ends in Floor answers the nearest key that is not larger and the one
+ * that begins with Ceiling the nearest that is not smaller; Lower and
+ * Higher are the strict forms, which leave out a key that is equal.
+ * CTreeMap is the class of this package that answers this interface.
+ */
 /*
  * @Involve interface como::util::ISortedMap
  * @Involve interface como::util::IMap
@@ -30,77 +43,206 @@ namespace util {
 ]
 interface INavigableMap
 {
+    /**
+     * Answers the pair whose key is the smallest key that is not smaller
+     * than the given one, or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     CeilingEntry(
         [in] IInterface* key,
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the smallest key that is not smaller than the given one, or
+     * a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     CeilingKey(
         [in] IInterface* key,
         [out] IInterface&& ceilingkey);
 
+    /**
+     * Answers the keys of the map as a set in the descending order, which
+     * shares the map; it is the same view as NavigableKeySet read the
+     * other way round.
+     *
+     * Always answers NOERROR.
+     */
     DescendingKeySet(
         [out] INavigableSet&& keyset);
 
+    /**
+     * Answers a view of the map with its pairs in the descending order,
+     * which shares the map, so a change made through it is seen through
+     * the map.
+     *
+     * Always answers NOERROR.
+     */
     DescendingMap(
         [out] INavigableMap&& map);
 
+    /**
+     * Answers the pair of the smallest key, or a null handle when the map
+     * is empty.
+     *
+     * Always answers NOERROR.
+     */
     FirstEntry(
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the pair whose key is the largest key that is not larger
+     * than the given one, or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     FloorEntry(
         [in] IInterface* key,
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the largest key that is not larger than the given one, or a
+     * null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     FloorKey(
         [in] IInterface* key,
         [out] IInterface&& floorkey);
 
     //@INavigableMap_1#
+    /**
+     * Answers a view of the part of the map whose keys are smaller than
+     * toKey, which shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toKey is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the map has an order that is not
+     * the one of its keys, and E_CLASS_CAST_EXCEPTION when toKey can not
+     * be compared with the keys of the map.
+     */
     HeadMap(
         [in] IInterface* toKey,
         [out] ISortedMap&& headmap);
 
     //@INavigableMap_2#
+    /**
+     * Answers a view of the part of the map whose keys are smaller than
+     * toKey, or not larger than it when inclusive is true, which shares
+     * the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toKey is null, and
+     * E_CLASS_CAST_EXCEPTION when toKey can not be compared with the keys
+     * of the map.
+     */
     HeadMap(
         [in] IInterface* key,
         [in] Boolean inclusive,
         [out] INavigableMap&& headmap);
 
+    /**
+     * Answers the pair whose key is the smallest key that is larger than
+     * the given one, or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     HigherEntry(
         [in] IInterface* key,
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the smallest key that is larger than the given one, or a
+     * null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     HigherKey(
         [in] IInterface* key,
         [out] IInterface&& higherkey);
 
+    /**
+     * Answers the pair of the largest key, or a null handle when the map
+     * is empty.
+     *
+     * Always answers NOERROR.
+     */
     LastEntry(
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the pair whose key is the largest key that is smaller than
+     * the given one, or a null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     LowerEntry(
         [in] IInterface* key,
         [out] IMapEntry&& entry);
 
+    /**
+     * Answers the largest key that is smaller than the given one, or a
+     * null handle when there is none.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the key is null.
+     */
     LowerKey(
         [in] IInterface* key,
         [out] IInterface&& lowerkey);
 
+    /**
+     * Answers the keys of the map as a set in the order, which shares the
+     * map and is a set that can be walked in either direction.
+     *
+     * Always answers NOERROR.
+     */
     NavigableKeySet(
         [out] INavigableSet&& keyset);
 
+    /**
+     * Takes the pair of the smallest key out of the map and answers it, or
+     * answers a null handle when the map is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollFirstEntry(
         [out] IMapEntry&& entry);
 
+    /**
+     * Takes the pair of the largest key out of the map and answers it, or
+     * answers a null handle when the map is empty.
+     *
+     * Always answers NOERROR.
+     */
     PollLastEntry(
         [out] IMapEntry&& entry);
 
     //@INavigableMap_1#
+    /**
+     * Answers a view of the part of the map whose keys run from fromKey,
+     * included, to toKey, excluded, which shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either key is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromKey is larger than toKey, and
+     * E_CLASS_CAST_EXCEPTION when a key can not be compared with the keys
+     * of the map.
+     */
     SubMap(
         [in] IInterface* fromKey,
         [in] IInterface* toKey,
         [out] ISortedMap&& submap);
 
     //@INavigableMap_2#
+    /**
+     * Answers a view of the part of the map whose keys run from fromKey to
+     * toKey, each end included or excluded as its flag says, which shares
+     * the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either key is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromKey is larger than toKey, and
+     * E_CLASS_CAST_EXCEPTION when a key can not be compared with the keys
+     * of the map.
+     */
     SubMap(
         [in] IInterface* fromKey,
         [in] Boolean fromInclusive,
@@ -109,11 +251,28 @@ interface INavigableMap
         [out] INavigableMap&& submap);
 
     //@INavigableMap_1#
+    /**
+     * Answers a view of the part of the map whose keys are not smaller
+     * than fromKey, which shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromKey is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the keys of
+     * the map.
+     */
     TailMap(
         [in] IInterface* fromKey,
         [out] ISortedMap&& tailmap);
 
     //@INavigableMap_2#
+    /**
+     * Answers a view of the part of the map whose keys are not smaller
+     * than fromKey, or larger than it when inclusive is false, which
+     * shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromKey is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the keys of
+     * the map.
+     */
     TailMap(
         [in] IInterface* fromKey,
         [in] Boolean inclusive,

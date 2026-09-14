@@ -19,6 +19,15 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
+/**
+ * The contract of a flag that several threads may read and change at once
+ * without a lock around it, the counterpart of
+ * java.util.concurrent.atomic.AtomicBoolean, see libcore/luni
+ * java/util/concurrent/atomic/AtomicBoolean.java. It is what a caller uses
+ * in the place of a plain flag when the flag says which thread is the one
+ * to do something, so that only the thread that finds the flag still false
+ * and makes it true goes on to do it.
+ */
 /*
  * @Involve interface como::io::ISerializable
  */
@@ -27,24 +36,63 @@ namespace atomic {
 ]
 interface IAtomicBoolean
 {
+    /**
+     * Makes the flag be update only when it is expect at the moment of the
+     * call, which is how a caller claims the right to do something once.
+     *
+     * Answers through succeeded whether the flag was made update. Always
+     * answers NOERROR.
+     */
     CompareAndSet(
         [in] Boolean expect,
         [in] Boolean update,
         [out] Boolean* succeeded = nullptr);
 
+    /**
+     * Answers the flag as it is at the moment of the call.
+     *
+     * Always answers NOERROR.
+     */
     Get(
         [out] Boolean& value);
 
+    /**
+     * Makes the flag be the given value and answers the flag as it was
+     * beforehand.
+     *
+     * Always answers NOERROR.
+     */
     GetAndSet(
         [in] Boolean newValue,
         [out] Boolean& prevValue);
 
+    /**
+     * Makes the flag be the given value in the end, without the ordering a
+     * Set has, which a caller uses when it is about to hand the flag over to
+     * another thread and a plain write would be quicker; the name spells
+     * LazySet.
+     *
+     * Always answers NOERROR.
+     */
     LzaySet(
         [in] Boolean value);
 
+    /**
+     * Makes the flag be the given value.
+     *
+     * Always answers NOERROR.
+     */
     Set(
         [in] Boolean value);
 
+    /**
+     * Makes the flag be update only when it is expect, like CompareAndSet,
+     * but may answer false and change nothing even when the flag is expect,
+     * which is what a caller accepts on a machine where the stronger call
+     * costs more.
+     *
+     * Always answers NOERROR.
+     */
     WeakCompareAndSet(
         [in] Boolean expect,
         [in] Boolean update,

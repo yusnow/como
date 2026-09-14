@@ -19,11 +19,26 @@ interface como::util::IFormatter;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a value that knows how to write itself into a formatter,
+ * the counterpart of java.util.Formattable, see libcore/luni
+ * java/util/Formattable.java. When a mark in the text a formatter is given
+ * asks for a value by a form the formatter does not know itself, it asks the
+ * value by this call and hands it the width, the precision and the flags the
+ * mark stated, so that the value decides how it is written.
+ */
 [
     version(0.1.0)
 ]
 interface IFormattable
 {
+    /**
+     * Makes this value write itself into the given formatter, respecting the
+     * given flags, the given width and the given precision, which are the
+     * ones the mark asked for.
+     *
+     * Always answers NOERROR.
+     */
     FormatTo(
         [in] IFormatter* formatter,
         [in] Integer flags,

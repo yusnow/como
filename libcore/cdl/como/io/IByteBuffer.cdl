@@ -25,6 +25,35 @@ interface como::io::IShortBuffer;
 namespace como {
 namespace io {
 
+/**
+ * The contract of a buffer of bytes, the counterpart of
+ * java.nio.ByteBuffer, see libcore/luni java/nio/ByteBuffer.java. It is what a
+ * channel reads into and writes from, and what a caller builds when it
+ * wants to walk over a run of bytes with a position, a limit and a mark.
+ *
+ * Besides the calls every buffer has, it offers the typed accessors that
+ * read or write a char, a short, an int, a long, a float or a double as
+ * the run of bytes they are made of, in the byte order the buffer
+ * carries: GetOrder answers that order and SetOrder changes it, and a new
+ * buffer starts in the big endian order.
+ *
+ * The no argument Get and Put work at the position and move it on, so
+ * they are the ones a channel uses; the calls with an index work at that
+ * index and leave the position alone. The typed views AsCharBuffer,
+ * AsShortBuffer and so on, and Duplicate and Slice, hand out other
+ * buffers over the same bytes, so a write through one of them is seen
+ * through the others; AsReadOnlyBuffer hands out one that refuses every
+ * write. Compact is the call that makes a partly read buffer ready to be
+ * filled again.
+ *
+ * Where java.nio raises an exception the call answers its ECode:
+ * E_BUFFER_OVERFLOW_EXCEPTION when a write has more than is left,
+ * E_BUFFER_UNDERFLOW_EXCEPTION when a read asks for more than is left,
+ * E_READ_ONLY_BUFFER_EXCEPTION on a write to a read only buffer,
+ * E_ILLEGAL_ARGUMENT_EXCEPTION when the source and the destination are
+ * the same buffer, and E_ILLEGAL_STATE_EXCEPTION when the memory of a
+ * direct buffer was already given back.
+ */
 /*
  * @Involve interface como::io::IBuffer;
  * @Involve interface como::core::IComparable;
@@ -34,197 +63,580 @@ namespace io {
 ]
 interface IByteBuffer
 {
+    /**
+     * Answers a char buffer that shares the bytes of this one, from the
+     * current position to the limit. The new buffer has its own position,
+     * limit and mark, and is read only when this one is; the two see each
+     * other's writes.
+     *
+     * Always answers NOERROR.
+     */
     AsCharBuffer(
         [out] ICharBuffer&& buffer);
 
+    /**
+     * Answers a double buffer that shares the bytes of this one, from the
+     * current position to the limit; each double takes eight bytes.
+     *
+     * Always answers NOERROR.
+     */
     AsDoubleBuffer(
         [out] IDoubleBuffer&& buffer);
 
+    /**
+     * Answers a float buffer that shares the bytes of this one, from the
+     * current position to the limit; each float takes four bytes.
+     *
+     * Always answers NOERROR.
+     */
     AsFloatBuffer(
         [out] IFloatBuffer&& buffer);
 
+    /**
+     * Answers an int buffer that shares the bytes of this one, from the
+     * current position to the limit; each int takes four bytes.
+     *
+     * Always answers NOERROR.
+     */
     AsIntegerBuffer(
         [out] IIntegerBuffer&& buffer);
 
+    /**
+     * Answers a long buffer that shares the bytes of this one, from the
+     * current position to the limit; each long takes eight bytes.
+     *
+     * Always answers NOERROR.
+     */
     AsLongBuffer(
         [out] ILongBuffer&& buffer);
 
+    /**
+     * Answers a buffer that shares the bytes of this one and refuses
+     * every write, whatever this buffer allows. The bytes are the ones
+     * from the current position to the limit, and the new buffer starts
+     * with position zero and its limit at the number of bytes left.
+     *
+     * Always answers NOERROR.
+     */
     AsReadOnlyBuffer(
         [out] IByteBuffer&& buffer);
 
+    /**
+     * Answers a short buffer that shares the bytes of this one, from the
+     * current position to the limit; each short takes two bytes.
+     *
+     * Always answers NOERROR.
+     */
     AsShortBuffer(
         [out] IShortBuffer&& buffer);
 
+    /**
+     * Moves the bytes that are still to be read to the front of the
+     * buffer, then sets the position to the number of bytes that were
+     * moved, the limit to the capacity and discards the mark. It is the
+     * call a caller makes after a partial read to hand the buffer back to
+     * a channel, so that the bytes that were not consumed are not read
+     * over.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     Compact();
 
+    /**
+     * Answers a buffer that shares the bytes of this one and has its own
+     * position, limit and mark, both starting at the values of this one,
+     * and the same byte order. A change of the position of one of them is
+     * not seen by the other; a change of a byte is.
+     *
+     * Always answers NOERROR.
+     */
     Duplicate(
         [out] IByteBuffer&& buffer);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the byte at the position and moves the position one byte on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when the position is at the
+     * limit, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     Get(
         [out] Byte& b);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the byte at index without touching the position.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is
+     * not below the limit.
+     */
     Get(
         [in] Integer index,
         [out] Byte& b);
 
     //@IByteBuffer_3#
+    /**
+     * Reads as many bytes as the array has room for, from the position
+     * on, and moves the position that many bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer bytes than the size
+     * of the array are left, and E_ILLEGAL_STATE_EXCEPTION when the
+     * memory of a direct buffer was already given back.
+     */
     Get(
         [out] Array<Byte>& dst);
 
     //@IByteBuffer_4#
+    /**
+     * Reads length bytes into dst, the first one landing at offset, and
+     * moves the position length bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than length bytes
+     * are left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     Get(
         [out] Array<Byte>& dst,
         [in] Integer offset,
         [in] Integer length);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the char at the position, taking the next two bytes in the
+     * byte order of this buffer, and moves the position two bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than two bytes are
+     * left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetChar(
         [out] Char& c);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the char at index, taking the two bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not
+     * both below the limit.
+     */
     GetChar(
         [in] Integer index,
         [out] Char& c);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the double at the position, taking the next eight bytes in
+     * the byte order of this buffer, and moves the position eight bytes
+     * on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than eight bytes
+     * are left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetDouble(
         [out] Double& d);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the double at index, taking the eight bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the eight bytes are not
+     * all below the limit.
+     */
     GetDouble(
         [in] Integer index,
         [out] Double& d);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the float at the position, taking the next four bytes in the
+     * byte order of this buffer, and moves the position four bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than four bytes are
+     * left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetFloat(
         [out] Float& f);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the float at index, taking the four bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not
+     * all below the limit.
+     */
     GetFloat(
         [in] Integer index,
         [out] Float& f);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the int at the position, taking the next four bytes in the
+     * byte order of this buffer, and moves the position four bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than four bytes are
+     * left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetInteger(
         [out] Integer& i);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the int at index, taking the four bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not
+     * all below the limit.
+     */
     GetInteger(
         [in] Integer index,
         [out] Integer& i);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the long at the position, taking the next eight bytes in the
+     * byte order of this buffer, and moves the position eight bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than eight bytes
+     * are left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetLong(
         [out] Long& l);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the long at index, taking the eight bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the eight bytes are not
+     * all below the limit.
+     */
     GetLong(
         [in] Integer index,
         [out] Long& l);
 
+    /**
+     * Answers with the byte order the typed accessors of this buffer read
+     * and write in: IByteOrder::BIG_ENDIAN, which is the order a new
+     * buffer starts in, or IByteOrder::LITTLE_ENDIAN.
+     *
+     * Always answers NOERROR.
+     */
     GetOrder(
         [out] IByteOrder&& bo);
 
     //@IByteBuffer_1#
+    /**
+     * Reads the short at the position, taking the next two bytes in the
+     * byte order of this buffer, and moves the position two bytes on.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than two bytes are
+     * left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
+     * buffer was already given back.
+     */
     GetShort(
         [out] Short& s);
 
     //@IByteBuffer_2#
+    /**
+     * Reads the short at index, taking the two bytes there in the byte
+     * order of this buffer, and leaves the position alone.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not
+     * both below the limit.
+     */
     GetShort(
         [in] Integer index,
         [out] Short& s);
 
+    /**
+     * Tells whether the bytes of this buffer live in an array that can be
+     * reached through the GetArray and GetArrayOffset of IBuffer. A read
+     * only buffer answers false even when it was built over an array, and
+     * a direct buffer answers false because its bytes are not in the heap.
+     *
+     * Always answers NOERROR.
+     */
     HasArray(
         [out] Boolean& result);
 
+    /**
+     * Tells whether the bytes of this buffer may still be read and
+     * written. A direct buffer whose memory was already given back, or
+     * that was closed with SetAccessible(false), answers false, and every
+     * accessor of it then answers E_ILLEGAL_STATE_EXCEPTION; the buffers
+     * whose bytes are an array always answer true.
+     *
+     * Always answers NOERROR.
+     */
     IsAccessible(
         [out] Boolean& accessible);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the byte at the position and moves the position one byte on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when the position is at the limit, and
+     * E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer was
+     * already given back.
+     */
     Put(
         [in] Byte b);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the byte at index and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative or is not
+     * below the limit.
+     */
     Put(
         [in] Integer index,
         [in] Byte b);
 
     //@IByteBuffer_3#
+    /**
+     * Writes the bytes that src has between its position and its limit,
+     * and moves both positions on by that many bytes.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when src is this buffer,
+     * E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when src has more bytes left than this
+     * buffer has room for, and E_ILLEGAL_STATE_EXCEPTION when the memory
+     * of a direct buffer was already given back.
+     */
     Put(
         [in] IByteBuffer* src);
 
     //@IByteBuffer_4#
+    /**
+     * Writes the whole array from the position on and moves the position
+     * on by the size of the array.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer bytes than the size of the
+     * array are left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a
+     * direct buffer was already given back.
+     */
     Put(
         [in] Array<Byte> src);
 
     //@IByteBuffer_5#
+    /**
+     * Writes length bytes of src, the first one taken at offset, from the
+     * position on, and moves the position length bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than length bytes are left,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     Put(
         [in] Array<Byte> src,
         [in] Integer offset,
         [in] Integer length);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the char at the position as two bytes in the byte order of
+     * this buffer and moves the position two bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than two bytes are left, and
+     * E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer was
+     * already given back.
+     */
     PutChar(
         [in] Char value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the char at index as two bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not both
+     * below the limit.
+     */
     PutChar(
         [in] Integer index,
         [in] Char value);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the double at the position as eight bytes in the byte order
+     * of this buffer and moves the position eight bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than eight bytes are left,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     PutDouble(
         [in] Double value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the double at index as eight bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the eight bytes are not all
+     * below the limit.
+     */
     PutDouble(
         [in] Integer index,
         [in] Double value);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the float at the position as four bytes in the byte order of
+     * this buffer and moves the position four bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than four bytes are left,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     PutFloat(
         [in] Float value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the float at index as four bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not all
+     * below the limit.
+     */
     PutFloat(
         [in] Integer index,
         [in] Float value);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the int at the position as four bytes in the byte order of
+     * this buffer and moves the position four bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than four bytes are left,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     PutInteger(
         [in] Integer value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the int at index as four bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not all
+     * below the limit.
+     */
     PutInteger(
         [in] Integer index,
         [in] Integer value);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the long at the position as eight bytes in the byte order of
+     * this buffer and moves the position eight bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than eight bytes are left,
+     * and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer
+     * was already given back.
+     */
     PutLong(
         [in] Long value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the long at index as eight bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the eight bytes are not all
+     * below the limit.
+     */
     PutLong(
         [in] Integer index,
         [in] Long value);
 
     //@IByteBuffer_1#
+    /**
+     * Writes the short at the position as two bytes in the byte order of
+     * this buffer and moves the position two bytes on.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than two bytes are left, and
+     * E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer was
+     * already given back.
+     */
     PutShort(
         [in] Short value);
 
     //@IByteBuffer_2#
+    /**
+     * Writes the short at index as two bytes in the byte order of this
+     * buffer and leaves the position alone.
+     *
+     * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not both
+     * below the limit.
+     */
     PutShort(
         [in] Integer index,
         [in] Short value);
 
+    /**
+     * Marks this buffer as no longer accessible, or makes it accessible
+     * again. It is how a caller that hands the raw memory of a direct
+     * buffer out says that the buffer must not go on being used: with
+     * false, every accessor of that buffer answers
+     * E_ILLEGAL_STATE_EXCEPTION until the value is set back to true.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this buffer is not a
+     * direct one and therefore has no raw memory to close off; the value
+     * is left alone in that case.
+     */
     SetAccessible(
         [in] Boolean value);
 
+    /**
+     * Sets the byte order the typed accessors of this buffer read and
+     * write in. The order is copied, so the ByteOrder handed over may be
+     * dropped by the caller afterwards; anything that is not the big
+     * endian order of IByteOrder selects the little endian one.
+     *
+     * Always answers NOERROR.
+     */
     SetOrder(
         [in] IByteOrder* bo);
 
+    /**
+     * Answers a buffer that starts at the position of this one and ends
+     * at its limit, over the same bytes. The new buffer has position zero
+     * and its limit at the number of bytes left, it starts with no mark,
+     * and it is read only when this one is; a write through one is seen
+     * through the other.
+     *
+     * Always answers NOERROR.
+     */
     Slice(
         [out] IByteBuffer&& buffer);
 }

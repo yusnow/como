@@ -19,14 +19,32 @@ interface libcore::io::IOs;
 namespace libcore {
 namespace io {
 
+/**
+ * The contract of the way in to the calls the system beneath gives, the
+ * counterpart of libcore.io.Libcore, see libcore/luni libcore/io/Libcore.java. It
+ * hands out the operating system calls, either as the system gives them or
+ * with the checks and the repeats a caller of the language expects, so that
+ * a caller may choose how much of the burden the bridge beneath takes on.
+ */
 [
     version(0.1.0)
 ]
 interface ILibcore
 {
+    /**
+     * Answers the calls the system beneath gives, with nothing added.
+     *
+     * Always answers NOERROR.
+     */
     GetRawOs(
         [out] IOs** os);
 
+    /**
+     * Answers the calls the system beneath gives, with the checks and the
+     * repeats that a caller of the language expects put in front of them.
+     *
+     * Always answers NOERROR.
+     */
     GetOs(
         [out] IOs** os);
 }

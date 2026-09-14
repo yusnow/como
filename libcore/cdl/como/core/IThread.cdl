@@ -19,13 +19,54 @@ interface como::io::IInterruptible;
 namespace como {
 namespace core {
 
+/**
+ * The state of a thread, the counterpart of the nested enum
+ * java.lang.Thread.State (see libcore/luni java/lang/Thread.java).
+ *
+ * The states are the ones Java defines and are read with GetState, the
+ * member of IThread that answers them. A state is the one the thread is
+ * in at the instant of the call, not one it stays in, and several
+ * native states of the runtime map to one value here: a thread that
+ * sleeps and a thread that waits with a timeout are both TIMED_WAITING,
+ * and a thread that runs native code is RUNNABLE.
+ */
 enum ThreadState
 {
+    /**
+     * A thread that has been created but whose Start has not been called
+     * yet.
+     */
     NEW,
+
+    /**
+     * A thread that is executing, or that is ready to run as soon as the
+     * processor is given to it. A thread that is running native code is
+     * runnable too.
+     */
     RUNNABLE,
+
+    /**
+     * A thread that is waiting to enter a monitor that another thread
+     * holds.
+     */
     BLOCKED,
+
+    /**
+     * A thread that is waiting without a timeout for another thread to
+     * act, the state a Join without a timeout leaves the caller in.
+     */
     WAITING,
+
+    /**
+     * A thread that is waiting for another thread to act for a bounded
+     * time, the state a Join with a timeout, a timed wait or a ParkFor
+     * leaves the caller in.
+     */
     TIMED_WAITING,
+
+    /**
+     * A thread that has run to its end and can never run again.
+     */
     TERMINATED
 }
 
@@ -33,6 +74,23 @@ interface IStackTraceElement;
 interface IThread;
 interface IThreadGroup;
 
+/**
+ * The contract of a thread of execution, the counterpart of
+ * java.lang.Thread (see libcore/luni java/lang/Thread.java).
+ *
+ * An object of this interface is a handle on a thread, and the thread it
+ * drives belongs to the native runtime. The state of that thread is
+ * asked with GetState and reported with ThreadState, the enum declared
+ * above; the work the thread runs is the Run member.
+ *
+ * The operations java.lang.Thread declares static - currentThread,
+ * sleep, yield, holdsLock, activeCount, enumerate and the park family -
+ * have no static member here. ParkFor and ParkUntil are declared on a
+ * thread handle instead, and the others are not part of this contract. A
+ * method that Java answers with a value answers here through an out
+ * parameter, and a failure is an ECode whose name is the exception the
+ * same call raises in Java.
+ */
 [
     version(0.1.0)
 ]
@@ -53,89 +111,265 @@ interface IThread
      */
     const Integer MAX_PRIORITY = 10;
 
+    /**
+     * Sets the object on which the thread is about to wait, so that an
+     * Interrupt can ask that object to give up the wait. The member is
+     * internal to the runtime: the Java method it mirrors,
+     * Thread.blockedOn, is marked hidden in the libcore/luni source.
+     */
     // @hide
     BlockedOn(
         [in] IInterruptible* b);
 
+    /**
+     * Tells whether the calling thread is allowed to modify this thread.
+     * The question is always answered yes in COMO, and the Java method
+     * is a stub in the libcore/luni source for the same reason: there is no
+     * SecurityManager to ask.
+     */
     CheckAccess();
 
+    /**
+     * Answers with the number of frames on the stack of this thread; it
+     * is the length of the array that GetStackTrace answers with.
+     */
     CountStackFrames(
         [out] Integer& frameNum);
 
+    /**
+     * Does not destroy this thread. The Java method of this name was
+     * never implemented and throws UnsupportedOperationException, the
+     * Java exception that corresponds to
+     * E_UNSUPPORTED_OPERATION_EXCEPTION.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION always.
+     */
     Destroy();
 
+    /**
+     * Answers with the class loader this thread uses to load classes.
+     * The loader is the one of the thread that created this one, and the
+     * handle is null when no loader was ever installed.
+     */
     GetContextClassLoader(
         [out] IClassLoader&& loader);
 
+    /**
+     * Answers with the identifier of this thread, a positive number
+     * assigned when the thread was created.
+     */
     GetId(
         [out] Long& id);
 
+    /**
+     * Answers with the name of this thread. Every thread has one: a
+     * thread created without a name is given one of the form "Thread-N".
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Answers with the priority of this thread, a number from
+     * MIN_PRIORITY to MAX_PRIORITY.
+     */
     GetPriority(
         [out] Integer& priority);
 
+    /**
+     * Answers with the stack trace of this thread as an array of
+     * elements, the most recent call first. The array is allocated by
+     * the callee and is empty when the runtime has no trace to give.
+     */
     GetStackTrace(
         [out, callee] Array<IStackTraceElement*>* trace);
 
+    /**
+     * Answers with the state of this thread at the instant of the call,
+     * one of the values of ThreadState.
+     */
     GetState(
         [out] ThreadState& state);
 
+    /**
+     * Answers with the group this thread belongs to. A thread that has
+     * ended answers with a null handle, the way the Java method answers
+     * for a thread that is no longer alive.
+     */
     GetThreadGroup(
         [out] IThreadGroup&& tg);
 
+    /**
+     * Interrupts this thread. A thread that is waiting or sleeping is
+     * woken up and the wait it is in reports that it was interrupted; a
+     * thread that is running carries the status until it looks at it.
+     */
     Interrupt();
 
+    /**
+     * Tells whether this thread has been started and has not ended yet.
+     * A thread that has been created but not started is not alive.
+     */
     IsAlive(
         [out] Boolean& alive);
 
+    /**
+     * Tells whether this thread is a daemon thread. A daemon thread does
+     * not keep the process alive when it is the only one left.
+     */
     IsDaemon(
         [out] Boolean& daemon);
 
+    /**
+     * Tells whether the interrupt status of this thread is set, without
+     * clearing it. A thread that the runtime has not backed with a
+     * native thread answers false.
+     */
     IsInterrupted(
         [out] Boolean& interrupted);
 
+    /**
+     * Waits for this thread to end and answers only when it has. There
+     * is no timeout, so a thread that never ends keeps the caller
+     * waiting.
+     *
+     * E_INTERRUPTED_EXCEPTION when the wait is interrupted.
+     */
     //@IThread_1#
     Join();
 
+    /**
+     * Waits at most millis milliseconds for this thread to end. A millis
+     * of 0 means to wait without a timeout, the way Join does.
+     *
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when millis is negative;
+     * E_INTERRUPTED_EXCEPTION when the wait is interrupted.
+     */
     //@IThread_2#
     Join(
         [in] Long millis);
 
+    /**
+     * Waits at most millis milliseconds plus nanos nanoseconds for this
+     * thread to end. The nanoseconds are rounded up to a whole
+     * millisecond when they reach half a millisecond, the way the Java
+     * method rounds them.
+     *
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when millis is negative, or when
+     * nanos is negative or not less than one million;
+     * E_INTERRUPTED_EXCEPTION when the wait is interrupted.
+     */
     //@IThread_3#
     Join(
         [in] Long millis,
         [in] Integer nanos);
 
+    /**
+     * Parks the thread for at most nanos nanoseconds: the call returns
+     * when the thread is unparked or when the time has run out,
+     * whichever comes first. A permit left by an earlier Unpark makes
+     * the call return at once instead of waiting. The member is Java's
+     * parkNanos, which is static there.
+     *
+     * E_ASSERTION_ERROR when the thread is parked already, the state a
+     * second park of the same thread leads to.
+     */
     ParkFor(
         [in] Long nanos);
 
+    /**
+     * Parks the thread until the given time, measured in milliseconds
+     * since the epoch the way the Java method parkUntil measures it. A
+     * time that has already passed makes the call return at once.
+     *
+     * E_ASSERTION_ERROR when the thread is parked already; see ParkFor.
+     */
     ParkUntil(
         [in] Long time);
 
+    /**
+     * Does not resume this thread. The Java method of this name is
+     * deprecated and throws UnsupportedOperationException, the Java
+     * exception that corresponds to E_UNSUPPORTED_OPERATION_EXCEPTION.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION always.
+     */
     Resume();
 
+    /**
+     * Runs the code of this thread. The runtime calls it on the new
+     * native thread after Start, and a caller may call it directly to
+     * run the code on the calling thread. A thread that has no target
+     * does nothing.
+     */
     Run();
 
+    /**
+     * Sets the class loader this thread uses to load classes.
+     */
     SetContextClassLoader(
         [in] IClassLoader* cl);
 
+    /**
+     * Sets whether this thread is a daemon thread. The flag may only be
+     * changed before the thread has started.
+     *
+     * E_ILLEGAL_THREAD_STATE_EXCEPTION when the thread is alive.
+     */
     SetDaemon(
         [in] Boolean on);
 
+    /**
+     * Sets the name of this thread.
+     *
+     * E_NULL_POINTER_EXCEPTION when name is a null String.
+     */
     SetName(
         [in] String name);
 
+    /**
+     * Sets the priority of this thread. The argument is lowered to the
+     * maximum priority of the group the thread belongs to when it is
+     * above that maximum.
+     *
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when newPriority is greater than
+     * MAX_PRIORITY or less than MIN_PRIORITY.
+     */
     SetPriority(
         [in] Integer newPriority);
 
+    /**
+     * Starts the thread: a native thread is created and Run is called on
+     * it. A thread can only be started once.
+     *
+     * E_ILLEGAL_THREAD_STATE_EXCEPTION when the thread has been started
+     * already.
+     */
     Start();
 
+    /**
+     * Does not stop this thread. The Java method of this name is
+     * deprecated and throws UnsupportedOperationException, the Java
+     * exception that corresponds to E_UNSUPPORTED_OPERATION_EXCEPTION.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION always.
+     */
     Stop();
 
+    /**
+     * Does not suspend this thread. The Java method of this name is
+     * deprecated and throws UnsupportedOperationException, the Java
+     * exception that corresponds to E_UNSUPPORTED_OPERATION_EXCEPTION.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION always.
+     */
     Suspend();
 
+    /**
+     * Makes the next park of this thread return at once: a parked thread
+     * is woken up, and a thread that is not parked keeps a permit that
+     * its next ParkFor or ParkUntil consumes. A second Unpark before the
+     * permit is consumed changes nothing.
+     */
     Unpark();
 }
 

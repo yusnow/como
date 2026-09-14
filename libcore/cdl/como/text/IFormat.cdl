@@ -22,6 +22,13 @@ interface como::text::IParsePosition;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a part a written text is made of, the counterpart of
+ * java.text.Format.Field, see libcore/luni java/text/Format.java. A caller that
+ * reads a written text part by part tells which part each piece of it was by
+ * these marks, each working of texts declaring the marks of its own; this
+ * contract holds no calls of its own.
+ */
 /*
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
  */
@@ -31,12 +38,24 @@ namespace text {
 interface IFormatField
 {}
 
+/**
+ * The contract of a caller that is told, as a text is written, where each
+ * part of it was written. A working of texts that is given one of these calls
+ * it for each part it writes, so that the caller may note the place of every
+ * part of a written text without reading the text again afterwards.
+ */
 [
     version(0.1.0)
 ]
 interface IFormatFieldDelegate
 {
     //@IFormatFieldDelegate_1#
+    /**
+     * Tells the caller that the given value was written as the given part
+     * between the given places in the text being built.
+     *
+     * Always answers NOERROR.
+     */
     Formatted(
         [in] IFormatField* attr,
         [in] IInterface* value,
@@ -45,6 +64,13 @@ interface IFormatFieldDelegate
         [in] IStringBuffer* buffer);
 
     //@IFormatFieldDelegate_2#
+    /**
+     * Tells the caller that the given value was written as the given part,
+     * named both by the working's own number for it and by the mark itself,
+     * between the given places in the text being built.
+     *
+     * Always answers NOERROR.
+     */
     Formatted(
         [in] Integer fieldID,
         [in] IFormatField* attr,
@@ -54,6 +80,14 @@ interface IFormatFieldDelegate
         [in] IStringBuffer* buffer);
 }
 
+/**
+ * The contract all the workings of texts answer, the counterpart of
+ * java.text.Format, see libcore/luni java/text/Format.java. It says only that a
+ * value may be written as a text and that a text may be read back into a
+ * value; what the values and the texts are, and how they look, is left to
+ * each working - a number, a date, a text with places in it, each of which
+ * answers this as well as a contract of its own.
+ */
 /*
  * @Involve interface como::io::ISerializable;
  * @Involve interface como::core::ICloneable;
@@ -64,26 +98,61 @@ interface IFormatFieldDelegate
 interface IFormat
 {
     //@IFormat_1#
+    /**
+     * Answers the given value written as a text.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this working cannot write the
+     * given value as a text.
+     */
     Format(
         [in] IInterface* obj,
         [out] String& string);
 
     //@IFormat_2#
+    /**
+     * Writes the given value onto the end of the given text, telling through
+     * the given place where the part written was placed.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this working cannot write the
+     * given value as a text, and E_NULL_POINTER_EXCEPTION when the value is
+     * null.
+     */
     Format(
         [in] IInterface* obj,
         [in, out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* pos);
 
+    /**
+     * Answers the given value written as a text that also tells where each
+     * part of it was written.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this working cannot write the
+     * given value as a text, and E_NULL_POINTER_EXCEPTION when the value is
+     * null.
+     */
     FormatToCharacterIterator(
         [in] IInterface* obj,
         [out] IAttributedCharacterIterator&& it);
 
     //@IFormat_1#
+    /**
+     * Answers the value the given text stands for.
+     *
+     * Returns E_PARSE_EXCEPTION when the given text does not begin with a
+     * value this working may read.
+     */
     ParseObject(
         [in] String source,
         [out] IInterface&& object);
 
     //@IFormat_2#
+    /**
+     * Answers the value the given text stands for, the given place telling
+     * where reading is to begin and being left stating where it stopped.
+     *
+     * Always answers NOERROR; text this working cannot read leaves the given
+     * place stating that nothing was read.
+     */
     ParseObject(
         [in] String source,
         [in] IParsePosition* pos,

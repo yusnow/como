@@ -21,32 +21,76 @@ interface como::net::ISocket;
 namespace comort {
 namespace system {
 
+/**
+ * The contract of the thing that marks a socket so that what flows through it
+ * is counted as belonging to the thread that opened it, the counterpart of
+ * libcore.io.SocketTagger, see libcore/luni libcore/io/SocketTagger.java. It keeps
+ * the reading and the writing that a program does in the background from
+ * being counted against the thread that draws and answers, which would make
+ * the program appear to be working hard when it is not.
+ */
 [
     version(0.1.0)
 ]
 interface ISocketTagger
 {
     //@ISocketTagger_1#
+    /**
+     * Marks the given socket so that what flows through it is counted as
+     * belonging to the thread that marked it.
+     *
+     * Always answers NOERROR.
+     */
     Tag(
         [in] IFileDescriptor* socketDescriptor);
 
     //@ISocketTagger_2#
+    /**
+     * Marks the socket of the given socket for receiving messages so that
+     * what flows through it is counted as belonging to the thread that marked
+     * it.
+     *
+     * Always answers NOERROR.
+     */
     Tag(
         [in] IDatagramSocket* socket);
 
     //@ISocketTagger_3#
+    /**
+     * Marks the given socket so that what flows through it is counted as
+     * belonging to the thread that marked it.
+     *
+     * Always answers NOERROR.
+     */
     Tag(
         [in] ISocket* socket);
 
     //@ISocketTagger_1#
+    /**
+     * Takes the mark off the given socket, so that what flows through it is
+     * counted in the ordinary way again.
+     *
+     * Always answers NOERROR.
+     */
     Untag(
         [in] IFileDescriptor* socketDescriptor);
 
     //@ISocketTagger_2#
+    /**
+     * Takes the mark off the socket of the given socket for receiving
+     * messages.
+     *
+     * Always answers NOERROR.
+     */
     Untag(
         [in] IDatagramSocket* socket);
 
     //@ISocketTagger_3#
+    /**
+     * Takes the mark off the given socket.
+     *
+     * Always answers NOERROR.
+     */
     Untag(
         [in] ISocket* socket);
 }

@@ -36,16 +36,40 @@ namespace util {
 interface IBase64Decoder
 {
     //@IBase64Decoder_1#
+    /**
+     * Answers a new array that holds the bytes the given text stands for.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the source array is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the text is not written as the
+     * scheme of this decoder states.
+     */
     Decode(
         [in] Array<Byte> src,
         [out] Array<Byte>& dst);
 
     //@IBase64Decoder_2#
+    /**
+     * Answers a new array that holds the bytes the given string stands for;
+     * it is the form a caller uses when the text came from a string rather
+     * than from an array.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the string is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the text is not written as the
+     * scheme of this decoder states.
+     */
     Decode(
         [in] String src,
         [out] Array<Byte>& dst);
 
     //@IBase64Decoder_3#
+    /**
+     * Writes the bytes the given text stands for into the given array, which
+     * must be large enough, and answers how many bytes were written.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either array is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the array dst is too small or the
+     * text is not written as the scheme of this decoder states.
+     */
     Decode(
         [in] Array<Byte> src,
         [in] Array<Byte> dst,

@@ -17,6 +17,28 @@
 namespace como {
 namespace io {
 
+/**
+ * The COMO counterpart of java.io.ByteArrayInputStream, see libcore/luni
+ * java/io/ByteArrayInputStream.java: it reads the bytes that were handed
+ * to it at construction time. Because the whole input is
+ * already in memory, every read is satisfied from the array, Skip moves within
+ * the array instead of over the file descriptor, and Mark/Reset work without
+ * limit until Reset is called.
+ *
+ * Besides the constructor and the fields it reads from, java.io.
+ * ByteArrayInputStream only overrides the byte oriented methods of
+ * InputStream, therefore every method declared here is also declared by
+ * IInputStream. They are repeated so that this interface describes the whole
+ * API of the class: a caller that only holds an IByteArrayInputStream can read
+ * the stream directly, without having to probe for IInputStream first.
+ *
+ * The class never fails: the array is already there, so no method of it
+ * answers anything but NOERROR.
+ *
+ * @Involve interface como::io::IInputStream
+ * @Involve interface como::io::ICloseable
+ * @Involve interface como::core::IAutoCloseable
+ */
 /*
  * The COMO counterpart of java.io.ByteArrayInputStream: it reads the bytes
  * that were handed to it at construction time. Because the whole input is
@@ -40,35 +62,94 @@ namespace io {
 ]
 interface IByteArrayInputStream
 {
+    /**
+     * Answers with the number of bytes left between the current position
+     * and the end of the array.
+     *
+     * Always answers NOERROR.
+     */
     Available(
         [out] Integer& number);
 
+    /**
+     * Has nothing to release, the input is an array owned by the caller;
+     * the Java class does nothing here as well. A later read still works.
+     *
+     * Always answers NOERROR.
+     */
     Close();
 
+    /**
+     * ByteArrayInputStream supports mark, so this answers true.
+     *
+     * Always answers NOERROR.
+     */
     IsMarkSupported(
         [out] Boolean& supported);
 
+    /**
+     * Records the current position so that a later Reset returns to it.
+     * readLimit is ignored: the whole array stays readable, so no mark can
+     * become too old.
+     *
+     * Always answers NOERROR.
+     */
     Mark(
         [in] Integer readLimit);
 
     //@IByteArrayInputStream_1#
+    /**
+     * Reads the next byte. The value is a signed byte widened to Integer,
+     * and -1 means the end of the array was reached.
+     *
+     * Always answers NOERROR.
+     */
     Read(
         [out] Integer& value);
 
     //@IByteArrayInputStream_2#
+    /**
+     * Reads into the given array until it is full or the end of the array
+     * is reached.
+     *
+     * Answers through number how many bytes were read, and -1 when the end
+     * of the array was reached before any byte could be read. Always
+     * answers NOERROR.
+     */
     Read(
         [out] Array<Byte>& buffer,
         [out] Integer& number);
 
     //@IByteArrayInputStream_3#
+    /**
+     * Reads at most size bytes into buffer, the first one landing at
+     * offset.
+     *
+     * Answers through number how many bytes were read, and -1 when the end
+     * of the array was reached before any byte could be read. Always
+     * answers NOERROR.
+     */
     Read(
         [out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);
 
+    /**
+     * Returns the position to the mark, or to the beginning of the array
+     * when no mark was ever set.
+     *
+     * Always answers NOERROR.
+     */
     Reset();
 
+    /**
+     * Moves over byteCount bytes, but not past the end of the array.
+     *
+     * Answers through number how many bytes were really skipped; a value
+     * smaller than byteCount means the end of the array was reached.
+     * Always answers NOERROR.
+     */
     Skip(
         [in] Long byteCount,
         [out] Long& number);

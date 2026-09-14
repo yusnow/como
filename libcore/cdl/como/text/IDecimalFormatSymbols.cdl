@@ -19,6 +19,15 @@ interface como::util::ICurrency;
 namespace como {
 namespace text {
 
+/**
+ * The contract of the characters and texts a number with a point is written
+ * with, the counterpart of java.text.DecimalFormatSymbols, see libcore/luni
+ * java/text/DecimalFormatSymbols.java. Where those differ from place to
+ * place - with what stands for the point, for grouping, for the sign of a
+ * negative number, for a sum of money and the like - a caller states them
+ * here, and the writing of numbers asks this rather than taking the forms of
+ * one place for all.
+ */
 /*
  * @Involve interface como::io::ISerializable
  * @Involve interface como::core::ICloneable
@@ -28,99 +37,276 @@ namespace text {
 ]
 interface IDecimalFormatSymbols
 {
+    /**
+     * Answers the currency used where these symbols are used, or a null
+     * handle when none is in use.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrency(
         [out] ICurrency&& currency);
 
+    /**
+     * Answers the text shown for a sum of money, which is often a sign rather
+     * than the code of the currency.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencySymbol(
         [out] String& currency);
 
+    /**
+     * Answers the character that stands between the whole part of a number
+     * and the part beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     GetDecimalSeparator(
         [out] Char& decimalSeparator);
 
+    /**
+     * Answers the character that stands for a digit in a pattern.
+     *
+     * Always answers NOERROR.
+     */
     GetDigit(
         [out] Char& digit);
 
+    /**
+     * Answers the text that stands before the power of ten of a number
+     * written in the exponent form.
+     *
+     * Always answers NOERROR.
+     */
     GetExponentSeparator(
         [out] String& exponentSeparator);
 
+    /**
+     * Answers the character that groups the digits of a long number so that a
+     * reader may count them.
+     *
+     * Always answers NOERROR.
+     */
     GetGroupingSeparator(
         [out] Char& groupingSeparator);
 
+    /**
+     * Answers the text that stands for a number greater than any number that
+     * can be written.
+     *
+     * Always answers NOERROR.
+     */
     GetInfinity(
         [out] String& infinity);
 
+    /**
+     * Answers the code of three letters that names the currency, such as
+     * "USD".
+     *
+     * Always answers NOERROR.
+     */
     GetInternationalCurrencySymbol(
         [out] String& currency);
 
+    /**
+     * Answers the character that stands for a negative number.
+     *
+     * Always answers NOERROR.
+     */
     GetMinusSign(
         [out] Char& minusSign);
 
+    /**
+     * Answers the sign of a negative number as a text, which may be more than
+     * one character.
+     *
+     * Always answers NOERROR.
+     */
     GetMinusSignString(
         [out] String& minusSignStr);
 
+    /**
+     * Answers the character that stands between the whole part of a sum of
+     * money and the part beyond the point, which may differ from the one used
+     * for other numbers.
+     *
+     * Always answers NOERROR.
+     */
     GetMonetaryDecimalSeparator(
         [out] Char& monetarySeparator);
 
+    /**
+     * Answers the text that stands for a value that is not a number.
+     *
+     * Always answers NOERROR.
+     */
     GetNaN(
         [out] String& naN);
 
+    /**
+     * Answers the character that separates the part of a pattern for a
+     * positive number from the part for a negative one.
+     *
+     * Always answers NOERROR.
+     */
     GetPatternSeparator(
         [out] Char& patternSeparator);
 
+    /**
+     * Answers the character that stands for a hundredth.
+     *
+     * Always answers NOERROR.
+     */
     GetPercent(
         [out] Char& percent);
 
+    /**
+     * Answers the sign for a hundredth as a text.
+     *
+     * Always answers NOERROR.
+     */
     GetPercentString(
         [out] String& percentStr);
 
+    /**
+     * Answers the character that stands for a thousandth.
+     *
+     * Always answers NOERROR.
+     */
     GetPerMill(
         [out] Char& perMill);
 
+    /**
+     * Answers the character that stands for zero, which in some places is not
+     * the zero of the language.
+     *
+     * Always answers NOERROR.
+     */
     GetZeroDigit(
         [out] Char& zeroDigit);
 
+    /**
+     * States the currency used where these symbols are used.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given currency is null.
+     */
     SetCurrency(
         [in] ICurrency* currency);
 
+    /**
+     * States the text shown for a sum of money.
+     *
+     * Always answers NOERROR.
+     */
     SetCurrencySymbol(
         [in] String currency);
 
+    /**
+     * States the character that stands between the whole part of a number and
+     * the part beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     SetDecimalSeparator(
         [in] Char decimalSeparator);
 
+    /**
+     * States the character that stands for a digit in a pattern.
+     *
+     * Always answers NOERROR.
+     */
     SetDigit(
         [in] Char digit);
 
+    /**
+     * States the text that stands before the power of ten of a number written
+     * in the exponent form.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given text is null.
+     */
     SetExponentSeparator(
         [in] String exp);
 
+    /**
+     * States the character that groups the digits of a long number.
+     *
+     * Always answers NOERROR.
+     */
     SetGroupingSeparator(
         [in] Char groupingSeparator);
 
+    /**
+     * States the text that stands for a number greater than any number that
+     * can be written.
+     *
+     * Always answers NOERROR.
+     */
     SetInfinity(
         [in] String infinity);
 
+    /**
+     * States the code of three letters that names the currency.
+     *
+     * Always answers NOERROR.
+     */
     SetInternationalCurrencySymbol(
         [in] String currency);
 
+    /**
+     * States the character that stands for a negative number.
+     *
+     * Always answers NOERROR.
+     */
     SetMinusSign(
         [in] Char minusSign);
 
+    /**
+     * States the character that stands between the whole part of a sum of
+     * money and the part beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     SetMonetaryDecimalSeparator(
         [in] Char sep);
 
+    /**
+     * States the text that stands for a value that is not a number.
+     *
+     * Always answers NOERROR.
+     */
     SetNaN(
         [in] String naN);
 
+    /**
+     * States the character that separates the part of a pattern for a
+     * positive number from the part for a negative one.
+     *
+     * Always answers NOERROR.
+     */
     SetPatternSeparator(
         [in] Char patternSeparator);
 
+    /**
+     * States the character that stands for a hundredth.
+     *
+     * Always answers NOERROR.
+     */
     SetPercent(
         [in] Char percent);
 
+    /**
+     * States the character that stands for a thousandth.
+     *
+     * Always answers NOERROR.
+     */
     SetPerMill(
         [in] Char perMill);
 
+    /**
+     * States the character that stands for zero.
+     *
+     * Always answers NOERROR.
+     */
     SetZeroDigit(
         [in] Char zeroDigit);
 }

@@ -18,6 +18,19 @@ namespace como {
 namespace util {
 namespace concurrent {
 
+/**
+ * The contract of a source of numbers chosen without a rule that belongs to
+ * the thread that asks for it, the counterpart of
+ * java.util.concurrent.ThreadLocalRandom, see libcore/luni
+ * java/util/concurrent/ThreadLocalRandom.java. Where IRandom has one run of
+ * numbers that threads must share, this one keeps a run per thread and never
+ * has two threads meeting over it, so a number is answered without waiting;
+ * it answers IRandom as well, and the calls here add the forms that pick a
+ * number from a range, which a caller uses to choose one of a few.
+ *
+ * A caller does not build one of these; it asks the current thread for the
+ * one it holds, and a thread that asks twice gets the same run.
+ */
 /*
  * @Involve interface como::util::IRandom
  * @Involve interface como::io:ISerializable
@@ -28,27 +41,62 @@ namespace concurrent {
 interface IThreadLocalRandom
 {
     //@IThreadLocalRandom_1#
+    /**
+     * Answers a number chosen without a rule from 0.0 up to but not
+     * including the given bound.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the bound is not greater
+     * than zero.
+     */
     NextDouble(
         [in] Double bound,
         [out] Double& value);
 
     //@IThreadLocalRandom_2#
+    /**
+     * Answers a number chosen without a rule from the given origin up to but
+     * not including the given bound.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the origin is not less than
+     * the bound.
+     */
     NextDouble(
         [in] Double origin,
         [in] Double bound,
         [out] Double& value);
 
+    /**
+     * Answers an integer chosen without a rule from the given origin up to
+     * but not including the given bound.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the origin is not less than
+     * the bound.
+     */
     NextInteger(
         [in] Integer origin,
         [in] Integer bound,
         [out] Integer& value);
 
     //@IThreadLocalRandom_1#
+    /**
+     * Answers a long chosen without a rule from 0 up to but not including
+     * the given bound.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the bound is not greater
+     * than zero.
+     */
     NextLong(
         [in] Long bound,
         [out] Long& value);
 
     //@IThreadLocalRandom_2#
+    /**
+     * Answers a long chosen without a rule from the given origin up to but
+     * not including the given bound.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the origin is not less than
+     * the bound.
+     */
     NextLong(
         [in] Long origin,
         [in] Long bound,

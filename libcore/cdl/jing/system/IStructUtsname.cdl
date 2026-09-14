@@ -17,6 +17,14 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that the system gives of itself, the
+ * counterpart of C's struct utsname, see libcore/luni libcore/io/Os.java#uname.
+ *
+ * It gives the name of the kind of system that runs, the name this machine goes
+ * by on the network, the issue and the level of that system, and the kind of
+ * machinery it is built on.
+ */
 [
     version(0.1.0)
 ]

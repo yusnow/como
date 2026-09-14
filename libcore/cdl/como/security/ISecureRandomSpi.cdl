@@ -33,13 +33,28 @@ namespace security {
 ]
 interface ISecureRandomSpi
 {
+    /**
+     * Answers the given number of bytes drawn from the seed of this working.
+     *
+     * Always answers NOERROR.
+     */
     EngineGenerateSeed(
         [in] Integer numBytes,
         [out, callee] Array<Byte>* seed);
 
+    /**
+     * Fills the given row with numbers that cannot be guessed.
+     *
+     * Always answers NOERROR.
+     */
     EngineNextBytes(
         [out] Array<Byte>& bytes);
 
+    /**
+     * Adds the given bytes to what this working is seeded with.
+     *
+     * Always answers NOERROR.
+     */
     EngineSetSeed(
         [in] Array<Byte> seed);
 }

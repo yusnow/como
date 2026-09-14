@@ -20,6 +20,13 @@ interface como::util::IEnumeration;
 namespace como {
 namespace security {
 
+/**
+ * The contract of a gathering of permissions of one kind, the counterpart of
+ * java.security.PermissionCollection, see libcore/luni
+ * java/security/PermissionCollection.java. It is what a caller asks whether
+ * some permission is allowed, since what a set of permissions of the same
+ * kind allows is more than each of them allows on its own.
+ */
 /*
  * @Involve interface como::io::ISerializable
  */
@@ -28,19 +35,49 @@ namespace security {
 ]
 interface IPermissionCollection
 {
+    /**
+     * Adds the given permission to this gathering.
+     *
+     * Returns E_SECURITY_EXCEPTION when this gathering has been made
+     * unchangeable, and E_ILLEGAL_ARGUMENT_EXCEPTION when the given
+     * permission is not of a kind this gathering takes.
+     */
     Add(
         [in] IPermission* permission);
 
+    /**
+     * Answers a reading of every permission in this gathering.
+     *
+     * Always answers NOERROR.
+     */
     GetElements(
         [out] IEnumeration&& elements);
 
+    /**
+     * Tells whether this gathering allows whatever the given permission
+     * allows.
+     *
+     * Always answers NOERROR.
+     */
     Implies(
         [in] IPermission* permission,
         [out] Boolean& result);
 
+    /**
+     * Tells whether this gathering has been made unchangeable, so that no
+     * more permissions may be added to it.
+     *
+     * Always answers NOERROR.
+     */
     IsReadOnly(
         [out] Boolean& readonly);
 
+    /**
+     * Makes this gathering unchangeable, so that no more permissions may be
+     * added to it.
+     *
+     * Always answers NOERROR.
+     */
     SetReadOnly();
 }
 

@@ -17,42 +17,127 @@
 namespace comort {
 namespace system {
 
+/**
+ * The contract of the rules a thread follows about what it may do, the
+ * counterpart of dalvik.system.BlockGuard.Policy, see libcore/luni
+ * dalvik/system/BlockGuard.java. A program that must not do slow or wasteful
+ * things on the thread that draws and answers touches states a policy, and
+ * every call of the language that reaches out of the program tells the policy
+ * first; the policy then either lets it pass or deals with it as it sees fit -
+ * writing a note, showing a dialogue, or bringing the program down.
+ */
 [
     version(0.1.0)
 ]
 interface IBlockGuardPolicy
 {
+    /**
+     * Tells the policy that something is about to be written to a disk.
+     *
+     * Always answers NOERROR.
+     */
     OnWriteToDisk();
 
+    /**
+     * Tells the policy that something is about to be read from a disk.
+     *
+     * Always answers NOERROR.
+     */
     OnReadFromDisk();
 
+    /**
+     * Tells the policy that something is about to be sent over a network or
+     * received from one.
+     *
+     * Always answers NOERROR.
+     */
     OnNetwork();
 
+    /**
+     * Tells the policy that a reading or a writing is about to be made
+     * without being gathered together first, so that it reaches the system
+     * one small piece at a time.
+     *
+     * Always answers NOERROR.
+     */
     OnUnbufferedIO();
 
+    /**
+     * Answers the set of restrictions this policy stands for, one bit for
+     * each thing that is not allowed and one for each manner of dealing with
+     * a breach, as the constants below state.
+     *
+     * Always answers NOERROR.
+     */
     GetPolicyMask(
         [out] Integer* mask);
 }
 
+/**
+ * The contract of the place where the restriction a thread follows is kept,
+ * the counterpart of dalvik.system.BlockGuard, see libcore/luni
+ * dalvik/system/BlockGuard.java. Each thread may be given a policy of its
+ * own, and a thread that is not given one follows a policy that lets
+ * everything pass.
+ */
 [
     version(0.1.0)
 ]
 interface IBlockGuard
 {
+    /**
+     * The bit that says writing to a disk is not allowed.
+     */
     const Integer DISALLOW_DISK_WRITE = 0x01;
+    /**
+     * The bit that says reading from a disk is not allowed.
+     */
     const Integer DISALLOW_DISK_READ = 0x02;
+    /**
+     * The bit that says reaching out over a network is not allowed.
+     */
     const Integer DISALLOW_NETWORK = 0x04;
+    /**
+     * The bit that says these restrictions are to be carried along with a
+     * call made to another program, so that they are still in force there.
+     */
     const Integer PASS_RESTRICTIONS_VIA_RPC = 0x08;
+    /**
+     * The bit that says a breach is to be written in the record of the
+     * program.
+     */
     const Integer PENALTY_LOG = 0x10;
+    /**
+     * The bit that says a breach is to be brought to the reader's notice.
+     */
     const Integer PENALTY_DIALOG = 0x20;
+    /**
+     * The bit that says a breach is to bring the program down.
+     */
     const Integer PENALTY_DEATH = 0x40;
 
+    /**
+     * Answers the policy that lets everything pass, which is what a thread
+     * follows when no other is stated for it.
+     *
+     * Always answers NOERROR.
+     */
     GetLaxPolicy(
         [out] IBlockGuardPolicy** policy);
 
+    /**
+     * Answers the policy the thread in hand follows.
+     *
+     * Always answers NOERROR.
+     */
     GetThreadPolicy(
         [out] IBlockGuardPolicy** policy);
 
+    /**
+     * States the policy the thread in hand follows.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given policy is null.
+     */
     SetThreadPolicy(
         [in] IBlockGuardPolicy* policy);
 }

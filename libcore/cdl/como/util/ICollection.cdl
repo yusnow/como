@@ -19,6 +19,25 @@ namespace util {
 
 interface IIterator;
 
+/**
+ * The contract of a group of objects that a caller can walk and ask about,
+ * the counterpart of java.util.Collection, see libcore/luni
+ * java/util/Collection.java. It is the root of the containers of this
+ * package: a list, a set and a queue are all collections, and an algorithm
+ * that only needs to add an element and walk them is written against this
+ * interface rather than against any of the three.
+ *
+ * A collection is free to hold an element only once, as a set does, or to
+ * hold it as many times as it is added, as a list does, and the calls
+ * that add or remove answer through their optional result whether the
+ * collection changed, so that a caller can tell the two apart without
+ * knowing which one it holds.
+ *
+ * The iterator a collection answers is fail-fast: when the collection is
+ * changed while a walk is going on, by anything other than the iterator
+ * itself, the next step reports E_CONCURRENT_MODIFICATION_EXCEPTION
+ * rather than answering whatever the changed collection happens to hold.
+ */
 /*
  * @Involve interface como::core::IIterable;
  */
@@ -27,57 +46,162 @@ interface IIterator;
 ]
 interface ICollection
 {
+    /**
+     * Adds the object to the collection. A collection that holds each
+     * element once adds it only when it is not there yet.
+     *
+     * Answers true through changed when the collection changed. Returns
+     * E_ILLEGAL_STATE_EXCEPTION or E_UNSUPPORTED_OPERATION_EXCEPTION when
+     * the collection has no room or does not allow the call.
+     */
     Add(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Adds every element of the collection c to this collection, in the
+     * order its iterator answers them.
+     *
+     * Answers true through changed when this collection changed. Returns
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the collection does not allow
+     * the call, and E_CONCURRENT_MODIFICATION_EXCEPTION when c is this
+     * collection and the call is not one of the few that allow it.
+     */
     AddAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Removes every element of the collection, which is then empty.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the collection does
+     * not allow the call.
+     */
     Clear();
 
+    /**
+     * Tells whether the collection holds an element that is equal to the
+     * given object.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the collection holds every element of the collection
+     * c; an empty c makes it true.
+     *
+     * Always answers NOERROR.
+     */
     ContainsAll(
         [in] ICollection* c,
         [out] Boolean& result);
 
+    /**
+     * Tells whether the given object is a collection with the same
+     * elements, which is the equality of java.util.Collection rather than
+     * the identity of the handle; for a list the order enters into it and
+     * for a set it does not.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& result);
 
+    /**
+     * Answers the hash of the collection, computed from the hashes of its
+     * elements, so that two equal collections answer the same hash.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers an iterator over the elements, which is fail-fast as
+     * described above.
+     *
+     * Always answers NOERROR.
+     */
     GetIterator(
         [out] IIterator&& it);
 
+    /**
+     * Answers how many elements the collection holds; a list counts an
+     * element as many times as it was added, a set counts it once.
+     *
+     * Always answers NOERROR.
+     */
     GetSize(
         [out] Integer& size);
 
+    /**
+     * Tells whether the collection holds no element at all.
+     *
+     * Always answers NOERROR.
+     */
     IsEmpty(
         [out] Boolean& empty);
 
+    /**
+     * Removes one element that is equal to the given object; a list
+     * removes the first such element, a set removes the one it holds.
+     *
+     * Answers true through changed when such an element was there. Returns
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the collection does not allow
+     * the call.
+     */
     Remove(
         [in] IInterface* obj,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Removes every element that is also an element of the collection c,
+     * so that what is left is the difference of the two.
+     *
+     * Answers true through changed when the collection changed. Returns
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the collection does not allow
+     * the call.
+     */
     RemoveAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
+    /**
+     * Removes every element that is not an element of the collection c, so
+     * that what is left is the part the two have in common.
+     *
+     * Answers true through changed when the collection changed. Returns
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the collection does not allow
+     * the call.
+     */
     RetainAll(
         [in] ICollection* c,
         [out] Boolean* changed = nullptr);
 
     //@ICollection_1#
+    /**
+     * Answers the elements as a new array, in the order an iterator walks
+     * them; the array is the caller's to keep.
+     *
+     * Always answers NOERROR.
+     */
     ToArray(
         [out, callee] Array<IInterface*>* objs);
 
     //@ICollection_2#
+    /**
+     * Answers the elements as a new array of the given interface; the
+     * objects are asked to answer that interface and the call fails when
+     * one of them can not.
+     *
+     * Returns E_INTERFACE_NOT_FOUND_EXCEPTION or
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when an element does not have the
+     * interface.
+     */
     ToArray(
         [in] InterfaceID iid,
         [out, callee] Array<IInterface*>* objs);

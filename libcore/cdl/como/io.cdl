@@ -81,15 +81,42 @@ interface como::net::IURI;
 namespace como {
 namespace io {
 
+/**
+ * A reader over another reader that pulls chars in buffer sized pieces,
+ * the counterpart of java.io.BufferedReader, see libcore/luni
+ * java/io/BufferedReader.java. The chars of the inner reader are
+ * consumed once, through the internal buffer, so the inner reader is
+ * asked for data far less often than the caller asks for chars.
+ *
+ * The object is reached through IReader, IBufferedReader and
+ * ICloseable. A null reader and a size of zero or less are refused with
+ * an ECode, where java.io raises NullPointerException and
+ * IllegalArgumentException.
+ */
 [
     version(0.1.0)
 ]
 coclass CBufferedReader
 {
+    /**
+     * Creates a reader that buffers the chars of reader, with the
+     * default buffer size of 8192 chars.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when reader is null, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedReader_1#
     Constructor(
         [in] IReader* reader);
 
+    /**
+     * Creates a reader that buffers the chars of reader in a buffer of
+     * size chars; a bigger buffer means fewer calls on the inner reader.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when reader is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when size is zero or less, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedReader_2#
     Constructor(
         [in] IReader* reader,
@@ -101,15 +128,44 @@ coclass CBufferedReader
     interface IAutoCloseable;
 }
 
+/**
+ * An input stream over another input stream that reads ahead in buffer
+ * sized pieces, the counterpart of java.io.BufferedInputStream, see
+ * libcore/luni java/io/BufferedInputStream.java. The bytes of the inner
+ * stream are consumed once, through the internal buffer, so the inner
+ * stream is read in large pieces even when the caller asks for one byte
+ * at a time.
+ *
+ * The object is reached through IInputStream, IBufferedInputStream and
+ * ICloseable. A null stream and a size of zero or less are refused with
+ * an ECode, where java.io raises NullPointerException and
+ * IllegalArgumentException.
+ */
 [
     version(0.1.0)
 ]
 coclass CBufferedInputStream
 {
+    /**
+     * Creates a stream that buffers the bytes of inputStream, with the
+     * default buffer size of 8192 bytes.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when inputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedInputStream_1#
     Constructor(
         [in] IInputStream* inputStream);
 
+    /**
+     * Creates a stream that buffers the bytes of inputStream in a buffer
+     * of size bytes; a bigger buffer means fewer calls on the inner
+     * stream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when inputStream is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when size is zero or less, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedInputStream_2#
     Constructor(
         [in] IInputStream* inputStream,
@@ -121,15 +177,41 @@ coclass CBufferedInputStream
     interface IAutoCloseable;
 }
 
+/**
+ * A writer over another writer that holds chars in a buffer and pushes
+ * them to the inner writer when the buffer is full, when the object is
+ * flushed and when it is closed, the counterpart of
+ * java.io.BufferedWriter, see libcore/luni java/io/BufferedWriter.java. Many
+ * small writes of the caller become one large write on the inner
+ * writer.
+ *
+ * Note that the constructors do not check their inner writer, where
+ * java.io raises NullPointerException: a null writer is stored as it
+ * is, and the mistake is only met by the first write, which takes the
+ * lock that was never set.
+ */
 [
     version(0.1.0)
 ]
 coclass CBufferedWriter
 {
+    /**
+     * Creates a writer that buffers the chars written to it and hands
+     * them to outW, with the default buffer size of 8192 chars.
+     * Always answers NOERROR, even when outW is null (see above).
+     */
     //@CBufferedWriter_1#
     Constructor(
         [in] IWriter* outW);
 
+    /**
+     * Creates a writer that buffers the chars written to it and hands
+     * them to outW, in a buffer of sz chars.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when sz is zero or less, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated; a null
+     * outW is not detected (see above).
+     */
     //@CBufferedWriter_2#
     Constructor(
         [in] IWriter* outW,
@@ -143,15 +225,43 @@ coclass CBufferedWriter
     interface IAutoCloseable;
 }
 
+/**
+ * An output stream over another output stream that collects the written
+ * bytes in a buffer and hands them to the inner stream when the buffer
+ * is full, when the object is flushed and when it is closed, the
+ * counterpart of java.io.BufferedOutputStream, see libcore/luni
+ * java/io/BufferedOutputStream.java. Many small writes of the caller
+ * become one large write on the inner stream.
+ *
+ * The object is reached through IOutputStream,
+ * IBufferedOutputStream, IFlushable and ICloseable. A null stream and a
+ * size of zero or less are refused with an ECode, where java.io raises
+ * NullPointerException and IllegalArgumentException.
+ */
 [
     version(0.1.0)
 ]
 coclass CBufferedOutputStream
 {
+    /**
+     * Creates a stream that buffers the bytes written to it and hands
+     * them to outputStream, with the default buffer size of 8192 bytes.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedOutputStream_1#
     Constructor(
         [in] IOutputStream* outputStream);
 
+    /**
+     * Creates a stream that buffers the bytes written to it and hands
+     * them to outputStream, in a buffer of size bytes.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outputStream is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when size is zero or less, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CBufferedOutputStream_2#
     Constructor(
         [in] IOutputStream* outputStream,
@@ -164,15 +274,36 @@ coclass CBufferedOutputStream
     interface IAutoCloseable;
 }
 
+/**
+ * An input stream that reads the bytes of an array, the counterpart of
+ * java.io.ByteArrayInputStream, see libcore/luni
+ * java/io/ByteArrayInputStream.java. The array is used as it is, never
+ * copied, so the caller must not change it while the stream is read.
+ */
 [
     version(0.1.0)
 ]
 coclass CByteArrayInputStream
 {
+    /**
+     * Creates a stream that reads all the bytes of buffer.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null.
+     */
     //@CByteArrayInputStream_1#
     Constructor(
         [in] Array<Byte> buffer);
 
+    /**
+     * Creates a stream that reads length bytes of buffer from offset, or
+     * the bytes up to the end of buffer when offset + length runs past
+     * it, the count being then smaller than length, where java.io raises
+     * IndexOutOfBoundsException.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when offset or length is negative, or
+     * when offset is past the end of buffer.
+     */
     //@CByteArrayInputStream_2#
     Constructor(
         [in] Array<Byte> buffer,
@@ -185,14 +316,32 @@ coclass CByteArrayInputStream
     interface IAutoCloseable;
 }
 
+/**
+ * An output stream that collects the written bytes in an array that
+ * grows as needed, the counterpart of java.io.ByteArrayOutputStream,
+ * see libcore/luni java/io/ByteArrayOutputStream.java. The bytes that were
+ * written are handed out by IByteArrayOutputStream::ToByteArray and
+ * IByteArrayOutputStream::WriteTo, which do not consume them.
+ */
 [
     version(0.1.0)
 ]
 coclass CByteArrayOutputStream
 {
+    /**
+     * Creates a stream whose buffer can hold 32 bytes at first, and
+     * grows when more is written. Always answers NOERROR.
+     */
     //@CByteArrayOutputStream_1#
     Constructor();
 
+    /**
+     * Creates a stream whose buffer can hold size bytes at first, and
+     * grows when more is written. A bigger size means fewer reallocations
+     * when the content is long.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when size is negative.
+     */
     //@CByteArrayOutputStream_2#
     Constructor(
         [in] Integer size);
@@ -204,15 +353,38 @@ coclass CByteArrayOutputStream
     interface IAutoCloseable;
 }
 
+/**
+ * A reader over an array of chars, the counterpart of
+ * java.io.CharArrayReader, see libcore/luni java/io/CharArrayReader.java. The
+ * array is used as it is, never copied, so the caller must not change it
+ * while the reader reads it.
+ *
+ * The class declares no interface of its own and is reached through
+ * IReader alone; note also that the constructors do not check the
+ * array, where java.io raises NullPointerException.
+ */
 [
     version(0.1.0)
 ]
 coclass CCharArrayReader
 {
+    /**
+     * Creates a reader that reads all the chars of buffer.
+     * Always answers NOERROR, even when buffer is null (see above).
+     */
     //@CCharArrayReader_1#
     Constructor(
         [in] Array<Char> buffer);
 
+    /**
+     * Creates a reader that reads length chars of buffer from offset, or
+     * the chars up to the end of buffer when offset + length runs past
+     * it, the count being then smaller than length.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when offset, length or
+     * offset + length is negative, or when offset is past the end of
+     * buffer; a null buffer is not detected (see above).
+     */
     //@CCharArrayReader_2#
     Constructor(
         [in] Array<Char> buffer,
@@ -224,11 +396,25 @@ coclass CCharArrayReader
     interface IAutoCloseable;
 }
 
+/**
+ * An input stream that reads the primitive values and the strings of the
+ * data output format, the counterpart of java.io.DataInputStream, see
+ * libcore/luni java/io/DataInputStream.java. The values are read in the
+ * big-endian order that IDataOutputStream writes, and a string is read
+ * from the modified UTF-8 form that it wrote.
+ */
 [
     version(0.1.0)
 ]
 coclass CDataInputStream
 {
+    /**
+     * Creates a stream that reads the values of inputStream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when inputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the internal read buffer cannot be
+     * allocated.
+     */
     //@CDataInputStream_1#
     Constructor(
         [in] IInputStream* inputStream);
@@ -240,11 +426,25 @@ coclass CDataInputStream
     interface IAutoCloseable;
 }
 
+/**
+ * An output stream that writes the primitive values and the strings of a
+ * portable format, the counterpart of java.io.DataOutputStream, see
+ * libcore/luni java/io/DataOutputStream.java. The values are written in the
+ * big-endian order that IDataInputStream reads, and a string is written
+ * in the modified UTF-8 form.
+ */
 [
     version(0.1.0)
 ]
 coclass CDataOutputStream
 {
+    /**
+     * Creates a stream that writes the values to outputStream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the internal write buffer cannot be
+     * allocated.
+     */
     //@CDataOutputStream_1#
     Constructor(
         [in] IOutputStream* outputStream);
@@ -257,11 +457,32 @@ coclass CDataOutputStream
     interface IAutoCloseable;
 }
 
+/**
+ * A byte buffer over a block of native memory that the caller already
+ * owns, the counterpart of the direct buffer of java.nio.DirectByteBuffer,
+ * see libcore/luni java/nio/DirectByteBuffer.java. No memory is allocated and
+ * no byte is copied: the buffer maps the memory that starts at the
+ * address it is given, so the caller keeps the duty to hold that memory
+ * and to free it when the buffer is gone.
+ *
+ * The object is reached through IDirectBuffer, IMappedByteBuffer,
+ * IByteBuffer, IBuffer and IComparable.
+ */
 [
     version(0.1.0)
 ]
 coclass CDirectByteBuffer
 {
+    /**
+     * Creates a buffer of cap bytes over the memory that starts at
+     * address, with the position at 0 and the limit at cap.
+     *
+     * fd, which may be null, is held by the buffer so that the mapping of
+     * a file outlives the call that created it. isReadOnly marks the
+     * buffer as read-only, so that the writes through it are refused.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the buffer cannot be created.
+     */
     Constructor(
         [in] Integer cap,
         [in] HANDLE address,
@@ -275,35 +496,86 @@ coclass CDirectByteBuffer
     interface IComparable;
 }
 
+/**
+ * The path of a file or of a directory, the counterpart of java.io.File,
+ * see libcore/luni java/io/File.java. The object names a path and nothing else:
+ * it opens no file, and the members of IFile are the ones that touch the
+ * file system; most of them answer a Boolean rather than an ECode when
+ * the file simply does not exist.
+ *
+ * The paths are resolved and normalized by the file system of the
+ * platform, and no path is checked against a security manager, which
+ * does not exist in COMO. The two last constructors are for internal
+ * use.
+ */
 [
     version(0.1.0)
 ]
 coclass CFile
 {
+    /**
+     * Creates an object that names pathname, once the path is normalized
+     * by the file system.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when pathname is null.
+     */
     //@CFile_1#
     Constructor(
         [in] String pathname);
 
+    /**
+     * Creates an object that names child under the directory parent; the
+     * two are joined by the file system, and an empty parent leaves child
+     * alone.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when child is null.
+     */
     //@CFile_2#
     Constructor(
         [in] String parent,
         [in] String child);
 
+    /**
+     * Creates an object that names child under the directory parent; a
+     * null parent, and a parent whose path is empty, both leave child
+     * alone.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when child is null.
+     */
     //@CFile_3#
     Constructor(
         [in] IFile* parent,
         [in] String child);
 
+    /**
+     * Creates an object from a file: URI.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the URI is not absolute,
+     * is opaque, has a scheme other than "file", or carries an authority,
+     * a fragment, a query or an empty path. A null urii is not detected.
+     */
     //@CFile_4#
     Constructor(
         [in] IURI* urii);
 
+    /**
+     * Creates an object that names pathname and takes prefixLength as the
+     * length of its prefix; both are stored as they are, without any
+     * check. For internal use: the file system does that work in the
+     * other constructors.
+     */
     // @hide
     //@CFile_5#
     Constructor(
         [in] String pathname,
         [in] Integer prefixLength);
 
+    /**
+     * Creates an object that names child under parent, the two being
+     * joined by the file system, with the arguments in the order that the
+     * wrapped java.io code uses. For internal use; a null parent is not
+     * detected.
+     */
     // @hide
     //@CFile_6#
     Constructor(
@@ -313,14 +585,30 @@ coclass CFile
     interface IFile;
 }
 
+/**
+ * The native descriptor of an open file or socket, the counterpart of
+ * java.io.FileDescriptor, see libcore/luni java/io/FileDescriptor.java. The
+ * object only carries the descriptor number: it opens and closes nothing
+ * by itself, and several streams may share one descriptor, which then
+ * share the position and the life of the file.
+ */
 [
     version(0.1.0)
 ]
 coclass CFileDescriptor
 {
+    /**
+     * Creates a descriptor that names no file, that is, an invalid one.
+     * Always answers NOERROR.
+     */
     //@CFileDescriptor_1#
     Constructor();
 
+    /**
+     * Wraps the descriptor descriptor as it is. Always answers NOERROR:
+     * no check is done here, a negative number gives an invalid
+     * descriptor.
+     */
     //@CFileDescriptor_2#
     Constructor(
         [in] Integer descriptor);
@@ -328,23 +616,60 @@ coclass CFileDescriptor
     interface IFileDescriptor;
 }
 
+/**
+ * An input stream that reads the bytes of a file, the counterpart of
+ * java.io.FileInputStream, see libcore/luni java/io/FileInputStream.java. The
+ * file is opened when the object is created, and the descriptor that is
+ * kept can be shared with the caller.
+ *
+ * A file that cannot be opened is answered with an ECode, where java.io
+ * raises FileNotFoundException.
+ */
 [
     version(0.1.0)
 ]
 coclass CFileInputStream
 {
+    /**
+     * Opens the file that name points to and reads it from its first
+     * byte.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when name is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file does not exist or cannot
+     * be opened for reading.
+     */
     //@CFileInputStream_1#
     Constructor(
         [in] String name);
 
+    /**
+     * Opens the file that file names and reads it from its first byte.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file does not exist or cannot
+     * be opened for reading.
+     */
     //@CFileInputStream_2#
     Constructor(
         [in] IFile* file);
 
+    /**
+     * Reads the file of the descriptor fdObj, which is already open; the
+     * stream does not own it, so ICloseable::Close does not close it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fdObj is null.
+     */
     //@CFileInputStream_3#
     Constructor(
         [in] IFileDescriptor* fdObj);
 
+    /**
+     * Reads the file of the descriptor fdObj, which is already open;
+     * isFdOwner tells whether ICloseable::Close must close that descriptor
+     * as well.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fdObj is null.
+     */
     //@CFileInputStream_4#
     Constructor(
         [in] IFileDescriptor* fdObj,
@@ -356,33 +681,90 @@ coclass CFileInputStream
     interface IAutoCloseable;
 }
 
+/**
+ * An output stream that writes the bytes of a file, the counterpart of
+ * java.io.FileOutputStream, see libcore/luni java/io/FileOutputStream.java.
+ * The file is created when the object is created, and it is truncated
+ * unless the append flag of the constructor is set.
+ *
+ * A file that cannot be opened is answered with an ECode, where java.io
+ * raises FileNotFoundException.
+ */
 [
     version(0.1.0)
 ]
 coclass CFileOutputStream
 {
+    /**
+     * Creates or truncates the file that name points to and writes it
+     * from its first byte.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when name is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CFileOutputStream_1#
     Constructor(
         [in] String name);
 
+    /**
+     * Creates the file that name points to and writes it from its end
+     * when append is true, or truncates it and writes it from its first
+     * byte when append is false.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when name is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CFileOutputStream_2#
     Constructor(
         [in] String name,
         [in] Boolean append);
 
+    /**
+     * Creates or truncates the file that file names and writes it from
+     * its first byte.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CFileOutputStream_3#
     Constructor(
         [in] IFile* file);
 
+    /**
+     * Creates the file that file names and writes it from its end when
+     * append is true, or truncates it and writes it from its first byte
+     * when append is false.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CFileOutputStream_4#
     Constructor(
         [in] IFile* file,
         [in] Boolean append);
 
+    /**
+     * Writes to the file of the descriptor fdObj, which is already open,
+     * from its current position; the stream does not own it, so
+     * ICloseable::Close does not close it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fdObj is null.
+     */
     //@CFileOutputStream_5#
     Constructor(
         [in] IFileDescriptor* fdObj);
 
+    /**
+     * Writes to the file of the descriptor fdObj, which is already open,
+     * from its current position; isFdOwner tells whether
+     * ICloseable::Close must close that descriptor as well.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fdObj is null.
+     */
     //@CFileOutputStream_6#
     Constructor(
         [in] IFileDescriptor* fdObj,
@@ -395,25 +777,64 @@ coclass CFileOutputStream
     interface IAutoCloseable;
 }
 
+/**
+ * A reader that turns the bytes of an input stream into chars, the
+ * counterpart of java.io.InputStreamReader, see libcore/luni
+ * java/io/InputStreamReader.java. The bytes are decoded by a charset
+ * decoder, the default charset of the platform when the caller names
+ * none, and the decoder may keep the bytes that it cannot decide yet for
+ * the next read.
+ *
+ * A charset name that no charset carries is refused with the
+ * E_UNSUPPORTED_ENCODING_EXCEPTION ECode, where java.io raises
+ * UnsupportedEncodingException.
+ */
 [
     version(0.1.0)
 ]
 coclass CInputStreamReader
 {
+    /**
+     * Creates a reader over instream that decodes with the default
+     * charset.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when instream is null.
+     */
     //@CInputStreamReader_1#
     Constructor(
         [in] IInputStream* instream);
 
+    /**
+     * Creates a reader over instream that decodes with the charset named
+     * charsetName.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when instream or charsetName is
+     * null, and E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that
+     * name is available.
+     */
     //@CInputStreamReader_2#
     Constructor(
         [in] IInputStream* instream,
         [in] String charsetName);
 
+    /**
+     * Creates a reader over instream that decodes with cs, the charset
+     * being used as it is.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when instream or cs is null.
+     */
     //@CInputStreamReader_3#
     Constructor(
         [in] IInputStream* instream,
         [in] ICharset* cs);
 
+    /**
+     * Creates a reader over instream that decodes with dec, the decoder
+     * being used as it is, so that its coding error actions are the ones
+     * the caller set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when instream or dec is null.
+     */
     //@CInputStreamReader_4#
     Constructor(
         [in] IInputStream* instream,
@@ -425,25 +846,66 @@ coclass CInputStreamReader
     interface IAutoCloseable;
 }
 
+/**
+ * A writer that turns chars into the bytes of an output stream, the
+ * counterpart of java.io.OutputStreamWriter, see libcore/luni
+ * java/io/OutputStreamWriter.java. The chars are encoded by a charset
+ * encoder, the default charset of the platform when the caller names
+ * none, and the encoder may keep the chars that it cannot decide yet for
+ * the next write.
+ *
+ * A charset name that no charset carries is refused with the
+ * E_UNSUPPORTED_ENCODING_EXCEPTION ECode, where java.io raises
+ * UnsupportedEncodingException. The stream itself is not checked: a null
+ * outstream is stored as it is, and is only met by the first write.
+ */
 [
     version(0.1.0)
 ]
 coclass COutputStreamWriter
 {
+    /**
+     * Creates a writer over outstream that encodes with the charset
+     * named charsetName.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when charsetName is null, and
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available; a null outstream is not detected (see above).
+     */
     //@COutputStreamWriter_1#
     Constructor(
         [in] IOutputStream* outstream,
         [in] String charsetName);
 
+    /**
+     * Creates a writer over outstream that encodes with the default
+     * charset of the platform; a null outstream is not detected (see
+     * above).
+     */
     //@COutputStreamWriter_2#
     Constructor(
         [in] IOutputStream* outstream);
 
+    /**
+     * Creates a writer over outstream that encodes with cs, the charset
+     * being used as it is.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when cs is null; a null outstream
+     * is not detected (see above).
+     */
     //@COutputStreamWriter_3#
     Constructor(
         [in] IOutputStream* outstream,
         [in] ICharset* cs);
 
+    /**
+     * Creates a writer over outstream that encodes with enc, the encoder
+     * being used as it is, so that its coding error actions are the ones
+     * the caller set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when enc is null; a null outstream
+     * is not detected (see above).
+     */
     //@COutputStreamWriter_4#
     Constructor(
         [in] IOutputStream* outstream,
@@ -457,42 +919,115 @@ coclass COutputStreamWriter
     interface IAutoCloseable;
 }
 
+/**
+ * A writer that prints the textual form of values, the counterpart of
+ * java.io.PrintWriter, see libcore/luni java/io/PrintWriter.java. The values
+ * are turned into chars, never into bytes: the charset only matters to
+ * the constructors that take an output stream, which wrap it in an
+ * OutputStreamWriter.
+ *
+ * A charset name that no charset carries is refused with the
+ * E_UNSUPPORTED_ENCODING_EXCEPTION ECode, where java.io raises
+ * UnsupportedEncodingException.
+ */
 [
     version(0.1.0)
 ]
 coclass CPrintWriter
 {
+    /**
+     * Creates a writer that prints to outstream, with the line separator
+     * of the platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintWriter_1#
     Constructor(
         [in] IWriter* outstream);
 
+    /**
+     * Creates a writer that prints to outstream; when autoFlush is true,
+     * the calls that end a line push what is pending to the stream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintWriter_2#
     Constructor(
         [in] IWriter* outstream,
         [in] Boolean autoFlush);
 
+    /**
+     * Creates a writer that prints to outstream, which is wrapped in an
+     * OutputStreamWriter and a BufferedWriter; when outstream is itself a
+     * print stream, the failures of the writes are passed to it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintWriter_3#
     Constructor(
         [in] IOutputStream* outstream);
 
+    /**
+     * Creates a writer that prints to outstream, which is wrapped in an
+     * OutputStreamWriter and a BufferedWriter; when autoFlush is true,
+     * the calls that end a line push what is pending to the stream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintWriter_4#
     Constructor(
         [in] IOutputStream* outstream,
         [in] Boolean autoFlush);
 
+    /**
+     * Creates a writer that prints to the file that fileName names,
+     * creating or truncating it, and encodes with the default charset of
+     * the platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fileName is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CPrintWriter_5#
     Constructor(
         [in] String fileName);
 
+    /**
+     * Creates a writer that prints to the file that fileName names,
+     * creating or truncating it, and encodes with the charset named csn.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fileName is null,
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available, and E_FILE_NOT_FOUND_EXCEPTION when the file cannot be
+     * created or opened for writing.
+     */
     //@CPrintWriter_6#
     Constructor(
         [in] String fileName,
         [in] String csn);
 
+    /**
+     * Creates a writer that prints to the file that file names, creating
+     * or truncating it, and encodes with the default charset of the
+     * platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CPrintWriter_7#
     Constructor(
         [in] IFile* file);
 
+    /**
+     * Creates a writer that prints to the file that file names, creating
+     * or truncating it, and encodes with the charset named csn.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null,
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available, and E_FILE_NOT_FOUND_EXCEPTION when the file cannot be
+     * created or opened for writing.
+     */
     //@CPrintWriter_8#
     Constructor(
         [in] IFile* file,
@@ -501,39 +1036,106 @@ coclass CPrintWriter
     interface IPrintWriter;
 }
 
+/**
+ * A stream that prints the textual form of values as bytes, the
+ * counterpart of java.io.PrintStream, see libcore/luni
+ * java/io/PrintStream.java. The chars are turned into bytes by a charset
+ * encoder, the default charset of the platform when the caller names
+ * none, and the line separator of the platform ends the lines.
+ *
+ * A charset name that no charset carries is refused with the
+ * E_UNSUPPORTED_ENCODING_EXCEPTION ECode, where java.io raises
+ * UnsupportedEncodingException.
+ */
 [
     version(0.1.0)
 ]
 coclass CPrintStream
 {
+    /**
+     * Creates a stream that prints to outstream and encodes with the
+     * default charset of the platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintStream_1#
     Constructor(
         [in] IOutputStream* outstream);
 
+    /**
+     * Creates a stream that prints to outstream; when autoFlush is true,
+     * the calls that end a line push what is pending to the stream.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null.
+     */
     //@CPrintStream_2#
     Constructor(
         [in] IOutputStream* outstream,
         [in] Boolean autoFlush);
 
+    /**
+     * Creates a stream that prints to outstream and encodes with the
+     * charset named encoding.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when outstream is null, and
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available.
+     */
     //@CPrintStream_3#
     Constructor(
         [in] IOutputStream* outstream,
         [in] Boolean autoFlush,
         [in] String encoding);
 
+    /**
+     * Creates a stream that prints to the file that fileName names,
+     * creating or truncating it, and encodes with the default charset of
+     * the platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fileName is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CPrintStream_4#
     Constructor(
         [in] String fileName);
 
+    /**
+     * Creates a stream that prints to the file that fileName names,
+     * creating or truncating it, and encodes with the charset named csn.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fileName is null,
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available, and E_FILE_NOT_FOUND_EXCEPTION when the file cannot be
+     * created or opened for writing.
+     */
     //@CPrintStream_5#
     Constructor(
         [in] String fileName,
         [in] String csn);
 
+    /**
+     * Creates a stream that prints to the file that file names, creating
+     * or truncating it, and encodes with the default charset of the
+     * platform.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null, and
+     * E_FILE_NOT_FOUND_EXCEPTION when the file cannot be created or
+     * opened for writing.
+     */
     //@CPrintStream_6#
     Constructor(
         [in] IFile* file);
 
+    /**
+     * Creates a stream that prints to the file that file names, creating
+     * or truncating it, and encodes with the charset named csn.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when file is null,
+     * E_UNSUPPORTED_ENCODING_EXCEPTION when no charset of that name is
+     * available, and E_FILE_NOT_FOUND_EXCEPTION when the file cannot be
+     * created or opened for writing.
+     */
     //@CPrintStream_7#
     Constructor(
         [in] IFile* file,
@@ -547,15 +1149,42 @@ coclass CPrintStream
     interface IAutoCloseable;
 }
 
+/**
+ * An input stream that lets the reader push bytes back, the counterpart
+ * of java.io.PushbackInputStream, see libcore/luni
+ * java/io/PushbackInputStream.java. The bytes that are pushed back are
+ * handed out again by the next reads, before the bytes of the inner
+ * stream are read.
+ *
+ * A null stream and a size of zero or less are refused with an ECode,
+ * where java.io raises NullPointerException and IllegalArgumentException.
+ */
 [
     version(0.1.0)
 ]
 coclass CPushbackInputStream
 {
+    /**
+     * Creates a stream that reads the bytes of inputStream and can push
+     * one byte back.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when inputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the pushback buffer cannot be allocated.
+     */
     //@CPushbackInputStream_1#
     Constructor(
         [in] IInputStream* inputStream);
 
+    /**
+     * Creates a stream that reads the bytes of inputStream and can push
+     * size bytes back; a bigger size means more bytes that the caller can
+     * hand back for another read.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when size is zero or less,
+     * which is checked before the other arguments,
+     * E_NULL_POINTER_EXCEPTION when inputStream is null, and
+     * E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
     //@CPushbackInputStream_2#
     Constructor(
         [in] IInputStream* inputStream,
@@ -567,11 +1196,22 @@ coclass CPushbackInputStream
     interface IAutoCloseable;
 }
 
+/**
+ * A reader over a string, the counterpart of java.io.StringReader, see
+ * libcore/luni java/io/StringReader.java. The string is kept as it is and its
+ * chars are handed out one by one, so the object is a char source for
+ * the readers that take an IReader.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringReader
 {
+    /**
+     * Creates a reader over str.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when str is null.
+     */
     //@CStringReader_1#
     Constructor(
         [in] String str);
@@ -581,14 +1221,35 @@ coclass CStringReader
     interface IAutoCloseable;
 }
 
+/**
+ * A writer that collects the written chars in a string buffer, the
+ * counterpart of java.io.StringWriter, see libcore/luni
+ * java/io/StringWriter.java. The chars that were written are handed out
+ * by IStringWriter::ToString and IStringWriter::GetBuffer, which do not
+ * consume them, and ICloseable::Close has nothing to close here.
+ *
+ * Note that the size given to the second constructor is only checked:
+ * the buffer is created with the default capacity, where java.io honours
+ * it.
+ */
 [
     version(0.1.0)
 ]
 coclass CStringWriter
 {
+    /**
+     * Creates a writer that collects chars in a string buffer of the
+     * default capacity. Always answers NOERROR.
+     */
     //@CStringWriter_1#
     Constructor();
 
+    /**
+     * Creates a writer that collects chars in a string buffer of the
+     * default capacity; see the note above about initialSize.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when initialSize is negative.
+     */
     //@CStringWriter_2#
     Constructor(
         [in] Integer initialSize);

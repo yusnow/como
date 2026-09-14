@@ -17,6 +17,14 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that says which program on the far side
+ * is at the other end of a socket, the counterpart of C's struct ucred, see
+ * libcore/luni libcore/io/Os.java#getsockoptUcred.
+ *
+ * It gives the mark of that process, and the user mark and the group mark that
+ * it runs under.
+ */
 [
     version(0.1.0)
 ]

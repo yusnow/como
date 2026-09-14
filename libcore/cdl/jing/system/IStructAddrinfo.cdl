@@ -17,6 +17,15 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description that says how an address is to be
+ * looked up, the counterpart of C's struct addrinfo, see libcore/luni
+ * libcore/io/Os.java#getaddrinfo.
+ *
+ * It carries the marks that tell what kind of lookup is wanted, the family the
+ * answer should belong to, the kind of travel the answer should suit, and the
+ * way of carrying the data it should suit.
+ */
 [
     version(0.1.0)
 ]

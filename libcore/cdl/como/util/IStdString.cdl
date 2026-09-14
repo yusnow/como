@@ -17,6 +17,16 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of a piece of text held the C++ way, wrapped so that the rest of
+ * the library may pass it about as it passes any other object.
+ *
+ * Beside handing the wrapped text back and forth, and laying a COMO string over
+ * it, it offers the same reading and writing marks that the text type of the
+ * script language offers — looking a piece up, cutting a piece out, changing
+ * the case of the letters, trimming the edges and padding to a length — so that
+ * the calls of a script may be answered without leaving the C++ side.
+ */
 [
     version(0.1.0)
 ]

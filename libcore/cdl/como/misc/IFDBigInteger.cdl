@@ -19,57 +19,150 @@ interface como::math::IBigInteger;
 namespace como {
 namespace misc {
 
+/**
+ * The contract of a whole number gathered together from the figures of a
+ * number written with a point, the counterpart of
+ * jdk.internal.math.FDBigInteger, see libcore/luni
+ * java/math/.../FDBigInteger.java. Where a number written by a reader is
+ * turned into one of the numbers of the language, the figures are gathered
+ * together to more places than a number of the language can hold while the
+ * nearest of those numbers is worked out; a number of this kind holds those
+ * figures, and it may be changed in place, which is what makes the working
+ * quick, and made unchangeable once it is finished with, so that it may be
+ * shared.
+ */
 [
     version(0.1.0)
 ]
 interface IFDBigInteger
 {
+    /**
+     * Answers how this number stands against the sum of the two given ones:
+     * -1, 0 or 1 as it is less than that sum, the same as it, or greater.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either given number is null.
+     */
     AddAndCmp(
         [in] IFDBigInteger* x,
         [in] IFDBigInteger* y,
         [out] Integer& result);
 
+    /**
+     * Answers how this number stands against the given one: -1, 0 or 1 as it
+     * is less than, the same as, or greater.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given number is null.
+     */
     Cmp(
         [in] IFDBigInteger* other,
         [out] Integer& result);
 
+    /**
+     * Answers how this number stands against five raised to the first given
+     * power and then doubled the second given number of times, 1, 0 or -1
+     * being answered as it is greater than, the same as, or less.
+     *
+     * Always answers NOERROR.
+     */
     CmpPow52(
         [in] Integer p5,
         [in] Integer p2,
         [out] Integer& result);
 
+    /**
+     * Answers how far the figures of this number must be moved up to fill a
+     * whole number of words, which is the working out a division by a number
+     * needs before it begins.
+     *
+     * Always answers NOERROR.
+     */
     GetNormalizationBias(
         [out] Integer& bias);
 
+    /**
+     * Answers this number less the given one, the working being done without
+     * making a new number where it can be.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given number is null.
+     */
     LeftInplaceSub(
         [in] IFDBigInteger* subtrahend,
         [out] IFDBigInteger&& value);
 
+    /**
+     * Answers this number moved towards the greater place by the given number
+     * of bits.
+     *
+     * Always answers NOERROR.
+     */
     LeftShift(
         [in] Integer shift,
         [out] IFDBigInteger&& value);
 
+    /**
+     * Makes this number unchangeable, so that it may be shared and read by
+     * several callers without being copied first.
+     *
+     * Always answers NOERROR.
+     */
     MakeImmutable();
 
+    /**
+     * Answers this number multiplied by ten, the working being done without
+     * making a new number where it can be.
+     *
+     * Always answers NOERROR.
+     */
     MultBy10(
         [out] IFDBigInteger&& value);
 
+    /**
+     * Answers this number multiplied by five raised to the first given power
+     * and then by two the second given number of times.
+     *
+     * Always answers NOERROR.
+     */
     MultByPow52(
         [in] Integer p5,
         [in] Integer p2,
         [out] IFDBigInteger&& value);
 
+    /**
+     * Answers the next figure of this number written in base ten after the
+     * given divisor has been taken away as many times as it may be, the
+     * working being done in place and the remainder being left here.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given divisor is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when this number and the divisor are of
+     * very different sizes.
+     */
     QuoRemIteration(
         [in] IFDBigInteger* s,
         [out] Integer& q);
 
+    /**
+     * Answers the given number less this one, the working being done without
+     * making a new number where it can be.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given number is null.
+     */
     RightInplaceSub(
         [in] IFDBigInteger* subtrahend,
         [out] IFDBigInteger&& value);
 
+    /**
+     * Answers this number as a whole number of any size.
+     *
+     * Always answers NOERROR.
+     */
     ToBigInteger(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers this number written in the base sixteen.
+     *
+     * Always answers NOERROR.
+     */
     ToHexString(
         [out] String& str);
 }

@@ -17,6 +17,21 @@
 namespace como {
 namespace math {
 
+/**
+ * The contract of a whole number of any size, the counterpart of
+ * java.math.BigInteger, see libcore/luni java/math/BigInteger.java. Where the
+ * numbers of the language are of a stated width and a sum that runs past it
+ * wraps about, a number of this kind grows as large as it needs, so a caller
+ * that works with counts too large to hold - keys of ciphers and the like -
+ * works with these.
+ *
+ * Every call that works two numbers out answers a new number rather than
+ * changing either of the two, so a number of this kind may be handed about
+ * and read by several callers without being copied first. A number is held
+ * as a sign and a row of bits in the twos complement form, which is what the
+ * calls that work on single bits and the call that answers the bytes stand
+ * on.
+ */
 /*
  * @Involve interface como::core::INumber
  * @Involve interface como::core::IComparable
@@ -27,130 +42,336 @@ namespace math {
 ]
 interface IBigInteger
 {
+    /**
+     * Answers a number of the same size as this one without its sign, which
+     * is this number itself when it is not negative.
+     *
+     * Always answers NOERROR.
+     */
     Abs(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the sum of this number and the given one.
+     *
+     * Always answers NOERROR.
+     */
     Add(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the number whose bits are set where the bits of both this
+     * number and the given one are set; both are read in the twos complement
+     * form, so a negative number is worked with as though it went on for ever
+     * with its sign bit.
+     *
+     * Always answers NOERROR.
+     */
     And(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the number whose bits are set where the bits of this number are
+     * set and the bits of the given one are not.
+     *
+     * Always answers NOERROR.
+     */
     AndNot(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers how many bits are set in this number, counted in the twos
+     * complement form, so that the answer for a negative number is worked out
+     * from the way it goes on for ever with its sign bit.
+     *
+     * Always answers NOERROR.
+     */
     BitCount(
         [out] Integer& count);
 
+    /**
+     * Answers how many bits are needed to hold this number without its sign,
+     * not counting the sign itself.
+     *
+     * Always answers NOERROR.
+     */
     BitLength(
         [out] Integer& length);
 
+    /**
+     * Answers a number like this one with the bit at the given place cleared.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when that place is negative.
+     */
     ClearBit(
         [in] Integer n,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the whole part of this number divided by the given one, the
+     * division going towards zero.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Divide(
         [in] IBigInteger* divisor,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the whole part of this number divided by the given one and the
+     * remainder of that division, as an array of two numbers in that order.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     DivideAndRemainder(
         [in] IBigInteger* divisor,
         [out, callee] Array<IBigInteger*>* result);
 
+    /**
+     * Answers a number like this one with the bit at the given place turned
+     * about, so that a bit that was set is cleared and one that was clear is
+     * set.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when that place is negative.
+     */
     FlipBit(
         [in] Integer n,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the greatest number that divides both this number and the given
+     * one without a remainder.
+     *
+     * Always answers NOERROR.
+     */
     Gcd(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the place of the lowest bit that is set, counting from zero, or
+     * -1 when no bit is set, which is the case for the number zero only.
+     *
+     * Always answers NOERROR.
+     */
     GetLowestSetBit(
         [out] Integer& setBit);
 
+    /**
+     * Tells whether this number is very likely to be a number that has no
+     * divisor but one and itself; the given certainty says how sure the
+     * answer is to be, and a certainty that is not positive answers true
+     * without working anything out.
+     *
+     * Always answers NOERROR.
+     */
     IsProbablePrime(
         [in] Integer certainty,
         [out] Boolean& prime);
 
+    /**
+     * Answers whichever of this number and the given one is the greater.
+     *
+     * Always answers NOERROR.
+     */
     Max(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers whichever of this number and the given one is the less.
+     *
+     * Always answers NOERROR.
+     */
     Min(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers this number taken about the given one, which is never negative
+     * without regard to the sign of this number.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the given number is not positive.
+     */
     Mod(
         [in] IBigInteger* m,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the number which, multiplied by this one taken about the given
+     * one, comes to one.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the given number is not positive or
+     * when the two have no such number between them.
+     */
     ModInverse(
         [in] IBigInteger* m,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers this number raised to the given power and taken about the given
+     * number, which is what a cipher works with.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the exponent is negative or when
+     * the modulus is not positive.
+     */
     ModPow(
         [in] IBigInteger* exponent,
         [in] IBigInteger* modulus,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers the product of this number and the given one.
+     *
+     * Always answers NOERROR.
+     */
     Multiply(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers this number with its sign turned about.
+     *
+     * Always answers NOERROR.
+     */
     Negate(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the least number greater than this one that is very likely to
+     * have no divisor but one and itself.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number is not positive.
+     */
     NextProbablePrime(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the number whose bits are turned about from those of this
+     * number.
+     *
+     * Always answers NOERROR.
+     */
     Not(
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the number whose bits are set where the bits of either this
+     * number or the given one are set.
+     *
+     * Always answers NOERROR.
+     */
     Or(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers this number raised to the given power.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the power is negative.
+     */
     Pow(
         [in] Integer exp,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers the remainder of this number divided by the given one, which
+     * carries the sign of this number.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when the divisor is zero.
+     */
     Remainder(
         [in] IBigInteger* divisor,
         [out] IBigInteger&& result);
 
+    /**
+     * Answers a number like this one with the bit at the given place set.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when that place is negative.
+     */
     SetBit(
         [in] Integer n,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers a number like this one moved towards the greater place by the
+     * given number of bits, which is the same as multiplying it by a power of
+     * two; a negative number of places moves it the other way.
+     *
+     * Always answers NOERROR.
+     */
     ShiftLeft(
         [in] Integer n,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers a number like this one moved towards the lesser place by the
+     * given number of bits, the places that fall off being dropped, which is
+     * the same as dividing it by a power of two towards the lesser place; a
+     * negative number of places moves it the other way.
+     *
+     * Always answers NOERROR.
+     */
     ShiftRight(
         [in] Integer n,
         [out] IBigInteger&& value);
 
+    /**
+     * Answers 1, 0 or -1 as this number is greater than zero, is zero or is
+     * less than zero.
+     *
+     * Always answers NOERROR.
+     */
     Signum(
         [out] Integer& sign);
 
+    /**
+     * Answers this number less the given one.
+     *
+     * Always answers NOERROR.
+     */
     Subtract(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);
 
+    /**
+     * Tells whether the bit at the given place is set.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when that place is negative.
+     */
     TestBit(
         [in] Integer n,
         [out] Boolean& set);
 
+    /**
+     * Answers this number as a row of bytes in the twos complement form, the
+     * sign first, which is the form another language reads it in.
+     *
+     * Always answers NOERROR.
+     */
     ToByteArray(
         [out, callee] Array<Byte>* array);
 
+    /**
+     * Answers this number written out in the given number base, which must be
+     * one a caller may count in by hand, from 2 to 36.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the base is less than 2 or
+     * greater than 36.
+     */
     ToString(
         [in] Integer radix,
         [out] String& value);
 
+    /**
+     * Answers the number whose bits are set where the bits of this number and
+     * the given one differ, one of the two being set and the other not.
+     *
+     * Always answers NOERROR.
+     */
     Xor(
         [in] IBigInteger* value,
         [out] IBigInteger&& result);

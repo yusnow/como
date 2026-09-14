@@ -25,6 +25,26 @@ namespace como {
 namespace io {
 namespace charset {
 
+/**
+ * The contract of a named mapping between chars and bytes, the
+ * counterpart of java.nio.charset.Charset, see libcore/luni
+ * java/nio/charset/Charset.java. It is what a reader or a writer, a
+ * ToString of an array of bytes or an encode of a string is built on:
+ * "UTF-8", "ISO-8859-1" and the other names are the charsets a process
+ * has, and each of them is a singleton.
+ *
+ * The two calls that do the work are Decode, which turns the bytes
+ * between the position and the limit of a byte buffer into a new char
+ * buffer, and Encode, which does the same the other way round. Both of
+ * them replace what they can not read instead of failing, which is what
+ * the convenience API of java.nio does as well; a caller that wants to
+ * know about the input it could not read builds a decoder or an encoder
+ * through NewDecoder or NewEncoder and drives it step by step.
+ *
+ * A charset is ordered by its canonical name, which is the order the
+ * IComparable side of it gives, and two charsets are the same when their
+ * canonical names are.
+ */
 /*
  * @Involve
  * interface como::core::IComparable
@@ -34,48 +54,141 @@ namespace charset {
 ]
 interface ICharset
 {
+    /**
+     * Tells whether this charset can turn chars into bytes at all. Most
+     * charsets can, and answer true; a charset that only decodes, such as
+     * one that maps a legacy byte set to chars, overrides it to answer
+     * false.
+     *
+     * Always answers NOERROR.
+     */
     CanEncode(
         [out] Boolean& supported);
 
+    /**
+     * Tells whether the given charset is this one or one of its aliases,
+     * which is the question a caller asks before it hands a charset on.
+     *
+     * Always answers NOERROR.
+     */
     Contains(
         [in] ICharset* cs,
         [out] Boolean& contains);
 
+    /**
+     * Decodes the bytes that bb has between its position and its limit
+     * into a new char buffer, and moves the position of bb to its limit.
+     * A byte sequence that is not of this charset is replaced, so the
+     * call does not fail on bad input; it is the convenience decode of
+     * java.nio, and a caller that wants the failure reported builds a
+     * decoder with NewDecoder instead.
+     *
+     * Answers through cb a new char buffer that holds the chars that were
+     * read. Always answers NOERROR.
+     */
     Decode(
         [in] IByteBuffer* bb,
         [out] ICharBuffer&& cb);
 
     //@ICharset_1#
+    /**
+     * Encodes the chars of the string into a new byte buffer. A char that
+     * has no byte sequence in this charset is replaced, so the call does
+     * not fail on it.
+     *
+     * Answers through bb a new byte buffer that holds the bytes.
+     * Always answers NOERROR.
+     */
     Encode(
         [in] String str,
         [out] IByteBuffer&& bb);
 
     //@ICharset_2#
+    /**
+     * Encodes the chars that cb has between its position and its limit
+     * into a new byte buffer, and moves the position of cb to its limit.
+     * A char that has no byte sequence in this charset is replaced, so the
+     * call does not fail on it.
+     *
+     * Answers through bb a new byte buffer that holds the bytes.
+     * Always answers NOERROR.
+     */
     Encode(
         [in] ICharBuffer* cb,
         [out] IByteBuffer&& bb);
 
+    /**
+     * Answers the other names this charset is known by, which is an
+     * unmodifiable set that does not hold the canonical name of
+     * GetName. The set is built once and answered again on every later
+     * call.
+     *
+     * Always answers NOERROR.
+     */
     GetAliases(
         [out] ISet&& aliases);
 
     //@ICharset_1#
+    /**
+     * Answers the name a caller should show, which in COMO is the
+     * canonical name of GetName: there is no table of localized charset
+     * names in this implementation, where java.nio would ask the provider
+     * for one first.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [out] String& name);
 
     //@ICharset_2#
+    /**
+     * Answers the localized name of this charset. COMO answers the
+     * canonical name of GetName for every locale, as java.nio does when
+     * the provider has no localized name for the locale it was asked
+     * about.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayName(
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the canonical name of this charset, which is the name it
+     * was looked up by or the name its provider gives it, such as
+     * "UTF-8".
+     *
+     * Always answers NOERROR.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Tells whether this charset is one of the standard ones, that is
+     * whether its name does not begin with "X-" or "x-", which is how
+     * java.nio marks a charset a provider added on its own.
+     *
+     * Always answers NOERROR.
+     */
     IsRegistered(
         [out] Boolean& registered);
 
+    /**
+     * Answers a new decoder for this charset, set to report both kinds of
+     * coding error, which is what a caller that wants to drive the
+     * decoding step by step asks for.
+     *
+     * Always answers NOERROR.
+     */
     NewDecoder(
         [out] ICharsetDecoder&& decoder);
 
+    /**
+     * Answers a new encoder for this charset, set to report both kinds of
+     * coding error.
+     *
+     * Always answers NOERROR.
+     */
     NewEncoder(
         [out] ICharsetEncoder&& encoder);
 }

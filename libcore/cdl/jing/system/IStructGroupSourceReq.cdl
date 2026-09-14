@@ -19,6 +19,15 @@ interface como::net::IInetAddress;
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the plain description of a request to join or leave a group
+ * of machines that share one address, narrowed to a single sender, the
+ * counterpart of C's struct group_source_req, see libcore/luni
+ * libcore/io/Os.java#setsockoptGroupSourceReq.
+ *
+ * It names the network door to use, the group in question, and the one sender
+ * whose parcels are to be taken in.
+ */
 [
     version(0.1.0)
 ]

@@ -21,6 +21,19 @@ interface como::util::ISet;
 namespace como {
 namespace util {
 
+/**
+ * The contract of a map whose keys are in order, the counterpart of
+ * java.util.SortedMap, see libcore/luni java/util/SortedMap.java. Because the
+ * keys are in order, an iteration over the map answers the pairs from the
+ * smallest key to the largest, and the first and the last key can be
+ * asked for without a walk, which is what a map that backs a range
+ * lookup needs.
+ *
+ * The order is the one the keys state themselves through IComparable, or
+ * the one a comparator the caller hands over states, which Comparator
+ * answers. CTreeMap is the class of this package that answers this
+ * interface, and INavigableMap is the richer one it answers as well.
+ */
 /*
  * @Involve interface como::util::IMap
  */
@@ -29,24 +42,66 @@ namespace util {
 ]
 interface ISortedMap
 {
+    /**
+     * Answers the comparator that states the order, or a null handle when
+     * the keys are ordered by the order they state themselves.
+     *
+     * Always answers NOERROR.
+     */
     Comparator(
         [out] IComparator&& comparator);
 
+    /**
+     * Answers the smallest key of the map.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the map is empty.
+     */
     FirstKey(
         [out] IInterface&& key);
 
+    /**
+     * Answers a view of the part of the map whose keys are smaller than
+     * toKey, which shares the map rather than copying it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when toKey is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the map has an order that is not
+     * the one of its keys, and E_CLASS_CAST_EXCEPTION when toKey can not
+     * be compared with the keys of the map.
+     */
     HeadMap(
         [in] IInterface* toKey,
         [out] ISortedMap&& headmap);
 
+    /**
+     * Answers the largest key of the map.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the map is empty.
+     */
     LastKey(
         [out] IInterface&& key);
 
+    /**
+     * Answers a view of the part of the map whose keys run from fromKey,
+     * included, to toKey, excluded, which shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either key is null,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when fromKey is larger than toKey, and
+     * E_CLASS_CAST_EXCEPTION when a key can not be compared with the keys
+     * of the map.
+     */
     SubMap(
         [in] IInterface* fromKey,
         [in] IInterface* toKey,
         [out] ISortedMap&& submap);
 
+    /**
+     * Answers a view of the part of the map whose keys are not smaller
+     * than fromKey, which shares the map.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fromKey is null, and
+     * E_CLASS_CAST_EXCEPTION when it can not be compared with the keys of
+     * the map.
+     */
     TailMap(
         [in] IInterface* fromKey,
         [out] ISortedMap&& tailmap);

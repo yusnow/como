@@ -17,17 +17,51 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the object that walks a collection, the counterpart of
+ * java.util.Iterator, see libcore/luni java/util/Iterator.java. A caller asks
+ * whether there is another element with HasNext and, when there is, takes
+ * it with Next, which is how every walk over the containers of this
+ * package is written.
+ *
+ * The iterator belongs to one caller and to one walk: it is not thread
+ * safe, and the collection it came from must not be changed while the
+ * walk is going on, except through the Remove of the iterator itself.
+ */
 [
     version(0.1.0)
 ]
 interface IIterator
 {
+    /**
+     * Answers the next element of the walk and moves the iterator past it,
+     * so that the element is not answered again.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the walk has no next
+     * element.
+     */
     Next(
         [out] IInterface&& object);
 
+    /**
+     * Tells whether the walk has another element to answer, which is what
+     * a caller asks before every Next.
+     *
+     * Always answers NOERROR.
+     */
     HasNext(
         [out] Boolean& result);
 
+    /**
+     * Removes from the collection the element that the last Next answered;
+     * it may be called once for each element and not before the first
+     * Next.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when Next has not been called yet
+     * or when the element was already removed, and
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the iterator does not allow
+     * the call.
+     */
     Remove();
 }
 

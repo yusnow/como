@@ -22,6 +22,27 @@ interface como::net::IURL;
 namespace como {
 namespace io {
 
+/**
+ * The contract of a pathname, the counterpart of java.io.File, see
+ * libcore/luni java/io/File.java. A file object holds a path; the members
+ * that ask about the object (Exists, IsDirectory, CanRead, ...) ask
+ * the filesystem every time, they cache no answer and they do not open
+ * the file. The path is normalized when the object is built (duplicate
+ * separators and a trailing separator are removed) but it is not made
+ * absolute or canonical before GetAbsolutePath or GetCanonicalPath is
+ * called.
+ *
+ * In Java the failing members throw IOException (CreateNewFile,
+ * GetCanonicalPath, GetCanonicalFile) and a security manager throws
+ * SecurityException; in COMO nothing is thrown, the ECode of the call
+ * reports the failure. The questions Java answers with a boolean
+ * return answer through an [out] Boolean, and an operation that only
+ * reports the state of the file (Delete, GetLength, LastModified, ...)
+ * answers false or zero instead of failing, exactly as in Java. String
+ * is the COMO string; there is no static separator or root field on
+ * the contract, the separator comes from the filesystem
+ * implementation.
+ */
 /*
  * @Involve interface como::core::IComparable
  * @Involve interface como::io::ISerializable
@@ -31,157 +52,529 @@ namespace io {
 ]
 interface IFile
 {
+    /**
+     * Answers whether the program may execute the file the path
+     * denotes. The question is answered for the current process by the
+     * access(2) check, so a file that does not exist, or that the
+     * process may not search its way to, answers false.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckExec denies the query.
+     */
     CanExecute(
         [out] Boolean& executable);
 
+    /**
+     * Answers whether the program may read the file the path denotes,
+     * again with the access(2) check of the current process.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     CanRead(
         [out] Boolean& readable);
 
+    /**
+     * Answers whether the program may write the file the path denotes,
+     * again with the access(2) check of the current process.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the query.
+     */
     CanWrite(
         [out] Boolean& writeable);
 
+    /**
+     * Creates the file the path denotes as an empty file and answers
+     * whether it was created. The creation is exclusive, so a file of
+     * the same name is left untouched and makes the answer false; that
+     * is the only case the boolean reports.
+     *
+     * Returns E_IO_EXCEPTION when the path is invalid (it contains a
+     * NUL char) or when the file cannot be created for any other
+     * reason, for example a missing parent directory or a refused
+     * permission, and the code of the security check when a security
+     * manager is installed and CheckWrite denies the creation. The path
+     * "/" answers false without failing.
+     */
     CreateNewFile(
         [out] Boolean& succeeded);
 
+    /**
+     * Deletes the file or the empty directory the path denotes and
+     * answers whether it was removed. A file that is not there, a
+     * directory that is not empty and a refused permission all answer
+     * false.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckDelete denies the deletion, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when succeeded is null. The
+     * declaration gives succeeded a null default, but the
+     * implementation refuses a null out parameter, so the answer must
+     * always be collected.
+     */
     Delete(
         [out] Boolean* succeeded = nullptr);
 
+    /**
+     * Registers the path to be deleted when the process exits normally,
+     * the service File.deleteOnExit() gives. Nothing is removed now and
+     * no result is produced; a path that is already invalid is ignored.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckDelete denies the registration.
+     */
     DeleteOnExit();
 
+    /**
+     * Answers whether the file or the directory the path denotes is
+     * present.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     Exists(
         [out] Boolean& existed);
 
+    /**
+     * Answers with a new file object holding the absolute path of this
+     * one, the object File.getAbsoluteFile() builds. The path is made
+     * absolute against the current working directory, it is not
+     * resolved into a canonical form and no part of the filesystem is
+     * consulted.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the new object cannot be
+     * allocated.
+     */
     GetAbsoluteFile(
         [out] IFile&& f);
 
+    /**
+     * Answers with the absolute path of this one. A path that is
+     * already absolute is answered unchanged; a relative one is
+     * prefixed with the current working directory, the user.dir
+     * property. No part of the path is resolved on the filesystem, so
+     * "." and ".." and symbolic links stay in the answer; use
+     * GetCanonicalPath for the resolved form.
+     *
+     * Always answers NOERROR.
+     */
     GetAbsolutePath(
         [out] String& path);
 
+    /**
+     * Answers with a new file object holding the canonical path of this
+     * one, the object File.getCanonicalFile() builds.
+     *
+     * Returns E_IO_EXCEPTION when the path is invalid or when it cannot
+     * be canonicalized, and E_OUT_OF_MEMORY_ERROR when the new object
+     * cannot be allocated.
+     */
     GetCanonicalFile(
         [out] IFile&& f);
 
+    /**
+     * Answers with the canonical path of this one: the absolute path
+     * with ".", ".." and the symbolic links resolved against the
+     * filesystem, the form File.getCanonicalPath() gives.
+     *
+     * Returns E_IO_EXCEPTION when the path is invalid (it contains a
+     * NUL char) or when it is too long for the filesystem to
+     * canonicalize.
+     */
     GetCanonicalPath(
         [out] String& path);
 
+    /**
+     * Answers with the number of bytes free on the filesystem that
+     * holds the path, the value File.getFreeSpace() gives. A path that
+     * is invalid answers zero.
+     *
+     * Returns the code of the "getFileSystemAttributes" permission
+     * check and of CheckRead when a security manager is installed and
+     * refuses the query.
+     */
     GetFreeSpace(
         [out] Long& space);
 
+    /**
+     * Answers with the size in bytes of the file the path denotes, or
+     * zero when the path does not name a file that can be measured,
+     * which is what File.length() answers.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     GetLength(
         [out] Long& len);
 
+    /**
+     * Answers with the last name of the path, the text after the last
+     * separator, or the whole path when the only separator is the root.
+     * It is a string operation on the path, no filesystem is consulted.
+     *
+     * Always answers NOERROR.
+     */
     GetName(
         [out] String& name);
 
+    /**
+     * Answers with the parent path, the part of the path before the
+     * last separator, or null when the path has no parent (a bare
+     * relative name, or the root itself). It is a string operation on
+     * the path, no filesystem is consulted.
+     *
+     * Always answers NOERROR.
+     */
     GetParent(
         [out] String& parent);
 
+    /**
+     * Answers with a new file object for the parent path, or null when
+     * the path has no parent, the object File.getParentFile() builds.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the new object cannot be
+     * allocated.
+     */
     GetParentFile(
         [out] IFile&& parent);
 
+    /**
+     * Answers with the path this object was built with, after the
+     * normalization the constructor applies (duplicate separators and a
+     * trailing separator removed). It is the text File.getPath() gives.
+     *
+     * Always answers NOERROR.
+     */
     GetPath(
         [out] String& path);
 
+    /**
+     * Answers with the length of the path prefix, which is one for an
+     * absolute Unix path and zero for a relative one. It is the helper
+     * File.getPrefixLength() uses to decide IsAbsolute and is not part
+     * of the public Java surface.
+     *
+     * Always answers NOERROR.
+     */
     // @hide
     GetPrefixLength(
         [out] Integer& length);
 
+    /**
+     * Answers with the number of bytes of the filesystem that holds the
+     * path, the value File.getTotalSpace() gives. A path that is
+     * invalid answers zero.
+     *
+     * Returns the code of the "getFileSystemAttributes" permission
+     * check and of CheckRead when a security manager is installed and
+     * refuses the query.
+     */
     GetTotalSpace(
         [out] Long& space);
 
+    /**
+     * Answers with the number of bytes available to the process on the
+     * filesystem that holds the path, the value File.getUsableSpace()
+     * gives; a quota or a reservation may make it smaller than
+     * GetFreeSpace. A path that is invalid answers zero.
+     *
+     * Returns the code of the "getFileSystemAttributes" permission
+     * check and of CheckRead when a security manager is installed and
+     * refuses the query.
+     */
     GetUsableSpace(
         [out] Long& space);
 
+    /**
+     * Answers whether the path is absolute, that is whether it starts
+     * with a separator.
+     *
+     * Always answers NOERROR.
+     */
     IsAbsolute(
         [out] Boolean& absolute);
 
+    /**
+     * Answers whether the path denotes a directory. A path that is not
+     * there answers false.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     IsDirectory(
         [out] Boolean& directory);
 
+    /**
+     * Answers whether the path denotes a regular file, as opposed to a
+     * directory or a special file. A path that is not there answers
+     * false.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     IsFile(
         [out] Boolean& file);
 
+    /**
+     * Answers whether the path denotes a hidden file. On Unix the
+     * answer looks at the last name alone: a name starting with a dot
+     * is hidden, and the file does not have to exist.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     IsHidden(
         [out] Boolean& hidden);
 
+    /**
+     * Answers with the time the path was last modified, in milliseconds
+     * since the epoch, or zero when the path does not name a file that
+     * can be examined, which is what File.lastModified() answers.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the query.
+     */
     LastModified(
         [out] Long& time);
 
+    /**
+     * Answers with the names of the entries of the directory the path
+     * denotes, or null when the path does not name a readable
+     * directory. The names "." and ".." are left out, the other names
+     * are answered in the order the directory gives them.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the buffer for the names
+     * cannot be allocated, and the code of the security check when a
+     * security manager is installed and CheckRead denies the listing.
+     */
     //@IFile_1#
     List(
         [out, callee] Array<String>* files);
 
+    /**
+     * Answers with the names of the entries of the directory the path
+     * denotes that the given filter accepts, or null when the path does
+     * not name a readable directory. A null filter keeps every name,
+     * the behaviour File.list(FilenameFilter) has.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckRead denies the listing.
+     */
     //@IFile_2#
     List(
         [in] IFilenameFilter* filter,
         [out, callee] Array<String>* files);
 
+    /**
+     * Answers with a file object for each entry of the directory the
+     * path denotes, or null when the path does not name a readable
+     * directory. Each object is built with this directory as its parent
+     * and one entry name as its path.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when an object cannot be allocated,
+     * and the code of the security check when a security manager is
+     * installed and CheckRead denies the listing.
+     */
     //@IFile_1#
     ListFiles(
         [out, callee] Array<IFile*>* files);
 
+    /**
+     * Answers with a file object for each entry of the directory the
+     * path denotes that the given filter accepts by name, or null when
+     * the path does not name a readable directory. A null filter keeps
+     * every entry.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when an object cannot be allocated,
+     * and the code of the security check when a security manager is
+     * installed and CheckRead denies the listing.
+     */
     //@IFile_2#
     ListFiles(
         [in] IFilenameFilter* filter,
         [out, callee] Array<IFile*>* files);
 
+    /**
+     * Answers with a file object for each entry of the directory the
+     * path denotes that the given filter accepts, or null when the path
+     * does not name a readable directory. The whole file object is
+     * handed to the filter, this is the File.listFiles(FileFilter)
+     * overload.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when an object cannot be allocated,
+     * and the code of the security check when a security manager is
+     * installed and CheckRead denies the listing.
+     */
     //@IFile_3#
     ListFiles(
         [in] IFileFilter* filter,
         [out, callee] Array<IFile*>* files);
 
+    /**
+     * Creates the directory the path denotes. The parent must already
+     * exist, so a missing chain of directories makes the answer false;
+     * use Mkdirs to create the chain.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the creation.
+     */
     Mkdir(
         [out] Boolean& succeeded);
 
+    /**
+     * Creates the directory the path denotes together with every
+     * missing parent. The answer is false when the directory, or one of
+     * its parents, already exists, the way File.mkdirs() reports that
+     * nothing was created; a parent that cannot be built is not
+     * reported as a failure, it only makes the answer false.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and denies one of the checks the operation performs.
+     */
     Mkdirs(
         [out] Boolean& succeeded);
 
+    /**
+     * Renames the file the path denotes to dest, the operation
+     * File.renameTo(File) performs. It is a filesystem rename, so it
+     * copies nothing across filesystems and answers false when the two
+     * paths are on different mounts or when either cannot be written.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when dest is null, and the code
+     * of the security check when a security manager is installed and
+     * denies the write on either path.
+     */
     RenameTo(
         [in] IFile* dest,
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the execute permission of the path on or off for the owner
+     * only and answers whether the permissions were changed. It is the
+     * same as SetExecutable(executable, true).
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_1#
     SetExecutable(
         [in] Boolean executable,
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the execute permission of the path on or off and answers
+     * whether the permissions were changed. When ownerOnly is true only
+     * the owner is affected, otherwise the group and the others are
+     * changed as well.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_2#
     SetExecutable(
         [in] Boolean executable,
         [in] Boolean ownerOnly,
         [out] Boolean& succeeded);
 
+    /**
+     * Sets the time the path was last modified to time, in milliseconds
+     * since the epoch, and answers whether it was set. A path that
+     * cannot be examined answers false.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when time is negative, and
+     * the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     SetLastModified(
         [in] Long time,
         [out] Boolean& succeeded);
 
+    /**
+     * Marks the path read only for the owner, the group and the others
+     * and answers whether the permissions were changed. This is the
+     * convenience File.setReadOnly() builds around SetReadable(false,
+     * false).
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     SetReadOnly(
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the read permission of the path on or off for the owner
+     * only and answers whether the permissions were changed. It is the
+     * same as SetReadable(readable, true).
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_1#
     SetReadable(
         [in] Boolean readable,
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the read permission of the path on or off and answers
+     * whether the permissions were changed. When ownerOnly is true only
+     * the owner is affected, otherwise the group and the others are
+     * changed as well.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_2#
     SetReadable(
         [in] Boolean readable,
         [in] Boolean ownerOnly,
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the write permission of the path on or off for the owner
+     * only and answers whether the permissions were changed. It is the
+     * same as SetWritable(writable, true).
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_1#
     SetWritable(
         [in] Boolean writable,
         [out] Boolean& succeeded);
 
+    /**
+     * Turns the write permission of the path on or off and answers
+     * whether the permissions were changed. When ownerOnly is true only
+     * the owner is affected, otherwise the group and the others are
+     * changed as well.
+     *
+     * Returns the code of the security check when a security manager is
+     * installed and CheckWrite denies the change.
+     */
     //@IFile_2#
     SetWritable(
         [in] Boolean writable,
         [in] Boolean ownerOnly,
         [out] Boolean& succeeded);
 
+    /**
+     * Does nothing: the implementation answers NOERROR without building
+     * a URI, so the out parameter is never set. File.toURI() is not
+     * ported yet.
+     *
+     * Always answers NOERROR.
+     */
     ToURI(
         [out] IURI&& id);
 
+    /**
+     * Does nothing: the implementation answers NOERROR without building
+     * a URL, so the out parameter is never set. File.toURL() is not
+     * ported yet.
+     *
+     * Always answers NOERROR.
+     */
     ToURL(
         [out] IURL&& locator);
 }

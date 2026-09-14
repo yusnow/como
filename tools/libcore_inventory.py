@@ -39,9 +39,14 @@ instead of being dropped silently - a member of an overloaded name without a
 block of its own, a block that names another type, a type declared twice - so
 that the generator itself can be used as a completeness check.
 
+`--comments` does not write the inventory: it prints how much of the component
+carries a user comment - the types and the members that have a comment block
+above them - and stops, so that the documentation work can be measured the same
+way the contract work is.
+
 usage:
     python3 tools/libcore_inventory.py [--src libcore] [--out docs/libcore]
-                                       [--name libcore] [--quiet]
+                                       [--name libcore] [--quiet] [--comments]
 """
 
 import argparse
@@ -554,6 +559,66 @@ def contract_anomalies(entities):
     return anomalies
 
 
+def documented(text, line):
+    """Tell whether the declaration at `line` has a comment block above it.
+
+    The block may be separated from the declaration by blank lines and by the
+    line comments that belong to it (`//@IType_N#`, `// @hide`), and a type may
+    carry its attribute block in between (`[ version(0.1.0) ]`), which is
+    skipped the same way.
+    """
+    lines = text.split("\n")
+    i = line - 2
+    while i >= 0:
+        stripped = lines[i].strip()
+        if stripped == "" or stripped.startswith("//"):
+            i -= 1
+            continue
+        if stripped == "]":
+            while i >= 0 and lines[i].strip() != "[":
+                i -= 1
+            i -= 1
+            continue
+        return stripped.endswith("*/")
+    return False
+
+
+def comment_coverage(scanned):
+    """Count the types and the members that already have a comment block.
+
+    `scanned` is the (file, entities of that file) list built while scanning,
+    the file name of an entity alone would be ambiguous (`io.cdl` is both
+    `cdl/como/io.cdl` and `cdl/como/io/io.cdl`).
+
+    Returns (rows, totals): a row is (undocumented members, members,
+    undocumented types, types, file) and only the files that still miss a
+    comment are listed; totals is (members, documented members, types,
+    documented types).
+    """
+    rows = []
+    members = seen_members = types = seen_types = 0
+    for path, entities in scanned:
+        text = read_text(path)
+        file_members = file_seen_members = 0
+        file_types = file_seen_types = 0
+        for entity in entities:
+            file_types += 1
+            if documented(text, entity.line):
+                file_seen_types += 1
+            for member in entity.members:
+                file_members += 1
+                if documented(text, member["line"]):
+                    file_seen_members += 1
+        members += file_members
+        seen_members += file_seen_members
+        types += file_types
+        seen_types += file_seen_types
+        if file_members != file_seen_members or file_types != file_seen_types:
+            rows.append((file_members - file_seen_members, file_members,
+                         file_types - file_seen_types, file_types, path))
+    return rows, (members, seen_members, types, seen_types)
+
+
 def mark_contracts(members):
     """Fill the `contract` of the members for the markdown tables: the id when
     the member carries a contract block, `-` when it carries none (the
@@ -752,6 +817,9 @@ def main():
     parser.add_argument("--out", default="docs/libcore", help="the output directory")
     parser.add_argument("--name", default="", help="the name of the component")
     parser.add_argument("--quiet", action="store_true", help="print nothing")
+    parser.add_argument("--comments", action="store_true",
+                        help="print the comment coverage instead of writing "
+                             "the inventory")
     args = parser.parse_args()
 
     root = os.path.abspath(args.root)
@@ -760,14 +828,30 @@ def main():
         print("error: %s does not exist." % source)
         return 1
     name = args.name if args.name != "" else args.src
-    out = os.path.join(root, args.out)
-    if not os.path.isdir(out):
-        os.makedirs(out)
 
     cdl_files = collect_sources(os.path.join(source, "cdl"))
     entities = []
+    scanned = []
     for path in cdl_files:
-        entities.extend(scan(path, args.src))
+        found = scan(path, args.src)
+        entities.extend(found)
+        scanned.append((path, found))
+
+    if args.comments:
+        rows, totals = comment_coverage(scanned)
+        print("comment coverage: %d of %d members carry a comment block "
+              "(%.1f%%), %d of %d types (%.1f%%)." % (
+                  totals[1], totals[0], 100.0 * totals[1] / max(totals[0], 1),
+                  totals[3], totals[2], 100.0 * totals[3] / max(totals[2], 1)))
+        print("%6s %6s | %6s %6s | file" %
+              ("undoc", "member", "undocT", "type"))
+        for row in sorted(rows, reverse=True):
+            print("%6d %6d | %6d %6d | %s" % row)
+        return 0
+
+    out = os.path.join(root, args.out)
+    if not os.path.isdir(out):
+        os.makedirs(out)
 
     summaries = namespace_summary(entities)
 

@@ -38,6 +38,14 @@ namespace core {
 ]
 interface IStackTraceElement
 {
+    /**
+     * Answers with one line describing this frame: its number, its
+     * program counter, the shared object it belongs to and, when the
+     * symbol is known, the symbol and the offset inside it. The line
+     * ends with a newline.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 }

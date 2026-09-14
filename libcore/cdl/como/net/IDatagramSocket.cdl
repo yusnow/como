@@ -19,14 +19,28 @@ interface como::io::IFileDescriptor;
 namespace como {
 namespace net {
 
+/**
+ * The contract of a door through which single messages are sent and taken in,
+ * the counterpart of java.net.DatagramSocket, see libcore/luni
+ * java/net/DatagramSocket.java. Unlike a joined line, each message stands on
+ * its own, states where it is going or where it came from, and may be lost on
+ * the way without the caller being told.
+ */
 [
     version(0.1.0)
 ]
 interface IDatagramSocket
 {
+    /**
+     * Answers the file the system gave for this door, which is what the
+     * sending and the taking in are made through.
+     */
     GetFileDescriptor(
         [out] IFileDescriptor&& fd);
 
+    /**
+     * Tells whether this door has been dropped.
+     */
     IsClosed(
         [out] Boolean& closed);
 }

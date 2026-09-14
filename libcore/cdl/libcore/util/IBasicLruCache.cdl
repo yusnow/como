@@ -20,22 +20,59 @@ interface como::util::IMap;
 namespace libcore {
 namespace util {
 
+/**
+ * The contract of a table of a stated size that drops what it has used least,
+ * the counterpart of libcore.util.BasicLruCache, see libcore/luni
+ * libcore/util/BasicLruCache.java. Once it holds as many pairs as it was
+ * told to hold, putting another pair in drops the one that has gone longest
+ * without being asked for, which is how a program keeps the things it works
+ * with often without letting the table grow without end.
+ *
+ * Asking for a value that is not in the table has the value worked out and
+ * kept, so a caller of this contract is told how a value is worked out when
+ * it is not there.
+ */
 [
     version(0.1.0)
 ]
 interface IBasicLruCache
 {
+    /**
+     * Drops every pair this table holds.
+     *
+     * Always answers NOERROR.
+     */
     EvictAll();
 
+    /**
+     * Answers the value the given key stands for.
+     *
+     * Answers the value already in the table when there is one; when there is
+     * none, has the value worked out, keeps it and answers it.
+     */
     Get(
         [in] IInterface* key,
         [out] IInterface&& value);
 
+    /**
+     * Makes the given key stand for the given value, dropping the pair that
+     * has gone longest without being asked for when the table is already as
+     * large as it may be.
+     *
+     * Answers the value the key stood for before, or a null handle when it
+     * stood for none.
+     */
     Put(
         [in] IInterface* key,
         [in] IInterface* value,
         [out] IInterface** prevValue = nullptr);
 
+    /**
+     * Answers a copy of the pairs this table holds, which a caller may walk
+     * without troubling the table.
+     *
+     * Always answers NOERROR.
+     */
     Snapshot(
         [out] IMap** snapshot);
 }

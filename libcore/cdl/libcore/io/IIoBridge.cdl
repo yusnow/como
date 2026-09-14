@@ -25,36 +25,83 @@ interface libcore::io::IOs;
 namespace libcore {
 namespace io {
 
+/**
+ * The bridge between the calls the language gives for files and sockets and
+ * the calls the system beneath makes, the counterpart of
+ * libcore.io.IoBridge, see libcore/luni libcore/io/IoBridge.java. It is where the
+ * two are brought together: what a reader of a program expects to happen at
+ * a file or a socket is turned here into the calls the system is given, with
+ * the waiting, the repeats part-way through and the waking of threads that a
+ * call of the language promises but the system does not make on its own.
+ */
 [
     version(0.1.0)
 ]
 interface IoBridge
 {
+    /**
+     * Answers how many bytes may be read at once from the given file without
+     * the reading having to wait.
+     *
+     * Returns E_IO_EXCEPTION when it cannot be told.
+     */
     Available(
         [in] IFileDescriptor* fd,
         [out] Integer* number);
 
+    /**
+     * Ties the given socket to the given address and port, which is the
+     * address the other end will see.
+     *
+     * Returns E_IO_EXCEPTION when the socket cannot be tied.
+     */
     Bind(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* address,
         [in] Integer port);
 
     //@IoBridge_1#
+    /**
+     * Joins the given socket to the given address and port, waiting as long
+     * as it takes.
+     *
+     * Returns E_IO_EXCEPTION when the socket cannot be joined.
+     */
     Connect(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* inetAddress,
         [in] Integer port);
 
     //@IoBridge_2#
+    /**
+     * Joins the given socket to the given address and port, giving up after
+     * the given number of milliseconds.
+     *
+     * Returns E_IO_EXCEPTION when the socket cannot be joined.
+     */
     Connect(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* inetAddress,
         [in] Integer port,
         [in] Integer timeoutMs);
 
+    /**
+     * Drops the given file and wakes every thread that was waiting on it, so
+     * that a thread waiting in a reading does not stay there for ever.
+     *
+     * Always answers NOERROR.
+     */
     CloseAndSignalBlockedThreads(
         [in] IFileDescriptor* fd);
 
+    /**
+     * Tells whether the given socket is joined to the given address and port,
+     * waiting at most the given number of milliseconds.
+     *
+     * Answers through connected; answers through remainingTimeoutMs the part
+     * of the time that was not used. Returns E_IO_EXCEPTION when it cannot be
+     * told.
+     */
     IsConnected(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* inetAddress,
@@ -63,25 +110,57 @@ interface IoBridge
         [in] Integer remainingTimeoutMs,
         [out] Boolean connected);
 
+    /**
+     * Answers the address and port this end of the given socket is known by.
+     *
+     * Returns E_IO_EXCEPTION when it cannot be told.
+     */
     GetLocalInetSocketAddress(
         [in] IFileDescriptor* fd,
         [out] IInetSocketAddress** socket);
 
+    /**
+     * Answers the setting of the given option of the given socket.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetSocketOption(
         [in] IFileDescriptor* fd,
         [in] Integer option,
         [out] IInterface** socket);
 
+    /**
+     * Opens the file at the given path with the given way of opening it -
+     * for reading, for writing, for making anew and the like - and answers
+     * the file.
+     *
+     * Returns E_FILE_NOT_FOUND_EXCEPTION when the file is not there, and
+     * E_IO_EXCEPTION when it cannot be opened.
+     */
     Open(
         [in] String path,
         [in] Integer flags,
         [out] IFileDescriptor** fd);
 
+    /**
+     * Waits until one of the given happenings takes place at the given file
+     * or the given time passes, so that a caller may work with many files
+     * without a thread standing idle by each one.
+     *
+     * Returns E_IO_EXCEPTION when the waiting cannot be done.
+     */
     Poll(
         [in] IFileDescriptor* fd,
         [in] Integer events,
         [in] Integer timeout);
 
+    /**
+     * Reads bytes from the given file into the given row, beginning at the
+     * given place and reading at most the given count, and answers how many
+     * were read.
+     *
+     * Returns E_IO_EXCEPTION when nothing can be read.
+     */
     Read(
         [in] IFileDescriptor* fd,
         [out] Array<Byte> bytes,
@@ -90,6 +169,13 @@ interface IoBridge
         [out] Integer* number);
 
     //@IoBridge_1#
+    /**
+     * Reads one message from the given socket into the given row of bytes,
+     * together with the address it came from, and answers how many bytes the
+     * message held.
+     *
+     * Returns E_IO_EXCEPTION when nothing can be read.
+     */
     Recvfrom(
         [in] Boolean isRead,
         [in] IFileDescriptor* fd,
@@ -102,6 +188,13 @@ interface IoBridge
         [out] Integer* number);
 
     //@IoBridge_2#
+    /**
+     * Reads one message from the given socket into the given buffer, together
+     * with the address it came from, and answers how many bytes the message
+     * held.
+     *
+     * Returns E_IO_EXCEPTION when nothing can be read.
+     */
     Recvfrom(
         [in] Boolean isRead,
         [in] IFileDescriptor* fd,
@@ -112,6 +205,12 @@ interface IoBridge
         [out] Integer* number);
 
     //@IoBridge_1#
+    /**
+     * Sends the given part of the given row of bytes as one message to the
+     * given address and port, and answers how many bytes were sent.
+     *
+     * Returns E_IO_EXCEPTION when the message cannot be sent.
+     */
     Sendto(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,
@@ -123,6 +222,12 @@ interface IoBridge
         [out] Integer* number);
 
     //@IoBridge_2#
+    /**
+     * Sends the whole of the given buffer as one message to the given address
+     * and port, and answers how many bytes were sent.
+     *
+     * Returns E_IO_EXCEPTION when the message cannot be sent.
+     */
     Sendto(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
@@ -131,17 +236,33 @@ interface IoBridge
         [in] Integer port,
         [out] Integer* number);
 
+    /**
+     * States the given option of the given socket.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be made.
+     */
     SetSocketOption(
         [in] IFileDescriptor* fd,
         [in] Integer option,
         [in] IInterface* value);
 
+    /**
+     * Makes a socket of the given family, kind and manner of sending, and
+     * answers it.
+     *
+     * Returns E_IO_EXCEPTION when the socket cannot be made.
+     */
     Socket(
         [in] Integer domain,
         [in] Integer type,
         [in] Integer protocol,
         [out] IFileDescriptor** fd);
 
+    /**
+     * Writes the given part of the given row of bytes to the given file.
+     *
+     * Returns E_IO_EXCEPTION when the bytes cannot be written.
+     */
     Write(
         [in] IFileDescriptor* fd,
         [in] Array<Byte> bytes,

@@ -19,45 +19,121 @@ interface como::core::IAppendable;
 namespace como {
 namespace misc {
 
+/**
+ * The contract of the turning of a number of the language into the text a
+ * reader sees, the counterpart of sun.misc.FloatingDecimal.BinaryToASCIIConverter,
+ * see libcore/luni sun/misc/FloatingDecimal.java. A number of the language is held
+ * as a whole number together with a power of two, and what a reader is shown
+ * is the shortest text that stands for the same number; this contract is what
+ * carries that text out of the working out and one figure of it at a time.
+ */
 [
     version(0.1.0)
 ]
 interface IFloatingDecimalBinaryToASCIIConverter
 {
+    /**
+     * Writes the text of this number onto the end of the given thing that
+     * texts may be added to.
+     *
+     * Always answers NOERROR.
+     */
     AppendTo(
         [in] IAppendable* buf);
 
+    /**
+     * Tells whether the figures held here stand for the number exactly, or
+     * whether the number is only the nearest one that could be written in as
+     * few figures.
+     *
+     * Always answers NOERROR.
+     */
     DecimalDigitsExact(
         [out] Boolean& exact);
 
+    /**
+     * Tells whether the last figure held here was moved up when it was
+     * settled.
+     *
+     * Always answers NOERROR.
+     */
     DigitsRoundedUp(
         [out] Boolean& roundedUp);
 
+    /**
+     * Answers the power of ten the first figure of the text stands for.
+     *
+     * Always answers NOERROR.
+     */
     GetDecimalExponent(
         [out] Integer& exponent);
 
+    /**
+     * Answers the figures of the text, written into the given row, together
+     * with how many of them there are.
+     *
+     * Always answers NOERROR.
+     */
     GetDigits(
         [out] Array<Char>& digits,
         [out] Integer& number);
 
+    /**
+     * Tells whether this number is one of the exceptional ones, that is a
+     * number greater than any that can be written or a value that is not a
+     * number at all.
+     *
+     * Always answers NOERROR.
+     */
     IsExceptional(
         [out] Boolean& exceptional);
 
+    /**
+     * Tells whether this number is less than nought.
+     *
+     * Always answers NOERROR.
+     */
     IsNegative(
         [out] Boolean& neg);
 
+    /**
+     * Answers the text of this number, written in the form a reader expects
+     * of a number with a point.
+     *
+     * Always answers NOERROR.
+     */
     ToFormatString(
         [out] String& str);
 }
 
+/**
+ * The contract of the turning of a text written by a reader into a number of
+ * the language, the counterpart of
+ * sun.misc.FloatingDecimal.ASCIIToBinaryConverter, see libcore/luni
+ * sun/misc/FloatingDecimal.java. The text is read exactly as far as it goes
+ * and then the nearest number of the language that may be written in the
+ * number of places the kind of number allows is answered.
+ */
 [
     version(0.1.0)
 ]
 interface IFloatingDecimalASCIIToBinaryConverter
 {
+    /**
+     * Answers the nearest number with a point of the wider kind, which is the
+     * kind that keeps more places.
+     *
+     * Always answers NOERROR.
+     */
     DoubleValue(
         [out] Double& value);
 
+    /**
+     * Answers the nearest number with a point of the narrower kind, which
+     * keeps fewer places.
+     *
+     * Always answers NOERROR.
+     */
     FloatValue(
         [out] Float& value);
 }

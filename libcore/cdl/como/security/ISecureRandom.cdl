@@ -19,6 +19,14 @@ interface como::security::IProvider;
 namespace como {
 namespace security {
 
+/**
+ * The contract of a source of numbers that cannot be guessed, the counterpart
+ * of java.security.SecureRandom, see libcore/luni java/security/SecureRandom.java.
+ * Where the ordinary source of random numbers is only meant to scatter things
+ * about, this one is meant to be beyond telling apart, since it is what
+ * ciphers, keys and one-time words are built from; it answers IRandom and
+ * adds the calls that say which working is used and what it was seeded with.
+ */
 /*
  * @Involve interface como::util::IRandom
  * @Involve interface como::io:ISerializable
@@ -28,16 +36,39 @@ namespace security {
 ]
 interface ISecureRandom
 {
+    /**
+     * Answers the given number of bytes drawn from the seed of the working in
+     * hand, which a caller may use to seed another source of the same kind.
+     *
+     * Always answers NOERROR.
+     */
     GenerateSeed(
         [in] Integer numBytes,
         [out, callee] Array<Byte>* seed);
 
+    /**
+     * Answers the name of the working that makes these numbers.
+     *
+     * Always answers NOERROR.
+     */
     GetAlgorithm(
         [out] String& algorithm);
 
+    /**
+     * Answers the thing that supplies the working.
+     *
+     * Always answers NOERROR.
+     */
     GetProvider(
         [out] IProvider&& provider);
 
+    /**
+     * Adds the given bytes to what this source is seeded with; it is not made
+     * anew from them, so that the numbers it has already given out are not
+     * made easy to work back to.
+     *
+     * Always answers NOERROR.
+     */
     SetSeed(
         [in] Array<Byte> seed);
 }

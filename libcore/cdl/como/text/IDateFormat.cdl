@@ -27,6 +27,13 @@ interface como::util::ITimeZone;
 namespace como {
 namespace text {
 
+/**
+ * The contract of the part of a date a mark stands for, the counterpart of
+ * java.text.DateFormat.Field, see libcore/luni java/text/DateFormat.java. A caller
+ * reading a written date part by part tells which part of a date each piece
+ * of the text was - the year, the month, the day, the hour and so on - by
+ * these marks.
+ */
 /*
  * @Involve interface como::text::IFormatField
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
@@ -36,10 +43,28 @@ namespace text {
 ]
 interface IDateFormatField
 {
+    /**
+     * Answers which part of a date this mark stands for, as one of the
+     * constants of ICalendar.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendarField(
         [out] Integer& calendarField);
 }
 
+/**
+ * The contract of a working out of dates that reads and writes them, the
+ * counterpart of java.text.DateFormat, see libcore/luni java/text/DateFormat.java.
+ * It answers IFormat and adds the calls that work with dates rather than
+ * texts: the place whose forms are used for the words and for the way the
+ * digits are laid out, the place that keeps time, and whether reading may
+ * take a date that is written with parts left out.
+ *
+ * The constants below name the parts a written date is made of, which a
+ * caller uses to ask where a part was written, and the forms a date may be
+ * written in, from the shortest to the fullest.
+ */
 /*
  * @Involve interface como::text::IFormat;
  * @Involve interface como::io::ISerializable;
@@ -174,53 +199,133 @@ interface IDateFormat
     const Integer DEFAULT = MEDIUM;
 
     //@IDateFormat_1#
+    /**
+     * Answers the given date written as a text by the form this working
+     * follows.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] IDate* date,
         [out] String& result);
 
     //@IDateFormat_2#
+    /**
+     * Writes the given date onto the end of the given text by the form this
+     * working follows, telling through the given place where each part of it
+     * was written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] IDate* date,
         [in, out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* pos);
 
+    /**
+     * Answers the place that keeps time and holds the parts of a date this
+     * working writes and reads, which is where the caller states the time of
+     * day, the place that keeps time and the way a date is counted.
+     *
+     * Always answers NOERROR.
+     */
     GetCalendar(
         [out] ICalendar&& calendar);
 
+    /**
+     * Answers the working that writes the digits of a date, which is used for
+     * the parts of a date that are written as numbers.
+     *
+     * Always answers NOERROR.
+     */
     GetNumberFormat(
         [out] INumberFormat&& format);
 
+    /**
+     * Answers the place that keeps time whose name is written with a date.
+     *
+     * Always answers NOERROR.
+     */
     GetTimeZone(
         [out] ITimeZone&& timezone);
 
+    /**
+     * Tells whether reading may take a date that is written with parts left
+     * out, filling in what is missing as a reader would understand it, rather
+     * than refusing anything less than a full date.
+     *
+     * Always answers NOERROR.
+     */
     IsLenient(
         [out] Boolean& lenient);
 
     //@IDateFormat_1#
+    /**
+     * Answers the date the given text stands for.
+     *
+     * Returns E_PARSE_EXCEPTION when the given text does not begin with a
+     * date.
+     */
     Parse(
         [in] String source,
         [out] IDate&& date);
 
     //@IDateFormat_2#
+    /**
+     * Answers the date the given text stands for, the given place telling
+     * where reading is to begin and being left stating where it stopped.
+     *
+     * Always answers NOERROR; text that is not a date leaves the given place
+     * stating that nothing was read.
+     */
     Parse(
         [in] String source,
         [in] IParsePosition* pos,
         [out] IDate&& date);
 
+    /**
+     * Answers the date the given text stands for, the given place telling
+     * where reading is to begin and being left stating where it stopped.
+     *
+     * Always answers NOERROR; text that is not a date leaves the given place
+     * stating that nothing was read.
+     */
     ParseObject(
         [in] String source,
         [in] IParsePosition* pos,
         [out] IInterface&& object);
 
+    /**
+     * States the place that keeps time and holds the parts of a date this
+     * working writes and reads.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given place is null.
+     */
     SetCalendar(
         [in] ICalendar* newCalendar);
 
+    /**
+     * States whether reading may take a date that is written with parts left
+     * out rather than refusing anything less than a full date.
+     *
+     * Always answers NOERROR.
+     */
     SetLenient(
         [in] Boolean lenient);
 
+    /**
+     * States the working that writes the digits of a date.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given working is null.
+     */
     SetNumberFormat(
         [in] INumberFormat* newNumberFormat);
 
+    /**
+     * States the place that keeps time whose name is written with a date.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given place is null.
+     */
     SetTimeZone(
         [in] ITimeZone* timezone);
 }

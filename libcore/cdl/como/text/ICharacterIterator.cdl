@@ -17,6 +17,14 @@
 namespace como {
 namespace text {
 
+/**
+ * The contract of a reading of a text one character at a time, the
+ * counterpart of java.text.CharacterIterator, see libcore/luni
+ * java/text/CharacterIterator.java. It is the reading the workings of texts
+ * use, so that a working may walk a text without knowing whether it is held
+ * as a row of characters, as a text of the language, or as a text that
+ * carries marks of its own.
+ */
 /*
  * @Involve interface como::core::ICloneable
  */
@@ -32,30 +40,79 @@ interface ICharacterIterator
      */
     const Char DONE = 0xffffffff;
 
+    /**
+     * Answers the character the reading stands on.
+     *
+     * Always answers NOERROR.
+     */
     Current(
         [out] Char& currChar);
 
+    /**
+     * Moves the reading to the first character and answers it.
+     *
+     * Always answers NOERROR.
+     */
     First(
         [out] Char& firstChar);
 
+    /**
+     * Answers the place of the first character of the text, which is the
+     * least place a reading may stand on.
+     *
+     * Always answers NOERROR.
+     */
     GetBeginIndex(
         [out] Integer& beginIndex);
 
+    /**
+     * Answers the place just past the last character of the text, which is
+     * the greatest place a reading may stand on.
+     *
+     * Always answers NOERROR.
+     */
     GetEndIndex(
         [out] Integer& endIndex);
 
+    /**
+     * Answers the place the reading stands on.
+     *
+     * Always answers NOERROR.
+     */
     GetIndex(
         [out] Integer& currIndex);
 
+    /**
+     * Moves the reading to the last character and answers it.
+     *
+     * Always answers NOERROR.
+     */
     Last(
         [out] Char& lastChar);
 
+    /**
+     * Moves the reading to the next character and answers it, or answers DONE
+     * when the last character has been passed.
+     *
+     * Always answers NOERROR.
+     */
     Next(
         [out] Char& nextChar);
 
+    /**
+     * Moves the reading to the character before and answers it, or answers
+     * DONE when the first character has been passed.
+     *
+     * Always answers NOERROR.
+     */
     Previous(
         [out] Char& prevChar);
 
+    /**
+     * Moves the reading to the given place and answers the character there.
+     *
+     * Always answers NOERROR.
+     */
     SetIndex(
         [in] Integer position,
         [out] Char* currChar = nullptr);

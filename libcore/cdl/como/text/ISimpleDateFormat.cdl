@@ -20,6 +20,16 @@ interface como::util::IDate;
 namespace como {
 namespace text {
 
+/**
+ * The contract of a working out of dates that reads and writes them by a
+ * pattern, the counterpart of java.text.SimpleDateFormat, see libcore/luni
+ * java/text/SimpleDateFormat.java. The pattern is made of letters, each
+ * standing for a part of a date and repeated as many times as the part needs
+ * digits or letters, so that a caller states the whole shape of a written
+ * date in one text.
+ *
+ * It answers IDateFormat and adds the calls a pattern needs.
+ */
 /*
  * @Involve interface como::text::IDateFormat;
  * @Involve interface como::text::IFormat;
@@ -31,24 +41,69 @@ namespace text {
 ]
 interface ISimpleDateFormat
 {
+    /**
+     * States the pattern this working follows, the letters of the pattern
+     * being those of the place where the date is written rather than the ones
+     * a pattern is usually written with.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is not a pattern
+     * a date may be written by.
+     */
     ApplyLocalizedPattern(
         [in] String pattern);
 
+    /**
+     * States the pattern this working follows, which is the form patterns are
+     * usually written in.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the pattern is not a pattern
+     * a date may be written by.
+     */
     ApplyPattern(
         [in] String pattern);
 
+    /**
+     * Answers the date that a year written with only its last two digits is
+     * counted from, which settles how a short year is read back into a full
+     * one.
+     *
+     * Always answers NOERROR.
+     */
     Get2DigitYearStart(
         [out] IDate&& startDate);
 
+    /**
+     * States the date that a year written with only its last two digits is
+     * counted from.
+     *
+     * Always answers NOERROR.
+     */
     Set2DigitYearStart(
         [in] IDate* startDate);
 
+    /**
+     * States the words and texts this working writes dates with.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given symbols are null.
+     */
     SetDateFormatSymbols(
         [in] IDateFormatSymbols* newFormatSymbols);
 
+    /**
+     * Answers the pattern this working follows, written with the letters of
+     * the place where the date is written.
+     *
+     * Always answers NOERROR.
+     */
     ToLocalizedPattern(
         [out] String& pattern);
 
+    /**
+     * Answers the pattern this working follows, written in the form patterns
+     * are usually written in.
+     *
+     * Always answers NOERROR.
+     */
     ToPattern(
         [out] String& pattern);
 }

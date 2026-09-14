@@ -25,6 +25,13 @@ enum como::math::RoundingMode;
 namespace como {
 namespace text {
 
+/**
+ * The contract of the parts a written number is made of, the counterpart of
+ * java.text.NumberFormat.Field, see libcore/luni java/text/NumberFormat.java. A
+ * caller reading a written text part by part tells where the whole part was,
+ * where the part beyond the point was, where the sign was and so on by these
+ * marks; it holds no calls of its own.
+ */
 /*
  * @Involve interface como::text::IFormatField;
  * @Involve interface como::text::IAttributedCharacterIterator::IAttribute;
@@ -35,6 +42,18 @@ namespace text {
 interface INumberFormatField
 {}
 
+/**
+ * The contract of a working out of numbers that reads and writes them, the
+ * counterpart of java.text.NumberFormat, see libcore/luni
+ * java/text/NumberFormat.java. It answers IFormat and adds the calls that
+ * work with numbers rather than texts: how many digits are kept on either
+ * side of the point, whether digits are grouped, whether reading takes the
+ * whole part only, and the currency a sum of money is read and written in.
+ *
+ * It is the contract several workings answer - one for plain numbers, one for
+ * a sum of money, one for hundredths, one for thousandths - and each of them
+ * settles for itself the details of how the numbers look.
+ */
 /*
  * @Involve interface como::text::IFormat;
  * @Involve interface como::io::ISerializable;
@@ -46,83 +65,208 @@ interface INumberFormatField
 interface INumberFormat
 {
     //@INumberFormat_1#
+    /**
+     * Answers the given whole number written as a text.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Long number,
         [out] String& str);
 
     //@INumberFormat_2#
+    /**
+     * Answers the given number with a point written as a text.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Double number,
         [out] String& str);
 
     //@INumberFormat_3#
+    /**
+     * Writes the given whole number onto the end of the given text and tells
+     * through the given place where each part of it was written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Long number,
         [in, out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* pos);
 
     //@INumberFormat_4#
+    /**
+     * Writes the given number with a point onto the end of the given text and
+     * tells through the given place where each part of it was written.
+     *
+     * Always answers NOERROR.
+     */
     Format(
         [in] Double number,
         [in, out] IStringBuffer* toAppendTo,
         [in] IFieldPosition* pos);
 
+    /**
+     * Answers the currency a sum of money is read and written in.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the working in hand does
+     * not work with sums of money.
+     */
     GetCurrency(
         [out] ICurrency&& currency);
 
+    /**
+     * Answers the greatest number of digits kept beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     GetMaximumFractionDigits(
         [out] Integer& value);
 
+    /**
+     * Answers the least number of digits kept beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     GetMinimumFractionDigits(
         [out] Integer& value);
 
+    /**
+     * Answers the greatest number of digits kept before the point.
+     *
+     * Always answers NOERROR.
+     */
     GetMaximumIntegerDigits(
         [out] Integer& value);
 
+    /**
+     * Answers the least number of digits kept before the point.
+     *
+     * Always answers NOERROR.
+     */
     GetMinimumIntegerDigits(
         [out] Integer& value);
 
+    /**
+     * Answers how the last digit kept is settled when a number cannot be kept
+     * in full.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the working in hand does
+     * not settle the last digit by a rule of its own.
+     */
     GetRoundingMode(
         [out] RoundingMode& mode);
 
+    /**
+     * Tells whether the digits of a long number are grouped as it is written.
+     *
+     * Always answers NOERROR.
+     */
     IsGroupingUsed(
         [out] Boolean& value);
 
+    /**
+     * Tells whether reading stops at the point, so that only the whole part
+     * of a written number is taken.
+     *
+     * Always answers NOERROR.
+     */
     IsParseIntegerOnly(
         [out] Boolean& value);
 
     //@INumberFormat_1#
+    /**
+     * Answers the number the given text stands for.
+     *
+     * Returns E_PARSE_EXCEPTION when the given text does not begin with a
+     * number.
+     */
     Parse(
         [in] String source,
         [out] INumber&& number);
 
     //@INumberFormat_2#
+    /**
+     * Answers the number the given text stands for, the given place telling
+     * where reading is to begin and being left stating where it stopped.
+     *
+     * Always answers NOERROR; text that is not a number leaves the given
+     * place stating that nothing was read.
+     */
     Parse(
         [in] String source,
         [in] IParsePosition* parsePosition,
         [out] INumber&& number);
 
+    /**
+     * States the currency a sum of money is read and written in.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the working in hand does
+     * not work with sums of money, and E_NULL_POINTER_EXCEPTION when the
+     * given currency is null.
+     */
     SetCurrency(
         [in] ICurrency* currency);
 
+    /**
+     * States whether the digits of a long number are grouped as it is
+     * written.
+     *
+     * Always answers NOERROR.
+     */
     SetGroupingUsed(
         [in] Boolean newValue);
 
+    /**
+     * States the greatest number of digits kept beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     SetMaximumFractionDigits(
         [in] Integer newValue);
 
+    /**
+     * States the least number of digits kept beyond the point.
+     *
+     * Always answers NOERROR.
+     */
     SetMinimumFractionDigits(
         [in] Integer newValue);
 
+    /**
+     * States the greatest number of digits kept before the point.
+     *
+     * Always answers NOERROR.
+     */
     SetMaximumIntegerDigits(
         [in] Integer newValue);
 
+    /**
+     * States the least number of digits kept before the point.
+     *
+     * Always answers NOERROR.
+     */
     SetMinimumIntegerDigits(
         [in] Integer newValue);
 
+    /**
+     * States how the last digit kept is settled when a number cannot be kept
+     * in full.
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when the working in hand does
+     * not settle the last digit by a rule of its own.
+     */
     SetRoundingMode(
         [in] RoundingMode mode);
 
+    /**
+     * States whether reading stops at the point, so that only the whole part
+     * of a written number is taken.
+     *
+     * Always answers NOERROR.
+     */
     SetParseIntegerOnly(
         [in] Boolean newValue);
 }

@@ -19,6 +19,14 @@ interface como::math::IBigDecimal;
 namespace como {
 namespace math {
 
+/**
+ * The ways of dropping the figures that lie beyond the place where a worked out
+ * value is to be kept, the counterpart of java.math.RoundingMode, see libcore/luni
+ * java/math/RoundingMode.java.
+ *
+ * Each way states what is to become of the last figure that is kept, and how a
+ * value that sits exactly halfway between two keepable values is to be settled.
+ */
 enum RoundingMode {
     /**
      * Rounding mode where positive values are rounded towards positive infinity

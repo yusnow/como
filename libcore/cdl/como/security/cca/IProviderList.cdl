@@ -20,11 +20,22 @@ namespace como {
 namespace security {
 namespace cca {
 
+/**
+ * The contract of the roll of suppliers that are registered, the counterpart
+ * of the roll kept by InstanceFactory, see libcore/luni java/security/Provider.java.
+ * It is what is walked from the beginning when a working is looked for, so
+ * that the suppliers registered first are the ones asked first.
+ */
 [
     version(0.1.0)
 ]
 interface IProviderList
 {
+    /**
+     * Answers every supplier on this roll, in the order they were registered.
+     *
+     * Always answers NOERROR.
+     */
     Providers(
         [out] IList&& providers);
 }

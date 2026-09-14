@@ -19,18 +19,44 @@ interface como::util::ISet;
 namespace como {
 namespace security {
 
+/**
+ * The contract of one working of a thing that a supplier offers, the
+ * counterpart of java.security.Provider.Service, see libcore/luni
+ * java/security/Provider.java. A supplier offers many workings, each of them
+ * standing for one of a named kind - a cipher, a way of making a summary of a
+ * text, a source of numbers that cannot be guessed - and known by the name of
+ * the working.
+ */
 [
     version(0.1.0)
 ]
 interface IProviderService
 {
+    /**
+     * Answers the name the supplier and the callers know this working by.
+     *
+     * Always answers NOERROR.
+     */
     GetAlgorithm(
         [out] String& algorithm);
 
+    /**
+     * Answers which kind of working this is.
+     *
+     * Always answers NOERROR.
+     */
     GetType(
         [out] String& type);
 }
 
+/**
+ * The contract of a supplier of workings that keep things secret, the
+ * counterpart of java.security.Provider, see libcore/luni
+ * java/security/Provider.java. One supplier offers many workings and answers
+ * for each of them with the thing that makes it, so that a caller may ask one
+ * place for everything and be given a working without knowing where it came
+ * from.
+ */
 /*
  * @Involve interface como::util::IProperties;
  * @Involve interface como::util::IHashtable;
@@ -44,6 +70,12 @@ interface IProviderService
 ]
 interface IProvider
 {
+    /**
+     * Answers every working this supplier offers, gathered together so that
+     * none of them appears twice.
+     *
+     * Always answers NOERROR.
+     */
     GetServices(
         [out] ISet&& services);
 }

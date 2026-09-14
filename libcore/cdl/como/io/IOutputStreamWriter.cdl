@@ -18,6 +18,13 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of the writer that turns chars into the bytes of an
+ * output stream, the counterpart of java.io.OutputStreamWriter, see
+ * libcore/luni java/io/OutputStreamWriter.java. It adds to IWriter the one
+ * member that only a writer over an encoded stream has: the name of the
+ * charset that its chars are being encoded with.
+ */
+/**
  * @Involve
  * @involve como::io::IWriter
  * interface como::core::IAppendable;
@@ -29,6 +36,16 @@ namespace io {
 ]
 interface IOutputStreamWriter
 {
+    /**
+     * Answers the name of the charset that this writer encodes with, the
+     * canonical name of the charset and not the name that the
+     * constructor was given, so that the two names of one charset come
+     * back the same.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when this writer holds no
+     * encoder, which is the case when its constructor was given a null
+     * output stream; the encoder and its name are built together.
+     */
     GetEncoding(
         [out] String& name);
 }

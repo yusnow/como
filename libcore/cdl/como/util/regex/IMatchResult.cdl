@@ -18,37 +18,86 @@ namespace como {
 namespace util {
 namespace regex {
 
+/**
+ * The contract of what a putting of a rule against a string found, kept as a
+ * value of its own, the counterpart of java.util.regex.MatchResult, see
+ * libcore/luni java/util/regex/MatchResult.java. A matcher is about one putting and
+ * goes on to the next, but a result does not move: it keeps the part that was
+ * found and the groups within it, so that a caller may keep what came of one
+ * match while the matcher walks on to the next.
+ */
 [
     version(0.1.0)
 ]
 interface IMatchResult
 {
     //@IMatchResult_1#
+    /**
+     * Answers where in the string the match ended, which is one past its
+     * last character.
+     *
+     * Always answers NOERROR.
+     */
     End(
         [out] Integer& index);
 
     //@IMatchResult_2#
+    /**
+     * Answers where in the string the given group of the match ended; group
+     * 0 is the whole match, and a group that took no part answers -1.
+     *
+     * Always answers NOERROR. The group must be one the pattern holds.
+     */
     End(
         [in] Integer group,
         [out] Integer& index);
 
     //@IMatchResult_1#
+    /**
+     * Answers the part of the string the match stood for; it is Group of
+     * group 0.
+     *
+     * Always answers NOERROR.
+     */
     Group(
         [out] String& subseq);
 
     //@IMatchResult_2#
+    /**
+     * Answers the part of the string the given group of the match stood for,
+     * or a null string when that group took no part.
+     *
+     * Always answers NOERROR. The group must be one the pattern holds.
+     */
     Group(
         [in] Integer group,
         [out] String& subseq);
 
+    /**
+     * Answers how many groups the pattern holds, not counting group 0, which
+     * is the whole match.
+     *
+     * Always answers NOERROR.
+     */
     GroupCount(
         [out] Integer& number);
 
     //@IMatchResult_1#
+    /**
+     * Answers where in the string the match began.
+     *
+     * Always answers NOERROR.
+     */
     Start(
         [out] Integer& index);
 
     //@IMatchResult_2#
+    /**
+     * Answers where in the string the given group of the match began; group
+     * 0 is the whole match, and a group that took no part answers -1.
+     *
+     * Always answers NOERROR. The group must be one the pattern holds.
+     */
     Start(
         [in] Integer group,
         [out] Integer& index);

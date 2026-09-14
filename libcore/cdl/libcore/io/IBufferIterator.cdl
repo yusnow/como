@@ -17,36 +17,94 @@
 namespace libcore {
 namespace io {
 
+/**
+ * The contract of a reading of a kept body of bytes one number at a time,
+ * the counterpart of libcore.io.BufferIterator, see libcore/luni
+ * libcore/io/BufferIterator.java. It is what the kinds of data read off a
+ * disk are walked with: the reading stands at some place, each reading
+ * takes what stands there and moves on, and whether a number of several
+ * bytes is taken with its greater place first or its lesser is settled by
+ * the reading that was handed out.
+ */
 [
     version(0.1.0)
 ]
 interface IBufferIterator
 {
+    /**
+     * Answers the place this reading stands at, counted in bytes from the
+     * beginning of the body.
+     *
+     * Always answers NOERROR.
+     */
     Pos(
         [out] Integer* offset);
 
+    /**
+     * Answers the byte this reading stands at and moves on by one.
+     *
+     * Returns E_EOF_EXCEPTION when the reading has come to the end.
+     */
     ReadByte(
         [out] Byte* result);
 
+    /**
+     * Reads the given number of bytes into the given row, beginning at the
+     * given place in it.
+     *
+     * Returns E_EOF_EXCEPTION when the reading has come to the end.
+     */
     ReadByteArray(
         [out] Array<Byte>& dst,
         [in] Integer dstOffset,
         [in] Integer byteCount);
 
+    /**
+     * Answers the whole number of four bytes that stands where this reading
+     * is, taken with the places arranged as this reading was handed out, and
+     * moves on by four.
+     *
+     * Returns E_EOF_EXCEPTION when the reading has come to the end.
+     */
     ReadInteger(
         [out] Integer* result);
 
+    /**
+     * Reads the given number of whole numbers of four bytes each into the
+     * given row, beginning at the given place in it.
+     *
+     * Returns E_EOF_EXCEPTION when the reading has come to the end.
+     */
     ReadIntegerArray(
         [out] Array<Integer>& dst,
         [in] Integer dstOffset,
         [in] Integer intCount);
 
+    /**
+     * Answers the whole number of two bytes that stands where this reading
+     * is, taken with the places arranged as this reading was handed out, and
+     * moves on by two.
+     *
+     * Returns E_EOF_EXCEPTION when the reading has come to the end.
+     */
     ReadShort(
         [out] Short* result);
 
+    /**
+     * Moves this reading to the given place, counted in bytes from the
+     * beginning of the body.
+     *
+     * Always answers NOERROR.
+     */
     Seek(
         [in] Integer offset);
 
+    /**
+     * Moves this reading on by the given number of bytes; a negative number
+     * moves it back.
+     *
+     * Always answers NOERROR.
+     */
     Skip(
         [in] Integer byteCount);
 }

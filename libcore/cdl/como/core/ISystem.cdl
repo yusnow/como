@@ -17,14 +17,44 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of the two clocks of java.lang.System, the counterpart of
+ * java.lang.System, see libcore/luni java/lang/System.java.
+ *
+ * java.lang.System is a utility class, every member of it is static; the
+ * clocks are declared here the way IMath declares the static methods of
+ * Math, so that the time sources can be passed across C++, FFI, ArkTS
+ * and RPC. The rest of System (streams, properties, arraycopy,
+ * environment) lives in its own contracts.
+ */
 [
     version(0.1.0)
 ]
 interface ISystem
 {
+    /**
+     * Answers with the difference, in milliseconds, between the current
+     * time and midnight, January 1, 1970 UTC, the value
+     * System.currentTimeMillis() gives. The reading comes from the wall
+     * clock of the process, so it moves when the clock of the machine is
+     * adjusted.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrentTimeMillis(
         [out] Long& millis);
 
+    /**
+     * Answers with the current value of a high resolution clock, in
+     * nanoseconds, the value System.nanoTime() gives. The origin of the
+     * value is arbitrary, only a difference between two readings is
+     * meaningful, and that difference must be computed with the
+     * possibility of overflow in mind. The COMO reading comes from the
+     * monotonic clock of the platform, it does not follow the wall clock
+     * and cannot go backwards.
+     *
+     * Always answers NOERROR.
+     */
     GetNanoTime(
         [out] Long& time);
 }

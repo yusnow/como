@@ -27,6 +27,12 @@ interface como::core::IAutoCloseable;
 namespace libcore {
 namespace io {
 
+/**
+ * The counterpart of libcore.io.Libcore, see libcore/luni libcore/io/Libcore.java.
+ * It is the way in to the calls the system beneath gives; it has no
+ * constructor, being a place from which the calls are taken rather than a
+ * thing a caller makes.
+ */
 [
     version(0.1.0)
 ]
@@ -35,11 +41,22 @@ coclass CLibcore
     interface ILibcore;
 }
 
+/**
+ * The counterpart of libcore.io.MemoryMappedFile, see libcore/luni
+ * libcore/io/MemoryMappedFile.java. It is a body of bytes kept by the system
+ * and read from a program as though it were a row of bytes; it is made from
+ * the address the bytes begin at and their length.
+ */
 [
     version(0.1.0)
 ]
 coclass CMemoryMappedFile
 {
+    /**
+     * Builds a body of bytes from the given address, which is where the bytes
+     * begin, and the given number of bytes, which is how many of them there
+     * are.
+     */
     Constructor(
         [in] HANDLE address,
         [in] Long size);

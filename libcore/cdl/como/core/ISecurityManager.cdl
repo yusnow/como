@@ -19,26 +19,66 @@ interface como::security::IPermission;
 namespace como {
 namespace core {
 
+/**
+ * The contract of the object that decides whether an operation is
+ * allowed, the counterpart of java.lang.SecurityManager (see libcore/luni
+ * java/lang/SecurityManager.java).
+ *
+ * Each member asks one question about an operation the caller is about
+ * to perform and answers with an ECode: NOERROR means the operation is
+ * allowed, and a failure is the refusal. The questions are the ones the
+ * Java class asks, but the class is marked legacy in the libcore/luni source
+ * and every method it has is already empty, so this contract describes
+ * the intent of a check and not a policy that is in force.
+ *
+ * No coclass of this interface is part of the COMO library yet and the
+ * runtime answers with a null handle when a security manager is asked
+ * for, so none of the checks is reached today.
+ */
 [
     version(0.1.0)
 ]
 interface ISecurityManager
 {
+    /**
+     * Checks that the caller is allowed to delete the file named by
+     * file, the question Java asks before a file is removed.
+     */
     CheckDelete(
         [in] String file);
 
+    /**
+     * Checks that the caller is allowed to create a subprocess, the
+     * question Java asks before a program is started.
+     */
     CheckExec(
         [in] String file);
 
+    /**
+     * Checks that the permission perm is granted to the caller, the
+     * general test the other checks are special cases of. Java declares
+     * this in two forms, with an access control context and without; CDL
+     * keeps the simple one.
+     */
     CheckPermission(
         [in] IPermission* perm);
 
+    /**
+     * Checks that the caller is allowed to read the system property
+     * named by key, the question Java asks before a property is read.
+     */
     CheckPropertyAccess(
         [in] String key);
 
+    /**
+     * Checks that the caller is allowed to read the file named by file.
+     */
     CheckRead(
         [in] String file);
 
+    /**
+     * Checks that the caller is allowed to write the file named by file.
+     */
     CheckWrite(
         [in] String file);
 }

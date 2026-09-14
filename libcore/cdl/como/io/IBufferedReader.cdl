@@ -18,6 +18,20 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of a buffered char reader, the counterpart of
+ * java.io.BufferedReader, see libcore/luni java/io/BufferedReader.java. It
+ * reads text from another reader and buffers the chars, so that a
+ * series of small reads does not reach the underlying reader each time.
+ *
+ * BufferedReader only adds ReadLine to Reader, everything else is the
+ * IReader contract, so this interface declares just that one member.
+ * The buffer is read through the IReader methods, which a caller gets
+ * by probing this interface for IReader.
+ *
+ * A line ends at '\n', at '\r', or at a "\r\n" pair, which counts as
+ * one terminator and not as an empty line between the two.
+ */
+/**
  * @Involve interface como::io::IReader;
  * @Involve interface como::io::ICloseable;
  * @Involve interface como::core::IAutoCloseable
@@ -27,6 +41,15 @@ namespace io {
 ]
 interface IBufferedReader
 {
+    /**
+     * Reads one line of text and answers it without the terminator.
+     * A line ends at '\n', at '\r', or at a "\r\n" pair. When the input
+     * ends before any terminator, the chars read so far are answered;
+     * when the input ends with no char of the next line, line is set to
+     * a null String, which is where Java answers null.
+     *
+     * Returns E_IO_EXCEPTION when this reader is closed.
+     */
     ReadLine(
         [out] String& line);
 }

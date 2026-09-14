@@ -17,6 +17,15 @@
 namespace como {
 namespace io {
 
+/**
+ * The interface through which a buffer names the byte order it reads and
+ * writes multi byte values in; it is the counterpart of
+ * java.nio.ByteOrder, see libcore/luni java/nio/ByteOrder.java.
+ *
+ * Naming an order cannot fail: COMO reports the failure of a call with its
+ * ECode instead of throwing, and the one member here always answers
+ * NOERROR.
+ */
 /*
  * The COMO counterpart of java.nio.ByteOrder: it tells whether a multi-byte
  * value is stored most significant byte first (BIG_ENDIAN) or least
@@ -32,6 +41,12 @@ namespace io {
 ]
 interface IByteOrder
 {
+    /**
+     * Answers with the name of this order, either BIG_ENDIAN or
+     * LITTLE_ENDIAN.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 }

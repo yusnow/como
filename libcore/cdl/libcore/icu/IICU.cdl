@@ -38,142 +38,331 @@ namespace icu {
 ]
 interface IICU
 {
+    /**
+     * Answers the codes of every currency the data knows of.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableCurrencyCodes(
         [out, callee] Array<String>* codes);
 
+    /**
+     * Answers every place the data knows of.
+     *
+     * Always answers NOERROR.
+     */
     GetAvailableLocales(
         [out, callee] Array<ILocale*>* locales);
 
     //@IICU_1#
+    /**
+     * Answers the pattern that best fits the given wanting, the wanting being
+     * a skeleton of the parts of a date a caller cares for rather than a
+     * pattern itself; the forms are those of the given place.
+     *
+     * Always answers NOERROR.
+     */
     GetBestDateTimePattern(
         [in] String skeleton,
         [in] ILocale* locale,
         [out] String& pattern);
 
     //@IICU_4#
+    /**
+     * Answers the pattern that best fits the given wanting, the forms being
+     * those of the place the given name stands for.
+     *
+     * Always answers NOERROR.
+     */
     GetBestDateTimePattern(
         [in] String skeleton,
         [in] String languageTag,
         [out] String& pattern);
 
+    /**
+     * Answers the version of the data on which the names, the forms and the
+     * keeping of time are founded.
+     *
+     * Always answers NOERROR.
+     */
     GetCldrVersion(
         [out] String& ver);
 
+    /**
+     * Answers the code of the currency used in the country the given code
+     * stands for.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyCode(
         [in] String countryCode,
         [out] String& code);
 
     //@IICU_2#
+    /**
+     * Answers the name a reader in the given place knows the given currency
+     * by.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyDisplayName(
         [in] ILocale* locale,
         [in] String currencyCode,
         [out] String& name);
 
     //@IICU_5#
+    /**
+     * Answers the name a reader in the place the given name stands for knows
+     * the given currency by.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyDisplayName(
         [in] String languageTag,
         [in] String currencyCode,
         [out] String& name);
 
+    /**
+     * Answers how many digits beyond the point a sum of the given currency is
+     * written with.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyFractionDigits(
         [in] String currencyCode,
         [out] Integer& digits);
 
+    /**
+     * Answers the number the given currency is known by apart from its three
+     * letters.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencyNumericCode(
         [in] String currencyCode,
         [out] Integer& code);
 
     //@IICU_3#
+    /**
+     * Answers the sign a sum of money is written with in the given place.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencySymbol(
         [in] ILocale* locale,
         [in] String currencyCode,
         [out] String& symbol);
 
     //@IICU_6#
+    /**
+     * Answers the sign a sum of money is written with in the place the given
+     * name stands for.
+     *
+     * Always answers NOERROR.
+     */
     GetCurrencySymbol(
         [in] String languageTag,
         [in] String currencyCode,
         [out] String& symbol);
 
+    /**
+     * Answers the name of the place the program is running in.
+     *
+     * Always answers NOERROR.
+     */
     GetDefaultLocale(
         [out] String& languageTag);
 
+    /**
+     * Answers the name of the country the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayCountry(
         [in] ILocale* targetLocale,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the name of the language the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayLanguage(
         [in] ILocale* targetLocale,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the name of the writing the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayScript(
         [in] ILocale* targetLocale,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the name of the other parts of the given place, written in the
+     * words of the other place.
+     *
+     * Always answers NOERROR.
+     */
     GetDisplayVariant(
         [in] ILocale* targetLocale,
         [in] ILocale* locale,
         [out] String& name);
 
+    /**
+     * Answers the version of the services this gateway stands for.
+     *
+     * Always answers NOERROR.
+     */
     GetICUVersion(
         [out] String& ver);
 
+    /**
+     * Answers the three letters the given place's country is known by.
+     *
+     * Always answers NOERROR.
+     */
     GetISO3Country(
         [in] String languageTag,
         [out] String& code);
 
+    /**
+     * Answers the three letters the given place's language is known by.
+     *
+     * Always answers NOERROR.
+     */
     GetISO3Language(
         [in] String languageTag,
         [out] String& code);
 
+    /**
+     * Answers every two letters a country is known by.
+     *
+     * Always answers NOERROR.
+     */
     GetISOCountries(
         [out, callee] Array<String>* countries);
 
+    /**
+     * Answers every two letters a language is known by.
+     *
+     * Always answers NOERROR.
+     */
     GetISOLanguages(
         [out, callee] Array<String>* languages);
 
+    /**
+     * Answers the version of the data that says where the places that keep
+     * time fall.
+     *
+     * Always answers NOERROR.
+     */
     GetTZDataVersion(
         [out] String& ver);
 
+    /**
+     * Answers the version of the standard that says which numbers stand for
+     * which characters.
+     *
+     * Always answers NOERROR.
+     */
     GetUnicodeVersion(
         [out] String& ver);
 
+    /**
+     * Fills the given place's data with the words and forms of the place the
+     * given name stands for, and tells whether the filling was done.
+     *
+     * Always answers NOERROR.
+     */
     InitLocaleData(
         [in] String languageTag,
         [in] ILocaleData* localeData,
         [out] Boolean& initialized);
 
+    /**
+     * Answers the place that the given name, written in the form the services
+     * use for places, stands for.
+     *
+     * Always answers NOERROR.
+     */
     LocaleFromIcuLocaleId(
         [in] String localeId,
         [out] ILocale&& locale);
 
+    /**
+     * Answers the places the given names stand for.
+     *
+     * Always answers NOERROR.
+     */
     LocalesFromStrings(
         [in] Array<String> localeNames,
         [out, callee] Array<ILocale*>* locales);
 
+    /**
+     * States the place the program is running in.
+     *
+     * Always answers NOERROR.
+     */
     SetDefaultLocale(
         [in] String languageTag);
 
+    /**
+     * Answers the given text with every letter made a small letter, the
+     * letters being those of the given place.
+     *
+     * Always answers NOERROR.
+     */
     ToLowerCase(
         [in] String str,
         [in] ILocale* locale,
         [out] String& lower);
 
+    /**
+     * Tells whether the given code stands for a working that did not go as
+     * asked.
+     *
+     * Always answers NOERROR.
+     */
     U_FAILURE(
         [in] Integer error,
         [out] Boolean& failure);
 
+    /**
+     * The code that stands for a working that went as asked.
+     */
     const Integer U_ZERO_ERROR_ = 0;
 
+    /**
+     * The code that stands for a text that holds a character which cannot be
+     * used at all.
+     */
     const Integer U_INVALID_CHAR_FOUND_ = 10;
 
+    /**
+     * The code that stands for a text that stopped in the middle of a
+     * character.
+     */
     const Integer U_TRUNCATED_CHAR_FOUND_ = 11;
 
+    /**
+     * The code that stands for a text that holds a character which is not
+     * allowed there.
+     */
     const Integer U_ILLEGAL_CHAR_FOUND_ = 12;
 
+    /**
+     * The code that stands for a space given to a working that was not large
+     * enough for what it had to write.
+     */
     const Integer U_BUFFER_OVERFLOW_ERROR_ = 15;
 }
 

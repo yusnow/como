@@ -17,14 +17,37 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of the object that walks a collection, in the form the
+ * first collections API used, the counterpart of java.util.Enumeration,
+ * see libcore/luni java/util/Enumeration.java. It does what IIterator does but
+ * cannot remove an element, and its two calls are named the other way
+ * round.
+ *
+ * It is kept because the calls that were written before IIterator answer
+ * one, such as GetElements of IVector and the keys and elements of a
+ * IDictionary; new code uses IIterator.
+ */
 [
     version(0.1.0)
 ]
 interface IEnumeration
 {
+    /**
+     * Tells whether the walk has another element to answer.
+     *
+     * Always answers NOERROR.
+     */
     HasMoreElements(
         [out] Boolean& result);
 
+    /**
+     * Answers the next element of the walk and moves the enumeration past
+     * it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the walk has no next
+     * element.
+     */
     NextElement(
         [out] IInterface&& object);
 }

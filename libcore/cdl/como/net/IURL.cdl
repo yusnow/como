@@ -36,50 +36,134 @@ namespace net {
 ]
 interface IURL
 {
+    /**
+     * Tells whether the given thing is a place of the same kind and the same
+     * name as this one.
+     *
+     * Always answers NOERROR.
+     */
     Equals(
         [in] IInterface* obj,
         [out] Boolean& same);
 
+    /**
+     * Answers the part that names the machine the place stands on, together
+     * with the user and the number of the door when they are stated.
+     *
+     * Always answers NOERROR.
+     */
     GetAuthority(
         [out] String& authority);
 
+    /**
+     * Answers the number of the door the kind of place uses when no other is
+     * stated.
+     *
+     * Always answers NOERROR.
+     */
     GetDefaultPort(
         [out] Integer& port);
 
+    /**
+     * Answers the path together with the query that follows it.
+     *
+     * Always answers NOERROR.
+     */
     GetFile(
         [out] String& file);
 
+    /**
+     * Answers the value that stands for this place when it is used as a key.
+     *
+     * Always answers NOERROR.
+     */
     GetHashCode(
         [out] Long& hash);
 
+    /**
+     * Answers the name of the machine the place stands on.
+     *
+     * Always answers NOERROR.
+     */
     GetHost(
         [out] String& host);
 
+    /**
+     * Answers the path by which the thing being named is reached.
+     *
+     * Always answers NOERROR.
+     */
     GetPath(
         [out] String& path);
 
+    /**
+     * Answers the number of the door the place is reached at, or -1 when none
+     * is stated.
+     *
+     * Always answers NOERROR.
+     */
     GetPort(
         [out] Integer& port);
 
+    /**
+     * Answers the kind of place this is, such as "http" or "file".
+     *
+     * Always answers NOERROR.
+     */
     GetProtocol(
         [out] String& protocol);
 
+    /**
+     * Answers the facts passed to the thing being named in the form of a
+     * question, which follow a question mark.
+     *
+     * Always answers NOERROR.
+     */
     GetQuery(
         [out] String& query);
 
+    /**
+     * Answers the name of a place within the thing being named, which follows
+     * a number sign.
+     *
+     * Always answers NOERROR.
+     */
     GetRef(
         [out] String& ref);
 
+    /**
+     * Answers the name of the user and any other facts needed to enter, as
+     * they stand before the name of the machine.
+     *
+     * Always answers NOERROR.
+     */
     GetUserInfo(
         [out] String& userInfo);
 
+    /**
+     * Tells whether this place and the given one name the same thing, the
+     * part after the number sign and the query being passed over.
+     *
+     * Always answers NOERROR.
+     */
     SameFile(
         [in] IURL* other,
         [out] Boolean& same);
 
+    /**
+     * Answers this place written out in full, which is the form a caller may
+     * keep or write down.
+     *
+     * Always answers NOERROR.
+     */
     ToExternalForm(
         [out] String& form);
 
+    /**
+     * Answers this place written out in full.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 }

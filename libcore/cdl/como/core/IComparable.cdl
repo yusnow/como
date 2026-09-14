@@ -17,11 +17,31 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of an object that can be ordered against another one, the
+ * counterpart of java.lang.Comparable, see libcore/luni
+ * java/lang/Comparable.java.
+ *
+ * Java expresses the order with generics, Comparable<T>, and rejects an
+ * object that is not a T with ClassCastException; COMO has neither, the
+ * argument is a plain IInterface and an implementation that does not
+ * know it is free to answer a value instead of failing. The boxed values
+ * of the runtime answer -1 for a null or an unrelated argument.
+ */
 [
     version(0.1.0)
 ]
 interface IComparable
 {
+    /**
+     * Compares this object with another one and answers their order: a
+     * negative number when this object comes before the other one, zero
+     * when the two are equal and a positive number otherwise.
+     *
+     * The implementations of the runtime answer NOERROR; an argument
+     * that cannot be ordered is not reported as a failure, see the
+     * remark on the type.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);

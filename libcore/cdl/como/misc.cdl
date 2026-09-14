@@ -21,11 +21,24 @@ include "como/misc/IFormattedFloatingDecimal.cdl"
 namespace como {
 namespace misc {
 
+/**
+ * The counterpart of jdk.internal.math.FDBigInteger, see libcore/luni
+ * java/math/.../FDBigInteger.java. It is a whole number gathered together
+ * from the figures of a number written with a point, used while the nearest
+ * number of the language is worked out, and made from the figures one at a
+ * time along with the power of five and the power of two they stand with.
+ */
 [
     version(0.1.0)
 ]
 coclass CFDBigInteger
 {
+    /**
+     * Builds a number from the given figures, beginning at the given place
+     * and gathering the given number of them, the number being taken to be
+     * multiplied by five the first given number of times and by two the
+     * second.
+     */
     Constructor(
         [in] Long lValue,
         [in] Array<Char> digits,

@@ -39,39 +39,112 @@ namespace net {
 ]
 interface IURI
 {
+    /**
+     * Answers the part that names the machine the identifier stands on,
+     * together with the user and the number of the door when they are stated.
+     *
+     * Always answers NOERROR.
+     */
     GetAuthority(
         [out] String& authority);
 
+    /**
+     * Answers the name of a place within the thing being named, which follows
+     * a number sign.
+     *
+     * Always answers NOERROR.
+     */
     GetFragment(
         [out] String& fragment);
 
+    /**
+     * Answers the name of the machine the identifier stands on, or a null
+     * handle when it names none.
+     *
+     * Always answers NOERROR.
+     */
     GetHost(
         [out] String& host);
 
+    /**
+     * Answers the path by which the thing being named is reached, or a null
+     * handle when the identifier is one that names its thing without a path.
+     *
+     * Always answers NOERROR.
+     */
     GetPath(
         [out] String& path);
 
+    /**
+     * Answers the number of the door the identifier is reached at, or -1 when
+     * none is stated.
+     *
+     * Always answers NOERROR.
+     */
     GetPort(
         [out] Integer& port);
 
+    /**
+     * Answers the facts passed to the thing being named in the form of a
+     * question, or a null handle when there are none.
+     *
+     * Always answers NOERROR.
+     */
     GetQuery(
         [out] String& query);
 
+    /**
+     * Answers the kind of identifier this is, such as "http" or "file", or a
+     * null handle when none is stated.
+     *
+     * Always answers NOERROR.
+     */
     GetScheme(
         [out] String& scheme);
 
+    /**
+     * Answers the whole of the identifier with the kind of it taken off.
+     *
+     * Always answers NOERROR.
+     */
     GetSchemeSpecificPart(
         [out] String& schemeSpecificPart);
 
+    /**
+     * Answers the name of the user and any other facts needed to enter, or a
+     * null handle when none are stated.
+     *
+     * Always answers NOERROR.
+     */
     GetUserInfo(
         [out] String& userInfo);
 
+    /**
+     * Tells whether the identifier states the kind of thing it names, which
+     * is what makes it stand on its own rather than only in the light of
+     * another.
+     *
+     * Always answers NOERROR.
+     */
     IsAbsolute(
         [out] Boolean& absolute);
 
+    /**
+     * Tells whether the identifier names its thing without a path, which is
+     * the case when the kind of it is stated and what follows it does not
+     * begin with a leaning stroke.
+     *
+     * Always answers NOERROR.
+     */
     IsOpaque(
         [out] Boolean& opaque);
 
+    /**
+     * Answers the identifier written out in the form it was built from,
+     * escapes and all.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& desc);
 

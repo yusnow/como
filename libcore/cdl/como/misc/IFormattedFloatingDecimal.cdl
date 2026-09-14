@@ -17,25 +17,71 @@
 namespace como {
 namespace misc {
 
+/**
+ * The forms a number with a point may be written in when it is turned into
+ * text for a reader.
+ */
 enum FormattedFloatingDecimalForm
 {
+    /**
+     * The form that writes one figure before the point and the power of ten
+     * after it, which is how a person of learning writes a number.
+     */
     SCIENTIFIC,
+
+    /**
+     * The form that writes the number as the language has always written it,
+     * which is the form a reader of the language expects.
+     */
     COMPATIBLE,
+
+    /**
+     * The form that writes the number with the point where it falls, however
+     * many figures that takes.
+     */
     DECIMAL_FLOAT,
+
+    /**
+     * The form that chooses between the plain form and the form with a power
+     * of ten by how large the number is.
+     */
     GENERAL
 }
 
+/**
+ * The contract of a number with a point that has been written out, held as
+ * the figures and the power of ten separately rather than as one text, the
+ * counterpart of sun.misc.FormattedFloatingDecimal, see libcore/luni
+ * sun/misc/FormattedFloatingDecimal.java. A caller that must lay the parts of
+ * a number into columns of its own is given the figures and the power of ten
+ * apart, so that it may place them as it wishes.
+ */
 [
     version(0.1.0)
 ]
 interface IFormattedFloatingDecimal
 {
+    /**
+     * Answers the power of ten, after the last figure was settled.
+     *
+     * Always answers NOERROR.
+     */
     GetExponentRounded(
         [out] Integer& exponent);
 
+    /**
+     * Answers the figures of the number before the point.
+     *
+     * Always answers NOERROR.
+     */
     GetMantissa(
         [out, callee] Array<Char>* mantissa);
 
+    /**
+     * Answers the figures of the power of ten that stands after the number.
+     *
+     * Always answers NOERROR.
+     */
     GetExponent(
         [out, callee] Array<Char>* exponent);
 }

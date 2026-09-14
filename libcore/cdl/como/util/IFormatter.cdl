@@ -20,12 +20,31 @@ interface como::util::ILocale;
 namespace como {
 namespace util {
 
+/**
+ * The two ways a value that has a point in it may be laid out when the
+ * formatter puts it into a piece of text: either keeping the point where the
+ * value itself puts it, or shifting the point aside and stating a power of ten
+ * beside the figures instead.
+ */
 enum FormatterBigDecimalLayoutForm
 {
     SCIENTIFIC,
     DECIMAL_FLOAT
 }
 
+/**
+ * The contract of the putting of values into a piece of text that says where
+ * they go, the counterpart of java.util.Formatter, see libcore/luni
+ * java/util/Formatter.java. The text holds marks in the place of the values,
+ * each mark stating how the value it stands for is to be written and which
+ * of the values given it takes; what comes out is written to the appendable
+ * the formatter was built with, which may be a piece of text, a stream or a
+ * file.
+ *
+ * A mark that asks for something the formatter cannot write, or that names
+ * an argument that was not given, is reported rather than shown. The form is
+ * the one CFormatter builds a formatter from.
+ */
 /*
  * @Involve interface como::io::ICloseable
  * @Involve interface como::io::IFlushable
@@ -36,30 +55,85 @@ enum FormatterBigDecimalLayoutForm
 ]
 interface IFormatter
 {
+    /**
+     * Closes the appendable this formatter writes to, when it is one that
+     * may be closed; a formatter that is closed reports
+     * E_FORMATTER_CLOSED_EXCEPTION on every later call that writes.
+     *
+     * Always answers NOERROR.
+     */
     Close();
 
+    /**
+     * Passes on to the appendable whatever it is holding, so that what has
+     * been written reaches where it is going.
+     *
+     * Always answers NOERROR.
+     */
     Flush();
 
     //@IFormatter_1#
+    /**
+     * Writes the given text with the given values put in the places its
+     * marks state, using the language the formatter was built with.
+     *
+     * Returns E_FORMATTER_CLOSED_EXCEPTION when the formatter has been
+     * closed, E_MISSING_FORMAT_ARGUMENT_EXCEPTION when a mark asks for an
+     * argument that was not given, and one of the E_*_FORMAT_*_EXCEPTION
+     * codes when a mark is not one this formatter can write.
+     */
     Format(
         [in] String format,
         [in] Array<IInterface*>* args);
 
     //@IFormatter_2#
+    /**
+     * Writes the given text with the given values put in the places its
+     * marks state, using the given language rather than the one the
+     * formatter was built with.
+     *
+     * Returns E_FORMATTER_CLOSED_EXCEPTION when the formatter has been
+     * closed, E_MISSING_FORMAT_ARGUMENT_EXCEPTION when a mark asks for an
+     * argument that was not given, and one of the E_*_FORMAT_*_EXCEPTION
+     * codes when a mark is not one this formatter can write.
+     */
     Format(
         [in] ILocale* l,
         [in] String format,
         [in] Array<IInterface*>* args);
 
+    /**
+     * Answers the code of the last error the appendable reported, or
+     * NOERROR when it reported none; it is how a caller learns of an error
+     * that only the appendable met.
+     *
+     * Always answers NOERROR.
+     */
     GetIoException(
         [out] ECode& ec);
 
+    /**
+     * Answers the language the formatter was built with.
+     *
+     * Always answers NOERROR.
+     */
     GetLocale(
         [out] ILocale&& locale);
 
+    /**
+     * Answers the appendable the formatter writes to.
+     *
+     * Always answers NOERROR.
+     */
     GetOut(
         [out] IAppendable&& output);
 
+    /**
+     * Answers everything written to the formatter so far as a string; it
+     * only makes sense when the appendable is a piece of text.
+     *
+     * Always answers NOERROR.
+     */
     ToString(
         [out] String& str);
 }

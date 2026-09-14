@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -18,6 +18,13 @@ namespace como {
 namespace io {
 
 /**
+ * The contract of the reader that turns the bytes of an input stream
+ * into chars, the counterpart of java.io.InputStreamReader, see libcore/luni
+ * java/io/InputStreamReader.java. It adds to IReader the one member that
+ * only a reader over an encoded stream has: the name of the charset that
+ * its bytes are being decoded with.
+ */
+/**
  * @Involve interface como::io::IReader;
  * @Involve interface como::io::ICloseable;
  * @Involve interface como::core::IAutoCloseable
@@ -27,6 +34,15 @@ namespace io {
 ]
 interface IInputStreamReader
 {
+    /**
+     * Answers the name of the charset that this reader decodes with, the
+     * canonical name of the charset and not the name that the
+     * constructor was given, so that the two names of one charset come
+     * back the same. The answer is an empty string when the decoder is
+     * gone, which is the case once the reader has been closed.
+     *
+     * Always answers NOERROR.
+     */
     GetEncoding(
         [out] String& name);
 }

@@ -39,308 +39,676 @@ interface jing::system::IStructUtsname;
 namespace libcore {
 namespace io {
 
+/**
+ * The COMO counterpart of the Java class libcore.io.Os.
+ *
+ * This is the one and only place where libcore reaches out to the running system. Everything above it — files,
+ * sockets, the name of the machine, the accounts on it — is built on top of the plain calls gathered here, so that
+ * the rest of the library never has to touch the system itself.
+ *
+ * Each method carries out exactly one such call. When the system refuses, the method answers the matching COMO
+ * exception instead of NOERROR — most often E_IO_EXCEPTION, and E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the caller has
+ * pointed at a stretch of memory that lies outside the buffer it handed in. When nothing can go wrong, the method
+ * is described as always answering NOERROR.
+ *
+ * see libcore/luni libcore/io/Os.java
+ */
 [
     version(0.1.0)
 ]
 interface IOs
 {
+    /**
+     * Takes the connection that is next in line on a socket that is listening, and hands back a fresh open handle
+     * that carries it.
+     *
+     * Returns E_IO_EXCEPTION when the system will not hand the connection over.
+     */
     Accept(
         [in] IFileDescriptor* fd,
         [in] ISocketAddress* peerAddress,
         [out] IFileDescriptor** retFd);
 
+    /**
+     * Tells whether the program is allowed to reach a path in a certain way. The way is a set of marks taken from
+     * F_OK, R_OK, W_OK and X_OK, and the answer says whether the path can be reached at all in that way.
+     *
+     * Always answers NOERROR.
+     */
     Access(
         [in] String path,
         [in] Integer mode,
         [out] Boolean* result);
 
+    /**
+     * Ties a socket to a local address that is given as an address and a port.
+     *
+     * Returns E_IO_EXCEPTION when the system will not take the address.
+     */
     //@IOs_1#
     Bind(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* address,
         [in] Integer port);
 
+    /**
+     * Ties a socket to a local address that is given as a ready made socket address.
+     *
+     * Returns E_IO_EXCEPTION when the system will not take the address.
+     */
     //@IOs_2#
     Bind(
         [in] IFileDescriptor* fd,
         [in] ISocketAddress* address);
 
+    /**
+     * Reads the capability marks that the system keeps for the calling thread.
+     *
+     * Returns E_IO_EXCEPTION when the system will not give them out.
+     */
     Capget(
         [in] IStructCapUserHeader* hdr,
         [out, callee] Array<IStructCapUserData*>* data);
 
+    /**
+     * Writes back a set of capability marks that the caller has worked out for the calling thread.
+     *
+     * Returns E_IO_EXCEPTION when the system will not take them.
+     */
     Capset(
         [in] IStructCapUserHeader* hdr,
         [in] Array<IStructCapUserData*> data);
 
+    /**
+     * Changes the permission marks of a path.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Chmod(
         [in] String path,
         [in] Integer mode);
 
+    /**
+     * Changes both the owner and the owning group of a path.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Chown(
         [in] String path,
         [in] Integer uid,
         [in] Integer gid);
 
+    /**
+     * Closes an open handle and lets the system drop whatever it keeps for it.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to close it.
+     */
     Close(
         [in] IFileDescriptor* fd);
 
+    /**
+     * Joins a socket to a far side that is named by an address and a port.
+     *
+     * Returns E_IO_EXCEPTION when the far side cannot be reached.
+     */
     //@IOs_1#
     Connect(
         [in] IFileDescriptor* fd,
         [in] IInetAddress* address,
         [in] Integer port);
 
+    /**
+     * Joins a socket to a far side that is named by a ready made socket address.
+     *
+     * Returns E_IO_EXCEPTION when the far side cannot be reached.
+     */
     //@IOs_2#
     Connect(
         [in] IFileDescriptor* fd,
         [in] ISocketAddress* address);
 
+    /**
+     * Makes a second open handle that points at the very same thing as an existing one, and hands it back.
+     *
+     * Returns E_IO_EXCEPTION when the system will not make it.
+     */
     Dup(
         [in] IFileDescriptor* oldFd,
         [out] IFileDescriptor** retFd);
 
+    /**
+     * Makes an open handle point at the same thing as another one, using a handle number that the caller has picked
+     * out in advance, and hands the result back.
+     *
+     * Returns E_IO_EXCEPTION when the system will not make it.
+     */
     Dup2(
         [in] IFileDescriptor* oldFd,
         [in] Integer newFd,
         [out] IFileDescriptor** retFd);
 
+    /**
+     * Reads the list of setting names and values that the running process was started with.
+     *
+     * Always answers NOERROR.
+     */
     Environ(
         [out, callee] Array<String>* env);
 
+    /**
+     * Replaces the running program with another one, keeping the settings of the current one.
+     *
+     * Returns E_IO_EXCEPTION when the other program cannot be started.
+     */
     Execv(
         [in] String filename,
         [in] Array<String> argv);
 
+    /**
+     * Replaces the running program with another one, using the list of settings that the caller hands in.
+     *
+     * Returns E_IO_EXCEPTION when the other program cannot be started.
+     */
     Execve(
         [in] String filename,
         [in] Array<String> argv,
         [in] Array<String> envp);
 
+    /**
+     * Changes the permission marks of whatever an open handle points at.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Fchmod(
         [in] IFileDescriptor* fd,
         [in] Integer mode);
 
+    /**
+     * Changes both the owner and the owning group of whatever an open handle points at.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Fchown(
         [in] IFileDescriptor* fd,
         [in] Integer uid,
         [in] Integer gid);
 
+    /**
+     * Works on the lock that a running process holds over a stretch of a file, using a command and a description of
+     * the stretch. The answer is whatever the system gives back for the command.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the command is not one this method understands.
+     * Returns E_IO_EXCEPTION when the system refuses the request.
+     */
     FcntlFlock(
         [in] IFileDescriptor* fd,
         [in] Integer cmd,
         [in] IStructFlock* arg,
         [out] Integer* result);
 
+    /**
+     * Carries out a command on an open handle that takes a plain whole number as its argument.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the command is not one this method understands.
+     * Returns E_IO_EXCEPTION when the system refuses the request.
+     */
     FcntlInt(
         [in] IFileDescriptor* fd,
         [in] Integer cmd,
         [in] Integer arg,
         [out] Integer* result);
 
+    /**
+     * Carries out a command on an open handle that needs no further argument.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the command is not one this method understands.
+     * Returns E_IO_EXCEPTION when the system refuses the request.
+     */
     FcntlVoid(
         [in] IFileDescriptor* fd,
         [in] Integer cmd,
         [out] Integer* result);
 
+    /**
+     * Makes sure that everything already written through an open handle has really reached the storage underneath.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Fdatasync(
         [in] IFileDescriptor* fd);
 
+    /**
+     * Reads the full description that the system keeps of whatever an open handle points at.
+     *
+     * Returns E_IO_EXCEPTION when the description cannot be read.
+     */
     Fstat(
         [in] IFileDescriptor* fd,
         [out] IStructStat** stat);
 
+    /**
+     * Reads the description of the storage that lies underneath an open handle, such as how much room is left.
+     *
+     * Returns E_IO_EXCEPTION when the description cannot be read.
+     */
     Fstatvfs(
         [in] IFileDescriptor* fd,
         [out] IStructStatVfs** statVfs);
 
+    /**
+     * Makes sure that everything already written through an open handle has reached the storage underneath.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Fsync(
         [in] IFileDescriptor* fd);
 
+    /**
+     * Cuts what an open handle points at down to a given length, or pads it out to that length.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Ftruncate(
         [in] IFileDescriptor* fd,
         [in] Long length);
 
+    /**
+     * Turns a number that a name lookup gave back into a line of words that a person can read.
+     *
+     * Always answers NOERROR.
+     */
     Gai_Strerror(
         [in] Integer error,
         [out] String* strerror);
 
+    /**
+     * Reads the group mark that is in force for the running program right now.
+     *
+     * Always answers NOERROR.
+     */
     Getegid(
         [out] Integer* egid);
 
+    /**
+     * Reads the user mark that is in force for the running program right now.
+     *
+     * Always answers NOERROR.
+     */
     Geteuid(
         [out] Integer* euid);
 
+    /**
+     * Reads the group mark that the running program was started with.
+     *
+     * Always answers NOERROR.
+     */
     Getgid(
         [out] Integer* gid);
 
+    /**
+     * Reads the value that the running program keeps under a setting name, or an empty answer when the name is not
+     * set at all.
+     *
+     * Always answers NOERROR.
+     */
     Getenv(
         [in] String name,
         [out] String* value);
 
+    /**
+     * Turns an address into a line of words that a person can read, following the marks the caller passes in to say
+     * how much of it should be written out.
+     *
+     * Returns E_IO_EXCEPTION when the system cannot work the line out.
+     */
     Getnameinfo(
         [in] IInetAddress* address,
         [in] Integer flags,
         [out] String* info);
 
+    /**
+     * Reads the address of the far side that a connected socket is joined to.
+     *
+     * Returns E_IO_EXCEPTION when the address cannot be read.
+     */
     Getpeername(
         [in] IFileDescriptor* fd,
         [out] ISocketAddress** name);
 
+    /**
+     * Reads the group of processes that a given process belongs to.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     Getpgid(
         [in] Integer pid,
         [out] Integer* pgid);
 
+    /**
+     * Reads the mark that the system keeps for the running program itself.
+     *
+     * Always answers NOERROR.
+     */
     Getpid(
         [out] Integer* pid);
 
+    /**
+     * Reads the mark that the system keeps for the program that started the running one.
+     *
+     * Always answers NOERROR.
+     */
     Getppid(
         [out] Integer* ppid);
 
+    /**
+     * Looks an account up on the machine by the name that goes with it.
+     *
+     * Always answers NOERROR.
+     */
     Getpwnam(
         [in] String name,
         [out] IStructPasswd** pwnam);
 
+    /**
+     * Looks an account up on the machine by the user mark that goes with it.
+     *
+     * Always answers NOERROR.
+     */
     Getpwuid(
         [in] Integer uid,
         [out] IStructPasswd** pwuid);
 
+    /**
+     * Reads the local address that a socket has been tied to.
+     *
+     * Returns E_IO_EXCEPTION when the address cannot be read.
+     */
     Getsockname(
         [in] IFileDescriptor* fd,
         [out] ISocketAddress** socket);
 
+    /**
+     * Reads one setting of a socket whose worth is a single byte, such as whether it is kept alive when idle.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptByte(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] Integer* sockopt);
 
+    /**
+     * Reads one setting of a socket whose worth is an address, such as the address it is meant to answer on.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptInAddr(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] IInetAddress** addr);
 
+    /**
+     * Reads one setting of a socket whose worth is a whole number, such as how long it is willing to wait.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptInt(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] Integer* sockopt);
 
+    /**
+     * Reads the setting of a socket that says whether it lingers over closing, and for how long.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptLinger(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] IStructLinger** linger);
 
+    /**
+     * Reads the setting of a socket that holds a stretch of time, such as how long it waits before giving up.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptTimeval(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] IStructTimeval** timeval);
 
+    /**
+     * Reads the setting of a socket that tells which program on the far side is at the other end.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be read.
+     */
     GetsockoptUcred(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [out] IStructUcred** ucred);
 
+    /**
+     * Reads the mark that the system keeps for the thread that is running right now.
+     *
+     * Always answers NOERROR.
+     */
     Gettid(
         [out] Integer* tid);
 
+    /**
+     * Reads the user mark that the running program was started with.
+     *
+     * Always answers NOERROR.
+     */
     Getuid(
         [out] Integer* uid);
 
+    /**
+     * Reads the extra note that has been kept beside a path under a given name.
+     *
+     * Returns E_IO_EXCEPTION when the note cannot be read.
+     */
     Getxattr(
         [in] String path,
         [in] String name,
         [out, callee] Array<Byte>* attr);
 
+    /**
+     * Reads the list of network doors that the machine carries and the addresses that go with them.
+     *
+     * Returns E_IO_EXCEPTION when the list cannot be read.
+     */
     Getifaddrs(
         [out, callee] Array<IStructIfaddrs*>* addrs);
 
+    /**
+     * Turns the number that stands for a network door into the name that goes with it.
+     *
+     * Returns E_IO_EXCEPTION when no door carries that number.
+     */
     If_indextoname(
         [in] Integer index,
         [out] String* name);
 
+    /**
+     * Turns the name of a network door into the number that stands for it.
+     *
+     * Returns E_IO_EXCEPTION when no door carries that name.
+     */
     If_nametoindex(
         [in] String name,
         [out] Integer* index);
 
+    /**
+     * Turns a written out address into the form the machine works with, following the family that the caller says
+     * the address belongs to.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the family is neither INET nor INET6.
+     * Returns E_IO_EXCEPTION when the written out address is not well formed.
+     */
     Inet_pton(
         [in] Integer family,
         [in] String address,
         [out] IInetAddress** addr);
 
+    /**
+     * Asks the system about a network door by name, using a command that expects an address back.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     IoctlInetAddress(
         [in] IFileDescriptor* fd,
         [in] Integer cmd,
         [in] String interfaceName,
         [out] IInetAddress** addr);
 
+    /**
+     * Asks the system or the thing behind an open handle a question that takes a whole number and gives one back.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     IoctlInt(
         [in] IFileDescriptor* fd,
         [in] Integer cmd,
         [in, out] Integer* arg,
         [out] Integer* result);
 
+    /**
+     * Asks how large a single piece of a network door may be, which is the largest amount that can travel in one go.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     IoctlMTU(
         [in] IFileDescriptor* fd,
         [in] String interfaceName,
         [out] Integer* mtu);
 
+    /**
+     * Tells whether an open handle is joined to a place where a person types, rather than to a file.
+     *
+     * Always answers NOERROR.
+     */
     Isatty(
         [in] IFileDescriptor* fd,
         [out] Boolean* isatty);
 
+    /**
+     * Sends a signal to a process, or to a group of processes when the mark is zero or less.
+     *
+     * Returns E_IO_EXCEPTION when the signal cannot be sent.
+     */
     Kill(
         [in] Integer pid,
         [in] Integer signal);
 
+    /**
+     * Changes both the owner and the owning group of a path, without following a link if the path turns out to be
+     * one.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Lchown(
         [in] String path,
         [in] Integer uid,
         [in] Integer gid);
 
+    /**
+     * Makes a second name stand for the very same thing as an existing path.
+     *
+     * Returns E_IO_EXCEPTION when the second name cannot be made.
+     */
     Link(
         [in] String oldPath,
         [in] String newPath);
 
+    /**
+     * Marks a socket as one that takes in connections, and says how many of them may stand in line at once.
+     *
+     * Returns E_IO_EXCEPTION when the socket will not take in connections.
+     */
     Listen(
         [in] IFileDescriptor* fd,
         [in] Integer backlog);
 
+    /**
+     * Reads the names of all the extra notes that have been kept beside a path.
+     *
+     * Returns E_IO_EXCEPTION when the names cannot be read.
+     */
     Listxattr(
         [in] String path,
         [out, callee] Array<String>* attr);
 
+    /**
+     * Moves the point at which an open handle is set to read or write, and gives back the place it ends up at.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the place to count from is not one of the known ones.
+     * Returns E_IO_EXCEPTION when the system refuses to move it.
+     */
     Lseek(
         [in] IFileDescriptor* fd,
         [in] Long offset,
         [in] Integer whence,
         [out] Long* result);
 
+    /**
+     * Reads the full description that the system keeps of a path, without following a link if the path turns out to
+     * be one.
+     *
+     * Returns E_IO_EXCEPTION when the description cannot be read.
+     */
     Lstat(
         [in] String path,
         [out] IStructStat** stat);
 
+    /**
+     * Asks which of the pages in a stretch of memory the system is still keeping in the quick store.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     Mincore(
         [in] HANDLE address,
         [in] Long byteCount,
         [in] Array<Byte> vector);
 
+    /**
+     * Makes a new place that holds other paths, with the permission marks the caller asks for.
+     *
+     * Returns E_IO_EXCEPTION when the place cannot be made.
+     */
     Mkdir(
         [in] String path,
         [in] Integer mode);
 
+    /**
+     * Makes a new path that two programs can use as a one-way pipe to talk to each other.
+     *
+     * Returns E_IO_EXCEPTION when it cannot be made.
+     */
     Mkfifo(
         [in] String path,
         [in] Integer mode);
 
+    /**
+     * Asks the system to keep a stretch of memory in the main store, so that it is never moved out to storage.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Mlock(
         [in] HANDLE address,
         [in] Long byteCount);
 
+    /**
+     * Lays out a stretch of memory that is tied to the content of an open handle, and hands back where it begins.
+     *
+     * Returns E_IO_EXCEPTION when the system will not lay it out.
+     */
     Mmap(
         [in] HANDLE address,
         [in] Long byteCount,
@@ -350,45 +718,95 @@ interface IOs
         [in] Long offset,
         [out] HANDLE* result);
 
+    /**
+     * Makes the changes that were made to a laid out stretch of memory reach the storage underneath.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Msync(
         [in] HANDLE address,
         [in] Long byteCount,
         [in] Integer flags);
 
+    /**
+     * Lets the system move a stretch of memory out to storage again, undoing an earlier request to keep it.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Munlock(
         [in] HANDLE address,
         [in] Long byteCount);
 
+    /**
+     * Gives up a stretch of memory that was laid out over the content of an open handle.
+     *
+     * Returns E_IO_EXCEPTION when the system will not take it back.
+     */
     Munmap(
         [in] HANDLE address,
         [in] Long byteCount);
 
+    /**
+     * Reaches a path and hands back an open handle for it, following the marks the caller passes in to say how it is
+     * to be reached and what may be done with it.
+     *
+     * Returns E_IO_EXCEPTION when the path cannot be reached.
+     */
     Open(
         [in] String path,
         [in] Integer flags,
         [in] Integer mode,
         [out] IFileDescriptor** fd);
 
+    /**
+     * Makes a pair of open handles that are joined end to end, so that what is written into one comes out of the
+     * other.
+     *
+     * Returns E_IO_EXCEPTION when the pair cannot be made.
+     */
     Pipe2(
         [in] Integer flags,
         [out, callee] Array<IFileDescriptor*>* fds);
 
+    /**
+     * Looks a written out name up on the networks that the machine can reach and hands back every address that
+     * answers to it.
+     *
+     * Returns E_IO_EXCEPTION when no address answers to that name.
+     */
     Pisces_Getaddrinfo(
         [in] String node,
         [in] IStructAddrinfo* hints,
         [in] Integer netId,
         [out, callee] Array<IInetAddress*>* infos);
 
+    /**
+     * Waits until any one of a set of open handles is ready, or until the caller has waited long enough.
+     *
+     * Returns E_IO_EXCEPTION when the wait itself goes wrong.
+     */
     Poll(
         [in] Array<IStructPollfd*> fds,
         [in] Integer timeoutMs,
         [out] Integer* result);
 
+    /**
+     * Makes room ahead of time for a stretch of a file, so that writing into it later does not run out of space
+     * halfway through.
+     *
+     * Returns E_IO_EXCEPTION when the room cannot be made.
+     */
     Posix_fallocate(
         [in] IFileDescriptor* fd,
         [in] Long offset,
         [in] Long length);
 
+    /**
+     * Asks the system to do something special for the running thread, named by a choice and up to four values that
+     * go with it.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Prctl(
         [in] Integer option,
         [in] Long arg2,
@@ -397,6 +815,13 @@ interface IOs
         [in] Long arg5,
         [out] Integer* prctl);
 
+    /**
+     * Reads bytes from a given place in an open handle without moving the point at which it is set to read or write,
+     * and puts them into the stretch of the caller's array that is named by a starting place and a count.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that stretch lies outside the array.
+     * Returns E_IO_EXCEPTION when the system refuses to read.
+     */
     //@IOs_1#
     Pread(
         [in] IFileDescriptor* fd,
@@ -406,6 +831,12 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    /**
+     * Reads bytes from a given place in an open handle into the room left in a byte buffer, without moving the point
+     * at which the handle is set to read or write.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to read.
+     */
     //@IOs_2#
     Pread(
         [in] IFileDescriptor* fd,
@@ -413,6 +844,13 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    /**
+     * Writes the stretch of the caller's array that is named by a starting place and a count into a given place in an
+     * open handle, without moving the point at which it is set to read or write.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that stretch lies outside the array.
+     * Returns E_IO_EXCEPTION when the system refuses to write.
+     */
     //@IOs_1#
     Pwrite(
         [in] IFileDescriptor* fd,
@@ -422,6 +860,12 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    /**
+     * Writes the bytes a byte buffer holds into a given place in an open handle, without moving the point at which
+     * the handle is set to read or write.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to write.
+     */
     //@IOs_2#
     Pwrite(
         [in] IFileDescriptor* fd,
@@ -429,6 +873,13 @@ interface IOs
         [in] Long offset,
         [out] Integer* num);
 
+    /**
+     * Reads bytes from an open handle into the stretch of the caller's array that is named by a starting place and a
+     * count, and moves the point at which the handle is set to read or write along with what was read.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that stretch lies outside the array.
+     * Returns E_IO_EXCEPTION when the system refuses to read.
+     */
     //@IOs_1#
     Read(
         [in] IFileDescriptor* fd,
@@ -437,20 +888,43 @@ interface IOs
         [in] Integer byteCount,
         [out] Integer* num);
 
+    /**
+     * Reads bytes from an open handle into the room left in a byte buffer, and moves the point at which the handle is
+     * set to read or write along with what was read.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to read.
+     */
     //@IOs_2#
     Read(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
         [out] Integer* num);
 
+    /**
+     * Reads what a link points at, rather than what lies at the far end of it.
+     *
+     * Returns E_IO_EXCEPTION when the link cannot be read.
+     */
     Readlink(
         [in] String path,
         [out] String* link);
 
+    /**
+     * Turns a path into the one true form of it, with every shortcut along the way, every doubled leaning stroke and
+     * every step upwards worked out.
+     *
+     * Returns E_IO_EXCEPTION when the system cannot work it out.
+     */
     Realpath(
         [in] String path,
         [out] String* realpath);
 
+    /**
+     * Reads bytes from an open handle into several stretches at once, each stretch being a piece of a buffer that the
+     * caller names by a starting place and a count.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to read.
+     */
     Readv(
         [in] IFileDescriptor* fd,
         [out] Array<IInterface*>& buffers,
@@ -458,6 +932,13 @@ interface IOs
         [out] Array<Integer>& byteCounts,
         [out] Integer* num);
 
+    /**
+     * Takes in a piece of data that has arrived on a socket, puts it into the stretch of the caller's array that is
+     * named by a starting place and a count, and notes who sent it.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that stretch lies outside the array.
+     * Returns E_IO_EXCEPTION when the system refuses to hand the data over.
+     */
     //@IOs_1#
     Recvfrom(
         [in] IFileDescriptor* fd,
@@ -468,6 +949,12 @@ interface IOs
         [in] IInetSocketAddress* srcAddress,
         [out] Integer* num);
 
+    /**
+     * Takes in a piece of data that has arrived on a socket into the room left in a byte buffer, and notes who sent
+     * it.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to hand the data over.
+     */
     //@IOs_2#
     Recvfrom(
         [in] IFileDescriptor* fd,
@@ -476,17 +963,38 @@ interface IOs
         [in] IInetSocketAddress* srcAddress,
         [out] Integer* num);
 
+    /**
+     * Takes away the name that a path goes by.
+     *
+     * Returns E_IO_EXCEPTION when the name cannot be taken away.
+     */
     Remove(
         [in] String path);
 
+    /**
+     * Takes away an extra note that had been kept beside a path under a given name.
+     *
+     * Returns E_IO_EXCEPTION when the note cannot be taken away.
+     */
     Removexattr(
         [in] String path,
         [in] String name);
 
+    /**
+     * Gives a path a new name, so that the thing it stands for is reached by the new name from then on.
+     *
+     * Returns E_IO_EXCEPTION when the name cannot be changed.
+     */
     Rename(
         [in] String oldPath,
         [in] String newPath);
 
+    /**
+     * Sends the stretch of the caller's array that is named by a starting place and a count to a far side that is
+     * named by an address and a port.
+     *
+     * Returns E_IO_EXCEPTION when the data cannot be sent.
+     */
     //@IOs_1#
     Sendto(
         [in] IFileDescriptor* fd,
@@ -498,6 +1006,12 @@ interface IOs
         [in] Integer port,
         [out] Integer* result);
 
+    /**
+     * Sends the stretch of the caller's array that is named by a starting place and a count to a far side that is
+     * named by a ready made socket address.
+     *
+     * Returns E_IO_EXCEPTION when the data cannot be sent.
+     */
     //@IOs_2#
     Sendto(
         [in] IFileDescriptor* fd,
@@ -508,6 +1022,11 @@ interface IOs
         [in] ISocketAddress* address,
         [out] Integer* result);
 
+    /**
+     * Sends the bytes a byte buffer holds to a far side that is named by an address and a port.
+     *
+     * Returns E_IO_EXCEPTION when the data cannot be sent.
+     */
     //@IOs_3#
     Sendto(
         [in] IFileDescriptor* fd,
@@ -517,6 +1036,12 @@ interface IOs
         [in] Integer port,
         [out] Integer* result);
 
+    /**
+     * Passes bytes straight from one open handle to another without carrying them through the caller, beginning at a
+     * place in the handle the bytes come from and moving that place along as they go.
+     *
+     * Returns E_IO_EXCEPTION when the bytes cannot be passed along.
+     */
     Sendfile(
         [in] IFileDescriptor* outFd,
         [in] IFileDescriptor* inFd,
@@ -524,102 +1049,215 @@ interface IOs
         [in] Long byteCount,
         [out] Long* result);
 
+    /**
+     * Changes the group mark that is in force for the running program right now.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setegid(
         [in] Integer egid);
 
+    /**
+     * Keeps a value under a setting name for the running program, and for the programs it starts later on. When the
+     * name is already set, the new value only takes its place if the caller says so.
+     *
+     * Always answers NOERROR.
+     */
     Setenv(
         [in] String name,
         [in] String value,
         [in] Boolean overwrite);
 
+    /**
+     * Changes the user mark that is in force for the running program right now.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Seteuid(
         [in] Integer euid);
 
+    /**
+     * Changes the group mark that the running program was started with.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setgid(
         [in] Integer gid);
 
+    /**
+     * Puts a process into a group of processes, either by naming the process and the group, or by naming one of the
+     * two and letting the system fill in the other.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setpgid(
         [in] Integer pid,
         [in] Integer pgid);
 
+    /**
+     * Changes both the group mark that the running program was started with and the one that is in force for it right
+     * now.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setregid(
         [in] Integer rgid,
         [in] Integer egid);
 
+    /**
+     * Changes both the user mark that the running program was started with and the one that is in force for it right
+     * now.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setreuid(
         [in] Integer ruid,
         [in] Integer euid);
 
+    /**
+     * Starts a new sitting for the running program, which means a new group of processes with no place where a person
+     * types joined to it. The mark of that new sitting is handed back.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses.
+     */
     Setsid(
         [out] Integer* sid);
 
+    /**
+     * Sets one setting of a socket whose worth is a single byte.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptByte(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] Integer value);
 
+    /**
+     * Sets one setting of a socket whose worth is the name of a network door.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptIfreq(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] String value);
 
+    /**
+     * Sets one setting of a socket whose worth is a whole number.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptInt(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] Integer value);
 
+    /**
+     * Sets the setting of a socket that says which network door it is tied to when it takes in many addresses.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptIpMreqn(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] Integer value);
 
+    /**
+     * Tells a socket that it should take in data sent to a group, naming the group and the network door to use.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptGroupReq(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] IStructGroupReq* value);
 
+    /**
+     * Tells a socket that it should take in data sent to a group, naming both the group to receive and the sender to
+     * receive from, so that only that sender is taken in.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptGroupSourceReq(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] IStructGroupSourceReq* value);
 
+    /**
+     * Sets the setting of a socket that says whether it lingers over closing, and for how long.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptLinger(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] IStructLinger* value);
 
+    /**
+     * Sets the setting of a socket that holds a stretch of time, such as how long it waits before giving up.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be set.
+     */
     SetsockoptTimeval(
         [in] IFileDescriptor* fd,
         [in] Integer level,
         [in] Integer option,
         [in] IStructTimeval* value);
 
+    /**
+     * Changes the user mark that the running program was started with.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses the change.
+     */
     Setuid(
         [in] Integer uid);
 
+    /**
+     * Keeps an extra note beside a path under a given name, following the marks the caller passes in to say whether
+     * an existing note may be replaced and whether a link should be followed.
+     *
+     * Returns E_IO_EXCEPTION when the note cannot be kept.
+     */
     Setxattr(
         [in] String path,
         [in] String name,
         [in] Array<Byte> value,
         [in] Integer flags);
 
+    /**
+     * Brings a socket to a stop in one direction or in both, so that nothing more can travel that way.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses.
+     */
     Shutdown(
         [in] IFileDescriptor* fd,
         [in] Integer how);
 
+    /**
+     * Makes a socket that can be used to reach the network, following the family, the kind of travel and the way of
+     * carrying it that the caller names.
+     *
+     * Returns E_IO_EXCEPTION when the system will not make it.
+     */
     Socket(
         [in] Integer socketDomain,
         [in] Integer type,
         [in] Integer protocol,
         [out] IFileDescriptor** fd);
 
+    /**
+     * Makes a pair of sockets that are joined to each other, so that what is sent into one comes out of the other.
+     *
+     * Returns E_IO_EXCEPTION when the pair cannot be made.
+     */
     Socketpair(
         [in] Integer socketDomain,
         [in] Integer type,
@@ -627,56 +1265,130 @@ interface IOs
         [in] IFileDescriptor* fd1,
         [in] IFileDescriptor* fd2);
 
+    /**
+     * Reads the full description that the system keeps of a path, following a link if the path turns out to be one.
+     *
+     * Returns E_IO_EXCEPTION when the description cannot be read.
+     */
     Stat(
         [in] String path,
         [out] IStructStat** stat);
 
+    /**
+     * Reads the description of the storage that lies underneath a path, such as how much room is left on it.
+     *
+     * Returns E_IO_EXCEPTION when the description cannot be read.
+     */
     StatVfs(
         [in] String path,
         [out] IStructStatVfs** statfs);
 
+    /**
+     * Turns a number that a failed call gave back into a line of words that a person can read.
+     *
+     * Always answers NOERROR.
+     */
     Strerror(
         [in] Integer errnum,
         [out] String* strerr);
 
+    /**
+     * Turns the number that stands for a signal into the name that goes with it.
+     *
+     * Always answers NOERROR.
+     */
     Strsignal(
         [in] Integer signal,
         [out] String* strSignal);
 
+    /**
+     * Makes a path that is a link pointing at another path.
+     *
+     * Returns E_IO_EXCEPTION when the link cannot be made.
+     */
     Symlink(
         [in] String oldPath,
         [in] String newPath);
 
+    /**
+     * Asks the system for one of the numbers that describe what it can do, such as how many open handles the running
+     * program may have at once.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     Sysconf(
         [in] Integer name,
         [out] Long* result);
 
+    /**
+     * Waits until everything that has been written to a place where a person types has really been sent out.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Tcdrain(
         [in] IFileDescriptor* fd);
 
+    /**
+     * Sends a break in the signal on a place where a person types, for the given stretch of time.
+     *
+     * Returns E_IO_EXCEPTION when the system will not do it.
+     */
     Tcsendbreak(
         [in] IFileDescriptor* fd,
         [in] Integer duration);
 
+    /**
+     * Sets the marks that new paths are given when they are made, and hands back the marks that were in force before.
+     *
+     * Always answers NOERROR.
+     */
     Umask(
         [in] Integer mask,
         [out] Integer* result);
 
+    /**
+     * Reads the name the machine goes by, together with the name of the kind of system it runs, its issue and the
+     * kind of machinery it is built on.
+     *
+     * Returns E_IO_EXCEPTION when the system will not answer.
+     */
     Uname(
         [out] IStructUtsname** uname);
 
+    /**
+     * Takes away the name that a path goes by.
+     *
+     * Returns E_IO_EXCEPTION when the name cannot be taken away.
+     */
     Unlink(
         [in] String pathname);
 
+    /**
+     * Drops a setting that had been kept for the running program under a given name.
+     *
+     * Returns E_IO_EXCEPTION when the setting cannot be dropped.
+     */
     Unsetenv(
         [in] String name);
 
+    /**
+     * Waits for a process to finish or to change its state, and reports the state it is left in.
+     *
+     * Returns E_IO_EXCEPTION when the wait itself goes wrong.
+     */
     Waitpid(
         [in] Integer pid,
         [in, out] Integer* status,
         [in] Integer options,
         [out] Integer* result);
 
+    /**
+     * Writes the stretch of the caller's array that is named by a starting place and a count into an open handle, and
+     * moves the point at which the handle is set to read or write along with what was written.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when that stretch lies outside the array.
+     * Returns E_IO_EXCEPTION when the system refuses to write.
+     */
     //@IOs_1#
     Write(
         [in] IFileDescriptor* fd,
@@ -685,12 +1397,24 @@ interface IOs
         [in] Integer byteCount,
         [out] Integer* num);
 
+    /**
+     * Writes the bytes a byte buffer holds into an open handle, and moves the point at which the handle is set to
+     * read or write along with what was written.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to write.
+     */
     //@IOs_2#
     Write(
         [in] IFileDescriptor* fd,
         [in] IByteBuffer* buffer,
         [out] Integer* num);
 
+    /**
+     * Writes several stretches at once into an open handle, each stretch being a piece of a buffer that the caller
+     * names by a starting place and a count.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to write.
+     */
     Writev(
         [in] IFileDescriptor* fd,
         [in] Array<IInterface*> buffers,

@@ -17,6 +17,13 @@
 namespace como {
 namespace io {
 
+/**
+ * The contract of the stream that reads back the objects and the values
+ * that another stream wrote, the counterpart of java.io.ObjectInput, see
+ * libcore/luni java/io/ObjectInput.java. It adds to IDataInput the one member
+ * that makes it an object stream: ReadObject, which rebuilds the object
+ * graph that was written, following the references that it holds.
+ */
 /*
  * @Involve interface como::io::IDataInput
  * @Involve interface como::core::IAutoCloseable
@@ -26,6 +33,18 @@ namespace io {
 ]
 interface IObjectInput
 {
+    /**
+     * Reads the next object of the stream, rebuilding the graph that was
+     * written, with the references between the objects of that graph
+     * pointing at the objects that were rebuilt, and not at copies of
+     * them. An object that is written more than once is read back more
+     * than once only when it was written as unshared.
+     *
+     * Returns E_INVALID_OBJECT_EXCEPTION when what was read cannot be
+     * used as an object, E_EOF_EXCEPTION when the stream ends in the
+     * middle of an object, and E_IO_EXCEPTION when the stream cannot be
+     * read.
+     */
     ReadObject(
         [out] IInterface&& object);
 }

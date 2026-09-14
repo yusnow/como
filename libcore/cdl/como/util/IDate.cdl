@@ -17,70 +17,208 @@
 namespace como {
 namespace util {
 
+/**
+ * The contract of a point in time, the counterpart of java.util.Date, see
+ * libcore/luni java/util/Date.java. A date holds the number of milliseconds
+ * since the first of January 1970, midnight, UTC, and it is what the calls
+ * of this package take and answer when they mean a moment.
+ *
+ * The calls that read and write a single part of the date - the year, the
+ * month, the day, the hour - are the ones the class was first built with
+ * and they are deprecated in Java: they work in the default time zone of
+ * the process, their year is counted from 1900, and their month from 0,
+ * which is what makes them easy to misuse. New code reads the parts
+ * through a calendar, and only SetTime, GetTime and the two comparisons
+ * are used from a date.
+ */
 [
     version(0.1.0)
 ]
 interface IDate
 {
+    /**
+     * Tells whether the moment this date holds is later than the moment
+     * the given date holds.
+     *
+     * Always answers NOERROR.
+     */
     After(
         [in] IDate* when,
         [out] Boolean& after);
 
+    /**
+     * Tells whether the moment this date holds is earlier than the moment
+     * the given date holds.
+     *
+     * Always answers NOERROR.
+     */
     Before(
         [in] IDate* when,
         [out] Boolean& before);
 
+    /**
+     * Answers the day of the month of this moment, counted from 1, in the
+     * default time zone.
+     *
+     * Always answers NOERROR.
+     */
     GetDate(
         [out] Integer& date);
 
+    /**
+     * Answers the day of the week of this moment, counted from 0 for
+     * Sunday to 6 for Saturday, in the default time zone; it is the one
+     * call of this set that does not count from 1.
+     *
+     * Always answers NOERROR.
+     */
     GetDay(
         [out] Integer& day);
 
+    /**
+     * Answers the hour of the day of this moment, counted from 0 to 23, in
+     * the default time zone.
+     *
+     * Always answers NOERROR.
+     */
     GetHours(
         [out] Integer& hours);
 
+    /**
+     * Answers the minute within the hour of this moment, counted from 0 to
+     * 59, in the default time zone.
+     *
+     * Always answers NOERROR.
+     */
     GetMinutes(
         [out] Integer& minutes);
 
+    /**
+     * Answers the month of this moment, counted from 0 for January to 11
+     * for December, in the default time zone.
+     *
+     * Always answers NOERROR.
+     */
     GetMonth(
         [out] Integer& month);
 
+    /**
+     * Answers the second within the minute of this moment, counted from 0
+     * to 59, in the default time zone.
+     *
+     * Always answers NOERROR.
+     */
     GetSeconds(
         [out] Integer& seconds);
 
+    /**
+     * Answers the moment this date holds as the number of milliseconds
+     * since the first of January 1970, midnight, UTC.
+     *
+     * Always answers NOERROR.
+     */
     GetTime(
         [out] Long& time);
 
+    /**
+     * Answers how far the local time zone of this moment is from UTC, in
+     * minutes, with the sign of the offset from UTC turned round: a moment
+     * in a zone that is eight hours ahead answers -480, as
+     * java.util.Date does.
+     *
+     * Always answers NOERROR.
+     */
     GetTimezoneOffset(
         [out] Integer& tzOffset);
 
+    /**
+     * Answers the year of this moment with 1900 taken off it, in the
+     * default time zone, so that the year 2018 is answered as 118.
+     *
+     * Always answers NOERROR.
+     */
     GetYear(
         [out] Integer& year);
 
+    /**
+     * Sets the day of the month of this moment, counted from 1, in the
+     * default time zone, keeping the other parts as they are.
+     *
+     * Always answers NOERROR.
+     */
     SetDate(
         [in] Integer date);
 
+    /**
+     * Sets the hour of the day of this moment, in the sense of SetDate.
+     *
+     * Always answers NOERROR.
+     */
     SetHours(
         [in] Integer hours);
 
+    /**
+     * Sets the minute within the hour of this moment, in the sense of
+     * SetDate.
+     *
+     * Always answers NOERROR.
+     */
     SetMinutes(
         [in] Integer minutes);
 
+    /**
+     * Sets the month of this moment, counted from 0 for January, in the
+     * sense of SetDate; a month past December moves the year on by as many
+     * months as it is past.
+     *
+     * Always answers NOERROR.
+     */
     SetMonth(
         [in] Integer month);
 
+    /**
+     * Sets the second within the minute of this moment, in the sense of
+     * SetDate.
+     *
+     * Always answers NOERROR.
+     */
     SetSeconds(
         [in] Integer seconds);
 
+    /**
+     * Makes this date hold the moment of the given number of milliseconds
+     * since the first of January 1970, midnight, UTC; a negative value is
+     * a moment before that.
+     *
+     * Always answers NOERROR.
+     */
     SetTime(
         [in] Long time);
 
+    /**
+     * Sets the year of this moment with 1900 taken off it, in the sense of
+     * SetDate.
+     *
+     * Always answers NOERROR.
+     */
     SetYear(
         [in] Integer year);
 
+    /**
+     * Answers the moment as text in the form java.util.Date writes for
+     * GMT, such as "12 Aug 1995 13:30:00 GMT".
+     *
+     * Always answers NOERROR.
+     */
     ToGMTString(
         [out] String& str);
 
+    /**
+     * Answers the moment as text in the form java.util.Date writes for the
+     * default locale and time zone, such as "12 Aug 1995 13:30:00".
+     *
+     * Always answers NOERROR.
+     */
     ToLocaleString(
         [out] String& str);
 }

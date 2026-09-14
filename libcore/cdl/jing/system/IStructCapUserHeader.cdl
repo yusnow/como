@@ -17,6 +17,12 @@
 namespace jing {
 namespace system {
 
+/**
+ * The contract of the beginning of a request about the powers a process
+ * holds, see libcore/luni libcore/io/Os.java. It says which form of the request is
+ * being made and which process the request speaks of, so that the system may
+ * answer with the powers that process holds.
+ */
 [
     version(0.1.0)
 ]
@@ -26,6 +32,11 @@ interface IStructCapUserHeader
     GetVersion(
         [out] Integer* ver);
 
+    /**
+     * States which form of the request is being made.
+     *
+     * Always answers NOERROR.
+     */
     SetVersion(
         [in] Integer ver);
 

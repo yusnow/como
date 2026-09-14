@@ -21,11 +21,21 @@ include "libcore/util/IZoneInfoDB.cdl"
 namespace libcore {
 namespace util {
 
+/**
+ * The counterpart of libcore.util.ZoneInfo.WallTime, see libcore/luni
+ * libcore/util/ZoneInfo.java. It holds a time as the clock on a wall in some
+ * place reads it, one part at a time, and may turn a moment into those parts
+ * and those parts back into a moment.
+ */
 [
     version(0.1.0)
 ]
 coclass CZoneInfoWallTime
 {
+    /**
+     * Builds an empty wall time, its parts being nought and its two parts of
+     * the offset from the time at the greenwich line being left unstated.
+     */
     Constructor();
 
     interface IZoneInfoWallTime;

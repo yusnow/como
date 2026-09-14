@@ -17,6 +17,36 @@
 namespace como {
 namespace core {
 
+/**
+ * The contract of a boxed double, the counterpart of java.lang.Double (see
+ * libcore/luni java/lang/Double.java).
+ *
+ * An object of this type holds one double and is created through the
+ * coclass CDouble, the way a Java double is wrapped in a Double; the
+ * interface is the box interface the boxing utilities recognize.
+ * java.lang.Double is final, a CDL declaration carries no modifier.
+ *
+ * The differences a user of the contract has to know:
+ *
+ * - A Java method answers with the primitive value; here the value is
+ *   written to the out parameter and the ECode of the call is returned.
+ *   No member of this contract can fail, so every one answers NOERROR.
+ * - A CDL interface has no static member, so the static members of
+ *   java.lang.Double (parseDouble, toString, the bit conversions) are
+ *   not declared here; the constants above are CDL constants and the
+ *   text of a double is written by Append(Double) of IStringBuilder.
+ * - A conversion to an integral type is a C++ narrowing cast. Java
+ *   defines that narrowing literally - NaN becomes 0, an out of range
+ *   value saturates to the bound - while a C++ cast of such a value has
+ *   no defined result, so the Java value cannot be expected from
+ *   IntegerValue, LongValue, ShortValue or ByteValue of a NaN or of an
+ *   infinity.
+ * - Equals and GetHashCode come from IObject, the base of every
+ *   interface, not from this contract; CDouble compares the two values
+ *   and narrows the value to Integer for the hash, which is not the
+ *   Double.equals that treats two NaNs as equal and the two zeros as
+ *   different, nor the hashCode of the bit pattern.
+ */
 /*
  * @Involve interface como::core::INumber
  * @Involve interface como::core::IComparable
@@ -79,34 +109,93 @@ interface IDouble
      */
     const Integer SIZE = 64;
 
+    /**
+     * Answers with the value of this object as a Byte, the narrowing
+     * conversion Java calls Double.byteValue (see the note on the
+     * interface about a NaN or an infinite value).
+     */
     ByteValue(
         [out] Byte& value);
 
+    /**
+     * Compares the value of this object with another boxed double
+     * numerically, the counterpart of Double.compareTo(Double): the
+     * result is negative, zero or positive when this value is less than,
+     * equal to or greater than the other one.
+     *
+     * A null argument, and an argument that does not answer IDouble,
+     * give a result of -1 rather than the NullPointerException or the
+     * ClassCastException of the Java method. The special values are not
+     * ordered the way Double.compare orders them: a NaN answers -1
+     * against any value, even against another NaN, where Double.compare
+     * places a NaN above every other value and puts two NaNs at the same
+     * rank, and the two signs of zero compare equal here where
+     * Double.compare puts 0.0 above -0.0.
+     */
     CompareTo(
         [in] IInterface* other,
         [out] Integer& result);
 
+    /**
+     * Answers with the value itself, the primitive this object boxes,
+     * the counterpart of Double.doubleValue.
+     */
     DoubleValue(
         [out] Double& value);
 
+    /**
+     * Answers with the value of this object as a Float, the narrowing
+     * conversion Java calls Double.floatValue: a value that no float can
+     * represent is rounded to the nearest one, and one too large becomes
+     * an infinity.
+     */
     FloatValue(
         [out] Float& value);
 
+    /**
+     * Answers with the value this object boxes, the one DoubleValue
+     * answers with; it is the way a conversion utility reads a boxed
+     * value.
+     */
     GetValue(
         [out] Double& value);
 
+    /**
+     * Answers with the value of this object as an Integer, the narrowing
+     * conversion Java calls Double.intValue (see the note on the
+     * interface about a NaN or an infinite value).
+     */
     IntegerValue(
         [out] Integer& value);
 
+    /**
+     * Answers with true when the value is POSITIVE_INFINITY or
+     * NEGATIVE_INFINITY, the counterpart of Double.isInfinite.
+     */
     IsInfinite(
         [out] Boolean& result);
 
+    /**
+     * Answers with true when the value is NaN, not a number, which is
+     * the case in which the value is not equal to itself; the counterpart
+     * of Double.isNaN.
+     */
     IsNaN(
         [out] Boolean& result);
 
+    /**
+     * Answers with the value of this object as a Long, the narrowing
+     * conversion Java calls Double.longValue (see the note on the
+     * interface about a NaN or an infinite value).
+     */
     LongValue(
         [out] Long& value);
 
+    /**
+     * Answers with the value of this object as a Short, the narrowing
+     * conversion Java calls Double.shortValue (see the note on the
+     * interface about a NaN or an infinite value).
+     */
     ShortValue(
         [out] Short& value);
 }
