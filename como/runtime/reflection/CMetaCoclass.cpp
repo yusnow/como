@@ -529,9 +529,10 @@ ECode CMetaCoclass::BuildAllMethods()
             }
 
             /**
-             * These 2 values (index, mMethods.GetLength()) may not be equal
-             * because of ExternalInterface or como::IInterface, checked by upper
-             * 2 continue statements.
+             * The loop above skips some interfaces (currently como::IInterface,
+             * plus external interfaces when NOT_REFLECTION_TYPE_EXTERNAL is
+             * defined), so index — the number of methods actually built — may
+             * be smaller than mMethods.GetLength().
              *
              * So in this case the statement is wrong:
              * Integer methodNumber = mMethods.GetLength();
