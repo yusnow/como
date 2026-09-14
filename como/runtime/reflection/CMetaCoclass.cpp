@@ -291,7 +291,10 @@ ECode CMetaCoclass::GetMethodNumber(
                     continue;
                 }
 #ifdef NOT_REFLECTION_TYPE_EXTERNAL
-                if (fullName.Equals("como::IComoFunctionSafetyObject")) {
+                // keep this in sync with the same #ifdef block in
+                // BuildAllMethods(), otherwise the method number counted
+                // here diverges from the methods actually built there
+                if (mOwner->ChkExternalInterface(mMetadata->mInterfaceIndexes[i])) {
                     continue;
                 }
 #endif
@@ -388,7 +391,11 @@ ECode CMetaCoclass::GetMethod(
         return NOERROR;
     }
 
-    for (i = 0;  i < mMethods.GetLength();  i++) {
+    // mOverridesInfo covers the first mOverridesInfo.GetLength() entries of
+    // mMethods only. The trailing entries of mMethods (if any, see the comment
+    // in BuildAllMethods()) hold nullptr and must not be visited here.
+    Integer methodNumber = MIN(mMethods.GetLength(), mOverridesInfo.GetLength());
+    for (i = 0;  i < methodNumber;  i++) {
         IMetaMethod* mmObj = mMethods[i];
         String mmName, mmSignature;
         (void)mmObj->GetName(mmName);
@@ -533,35 +540,33 @@ ECode CMetaCoclass::BuildAllMethods()
 
             mOverridesInfo = Array<Boolean>(methodNumber);
 
+            /**
+             * A method is "overridden" when another method of this coclass has
+             * the same name, i.e. the name alone can not tell them apart. Both
+             * methods of such a pair are marked, and marking goes on until no
+             * later method shares the name, so the outcome does not depend on
+             * the order in which the methods are visited.
+             *
+             * GetName() hands out a copy of the name, so the names are read
+             * once here instead of once per comparison.
+             */
+            Array<String> names(methodNumber);
             for (Integer i = 0;  i < methodNumber;  i++) {
+                (void)mMethods[i]->GetName(names[i]);
                 mOverridesInfo[i] = false;
             }
 
-            for (Integer idxMethod = 0;  idxMethod < methodNumber;  idxMethod++) {
-                if (mOverridesInfo[idxMethod]) {
+            for (Integer i = 0;  i < methodNumber;  i++) {
+                if (mOverridesInfo[i]) {
                     continue;
                 }
 
-                String strMethodName;
-                (void)mMethods[idxMethod]->GetName(strMethodName);
-                String str_;
-                for (Integer i = 0;  i < methodNumber;  i++) {
-                    if (i < idxMethod) {
-                        if (mOverridesInfo[i]) {
-                            (void)mMethods[i]->GetName(str_);
-                            if (strMethodName.Equals(str_)) {
-                                mOverridesInfo[idxMethod] = true;
-                                break;
-                            }
-                        }
-                    }
-                    else if (i > idxMethod) {
-                        (void)mMethods[i]->GetName(str_);
-                        if (strMethodName.Equals(str_)) {
-                            mOverridesInfo[idxMethod] = true;
-                            mOverridesInfo[i] = true;
-                            break;
-                        }
+                for (Integer j = i + 1;  j < methodNumber;  j++) {
+                    // no break: every later method with the same name has to
+                    // be marked, not only the first one
+                    if (names[i].Equals(names[j])) {
+                        mOverridesInfo[i] = true;
+                        mOverridesInfo[j] = true;
                     }
                 }
             }

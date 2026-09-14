@@ -387,6 +387,37 @@ TEST(ReflectionTest, TestGetMethodWithoutSignature)
     EXPECT_NE(nullptr, method);
 }
 
+TEST(ReflectionTest, TestCoclassGetAllMethodsOverrideInfo)
+{
+    AutoPtr<IMetaComponent> mc;
+    CoGetComponentMetadata(CID_ReflectionTestUnit, nullptr, mc);
+    AutoPtr<IMetaCoclass> klass;
+    mc->GetCoclass("como::test::reflection::CMethodIdTester", klass);
+    EXPECT_NE(nullptr, klass);
+
+    Integer methodNumber;
+    klass->GetMethodNumber(methodNumber);
+    Array<IMetaMethod*> methods(methodNumber);
+    Array<Boolean> overridesInfo(methodNumber);
+
+    EXPECT_EQ(NOERROR, klass->GetAllMethods(methods));
+    EXPECT_EQ(NOERROR, klass->GetAllMethodsOverrideInfo(overridesInfo));
+
+    Integer addNumber = 0;
+    for (Integer i = 0; i < methodNumber; i++) {
+        String name;
+        methods[i]->GetName(name);
+        if (name.Equals("Add")) {
+            addNumber++;
+        }
+        // a method is marked as overloaded iff another method of the same
+        // coclass carries the same name; here that is true for "Add" only
+        EXPECT_EQ(name.Equals("Add"), overridesInfo[i]);
+    }
+    // IMethodIdTest declares an overload pair of "Add"
+    EXPECT_EQ(2, addNumber);
+}
+
 TEST(ReflectionTest, TestMethodGetParameters)
 {
     AutoPtr<IMetaComponent> mc;
