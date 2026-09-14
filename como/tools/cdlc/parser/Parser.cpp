@@ -165,6 +165,26 @@ bool Parser::ParseFile(
     bool result = true;
     tokenInfo = mTokenizer.PeekToken();
     while (tokenInfo.mToken != Token::END_OF_FILE) {
+        /**
+         * cdl only allows these declarations inside a module, and the module
+         * being compiled is only known once its declaration has been parsed.
+         * Checking it here reports a readable error instead of dereferencing a
+         * null module and namespace, which used to crash on any file starting
+         * with such a declaration.
+         */
+        if (((Token::COCLASS == tokenInfo.mToken) ||
+             (Token::CONST == tokenInfo.mToken) ||
+             (Token::ENUM == tokenInfo.mToken) ||
+             (Token::INTERFACE == tokenInfo.mToken) ||
+             (Token::NAMESPACE == tokenInfo.mToken)) &&
+                ((nullptr == mModule) || (nullptr == mCurrentNamespace))) {
+            String message = String::Format(
+                    "a module declaration is required before %s.",
+                    TokenInfo::Dump(tokenInfo).string());
+            LogError(tokenInfo, message);
+            result = false;
+            break;
+        }
         switch (tokenInfo.mToken) {
             case Token::BRACKETS_OPEN: {
                 result = ParseDeclarationWithAttributes(false) && result;
@@ -246,10 +266,33 @@ bool Parser::ParseDeclarationWithAttributes(
         TokenInfo tokenInfo = mTokenizer.PeekToken();
         switch (tokenInfo.mToken) {
             case Token::COCLASS: {
+                if ((nullptr == mModule) || (nullptr == mCurrentNamespace)) {
+                    String message = String::Format(
+                            "a module declaration is required before %s.",
+                            TokenInfo::Dump(tokenInfo).string());
+                    LogError(tokenInfo, message);
+                    result = false;
+                    break;
+                }
                 result = ParseCoclass(attrs);
                 break;
             }
             case Token::INTERFACE: {
+                /**
+                 * An interface can only appear inside a module: the module
+                 * being compiled is only known once its declaration has been
+                 * parsed. Checking it here reports a readable error instead of
+                 * dereferencing a null module and namespace, which used to
+                 * crash on a file that starts with "[...] interface ...".
+                 */
+                if ((nullptr == mModule) || (nullptr == mCurrentNamespace)) {
+                    String message = String::Format(
+                            "a module declaration is required before %s.",
+                            TokenInfo::Dump(tokenInfo).string());
+                    LogError(tokenInfo, message);
+                    result = false;
+                    break;
+                }
                 result = ParseInterface(attrs);
                 break;
             }
@@ -1556,6 +1599,27 @@ AutoPtr<PostfixExpression> Parser::ParseIntegralNumber(
     /* [in] */ Type* type)
 {
     TokenInfo tokenInfo = mTokenizer.GetToken();
+
+    if (tokenInfo.mUnsignedSuffix) {
+        String message = String::Format("\"%s\" uses the \"u\"/\"U\" suffix, but "
+                "COMO has no unsigned integral type, only \"Integer\" and \"Long\".",
+                tokenInfo.mStringValue.string());
+        LogError(tokenInfo, message);
+        return nullptr;
+    }
+    if (tokenInfo.mMalformedNumber) {
+        String message = String::Format("\"%s\" is not a valid integral literal.",
+                tokenInfo.mStringValue.string());
+        LogError(tokenInfo, message);
+        return nullptr;
+    }
+    if (tokenInfo.mOutOfRange) {
+        String message = String::Format("\"%s\" is too large to be represented by "
+                "\"Long\".", tokenInfo.mStringValue.string());
+        LogError(tokenInfo, message);
+        return nullptr;
+    }
+
     if (type->IsNumericType() || type->IsEnumerationType() || type->IsHANDLEType()) {
         AutoPtr<PostfixExpression> expr = new PostfixExpression();
         if (nullptr == expr) {
@@ -1580,6 +1644,21 @@ AutoPtr<PostfixExpression> Parser::ParseFloatingPointNumber(
     /* [in] */ Type* type)
 {
     TokenInfo tokenInfo = mTokenizer.GetToken();
+
+    if (tokenInfo.mLongDoubleSuffix) {
+        String message = String::Format("\"%s\" uses the \"l\"/\"L\" suffix, but "
+                "COMO has no \"long double\" type, only \"Float\" and \"Double\".",
+                tokenInfo.mStringValue.string());
+        LogError(tokenInfo, message);
+        return nullptr;
+    }
+    if (tokenInfo.mMalformedNumber) {
+        String message = String::Format("\"%s\" is not a valid floating point "
+                "literal.", tokenInfo.mStringValue.string());
+        LogError(tokenInfo, message);
+        return nullptr;
+    }
+
     if (type->IsNumericType()) {
         AutoPtr<PostfixExpression> expr = new PostfixExpression();
         if (nullptr == expr) {

@@ -14,6 +14,9 @@
 // limitations under the License.
 //=========================================================================
 
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include "parser/Tokenizer.h"
 #include "util/StringBuilder.h"
@@ -290,6 +293,15 @@ TokenInfo Tokenizer::ReadToken(
                 return mCurrentTokenInfo;
             }
             case '.': {
+                if (IsDecimalDigital(mReader->PeekChar())) {
+                    // ".5" is a floating point literal in C++
+                    TokenInfo tokenInfo = ReadNumber(c);
+                    tokenInfo.mTokenFilePath = mReader->GetCurrentFilePath();
+                    tokenInfo.mTokenLineNo = lineNo;
+                    tokenInfo.mTokenColumnNo = columnNo;
+                    mCurrentTokenInfo = std::move(tokenInfo);
+                    return mCurrentTokenInfo;
+                }
                 TokenInfo tokenInfo(Token::PERIOD,
                                     mReader->GetCurrentFilePath(),
                                     lineNo, columnNo);
@@ -697,159 +709,317 @@ TokenInfo Tokenizer::ReadIdentifier(
     return tokenInfo;
 }
 
+/**
+ * Reinterpret the low "bits" bits of "value" as a signed number, the way a two's
+ * complement machine does. COMO has no unsigned type, so this is how a
+ * hexadecimal, octal or binary literal becomes an Integer or a Long.
+ */
+static long long int SignExtend(
+    /* [in] */ unsigned long long int value,
+    /* [in] */ int bits)
+{
+    unsigned long long int mask = (64 == bits)
+            ? 0xFFFFFFFFFFFFFFFFULL
+            : ((1ULL << bits) - 1);
+    unsigned long long int narrowed = value & mask;
+    unsigned long long int signBit = 1ULL << (bits - 1);
+
+    if (narrowed < signBit) {
+        return (long long int)narrowed;
+    }
+    return -(long long int)((~narrowed) & mask) - 1;
+}
+
 TokenInfo Tokenizer::ReadNumber(
     /* [in] */ char c)
 {
-    static constexpr int NUMBER_INT = 0;
-    static constexpr int NUMBER_INT_0 = 1;
-    static constexpr int NUMBER_FP = 2;
-    static constexpr int NUMBER_FP_EXP = 3;
+    static constexpr int INTEGER_PART = 0;
+    static constexpr int FRACTION_PART = 1;
+    static constexpr int EXPONENT_PART = 2;
 
-    StringBuilder builder;
+    StringBuilder text;      // the literal as written, digit separators included
+    StringBuilder digits;    // the same literal without the digit separators
 
-    builder.Append(c);
+    bool isFloatingPoint = ('.' == c);
 
-    int bit = 32;
-    int radix = ((c == '0') ? 8 : 10);
+    /**
+     * C++ gives a floating point literal the "double" type unless it carries
+     * the "f" suffix, and gives an integral literal the "int" type unless its
+     * value does not fit into 32 bits or it carries the "l" suffix.
+     */
+    int bit = isFloatingPoint ? 64 : 32;
+    int radix = 10;
+    int state = isFloatingPoint ? FRACTION_PART : INTEGER_PART;
     bool scientificNotation = false;
-    int state = ((c == '0') ? NUMBER_INT_0 : NUMBER_INT);
+    bool unsignedSuffix = false;
+    bool longDoubleSuffix = false;
+    bool has64BitSuffix = false;
+    bool hasDigitAfterPrefix = false;
+    bool hasExponentSign = false;
+
+    text.Append(c);
+    digits.Append(c);
+
+    if (INTEGER_PART == state) {
+        if ('0' == c) {
+            char next = mReader->PeekChar();
+            if (('x' == next) || ('X' == next)) {
+                mReader->GetChar();
+                text.Append(next);
+                digits.Append(next);
+                radix = 16;
+            }
+            else if (('b' == next) || ('B' == next)) {
+                mReader->GetChar();
+                text.Append(next);
+                digits.Append(next);
+                radix = 2;
+            }
+            else if (('.' == next) || ('e' == next) || ('E' == next)) {
+                // "0.5" and "0e3" are decimal floating point literals, not octal
+                radix = 10;
+            }
+            else {
+                radix = 8;
+            }
+        }
+    }
+
+    // A hexadecimal or a binary literal must have at least one digit
+    bool requiresDigitAfterPrefix = (16 == radix) || (2 == radix);
 
     while (! mReader->IsEof()) {
-        c = mReader->PeekChar();
-        if (state == NUMBER_INT_0) {
-            if (('x' == c) || ('X' == c)) {
-                mReader->GetChar();
-                builder.Append(c);
-                radix = 16;
-                state = NUMBER_INT;
+        char n = mReader->PeekChar();
+
+        // C++14 digit separators: "1'000", "0x1'8p3", "1'000.5", "1e1'0"
+        if ('\'' == n) {
+            mReader->GetChar();
+            char afterSeparator = mReader->PeekChar();
+            int separatorRadix = (EXPONENT_PART == state) ? 10 : radix;
+            if ((! mReader->IsEof()) &&
+                        IsDigitOfRadix(afterSeparator, separatorRadix)) {
+                text.Append(n);
                 continue;
             }
-            else if (IsOctalDigital(c)) {
-                mReader->GetChar();
-                builder.Append(c);
-                state = NUMBER_INT;
-                continue;
-            }
-            else if (c == '.') {
-                mReader->GetChar();
-                builder.Append(c);
-                state = NUMBER_FP;
-                continue;
-            }
+            mReader->UnGetChar();
             break;
         }
-        else if (state == NUMBER_INT) {
-            if ((10 == radix) && IsDecimalDigital(c)) {
+
+        if (((INTEGER_PART == state) || (FRACTION_PART == state)) &&
+                                    IsDigitOfRadix(n, radix)) {
+            mReader->GetChar();
+            text.Append(n);
+            digits.Append(n);
+            hasDigitAfterPrefix = true;
+            continue;
+        }
+
+        if ((INTEGER_PART == state) && ('.' == n) &&
+                                    ((10 == radix) || (16 == radix))) {
+            mReader->GetChar();
+            text.Append(n);
+            digits.Append(n);
+            state = FRACTION_PART;
+            continue;
+        }
+
+        if (((INTEGER_PART == state) || (FRACTION_PART == state)) &&
+                (((10 == radix) && (('e' == n) || ('E' == n))) ||
+                 ((16 == radix) && (('p' == n) || ('P' == n))))) {
+            mReader->GetChar();
+            text.Append(n);
+            digits.Append(n);
+            state = EXPONENT_PART;
+            scientificNotation = true;
+            continue;
+        }
+
+        if (EXPONENT_PART == state) {
+            if (((('+' == n) || ('-' == n))) && (! hasExponentSign)) {
                 mReader->GetChar();
-                builder.Append(c);
+                text.Append(n);
+                digits.Append(n);
+                hasExponentSign = true;
                 continue;
             }
-            else if ((16 == radix) && IsHexDigital(c)) {
+            if (IsDecimalDigital(n)) {
                 mReader->GetChar();
-                builder.Append(c);
+                text.Append(n);
+                digits.Append(n);
                 continue;
             }
-            else if ('.' == c) {
+        }
+
+        if (INTEGER_PART == state) {
+            if (('l' == n) || ('L' == n)) {
                 mReader->GetChar();
-                builder.Append(c);
-                state = NUMBER_FP;
-                continue;
-            }
-            else if ('l' == c) {
-                mReader->GetChar();
-                if (mReader->PeekChar() == 'l') {
-                    mReader->GetChar();
-                    bit = 64;
+                text.Append(n);
+                has64BitSuffix = true;
+                // "ll" / "LL" / "lL" / "Ll"
+                if (! mReader->IsEof()) {
+                    char second = mReader->PeekChar();
+                    if (('l' == second) || ('L' == second)) {
+                        mReader->GetChar();
+                        text.Append(second);
+                    }
                 }
-                break;
-            }
-            else if ('L' == c) {
-                mReader->GetChar();
-                if (mReader->PeekChar() == 'L') {
-                    mReader->GetChar();
-                    bit = 64;
+                // "1lu" / "1llu"
+                if (! mReader->IsEof()) {
+                    char third = mReader->PeekChar();
+                    if (('u' == third) || ('U' == third)) {
+                        mReader->GetChar();
+                        text.Append(third);
+                        unsignedSuffix = true;
+                    }
                 }
-                break;
             }
-            else if (('e' == c) || ('E' == c)) {
+            else if (('u' == n) || ('U' == n)) {
                 mReader->GetChar();
-                builder.Append(c);
-                state = NUMBER_FP_EXP;
-                scientificNotation = true;
-                continue;
-            }
-            break;
-        }
-        else if (state == NUMBER_FP) {
-            if (IsDecimalDigital(c)) {
-                mReader->GetChar();
-                builder.Append(c);
-                continue;
-            }
-            else if (('e' == c) || ('E' == c)) {
-                mReader->GetChar();
-                builder.Append(c);
-                state = NUMBER_FP_EXP;
-                scientificNotation = true;
-                continue;
-            }
-            else if (('f' == c) || ('F' == c)) {
-                mReader->GetChar();
-                break;
-            }
-            else if (('d' == c) || ('D' == c)) {
-                mReader->GetChar();
-                bit = 64;
-                break;
+                text.Append(n);
+                unsignedSuffix = true;
+                // "1ul" / "1ull"
+                if (! mReader->IsEof()) {
+                    char second = mReader->PeekChar();
+                    if (('l' == second) || ('L' == second)) {
+                        mReader->GetChar();
+                        text.Append(second);
+                        has64BitSuffix = true;
+                        if (! mReader->IsEof()) {
+                            char third = mReader->PeekChar();
+                            if (('l' == third) || ('L' == third)) {
+                                mReader->GetChar();
+                                text.Append(third);
+                            }
+                        }
+                    }
+                }
             }
             break;
         }
-        else if (state == NUMBER_FP_EXP) {
-            if (('+' == c) || ('-' == c)) {
+
+        if ((FRACTION_PART == state) || (EXPONENT_PART == state)) {
+            if (('f' == n) || ('F' == n)) {
                 mReader->GetChar();
-                builder.Append(c);
-                continue;
-            }
-            else if (IsDecimalDigital(c)) {
-                mReader->GetChar();
-                builder.Append(c);
-                continue;
-            }
-            else if (('f' == c) || ('F' == c)) {
-                mReader->GetChar();
+                text.Append(n);
+                bit = 32;
                 break;
             }
-            else if (('d' == c) || ('D' == c)) {
+            if (('l' == n) || ('L' == n)) {
                 mReader->GetChar();
+                text.Append(n);
+                longDoubleSuffix = true;
+                break;
+            }
+            if (('d' == n) || ('D' == n)) {
+                // COMO extension: an explicit "double" suffix
+                mReader->GetChar();
+                text.Append(n);
                 bit = 64;
                 break;
             }
             break;
         }
     }
-    String number = builder.ToString();
-    if ((state == NUMBER_INT_0) || (state == NUMBER_INT)) {
-        if (number.Equals("0x8000000000000000")) {
-            number = String("-") + number;
+
+    String literal = text.ToString();
+    String valueText = digits.ToString();
+
+    if ((INTEGER_PART == state) && (! isFloatingPoint)) {
+        bool outOfRange = false;
+        bool malformedNumber = requiresDigitAfterPrefix && (! hasDigitAfterPrefix);
+        long long int value = 0;
+
+        if (10 == radix) {
+            errno = 0;
+            value = strtoll(valueText.string(), nullptr, 10);
+            outOfRange = (0 != errno);
+
+            if ((0 == errno) &&
+                        (has64BitSuffix ||
+                         (value > INT32_MAX) || (value < INT32_MIN))) {
+                // the value does not fit into an "Integer", or a Long is asked
+                bit = 64;
+            }
         }
+        else {
+            /**
+             * COMO has no unsigned integral type, so a hexadecimal, octal or
+             * binary literal is read as the bit pattern of the narrowest signed
+             * type that can hold it: 0xffffffff is the Integer -1,
+             * 0xfffffffffffffff0 the Long -16 and 0x8000000000000000 the most
+             * negative Long. Only a value wider than 64 bits can not be
+             * expressed.
+             */
+            const char* textToParse = valueText.string();
+            if (2 == radix) {
+                // strtoull() does not know the "0b" prefix, only "0x"
+                textToParse += 2;
+            }
+            errno = 0;
+            unsigned long long int unsignedValue =
+                            strtoull(textToParse, nullptr, radix);
+            if (0 != errno) {
+                outOfRange = true;
+            }
+            else {
+                bit = ((unsignedValue > 0xFFFFFFFFULL) || has64BitSuffix)
+                        ? 64 : 32;
+                value = SignExtend(unsignedValue, bit);
+            }
+        }
+
         TokenInfo tokenInfo(Token::NUMBER_INTEGRAL,
                             mReader->GetCurrentFilePath());
-        tokenInfo.mStringValue = number;
-        tokenInfo.mIntegralValue = strtoll(number.string(), nullptr, radix);
+        tokenInfo.mStringValue = literal;
+        tokenInfo.mIntegralValue = value;
         tokenInfo.mBit = bit;
         tokenInfo.mRadix = radix;
+        tokenInfo.mUnsignedSuffix = unsignedSuffix;
+        tokenInfo.mOutOfRange = outOfRange;
+        tokenInfo.mMalformedNumber = malformedNumber;
         return tokenInfo;
     }
     else {
         TokenInfo tokenInfo(Token::NUMBER_FLOATINGPOINT,
                             mReader->GetCurrentFilePath());
-        tokenInfo.mStringValue = number;
+        tokenInfo.mStringValue = literal;
         // A floating point literal must land in mFloatingPointValue; writing it
         // into mIntegralValue instead left every Double/Float constant (and any
         // expression built from them, such as `1.0 / 0.0`) evaluating to zero.
-        tokenInfo.mFloatingPointValue = strtod(number.string(), nullptr);
+        tokenInfo.mFloatingPointValue = strtod(valueText.string(), nullptr);
         tokenInfo.mScientificNotation = scientificNotation;
+        tokenInfo.mLongDoubleSuffix = longDoubleSuffix;
+        tokenInfo.mMalformedNumber = requiresDigitAfterPrefix &&
+                                                  (! hasDigitAfterPrefix);
         return tokenInfo;
+    }
+}
+
+/**
+ * Append a code point to a builder as UTF-8 bytes, so that "\u4e2d" ends up in
+ * the string as the very same bytes the source text encoded char does.
+ */
+static void AppendCodePoint(
+    /* [in] */ StringBuilder& builder,
+    /* [in] */ int codePoint)
+{
+    if (codePoint < 0x80) {
+        builder.Append((char)codePoint);
+    }
+    else if (codePoint < 0x800) {
+        builder.Append((char)(0xc0 | (codePoint >> 6)));
+        builder.Append((char)(0x80 | (codePoint & 0x3f)));
+    }
+    else if (codePoint < 0x10000) {
+        builder.Append((char)(0xe0 | (codePoint >> 12)));
+        builder.Append((char)(0x80 | ((codePoint >> 6) & 0x3f)));
+        builder.Append((char)(0x80 | (codePoint & 0x3f)));
+    }
+    else {
+        builder.Append((char)(0xf0 | (codePoint >> 18)));
+        builder.Append((char)(0x80 | ((codePoint >> 12) & 0x3f)));
+        builder.Append((char)(0x80 | ((codePoint >> 6) & 0x3f)));
+        builder.Append((char)(0x80 | (codePoint & 0x3f)));
     }
 }
 
@@ -857,12 +1027,26 @@ TokenInfo Tokenizer::ReadCharacter(
     /* [in] */ char c)
 {
     c = mReader->GetChar();
+
     if ('\'' == c) {
         TokenInfo tokenInfo(Token::CHARACTER,
                             mReader->GetCurrentFilePath());
         tokenInfo.mCharValue = 0;
         tokenInfo.mStringValue = "";
         return tokenInfo;
+    }
+
+    int value;
+    if ('\\' == c) {
+        value = ReadEscapeSequence();
+        if (value < 0) {
+            TokenInfo tokenInfo(Token::UNKNOWN,
+                                mReader->GetCurrentFilePath());
+            return tokenInfo;
+        }
+    }
+    else {
+        value = (unsigned char)c;
     }
 
     if (mReader->PeekChar() != '\'') {
@@ -874,8 +1058,10 @@ TokenInfo Tokenizer::ReadCharacter(
     mReader->GetChar();
     TokenInfo tokenInfo(Token::CHARACTER,
                         mReader->GetCurrentFilePath());
-    tokenInfo.mCharValue = c;
-    tokenInfo.mStringValue = String::Format("%c", c);
+    tokenInfo.mCharValue = value;
+    tokenInfo.mStringValue = ((32 <= value) && (value <= 126))
+            ? String::Format("%c", (char)value)
+            : String::Format("0x%x", value);
     return tokenInfo;
 }
 
@@ -886,7 +1072,16 @@ TokenInfo Tokenizer::ReadStringLiteral(
 
     while (! mReader->IsEof()) {
         c = mReader->GetChar();
-        if (c != '"') {
+        if ('\\' == c) {
+            int value = ReadEscapeSequence();
+            if (value < 0) {
+                TokenInfo tokenInfo(Token::UNKNOWN,
+                                    mReader->GetCurrentFilePath());
+                return tokenInfo;
+            }
+            AppendCodePoint(builder, value);
+        }
+        else if (c != '"') {
             builder.Append(c);
         }
         else {
@@ -899,6 +1094,57 @@ TokenInfo Tokenizer::ReadStringLiteral(
     TokenInfo tokenInfo(Token::END_OF_FILE,
                         mReader->GetCurrentFilePath());
     return tokenInfo;
+}
+
+int Tokenizer::ReadEscapeSequence()
+{
+    if (mReader->IsEof()) {
+        return -1;
+    }
+
+    char c = mReader->GetChar();
+    switch (c) {
+        case '\'': return '\'';
+        case '"':  return '"';
+        case '?':  return '?';
+        case '\\': return '\\';
+        case 'a':  return '\a';
+        case 'b':  return '\b';
+        case 'f':  return '\f';
+        case 'n':  return '\n';
+        case 'r':  return '\r';
+        case 't':  return '\t';
+        case 'v':  return '\v';
+        case 'x': {
+            int value = 0;
+            int count = 0;
+            while ((! mReader->IsEof()) && IsHexDigital(mReader->PeekChar()) &&
+                                                            (count < 8)) {
+                value = value * 16 + HexDigitalValue(mReader->GetChar());
+                count++;
+            }
+            return (count > 0) ? value : -1;
+        }
+        case 'u':
+            return ReadUnicodeEscapeSequence(4);
+        case 'U':
+            return ReadUnicodeEscapeSequence(8);
+        default:
+            return -1;
+    }
+}
+
+int Tokenizer::ReadUnicodeEscapeSequence(
+    /* [in] */ int digitCount)
+{
+    int value = 0;
+    for (int i = 0;  i < digitCount;  i++) {
+        if (mReader->IsEof() || (! IsHexDigital(mReader->PeekChar()))) {
+            return -1;
+        }
+        value = value * 16 + HexDigitalValue(mReader->GetChar());
+    }
+    return value;
 }
 
 TokenInfo Tokenizer::ReadLineComment(

@@ -70,6 +70,18 @@ private:
     TokenInfo ReadStringLiteral(
         /* [in] */ char c);
 
+    /**
+     * Read the escape sequence following a '\\'. Returns the character (code
+     * point) it stands for, or -1 when it is not a valid escape sequence.
+     */
+    int ReadEscapeSequence();
+
+    /**
+     * Read "digitCount" hexadecimal digits of a "\\u" / "\\U" escape sequence.
+     */
+    int ReadUnicodeEscapeSequence(
+        /* [in] */ int digitCount);
+
     TokenInfo ReadLineComment(
         /* [in] */ char c);
 
@@ -89,6 +101,13 @@ private:
         /* [in] */ char c);
 
     inline static bool IsSpace(
+        /* [in] */ char c);
+
+    inline static bool IsDigitOfRadix(
+        /* [in] */ char c,
+        /* [in] */ int radix);
+
+    inline static int HexDigitalValue(
         /* [in] */ char c);
 
 private:
@@ -154,6 +173,36 @@ bool Tokenizer::IsSpace(
     /* [in] */ char c)
 {
     return isspace(c);
+}
+
+bool Tokenizer::IsDigitOfRadix(
+    /* [in] */ char c,
+    /* [in] */ int radix)
+{
+    switch (radix) {
+        case 2:
+            return ('0' == c) || ('1' == c);
+        case 8:
+            return IsOctalDigital(c);
+        case 10:
+            return IsDecimalDigital(c);
+        case 16:
+            return IsHexDigital(c);
+        default:
+            return IsDecimalDigital(c);
+    }
+}
+
+int Tokenizer::HexDigitalValue(
+    /* [in] */ char c)
+{
+    if (('0' <= c) && (c <= '9')) {
+        return c - '0';
+    }
+    if (('a' <= c) && (c <= 'f')) {
+        return c - 'a' + 10;
+    }
+    return c - 'A' + 10;
 }
 
 } // namespace cdlc

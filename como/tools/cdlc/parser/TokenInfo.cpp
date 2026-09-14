@@ -28,6 +28,10 @@ TokenInfo::TokenInfo(
     , mBit(other.mBit)
     , mRadix(other.mRadix)
     , mScientificNotation(other.mScientificNotation)
+    , mUnsignedSuffix(other.mUnsignedSuffix)
+    , mLongDoubleSuffix(other.mLongDoubleSuffix)
+    , mOutOfRange(other.mOutOfRange)
+    , mMalformedNumber(other.mMalformedNumber)
     , mTokenFilePath(other.mTokenFilePath)
     , mTokenLineNo(other.mTokenLineNo)
     , mTokenColumnNo(other.mTokenColumnNo)
@@ -43,6 +47,10 @@ TokenInfo::TokenInfo(
     , mBit(other.mBit)
     , mRadix(other.mRadix)
     , mScientificNotation(other.mScientificNotation)
+    , mUnsignedSuffix(other.mUnsignedSuffix)
+    , mLongDoubleSuffix(other.mLongDoubleSuffix)
+    , mOutOfRange(other.mOutOfRange)
+    , mMalformedNumber(other.mMalformedNumber)
     , mTokenFilePath(std::move(other.mTokenFilePath))
     , mTokenLineNo(other.mTokenLineNo)
     , mTokenColumnNo(other.mTokenColumnNo)
@@ -59,6 +67,10 @@ TokenInfo& TokenInfo::operator=(
     mBit = other.mBit;
     mRadix = other.mRadix;
     mScientificNotation = other.mScientificNotation;
+    mUnsignedSuffix = other.mUnsignedSuffix;
+    mLongDoubleSuffix = other.mLongDoubleSuffix;
+    mOutOfRange = other.mOutOfRange;
+    mMalformedNumber = other.mMalformedNumber;
     mTokenFilePath = std::move(other.mTokenFilePath);
     mTokenLineNo = other.mTokenLineNo;
     mTokenColumnNo = other.mTokenColumnNo;

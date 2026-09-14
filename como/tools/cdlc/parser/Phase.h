@@ -31,12 +31,43 @@ public:
     virtual bool Process() = 0;
 
 protected:
+    /**
+     * Find a type by name, first in "module" (the module being compiled), then
+     * in the other modules known by World (the compiler-rt module, which holds
+     * the builtin types, and the dependent ones, i.e. comort). A type found
+     * outside "module" is cloned into it, just like Parser::FindType does.
+     */
+    static inline AutoPtr<Type> FindType(
+        /* [in] */ World* world,
+        /* [in] */ Module* module,
+        /* [in] */ const String& typeName);
+
     AutoPtr<World> mWorld;
 };
 
 Phase::Phase()
 {
     mWorld = World::GetInstance();
+}
+
+inline AutoPtr<Type> Phase::FindType(
+    /* [in] */ World* world,
+    /* [in] */ Module* module,
+    /* [in] */ const String& typeName)
+{
+    if (nullptr == module) {
+        return nullptr;
+    }
+
+    AutoPtr<Type> type = module->FindType(typeName);
+    if ((nullptr == type) && (nullptr != world)) {
+        type = world->FindType(typeName);
+        if (nullptr != type) {
+            type = type->Clone(module, true);
+        }
+    }
+
+    return type;
 }
 
 }

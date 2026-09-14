@@ -28,24 +28,24 @@ const char *ClassObjectInterfaceBuilder::TAG = "ClassObjectInterfaceBuilder";
 
 bool ClassObjectInterfaceBuilder::Process()
 {
-    mIInterfaceType = mModule->FindType("como::IInterface");
+    /**
+     * The builtin types are built into the compiler-rt module, not into the
+     * module being compiled, so they have to be searched in World too.
+     */
+    mIInterfaceType = FindType(mWorld, mModule, "como::IInterface");
     if (nullptr == mIInterfaceType) {
         Logger::E(TAG, "Type \"como::IInterface\" not found.");
         return false;
     }
-    mInterfaceIDType = mModule->FindType("como::InterfaceID");
+    mInterfaceIDType = FindType(mWorld, mModule, "como::InterfaceID");
     if (nullptr == mInterfaceIDType) {
         Logger::E(TAG, "Type \"como::InterfaceID\" not found.");
         return false;
     }
-    mIClassObjectType = mModule->FindType("como::IClassObject");
+    mIClassObjectType = FindType(mWorld, mModule, "como::IClassObject");
     if (nullptr == mIClassObjectType) {
-        mIClassObjectType = mWorld->FindType("como::IClassObject");
-        if (nullptr == mIClassObjectType) {
-            Logger::E(TAG, "Type \"como::IClassObject\" not found.");
-            return false;
-        }
-        mIClassObjectType = mIClassObjectType->Clone(mModule, true);
+        Logger::E(TAG, "Type \"como::IClassObject\" not found.");
+        return false;
     }
 
     for (int i = 0;  i < mModule->GetCoclassNumber();  i++) {

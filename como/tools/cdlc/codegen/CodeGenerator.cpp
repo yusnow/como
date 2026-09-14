@@ -2397,6 +2397,90 @@ static String EmitFloatingPointLiteral(
     return String(buffer);
 }
 
+/**
+ * Emit an integral value as a C++14 binary literal, e.g. "0b1010". A negative
+ * value has no binary literal form, so it falls back to a decimal one.
+ */
+static String EmitBinaryLiteral(
+    /* [in] */ long long int value,
+    /* [in] */ bool withLongSuffix)
+{
+    if (value < 0) {
+        return withLongSuffix
+                ? String::Format("%lldll", value)
+                : String::Format("%lld", value);
+    }
+
+    char bits[65];
+    int count = 0;
+    long long int remaining = value;
+    do {
+        bits[count++] = (char)('0' + (remaining & 1));
+        remaining >>= 1;
+    } while (remaining > 0);
+
+    char buffer[72];
+    int index = 0;
+    buffer[index++] = '0';
+    buffer[index++] = 'b';
+    for (int i = count - 1;  i >= 0;  i--) {
+        buffer[index++] = bits[i];
+    }
+    buffer[index] = '\0';
+
+    return withLongSuffix
+            ? String::Format("%sll", buffer)
+            : String(buffer);
+}
+
+/**
+ * Emit a String as a valid C++ string literal. The characters that would
+ * otherwise end the literal or change its meaning - the backslash, the double
+ * quote and the control characters - are escaped; the remaining bytes are
+ * copied verbatim. The metadata keeps the value as UTF-8, so bytes above ASCII
+ * pass through untouched and the compiler maps them with the source charset
+ * (UTF-8 by default), the same way the metadata stores them.
+ */
+static String EmitStringLiteral(
+    /* [in] */ const String& value)
+{
+    StringBuilder builder;
+    builder.Append('\"');
+
+    const char* data = value.string();
+    int length = value.IsNull() ? 0 : value.GetLength();
+    for (int i = 0;  i < length;  i++) {
+        unsigned char c = (unsigned char)data[i];
+        switch (c) {
+            case '\\': builder.Append("\\\\"); break;
+            case '\"': builder.Append("\\\""); break;
+            case '\n': builder.Append("\\n"); break;
+            case '\r': builder.Append("\\r"); break;
+            case '\t': builder.Append("\\t"); break;
+            case '\a': builder.Append("\\a"); break;
+            case '\b': builder.Append("\\b"); break;
+            case '\f': builder.Append("\\f"); break;
+            case '\v': builder.Append("\\v"); break;
+            default:
+                /**
+                 * Use a three digit octal escape so that a following digit is
+                 * never absorbed into the escape sequence, as a "\x" escape
+                 * (which has no length limit) would do.
+                 */
+                if ((c < 0x20) || (0x7f == c)) {
+                    builder.AppendFormat("\\%03o", (unsigned int)c);
+                }
+                else {
+                    builder.AppendFormat("%c", (char)c);
+                }
+                break;
+        }
+    }
+
+    builder.Append('\"');
+    return builder.ToString();
+}
+
 String CodeGenerator::Emitter::EmitValue(
     /* [in] */ como::MetaType* mt,
     /* [in] */ como::MetaValue* mv)
@@ -2410,37 +2494,75 @@ String CodeGenerator::Emitter::EmitValue(
 
     switch (mt->mKind) {
         case como::TypeKind::Char:
-            if ((32 <= mv->mIntegralValue) && (mv->mIntegralValue <= 126)) {
-                return String::Format("\'%c\'", (char)mv->mIntegralValue);
-            }
-            else {
-                return String::Format("0x%x", (int)mv->mIntegralValue);
+            switch ((int)mv->mIntegralValue) {
+                case '\'':
+                    return "'\\''";
+                case '\\':
+                    return "'\\\\'";
+                default:
+                    if ((32 <= mv->mIntegralValue) && (mv->mIntegralValue <= 126)) {
+                        return String::Format("\'%c\'", (char)mv->mIntegralValue);
+                    }
+                    else {
+                        return String::Format("0x%x", (int)mv->mIntegralValue);
+                    }
             }
         case como::TypeKind::Byte: {
             int radix = mv->mProperties & VALUE_RADIX_MASK;
+            if (2 == radix) {
+                return EmitBinaryLiteral((int)mv->mIntegralValue, false);
+            }
+            /**
+             * An octal literal needs its leading "0": without it "017" would
+             * be read back as the decimal 17 instead of the octal 15. The
+             * hexadecimal 16 is stored as 0 because VALUE_RADIX_MASK only
+             * keeps 4 bits, so any other value means hexadecimal.
+             */
             const char* format = ((8 == radix)
-                                  ? "%o"
+                                  ? "0%o"
                                   : ((10 == radix) ? "%d" : "0x%x"));
             return String::Format(format, (char)mv->mIntegralValue);
         }
         case como::TypeKind::Short: {
             int radix = mv->mProperties & VALUE_RADIX_MASK;
+            if (2 == radix) {
+                return EmitBinaryLiteral((int)mv->mIntegralValue, false);
+            }
+            /**
+             * An octal literal needs its leading "0": without it "017" would
+             * be read back as the decimal 17 instead of the octal 15. The
+             * hexadecimal 16 is stored as 0 because VALUE_RADIX_MASK only
+             * keeps 4 bits, so any other value means hexadecimal.
+             */
             const char* format = ((8 == radix)
-                                  ? "%o"
+                                  ? "0%o"
                                   : ((10 == radix) ? "%d" : "0x%x"));
             return String::Format(format, (short)mv->mIntegralValue);
         }
         case como::TypeKind::Integer: {
             int radix = mv->mProperties & VALUE_RADIX_MASK;
+            if (2 == radix) {
+                return EmitBinaryLiteral((int)mv->mIntegralValue, false);
+            }
+            /**
+             * An octal literal needs its leading "0": without it "017" would
+             * be read back as the decimal 17 instead of the octal 15. The
+             * hexadecimal 16 is stored as 0 because VALUE_RADIX_MASK only
+             * keeps 4 bits, so any other value means hexadecimal.
+             */
             const char* format = ((8 == radix)
-                                  ? "%o"
+                                  ? "0%o"
                                   : ((10 == radix) ? "%d" : "0x%x"));
             return String::Format(format, (int)mv->mIntegralValue);
         }
         case como::TypeKind::Long: {
             int radix = mv->mProperties & VALUE_RADIX_MASK;
+            if (2 == radix) {
+                return EmitBinaryLiteral(mv->mIntegralValue, true);
+            }
+            // the leading "0" keeps an octal literal octal, see above
             const char* format = ((8 == radix)
-                                  ? "%lloll"
+                                  ? "0%lloll"
                                   : ((10 == radix) ? "%lldll" : "0x%llxll"));
             return String::Format(format, mv->mIntegralValue);
         }
@@ -2473,7 +2595,7 @@ String CodeGenerator::Emitter::EmitValue(
         case como::TypeKind::Boolean:
             return mv->mBooleanValue ? String("true") : String("false");
         case como::TypeKind::String:
-            return String::Format("\"%s\"", mv->mStringValue);
+            return EmitStringLiteral(mv->mStringValue);
         case como::TypeKind::Enum:
             return String::Format("%s::%s",
                     EmitType(mt, MODE_VARIABLE).string(), mv->mStringValue);

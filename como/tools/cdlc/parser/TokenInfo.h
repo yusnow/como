@@ -59,6 +59,17 @@ public:
     int           mBit = 0;
     int           mRadix = 0;
     bool          mScientificNotation = false;
+    // C++ allows an "u"/"U" suffix on an integral literal, but COMO has no
+    // unsigned builtin type, so the tokenizer only reports such a suffix and
+    // lets the parser reject it with a clear message.
+    bool          mUnsignedSuffix = false;
+    // "l"/"L" on a floating point literal means "long double", for which COMO
+    // has no counterpart (it only has Float and Double).
+    bool          mLongDoubleSuffix = false;
+    // The integral literal can not be represented by a 64 bits signed value.
+    bool          mOutOfRange = false;
+    // "0x" / "0b" not followed by any digit, i.e. an inexistent literal.
+    bool          mMalformedNumber = false;
     String        mTokenFilePath;
     int           mTokenLineNo = 0;
     int           mTokenColumnNo = 0;

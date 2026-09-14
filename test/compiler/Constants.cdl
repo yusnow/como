@@ -17,6 +17,33 @@
 const Integer TYPE1 = 1;
 const Integer TYPE2 = 2;
 
+/**
+ * An integral literal is written back into C++ the way it was written here.
+ * An octal literal therefore keeps its leading "0" (017 is 15, not 17), and a
+ * hexadecimal, octal or binary literal whose highest bit is set is the bit
+ * pattern of the narrowest signed type that holds it, since COMO has no
+ * unsigned type: 0xffffffff is the Integer -1 and 0xfffffffffffffff0 the Long
+ * -16. The values are asserted in main.cpp.
+ */
+const Integer OCT_VAL = 017;
+const Long OCT_LONG_VAL = 0777777777777777777777;
+const Integer HEX32_VAL = 0xffffffff;
+const Long HEX64_VAL = 0xfffffffffffffff0;
+const Long HEX64_MIN_VAL = 0x8000000000000000;
+const Integer BIN32_VAL = 0b11111111111111111111111111111111;
+const Long LONG_WIDENED_VAL = 2147483648;
+const Long LONG_SUFFIX_VAL = 5l;
+const Double FP_SCIENTIFIC_VAL = 1.5e-3;
+
+/**
+ * Escaping has to survive the round trip: a C++ comment opener, a quote or a
+ * backslash inside a string literal would otherwise corrupt the C++ emitted
+ * for this constant.
+ */
+const String ESCAPED_STR_VAL = "slash \\ quote \" star /* 中 \t";
+const Char ESCAPED_CHAR_QUOTE_VAL = '\'';
+const Char ESCAPED_CHAR_BACKSLASH_VAL = '\\';
+
 namespace Namespace1 {
 
 const Integer TYPE2 = 2;
