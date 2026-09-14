@@ -1,0 +1,70 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::IMetaConstant;
+interface como::IMetaValue;
+
+namespace como {
+namespace core {
+
+interface IClass;
+
+/**
+ * The contract of a field of a type, the counterpart of
+ * java.lang.reflect.Field.
+ *
+ * CDL has no instance field; what a coclass or an interface can declare
+ * as data is a constant, and that is what a field is here: the constant
+ * of a CDL declaration, with its type, its name, its whole declaration
+ * value and the modifiers a constant is declared with. A constant is
+ * static and final, so a field is read only - java.lang.reflect.Field.set
+ * has no counterpart - and the value is reported the way the metadata
+ * holds it, through the typed getters of IMetaValue, instead of the
+ * getInt/getBoolean/... family of the Java field, which are the same
+ * query on a value that already knows its type.
+ *
+ * @Involve interface como::core::IMember
+ */
+[
+    version(0.1.0)
+]
+interface IField
+    : IMember
+{
+    /**
+     * Returns the constant of the metadata this object was built from,
+     * the bridge back to the declaration of the field.
+     */
+    GetMetadata(
+        [out] IMetaConstant&& constant);
+
+    /**
+     * Returns the type of the field.
+     */
+    GetType(
+        [out] IClass&& type);
+
+    /**
+     * Returns the value of the field, the counterpart of
+     * java.lang.reflect.Field.get. A constant has a value at any time,
+     * the one the CDL declaration gives it.
+     */
+    GetValue(
+        [out] IMetaValue&& value);
+}
+
+}
+}

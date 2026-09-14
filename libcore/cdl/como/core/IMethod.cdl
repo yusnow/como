@@ -1,0 +1,139 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::IArgumentList;
+interface como::IMetaMethod;
+
+namespace como {
+namespace core {
+
+interface IAnnotation;
+interface IClass;
+
+/**
+ * The contract of a method of a type, the counterpart of
+ * java.lang.reflect.Method.
+ *
+ * A method of a CDL interface is the unit the metadata describes - its
+ * name, its signature, its parameters and the vtable slot that calls it -
+ * so reflecting on a method means reporting that description back
+ * (GetReturnType, GetParameterTypes, GetModifiers) and calling it
+ * (Invoke through an argument list).
+ *
+ * Where Java builds the arguments of a call from an Object array and
+ * boxes every result, a COMO call goes through the IArgumentList the
+ * metadata builds for the method: Invoke writes the out and in-out
+ * parameters into it, and the caller reads them back from it. A method of
+ * a COMO interface reports failure with the ECode it returns, so Invoke
+ * returns that ECode and no exception object is involved.
+ *
+ * @Involve interface como::core::IAccessibleObject
+ */
+[
+    version(0.1.0)
+]
+interface IMethod
+    : IAccessibleObject
+{
+    /**
+     * Returns an argument list able to carry the arguments of this
+     * method, the COMO counterpart of the Object array of
+     * java.lang.reflect.Method.invoke.
+     */
+    CreateArgumentList(
+        [out] IArgumentList&& arguments);
+
+    /**
+     * Returns the value of the annotation of an annotation method, a
+     * null annotation when the method declares no default value. CDL
+     * declares no annotation and no default value, so this is always
+     * null.
+     */
+    GetDefaultValue(
+        [out] IAnnotation&& value);
+
+    /**
+     * Returns the types a Java method declares it throws, in declaration
+     * order. A COMO method reports failure with the ECode it returns and
+     * declares nothing, so this is always an empty array.
+     */
+    GetExceptionTypes(
+        [out, callee] Array<IClass*>* types);
+
+    /**
+     * Returns the method of the metadata this object was built from, the
+     * bridge back to the description of the method.
+     */
+    GetMetadata(
+        [out] IMetaMethod&& method);
+
+    /**
+     * Returns the types of the parameters of the method, in declaration
+     * order, an empty array for a method that takes none.
+     */
+    GetParameterTypes(
+        [out, callee] Array<IClass*>* types);
+
+    /**
+     * Returns the type of the value the method returns. A COMO method
+     * returns an ECode, so a method that is declared to return nothing -
+     * every method of a CDL interface - answers with a null class; a
+     * method whose CDL declaration carries an out parameter carries its
+     * result there instead.
+     */
+    GetReturnType(
+        [out] IClass&& type);
+
+    /**
+     * Calls the method on the given object with the given arguments, the
+     * counterpart of java.lang.reflect.Method.invoke.
+     *
+     * The object is the receiver of the call, an interface pointer of a
+     * type the method belongs to. The argument list carries the in
+     * parameters on the way in and collects the out and in-out
+     * parameters on the way out; a null argument list is accepted for a
+     * method without parameters. The ECode the method returned is
+     * returned as it is, so the caller sees the failure of the call and
+     * not a wrapper around it.
+     */
+    Invoke(
+        [in] IInterface* object,
+        [in] IArgumentList* arguments);
+
+    /**
+     * Tells whether the method is a bridge method a compiler generated.
+     * A CDL declaration is no such thing, so this is always false.
+     */
+    IsBridge(
+        [out] Boolean& bridge);
+
+    /**
+     * Tells whether the method is a default method of an interface. CDL
+     * declares no default method, so this is always false.
+     */
+    IsDefault(
+        [out] Boolean& defaultMethod);
+
+    /**
+     * Tells whether the method takes a variable number of arguments CDL
+     * cannot express, so this is always false.
+     */
+    IsVarArgs(
+        [out] Boolean& varArgs);
+}
+
+}
+}

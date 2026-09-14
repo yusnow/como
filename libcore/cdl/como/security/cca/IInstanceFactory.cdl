@@ -48,12 +48,14 @@ interface IInstance
 ]
 interface IInstanceFactory
 {
+    //@IInstanceFactory_1#
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,
         [in] String algorithm,
         [out] IInstance** instance);
 
+    //@IInstanceFactory_2#
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,
@@ -61,6 +63,7 @@ interface IInstanceFactory
         [in] String provider,
         [out] IInstance** instance);
 
+    //@IInstanceFactory_3#
     GetInstance(
         [in] String type,
         [in] InterfaceID iid,

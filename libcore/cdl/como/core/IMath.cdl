@@ -62,6 +62,7 @@ interface IMath
      * Returns the absolute value of an Integer, Integer.MIN_VALUE is
      * returned unchanged because the result is not representable.
      */
+    //@IMath_1#
     Abs(
         [in] Integer a,
         [out] Integer& result);
@@ -70,6 +71,7 @@ interface IMath
      * Returns the absolute value of a Long, Long.MIN_VALUE is returned
      * unchanged because the result is not representable.
      */
+    //@IMath_2#
     Abs(
         [in] Long a,
         [out] Long& result);
@@ -78,6 +80,7 @@ interface IMath
      * Returns the absolute value of a Float, a negative zero gives a
      * positive zero and NaN gives NaN.
      */
+    //@IMath_3#
     Abs(
         [in] Float a,
         [out] Float& result);
@@ -86,6 +89,7 @@ interface IMath
      * Returns the absolute value of a Double, a negative zero gives a
      * positive zero and NaN gives NaN.
      */
+    //@IMath_4#
     Abs(
         [in] Double a,
         [out] Double& result);
@@ -93,6 +97,7 @@ interface IMath
     /**
      * Returns the greater of two Integer values.
      */
+    //@IMath_1#
     Max(
         [in] Integer a,
         [in] Integer b,
@@ -101,6 +106,7 @@ interface IMath
     /**
      * Returns the greater of two Long values.
      */
+    //@IMath_2#
     Max(
         [in] Long a,
         [in] Long b,
@@ -110,6 +116,7 @@ interface IMath
      * Returns the greater of two Float values, NaN is propagated and a
      * positive zero is greater than a negative zero.
      */
+    //@IMath_3#
     Max(
         [in] Float a,
         [in] Float b,
@@ -119,6 +126,7 @@ interface IMath
      * Returns the greater of two Double values, NaN is propagated and a
      * positive zero is greater than a negative zero.
      */
+    //@IMath_4#
     Max(
         [in] Double a,
         [in] Double b,
@@ -127,6 +135,7 @@ interface IMath
     /**
      * Returns the smaller of two Integer values.
      */
+    //@IMath_1#
     Min(
         [in] Integer a,
         [in] Integer b,
@@ -135,6 +144,7 @@ interface IMath
     /**
      * Returns the smaller of two Long values.
      */
+    //@IMath_2#
     Min(
         [in] Long a,
         [in] Long b,
@@ -144,6 +154,7 @@ interface IMath
      * Returns the smaller of two Float values, NaN is propagated and a
      * negative zero is smaller than a positive zero.
      */
+    //@IMath_3#
     Min(
         [in] Float a,
         [in] Float b,
@@ -153,6 +164,7 @@ interface IMath
      * Returns the smaller of two Double values, NaN is propagated and a
      * negative zero is smaller than a positive zero.
      */
+    //@IMath_4#
     Min(
         [in] Double a,
         [in] Double b,
@@ -163,6 +175,7 @@ interface IMath
      * is greater and -1.0 when it is smaller. The sign of a zero and NaN
      * are returned unchanged.
      */
+    //@IMath_1#
     Signum(
         [in] Float a,
         [out] Float& result);
@@ -172,6 +185,7 @@ interface IMath
      * is greater and -1.0 when it is smaller. The sign of a zero and NaN
      * are returned unchanged.
      */
+    //@IMath_2#
     Signum(
         [in] Double a,
         [out] Double& result);
@@ -304,6 +318,7 @@ interface IMath
      * that it is floor(a + 0.5). NaN gives 0, the infinities give
      * Long.MIN_VALUE and Long.MAX_VALUE.
      */
+    //@IMath_1#
     Round(
         [in] Double a,
         [out] Long& result);
@@ -313,6 +328,7 @@ interface IMath
      * so that it is floor(a + 0.5). NaN gives 0, the infinities give
      * Integer.MIN_VALUE and Integer.MAX_VALUE.
      */
+    //@IMath_2#
     Round(
         [in] Float a,
         [out] Integer& result);
@@ -352,6 +368,7 @@ interface IMath
     /**
      * Returns the first argument with the sign of the second one.
      */
+    //@IMath_1#
     CopySign(
         [in] Double magnitude,
         [in] Double sign,
@@ -360,6 +377,7 @@ interface IMath
     /**
      * Returns the first argument with the sign of the second one.
      */
+    //@IMath_2#
     CopySign(
         [in] Float magnitude,
         [in] Float sign,
@@ -370,6 +388,7 @@ interface IMath
      * value, it is MAX_EXPONENT + 1 for the infinities and NaN and
      * MIN_EXPONENT - 1 for the zeros and the subnormals.
      */
+    //@IMath_1#
     GetExponent(
         [in] Double d,
         [out] Integer& result);
@@ -379,6 +398,7 @@ interface IMath
      * value, it is MAX_EXPONENT + 1 for the infinities and NaN and
      * MIN_EXPONENT - 1 for the zeros and the subnormals.
      */
+    //@IMath_2#
     GetExponent(
         [in] Float f,
         [out] Integer& result);
@@ -414,6 +434,7 @@ interface IMath
      * argument: the distance between the value and the next value of a
      * greater magnitude.
      */
+    //@IMath_1#
     Ulp(
         [in] Double d,
         [out] Double& result);
@@ -423,6 +444,7 @@ interface IMath
      * argument: the distance between the value and the next value of a
      * greater magnitude.
      */
+    //@IMath_2#
     Ulp(
         [in] Float f,
         [out] Float& result);
@@ -430,6 +452,7 @@ interface IMath
     /**
      * Determines whether the value is a Not-a-Number value.
      */
+    //@IMath_1#
     IsNaN(
         [in] Double v,
         [out] Boolean& result);
@@ -437,6 +460,7 @@ interface IMath
     /**
      * Determines whether the value is a Not-a-Number value.
      */
+    //@IMath_2#
     IsNaN(
         [in] Float v,
         [out] Boolean& result);
@@ -460,6 +484,7 @@ interface IMath
      * Returns the largest Integer value that is less than or equal to the
      * algebraic quotient of the two arguments.
      */
+    //@IMath_1#
     FloorDiv(
         [in] Integer x,
         [in] Integer y,
@@ -469,6 +494,7 @@ interface IMath
      * Returns the largest Long value that is less than or equal to the
      * algebraic quotient of the two arguments.
      */
+    //@IMath_2#
     FloorDiv(
         [in] Long x,
         [in] Long y,
@@ -478,6 +504,7 @@ interface IMath
      * Returns the floor modulus of the two arguments, the result has the
      * sign of the divisor.
      */
+    //@IMath_1#
     FloorMod(
         [in] Integer x,
         [in] Integer y,
@@ -487,6 +514,7 @@ interface IMath
      * Returns the floor modulus of the two arguments, the result has the
      * sign of the divisor.
      */
+    //@IMath_2#
     FloorMod(
         [in] Long x,
         [in] Long y,

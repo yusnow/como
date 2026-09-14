@@ -1,0 +1,676 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::IClassLoader;
+interface como::IMetaCoclass;
+interface como::IMetaEnumeration;
+interface como::IMetaEnumerator;
+interface como::IMetaInterface;
+interface como::IMetaType;
+
+namespace como {
+namespace core {
+
+interface IConstructor;
+interface IField;
+interface IMethod;
+interface IPackage;
+interface IType;
+
+/**
+ * The kind of the type a class object stands for.
+ *
+ * java.lang.Class answers the kind with the is* family - isInterface,
+ * isArray, isPrimitive, isEnum, isAnnotation - and so does IClass; the
+ * kind is asked in one call because a COMO type is often described to a
+ * client that has to know which of the five things it is holding before
+ * it can be read the right way.
+ */
+enum ClassKind
+{
+    /**
+     * No type at all: what the plain CClass::New() handle answers with.
+     */
+    UNKNOWN,
+
+    /**
+     * A coclass of a CDL declaration, the kind a Java class is the
+     * counterpart of.
+     */
+    COCLASS,
+
+    /**
+     * An interface of a CDL declaration.
+     */
+    INTERFACE,
+
+    /**
+     * An enumeration of a CDL declaration.
+     */
+    ENUMERATION,
+
+    /**
+     * A built-in type of CDL: Boolean, Char, Byte, Short, Integer, Long,
+     * Float, Double, String, HANDLE, ECode, CoclassID, ComponentID,
+     * InterfaceID or Triple.
+     */
+    PRIMITIVE,
+
+    /**
+     * An array type, Array<T>.
+     */
+    ARRAY
+}
+
+/**
+ * The contract of a type of a COMO component, the counterpart of
+ * java.lang.Class.
+ *
+ * A class object answers for a type of the COMO type system - a coclass,
+ * an interface, an enumeration, a built-in type or an array type - and
+ * is built from the metadata that names it: the class object of a coclass
+ * is its IMetaCoclass, the one of an interface its IMetaInterface, the
+ * one of an enumeration its IMetaEnumeration, the one of a built-in type
+ * its TypeKind and the one of an array type the class object of its
+ * element type.
+ *
+ * What a Java class has and a COMO type has not is reported the way the
+ * COMO type model allows it, and the differences are worth knowing
+ * before reading a method:
+ *
+ * - A coclass has no base class: the types of a COMO type are the
+ *   interfaces it serves, and GetSuperclass answers with a null class.
+ *   An interface has one base interface, the single one CDL allows, and
+ *   GetInterfaces reports it the way java.lang.Class reports the
+ *   interfaces an interface extends.
+ * - CDL declares no access modifier and no synthetic, bridge, default or
+ *   varargs member: GetModifiers answers with the mask the kind of the
+ *   declaration implies - PUBLIC for everything, plus ABSTRACT and
+ *   INTERFACE for an interface, plus FINAL for a coclass, plus STATIC
+ *   and FINAL for a constant - and the is* queries of a member answer
+ *   false.
+ * - CDL declares no annotation, so the annotations of a type are
+ *   empty and every annotation query answers "no annotation". The
+ *   methods are kept so that a client is written once.
+ * - CDL has no generics, so GetTypeParameters is always empty and
+ *   GetGenericSuperclass and GetGenericInterfaces answer what
+ *   GetSuperclass and GetInterfaces answer.
+ * - CDL declares no nested type, so GetDeclaredClasses and GetClasses
+ *   are always empty, and GetDeclaringClass, GetEnclosingClass,
+ *   GetEnclosingMethod, GetEnclosingConstructor and GetSigners answer
+ *   null, the way java.lang.Class answers for a top level class.
+ * - A class object is a handle, not a canonical object: two handles of
+ *   the same type are two objects, and the identity a Java program
+ *   writes with "==" is asked here with Equals and GetHashCode.
+ *
+ * The members of java.lang.Class that are static - forName and the
+ * queries of the built-in types - have no static method in COMO: they
+ * are declared here and called on any class object, the convention
+ * ICharacter and IMath already follow.
+ *
+ * @Involve interface como::core::IGenericDeclaration
+ */
+[
+    version(0.1.0)
+]
+interface IClass
+    : IGenericDeclaration
+{
+    /**
+     * Tells whether the other class object stands for the same type as
+     * this one. Two handles of the same coclass, of the same interface,
+     * of the same enumeration, of the same built-in type or of the same
+     * array type are equal; a null argument is not.
+     */
+    Equals(
+        [in] IClass* other,
+        [out] Boolean& same);
+
+    /**
+     * Tells whether the object is an instance of this type.
+     *
+     * A coclass type answers yes for an object of that coclass, an
+     * interface type answers yes for an object that serves it, and a
+     * built-in, an enumeration or an array type answers no: a COMO array
+     * is not an IInterface object but the Triple the ABI passes around,
+     * so there is no object of an array type to ask about.
+     */
+    IsInstance(
+        [in] IInterface* object,
+        [out] Boolean& result);
+
+    /**
+     * Returns the object as an instance of this type, the counterpart of
+     * java.lang.Class.cast, or E_CLASS_CAST_EXCEPTION when it is not one.
+     *
+     * For an interface type the interface pointer is the one the object
+     * serves for this type, for a coclass type it is the argument
+     * itself, the interface the caller already holds.
+     */
+    Cast(
+        [in] IInterface* object,
+        [out] IInterface&& result);
+
+    /**
+     * Tells whether an object of the other type may be used where an
+     * object of this type is expected, the counterpart of
+     * java.lang.Class.isAssignableFrom.
+     *
+     * An interface type is supertype of a type that serves it, directly
+     * or through another interface; a coclass type is supertype of
+     * itself only, no COMO type deriving from a coclass.
+     */
+    IsAssignableFrom(
+        [in] IClass* other,
+        [out] Boolean& result);
+
+    /**
+     * Casts this class object to another one, the counterpart of
+     * java.lang.Class.asSubclass: answers with this class object when it
+     * stands for a subtype of the argument, with
+     * E_CLASS_CAST_EXCEPTION when it does not.
+     */
+    AsSubclass(
+        [in] IClass* klass,
+        [out] IClass&& result);
+
+    /**
+     * Creates an object of the type this class object stands for, the
+     * counterpart of java.lang.Class.newInstance: the coclass is created
+     * through its default constructor and the object answers for the
+     * interface the coclass serves.
+     *
+     * A type that is not a coclass, and a coclass that declares no
+     * constructor, are not creatable: E_UNSUPPORTED_OPERATION_EXCEPTION
+     * is returned.
+     */
+    NewInstance(
+        [out] IInterface&& object);
+
+    /**
+     * Returns the kind of the type, COMO's own answer to the is* family
+     * of java.lang.Class.
+     */
+    GetKind(
+        [out] ClassKind& kind);
+
+    /**
+     * Returns the name of the type: the full CDL name of a coclass, of an
+     * interface or of an enumeration, the name of the built-in type of a
+     * primitive, and the name of the element type followed by "[]" for an
+     * array type.
+     *
+     * java.lang.Class prints an array type as "[Ljava.lang.String;", a
+     * form that belongs to the JVM and names nothing in a COMO
+     * component, so Array<String> is named "String[]" here and
+     * GetName, GetTypeName and GetCanonicalName answer the same string.
+     */
+    GetName(
+        [out] String& name);
+
+    /**
+     * Returns the name of the type without its namespace, "CString",
+     * and the name of the element type followed by "[]" for an array
+     * type.
+     */
+    GetSimpleName(
+        [out] String& name);
+
+    /**
+     * Returns the name of the type a program writes, the CDL name here,
+     * and the name of the element type followed by "[]" for an array
+     * type.
+     */
+    GetCanonicalName(
+        [out] String& name);
+
+    /**
+     * Returns the CDL namespace the type is declared in, "como::core",
+     * and an empty string when it is declared in no namespace.
+     */
+    GetNamespace(
+        [out] String& nameSpace);
+
+    /**
+     * Returns the modifiers of the type, the bit mask of
+     * java.lang.reflect.Modifier as the CDL declaration of the type
+     * allows it to be derived: PUBLIC for every type, plus INTERFACE and
+     * ABSTRACT for an interface, plus FINAL and ABSTRACT for an
+     * enumeration.
+     */
+    GetModifiers(
+        [out] Integer& modifiers);
+
+    /**
+     * Returns the package the type belongs to, the CDL namespace of its
+     * declaration.
+     */
+    GetPackage(
+        [out] IPackage&& package);
+
+    /**
+     * Returns the class loader the component of the type was loaded by,
+     * a null loader for a built-in type and for an array type.
+     */
+    GetClassLoader(
+        [out] IClassLoader&& loader);
+
+    /**
+     * Returns the superclass of the type, which a COMO type has none of:
+     * a null class for every kind. The types of a coclass are the
+     * interfaces it serves, asked with GetInterfaces.
+     */
+    GetSuperclass(
+        [out] IClass&& superclass);
+
+    /**
+     * Returns the type of the superclass as java.lang.Class declares it,
+     * which is what GetSuperclass answers: a COMO type has no base class
+     * and no type parameter.
+     */
+    GetGenericSuperclass(
+        [out] IType&& superclass);
+
+    /**
+     * Returns the interfaces of the type, in declaration order: for a
+     * coclass the interfaces it serves, for an interface the base
+     * interface CDL lets it have, for every other kind an empty array.
+     */
+    GetInterfaces(
+        [out, callee] Array<IClass*>* interfaces);
+
+    /**
+     * Returns the interfaces of the type as java.lang.Class declares
+     * them, which is what GetInterfaces answers: CDL has no generics, so
+     * no interface of a COMO type carries a type argument.
+     */
+    GetGenericInterfaces(
+        [out, callee] Array<IType*>* interfaces);
+
+    /**
+     * Returns the element type of an array type, a null class for every
+     * other kind.
+     */
+    GetComponentType(
+        [out] IClass&& componentType);
+
+    /**
+     * Tells whether the type is an interface.
+     */
+    IsInterface(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is an array type.
+     */
+    IsArray(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is a built-in type of CDL, the kind a Java
+     * primitive belongs to.
+     */
+    IsPrimitive(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is an enumeration of CDL, the kind a Java
+     * enum belongs to.
+     */
+    IsEnum(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is an annotation type. CDL declares no
+     * annotation, so no COMO type is one, and this is always false.
+     */
+    IsAnnotation(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is an anonymous class, which a CDL
+     * declaration never is.
+     */
+    IsAnonymousClass(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is a local class, which a CDL declaration
+     * never is.
+     */
+    IsLocalClass(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type is a member of another type, which a CDL
+     * declaration never is: CDL declares types in a namespace and has no
+     * nested type.
+     */
+    IsMemberClass(
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the type was generated by a compiler. A CDL
+     * declaration is never synthetic, so this is always false.
+     */
+    IsSynthetic(
+        [out] Boolean& result);
+
+    /**
+     * Returns the constants of an enumeration type, in declaration order,
+     * the enumerators the metadata of the enumeration holds.
+     *
+     * java.lang.Class answers with the enum constants themselves; a COMO
+     * enumeration is a set of named integers without an object behind
+     * them, so the constants are reported as the metadata describes
+     * them, with their names and their values.
+     */
+    GetEnumConstants(
+        [out, callee] Array<IMetaEnumerator*>* constants);
+
+    /**
+     * Returns the types declared inside this type. CDL has no nested
+     * type, so this is always an empty array.
+     */
+    GetClasses(
+        [out, callee] Array<IClass*>* classes);
+
+    /**
+     * Returns the types declared inside this type. CDL has no nested
+     * type, so this is always an empty array.
+     */
+    GetDeclaredClasses(
+        [out, callee] Array<IClass*>* classes);
+
+    /**
+     * Returns the type that declared this one, a null class, which is
+     * what java.lang.Class answers for a top level class: a CDL type is
+     * declared in a namespace and in no type.
+     */
+    GetDeclaringClass(
+        [out] IClass&& klass);
+
+    /**
+     * Returns the type that encloses this one, a null class: a CDL type
+     * is declared in a namespace and in no type.
+     */
+    GetEnclosingClass(
+        [out] IClass&& klass);
+
+    /**
+     * Returns the constructor that encloses this one, a null
+     * constructor: a CDL type is declared in a namespace and in no type.
+     */
+    GetEnclosingConstructor(
+        [out] IConstructor&& constructor);
+
+    /**
+     * Returns the method that encloses this one, a null method: a CDL
+     * type is declared in a namespace and in no type.
+     */
+    GetEnclosingMethod(
+        [out] IMethod&& method);
+
+    /**
+     * Returns the classes that signed this one, which a COMO type has
+     * none of: a null array.
+     */
+    GetSigners(
+        [out, callee] Array<IInterface*>* signers);
+
+    /**
+     * Returns the methods of the type, in declaration order: for a
+     * coclass every method of the interfaces it serves, for an interface
+     * every method it declares and every method of its base interface,
+     * for every other kind an empty array.
+     */
+    GetMethods(
+        [out, callee] Array<IMethod*>* methods);
+
+    /**
+     * Returns the methods declared by the type itself. A coclass
+     * declares no method and serves the methods of its interfaces, so
+     * this answers what GetMethods answers for it; an interface answers
+     * with the methods it declares and not the ones of its base
+     * interface.
+     */
+    GetDeclaredMethods(
+        [out, callee] Array<IMethod*>* methods);
+
+    /**
+     * Returns the method of the type with the given name and parameter
+     * types, or E_NOT_FOUND_EXCEPTION when the type declares none.
+     *
+     * An empty parameter array asks for a method without parameters, the
+     * way a Java call passes no argument.
+     */
+    GetMethod(
+        [in] String name,
+        [in] Array<IClass*> types,
+        [out] IMethod&& method);
+
+    /**
+     * Returns the method declared by the type itself with the given name
+     * and parameter types, or E_NOT_FOUND_EXCEPTION when there is none.
+     */
+    GetDeclaredMethod(
+        [in] String name,
+        [in] Array<IClass*> types,
+        [out] IMethod&& method);
+
+    /**
+     * Returns the constructors of a coclass, in declaration order, and
+     * an empty array for every other kind.
+     */
+    GetConstructors(
+        [out, callee] Array<IConstructor*>* constructors);
+
+    /**
+     * Returns the constructors declared by the type. A COMO coclass
+     * inherits no constructor, so this answers what GetConstructors
+     * answers.
+     */
+    GetDeclaredConstructors(
+        [out, callee] Array<IConstructor*>* constructors);
+
+    /**
+     * Returns the constructor of the type with the given parameter
+     * types, or E_NOT_FOUND_EXCEPTION when the type declares none. An
+     * empty parameter array asks for the default constructor.
+     */
+    GetConstructor(
+        [in] Array<IClass*> types,
+        [out] IConstructor&& constructor);
+
+    /**
+     * Returns the constructor declared by the type itself with the given
+     * parameter types, or E_NOT_FOUND_EXCEPTION when there is none.
+     */
+    GetDeclaredConstructor(
+        [in] Array<IClass*> types,
+        [out] IConstructor&& constructor);
+
+    /**
+     * Returns the fields of the type: the constants a coclass or an
+     * interface declares, and for an interface also the constants of its
+     * base interface. Every other kind answers with an empty array.
+     */
+    GetFields(
+        [out, callee] Array<IField*>* fields);
+
+    /**
+     * Returns the fields declared by the type itself, without the
+     * constants of a base interface.
+     */
+    GetDeclaredFields(
+        [out, callee] Array<IField*>* fields);
+
+    /**
+     * Returns the field of the type with the given name, or
+     * E_CONST_NOT_FOUND_EXCEPTION when the type declares none.
+     */
+    GetField(
+        [in] String name,
+        [out] IField&& field);
+
+    /**
+     * Returns the field declared by the type itself with the given name,
+     * or E_CONST_NOT_FOUND_EXCEPTION when there is none.
+     */
+    GetDeclaredField(
+        [in] String name,
+        [out] IField&& field);
+
+    /**
+     * Returns the class object of the named type, the counterpart of
+     * java.lang.Class.forName.
+     *
+     * The name is the one GetName answers with, so a built-in type is
+     * asked for by its name, "Integer", an array type by the name of its
+     * element type followed by "[]", "Integer[]", and a declared type by
+     * its full CDL name, "como::core::CString". A declared type is
+     * looked for through the given class loader, the system class loader
+     * when none is given, and whether the component of the type should
+     * be initialized is asked with the initialize flag: a COMO component
+     * has no initializer of its own, so the flag is accepted and has
+     * nothing to do. E_CLASS_NOT_FOUND_EXCEPTION is returned for a name
+     * no loader knows.
+     */
+    ForName(
+        [in] String name,
+        [in] Boolean initialize,
+        [in] IClassLoader* loader,
+        [out] IClass&& klass);
+
+    /**
+     * Returns the class object of the named built-in type, the
+     * counterpart of the TYPE constant of java.lang.Integer and of its
+     * neighbours: "Boolean", "Char", "Byte", "Short", "Integer", "Long",
+     * "Float", "Double", "String", "HANDLE", "ECode", "CoclassID",
+     * "ComponentID", "InterfaceID" or "Triple".
+     *
+     * The name is matched without regard to case, the way CDL matches
+     * the name of a built-in type, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION is returned for a name that is no
+     * built-in type.
+     */
+    GetPrimitiveClass(
+        [in] String name,
+        [out] IClass&& klass);
+
+    /**
+     * Returns the class object of a built-in type, the counterpart of
+     * the TYPE constant of a Java wrapper class: the built-in type a
+     * wrapper wraps, CInteger for TypeKind::Integer, CString for
+     * TypeKind::String.
+     *
+     * E_UNSUPPORTED_OPERATION_EXCEPTION is returned when this class
+     * object is no wrapper of a built-in type.
+     */
+    GetWrapperClass(
+        [out] IClass&& klass);
+
+    /**
+     * Returns the class object of the array type whose element type is
+     * the given one, the counterpart of the class of a Java array type.
+     */
+    GetArrayClass(
+        [in] IClass* componentType,
+        [out] IClass&& klass);
+
+    /**
+     * Returns the class object of a type a metadata describes, the
+     * bridge from the type system of the metadata - IMetaType of a
+     * parameter, of a constant or of a return value - to the class
+     * object of that type. A built-in type, an array type, a coclass and
+     * an interface are all resolved.
+     */
+    GetClassOf(
+        [in] IMetaType* type,
+        [out] IClass&& klass);
+
+    /**
+     * Tells whether assertions are enabled for this type, which a COMO
+     * component decides as a whole and not per type, so this is always
+     * false.
+     */
+    DesiredAssertionStatus(
+        [out] Boolean& enabled);
+
+    /**
+     * Returns the coclass of the metadata this class object was built
+     * from, a null interface for every other kind.
+     */
+    GetCoclass(
+        [out] IMetaCoclass&& klass);
+
+    /**
+     * Returns the interface of the metadata this class object was built
+     * from, a null interface for every other kind.
+     */
+    GetInterface(
+        [out] IMetaInterface&& intf);
+
+    /**
+     * Returns the enumeration of the metadata this class object was
+     * built from, a null interface for every other kind.
+     */
+    GetEnumeration(
+        [out] IMetaEnumeration&& enumeration);
+
+    /**
+     * Returns the type kind the metadata names this type with: the
+     * built-in type for a built-in type, TypeKind::Coclass for a
+     * coclass, TypeKind::Interface for an interface, TypeKind::Enum for
+     * an enumeration, TypeKind::Array for an array type and
+     * TypeKind::Unknown for the handle that stands for no type.
+     *
+     * This is the bridge back to the type system of the metadata, the
+     * one IMetaType describes a parameter, a constant or a return value
+     * with; the kind of the reflection contract itself is asked with
+     * GetKind.
+     */
+    GetTypeKind(
+        [out] TypeKind& kind);
+
+    /**
+     * Returns a description of the type, the string java.lang.Class
+     * derives from getName: "class como::core::CString", "interface
+     * como::core::IString", "enum como::core::TypeKind" or
+     * "int", the way java.lang.Class prints them.
+     */
+    ToString(
+        [out] String& str);
+
+    /**
+     * Returns the description of the type with its type parameters,
+     * which is ToString of a COMO type: CDL has no generics, so no type
+     * has a type parameter to print.
+     */
+    ToGenericString(
+        [out] String& str);
+
+    /**
+     * Returns a hash code for the type, the one its name gives, so that
+     * two class objects that are equal - two handles of the same type -
+     * answer with the same hash code.
+     */
+    GetHashCode(
+        [out] Integer& hash);
+}
+
+}
+}

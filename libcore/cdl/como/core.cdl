@@ -51,6 +51,30 @@ include "como/core/IThread.cdl"
 include "como/core/IThreadGroup.cdl"
 include "como/core/IThreadLocal.cdl"
 
+/*
+ * The reflection contract: the type object of java.lang.Class and the
+ * members of java.lang.reflect. A CDL interface has one base interface
+ * and no more, so the Java graph - in which AnnotatedElement,
+ * GenericDeclaration, Member and AccessibleObject are four independent
+ * roots - is folded into the single chain IType -> IAnnotatedElement ->
+ * IGenericDeclaration -> IMember -> IAccessibleObject. The interfaces
+ * below are therefore included in the order of that chain rather than in
+ * alphabetical order: cdlc resolves the base interface of a declaration
+ * where it parses it.
+ */
+include "como/core/IType.cdl"
+include "como/core/IAnnotatedElement.cdl"
+include "como/core/ITypeVariable.cdl"
+include "como/core/IGenericDeclaration.cdl"
+include "como/core/IMember.cdl"
+include "como/core/IAccessibleObject.cdl"
+include "como/core/IMethod.cdl"
+include "como/core/IConstructor.cdl"
+include "como/core/IField.cdl"
+include "como/core/IModifier.cdl"
+include "como/core/IPackage.cdl"
+include "como/core/IClass.cdl"
+
 namespace como {
 namespace core {
 

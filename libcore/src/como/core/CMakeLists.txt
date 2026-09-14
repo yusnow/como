@@ -59,11 +59,17 @@ set(SOURCES
     CCharacter.cpp
     CDouble.cpp
     CFloat.cpp
+    Field.cpp
     Character.cpp
     CInteger.cpp
+    Class.cpp
     ClassLoader.cpp
+    Constructor.cpp
     CLong.cpp
     CMath.cpp
+    Member.cpp
+    Method.cpp
+    Modifier.cpp
     CRuntime.cpp
     CoreUtils.cpp
     CShort.cpp
@@ -88,6 +94,7 @@ set(SOURCES
     NativeThread.cpp
     NativeThreadList.cpp
     NativeTimeUtils.cpp
+    Package.cpp
     RealToString.cpp
     Runnable.cpp
     Runtime.cpp

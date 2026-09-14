@@ -50,6 +50,7 @@ interface IICU
         [in] ILocale* locale,
         [out] String& pattern);
 
+    //@IICU_4#
     GetBestDateTimePattern(
         [in] String skeleton,
         [in] String languageTag,
@@ -68,6 +69,7 @@ interface IICU
         [in] String currencyCode,
         [out] String& name);
 
+    //@IICU_5#
     GetCurrencyDisplayName(
         [in] String languageTag,
         [in] String currencyCode,
@@ -87,6 +89,7 @@ interface IICU
         [in] String currencyCode,
         [out] String& symbol);
 
+    //@IICU_6#
     GetCurrencySymbol(
         [in] String languageTag,
         [in] String currencyCode,

@@ -1,0 +1,118 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The contract of the namespace a type is declared in, the counterpart of
+ * java.lang.Package.
+ *
+ * A COMO package is the CDL namespace of the declaration - "como::core"
+ * for CString - and the metadata of a component describes no
+ * specification, implementation or sealing information, so only the name
+ * has an answer here: the version, vendor and title queries answer with a
+ * null string and the sealed ones with false, which is what a Java
+ * package without a manifest in its jar answers.
+ *
+ * @Involve interface como::core::IAnnotatedElement
+ */
+[
+    version(0.1.0)
+]
+interface IPackage
+    : IAnnotatedElement
+{
+    /**
+     * Returns the name of the package, the CDL namespace of the type, or
+     * an empty string for a type that is declared in no namespace.
+     */
+    GetName(
+        [out] String& name);
+
+    /**
+     * Returns the title of the implementation of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetImplementationTitle(
+        [out] String& title);
+
+    /**
+     * Returns the vendor of the implementation of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetImplementationVendor(
+        [out] String& vendor);
+
+    /**
+     * Returns the version of the implementation of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetImplementationVersion(
+        [out] String& versionString);
+
+    /**
+     * Returns the title of the specification of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetSpecificationTitle(
+        [out] String& title);
+
+    /**
+     * Returns the vendor of the specification of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetSpecificationVendor(
+        [out] String& vendor);
+
+    /**
+     * Returns the version of the specification of the package, null when
+     * the metadata carries none, which it does not.
+     */
+    GetSpecificationVersion(
+        [out] String& versionString);
+
+    /**
+     * Returns a hash code for the package, the one of its name.
+     */
+    GetHashCode(
+        [out] Integer& hash);
+
+    /**
+     * Tells whether the package is compatible with the given version. A
+     * COMO package carries no version information, so this is false.
+     */
+    IsCompatibleWith(
+        [in] String versionString,
+        [out] Boolean& compatible);
+
+    /**
+     * Tells whether the package is sealed. The metadata of a component
+     * carries no sealing information, so this is false.
+     */
+    IsSealed(
+        [out] Boolean& sealed);
+
+    /**
+     * Returns the name of the package, the string
+     * java.lang.Package.toString prints.
+     */
+    ToString(
+        [out] String& str);
+}
+
+}
+}

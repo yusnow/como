@@ -24,10 +24,20 @@ The tool parses the CCDL sources of a component and emits
 
 The parser is intentionally tolerant: it does not need a full CCDL front end,
 it only walks the braces of the declarations and the contract blocks
-(`//@IName_N#` before a method, `@Involve interface X;` before an interface).
-Anything it can not attribute is reported in the `anomalies` section instead
-of being silently dropped, so that the generator itself can be used as a
-completeness check.
+(`//@IName_N#` before a member, `@Involve interface X;` before an interface).
+
+A contract block is an attribute of the declaration and always sits on the
+line right above it. The convention of the repository is that a member whose
+name is shared with another member of the same type carries
+`//@<TypeName>_<n>#`, n numbering the same-named declarations (IArrayList,
+IOs, IByteBuffer, ...), while a member whose name is unique in its type may
+carry one or not - both styles are in the sources, IDataInput marks every
+member and IArrayList only the overloaded ones.
+
+What is wrong under any of the styles is reported in the `anomalies` section
+instead of being dropped silently - a member of an overloaded name without a
+block of its own, a block that names another type, a type declared twice - so
+that the generator itself can be used as a completeness check.
 
 usage:
     python3 tools/libcore_inventory.py [--src libcore] [--out docs/libcore]
@@ -228,10 +238,10 @@ def scan(path, namespace_hint):
         return found
 
     def take_marker(line):
-        for number in range(line, 0, -1):
-            if number in markers:
-                return markers[number]
-        return None
+        # The contract block of a member is on the line right above it. A
+        # marker further up belongs to the type or to the member that precedes
+        # it, and letting this member inherit it would hide a missing block.
+        return markers.get(line - 1)
 
     def read_identifier(offset):
         match = IDENTIFIER.match(clean, offset)
@@ -514,6 +524,57 @@ def namespace_summary(entities):
     return summary
 
 
+def contract_anomalies(entities):
+    """Report the members whose contract block is missing or misplaced."""
+    anomalies = []
+    for entity in entities:
+        if entity.kind not in ("interface", "coclass"):
+            continue
+        counts = {}
+        for member in entity.members:
+            if member["kind"] in ("method", "ctor"):
+                counts[member["name"]] = counts.get(member["name"], 0) + 1
+        for member in entity.members:
+            if member["kind"] not in ("method", "ctor"):
+                continue
+            where = "%s::%s::%s (line %d of %s)" % (
+                entity.namespace, entity.name, member["name"], member["line"],
+                entity.file)
+            if member["id"] == "":
+                if counts[member["name"]] > 1:
+                    anomalies.append("%s has no `//@%s_N#` contract block "
+                                     "although %d declarations share the "
+                                     "name." % (where, entity.name,
+                                                counts[member["name"]]))
+                continue
+            owner = member["id"].rsplit("_", 1)[0]
+            if owner != entity.name:
+                anomalies.append("%s carries `//@%s`, a block of another "
+                                 "type." % (where, member["id"]))
+    return anomalies
+
+
+def mark_contracts(members):
+    """Fill the `contract` of the members for the markdown tables: the id when
+    the member carries a contract block, `-` when it carries none (the
+    convention for a name that is not overloaded in its type) and `MISSING`
+    when the name is overloaded and the block was forgotten."""
+    counts = {}
+    for member in members:
+        if member["kind"] in ("method", "ctor"):
+            counts[member["name"]] = counts.get(member["name"], 0) + 1
+    for member in members:
+        if member["kind"] not in ("method", "ctor"):
+            continue
+        if member["id"] != "":
+            member["contract"] = member["id"]
+        elif counts[member["name"]] > 1:
+            member["contract"] = "MISSING"
+        else:
+            member["contract"] = "-"
+    return members
+
+
 def interface_rows(entities):
     rows = []
     for entity in entities:
@@ -594,7 +655,13 @@ def write_markdown(path, name, cdl_files, entities, implementation, tests,
     add("")
     add("## 3. Interface members")
     add("")
+    add("The `id` column is the contract block of the member. `-` means the")
+    add("member carries none, which is the convention for a name that is not")
+    add("overloaded in its type; `MISSING` marks a member of an overloaded name")
+    add("whose block was forgotten.")
+    add("")
     for row in interface_rows(entities):
+        mark_contracts(row["ctors"] + row["methods"])
         add("### %s" % (row["namespace"] + "::" + row["name"]))
         add("")
         if row["parent"]:
@@ -612,7 +679,7 @@ def write_markdown(path, name, cdl_files, entities, implementation, tests,
             params = "; ".join("%s %s" % (param["direction"], param["decl"])
                                for param in member["params"])
             add("| %s | %s | %s | %s |" %
-                (member["name"], member["kind"], member["id"] or "MISSING",
+                (member["name"], member["kind"], member["contract"],
                  params or "-"))
         add("")
     add("## 4. Coclasses")
@@ -631,6 +698,7 @@ def write_markdown(path, name, cdl_files, entities, implementation, tests,
         ctors = [member for member in entity.members if member["kind"] == "ctor"]
         if not ctors:
             continue
+        mark_contracts(ctors)
         add("#### %s" % (entity.namespace + "::" + entity.name))
         add("")
         add("| id | parameters |")
@@ -638,7 +706,7 @@ def write_markdown(path, name, cdl_files, entities, implementation, tests,
         for member in ctors:
             params = "; ".join("%s %s" % (param["direction"], param["decl"])
                                for param in member["params"])
-            add("| %s | %s |" % (member["id"] or "MISSING", params or "-"))
+            add("| %s | %s |" % (member["contract"], params or "-"))
         add("")
     add("## 5. Enumerations")
     add("")
@@ -703,15 +771,7 @@ def main():
 
     summaries = namespace_summary(entities)
 
-    anomalies = []
-    for entity in entities:
-        if entity.kind == "interface":
-            for member in entity.members:
-                if member["kind"] in ("method", "ctor") and member["id"] == "":
-                    anomalies.append("%s::%s::%s has no `//@NAME_N#` contract "
-                                     "block (line %d of %s)." %
-                                     (entity.namespace, entity.name, member["name"],
-                                      member["line"], entity.file))
+    anomalies = contract_anomalies(entities)
     seen = {}
     for entity in entities:
         key = entity.namespace + "::" + entity.name

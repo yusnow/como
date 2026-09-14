@@ -1,0 +1,184 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The contract of the names and the bits of the modifiers of a
+ * declaration, the counterpart of java.lang.reflect.Modifier.
+ *
+ * The constants are the ones of java.lang.reflect.Modifier, bit for bit,
+ * so that a modifier mask reported by IClass::GetModifiers, IMember or
+ * IMethod can be read the way a Java program reads it. The query methods
+ * answer for a mask the same way the Java ones do.
+ *
+ * Every member of java.lang.reflect.Modifier is static; there is no state
+ * behind them, so an instance of this interface is only a handle on the
+ * constants, the convention ICharacter and IMath already follow.
+ */
+[
+    version(0.1.0)
+]
+interface IModifier
+{
+    const Integer PUBLIC = 0x00000001;
+
+    const Integer PRIVATE = 0x00000002;
+
+    const Integer PROTECTED = 0x00000004;
+
+    const Integer STATIC = 0x00000008;
+
+    const Integer FINAL = 0x00000010;
+
+    const Integer SYNCHRONIZED = 0x00000020;
+
+    const Integer VOLATILE = 0x00000040;
+
+    const Integer TRANSIENT = 0x00000080;
+
+    const Integer NATIVE = 0x00000100;
+
+    const Integer INTERFACE = 0x00000200;
+
+    const Integer ABSTRACT = 0x00000400;
+
+    const Integer STRICT = 0x00000800;
+
+    const Integer SYNTHETIC = 0x00001000;
+
+    const Integer ANNOTATION = 0x00002000;
+
+    const Integer ENUM = 0x00004000;
+
+    /**
+     * Tells whether the given modifier mask carries the abstract bit.
+     */
+    IsAbstract(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the annotation bit.
+     */
+    IsAnnotation(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the enum bit.
+     */
+    IsEnum(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the final bit.
+     */
+    IsFinal(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the interface bit.
+     */
+    IsInterface(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the native bit.
+     */
+    IsNative(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the private bit.
+     */
+    IsPrivate(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the protected bit.
+     */
+    IsProtected(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the public bit.
+     */
+    IsPublic(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the static bit.
+     */
+    IsStatic(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the strict bit.
+     */
+    IsStrict(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the synchronized bit.
+     */
+    IsSynchronized(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the synthetic bit.
+     */
+    IsSynthetic(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the transient bit.
+     */
+    IsTransient(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the given modifier mask carries the volatile bit.
+     */
+    IsVolatile(
+        [in] Integer modifiers,
+        [out] Boolean& result);
+
+    /**
+     * Returns the modifiers of the given mask as the words
+     * java.lang.reflect.Modifier.toString prints, in the order the Java
+     * one prints them.
+     */
+    ToString(
+        [in] Integer modifiers,
+        [out] String& str);
+}
+
+}
+}

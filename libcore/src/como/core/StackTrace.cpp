@@ -49,6 +49,8 @@ ECode StackTrace::PrintStackTrace()
 ECode StackTrace::PrintStackTrace(
     /* [in] */ IPrintStream* s)
 {
+    VALIDATE_NOT_NULL(s);
+
     AutoPtr<PrintStreamOrWriter> ps = new WrappedPrintStream(s);
     if (nullptr == ps)
         return E_OUT_OF_MEMORY_ERROR;
@@ -72,6 +74,8 @@ ECode StackTrace::PrintStackTrace(
 ECode StackTrace::PrintStackTrace(
     /* [in] */ IPrintWriter* s)
 {
+    VALIDATE_NOT_NULL(s);
+
     AutoPtr<PrintStreamOrWriter> ps = new WrappedPrintWriter(s);
     if (nullptr == ps)
         return E_OUT_OF_MEMORY_ERROR;
@@ -102,7 +106,12 @@ Array<IStackTraceElement*> StackTrace::GetOurStackTrace()
 
         DumpBacktrace(mFrames.GetPayload(), mFrameSps.GetPayload(), mFrameCount,
                                                                     frameElements);
-        VOLATILE_SET(mStackTrace, mFrameCount);
+        // The elements DumpBacktrace just built are the trace, keeping
+        // the frame count here would leave a trace made of nulls.
+        VOLATILE_SET(mStackTrace, frameElements);
+        // The raw frames are turned into elements once, every caller
+        // after that is handed the same ones.
+        mFrameCount = 0;
     }
 
     return mStackTrace;

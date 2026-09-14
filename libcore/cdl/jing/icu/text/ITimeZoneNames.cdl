@@ -75,9 +75,11 @@ enum ITimeZoneNamesNameType
 ]
 interface ITimeZoneNames
 {
+    //@ITimeZoneNames_1#
     GetAvailableMetaZoneIDs(
         [out] ISet&& ids);
 
+    //@ITimeZoneNames_2#
     GetAvailableMetaZoneIDs(
         [in] String tzID,
         [out] ISet&& ids);

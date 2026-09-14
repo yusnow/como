@@ -1,0 +1,88 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::IArgumentList;
+interface como::IMetaConstructor;
+
+namespace como {
+namespace core {
+
+interface IClass;
+
+/**
+ * The contract of a constructor of a coclass, the counterpart of
+ * java.lang.reflect.Constructor.
+ *
+ * A Constructor of a CDL coclass is the declaration that makes the
+ * coclass creatable: the metadata gives its parameters and the object it
+ * builds, and NewInstance is that creation through an argument list, the
+ * same call CClass::New makes from C++.
+ *
+ * @Involve interface como::core::IAccessibleObject
+ */
+[
+    version(0.1.0)
+]
+interface IConstructor
+    : IAccessibleObject
+{
+    /**
+     * Returns the types a Java constructor declares it throws, in
+     * declaration order. A COMO constructor reports failure with the
+     * ECode it returns and declares nothing, so this is always an empty
+     * array.
+     */
+    GetExceptionTypes(
+        [out, callee] Array<IClass*>* types);
+
+    /**
+     * Returns the constructor of the metadata this object was built from,
+     * the bridge back to the declaration of the constructor.
+     */
+    GetMetadata(
+        [out] IMetaConstructor&& constructor);
+
+    /**
+     * Returns the types of the parameters of the constructor, in
+     * declaration order, an empty array for the default constructor.
+     */
+    GetParameterTypes(
+        [out, callee] Array<IClass*>* types);
+
+    /**
+     * Tells whether the constructor takes a variable number of arguments
+     * CDL cannot express, so this is always false.
+     */
+    IsVarArgs(
+        [out] Boolean& varArgs);
+
+    /**
+     * Creates an object of the coclass with the given arguments, the
+     * counterpart of java.lang.reflect.Constructor.newInstance.
+     *
+     * The argument list carries the in parameters of the constructor on
+     * the way in and collects its out parameters on the way out; a null
+     * argument list is accepted for a constructor without parameters. The
+     * object answers for the interface the coclass serves through this
+     * constructor, and the ECode of the creation is returned as it is.
+     */
+    NewInstance(
+        [in] IArgumentList* arguments,
+        [out] IInterface&& object);
+}
+
+}
+}

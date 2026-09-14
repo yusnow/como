@@ -11,22 +11,22 @@ implementation and the verification can be compared.
 
 | item | count |
 | --- | --- |
-| .cdl files | 264 |
+| .cdl files | 277 |
 | namespaces | 24 |
-| interfaces | 253 |
-| coclasses | 132 |
-| enums | 5 |
-| methods | 2470 |
-| constructors | 294 |
-| constants | 244 |
-| C++ classes in inc/ | 306 |
+| interfaces | 265 |
+| coclasses | 138 |
+| enums | 6 |
+| methods | 2594 |
+| constructors | 307 |
+| constants | 259 |
+| C++ classes in inc/ | 313 |
 | test targets in test/ | 131 |
 
 ### 1.1 Namespaces
 
 | namespace | interfaces | coclasses | enums | methods | ctors | consts |
 | --- | --- | --- | --- | --- | --- | --- |
-| como::core | 34 | 23 | 1 | 356 | 31 | 103 |
+| como::core | 46 | 29 | 2 | 480 | 44 | 118 |
 | como::io | 42 | 21 | 0 | 385 | 63 | 0 |
 | como::io::channels | 2 | 0 | 0 | 3 | 0 | 0 |
 | como::io::charset | 7 | 0 | 0 | 55 | 0 | 0 |
@@ -55,6 +55,8 @@ implementation and the verification can be compared.
 
 | interface | namespace | extends | involves | methods | ctors | consts | cdl |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| IAccessibleObject | como::core | IMember | - | 2 | 0 | 0 | IAccessibleObject.cdl |
+| IAnnotatedElement | como::core | IType | - | 7 | 0 | 0 | IAnnotatedElement.cdl |
 | IAnnotation | como::core | - | - | 4 | 0 | 0 | IAnnotation.cdl |
 | IAppendable | como::core | - | - | 3 | 0 | 0 | IAppendable.cdl |
 | IArray | como::core | - | - | 4 | 0 | 0 | IArray.cdl |
@@ -65,15 +67,23 @@ implementation and the verification can be compared.
 | IChar | como::core | - | - | 2 | 0 | 0 | IChar.cdl |
 | ICharSequence | como::core | - | - | 4 | 0 | 0 | ICharSequence.cdl |
 | ICharacter | como::core | - | - | 31 | 0 | 61 | ICharacter.cdl |
+| IClass | como::core | IGenericDeclaration | - | 61 | 0 | 0 | IClass.cdl |
 | ICloneable | como::core | - | - | 1 | 0 | 0 | ICloneable.cdl |
 | IComparable | como::core | - | - | 1 | 0 | 0 | IComparable.cdl |
+| IConstructor | como::core | IAccessibleObject | - | 5 | 0 | 0 | IConstructor.cdl |
 | IDouble | como::core | - | - | 10 | 0 | 9 | IDouble.cdl |
+| IField | como::core | IMember | - | 3 | 0 | 0 | IField.cdl |
 | IFloat | como::core | - | - | 10 | 0 | 6 | IFloat.cdl |
+| IGenericDeclaration | como::core | IAnnotatedElement | - | 1 | 0 | 0 | IGenericDeclaration.cdl |
 | IInteger | como::core | - | - | 8 | 0 | 3 | IInteger.cdl |
 | IIterable | como::core | - | - | 1 | 0 | 0 | IIterable.cdl |
 | ILong | como::core | - | - | 8 | 0 | 3 | ILong.cdl |
 | IMath | como::core | - | - | 59 | 0 | 2 | IMath.cdl |
+| IMember | como::core | IGenericDeclaration | - | 4 | 0 | 0 | IMember.cdl |
+| IMethod | como::core | IAccessibleObject | - | 10 | 0 | 0 | IMethod.cdl |
+| IModifier | como::core | - | - | 16 | 0 | 15 | IModifier.cdl |
 | INumber | como::core | - | - | 6 | 0 | 0 | INumber.cdl |
+| IPackage | como::core | IAnnotatedElement | - | 11 | 0 | 0 | IPackage.cdl |
 | IReadable | como::core | - | - | 1 | 0 | 0 | IReadable.cdl |
 | IRunnable | como::core | - | - | 1 | 0 | 0 | IRunnable.cdl |
 | IRuntime | como::core | - | - | 7 | 0 | 0 | IRuntime.cdl |
@@ -89,6 +99,8 @@ implementation and the verification can be compared.
 | IThread | como::core | - | - | 30 | 0 | 3 | IThread.cdl |
 | IThreadGroup | como::core | - | - | 25 | 0 | 0 | IThreadGroup.cdl |
 | IThreadLocal | como::core | - | - | 3 | 0 | 0 | IThreadLocal.cdl |
+| IType | como::core | - | - | 1 | 0 | 0 | IType.cdl |
+| ITypeVariable | como::core | IAnnotatedElement | - | 3 | 0 | 0 | ITypeVariable.cdl |
 | IBuffer | como::io | - | - | 17 | 0 | 0 | IBuffer.cdl |
 | IBufferedInputStream | como::io | - | - | 9 | 0 | 0 | IBufferedInputStream.cdl |
 | IBufferedOutputStream | como::io | - | - | 5 | 0 | 0 | IBufferedOutputStream.cdl |
@@ -311,14 +323,42 @@ implementation and the verification can be compared.
 
 ## 3. Interface members
 
+The `id` column is the contract block of the member. `-` means the
+member carries none, which is the convention for a name that is not
+overloaded in its type; `MISSING` marks a member of an overloaded name
+whose block was forgotten.
+
+### como::core::IAccessibleObject
+
+extends: IMember
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| IsAccessible | method | - | out Boolean& accessible |
+| SetAccessible | method | - | in Boolean flag |
+
+### como::core::IAnnotatedElement
+
+extends: IType
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetAnnotation | method | - | in IClass* annotationType; out IAnnotation&& annotation |
+| GetAnnotations | method | - | out,callee Array<IAnnotation*>* annotations |
+| GetAnnotationsByType | method | - | in IClass* annotationType; out,callee Array<IAnnotation*>* annotations |
+| GetDeclaredAnnotation | method | - | in IClass* annotationType; out IAnnotation&& annotation |
+| GetDeclaredAnnotations | method | - | out,callee Array<IAnnotation*>* annotations |
+| GetDeclaredAnnotationsByType | method | - | in IClass* annotationType; out,callee Array<IAnnotation*>* annotations |
+| IsAnnotationPresent | method | - | in IClass* annotationType; out Boolean& present |
+
 ### como::core::IAnnotation
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& same |
-| GetAnnotationType | method | MISSING | out IMetaCoclass&& type |
-| GetHashCode | method | MISSING | out Long& hash |
-| ToString | method | MISSING | out String& desc |
+| Equals | method | - | in IInterface* obj; out Boolean& same |
+| GetAnnotationType | method | - | out IMetaCoclass&& type |
+| GetHashCode | method | - | out Long& hash |
+| ToString | method | - | out String& desc |
 
 ### como::core::IAppendable
 
@@ -332,17 +372,17 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Get | method | MISSING | in Long index; out IInterface&& element |
-| GetLength | method | MISSING | out Long& size |
-| GetTypeId | method | MISSING | out InterfaceID& id |
-| Set | method | MISSING | in Long index; in IInterface* element |
+| Get | method | - | in Long index; out IInterface&& element |
+| GetLength | method | - | out Long& size |
+| GetTypeId | method | - | out InterfaceID& id |
+| Set | method | - | in Long index; in IInterface* element |
 
 ### como::core::IArrayHolder
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetArray | method | MISSING | out Triple* array |
-| GetArrayType | method | MISSING | out Integer& type |
+| GetArray | method | - | out Triple* array |
+| GetArrayType | method | - | out Integer& type |
 | Integer TYPE_UNKNOWN_ARRAY | const | - | - |
 | Integer TYPE_CHAR_ARRAY | const | - | - |
 | Integer TYPE_BYTE_ARRAY | const | - | - |
@@ -359,27 +399,27 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
+| Close | method | - | - |
 
 ### como::core::IBoolean
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| GetValue | method | MISSING | out Boolean& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| GetValue | method | - | out Boolean& value |
 
 ### como::core::IByte
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Byte& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Byte& value |
+| IntegerValue | method | - | out Integer& value |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Byte MIN_VALUE | const | - | - |
 | Byte MAX_VALUE | const | - | - |
 | Integer SIZE | const | - | - |
@@ -388,53 +428,53 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| GetValue | method | MISSING | out Char& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| GetValue | method | - | out Char& value |
 
 ### como::core::ICharSequence
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCharAt | method | MISSING | in Integer index; out Char& c |
-| GetLength | method | MISSING | out Integer& number |
-| SubSequence | method | MISSING | in Integer start; in Integer end; out ICharSequence&& subcsq |
-| ToString | method | MISSING | out String& str |
+| GetCharAt | method | - | in Integer index; out Char& c |
+| GetLength | method | - | out Integer& number |
+| SubSequence | method | - | in Integer start; in Integer end; out ICharSequence&& subcsq |
+| ToString | method | - | out String& str |
 
 ### como::core::ICharacter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Compare | method | MISSING | in Char x; in Char y; out Integer& result |
-| Digit | method | MISSING | in Char ch; in Integer radix; out Integer& value |
-| ForDigit | method | MISSING | in Integer digit; in Integer radix; out Char& ch |
-| GetDirectionality | method | MISSING | in Char ch; out Byte& directionality |
-| GetName | method | MISSING | in Char ch; out String& name |
-| GetNumericValue | method | MISSING | in Char ch; out Integer& value |
-| GetType | method | MISSING | in Char ch; out Integer& type |
-| HashCode | method | MISSING | in Char value; out Integer& hash |
-| IsAlphabetic | method | MISSING | in Char ch; out Boolean& result |
-| IsBmpCodePoint | method | MISSING | in Char ch; out Boolean& result |
-| IsDefined | method | MISSING | in Char ch; out Boolean& result |
-| IsDigit | method | MISSING | in Char ch; out Boolean& result |
-| IsIdeographic | method | MISSING | in Char ch; out Boolean& result |
-| IsIdentifierIgnorable | method | MISSING | in Char ch; out Boolean& result |
-| IsISOControl | method | MISSING | in Char ch; out Boolean& result |
-| IsLetter | method | MISSING | in Char ch; out Boolean& result |
-| IsLetterOrDigit | method | MISSING | in Char ch; out Boolean& result |
-| IsLowerCase | method | MISSING | in Char ch; out Boolean& result |
-| IsMirrored | method | MISSING | in Char ch; out Boolean& result |
-| IsSpaceChar | method | MISSING | in Char ch; out Boolean& result |
-| IsSupplementaryCodePoint | method | MISSING | in Char ch; out Boolean& result |
-| IsTitleCase | method | MISSING | in Char ch; out Boolean& result |
-| IsUnicodeIdentifierStart | method | MISSING | in Char ch; out Boolean& result |
-| IsUnicodeIdentifierPart | method | MISSING | in Char ch; out Boolean& result |
-| IsUpperCase | method | MISSING | in Char ch; out Boolean& result |
-| IsValidCodePoint | method | MISSING | in Char ch; out Boolean& result |
-| IsWhitespace | method | MISSING | in Char ch; out Boolean& result |
-| ToLowerCase | method | MISSING | in Char ch; out Char& result |
-| ToUpperCase | method | MISSING | in Char ch; out Char& result |
-| ToTitleCase | method | MISSING | in Char ch; out Char& result |
-| ToString | method | MISSING | in Char ch; out String& str |
+| Compare | method | - | in Char x; in Char y; out Integer& result |
+| Digit | method | - | in Char ch; in Integer radix; out Integer& value |
+| ForDigit | method | - | in Integer digit; in Integer radix; out Char& ch |
+| GetDirectionality | method | - | in Char ch; out Byte& directionality |
+| GetName | method | - | in Char ch; out String& name |
+| GetNumericValue | method | - | in Char ch; out Integer& value |
+| GetType | method | - | in Char ch; out Integer& type |
+| HashCode | method | - | in Char value; out Integer& hash |
+| IsAlphabetic | method | - | in Char ch; out Boolean& result |
+| IsBmpCodePoint | method | - | in Char ch; out Boolean& result |
+| IsDefined | method | - | in Char ch; out Boolean& result |
+| IsDigit | method | - | in Char ch; out Boolean& result |
+| IsIdeographic | method | - | in Char ch; out Boolean& result |
+| IsIdentifierIgnorable | method | - | in Char ch; out Boolean& result |
+| IsISOControl | method | - | in Char ch; out Boolean& result |
+| IsLetter | method | - | in Char ch; out Boolean& result |
+| IsLetterOrDigit | method | - | in Char ch; out Boolean& result |
+| IsLowerCase | method | - | in Char ch; out Boolean& result |
+| IsMirrored | method | - | in Char ch; out Boolean& result |
+| IsSpaceChar | method | - | in Char ch; out Boolean& result |
+| IsSupplementaryCodePoint | method | - | in Char ch; out Boolean& result |
+| IsTitleCase | method | - | in Char ch; out Boolean& result |
+| IsUnicodeIdentifierStart | method | - | in Char ch; out Boolean& result |
+| IsUnicodeIdentifierPart | method | - | in Char ch; out Boolean& result |
+| IsUpperCase | method | - | in Char ch; out Boolean& result |
+| IsValidCodePoint | method | - | in Char ch; out Boolean& result |
+| IsWhitespace | method | - | in Char ch; out Boolean& result |
+| ToLowerCase | method | - | in Char ch; out Char& result |
+| ToUpperCase | method | - | in Char ch; out Char& result |
+| ToTitleCase | method | - | in Char ch; out Char& result |
+| ToString | method | - | in Char ch; out String& str |
 | Integer MIN_RADIX | const | - | - |
 | Integer MAX_RADIX | const | - | - |
 | Integer MIN_CODE_POINT | const | - | - |
@@ -497,32 +537,112 @@ implementation and the verification can be compared.
 | Byte DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE | const | - | - |
 | Byte DIRECTIONALITY_POP_DIRECTIONAL_FORMAT | const | - | - |
 
+### como::core::IClass
+
+extends: IGenericDeclaration
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| Equals | method | - | in IClass* other; out Boolean& same |
+| IsInstance | method | - | in IInterface* object; out Boolean& result |
+| Cast | method | - | in IInterface* object; out IInterface&& result |
+| IsAssignableFrom | method | - | in IClass* other; out Boolean& result |
+| AsSubclass | method | - | in IClass* klass; out IClass&& result |
+| NewInstance | method | - | out IInterface&& object |
+| GetKind | method | - | out ClassKind& kind |
+| GetName | method | - | out String& name |
+| GetSimpleName | method | - | out String& name |
+| GetCanonicalName | method | - | out String& name |
+| GetNamespace | method | - | out String& nameSpace |
+| GetModifiers | method | - | out Integer& modifiers |
+| GetPackage | method | - | out IPackage&& package |
+| GetClassLoader | method | - | out IClassLoader&& loader |
+| GetSuperclass | method | - | out IClass&& superclass |
+| GetGenericSuperclass | method | - | out IType&& superclass |
+| GetInterfaces | method | - | out,callee Array<IClass*>* interfaces |
+| GetGenericInterfaces | method | - | out,callee Array<IType*>* interfaces |
+| GetComponentType | method | - | out IClass&& componentType |
+| IsInterface | method | - | out Boolean& result |
+| IsArray | method | - | out Boolean& result |
+| IsPrimitive | method | - | out Boolean& result |
+| IsEnum | method | - | out Boolean& result |
+| IsAnnotation | method | - | out Boolean& result |
+| IsAnonymousClass | method | - | out Boolean& result |
+| IsLocalClass | method | - | out Boolean& result |
+| IsMemberClass | method | - | out Boolean& result |
+| IsSynthetic | method | - | out Boolean& result |
+| GetEnumConstants | method | - | out,callee Array<IMetaEnumerator*>* constants |
+| GetClasses | method | - | out,callee Array<IClass*>* classes |
+| GetDeclaredClasses | method | - | out,callee Array<IClass*>* classes |
+| GetDeclaringClass | method | - | out IClass&& klass |
+| GetEnclosingClass | method | - | out IClass&& klass |
+| GetEnclosingConstructor | method | - | out IConstructor&& constructor |
+| GetEnclosingMethod | method | - | out IMethod&& method |
+| GetSigners | method | - | out,callee Array<IInterface*>* signers |
+| GetMethods | method | - | out,callee Array<IMethod*>* methods |
+| GetDeclaredMethods | method | - | out,callee Array<IMethod*>* methods |
+| GetMethod | method | - | in String name; in Array<IClass*> types; out IMethod&& method |
+| GetDeclaredMethod | method | - | in String name; in Array<IClass*> types; out IMethod&& method |
+| GetConstructors | method | - | out,callee Array<IConstructor*>* constructors |
+| GetDeclaredConstructors | method | - | out,callee Array<IConstructor*>* constructors |
+| GetConstructor | method | - | in Array<IClass*> types; out IConstructor&& constructor |
+| GetDeclaredConstructor | method | - | in Array<IClass*> types; out IConstructor&& constructor |
+| GetFields | method | - | out,callee Array<IField*>* fields |
+| GetDeclaredFields | method | - | out,callee Array<IField*>* fields |
+| GetField | method | - | in String name; out IField&& field |
+| GetDeclaredField | method | - | in String name; out IField&& field |
+| ForName | method | - | in String name; in Boolean initialize; in IClassLoader* loader; out IClass&& klass |
+| GetPrimitiveClass | method | - | in String name; out IClass&& klass |
+| GetWrapperClass | method | - | out IClass&& klass |
+| GetArrayClass | method | - | in IClass* componentType; out IClass&& klass |
+| GetClassOf | method | - | in IMetaType* type; out IClass&& klass |
+| DesiredAssertionStatus | method | - | out Boolean& enabled |
+| GetCoclass | method | - | out IMetaCoclass&& klass |
+| GetInterface | method | - | out IMetaInterface&& intf |
+| GetEnumeration | method | - | out IMetaEnumeration&& enumeration |
+| GetTypeKind | method | - | out TypeKind& kind |
+| ToString | method | - | out String& str |
+| ToGenericString | method | - | out String& str |
+| GetHashCode | method | - | out Integer& hash |
+
 ### como::core::ICloneable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clone | method | MISSING | in InterfaceID iid; out IInterface** obj |
+| Clone | method | - | in InterfaceID iid; out IInterface** obj |
 
 ### como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+
+### como::core::IConstructor
+
+extends: IAccessibleObject
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetExceptionTypes | method | - | out,callee Array<IClass*>* types |
+| GetMetadata | method | - | out IMetaConstructor&& constructor |
+| GetParameterTypes | method | - | out,callee Array<IClass*>* types |
+| IsVarArgs | method | - | out Boolean& varArgs |
+| NewInstance | method | - | in IArgumentList* arguments; out IInterface&& object |
 
 ### como::core::IDouble
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Double& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| IsInfinite | method | MISSING | out Boolean& result |
-| IsNaN | method | MISSING | out Boolean& result |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Double& value |
+| IntegerValue | method | - | out Integer& value |
+| IsInfinite | method | - | out Boolean& result |
+| IsNaN | method | - | out Boolean& result |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Double POSITIVE_INFINITY | const | - | - |
 | Double NEGATIVE_INFINITY | const | - | - |
 | Double NaN | const | - | - |
@@ -533,20 +653,30 @@ implementation and the verification can be compared.
 | Integer MIN_EXPONENT | const | - | - |
 | Integer SIZE | const | - | - |
 
+### como::core::IField
+
+extends: IMember
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetMetadata | method | - | out IMetaConstant&& constant |
+| GetType | method | - | out IClass&& type |
+| GetValue | method | - | out IMetaValue&& value |
+
 ### como::core::IFloat
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Float& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| IsInfinite | method | MISSING | out Boolean& infinite |
-| IsNaN | method | MISSING | out Boolean& nan |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Float& value |
+| IntegerValue | method | - | out Integer& value |
+| IsInfinite | method | - | out Boolean& infinite |
+| IsNaN | method | - | out Boolean& nan |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Float POSITIVE_INFINITY | const | - | - |
 | Float NEGATIVE_INFINITY | const | - | - |
 | Float NaN | const | - | - |
@@ -554,18 +684,26 @@ implementation and the verification can be compared.
 | Float MIN_NORMAL | const | - | - |
 | Float MIN_VALUE | const | - | - |
 
+### como::core::IGenericDeclaration
+
+extends: IAnnotatedElement
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetTypeParameters | method | - | out,callee Array<ITypeVariable*>* params |
+
 ### como::core::IInteger
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Integer& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Integer& value |
+| IntegerValue | method | - | out Integer& value |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Integer MIN_VALUE | const | - | - |
 | Integer MAX_VALUE | const | - | - |
 | Integer SIZE | const | - | - |
@@ -574,20 +712,20 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetIterator | method | MISSING | out IIterator&& it |
+| GetIterator | method | - | out IIterator&& it |
 
 ### como::core::ILong
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Long& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Long& value |
+| IntegerValue | method | - | out Integer& value |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Long MIN_VALUE | const | - | - |
 | Long MAX_VALUE | const | - | - |
 | Integer SIZE | const | - | - |
@@ -596,126 +734,208 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Abs | method | MISSING | in Integer a; out Integer& result |
-| Abs | method | MISSING | in Long a; out Long& result |
-| Abs | method | MISSING | in Float a; out Float& result |
-| Abs | method | MISSING | in Double a; out Double& result |
-| Max | method | MISSING | in Integer a; in Integer b; out Integer& result |
-| Max | method | MISSING | in Long a; in Long b; out Long& result |
-| Max | method | MISSING | in Float a; in Float b; out Float& result |
-| Max | method | MISSING | in Double a; in Double b; out Double& result |
-| Min | method | MISSING | in Integer a; in Integer b; out Integer& result |
-| Min | method | MISSING | in Long a; in Long b; out Long& result |
-| Min | method | MISSING | in Float a; in Float b; out Float& result |
-| Min | method | MISSING | in Double a; in Double b; out Double& result |
-| Signum | method | MISSING | in Float a; out Float& result |
-| Signum | method | MISSING | in Double a; out Double& result |
-| Sin | method | MISSING | in Double a; out Double& result |
-| Cos | method | MISSING | in Double a; out Double& result |
-| Tan | method | MISSING | in Double a; out Double& result |
-| Asin | method | MISSING | in Double a; out Double& result |
-| Acos | method | MISSING | in Double a; out Double& result |
-| Atan | method | MISSING | in Double a; out Double& result |
-| Atan2 | method | MISSING | in Double y; in Double x; out Double& result |
-| Sinh | method | MISSING | in Double a; out Double& result |
-| Cosh | method | MISSING | in Double a; out Double& result |
-| Tanh | method | MISSING | in Double a; out Double& result |
-| Exp | method | MISSING | in Double a; out Double& result |
-| Expm1 | method | MISSING | in Double a; out Double& result |
-| Log | method | MISSING | in Double a; out Double& result |
-| Log10 | method | MISSING | in Double a; out Double& result |
-| Log1p | method | MISSING | in Double a; out Double& result |
-| Sqrt | method | MISSING | in Double a; out Double& result |
-| Cbrt | method | MISSING | in Double a; out Double& result |
-| Pow | method | MISSING | in Double a; in Double b; out Double& result |
-| Hypot | method | MISSING | in Double a; in Double b; out Double& result |
-| Ceil | method | MISSING | in Double a; out Double& result |
-| Floor | method | MISSING | in Double a; out Double& result |
-| Rint | method | MISSING | in Double a; out Double& result |
-| Round | method | MISSING | in Double a; out Long& result |
-| Round | method | MISSING | in Float a; out Integer& result |
-| ToRadians | method | MISSING | in Double angdeg; out Double& result |
-| ToDegrees | method | MISSING | in Double angrad; out Double& result |
-| IEEEremainder | method | MISSING | in Double f1; in Double f2; out Double& result |
-| Random | method | MISSING | out Double& result |
-| CopySign | method | MISSING | in Double magnitude; in Double sign; out Double& result |
-| CopySign | method | MISSING | in Float magnitude; in Float sign; out Float& result |
-| GetExponent | method | MISSING | in Double d; out Integer& result |
-| GetExponent | method | MISSING | in Float f; out Integer& result |
-| NextAfter | method | MISSING | in Double start; in Double direction; out Double& result |
-| NextUp | method | MISSING | in Double d; out Double& result |
-| NextDown | method | MISSING | in Double d; out Double& result |
-| Ulp | method | MISSING | in Double d; out Double& result |
-| Ulp | method | MISSING | in Float f; out Float& result |
-| IsNaN | method | MISSING | in Double v; out Boolean& result |
-| IsNaN | method | MISSING | in Float v; out Boolean& result |
-| IsInfinite | method | MISSING | in Double v; out Boolean& result |
-| IsFinite | method | MISSING | in Double d; out Boolean& result |
-| FloorDiv | method | MISSING | in Integer x; in Integer y; out Integer& result |
-| FloorDiv | method | MISSING | in Long x; in Long y; out Long& result |
-| FloorMod | method | MISSING | in Integer x; in Integer y; out Integer& result |
-| FloorMod | method | MISSING | in Long x; in Long y; out Long& result |
+| Abs | method | IMath_1# | in Integer a; out Integer& result |
+| Abs | method | IMath_2# | in Long a; out Long& result |
+| Abs | method | IMath_3# | in Float a; out Float& result |
+| Abs | method | IMath_4# | in Double a; out Double& result |
+| Max | method | IMath_1# | in Integer a; in Integer b; out Integer& result |
+| Max | method | IMath_2# | in Long a; in Long b; out Long& result |
+| Max | method | IMath_3# | in Float a; in Float b; out Float& result |
+| Max | method | IMath_4# | in Double a; in Double b; out Double& result |
+| Min | method | IMath_1# | in Integer a; in Integer b; out Integer& result |
+| Min | method | IMath_2# | in Long a; in Long b; out Long& result |
+| Min | method | IMath_3# | in Float a; in Float b; out Float& result |
+| Min | method | IMath_4# | in Double a; in Double b; out Double& result |
+| Signum | method | IMath_1# | in Float a; out Float& result |
+| Signum | method | IMath_2# | in Double a; out Double& result |
+| Sin | method | - | in Double a; out Double& result |
+| Cos | method | - | in Double a; out Double& result |
+| Tan | method | - | in Double a; out Double& result |
+| Asin | method | - | in Double a; out Double& result |
+| Acos | method | - | in Double a; out Double& result |
+| Atan | method | - | in Double a; out Double& result |
+| Atan2 | method | - | in Double y; in Double x; out Double& result |
+| Sinh | method | - | in Double a; out Double& result |
+| Cosh | method | - | in Double a; out Double& result |
+| Tanh | method | - | in Double a; out Double& result |
+| Exp | method | - | in Double a; out Double& result |
+| Expm1 | method | - | in Double a; out Double& result |
+| Log | method | - | in Double a; out Double& result |
+| Log10 | method | - | in Double a; out Double& result |
+| Log1p | method | - | in Double a; out Double& result |
+| Sqrt | method | - | in Double a; out Double& result |
+| Cbrt | method | - | in Double a; out Double& result |
+| Pow | method | - | in Double a; in Double b; out Double& result |
+| Hypot | method | - | in Double a; in Double b; out Double& result |
+| Ceil | method | - | in Double a; out Double& result |
+| Floor | method | - | in Double a; out Double& result |
+| Rint | method | - | in Double a; out Double& result |
+| Round | method | IMath_1# | in Double a; out Long& result |
+| Round | method | IMath_2# | in Float a; out Integer& result |
+| ToRadians | method | - | in Double angdeg; out Double& result |
+| ToDegrees | method | - | in Double angrad; out Double& result |
+| IEEEremainder | method | - | in Double f1; in Double f2; out Double& result |
+| Random | method | - | out Double& result |
+| CopySign | method | IMath_1# | in Double magnitude; in Double sign; out Double& result |
+| CopySign | method | IMath_2# | in Float magnitude; in Float sign; out Float& result |
+| GetExponent | method | IMath_1# | in Double d; out Integer& result |
+| GetExponent | method | IMath_2# | in Float f; out Integer& result |
+| NextAfter | method | - | in Double start; in Double direction; out Double& result |
+| NextUp | method | - | in Double d; out Double& result |
+| NextDown | method | - | in Double d; out Double& result |
+| Ulp | method | IMath_1# | in Double d; out Double& result |
+| Ulp | method | IMath_2# | in Float f; out Float& result |
+| IsNaN | method | IMath_1# | in Double v; out Boolean& result |
+| IsNaN | method | IMath_2# | in Float v; out Boolean& result |
+| IsInfinite | method | - | in Double v; out Boolean& result |
+| IsFinite | method | - | in Double d; out Boolean& result |
+| FloorDiv | method | IMath_1# | in Integer x; in Integer y; out Integer& result |
+| FloorDiv | method | IMath_2# | in Long x; in Long y; out Long& result |
+| FloorMod | method | IMath_1# | in Integer x; in Integer y; out Integer& result |
+| FloorMod | method | IMath_2# | in Long x; in Long y; out Long& result |
 | Double E | const | - | - |
 | Double PI | const | - | - |
+
+### como::core::IMember
+
+extends: IGenericDeclaration
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetDeclaringClass | method | - | out IClass&& klass |
+| GetModifiers | method | - | out Integer& modifiers |
+| GetName | method | - | out String& name |
+| IsSynthetic | method | - | out Boolean& synthetic |
+
+### como::core::IMethod
+
+extends: IAccessibleObject
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| CreateArgumentList | method | - | out IArgumentList&& arguments |
+| GetDefaultValue | method | - | out IAnnotation&& value |
+| GetExceptionTypes | method | - | out,callee Array<IClass*>* types |
+| GetMetadata | method | - | out IMetaMethod&& method |
+| GetParameterTypes | method | - | out,callee Array<IClass*>* types |
+| GetReturnType | method | - | out IClass&& type |
+| Invoke | method | - | in IInterface* object; in IArgumentList* arguments |
+| IsBridge | method | - | out Boolean& bridge |
+| IsDefault | method | - | out Boolean& defaultMethod |
+| IsVarArgs | method | - | out Boolean& varArgs |
+
+### como::core::IModifier
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| IsAbstract | method | - | in Integer modifiers; out Boolean& result |
+| IsAnnotation | method | - | in Integer modifiers; out Boolean& result |
+| IsEnum | method | - | in Integer modifiers; out Boolean& result |
+| IsFinal | method | - | in Integer modifiers; out Boolean& result |
+| IsInterface | method | - | in Integer modifiers; out Boolean& result |
+| IsNative | method | - | in Integer modifiers; out Boolean& result |
+| IsPrivate | method | - | in Integer modifiers; out Boolean& result |
+| IsProtected | method | - | in Integer modifiers; out Boolean& result |
+| IsPublic | method | - | in Integer modifiers; out Boolean& result |
+| IsStatic | method | - | in Integer modifiers; out Boolean& result |
+| IsStrict | method | - | in Integer modifiers; out Boolean& result |
+| IsSynchronized | method | - | in Integer modifiers; out Boolean& result |
+| IsSynthetic | method | - | in Integer modifiers; out Boolean& result |
+| IsTransient | method | - | in Integer modifiers; out Boolean& result |
+| IsVolatile | method | - | in Integer modifiers; out Boolean& result |
+| ToString | method | - | in Integer modifiers; out String& str |
+| Integer PUBLIC | const | - | - |
+| Integer PRIVATE | const | - | - |
+| Integer PROTECTED | const | - | - |
+| Integer STATIC | const | - | - |
+| Integer FINAL | const | - | - |
+| Integer SYNCHRONIZED | const | - | - |
+| Integer VOLATILE | const | - | - |
+| Integer TRANSIENT | const | - | - |
+| Integer NATIVE | const | - | - |
+| Integer INTERFACE | const | - | - |
+| Integer ABSTRACT | const | - | - |
+| Integer STRICT | const | - | - |
+| Integer SYNTHETIC | const | - | - |
+| Integer ANNOTATION | const | - | - |
+| Integer ENUM | const | - | - |
 
 ### como::core::INumber
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| IntegerValue | method | - | out Integer& value |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
+
+### como::core::IPackage
+
+extends: IAnnotatedElement
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetName | method | - | out String& name |
+| GetImplementationTitle | method | - | out String& title |
+| GetImplementationVendor | method | - | out String& vendor |
+| GetImplementationVersion | method | - | out String& versionString |
+| GetSpecificationTitle | method | - | out String& title |
+| GetSpecificationVendor | method | - | out String& vendor |
+| GetSpecificationVersion | method | - | out String& versionString |
+| GetHashCode | method | - | out Integer& hash |
+| IsCompatibleWith | method | - | in String versionString; out Boolean& compatible |
+| IsSealed | method | - | out Boolean& sealed |
+| ToString | method | - | out String& str |
 
 ### como::core::IReadable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Read | method | MISSING | in ICharBuffer* target; out Integer& number |
+| Read | method | - | in ICharBuffer* target; out Integer& number |
 
 ### como::core::IRunnable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Run | method | MISSING | - |
+| Run | method | - | - |
 
 ### como::core::IRuntime
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddShutdownHook | method | MISSING | in IThread* hook |
-| AvailableProcessors | method | MISSING | out Integer& ncpu |
-| Exit | method | MISSING | in Integer status |
-| Halt | method | MISSING | in Integer status |
-| RemoveShutdownHook | method | MISSING | in IThread* hook; out Boolean& removed |
-| TraceInstructions | method | MISSING | in Boolean on |
-| TraceMethodCalls | method | MISSING | in Boolean on |
+| AddShutdownHook | method | - | in IThread* hook |
+| AvailableProcessors | method | - | out Integer& ncpu |
+| Exit | method | - | in Integer status |
+| Halt | method | - | in Integer status |
+| RemoveShutdownHook | method | - | in IThread* hook; out Boolean& removed |
+| TraceInstructions | method | - | in Boolean on |
+| TraceMethodCalls | method | - | in Boolean on |
 
 ### como::core::ISecurityManager
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CheckDelete | method | MISSING | in String file |
-| CheckExec | method | MISSING | in String file |
-| CheckPermission | method | MISSING | in IPermission* perm |
-| CheckPropertyAccess | method | MISSING | in String key |
-| CheckRead | method | MISSING | in String file |
-| CheckWrite | method | MISSING | in String file |
+| CheckDelete | method | - | in String file |
+| CheckExec | method | - | in String file |
+| CheckPermission | method | - | in IPermission* perm |
+| CheckPropertyAccess | method | - | in String key |
+| CheckRead | method | - | in String file |
+| CheckWrite | method | - | in String file |
 
 ### como::core::IShort
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ByteValue | method | MISSING | out Byte& value |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
-| GetValue | method | MISSING | out Short& value |
-| IntegerValue | method | MISSING | out Integer& value |
-| LongValue | method | MISSING | out Long& value |
-| ShortValue | method | MISSING | out Short& value |
+| ByteValue | method | - | out Byte& value |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
+| GetValue | method | - | out Short& value |
+| IntegerValue | method | - | out Integer& value |
+| LongValue | method | - | out Long& value |
+| ShortValue | method | - | out Short& value |
 | Short MIN_VALUE | const | - | - |
 | Short MAX_VALUE | const | - | - |
 
@@ -723,8 +943,8 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| FillInStackTrace | method | MISSING | - |
-| GetStackTrace | method | MISSING | out,callee Array<IStackTraceElement*>* stack |
+| FillInStackTrace | method | - | - |
+| GetStackTrace | method | - | out,callee Array<IStackTraceElement*>* stack |
 | PrintStackTrace | method | IStackTrace_1# | - |
 | PrintStackTrace | method | IStackTrace_2# | in IPrintStream* s |
 | PrintStackTrace | method | IStackTrace_3# | in IPrintWriter* s |
@@ -733,17 +953,17 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ToString | method | MISSING | out String& desc |
+| ToString | method | - | out String& desc |
 
 ### como::core::IString
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| GetCharAt | method | MISSING | in Integer index; out Char& c |
-| GetLength | method | MISSING | out Integer& number |
-| SubSequence | method | MISSING | in Integer start; in Integer end; out ICharSequence&& subcsq |
-| ToString | method | MISSING | out String& str |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| GetCharAt | method | - | in Integer index; out Char& c |
+| GetLength | method | - | out Integer& number |
+| SubSequence | method | - | in Integer start; in Integer end; out ICharSequence&& subcsq |
+| ToString | method | - | out String& str |
 
 ### como::core::IStringBuffer
 
@@ -762,14 +982,14 @@ implementation and the verification can be compared.
 | Append | method | IStringBuffer_11# | in Float f |
 | Append | method | IStringBuffer_12# | in Double d |
 | Append | method | IStringBuffer_13# | in Char c |
-| Delete | method | IStringBuffer_13# | in Integer start; in Integer end |
-| DeleteCharAt | method | IStringBuffer_13# | in Integer index |
-| EnsureCapacity | method | IStringBuffer_13# | in Integer minimumCapacity |
-| GetCapacity | method | IStringBuffer_13# | out Integer& capacity |
-| GetCharAt | method | IStringBuffer_13# | in Integer index; out Char& c |
-| GetChars | method | IStringBuffer_13# | in Integer start; in Integer end; out Array<Char>& dst; in Integer dstStart |
-| GetLength | method | IStringBuffer_13# | out Integer& number |
-| Replace | method | IStringBuffer_13# | in Integer start; in Integer end; in String str |
+| Delete | method | - | in Integer start; in Integer end |
+| DeleteCharAt | method | - | in Integer index |
+| EnsureCapacity | method | - | in Integer minimumCapacity |
+| GetCapacity | method | - | out Integer& capacity |
+| GetCharAt | method | - | in Integer index; out Char& c |
+| GetChars | method | - | in Integer start; in Integer end; out Array<Char>& dst; in Integer dstStart |
+| GetLength | method | - | out Integer& number |
+| Replace | method | - | in Integer start; in Integer end; in String str |
 | Insert | method | IStringBuffer_1# | in Integer index; in Array<Char> str; in Integer offset; in Integer len |
 | Insert | method | IStringBuffer_2# | in Integer offset; in IInterface* obj |
 | Insert | method | IStringBuffer_3# | in Integer offset; in String str |
@@ -786,14 +1006,14 @@ implementation and the verification can be compared.
 | IndexOf | method | IStringBuffer_2# | in String str; in Integer fromIndex; out Integer& idx |
 | LastIndexOf | method | IStringBuffer_1# | in String str; out Integer& idx |
 | LastIndexOf | method | IStringBuffer_2# | in String str; in Integer fromIndex; out Integer& idx |
-| Reverse | method | IStringBuffer_2# | - |
-| SetCharAt | method | IStringBuffer_2# | in Integer index; in Char ch |
-| SetLength | method | IStringBuffer_2# | in Integer newLength |
-| SubSequence | method | IStringBuffer_2# | in Integer start; in Integer end; out ICharSequence&& subcsq |
+| Reverse | method | - | - |
+| SetCharAt | method | - | in Integer index; in Char ch |
+| SetLength | method | - | in Integer newLength |
+| SubSequence | method | - | in Integer start; in Integer end; out ICharSequence&& subcsq |
 | Substring | method | IStringBuffer_1# | in Integer start; out String& str |
 | Substring | method | IStringBuffer_2# | in Integer start; in Integer end; out String& str |
-| ToString | method | IStringBuffer_2# | out String& str |
-| TrimToSize | method | IStringBuffer_2# | - |
+| ToString | method | - | out String& str |
+| TrimToSize | method | - | - |
 
 ### como::core::IStringBuilder
 
@@ -812,14 +1032,14 @@ implementation and the verification can be compared.
 | Append | method | IStringBuilder_11# | in Float f |
 | Append | method | IStringBuilder_12# | in Double d |
 | Append | method | IStringBuilder_13# | in Char c |
-| Delete | method | IStringBuilder_13# | in Integer start; in Integer end |
-| DeleteCharAt | method | IStringBuilder_13# | in Integer index |
-| EnsureCapacity | method | IStringBuilder_13# | in Integer minimumCapacity |
-| GetCapacity | method | IStringBuilder_13# | out Integer& capacity |
-| GetCharAt | method | IStringBuilder_13# | in Integer index; out Char& c |
-| GetChars | method | IStringBuilder_13# | in Integer start; in Integer end; out Array<Char>& dst; in Integer dstStart |
-| GetLength | method | IStringBuilder_13# | out Integer& number |
-| Replace | method | IStringBuilder_13# | in Integer start; in Integer end; in String str |
+| Delete | method | - | in Integer start; in Integer end |
+| DeleteCharAt | method | - | in Integer index |
+| EnsureCapacity | method | - | in Integer minimumCapacity |
+| GetCapacity | method | - | out Integer& capacity |
+| GetCharAt | method | - | in Integer index; out Char& c |
+| GetChars | method | - | in Integer start; in Integer end; out Array<Char>& dst; in Integer dstStart |
+| GetLength | method | - | out Integer& number |
+| Replace | method | - | in Integer start; in Integer end; in String str |
 | Insert | method | IStringBuilder_1# | in Integer index; in Array<Char> str; in Integer offset; in Integer len |
 | Insert | method | IStringBuilder_2# | in Integer offset; in IInterface* obj |
 | Insert | method | IStringBuilder_3# | in Integer offset; in String str |
@@ -836,23 +1056,23 @@ implementation and the verification can be compared.
 | IndexOf | method | IStringBuilder_2# | in String str; in Integer fromIndex; out Integer& idx |
 | LastIndexOf | method | IStringBuilder_1# | in String str; out Integer& idx |
 | LastIndexOf | method | IStringBuilder_2# | in String str; in Integer fromIndex; out Integer& idx |
-| Reverse | method | IStringBuilder_2# | - |
-| SetCharAt | method | IStringBuilder_2# | in Integer index; in Char ch |
-| SetLength | method | IStringBuilder_2# | in Integer newLength |
-| SubSequence | method | IStringBuilder_2# | in Integer start; in Integer end; out ICharSequence&& subcsq |
+| Reverse | method | - | - |
+| SetCharAt | method | - | in Integer index; in Char ch |
+| SetLength | method | - | in Integer newLength |
+| SubSequence | method | - | in Integer start; in Integer end; out ICharSequence&& subcsq |
 | Substring | method | IStringBuilder_1# | in Integer start; out String& str |
 | Substring | method | IStringBuilder_2# | in Integer start; in Integer end; out String& str |
-| ToString | method | IStringBuilder_2# | out String& str |
-| TrimToSize | method | IStringBuilder_2# | - |
+| ToString | method | - | out String& str |
+| TrimToSize | method | - | - |
 
 ### como::core::ISynchronize
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Lock | method | MISSING | - |
-| Unlock | method | MISSING | - |
-| Notify | method | MISSING | - |
-| NotifyAll | method | MISSING | - |
+| Lock | method | - | - |
+| Unlock | method | - | - |
+| Notify | method | - | - |
+| NotifyAll | method | - | - |
 | Wait | method | ISynchronize_1# | - |
 | Wait | method | ISynchronize_2# | in Long millis |
 | Wait | method | ISynchronize_3# | in Long millis; in Integer nanos |
@@ -861,43 +1081,43 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCurrentTimeMillis | method | MISSING | out Long& millis |
-| GetNanoTime | method | MISSING | out Long& time |
+| GetCurrentTimeMillis | method | - | out Long& millis |
+| GetNanoTime | method | - | out Long& time |
 
 ### como::core::IThread
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| BlockedOn | method | MISSING | in IInterruptible* b |
-| CheckAccess | method | MISSING | - |
-| CountStackFrames | method | MISSING | out Integer& frameNum |
-| Destroy | method | MISSING | - |
-| GetContextClassLoader | method | MISSING | out IClassLoader&& loader |
-| GetId | method | MISSING | out Long& id |
-| GetName | method | MISSING | out String& name |
-| GetPriority | method | MISSING | out Integer& priority |
-| GetStackTrace | method | MISSING | out,callee Array<IStackTraceElement*>* trace |
-| GetState | method | MISSING | out ThreadState& state |
-| GetThreadGroup | method | MISSING | out IThreadGroup&& tg |
-| Interrupt | method | MISSING | - |
-| IsAlive | method | MISSING | out Boolean& alive |
-| IsDaemon | method | MISSING | out Boolean& daemon |
-| IsInterrupted | method | MISSING | out Boolean& interrupted |
+| BlockedOn | method | - | in IInterruptible* b |
+| CheckAccess | method | - | - |
+| CountStackFrames | method | - | out Integer& frameNum |
+| Destroy | method | - | - |
+| GetContextClassLoader | method | - | out IClassLoader&& loader |
+| GetId | method | - | out Long& id |
+| GetName | method | - | out String& name |
+| GetPriority | method | - | out Integer& priority |
+| GetStackTrace | method | - | out,callee Array<IStackTraceElement*>* trace |
+| GetState | method | - | out ThreadState& state |
+| GetThreadGroup | method | - | out IThreadGroup&& tg |
+| Interrupt | method | - | - |
+| IsAlive | method | - | out Boolean& alive |
+| IsDaemon | method | - | out Boolean& daemon |
+| IsInterrupted | method | - | out Boolean& interrupted |
 | Join | method | IThread_1# | - |
 | Join | method | IThread_2# | in Long millis |
 | Join | method | IThread_3# | in Long millis; in Integer nanos |
-| ParkFor | method | IThread_3# | in Long nanos |
-| ParkUntil | method | IThread_3# | in Long time |
-| Resume | method | IThread_3# | - |
-| Run | method | IThread_3# | - |
-| SetContextClassLoader | method | IThread_3# | in IClassLoader* cl |
-| SetDaemon | method | IThread_3# | in Boolean on |
-| SetName | method | IThread_3# | in String name |
-| SetPriority | method | IThread_3# | in Integer newPriority |
-| Start | method | IThread_3# | - |
-| Stop | method | IThread_3# | - |
-| Suspend | method | IThread_3# | - |
-| Unpark | method | IThread_3# | - |
+| ParkFor | method | - | in Long nanos |
+| ParkUntil | method | - | in Long time |
+| Resume | method | - | - |
+| Run | method | - | - |
+| SetContextClassLoader | method | - | in IClassLoader* cl |
+| SetDaemon | method | - | in Boolean on |
+| SetName | method | - | in String name |
+| SetPriority | method | - | in Integer newPriority |
+| Start | method | - | - |
+| Stop | method | - | - |
+| Suspend | method | - | - |
+| Unpark | method | - | - |
 | Integer MIN_PRIORITY | const | - | - |
 | Integer NORM_PRIORITY | const | - | - |
 | Integer MAX_PRIORITY | const | - | - |
@@ -906,82 +1126,98 @@ implementation and the verification can be compared.
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ActiveCount | method | MISSING | out Integer& count |
-| ActiveGroupCount | method | MISSING | out Integer& count |
-| Add | method | MISSING | in IThread* t |
-| AddUnstarted | method | MISSING | - |
-| CheckAccess | method | MISSING | - |
-| Destroy | method | MISSING | - |
+| ActiveCount | method | - | out Integer& count |
+| ActiveGroupCount | method | - | out Integer& count |
+| Add | method | - | in IThread* t |
+| AddUnstarted | method | - | - |
+| CheckAccess | method | - | - |
+| Destroy | method | - | - |
 | Enumerate | method | IThreadGroup_1# | out Array<IThread*>& list; out Integer& count |
 | Enumerate | method | IThreadGroup_2# | out Array<IThread*>& list; in Boolean recurse; out Integer& count |
 | Enumerate | method | IThreadGroup_3# | out Array<IThreadGroup*>& list; out Integer& count |
 | Enumerate | method | IThreadGroup_4# | out Array<IThreadGroup*>& list; in Boolean recurse; out Integer& count |
-| GetMaxPriority | method | IThreadGroup_4# | out Integer& priority |
-| GetName | method | IThreadGroup_4# | out String& name |
-| GetParent | method | IThreadGroup_4# | out IThreadGroup&& parent |
-| Interrupt | method | IThreadGroup_4# | - |
-| IsDaemon | method | IThreadGroup_4# | out Boolean& daemon |
-| IsDestroyed | method | IThreadGroup_4# | out Boolean& destroyed |
-| List | method | IThreadGroup_4# | - |
-| ParentOf | method | IThreadGroup_4# | in IThreadGroup* g; out Boolean& result |
-| Resume | method | IThreadGroup_4# | - |
-| SetDaemon | method | IThreadGroup_4# | in Boolean daemon |
-| SetMaxPriority | method | IThreadGroup_4# | in Integer pri |
-| Stop | method | IThreadGroup_4# | - |
-| Suspend | method | IThreadGroup_4# | - |
-| ThreadStartFailed | method | IThreadGroup_4# | in IThread* t |
-| ThreadTerminated | method | IThreadGroup_4# | in IThread* t |
+| GetMaxPriority | method | - | out Integer& priority |
+| GetName | method | - | out String& name |
+| GetParent | method | - | out IThreadGroup&& parent |
+| Interrupt | method | - | - |
+| IsDaemon | method | - | out Boolean& daemon |
+| IsDestroyed | method | - | out Boolean& destroyed |
+| List | method | - | - |
+| ParentOf | method | - | in IThreadGroup* g; out Boolean& result |
+| Resume | method | - | - |
+| SetDaemon | method | - | in Boolean daemon |
+| SetMaxPriority | method | - | in Integer pri |
+| Stop | method | - | - |
+| Suspend | method | - | - |
+| ThreadStartFailed | method | - | in IThread* t |
+| ThreadTerminated | method | - | in IThread* t |
 
 ### como::core::IThreadLocal
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Get | method | MISSING | out IInterface&& value |
-| Remove | method | MISSING | - |
-| Set | method | MISSING | in IInterface* value |
+| Get | method | - | out IInterface&& value |
+| Remove | method | - | - |
+| Set | method | - | in IInterface* value |
+
+### como::core::IType
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetTypeName | method | - | out String& name |
+
+### como::core::ITypeVariable
+
+extends: IAnnotatedElement
+
+| member | kind | id | parameters |
+| --- | --- | --- | --- |
+| GetBounds | method | - | out,callee Array<IType*>* bounds |
+| GetGenericDeclaration | method | - | out IGenericDeclaration&& declaration |
+| GetName | method | - | out String& name |
 
 ### como::io::IBuffer
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clear | method | MISSING | - |
-| Flip | method | MISSING | - |
-| GetArray | method | MISSING | out IArrayHolder&& array |
-| GetArrayOffset | method | MISSING | out Integer& offset |
-| GetCapacity | method | MISSING | out Integer& capacity |
-| GetLimit | method | MISSING | out Integer& limit |
-| GetPosition | method | MISSING | out Integer& position |
-| HasArray | method | MISSING | out Boolean& result |
-| HasRemaining | method | MISSING | out Boolean& result |
-| IsDirect | method | MISSING | out Boolean& direct |
-| IsReadOnly | method | MISSING | out Boolean& readOnly |
-| Mark | method | MISSING | - |
-| Remaining | method | MISSING | out Integer& remaining |
-| Reset | method | MISSING | - |
-| Rewind | method | MISSING | - |
-| SetLimit | method | MISSING | in Integer newLimit |
-| SetPosition | method | MISSING | in Integer newPosition |
+| Clear | method | - | - |
+| Flip | method | - | - |
+| GetArray | method | - | out IArrayHolder&& array |
+| GetArrayOffset | method | - | out Integer& offset |
+| GetCapacity | method | - | out Integer& capacity |
+| GetLimit | method | - | out Integer& limit |
+| GetPosition | method | - | out Integer& position |
+| HasArray | method | - | out Boolean& result |
+| HasRemaining | method | - | out Boolean& result |
+| IsDirect | method | - | out Boolean& direct |
+| IsReadOnly | method | - | out Boolean& readOnly |
+| Mark | method | - | - |
+| Remaining | method | - | out Integer& remaining |
+| Reset | method | - | - |
+| Rewind | method | - | - |
+| SetLimit | method | - | in Integer newLimit |
+| SetPosition | method | - | in Integer newPosition |
 
 ### como::io::IBufferedInputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Available | method | MISSING | out Integer& number |
-| Close | method | MISSING | - |
-| IsMarkSupported | method | MISSING | out Boolean& supported |
-| Mark | method | MISSING | in Integer readLimit |
+| Available | method | - | out Integer& number |
+| Close | method | - | - |
+| IsMarkSupported | method | - | out Boolean& supported |
+| Mark | method | - | in Integer readLimit |
 | Read | method | IBufferedInputStream_1# | out Integer& value |
 | Read | method | IBufferedInputStream_2# | out Array<Byte>& buffer; out Integer& number |
 | Read | method | IBufferedInputStream_3# | out Array<Byte>& buffer; in Integer offset; in Integer size; out Integer& number |
-| Reset | method | IBufferedInputStream_3# | - |
-| Skip | method | IBufferedInputStream_3# | in Long byteCount; out Long& number |
+| Reset | method | - | - |
+| Skip | method | - | in Long byteCount; out Long& number |
 
 ### como::io::IBufferedOutputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
-| Flush | method | MISSING | - |
+| Close | method | - | - |
+| Flush | method | - | - |
 | Write | method | IBufferedOutputStream_1# | in Integer byte |
 | Write | method | IBufferedOutputStream_2# | in Array<Byte> buffer |
 | Write | method | IBufferedOutputStream_3# | in Array<Byte> buffer; in Integer offset; in Integer size |
@@ -992,38 +1228,38 @@ involves: como::io::IReader, como::io::ICloseable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ReadLine | method | MISSING | out String& line |
+| ReadLine | method | - | out String& line |
 
 ### como::io::IBufferedWriter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| NewLine | method | MISSING | - |
+| NewLine | method | - | - |
 
 ### como::io::IByteArrayInputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Available | method | MISSING | out Integer& number |
-| Close | method | MISSING | - |
-| IsMarkSupported | method | MISSING | out Boolean& supported |
-| Mark | method | MISSING | in Integer readLimit |
+| Available | method | - | out Integer& number |
+| Close | method | - | - |
+| IsMarkSupported | method | - | out Boolean& supported |
+| Mark | method | - | in Integer readLimit |
 | Read | method | IByteArrayInputStream_1# | out Integer& value |
 | Read | method | IByteArrayInputStream_2# | out Array<Byte>& buffer; out Integer& number |
 | Read | method | IByteArrayInputStream_3# | out Array<Byte>& buffer; in Integer offset; in Integer size; out Integer& number |
-| Reset | method | IByteArrayInputStream_3# | - |
-| Skip | method | IByteArrayInputStream_3# | in Long byteCount; out Long& number |
+| Reset | method | - | - |
+| Skip | method | - | in Long byteCount; out Long& number |
 
 ### como::io::IByteArrayOutputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Reset | method | MISSING | - |
-| GetSize | method | MISSING | out Integer& size |
-| ToByteArray | method | MISSING | out,callee Array<Byte>* array |
+| Reset | method | - | - |
+| GetSize | method | - | out Integer& size |
+| ToByteArray | method | - | out,callee Array<Byte>* array |
 | ToString | method | IByteArrayOutputStream_1# | out String& desc |
 | ToString | method | IByteArrayOutputStream_2# | in String charsetName; out String& desc |
-| WriteTo | method | IByteArrayOutputStream_2# | in IOutputStream* outs |
+| WriteTo | method | - | in IOutputStream* outs |
 
 ### como::io::IByteBuffer
 
@@ -1031,15 +1267,15 @@ involves: como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsCharBuffer | method | MISSING | out ICharBuffer&& buffer |
-| AsDoubleBuffer | method | MISSING | out IDoubleBuffer&& buffer |
-| AsFloatBuffer | method | MISSING | out IFloatBuffer&& buffer |
-| AsIntegerBuffer | method | MISSING | out IIntegerBuffer&& buffer |
-| AsLongBuffer | method | MISSING | out ILongBuffer&& buffer |
-| AsReadOnlyBuffer | method | MISSING | out IByteBuffer&& buffer |
-| AsShortBuffer | method | MISSING | out IShortBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out IByteBuffer&& buffer |
+| AsCharBuffer | method | - | out ICharBuffer&& buffer |
+| AsDoubleBuffer | method | - | out IDoubleBuffer&& buffer |
+| AsFloatBuffer | method | - | out IFloatBuffer&& buffer |
+| AsIntegerBuffer | method | - | out IIntegerBuffer&& buffer |
+| AsLongBuffer | method | - | out ILongBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out IByteBuffer&& buffer |
+| AsShortBuffer | method | - | out IShortBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out IByteBuffer&& buffer |
 | Get | method | IByteBuffer_1# | out Byte& b |
 | Get | method | IByteBuffer_2# | in Integer index; out Byte& b |
 | Get | method | IByteBuffer_3# | out Array<Byte>& dst |
@@ -1054,11 +1290,11 @@ involves: como::io::IBuffer, como::core::IComparable
 | GetInteger | method | IByteBuffer_2# | in Integer index; out Integer& i |
 | GetLong | method | IByteBuffer_1# | out Long& l |
 | GetLong | method | IByteBuffer_2# | in Integer index; out Long& l |
-| GetOrder | method | IByteBuffer_2# | out IByteOrder&& bo |
+| GetOrder | method | - | out IByteOrder&& bo |
 | GetShort | method | IByteBuffer_1# | out Short& s |
 | GetShort | method | IByteBuffer_2# | in Integer index; out Short& s |
-| HasArray | method | IByteBuffer_2# | out Boolean& result |
-| IsAccessible | method | IByteBuffer_2# | out Boolean& accessible |
+| HasArray | method | - | out Boolean& result |
+| IsAccessible | method | - | out Boolean& accessible |
 | Put | method | IByteBuffer_1# | in Byte b |
 | Put | method | IByteBuffer_2# | in Integer index; in Byte b |
 | Put | method | IByteBuffer_3# | in IByteBuffer* src |
@@ -1076,15 +1312,15 @@ involves: como::io::IBuffer, como::core::IComparable
 | PutLong | method | IByteBuffer_2# | in Integer index; in Long value |
 | PutShort | method | IByteBuffer_1# | in Short value |
 | PutShort | method | IByteBuffer_2# | in Integer index; in Short value |
-| SetAccessible | method | IByteBuffer_2# | in Boolean value |
-| SetOrder | method | IByteBuffer_2# | in IByteOrder* bo |
-| Slice | method | IByteBuffer_2# | out IByteBuffer&& buffer |
+| SetAccessible | method | - | in Boolean value |
+| SetOrder | method | - | in IByteOrder* bo |
+| Slice | method | - | out IByteBuffer&& buffer |
 
 ### como::io::IByteOrder
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ToString | method | MISSING | out String& desc |
+| ToString | method | - | out String& desc |
 
 ### como::io::ICharBuffer
 
@@ -1092,15 +1328,15 @@ involves: como::io::IBuffer, como::core::IComparable, como::core::IAppendable, c
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out ICharBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out ICharBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out ICharBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out ICharBuffer&& buffer |
 | Get | method | ICharBuffer_1# | out Char& c |
 | Get | method | ICharBuffer_2# | in Integer index; out Char& c |
 | Get | method | ICharBuffer_3# | out Array<Char>& dst |
 | Get | method | ICharBuffer_4# | out Array<Char>& dst; in Integer offset; in Integer length |
-| GetOrder | method | ICharBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | ICharBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | ICharBuffer_1# | in Char c |
 | Put | method | ICharBuffer_2# | in Integer index; in Char c |
 | Put | method | ICharBuffer_3# | in Array<Char> src |
@@ -1108,7 +1344,7 @@ involves: como::io::IBuffer, como::core::IComparable, como::core::IAppendable, c
 | Put | method | ICharBuffer_5# | in String src |
 | Put | method | ICharBuffer_6# | in String src; in Integer start; in Integer end |
 | Put | method | ICharBuffer_7# | in ICharBuffer* src |
-| Slice | method | ICharBuffer_7# | out ICharBuffer&& buffer |
+| Slice | method | - | out ICharBuffer&& buffer |
 | ToString | method | ICharBuffer_1# | out String& desc |
 | ToString | method | ICharBuffer_2# | in Integer start; in Integer end; out String& desc |
 
@@ -1116,7 +1352,7 @@ involves: como::io::IBuffer, como::core::IComparable, como::core::IAppendable, c
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
+| Close | method | - | - |
 
 ### como::io::IDataInput
 
@@ -1176,91 +1412,91 @@ involves: como::io::IBuffer, como::core::IComparable, como::core::IAppendable, c
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Size | method | MISSING | out Integer& size |
+| Size | method | - | out Integer& size |
 
 ### como::io::IDoubleBuffer
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out IDoubleBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out IDoubleBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out IDoubleBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out IDoubleBuffer&& buffer |
 | Get | method | IDoubleBuffer_1# | out Double& d |
 | Get | method | IDoubleBuffer_2# | in Integer index; out Double& d |
 | Get | method | IDoubleBuffer_3# | out Array<Double>& dst |
 | Get | method | IDoubleBuffer_4# | out Array<Double>& dst; in Integer offset; in Integer length |
-| GetOrder | method | IDoubleBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | IDoubleBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | IDoubleBuffer_1# | in Double d |
 | Put | method | IDoubleBuffer_2# | in Integer index; in Double d |
 | Put | method | IDoubleBuffer_3# | in Array<Double> src |
 | Put | method | IDoubleBuffer_4# | in Array<Double> src; in Integer offset; in Integer length |
 | Put | method | IDoubleBuffer_5# | in IDoubleBuffer* src |
-| Slice | method | IDoubleBuffer_5# | out IDoubleBuffer&& buffer |
+| Slice | method | - | out IDoubleBuffer&& buffer |
 
 ### como::io::IFile
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CanExecute | method | MISSING | out Boolean& executable |
-| CanRead | method | MISSING | out Boolean& readable |
-| CanWrite | method | MISSING | out Boolean& writeable |
-| CreateNewFile | method | MISSING | out Boolean& succeeded |
-| Delete | method | MISSING | out Boolean* succeeded = nullptr |
-| DeleteOnExit | method | MISSING | - |
-| Exists | method | MISSING | out Boolean& existed |
-| GetAbsoluteFile | method | MISSING | out IFile&& f |
-| GetAbsolutePath | method | MISSING | out String& path |
-| GetCanonicalFile | method | MISSING | out IFile&& f |
-| GetCanonicalPath | method | MISSING | out String& path |
-| GetFreeSpace | method | MISSING | out Long& space |
-| GetLength | method | MISSING | out Long& len |
-| GetName | method | MISSING | out String& name |
-| GetParent | method | MISSING | out String& parent |
-| GetParentFile | method | MISSING | out IFile&& parent |
-| GetPath | method | MISSING | out String& path |
-| GetPrefixLength | method | MISSING | out Integer& length |
-| GetTotalSpace | method | MISSING | out Long& space |
-| GetUsableSpace | method | MISSING | out Long& space |
-| IsAbsolute | method | MISSING | out Boolean& absolute |
-| IsDirectory | method | MISSING | out Boolean& directory |
-| IsFile | method | MISSING | out Boolean& file |
-| IsHidden | method | MISSING | out Boolean& hidden |
-| LastModified | method | MISSING | out Long& time |
+| CanExecute | method | - | out Boolean& executable |
+| CanRead | method | - | out Boolean& readable |
+| CanWrite | method | - | out Boolean& writeable |
+| CreateNewFile | method | - | out Boolean& succeeded |
+| Delete | method | - | out Boolean* succeeded = nullptr |
+| DeleteOnExit | method | - | - |
+| Exists | method | - | out Boolean& existed |
+| GetAbsoluteFile | method | - | out IFile&& f |
+| GetAbsolutePath | method | - | out String& path |
+| GetCanonicalFile | method | - | out IFile&& f |
+| GetCanonicalPath | method | - | out String& path |
+| GetFreeSpace | method | - | out Long& space |
+| GetLength | method | - | out Long& len |
+| GetName | method | - | out String& name |
+| GetParent | method | - | out String& parent |
+| GetParentFile | method | - | out IFile&& parent |
+| GetPath | method | - | out String& path |
+| GetPrefixLength | method | - | out Integer& length |
+| GetTotalSpace | method | - | out Long& space |
+| GetUsableSpace | method | - | out Long& space |
+| IsAbsolute | method | - | out Boolean& absolute |
+| IsDirectory | method | - | out Boolean& directory |
+| IsFile | method | - | out Boolean& file |
+| IsHidden | method | - | out Boolean& hidden |
+| LastModified | method | - | out Long& time |
 | List | method | IFile_1# | out,callee Array<String>* files |
 | List | method | IFile_2# | in IFilenameFilter* filter; out,callee Array<String>* files |
 | ListFiles | method | IFile_1# | out,callee Array<IFile*>* files |
 | ListFiles | method | IFile_2# | in IFilenameFilter* filter; out,callee Array<IFile*>* files |
 | ListFiles | method | IFile_3# | in IFileFilter* filter; out,callee Array<IFile*>* files |
-| Mkdir | method | IFile_3# | out Boolean& succeeded |
-| Mkdirs | method | IFile_3# | out Boolean& succeeded |
-| RenameTo | method | IFile_3# | in IFile* dest; out Boolean& succeeded |
+| Mkdir | method | - | out Boolean& succeeded |
+| Mkdirs | method | - | out Boolean& succeeded |
+| RenameTo | method | - | in IFile* dest; out Boolean& succeeded |
 | SetExecutable | method | IFile_1# | in Boolean executable; out Boolean& succeeded |
 | SetExecutable | method | IFile_2# | in Boolean executable; in Boolean ownerOnly; out Boolean& succeeded |
-| SetLastModified | method | IFile_2# | in Long time; out Boolean& succeeded |
-| SetReadOnly | method | IFile_2# | out Boolean& succeeded |
+| SetLastModified | method | - | in Long time; out Boolean& succeeded |
+| SetReadOnly | method | - | out Boolean& succeeded |
 | SetReadable | method | IFile_1# | in Boolean readable; out Boolean& succeeded |
 | SetReadable | method | IFile_2# | in Boolean readable; in Boolean ownerOnly; out Boolean& succeeded |
 | SetWritable | method | IFile_1# | in Boolean writable; out Boolean& succeeded |
 | SetWritable | method | IFile_2# | in Boolean writable; in Boolean ownerOnly; out Boolean& succeeded |
-| ToURI | method | IFile_2# | out IURI&& id |
-| ToURL | method | IFile_2# | out IURL&& locator |
+| ToURI | method | - | out IURI&& id |
+| ToURL | method | - | out IURL&& locator |
 
 ### como::io::IFileDescriptor
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetInt | method | MISSING | out Integer& fd |
-| IsSocket | method | MISSING | out Boolean& socket |
-| SetInt | method | MISSING | in Integer fd |
-| Sync | method | MISSING | - |
-| Valid | method | MISSING | out Boolean& valid |
+| GetInt | method | - | out Integer& fd |
+| IsSocket | method | - | out Boolean& socket |
+| SetInt | method | - | in Integer fd |
+| Sync | method | - | - |
+| Valid | method | - | out Boolean& valid |
 
 ### como::io::IFileFilter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Accept | method | MISSING | in IFile* pathname; out Boolean& accepted |
+| Accept | method | - | in IFile* pathname; out Boolean& accepted |
 
 ### como::io::IFileInputStream
 
@@ -1268,61 +1504,61 @@ involves: como::io::IInputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetChannel | method | MISSING | out IFileChannel&& channel |
-| GetFD | method | MISSING | out IFileDescriptor&& fd |
+| GetChannel | method | - | out IFileChannel&& channel |
+| GetFD | method | - | out IFileDescriptor&& fd |
 
 ### como::io::IFileOutputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetChannel | method | MISSING | out IFileChannel&& channel |
-| GetFD | method | MISSING | out IFileDescriptor&& fd |
+| GetChannel | method | - | out IFileChannel&& channel |
+| GetFD | method | - | out IFileDescriptor&& fd |
 
 ### como::io::IFilenameFilter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Accept | method | MISSING | in IFile* dir; in String name; out Boolean& accepted |
+| Accept | method | - | in IFile* dir; in String name; out Boolean& accepted |
 
 ### como::io::IFloatBuffer
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out IFloatBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out IFloatBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out IFloatBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out IFloatBuffer&& buffer |
 | Get | method | IFloatBuffer_1# | out Float& f |
 | Get | method | IFloatBuffer_2# | in Integer index; out Float& f |
 | Get | method | IFloatBuffer_3# | out Array<Float>& dst |
 | Get | method | IFloatBuffer_4# | out Array<Float>& dst; in Integer offset; in Integer length |
-| GetOrder | method | IFloatBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | IFloatBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | IFloatBuffer_1# | in Float f |
 | Put | method | IFloatBuffer_2# | in Integer index; in Float f |
 | Put | method | IFloatBuffer_3# | in Array<Float> src |
 | Put | method | IFloatBuffer_4# | in Array<Float> src; in Integer offset; in Integer length |
 | Put | method | IFloatBuffer_5# | in IFloatBuffer* src |
-| Slice | method | IFloatBuffer_5# | out IFloatBuffer&& buffer |
+| Slice | method | - | out IFloatBuffer&& buffer |
 
 ### como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Flush | method | MISSING | - |
+| Flush | method | - | - |
 
 ### como::io::IInputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Available | method | MISSING | out Integer& number |
-| Close | method | MISSING | - |
-| IsMarkSupported | method | MISSING | out Boolean& supported |
-| Mark | method | MISSING | in Integer readLimit |
+| Available | method | - | out Integer& number |
+| Close | method | - | - |
+| IsMarkSupported | method | - | out Boolean& supported |
+| Mark | method | - | in Integer readLimit |
 | Read | method | IInputStream_1# | out Integer& value |
 | Read | method | IInputStream_2# | out Array<Byte>& buffer; out Integer& number |
 | Read | method | IInputStream_3# | out Array<Byte>& buffer; in Integer offset; in Integer size; out Integer& number |
-| Reset | method | IInputStream_3# | - |
-| Skip | method | IInputStream_3# | in Long byteCount; out Long& number |
+| Reset | method | - | - |
+| Skip | method | - | in Long byteCount; out Long& number |
 
 ### como::io::IInputStreamReader
 
@@ -1330,7 +1566,7 @@ involves: como::io::IReader, como::io::ICloseable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEncoding | method | MISSING | out String& name |
+| GetEncoding | method | - | out String& name |
 
 ### como::io::IIntegerBuffer
 
@@ -1338,27 +1574,27 @@ involves: como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out IIntegerBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out IIntegerBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out IIntegerBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out IIntegerBuffer&& buffer |
 | Get | method | IIntegerBuffer_1# | out Integer& i |
 | Get | method | IIntegerBuffer_2# | in Integer index; out Integer& i |
 | Get | method | IIntegerBuffer_3# | out Array<Integer>& dst |
 | Get | method | IIntegerBuffer_4# | out Array<Integer>& dst; in Integer offset; in Integer length |
-| GetOrder | method | IIntegerBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | IIntegerBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | IIntegerBuffer_1# | in Integer i |
 | Put | method | IIntegerBuffer_2# | in Integer index; in Integer i |
 | Put | method | IIntegerBuffer_3# | in Array<Integer> src |
 | Put | method | IIntegerBuffer_4# | in Array<Integer> src; in Integer offset; in Integer length |
 | Put | method | IIntegerBuffer_5# | in IIntegerBuffer* src |
-| Slice | method | IIntegerBuffer_5# | out IIntegerBuffer&& buffer |
+| Slice | method | - | out IIntegerBuffer&& buffer |
 
 ### como::io::IInterruptible
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Interrupt | method | MISSING | in IThread* t |
+| Interrupt | method | - | in IThread* t |
 
 ### como::io::ILongBuffer
 
@@ -1366,21 +1602,21 @@ involves: como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out ILongBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out ILongBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out ILongBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out ILongBuffer&& buffer |
 | Get | method | ILongBuffer_1# | out Long& l |
 | Get | method | ILongBuffer_2# | in Integer index; out Long& l |
 | Get | method | ILongBuffer_3# | out Array<Long>& dst |
 | Get | method | ILongBuffer_4# | out Array<Long>& dst; in Integer offset; in Integer length |
-| GetOrder | method | ILongBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | ILongBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | ILongBuffer_1# | in Long l |
 | Put | method | ILongBuffer_2# | in Integer index; in Long l |
 | Put | method | ILongBuffer_3# | in Array<Long> src |
 | Put | method | ILongBuffer_4# | in Array<Long> src; in Integer offset; in Integer length |
 | Put | method | ILongBuffer_5# | in ILongBuffer* src |
-| Slice | method | ILongBuffer_5# | out ILongBuffer&& buffer |
+| Slice | method | - | out ILongBuffer&& buffer |
 
 ### como::io::IMappedByteBuffer
 
@@ -1388,32 +1624,32 @@ involves: como::io::IByteBuffer, como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Force | method | MISSING | - |
-| IsLoaded | method | MISSING | out Boolean& loaded |
-| Load | method | MISSING | - |
+| Force | method | - | - |
+| IsLoaded | method | - | out Boolean& loaded |
+| Load | method | - | - |
 
 ### como::io::IObjectInput
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ReadObject | method | MISSING | out IInterface&& object |
+| ReadObject | method | - | out IInterface&& object |
 
 ### como::io::IObjectInputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| DefaultReadObject | method | MISSING | - |
-| ReadFields | method | MISSING | out IInterface&& fields |
+| DefaultReadObject | method | - | - |
+| ReadFields | method | - | out IInterface&& fields |
 | ReadObject | method | IObjectInputStream_1# | out IInterface&& object |
-| ReadUnshared | method | IObjectInputStream_1# | out IInterface&& object |
-| RegisterValidation | method | IObjectInputStream_1# | in IInterface* validator; in Integer priority |
+| ReadUnshared | method | - | out IInterface&& object |
+| RegisterValidation | method | - | in IInterface* validator; in Integer priority |
 
 ### como::io::IOutputStream
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
-| Flush | method | MISSING | - |
+| Close | method | - | - |
+| Flush | method | - | - |
 | Write | method | IOutputStream_1# | in Integer byte |
 | Write | method | IOutputStream_2# | in Array<Byte> buffer |
 | Write | method | IOutputStream_3# | in Array<Byte> buffer; in Integer offset; in Integer size |
@@ -1422,7 +1658,7 @@ involves: como::io::IByteBuffer, como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEncoding | method | MISSING | out String& name |
+| GetEncoding | method | - | out String& name |
 
 ### como::io::IPrintStream
 
@@ -1430,11 +1666,11 @@ involves: como::io::IOutputStream, como::core::IAppendable, como::io::ICloseable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CheckError | method | MISSING | out Boolean& hasErrors |
+| CheckError | method | - | out Boolean& hasErrors |
 | Format | method | IPrintStream_1# | in String format; in Array<IInterface*>* args |
 | Format | method | IPrintStream_2# | in ILocale* l; in String format; in Array<IInterface*>* args |
 | Print | method | IPrintStream_1# | in Boolean b |
-| PrintChar | method | IPrintStream_1# | in Char c |
+| PrintChar | method | - | in Char c |
 | Print | method | IPrintStream_2# | in Integer i |
 | Print | method | IPrintStream_3# | in Long l |
 | Print | method | IPrintStream_4# | in Float f |
@@ -1446,7 +1682,7 @@ involves: como::io::IOutputStream, como::core::IAppendable, como::io::ICloseable
 | Printf | method | IPrintStream_2# | in ILocale* l; in String format; in Array<IInterface*>* args |
 | Println | method | IPrintStream_1# | - |
 | Println | method | IPrintStream_2# | in Boolean b |
-| PrintCharln | method | IPrintStream_2# | in Char c |
+| PrintCharln | method | - | in Char c |
 | Println | method | IPrintStream_3# | in Integer i |
 | Println | method | IPrintStream_4# | in Long l |
 | Println | method | IPrintStream_5# | in Float f |
@@ -1461,11 +1697,11 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CheckError | method | MISSING | out Boolean& hasErrors |
+| CheckError | method | - | out Boolean& hasErrors |
 | Format | method | IPrintWriter_1# | in String format; in Array<IInterface*>* args |
 | Format | method | IPrintWriter_2# | in ILocale* l; in String format; in Array<IInterface*>* args |
 | Print | method | IPrintWriter_1# | in Boolean b |
-| PrintChar | method | IPrintWriter_1# | in Char c |
+| PrintChar | method | - | in Char c |
 | Print | method | IPrintWriter_2# | in Integer i |
 | Print | method | IPrintWriter_3# | in Long l |
 | Print | method | IPrintWriter_4# | in Float f |
@@ -1477,7 +1713,7 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | Printf | method | IPrintWriter_2# | in ILocale* l; in String format; in Array<IInterface*>* args |
 | Println | method | IPrintWriter_1# | - |
 | Println | method | IPrintWriter_2# | in Boolean b |
-| PrintCharln | method | IPrintWriter_2# | in Char c |
+| PrintCharln | method | - | in Char c |
 | Println | method | IPrintWriter_3# | in Integer i |
 | Println | method | IPrintWriter_4# | in Long l |
 | Println | method | IPrintWriter_5# | in Float f |
@@ -1500,15 +1736,15 @@ involves: como::io::ICloseable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
-| IsMarkSupported | method | MISSING | out Boolean& supported |
-| IsReady | method | MISSING | out Boolean& ready |
-| Mark | method | MISSING | in Integer readAheadLimit |
+| Close | method | - | - |
+| IsMarkSupported | method | - | out Boolean& supported |
+| IsReady | method | - | out Boolean& ready |
+| Mark | method | - | in Integer readAheadLimit |
 | Read | method | IReader_1# | out Integer& c |
 | Read | method | IReader_2# | out Array<Char>& buffer; out Integer& number |
 | Read | method | IReader_3# | out Array<Char>& buffer; in Integer offset; in Integer size; out Integer& number |
-| Reset | method | IReader_3# | - |
-| Skip | method | IReader_3# | in Long count; out Long& number |
+| Reset | method | - | - |
+| Skip | method | - | in Long count; out Long& number |
 
 ### como::io::ISerializable
 
@@ -1521,21 +1757,21 @@ involves: como::io::IBuffer, como::core::IComparable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AsReadOnlyBuffer | method | MISSING | out IShortBuffer&& buffer |
-| Compact | method | MISSING | - |
-| Duplicate | method | MISSING | out IShortBuffer&& buffer |
+| AsReadOnlyBuffer | method | - | out IShortBuffer&& buffer |
+| Compact | method | - | - |
+| Duplicate | method | - | out IShortBuffer&& buffer |
 | Get | method | IShortBuffer_1# | out Short& s |
 | Get | method | IShortBuffer_2# | in Integer index; out Short& s |
 | Get | method | IShortBuffer_3# | out Array<Short>& dst |
 | Get | method | IShortBuffer_4# | out Array<Short>& dst; in Integer offset; in Integer length |
-| GetOrder | method | IShortBuffer_4# | out IByteOrder&& bo |
-| HasArray | method | IShortBuffer_4# | out Boolean& result |
+| GetOrder | method | - | out IByteOrder&& bo |
+| HasArray | method | - | out Boolean& result |
 | Put | method | IShortBuffer_1# | in Short s |
 | Put | method | IShortBuffer_2# | in Integer index; in Short s |
 | Put | method | IShortBuffer_3# | in Array<Short> src |
 | Put | method | IShortBuffer_4# | in Array<Short> src; in Integer offset; in Integer length |
 | Put | method | IShortBuffer_5# | in IShortBuffer* src |
-| Slice | method | IShortBuffer_5# | out IShortBuffer&& buffer |
+| Slice | method | - | out IShortBuffer&& buffer |
 
 ### como::io::IStringWriter
 
@@ -1543,8 +1779,8 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetBuffer | method | MISSING | out IStringBuffer&& buf |
-| ToString | method | MISSING | out String& str |
+| GetBuffer | method | - | out IStringBuffer&& buf |
+| ToString | method | - | out String& str |
 
 ### como::io::IWriter
 
@@ -1555,8 +1791,8 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | Append | method | IWriter_1# | in ICharSequence* csq |
 | Append | method | IWriter_2# | in ICharSequence* csq; in Integer start; in Integer end |
 | Append | method | IWriter_3# | in Char c |
-| Close | method | IWriter_3# | - |
-| Flush | method | IWriter_3# | - |
+| Close | method | - | - |
+| Flush | method | - | - |
 | Write | method | IWriter_1# | in Integer c |
 | Write | method | IWriter_2# | in Array<Char> buffer |
 | Write | method | IWriter_3# | in Array<Char> buffer; in Integer off; in Integer len |
@@ -1567,31 +1803,31 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAddress | method | MISSING | out HANDLE& addr |
-| GetAttachment | method | MISSING | out IInterface&& attachment |
+| GetAddress | method | - | out HANDLE& addr |
+| GetAttachment | method | - | out IInterface&& attachment |
 
 ### como::io::channels::IFileChannel
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
+| Close | method | - | - |
 
 ### como::io::charset::ICharset
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CanEncode | method | MISSING | out Boolean& supported |
-| Contains | method | MISSING | in ICharset* cs; out Boolean& contains |
-| Decode | method | MISSING | in IByteBuffer* bb; out ICharBuffer&& cb |
+| CanEncode | method | - | out Boolean& supported |
+| Contains | method | - | in ICharset* cs; out Boolean& contains |
+| Decode | method | - | in IByteBuffer* bb; out ICharBuffer&& cb |
 | Encode | method | ICharset_1# | in String str; out IByteBuffer&& bb |
 | Encode | method | ICharset_2# | in ICharBuffer* cb; out IByteBuffer&& bb |
-| GetAliases | method | ICharset_2# | out ISet&& aliases |
+| GetAliases | method | - | out ISet&& aliases |
 | GetDisplayName | method | ICharset_1# | out String& name |
 | GetDisplayName | method | ICharset_2# | in ILocale* locale; out String& name |
-| GetName | method | ICharset_2# | out String& name |
-| IsRegistered | method | ICharset_2# | out Boolean& registered |
-| NewDecoder | method | ICharset_2# | out ICharsetDecoder&& decoder |
-| NewEncoder | method | ICharset_2# | out ICharsetEncoder&& encoder |
+| GetName | method | - | out String& name |
+| IsRegistered | method | - | out Boolean& registered |
+| NewDecoder | method | - | out ICharsetDecoder&& decoder |
+| NewEncoder | method | - | out ICharsetEncoder&& encoder |
 
 ### como::io::charset::ICharsetDecoder
 
@@ -1599,20 +1835,20 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | --- | --- | --- | --- |
 | Decode | method | ICharsetDecoder_1# | in IByteBuffer* bb; out ICharBuffer&& cb |
 | Decode | method | ICharsetDecoder_2# | in IByteBuffer* bb; out ICharBuffer* cb; in Boolean endOfInput; out ICoderResult&& result |
-| Flush | method | ICharsetDecoder_2# | out ICharBuffer* cb; out ICoderResult&& result |
-| GetAverageCharsPerByte | method | ICharsetDecoder_2# | out Float& averageCharsPerByte |
-| GetCharset | method | ICharsetDecoder_2# | out ICharset&& cs |
-| GetDetectedCharset | method | ICharsetDecoder_2# | out ICharset&& cs |
-| GetMalformedInputAction | method | ICharsetDecoder_2# | out ICodingErrorAction&& action |
-| GetMaxCharsPerByte | method | ICharsetDecoder_2# | out Float& maxCharsPerByte |
-| GetReplacement | method | ICharsetDecoder_2# | out String& replacement |
-| GetUnmappableCharacterAction | method | ICharsetDecoder_2# | out ICodingErrorAction&& action |
-| IsAutoDetecting | method | ICharsetDecoder_2# | out Boolean& autoDetecting |
-| IsCharsetDetected | method | ICharsetDecoder_2# | out Boolean& charsetDetected |
-| OnMalformedInput | method | ICharsetDecoder_2# | in ICodingErrorAction* newAction |
-| OnUnmappableCharacter | method | ICharsetDecoder_2# | in ICodingErrorAction* newAction |
-| ReplaceWith | method | ICharsetDecoder_2# | in String newReplacement |
-| Reset | method | ICharsetDecoder_2# | - |
+| Flush | method | - | out ICharBuffer* cb; out ICoderResult&& result |
+| GetAverageCharsPerByte | method | - | out Float& averageCharsPerByte |
+| GetCharset | method | - | out ICharset&& cs |
+| GetDetectedCharset | method | - | out ICharset&& cs |
+| GetMalformedInputAction | method | - | out ICodingErrorAction&& action |
+| GetMaxCharsPerByte | method | - | out Float& maxCharsPerByte |
+| GetReplacement | method | - | out String& replacement |
+| GetUnmappableCharacterAction | method | - | out ICodingErrorAction&& action |
+| IsAutoDetecting | method | - | out Boolean& autoDetecting |
+| IsCharsetDetected | method | - | out Boolean& charsetDetected |
+| OnMalformedInput | method | - | in ICodingErrorAction* newAction |
+| OnUnmappableCharacter | method | - | in ICodingErrorAction* newAction |
+| ReplaceWith | method | - | in String newReplacement |
+| Reset | method | - | - |
 
 ### como::io::charset::ICharsetEncoder
 
@@ -1622,56 +1858,56 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | CanEncode | method | ICharsetEncoder_2# | in ICharSequence* cs; out Boolean& result |
 | Encode | method | ICharsetEncoder_1# | in ICharBuffer* cb; out IByteBuffer&& bb |
 | Encode | method | ICharsetEncoder_2# | in ICharBuffer* cb; out IByteBuffer* bb; in Boolean endOfInput; out ICoderResult&& result |
-| Flush | method | ICharsetEncoder_2# | out IByteBuffer* bb; out ICoderResult&& result |
-| GetAverageBytesPerChar | method | ICharsetEncoder_2# | out Float& averageBytesPerChar |
-| GetCharset | method | ICharsetEncoder_2# | out ICharset&& cs |
-| GetMalformedInputAction | method | ICharsetEncoder_2# | out ICodingErrorAction&& action |
-| GetMaxBytesPerChar | method | ICharsetEncoder_2# | out Float& maxBytesPerChar |
-| GetReplacement | method | ICharsetEncoder_2# | out,callee Array<Byte>* replacement |
-| GetUnmappableCharacterAction | method | ICharsetEncoder_2# | out ICodingErrorAction&& action |
-| IsLegalReplacement | method | ICharsetEncoder_2# | in Array<Byte> repl; out Boolean& isLegal |
-| OnMalformedInput | method | ICharsetEncoder_2# | in ICodingErrorAction* newAction |
-| OnUnmappableCharacter | method | ICharsetEncoder_2# | in ICodingErrorAction* newAction |
-| ReplaceWith | method | ICharsetEncoder_2# | in Array<Byte> newReplacement |
-| Reset | method | ICharsetEncoder_2# | - |
+| Flush | method | - | out IByteBuffer* bb; out ICoderResult&& result |
+| GetAverageBytesPerChar | method | - | out Float& averageBytesPerChar |
+| GetCharset | method | - | out ICharset&& cs |
+| GetMalformedInputAction | method | - | out ICodingErrorAction&& action |
+| GetMaxBytesPerChar | method | - | out Float& maxBytesPerChar |
+| GetReplacement | method | - | out,callee Array<Byte>* replacement |
+| GetUnmappableCharacterAction | method | - | out ICodingErrorAction&& action |
+| IsLegalReplacement | method | - | in Array<Byte> repl; out Boolean& isLegal |
+| OnMalformedInput | method | - | in ICodingErrorAction* newAction |
+| OnUnmappableCharacter | method | - | in ICodingErrorAction* newAction |
+| ReplaceWith | method | - | in Array<Byte> newReplacement |
+| Reset | method | - | - |
 
 ### como::io::charset::ICoderResult
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetLength | method | MISSING | out Integer& length |
-| IsError | method | MISSING | out Boolean& error |
-| IsMalformed | method | MISSING | out Boolean& malformed |
-| IsOverflow | method | MISSING | out Boolean& overflow |
-| IsUnderflow | method | MISSING | out Boolean& underflow |
-| IsUnmappable | method | MISSING | out Boolean& unmappable |
-| ThrowException | method | MISSING | - |
+| GetLength | method | - | out Integer& length |
+| IsError | method | - | out Boolean& error |
+| IsMalformed | method | - | out Boolean& malformed |
+| IsOverflow | method | - | out Boolean& overflow |
+| IsUnderflow | method | - | out Boolean& underflow |
+| IsUnmappable | method | - | out Boolean& unmappable |
+| ThrowException | method | - | - |
 
 ### como::io::charset::ICodingErrorAction
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetName | method | MISSING | out String& name |
+| GetName | method | - | out String& name |
 
 ### como::io::charset::IStreamDecoder
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEncoding | method | MISSING | out String& str |
+| GetEncoding | method | - | out String& str |
 
 ### como::io::charset::IStreamEncoder
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| FlushBuffer | method | MISSING | - |
-| GetEncoding | method | MISSING | out String& str |
+| FlushBuffer | method | - | - |
+| GetEncoding | method | - | out String& str |
 
 ### como::io::charset::spi::ICharsetProvider
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Charsets | method | MISSING | out IIterator&& it |
-| CharsetForName | method | MISSING | in String charsetName; out ICharset&& cs |
+| Charsets | method | - | out IIterator&& it |
+| CharsetForName | method | - | in String charsetName; out ICharset&& cs |
 
 ### como::math::IBigDecimal
 
@@ -1681,7 +1917,7 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | Abs | method | IBigDecimal_2# | in IMathContext* mc; out IBigDecimal&& value |
 | Add | method | IBigDecimal_1# | in IBigDecimal* augend; out IBigDecimal&& result |
 | Add | method | IBigDecimal_2# | in IBigDecimal* augend; in IMathContext* mc; out IBigDecimal&& result |
-| ByteValueExact | method | IBigDecimal_2# | out Byte& value |
+| ByteValueExact | method | - | out Byte& value |
 | Divide | method | IBigDecimal_1# | in IBigDecimal* divisor; out IBigDecimal&& result |
 | Divide | method | IBigDecimal_2# | in IBigDecimal* divisor; in IMathContext* mc; out IBigDecimal&& result |
 | Divide | method | IBigDecimal_3# | in IBigDecimal* divisor; in Integer roundingMode; out IBigDecimal&& result |
@@ -1692,12 +1928,12 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | DivideAndRemainder | method | IBigDecimal_2# | in IBigDecimal* divisor; in IMathContext* mc; out,callee Array<IBigDecimal*>* quotAndRem |
 | DivideToIntegralValue | method | IBigDecimal_1# | in IBigDecimal* divisor; out IBigDecimal&& result |
 | DivideToIntegralValue | method | IBigDecimal_2# | in IBigDecimal* divisor; in IMathContext* mc; out IBigDecimal&& result |
-| IntegerValueExact | method | IBigDecimal_2# | out Integer& value |
-| LongValueExact | method | IBigDecimal_2# | out Long& value |
-| Max | method | IBigDecimal_2# | in IBigDecimal* value; out IBigDecimal&& result |
-| Min | method | IBigDecimal_2# | in IBigDecimal* value; out IBigDecimal&& result |
-| MovePointLeft | method | IBigDecimal_2# | in Integer n; out IBigDecimal&& value |
-| MovePointRight | method | IBigDecimal_2# | in Integer n; out IBigDecimal&& value |
+| IntegerValueExact | method | - | out Integer& value |
+| LongValueExact | method | - | out Long& value |
+| Max | method | - | in IBigDecimal* value; out IBigDecimal&& result |
+| Min | method | - | in IBigDecimal* value; out IBigDecimal&& result |
+| MovePointLeft | method | - | in Integer n; out IBigDecimal&& value |
+| MovePointRight | method | - | in Integer n; out IBigDecimal&& value |
 | Multiply | method | IBigDecimal_1# | in IBigDecimal* multiplicand; out IBigDecimal&& result |
 | Multiply | method | IBigDecimal_2# | in IBigDecimal* multiplicand; in IMathContext* mc; out IBigDecimal&& result |
 | Negate | method | IBigDecimal_1# | out IBigDecimal&& value |
@@ -1706,26 +1942,26 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 | Plus | method | IBigDecimal_2# | in IMathContext* mc; out IBigDecimal&& result |
 | Pow | method | IBigDecimal_1# | in Integer n; out IBigDecimal&& value |
 | Pow | method | IBigDecimal_2# | in Integer n; in IMathContext* mc; out IBigDecimal&& value |
-| Precision | method | IBigDecimal_2# | out Integer& precision |
+| Precision | method | - | out Integer& precision |
 | Remainder | method | IBigDecimal_1# | in IBigDecimal* divisor; out IBigDecimal&& result |
 | Remainder | method | IBigDecimal_2# | in IBigDecimal* divisor; in IMathContext* mc; out IBigDecimal&& result |
-| Round | method | IBigDecimal_2# | in IMathContext* mc; out IBigDecimal&& result |
-| Scale | method | IBigDecimal_2# | out Integer& scale |
-| ScaleByPowerOfTen | method | IBigDecimal_2# | in Integer n; out IBigDecimal&& value |
+| Round | method | - | in IMathContext* mc; out IBigDecimal&& result |
+| Scale | method | - | out Integer& scale |
+| ScaleByPowerOfTen | method | - | in Integer n; out IBigDecimal&& value |
 | SetScale | method | IBigDecimal_1# | in Integer newScale; out IBigDecimal&& value |
 | SetScale | method | IBigDecimal_2# | in Integer newScale; in Integer roundingMode; out IBigDecimal&& result |
 | SetScale | method | IBigDecimal_3# | in Integer newScale; in RoundingMode roundingMode; out IBigDecimal&& result |
-| ShortValueExact | method | IBigDecimal_3# | out Short& value |
-| Signum | method | IBigDecimal_3# | out Integer& sign |
-| StripTrailingZeros | method | IBigDecimal_3# | out IBigDecimal&& value |
+| ShortValueExact | method | - | out Short& value |
+| Signum | method | - | out Integer& sign |
+| StripTrailingZeros | method | - | out IBigDecimal&& value |
 | Subtract | method | IBigDecimal_1# | in IBigDecimal* subtrahend; out IBigDecimal&& result |
 | Subtract | method | IBigDecimal_2# | in IBigDecimal* subtrahend; in IMathContext* mc; out IBigDecimal&& result |
-| ToBigInteger | method | IBigDecimal_2# | out IBigInteger&& value |
-| ToBigIntegerExact | method | IBigDecimal_2# | out IBigInteger&& value |
-| ToEngineeringString | method | IBigDecimal_2# | out String& desc |
-| ToPlainString | method | IBigDecimal_2# | out String& desc |
-| Ulp | method | IBigDecimal_2# | out IBigDecimal&& value |
-| UnscaledValue | method | IBigDecimal_2# | out IBigInteger&& value |
+| ToBigInteger | method | - | out IBigInteger&& value |
+| ToBigIntegerExact | method | - | out IBigInteger&& value |
+| ToEngineeringString | method | - | out String& desc |
+| ToPlainString | method | - | out String& desc |
+| Ulp | method | - | out IBigDecimal&& value |
+| UnscaledValue | method | - | out IBigInteger&& value |
 | Integer ROUND_UP | const | - | - |
 | Integer ROUND_DOWN | const | - | - |
 | Integer ROUND_CEILING | const | - | - |
@@ -1739,135 +1975,135 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Abs | method | MISSING | out IBigInteger&& value |
-| Add | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| And | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| AndNot | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| BitCount | method | MISSING | out Integer& count |
-| BitLength | method | MISSING | out Integer& length |
-| ClearBit | method | MISSING | in Integer n; out IBigInteger&& value |
-| Divide | method | MISSING | in IBigInteger* divisor; out IBigInteger&& result |
-| DivideAndRemainder | method | MISSING | in IBigInteger* divisor; out,callee Array<IBigInteger*>* result |
-| FlipBit | method | MISSING | in Integer n; out IBigInteger&& value |
-| Gcd | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| GetLowestSetBit | method | MISSING | out Integer& setBit |
-| IsProbablePrime | method | MISSING | in Integer certainty; out Boolean& prime |
-| Max | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| Min | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| Mod | method | MISSING | in IBigInteger* m; out IBigInteger&& result |
-| ModInverse | method | MISSING | in IBigInteger* m; out IBigInteger&& result |
-| ModPow | method | MISSING | in IBigInteger* exponent; in IBigInteger* modulus; out IBigInteger&& result |
-| Multiply | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| Negate | method | MISSING | out IBigInteger&& value |
-| NextProbablePrime | method | MISSING | out IBigInteger&& value |
-| Not | method | MISSING | out IBigInteger&& value |
-| Or | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| Pow | method | MISSING | in Integer exp; out IBigInteger&& value |
-| Remainder | method | MISSING | in IBigInteger* divisor; out IBigInteger&& result |
-| SetBit | method | MISSING | in Integer n; out IBigInteger&& value |
-| ShiftLeft | method | MISSING | in Integer n; out IBigInteger&& value |
-| ShiftRight | method | MISSING | in Integer n; out IBigInteger&& value |
-| Signum | method | MISSING | out Integer& sign |
-| Subtract | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
-| TestBit | method | MISSING | in Integer n; out Boolean& set |
-| ToByteArray | method | MISSING | out,callee Array<Byte>* array |
-| ToString | method | MISSING | in Integer radix; out String& value |
-| Xor | method | MISSING | in IBigInteger* value; out IBigInteger&& result |
+| Abs | method | - | out IBigInteger&& value |
+| Add | method | - | in IBigInteger* value; out IBigInteger&& result |
+| And | method | - | in IBigInteger* value; out IBigInteger&& result |
+| AndNot | method | - | in IBigInteger* value; out IBigInteger&& result |
+| BitCount | method | - | out Integer& count |
+| BitLength | method | - | out Integer& length |
+| ClearBit | method | - | in Integer n; out IBigInteger&& value |
+| Divide | method | - | in IBigInteger* divisor; out IBigInteger&& result |
+| DivideAndRemainder | method | - | in IBigInteger* divisor; out,callee Array<IBigInteger*>* result |
+| FlipBit | method | - | in Integer n; out IBigInteger&& value |
+| Gcd | method | - | in IBigInteger* value; out IBigInteger&& result |
+| GetLowestSetBit | method | - | out Integer& setBit |
+| IsProbablePrime | method | - | in Integer certainty; out Boolean& prime |
+| Max | method | - | in IBigInteger* value; out IBigInteger&& result |
+| Min | method | - | in IBigInteger* value; out IBigInteger&& result |
+| Mod | method | - | in IBigInteger* m; out IBigInteger&& result |
+| ModInverse | method | - | in IBigInteger* m; out IBigInteger&& result |
+| ModPow | method | - | in IBigInteger* exponent; in IBigInteger* modulus; out IBigInteger&& result |
+| Multiply | method | - | in IBigInteger* value; out IBigInteger&& result |
+| Negate | method | - | out IBigInteger&& value |
+| NextProbablePrime | method | - | out IBigInteger&& value |
+| Not | method | - | out IBigInteger&& value |
+| Or | method | - | in IBigInteger* value; out IBigInteger&& result |
+| Pow | method | - | in Integer exp; out IBigInteger&& value |
+| Remainder | method | - | in IBigInteger* divisor; out IBigInteger&& result |
+| SetBit | method | - | in Integer n; out IBigInteger&& value |
+| ShiftLeft | method | - | in Integer n; out IBigInteger&& value |
+| ShiftRight | method | - | in Integer n; out IBigInteger&& value |
+| Signum | method | - | out Integer& sign |
+| Subtract | method | - | in IBigInteger* value; out IBigInteger&& result |
+| TestBit | method | - | in Integer n; out Boolean& set |
+| ToByteArray | method | - | out,callee Array<Byte>* array |
+| ToString | method | - | in Integer radix; out String& value |
+| Xor | method | - | in IBigInteger* value; out IBigInteger&& result |
 
 ### como::math::IMathContext
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetRoundingMode | method | MISSING | out RoundingMode& roundingMode |
-| GetPrecision | method | MISSING | out Integer& precision |
+| GetRoundingMode | method | - | out RoundingMode& roundingMode |
+| GetPrecision | method | - | out Integer& precision |
 
 ### como::misc::IFDBigInteger
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddAndCmp | method | MISSING | in IFDBigInteger* x; in IFDBigInteger* y; out Integer& result |
-| Cmp | method | MISSING | in IFDBigInteger* other; out Integer& result |
-| CmpPow52 | method | MISSING | in Integer p5; in Integer p2; out Integer& result |
-| GetNormalizationBias | method | MISSING | out Integer& bias |
-| LeftInplaceSub | method | MISSING | in IFDBigInteger* subtrahend; out IFDBigInteger&& value |
-| LeftShift | method | MISSING | in Integer shift; out IFDBigInteger&& value |
-| MakeImmutable | method | MISSING | - |
-| MultBy10 | method | MISSING | out IFDBigInteger&& value |
-| MultByPow52 | method | MISSING | in Integer p5; in Integer p2; out IFDBigInteger&& value |
-| QuoRemIteration | method | MISSING | in IFDBigInteger* s; out Integer& q |
-| RightInplaceSub | method | MISSING | in IFDBigInteger* subtrahend; out IFDBigInteger&& value |
-| ToBigInteger | method | MISSING | out IBigInteger&& value |
-| ToHexString | method | MISSING | out String& str |
+| AddAndCmp | method | - | in IFDBigInteger* x; in IFDBigInteger* y; out Integer& result |
+| Cmp | method | - | in IFDBigInteger* other; out Integer& result |
+| CmpPow52 | method | - | in Integer p5; in Integer p2; out Integer& result |
+| GetNormalizationBias | method | - | out Integer& bias |
+| LeftInplaceSub | method | - | in IFDBigInteger* subtrahend; out IFDBigInteger&& value |
+| LeftShift | method | - | in Integer shift; out IFDBigInteger&& value |
+| MakeImmutable | method | - | - |
+| MultBy10 | method | - | out IFDBigInteger&& value |
+| MultByPow52 | method | - | in Integer p5; in Integer p2; out IFDBigInteger&& value |
+| QuoRemIteration | method | - | in IFDBigInteger* s; out Integer& q |
+| RightInplaceSub | method | - | in IFDBigInteger* subtrahend; out IFDBigInteger&& value |
+| ToBigInteger | method | - | out IBigInteger&& value |
+| ToHexString | method | - | out String& str |
 
 ### como::misc::IFloatingDecimalBinaryToASCIIConverter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AppendTo | method | MISSING | in IAppendable* buf |
-| DecimalDigitsExact | method | MISSING | out Boolean& exact |
-| DigitsRoundedUp | method | MISSING | out Boolean& roundedUp |
-| GetDecimalExponent | method | MISSING | out Integer& exponent |
-| GetDigits | method | MISSING | out Array<Char>& digits; out Integer& number |
-| IsExceptional | method | MISSING | out Boolean& exceptional |
-| IsNegative | method | MISSING | out Boolean& neg |
-| ToFormatString | method | MISSING | out String& str |
+| AppendTo | method | - | in IAppendable* buf |
+| DecimalDigitsExact | method | - | out Boolean& exact |
+| DigitsRoundedUp | method | - | out Boolean& roundedUp |
+| GetDecimalExponent | method | - | out Integer& exponent |
+| GetDigits | method | - | out Array<Char>& digits; out Integer& number |
+| IsExceptional | method | - | out Boolean& exceptional |
+| IsNegative | method | - | out Boolean& neg |
+| ToFormatString | method | - | out String& str |
 
 ### como::misc::IFloatingDecimalASCIIToBinaryConverter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| DoubleValue | method | MISSING | out Double& value |
-| FloatValue | method | MISSING | out Float& value |
+| DoubleValue | method | - | out Double& value |
+| FloatValue | method | - | out Float& value |
 
 ### como::misc::IFormattedFloatingDecimal
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetExponentRounded | method | MISSING | out Integer& exponent |
-| GetMantissa | method | MISSING | out,callee Array<Char>* mantissa |
-| GetExponent | method | MISSING | out,callee Array<Char>* exponent |
+| GetExponentRounded | method | - | out Integer& exponent |
+| GetMantissa | method | - | out,callee Array<Char>* mantissa |
+| GetExponent | method | - | out,callee Array<Char>* exponent |
 
 ### como::net::IDatagramPacket
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAddress | method | MISSING | out IInetAddress** address |
-| SetAddress | method | MISSING | in IInetAddress* address |
-| GetPort | method | MISSING | out Integer* port |
-| SetPort | method | MISSING | in Integer port |
-| SetReceivedLength | method | MISSING | in Integer length |
+| GetAddress | method | - | out IInetAddress** address |
+| SetAddress | method | - | in IInetAddress* address |
+| GetPort | method | - | out Integer* port |
+| SetPort | method | - | in Integer port |
+| SetReceivedLength | method | - | in Integer length |
 
 ### como::net::IDatagramSocket
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetFileDescriptor | method | MISSING | out IFileDescriptor&& fd |
-| IsClosed | method | MISSING | out Boolean& closed |
+| GetFileDescriptor | method | - | out IFileDescriptor&& fd |
+| IsClosed | method | - | out Boolean& closed |
 
 ### como::net::IInetAddress
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAddress | method | MISSING | out Array<Byte>& address |
-| GetFamily | method | MISSING | out Integer& family |
-| GetHostName | method | MISSING | out String& hostName |
+| GetAddress | method | - | out Array<Byte>& address |
+| GetFamily | method | - | out Integer& family |
+| GetHostName | method | - | out String& hostName |
 
 ### como::net::IInetSocketAddress
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAddress | method | MISSING | out IInetAddress&& address |
-| GetPort | method | MISSING | out Integer& port |
-| GetHostName | method | MISSING | out String& hostName |
-| SetAddress | method | MISSING | in IInetAddress* address |
-| SetPort | method | MISSING | in Integer port |
+| GetAddress | method | - | out IInetAddress&& address |
+| GetPort | method | - | out Integer& port |
+| GetHostName | method | - | out String& hostName |
+| SetAddress | method | - | in IInetAddress* address |
+| SetPort | method | - | in Integer port |
 
 ### como::net::ISocket
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetFileDescriptor | method | MISSING | out IFileDescriptor&& fd |
-| IsClosed | method | MISSING | out Boolean& closed |
+| GetFileDescriptor | method | - | out IFileDescriptor&& fd |
+| IsClosed | method | - | out Boolean& closed |
 
 ### como::net::ISocketAddress
 
@@ -1878,81 +2114,81 @@ involves: como::core::IAppendable, como::io::ICloseable, como::io::IFlushable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAuthority | method | MISSING | out String& authority |
-| GetFragment | method | MISSING | out String& fragment |
-| GetHost | method | MISSING | out String& host |
-| GetPath | method | MISSING | out String& path |
-| GetPort | method | MISSING | out Integer& port |
-| GetQuery | method | MISSING | out String& query |
-| GetScheme | method | MISSING | out String& scheme |
-| GetSchemeSpecificPart | method | MISSING | out String& schemeSpecificPart |
-| GetUserInfo | method | MISSING | out String& userInfo |
-| IsAbsolute | method | MISSING | out Boolean& absolute |
-| IsOpaque | method | MISSING | out Boolean& opaque |
-| ToString | method | MISSING | out String& desc |
-| CompareTo | method | MISSING | in IURI* that; out Integer& result |
-| Normalize | method | MISSING | out IURI&& normalized |
-| Relativize | method | MISSING | in IURI* that; out IURI&& relative |
-| Resolve | method | MISSING | in IURI* that; out IURI&& resolved |
+| GetAuthority | method | - | out String& authority |
+| GetFragment | method | - | out String& fragment |
+| GetHost | method | - | out String& host |
+| GetPath | method | - | out String& path |
+| GetPort | method | - | out Integer& port |
+| GetQuery | method | - | out String& query |
+| GetScheme | method | - | out String& scheme |
+| GetSchemeSpecificPart | method | - | out String& schemeSpecificPart |
+| GetUserInfo | method | - | out String& userInfo |
+| IsAbsolute | method | - | out Boolean& absolute |
+| IsOpaque | method | - | out Boolean& opaque |
+| ToString | method | - | out String& desc |
+| CompareTo | method | - | in IURI* that; out Integer& result |
+| Normalize | method | - | out IURI&& normalized |
+| Relativize | method | - | in IURI* that; out IURI&& relative |
+| Resolve | method | - | in IURI* that; out IURI&& resolved |
 
 ### como::net::IURL
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& same |
-| GetAuthority | method | MISSING | out String& authority |
-| GetDefaultPort | method | MISSING | out Integer& port |
-| GetFile | method | MISSING | out String& file |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetHost | method | MISSING | out String& host |
-| GetPath | method | MISSING | out String& path |
-| GetPort | method | MISSING | out Integer& port |
-| GetProtocol | method | MISSING | out String& protocol |
-| GetQuery | method | MISSING | out String& query |
-| GetRef | method | MISSING | out String& ref |
-| GetUserInfo | method | MISSING | out String& userInfo |
-| SameFile | method | MISSING | in IURL* other; out Boolean& same |
-| ToExternalForm | method | MISSING | out String& form |
-| ToString | method | MISSING | out String& desc |
+| Equals | method | - | in IInterface* obj; out Boolean& same |
+| GetAuthority | method | - | out String& authority |
+| GetDefaultPort | method | - | out Integer& port |
+| GetFile | method | - | out String& file |
+| GetHashCode | method | - | out Long& hash |
+| GetHost | method | - | out String& host |
+| GetPath | method | - | out String& path |
+| GetPort | method | - | out Integer& port |
+| GetProtocol | method | - | out String& protocol |
+| GetQuery | method | - | out String& query |
+| GetRef | method | - | out String& ref |
+| GetUserInfo | method | - | out String& userInfo |
+| SameFile | method | - | in IURL* other; out Boolean& same |
+| ToExternalForm | method | - | out String& form |
+| ToString | method | - | out String& desc |
 
 ### como::security::IGuard
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CheckGuard | method | MISSING | in IInterface* object |
+| CheckGuard | method | - | in IInterface* object |
 
 ### como::security::IPermission
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CheckGuard | method | MISSING | in IInterface* object |
-| GetActions | method | MISSING | out String& actions |
-| GetName | method | MISSING | out String& name |
-| Implies | method | MISSING | in IPermission* permission; out Boolean& result |
-| NewPermissionCollection | method | MISSING | out IPermissionCollection&& permissions |
+| CheckGuard | method | - | in IInterface* object |
+| GetActions | method | - | out String& actions |
+| GetName | method | - | out String& name |
+| Implies | method | - | in IPermission* permission; out Boolean& result |
+| NewPermissionCollection | method | - | out IPermissionCollection&& permissions |
 
 ### como::security::IPermissionCollection
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IPermission* permission |
-| GetElements | method | MISSING | out IEnumeration&& elements |
-| Implies | method | MISSING | in IPermission* permission; out Boolean& result |
-| IsReadOnly | method | MISSING | out Boolean& readonly |
-| SetReadOnly | method | MISSING | - |
+| Add | method | - | in IPermission* permission |
+| GetElements | method | - | out IEnumeration&& elements |
+| Implies | method | - | in IPermission* permission; out Boolean& result |
+| IsReadOnly | method | - | out Boolean& readonly |
+| SetReadOnly | method | - | - |
 
 ### como::security::IPrivilegedAction
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Run | method | MISSING | out IInterface&& result |
+| Run | method | - | out IInterface&& result |
 
 ### como::security::IProviderService
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAlgorithm | method | MISSING | out String& algorithm |
-| GetType | method | MISSING | out String& type |
+| GetAlgorithm | method | - | out String& algorithm |
+| GetType | method | - | out String& type |
 
 ### como::security::IProvider
 
@@ -1960,45 +2196,45 @@ involves: como::util::IProperties, como::util::IHashtable, como::util::IDictiona
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetServices | method | MISSING | out ISet&& services |
+| GetServices | method | - | out ISet&& services |
 
 ### como::security::ISecureRandom
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GenerateSeed | method | MISSING | in Integer numBytes; out,callee Array<Byte>* seed |
-| GetAlgorithm | method | MISSING | out String& algorithm |
-| GetProvider | method | MISSING | out IProvider&& provider |
-| SetSeed | method | MISSING | in Array<Byte> seed |
+| GenerateSeed | method | - | in Integer numBytes; out,callee Array<Byte>* seed |
+| GetAlgorithm | method | - | out String& algorithm |
+| GetProvider | method | - | out IProvider&& provider |
+| SetSeed | method | - | in Array<Byte> seed |
 
 ### como::security::ISecureRandomSpi
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| EngineGenerateSeed | method | MISSING | in Integer numBytes; out,callee Array<Byte>* seed |
-| EngineNextBytes | method | MISSING | out Array<Byte>& bytes |
-| EngineSetSeed | method | MISSING | in Array<Byte> seed |
+| EngineGenerateSeed | method | - | in Integer numBytes; out,callee Array<Byte>* seed |
+| EngineNextBytes | method | - | out Array<Byte>& bytes |
+| EngineSetSeed | method | - | in Array<Byte> seed |
 
 ### como::security::cca::IInstance
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetImpl | method | MISSING | out IInterface&& impl |
-| GetProvider | method | MISSING | out IProvider&& provider |
+| GetImpl | method | - | out IInterface&& impl |
+| GetProvider | method | - | out IProvider&& provider |
 
 ### como::security::cca::IInstanceFactory
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetInstance | method | MISSING | in String type; in InterfaceID iid; in String algorithm; out IInstance** instance |
-| GetInstance | method | MISSING | in String type; in InterfaceID iid; in String algorithm; in String provider; out IInstance** instance |
-| GetInstance | method | MISSING | in String type; in InterfaceID iid; in String algorithm; in IProvider* provider; out IInstance** instance |
+| GetInstance | method | IInstanceFactory_1# | in String type; in InterfaceID iid; in String algorithm; out IInstance** instance |
+| GetInstance | method | IInstanceFactory_2# | in String type; in InterfaceID iid; in String algorithm; in String provider; out IInstance** instance |
+| GetInstance | method | IInstanceFactory_3# | in String type; in InterfaceID iid; in String algorithm; in IProvider* provider; out IInstance** instance |
 
 ### como::security::cca::IProviderList
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Providers | method | MISSING | out IList&& providers |
+| Providers | method | - | out IList&& providers |
 
 ### como::text::IAttribute
 
@@ -2006,10 +2242,10 @@ involves: como::text::ICharacterIterator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& same |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetName | method | MISSING | out String& name |
-| ToString | method | MISSING | out String& desc |
+| Equals | method | - | in IInterface* obj; out Boolean& same |
+| GetHashCode | method | - | out Long& hash |
+| GetName | method | - | out String& name |
+| ToString | method | - | out String& desc |
 
 ### como::text::IAttributedCharacterIterator
 
@@ -2017,9 +2253,9 @@ involves: como::text::ICharacterIterator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAllAttributeKeys | method | MISSING | out ISet&& keys |
-| GetAttribute | method | MISSING | in IAttribute* attribute; out IInterface&& value |
-| GetAttributes | method | MISSING | out IMap&& attributes |
+| GetAllAttributeKeys | method | - | out ISet&& keys |
+| GetAttribute | method | - | in IAttribute* attribute; out IInterface&& value |
+| GetAttributes | method | - | out IMap&& attributes |
 | GetRunLimit | method | IAttributedCharacterIterator_1# | out Integer& index |
 | GetRunLimit | method | IAttributedCharacterIterator_2# | in IAttribute* attribute; out Integer& index |
 | GetRunLimit | method | IAttributedCharacterIterator_3# | in ISet* attributes; out Integer& index |
@@ -2033,7 +2269,7 @@ involves: como::text::ICharacterIterator
 | --- | --- | --- | --- |
 | AddAttribute | method | IAttributedString_1# | in IAttributedCharacterIterator::IAttribute* attribute; in IInterface* value |
 | AddAttribute | method | IAttributedString_2# | in IAttributedCharacterIterator::IAttribute* attribute; in IInterface* value; in Integer beginIndex; in Integer endIndex |
-| AddAttributes | method | IAttributedString_2# | in IMap* attributes; in Integer beginIndex; in Integer endIndex |
+| AddAttributes | method | - | in IMap* attributes; in Integer beginIndex; in Integer endIndex |
 | GetIterator | method | IAttributedString_1# | out IAttributedCharacterIterator&& it |
 | GetIterator | method | IAttributedString_2# | in Array<IAttributedCharacterIterator::IAttribute*> attributes; out IAttributedCharacterIterator&& it |
 | GetIterator | method | IAttributedString_3# | in Array<IAttributedCharacterIterator::IAttribute*> attributes; in Integer beginIndex; in Integer endIndex; out IAttributedCharacterIterator&& it |
@@ -2042,15 +2278,15 @@ involves: como::text::ICharacterIterator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Current | method | MISSING | out Char& currChar |
-| First | method | MISSING | out Char& firstChar |
-| GetBeginIndex | method | MISSING | out Integer& beginIndex |
-| GetEndIndex | method | MISSING | out Integer& endIndex |
-| GetIndex | method | MISSING | out Integer& currIndex |
-| Last | method | MISSING | out Char& lastChar |
-| Next | method | MISSING | out Char& nextChar |
-| Previous | method | MISSING | out Char& prevChar |
-| SetIndex | method | MISSING | in Integer position; out Char* currChar = nullptr |
+| Current | method | - | out Char& currChar |
+| First | method | - | out Char& firstChar |
+| GetBeginIndex | method | - | out Integer& beginIndex |
+| GetEndIndex | method | - | out Integer& endIndex |
+| GetIndex | method | - | out Integer& currIndex |
+| Last | method | - | out Char& lastChar |
+| Next | method | - | out Char& nextChar |
+| Previous | method | - | out Char& prevChar |
+| SetIndex | method | - | in Integer position; out Char* currChar = nullptr |
 | Char DONE | const | - | - |
 
 ### como::text::IChoiceFormat
@@ -2059,13 +2295,13 @@ involves: como::text::INumberFormat, como::text::IFormat, como::io::ISerializabl
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ApplyPattern | method | MISSING | in String newPattern |
+| ApplyPattern | method | - | in String newPattern |
 | Format | method | IChoiceFormat_1# | in Long number; out IStringBuffer* toAppendTo; in IFieldPosition* status |
 | Format | method | IChoiceFormat_2# | in Double number; out IStringBuffer* toAppendTo; in IFieldPosition* status |
-| GetFormats | method | IChoiceFormat_2# | out,callee Array<String>* formats |
-| GetLimits | method | IChoiceFormat_2# | out,callee Array<Double>* limits |
-| SetChoices | method | IChoiceFormat_2# | in Array<Double> limits; in Array<String> formats |
-| ToPattern | method | IChoiceFormat_2# | out String& pattern |
+| GetFormats | method | - | out,callee Array<String>* formats |
+| GetLimits | method | - | out,callee Array<Double>* limits |
+| SetChoices | method | - | in Array<Double> limits; in Array<String> formats |
+| ToPattern | method | - | out String& pattern |
 
 ### como::text::IDateFormatField
 
@@ -2073,7 +2309,7 @@ involves: como::text::IAttributedCharacterIterator::IAttribute
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCalendarField | method | MISSING | out Integer& calendarField |
+| GetCalendarField | method | - | out Integer& calendarField |
 
 ### como::text::IDateFormat
 
@@ -2083,17 +2319,17 @@ involves: como::text::IFormat, como::io::ISerializable, como::core::ICloneable
 | --- | --- | --- | --- |
 | Format | method | IDateFormat_1# | in IDate* date; out String& result |
 | Format | method | IDateFormat_2# | in IDate* date; in,out IStringBuffer* toAppendTo; in IFieldPosition* pos |
-| GetCalendar | method | IDateFormat_2# | out ICalendar&& calendar |
-| GetNumberFormat | method | IDateFormat_2# | out INumberFormat&& format |
-| GetTimeZone | method | IDateFormat_2# | out ITimeZone&& timezone |
-| IsLenient | method | IDateFormat_2# | out Boolean& lenient |
+| GetCalendar | method | - | out ICalendar&& calendar |
+| GetNumberFormat | method | - | out INumberFormat&& format |
+| GetTimeZone | method | - | out ITimeZone&& timezone |
+| IsLenient | method | - | out Boolean& lenient |
 | Parse | method | IDateFormat_1# | in String source; out IDate&& date |
 | Parse | method | IDateFormat_2# | in String source; in IParsePosition* pos; out IDate&& date |
-| ParseObject | method | IDateFormat_2# | in String source; in IParsePosition* pos; out IInterface&& object |
-| SetCalendar | method | IDateFormat_2# | in ICalendar* newCalendar |
-| SetLenient | method | IDateFormat_2# | in Boolean lenient |
-| SetNumberFormat | method | IDateFormat_2# | in INumberFormat* newNumberFormat |
-| SetTimeZone | method | IDateFormat_2# | in ITimeZone* timezone |
+| ParseObject | method | - | in String source; in IParsePosition* pos; out IInterface&& object |
+| SetCalendar | method | - | in ICalendar* newCalendar |
+| SetLenient | method | - | in Boolean lenient |
+| SetNumberFormat | method | - | in INumberFormat* newNumberFormat |
+| SetTimeZone | method | - | in ITimeZone* timezone |
 | Integer ERA_FIELD | const | - | - |
 | Integer YEAR_FIELD | const | - | - |
 | Integer MONTH_FIELD | const | - | - |
@@ -2122,22 +2358,22 @@ involves: como::text::IFormat, como::io::ISerializable, como::core::ICloneable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAmPmStrings | method | MISSING | out,callee Array<String>* ampm |
-| GetEras | method | MISSING | out,callee Array<String>* eras |
-| GetLocalPatternChars | method | MISSING | out String& localPatternChars |
-| GetMonths | method | MISSING | out,callee Array<String>* months |
-| GetShortMonths | method | MISSING | out,callee Array<String>* months |
-| GetShortWeekdays | method | MISSING | out,callee Array<String>* weekdays |
-| GetWeekdays | method | MISSING | out,callee Array<String>* weekdays |
-| GetZoneStrings | method | MISSING | out,callee Array<Array<String>>* zoneStrings |
-| SetAmPmStrings | method | MISSING | in Array<String> newAmpms |
-| SetEras | method | MISSING | in Array<String> newEras |
-| SetLocalPatternChars | method | MISSING | in String newLocalPatternChars |
-| SetMonths | method | MISSING | in Array<String> newMonths |
-| SetShortMonths | method | MISSING | in Array<String> newShortMonths |
-| SetShortWeekdays | method | MISSING | in Array<String> newShortWeekdays |
-| SetWeekdays | method | MISSING | in Array<String> newWeekdays |
-| SetZoneStrings | method | MISSING | in Array<Array<String>> newZoneStrings |
+| GetAmPmStrings | method | - | out,callee Array<String>* ampm |
+| GetEras | method | - | out,callee Array<String>* eras |
+| GetLocalPatternChars | method | - | out String& localPatternChars |
+| GetMonths | method | - | out,callee Array<String>* months |
+| GetShortMonths | method | - | out,callee Array<String>* months |
+| GetShortWeekdays | method | - | out,callee Array<String>* weekdays |
+| GetWeekdays | method | - | out,callee Array<String>* weekdays |
+| GetZoneStrings | method | - | out,callee Array<Array<String>>* zoneStrings |
+| SetAmPmStrings | method | - | in Array<String> newAmpms |
+| SetEras | method | - | in Array<String> newEras |
+| SetLocalPatternChars | method | - | in String newLocalPatternChars |
+| SetMonths | method | - | in Array<String> newMonths |
+| SetShortMonths | method | - | in Array<String> newShortMonths |
+| SetShortWeekdays | method | - | in Array<String> newShortWeekdays |
+| SetWeekdays | method | - | in Array<String> newWeekdays |
+| SetZoneStrings | method | - | in Array<Array<String>> newZoneStrings |
 
 ### como::text::IDecimalFormat
 
@@ -2145,81 +2381,81 @@ involves: como::text::INumberFormat, como::text::IFormat, como::io::ISerializabl
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ApplyLocalizedPattern | method | MISSING | in String pattern |
-| ApplyPattern | method | MISSING | in String pattern |
-| GetDecimalFormatSymbols | method | MISSING | out IDecimalFormatSymbols&& symbols |
-| GetGroupingSize | method | MISSING | out Integer& size |
-| GetMultiplier | method | MISSING | out Integer& multiplier |
-| GetNegativePrefix | method | MISSING | out String& prefix |
-| GetNegativeSuffix | method | MISSING | out String& suffix |
-| GetPositivePrefix | method | MISSING | out String& prefix |
-| GetPositiveSuffix | method | MISSING | out String& suffix |
-| IsDecimalSeparatorAlwaysShown | method | MISSING | out Boolean& shown |
-| IsGroupingUsed | method | MISSING | out Boolean& used |
-| IsParseBigDecimal | method | MISSING | out Boolean& value |
-| IsParseIntegerOnly | method | MISSING | out Boolean& value |
-| SetDecimalFormatSymbols | method | MISSING | in IDecimalFormatSymbols* symbols |
-| SetDecimalSeparatorAlwaysShown | method | MISSING | in Boolean shown |
-| SetGroupingSize | method | MISSING | in Integer size |
-| SetGroupingUsed | method | MISSING | in Boolean used |
-| SetMultiplier | method | MISSING | in Integer multiplier |
-| SetNegativePrefix | method | MISSING | in String prefix |
-| SetNegativeSuffix | method | MISSING | in String suffix |
-| SetParseBigDecimal | method | MISSING | in Boolean value |
-| SetParseIntegerOnly | method | MISSING | in Boolean value |
-| SetPositivePrefix | method | MISSING | in String prefix |
-| SetPositiveSuffix | method | MISSING | in String suffix |
-| ToLocalizedPattern | method | MISSING | out String& pattern |
-| ToPattern | method | MISSING | out String& pattern |
+| ApplyLocalizedPattern | method | - | in String pattern |
+| ApplyPattern | method | - | in String pattern |
+| GetDecimalFormatSymbols | method | - | out IDecimalFormatSymbols&& symbols |
+| GetGroupingSize | method | - | out Integer& size |
+| GetMultiplier | method | - | out Integer& multiplier |
+| GetNegativePrefix | method | - | out String& prefix |
+| GetNegativeSuffix | method | - | out String& suffix |
+| GetPositivePrefix | method | - | out String& prefix |
+| GetPositiveSuffix | method | - | out String& suffix |
+| IsDecimalSeparatorAlwaysShown | method | - | out Boolean& shown |
+| IsGroupingUsed | method | - | out Boolean& used |
+| IsParseBigDecimal | method | - | out Boolean& value |
+| IsParseIntegerOnly | method | - | out Boolean& value |
+| SetDecimalFormatSymbols | method | - | in IDecimalFormatSymbols* symbols |
+| SetDecimalSeparatorAlwaysShown | method | - | in Boolean shown |
+| SetGroupingSize | method | - | in Integer size |
+| SetGroupingUsed | method | - | in Boolean used |
+| SetMultiplier | method | - | in Integer multiplier |
+| SetNegativePrefix | method | - | in String prefix |
+| SetNegativeSuffix | method | - | in String suffix |
+| SetParseBigDecimal | method | - | in Boolean value |
+| SetParseIntegerOnly | method | - | in Boolean value |
+| SetPositivePrefix | method | - | in String prefix |
+| SetPositiveSuffix | method | - | in String suffix |
+| ToLocalizedPattern | method | - | out String& pattern |
+| ToPattern | method | - | out String& pattern |
 
 ### como::text::IDecimalFormatSymbols
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCurrency | method | MISSING | out ICurrency&& currency |
-| GetCurrencySymbol | method | MISSING | out String& currency |
-| GetDecimalSeparator | method | MISSING | out Char& decimalSeparator |
-| GetDigit | method | MISSING | out Char& digit |
-| GetExponentSeparator | method | MISSING | out String& exponentSeparator |
-| GetGroupingSeparator | method | MISSING | out Char& groupingSeparator |
-| GetInfinity | method | MISSING | out String& infinity |
-| GetInternationalCurrencySymbol | method | MISSING | out String& currency |
-| GetMinusSign | method | MISSING | out Char& minusSign |
-| GetMinusSignString | method | MISSING | out String& minusSignStr |
-| GetMonetaryDecimalSeparator | method | MISSING | out Char& monetarySeparator |
-| GetNaN | method | MISSING | out String& naN |
-| GetPatternSeparator | method | MISSING | out Char& patternSeparator |
-| GetPercent | method | MISSING | out Char& percent |
-| GetPercentString | method | MISSING | out String& percentStr |
-| GetPerMill | method | MISSING | out Char& perMill |
-| GetZeroDigit | method | MISSING | out Char& zeroDigit |
-| SetCurrency | method | MISSING | in ICurrency* currency |
-| SetCurrencySymbol | method | MISSING | in String currency |
-| SetDecimalSeparator | method | MISSING | in Char decimalSeparator |
-| SetDigit | method | MISSING | in Char digit |
-| SetExponentSeparator | method | MISSING | in String exp |
-| SetGroupingSeparator | method | MISSING | in Char groupingSeparator |
-| SetInfinity | method | MISSING | in String infinity |
-| SetInternationalCurrencySymbol | method | MISSING | in String currency |
-| SetMinusSign | method | MISSING | in Char minusSign |
-| SetMonetaryDecimalSeparator | method | MISSING | in Char sep |
-| SetNaN | method | MISSING | in String naN |
-| SetPatternSeparator | method | MISSING | in Char patternSeparator |
-| SetPercent | method | MISSING | in Char percent |
-| SetPerMill | method | MISSING | in Char perMill |
-| SetZeroDigit | method | MISSING | in Char zeroDigit |
+| GetCurrency | method | - | out ICurrency&& currency |
+| GetCurrencySymbol | method | - | out String& currency |
+| GetDecimalSeparator | method | - | out Char& decimalSeparator |
+| GetDigit | method | - | out Char& digit |
+| GetExponentSeparator | method | - | out String& exponentSeparator |
+| GetGroupingSeparator | method | - | out Char& groupingSeparator |
+| GetInfinity | method | - | out String& infinity |
+| GetInternationalCurrencySymbol | method | - | out String& currency |
+| GetMinusSign | method | - | out Char& minusSign |
+| GetMinusSignString | method | - | out String& minusSignStr |
+| GetMonetaryDecimalSeparator | method | - | out Char& monetarySeparator |
+| GetNaN | method | - | out String& naN |
+| GetPatternSeparator | method | - | out Char& patternSeparator |
+| GetPercent | method | - | out Char& percent |
+| GetPercentString | method | - | out String& percentStr |
+| GetPerMill | method | - | out Char& perMill |
+| GetZeroDigit | method | - | out Char& zeroDigit |
+| SetCurrency | method | - | in ICurrency* currency |
+| SetCurrencySymbol | method | - | in String currency |
+| SetDecimalSeparator | method | - | in Char decimalSeparator |
+| SetDigit | method | - | in Char digit |
+| SetExponentSeparator | method | - | in String exp |
+| SetGroupingSeparator | method | - | in Char groupingSeparator |
+| SetInfinity | method | - | in String infinity |
+| SetInternationalCurrencySymbol | method | - | in String currency |
+| SetMinusSign | method | - | in Char minusSign |
+| SetMonetaryDecimalSeparator | method | - | in Char sep |
+| SetNaN | method | - | in String naN |
+| SetPatternSeparator | method | - | in Char patternSeparator |
+| SetPercent | method | - | in Char percent |
+| SetPerMill | method | - | in Char perMill |
+| SetZeroDigit | method | - | in Char zeroDigit |
 
 ### como::text::IFieldPosition
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetBeginIndex | method | MISSING | out Integer& index |
-| GetEndIndex | method | MISSING | out Integer& index |
-| GetField | method | MISSING | out Integer& field |
-| GetFieldAttribute | method | MISSING | out IFormatField&& attribute |
-| GetFieldDelegate | method | MISSING | out IFormatFieldDelegate&& delegate |
-| SetBeginIndex | method | MISSING | in Integer index |
-| SetEndIndex | method | MISSING | in Integer index |
+| GetBeginIndex | method | - | out Integer& index |
+| GetEndIndex | method | - | out Integer& index |
+| GetField | method | - | out Integer& field |
+| GetFieldAttribute | method | - | out IFormatField&& attribute |
+| GetFieldDelegate | method | - | out IFormatFieldDelegate&& delegate |
+| SetBeginIndex | method | - | in Integer index |
+| SetEndIndex | method | - | in Integer index |
 
 ### como::text::IFormatField
 
@@ -2243,7 +2479,7 @@ involves: como::io::ISerializable, como::core::ICloneable
 | --- | --- | --- | --- |
 | Format | method | IFormat_1# | in IInterface* obj; out String& string |
 | Format | method | IFormat_2# | in IInterface* obj; in,out IStringBuffer* toAppendTo; in IFieldPosition* pos |
-| FormatToCharacterIterator | method | IFormat_2# | in IInterface* obj; out IAttributedCharacterIterator&& it |
+| FormatToCharacterIterator | method | - | in IInterface* obj; out IAttributedCharacterIterator&& it |
 | ParseObject | method | IFormat_1# | in String source; out IInterface&& object |
 | ParseObject | method | IFormat_2# | in String source; in IParsePosition* pos; out IInterface&& object |
 
@@ -2258,22 +2494,22 @@ involves: como::text::IFormat, como::io::ISerializable, como::core::ICloneable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ApplyPattern | method | MISSING | in String pattern |
+| ApplyPattern | method | - | in String pattern |
 | Format | method | IMessageFormat_1# | in Array<IInterface*> arguments; out IStringBuffer* result; in IFieldPosition* pos |
 | Format | method | IMessageFormat_2# | in IInterface* arguments; in IStringBuffer* result; in IFieldPosition* pos |
-| FormatToCharacterIterator | method | IMessageFormat_2# | in IInterface* arguments; out IAttributedCharacterIterator&& cit |
-| GetFormats | method | IMessageFormat_2# | out,callee Array<IFormat*>* formats |
-| GetFormatsByArgumentIndex | method | IMessageFormat_2# | out,callee Array<IFormat*>* formats |
-| GetLocale | method | IMessageFormat_2# | out ILocale&& locale |
+| FormatToCharacterIterator | method | - | in IInterface* arguments; out IAttributedCharacterIterator&& cit |
+| GetFormats | method | - | out,callee Array<IFormat*>* formats |
+| GetFormatsByArgumentIndex | method | - | out,callee Array<IFormat*>* formats |
+| GetLocale | method | - | out ILocale&& locale |
 | Parse | method | IMessageFormat_1# | in String source; out,callee Array<IInterface*>* result |
 | Parse | method | IMessageFormat_2# | in String source; in IParsePosition* pos; out,callee Array<IInterface*>* result |
-| ParseObject | method | IMessageFormat_2# | in String source; in IParsePosition* pos; out IInterface&& result |
-| SetFormat | method | IMessageFormat_2# | in Integer formatElementIndex; in IFormat* newFormat |
-| SetFormatByArgumentIndex | method | IMessageFormat_2# | in Integer argumentIndex; in IFormat* newFormat |
-| SetFormats | method | IMessageFormat_2# | in Array<IFormat*> newFormats |
-| SetFormatsByArgumentIndex | method | IMessageFormat_2# | in Array<IFormat*> newFormats |
-| SetLocale | method | IMessageFormat_2# | in ILocale* locale |
-| ToPattern | method | IMessageFormat_2# | out String& pattern |
+| ParseObject | method | - | in String source; in IParsePosition* pos; out IInterface&& result |
+| SetFormat | method | - | in Integer formatElementIndex; in IFormat* newFormat |
+| SetFormatByArgumentIndex | method | - | in Integer argumentIndex; in IFormat* newFormat |
+| SetFormats | method | - | in Array<IFormat*> newFormats |
+| SetFormatsByArgumentIndex | method | - | in Array<IFormat*> newFormats |
+| SetLocale | method | - | in ILocale* locale |
+| ToPattern | method | - | out String& pattern |
 
 ### como::text::INumberFormatField
 
@@ -2292,33 +2528,33 @@ involves: como::text::IFormat, como::io::ISerializable, como::core::ICloneable
 | Format | method | INumberFormat_2# | in Double number; out String& str |
 | Format | method | INumberFormat_3# | in Long number; in,out IStringBuffer* toAppendTo; in IFieldPosition* pos |
 | Format | method | INumberFormat_4# | in Double number; in,out IStringBuffer* toAppendTo; in IFieldPosition* pos |
-| GetCurrency | method | INumberFormat_4# | out ICurrency&& currency |
-| GetMaximumFractionDigits | method | INumberFormat_4# | out Integer& value |
-| GetMinimumFractionDigits | method | INumberFormat_4# | out Integer& value |
-| GetMaximumIntegerDigits | method | INumberFormat_4# | out Integer& value |
-| GetMinimumIntegerDigits | method | INumberFormat_4# | out Integer& value |
-| GetRoundingMode | method | INumberFormat_4# | out RoundingMode& mode |
-| IsGroupingUsed | method | INumberFormat_4# | out Boolean& value |
-| IsParseIntegerOnly | method | INumberFormat_4# | out Boolean& value |
+| GetCurrency | method | - | out ICurrency&& currency |
+| GetMaximumFractionDigits | method | - | out Integer& value |
+| GetMinimumFractionDigits | method | - | out Integer& value |
+| GetMaximumIntegerDigits | method | - | out Integer& value |
+| GetMinimumIntegerDigits | method | - | out Integer& value |
+| GetRoundingMode | method | - | out RoundingMode& mode |
+| IsGroupingUsed | method | - | out Boolean& value |
+| IsParseIntegerOnly | method | - | out Boolean& value |
 | Parse | method | INumberFormat_1# | in String source; out INumber&& number |
 | Parse | method | INumberFormat_2# | in String source; in IParsePosition* parsePosition; out INumber&& number |
-| SetCurrency | method | INumberFormat_2# | in ICurrency* currency |
-| SetGroupingUsed | method | INumberFormat_2# | in Boolean newValue |
-| SetMaximumFractionDigits | method | INumberFormat_2# | in Integer newValue |
-| SetMinimumFractionDigits | method | INumberFormat_2# | in Integer newValue |
-| SetMaximumIntegerDigits | method | INumberFormat_2# | in Integer newValue |
-| SetMinimumIntegerDigits | method | INumberFormat_2# | in Integer newValue |
-| SetRoundingMode | method | INumberFormat_2# | in RoundingMode mode |
-| SetParseIntegerOnly | method | INumberFormat_2# | in Boolean newValue |
+| SetCurrency | method | - | in ICurrency* currency |
+| SetGroupingUsed | method | - | in Boolean newValue |
+| SetMaximumFractionDigits | method | - | in Integer newValue |
+| SetMinimumFractionDigits | method | - | in Integer newValue |
+| SetMaximumIntegerDigits | method | - | in Integer newValue |
+| SetMinimumIntegerDigits | method | - | in Integer newValue |
+| SetRoundingMode | method | - | in RoundingMode mode |
+| SetParseIntegerOnly | method | - | in Boolean newValue |
 
 ### como::text::IParsePosition
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetErrorIndex | method | MISSING | out Integer& index |
-| GetIndex | method | MISSING | out Integer& index |
-| SetErrorIndex | method | MISSING | in Integer index |
-| SetIndex | method | MISSING | in Integer index |
+| GetErrorIndex | method | - | out Integer& index |
+| GetIndex | method | - | out Integer& index |
+| SetErrorIndex | method | - | in Integer index |
+| SetIndex | method | - | in Integer index |
 
 ### como::text::ISimpleDateFormat
 
@@ -2326,13 +2562,13 @@ involves: como::text::IDateFormat, como::text::IFormat, como::io::ISerializable,
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ApplyLocalizedPattern | method | MISSING | in String pattern |
-| ApplyPattern | method | MISSING | in String pattern |
-| Get2DigitYearStart | method | MISSING | out IDate&& startDate |
-| Set2DigitYearStart | method | MISSING | in IDate* startDate |
-| SetDateFormatSymbols | method | MISSING | in IDateFormatSymbols* newFormatSymbols |
-| ToLocalizedPattern | method | MISSING | out String& pattern |
-| ToPattern | method | MISSING | out String& pattern |
+| ApplyLocalizedPattern | method | - | in String pattern |
+| ApplyPattern | method | - | in String pattern |
+| Get2DigitYearStart | method | - | out IDate&& startDate |
+| Set2DigitYearStart | method | - | in IDate* startDate |
+| SetDateFormatSymbols | method | - | in IDateFormatSymbols* newFormatSymbols |
+| ToLocalizedPattern | method | - | out String& pattern |
+| ToPattern | method | - | out String& pattern |
 
 ### como::util::IArrayList
 
@@ -2342,29 +2578,29 @@ involves: como::text::IDateFormat, como::text::IFormat, como::io::ISerializable,
 | Add | method | IArrayList_2# | in Integer index; in IInterface* obj |
 | AddAll | method | IArrayList_1# | in ICollection* c; out Boolean* result = nullptr |
 | AddAll | method | IArrayList_2# | in Integer index; in ICollection* c; out Boolean* result = nullptr |
-| Clear | method | IArrayList_2# | - |
-| Contains | method | IArrayList_2# | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | IArrayList_2# | in ICollection* c; out Boolean& result |
-| EnsureCapacity | method | IArrayList_2# | in Integer minCapacity |
-| Equals | method | IArrayList_2# | in IInterface* obj; out Boolean& result |
-| Get | method | IArrayList_2# | in Integer index; out IInterface&& obj |
-| GetHashCode | method | IArrayList_2# | out Long& hash |
-| GetIterator | method | IArrayList_2# | out IIterator&& it |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| EnsureCapacity | method | - | in Integer minCapacity |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in Integer index; out IInterface&& obj |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
 | GetListIterator | method | IArrayList_1# | out IListIterator&& it |
 | GetListIterator | method | IArrayList_2# | in Integer index; out IListIterator&& it |
-| GetSize | method | IArrayList_2# | out Integer& size |
-| IndexOf | method | IArrayList_2# | in IInterface* obj; out Integer& index |
-| IsEmpty | method | IArrayList_2# | out Boolean& empty |
-| LastIndexOf | method | IArrayList_2# | in IInterface* obj; out Integer& index |
+| GetSize | method | - | out Integer& size |
+| IndexOf | method | - | in IInterface* obj; out Integer& index |
+| IsEmpty | method | - | out Boolean& empty |
+| LastIndexOf | method | - | in IInterface* obj; out Integer& index |
 | Remove | method | IArrayList_1# | in IInterface* obj; out Boolean* result = nullptr |
 | Remove | method | IArrayList_2# | in Integer index; out IInterface** obj = nullptr |
-| RemoveAll | method | IArrayList_2# | in ICollection* c; out Boolean* result = nullptr |
-| RetainAll | method | IArrayList_2# | in ICollection* c; out Boolean* result = nullptr |
-| Set | method | IArrayList_2# | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
-| SubList | method | IArrayList_2# | in Integer fromIndex; in Integer toIndex; out IList&& subList |
+| RemoveAll | method | - | in ICollection* c; out Boolean* result = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* result = nullptr |
+| Set | method | - | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
+| SubList | method | - | in Integer fromIndex; in Integer toIndex; out IList&& subList |
 | ToArray | method | IArrayList_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | IArrayList_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
-| TrimToSize | method | IArrayList_2# | - |
+| TrimToSize | method | - | - |
 
 ### como::util::IBase64Decoder
 
@@ -2373,7 +2609,7 @@ involves: como::text::IDateFormat, como::text::IFormat, como::io::ISerializable,
 | Decode | method | IBase64Decoder_1# | in Array<Byte> src; out Array<Byte>& dst |
 | Decode | method | IBase64Decoder_2# | in String src; out Array<Byte>& dst |
 | Decode | method | IBase64Decoder_3# | in Array<Byte> src; in Array<Byte> dst; out Integer& number |
-| Wrap | method | IBase64Decoder_3# | in IInputStream* is; out IInputStream&& stream |
+| Wrap | method | - | in IInputStream* is; out IInputStream&& stream |
 
 ### como::util::IBase64Encoder
 
@@ -2381,93 +2617,93 @@ involves: como::text::IDateFormat, como::text::IFormat, como::io::ISerializable,
 | --- | --- | --- | --- |
 | Encode | method | IBase64Encoder_1# | in Array<Byte> src; out Array<Byte>& dst |
 | Encode | method | IBase64Encoder_2# | in Array<Byte> src; in Array<Byte> dst; out Integer& number |
-| EncodeToString | method | IBase64Encoder_2# | in Array<Byte> src; out String& dst |
-| WithoutPadding | method | IBase64Encoder_2# | out IBase64Encoder&& encoder |
-| Wrap | method | IBase64Encoder_2# | in IOutputStream* os; out IOutputStream&& stream |
+| EncodeToString | method | - | in Array<Byte> src; out String& dst |
+| WithoutPadding | method | - | out IBase64Encoder&& encoder |
+| Wrap | method | - | in IOutputStream* os; out IOutputStream&& stream |
 
 ### como::util::IBinaryOperator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Apply | method | MISSING | in IInterface* lhs; in IInterface* rhs; out IInterface&& result |
+| Apply | method | - | in IInterface* lhs; in IInterface* rhs; out IInterface&& result |
 
 ### como::util::IBitSet
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| And | method | MISSING | in IBitSet* set |
-| AndNot | method | MISSING | in IBitSet* set |
-| Cardinality | method | MISSING | out Integer& number |
+| And | method | - | in IBitSet* set |
+| AndNot | method | - | in IBitSet* set |
+| Cardinality | method | - | out Integer& number |
 | Clear | method | IBitSet_1# | - |
 | Clear | method | IBitSet_2# | in Integer bitIndex |
 | Clear | method | IBitSet_3# | in Integer fromIndex; in Integer toIndex |
-| Equals | method | IBitSet_3# | in IInterface* obj; out Boolean& same |
+| Equals | method | - | in IInterface* obj; out Boolean& same |
 | Flip | method | IBitSet_1# | - |
 | Flip | method | IBitSet_2# | in Integer bitIndex |
 | Flip | method | IBitSet_3# | in Integer fromIndex; in Integer toIndex |
 | Get | method | IBitSet_1# | in Integer bitIndex; out Boolean& value |
 | Get | method | IBitSet_2# | in Integer fromIndex; in Integer toIndex; out IBitSet&& set |
-| GetHashCode | method | IBitSet_2# | out Long& hash |
-| Intersects | method | IBitSet_2# | in IBitSet* set; out Boolean& result |
-| IsEmpty | method | IBitSet_2# | out Boolean& empty |
-| Length | method | IBitSet_2# | out Integer& length |
-| NextClearBit | method | IBitSet_2# | in Integer fromIndex; out Integer& index |
-| NextSetBit | method | IBitSet_2# | in Integer fromIndex; out Integer& index |
-| Or | method | IBitSet_2# | in IBitSet* set |
-| PreviousClearBit | method | IBitSet_2# | in Integer fromIndex; out Integer& index |
-| PreviousSetBit | method | IBitSet_2# | in Integer fromIndex; out Integer& index |
+| GetHashCode | method | - | out Long& hash |
+| Intersects | method | - | in IBitSet* set; out Boolean& result |
+| IsEmpty | method | - | out Boolean& empty |
+| Length | method | - | out Integer& length |
+| NextClearBit | method | - | in Integer fromIndex; out Integer& index |
+| NextSetBit | method | - | in Integer fromIndex; out Integer& index |
+| Or | method | - | in IBitSet* set |
+| PreviousClearBit | method | - | in Integer fromIndex; out Integer& index |
+| PreviousSetBit | method | - | in Integer fromIndex; out Integer& index |
 | Set | method | IBitSet_1# | in Integer bitIndex |
 | Set | method | IBitSet_2# | in Integer bitIndex; in Boolean value |
 | Set | method | IBitSet_3# | in Integer fromIndex; in Integer toIndex |
 | Set | method | IBitSet_4# | in Integer fromIndex; in Integer toIndex; in Boolean value |
-| Size | method | IBitSet_4# | out Integer& size |
-| ToByteArray | method | IBitSet_4# | out,callee Array<Byte>* bytes |
-| ToLongArray | method | IBitSet_4# | out,callee Array<Long>* longs |
-| ToString | method | IBitSet_4# | out String& desc |
-| Xor | method | IBitSet_4# | in IBitSet* set |
+| Size | method | - | out Integer& size |
+| ToByteArray | method | - | out,callee Array<Byte>* bytes |
+| ToLongArray | method | - | out,callee Array<Long>* longs |
+| ToString | method | - | out String& desc |
+| Xor | method | - | in IBitSet* set |
 
 ### como::util::ICalendar
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in Integer field; in Integer amount |
-| After | method | MISSING | in IInterface* when; out Boolean& after |
-| Before | method | MISSING | in IInterface* when; out Boolean& before |
+| Add | method | - | in Integer field; in Integer amount |
+| After | method | - | in IInterface* when; out Boolean& after |
+| Before | method | - | in IInterface* when; out Boolean& before |
 | Clear | method | ICalendar_1# | - |
 | Clear | method | ICalendar_2# | in Integer field |
-| Get | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetActualMaximum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetActualMinimum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetCalendarType | method | ICalendar_2# | out String& type |
-| GetDisplayName | method | ICalendar_2# | in Integer field; in Integer style; in ILocale* locale; out String& name |
-| GetDisplayNames | method | ICalendar_2# | in Integer field; in Integer style; in ILocale* locale; out IMap&& names |
-| GetFirstDayOfWeek | method | ICalendar_2# | out Integer& value |
-| GetGreatestMinimum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetLeastMaximum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetMaximum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetMinimalDaysInFirstWeek | method | ICalendar_2# | out Integer& value |
-| GetMinimum | method | ICalendar_2# | in Integer field; out Integer& value |
-| GetTime | method | ICalendar_2# | out IDate&& date |
-| GetTimeInMillis | method | ICalendar_2# | out Long& time |
-| GetTimeZone | method | ICalendar_2# | out ITimeZone&& zone |
-| GetWeeksInWeekYear | method | ICalendar_2# | out Integer& weeks |
-| GetWeekYear | method | ICalendar_2# | out Integer& weekYear |
-| IsLenient | method | ICalendar_2# | out Boolean& lenient |
-| IsSet | method | ICalendar_2# | in Integer field; out Boolean& result |
-| IsWeekDateSupported | method | ICalendar_2# | out Boolean& supported |
+| Get | method | - | in Integer field; out Integer& value |
+| GetActualMaximum | method | - | in Integer field; out Integer& value |
+| GetActualMinimum | method | - | in Integer field; out Integer& value |
+| GetCalendarType | method | - | out String& type |
+| GetDisplayName | method | - | in Integer field; in Integer style; in ILocale* locale; out String& name |
+| GetDisplayNames | method | - | in Integer field; in Integer style; in ILocale* locale; out IMap&& names |
+| GetFirstDayOfWeek | method | - | out Integer& value |
+| GetGreatestMinimum | method | - | in Integer field; out Integer& value |
+| GetLeastMaximum | method | - | in Integer field; out Integer& value |
+| GetMaximum | method | - | in Integer field; out Integer& value |
+| GetMinimalDaysInFirstWeek | method | - | out Integer& value |
+| GetMinimum | method | - | in Integer field; out Integer& value |
+| GetTime | method | - | out IDate&& date |
+| GetTimeInMillis | method | - | out Long& time |
+| GetTimeZone | method | - | out ITimeZone&& zone |
+| GetWeeksInWeekYear | method | - | out Integer& weeks |
+| GetWeekYear | method | - | out Integer& weekYear |
+| IsLenient | method | - | out Boolean& lenient |
+| IsSet | method | - | in Integer field; out Boolean& result |
+| IsWeekDateSupported | method | - | out Boolean& supported |
 | Roll | method | ICalendar_1# | in Integer field; in Boolean up |
 | Roll | method | ICalendar_2# | in Integer field; in Integer amount |
 | Set | method | ICalendar_1# | in Integer field; in Integer value |
 | Set | method | ICalendar_2# | in Integer year; in Integer month; in Integer date |
 | Set | method | ICalendar_3# | in Integer year; in Integer month; in Integer date; in Integer hourOfDay; in Integer minute |
 | Set | method | ICalendar_4# | in Integer year; in Integer month; in Integer date; in Integer hourOfDay; in Integer minute; in Integer second |
-| SetFirstDayOfWeek | method | ICalendar_4# | in Integer value |
-| SetLenient | method | ICalendar_4# | in Boolean lenient |
-| SetMinimalDaysInFirstWeek | method | ICalendar_4# | in Integer value |
-| SetTime | method | ICalendar_4# | in IDate* date |
-| SetTimeInMillis | method | ICalendar_4# | in Long millis |
-| SetTimeZone | method | ICalendar_4# | in ITimeZone* zone |
-| SetWeekDate | method | ICalendar_4# | in Integer weekYear; in Integer weekOfYear; in Integer dayOfWeek |
+| SetFirstDayOfWeek | method | - | in Integer value |
+| SetLenient | method | - | in Boolean lenient |
+| SetMinimalDaysInFirstWeek | method | - | in Integer value |
+| SetTime | method | - | in IDate* date |
+| SetTimeInMillis | method | - | in Long millis |
+| SetTimeZone | method | - | in ITimeZone* zone |
+| SetWeekDate | method | - | in Integer weekYear; in Integer weekOfYear; in Integer dayOfWeek |
 | Integer ERA | const | - | - |
 | Integer YEAR | const | - | - |
 | Integer MONTH | const | - | - |
@@ -2526,19 +2762,19 @@ involves: como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* obj; out Boolean* changed = nullptr |
-| AddAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | MISSING | in ICollection* c; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetIterator | method | MISSING | out IIterator&& it |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& empty |
-| Remove | method | MISSING | in IInterface* obj; out Boolean* changed = nullptr |
-| RemoveAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| RetainAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
+| Add | method | - | in IInterface* obj; out Boolean* changed = nullptr |
+| AddAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& empty |
+| Remove | method | - | in IInterface* obj; out Boolean* changed = nullptr |
+| RemoveAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
 | ToArray | method | ICollection_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | ICollection_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
 
@@ -2546,18 +2782,18 @@ involves: como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Compare | method | MISSING | in IInterface* o1; in IInterface* o2; out Integer& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& isEqual |
+| Compare | method | - | in IInterface* o1; in IInterface* o2; out Integer& result |
+| Equals | method | - | in IInterface* obj; out Boolean& isEqual |
 
 ### como::util::ICurrency
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCurrencyCode | method | MISSING | out String& currency |
-| GetDefaultFractionDigits | method | MISSING | out Integer& digits |
+| GetCurrencyCode | method | - | out String& currency |
+| GetDefaultFractionDigits | method | - | out Integer& digits |
 | GetDisplayName | method | ICurrency_1# | out String& displayName |
 | GetDisplayName | method | ICurrency_2# | in ILocale* locale; out String& displayName |
-| GetNumericCode | method | ICurrency_2# | out Integer& numericCode |
+| GetNumericCode | method | - | out Integer& numericCode |
 | GetSymbol | method | ICurrency_1# | out String& symbol |
 | GetSymbol | method | ICurrency_2# | in ILocale* locale; out String& symbol |
 
@@ -2565,26 +2801,26 @@ involves: como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| After | method | MISSING | in IDate* when; out Boolean& after |
-| Before | method | MISSING | in IDate* when; out Boolean& before |
-| GetDate | method | MISSING | out Integer& date |
-| GetDay | method | MISSING | out Integer& day |
-| GetHours | method | MISSING | out Integer& hours |
-| GetMinutes | method | MISSING | out Integer& minutes |
-| GetMonth | method | MISSING | out Integer& month |
-| GetSeconds | method | MISSING | out Integer& seconds |
-| GetTime | method | MISSING | out Long& time |
-| GetTimezoneOffset | method | MISSING | out Integer& tzOffset |
-| GetYear | method | MISSING | out Integer& year |
-| SetDate | method | MISSING | in Integer date |
-| SetHours | method | MISSING | in Integer hours |
-| SetMinutes | method | MISSING | in Integer minutes |
-| SetMonth | method | MISSING | in Integer month |
-| SetSeconds | method | MISSING | in Integer seconds |
-| SetTime | method | MISSING | in Long time |
-| SetYear | method | MISSING | in Integer year |
-| ToGMTString | method | MISSING | out String& str |
-| ToLocaleString | method | MISSING | out String& str |
+| After | method | - | in IDate* when; out Boolean& after |
+| Before | method | - | in IDate* when; out Boolean& before |
+| GetDate | method | - | out Integer& date |
+| GetDay | method | - | out Integer& day |
+| GetHours | method | - | out Integer& hours |
+| GetMinutes | method | - | out Integer& minutes |
+| GetMonth | method | - | out Integer& month |
+| GetSeconds | method | - | out Integer& seconds |
+| GetTime | method | - | out Long& time |
+| GetTimezoneOffset | method | - | out Integer& tzOffset |
+| GetYear | method | - | out Integer& year |
+| SetDate | method | - | in Integer date |
+| SetHours | method | - | in Integer hours |
+| SetMinutes | method | - | in Integer minutes |
+| SetMonth | method | - | in Integer month |
+| SetSeconds | method | - | in Integer seconds |
+| SetTime | method | - | in Long time |
+| SetYear | method | - | in Integer year |
+| ToGMTString | method | - | out String& str |
+| ToLocaleString | method | - | out String& str |
 
 ### como::util::IDeque
 
@@ -2592,84 +2828,84 @@ involves: como::util::IQueue, como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| AddFirst | method | MISSING | in IInterface* e |
-| AddLast | method | MISSING | in IInterface* e |
-| Contains | method | MISSING | in IInterface* obj; out Boolean& result |
-| Element | method | MISSING | out IInterface&& e |
-| GetDescendingIterator | method | MISSING | out IIterator&& it |
-| GetFirst | method | MISSING | out IInterface&& e |
-| GetIterator | method | MISSING | out IIterator&& it |
-| GetLast | method | MISSING | out IInterface&& e |
-| GetSize | method | MISSING | out Integer& size |
-| Offer | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| OfferFirst | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| OfferLast | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| Peek | method | MISSING | out IInterface&& e |
-| PeekFirst | method | MISSING | out IInterface&& e |
-| PeekLast | method | MISSING | out IInterface&& e |
-| Poll | method | MISSING | out IInterface&& e |
-| PollFirst | method | MISSING | out IInterface&& e |
-| PollLast | method | MISSING | out IInterface&& e |
-| Pop | method | MISSING | out IInterface&& e |
-| Push | method | MISSING | in IInterface* e |
-| Remove | method | MISSING | out IInterface** e = nullptr |
-| RemoveFirst | method | MISSING | out IInterface** e = nullptr |
-| RemoveFirstOccurrence | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| RemoveLast | method | MISSING | out IInterface** e = nullptr |
-| RemoveLastOccurrence | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
+| Add | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| AddFirst | method | - | in IInterface* e |
+| AddLast | method | - | in IInterface* e |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| Element | method | - | out IInterface&& e |
+| GetDescendingIterator | method | - | out IIterator&& it |
+| GetFirst | method | - | out IInterface&& e |
+| GetIterator | method | - | out IIterator&& it |
+| GetLast | method | - | out IInterface&& e |
+| GetSize | method | - | out Integer& size |
+| Offer | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| OfferFirst | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| OfferLast | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Peek | method | - | out IInterface&& e |
+| PeekFirst | method | - | out IInterface&& e |
+| PeekLast | method | - | out IInterface&& e |
+| Poll | method | - | out IInterface&& e |
+| PollFirst | method | - | out IInterface&& e |
+| PollLast | method | - | out IInterface&& e |
+| Pop | method | - | out IInterface&& e |
+| Push | method | - | in IInterface* e |
+| Remove | method | - | out IInterface** e = nullptr |
+| RemoveFirst | method | - | out IInterface** e = nullptr |
+| RemoveFirstOccurrence | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| RemoveLast | method | - | out IInterface** e = nullptr |
+| RemoveLastOccurrence | method | - | in IInterface* e; out Boolean* changed = nullptr |
 
 ### como::util::IDictionary
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| GetElements | method | MISSING | out IEnumeration&& elements |
-| GetKeys | method | MISSING | out IEnumeration&& keys |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Put | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| Remove | method | MISSING | in IInterface* key; out IInterface** prevValue = nullptr |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| GetElements | method | - | out IEnumeration&& elements |
+| GetKeys | method | - | out IEnumeration&& keys |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& result |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| Remove | method | - | in IInterface* key; out IInterface** prevValue = nullptr |
 
 ### como::util::IEnumeration
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| HasMoreElements | method | MISSING | out Boolean& result |
-| NextElement | method | MISSING | out IInterface&& object |
+| HasMoreElements | method | - | out Boolean& result |
+| NextElement | method | - | out IInterface&& object |
 
 ### como::util::IFormattable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| FormatTo | method | MISSING | in IFormatter* formatter; in Integer flags; in Integer width; in Integer precision |
+| FormatTo | method | - | in IFormatter* formatter; in Integer flags; in Integer width; in Integer precision |
 
 ### como::util::IFormatter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
-| Flush | method | MISSING | - |
+| Close | method | - | - |
+| Flush | method | - | - |
 | Format | method | IFormatter_1# | in String format; in Array<IInterface*>* args |
 | Format | method | IFormatter_2# | in ILocale* l; in String format; in Array<IInterface*>* args |
-| GetIoException | method | IFormatter_2# | out ECode& ec |
-| GetLocale | method | IFormatter_2# | out ILocale&& locale |
-| GetOut | method | IFormatter_2# | out IAppendable&& output |
-| ToString | method | IFormatter_2# | out String& str |
+| GetIoException | method | - | out ECode& ec |
+| GetLocale | method | - | out ILocale&& locale |
+| GetOut | method | - | out IAppendable&& output |
+| ToString | method | - | out String& str |
 
 ### como::util::IFunction
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Call | method | MISSING | in IInterface* input; out IInterface&& output |
+| Call | method | - | in IInterface* input; out IInterface&& output |
 
 ### como::util::IGregorianCalendar
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetGregorianChange | method | MISSING | out IDate&& date |
-| IsLeapYear | method | MISSING | in Integer year; out Boolean& leap |
-| SetGregorianChange | method | MISSING | in IDate* date |
+| GetGregorianChange | method | - | out IDate&& date |
+| IsLeapYear | method | - | in Integer year; out Boolean& leap |
+| SetGregorianChange | method | - | in IDate* date |
 | Integer BC | const | - | - |
 | Integer AD | const | - | - |
 
@@ -2677,40 +2913,40 @@ involves: como::util::IQueue, como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clear | method | MISSING | - |
-| Clone | method | MISSING | in InterfaceID iid; out IInterface** obj |
-| ContainsKey | method | MISSING | in IInterface* key; out Boolean& result |
-| ContainsValue | method | MISSING | in IInterface* value; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| GetEntrySet | method | MISSING | out ISet&& entries |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetKeySet | method | MISSING | out ISet&& keys |
-| GetSize | method | MISSING | out Integer& size |
-| GetValues | method | MISSING | out ICollection&& values |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Put | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| PutAll | method | MISSING | in IMap* m |
-| PutIfAbsent | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| Remove | method | MISSING | in IInterface* key; out IInterface** prevValue = nullptr |
+| Clear | method | - | - |
+| Clone | method | - | in InterfaceID iid; out IInterface** obj |
+| ContainsKey | method | - | in IInterface* key; out Boolean& result |
+| ContainsValue | method | - | in IInterface* value; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| GetEntrySet | method | - | out ISet&& entries |
+| GetHashCode | method | - | out Long& hash |
+| GetKeySet | method | - | out ISet&& keys |
+| GetSize | method | - | out Integer& size |
+| GetValues | method | - | out ICollection&& values |
+| IsEmpty | method | - | out Boolean& result |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| PutAll | method | - | in IMap* m |
+| PutIfAbsent | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| Remove | method | - | in IInterface* key; out IInterface** prevValue = nullptr |
 
 ### como::util::IHashSet
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* obj; out Boolean* modified = nullptr |
-| AddAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | MISSING | in ICollection* c; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetIterator | method | MISSING | out IIterator&& it |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Remove | method | MISSING | in IInterface* obj; out Boolean* contained = nullptr |
-| RemoveAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| RetainAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
+| Add | method | - | in IInterface* obj; out Boolean* modified = nullptr |
+| AddAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& result |
+| Remove | method | - | in IInterface* obj; out Boolean* contained = nullptr |
+| RemoveAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
 | ToArray | method | IHashSet_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | IHashSet_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
 
@@ -2718,31 +2954,31 @@ involves: como::util::IQueue, como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* value; out Boolean& result |
-| ContainsKey | method | MISSING | in IInterface* key; out Boolean& result |
-| ContainsValue | method | MISSING | in IInterface* value; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| GetElements | method | MISSING | out IEnumeration&& elements |
-| GetEntrySet | method | MISSING | out ISet&& entries |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetKeys | method | MISSING | out IEnumeration&& keys |
-| GetValues | method | MISSING | out ICollection&& values |
-| GetKeySet | method | MISSING | out ISet&& keys |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Put | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| PutAll | method | MISSING | in IMap* m |
-| Remove | method | MISSING | in IInterface* key; out IInterface** prevValue = nullptr |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* value; out Boolean& result |
+| ContainsKey | method | - | in IInterface* key; out Boolean& result |
+| ContainsValue | method | - | in IInterface* value; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| GetElements | method | - | out IEnumeration&& elements |
+| GetEntrySet | method | - | out ISet&& entries |
+| GetHashCode | method | - | out Long& hash |
+| GetKeys | method | - | out IEnumeration&& keys |
+| GetValues | method | - | out ICollection&& values |
+| GetKeySet | method | - | out ISet&& keys |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& result |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| PutAll | method | - | in IMap* m |
+| Remove | method | - | in IInterface* key; out IInterface** prevValue = nullptr |
 
 ### como::util::IIterator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Next | method | MISSING | out IInterface&& object |
-| HasNext | method | MISSING | out Boolean& result |
-| Remove | method | MISSING | - |
+| Next | method | - | out IInterface&& object |
+| HasNext | method | - | out Boolean& result |
+| Remove | method | - | - |
 
 ### como::util::IJapaneseImperialCalendar
 
@@ -2758,7 +2994,7 @@ involves: como::util::IQueue, como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEldest | method | MISSING | out IMapEntry&& entry |
+| GetEldest | method | - | out IMapEntry&& entry |
 
 ### como::util::ILinkedHashSet
 
@@ -2775,38 +3011,38 @@ involves: como::util::IList, como::util::ICollection, como::core::IIterable, com
 | Add | method | ILinkedList_2# | in Integer index; in IInterface* obj |
 | AddAll | method | ILinkedList_1# | in ICollection* c; out Boolean* changed = nullptr |
 | AddAll | method | ILinkedList_2# | in Integer index; in ICollection* c; out Boolean* result = nullptr |
-| AddFirst | method | ILinkedList_2# | in IInterface* e |
-| AddLast | method | ILinkedList_2# | in IInterface* e |
-| Clear | method | ILinkedList_2# | - |
-| Contains | method | ILinkedList_2# | in IInterface* obj; out Boolean& result |
-| Element | method | ILinkedList_2# | out IInterface&& e |
-| Get | method | ILinkedList_2# | in Integer index; out IInterface&& obj |
-| GetFirst | method | ILinkedList_2# | out IInterface&& e |
-| GetIterator | method | ILinkedList_2# | out IIterator&& it |
-| GetLast | method | ILinkedList_2# | out IInterface&& e |
-| GetListIterator | method | ILinkedList_2# | in Integer index; out IListIterator&& it |
-| GetSize | method | ILinkedList_2# | out Integer& size |
-| IndexOf | method | ILinkedList_2# | in IInterface* obj; out Integer& index |
-| LastIndexOf | method | ILinkedList_2# | in IInterface* obj; out Integer& index |
-| Offer | method | ILinkedList_2# | in IInterface* e; out Boolean* changed = nullptr |
-| OfferFirst | method | ILinkedList_2# | in IInterface* e; out Boolean* changed = nullptr |
-| OfferLast | method | ILinkedList_2# | in IInterface* e; out Boolean* changed = nullptr |
-| Peek | method | ILinkedList_2# | out IInterface&& e |
-| PeekFirst | method | ILinkedList_2# | out IInterface&& e |
-| PeekLast | method | ILinkedList_2# | out IInterface&& e |
-| Poll | method | ILinkedList_2# | out IInterface&& e |
-| PollFirst | method | ILinkedList_2# | out IInterface&& e |
-| PollLast | method | ILinkedList_2# | out IInterface&& e |
-| Pop | method | ILinkedList_2# | out IInterface&& e |
-| Push | method | ILinkedList_2# | in IInterface* e |
+| AddFirst | method | - | in IInterface* e |
+| AddLast | method | - | in IInterface* e |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| Element | method | - | out IInterface&& e |
+| Get | method | - | in Integer index; out IInterface&& obj |
+| GetFirst | method | - | out IInterface&& e |
+| GetIterator | method | - | out IIterator&& it |
+| GetLast | method | - | out IInterface&& e |
+| GetListIterator | method | - | in Integer index; out IListIterator&& it |
+| GetSize | method | - | out Integer& size |
+| IndexOf | method | - | in IInterface* obj; out Integer& index |
+| LastIndexOf | method | - | in IInterface* obj; out Integer& index |
+| Offer | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| OfferFirst | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| OfferLast | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Peek | method | - | out IInterface&& e |
+| PeekFirst | method | - | out IInterface&& e |
+| PeekLast | method | - | out IInterface&& e |
+| Poll | method | - | out IInterface&& e |
+| PollFirst | method | - | out IInterface&& e |
+| PollLast | method | - | out IInterface&& e |
+| Pop | method | - | out IInterface&& e |
+| Push | method | - | in IInterface* e |
 | Remove | method | ILinkedList_1# | out IInterface** e = nullptr |
 | Remove | method | ILinkedList_2# | in IInterface* obj; out Boolean* result = nullptr |
 | Remove | method | ILinkedList_3# | in Integer index; out IInterface** obj = nullptr |
-| RemoveFirst | method | ILinkedList_3# | out IInterface** e = nullptr |
-| RemoveFirstOccurrence | method | ILinkedList_3# | in IInterface* e; out Boolean* changed = nullptr |
-| RemoveLast | method | ILinkedList_3# | out IInterface** e = nullptr |
-| RemoveLastOccurrence | method | ILinkedList_3# | in IInterface* e; out Boolean* changed = nullptr |
-| Set | method | ILinkedList_3# | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
+| RemoveFirst | method | - | out IInterface** e = nullptr |
+| RemoveFirstOccurrence | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| RemoveLast | method | - | out IInterface** e = nullptr |
+| RemoveLastOccurrence | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Set | method | - | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
 
 ### como::util::IList
 
@@ -2818,25 +3054,25 @@ involves: como::util::ICollection, como::core::IIterable
 | Add | method | IList_2# | in Integer index; in IInterface* obj |
 | AddAll | method | IList_1# | in ICollection* c; out Boolean* result = nullptr |
 | AddAll | method | IList_2# | in Integer index; in ICollection* c; out Boolean* result = nullptr |
-| Clear | method | IList_2# | - |
-| Contains | method | IList_2# | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | IList_2# | in ICollection* c; out Boolean& result |
-| Equals | method | IList_2# | in IInterface* obj; out Boolean& result |
-| Get | method | IList_2# | in Integer index; out IInterface&& obj |
-| GetHashCode | method | IList_2# | out Long& hash |
-| GetIterator | method | IList_2# | out IIterator&& it |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in Integer index; out IInterface&& obj |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
 | GetListIterator | method | IList_1# | out IListIterator&& it |
 | GetListIterator | method | IList_2# | in Integer index; out IListIterator&& it |
-| GetSize | method | IList_2# | out Integer& size |
-| IndexOf | method | IList_2# | in IInterface* obj; out Integer& index |
-| IsEmpty | method | IList_2# | out Boolean& empty |
-| LastIndexOf | method | IList_2# | in IInterface* obj; out Integer& index |
+| GetSize | method | - | out Integer& size |
+| IndexOf | method | - | in IInterface* obj; out Integer& index |
+| IsEmpty | method | - | out Boolean& empty |
+| LastIndexOf | method | - | in IInterface* obj; out Integer& index |
 | Remove | method | IList_1# | in IInterface* obj; out Boolean* result = nullptr |
 | Remove | method | IList_2# | in Integer index; out IInterface** obj = nullptr |
-| RemoveAll | method | IList_2# | in ICollection* c; out Boolean* result = nullptr |
-| RetainAll | method | IList_2# | in ICollection* c; out Boolean* result = nullptr |
-| Set | method | IList_2# | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
-| SubList | method | IList_2# | in Integer fromIndex; in Integer toIndex; out IList&& subList |
+| RemoveAll | method | - | in ICollection* c; out Boolean* result = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* result = nullptr |
+| Set | method | - | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
+| SubList | method | - | in Integer fromIndex; in Integer toIndex; out IList&& subList |
 | ToArray | method | IList_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | IList_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
 
@@ -2844,48 +3080,48 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* object |
-| GetNextIndex | method | MISSING | out Integer& index |
-| GetPreviousIndex | method | MISSING | out Integer& index |
-| HasNext | method | MISSING | out Boolean& result |
-| HasPrevious | method | MISSING | out Boolean& result |
-| Next | method | MISSING | out IInterface&& object |
-| Previous | method | MISSING | out IInterface&& object |
-| Remove | method | MISSING | - |
-| Set | method | MISSING | in IInterface* object |
+| Add | method | - | in IInterface* object |
+| GetNextIndex | method | - | out Integer& index |
+| GetPreviousIndex | method | - | out Integer& index |
+| HasNext | method | - | out Boolean& result |
+| HasPrevious | method | - | out Boolean& result |
+| Next | method | - | out IInterface&& object |
+| Previous | method | - | out IInterface&& object |
+| Remove | method | - | - |
+| Set | method | - | in IInterface* object |
 
 ### como::util::ILocaleCategory
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetLanguageKey | method | MISSING | out String& key |
-| GetScriptKey | method | MISSING | out String& key |
-| GetCountryKey | method | MISSING | out String& key |
-| GetVariantKey | method | MISSING | out String& key |
+| GetLanguageKey | method | - | out String& key |
+| GetScriptKey | method | - | out String& key |
+| GetCountryKey | method | - | out String& key |
+| GetVariantKey | method | - | out String& key |
 
 ### como::util::ILocaleBuilder
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddUnicodeLocaleAttribute | method | MISSING | in String attribute |
-| Build | method | MISSING | out ILocale&& locale |
-| Clear | method | MISSING | - |
-| ClearExtensions | method | MISSING | - |
-| RemoveUnicodeLocaleAttribute | method | MISSING | in String attribute |
-| SetExtension | method | MISSING | in Char key; in String value |
-| SetLanguage | method | MISSING | in String language |
-| SetLanguageTag | method | MISSING | in String languageTag |
-| SetLocale | method | MISSING | in ILocale* locale |
-| SetRegion | method | MISSING | in String region |
-| SetScript | method | MISSING | in String script |
-| SetUnicodeLocaleKeyword | method | MISSING | in String key; in String type |
-| SetVariant | method | MISSING | in String variant |
+| AddUnicodeLocaleAttribute | method | - | in String attribute |
+| Build | method | - | out ILocale&& locale |
+| Clear | method | - | - |
+| ClearExtensions | method | - | - |
+| RemoveUnicodeLocaleAttribute | method | - | in String attribute |
+| SetExtension | method | - | in Char key; in String value |
+| SetLanguage | method | - | in String language |
+| SetLanguageTag | method | - | in String languageTag |
+| SetLocale | method | - | in ILocale* locale |
+| SetRegion | method | - | in String region |
+| SetScript | method | - | in String script |
+| SetUnicodeLocaleKeyword | method | - | in String key; in String type |
+| SetVariant | method | - | in String variant |
 
 ### como::util::ILocale
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCountry | method | MISSING | out String& country |
+| GetCountry | method | - | out String& country |
 | GetDisplayCountry | method | ILocale_1# | out String& country |
 | GetDisplayCountry | method | ILocale_2# | in ILocale* locale; out String& country |
 | GetDisplayLanguage | method | ILocale_1# | out String& language |
@@ -2896,69 +3132,69 @@ involves: como::util::ICollection, como::core::IIterable
 | GetDisplayScript | method | ILocale_2# | in ILocale* inLocale; out String& script |
 | GetDisplayVariant | method | ILocale_1# | out String& variant |
 | GetDisplayVariant | method | ILocale_2# | in ILocale* inLocale; out String& variant |
-| GetExtension | method | ILocale_2# | in Char key; out String& extension |
-| GetExtensionKeys | method | ILocale_2# | out ISet&& keys |
-| GetISO3Country | method | ILocale_2# | out String& country |
-| GetISO3Language | method | ILocale_2# | out String& language |
-| GetLanguage | method | ILocale_2# | out String& language |
-| GetScript | method | ILocale_2# | out String& script |
-| GetUnicodeLocaleAttributes | method | ILocale_2# | out ISet&& attrs |
-| GetUnicodeLocaleKeys | method | ILocale_2# | out ISet&& keys |
-| GetUnicodeLocaleType | method | ILocale_2# | in String key; out String& type |
-| GetVariant | method | ILocale_2# | out String& variant |
-| ToLanguageTag | method | ILocale_2# | out String& langTag |
+| GetExtension | method | - | in Char key; out String& extension |
+| GetExtensionKeys | method | - | out ISet&& keys |
+| GetISO3Country | method | - | out String& country |
+| GetISO3Language | method | - | out String& language |
+| GetLanguage | method | - | out String& language |
+| GetScript | method | - | out String& script |
+| GetUnicodeLocaleAttributes | method | - | out ISet&& attrs |
+| GetUnicodeLocaleKeys | method | - | out ISet&& keys |
+| GetUnicodeLocaleType | method | - | in String key; out String& type |
+| GetVariant | method | - | out String& variant |
+| ToLanguageTag | method | - | out String& langTag |
 
 ### como::util::IMapEntry
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetKey | method | MISSING | out IInterface&& key |
-| GetValue | method | MISSING | out IInterface&& value |
-| SetValue | method | MISSING | in IInterface* value; out IInterface** prevValue = nullptr |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| GetHashCode | method | - | out Long& hash |
+| GetKey | method | - | out IInterface&& key |
+| GetValue | method | - | out IInterface&& value |
+| SetValue | method | - | in IInterface* value; out IInterface** prevValue = nullptr |
 
 ### como::util::IMap
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clear | method | MISSING | - |
-| ContainsKey | method | MISSING | in IInterface* key; out Boolean& result |
-| ContainsValue | method | MISSING | in IInterface* value; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| GetEntrySet | method | MISSING | out ISet&& entries |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetKeySet | method | MISSING | out ISet&& keys |
-| GetSize | method | MISSING | out Integer& size |
-| GetValues | method | MISSING | out ICollection&& values |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Put | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| PutAll | method | MISSING | in IMap* m |
-| PutIfAbsent | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| Remove | method | MISSING | in IInterface* key; out IInterface** prevValue = nullptr |
+| Clear | method | - | - |
+| ContainsKey | method | - | in IInterface* key; out Boolean& result |
+| ContainsValue | method | - | in IInterface* value; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| GetEntrySet | method | - | out ISet&& entries |
+| GetHashCode | method | - | out Long& hash |
+| GetKeySet | method | - | out ISet&& keys |
+| GetSize | method | - | out Integer& size |
+| GetValues | method | - | out ICollection&& values |
+| IsEmpty | method | - | out Boolean& result |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| PutAll | method | - | in IMap* m |
+| PutIfAbsent | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| Remove | method | - | in IInterface* key; out IInterface** prevValue = nullptr |
 
 ### como::util::INavigableMap
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CeilingEntry | method | MISSING | in IInterface* key; out IMapEntry&& entry |
-| CeilingKey | method | MISSING | in IInterface* key; out IInterface&& ceilingkey |
-| DescendingKeySet | method | MISSING | out INavigableSet&& keyset |
-| DescendingMap | method | MISSING | out INavigableMap&& map |
-| FirstEntry | method | MISSING | out IMapEntry&& entry |
-| FloorEntry | method | MISSING | in IInterface* key; out IMapEntry&& entry |
-| FloorKey | method | MISSING | in IInterface* key; out IInterface&& floorkey |
+| CeilingEntry | method | - | in IInterface* key; out IMapEntry&& entry |
+| CeilingKey | method | - | in IInterface* key; out IInterface&& ceilingkey |
+| DescendingKeySet | method | - | out INavigableSet&& keyset |
+| DescendingMap | method | - | out INavigableMap&& map |
+| FirstEntry | method | - | out IMapEntry&& entry |
+| FloorEntry | method | - | in IInterface* key; out IMapEntry&& entry |
+| FloorKey | method | - | in IInterface* key; out IInterface&& floorkey |
 | HeadMap | method | INavigableMap_1# | in IInterface* toKey; out ISortedMap&& headmap |
 | HeadMap | method | INavigableMap_2# | in IInterface* key; in Boolean inclusive; out INavigableMap&& headmap |
-| HigherEntry | method | INavigableMap_2# | in IInterface* key; out IMapEntry&& entry |
-| HigherKey | method | INavigableMap_2# | in IInterface* key; out IInterface&& higherkey |
-| LastEntry | method | INavigableMap_2# | out IMapEntry&& entry |
-| LowerEntry | method | INavigableMap_2# | in IInterface* key; out IMapEntry&& entry |
-| LowerKey | method | INavigableMap_2# | in IInterface* key; out IInterface&& lowerkey |
-| NavigableKeySet | method | INavigableMap_2# | out INavigableSet&& keyset |
-| PollFirstEntry | method | INavigableMap_2# | out IMapEntry&& entry |
-| PollLastEntry | method | INavigableMap_2# | out IMapEntry&& entry |
+| HigherEntry | method | - | in IInterface* key; out IMapEntry&& entry |
+| HigherKey | method | - | in IInterface* key; out IInterface&& higherkey |
+| LastEntry | method | - | out IMapEntry&& entry |
+| LowerEntry | method | - | in IInterface* key; out IMapEntry&& entry |
+| LowerKey | method | - | in IInterface* key; out IInterface&& lowerkey |
+| NavigableKeySet | method | - | out INavigableSet&& keyset |
+| PollFirstEntry | method | - | out IMapEntry&& entry |
+| PollLastEntry | method | - | out IMapEntry&& entry |
 | SubMap | method | INavigableMap_1# | in IInterface* fromKey; in IInterface* toKey; out ISortedMap&& submap |
 | SubMap | method | INavigableMap_2# | in IInterface* fromKey; in Boolean fromInclusive; in IInterface* toKey; in Boolean toInclusive; out INavigableMap&& submap |
 | TailMap | method | INavigableMap_1# | in IInterface* fromKey; out ISortedMap&& tailmap |
@@ -2968,17 +3204,17 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Ceiling | method | MISSING | in IInterface* e; out IInterface&& ceilingE |
-| GetDescendingIterator | method | MISSING | out IIterator&& it |
-| DescendingSet | method | MISSING | out INavigableSet&& set |
-| Floor | method | MISSING | in IInterface* e; out IInterface&& floorE |
-| GetIterator | method | MISSING | out IIterator&& it |
+| Ceiling | method | - | in IInterface* e; out IInterface&& ceilingE |
+| GetDescendingIterator | method | - | out IIterator&& it |
+| DescendingSet | method | - | out INavigableSet&& set |
+| Floor | method | - | in IInterface* e; out IInterface&& floorE |
+| GetIterator | method | - | out IIterator&& it |
 | HeadSet | method | INavigableSet_1# | in IInterface* toElement; out ISortedSet&& headset |
 | HeadSet | method | INavigableSet_2# | in IInterface* toElement; in Boolean inclusive; out INavigableSet&& headset |
-| Higher | method | INavigableSet_2# | in IInterface* e; out IInterface&& higherE |
-| Lower | method | INavigableSet_2# | in IInterface* e; out IInterface&& lowerE |
-| PollFirst | method | INavigableSet_2# | out IInterface&& e |
-| PollLast | method | INavigableSet_2# | out IInterface&& e |
+| Higher | method | - | in IInterface* e; out IInterface&& higherE |
+| Lower | method | - | in IInterface* e; out IInterface&& lowerE |
+| PollFirst | method | - | out IInterface&& e |
+| PollLast | method | - | out IInterface&& e |
 | SubSet | method | INavigableSet_1# | in IInterface* fromElement; in IInterface* toElement; out ISortedSet&& subset |
 | SubSet | method | INavigableSet_2# | in IInterface* fromElement; in Boolean fromInclusive; in IInterface* toElement; in Boolean toInclusive; out INavigableSet&& subset |
 | TailSet | method | INavigableSet_1# | in IInterface* fromElement; out ISortedSet&& tailset |
@@ -2988,11 +3224,11 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddObserver | method | MISSING | in IObserver* o |
-| CountObservers | method | MISSING | out Integer& number |
-| DeleteObserver | method | MISSING | in IObserver* o |
-| DeleteObservers | method | MISSING | - |
-| HasChanged | method | MISSING | out Boolean& changed |
+| AddObserver | method | - | in IObserver* o |
+| CountObservers | method | - | out Integer& number |
+| DeleteObserver | method | - | in IObserver* o |
+| DeleteObservers | method | - | - |
+| HasChanged | method | - | out Boolean& changed |
 | NotifyObservers | method | IObservable_1# | - |
 | NotifyObservers | method | IObservable_2# | in IInterface* arg |
 
@@ -3000,13 +3236,13 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Update | method | MISSING | in IObservable* o; in IInterface* arg |
+| Update | method | - | in IObservable* o; in IInterface* arg |
 
 ### como::util::IPredicate
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Test | method | MISSING | in IInterface* value; out Boolean& matched |
+| Test | method | - | in IInterface* value; out Boolean& matched |
 
 ### como::util::IProperties
 
@@ -3020,11 +3256,11 @@ involves: como::util::IHashtable, como::util::IDictionary, como::util::IMap, com
 | List | method | IProperties_2# | in IPrintWriter* outwriter |
 | Load | method | IProperties_1# | in IInputStream* instream |
 | Load | method | IProperties_2# | in IReader* reader |
-| LoadFromXML | method | IProperties_2# | in IInputStream* instream |
-| PropertyNames | method | IProperties_2# | out IEnumeration&& names |
-| Save | method | IProperties_2# | in IOutputStream* outstream; in String comments |
-| SetProperty | method | IProperties_2# | in String key; in String value; out String* prevValue = nullptr |
-| StringPropertyNames | method | IProperties_2# | out ISet&& names |
+| LoadFromXML | method | - | in IInputStream* instream |
+| PropertyNames | method | - | out IEnumeration&& names |
+| Save | method | - | in IOutputStream* outstream; in String comments |
+| SetProperty | method | - | in String key; in String value; out String* prevValue = nullptr |
+| StringPropertyNames | method | - | out ISet&& names |
 | Store | method | IProperties_1# | in IOutputStream* outstream; in String comment |
 | Store | method | IProperties_2# | in IWriter* writer; in String comment |
 | StoreToXML | method | IProperties_1# | in IOutputStream* os; in String comment |
@@ -3036,26 +3272,26 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| Element | method | MISSING | out IInterface&& head |
-| Offer | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| Peek | method | MISSING | out IInterface&& head |
-| Poll | method | MISSING | out IInterface&& head |
-| Remove | method | MISSING | out IInterface** head = nullptr |
+| Add | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Element | method | - | out IInterface&& head |
+| Offer | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Peek | method | - | out IInterface&& head |
+| Poll | method | - | out IInterface&& head |
+| Remove | method | - | out IInterface** head = nullptr |
 
 ### como::util::IRandom
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| NextBoolean | method | MISSING | out Boolean& value |
-| NextBytes | method | MISSING | out Array<Byte>& bytes |
-| NextDouble | method | MISSING | out Double& value |
-| NextFloat | method | MISSING | out Float& value |
-| NextGaussian | method | MISSING | out Double& value |
+| NextBoolean | method | - | out Boolean& value |
+| NextBytes | method | - | out Array<Byte>& bytes |
+| NextDouble | method | - | out Double& value |
+| NextFloat | method | - | out Float& value |
+| NextGaussian | method | - | out Double& value |
 | NextInteger | method | IRandom_1# | out Integer& value |
 | NextInteger | method | IRandom_2# | in Integer bound; out Integer& value |
-| NextLong | method | IRandom_2# | out Long& value |
-| SetSeed | method | IRandom_2# | in Long seed |
+| NextLong | method | - | out Long& value |
+| SetSeed | method | - | in Long seed |
 
 ### como::util::IRandomAccess
 
@@ -3066,27 +3302,27 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetIterator | method | MISSING | out IIterator&& it |
-| Reload | method | MISSING | - |
-| ToString | method | MISSING | out String& desc |
+| GetIterator | method | - | out IIterator&& it |
+| Reload | method | - | - |
+| ToString | method | - | out String& desc |
 
 ### como::util::ISet
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* obj; out Boolean* modified = nullptr |
-| AddAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | MISSING | in ICollection* c; out Boolean& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetIterator | method | MISSING | out IIterator&& it |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& result |
-| Remove | method | MISSING | in IInterface* obj; out Boolean* contained = nullptr |
-| RemoveAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| RetainAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
+| Add | method | - | in IInterface* obj; out Boolean* modified = nullptr |
+| AddAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& result |
+| Remove | method | - | in IInterface* obj; out Boolean* contained = nullptr |
+| RemoveAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
 | ToArray | method | ISet_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | ISet_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
 
@@ -3094,14 +3330,14 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| SetDSTSavings | method | MISSING | in Integer millisSavedDuringDST |
+| SetDSTSavings | method | - | in Integer millisSavedDuringDST |
 | SetEndRule | method | ISimpleTimeZone_1# | in Integer endMonth; in Integer endDay; in Integer endTime |
 | SetEndRule | method | ISimpleTimeZone_2# | in Integer endMonth; in Integer endDay; in Integer endDayOfWeek; in Integer endTime |
 | SetEndRule | method | ISimpleTimeZone_3# | in Integer endMonth; in Integer endDay; in Integer endDayOfWeek; in Integer endTime; in Boolean after |
 | SetStartRule | method | ISimpleTimeZone_1# | in Integer startMonth; in Integer startDay; in Integer startTime |
 | SetStartRule | method | ISimpleTimeZone_2# | in Integer startMonth; in Integer startDay; in Integer startDayOfWeek; in Integer startTime |
 | SetStartRule | method | ISimpleTimeZone_3# | in Integer startMonth; in Integer startDay; in Integer startDayOfWeek; in Integer startTime; in Boolean after |
-| SetStartYear | method | ISimpleTimeZone_3# | in Integer year |
+| SetStartYear | method | - | in Integer year |
 | Integer WALL_TIME | const | - | - |
 | Integer STANDARD_TIME | const | - | - |
 | Integer UTC_TIME | const | - | - |
@@ -3110,241 +3346,241 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Comparator | method | MISSING | out IComparator&& comparator |
-| FirstKey | method | MISSING | out IInterface&& key |
-| HeadMap | method | MISSING | in IInterface* toKey; out ISortedMap&& headmap |
-| LastKey | method | MISSING | out IInterface&& key |
-| SubMap | method | MISSING | in IInterface* fromKey; in IInterface* toKey; out ISortedMap&& submap |
-| TailMap | method | MISSING | in IInterface* fromKey; out ISortedMap&& tailmap |
+| Comparator | method | - | out IComparator&& comparator |
+| FirstKey | method | - | out IInterface&& key |
+| HeadMap | method | - | in IInterface* toKey; out ISortedMap&& headmap |
+| LastKey | method | - | out IInterface&& key |
+| SubMap | method | - | in IInterface* fromKey; in IInterface* toKey; out ISortedMap&& submap |
+| TailMap | method | - | in IInterface* fromKey; out ISortedMap&& tailmap |
 
 ### como::util::ISortedSet
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* obj; out Boolean* modified = nullptr |
-| Comparator | method | MISSING | out IComparator&& comparator |
-| First | method | MISSING | out IInterface&& element |
-| GetIterator | method | MISSING | out IIterator&& it |
-| HeadSet | method | MISSING | in IInterface* toElement; out ISortedSet&& headset |
-| Last | method | MISSING | out IInterface&& element |
-| SubSet | method | MISSING | in IInterface* fromElement; in IInterface* toElement; out ISortedSet&& subset |
-| TailSet | method | MISSING | in IInterface* fromElement; out ISortedSet&& tailset |
+| Add | method | - | in IInterface* obj; out Boolean* modified = nullptr |
+| Comparator | method | - | out IComparator&& comparator |
+| First | method | - | out IInterface&& element |
+| GetIterator | method | - | out IIterator&& it |
+| HeadSet | method | - | in IInterface* toElement; out ISortedSet&& headset |
+| Last | method | - | out IInterface&& element |
+| SubSet | method | - | in IInterface* fromElement; in IInterface* toElement; out ISortedSet&& subset |
+| TailSet | method | - | in IInterface* fromElement; out ISortedSet&& tailset |
 
 ### como::util::IStack
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Empty | method | MISSING | out Boolean& empty |
-| Peek | method | MISSING | out IInterface&& obj |
-| Pop | method | MISSING | out IInterface&& obj |
-| Push | method | MISSING | in IInterface* obj; out IInterface&& pushed |
-| Search | method | MISSING | in IInterface* obj; out Integer& index |
+| Empty | method | - | out Boolean& empty |
+| Peek | method | - | out IInterface&& obj |
+| Pop | method | - | out IInterface&& obj |
+| Push | method | - | in IInterface* obj; out IInterface&& pushed |
+| Search | method | - | in IInterface* obj; out Integer& index |
 
 ### como::util::IStdString
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetStdString | method | MISSING | out HANDLE& stdstr |
-| SetStdString | method | MISSING | in HANDLE stdstr |
+| GetStdString | method | - | out HANDLE& stdstr |
+| SetStdString | method | - | in HANDLE stdstr |
 | Append | method | IStdString_1# | in HANDLE stdstr |
-| SetString | method | IStdString_1# | in String str |
+| SetString | method | - | in String str |
 | Append | method | IStdString_2# | in String str |
-| GetLength | method | IStdString_2# | out Integer& length |
-| GetCharAt | method | IStdString_2# | in Integer index; out Char& c |
-| GetCharCodeAt | method | IStdString_2# | in Integer index; out Integer& code |
-| IndexOf | method | IStdString_2# | in String str; out Integer& index |
-| LastIndexOf | method | IStdString_2# | in String str; out Integer& index |
-| StartsWith | method | IStdString_2# | in String prefix; out Boolean& result |
-| EndsWith | method | IStdString_2# | in String suffix; out Boolean& result |
-| Contains | method | IStdString_2# | in String str; out Boolean& result |
-| Substring | method | IStdString_2# | in Integer start; in Integer end; out String& str |
-| ToLowerCase | method | IStdString_2# | out String& str |
-| ToUpperCase | method | IStdString_2# | out String& str |
-| Trim | method | IStdString_2# | out String& str |
-| TrimStart | method | IStdString_2# | out String& str |
-| TrimEnd | method | IStdString_2# | out String& str |
-| Repeat | method | IStdString_2# | in Integer count; out String& str |
-| Replace | method | IStdString_2# | in String target; in String replacement; out String& str |
-| PadStart | method | IStdString_2# | in Integer targetLength; in String padString; out String& str |
-| PadEnd | method | IStdString_2# | in Integer targetLength; in String padString; out String& str |
-| CompareTo | method | IStdString_2# | in IInterface* other; out Integer& result |
-| ToString | method | IStdString_2# | out String& str |
+| GetLength | method | - | out Integer& length |
+| GetCharAt | method | - | in Integer index; out Char& c |
+| GetCharCodeAt | method | - | in Integer index; out Integer& code |
+| IndexOf | method | - | in String str; out Integer& index |
+| LastIndexOf | method | - | in String str; out Integer& index |
+| StartsWith | method | - | in String prefix; out Boolean& result |
+| EndsWith | method | - | in String suffix; out Boolean& result |
+| Contains | method | - | in String str; out Boolean& result |
+| Substring | method | - | in Integer start; in Integer end; out String& str |
+| ToLowerCase | method | - | out String& str |
+| ToUpperCase | method | - | out String& str |
+| Trim | method | - | out String& str |
+| TrimStart | method | - | out String& str |
+| TrimEnd | method | - | out String& str |
+| Repeat | method | - | in Integer count; out String& str |
+| Replace | method | - | in String target; in String replacement; out String& str |
+| PadStart | method | - | in Integer targetLength; in String padString; out String& str |
+| PadEnd | method | - | in Integer targetLength; in String padString; out String& str |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| ToString | method | - | out String& str |
 
 ### como::util::IStdVector
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetElementType | method | MISSING | out TypeKind& type |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& empty |
-| GetCapacity | method | MISSING | out Integer& capacity |
-| Reserve | method | MISSING | in Integer capacity |
-| Resize | method | MISSING | in Integer size |
-| Clear | method | MISSING | - |
+| GetElementType | method | - | out TypeKind& type |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& empty |
+| GetCapacity | method | - | out Integer& capacity |
+| Reserve | method | - | in Integer capacity |
+| Resize | method | - | in Integer size |
+| Clear | method | - | - |
 
 ### como::util::IStdVectorBoolean
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Boolean& element |
-| SetAt | method | MISSING | in Integer index; in Boolean element |
-| GetFront | method | MISSING | out Boolean& element |
-| GetBack | method | MISSING | out Boolean& element |
-| PushBack | method | MISSING | in Boolean element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Boolean element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Boolean element |
+| GetAt | method | - | in Integer index; out Boolean& element |
+| SetAt | method | - | in Integer index; in Boolean element |
+| GetFront | method | - | out Boolean& element |
+| GetBack | method | - | out Boolean& element |
+| PushBack | method | - | in Boolean element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Boolean element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Boolean element |
 
 ### como::util::IStdVectorByte
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Byte& element |
-| SetAt | method | MISSING | in Integer index; in Byte element |
-| GetFront | method | MISSING | out Byte& element |
-| GetBack | method | MISSING | out Byte& element |
-| PushBack | method | MISSING | in Byte element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Byte element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Byte element |
+| GetAt | method | - | in Integer index; out Byte& element |
+| SetAt | method | - | in Integer index; in Byte element |
+| GetFront | method | - | out Byte& element |
+| GetBack | method | - | out Byte& element |
+| PushBack | method | - | in Byte element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Byte element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Byte element |
 
 ### como::util::IStdVectorChar
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Char& element |
-| SetAt | method | MISSING | in Integer index; in Char element |
-| GetFront | method | MISSING | out Char& element |
-| GetBack | method | MISSING | out Char& element |
-| PushBack | method | MISSING | in Char element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Char element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Char element |
+| GetAt | method | - | in Integer index; out Char& element |
+| SetAt | method | - | in Integer index; in Char element |
+| GetFront | method | - | out Char& element |
+| GetBack | method | - | out Char& element |
+| PushBack | method | - | in Char element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Char element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Char element |
 
 ### como::util::IStdVectorDouble
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Double& element |
-| SetAt | method | MISSING | in Integer index; in Double element |
-| GetFront | method | MISSING | out Double& element |
-| GetBack | method | MISSING | out Double& element |
-| PushBack | method | MISSING | in Double element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Double element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Double element |
+| GetAt | method | - | in Integer index; out Double& element |
+| SetAt | method | - | in Integer index; in Double element |
+| GetFront | method | - | out Double& element |
+| GetBack | method | - | out Double& element |
+| PushBack | method | - | in Double element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Double element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Double element |
 
 ### como::util::IStdVectorFloat
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Float& element |
-| SetAt | method | MISSING | in Integer index; in Float element |
-| GetFront | method | MISSING | out Float& element |
-| GetBack | method | MISSING | out Float& element |
-| PushBack | method | MISSING | in Float element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Float element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Float element |
+| GetAt | method | - | in Integer index; out Float& element |
+| SetAt | method | - | in Integer index; in Float element |
+| GetFront | method | - | out Float& element |
+| GetBack | method | - | out Float& element |
+| PushBack | method | - | in Float element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Float element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Float element |
 
 ### como::util::IStdVectorHANDLE
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out HANDLE& element |
-| SetAt | method | MISSING | in Integer index; in HANDLE element |
-| GetFront | method | MISSING | out HANDLE& element |
-| GetBack | method | MISSING | out HANDLE& element |
-| PushBack | method | MISSING | in HANDLE element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in HANDLE element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in HANDLE element |
-| GetStdVector | method | MISSING | out HANDLE& stdvec |
-| SetStdVector | method | MISSING | in HANDLE stdvec |
+| GetAt | method | - | in Integer index; out HANDLE& element |
+| SetAt | method | - | in Integer index; in HANDLE element |
+| GetFront | method | - | out HANDLE& element |
+| GetBack | method | - | out HANDLE& element |
+| PushBack | method | - | in HANDLE element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in HANDLE element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in HANDLE element |
+| GetStdVector | method | - | out HANDLE& stdvec |
+| SetStdVector | method | - | in HANDLE stdvec |
 
 ### como::util::IStdVectorInteger
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Integer& element |
-| SetAt | method | MISSING | in Integer index; in Integer element |
-| GetFront | method | MISSING | out Integer& element |
-| GetBack | method | MISSING | out Integer& element |
-| PushBack | method | MISSING | in Integer element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Integer element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Integer element |
+| GetAt | method | - | in Integer index; out Integer& element |
+| SetAt | method | - | in Integer index; in Integer element |
+| GetFront | method | - | out Integer& element |
+| GetBack | method | - | out Integer& element |
+| PushBack | method | - | in Integer element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Integer element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Integer element |
 
 ### como::util::IStdVectorInterface
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out IInterface&& element |
-| SetAt | method | MISSING | in Integer index; in IInterface* element |
-| GetFront | method | MISSING | out IInterface&& element |
-| GetBack | method | MISSING | out IInterface&& element |
-| PushBack | method | MISSING | in IInterface* element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in IInterface* element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in IInterface* element |
-| Filter | method | MISSING | in IInterface* predicate; out IStdVectorInterface&& result |
-| Map | method | MISSING | in IInterface* mapper; out IStdVectorInterface&& result |
-| Reduce | method | MISSING | in IInterface* reducer; in IInterface* identity; out IInterface&& result |
+| GetAt | method | - | in Integer index; out IInterface&& element |
+| SetAt | method | - | in Integer index; in IInterface* element |
+| GetFront | method | - | out IInterface&& element |
+| GetBack | method | - | out IInterface&& element |
+| PushBack | method | - | in IInterface* element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in IInterface* element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in IInterface* element |
+| Filter | method | - | in IInterface* predicate; out IStdVectorInterface&& result |
+| Map | method | - | in IInterface* mapper; out IStdVectorInterface&& result |
+| Reduce | method | - | in IInterface* reducer; in IInterface* identity; out IInterface&& result |
 
 ### como::util::IStdVectorLong
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Long& element |
-| SetAt | method | MISSING | in Integer index; in Long element |
-| GetFront | method | MISSING | out Long& element |
-| GetBack | method | MISSING | out Long& element |
-| PushBack | method | MISSING | in Long element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Long element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Long element |
+| GetAt | method | - | in Integer index; out Long& element |
+| SetAt | method | - | in Integer index; in Long element |
+| GetFront | method | - | out Long& element |
+| GetBack | method | - | out Long& element |
+| PushBack | method | - | in Long element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Long element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Long element |
 
 ### como::util::IStdVectorShort
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAt | method | MISSING | in Integer index; out Short& element |
-| SetAt | method | MISSING | in Integer index; in Short element |
-| GetFront | method | MISSING | out Short& element |
-| GetBack | method | MISSING | out Short& element |
-| PushBack | method | MISSING | in Short element |
-| PopBack | method | MISSING | - |
-| Insert | method | MISSING | in Integer index; in Short element |
-| Erase | method | MISSING | in Integer index |
-| Resize | method | MISSING | in Integer size; in Short element |
+| GetAt | method | - | in Integer index; out Short& element |
+| SetAt | method | - | in Integer index; in Short element |
+| GetFront | method | - | out Short& element |
+| GetBack | method | - | out Short& element |
+| PushBack | method | - | in Short element |
+| PopBack | method | - | - |
+| Insert | method | - | in Integer index; in Short element |
+| Erase | method | - | in Integer index |
+| Resize | method | - | in Integer size; in Short element |
 
 ### como::util::IStringJoiner
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in ICharSequence* newElement |
-| GetLength | method | MISSING | out Integer& length |
-| Merge | method | MISSING | in IStringJoiner* other |
-| SetEmptyValue | method | MISSING | in ICharSequence* emptyValue |
-| ToString | method | MISSING | out String& desc |
+| Add | method | - | in ICharSequence* newElement |
+| GetLength | method | - | out Integer& length |
+| Merge | method | - | in IStringJoiner* other |
+| SetEmptyValue | method | - | in ICharSequence* emptyValue |
+| ToString | method | - | out String& desc |
 
 ### como::util::IStringTokenizer
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CountTokens | method | MISSING | out Integer& number |
-| HasMoreElements | method | MISSING | out Boolean& hasMore |
-| HasMoreTokens | method | MISSING | out Boolean& hasMore |
-| NextElement | method | MISSING | out IInterface&& element |
+| CountTokens | method | - | out Integer& number |
+| HasMoreElements | method | - | out Boolean& hasMore |
+| HasMoreTokens | method | - | out Boolean& hasMore |
+| NextElement | method | - | out IInterface&& element |
 | NextToken | method | IStringTokenizer_1# | out String& token |
 | NextToken | method | IStringTokenizer_2# | in String delim; out String& token |
 
@@ -3352,21 +3588,21 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetID | method | MISSING | out String& id |
+| GetID | method | - | out String& id |
 | GetDisplayName | method | ITimeZone_1# | out String& name |
 | GetDisplayName | method | ITimeZone_2# | in ILocale* locale; out String& name |
 | GetDisplayName | method | ITimeZone_3# | in Boolean daylight; in Integer style; out String& name |
 | GetDisplayName | method | ITimeZone_4# | in Boolean daylightTime; in Integer style; in ILocale* locale; out String& name |
-| GetDSTSavings | method | ITimeZone_4# | out Integer& savingTime |
+| GetDSTSavings | method | - | out Integer& savingTime |
 | GetOffset | method | ITimeZone_1# | in Long date; out Integer& offset |
 | GetOffset | method | ITimeZone_2# | in Integer era; in Integer year; in Integer month; in Integer day; in Integer dayOfWeek; in Integer milliseconds; out Integer& offset |
-| GetRawOffset | method | ITimeZone_2# | out Integer& offset |
-| HasSameRules | method | ITimeZone_2# | in ITimeZone* other; out Boolean& result |
-| InDaylightTime | method | ITimeZone_2# | in IDate* date; out Boolean& result |
-| ObservesDaylightTime | method | ITimeZone_2# | out Boolean& result |
-| SetID | method | ITimeZone_2# | in String ID |
-| SetRawOffset | method | ITimeZone_2# | in Integer offsetMillis |
-| UseDaylightTime | method | ITimeZone_2# | out Boolean& result |
+| GetRawOffset | method | - | out Integer& offset |
+| HasSameRules | method | - | in ITimeZone* other; out Boolean& result |
+| InDaylightTime | method | - | in IDate* date; out Boolean& result |
+| ObservesDaylightTime | method | - | out Boolean& result |
+| SetID | method | - | in String ID |
+| SetRawOffset | method | - | in Integer offsetMillis |
+| UseDaylightTime | method | - | out Boolean& result |
 | Integer SHORT | const | - | - |
 | Integer LONG | const | - | - |
 
@@ -3374,7 +3610,7 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetId | method | MISSING | out String& name |
+| GetId | method | - | out String& name |
 
 ### como::util::ITreeMap
 
@@ -3390,17 +3626,17 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| ClockSequence | method | MISSING | out Integer& sequence |
-| CompareTo | method | MISSING | in IInterface* other; out Integer& result |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& same |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetLeastSignificantBits | method | MISSING | out Long& bits |
-| GetMostSignificantBits | method | MISSING | out Long& bits |
-| Node | method | MISSING | out Long& node |
-| Timestamp | method | MISSING | out Long& timestamp |
-| ToString | method | MISSING | out String& desc |
-| Variant | method | MISSING | out Integer& variant |
-| Version | method | MISSING | out Integer& ver |
+| ClockSequence | method | - | out Integer& sequence |
+| CompareTo | method | - | in IInterface* other; out Integer& result |
+| Equals | method | - | in IInterface* obj; out Boolean& same |
+| GetHashCode | method | - | out Long& hash |
+| GetLeastSignificantBits | method | - | out Long& bits |
+| GetMostSignificantBits | method | - | out Long& bits |
+| Node | method | - | out Long& node |
+| Timestamp | method | - | out Long& timestamp |
+| ToString | method | - | out String& desc |
+| Variant | method | - | out Integer& variant |
+| Version | method | - | out Integer& ver |
 
 ### como::util::IVector
 
@@ -3410,61 +3646,61 @@ involves: como::util::ICollection, como::core::IIterable
 | Add | method | IVector_2# | in Integer index; in IInterface* obj |
 | AddAll | method | IVector_1# | in ICollection* c; out Boolean* changed = nullptr |
 | AddAll | method | IVector_2# | in Integer index; in ICollection* c; out Boolean* changed = nullptr |
-| AddElement | method | IVector_2# | in IInterface* e |
-| Clear | method | IVector_2# | - |
-| Contains | method | IVector_2# | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | IVector_2# | in ICollection* c; out Boolean& result |
-| CopyInto | method | IVector_2# | out Array<IInterface*>& anArray |
-| EnsureCapacity | method | IVector_2# | in Integer minCapacity |
-| Get | method | IVector_2# | in Integer index; out IInterface&& obj |
-| GetCapacity | method | IVector_2# | out Integer& capacity |
-| GetElementAt | method | IVector_2# | in Integer index; out IInterface&& element |
-| GetElements | method | IVector_2# | out IEnumeration&& elements |
-| GetFirstElement | method | IVector_2# | out IInterface&& element |
-| GetIterator | method | IVector_2# | out IIterator&& it |
-| GetLastElement | method | IVector_2# | out IInterface&& element |
+| AddElement | method | - | in IInterface* e |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| CopyInto | method | - | out Array<IInterface*>& anArray |
+| EnsureCapacity | method | - | in Integer minCapacity |
+| Get | method | - | in Integer index; out IInterface&& obj |
+| GetCapacity | method | - | out Integer& capacity |
+| GetElementAt | method | - | in Integer index; out IInterface&& element |
+| GetElements | method | - | out IEnumeration&& elements |
+| GetFirstElement | method | - | out IInterface&& element |
+| GetIterator | method | - | out IIterator&& it |
+| GetLastElement | method | - | out IInterface&& element |
 | GetListIterator | method | IVector_1# | out IListIterator&& it |
 | GetListIterator | method | IVector_2# | in Integer index; out IListIterator&& it |
-| GetSize | method | IVector_2# | out Integer& size |
+| GetSize | method | - | out Integer& size |
 | IndexOf | method | IVector_1# | in IInterface* obj; out Integer& index |
 | IndexOf | method | IVector_2# | in IInterface* obj; in Integer fromIndex; out Integer& index |
-| InsertElementAt | method | IVector_2# | in IInterface* obj; in Integer index |
-| IsEmpty | method | IVector_2# | out Boolean& empty |
+| InsertElementAt | method | - | in IInterface* obj; in Integer index |
+| IsEmpty | method | - | out Boolean& empty |
 | LastIndexOf | method | IVector_1# | in IInterface* obj; out Integer& index |
 | LastIndexOf | method | IVector_2# | in IInterface* obj; in Integer fromIndex; out Integer& index |
 | Remove | method | IVector_1# | in IInterface* obj; out Boolean* changed = nullptr |
 | Remove | method | IVector_2# | in Integer index; out IInterface** obj = nullptr |
-| RemoveAll | method | IVector_2# | in ICollection* c; out Boolean* changed = nullptr |
-| RemoveAllElements | method | IVector_2# | - |
-| RemoveElement | method | IVector_2# | in IInterface* obj; out Boolean* changed = nullptr |
-| RemoveElementAt | method | IVector_2# | in Integer index |
-| RetainAll | method | IVector_2# | in ICollection* c; out Boolean* changed = nullptr |
-| Set | method | IVector_2# | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
-| SetElementAt | method | IVector_2# | in IInterface* obj; in Integer index |
-| SetSize | method | IVector_2# | in Integer newSize |
-| SubList | method | IVector_2# | in Integer fromIndex; in Integer toIndex; out IList&& subList |
+| RemoveAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| RemoveAllElements | method | - | - |
+| RemoveElement | method | - | in IInterface* obj; out Boolean* changed = nullptr |
+| RemoveElementAt | method | - | in Integer index |
+| RetainAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| Set | method | - | in Integer index; in IInterface* obj; out IInterface** prevObj = nullptr |
+| SetElementAt | method | - | in IInterface* obj; in Integer index |
+| SetSize | method | - | in Integer newSize |
+| SubList | method | - | in Integer fromIndex; in Integer toIndex; out IList&& subList |
 | ToArray | method | IVector_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | IVector_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
-| TrimToSize | method | IVector_2# | - |
+| TrimToSize | method | - | - |
 
 ### como::util::calendar::IBaseCalendarDate
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetNormalizedYear | method | MISSING | out Integer& normalizedYear |
-| SetNormalizedDate | method | MISSING | in Integer normalizedYear; in Integer month; in Integer dayOfMonth |
-| SetNormalizedYear | method | MISSING | in Integer normalizedYear |
+| GetNormalizedYear | method | - | out Integer& normalizedYear |
+| SetNormalizedDate | method | - | in Integer normalizedYear; in Integer month; in Integer dayOfMonth |
+| SetNormalizedYear | method | - | in Integer normalizedYear |
 
 ### como::util::calendar::IBaseCalendar
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetCalendarDateFromFixedDate | method | MISSING | in ICalendarDate* date; in Long fixedDate |
-| GetDayOfWeek | method | MISSING | in ICalendarDate* date; out Integer& days |
-| GetDayOfYear | method | MISSING | in ICalendarDate* date; out Long& days |
+| GetCalendarDateFromFixedDate | method | - | in ICalendarDate* date; in Long fixedDate |
+| GetDayOfWeek | method | - | in ICalendarDate* date; out Integer& days |
+| GetDayOfYear | method | - | in ICalendarDate* date; out Long& days |
 | GetFixedDate | method | IBaseCalendar_1# | in ICalendarDate* date; out Long& fraction |
 | GetFixedDate | method | IBaseCalendar_2# | in Integer year; in Integer month; in Integer dayOfMonth; in IBaseCalendarDate* cache; out Long& fraction |
-| GetYearFromFixedDate | method | IBaseCalendar_2# | in Long fixedDate; out Integer& year |
+| GetYearFromFixedDate | method | - | in Long fixedDate; out Integer& year |
 | Integer JANUARY | const | - | - |
 | Integer FEBRUARY | const | - | - |
 | Integer MARCH | const | - | - |
@@ -3489,51 +3725,51 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddDate | method | MISSING | in Integer year; in Integer month; in Integer dayOfMonth |
-| AddDayOfMonth | method | MISSING | in Integer n |
-| AddHours | method | MISSING | in Integer n |
-| AddMillis | method | MISSING | in Integer n |
-| AddMinutes | method | MISSING | in Integer n |
-| AddMonth | method | MISSING | in Integer n |
-| AddSeconds | method | MISSING | in Integer n |
-| AddTimeOfDay | method | MISSING | in Integer hours; in Integer minutes; in Integer seconds; in Integer millis |
-| AddYear | method | MISSING | in Integer n |
-| GetDaylightSaving | method | MISSING | out Integer& ds |
-| GetDayOfMonth | method | MISSING | out Integer& date |
-| GetDayOfWeek | method | MISSING | out Integer& date |
-| GetEra | method | MISSING | out IEra&& era |
-| GetHours | method | MISSING | out Integer& hours |
-| GetMillis | method | MISSING | out Integer& millis |
-| GetMinutes | method | MISSING | out Integer& minutes |
-| GetMonth | method | MISSING | out Integer& month |
-| GetSeconds | method | MISSING | out Integer& seconds |
-| GetTimeOfDay | method | MISSING | out Long& date |
-| GetYear | method | MISSING | out Integer& year |
-| GetZone | method | MISSING | out ITimeZone&& zone |
-| GetZoneOffset | method | MISSING | out Integer& offset |
-| IsDaylightTime | method | MISSING | out Boolean& daylightTime |
-| IsLeapYear | method | MISSING | out Boolean& leapYear |
-| IsNormalized | method | MISSING | out Boolean& normalized |
-| IsSameDate | method | MISSING | in ICalendarDate* date; out Boolean& same |
-| IsStandardTime | method | MISSING | out Boolean& standardTime |
-| SetDate | method | MISSING | in Integer year; in Integer month; in Integer dayOfMonth |
-| SetDaylightSaving | method | MISSING | in Integer daylightSaving |
-| SetDayOfMonth | method | MISSING | in Integer date |
-| SetDayOfWeek | method | MISSING | in Integer dayOfWeek |
-| SetEra | method | MISSING | in IEra* era |
-| SetHours | method | MISSING | in Integer hours |
-| SetLeapYear | method | MISSING | in Boolean leapYear |
-| SetMillis | method | MISSING | in Integer millis |
-| SetMinutes | method | MISSING | in Integer minutes |
-| SetMonth | method | MISSING | in Integer month |
-| SetNormalized | method | MISSING | in Boolean normalized |
-| SetSeconds | method | MISSING | in Integer seconds |
-| SetStandardTime | method | MISSING | in Boolean standardTime |
+| AddDate | method | - | in Integer year; in Integer month; in Integer dayOfMonth |
+| AddDayOfMonth | method | - | in Integer n |
+| AddHours | method | - | in Integer n |
+| AddMillis | method | - | in Integer n |
+| AddMinutes | method | - | in Integer n |
+| AddMonth | method | - | in Integer n |
+| AddSeconds | method | - | in Integer n |
+| AddTimeOfDay | method | - | in Integer hours; in Integer minutes; in Integer seconds; in Integer millis |
+| AddYear | method | - | in Integer n |
+| GetDaylightSaving | method | - | out Integer& ds |
+| GetDayOfMonth | method | - | out Integer& date |
+| GetDayOfWeek | method | - | out Integer& date |
+| GetEra | method | - | out IEra&& era |
+| GetHours | method | - | out Integer& hours |
+| GetMillis | method | - | out Integer& millis |
+| GetMinutes | method | - | out Integer& minutes |
+| GetMonth | method | - | out Integer& month |
+| GetSeconds | method | - | out Integer& seconds |
+| GetTimeOfDay | method | - | out Long& date |
+| GetYear | method | - | out Integer& year |
+| GetZone | method | - | out ITimeZone&& zone |
+| GetZoneOffset | method | - | out Integer& offset |
+| IsDaylightTime | method | - | out Boolean& daylightTime |
+| IsLeapYear | method | - | out Boolean& leapYear |
+| IsNormalized | method | - | out Boolean& normalized |
+| IsSameDate | method | - | in ICalendarDate* date; out Boolean& same |
+| IsStandardTime | method | - | out Boolean& standardTime |
+| SetDate | method | - | in Integer year; in Integer month; in Integer dayOfMonth |
+| SetDaylightSaving | method | - | in Integer daylightSaving |
+| SetDayOfMonth | method | - | in Integer date |
+| SetDayOfWeek | method | - | in Integer dayOfWeek |
+| SetEra | method | - | in IEra* era |
+| SetHours | method | - | in Integer hours |
+| SetLeapYear | method | - | in Boolean leapYear |
+| SetMillis | method | - | in Integer millis |
+| SetMinutes | method | - | in Integer minutes |
+| SetMonth | method | - | in Integer month |
+| SetNormalized | method | - | in Boolean normalized |
+| SetSeconds | method | - | in Integer seconds |
+| SetStandardTime | method | - | in Boolean standardTime |
 | SetTimeOfDay | method | ICalendarDate_1# | in Long fraction |
 | SetTimeOfDay | method | ICalendarDate_2# | in Integer hours; in Integer minutes; in Integer seconds; in Integer millis |
-| SetYear | method | ICalendarDate_2# | in Integer year |
-| SetZone | method | ICalendarDate_2# | in ITimeZone* zoneinfo |
-| SetZoneOffset | method | ICalendarDate_2# | in Integer offset |
+| SetYear | method | - | in Integer year |
+| SetZone | method | - | in ITimeZone* zoneinfo |
+| SetZoneOffset | method | - | in Integer offset |
 | Integer FIELD_UNDEFINED | const | - | - |
 | Long TIME_UNDEFINED | const | - | - |
 
@@ -3541,37 +3777,37 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEra | method | MISSING | in String eraName; out IEra&& era |
-| GetEras | method | MISSING | out,callee Array<IEra*>* eras |
+| GetEra | method | - | in String eraName; out IEra&& era |
+| GetEras | method | - | out,callee Array<IEra*>* eras |
 | GetCalendarDate | method | ICalendarSystem_1# | out ICalendarDate&& date |
 | GetCalendarDate | method | ICalendarSystem_2# | in Long millis; out ICalendarDate&& date |
 | GetCalendarDate | method | ICalendarSystem_3# | in Long millis; in ICalendarDate* date |
 | GetCalendarDate | method | ICalendarSystem_4# | in Long millis; in ITimeZone* zone; out ICalendarDate&& date |
-| GetMonthLength | method | ICalendarSystem_4# | in ICalendarDate* date; out Integer& days |
-| GetName | method | ICalendarSystem_4# | out String& name |
-| GetNthDayOfWeek | method | ICalendarSystem_4# | in Integer nth; in Integer dayOfWeek; in ICalendarDate* inDate; out ICalendarDate&& outDate |
-| GetTime | method | ICalendarSystem_4# | in ICalendarDate* date; out Long* time = nullptr |
-| GetWeekLength | method | ICalendarSystem_4# | out Integer& weeks |
-| GetYearLength | method | ICalendarSystem_4# | in ICalendarDate* date; out Integer& days |
-| GetYearLengthInMonths | method | ICalendarSystem_4# | in ICalendarDate* date; out Integer& months |
+| GetMonthLength | method | - | in ICalendarDate* date; out Integer& days |
+| GetName | method | - | out String& name |
+| GetNthDayOfWeek | method | - | in Integer nth; in Integer dayOfWeek; in ICalendarDate* inDate; out ICalendarDate&& outDate |
+| GetTime | method | - | in ICalendarDate* date; out Long* time = nullptr |
+| GetWeekLength | method | - | out Integer& weeks |
+| GetYearLength | method | - | in ICalendarDate* date; out Integer& days |
+| GetYearLengthInMonths | method | - | in ICalendarDate* date; out Integer& months |
 | NewCalendarDate | method | ICalendarSystem_1# | out ICalendarDate&& date |
 | NewCalendarDate | method | ICalendarSystem_2# | in ITimeZone* zone; out ICalendarDate&& date |
-| Normalize | method | ICalendarSystem_2# | in ICalendarDate* date; out Boolean* result = nullptr |
-| SetEra | method | ICalendarSystem_2# | in ICalendarDate* date; in String eraName |
-| SetTimeOfDay | method | ICalendarSystem_2# | in ICalendarDate* date; in Integer timeOfDay |
-| Validate | method | ICalendarSystem_2# | in ICalendarDate* date; out Boolean& result |
+| Normalize | method | - | in ICalendarDate* date; out Boolean* result = nullptr |
+| SetEra | method | - | in ICalendarDate* date; in String eraName |
+| SetTimeOfDay | method | - | in ICalendarDate* date; in Integer timeOfDay |
+| Validate | method | - | in ICalendarDate* date; out Boolean& result |
 
 ### como::util::calendar::IEra
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAbbreviation | method | MISSING | out String& abbr |
-| GetDiaplayAbbreviation | method | MISSING | in ILocale* locale; out String& abbr |
-| GetDisplayName | method | MISSING | in ILocale* locale; out String& name |
-| GetName | method | MISSING | out String& name |
-| GetSince | method | MISSING | in ITimeZone* zone; out Long& time |
-| GetSinceDate | method | MISSING | out ICalendarDate&& date |
-| IsLocalTime | method | MISSING | out Boolean& result |
+| GetAbbreviation | method | - | out String& abbr |
+| GetDiaplayAbbreviation | method | - | in ILocale* locale; out String& abbr |
+| GetDisplayName | method | - | in ILocale* locale; out String& name |
+| GetName | method | - | out String& name |
+| GetSince | method | - | in ITimeZone* zone; out Long& time |
+| GetSinceDate | method | - | out ICalendarDate&& date |
+| IsLocalTime | method | - | out Boolean& result |
 
 ### como::util::calendar::IGregorian
 
@@ -3582,7 +3818,7 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| IsLeapYear | method | MISSING | in Integer jyear; out Boolean& leapYear |
+| IsLeapYear | method | - | in Integer jyear; out Boolean& leapYear |
 
 ### como::util::calendar::ILocalGregorianCalendar
 
@@ -3595,25 +3831,25 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* value; out Boolean& result |
-| ContainsKey | method | MISSING | in IInterface* key; out Boolean& result |
-| ContainsValue | method | MISSING | in IInterface* value; out Boolean& result |
-| Elements | method | MISSING | out IEnumeration&& elements |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| GetEntrySet | method | MISSING | out ISet&& entries |
-| GetHashCode | method | MISSING | out Long& hash |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* value; out Boolean& result |
+| ContainsKey | method | - | in IInterface* key; out Boolean& result |
+| ContainsValue | method | - | in IInterface* value; out Boolean& result |
+| Elements | method | - | out IEnumeration&& elements |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| GetEntrySet | method | - | out ISet&& entries |
+| GetHashCode | method | - | out Long& hash |
 | GetKeySet | method | IConcurrentHashMap_1# | out ISet&& keys |
 | GetKeySet | method | IConcurrentHashMap_2# | in IInterface* mappedValue; out ISet&& keys |
-| GetMappingCount | method | IConcurrentHashMap_2# | out Long& count |
-| GetSize | method | IConcurrentHashMap_2# | out Integer& size |
-| GetValues | method | IConcurrentHashMap_2# | out ICollection&& values |
-| IsEmpty | method | IConcurrentHashMap_2# | out Boolean& result |
-| Keys | method | IConcurrentHashMap_2# | out IEnumeration&& keys |
-| Put | method | IConcurrentHashMap_2# | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| PutAll | method | IConcurrentHashMap_2# | in IMap* m |
-| PutIfAbsent | method | IConcurrentHashMap_2# | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| GetMappingCount | method | - | out Long& count |
+| GetSize | method | - | out Integer& size |
+| GetValues | method | - | out ICollection&& values |
+| IsEmpty | method | - | out Boolean& result |
+| Keys | method | - | out IEnumeration&& keys |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| PutAll | method | - | in IMap* m |
+| PutIfAbsent | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
 | Remove | method | IConcurrentHashMap_1# | in IInterface* key; out IInterface** prevValue = nullptr |
 | Remove | method | IConcurrentHashMap_2# | in IInterface* key; in IInterface* value; out Boolean* result = nullptr |
 | Replace | method | IConcurrentHashMap_1# | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
@@ -3625,24 +3861,24 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Add | method | MISSING | in IInterface* obj; out Boolean* changed = nullptr |
-| AddAll | method | MISSING | in ICollection* c; out Boolean* changed = nullptr |
-| Clear | method | MISSING | - |
-| Contains | method | MISSING | in IInterface* obj; out Boolean& result |
-| ContainsAll | method | MISSING | in ICollection* c; out Boolean& result |
-| Element | method | MISSING | out IInterface&& head |
-| Equals | method | MISSING | in IInterface* obj; out Boolean& result |
-| GetHashCode | method | MISSING | out Long& hash |
-| GetIterator | method | MISSING | out IIterator&& it |
-| GetSize | method | MISSING | out Integer& size |
-| IsEmpty | method | MISSING | out Boolean& empty |
-| Offer | method | MISSING | in IInterface* e; out Boolean* changed = nullptr |
-| Peek | method | MISSING | out IInterface&& head |
-| Poll | method | MISSING | out IInterface&& head |
+| Add | method | - | in IInterface* obj; out Boolean* changed = nullptr |
+| AddAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| Clear | method | - | - |
+| Contains | method | - | in IInterface* obj; out Boolean& result |
+| ContainsAll | method | - | in ICollection* c; out Boolean& result |
+| Element | method | - | out IInterface&& head |
+| Equals | method | - | in IInterface* obj; out Boolean& result |
+| GetHashCode | method | - | out Long& hash |
+| GetIterator | method | - | out IIterator&& it |
+| GetSize | method | - | out Integer& size |
+| IsEmpty | method | - | out Boolean& empty |
+| Offer | method | - | in IInterface* e; out Boolean* changed = nullptr |
+| Peek | method | - | out IInterface&& head |
+| Poll | method | - | out IInterface&& head |
 | Remove | method | IConcurrentLinkedQueue_1# | out IInterface** head = nullptr |
 | Remove | method | IConcurrentLinkedQueue_2# | in IInterface* obj; out Boolean* changed = nullptr |
-| RemoveAll | method | IConcurrentLinkedQueue_2# | in ICollection* c; out Boolean* changed = nullptr |
-| RetainAll | method | IConcurrentLinkedQueue_2# | in ICollection* c; out Boolean* changed = nullptr |
+| RemoveAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
+| RetainAll | method | - | in ICollection* c; out Boolean* changed = nullptr |
 | ToArray | method | IConcurrentLinkedQueue_1# | out,callee Array<IInterface*>* objs |
 | ToArray | method | IConcurrentLinkedQueue_2# | in InterfaceID iid; out,callee Array<IInterface*>* objs |
 
@@ -3650,8 +3886,8 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| PutIfAbsent | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| Remove | method | MISSING | in IInterface* key; in IInterface* value; out Boolean* result = nullptr |
+| PutIfAbsent | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| Remove | method | - | in IInterface* key; in IInterface* value; out Boolean* result = nullptr |
 | Replace | method | IConcurrentMap_1# | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
 | Replace | method | IConcurrentMap_2# | in IInterface* key; in IInterface* oldValue; in IInterface* newValue; out Boolean* result = nullptr |
 
@@ -3661,7 +3897,7 @@ involves: como::util::ICollection, como::core::IIterable
 | --- | --- | --- | --- |
 | NextDouble | method | IThreadLocalRandom_1# | in Double bound; out Double& value |
 | NextDouble | method | IThreadLocalRandom_2# | in Double origin; in Double bound; out Double& value |
-| NextInteger | method | IThreadLocalRandom_2# | in Integer origin; in Integer bound; out Integer& value |
+| NextInteger | method | - | in Integer origin; in Integer bound; out Integer& value |
 | NextLong | method | IThreadLocalRandom_1# | in Long bound; out Long& value |
 | NextLong | method | IThreadLocalRandom_2# | in Long origin; in Long bound; out Long& value |
 
@@ -3669,58 +3905,58 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| CompareAndSet | method | MISSING | in Boolean expect; in Boolean update; out Boolean* succeeded = nullptr |
-| Get | method | MISSING | out Boolean& value |
-| GetAndSet | method | MISSING | in Boolean newValue; out Boolean& prevValue |
-| LzaySet | method | MISSING | in Boolean value |
-| Set | method | MISSING | in Boolean value |
-| WeakCompareAndSet | method | MISSING | in Boolean expect; in Boolean update; out Boolean* succeeded = nullptr |
+| CompareAndSet | method | - | in Boolean expect; in Boolean update; out Boolean* succeeded = nullptr |
+| Get | method | - | out Boolean& value |
+| GetAndSet | method | - | in Boolean newValue; out Boolean& prevValue |
+| LzaySet | method | - | in Boolean value |
+| Set | method | - | in Boolean value |
+| WeakCompareAndSet | method | - | in Boolean expect; in Boolean update; out Boolean* succeeded = nullptr |
 
 ### como::util::concurrent::atomic::IAtomicInteger
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddAndGet | method | MISSING | in Integer delta; out Integer& value |
-| CompareAndSet | method | MISSING | in Integer expect; in Integer update; out Boolean* succeeded = nullptr |
-| DecrementAndGet | method | MISSING | out Integer& value |
-| Get | method | MISSING | out Integer& value |
-| GetAndAdd | method | MISSING | in Integer delta; out Integer& prevValue |
-| GetAndDecrement | method | MISSING | out Integer& prevValue |
-| GetAndIncrement | method | MISSING | out Integer& prevValue |
-| GetAndSet | method | MISSING | in Integer newValue; out Integer& prevValue |
-| IncrementAndGet | method | MISSING | out Integer& value |
-| LzaySet | method | MISSING | in Integer value |
-| Set | method | MISSING | in Integer value |
-| WeakCompareAndSet | method | MISSING | in Integer expect; in Integer update; out Boolean* succeeded = nullptr |
+| AddAndGet | method | - | in Integer delta; out Integer& value |
+| CompareAndSet | method | - | in Integer expect; in Integer update; out Boolean* succeeded = nullptr |
+| DecrementAndGet | method | - | out Integer& value |
+| Get | method | - | out Integer& value |
+| GetAndAdd | method | - | in Integer delta; out Integer& prevValue |
+| GetAndDecrement | method | - | out Integer& prevValue |
+| GetAndIncrement | method | - | out Integer& prevValue |
+| GetAndSet | method | - | in Integer newValue; out Integer& prevValue |
+| IncrementAndGet | method | - | out Integer& value |
+| LzaySet | method | - | in Integer value |
+| Set | method | - | in Integer value |
+| WeakCompareAndSet | method | - | in Integer expect; in Integer update; out Boolean* succeeded = nullptr |
 
 ### como::util::concurrent::atomic::IAtomicLong
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddAndGet | method | MISSING | in Long delta; out Long& value |
-| CompareAndSet | method | MISSING | in Long expect; in Long update; out Boolean* succeeded = nullptr |
-| DecrementAndGet | method | MISSING | out Long& value |
-| Get | method | MISSING | out Long& value |
-| GetAndAdd | method | MISSING | in Long delta; out Long& prevValue |
-| GetAndDecrement | method | MISSING | out Long& prevValue |
-| GetAndIncrement | method | MISSING | out Long& prevValue |
-| GetAndSet | method | MISSING | in Long newValue; out Long& prevValue |
-| IncrementAndGet | method | MISSING | out Long& value |
-| LzaySet | method | MISSING | in Long value |
-| Set | method | MISSING | in Long value |
-| WeakCompareAndSet | method | MISSING | in Long expect; in Long update; out Boolean* succeeded = nullptr |
+| AddAndGet | method | - | in Long delta; out Long& value |
+| CompareAndSet | method | - | in Long expect; in Long update; out Boolean* succeeded = nullptr |
+| DecrementAndGet | method | - | out Long& value |
+| Get | method | - | out Long& value |
+| GetAndAdd | method | - | in Long delta; out Long& prevValue |
+| GetAndDecrement | method | - | out Long& prevValue |
+| GetAndIncrement | method | - | out Long& prevValue |
+| GetAndSet | method | - | in Long newValue; out Long& prevValue |
+| IncrementAndGet | method | - | out Long& value |
+| LzaySet | method | - | in Long value |
+| Set | method | - | in Long value |
+| WeakCompareAndSet | method | - | in Long expect; in Long update; out Boolean* succeeded = nullptr |
 
 ### como::util::locale::ILanguageTag
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetExtensions | method | MISSING | out IList&& extensions |
-| GetExtlangs | method | MISSING | out IList&& extlangs |
-| GetLanguage | method | MISSING | out String& language |
-| GetPrivateuse | method | MISSING | out String& privateuse |
-| GetRegion | method | MISSING | out String& region |
-| GetScript | method | MISSING | out String& script |
-| GetVariants | method | MISSING | out IList&& variants |
+| GetExtensions | method | - | out IList&& extensions |
+| GetExtlangs | method | - | out IList&& extlangs |
+| GetLanguage | method | - | out String& language |
+| GetPrivateuse | method | - | out String& privateuse |
+| GetRegion | method | - | out String& region |
+| GetScript | method | - | out String& script |
+| GetVariants | method | - | out IList&& variants |
 | String PRIVATEUSE | const | - | - |
 | String PRIVUSE_VARIANT_PREFIX | const | - | - |
 | String SEP | const | - | - |
@@ -3734,7 +3970,7 @@ involves: como::util::ICollection, como::core::IIterable
 | End | method | IMatchResult_2# | in Integer group; out Integer& index |
 | Group | method | IMatchResult_1# | out String& subseq |
 | Group | method | IMatchResult_2# | in Integer group; out String& subseq |
-| GroupCount | method | IMatchResult_2# | out Integer& number |
+| GroupCount | method | - | out Integer& number |
 | Start | method | IMatchResult_1# | out Integer& index |
 | Start | method | IMatchResult_2# | in Integer group; out Integer& index |
 
@@ -3742,8 +3978,8 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AppendReplacement | method | MISSING | in IStringBuffer* sb; in String replacement |
-| AppendTail | method | MISSING | in IStringBuffer* sb |
+| AppendReplacement | method | - | in IStringBuffer* sb; in String replacement |
+| AppendTail | method | - | in IStringBuffer* sb |
 | End | method | IMatcher_1# | out Integer& index |
 | End | method | IMatcher_2# | in Integer group; out Integer& index |
 | End | method | IMatcher_3# | in String name; out Integer& index |
@@ -3752,39 +3988,39 @@ involves: como::util::ICollection, como::core::IIterable
 | Group | method | IMatcher_1# | out String& subseq |
 | Group | method | IMatcher_2# | in Integer group; out String& subseq |
 | Group | method | IMatcher_3# | in String name; out String& subseq |
-| GroupCount | method | IMatcher_3# | out Integer& number |
-| HasAnchoringBounds | method | IMatcher_3# | out Boolean& result |
-| HasTransparentBounds | method | IMatcher_3# | out Boolean& result |
-| HitEnd | method | IMatcher_3# | out Boolean& result |
-| LookingAt | method | IMatcher_3# | out Boolean& result |
-| Matches | method | IMatcher_3# | out Boolean& result |
-| Pattern | method | IMatcher_3# | out IPattern&& pattern |
-| Region | method | IMatcher_3# | in Integer start; in Integer end |
-| RegionStart | method | IMatcher_3# | out Integer& start |
-| RegionEnd | method | IMatcher_3# | out Integer& end |
-| ReplaceAll | method | IMatcher_3# | in String replacement; out String& str |
-| ReplaceFirst | method | IMatcher_3# | in String replacement; out String& str |
-| RequireEnd | method | IMatcher_3# | out Boolean& result |
+| GroupCount | method | - | out Integer& number |
+| HasAnchoringBounds | method | - | out Boolean& result |
+| HasTransparentBounds | method | - | out Boolean& result |
+| HitEnd | method | - | out Boolean& result |
+| LookingAt | method | - | out Boolean& result |
+| Matches | method | - | out Boolean& result |
+| Pattern | method | - | out IPattern&& pattern |
+| Region | method | - | in Integer start; in Integer end |
+| RegionStart | method | - | out Integer& start |
+| RegionEnd | method | - | out Integer& end |
+| ReplaceAll | method | - | in String replacement; out String& str |
+| ReplaceFirst | method | - | in String replacement; out String& str |
+| RequireEnd | method | - | out Boolean& result |
 | Reset | method | IMatcher_1# | - |
 | Reset | method | IMatcher_2# | in ICharSequence* input |
 | Start | method | IMatcher_1# | out Integer& index |
 | Start | method | IMatcher_2# | in Integer group; out Integer& index |
 | Start | method | IMatcher_3# | in String name; out Integer& index |
-| ToMatchResult | method | IMatcher_3# | out IMatchResult&& result |
-| UseAnchoringBounds | method | IMatcher_3# | in Boolean value |
-| UsePattern | method | IMatcher_3# | in IPattern* newPattern |
-| UseTransparentBounds | method | IMatcher_3# | in Boolean value |
+| ToMatchResult | method | - | out IMatchResult&& result |
+| UseAnchoringBounds | method | - | in Boolean value |
+| UsePattern | method | - | in IPattern* newPattern |
+| UseTransparentBounds | method | - | in Boolean value |
 
 ### como::util::regex::IPattern
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Flags | method | MISSING | out Integer& flags |
-| Matcher | method | MISSING | in ICharSequence* input; out IMatcher&& matcher |
-| GetPattern | method | MISSING | out String& pattStr |
+| Flags | method | - | out Integer& flags |
+| Matcher | method | - | in ICharSequence* input; out IMatcher&& matcher |
+| GetPattern | method | - | out String& pattStr |
 | Split | method | IPattern_1# | in ICharSequence* input; in Integer limit; out,callee Array<String>* strArray |
 | Split | method | IPattern_2# | in ICharSequence* input; out,callee Array<String>* strArray |
-| ToString | method | IPattern_2# | out String& pattStr |
+| ToString | method | - | out String& pattStr |
 | Integer UNIX_LINES | const | - | - |
 | Integer CASE_INSENSITIVE | const | - | - |
 | Integer COMMENTS | const | - | - |
@@ -3798,19 +4034,19 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| OnWriteToDisk | method | MISSING | - |
-| OnReadFromDisk | method | MISSING | - |
-| OnNetwork | method | MISSING | - |
-| OnUnbufferedIO | method | MISSING | - |
-| GetPolicyMask | method | MISSING | out Integer* mask |
+| OnWriteToDisk | method | - | - |
+| OnReadFromDisk | method | - | - |
+| OnNetwork | method | - | - |
+| OnUnbufferedIO | method | - | - |
+| GetPolicyMask | method | - | out Integer* mask |
 
 ### comort::system::IBlockGuard
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetLaxPolicy | method | MISSING | out IBlockGuardPolicy** policy |
-| GetThreadPolicy | method | MISSING | out IBlockGuardPolicy** policy |
-| SetThreadPolicy | method | MISSING | in IBlockGuardPolicy* policy |
+| GetLaxPolicy | method | - | out IBlockGuardPolicy** policy |
+| GetThreadPolicy | method | - | out IBlockGuardPolicy** policy |
+| SetThreadPolicy | method | - | in IBlockGuardPolicy* policy |
 | Integer DISALLOW_DISK_WRITE | const | - | - |
 | Integer DISALLOW_DISK_READ | const | - | - |
 | Integer DISALLOW_NETWORK | const | - | - |
@@ -3823,22 +4059,22 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Report | method | MISSING | in String message; in IStackTrace* allocationSite |
+| Report | method | - | in String message; in IStackTrace* allocationSite |
 
 ### comort::system::ICloseGuardTracker
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Open | method | MISSING | in IStackTrace* allocationSite |
-| Close | method | MISSING | in IStackTrace* allocationSite |
+| Open | method | - | in IStackTrace* allocationSite |
+| Close | method | - | in IStackTrace* allocationSite |
 
 ### comort::system::ICloseGuard
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
-| Open | method | MISSING | in String closer |
-| WarnIfOpen | method | MISSING | - |
+| Close | method | - | - |
+| Open | method | - | in String closer |
+| WarnIfOpen | method | - | - |
 
 ### comort::system::ISocketTagger
 
@@ -3855,203 +4091,203 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAvailableMetaZoneIDs | method | MISSING | out ISet&& ids |
-| GetAvailableMetaZoneIDs | method | MISSING | in String tzID; out ISet&& ids |
-| GetDisplayName | method | MISSING | in String tzID; in ITimeZoneNamesNameType type; in Long date; out String& name |
-| GetExemplarLocationName | method | MISSING | in String tzID; out String& name |
-| GetMetaZoneDisplayName | method | MISSING | in String mzID; in ITimeZoneNamesNameType type; out String& name |
-| GetMetaZoneID | method | MISSING | in String tzID; in Long date; out String& mzID |
-| GetReferenceZoneID | method | MISSING | in String mzID; in String region; out String& tzID |
-| GetTimeZoneDisplayName | method | MISSING | in String tzID; in ITimeZoneNamesNameType type; out String& name |
+| GetAvailableMetaZoneIDs | method | ITimeZoneNames_1# | out ISet&& ids |
+| GetAvailableMetaZoneIDs | method | ITimeZoneNames_2# | in String tzID; out ISet&& ids |
+| GetDisplayName | method | - | in String tzID; in ITimeZoneNamesNameType type; in Long date; out String& name |
+| GetExemplarLocationName | method | - | in String tzID; out String& name |
+| GetMetaZoneDisplayName | method | - | in String mzID; in ITimeZoneNamesNameType type; out String& name |
+| GetMetaZoneID | method | - | in String tzID; in Long date; out String& mzID |
+| GetReferenceZoneID | method | - | in String mzID; in String region; out String& tzID |
+| GetTimeZoneDisplayName | method | - | in String tzID; in ITimeZoneNamesNameType type; out String& name |
 
 ### jing::system::IStructAddrinfo
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAiFlags | method | MISSING | out Integer& aiFlags |
-| GetAiFamily | method | MISSING | out Integer& aiFamily |
-| GetAiSocktype | method | MISSING | out Integer& aiSocktype |
-| GetAiProtocol | method | MISSING | out Integer& aiProtocol |
+| GetAiFlags | method | - | out Integer& aiFlags |
+| GetAiFamily | method | - | out Integer& aiFamily |
+| GetAiSocktype | method | - | out Integer& aiSocktype |
+| GetAiProtocol | method | - | out Integer& aiProtocol |
 
 ### jing::system::IStructCapUserData
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetEffective | method | MISSING | out Integer* effective |
-| GetPermitted | method | MISSING | out Integer* permitted |
-| GetInheritable | method | MISSING | out Integer* inheritable |
+| GetEffective | method | - | out Integer* effective |
+| GetPermitted | method | - | out Integer* permitted |
+| GetInheritable | method | - | out Integer* inheritable |
 
 ### jing::system::IStructCapUserHeader
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetVersion | method | MISSING | out Integer* ver |
-| SetVersion | method | MISSING | in Integer ver |
-| GetPid | method | MISSING | out Integer* pid |
+| GetVersion | method | - | out Integer* ver |
+| SetVersion | method | - | in Integer ver |
+| GetPid | method | - | out Integer* pid |
 
 ### jing::system::IStructFlock
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetType | method | MISSING | out Short* type |
-| SetType | method | MISSING | in Short type |
-| GetWhence | method | MISSING | out Short* whence |
-| SetWhence | method | MISSING | in Short whence |
-| GetStart | method | MISSING | out Long* start |
-| SetStart | method | MISSING | in Long start |
-| GetLen | method | MISSING | out Long* len |
-| SetLen | method | MISSING | in Long len |
-| GetPid | method | MISSING | out Integer* pid |
-| SetPid | method | MISSING | in Integer pid |
+| GetType | method | - | out Short* type |
+| SetType | method | - | in Short type |
+| GetWhence | method | - | out Short* whence |
+| SetWhence | method | - | in Short whence |
+| GetStart | method | - | out Long* start |
+| SetStart | method | - | in Long start |
+| GetLen | method | - | out Long* len |
+| SetLen | method | - | in Long len |
+| GetPid | method | - | out Integer* pid |
+| SetPid | method | - | in Integer pid |
 
 ### jing::system::IStructGroupReq
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetGrInterface | method | MISSING | out Integer& grInterface |
-| GetGrGroup | method | MISSING | out IInetAddress&& grGroup |
+| GetGrInterface | method | - | out Integer& grInterface |
+| GetGrGroup | method | - | out IInetAddress&& grGroup |
 
 ### jing::system::IStructGroupSourceReq
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetGsrInterface | method | MISSING | out Integer& gsrInterface |
-| GetGsrGroup | method | MISSING | out IInetAddress&& gsrGroup |
-| GetGsrSource | method | MISSING | out IInetAddress&& gsrSource |
+| GetGsrInterface | method | - | out Integer& gsrInterface |
+| GetGsrGroup | method | - | out IInetAddress&& gsrGroup |
+| GetGsrSource | method | - | out IInetAddress&& gsrSource |
 
 ### jing::system::IStructIfaddrs
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetIfaName | method | MISSING | out String& ifaName |
-| GetIfaFlags | method | MISSING | out Integer& ifaFlags |
-| GetIfaAddr | method | MISSING | out IInetAddress&& ifaAddr |
-| GetIfaNetmask | method | MISSING | out IInetAddress&& ifaNetmask |
-| GetIfaBroadaddr | method | MISSING | out IInetAddress&& ifaBroadaddr |
-| GetHwaddr | method | MISSING | out Array<Byte>& hwaddr |
+| GetIfaName | method | - | out String& ifaName |
+| GetIfaFlags | method | - | out Integer& ifaFlags |
+| GetIfaAddr | method | - | out IInetAddress&& ifaAddr |
+| GetIfaNetmask | method | - | out IInetAddress&& ifaNetmask |
+| GetIfaBroadaddr | method | - | out IInetAddress&& ifaBroadaddr |
+| GetHwaddr | method | - | out Array<Byte>& hwaddr |
 
 ### jing::system::IStructLinger
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetLinger | method | MISSING | out Integer* linger |
-| GetOnoff | method | MISSING | out Integer* onoff |
-| IsOn | method | MISSING | out Boolean* on |
+| GetLinger | method | - | out Integer* linger |
+| GetOnoff | method | - | out Integer* onoff |
+| IsOn | method | - | out Boolean* on |
 
 ### jing::system::IStructPasswd
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetName | method | MISSING | out String* name |
-| GetUid | method | MISSING | out Integer* uid |
-| GetGid | method | MISSING | out Integer* gid |
-| GetDir | method | MISSING | out String* dir |
-| GetShell | method | MISSING | out String* shell |
+| GetName | method | - | out String* name |
+| GetUid | method | - | out Integer* uid |
+| GetGid | method | - | out Integer* gid |
+| GetDir | method | - | out String* dir |
+| GetShell | method | - | out String* shell |
 
 ### jing::system::IStructPollfd
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetFd | method | MISSING | out IFileDescriptor&& fd |
-| SetFd | method | MISSING | in IFileDescriptor* fd |
-| GetEvents | method | MISSING | out Short* events |
-| SetEvents | method | MISSING | in Short events |
-| GetRevents | method | MISSING | out Short* revents |
-| SetRevents | method | MISSING | in Short revents |
+| GetFd | method | - | out IFileDescriptor&& fd |
+| SetFd | method | - | in IFileDescriptor* fd |
+| GetEvents | method | - | out Short* events |
+| SetEvents | method | - | in Short events |
+| GetRevents | method | - | out Short* revents |
+| SetRevents | method | - | in Short revents |
 
 ### jing::system::IStructStat
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAtime | method | MISSING | out Long* atime |
-| GetBlksize | method | MISSING | out Long* blksize |
-| GetBlocks | method | MISSING | out Long* blocks |
-| GetCtime | method | MISSING | out Long* ctime |
-| GetDev | method | MISSING | out Long* dev |
-| GetGid | method | MISSING | out Integer* gid |
-| GetIno | method | MISSING | out Long* ino |
-| GetMode | method | MISSING | out Integer* mode |
-| GetMtime | method | MISSING | out Long* mtime |
-| GetNlink | method | MISSING | out Long* nlink |
-| GetRdev | method | MISSING | out Long* rdev |
-| GetSize | method | MISSING | out Long* size |
-| GetUid | method | MISSING | out Integer* uid |
+| GetAtime | method | - | out Long* atime |
+| GetBlksize | method | - | out Long* blksize |
+| GetBlocks | method | - | out Long* blocks |
+| GetCtime | method | - | out Long* ctime |
+| GetDev | method | - | out Long* dev |
+| GetGid | method | - | out Integer* gid |
+| GetIno | method | - | out Long* ino |
+| GetMode | method | - | out Integer* mode |
+| GetMtime | method | - | out Long* mtime |
+| GetNlink | method | - | out Long* nlink |
+| GetRdev | method | - | out Long* rdev |
+| GetSize | method | - | out Long* size |
+| GetUid | method | - | out Integer* uid |
 
 ### jing::system::IStructStatVfs
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetBsize | method | MISSING | out Long* bsize |
-| GetFrsize | method | MISSING | out Long* frsize |
-| GetBlocks | method | MISSING | out Long* blocks |
-| GetBfree | method | MISSING | out Long* bfree |
-| GetBavail | method | MISSING | out Long* bavail |
-| GetFiles | method | MISSING | out Long* files |
-| GetFfree | method | MISSING | out Long* ffree |
-| GetFavail | method | MISSING | out Long* favail |
-| GetFsid | method | MISSING | out Long* fsid |
-| GetFlag | method | MISSING | out Long* flag |
-| GetNamemax | method | MISSING | out Long* namemax |
+| GetBsize | method | - | out Long* bsize |
+| GetFrsize | method | - | out Long* frsize |
+| GetBlocks | method | - | out Long* blocks |
+| GetBfree | method | - | out Long* bfree |
+| GetBavail | method | - | out Long* bavail |
+| GetFiles | method | - | out Long* files |
+| GetFfree | method | - | out Long* ffree |
+| GetFavail | method | - | out Long* favail |
+| GetFsid | method | - | out Long* fsid |
+| GetFlag | method | - | out Long* flag |
+| GetNamemax | method | - | out Long* namemax |
 
 ### jing::system::IStructTimeval
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetSec | method | MISSING | out Long* sec |
-| GetUsec | method | MISSING | out Long* usec |
+| GetSec | method | - | out Long* sec |
+| GetUsec | method | - | out Long* usec |
 
 ### jing::system::IStructUcred
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetPid | method | MISSING | out Integer* pid |
-| GetUid | method | MISSING | out Integer* uid |
-| GetGid | method | MISSING | out Integer* gid |
+| GetPid | method | - | out Integer* pid |
+| GetUid | method | - | out Integer* uid |
+| GetGid | method | - | out Integer* gid |
 
 ### jing::system::IStructUtsname
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetSysname | method | MISSING | out String* sysname |
-| GetNodename | method | MISSING | out String* nodename |
-| GetRelease | method | MISSING | out String* release |
-| GetVersion | method | MISSING | out String* ver |
-| GetMachine | method | MISSING | out String* machine |
+| GetSysname | method | - | out String* sysname |
+| GetNodename | method | - | out String* nodename |
+| GetRelease | method | - | out String* release |
+| GetVersion | method | - | out String* ver |
+| GetMachine | method | - | out String* machine |
 
 ### libcore::icu::IICU
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAvailableCurrencyCodes | method | MISSING | out,callee Array<String>* codes |
-| GetAvailableLocales | method | MISSING | out,callee Array<ILocale*>* locales |
+| GetAvailableCurrencyCodes | method | - | out,callee Array<String>* codes |
+| GetAvailableLocales | method | - | out,callee Array<ILocale*>* locales |
 | GetBestDateTimePattern | method | IICU_1# | in String skeleton; in ILocale* locale; out String& pattern |
-| GetBestDateTimePattern | method | IICU_1# | in String skeleton; in String languageTag; out String& pattern |
-| GetCldrVersion | method | IICU_1# | out String& ver |
-| GetCurrencyCode | method | IICU_1# | in String countryCode; out String& code |
+| GetBestDateTimePattern | method | IICU_4# | in String skeleton; in String languageTag; out String& pattern |
+| GetCldrVersion | method | - | out String& ver |
+| GetCurrencyCode | method | - | in String countryCode; out String& code |
 | GetCurrencyDisplayName | method | IICU_2# | in ILocale* locale; in String currencyCode; out String& name |
-| GetCurrencyDisplayName | method | IICU_2# | in String languageTag; in String currencyCode; out String& name |
-| GetCurrencyFractionDigits | method | IICU_2# | in String currencyCode; out Integer& digits |
-| GetCurrencyNumericCode | method | IICU_2# | in String currencyCode; out Integer& code |
+| GetCurrencyDisplayName | method | IICU_5# | in String languageTag; in String currencyCode; out String& name |
+| GetCurrencyFractionDigits | method | - | in String currencyCode; out Integer& digits |
+| GetCurrencyNumericCode | method | - | in String currencyCode; out Integer& code |
 | GetCurrencySymbol | method | IICU_3# | in ILocale* locale; in String currencyCode; out String& symbol |
-| GetCurrencySymbol | method | IICU_3# | in String languageTag; in String currencyCode; out String& symbol |
-| GetDefaultLocale | method | IICU_3# | out String& languageTag |
-| GetDisplayCountry | method | IICU_3# | in ILocale* targetLocale; in ILocale* locale; out String& name |
-| GetDisplayLanguage | method | IICU_3# | in ILocale* targetLocale; in ILocale* locale; out String& name |
-| GetDisplayScript | method | IICU_3# | in ILocale* targetLocale; in ILocale* locale; out String& name |
-| GetDisplayVariant | method | IICU_3# | in ILocale* targetLocale; in ILocale* locale; out String& name |
-| GetICUVersion | method | IICU_3# | out String& ver |
-| GetISO3Country | method | IICU_3# | in String languageTag; out String& code |
-| GetISO3Language | method | IICU_3# | in String languageTag; out String& code |
-| GetISOCountries | method | IICU_3# | out,callee Array<String>* countries |
-| GetISOLanguages | method | IICU_3# | out,callee Array<String>* languages |
-| GetTZDataVersion | method | IICU_3# | out String& ver |
-| GetUnicodeVersion | method | IICU_3# | out String& ver |
-| InitLocaleData | method | IICU_3# | in String languageTag; in ILocaleData* localeData; out Boolean& initialized |
-| LocaleFromIcuLocaleId | method | IICU_3# | in String localeId; out ILocale&& locale |
-| LocalesFromStrings | method | IICU_3# | in Array<String> localeNames; out,callee Array<ILocale*>* locales |
-| SetDefaultLocale | method | IICU_3# | in String languageTag |
-| ToLowerCase | method | IICU_3# | in String str; in ILocale* locale; out String& lower |
-| U_FAILURE | method | IICU_3# | in Integer error; out Boolean& failure |
+| GetCurrencySymbol | method | IICU_6# | in String languageTag; in String currencyCode; out String& symbol |
+| GetDefaultLocale | method | - | out String& languageTag |
+| GetDisplayCountry | method | - | in ILocale* targetLocale; in ILocale* locale; out String& name |
+| GetDisplayLanguage | method | - | in ILocale* targetLocale; in ILocale* locale; out String& name |
+| GetDisplayScript | method | - | in ILocale* targetLocale; in ILocale* locale; out String& name |
+| GetDisplayVariant | method | - | in ILocale* targetLocale; in ILocale* locale; out String& name |
+| GetICUVersion | method | - | out String& ver |
+| GetISO3Country | method | - | in String languageTag; out String& code |
+| GetISO3Language | method | - | in String languageTag; out String& code |
+| GetISOCountries | method | - | out,callee Array<String>* countries |
+| GetISOLanguages | method | - | out,callee Array<String>* languages |
+| GetTZDataVersion | method | - | out String& ver |
+| GetUnicodeVersion | method | - | out String& ver |
+| InitLocaleData | method | - | in String languageTag; in ILocaleData* localeData; out Boolean& initialized |
+| LocaleFromIcuLocaleId | method | - | in String localeId; out ILocale&& locale |
+| LocalesFromStrings | method | - | in Array<String> localeNames; out,callee Array<ILocale*>* locales |
+| SetDefaultLocale | method | - | in String languageTag |
+| ToLowerCase | method | - | in String str; in ILocale* locale; out String& lower |
+| U_FAILURE | method | - | in Integer error; out Boolean& failure |
 | Integer U_ZERO_ERROR_ | const | - | - |
 | Integer U_INVALID_CHAR_FOUND_ | const | - | - |
 | Integer U_TRUNCATED_CHAR_FOUND_ | const | - | - |
@@ -4062,83 +4298,83 @@ involves: como::util::ICollection, como::core::IIterable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetAmPm | method | MISSING | out,callee Array<String>* ampm |
-| GetCurrencyPattern | method | MISSING | out String* pattern |
-| GetCurrencySymbol | method | MISSING | out String* currencySymbol |
-| GetDateFormat | method | MISSING | in Integer style; out String* dateFormat |
-| GetDecimalSeparator | method | MISSING | out Char* decSeparator |
-| GetEras | method | MISSING | out,callee Array<String>* eras |
-| GetExponentSeparator | method | MISSING | out String* expSeparator |
-| GetGroupingSeparator | method | MISSING | out Char* grpSeparator |
-| GetFirstDayOfWeek | method | MISSING | out IInteger** day |
-| GetInfinity | method | MISSING | out String* infinity |
-| GetIntegerPattern | method | MISSING | out String* pattern |
-| GetInternationalCurrencySymbol | method | MISSING | out String* intlCurrencySymbol |
-| GetLongMonthNames | method | MISSING | out,callee Array<String>* longMonthNames |
-| GetLongStandAloneMonthNames | method | MISSING | out,callee Array<String>* longStandAloneMonthNames |
-| GetLongStandAloneWeekdayNames | method | MISSING | out,callee Array<String>* longStandAloneWeekdayNames |
-| GetLongWeekdayNames | method | MISSING | out,callee Array<String>* longWeekdayNames |
-| GetMinimalDaysInFirstWeek | method | MISSING | out IInteger** days |
-| GetMinusSign | method | MISSING | out String* sign |
-| GetNaN | method | MISSING | out String* nan |
-| GetNumberPattern | method | MISSING | out String* pattern |
-| GetPatternSeparator | method | MISSING | out Char* patSeparator |
-| GetPercent | method | MISSING | out String* percent |
-| GetPercentPattern | method | MISSING | out String* pattern |
-| GetPerMill | method | MISSING | out Char* perMill |
-| GetShortMonthNames | method | MISSING | out,callee Array<String>* shortMonthNames |
-| GetShortStandAloneMonthNames | method | MISSING | out,callee Array<String>* shortStandAloneMonthNames |
-| GetShortStandAloneWeekdayNames | method | MISSING | out,callee Array<String>* shortStandAloneWeekdayNames |
-| GetShortWeekdayNames | method | MISSING | out,callee Array<String>* shortWeekdayNames |
-| GetTimeFormat | method | MISSING | in Integer style; out String* timeFormat |
-| GetTinyMonthNames | method | MISSING | out,callee Array<String>* tinyMonthNames |
-| GetTinyStandAloneMonthNames | method | MISSING | out,callee Array<String>* tinyStandAloneMonthNames |
-| GetTinyStandAloneWeekdayNames | method | MISSING | out,callee Array<String>* tinyStandAloneWeekdayNames |
-| GetTinyWeekdayNames | method | MISSING | out,callee Array<String>* tinyWeekdayNames |
-| GetZeroDigit | method | MISSING | out Char* zeroDigit |
+| GetAmPm | method | - | out,callee Array<String>* ampm |
+| GetCurrencyPattern | method | - | out String* pattern |
+| GetCurrencySymbol | method | - | out String* currencySymbol |
+| GetDateFormat | method | - | in Integer style; out String* dateFormat |
+| GetDecimalSeparator | method | - | out Char* decSeparator |
+| GetEras | method | - | out,callee Array<String>* eras |
+| GetExponentSeparator | method | - | out String* expSeparator |
+| GetGroupingSeparator | method | - | out Char* grpSeparator |
+| GetFirstDayOfWeek | method | - | out IInteger** day |
+| GetInfinity | method | - | out String* infinity |
+| GetIntegerPattern | method | - | out String* pattern |
+| GetInternationalCurrencySymbol | method | - | out String* intlCurrencySymbol |
+| GetLongMonthNames | method | - | out,callee Array<String>* longMonthNames |
+| GetLongStandAloneMonthNames | method | - | out,callee Array<String>* longStandAloneMonthNames |
+| GetLongStandAloneWeekdayNames | method | - | out,callee Array<String>* longStandAloneWeekdayNames |
+| GetLongWeekdayNames | method | - | out,callee Array<String>* longWeekdayNames |
+| GetMinimalDaysInFirstWeek | method | - | out IInteger** days |
+| GetMinusSign | method | - | out String* sign |
+| GetNaN | method | - | out String* nan |
+| GetNumberPattern | method | - | out String* pattern |
+| GetPatternSeparator | method | - | out Char* patSeparator |
+| GetPercent | method | - | out String* percent |
+| GetPercentPattern | method | - | out String* pattern |
+| GetPerMill | method | - | out Char* perMill |
+| GetShortMonthNames | method | - | out,callee Array<String>* shortMonthNames |
+| GetShortStandAloneMonthNames | method | - | out,callee Array<String>* shortStandAloneMonthNames |
+| GetShortStandAloneWeekdayNames | method | - | out,callee Array<String>* shortStandAloneWeekdayNames |
+| GetShortWeekdayNames | method | - | out,callee Array<String>* shortWeekdayNames |
+| GetTimeFormat | method | - | in Integer style; out String* timeFormat |
+| GetTinyMonthNames | method | - | out,callee Array<String>* tinyMonthNames |
+| GetTinyStandAloneMonthNames | method | - | out,callee Array<String>* tinyStandAloneMonthNames |
+| GetTinyStandAloneWeekdayNames | method | - | out,callee Array<String>* tinyStandAloneWeekdayNames |
+| GetTinyWeekdayNames | method | - | out,callee Array<String>* tinyWeekdayNames |
+| GetZeroDigit | method | - | out Char* zeroDigit |
 
 ### libcore::io::IBufferIterator
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Pos | method | MISSING | out Integer* offset |
-| ReadByte | method | MISSING | out Byte* result |
-| ReadByteArray | method | MISSING | out Array<Byte>& dst; in Integer dstOffset; in Integer byteCount |
-| ReadInteger | method | MISSING | out Integer* result |
-| ReadIntegerArray | method | MISSING | out Array<Integer>& dst; in Integer dstOffset; in Integer intCount |
-| ReadShort | method | MISSING | out Short* result |
-| Seek | method | MISSING | in Integer offset |
-| Skip | method | MISSING | in Integer byteCount |
+| Pos | method | - | out Integer* offset |
+| ReadByte | method | - | out Byte* result |
+| ReadByteArray | method | - | out Array<Byte>& dst; in Integer dstOffset; in Integer byteCount |
+| ReadInteger | method | - | out Integer* result |
+| ReadIntegerArray | method | - | out Array<Integer>& dst; in Integer dstOffset; in Integer intCount |
+| ReadShort | method | - | out Short* result |
+| Seek | method | - | in Integer offset |
+| Skip | method | - | in Integer byteCount |
 
 ### libcore::io::IoBridge
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Available | method | MISSING | in IFileDescriptor* fd; out Integer* number |
-| Bind | method | MISSING | in IFileDescriptor* fd; in IInetAddress* address; in Integer port |
+| Available | method | - | in IFileDescriptor* fd; out Integer* number |
+| Bind | method | - | in IFileDescriptor* fd; in IInetAddress* address; in Integer port |
 | Connect | method | IoBridge_1# | in IFileDescriptor* fd; in IInetAddress* inetAddress; in Integer port |
 | Connect | method | IoBridge_2# | in IFileDescriptor* fd; in IInetAddress* inetAddress; in Integer port; in Integer timeoutMs |
-| CloseAndSignalBlockedThreads | method | IoBridge_2# | in IFileDescriptor* fd |
-| IsConnected | method | IoBridge_2# | in IFileDescriptor* fd; in IInetAddress* inetAddress; in Integer port; in Integer timeoutMs; in Integer remainingTimeoutMs; out Boolean connected |
-| GetLocalInetSocketAddress | method | IoBridge_2# | in IFileDescriptor* fd; out IInetSocketAddress** socket |
-| GetSocketOption | method | IoBridge_2# | in IFileDescriptor* fd; in Integer option; out IInterface** socket |
-| Open | method | IoBridge_2# | in String path; in Integer flags; out IFileDescriptor** fd |
-| Poll | method | IoBridge_2# | in IFileDescriptor* fd; in Integer events; in Integer timeout |
-| Read | method | IoBridge_2# | in IFileDescriptor* fd; out Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; out Integer* number |
+| CloseAndSignalBlockedThreads | method | - | in IFileDescriptor* fd |
+| IsConnected | method | - | in IFileDescriptor* fd; in IInetAddress* inetAddress; in Integer port; in Integer timeoutMs; in Integer remainingTimeoutMs; out Boolean connected |
+| GetLocalInetSocketAddress | method | - | in IFileDescriptor* fd; out IInetSocketAddress** socket |
+| GetSocketOption | method | - | in IFileDescriptor* fd; in Integer option; out IInterface** socket |
+| Open | method | - | in String path; in Integer flags; out IFileDescriptor** fd |
+| Poll | method | - | in IFileDescriptor* fd; in Integer events; in Integer timeout |
+| Read | method | - | in IFileDescriptor* fd; out Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; out Integer* number |
 | Recvfrom | method | IoBridge_1# | in Boolean isRead; in IFileDescriptor* fd; out Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; in Integer flags; in IDatagramPacket* packet; in Boolean isConnected; out Integer* number |
 | Recvfrom | method | IoBridge_2# | in Boolean isRead; in IFileDescriptor* fd; in IByteBuffer* buffer; in Integer flags; in IDatagramPacket* packet; in Boolean isConnected; out Integer* number |
 | Sendto | method | IoBridge_1# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; in Integer flags; in IInetAddress* inetAddress; in Integer port; out Integer* number |
 | Sendto | method | IoBridge_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; in Integer flags; in IInetAddress* inetAddress; in Integer port; out Integer* number |
-| SetSocketOption | method | IoBridge_2# | in IFileDescriptor* fd; in Integer option; in IInterface* value |
-| Socket | method | IoBridge_2# | in Integer domain; in Integer type; in Integer protocol; out IFileDescriptor** fd |
-| Write | method | IoBridge_2# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount |
+| SetSocketOption | method | - | in IFileDescriptor* fd; in Integer option; in IInterface* value |
+| Socket | method | - | in Integer domain; in Integer type; in Integer protocol; out IFileDescriptor** fd |
+| Write | method | - | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount |
 
 ### libcore::io::ILibcore
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetRawOs | method | MISSING | out IOs** os |
-| GetOs | method | MISSING | out IOs** os |
+| GetRawOs | method | - | out IOs** os |
+| GetOs | method | - | out IOs** os |
 
 ### libcore::io::IMemoryMappedFile
 
@@ -4146,218 +4382,218 @@ involves: como::core::IAutoCloseable
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| BigEndianIterator | method | MISSING | out IBufferIterator** it |
-| IsClosed | method | MISSING | out Boolean* closed |
-| LittleEndianIterator | method | MISSING | out IBufferIterator** it |
-| GetSize | method | MISSING | out Integer* size |
+| BigEndianIterator | method | - | out IBufferIterator** it |
+| IsClosed | method | - | out Boolean* closed |
+| LittleEndianIterator | method | - | out IBufferIterator** it |
+| GetSize | method | - | out Integer* size |
 
 ### libcore::io::IOs
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Accept | method | MISSING | in IFileDescriptor* fd; in ISocketAddress* peerAddress; out IFileDescriptor** retFd |
-| Access | method | MISSING | in String path; in Integer mode; out Boolean* result |
+| Accept | method | - | in IFileDescriptor* fd; in ISocketAddress* peerAddress; out IFileDescriptor** retFd |
+| Access | method | - | in String path; in Integer mode; out Boolean* result |
 | Bind | method | IOs_1# | in IFileDescriptor* fd; in IInetAddress* address; in Integer port |
 | Bind | method | IOs_2# | in IFileDescriptor* fd; in ISocketAddress* address |
-| Capget | method | IOs_2# | in IStructCapUserHeader* hdr; out,callee Array<IStructCapUserData*>* data |
-| Capset | method | IOs_2# | in IStructCapUserHeader* hdr; in Array<IStructCapUserData*> data |
-| Chmod | method | IOs_2# | in String path; in Integer mode |
-| Chown | method | IOs_2# | in String path; in Integer uid; in Integer gid |
-| Close | method | IOs_2# | in IFileDescriptor* fd |
+| Capget | method | - | in IStructCapUserHeader* hdr; out,callee Array<IStructCapUserData*>* data |
+| Capset | method | - | in IStructCapUserHeader* hdr; in Array<IStructCapUserData*> data |
+| Chmod | method | - | in String path; in Integer mode |
+| Chown | method | - | in String path; in Integer uid; in Integer gid |
+| Close | method | - | in IFileDescriptor* fd |
 | Connect | method | IOs_1# | in IFileDescriptor* fd; in IInetAddress* address; in Integer port |
 | Connect | method | IOs_2# | in IFileDescriptor* fd; in ISocketAddress* address |
-| Dup | method | IOs_2# | in IFileDescriptor* oldFd; out IFileDescriptor** retFd |
-| Dup2 | method | IOs_2# | in IFileDescriptor* oldFd; in Integer newFd; out IFileDescriptor** retFd |
-| Environ | method | IOs_2# | out,callee Array<String>* env |
-| Execv | method | IOs_2# | in String filename; in Array<String> argv |
-| Execve | method | IOs_2# | in String filename; in Array<String> argv; in Array<String> envp |
-| Fchmod | method | IOs_2# | in IFileDescriptor* fd; in Integer mode |
-| Fchown | method | IOs_2# | in IFileDescriptor* fd; in Integer uid; in Integer gid |
-| FcntlFlock | method | IOs_2# | in IFileDescriptor* fd; in Integer cmd; in IStructFlock* arg; out Integer* result |
-| FcntlInt | method | IOs_2# | in IFileDescriptor* fd; in Integer cmd; in Integer arg; out Integer* result |
-| FcntlVoid | method | IOs_2# | in IFileDescriptor* fd; in Integer cmd; out Integer* result |
-| Fdatasync | method | IOs_2# | in IFileDescriptor* fd |
-| Fstat | method | IOs_2# | in IFileDescriptor* fd; out IStructStat** stat |
-| Fstatvfs | method | IOs_2# | in IFileDescriptor* fd; out IStructStatVfs** statVfs |
-| Fsync | method | IOs_2# | in IFileDescriptor* fd |
-| Ftruncate | method | IOs_2# | in IFileDescriptor* fd; in Long length |
-| Gai_Strerror | method | IOs_2# | in Integer error; out String* strerror |
-| Getegid | method | IOs_2# | out Integer* egid |
-| Geteuid | method | IOs_2# | out Integer* euid |
-| Getgid | method | IOs_2# | out Integer* gid |
-| Getenv | method | IOs_2# | in String name; out String* value |
-| Getnameinfo | method | IOs_2# | in IInetAddress* address; in Integer flags; out String* info |
-| Getpeername | method | IOs_2# | in IFileDescriptor* fd; out ISocketAddress** name |
-| Getpgid | method | IOs_2# | in Integer pid; out Integer* pgid |
-| Getpid | method | IOs_2# | out Integer* pid |
-| Getppid | method | IOs_2# | out Integer* ppid |
-| Getpwnam | method | IOs_2# | in String name; out IStructPasswd** pwnam |
-| Getpwuid | method | IOs_2# | in Integer uid; out IStructPasswd** pwuid |
-| Getsockname | method | IOs_2# | in IFileDescriptor* fd; out ISocketAddress** socket |
-| GetsockoptByte | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out Integer* sockopt |
-| GetsockoptInAddr | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out IInetAddress** addr |
-| GetsockoptInt | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out Integer* sockopt |
-| GetsockoptLinger | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructLinger** linger |
-| GetsockoptTimeval | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructTimeval** timeval |
-| GetsockoptUcred | method | IOs_2# | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructUcred** ucred |
-| Gettid | method | IOs_2# | out Integer* tid |
-| Getuid | method | IOs_2# | out Integer* uid |
-| Getxattr | method | IOs_2# | in String path; in String name; out,callee Array<Byte>* attr |
-| Getifaddrs | method | IOs_2# | out,callee Array<IStructIfaddrs*>* addrs |
-| If_indextoname | method | IOs_2# | in Integer index; out String* name |
-| If_nametoindex | method | IOs_2# | in String name; out Integer* index |
-| Inet_pton | method | IOs_2# | in Integer family; in String address; out IInetAddress** addr |
-| IoctlInetAddress | method | IOs_2# | in IFileDescriptor* fd; in Integer cmd; in String interfaceName; out IInetAddress** addr |
-| IoctlInt | method | IOs_2# | in IFileDescriptor* fd; in Integer cmd; in,out Integer* arg; out Integer* result |
-| IoctlMTU | method | IOs_2# | in IFileDescriptor* fd; in String interfaceName; out Integer* mtu |
-| Isatty | method | IOs_2# | in IFileDescriptor* fd; out Boolean* isatty |
-| Kill | method | IOs_2# | in Integer pid; in Integer signal |
-| Lchown | method | IOs_2# | in String path; in Integer uid; in Integer gid |
-| Link | method | IOs_2# | in String oldPath; in String newPath |
-| Listen | method | IOs_2# | in IFileDescriptor* fd; in Integer backlog |
-| Listxattr | method | IOs_2# | in String path; out,callee Array<String>* attr |
-| Lseek | method | IOs_2# | in IFileDescriptor* fd; in Long offset; in Integer whence; out Long* result |
-| Lstat | method | IOs_2# | in String path; out IStructStat** stat |
-| Mincore | method | IOs_2# | in HANDLE address; in Long byteCount; in Array<Byte> vector |
-| Mkdir | method | IOs_2# | in String path; in Integer mode |
-| Mkfifo | method | IOs_2# | in String path; in Integer mode |
-| Mlock | method | IOs_2# | in HANDLE address; in Long byteCount |
-| Mmap | method | IOs_2# | in HANDLE address; in Long byteCount; in Integer prot; in Integer flags; in IFileDescriptor* fd; in Long offset; out HANDLE* result |
-| Msync | method | IOs_2# | in HANDLE address; in Long byteCount; in Integer flags |
-| Munlock | method | IOs_2# | in HANDLE address; in Long byteCount |
-| Munmap | method | IOs_2# | in HANDLE address; in Long byteCount |
-| Open | method | IOs_2# | in String path; in Integer flags; in Integer mode; out IFileDescriptor** fd |
-| Pipe2 | method | IOs_2# | in Integer flags; out,callee Array<IFileDescriptor*>* fds |
-| Pisces_Getaddrinfo | method | IOs_2# | in String node; in IStructAddrinfo* hints; in Integer netId; out,callee Array<IInetAddress*>* infos |
-| Poll | method | IOs_2# | in Array<IStructPollfd*> fds; in Integer timeoutMs; out Integer* result |
-| Posix_fallocate | method | IOs_2# | in IFileDescriptor* fd; in Long offset; in Long length |
-| Prctl | method | IOs_2# | in Integer option; in Long arg2; in Long arg3; in Long arg4; in Long arg5; out Integer* prctl |
+| Dup | method | - | in IFileDescriptor* oldFd; out IFileDescriptor** retFd |
+| Dup2 | method | - | in IFileDescriptor* oldFd; in Integer newFd; out IFileDescriptor** retFd |
+| Environ | method | - | out,callee Array<String>* env |
+| Execv | method | - | in String filename; in Array<String> argv |
+| Execve | method | - | in String filename; in Array<String> argv; in Array<String> envp |
+| Fchmod | method | - | in IFileDescriptor* fd; in Integer mode |
+| Fchown | method | - | in IFileDescriptor* fd; in Integer uid; in Integer gid |
+| FcntlFlock | method | - | in IFileDescriptor* fd; in Integer cmd; in IStructFlock* arg; out Integer* result |
+| FcntlInt | method | - | in IFileDescriptor* fd; in Integer cmd; in Integer arg; out Integer* result |
+| FcntlVoid | method | - | in IFileDescriptor* fd; in Integer cmd; out Integer* result |
+| Fdatasync | method | - | in IFileDescriptor* fd |
+| Fstat | method | - | in IFileDescriptor* fd; out IStructStat** stat |
+| Fstatvfs | method | - | in IFileDescriptor* fd; out IStructStatVfs** statVfs |
+| Fsync | method | - | in IFileDescriptor* fd |
+| Ftruncate | method | - | in IFileDescriptor* fd; in Long length |
+| Gai_Strerror | method | - | in Integer error; out String* strerror |
+| Getegid | method | - | out Integer* egid |
+| Geteuid | method | - | out Integer* euid |
+| Getgid | method | - | out Integer* gid |
+| Getenv | method | - | in String name; out String* value |
+| Getnameinfo | method | - | in IInetAddress* address; in Integer flags; out String* info |
+| Getpeername | method | - | in IFileDescriptor* fd; out ISocketAddress** name |
+| Getpgid | method | - | in Integer pid; out Integer* pgid |
+| Getpid | method | - | out Integer* pid |
+| Getppid | method | - | out Integer* ppid |
+| Getpwnam | method | - | in String name; out IStructPasswd** pwnam |
+| Getpwuid | method | - | in Integer uid; out IStructPasswd** pwuid |
+| Getsockname | method | - | in IFileDescriptor* fd; out ISocketAddress** socket |
+| GetsockoptByte | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out Integer* sockopt |
+| GetsockoptInAddr | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out IInetAddress** addr |
+| GetsockoptInt | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out Integer* sockopt |
+| GetsockoptLinger | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructLinger** linger |
+| GetsockoptTimeval | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructTimeval** timeval |
+| GetsockoptUcred | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; out IStructUcred** ucred |
+| Gettid | method | - | out Integer* tid |
+| Getuid | method | - | out Integer* uid |
+| Getxattr | method | - | in String path; in String name; out,callee Array<Byte>* attr |
+| Getifaddrs | method | - | out,callee Array<IStructIfaddrs*>* addrs |
+| If_indextoname | method | - | in Integer index; out String* name |
+| If_nametoindex | method | - | in String name; out Integer* index |
+| Inet_pton | method | - | in Integer family; in String address; out IInetAddress** addr |
+| IoctlInetAddress | method | - | in IFileDescriptor* fd; in Integer cmd; in String interfaceName; out IInetAddress** addr |
+| IoctlInt | method | - | in IFileDescriptor* fd; in Integer cmd; in,out Integer* arg; out Integer* result |
+| IoctlMTU | method | - | in IFileDescriptor* fd; in String interfaceName; out Integer* mtu |
+| Isatty | method | - | in IFileDescriptor* fd; out Boolean* isatty |
+| Kill | method | - | in Integer pid; in Integer signal |
+| Lchown | method | - | in String path; in Integer uid; in Integer gid |
+| Link | method | - | in String oldPath; in String newPath |
+| Listen | method | - | in IFileDescriptor* fd; in Integer backlog |
+| Listxattr | method | - | in String path; out,callee Array<String>* attr |
+| Lseek | method | - | in IFileDescriptor* fd; in Long offset; in Integer whence; out Long* result |
+| Lstat | method | - | in String path; out IStructStat** stat |
+| Mincore | method | - | in HANDLE address; in Long byteCount; in Array<Byte> vector |
+| Mkdir | method | - | in String path; in Integer mode |
+| Mkfifo | method | - | in String path; in Integer mode |
+| Mlock | method | - | in HANDLE address; in Long byteCount |
+| Mmap | method | - | in HANDLE address; in Long byteCount; in Integer prot; in Integer flags; in IFileDescriptor* fd; in Long offset; out HANDLE* result |
+| Msync | method | - | in HANDLE address; in Long byteCount; in Integer flags |
+| Munlock | method | - | in HANDLE address; in Long byteCount |
+| Munmap | method | - | in HANDLE address; in Long byteCount |
+| Open | method | - | in String path; in Integer flags; in Integer mode; out IFileDescriptor** fd |
+| Pipe2 | method | - | in Integer flags; out,callee Array<IFileDescriptor*>* fds |
+| Pisces_Getaddrinfo | method | - | in String node; in IStructAddrinfo* hints; in Integer netId; out,callee Array<IInetAddress*>* infos |
+| Poll | method | - | in Array<IStructPollfd*> fds; in Integer timeoutMs; out Integer* result |
+| Posix_fallocate | method | - | in IFileDescriptor* fd; in Long offset; in Long length |
+| Prctl | method | - | in Integer option; in Long arg2; in Long arg3; in Long arg4; in Long arg5; out Integer* prctl |
 | Pread | method | IOs_1# | in IFileDescriptor* fd; out Array<Byte>& bytes; in Integer byteOffset; in Integer byteCount; in Long offset; out Integer* num |
 | Pread | method | IOs_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; in Long offset; out Integer* num |
 | Pwrite | method | IOs_1# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; in Long offset; out Integer* num |
 | Pwrite | method | IOs_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; in Long offset; out Integer* num |
 | Read | method | IOs_1# | in IFileDescriptor* fd; out Array<Byte>& bytes; in Integer byteOffset; in Integer byteCount; out Integer* num |
 | Read | method | IOs_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; out Integer* num |
-| Readlink | method | IOs_2# | in String path; out String* link |
-| Realpath | method | IOs_2# | in String path; out String* realpath |
-| Readv | method | IOs_2# | in IFileDescriptor* fd; out Array<IInterface*>& buffers; out Array<Integer>& offsets; out Array<Integer>& byteCounts; out Integer* num |
+| Readlink | method | - | in String path; out String* link |
+| Realpath | method | - | in String path; out String* realpath |
+| Readv | method | - | in IFileDescriptor* fd; out Array<IInterface*>& buffers; out Array<Integer>& offsets; out Array<Integer>& byteCounts; out Integer* num |
 | Recvfrom | method | IOs_1# | in IFileDescriptor* fd; out Array<Byte>& bytes; in Integer byteOffset; in Integer byteCount; in Integer flags; in IInetSocketAddress* srcAddress; out Integer* num |
 | Recvfrom | method | IOs_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; in Integer flags; in IInetSocketAddress* srcAddress; out Integer* num |
-| Remove | method | IOs_2# | in String path |
-| Removexattr | method | IOs_2# | in String path; in String name |
-| Rename | method | IOs_2# | in String oldPath; in String newPath |
+| Remove | method | - | in String path |
+| Removexattr | method | - | in String path; in String name |
+| Rename | method | - | in String oldPath; in String newPath |
 | Sendto | method | IOs_1# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; in Integer flags; in IInetAddress* inetAddress; in Integer port; out Integer* result |
 | Sendto | method | IOs_2# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; in Integer flags; in ISocketAddress* address; out Integer* result |
 | Sendto | method | IOs_3# | in IFileDescriptor* fd; in IByteBuffer* buffer; in Integer flags; in IInetAddress* inetAddress; in Integer port; out Integer* result |
-| Sendfile | method | IOs_3# | in IFileDescriptor* outFd; in IFileDescriptor* inFd; in,out Long* inOffset; in Long byteCount; out Long* result |
-| Setegid | method | IOs_3# | in Integer egid |
-| Setenv | method | IOs_3# | in String name; in String value; in Boolean overwrite |
-| Seteuid | method | IOs_3# | in Integer euid |
-| Setgid | method | IOs_3# | in Integer gid |
-| Setpgid | method | IOs_3# | in Integer pid; in Integer pgid |
-| Setregid | method | IOs_3# | in Integer rgid; in Integer egid |
-| Setreuid | method | IOs_3# | in Integer ruid; in Integer euid |
-| Setsid | method | IOs_3# | out Integer* sid |
-| SetsockoptByte | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
-| SetsockoptIfreq | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in String value |
-| SetsockoptInt | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
-| SetsockoptIpMreqn | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
-| SetsockoptGroupReq | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructGroupReq* value |
-| SetsockoptGroupSourceReq | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructGroupSourceReq* value |
-| SetsockoptLinger | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructLinger* value |
-| SetsockoptTimeval | method | IOs_3# | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructTimeval* value |
-| Setuid | method | IOs_3# | in Integer uid |
-| Setxattr | method | IOs_3# | in String path; in String name; in Array<Byte> value; in Integer flags |
-| Shutdown | method | IOs_3# | in IFileDescriptor* fd; in Integer how |
-| Socket | method | IOs_3# | in Integer socketDomain; in Integer type; in Integer protocol; out IFileDescriptor** fd |
-| Socketpair | method | IOs_3# | in Integer socketDomain; in Integer type; in Integer protocol; in IFileDescriptor* fd1; in IFileDescriptor* fd2 |
-| Stat | method | IOs_3# | in String path; out IStructStat** stat |
-| StatVfs | method | IOs_3# | in String path; out IStructStatVfs** statfs |
-| Strerror | method | IOs_3# | in Integer errnum; out String* strerr |
-| Strsignal | method | IOs_3# | in Integer signal; out String* strSignal |
-| Symlink | method | IOs_3# | in String oldPath; in String newPath |
-| Sysconf | method | IOs_3# | in Integer name; out Long* result |
-| Tcdrain | method | IOs_3# | in IFileDescriptor* fd |
-| Tcsendbreak | method | IOs_3# | in IFileDescriptor* fd; in Integer duration |
-| Umask | method | IOs_3# | in Integer mask; out Integer* result |
-| Uname | method | IOs_3# | out IStructUtsname** uname |
-| Unlink | method | IOs_3# | in String pathname |
-| Unsetenv | method | IOs_3# | in String name |
-| Waitpid | method | IOs_3# | in Integer pid; in,out Integer* status; in Integer options; out Integer* result |
+| Sendfile | method | - | in IFileDescriptor* outFd; in IFileDescriptor* inFd; in,out Long* inOffset; in Long byteCount; out Long* result |
+| Setegid | method | - | in Integer egid |
+| Setenv | method | - | in String name; in String value; in Boolean overwrite |
+| Seteuid | method | - | in Integer euid |
+| Setgid | method | - | in Integer gid |
+| Setpgid | method | - | in Integer pid; in Integer pgid |
+| Setregid | method | - | in Integer rgid; in Integer egid |
+| Setreuid | method | - | in Integer ruid; in Integer euid |
+| Setsid | method | - | out Integer* sid |
+| SetsockoptByte | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
+| SetsockoptIfreq | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in String value |
+| SetsockoptInt | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
+| SetsockoptIpMreqn | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in Integer value |
+| SetsockoptGroupReq | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructGroupReq* value |
+| SetsockoptGroupSourceReq | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructGroupSourceReq* value |
+| SetsockoptLinger | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructLinger* value |
+| SetsockoptTimeval | method | - | in IFileDescriptor* fd; in Integer level; in Integer option; in IStructTimeval* value |
+| Setuid | method | - | in Integer uid |
+| Setxattr | method | - | in String path; in String name; in Array<Byte> value; in Integer flags |
+| Shutdown | method | - | in IFileDescriptor* fd; in Integer how |
+| Socket | method | - | in Integer socketDomain; in Integer type; in Integer protocol; out IFileDescriptor** fd |
+| Socketpair | method | - | in Integer socketDomain; in Integer type; in Integer protocol; in IFileDescriptor* fd1; in IFileDescriptor* fd2 |
+| Stat | method | - | in String path; out IStructStat** stat |
+| StatVfs | method | - | in String path; out IStructStatVfs** statfs |
+| Strerror | method | - | in Integer errnum; out String* strerr |
+| Strsignal | method | - | in Integer signal; out String* strSignal |
+| Symlink | method | - | in String oldPath; in String newPath |
+| Sysconf | method | - | in Integer name; out Long* result |
+| Tcdrain | method | - | in IFileDescriptor* fd |
+| Tcsendbreak | method | - | in IFileDescriptor* fd; in Integer duration |
+| Umask | method | - | in Integer mask; out Integer* result |
+| Uname | method | - | out IStructUtsname** uname |
+| Unlink | method | - | in String pathname |
+| Unsetenv | method | - | in String name |
+| Waitpid | method | - | in Integer pid; in,out Integer* status; in Integer options; out Integer* result |
 | Write | method | IOs_1# | in IFileDescriptor* fd; in Array<Byte> bytes; in Integer byteOffset; in Integer byteCount; out Integer* num |
 | Write | method | IOs_2# | in IFileDescriptor* fd; in IByteBuffer* buffer; out Integer* num |
-| Writev | method | IOs_2# | in IFileDescriptor* fd; in Array<IInterface*> buffers; in Array<Integer> offsets; in Array<Integer> byteCounts; out Integer* result |
+| Writev | method | - | in IFileDescriptor* fd; in Array<IInterface*> buffers; in Array<Integer> offsets; in Array<Integer> byteCounts; out Integer* result |
 
 ### libcore::io::IReporter
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| AddData | method | MISSING | in String tag; in Array<Byte> data; in Integer flags |
-| AddText | method | MISSING | in String tag; in String data |
+| AddData | method | - | in String tag; in Array<Byte> data; in Integer flags |
+| AddText | method | - | in String tag; in String data |
 
 ### libcore::util::IBasicLruCache
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| EvictAll | method | MISSING | - |
-| Get | method | MISSING | in IInterface* key; out IInterface&& value |
-| Put | method | MISSING | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
-| Snapshot | method | MISSING | out IMap** snapshot |
+| EvictAll | method | - | - |
+| Get | method | - | in IInterface* key; out IInterface&& value |
+| Put | method | - | in IInterface* key; in IInterface* value; out IInterface** prevValue = nullptr |
+| Snapshot | method | - | out IMap** snapshot |
 
 ### libcore::util::IZoneInfo
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| FindTransitionIndex | method | MISSING | in Long seconds; out Integer* index |
-| GetOffsetsByUtcTime | method | MISSING | in Long utcTimeInMillis; out Array<Integer>& offsets; out Integer* total = nullptr |
+| FindTransitionIndex | method | - | in Long seconds; out Integer* index |
+| GetOffsetsByUtcTime | method | - | in Long utcTimeInMillis; out Array<Integer>& offsets; out Integer* total = nullptr |
 
 ### libcore::util::IZoneInfoWallTime
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| GetGmtOffset | method | MISSING | out Integer* gmtoff |
-| GetHour | method | MISSING | out Integer* hour |
-| GetIsDst | method | MISSING | out Integer* isDst |
-| GetMinute | method | MISSING | out Integer* minute |
-| GetMonth | method | MISSING | out Integer* month |
-| GetMonthDay | method | MISSING | out Integer* monthDay |
-| GetSecond | method | MISSING | out Integer* second |
-| GetWeekDay | method | MISSING | out Integer* weekDay |
-| GetYear | method | MISSING | out Integer* year |
-| GetYearDay | method | MISSING | out Integer* yearDay |
-| Localtime | method | MISSING | in Integer timeSeconds; in IZoneInfo* zoneInfo |
-| Mktime | method | MISSING | in IZoneInfo* zoneInfo; out Integer* time |
-| SetGmtOffset | method | MISSING | in Integer gmtoff |
-| SetHour | method | MISSING | in Integer hour |
-| SetIsDst | method | MISSING | in Integer isDst |
-| SetMinute | method | MISSING | in Integer minute |
-| SetMonth | method | MISSING | in Integer month |
-| SetMonthDay | method | MISSING | in Integer monthDay |
-| SetSecond | method | MISSING | in Integer second |
-| SetWeekDay | method | MISSING | in Integer weekDay |
-| SetYear | method | MISSING | in Integer year |
-| SetYearDay | method | MISSING | in Integer yearDay |
+| GetGmtOffset | method | - | out Integer* gmtoff |
+| GetHour | method | - | out Integer* hour |
+| GetIsDst | method | - | out Integer* isDst |
+| GetMinute | method | - | out Integer* minute |
+| GetMonth | method | - | out Integer* month |
+| GetMonthDay | method | - | out Integer* monthDay |
+| GetSecond | method | - | out Integer* second |
+| GetWeekDay | method | - | out Integer* weekDay |
+| GetYear | method | - | out Integer* year |
+| GetYearDay | method | - | out Integer* yearDay |
+| Localtime | method | - | in Integer timeSeconds; in IZoneInfo* zoneInfo |
+| Mktime | method | - | in IZoneInfo* zoneInfo; out Integer* time |
+| SetGmtOffset | method | - | in Integer gmtoff |
+| SetHour | method | - | in Integer hour |
+| SetIsDst | method | - | in Integer isDst |
+| SetMinute | method | - | in Integer minute |
+| SetMonth | method | - | in Integer month |
+| SetMonthDay | method | - | in Integer monthDay |
+| SetSecond | method | - | in Integer second |
+| SetWeekDay | method | - | in Integer weekDay |
+| SetYear | method | - | in Integer year |
+| SetYearDay | method | - | in Integer yearDay |
 
 ### libcore::util::IZoneInfoDBTzData
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| Close | method | MISSING | - |
+| Close | method | - | - |
 | GetAvailableIDs | method | IZoneInfoDBTzData_1# | out,callee Array<String>* ids |
 | GetAvailableIDs | method | IZoneInfoDBTzData_2# | in Integer rawUtcOffset; out,callee Array<String>* ids |
-| GetBufferIterator | method | IZoneInfoDBTzData_2# | in String id; out IBufferIterator** it |
-| GetVersion | method | IZoneInfoDBTzData_2# | out String* ver |
-| GetZoneTab | method | IZoneInfoDBTzData_2# | out String* zoneTab |
-| HasTimeZone | method | IZoneInfoDBTzData_2# | in String id; out Boolean* result |
-| MakeTimeZone | method | IZoneInfoDBTzData_2# | in String id; out IZoneInfo** zone |
-| Validate | method | IZoneInfoDBTzData_2# | - |
+| GetBufferIterator | method | - | in String id; out IBufferIterator** it |
+| GetVersion | method | - | out String* ver |
+| GetZoneTab | method | - | out String* zoneTab |
+| HasTimeZone | method | - | in String id; out Boolean* result |
+| MakeTimeZone | method | - | in String id; out IZoneInfo** zone |
+| Validate | method | - | - |
 
 ### libcore::util::IZoneInfoDB
 
 | member | kind | id | parameters |
 | --- | --- | --- | --- |
-| LoadTzData | method | IZoneInfoDBTzData_2# | in String path; out IZoneInfoDBTzData** db |
-| LoadTzDataWithFallback | method | IZoneInfoDBTzData_2# | in Array<String> paths; out IZoneInfoDBTzData** db |
+| LoadTzData | method | - | in String path; out IZoneInfoDBTzData** db |
+| LoadTzDataWithFallback | method | - | in Array<String> paths; out IZoneInfoDBTzData** db |
 | String TZDATA_FILE | const | - | - |
 
 ## 4. Coclasses
@@ -4387,6 +4623,12 @@ involves: como::core::IAutoCloseable
 | CCharacter | como::core | 0 | ICharacter | core4.cdl |
 | CMath | como::core | 0 | IMath | core4.cdl |
 | CRuntime | como::core | 0 | IRuntime | core4.cdl |
+| CClass | como::core | 8 | IClass | core6.cdl |
+| CMethod | como::core | 1 | IMethod | core6.cdl |
+| CConstructor | como::core | 1 | IConstructor | core6.cdl |
+| CField | como::core | 1 | IField | core6.cdl |
+| CModifier | como::core | 1 | IModifier | core6.cdl |
+| CPackage | como::core | 1 | IPackage | core6.cdl |
 | CBufferedReader | como::io | 2 | IBufferedReader, IReader, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedInputStream | como::io | 2 | IBufferedInputStream, IInputStream, ICloseable, IAutoCloseable | io.cdl |
 | CBufferedWriter | como::io | 2 | IBufferedWriter, IWriter, IAppendable, ICloseable, IFlushable, IAutoCloseable | io.cdl |
@@ -4503,13 +4745,13 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| MISSING | in InterfaceID elemId; in Long size |
+| - | in InterfaceID elemId; in Long size |
 
 #### como::core::CArrayHolder
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Triple array |
+| - | in Triple array |
 
 #### como::core::CThread
 
@@ -4531,55 +4773,55 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CThreadGroup_3# | - |
+| - | - |
 
 #### como::core::CBoolean
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Boolean value |
+| - | in Boolean value |
 
 #### como::core::CByte
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Byte value |
+| - | in Byte value |
 
 #### como::core::CChar
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Char value |
+| - | in Char value |
 
 #### como::core::CDouble
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Double value |
+| - | in Double value |
 
 #### como::core::CFloat
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Float value |
+| - | in Float value |
 
 #### como::core::CInteger
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer value |
+| - | in Integer value |
 
 #### como::core::CLong
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Long value |
+| - | in Long value |
 
 #### como::core::CShort
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Short value |
+| - | in Short value |
 
 #### como::core::CStackTrace
 
@@ -4592,13 +4834,13 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CStackTrace_2# | in Integer no; in HANDLE pc; in String soname; in String symbol; in HANDLE relOffset; in HANDLE thisPointer |
+| - | in Integer no; in HANDLE pc; in String soname; in String symbol; in HANDLE relOffset; in HANDLE thisPointer |
 
 #### como::core::CString
 
 | id | parameters |
 | --- | --- |
-| CStackTrace_2# | in String str |
+| - | in String str |
 
 #### como::core::CStringBuffer
 
@@ -4624,6 +4866,49 @@ involves: como::core::IAutoCloseable
 | --- | --- |
 | CRuntimePermission_1# | in String name |
 | CRuntimePermission_2# | in String name; in String actions |
+
+#### como::core::CClass
+
+| id | parameters |
+| --- | --- |
+| CClass_1# | - |
+| CClass_2# | in String className |
+| CClass_3# | in String className; in IClassLoader* loader |
+| CClass_4# | in TypeKind kind |
+| CClass_5# | in IClass* componentType |
+| CClass_6# | in IMetaCoclass* klass |
+| CClass_7# | in IMetaInterface* intf |
+| CClass_8# | in IMetaEnumeration* enumeration |
+
+#### como::core::CMethod
+
+| id | parameters |
+| --- | --- |
+| - | in IMetaMethod* method; in IClass* declaringClass |
+
+#### como::core::CConstructor
+
+| id | parameters |
+| --- | --- |
+| - | in IMetaConstructor* constructor; in IClass* declaringClass |
+
+#### como::core::CField
+
+| id | parameters |
+| --- | --- |
+| - | in IMetaConstant* constant; in IClass* declaringClass |
+
+#### como::core::CModifier
+
+| id | parameters |
+| --- | --- |
+| - | - |
+
+#### como::core::CPackage
+
+| id | parameters |
+| --- | --- |
+| - | in String name |
 
 #### como::io::CBufferedReader
 
@@ -4690,7 +4975,7 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CDataOutputStream_1# | in Integer cap; in HANDLE address; in IFileDescriptor* fd; in Boolean isReadOnly |
+| - | in Integer cap; in HANDLE address; in IFileDescriptor* fd; in Boolean isReadOnly |
 
 #### como::io::CFile
 
@@ -4837,25 +5122,25 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Long lValue; in Array<Char> digits; in Integer kDigits; in Integer nDigits |
+| - | in Long lValue; in Array<Char> digits; in Integer kDigits; in Integer nDigits |
 
 #### como::net::CInetAddress
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Array<Byte> address; in Integer family; in String hostName |
+| - | in Array<Byte> address; in Integer family; in String hostName |
 
 #### como::net::CInetSocketAddress
 
 | id | parameters |
 | --- | --- |
-| MISSING | in IInetAddress* address; in Integer port |
+| - | in IInetAddress* address; in Integer port |
 
 #### como::net::CURI
 
 | id | parameters |
 | --- | --- |
-| MISSING | in String spec |
+| - | in String spec |
 
 #### como::security::CSecureRandom
 
@@ -4875,7 +5160,7 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| MISSING | - |
+| - | - |
 
 #### como::text::CAttributedString
 
@@ -4898,7 +5183,7 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CChoiceFormat_2# | - |
+| - | - |
 
 #### como::text::CDateFormatSymbols
 
@@ -4941,7 +5226,7 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CMessageFormat_2# | in Integer index |
+| - | in Integer index |
 
 #### como::text::CSimpleDateFormat
 
@@ -5075,13 +5360,13 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CLocale_3# | - |
+| - | - |
 
 #### como::util::CObservable
 
 | id | parameters |
 | --- | --- |
-| CLocale_3# | - |
+| - | - |
 
 #### como::util::CProperties
 
@@ -5094,7 +5379,7 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CProperties_2# | in String name; in String actioins |
+| - | in String name; in String actioins |
 
 #### como::util::CRandom
 
@@ -5130,79 +5415,79 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdString
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | in String str |
+| - | in String str |
 
 #### como::util::CStdVector
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorBoolean
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorByte
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorChar
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorDouble
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorFloat
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorHANDLE
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorInteger
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorInterface
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorLong
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStdVectorShort
 
 | id | parameters |
 | --- | --- |
-| CSimpleTimeZone_4# | - |
+| - | - |
 
 #### como::util::CStringTokenizer
 
@@ -5257,25 +5542,25 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| CVector_4# | in String name; in String abbr; in Long since; in Boolean localTime |
+| - | in String name; in String abbr; in Long since; in Boolean localTime |
 
 #### como::util::calendar::CGregorian
 
 | id | parameters |
 | --- | --- |
-| CVector_4# | - |
+| - | - |
 
 #### como::util::calendar::CJulianCalendar
 
 | id | parameters |
 | --- | --- |
-| CVector_4# | - |
+| - | - |
 
 #### como::util::calendar::CLocalGregorianCalendar
 
 | id | parameters |
 | --- | --- |
-| CVector_4# | in String name; in Array<IEra*> eras |
+| - | in String name; in Array<IEra*> eras |
 
 #### como::util::concurrent::CConcurrentLinkedQueue
 
@@ -5319,111 +5604,115 @@ involves: como::core::IAutoCloseable
 
 | id | parameters |
 | --- | --- |
-| MISSING | in String classPath; in IClassLoader* parent |
+| - | in String classPath; in IClassLoader* parent |
 
 #### jing::system::CStructStat
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Long st_dev; in Long st_ino; in Integer st_mode; in Long st_nlink; in Integer st_uid; in Integer st_gid; in Long st_rdev; in Long st_size; in Long st_atime; in Long st_mtime; in Long st_ctime; in Long st_blksize; in Long st_blocks |
+| - | in Long st_dev; in Long st_ino; in Integer st_mode; in Long st_nlink; in Integer st_uid; in Integer st_gid; in Long st_rdev; in Long st_size; in Long st_atime; in Long st_mtime; in Long st_ctime; in Long st_blksize; in Long st_blocks |
 
 #### jing::system::CStructStatVfs
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Long f_bsize; in Long f_frsize; in Long f_blocks; in Long f_bfree; in Long f_bavail; in Long f_files; in Long f_ffree; in Long f_favail; in Long f_fsid; in Long f_flag; in Long f_namemax |
+| - | in Long f_bsize; in Long f_frsize; in Long f_blocks; in Long f_bfree; in Long f_bavail; in Long f_files; in Long f_ffree; in Long f_favail; in Long f_fsid; in Long f_flag; in Long f_namemax |
 
 #### jing::system::CStructUtsname
 
 | id | parameters |
 | --- | --- |
-| MISSING | in String sysname; in String nodename; in String release; in String ver; in String machine |
+| - | in String sysname; in String nodename; in String release; in String ver; in String machine |
 
 #### jing::system::CStructPasswd
 
 | id | parameters |
 | --- | --- |
-| MISSING | in String pw_name; in Integer pw_uid; in Integer pw_gid; in String pw_dir; in String pw_shell |
+| - | in String pw_name; in Integer pw_uid; in Integer pw_gid; in String pw_dir; in String pw_shell |
 
 #### jing::system::CStructFlock
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Short l_type; in Short l_whence; in Long l_start; in Long l_len; in Integer l_pid |
+| - | in Short l_type; in Short l_whence; in Long l_start; in Long l_len; in Integer l_pid |
 
 #### jing::system::CStructPollfd
 
 | id | parameters |
 | --- | --- |
-| MISSING | in como::io::IFileDescriptor* fd; in Short events; in Short revents |
+| - | in como::io::IFileDescriptor* fd; in Short events; in Short revents |
 
 #### jing::system::CStructLinger
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer l_onoff; in Integer l_linger |
+| - | in Integer l_onoff; in Integer l_linger |
 
 #### jing::system::CStructTimeval
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Long tv_sec; in Long tv_usec |
+| - | in Long tv_sec; in Long tv_usec |
 
 #### jing::system::CStructUcred
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer pid; in Integer uid; in Integer gid |
+| - | in Integer pid; in Integer uid; in Integer gid |
 
 #### jing::system::CStructCapUserHeader
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer ver; in Integer pid |
+| - | in Integer ver; in Integer pid |
 
 #### jing::system::CStructCapUserData
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer effective; in Integer permitted; in Integer inheritable |
+| - | in Integer effective; in Integer permitted; in Integer inheritable |
 
 #### jing::system::CStructAddrinfo
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer aiFlags; in Integer aiFamily; in Integer aiSocktype; in Integer aiProtocol |
+| - | in Integer aiFlags; in Integer aiFamily; in Integer aiSocktype; in Integer aiProtocol |
 
 #### jing::system::CStructGroupReq
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer grInterface; in IInetAddress* grGroup |
+| - | in Integer grInterface; in IInetAddress* grGroup |
 
 #### jing::system::CStructGroupSourceReq
 
 | id | parameters |
 | --- | --- |
-| MISSING | in Integer gsrInterface; in IInetAddress* gsrGroup; in IInetAddress* gsrSource |
+| - | in Integer gsrInterface; in IInetAddress* gsrGroup; in IInetAddress* gsrSource |
 
 #### jing::system::CStructIfaddrs
 
 | id | parameters |
 | --- | --- |
-| MISSING | in String ifaName; in Integer ifaFlags; in IInetAddress* ifaAddr; in IInetAddress* ifaNetmask; in IInetAddress* ifaBroadaddr; in Array<Byte> hwaddr |
+| - | in String ifaName; in Integer ifaFlags; in IInetAddress* ifaAddr; in IInetAddress* ifaNetmask; in IInetAddress* ifaBroadaddr; in Array<Byte> hwaddr |
 
 #### libcore::io::CMemoryMappedFile
 
 | id | parameters |
 | --- | --- |
-| MISSING | in HANDLE address; in Long size |
+| - | in HANDLE address; in Long size |
 
 #### libcore::util::CZoneInfoWallTime
 
 | id | parameters |
 | --- | --- |
-| MISSING | - |
+| - | - |
 
 ## 5. Enumerations
+
+### como::core::ClassKind
+
+``
 
 ### como::core::ThreadState
 
@@ -5453,11 +5742,17 @@ involves: como::core::IAutoCloseable
 | ArrayHolder | Object, IArrayHolder | como/core/ArrayHolder.h |
 | AutoLock | - | como/core/AutoLock.h |
 | Character | - | como/core/Character.h |
+| Class | SyncObject, IClass | como/core/Class.h |
 | COM_PUBLIC | SyncObject, IClassLoader | como/core/ClassLoader.h |
+| Constructor | Member, IConstructor | como/core/Constructor.h |
 | CoreUtils | - | como/core/CoreUtils.h |
+| Field | Member, IField | como/core/Field.h |
 | HardcodedSystemProperties | - | como/core/HardcodedSystemProperties.h |
 | HexStringParser | - | como/core/HexStringParser.h |
 | Math | - | como/core/Math.h |
+| Member | SyncObject, IAccessibleObject | como/core/Member.h |
+| Method | Member, IMethod | como/core/Method.h |
+| Modifier | SyncObject, IModifier | como/core/Modifier.h |
 | QuasiAtomic | - | como/core/NativeAtomic.h |
 | PACKED | std::atomic<T> | como/core/NativeAtomic.h |
 | NativeFaultManager | - | como/core/NativeFaultHandler.h |
@@ -5500,6 +5795,7 @@ involves: como::core::IAutoCloseable
 | NativeThread | - | como/core/NativeThreadList.h |
 | Thread | - | como/core/NativeThreadList.h |
 | NativeThreadList | - | como/core/NativeThreadList.h |
+| Package | SyncObject, IPackage | como/core/Package.h |
 | RealToString | - | como/core/RealToString.h |
 | COM_PUBLIC | SyncObject, IRunnable | como/core/Runnable.h |
 | Runtime | SyncObject, IRuntime | como/core/Runtime.h |
@@ -5894,1300 +6190,4 @@ involves: como::core::IAutoCloseable
 
 ## 8. Anomalies
 
-- como::core::IAnnotation::Equals has no `//@NAME_N#` contract block (line 38 of IAnnotation.cdl).
-- como::core::IAnnotation::GetAnnotationType has no `//@NAME_N#` contract block (line 42 of IAnnotation.cdl).
-- como::core::IAnnotation::GetHashCode has no `//@NAME_N#` contract block (line 45 of IAnnotation.cdl).
-- como::core::IAnnotation::ToString has no `//@NAME_N#` contract block (line 48 of IAnnotation.cdl).
-- como::core::IArray::Get has no `//@NAME_N#` contract block (line 25 of IArray.cdl).
-- como::core::IArray::GetLength has no `//@NAME_N#` contract block (line 29 of IArray.cdl).
-- como::core::IArray::GetTypeId has no `//@NAME_N#` contract block (line 32 of IArray.cdl).
-- como::core::IArray::Set has no `//@NAME_N#` contract block (line 35 of IArray.cdl).
-- como::core::IArrayHolder::GetArray has no `//@NAME_N#` contract block (line 47 of IArrayHolder.cdl).
-- como::core::IArrayHolder::GetArrayType has no `//@NAME_N#` contract block (line 50 of IArrayHolder.cdl).
-- como::core::IAutoCloseable::Close has no `//@NAME_N#` contract block (line 25 of IAutoCloseable.cdl).
-- como::core::IBoolean::CompareTo has no `//@NAME_N#` contract block (line 25 of IBoolean.cdl).
-- como::core::IBoolean::GetValue has no `//@NAME_N#` contract block (line 29 of IBoolean.cdl).
-- como::core::IByte::ByteValue has no `//@NAME_N#` contract block (line 44 of IByte.cdl).
-- como::core::IByte::CompareTo has no `//@NAME_N#` contract block (line 47 of IByte.cdl).
-- como::core::IByte::DoubleValue has no `//@NAME_N#` contract block (line 51 of IByte.cdl).
-- como::core::IByte::FloatValue has no `//@NAME_N#` contract block (line 54 of IByte.cdl).
-- como::core::IByte::GetValue has no `//@NAME_N#` contract block (line 57 of IByte.cdl).
-- como::core::IByte::IntegerValue has no `//@NAME_N#` contract block (line 60 of IByte.cdl).
-- como::core::IByte::LongValue has no `//@NAME_N#` contract block (line 63 of IByte.cdl).
-- como::core::IByte::ShortValue has no `//@NAME_N#` contract block (line 66 of IByte.cdl).
-- como::core::IChar::CompareTo has no `//@NAME_N#` contract block (line 25 of IChar.cdl).
-- como::core::IChar::GetValue has no `//@NAME_N#` contract block (line 29 of IChar.cdl).
-- como::core::ICharSequence::GetCharAt has no `//@NAME_N#` contract block (line 25 of ICharSequence.cdl).
-- como::core::ICharSequence::GetLength has no `//@NAME_N#` contract block (line 29 of ICharSequence.cdl).
-- como::core::ICharSequence::SubSequence has no `//@NAME_N#` contract block (line 32 of ICharSequence.cdl).
-- como::core::ICharSequence::ToString has no `//@NAME_N#` contract block (line 37 of ICharSequence.cdl).
-- como::core::ICharacter::Compare has no `//@NAME_N#` contract block (line 356 of ICharacter.cdl).
-- como::core::ICharacter::Digit has no `//@NAME_N#` contract block (line 365 of ICharacter.cdl).
-- como::core::ICharacter::ForDigit has no `//@NAME_N#` contract block (line 374 of ICharacter.cdl).
-- como::core::ICharacter::GetDirectionality has no `//@NAME_N#` contract block (line 382 of ICharacter.cdl).
-- como::core::ICharacter::GetName has no `//@NAME_N#` contract block (line 390 of ICharacter.cdl).
-- como::core::ICharacter::GetNumericValue has no `//@NAME_N#` contract block (line 398 of ICharacter.cdl).
-- como::core::ICharacter::GetType has no `//@NAME_N#` contract block (line 405 of ICharacter.cdl).
-- como::core::ICharacter::HashCode has no `//@NAME_N#` contract block (line 412 of ICharacter.cdl).
-- como::core::ICharacter::IsAlphabetic has no `//@NAME_N#` contract block (line 419 of ICharacter.cdl).
-- como::core::ICharacter::IsBmpCodePoint has no `//@NAME_N#` contract block (line 427 of ICharacter.cdl).
-- como::core::ICharacter::IsDefined has no `//@NAME_N#` contract block (line 435 of ICharacter.cdl).
-- como::core::ICharacter::IsDigit has no `//@NAME_N#` contract block (line 442 of ICharacter.cdl).
-- como::core::ICharacter::IsIdeographic has no `//@NAME_N#` contract block (line 450 of ICharacter.cdl).
-- como::core::ICharacter::IsIdentifierIgnorable has no `//@NAME_N#` contract block (line 458 of ICharacter.cdl).
-- como::core::ICharacter::IsISOControl has no `//@NAME_N#` contract block (line 465 of ICharacter.cdl).
-- como::core::ICharacter::IsLetter has no `//@NAME_N#` contract block (line 472 of ICharacter.cdl).
-- como::core::ICharacter::IsLetterOrDigit has no `//@NAME_N#` contract block (line 479 of ICharacter.cdl).
-- como::core::ICharacter::IsLowerCase has no `//@NAME_N#` contract block (line 486 of ICharacter.cdl).
-- como::core::ICharacter::IsMirrored has no `//@NAME_N#` contract block (line 494 of ICharacter.cdl).
-- como::core::ICharacter::IsSpaceChar has no `//@NAME_N#` contract block (line 501 of ICharacter.cdl).
-- como::core::ICharacter::IsSupplementaryCodePoint has no `//@NAME_N#` contract block (line 509 of ICharacter.cdl).
-- como::core::ICharacter::IsTitleCase has no `//@NAME_N#` contract block (line 516 of ICharacter.cdl).
-- como::core::ICharacter::IsUnicodeIdentifierStart has no `//@NAME_N#` contract block (line 523 of ICharacter.cdl).
-- como::core::ICharacter::IsUnicodeIdentifierPart has no `//@NAME_N#` contract block (line 531 of ICharacter.cdl).
-- como::core::ICharacter::IsUpperCase has no `//@NAME_N#` contract block (line 538 of ICharacter.cdl).
-- como::core::ICharacter::IsValidCodePoint has no `//@NAME_N#` contract block (line 545 of ICharacter.cdl).
-- como::core::ICharacter::IsWhitespace has no `//@NAME_N#` contract block (line 552 of ICharacter.cdl).
-- como::core::ICharacter::ToLowerCase has no `//@NAME_N#` contract block (line 559 of ICharacter.cdl).
-- como::core::ICharacter::ToUpperCase has no `//@NAME_N#` contract block (line 566 of ICharacter.cdl).
-- como::core::ICharacter::ToTitleCase has no `//@NAME_N#` contract block (line 573 of ICharacter.cdl).
-- como::core::ICharacter::ToString has no `//@NAME_N#` contract block (line 580 of ICharacter.cdl).
-- como::core::ICloneable::Clone has no `//@NAME_N#` contract block (line 25 of ICloneable.cdl).
-- como::core::IComparable::CompareTo has no `//@NAME_N#` contract block (line 25 of IComparable.cdl).
-- como::core::IDouble::ByteValue has no `//@NAME_N#` contract block (line 82 of IDouble.cdl).
-- como::core::IDouble::CompareTo has no `//@NAME_N#` contract block (line 85 of IDouble.cdl).
-- como::core::IDouble::DoubleValue has no `//@NAME_N#` contract block (line 89 of IDouble.cdl).
-- como::core::IDouble::FloatValue has no `//@NAME_N#` contract block (line 92 of IDouble.cdl).
-- como::core::IDouble::GetValue has no `//@NAME_N#` contract block (line 95 of IDouble.cdl).
-- como::core::IDouble::IntegerValue has no `//@NAME_N#` contract block (line 98 of IDouble.cdl).
-- como::core::IDouble::IsInfinite has no `//@NAME_N#` contract block (line 101 of IDouble.cdl).
-- como::core::IDouble::IsNaN has no `//@NAME_N#` contract block (line 104 of IDouble.cdl).
-- como::core::IDouble::LongValue has no `//@NAME_N#` contract block (line 107 of IDouble.cdl).
-- como::core::IDouble::ShortValue has no `//@NAME_N#` contract block (line 110 of IDouble.cdl).
-- como::core::IFloat::ByteValue has no `//@NAME_N#` contract block (line 66 of IFloat.cdl).
-- como::core::IFloat::CompareTo has no `//@NAME_N#` contract block (line 69 of IFloat.cdl).
-- como::core::IFloat::DoubleValue has no `//@NAME_N#` contract block (line 73 of IFloat.cdl).
-- como::core::IFloat::FloatValue has no `//@NAME_N#` contract block (line 76 of IFloat.cdl).
-- como::core::IFloat::GetValue has no `//@NAME_N#` contract block (line 79 of IFloat.cdl).
-- como::core::IFloat::IntegerValue has no `//@NAME_N#` contract block (line 82 of IFloat.cdl).
-- como::core::IFloat::IsInfinite has no `//@NAME_N#` contract block (line 85 of IFloat.cdl).
-- como::core::IFloat::IsNaN has no `//@NAME_N#` contract block (line 88 of IFloat.cdl).
-- como::core::IFloat::LongValue has no `//@NAME_N#` contract block (line 91 of IFloat.cdl).
-- como::core::IFloat::ShortValue has no `//@NAME_N#` contract block (line 94 of IFloat.cdl).
-- como::core::IInteger::ByteValue has no `//@NAME_N#` contract block (line 44 of IInteger.cdl).
-- como::core::IInteger::CompareTo has no `//@NAME_N#` contract block (line 47 of IInteger.cdl).
-- como::core::IInteger::DoubleValue has no `//@NAME_N#` contract block (line 51 of IInteger.cdl).
-- como::core::IInteger::FloatValue has no `//@NAME_N#` contract block (line 54 of IInteger.cdl).
-- como::core::IInteger::GetValue has no `//@NAME_N#` contract block (line 57 of IInteger.cdl).
-- como::core::IInteger::IntegerValue has no `//@NAME_N#` contract block (line 60 of IInteger.cdl).
-- como::core::IInteger::LongValue has no `//@NAME_N#` contract block (line 63 of IInteger.cdl).
-- como::core::IInteger::ShortValue has no `//@NAME_N#` contract block (line 66 of IInteger.cdl).
-- como::core::IIterable::GetIterator has no `//@NAME_N#` contract block (line 27 of IIterable.cdl).
-- como::core::ILong::ByteValue has no `//@NAME_N#` contract block (line 44 of ILong.cdl).
-- como::core::ILong::CompareTo has no `//@NAME_N#` contract block (line 47 of ILong.cdl).
-- como::core::ILong::DoubleValue has no `//@NAME_N#` contract block (line 51 of ILong.cdl).
-- como::core::ILong::FloatValue has no `//@NAME_N#` contract block (line 54 of ILong.cdl).
-- como::core::ILong::GetValue has no `//@NAME_N#` contract block (line 57 of ILong.cdl).
-- como::core::ILong::IntegerValue has no `//@NAME_N#` contract block (line 60 of ILong.cdl).
-- como::core::ILong::LongValue has no `//@NAME_N#` contract block (line 63 of ILong.cdl).
-- como::core::ILong::ShortValue has no `//@NAME_N#` contract block (line 66 of ILong.cdl).
-- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 65 of IMath.cdl).
-- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 73 of IMath.cdl).
-- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 81 of IMath.cdl).
-- como::core::IMath::Abs has no `//@NAME_N#` contract block (line 89 of IMath.cdl).
-- como::core::IMath::Max has no `//@NAME_N#` contract block (line 96 of IMath.cdl).
-- como::core::IMath::Max has no `//@NAME_N#` contract block (line 104 of IMath.cdl).
-- como::core::IMath::Max has no `//@NAME_N#` contract block (line 113 of IMath.cdl).
-- como::core::IMath::Max has no `//@NAME_N#` contract block (line 122 of IMath.cdl).
-- como::core::IMath::Min has no `//@NAME_N#` contract block (line 130 of IMath.cdl).
-- como::core::IMath::Min has no `//@NAME_N#` contract block (line 138 of IMath.cdl).
-- como::core::IMath::Min has no `//@NAME_N#` contract block (line 147 of IMath.cdl).
-- como::core::IMath::Min has no `//@NAME_N#` contract block (line 156 of IMath.cdl).
-- como::core::IMath::Signum has no `//@NAME_N#` contract block (line 166 of IMath.cdl).
-- como::core::IMath::Signum has no `//@NAME_N#` contract block (line 175 of IMath.cdl).
-- como::core::IMath::Sin has no `//@NAME_N#` contract block (line 179 of IMath.cdl).
-- como::core::IMath::Cos has no `//@NAME_N#` contract block (line 183 of IMath.cdl).
-- como::core::IMath::Tan has no `//@NAME_N#` contract block (line 187 of IMath.cdl).
-- como::core::IMath::Asin has no `//@NAME_N#` contract block (line 191 of IMath.cdl).
-- como::core::IMath::Acos has no `//@NAME_N#` contract block (line 195 of IMath.cdl).
-- como::core::IMath::Atan has no `//@NAME_N#` contract block (line 199 of IMath.cdl).
-- como::core::IMath::Atan2 has no `//@NAME_N#` contract block (line 207 of IMath.cdl).
-- como::core::IMath::Sinh has no `//@NAME_N#` contract block (line 212 of IMath.cdl).
-- como::core::IMath::Cosh has no `//@NAME_N#` contract block (line 216 of IMath.cdl).
-- como::core::IMath::Tanh has no `//@NAME_N#` contract block (line 220 of IMath.cdl).
-- como::core::IMath::Exp has no `//@NAME_N#` contract block (line 224 of IMath.cdl).
-- como::core::IMath::Expm1 has no `//@NAME_N#` contract block (line 232 of IMath.cdl).
-- como::core::IMath::Log has no `//@NAME_N#` contract block (line 236 of IMath.cdl).
-- como::core::IMath::Log10 has no `//@NAME_N#` contract block (line 240 of IMath.cdl).
-- como::core::IMath::Log1p has no `//@NAME_N#` contract block (line 248 of IMath.cdl).
-- como::core::IMath::Sqrt has no `//@NAME_N#` contract block (line 252 of IMath.cdl).
-- como::core::IMath::Cbrt has no `//@NAME_N#` contract block (line 259 of IMath.cdl).
-- como::core::IMath::Pow has no `//@NAME_N#` contract block (line 263 of IMath.cdl).
-- como::core::IMath::Hypot has no `//@NAME_N#` contract block (line 272 of IMath.cdl).
-- como::core::IMath::Ceil has no `//@NAME_N#` contract block (line 281 of IMath.cdl).
-- como::core::IMath::Floor has no `//@NAME_N#` contract block (line 289 of IMath.cdl).
-- como::core::IMath::Rint has no `//@NAME_N#` contract block (line 298 of IMath.cdl).
-- como::core::IMath::Round has no `//@NAME_N#` contract block (line 307 of IMath.cdl).
-- como::core::IMath::Round has no `//@NAME_N#` contract block (line 316 of IMath.cdl).
-- como::core::IMath::ToRadians has no `//@NAME_N#` contract block (line 323 of IMath.cdl).
-- como::core::IMath::ToDegrees has no `//@NAME_N#` contract block (line 330 of IMath.cdl).
-- como::core::IMath::IEEEremainder has no `//@NAME_N#` contract block (line 339 of IMath.cdl).
-- como::core::IMath::Random has no `//@NAME_N#` contract block (line 349 of IMath.cdl).
-- como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 355 of IMath.cdl).
-- como::core::IMath::CopySign has no `//@NAME_N#` contract block (line 363 of IMath.cdl).
-- como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 373 of IMath.cdl).
-- como::core::IMath::GetExponent has no `//@NAME_N#` contract block (line 382 of IMath.cdl).
-- como::core::IMath::NextAfter has no `//@NAME_N#` contract block (line 391 of IMath.cdl).
-- como::core::IMath::NextUp has no `//@NAME_N#` contract block (line 400 of IMath.cdl).
-- como::core::IMath::NextDown has no `//@NAME_N#` contract block (line 408 of IMath.cdl).
-- como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 417 of IMath.cdl).
-- como::core::IMath::Ulp has no `//@NAME_N#` contract block (line 426 of IMath.cdl).
-- como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 433 of IMath.cdl).
-- como::core::IMath::IsNaN has no `//@NAME_N#` contract block (line 440 of IMath.cdl).
-- como::core::IMath::IsInfinite has no `//@NAME_N#` contract block (line 447 of IMath.cdl).
-- como::core::IMath::IsFinite has no `//@NAME_N#` contract block (line 455 of IMath.cdl).
-- como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 463 of IMath.cdl).
-- como::core::IMath::FloorDiv has no `//@NAME_N#` contract block (line 472 of IMath.cdl).
-- como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 481 of IMath.cdl).
-- como::core::IMath::FloorMod has no `//@NAME_N#` contract block (line 490 of IMath.cdl).
-- como::core::INumber::ByteValue has no `//@NAME_N#` contract block (line 28 of INumber.cdl).
-- como::core::INumber::DoubleValue has no `//@NAME_N#` contract block (line 31 of INumber.cdl).
-- como::core::INumber::FloatValue has no `//@NAME_N#` contract block (line 34 of INumber.cdl).
-- como::core::INumber::IntegerValue has no `//@NAME_N#` contract block (line 37 of INumber.cdl).
-- como::core::INumber::LongValue has no `//@NAME_N#` contract block (line 40 of INumber.cdl).
-- como::core::INumber::ShortValue has no `//@NAME_N#` contract block (line 43 of INumber.cdl).
-- como::core::IReadable::Read has no `//@NAME_N#` contract block (line 27 of IReadable.cdl).
-- como::core::IRunnable::Run has no `//@NAME_N#` contract block (line 25 of IRunnable.cdl).
-- como::core::IRuntime::AddShutdownHook has no `//@NAME_N#` contract block (line 27 of IRuntime.cdl).
-- como::core::IRuntime::AvailableProcessors has no `//@NAME_N#` contract block (line 30 of IRuntime.cdl).
-- como::core::IRuntime::Exit has no `//@NAME_N#` contract block (line 33 of IRuntime.cdl).
-- como::core::IRuntime::Halt has no `//@NAME_N#` contract block (line 36 of IRuntime.cdl).
-- como::core::IRuntime::RemoveShutdownHook has no `//@NAME_N#` contract block (line 39 of IRuntime.cdl).
-- como::core::IRuntime::TraceInstructions has no `//@NAME_N#` contract block (line 43 of IRuntime.cdl).
-- como::core::IRuntime::TraceMethodCalls has no `//@NAME_N#` contract block (line 46 of IRuntime.cdl).
-- como::core::ISecurityManager::CheckDelete has no `//@NAME_N#` contract block (line 27 of ISecurityManager.cdl).
-- como::core::ISecurityManager::CheckExec has no `//@NAME_N#` contract block (line 30 of ISecurityManager.cdl).
-- como::core::ISecurityManager::CheckPermission has no `//@NAME_N#` contract block (line 33 of ISecurityManager.cdl).
-- como::core::ISecurityManager::CheckPropertyAccess has no `//@NAME_N#` contract block (line 36 of ISecurityManager.cdl).
-- como::core::ISecurityManager::CheckRead has no `//@NAME_N#` contract block (line 39 of ISecurityManager.cdl).
-- como::core::ISecurityManager::CheckWrite has no `//@NAME_N#` contract block (line 42 of ISecurityManager.cdl).
-- como::core::IShort::ByteValue has no `//@NAME_N#` contract block (line 42 of IShort.cdl).
-- como::core::IShort::CompareTo has no `//@NAME_N#` contract block (line 45 of IShort.cdl).
-- como::core::IShort::DoubleValue has no `//@NAME_N#` contract block (line 49 of IShort.cdl).
-- como::core::IShort::FloatValue has no `//@NAME_N#` contract block (line 52 of IShort.cdl).
-- como::core::IShort::GetValue has no `//@NAME_N#` contract block (line 55 of IShort.cdl).
-- como::core::IShort::IntegerValue has no `//@NAME_N#` contract block (line 58 of IShort.cdl).
-- como::core::IShort::LongValue has no `//@NAME_N#` contract block (line 61 of IShort.cdl).
-- como::core::IShort::ShortValue has no `//@NAME_N#` contract block (line 64 of IShort.cdl).
-- como::core::IStackTrace::FillInStackTrace has no `//@NAME_N#` contract block (line 29 of IStackTrace.cdl).
-- como::core::IStackTrace::GetStackTrace has no `//@NAME_N#` contract block (line 31 of IStackTrace.cdl).
-- como::core::IStackTraceElement::ToString has no `//@NAME_N#` contract block (line 41 of IStackTraceElement.cdl).
-- como::core::IString::CompareTo has no `//@NAME_N#` contract block (line 25 of IString.cdl).
-- como::core::IString::GetCharAt has no `//@NAME_N#` contract block (line 29 of IString.cdl).
-- como::core::IString::GetLength has no `//@NAME_N#` contract block (line 33 of IString.cdl).
-- como::core::IString::SubSequence has no `//@NAME_N#` contract block (line 36 of IString.cdl).
-- como::core::IString::ToString has no `//@NAME_N#` contract block (line 41 of IString.cdl).
-- como::core::ISynchronize::Lock has no `//@NAME_N#` contract block (line 25 of ISynchronize.cdl).
-- como::core::ISynchronize::Unlock has no `//@NAME_N#` contract block (line 27 of ISynchronize.cdl).
-- como::core::ISynchronize::Notify has no `//@NAME_N#` contract block (line 29 of ISynchronize.cdl).
-- como::core::ISynchronize::NotifyAll has no `//@NAME_N#` contract block (line 31 of ISynchronize.cdl).
-- como::core::ISystem::GetCurrentTimeMillis has no `//@NAME_N#` contract block (line 25 of ISystem.cdl).
-- como::core::ISystem::GetNanoTime has no `//@NAME_N#` contract block (line 28 of ISystem.cdl).
-- como::core::IThread::BlockedOn has no `//@NAME_N#` contract block (line 57 of IThread.cdl).
-- como::core::IThread::CheckAccess has no `//@NAME_N#` contract block (line 60 of IThread.cdl).
-- como::core::IThread::CountStackFrames has no `//@NAME_N#` contract block (line 62 of IThread.cdl).
-- como::core::IThread::Destroy has no `//@NAME_N#` contract block (line 65 of IThread.cdl).
-- como::core::IThread::GetContextClassLoader has no `//@NAME_N#` contract block (line 67 of IThread.cdl).
-- como::core::IThread::GetId has no `//@NAME_N#` contract block (line 70 of IThread.cdl).
-- como::core::IThread::GetName has no `//@NAME_N#` contract block (line 73 of IThread.cdl).
-- como::core::IThread::GetPriority has no `//@NAME_N#` contract block (line 76 of IThread.cdl).
-- como::core::IThread::GetStackTrace has no `//@NAME_N#` contract block (line 79 of IThread.cdl).
-- como::core::IThread::GetState has no `//@NAME_N#` contract block (line 82 of IThread.cdl).
-- como::core::IThread::GetThreadGroup has no `//@NAME_N#` contract block (line 85 of IThread.cdl).
-- como::core::IThread::Interrupt has no `//@NAME_N#` contract block (line 88 of IThread.cdl).
-- como::core::IThread::IsAlive has no `//@NAME_N#` contract block (line 90 of IThread.cdl).
-- como::core::IThread::IsDaemon has no `//@NAME_N#` contract block (line 93 of IThread.cdl).
-- como::core::IThread::IsInterrupted has no `//@NAME_N#` contract block (line 96 of IThread.cdl).
-- como::core::IThreadGroup::ActiveCount has no `//@NAME_N#` contract block (line 25 of IThreadGroup.cdl).
-- como::core::IThreadGroup::ActiveGroupCount has no `//@NAME_N#` contract block (line 28 of IThreadGroup.cdl).
-- como::core::IThreadGroup::Add has no `//@NAME_N#` contract block (line 32 of IThreadGroup.cdl).
-- como::core::IThreadGroup::AddUnstarted has no `//@NAME_N#` contract block (line 36 of IThreadGroup.cdl).
-- como::core::IThreadGroup::CheckAccess has no `//@NAME_N#` contract block (line 38 of IThreadGroup.cdl).
-- como::core::IThreadGroup::Destroy has no `//@NAME_N#` contract block (line 40 of IThreadGroup.cdl).
-- como::core::IThreadLocal::Get has no `//@NAME_N#` contract block (line 25 of IThreadLocal.cdl).
-- como::core::IThreadLocal::Remove has no `//@NAME_N#` contract block (line 28 of IThreadLocal.cdl).
-- como::core::IThreadLocal::Set has no `//@NAME_N#` contract block (line 30 of IThreadLocal.cdl).
-- como::io::IBuffer::Clear has no `//@NAME_N#` contract block (line 27 of IBuffer.cdl).
-- como::io::IBuffer::Flip has no `//@NAME_N#` contract block (line 29 of IBuffer.cdl).
-- como::io::IBuffer::GetArray has no `//@NAME_N#` contract block (line 31 of IBuffer.cdl).
-- como::io::IBuffer::GetArrayOffset has no `//@NAME_N#` contract block (line 34 of IBuffer.cdl).
-- como::io::IBuffer::GetCapacity has no `//@NAME_N#` contract block (line 37 of IBuffer.cdl).
-- como::io::IBuffer::GetLimit has no `//@NAME_N#` contract block (line 40 of IBuffer.cdl).
-- como::io::IBuffer::GetPosition has no `//@NAME_N#` contract block (line 43 of IBuffer.cdl).
-- como::io::IBuffer::HasArray has no `//@NAME_N#` contract block (line 46 of IBuffer.cdl).
-- como::io::IBuffer::HasRemaining has no `//@NAME_N#` contract block (line 49 of IBuffer.cdl).
-- como::io::IBuffer::IsDirect has no `//@NAME_N#` contract block (line 52 of IBuffer.cdl).
-- como::io::IBuffer::IsReadOnly has no `//@NAME_N#` contract block (line 55 of IBuffer.cdl).
-- como::io::IBuffer::Mark has no `//@NAME_N#` contract block (line 58 of IBuffer.cdl).
-- como::io::IBuffer::Remaining has no `//@NAME_N#` contract block (line 60 of IBuffer.cdl).
-- como::io::IBuffer::Reset has no `//@NAME_N#` contract block (line 63 of IBuffer.cdl).
-- como::io::IBuffer::Rewind has no `//@NAME_N#` contract block (line 65 of IBuffer.cdl).
-- como::io::IBuffer::SetLimit has no `//@NAME_N#` contract block (line 67 of IBuffer.cdl).
-- como::io::IBuffer::SetPosition has no `//@NAME_N#` contract block (line 70 of IBuffer.cdl).
-- como::io::IBufferedInputStream::Available has no `//@NAME_N#` contract block (line 41 of IBufferedInputStream.cdl).
-- como::io::IBufferedInputStream::Close has no `//@NAME_N#` contract block (line 44 of IBufferedInputStream.cdl).
-- como::io::IBufferedInputStream::IsMarkSupported has no `//@NAME_N#` contract block (line 46 of IBufferedInputStream.cdl).
-- como::io::IBufferedInputStream::Mark has no `//@NAME_N#` contract block (line 49 of IBufferedInputStream.cdl).
-- como::io::IBufferedOutputStream::Close has no `//@NAME_N#` contract block (line 44 of IBufferedOutputStream.cdl).
-- como::io::IBufferedOutputStream::Flush has no `//@NAME_N#` contract block (line 46 of IBufferedOutputStream.cdl).
-- como::io::IBufferedReader::ReadLine has no `//@NAME_N#` contract block (line 30 of IBufferedReader.cdl).
-- como::io::IBufferedWriter::NewLine has no `//@NAME_N#` contract block (line 32 of IBufferedWriter.cdl).
-- como::io::IByteArrayInputStream::Available has no `//@NAME_N#` contract block (line 43 of IByteArrayInputStream.cdl).
-- como::io::IByteArrayInputStream::Close has no `//@NAME_N#` contract block (line 46 of IByteArrayInputStream.cdl).
-- como::io::IByteArrayInputStream::IsMarkSupported has no `//@NAME_N#` contract block (line 48 of IByteArrayInputStream.cdl).
-- como::io::IByteArrayInputStream::Mark has no `//@NAME_N#` contract block (line 51 of IByteArrayInputStream.cdl).
-- como::io::IByteArrayOutputStream::Reset has no `//@NAME_N#` contract block (line 33 of IByteArrayOutputStream.cdl).
-- como::io::IByteArrayOutputStream::GetSize has no `//@NAME_N#` contract block (line 35 of IByteArrayOutputStream.cdl).
-- como::io::IByteArrayOutputStream::ToByteArray has no `//@NAME_N#` contract block (line 38 of IByteArrayOutputStream.cdl).
-- como::io::IByteBuffer::AsCharBuffer has no `//@NAME_N#` contract block (line 37 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsDoubleBuffer has no `//@NAME_N#` contract block (line 40 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsFloatBuffer has no `//@NAME_N#` contract block (line 43 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsIntegerBuffer has no `//@NAME_N#` contract block (line 46 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsLongBuffer has no `//@NAME_N#` contract block (line 49 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 52 of IByteBuffer.cdl).
-- como::io::IByteBuffer::AsShortBuffer has no `//@NAME_N#` contract block (line 55 of IByteBuffer.cdl).
-- como::io::IByteBuffer::Compact has no `//@NAME_N#` contract block (line 58 of IByteBuffer.cdl).
-- como::io::IByteBuffer::Duplicate has no `//@NAME_N#` contract block (line 60 of IByteBuffer.cdl).
-- como::io::IByteOrder::ToString has no `//@NAME_N#` contract block (line 35 of IByteOrder.cdl).
-- como::io::ICharBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 32 of ICharBuffer.cdl).
-- como::io::ICharBuffer::Compact has no `//@NAME_N#` contract block (line 35 of ICharBuffer.cdl).
-- como::io::ICharBuffer::Duplicate has no `//@NAME_N#` contract block (line 37 of ICharBuffer.cdl).
-- como::io::ICloseable::Close has no `//@NAME_N#` contract block (line 28 of ICloseable.cdl).
-- como::io::IDataOutputStream::Size has no `//@NAME_N#` contract block (line 32 of IDataOutputStream.cdl).
-- como::io::IDoubleBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 25 of IDoubleBuffer.cdl).
-- como::io::IDoubleBuffer::Compact has no `//@NAME_N#` contract block (line 28 of IDoubleBuffer.cdl).
-- como::io::IDoubleBuffer::Duplicate has no `//@NAME_N#` contract block (line 30 of IDoubleBuffer.cdl).
-- como::io::IFile::CanExecute has no `//@NAME_N#` contract block (line 34 of IFile.cdl).
-- como::io::IFile::CanRead has no `//@NAME_N#` contract block (line 37 of IFile.cdl).
-- como::io::IFile::CanWrite has no `//@NAME_N#` contract block (line 40 of IFile.cdl).
-- como::io::IFile::CreateNewFile has no `//@NAME_N#` contract block (line 43 of IFile.cdl).
-- como::io::IFile::Delete has no `//@NAME_N#` contract block (line 46 of IFile.cdl).
-- como::io::IFile::DeleteOnExit has no `//@NAME_N#` contract block (line 49 of IFile.cdl).
-- como::io::IFile::Exists has no `//@NAME_N#` contract block (line 51 of IFile.cdl).
-- como::io::IFile::GetAbsoluteFile has no `//@NAME_N#` contract block (line 54 of IFile.cdl).
-- como::io::IFile::GetAbsolutePath has no `//@NAME_N#` contract block (line 57 of IFile.cdl).
-- como::io::IFile::GetCanonicalFile has no `//@NAME_N#` contract block (line 60 of IFile.cdl).
-- como::io::IFile::GetCanonicalPath has no `//@NAME_N#` contract block (line 63 of IFile.cdl).
-- como::io::IFile::GetFreeSpace has no `//@NAME_N#` contract block (line 66 of IFile.cdl).
-- como::io::IFile::GetLength has no `//@NAME_N#` contract block (line 69 of IFile.cdl).
-- como::io::IFile::GetName has no `//@NAME_N#` contract block (line 72 of IFile.cdl).
-- como::io::IFile::GetParent has no `//@NAME_N#` contract block (line 75 of IFile.cdl).
-- como::io::IFile::GetParentFile has no `//@NAME_N#` contract block (line 78 of IFile.cdl).
-- como::io::IFile::GetPath has no `//@NAME_N#` contract block (line 81 of IFile.cdl).
-- como::io::IFile::GetPrefixLength has no `//@NAME_N#` contract block (line 85 of IFile.cdl).
-- como::io::IFile::GetTotalSpace has no `//@NAME_N#` contract block (line 88 of IFile.cdl).
-- como::io::IFile::GetUsableSpace has no `//@NAME_N#` contract block (line 91 of IFile.cdl).
-- como::io::IFile::IsAbsolute has no `//@NAME_N#` contract block (line 94 of IFile.cdl).
-- como::io::IFile::IsDirectory has no `//@NAME_N#` contract block (line 97 of IFile.cdl).
-- como::io::IFile::IsFile has no `//@NAME_N#` contract block (line 100 of IFile.cdl).
-- como::io::IFile::IsHidden has no `//@NAME_N#` contract block (line 103 of IFile.cdl).
-- como::io::IFile::LastModified has no `//@NAME_N#` contract block (line 106 of IFile.cdl).
-- como::io::IFileDescriptor::GetInt has no `//@NAME_N#` contract block (line 25 of IFileDescriptor.cdl).
-- como::io::IFileDescriptor::IsSocket has no `//@NAME_N#` contract block (line 28 of IFileDescriptor.cdl).
-- como::io::IFileDescriptor::SetInt has no `//@NAME_N#` contract block (line 31 of IFileDescriptor.cdl).
-- como::io::IFileDescriptor::Sync has no `//@NAME_N#` contract block (line 34 of IFileDescriptor.cdl).
-- como::io::IFileDescriptor::Valid has no `//@NAME_N#` contract block (line 36 of IFileDescriptor.cdl).
-- como::io::IFileFilter::Accept has no `//@NAME_N#` contract block (line 27 of IFileFilter.cdl).
-- como::io::IFileInputStream::GetChannel has no `//@NAME_N#` contract block (line 33 of IFileInputStream.cdl).
-- como::io::IFileInputStream::GetFD has no `//@NAME_N#` contract block (line 36 of IFileInputStream.cdl).
-- como::io::IFileOutputStream::GetChannel has no `//@NAME_N#` contract block (line 34 of IFileOutputStream.cdl).
-- como::io::IFileOutputStream::GetFD has no `//@NAME_N#` contract block (line 37 of IFileOutputStream.cdl).
-- como::io::IFilenameFilter::Accept has no `//@NAME_N#` contract block (line 27 of IFilenameFilter.cdl).
-- como::io::IFloatBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 25 of IFloatBuffer.cdl).
-- como::io::IFloatBuffer::Compact has no `//@NAME_N#` contract block (line 28 of IFloatBuffer.cdl).
-- como::io::IFloatBuffer::Duplicate has no `//@NAME_N#` contract block (line 30 of IFloatBuffer.cdl).
-- como::io::IFlushable::Flush has no `//@NAME_N#` contract block (line 25 of IFlushable.cdl).
-- como::io::IInputStream::Available has no `//@NAME_N#` contract block (line 29 of IInputStream.cdl).
-- como::io::IInputStream::Close has no `//@NAME_N#` contract block (line 32 of IInputStream.cdl).
-- como::io::IInputStream::IsMarkSupported has no `//@NAME_N#` contract block (line 34 of IInputStream.cdl).
-- como::io::IInputStream::Mark has no `//@NAME_N#` contract block (line 37 of IInputStream.cdl).
-- como::io::IInputStreamReader::GetEncoding has no `//@NAME_N#` contract block (line 30 of IInputStreamReader.cdl).
-- como::io::IIntegerBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 29 of IIntegerBuffer.cdl).
-- como::io::IIntegerBuffer::Compact has no `//@NAME_N#` contract block (line 32 of IIntegerBuffer.cdl).
-- como::io::IIntegerBuffer::Duplicate has no `//@NAME_N#` contract block (line 34 of IIntegerBuffer.cdl).
-- como::io::IInterruptible::Interrupt has no `//@NAME_N#` contract block (line 27 of IInterruptible.cdl).
-- como::io::ILongBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 29 of ILongBuffer.cdl).
-- como::io::ILongBuffer::Compact has no `//@NAME_N#` contract block (line 32 of ILongBuffer.cdl).
-- como::io::ILongBuffer::Duplicate has no `//@NAME_N#` contract block (line 34 of ILongBuffer.cdl).
-- como::io::IMappedByteBuffer::Force has no `//@NAME_N#` contract block (line 30 of IMappedByteBuffer.cdl).
-- como::io::IMappedByteBuffer::IsLoaded has no `//@NAME_N#` contract block (line 32 of IMappedByteBuffer.cdl).
-- como::io::IMappedByteBuffer::Load has no `//@NAME_N#` contract block (line 35 of IMappedByteBuffer.cdl).
-- como::io::IObjectInput::ReadObject has no `//@NAME_N#` contract block (line 29 of IObjectInput.cdl).
-- como::io::IObjectInputStream::DefaultReadObject has no `//@NAME_N#` contract block (line 41 of IObjectInputStream.cdl).
-- como::io::IObjectInputStream::ReadFields has no `//@NAME_N#` contract block (line 43 of IObjectInputStream.cdl).
-- como::io::IOutputStream::Close has no `//@NAME_N#` contract block (line 30 of IOutputStream.cdl).
-- como::io::IOutputStream::Flush has no `//@NAME_N#` contract block (line 32 of IOutputStream.cdl).
-- como::io::IOutputStreamWriter::GetEncoding has no `//@NAME_N#` contract block (line 32 of IOutputStreamWriter.cdl).
-- como::io::IPrintStream::CheckError has no `//@NAME_N#` contract block (line 34 of IPrintStream.cdl).
-- como::io::IPrintWriter::CheckError has no `//@NAME_N#` contract block (line 34 of IPrintWriter.cdl).
-- como::io::IReader::Close has no `//@NAME_N#` contract block (line 29 of IReader.cdl).
-- como::io::IReader::IsMarkSupported has no `//@NAME_N#` contract block (line 31 of IReader.cdl).
-- como::io::IReader::IsReady has no `//@NAME_N#` contract block (line 34 of IReader.cdl).
-- como::io::IReader::Mark has no `//@NAME_N#` contract block (line 37 of IReader.cdl).
-- como::io::IShortBuffer::AsReadOnlyBuffer has no `//@NAME_N#` contract block (line 29 of IShortBuffer.cdl).
-- como::io::IShortBuffer::Compact has no `//@NAME_N#` contract block (line 32 of IShortBuffer.cdl).
-- como::io::IShortBuffer::Duplicate has no `//@NAME_N#` contract block (line 34 of IShortBuffer.cdl).
-- como::io::IStringWriter::GetBuffer has no `//@NAME_N#` contract block (line 34 of IStringWriter.cdl).
-- como::io::IStringWriter::ToString has no `//@NAME_N#` contract block (line 37 of IStringWriter.cdl).
-- como::io::channels::IDirectBuffer::GetAddress has no `//@NAME_N#` contract block (line 26 of IDirectBuffer.cdl).
-- como::io::channels::IDirectBuffer::GetAttachment has no `//@NAME_N#` contract block (line 29 of IDirectBuffer.cdl).
-- como::io::channels::IFileChannel::Close has no `//@NAME_N#` contract block (line 26 of IFileChannel.cdl).
-- como::io::charset::ICharset::CanEncode has no `//@NAME_N#` contract block (line 37 of ICharset.cdl).
-- como::io::charset::ICharset::Contains has no `//@NAME_N#` contract block (line 40 of ICharset.cdl).
-- como::io::charset::ICharset::Decode has no `//@NAME_N#` contract block (line 44 of ICharset.cdl).
-- como::io::charset::ICoderResult::GetLength has no `//@NAME_N#` contract block (line 26 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::IsError has no `//@NAME_N#` contract block (line 29 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::IsMalformed has no `//@NAME_N#` contract block (line 32 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::IsOverflow has no `//@NAME_N#` contract block (line 35 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::IsUnderflow has no `//@NAME_N#` contract block (line 38 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::IsUnmappable has no `//@NAME_N#` contract block (line 41 of ICoderResult.cdl).
-- como::io::charset::ICoderResult::ThrowException has no `//@NAME_N#` contract block (line 44 of ICoderResult.cdl).
-- como::io::charset::ICodingErrorAction::GetName has no `//@NAME_N#` contract block (line 35 of ICodingErrorAction.cdl).
-- como::io::charset::IStreamDecoder::GetEncoding has no `//@NAME_N#` contract block (line 31 of IStreamDecoder.cdl).
-- como::io::charset::IStreamEncoder::FlushBuffer has no `//@NAME_N#` contract block (line 33 of IStreamEncoder.cdl).
-- como::io::charset::IStreamEncoder::GetEncoding has no `//@NAME_N#` contract block (line 35 of IStreamEncoder.cdl).
-- como::io::charset::spi::ICharsetProvider::Charsets has no `//@NAME_N#` contract block (line 30 of ICharsetProvider.cdl).
-- como::io::charset::spi::ICharsetProvider::CharsetForName has no `//@NAME_N#` contract block (line 33 of ICharsetProvider.cdl).
-- como::math::IBigInteger::Abs has no `//@NAME_N#` contract block (line 30 of IBigInteger.cdl).
-- como::math::IBigInteger::Add has no `//@NAME_N#` contract block (line 33 of IBigInteger.cdl).
-- como::math::IBigInteger::And has no `//@NAME_N#` contract block (line 37 of IBigInteger.cdl).
-- como::math::IBigInteger::AndNot has no `//@NAME_N#` contract block (line 41 of IBigInteger.cdl).
-- como::math::IBigInteger::BitCount has no `//@NAME_N#` contract block (line 45 of IBigInteger.cdl).
-- como::math::IBigInteger::BitLength has no `//@NAME_N#` contract block (line 48 of IBigInteger.cdl).
-- como::math::IBigInteger::ClearBit has no `//@NAME_N#` contract block (line 51 of IBigInteger.cdl).
-- como::math::IBigInteger::Divide has no `//@NAME_N#` contract block (line 55 of IBigInteger.cdl).
-- como::math::IBigInteger::DivideAndRemainder has no `//@NAME_N#` contract block (line 59 of IBigInteger.cdl).
-- como::math::IBigInteger::FlipBit has no `//@NAME_N#` contract block (line 63 of IBigInteger.cdl).
-- como::math::IBigInteger::Gcd has no `//@NAME_N#` contract block (line 67 of IBigInteger.cdl).
-- como::math::IBigInteger::GetLowestSetBit has no `//@NAME_N#` contract block (line 71 of IBigInteger.cdl).
-- como::math::IBigInteger::IsProbablePrime has no `//@NAME_N#` contract block (line 74 of IBigInteger.cdl).
-- como::math::IBigInteger::Max has no `//@NAME_N#` contract block (line 78 of IBigInteger.cdl).
-- como::math::IBigInteger::Min has no `//@NAME_N#` contract block (line 82 of IBigInteger.cdl).
-- como::math::IBigInteger::Mod has no `//@NAME_N#` contract block (line 86 of IBigInteger.cdl).
-- como::math::IBigInteger::ModInverse has no `//@NAME_N#` contract block (line 90 of IBigInteger.cdl).
-- como::math::IBigInteger::ModPow has no `//@NAME_N#` contract block (line 94 of IBigInteger.cdl).
-- como::math::IBigInteger::Multiply has no `//@NAME_N#` contract block (line 99 of IBigInteger.cdl).
-- como::math::IBigInteger::Negate has no `//@NAME_N#` contract block (line 103 of IBigInteger.cdl).
-- como::math::IBigInteger::NextProbablePrime has no `//@NAME_N#` contract block (line 106 of IBigInteger.cdl).
-- como::math::IBigInteger::Not has no `//@NAME_N#` contract block (line 109 of IBigInteger.cdl).
-- como::math::IBigInteger::Or has no `//@NAME_N#` contract block (line 112 of IBigInteger.cdl).
-- como::math::IBigInteger::Pow has no `//@NAME_N#` contract block (line 116 of IBigInteger.cdl).
-- como::math::IBigInteger::Remainder has no `//@NAME_N#` contract block (line 120 of IBigInteger.cdl).
-- como::math::IBigInteger::SetBit has no `//@NAME_N#` contract block (line 124 of IBigInteger.cdl).
-- como::math::IBigInteger::ShiftLeft has no `//@NAME_N#` contract block (line 128 of IBigInteger.cdl).
-- como::math::IBigInteger::ShiftRight has no `//@NAME_N#` contract block (line 132 of IBigInteger.cdl).
-- como::math::IBigInteger::Signum has no `//@NAME_N#` contract block (line 136 of IBigInteger.cdl).
-- como::math::IBigInteger::Subtract has no `//@NAME_N#` contract block (line 139 of IBigInteger.cdl).
-- como::math::IBigInteger::TestBit has no `//@NAME_N#` contract block (line 143 of IBigInteger.cdl).
-- como::math::IBigInteger::ToByteArray has no `//@NAME_N#` contract block (line 147 of IBigInteger.cdl).
-- como::math::IBigInteger::ToString has no `//@NAME_N#` contract block (line 150 of IBigInteger.cdl).
-- como::math::IBigInteger::Xor has no `//@NAME_N#` contract block (line 154 of IBigInteger.cdl).
-- como::math::IMathContext::GetRoundingMode has no `//@NAME_N#` contract block (line 27 of IMathContext.cdl).
-- como::math::IMathContext::GetPrecision has no `//@NAME_N#` contract block (line 30 of IMathContext.cdl).
-- como::misc::IFDBigInteger::AddAndCmp has no `//@NAME_N#` contract block (line 27 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::Cmp has no `//@NAME_N#` contract block (line 32 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::CmpPow52 has no `//@NAME_N#` contract block (line 36 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::GetNormalizationBias has no `//@NAME_N#` contract block (line 41 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::LeftInplaceSub has no `//@NAME_N#` contract block (line 44 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::LeftShift has no `//@NAME_N#` contract block (line 48 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::MakeImmutable has no `//@NAME_N#` contract block (line 52 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::MultBy10 has no `//@NAME_N#` contract block (line 54 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::MultByPow52 has no `//@NAME_N#` contract block (line 57 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::QuoRemIteration has no `//@NAME_N#` contract block (line 62 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::RightInplaceSub has no `//@NAME_N#` contract block (line 66 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::ToBigInteger has no `//@NAME_N#` contract block (line 70 of IFDBigInteger.cdl).
-- como::misc::IFDBigInteger::ToHexString has no `//@NAME_N#` contract block (line 73 of IFDBigInteger.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::AppendTo has no `//@NAME_N#` contract block (line 27 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::DecimalDigitsExact has no `//@NAME_N#` contract block (line 30 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::DigitsRoundedUp has no `//@NAME_N#` contract block (line 33 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::GetDecimalExponent has no `//@NAME_N#` contract block (line 36 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::GetDigits has no `//@NAME_N#` contract block (line 39 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::IsExceptional has no `//@NAME_N#` contract block (line 43 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::IsNegative has no `//@NAME_N#` contract block (line 46 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalBinaryToASCIIConverter::ToFormatString has no `//@NAME_N#` contract block (line 49 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalASCIIToBinaryConverter::DoubleValue has no `//@NAME_N#` contract block (line 58 of IFloatingDecimal.cdl).
-- como::misc::IFloatingDecimalASCIIToBinaryConverter::FloatValue has no `//@NAME_N#` contract block (line 61 of IFloatingDecimal.cdl).
-- como::misc::IFormattedFloatingDecimal::GetExponentRounded has no `//@NAME_N#` contract block (line 33 of IFormattedFloatingDecimal.cdl).
-- como::misc::IFormattedFloatingDecimal::GetMantissa has no `//@NAME_N#` contract block (line 36 of IFormattedFloatingDecimal.cdl).
-- como::misc::IFormattedFloatingDecimal::GetExponent has no `//@NAME_N#` contract block (line 39 of IFormattedFloatingDecimal.cdl).
-- como::net::IDatagramPacket::GetAddress has no `//@NAME_N#` contract block (line 31 of IDatagramPacket.cdl).
-- como::net::IDatagramPacket::SetAddress has no `//@NAME_N#` contract block (line 38 of IDatagramPacket.cdl).
-- como::net::IDatagramPacket::GetPort has no `//@NAME_N#` contract block (line 45 of IDatagramPacket.cdl).
-- como::net::IDatagramPacket::SetPort has no `//@NAME_N#` contract block (line 52 of IDatagramPacket.cdl).
-- como::net::IDatagramPacket::SetReceivedLength has no `//@NAME_N#` contract block (line 59 of IDatagramPacket.cdl).
-- como::net::IDatagramSocket::GetFileDescriptor has no `//@NAME_N#` contract block (line 27 of IDatagramSocket.cdl).
-- como::net::IDatagramSocket::IsClosed has no `//@NAME_N#` contract block (line 30 of IDatagramSocket.cdl).
-- como::net::IInetAddress::GetAddress has no `//@NAME_N#` contract block (line 26 of IInetAddress.cdl).
-- como::net::IInetAddress::GetFamily has no `//@NAME_N#` contract block (line 30 of IInetAddress.cdl).
-- como::net::IInetAddress::GetHostName has no `//@NAME_N#` contract block (line 34 of IInetAddress.cdl).
-- como::net::IInetSocketAddress::GetAddress has no `//@NAME_N#` contract block (line 26 of IInetSocketAddress.cdl).
-- como::net::IInetSocketAddress::GetPort has no `//@NAME_N#` contract block (line 30 of IInetSocketAddress.cdl).
-- como::net::IInetSocketAddress::GetHostName has no `//@NAME_N#` contract block (line 34 of IInetSocketAddress.cdl).
-- como::net::IInetSocketAddress::SetAddress has no `//@NAME_N#` contract block (line 38 of IInetSocketAddress.cdl).
-- como::net::IInetSocketAddress::SetPort has no `//@NAME_N#` contract block (line 42 of IInetSocketAddress.cdl).
-- como::net::ISocket::GetFileDescriptor has no `//@NAME_N#` contract block (line 27 of ISocket.cdl).
-- como::net::ISocket::IsClosed has no `//@NAME_N#` contract block (line 30 of ISocket.cdl).
-- como::net::IURI::GetAuthority has no `//@NAME_N#` contract block (line 42 of IURI.cdl).
-- como::net::IURI::GetFragment has no `//@NAME_N#` contract block (line 45 of IURI.cdl).
-- como::net::IURI::GetHost has no `//@NAME_N#` contract block (line 48 of IURI.cdl).
-- como::net::IURI::GetPath has no `//@NAME_N#` contract block (line 51 of IURI.cdl).
-- como::net::IURI::GetPort has no `//@NAME_N#` contract block (line 54 of IURI.cdl).
-- como::net::IURI::GetQuery has no `//@NAME_N#` contract block (line 57 of IURI.cdl).
-- como::net::IURI::GetScheme has no `//@NAME_N#` contract block (line 60 of IURI.cdl).
-- como::net::IURI::GetSchemeSpecificPart has no `//@NAME_N#` contract block (line 63 of IURI.cdl).
-- como::net::IURI::GetUserInfo has no `//@NAME_N#` contract block (line 66 of IURI.cdl).
-- como::net::IURI::IsAbsolute has no `//@NAME_N#` contract block (line 69 of IURI.cdl).
-- como::net::IURI::IsOpaque has no `//@NAME_N#` contract block (line 72 of IURI.cdl).
-- como::net::IURI::ToString has no `//@NAME_N#` contract block (line 75 of IURI.cdl).
-- como::net::IURI::CompareTo has no `//@NAME_N#` contract block (line 79 of IURI.cdl).
-- como::net::IURI::Normalize has no `//@NAME_N#` contract block (line 87 of IURI.cdl).
-- como::net::IURI::Relativize has no `//@NAME_N#` contract block (line 94 of IURI.cdl).
-- como::net::IURI::Resolve has no `//@NAME_N#` contract block (line 102 of IURI.cdl).
-- como::net::IURL::Equals has no `//@NAME_N#` contract block (line 39 of IURL.cdl).
-- como::net::IURL::GetAuthority has no `//@NAME_N#` contract block (line 43 of IURL.cdl).
-- como::net::IURL::GetDefaultPort has no `//@NAME_N#` contract block (line 46 of IURL.cdl).
-- como::net::IURL::GetFile has no `//@NAME_N#` contract block (line 49 of IURL.cdl).
-- como::net::IURL::GetHashCode has no `//@NAME_N#` contract block (line 52 of IURL.cdl).
-- como::net::IURL::GetHost has no `//@NAME_N#` contract block (line 55 of IURL.cdl).
-- como::net::IURL::GetPath has no `//@NAME_N#` contract block (line 58 of IURL.cdl).
-- como::net::IURL::GetPort has no `//@NAME_N#` contract block (line 61 of IURL.cdl).
-- como::net::IURL::GetProtocol has no `//@NAME_N#` contract block (line 64 of IURL.cdl).
-- como::net::IURL::GetQuery has no `//@NAME_N#` contract block (line 67 of IURL.cdl).
-- como::net::IURL::GetRef has no `//@NAME_N#` contract block (line 70 of IURL.cdl).
-- como::net::IURL::GetUserInfo has no `//@NAME_N#` contract block (line 73 of IURL.cdl).
-- como::net::IURL::SameFile has no `//@NAME_N#` contract block (line 76 of IURL.cdl).
-- como::net::IURL::ToExternalForm has no `//@NAME_N#` contract block (line 80 of IURL.cdl).
-- como::net::IURL::ToString has no `//@NAME_N#` contract block (line 83 of IURL.cdl).
-- como::security::IGuard::CheckGuard has no `//@NAME_N#` contract block (line 25 of IGuard.cdl).
-- como::security::IPermission::CheckGuard has no `//@NAME_N#` contract block (line 31 of IPermission.cdl).
-- como::security::IPermission::GetActions has no `//@NAME_N#` contract block (line 34 of IPermission.cdl).
-- como::security::IPermission::GetName has no `//@NAME_N#` contract block (line 37 of IPermission.cdl).
-- como::security::IPermission::Implies has no `//@NAME_N#` contract block (line 40 of IPermission.cdl).
-- como::security::IPermission::NewPermissionCollection has no `//@NAME_N#` contract block (line 44 of IPermission.cdl).
-- como::security::IPermissionCollection::Add has no `//@NAME_N#` contract block (line 31 of IPermissionCollection.cdl).
-- como::security::IPermissionCollection::GetElements has no `//@NAME_N#` contract block (line 34 of IPermissionCollection.cdl).
-- como::security::IPermissionCollection::Implies has no `//@NAME_N#` contract block (line 37 of IPermissionCollection.cdl).
-- como::security::IPermissionCollection::IsReadOnly has no `//@NAME_N#` contract block (line 41 of IPermissionCollection.cdl).
-- como::security::IPermissionCollection::SetReadOnly has no `//@NAME_N#` contract block (line 44 of IPermissionCollection.cdl).
-- como::security::IPrivilegedAction::Run has no `//@NAME_N#` contract block (line 25 of IPrivilegedAction.cdl).
-- como::security::IProviderService::GetAlgorithm has no `//@NAME_N#` contract block (line 27 of IProvider.cdl).
-- como::security::IProviderService::GetType has no `//@NAME_N#` contract block (line 30 of IProvider.cdl).
-- como::security::IProvider::GetServices has no `//@NAME_N#` contract block (line 47 of IProvider.cdl).
-- como::security::ISecureRandom::GenerateSeed has no `//@NAME_N#` contract block (line 31 of ISecureRandom.cdl).
-- como::security::ISecureRandom::GetAlgorithm has no `//@NAME_N#` contract block (line 35 of ISecureRandom.cdl).
-- como::security::ISecureRandom::GetProvider has no `//@NAME_N#` contract block (line 38 of ISecureRandom.cdl).
-- como::security::ISecureRandom::SetSeed has no `//@NAME_N#` contract block (line 41 of ISecureRandom.cdl).
-- como::security::ISecureRandomSpi::EngineGenerateSeed has no `//@NAME_N#` contract block (line 36 of ISecureRandomSpi.cdl).
-- como::security::ISecureRandomSpi::EngineNextBytes has no `//@NAME_N#` contract block (line 40 of ISecureRandomSpi.cdl).
-- como::security::ISecureRandomSpi::EngineSetSeed has no `//@NAME_N#` contract block (line 43 of ISecureRandomSpi.cdl).
-- como::security::cca::IInstance::GetImpl has no `//@NAME_N#` contract block (line 28 of IInstanceFactory.cdl).
-- como::security::cca::IInstance::GetProvider has no `//@NAME_N#` contract block (line 31 of IInstanceFactory.cdl).
-- como::security::cca::IInstanceFactory::GetInstance has no `//@NAME_N#` contract block (line 51 of IInstanceFactory.cdl).
-- como::security::cca::IInstanceFactory::GetInstance has no `//@NAME_N#` contract block (line 57 of IInstanceFactory.cdl).
-- como::security::cca::IInstanceFactory::GetInstance has no `//@NAME_N#` contract block (line 64 of IInstanceFactory.cdl).
-- como::security::cca::IProviderList::Providers has no `//@NAME_N#` contract block (line 28 of IProviderList.cdl).
-- como::text::IAttribute::Equals has no `//@NAME_N#` contract block (line 52 of IAttributedCharacterIterator.cdl).
-- como::text::IAttribute::GetHashCode has no `//@NAME_N#` contract block (line 56 of IAttributedCharacterIterator.cdl).
-- como::text::IAttribute::GetName has no `//@NAME_N#` contract block (line 59 of IAttributedCharacterIterator.cdl).
-- como::text::IAttribute::ToString has no `//@NAME_N#` contract block (line 62 of IAttributedCharacterIterator.cdl).
-- como::text::IAttributedCharacterIterator::GetAllAttributeKeys has no `//@NAME_N#` contract block (line 66 of IAttributedCharacterIterator.cdl).
-- como::text::IAttributedCharacterIterator::GetAttribute has no `//@NAME_N#` contract block (line 69 of IAttributedCharacterIterator.cdl).
-- como::text::IAttributedCharacterIterator::GetAttributes has no `//@NAME_N#` contract block (line 73 of IAttributedCharacterIterator.cdl).
-- como::text::ICharacterIterator::Current has no `//@NAME_N#` contract block (line 35 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::First has no `//@NAME_N#` contract block (line 38 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::GetBeginIndex has no `//@NAME_N#` contract block (line 41 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::GetEndIndex has no `//@NAME_N#` contract block (line 44 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::GetIndex has no `//@NAME_N#` contract block (line 47 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::Last has no `//@NAME_N#` contract block (line 50 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::Next has no `//@NAME_N#` contract block (line 53 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::Previous has no `//@NAME_N#` contract block (line 56 of ICharacterIterator.cdl).
-- como::text::ICharacterIterator::SetIndex has no `//@NAME_N#` contract block (line 59 of ICharacterIterator.cdl).
-- como::text::IChoiceFormat::ApplyPattern has no `//@NAME_N#` contract block (line 34 of IChoiceFormat.cdl).
-- como::text::IDateFormatField::GetCalendarField has no `//@NAME_N#` contract block (line 39 of IDateFormat.cdl).
-- como::text::IDateFormatSymbols::GetAmPmStrings has no `//@NAME_N#` contract block (line 29 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetEras has no `//@NAME_N#` contract block (line 32 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetLocalPatternChars has no `//@NAME_N#` contract block (line 35 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetMonths has no `//@NAME_N#` contract block (line 38 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetShortMonths has no `//@NAME_N#` contract block (line 41 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetShortWeekdays has no `//@NAME_N#` contract block (line 44 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetWeekdays has no `//@NAME_N#` contract block (line 47 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::GetZoneStrings has no `//@NAME_N#` contract block (line 50 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetAmPmStrings has no `//@NAME_N#` contract block (line 53 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetEras has no `//@NAME_N#` contract block (line 56 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetLocalPatternChars has no `//@NAME_N#` contract block (line 59 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetMonths has no `//@NAME_N#` contract block (line 62 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetShortMonths has no `//@NAME_N#` contract block (line 65 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetShortWeekdays has no `//@NAME_N#` contract block (line 68 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetWeekdays has no `//@NAME_N#` contract block (line 71 of IDateFormatSymbols.cdl).
-- como::text::IDateFormatSymbols::SetZoneStrings has no `//@NAME_N#` contract block (line 74 of IDateFormatSymbols.cdl).
-- como::text::IDecimalFormat::ApplyLocalizedPattern has no `//@NAME_N#` contract block (line 34 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::ApplyPattern has no `//@NAME_N#` contract block (line 37 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetDecimalFormatSymbols has no `//@NAME_N#` contract block (line 40 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetGroupingSize has no `//@NAME_N#` contract block (line 43 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetMultiplier has no `//@NAME_N#` contract block (line 46 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetNegativePrefix has no `//@NAME_N#` contract block (line 49 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetNegativeSuffix has no `//@NAME_N#` contract block (line 52 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetPositivePrefix has no `//@NAME_N#` contract block (line 55 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::GetPositiveSuffix has no `//@NAME_N#` contract block (line 58 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::IsDecimalSeparatorAlwaysShown has no `//@NAME_N#` contract block (line 61 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::IsGroupingUsed has no `//@NAME_N#` contract block (line 64 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::IsParseBigDecimal has no `//@NAME_N#` contract block (line 67 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::IsParseIntegerOnly has no `//@NAME_N#` contract block (line 70 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetDecimalFormatSymbols has no `//@NAME_N#` contract block (line 73 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetDecimalSeparatorAlwaysShown has no `//@NAME_N#` contract block (line 76 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetGroupingSize has no `//@NAME_N#` contract block (line 79 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetGroupingUsed has no `//@NAME_N#` contract block (line 82 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetMultiplier has no `//@NAME_N#` contract block (line 85 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetNegativePrefix has no `//@NAME_N#` contract block (line 88 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetNegativeSuffix has no `//@NAME_N#` contract block (line 91 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetParseBigDecimal has no `//@NAME_N#` contract block (line 94 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetParseIntegerOnly has no `//@NAME_N#` contract block (line 97 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetPositivePrefix has no `//@NAME_N#` contract block (line 100 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::SetPositiveSuffix has no `//@NAME_N#` contract block (line 103 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::ToLocalizedPattern has no `//@NAME_N#` contract block (line 106 of IDecimalFormat.cdl).
-- como::text::IDecimalFormat::ToPattern has no `//@NAME_N#` contract block (line 109 of IDecimalFormat.cdl).
-- como::text::IDecimalFormatSymbols::GetCurrency has no `//@NAME_N#` contract block (line 31 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetCurrencySymbol has no `//@NAME_N#` contract block (line 34 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetDecimalSeparator has no `//@NAME_N#` contract block (line 37 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetDigit has no `//@NAME_N#` contract block (line 40 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetExponentSeparator has no `//@NAME_N#` contract block (line 43 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetGroupingSeparator has no `//@NAME_N#` contract block (line 46 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetInfinity has no `//@NAME_N#` contract block (line 49 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetInternationalCurrencySymbol has no `//@NAME_N#` contract block (line 52 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetMinusSign has no `//@NAME_N#` contract block (line 55 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetMinusSignString has no `//@NAME_N#` contract block (line 58 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetMonetaryDecimalSeparator has no `//@NAME_N#` contract block (line 61 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetNaN has no `//@NAME_N#` contract block (line 64 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetPatternSeparator has no `//@NAME_N#` contract block (line 67 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetPercent has no `//@NAME_N#` contract block (line 70 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetPercentString has no `//@NAME_N#` contract block (line 73 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetPerMill has no `//@NAME_N#` contract block (line 76 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::GetZeroDigit has no `//@NAME_N#` contract block (line 79 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetCurrency has no `//@NAME_N#` contract block (line 82 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetCurrencySymbol has no `//@NAME_N#` contract block (line 85 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetDecimalSeparator has no `//@NAME_N#` contract block (line 88 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetDigit has no `//@NAME_N#` contract block (line 91 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetExponentSeparator has no `//@NAME_N#` contract block (line 94 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetGroupingSeparator has no `//@NAME_N#` contract block (line 97 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetInfinity has no `//@NAME_N#` contract block (line 100 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetInternationalCurrencySymbol has no `//@NAME_N#` contract block (line 103 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetMinusSign has no `//@NAME_N#` contract block (line 106 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetMonetaryDecimalSeparator has no `//@NAME_N#` contract block (line 109 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetNaN has no `//@NAME_N#` contract block (line 112 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetPatternSeparator has no `//@NAME_N#` contract block (line 115 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetPercent has no `//@NAME_N#` contract block (line 118 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetPerMill has no `//@NAME_N#` contract block (line 121 of IDecimalFormatSymbols.cdl).
-- como::text::IDecimalFormatSymbols::SetZeroDigit has no `//@NAME_N#` contract block (line 124 of IDecimalFormatSymbols.cdl).
-- como::text::IFieldPosition::GetBeginIndex has no `//@NAME_N#` contract block (line 28 of IFieldPosition.cdl).
-- como::text::IFieldPosition::GetEndIndex has no `//@NAME_N#` contract block (line 31 of IFieldPosition.cdl).
-- como::text::IFieldPosition::GetField has no `//@NAME_N#` contract block (line 34 of IFieldPosition.cdl).
-- como::text::IFieldPosition::GetFieldAttribute has no `//@NAME_N#` contract block (line 37 of IFieldPosition.cdl).
-- como::text::IFieldPosition::GetFieldDelegate has no `//@NAME_N#` contract block (line 40 of IFieldPosition.cdl).
-- como::text::IFieldPosition::SetBeginIndex has no `//@NAME_N#` contract block (line 43 of IFieldPosition.cdl).
-- como::text::IFieldPosition::SetEndIndex has no `//@NAME_N#` contract block (line 46 of IFieldPosition.cdl).
-- como::text::IMessageFormat::ApplyPattern has no `//@NAME_N#` contract block (line 45 of IMessageFormat.cdl).
-- como::text::IParsePosition::GetErrorIndex has no `//@NAME_N#` contract block (line 25 of IParsePosition.cdl).
-- como::text::IParsePosition::GetIndex has no `//@NAME_N#` contract block (line 28 of IParsePosition.cdl).
-- como::text::IParsePosition::SetErrorIndex has no `//@NAME_N#` contract block (line 31 of IParsePosition.cdl).
-- como::text::IParsePosition::SetIndex has no `//@NAME_N#` contract block (line 34 of IParsePosition.cdl).
-- como::text::ISimpleDateFormat::ApplyLocalizedPattern has no `//@NAME_N#` contract block (line 34 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::ApplyPattern has no `//@NAME_N#` contract block (line 37 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::Get2DigitYearStart has no `//@NAME_N#` contract block (line 40 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::Set2DigitYearStart has no `//@NAME_N#` contract block (line 43 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::SetDateFormatSymbols has no `//@NAME_N#` contract block (line 46 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::ToLocalizedPattern has no `//@NAME_N#` contract block (line 49 of ISimpleDateFormat.cdl).
-- como::text::ISimpleDateFormat::ToPattern has no `//@NAME_N#` contract block (line 52 of ISimpleDateFormat.cdl).
-- como::util::IBinaryOperator::Apply has no `//@NAME_N#` contract block (line 33 of IBinaryOperator.cdl).
-- como::util::IBitSet::And has no `//@NAME_N#` contract block (line 34 of IBitSet.cdl).
-- como::util::IBitSet::AndNot has no `//@NAME_N#` contract block (line 37 of IBitSet.cdl).
-- como::util::IBitSet::Cardinality has no `//@NAME_N#` contract block (line 40 of IBitSet.cdl).
-- como::util::ICalendar::Add has no `//@NAME_N#` contract block (line 137 of ICalendar.cdl).
-- como::util::ICalendar::After has no `//@NAME_N#` contract block (line 141 of ICalendar.cdl).
-- como::util::ICalendar::Before has no `//@NAME_N#` contract block (line 145 of ICalendar.cdl).
-- como::util::ICollection::Add has no `//@NAME_N#` contract block (line 30 of ICollection.cdl).
-- como::util::ICollection::AddAll has no `//@NAME_N#` contract block (line 34 of ICollection.cdl).
-- como::util::ICollection::Clear has no `//@NAME_N#` contract block (line 38 of ICollection.cdl).
-- como::util::ICollection::Contains has no `//@NAME_N#` contract block (line 40 of ICollection.cdl).
-- como::util::ICollection::ContainsAll has no `//@NAME_N#` contract block (line 44 of ICollection.cdl).
-- como::util::ICollection::Equals has no `//@NAME_N#` contract block (line 48 of ICollection.cdl).
-- como::util::ICollection::GetHashCode has no `//@NAME_N#` contract block (line 52 of ICollection.cdl).
-- como::util::ICollection::GetIterator has no `//@NAME_N#` contract block (line 55 of ICollection.cdl).
-- como::util::ICollection::GetSize has no `//@NAME_N#` contract block (line 58 of ICollection.cdl).
-- como::util::ICollection::IsEmpty has no `//@NAME_N#` contract block (line 61 of ICollection.cdl).
-- como::util::ICollection::Remove has no `//@NAME_N#` contract block (line 64 of ICollection.cdl).
-- como::util::ICollection::RemoveAll has no `//@NAME_N#` contract block (line 68 of ICollection.cdl).
-- como::util::ICollection::RetainAll has no `//@NAME_N#` contract block (line 72 of ICollection.cdl).
-- como::util::IComparator::Compare has no `//@NAME_N#` contract block (line 25 of IComparator.cdl).
-- como::util::IComparator::Equals has no `//@NAME_N#` contract block (line 30 of IComparator.cdl).
-- como::util::ICurrency::GetCurrencyCode has no `//@NAME_N#` contract block (line 27 of ICurrency.cdl).
-- como::util::ICurrency::GetDefaultFractionDigits has no `//@NAME_N#` contract block (line 30 of ICurrency.cdl).
-- como::util::IDate::After has no `//@NAME_N#` contract block (line 25 of IDate.cdl).
-- como::util::IDate::Before has no `//@NAME_N#` contract block (line 29 of IDate.cdl).
-- como::util::IDate::GetDate has no `//@NAME_N#` contract block (line 33 of IDate.cdl).
-- como::util::IDate::GetDay has no `//@NAME_N#` contract block (line 36 of IDate.cdl).
-- como::util::IDate::GetHours has no `//@NAME_N#` contract block (line 39 of IDate.cdl).
-- como::util::IDate::GetMinutes has no `//@NAME_N#` contract block (line 42 of IDate.cdl).
-- como::util::IDate::GetMonth has no `//@NAME_N#` contract block (line 45 of IDate.cdl).
-- como::util::IDate::GetSeconds has no `//@NAME_N#` contract block (line 48 of IDate.cdl).
-- como::util::IDate::GetTime has no `//@NAME_N#` contract block (line 51 of IDate.cdl).
-- como::util::IDate::GetTimezoneOffset has no `//@NAME_N#` contract block (line 54 of IDate.cdl).
-- como::util::IDate::GetYear has no `//@NAME_N#` contract block (line 57 of IDate.cdl).
-- como::util::IDate::SetDate has no `//@NAME_N#` contract block (line 60 of IDate.cdl).
-- como::util::IDate::SetHours has no `//@NAME_N#` contract block (line 63 of IDate.cdl).
-- como::util::IDate::SetMinutes has no `//@NAME_N#` contract block (line 66 of IDate.cdl).
-- como::util::IDate::SetMonth has no `//@NAME_N#` contract block (line 69 of IDate.cdl).
-- como::util::IDate::SetSeconds has no `//@NAME_N#` contract block (line 72 of IDate.cdl).
-- como::util::IDate::SetTime has no `//@NAME_N#` contract block (line 75 of IDate.cdl).
-- como::util::IDate::SetYear has no `//@NAME_N#` contract block (line 78 of IDate.cdl).
-- como::util::IDate::ToGMTString has no `//@NAME_N#` contract block (line 81 of IDate.cdl).
-- como::util::IDate::ToLocaleString has no `//@NAME_N#` contract block (line 84 of IDate.cdl).
-- como::util::IDeque::Add has no `//@NAME_N#` contract block (line 32 of IDeque.cdl).
-- como::util::IDeque::AddFirst has no `//@NAME_N#` contract block (line 36 of IDeque.cdl).
-- como::util::IDeque::AddLast has no `//@NAME_N#` contract block (line 39 of IDeque.cdl).
-- como::util::IDeque::Contains has no `//@NAME_N#` contract block (line 42 of IDeque.cdl).
-- como::util::IDeque::Element has no `//@NAME_N#` contract block (line 46 of IDeque.cdl).
-- como::util::IDeque::GetDescendingIterator has no `//@NAME_N#` contract block (line 49 of IDeque.cdl).
-- como::util::IDeque::GetFirst has no `//@NAME_N#` contract block (line 52 of IDeque.cdl).
-- como::util::IDeque::GetIterator has no `//@NAME_N#` contract block (line 55 of IDeque.cdl).
-- como::util::IDeque::GetLast has no `//@NAME_N#` contract block (line 58 of IDeque.cdl).
-- como::util::IDeque::GetSize has no `//@NAME_N#` contract block (line 61 of IDeque.cdl).
-- como::util::IDeque::Offer has no `//@NAME_N#` contract block (line 64 of IDeque.cdl).
-- como::util::IDeque::OfferFirst has no `//@NAME_N#` contract block (line 68 of IDeque.cdl).
-- como::util::IDeque::OfferLast has no `//@NAME_N#` contract block (line 72 of IDeque.cdl).
-- como::util::IDeque::Peek has no `//@NAME_N#` contract block (line 76 of IDeque.cdl).
-- como::util::IDeque::PeekFirst has no `//@NAME_N#` contract block (line 79 of IDeque.cdl).
-- como::util::IDeque::PeekLast has no `//@NAME_N#` contract block (line 82 of IDeque.cdl).
-- como::util::IDeque::Poll has no `//@NAME_N#` contract block (line 85 of IDeque.cdl).
-- como::util::IDeque::PollFirst has no `//@NAME_N#` contract block (line 88 of IDeque.cdl).
-- como::util::IDeque::PollLast has no `//@NAME_N#` contract block (line 91 of IDeque.cdl).
-- como::util::IDeque::Pop has no `//@NAME_N#` contract block (line 94 of IDeque.cdl).
-- como::util::IDeque::Push has no `//@NAME_N#` contract block (line 97 of IDeque.cdl).
-- como::util::IDeque::Remove has no `//@NAME_N#` contract block (line 100 of IDeque.cdl).
-- como::util::IDeque::RemoveFirst has no `//@NAME_N#` contract block (line 103 of IDeque.cdl).
-- como::util::IDeque::RemoveFirstOccurrence has no `//@NAME_N#` contract block (line 106 of IDeque.cdl).
-- como::util::IDeque::RemoveLast has no `//@NAME_N#` contract block (line 110 of IDeque.cdl).
-- como::util::IDeque::RemoveLastOccurrence has no `//@NAME_N#` contract block (line 113 of IDeque.cdl).
-- como::util::IDictionary::Get has no `//@NAME_N#` contract block (line 27 of IDictionary.cdl).
-- como::util::IDictionary::GetElements has no `//@NAME_N#` contract block (line 31 of IDictionary.cdl).
-- como::util::IDictionary::GetKeys has no `//@NAME_N#` contract block (line 34 of IDictionary.cdl).
-- como::util::IDictionary::GetSize has no `//@NAME_N#` contract block (line 37 of IDictionary.cdl).
-- como::util::IDictionary::IsEmpty has no `//@NAME_N#` contract block (line 40 of IDictionary.cdl).
-- como::util::IDictionary::Put has no `//@NAME_N#` contract block (line 43 of IDictionary.cdl).
-- como::util::IDictionary::Remove has no `//@NAME_N#` contract block (line 48 of IDictionary.cdl).
-- como::util::IEnumeration::HasMoreElements has no `//@NAME_N#` contract block (line 25 of IEnumeration.cdl).
-- como::util::IEnumeration::NextElement has no `//@NAME_N#` contract block (line 28 of IEnumeration.cdl).
-- como::util::IFormattable::FormatTo has no `//@NAME_N#` contract block (line 27 of IFormattable.cdl).
-- como::util::IFormatter::Close has no `//@NAME_N#` contract block (line 39 of IFormatter.cdl).
-- como::util::IFormatter::Flush has no `//@NAME_N#` contract block (line 41 of IFormatter.cdl).
-- como::util::IFunction::Call has no `//@NAME_N#` contract block (line 34 of IFunction.cdl).
-- como::util::IGregorianCalendar::GetGregorianChange has no `//@NAME_N#` contract block (line 37 of IGregorianCalendar.cdl).
-- como::util::IGregorianCalendar::IsLeapYear has no `//@NAME_N#` contract block (line 40 of IGregorianCalendar.cdl).
-- como::util::IGregorianCalendar::SetGregorianChange has no `//@NAME_N#` contract block (line 44 of IGregorianCalendar.cdl).
-- como::util::IHashMap::Clear has no `//@NAME_N#` contract block (line 30 of IHashMap.cdl).
-- como::util::IHashMap::Clone has no `//@NAME_N#` contract block (line 32 of IHashMap.cdl).
-- como::util::IHashMap::ContainsKey has no `//@NAME_N#` contract block (line 36 of IHashMap.cdl).
-- como::util::IHashMap::ContainsValue has no `//@NAME_N#` contract block (line 40 of IHashMap.cdl).
-- como::util::IHashMap::Equals has no `//@NAME_N#` contract block (line 44 of IHashMap.cdl).
-- como::util::IHashMap::Get has no `//@NAME_N#` contract block (line 48 of IHashMap.cdl).
-- como::util::IHashMap::GetEntrySet has no `//@NAME_N#` contract block (line 52 of IHashMap.cdl).
-- como::util::IHashMap::GetHashCode has no `//@NAME_N#` contract block (line 55 of IHashMap.cdl).
-- como::util::IHashMap::GetKeySet has no `//@NAME_N#` contract block (line 58 of IHashMap.cdl).
-- como::util::IHashMap::GetSize has no `//@NAME_N#` contract block (line 61 of IHashMap.cdl).
-- como::util::IHashMap::GetValues has no `//@NAME_N#` contract block (line 64 of IHashMap.cdl).
-- como::util::IHashMap::IsEmpty has no `//@NAME_N#` contract block (line 67 of IHashMap.cdl).
-- como::util::IHashMap::Put has no `//@NAME_N#` contract block (line 70 of IHashMap.cdl).
-- como::util::IHashMap::PutAll has no `//@NAME_N#` contract block (line 75 of IHashMap.cdl).
-- como::util::IHashMap::PutIfAbsent has no `//@NAME_N#` contract block (line 78 of IHashMap.cdl).
-- como::util::IHashMap::Remove has no `//@NAME_N#` contract block (line 83 of IHashMap.cdl).
-- como::util::IHashSet::Add has no `//@NAME_N#` contract block (line 34 of IHashSet.cdl).
-- como::util::IHashSet::AddAll has no `//@NAME_N#` contract block (line 38 of IHashSet.cdl).
-- como::util::IHashSet::Clear has no `//@NAME_N#` contract block (line 42 of IHashSet.cdl).
-- como::util::IHashSet::Contains has no `//@NAME_N#` contract block (line 44 of IHashSet.cdl).
-- como::util::IHashSet::ContainsAll has no `//@NAME_N#` contract block (line 48 of IHashSet.cdl).
-- como::util::IHashSet::Equals has no `//@NAME_N#` contract block (line 52 of IHashSet.cdl).
-- como::util::IHashSet::GetHashCode has no `//@NAME_N#` contract block (line 56 of IHashSet.cdl).
-- como::util::IHashSet::GetIterator has no `//@NAME_N#` contract block (line 59 of IHashSet.cdl).
-- como::util::IHashSet::GetSize has no `//@NAME_N#` contract block (line 62 of IHashSet.cdl).
-- como::util::IHashSet::IsEmpty has no `//@NAME_N#` contract block (line 65 of IHashSet.cdl).
-- como::util::IHashSet::Remove has no `//@NAME_N#` contract block (line 68 of IHashSet.cdl).
-- como::util::IHashSet::RemoveAll has no `//@NAME_N#` contract block (line 72 of IHashSet.cdl).
-- como::util::IHashSet::RetainAll has no `//@NAME_N#` contract block (line 76 of IHashSet.cdl).
-- como::util::IHashtable::Clear has no `//@NAME_N#` contract block (line 28 of IHashtable.cdl).
-- como::util::IHashtable::Contains has no `//@NAME_N#` contract block (line 30 of IHashtable.cdl).
-- como::util::IHashtable::ContainsKey has no `//@NAME_N#` contract block (line 34 of IHashtable.cdl).
-- como::util::IHashtable::ContainsValue has no `//@NAME_N#` contract block (line 38 of IHashtable.cdl).
-- como::util::IHashtable::Equals has no `//@NAME_N#` contract block (line 42 of IHashtable.cdl).
-- como::util::IHashtable::Get has no `//@NAME_N#` contract block (line 46 of IHashtable.cdl).
-- como::util::IHashtable::GetElements has no `//@NAME_N#` contract block (line 50 of IHashtable.cdl).
-- como::util::IHashtable::GetEntrySet has no `//@NAME_N#` contract block (line 53 of IHashtable.cdl).
-- como::util::IHashtable::GetHashCode has no `//@NAME_N#` contract block (line 56 of IHashtable.cdl).
-- como::util::IHashtable::GetKeys has no `//@NAME_N#` contract block (line 59 of IHashtable.cdl).
-- como::util::IHashtable::GetValues has no `//@NAME_N#` contract block (line 62 of IHashtable.cdl).
-- como::util::IHashtable::GetKeySet has no `//@NAME_N#` contract block (line 65 of IHashtable.cdl).
-- como::util::IHashtable::GetSize has no `//@NAME_N#` contract block (line 68 of IHashtable.cdl).
-- como::util::IHashtable::IsEmpty has no `//@NAME_N#` contract block (line 71 of IHashtable.cdl).
-- como::util::IHashtable::Put has no `//@NAME_N#` contract block (line 74 of IHashtable.cdl).
-- como::util::IHashtable::PutAll has no `//@NAME_N#` contract block (line 79 of IHashtable.cdl).
-- como::util::IHashtable::Remove has no `//@NAME_N#` contract block (line 82 of IHashtable.cdl).
-- como::util::IIterator::Next has no `//@NAME_N#` contract block (line 25 of IIterator.cdl).
-- como::util::IIterator::HasNext has no `//@NAME_N#` contract block (line 28 of IIterator.cdl).
-- como::util::IIterator::Remove has no `//@NAME_N#` contract block (line 31 of IIterator.cdl).
-- como::util::ILinkedHashMap::GetEldest has no `//@NAME_N#` contract block (line 32 of ILinkedHashMap.cdl).
-- como::util::IListIterator::Add has no `//@NAME_N#` contract block (line 28 of IListIterator.cdl).
-- como::util::IListIterator::GetNextIndex has no `//@NAME_N#` contract block (line 31 of IListIterator.cdl).
-- como::util::IListIterator::GetPreviousIndex has no `//@NAME_N#` contract block (line 34 of IListIterator.cdl).
-- como::util::IListIterator::HasNext has no `//@NAME_N#` contract block (line 37 of IListIterator.cdl).
-- como::util::IListIterator::HasPrevious has no `//@NAME_N#` contract block (line 40 of IListIterator.cdl).
-- como::util::IListIterator::Next has no `//@NAME_N#` contract block (line 43 of IListIterator.cdl).
-- como::util::IListIterator::Previous has no `//@NAME_N#` contract block (line 46 of IListIterator.cdl).
-- como::util::IListIterator::Remove has no `//@NAME_N#` contract block (line 49 of IListIterator.cdl).
-- como::util::IListIterator::Set has no `//@NAME_N#` contract block (line 51 of IListIterator.cdl).
-- como::util::ILocaleCategory::GetLanguageKey has no `//@NAME_N#` contract block (line 27 of ILocale.cdl).
-- como::util::ILocaleCategory::GetScriptKey has no `//@NAME_N#` contract block (line 30 of ILocale.cdl).
-- como::util::ILocaleCategory::GetCountryKey has no `//@NAME_N#` contract block (line 33 of ILocale.cdl).
-- como::util::ILocaleCategory::GetVariantKey has no `//@NAME_N#` contract block (line 36 of ILocale.cdl).
-- como::util::ILocaleBuilder::AddUnicodeLocaleAttribute has no `//@NAME_N#` contract block (line 47 of ILocale.cdl).
-- como::util::ILocaleBuilder::Build has no `//@NAME_N#` contract block (line 50 of ILocale.cdl).
-- como::util::ILocaleBuilder::Clear has no `//@NAME_N#` contract block (line 53 of ILocale.cdl).
-- como::util::ILocaleBuilder::ClearExtensions has no `//@NAME_N#` contract block (line 55 of ILocale.cdl).
-- como::util::ILocaleBuilder::RemoveUnicodeLocaleAttribute has no `//@NAME_N#` contract block (line 57 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetExtension has no `//@NAME_N#` contract block (line 60 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetLanguage has no `//@NAME_N#` contract block (line 64 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetLanguageTag has no `//@NAME_N#` contract block (line 67 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetLocale has no `//@NAME_N#` contract block (line 70 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetRegion has no `//@NAME_N#` contract block (line 73 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetScript has no `//@NAME_N#` contract block (line 76 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetUnicodeLocaleKeyword has no `//@NAME_N#` contract block (line 79 of ILocale.cdl).
-- como::util::ILocaleBuilder::SetVariant has no `//@NAME_N#` contract block (line 83 of ILocale.cdl).
-- como::util::ILocale::GetCountry has no `//@NAME_N#` contract block (line 96 of ILocale.cdl).
-- como::util::IMapEntry::Equals has no `//@NAME_N#` contract block (line 25 of IMap.cdl).
-- como::util::IMapEntry::GetHashCode has no `//@NAME_N#` contract block (line 29 of IMap.cdl).
-- como::util::IMapEntry::GetKey has no `//@NAME_N#` contract block (line 32 of IMap.cdl).
-- como::util::IMapEntry::GetValue has no `//@NAME_N#` contract block (line 35 of IMap.cdl).
-- como::util::IMapEntry::SetValue has no `//@NAME_N#` contract block (line 38 of IMap.cdl).
-- como::util::IMap::Clear has no `//@NAME_N#` contract block (line 51 of IMap.cdl).
-- como::util::IMap::ContainsKey has no `//@NAME_N#` contract block (line 53 of IMap.cdl).
-- como::util::IMap::ContainsValue has no `//@NAME_N#` contract block (line 57 of IMap.cdl).
-- como::util::IMap::Equals has no `//@NAME_N#` contract block (line 61 of IMap.cdl).
-- como::util::IMap::Get has no `//@NAME_N#` contract block (line 65 of IMap.cdl).
-- como::util::IMap::GetEntrySet has no `//@NAME_N#` contract block (line 69 of IMap.cdl).
-- como::util::IMap::GetHashCode has no `//@NAME_N#` contract block (line 72 of IMap.cdl).
-- como::util::IMap::GetKeySet has no `//@NAME_N#` contract block (line 75 of IMap.cdl).
-- como::util::IMap::GetSize has no `//@NAME_N#` contract block (line 78 of IMap.cdl).
-- como::util::IMap::GetValues has no `//@NAME_N#` contract block (line 81 of IMap.cdl).
-- como::util::IMap::IsEmpty has no `//@NAME_N#` contract block (line 84 of IMap.cdl).
-- como::util::IMap::Put has no `//@NAME_N#` contract block (line 87 of IMap.cdl).
-- como::util::IMap::PutAll has no `//@NAME_N#` contract block (line 92 of IMap.cdl).
-- como::util::IMap::PutIfAbsent has no `//@NAME_N#` contract block (line 95 of IMap.cdl).
-- como::util::IMap::Remove has no `//@NAME_N#` contract block (line 100 of IMap.cdl).
-- como::util::INavigableMap::CeilingEntry has no `//@NAME_N#` contract block (line 33 of INavigableMap.cdl).
-- como::util::INavigableMap::CeilingKey has no `//@NAME_N#` contract block (line 37 of INavigableMap.cdl).
-- como::util::INavigableMap::DescendingKeySet has no `//@NAME_N#` contract block (line 41 of INavigableMap.cdl).
-- como::util::INavigableMap::DescendingMap has no `//@NAME_N#` contract block (line 44 of INavigableMap.cdl).
-- como::util::INavigableMap::FirstEntry has no `//@NAME_N#` contract block (line 47 of INavigableMap.cdl).
-- como::util::INavigableMap::FloorEntry has no `//@NAME_N#` contract block (line 50 of INavigableMap.cdl).
-- como::util::INavigableMap::FloorKey has no `//@NAME_N#` contract block (line 54 of INavigableMap.cdl).
-- como::util::INavigableSet::Ceiling has no `//@NAME_N#` contract block (line 34 of INavigableSet.cdl).
-- como::util::INavigableSet::GetDescendingIterator has no `//@NAME_N#` contract block (line 38 of INavigableSet.cdl).
-- como::util::INavigableSet::DescendingSet has no `//@NAME_N#` contract block (line 41 of INavigableSet.cdl).
-- como::util::INavigableSet::Floor has no `//@NAME_N#` contract block (line 44 of INavigableSet.cdl).
-- como::util::INavigableSet::GetIterator has no `//@NAME_N#` contract block (line 48 of INavigableSet.cdl).
-- como::util::IObservable::AddObserver has no `//@NAME_N#` contract block (line 38 of IObservable.cdl).
-- como::util::IObservable::CountObservers has no `//@NAME_N#` contract block (line 44 of IObservable.cdl).
-- como::util::IObservable::DeleteObserver has no `//@NAME_N#` contract block (line 50 of IObservable.cdl).
-- como::util::IObservable::DeleteObservers has no `//@NAME_N#` contract block (line 57 of IObservable.cdl).
-- como::util::IObservable::HasChanged has no `//@NAME_N#` contract block (line 62 of IObservable.cdl).
-- como::util::IObserver::Update has no `//@NAME_N#` contract block (line 37 of IObserver.cdl).
-- como::util::IPredicate::Test has no `//@NAME_N#` contract block (line 32 of IPredicate.cdl).
-- como::util::IQueue::Add has no `//@NAME_N#` contract block (line 29 of IQueue.cdl).
-- como::util::IQueue::Element has no `//@NAME_N#` contract block (line 33 of IQueue.cdl).
-- como::util::IQueue::Offer has no `//@NAME_N#` contract block (line 36 of IQueue.cdl).
-- como::util::IQueue::Peek has no `//@NAME_N#` contract block (line 40 of IQueue.cdl).
-- como::util::IQueue::Poll has no `//@NAME_N#` contract block (line 43 of IQueue.cdl).
-- como::util::IQueue::Remove has no `//@NAME_N#` contract block (line 46 of IQueue.cdl).
-- como::util::IRandom::NextBoolean has no `//@NAME_N#` contract block (line 28 of IRandom.cdl).
-- como::util::IRandom::NextBytes has no `//@NAME_N#` contract block (line 31 of IRandom.cdl).
-- como::util::IRandom::NextDouble has no `//@NAME_N#` contract block (line 34 of IRandom.cdl).
-- como::util::IRandom::NextFloat has no `//@NAME_N#` contract block (line 37 of IRandom.cdl).
-- como::util::IRandom::NextGaussian has no `//@NAME_N#` contract block (line 40 of IRandom.cdl).
-- como::util::IServiceLoader::GetIterator has no `//@NAME_N#` contract block (line 39 of IServiceLoader.cdl).
-- como::util::IServiceLoader::Reload has no `//@NAME_N#` contract block (line 42 of IServiceLoader.cdl).
-- como::util::IServiceLoader::ToString has no `//@NAME_N#` contract block (line 44 of IServiceLoader.cdl).
-- como::util::ISet::Add has no `//@NAME_N#` contract block (line 32 of ISet.cdl).
-- como::util::ISet::AddAll has no `//@NAME_N#` contract block (line 36 of ISet.cdl).
-- como::util::ISet::Clear has no `//@NAME_N#` contract block (line 40 of ISet.cdl).
-- como::util::ISet::Contains has no `//@NAME_N#` contract block (line 42 of ISet.cdl).
-- como::util::ISet::ContainsAll has no `//@NAME_N#` contract block (line 46 of ISet.cdl).
-- como::util::ISet::Equals has no `//@NAME_N#` contract block (line 50 of ISet.cdl).
-- como::util::ISet::GetHashCode has no `//@NAME_N#` contract block (line 54 of ISet.cdl).
-- como::util::ISet::GetIterator has no `//@NAME_N#` contract block (line 57 of ISet.cdl).
-- como::util::ISet::GetSize has no `//@NAME_N#` contract block (line 60 of ISet.cdl).
-- como::util::ISet::IsEmpty has no `//@NAME_N#` contract block (line 63 of ISet.cdl).
-- como::util::ISet::Remove has no `//@NAME_N#` contract block (line 66 of ISet.cdl).
-- como::util::ISet::RemoveAll has no `//@NAME_N#` contract block (line 70 of ISet.cdl).
-- como::util::ISet::RetainAll has no `//@NAME_N#` contract block (line 74 of ISet.cdl).
-- como::util::ISimpleTimeZone::SetDSTSavings has no `//@NAME_N#` contract block (line 48 of ISimpleTimeZone.cdl).
-- como::util::ISortedMap::Comparator has no `//@NAME_N#` contract block (line 32 of ISortedMap.cdl).
-- como::util::ISortedMap::FirstKey has no `//@NAME_N#` contract block (line 35 of ISortedMap.cdl).
-- como::util::ISortedMap::HeadMap has no `//@NAME_N#` contract block (line 38 of ISortedMap.cdl).
-- como::util::ISortedMap::LastKey has no `//@NAME_N#` contract block (line 42 of ISortedMap.cdl).
-- como::util::ISortedMap::SubMap has no `//@NAME_N#` contract block (line 45 of ISortedMap.cdl).
-- como::util::ISortedMap::TailMap has no `//@NAME_N#` contract block (line 50 of ISortedMap.cdl).
-- como::util::ISortedSet::Add has no `//@NAME_N#` contract block (line 32 of ISortedSet.cdl).
-- como::util::ISortedSet::Comparator has no `//@NAME_N#` contract block (line 36 of ISortedSet.cdl).
-- como::util::ISortedSet::First has no `//@NAME_N#` contract block (line 39 of ISortedSet.cdl).
-- como::util::ISortedSet::GetIterator has no `//@NAME_N#` contract block (line 42 of ISortedSet.cdl).
-- como::util::ISortedSet::HeadSet has no `//@NAME_N#` contract block (line 45 of ISortedSet.cdl).
-- como::util::ISortedSet::Last has no `//@NAME_N#` contract block (line 49 of ISortedSet.cdl).
-- como::util::ISortedSet::SubSet has no `//@NAME_N#` contract block (line 52 of ISortedSet.cdl).
-- como::util::ISortedSet::TailSet has no `//@NAME_N#` contract block (line 57 of ISortedSet.cdl).
-- como::util::IStack::Empty has no `//@NAME_N#` contract block (line 40 of IStack.cdl).
-- como::util::IStack::Peek has no `//@NAME_N#` contract block (line 46 of IStack.cdl).
-- como::util::IStack::Pop has no `//@NAME_N#` contract block (line 52 of IStack.cdl).
-- como::util::IStack::Push has no `//@NAME_N#` contract block (line 58 of IStack.cdl).
-- como::util::IStack::Search has no `//@NAME_N#` contract block (line 66 of IStack.cdl).
-- como::util::IStdString::GetStdString has no `//@NAME_N#` contract block (line 30 of IStdString.cdl).
-- como::util::IStdString::SetStdString has no `//@NAME_N#` contract block (line 38 of IStdString.cdl).
-- como::util::IStdVector::GetElementType has no `//@NAME_N#` contract block (line 34 of IStdVector.cdl).
-- como::util::IStdVector::GetSize has no `//@NAME_N#` contract block (line 40 of IStdVector.cdl).
-- como::util::IStdVector::IsEmpty has no `//@NAME_N#` contract block (line 46 of IStdVector.cdl).
-- como::util::IStdVector::GetCapacity has no `//@NAME_N#` contract block (line 52 of IStdVector.cdl).
-- como::util::IStdVector::Reserve has no `//@NAME_N#` contract block (line 58 of IStdVector.cdl).
-- como::util::IStdVector::Resize has no `//@NAME_N#` contract block (line 64 of IStdVector.cdl).
-- como::util::IStdVector::Clear has no `//@NAME_N#` contract block (line 70 of IStdVector.cdl).
-- como::util::IStdVectorBoolean::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorBoolean::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorBoolean.cdl).
-- como::util::IStdVectorByte::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorByte.cdl).
-- como::util::IStdVectorByte::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorByte.cdl).
-- como::util::IStdVectorChar::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorChar.cdl).
-- como::util::IStdVectorChar::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorChar.cdl).
-- como::util::IStdVectorDouble::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorDouble.cdl).
-- como::util::IStdVectorDouble::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorDouble.cdl).
-- como::util::IStdVectorFloat::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorFloat.cdl).
-- como::util::IStdVectorFloat::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorFloat.cdl).
-- como::util::IStdVectorHANDLE::GetAt has no `//@NAME_N#` contract block (line 34 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::SetAt has no `//@NAME_N#` contract block (line 41 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::GetFront has no `//@NAME_N#` contract block (line 48 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::GetBack has no `//@NAME_N#` contract block (line 54 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::PushBack has no `//@NAME_N#` contract block (line 60 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::PopBack has no `//@NAME_N#` contract block (line 66 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::Insert has no `//@NAME_N#` contract block (line 71 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::Erase has no `//@NAME_N#` contract block (line 78 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::Resize has no `//@NAME_N#` contract block (line 85 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::GetStdVector has no `//@NAME_N#` contract block (line 92 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorHANDLE::SetStdVector has no `//@NAME_N#` contract block (line 98 of IStdVectorHANDLE.cdl).
-- como::util::IStdVectorInteger::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInteger::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorInteger.cdl).
-- como::util::IStdVectorInterface::GetAt has no `//@NAME_N#` contract block (line 35 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::SetAt has no `//@NAME_N#` contract block (line 43 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::GetFront has no `//@NAME_N#` contract block (line 50 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::GetBack has no `//@NAME_N#` contract block (line 56 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::PushBack has no `//@NAME_N#` contract block (line 63 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::PopBack has no `//@NAME_N#` contract block (line 69 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Insert has no `//@NAME_N#` contract block (line 75 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Erase has no `//@NAME_N#` contract block (line 83 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Resize has no `//@NAME_N#` contract block (line 90 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Filter has no `//@NAME_N#` contract block (line 99 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Map has no `//@NAME_N#` contract block (line 107 of IStdVectorInterface.cdl).
-- como::util::IStdVectorInterface::Reduce has no `//@NAME_N#` contract block (line 117 of IStdVectorInterface.cdl).
-- como::util::IStdVectorLong::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorLong.cdl).
-- como::util::IStdVectorLong::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorLong.cdl).
-- como::util::IStdVectorShort::GetAt has no `//@NAME_N#` contract block (line 32 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::SetAt has no `//@NAME_N#` contract block (line 39 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::GetFront has no `//@NAME_N#` contract block (line 46 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::GetBack has no `//@NAME_N#` contract block (line 52 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::PushBack has no `//@NAME_N#` contract block (line 58 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::PopBack has no `//@NAME_N#` contract block (line 64 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::Insert has no `//@NAME_N#` contract block (line 69 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::Erase has no `//@NAME_N#` contract block (line 76 of IStdVectorShort.cdl).
-- como::util::IStdVectorShort::Resize has no `//@NAME_N#` contract block (line 83 of IStdVectorShort.cdl).
-- como::util::IStringJoiner::Add has no `//@NAME_N#` contract block (line 37 of IStringJoiner.cdl).
-- como::util::IStringJoiner::GetLength has no `//@NAME_N#` contract block (line 43 of IStringJoiner.cdl).
-- como::util::IStringJoiner::Merge has no `//@NAME_N#` contract block (line 49 of IStringJoiner.cdl).
-- como::util::IStringJoiner::SetEmptyValue has no `//@NAME_N#` contract block (line 56 of IStringJoiner.cdl).
-- como::util::IStringJoiner::ToString has no `//@NAME_N#` contract block (line 59 of IStringJoiner.cdl).
-- como::util::IStringTokenizer::CountTokens has no `//@NAME_N#` contract block (line 28 of IStringTokenizer.cdl).
-- como::util::IStringTokenizer::HasMoreElements has no `//@NAME_N#` contract block (line 31 of IStringTokenizer.cdl).
-- como::util::IStringTokenizer::HasMoreTokens has no `//@NAME_N#` contract block (line 34 of IStringTokenizer.cdl).
-- como::util::IStringTokenizer::NextElement has no `//@NAME_N#` contract block (line 37 of IStringTokenizer.cdl).
-- como::util::ITimeZone::GetID has no `//@NAME_N#` contract block (line 36 of ITimeZone.cdl).
-- como::util::ITimeZoneGetter::GetId has no `//@NAME_N#` contract block (line 25 of ITimeZoneGetter.cdl).
-- como::util::IUUID::ClockSequence has no `//@NAME_N#` contract block (line 38 of IUUID.cdl).
-- como::util::IUUID::CompareTo has no `//@NAME_N#` contract block (line 44 of IUUID.cdl).
-- como::util::IUUID::Equals has no `//@NAME_N#` contract block (line 52 of IUUID.cdl).
-- como::util::IUUID::GetHashCode has no `//@NAME_N#` contract block (line 60 of IUUID.cdl).
-- como::util::IUUID::GetLeastSignificantBits has no `//@NAME_N#` contract block (line 66 of IUUID.cdl).
-- como::util::IUUID::GetMostSignificantBits has no `//@NAME_N#` contract block (line 72 of IUUID.cdl).
-- como::util::IUUID::Node has no `//@NAME_N#` contract block (line 79 of IUUID.cdl).
-- como::util::IUUID::Timestamp has no `//@NAME_N#` contract block (line 86 of IUUID.cdl).
-- como::util::IUUID::ToString has no `//@NAME_N#` contract block (line 93 of IUUID.cdl).
-- como::util::IUUID::Variant has no `//@NAME_N#` contract block (line 102 of IUUID.cdl).
-- como::util::IUUID::Version has no `//@NAME_N#` contract block (line 108 of IUUID.cdl).
-- como::util::calendar::IBaseCalendarDate::GetNormalizedYear has no `//@NAME_N#` contract block (line 31 of IBaseCalendar.cdl).
-- como::util::calendar::IBaseCalendarDate::SetNormalizedDate has no `//@NAME_N#` contract block (line 34 of IBaseCalendar.cdl).
-- como::util::calendar::IBaseCalendarDate::SetNormalizedYear has no `//@NAME_N#` contract block (line 39 of IBaseCalendar.cdl).
-- como::util::calendar::IBaseCalendar::GetCalendarDateFromFixedDate has no `//@NAME_N#` contract block (line 72 of IBaseCalendar.cdl).
-- como::util::calendar::IBaseCalendar::GetDayOfWeek has no `//@NAME_N#` contract block (line 76 of IBaseCalendar.cdl).
-- como::util::calendar::IBaseCalendar::GetDayOfYear has no `//@NAME_N#` contract block (line 80 of IBaseCalendar.cdl).
-- como::util::calendar::ICalendarDate::AddDate has no `//@NAME_N#` contract block (line 38 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddDayOfMonth has no `//@NAME_N#` contract block (line 43 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddHours has no `//@NAME_N#` contract block (line 46 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddMillis has no `//@NAME_N#` contract block (line 49 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddMinutes has no `//@NAME_N#` contract block (line 52 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddMonth has no `//@NAME_N#` contract block (line 55 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddSeconds has no `//@NAME_N#` contract block (line 58 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddTimeOfDay has no `//@NAME_N#` contract block (line 61 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::AddYear has no `//@NAME_N#` contract block (line 67 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetDaylightSaving has no `//@NAME_N#` contract block (line 70 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetDayOfMonth has no `//@NAME_N#` contract block (line 73 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetDayOfWeek has no `//@NAME_N#` contract block (line 76 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetEra has no `//@NAME_N#` contract block (line 79 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetHours has no `//@NAME_N#` contract block (line 82 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetMillis has no `//@NAME_N#` contract block (line 85 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetMinutes has no `//@NAME_N#` contract block (line 88 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetMonth has no `//@NAME_N#` contract block (line 91 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetSeconds has no `//@NAME_N#` contract block (line 94 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetTimeOfDay has no `//@NAME_N#` contract block (line 97 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetYear has no `//@NAME_N#` contract block (line 100 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetZone has no `//@NAME_N#` contract block (line 103 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::GetZoneOffset has no `//@NAME_N#` contract block (line 106 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::IsDaylightTime has no `//@NAME_N#` contract block (line 109 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::IsLeapYear has no `//@NAME_N#` contract block (line 112 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::IsNormalized has no `//@NAME_N#` contract block (line 115 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::IsSameDate has no `//@NAME_N#` contract block (line 118 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::IsStandardTime has no `//@NAME_N#` contract block (line 122 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetDate has no `//@NAME_N#` contract block (line 125 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetDaylightSaving has no `//@NAME_N#` contract block (line 130 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetDayOfMonth has no `//@NAME_N#` contract block (line 133 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetDayOfWeek has no `//@NAME_N#` contract block (line 136 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetEra has no `//@NAME_N#` contract block (line 139 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetHours has no `//@NAME_N#` contract block (line 142 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetLeapYear has no `//@NAME_N#` contract block (line 145 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetMillis has no `//@NAME_N#` contract block (line 148 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetMinutes has no `//@NAME_N#` contract block (line 151 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetMonth has no `//@NAME_N#` contract block (line 154 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetNormalized has no `//@NAME_N#` contract block (line 157 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetSeconds has no `//@NAME_N#` contract block (line 160 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarDate::SetStandardTime has no `//@NAME_N#` contract block (line 163 of ICalendarDate.cdl).
-- como::util::calendar::ICalendarSystem::GetEra has no `//@NAME_N#` contract block (line 32 of ICalendarSystem.cdl).
-- como::util::calendar::ICalendarSystem::GetEras has no `//@NAME_N#` contract block (line 36 of ICalendarSystem.cdl).
-- como::util::calendar::IEra::GetAbbreviation has no `//@NAME_N#` contract block (line 30 of IEra.cdl).
-- como::util::calendar::IEra::GetDiaplayAbbreviation has no `//@NAME_N#` contract block (line 33 of IEra.cdl).
-- como::util::calendar::IEra::GetDisplayName has no `//@NAME_N#` contract block (line 37 of IEra.cdl).
-- como::util::calendar::IEra::GetName has no `//@NAME_N#` contract block (line 41 of IEra.cdl).
-- como::util::calendar::IEra::GetSince has no `//@NAME_N#` contract block (line 44 of IEra.cdl).
-- como::util::calendar::IEra::GetSinceDate has no `//@NAME_N#` contract block (line 48 of IEra.cdl).
-- como::util::calendar::IEra::IsLocalTime has no `//@NAME_N#` contract block (line 51 of IEra.cdl).
-- como::util::calendar::IJulianCalendar::IsLeapYear has no `//@NAME_N#` contract block (line 30 of IJulianCalendar.cdl).
-- como::util::concurrent::IConcurrentHashMap::Clear has no `//@NAME_N#` contract block (line 33 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::Contains has no `//@NAME_N#` contract block (line 35 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::ContainsKey has no `//@NAME_N#` contract block (line 39 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::ContainsValue has no `//@NAME_N#` contract block (line 43 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::Elements has no `//@NAME_N#` contract block (line 47 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::Equals has no `//@NAME_N#` contract block (line 50 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::Get has no `//@NAME_N#` contract block (line 54 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::GetEntrySet has no `//@NAME_N#` contract block (line 58 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentHashMap::GetHashCode has no `//@NAME_N#` contract block (line 61 of IConcurrentHashMap.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Add has no `//@NAME_N#` contract block (line 31 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::AddAll has no `//@NAME_N#` contract block (line 35 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Clear has no `//@NAME_N#` contract block (line 39 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Contains has no `//@NAME_N#` contract block (line 41 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::ContainsAll has no `//@NAME_N#` contract block (line 45 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Element has no `//@NAME_N#` contract block (line 49 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Equals has no `//@NAME_N#` contract block (line 52 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::GetHashCode has no `//@NAME_N#` contract block (line 56 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::GetIterator has no `//@NAME_N#` contract block (line 59 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::GetSize has no `//@NAME_N#` contract block (line 62 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::IsEmpty has no `//@NAME_N#` contract block (line 65 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Offer has no `//@NAME_N#` contract block (line 68 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Peek has no `//@NAME_N#` contract block (line 72 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentLinkedQueue::Poll has no `//@NAME_N#` contract block (line 75 of IConcurrentLinkedQueue.cdl).
-- como::util::concurrent::IConcurrentMap::PutIfAbsent has no `//@NAME_N#` contract block (line 29 of IConcurrentMap.cdl).
-- como::util::concurrent::IConcurrentMap::Remove has no `//@NAME_N#` contract block (line 34 of IConcurrentMap.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::CompareAndSet has no `//@NAME_N#` contract block (line 30 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::Get has no `//@NAME_N#` contract block (line 35 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::GetAndSet has no `//@NAME_N#` contract block (line 38 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::LzaySet has no `//@NAME_N#` contract block (line 42 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::Set has no `//@NAME_N#` contract block (line 45 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicBoolean::WeakCompareAndSet has no `//@NAME_N#` contract block (line 48 of IAtomicBoolean.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::AddAndGet has no `//@NAME_N#` contract block (line 31 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::CompareAndSet has no `//@NAME_N#` contract block (line 35 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::DecrementAndGet has no `//@NAME_N#` contract block (line 40 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::Get has no `//@NAME_N#` contract block (line 43 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::GetAndAdd has no `//@NAME_N#` contract block (line 46 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::GetAndDecrement has no `//@NAME_N#` contract block (line 50 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::GetAndIncrement has no `//@NAME_N#` contract block (line 53 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::GetAndSet has no `//@NAME_N#` contract block (line 56 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::IncrementAndGet has no `//@NAME_N#` contract block (line 60 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::LzaySet has no `//@NAME_N#` contract block (line 63 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::Set has no `//@NAME_N#` contract block (line 66 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicInteger::WeakCompareAndSet has no `//@NAME_N#` contract block (line 69 of IAtomicInteger.cdl).
-- como::util::concurrent::atomic::IAtomicLong::AddAndGet has no `//@NAME_N#` contract block (line 31 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::CompareAndSet has no `//@NAME_N#` contract block (line 35 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::DecrementAndGet has no `//@NAME_N#` contract block (line 40 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::Get has no `//@NAME_N#` contract block (line 43 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::GetAndAdd has no `//@NAME_N#` contract block (line 46 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::GetAndDecrement has no `//@NAME_N#` contract block (line 50 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::GetAndIncrement has no `//@NAME_N#` contract block (line 53 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::GetAndSet has no `//@NAME_N#` contract block (line 56 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::IncrementAndGet has no `//@NAME_N#` contract block (line 60 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::LzaySet has no `//@NAME_N#` contract block (line 63 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::Set has no `//@NAME_N#` contract block (line 66 of IAtomicLong.cdl).
-- como::util::concurrent::atomic::IAtomicLong::WeakCompareAndSet has no `//@NAME_N#` contract block (line 69 of IAtomicLong.cdl).
-- como::util::locale::ILanguageTag::GetExtensions has no `//@NAME_N#` contract block (line 36 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetExtlangs has no `//@NAME_N#` contract block (line 39 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetLanguage has no `//@NAME_N#` contract block (line 42 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetPrivateuse has no `//@NAME_N#` contract block (line 45 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetRegion has no `//@NAME_N#` contract block (line 48 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetScript has no `//@NAME_N#` contract block (line 51 of ILanguageTag.cdl).
-- como::util::locale::ILanguageTag::GetVariants has no `//@NAME_N#` contract block (line 54 of ILanguageTag.cdl).
-- como::util::regex::IMatcher::AppendReplacement has no `//@NAME_N#` contract block (line 32 of IMatcher.cdl).
-- como::util::regex::IMatcher::AppendTail has no `//@NAME_N#` contract block (line 36 of IMatcher.cdl).
-- como::util::regex::IPattern::Flags has no `//@NAME_N#` contract block (line 46 of IPattern.cdl).
-- como::util::regex::IPattern::Matcher has no `//@NAME_N#` contract block (line 49 of IPattern.cdl).
-- como::util::regex::IPattern::GetPattern has no `//@NAME_N#` contract block (line 53 of IPattern.cdl).
-- comort::system::IBlockGuardPolicy::OnWriteToDisk has no `//@NAME_N#` contract block (line 25 of IBlockGuard.cdl).
-- comort::system::IBlockGuardPolicy::OnReadFromDisk has no `//@NAME_N#` contract block (line 27 of IBlockGuard.cdl).
-- comort::system::IBlockGuardPolicy::OnNetwork has no `//@NAME_N#` contract block (line 29 of IBlockGuard.cdl).
-- comort::system::IBlockGuardPolicy::OnUnbufferedIO has no `//@NAME_N#` contract block (line 31 of IBlockGuard.cdl).
-- comort::system::IBlockGuardPolicy::GetPolicyMask has no `//@NAME_N#` contract block (line 33 of IBlockGuard.cdl).
-- comort::system::IBlockGuard::GetLaxPolicy has no `//@NAME_N#` contract block (line 50 of IBlockGuard.cdl).
-- comort::system::IBlockGuard::GetThreadPolicy has no `//@NAME_N#` contract block (line 53 of IBlockGuard.cdl).
-- comort::system::IBlockGuard::SetThreadPolicy has no `//@NAME_N#` contract block (line 56 of IBlockGuard.cdl).
-- comort::system::ICloseGuardReporter::Report has no `//@NAME_N#` contract block (line 27 of ICloseGuard.cdl).
-- comort::system::ICloseGuardTracker::Open has no `//@NAME_N#` contract block (line 37 of ICloseGuard.cdl).
-- comort::system::ICloseGuardTracker::Close has no `//@NAME_N#` contract block (line 40 of ICloseGuard.cdl).
-- comort::system::ICloseGuard::Close has no `//@NAME_N#` contract block (line 49 of ICloseGuard.cdl).
-- comort::system::ICloseGuard::Open has no `//@NAME_N#` contract block (line 51 of ICloseGuard.cdl).
-- comort::system::ICloseGuard::WarnIfOpen has no `//@NAME_N#` contract block (line 54 of ICloseGuard.cdl).
-- jing::icu::text::ITimeZoneNames::GetAvailableMetaZoneIDs has no `//@NAME_N#` contract block (line 78 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetAvailableMetaZoneIDs has no `//@NAME_N#` contract block (line 81 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetDisplayName has no `//@NAME_N#` contract block (line 85 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetExemplarLocationName has no `//@NAME_N#` contract block (line 91 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetMetaZoneDisplayName has no `//@NAME_N#` contract block (line 95 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetMetaZoneID has no `//@NAME_N#` contract block (line 100 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetReferenceZoneID has no `//@NAME_N#` contract block (line 105 of ITimeZoneNames.cdl).
-- jing::icu::text::ITimeZoneNames::GetTimeZoneDisplayName has no `//@NAME_N#` contract block (line 110 of ITimeZoneNames.cdl).
-- jing::system::IStructAddrinfo::GetAiFlags has no `//@NAME_N#` contract block (line 26 of IStructAddrinfo.cdl).
-- jing::system::IStructAddrinfo::GetAiFamily has no `//@NAME_N#` contract block (line 30 of IStructAddrinfo.cdl).
-- jing::system::IStructAddrinfo::GetAiSocktype has no `//@NAME_N#` contract block (line 34 of IStructAddrinfo.cdl).
-- jing::system::IStructAddrinfo::GetAiProtocol has no `//@NAME_N#` contract block (line 38 of IStructAddrinfo.cdl).
-- jing::system::IStructCapUserData::GetEffective has no `//@NAME_N#` contract block (line 26 of IStructCapUserData.cdl).
-- jing::system::IStructCapUserData::GetPermitted has no `//@NAME_N#` contract block (line 30 of IStructCapUserData.cdl).
-- jing::system::IStructCapUserData::GetInheritable has no `//@NAME_N#` contract block (line 34 of IStructCapUserData.cdl).
-- jing::system::IStructCapUserHeader::GetVersion has no `//@NAME_N#` contract block (line 26 of IStructCapUserHeader.cdl).
-- jing::system::IStructCapUserHeader::SetVersion has no `//@NAME_N#` contract block (line 29 of IStructCapUserHeader.cdl).
-- jing::system::IStructCapUserHeader::GetPid has no `//@NAME_N#` contract block (line 33 of IStructCapUserHeader.cdl).
-- jing::system::IStructFlock::GetType has no `//@NAME_N#` contract block (line 26 of IStructFlock.cdl).
-- jing::system::IStructFlock::SetType has no `//@NAME_N#` contract block (line 29 of IStructFlock.cdl).
-- jing::system::IStructFlock::GetWhence has no `//@NAME_N#` contract block (line 33 of IStructFlock.cdl).
-- jing::system::IStructFlock::SetWhence has no `//@NAME_N#` contract block (line 36 of IStructFlock.cdl).
-- jing::system::IStructFlock::GetStart has no `//@NAME_N#` contract block (line 40 of IStructFlock.cdl).
-- jing::system::IStructFlock::SetStart has no `//@NAME_N#` contract block (line 43 of IStructFlock.cdl).
-- jing::system::IStructFlock::GetLen has no `//@NAME_N#` contract block (line 47 of IStructFlock.cdl).
-- jing::system::IStructFlock::SetLen has no `//@NAME_N#` contract block (line 50 of IStructFlock.cdl).
-- jing::system::IStructFlock::GetPid has no `//@NAME_N#` contract block (line 54 of IStructFlock.cdl).
-- jing::system::IStructFlock::SetPid has no `//@NAME_N#` contract block (line 57 of IStructFlock.cdl).
-- jing::system::IStructGroupReq::GetGrInterface has no `//@NAME_N#` contract block (line 28 of IStructGroupReq.cdl).
-- jing::system::IStructGroupReq::GetGrGroup has no `//@NAME_N#` contract block (line 32 of IStructGroupReq.cdl).
-- jing::system::IStructGroupSourceReq::GetGsrInterface has no `//@NAME_N#` contract block (line 28 of IStructGroupSourceReq.cdl).
-- jing::system::IStructGroupSourceReq::GetGsrGroup has no `//@NAME_N#` contract block (line 32 of IStructGroupSourceReq.cdl).
-- jing::system::IStructGroupSourceReq::GetGsrSource has no `//@NAME_N#` contract block (line 36 of IStructGroupSourceReq.cdl).
-- jing::system::IStructIfaddrs::GetIfaName has no `//@NAME_N#` contract block (line 28 of IStructIfaddrs.cdl).
-- jing::system::IStructIfaddrs::GetIfaFlags has no `//@NAME_N#` contract block (line 32 of IStructIfaddrs.cdl).
-- jing::system::IStructIfaddrs::GetIfaAddr has no `//@NAME_N#` contract block (line 36 of IStructIfaddrs.cdl).
-- jing::system::IStructIfaddrs::GetIfaNetmask has no `//@NAME_N#` contract block (line 40 of IStructIfaddrs.cdl).
-- jing::system::IStructIfaddrs::GetIfaBroadaddr has no `//@NAME_N#` contract block (line 44 of IStructIfaddrs.cdl).
-- jing::system::IStructIfaddrs::GetHwaddr has no `//@NAME_N#` contract block (line 48 of IStructIfaddrs.cdl).
-- jing::system::IStructLinger::GetLinger has no `//@NAME_N#` contract block (line 25 of IStructLinger.cdl).
-- jing::system::IStructLinger::GetOnoff has no `//@NAME_N#` contract block (line 28 of IStructLinger.cdl).
-- jing::system::IStructLinger::IsOn has no `//@NAME_N#` contract block (line 31 of IStructLinger.cdl).
-- jing::system::IStructPasswd::GetName has no `//@NAME_N#` contract block (line 26 of IStructPasswd.cdl).
-- jing::system::IStructPasswd::GetUid has no `//@NAME_N#` contract block (line 30 of IStructPasswd.cdl).
-- jing::system::IStructPasswd::GetGid has no `//@NAME_N#` contract block (line 34 of IStructPasswd.cdl).
-- jing::system::IStructPasswd::GetDir has no `//@NAME_N#` contract block (line 38 of IStructPasswd.cdl).
-- jing::system::IStructPasswd::GetShell has no `//@NAME_N#` contract block (line 42 of IStructPasswd.cdl).
-- jing::system::IStructPollfd::GetFd has no `//@NAME_N#` contract block (line 28 of IStructPollfd.cdl).
-- jing::system::IStructPollfd::SetFd has no `//@NAME_N#` contract block (line 31 of IStructPollfd.cdl).
-- jing::system::IStructPollfd::GetEvents has no `//@NAME_N#` contract block (line 35 of IStructPollfd.cdl).
-- jing::system::IStructPollfd::SetEvents has no `//@NAME_N#` contract block (line 38 of IStructPollfd.cdl).
-- jing::system::IStructPollfd::GetRevents has no `//@NAME_N#` contract block (line 42 of IStructPollfd.cdl).
-- jing::system::IStructPollfd::SetRevents has no `//@NAME_N#` contract block (line 45 of IStructPollfd.cdl).
-- jing::system::IStructStat::GetAtime has no `//@NAME_N#` contract block (line 26 of IStructStat.cdl).
-- jing::system::IStructStat::GetBlksize has no `//@NAME_N#` contract block (line 33 of IStructStat.cdl).
-- jing::system::IStructStat::GetBlocks has no `//@NAME_N#` contract block (line 37 of IStructStat.cdl).
-- jing::system::IStructStat::GetCtime has no `//@NAME_N#` contract block (line 41 of IStructStat.cdl).
-- jing::system::IStructStat::GetDev has no `//@NAME_N#` contract block (line 45 of IStructStat.cdl).
-- jing::system::IStructStat::GetGid has no `//@NAME_N#` contract block (line 49 of IStructStat.cdl).
-- jing::system::IStructStat::GetIno has no `//@NAME_N#` contract block (line 53 of IStructStat.cdl).
-- jing::system::IStructStat::GetMode has no `//@NAME_N#` contract block (line 57 of IStructStat.cdl).
-- jing::system::IStructStat::GetMtime has no `//@NAME_N#` contract block (line 61 of IStructStat.cdl).
-- jing::system::IStructStat::GetNlink has no `//@NAME_N#` contract block (line 65 of IStructStat.cdl).
-- jing::system::IStructStat::GetRdev has no `//@NAME_N#` contract block (line 69 of IStructStat.cdl).
-- jing::system::IStructStat::GetSize has no `//@NAME_N#` contract block (line 79 of IStructStat.cdl).
-- jing::system::IStructStat::GetUid has no `//@NAME_N#` contract block (line 83 of IStructStat.cdl).
-- jing::system::IStructStatVfs::GetBsize has no `//@NAME_N#` contract block (line 26 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFrsize has no `//@NAME_N#` contract block (line 30 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetBlocks has no `//@NAME_N#` contract block (line 34 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetBfree has no `//@NAME_N#` contract block (line 38 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetBavail has no `//@NAME_N#` contract block (line 42 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFiles has no `//@NAME_N#` contract block (line 46 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFfree has no `//@NAME_N#` contract block (line 50 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFavail has no `//@NAME_N#` contract block (line 54 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFsid has no `//@NAME_N#` contract block (line 58 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetFlag has no `//@NAME_N#` contract block (line 62 of IStructStatVfs.cdl).
-- jing::system::IStructStatVfs::GetNamemax has no `//@NAME_N#` contract block (line 66 of IStructStatVfs.cdl).
-- jing::system::IStructTimeval::GetSec has no `//@NAME_N#` contract block (line 26 of IStructTimeval.cdl).
-- jing::system::IStructTimeval::GetUsec has no `//@NAME_N#` contract block (line 30 of IStructTimeval.cdl).
-- jing::system::IStructUcred::GetPid has no `//@NAME_N#` contract block (line 26 of IStructUcred.cdl).
-- jing::system::IStructUcred::GetUid has no `//@NAME_N#` contract block (line 30 of IStructUcred.cdl).
-- jing::system::IStructUcred::GetGid has no `//@NAME_N#` contract block (line 34 of IStructUcred.cdl).
-- jing::system::IStructUtsname::GetSysname has no `//@NAME_N#` contract block (line 26 of IStructUtsname.cdl).
-- jing::system::IStructUtsname::GetNodename has no `//@NAME_N#` contract block (line 30 of IStructUtsname.cdl).
-- jing::system::IStructUtsname::GetRelease has no `//@NAME_N#` contract block (line 34 of IStructUtsname.cdl).
-- jing::system::IStructUtsname::GetVersion has no `//@NAME_N#` contract block (line 38 of IStructUtsname.cdl).
-- jing::system::IStructUtsname::GetMachine has no `//@NAME_N#` contract block (line 42 of IStructUtsname.cdl).
-- libcore::icu::IICU::GetAvailableCurrencyCodes has no `//@NAME_N#` contract block (line 41 of IICU.cdl).
-- libcore::icu::IICU::GetAvailableLocales has no `//@NAME_N#` contract block (line 44 of IICU.cdl).
-- libcore::icu::ILocaleData::GetAmPm has no `//@NAME_N#` contract block (line 27 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetCurrencyPattern has no `//@NAME_N#` contract block (line 30 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetCurrencySymbol has no `//@NAME_N#` contract block (line 33 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetDateFormat has no `//@NAME_N#` contract block (line 36 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetDecimalSeparator has no `//@NAME_N#` contract block (line 40 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetEras has no `//@NAME_N#` contract block (line 43 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetExponentSeparator has no `//@NAME_N#` contract block (line 46 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetGroupingSeparator has no `//@NAME_N#` contract block (line 49 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetFirstDayOfWeek has no `//@NAME_N#` contract block (line 52 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetInfinity has no `//@NAME_N#` contract block (line 55 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetIntegerPattern has no `//@NAME_N#` contract block (line 58 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetInternationalCurrencySymbol has no `//@NAME_N#` contract block (line 61 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetLongMonthNames has no `//@NAME_N#` contract block (line 64 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetLongStandAloneMonthNames has no `//@NAME_N#` contract block (line 67 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetLongStandAloneWeekdayNames has no `//@NAME_N#` contract block (line 70 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetLongWeekdayNames has no `//@NAME_N#` contract block (line 73 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetMinimalDaysInFirstWeek has no `//@NAME_N#` contract block (line 76 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetMinusSign has no `//@NAME_N#` contract block (line 79 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetNaN has no `//@NAME_N#` contract block (line 82 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetNumberPattern has no `//@NAME_N#` contract block (line 85 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetPatternSeparator has no `//@NAME_N#` contract block (line 88 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetPercent has no `//@NAME_N#` contract block (line 91 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetPercentPattern has no `//@NAME_N#` contract block (line 94 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetPerMill has no `//@NAME_N#` contract block (line 97 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetShortMonthNames has no `//@NAME_N#` contract block (line 100 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetShortStandAloneMonthNames has no `//@NAME_N#` contract block (line 103 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetShortStandAloneWeekdayNames has no `//@NAME_N#` contract block (line 106 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetShortWeekdayNames has no `//@NAME_N#` contract block (line 109 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetTimeFormat has no `//@NAME_N#` contract block (line 112 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetTinyMonthNames has no `//@NAME_N#` contract block (line 116 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetTinyStandAloneMonthNames has no `//@NAME_N#` contract block (line 119 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetTinyStandAloneWeekdayNames has no `//@NAME_N#` contract block (line 122 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetTinyWeekdayNames has no `//@NAME_N#` contract block (line 125 of ILocaleData.cdl).
-- libcore::icu::ILocaleData::GetZeroDigit has no `//@NAME_N#` contract block (line 128 of ILocaleData.cdl).
-- libcore::io::IBufferIterator::Pos has no `//@NAME_N#` contract block (line 25 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::ReadByte has no `//@NAME_N#` contract block (line 28 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::ReadByteArray has no `//@NAME_N#` contract block (line 31 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::ReadInteger has no `//@NAME_N#` contract block (line 36 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::ReadIntegerArray has no `//@NAME_N#` contract block (line 39 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::ReadShort has no `//@NAME_N#` contract block (line 44 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::Seek has no `//@NAME_N#` contract block (line 47 of IBufferIterator.cdl).
-- libcore::io::IBufferIterator::Skip has no `//@NAME_N#` contract block (line 50 of IBufferIterator.cdl).
-- libcore::io::IoBridge::Available has no `//@NAME_N#` contract block (line 33 of IIoBridge.cdl).
-- libcore::io::IoBridge::Bind has no `//@NAME_N#` contract block (line 37 of IIoBridge.cdl).
-- libcore::io::ILibcore::GetRawOs has no `//@NAME_N#` contract block (line 27 of ILibcore.cdl).
-- libcore::io::ILibcore::GetOs has no `//@NAME_N#` contract block (line 30 of ILibcore.cdl).
-- libcore::io::IMemoryMappedFile::BigEndianIterator has no `//@NAME_N#` contract block (line 30 of IMemoryMappedFile.cdl).
-- libcore::io::IMemoryMappedFile::IsClosed has no `//@NAME_N#` contract block (line 33 of IMemoryMappedFile.cdl).
-- libcore::io::IMemoryMappedFile::LittleEndianIterator has no `//@NAME_N#` contract block (line 36 of IMemoryMappedFile.cdl).
-- libcore::io::IMemoryMappedFile::GetSize has no `//@NAME_N#` contract block (line 39 of IMemoryMappedFile.cdl).
-- libcore::io::IOs::Accept has no `//@NAME_N#` contract block (line 47 of IOs.cdl).
-- libcore::io::IOs::Access has no `//@NAME_N#` contract block (line 52 of IOs.cdl).
-- libcore::io::IReporter::AddData has no `//@NAME_N#` contract block (line 33 of IReporter.cdl).
-- libcore::io::IReporter::AddText has no `//@NAME_N#` contract block (line 38 of IReporter.cdl).
-- libcore::util::IBasicLruCache::EvictAll has no `//@NAME_N#` contract block (line 28 of IBasicLruCache.cdl).
-- libcore::util::IBasicLruCache::Get has no `//@NAME_N#` contract block (line 30 of IBasicLruCache.cdl).
-- libcore::util::IBasicLruCache::Put has no `//@NAME_N#` contract block (line 34 of IBasicLruCache.cdl).
-- libcore::util::IBasicLruCache::Snapshot has no `//@NAME_N#` contract block (line 39 of IBasicLruCache.cdl).
-- libcore::util::IZoneInfo::FindTransitionIndex has no `//@NAME_N#` contract block (line 32 of IZoneInfo.cdl).
-- libcore::util::IZoneInfo::GetOffsetsByUtcTime has no `//@NAME_N#` contract block (line 36 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetGmtOffset has no `//@NAME_N#` contract block (line 47 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetHour has no `//@NAME_N#` contract block (line 50 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetIsDst has no `//@NAME_N#` contract block (line 53 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetMinute has no `//@NAME_N#` contract block (line 56 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetMonth has no `//@NAME_N#` contract block (line 59 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetMonthDay has no `//@NAME_N#` contract block (line 62 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetSecond has no `//@NAME_N#` contract block (line 65 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetWeekDay has no `//@NAME_N#` contract block (line 68 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetYear has no `//@NAME_N#` contract block (line 71 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::GetYearDay has no `//@NAME_N#` contract block (line 74 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::Localtime has no `//@NAME_N#` contract block (line 77 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::Mktime has no `//@NAME_N#` contract block (line 81 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetGmtOffset has no `//@NAME_N#` contract block (line 85 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetHour has no `//@NAME_N#` contract block (line 88 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetIsDst has no `//@NAME_N#` contract block (line 91 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetMinute has no `//@NAME_N#` contract block (line 94 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetMonth has no `//@NAME_N#` contract block (line 97 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetMonthDay has no `//@NAME_N#` contract block (line 100 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetSecond has no `//@NAME_N#` contract block (line 103 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetWeekDay has no `//@NAME_N#` contract block (line 106 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetYear has no `//@NAME_N#` contract block (line 109 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoWallTime::SetYearDay has no `//@NAME_N#` contract block (line 112 of IZoneInfo.cdl).
-- libcore::util::IZoneInfoDBTzData::Close has no `//@NAME_N#` contract block (line 28 of IZoneInfoDB.cdl).
+None.

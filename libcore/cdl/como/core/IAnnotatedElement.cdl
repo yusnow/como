@@ -1,0 +1,113 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+interface IClass;
+
+/**
+ * The contract of a program element that carries annotations, the
+ * counterpart of java.lang.reflect.AnnotatedElement.
+ *
+ * java.lang.Class, Method, Field, Constructor, Package and TypeVariable
+ * all answer for this interface, and the methods of the Java one are the
+ * ones declared here: the query of a single annotation by its type, the
+ * two arrays of the annotations of the element, and the two variants that
+ * look at the annotations declared by the element itself instead of the
+ * ones it inherits.
+ *
+ * CDL has no syntax for declaring an annotation on a declaration, so the
+ * annotation set of a COMO type is empty today: every method here answers
+ * "no annotation" - an empty array, a null interface, a false result -
+ * and the shape is kept so that a client of FFI, ArkTS or RPC is written
+ * once. When the metadata grows an annotation, these are the methods that
+ * will report it.
+ *
+ * COMO derives this interface from IType because a CDL interface has one
+ * base interface and no more: the Java graph, in which AnnotatedElement,
+ * GenericDeclaration, Member and AccessibleObject are four independent
+ * roots of the reflective elements, is folded into the single chain IType
+ * -> IAnnotatedElement -> IGenericDeclaration -> IMember ->
+ * IAccessibleObject. The method set of every element is the same as the
+ * Java one, the graph they are reached through is not.
+ *
+ * @Involve interface como::core::IType
+ */
+[
+    version(0.1.0)
+]
+interface IAnnotatedElement
+    : IType
+{
+    /**
+     * Returns the annotation of the given type, or a null interface when
+     * the element does not carry one. Returns
+     * E_ILLEGAL_ARGUMENT_EXCEPTION if annotationType is null.
+     */
+    GetAnnotation(
+        [in] IClass* annotationType,
+        [out] IAnnotation&& annotation);
+
+    /**
+     * Returns the annotations of the element, in the order they were
+     * declared, an empty array when there are none.
+     */
+    GetAnnotations(
+        [out, callee] Array<IAnnotation*>* annotations);
+
+    /**
+     * Returns the annotations of the given type that the element carries,
+     * the repeated form of GetAnnotation.
+     */
+    GetAnnotationsByType(
+        [in] IClass* annotationType,
+        [out, callee] Array<IAnnotation*>* annotations);
+
+    /**
+     * Returns the annotation of the given type declared by the element
+     * itself, or a null interface when there is none.
+     */
+    GetDeclaredAnnotation(
+        [in] IClass* annotationType,
+        [out] IAnnotation&& annotation);
+
+    /**
+     * Returns the annotations declared by the element itself, an empty
+     * array when there are none.
+     */
+    GetDeclaredAnnotations(
+        [out, callee] Array<IAnnotation*>* annotations);
+
+    /**
+     * Returns the annotations of the given type declared by the element
+     * itself, the repeated form of GetDeclaredAnnotation.
+     */
+    GetDeclaredAnnotationsByType(
+        [in] IClass* annotationType,
+        [out, callee] Array<IAnnotation*>* annotations);
+
+    /**
+     * Tells whether the element carries an annotation of the given type.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION if annotationType is null.
+     */
+    IsAnnotationPresent(
+        [in] IClass* annotationType,
+        [out] Boolean& present);
+}
+
+}
+}

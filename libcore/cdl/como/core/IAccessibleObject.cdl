@@ -1,0 +1,56 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The contract of a member that can be used regardless of the access
+ * rules of the language, the counterpart of
+ * java.lang.reflect.AccessibleObject.
+ *
+ * A COMO declaration has no access modifier - CDL declares everything
+ * public - so a member is always accessible and SetAccessible has
+ * nothing to change: it answers NOERROR for compatibility with the Java
+ * call and records nothing. The two methods are kept for the shape of
+ * the Java surface.
+ *
+ * @Involve interface como::core::IMember
+ */
+[
+    version(0.1.0)
+]
+interface IAccessibleObject
+    : IMember
+{
+    /**
+     * Tells whether the member may be used regardless of the access rules
+     * of the language, which a COMO member always may.
+     */
+    IsAccessible(
+        [out] Boolean& accessible);
+
+    /**
+     * Asks for the member to be usable regardless of the access rules of
+     * the language. A COMO member already is, and the call is accepted
+     * and ignored.
+     */
+    SetAccessible(
+        [in] Boolean flag);
+}
+
+}
+}

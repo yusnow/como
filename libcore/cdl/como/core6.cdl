@@ -1,0 +1,167 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::IClassLoader;
+interface como::IMetaCoclass;
+interface como::IMetaConstant;
+interface como::IMetaConstructor;
+interface como::IMetaEnumeration;
+interface como::IMetaInterface;
+interface como::IMetaMethod;
+
+namespace como {
+namespace core {
+
+/*
+ * The objects of the reflection contract, the counterparts of
+ * java.lang.Class and of the members of java.lang.reflect. A class object
+ * is built from what names a type - the metadata of a coclass, an
+ * interface or an enumeration, the name of a built-in type, or the
+ * element type of an array - and the members of a type are built from the
+ * method, the constructor or the constant of the metadata.
+ *
+ * CClass without an argument is the handle a client calls the members
+ * java.lang.Class declares as static on - ForName, GetPrimitiveClass,
+ * GetArrayClass - and it stands for no type: GetKind of it answers
+ * UNKNOWN and the members that describe a type answer
+ * E_UNSUPPORTED_OPERATION_EXCEPTION.
+ *
+ * The other constructors are the ways a type is named: a full CDL name
+ * for a declared type, the name of a built-in type, the TypeKind of a
+ * built-in type when the metadata already knows it, the element type for
+ * an array type, and the metadata itself for the three declared kinds.
+ * IClass::ForName, GetPrimitiveClass, GetClassOf, GetArrayClass and
+ * GetWrapperClass are the same construction asked of a class object that
+ * already exists.
+ */
+[
+    version(0.1.0)
+]
+coclass CClass
+{
+    //@CClass_1#
+    Constructor();
+
+    //@CClass_2#
+    Constructor(
+        [in] String className);
+
+    //@CClass_3#
+    Constructor(
+        [in] String className,
+        [in] IClassLoader* loader);
+
+    //@CClass_4#
+    Constructor(
+        [in] TypeKind kind);
+
+    //@CClass_5#
+    Constructor(
+        [in] IClass* componentType);
+
+    //@CClass_6#
+    Constructor(
+        [in] IMetaCoclass* klass);
+
+    //@CClass_7#
+    Constructor(
+        [in] IMetaInterface* intf);
+
+    //@CClass_8#
+    Constructor(
+        [in] IMetaEnumeration* enumeration);
+
+    interface IClass;
+}
+
+/*
+ * The object of a method of a type: the method of the metadata it was
+ * asked of, which calls through Invoke.
+ */
+[
+    version(0.1.0)
+]
+coclass CMethod
+{
+    Constructor(
+        [in] IMetaMethod* method,
+        [in] IClass* declaringClass);
+
+    interface IMethod;
+}
+
+/*
+ * The object of a constructor of a coclass: the constructor of the
+ * metadata it was asked of, which creates through NewInstance.
+ */
+[
+    version(0.1.0)
+]
+coclass CConstructor
+{
+    Constructor(
+        [in] IMetaConstructor* constructor,
+        [in] IClass* declaringClass);
+
+    interface IConstructor;
+}
+
+/*
+ * The object of a field of a type: the constant of the metadata it was
+ * asked of.
+ */
+[
+    version(0.1.0)
+]
+coclass CField
+{
+    Constructor(
+        [in] IMetaConstant* constant,
+        [in] IClass* declaringClass);
+
+    interface IField;
+}
+
+/*
+ * The object that carries the modifiers of java.lang.reflect.Modifier.
+ * Its members are all static, so it holds no state.
+ */
+[
+    version(0.1.0)
+]
+coclass CModifier
+{
+    Constructor();
+
+    interface IModifier;
+}
+
+/*
+ * The object of a package: the CDL namespace a type is declared in.
+ */
+[
+    version(0.1.0)
+]
+coclass CPackage
+{
+    Constructor(
+        [in] String name);
+
+    interface IPackage;
+}
+
+}
+}
