@@ -116,7 +116,7 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     GetBEFORE_MEIJI_ERA()->GetSinceDate(date);
     IBaseCalendar::Probe(GetGcal())->GetFixedDate(date, sSinceFixedDates[index]);
     sEras.Set(index++, GetBEFORE_MEIJI_ERA());
-    for (Integer i = 0; i < es.GetLength(); i++) {
+    for (Integer i = 0;  i < es.GetLength();  i++) {
         IEra* e = es[i];
         AutoPtr<ICalendarDate> d;
         e->GetSinceDate(d);
@@ -133,7 +133,7 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     Integer year = IInteger::MAX_VALUE;
     Integer dayOfYear = IInteger::MAX_VALUE;
     GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, date);
-    for (Integer i = 0; i < sEras.GetLength(); i++) {
+    for (Integer i = 0;  i < sEras.GetLength();  i++) {
         Long fd = sSinceFixedDates[i];
         AutoPtr<ICalendarDate> transitionDate;
         sEras[i]->GetSinceDate(transitionDate);
@@ -984,7 +984,7 @@ ECode JapaneseImperialCalendar::GetDisplayNames(
             }
             if (size < sEras.GetLength()) {
                 Integer baseStyle = GetBaseStyle(style);
-                for (Integer i = size; i < sEras.GetLength(); i++) {
+                for (Integer i = size;  i < sEras.GetLength();  i++) {
                     IEra* era = sEras[i];
                     if (baseStyle == ALL_STYLES || baseStyle == SHORT
                             || baseStyle == NARROW_FORMAT) {
@@ -1876,7 +1876,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
         }
-        for (Integer field = 0; field < FIELD_COUNT; field++) {
+        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
             Integer value = InternalGet(field);
             if (IsExternallySet(field)) {
                 // Quick validation for any out of range values
@@ -1991,7 +1991,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
     Integer mask = ComputeFields(fieldMask | GetSetStateFields(), tzMask);
 
     if (IsLenient(lenient), !lenient) {
-        for (Integer field = 0; field < FIELD_COUNT; field++) {
+        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
             if (!IsExternallySet(field)) {
                 continue;
             }
@@ -2185,7 +2185,7 @@ Long JapaneseImperialCalendar::GetFixedDateJan1(
     date->GetEra(era);
     Integer y;
     if (nullptr != era && (date->GetYear(y), y) == 1) {
-        for (Integer eraIndex = GetEraIndex(date); eraIndex > 0; eraIndex--) {
+        for (Integer eraIndex = GetEraIndex(date);  eraIndex > 0;  eraIndex--) {
             AutoPtr<ICalendarDate> d;
             sEras[eraIndex]->GetSinceDate(d);
             Long fd;
@@ -2302,7 +2302,7 @@ Integer JapaneseImperialCalendar::GetTransitionEraIndex(
 Boolean JapaneseImperialCalendar::IsTransitionYear(
     /* [in] */ Integer normalizedYear)
 {
-    for (Integer i = sEras.GetLength() - 1; i > 0; i--) {
+    for (Integer i = sEras.GetLength() - 1;  i > 0;  i--) {
         AutoPtr<ICalendarDate> date;
         sEras[i]->GetSinceDate(date);
         Integer transitionYear;
@@ -2322,7 +2322,7 @@ Integer JapaneseImperialCalendar::GetEraIndex(
 {
     AutoPtr<IEra> era;
     date->GetEra(era);
-    for (Integer i = sEras.GetLength() - 1; i > 0; i--) {
+    for (Integer i = sEras.GetLength() - 1;  i > 0;  i--) {
         if (sEras[i] == era) {
             return i;
         }

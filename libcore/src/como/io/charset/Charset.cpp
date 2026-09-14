@@ -110,7 +110,7 @@ ECode Charset::CheckName(
     if (n == 0) {
         return E_ILLEGAL_CHARSET_NAME_EXCEPTION;
     }
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         Char c = s.GetChar(i);
         if (c >= U'A' && c <= U'Z') continue;
         if (c >= U'a' && c <= U'z') continue;
@@ -560,7 +560,7 @@ ECode Charset::Constructor(
     if (as.IsNull()) {
         as = Array<String>(0);
     }
-    for (Integer i = 0; i < as.GetLength(); i++) {
+    for (Integer i = 0;  i < as.GetLength();  i++) {
         FAIL_RETURN(CheckName(as[i]));
     }
     mName = canonicalName;
@@ -585,7 +585,7 @@ ECode Charset::GetAliases(
     Integer n = mAliases.GetLength();
     AutoPtr<IHashSet> hs;
     CHashSet::New(n, IID_IHashSet, (IInterface**)&hs);
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         hs->Add(CoreUtils::Box(mAliases[i]));
     }
     mAliasSet = Collections::CreateUnmodifiableSet(ISet::Probe(hs));

@@ -330,7 +330,7 @@ ECode AbstractStringBuilder::Append(
 {
     Integer len = str.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         Append(str[i]);
     }
     return NOERROR;
@@ -346,7 +346,7 @@ ECode AbstractStringBuilder::Append(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
-    for (Integer i = offset; i < offset + len; i++) {
+    for (Integer i = offset;  i < offset + len;  i++) {
         Append(str[i]);
     }
     return NOERROR;
@@ -592,7 +592,7 @@ ECode AbstractStringBuilder::Insert(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     Integer totalByteSize = 0;
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         totalByteSize = String::GetByteSize(str[offset + i]);
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + totalByteSize));
@@ -613,7 +613,7 @@ ECode AbstractStringBuilder::Insert(
     }
 
     memmove(const_cast<char*>(p) + totalByteSize, p, mByteCount - (p - mValue));
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         Char c = str[offset + i];
         byteSize = String::GetByteSize(c);
         String::WriteUTF8Bytes(const_cast<char*>(p), c, byteSize);

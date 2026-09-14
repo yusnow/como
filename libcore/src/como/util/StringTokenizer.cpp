@@ -65,7 +65,7 @@ void StringTokenizer::SetMaxDelimCodePoint()
     Integer m = 0;
     Integer c;
     Integer count = 0;
-    for (Integer i = 0; i < mDelimiters.GetLength(); i++) {
+    for (Integer i = 0;  i < mDelimiters.GetLength();  i++) {
         c = mDelimiters.GetChar(i);
         if (m < c) {
             m = c;

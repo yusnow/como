@@ -76,11 +76,11 @@ ECode Runtime::Exit(
             mShutdownHooks->ToArray((Array<IInterface*>*)&hooks);
         }
 
-        for (Integer i = 0; i < hooks.GetLength(); i++) {
+        for (Integer i = 0;  i < hooks.GetLength();  i++) {
             hooks[i]->Start();
         }
 
-        for (Integer i = 0; i < hooks.GetLength(); i++) {
+        for (Integer i = 0;  i < hooks.GetLength();  i++) {
             hooks[i]->Join();
         }
 

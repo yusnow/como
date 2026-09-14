@@ -214,7 +214,7 @@ Integer SecureRandom::Next(
     Integer next = 0;
 
     NextBytes(b);
-    for (Integer i = 0; i < numBytes; i++) {
+    for (Integer i = 0;  i < numBytes;  i++) {
         next = (next << 8) + (b[i] & 0xff);
     }
 
@@ -243,7 +243,7 @@ Array<Byte> SecureRandom::LongToByteArray(
 {
     Array<Byte> retVal(8);
 
-    for (Integer i = 0; i < 8; i++) {
+    for (Integer i = 0;  i < 8;  i++) {
         retVal[i] = (Byte) l;
         l >>= 8;
     }

@@ -70,7 +70,7 @@ static const Integer sPrimitiveTypeNumber =
 static const char* NameOfTypeKind(
     /* [in] */ TypeKind kind)
 {
-    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
+    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
         if (sPrimitiveTypes[i].mKind == kind) {
             return sPrimitiveTypes[i].mName;
         }
@@ -86,7 +86,7 @@ static const char* NameOfTypeKind(
 static const char* PrintedNameOfTypeKind(
     /* [in] */ TypeKind kind)
 {
-    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
+    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
         if (sPrimitiveTypes[i].mKind == kind) {
             return sPrimitiveTypes[i].mPrinted;
         }
@@ -141,7 +141,7 @@ static Boolean NamesSameTypes(
         return false;
     }
 
-    for (Integer i = 0; i < left.GetLength(); i++) {
+    for (Integer i = 0;  i < left.GetLength();  i++) {
         IClass* one = left[i];
         if (nullptr == one) {
             return false;
@@ -449,7 +449,7 @@ ECode Class::IsAssignableFrom(
     Array<IMetaInterface*> interfaces(number);
     FAIL_RETURN(klass->GetAllInterfaces(interfaces));
 
-    for (Integer i = 0; i < number; i++) {
+    for (Integer i = 0;  i < number;  i++) {
         if (nullptr != interfaces[i] && ExtendsInterface(interfaces[i], mInterface)) {
             result = true;
             break;
@@ -495,7 +495,7 @@ ECode Class::NewInstance(
     Array<IConstructor*> constructors;
     FAIL_RETURN(GetConstructors(&constructors));
 
-    for (Integer i = 0; i < constructors.GetLength(); i++) {
+    for (Integer i = 0;  i < constructors.GetLength();  i++) {
         if (nullptr == constructors[i]) {
             continue;
         }
@@ -633,7 +633,7 @@ ECode Class::GetInterfaces(
             if (number > 0) {
                 Array<IMetaInterface*> metaInterfaces(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(metaInterfaces));
-                for (Integer i = 0; i < number; i++) {
+                for (Integer i = 0;  i < number;  i++) {
                     if (nullptr == metaInterfaces[i]) {
                         continue;
                     }
@@ -682,7 +682,7 @@ ECode Class::GetGenericInterfaces(
 
     Integer number = classes.GetLength();
     Array<IType*> types(number);
-    for (Integer i = 0; i < number; i++) {
+    for (Integer i = 0;  i < number;  i++) {
         types.Set(i, classes[i]);
     }
 
@@ -875,7 +875,7 @@ ECode Class::GetMethods(
             if (number > 0) {
                 interfaces = Array<IMetaInterface*>(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(interfaces));
-                for (Integer i = 0; i < number; i++) {
+                for (Integer i = 0;  i < number;  i++) {
                     if (nullptr == interfaces[i]) {
                         continue;
                     }
@@ -893,7 +893,7 @@ ECode Class::GetMethods(
         Integer count = 0;
 
         if (nullptr != mCoclass) {
-            for (Integer i = 0; i < interfaces.GetLength(); i++) {
+            for (Integer i = 0;  i < interfaces.GetLength();  i++) {
                 AppendMethods(interfaces[i], false, list, count);
             }
         }
@@ -932,7 +932,7 @@ ECode Class::GetDeclaredMethods(
             if (size > 0) {
                 Array<IMetaMethod*> metaMethods(size);
                 FAIL_RETURN(mInterface->GetDeclaredMethods(metaMethods));
-                for (Integer i = 0; i < size; i++) {
+                for (Integer i = 0;  i < size;  i++) {
                     if (nullptr == metaMethods[i]) {
                         continue;
                     }
@@ -968,7 +968,7 @@ ECode Class::GetMethod(
     Array<IMethod*> methods;
     FAIL_RETURN(GetMethods(&methods));
 
-    for (Integer i = 0; i < methods.GetLength(); i++) {
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
         IMethod* candidate = methods[i];
         if (nullptr == candidate) {
             continue;
@@ -1004,7 +1004,7 @@ ECode Class::GetDeclaredMethod(
     Array<IMethod*> methods;
     FAIL_RETURN(GetDeclaredMethods(&methods));
 
-    for (Integer i = 0; i < methods.GetLength(); i++) {
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
         IMethod* candidate = methods[i];
         if (nullptr == candidate) {
             continue;
@@ -1047,7 +1047,7 @@ ECode Class::GetConstructors(
             if (number > 0) {
                 Array<IMetaConstructor*> metaConstructors(number);
                 FAIL_RETURN(mCoclass->GetAllConstructors(metaConstructors));
-                for (Integer i = 0; i < number; i++) {
+                for (Integer i = 0;  i < number;  i++) {
                     if (nullptr == metaConstructors[i]) {
                         continue;
                     }
@@ -1101,7 +1101,7 @@ ECode Class::GetConstructor(
     Array<IConstructor*> constructors;
     FAIL_RETURN(GetConstructors(&constructors));
 
-    for (Integer i = 0; i < constructors.GetLength(); i++) {
+    for (Integer i = 0;  i < constructors.GetLength();  i++) {
         IConstructor* candidate = constructors[i];
         if (nullptr == candidate) {
             continue;
@@ -1143,7 +1143,7 @@ ECode Class::GetFields(
             if (number > 0) {
                 Array<IMetaConstant*> constants(number);
                 FAIL_RETURN(mCoclass->GetAllConstants(constants));
-                for (Integer i = 0; i < number; i++) {
+                for (Integer i = 0;  i < number;  i++) {
                     if (nullptr == constants[i]) {
                         continue;
                     }
@@ -1208,7 +1208,7 @@ ECode Class::GetDeclaredFields(
             Array<IField*> list(number);
             Integer count = 0;
 
-            for (Integer i = 0; i < number; i++) {
+            for (Integer i = 0;  i < number;  i++) {
                 IMetaConstant* constant = constants[i];
                 if (nullptr == constant) {
                     continue;
@@ -1238,7 +1238,7 @@ ECode Class::GetDeclaredFields(
                  * the fields are gathered in an array of their own.
                  */
                 Array<IField*> declared(count);
-                for (Integer i = 0; i < count; i++) {
+                for (Integer i = 0;  i < count;  i++) {
                     declared.Set(i, list[i]);
                 }
                 mDeclaredFields = declared;
@@ -1730,7 +1730,7 @@ ECode Class::MatchesParameters(
         return NOERROR;
     }
 
-    for (Integer i = 0; i < number; i++) {
+    for (Integer i = 0;  i < number;  i++) {
         AutoPtr<IMetaParameter> param;
         FAIL_RETURN(method->GetParameter(i, param));
 
@@ -1778,7 +1778,7 @@ void Class::AppendConstants(
     Integer number = 0;
     intf->GetConstantNumber(number);
 
-    for (Integer i = 0; i < number && count < fields.GetLength(); i++) {
+    for (Integer i = 0;  i < number && count < fields.GetLength();  i++) {
         AutoPtr<IMetaConstant> constant;
         if (FAILED(intf->GetConstant(i, constant)) || nullptr == constant) {
             continue;
@@ -1821,7 +1821,7 @@ void Class::AppendMethods(
     Integer number = 0;
     intf->GetMethodNumber(number);
 
-    for (Integer i = 0; i < number && count < methods.GetLength(); i++) {
+    for (Integer i = 0;  i < number && count < methods.GetLength();  i++) {
         AutoPtr<IMetaMethod> metaMethod;
         if (FAILED(intf->GetMethod(i, metaMethod)) || nullptr == metaMethod) {
             continue;
@@ -1879,7 +1879,7 @@ Boolean Class::FindPrimitiveKind(
     }
 
     String lower = name.ToLowerCase();
-    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
+    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
         String leaf(sPrimitiveTypes[i].mName);
         if (leaf.ToLowerCase().Equals(lower)) {
             kind = sPrimitiveTypes[i].mKind;

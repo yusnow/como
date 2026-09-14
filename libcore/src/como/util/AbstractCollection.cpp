@@ -84,7 +84,7 @@ ECode AbstractCollection::ToArray(
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
     GetIterator(it);
-    for (Integer i = 0; i < r.GetLength(); i++) {
+    for (Integer i = 0;  i < r.GetLength();  i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
             return Arrays::CopyOf(r, i, objs);
@@ -116,7 +116,7 @@ ECode AbstractCollection::ToArray(
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
     GetIterator(it);
-    for (Integer i = 0; i < r.GetLength(); i++) {
+    for (Integer i = 0;  i < r.GetLength();  i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
             return Arrays::CopyOf(r, i, objs);

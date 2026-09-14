@@ -197,7 +197,7 @@ ECode Properties::LoadConvert(
             if(aChar == U'u') {
                 // Read the xxxx
                 Integer value = 0;
-                for (Integer i = 0; i < 4; i++) {
+                for (Integer i = 0;  i < 4;  i++) {
                     aChar = in[off++];
                     switch (aChar) {
                         case U'0': case U'1': case U'2': case U'3': case U'4':
@@ -256,7 +256,7 @@ String Properties::SaveConvert(
     if (FAILED(ec))
         return nullptr;
 
-    for(Integer x = 0; x < len; x++) {
+    for(Integer x = 0;  x < len;  x++) {
         Char aChar = theString.GetChar(x);
         // Handle common case first, selecting largest block that
         // avoids the specials below

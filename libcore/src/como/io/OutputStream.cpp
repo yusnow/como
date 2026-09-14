@@ -41,7 +41,7 @@ ECode OutputStream::Write(
     else if (size == 0) {
         return NOERROR;
     }
-    for (Integer i = 0; i < size; i++) {
+    for (Integer i = 0;  i < size;  i++) {
         FAIL_RETURN(Write(buffer[offset + i]));
     }
     return NOERROR;

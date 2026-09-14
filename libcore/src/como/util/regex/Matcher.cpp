@@ -121,7 +121,7 @@ public:
             return;
         }
 
-        for (size_t i = 0, groupCount = mMatcher->groupCount(); i <= groupCount; ++i) {
+        for (size_t i = 0, groupCount = mMatcher->groupCount();  i <= groupCount;  ++i) {
             offsets[2 * i + 0] = mMatcher->start(i, mStatus);
             offsets[2 * i + 1] = mMatcher->end(i, mStatus);
         }
@@ -345,7 +345,7 @@ ECode Matcher::QuoteReplacement(
     AutoPtr<IStringBuilder> sb;
     FAIL_RETURN(CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
 
-    for (Integer i = 0; i < s.GetLength(); i++) {
+    for (Integer i = 0;  i < s.GetLength();  i++) {
         Char c = s.GetChar(i);
         if (c == U'\\' || c == U'$') {
             sb->Append(U'\\');
@@ -375,7 +375,7 @@ ECode Matcher::AppendEvaluated(
     Boolean escapeNamedGroup = false;
     Integer escapeNamedGroupStart = -1;
 
-    for (Integer i = 0; i < s.GetLength(); i++) {
+    for (Integer i = 0;  i < s.GetLength();  i++) {
         Char c = s.GetChar(i);
         if (c == U'\\' && !escape) {
             escape = true;

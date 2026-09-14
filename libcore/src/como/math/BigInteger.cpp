@@ -145,7 +145,7 @@ ECode BigInteger::Constructor(
         Integer sign = 1;
         Integer numberLength = (numBits + 31) >> 5;
         Array<Integer> digits(numberLength);
-        for (Integer i = 0; i < numberLength; i++) {
+        for (Integer i = 0;  i < numberLength;  i++) {
             Integer r;
             random->NextInteger(r);
             digits[i] = r;
@@ -207,7 +207,7 @@ Boolean BigInteger::IsSmallPrime(
         return false;
     }
     Integer max = (Integer)Math::Sqrt(x);
-    for (Integer i = 3; i <= max; i += 2) {
+    for (Integer i = 3;  i <= max;  i += 2) {
         if ((x % i) == 0) {
             return false;
         }
@@ -279,7 +279,7 @@ ECode BigInteger::Constructor(
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     if (signum == 0) {
-        for (Integer i = 0; i < magnitude.GetLength(); i++) {
+        for (Integer i = 0;  i < magnitude.GetLength();  i++) {
             Byte element = magnitude[i];
             if (element != 0) {
                 Logger::E("BigInteger", "signum-magnitude mismatch");
@@ -784,7 +784,7 @@ ECode BigInteger::GetHashCode(
     if (mHashCode == 0) {
         PrepareRepresentation();
         Integer h = 0;
-        for (Integer i = 0; i < mNumberLength; ++i) {
+        for (Integer i = 0;  i < mNumberLength;  ++i) {
             h = h * 33 + mDigits[i];
         }
         mHashCode = h * mSign;
@@ -1064,7 +1064,7 @@ ECode BigInteger::TwosComplement(
         if (digitIndex == mNumberLength) {
             bytesInInteger = highBytes;
         }
-        for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+        for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
             bytes[--bytesLen] = (Byte)digit;
         }
         while (bytesLen > firstByteNumber) {
@@ -1073,7 +1073,7 @@ ECode BigInteger::TwosComplement(
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+            for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }
@@ -1085,7 +1085,7 @@ ECode BigInteger::TwosComplement(
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+            for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }
@@ -1102,7 +1102,7 @@ Integer BigInteger::MultiplyByInteger(
 {
     Long carry = 0;
 
-    for (Integer i = 0; i < aSize; i++) {
+    for (Integer i = 0;  i < aSize;  i++) {
         carry += (a[i] & 0xFFFFFFFFLL) * (factor & 0xFFFFFFFFLL);
         res[i] = (Integer)carry;
         carry = ((ULong)carry) >> 32;
@@ -1117,7 +1117,7 @@ Integer BigInteger::InplaceAdd(
 {
     Long carry = addend & 0xFFFFFFFFLL;
 
-    for (Integer i = 0; (carry != 0) && (i < aSize); i++) {
+    for (Integer i = 0;  (carry != 0) && (i < aSize);  i++) {
         carry += a[i] & 0xFFFFFFFFLL;
         a[i] = (Integer)carry;
         carry >>= 32;
@@ -1167,7 +1167,7 @@ ECode BigInteger::ParseFromString(
     Integer digitIndex = 0; // index of digits array
     Integer substrEnd = startChar + ((topChars == 0) ? charsPerInt : topChars);
 
-    for (Integer substrStart = startChar; substrStart < endChar;
+    for (Integer substrStart = startChar;  substrStart < endChar;
             substrStart = substrEnd, substrEnd = substrStart + charsPerInt) {
         Integer bigRadixDigit;
         FAIL_RETURN(StringUtils::ParseInteger(value.Substring(substrStart,
@@ -1189,7 +1189,7 @@ Integer BigInteger::GetFirstNonzeroDigit()
             i = -1;
         }
         else {
-            for (i = 0; mDigits[i] == 0; i++) {
+            for (i = 0;  mDigits[i] == 0;  i++) {
                 ;
             }
         }

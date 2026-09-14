@@ -51,8 +51,8 @@ void CalendarBuilder::Establish(
     cal->Clear();
     // Set the fields from the min stamp to the max stamp so that
     // the field resolution works in the Calendar.
-    for (Integer stamp = MINIMUM_USER_STAMP; stamp < mNextStamp; stamp++) {
-        for (Integer index = 0; index <= mMaxFieldIndex; index++) {
+    for (Integer stamp = MINIMUM_USER_STAMP;  stamp < mNextStamp;  stamp++) {
+        for (Integer index = 0;  index <= mMaxFieldIndex;  index++) {
             if (mField[index] == stamp) {
                 cal->Set(index, mField[MAX_FIELD + index]);
                 break;

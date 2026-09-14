@@ -708,7 +708,7 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::InsignificantDigits(
     /* [in] */ Integer insignificant)
 {
     Integer i;
-    for (i = 0; insignificant >= 10; i++) {
+    for (i = 0;  insignificant >= 10;  i++) {
         insignificant /= 10;
     }
     return i;
@@ -859,11 +859,11 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
     // (special performance hack: start to do it using int)
     Integer iValue = (Integer)mDigits[0] - (Integer)U'0';
     Integer iDigits = Math::Min(kDigits, INT_DECIMAL_DIGITS);
-    for (Integer i = 1; i < iDigits; i++) {
+    for (Integer i = 1;  i < iDigits;  i++) {
         iValue = iValue * 10 + (Integer)mDigits[i] - (Integer)U'0';
     }
     Long lValue = (Long)iValue;
-    for (Integer i = iDigits; i < kDigits; i++) {
+    for (Integer i = iDigits;  i < kDigits;  i++) {
         lValue = lValue * 10LL + (Long)((Integer)mDigits[i] - (Integer)U'0');
     }
     Double dValue = (Double)lValue;
@@ -953,7 +953,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0; exp > 1; j++, exp >>= 1) {
+            for (j = 0;  exp > 1;  j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= BIG_10_POW[j];
                 }
@@ -1004,7 +1004,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0; exp > 1; j++, exp >>= 1) {
+            for (j = 0;  exp > 1;  j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= TINY_10_POW[j];
                 }
@@ -1217,7 +1217,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
     // convert the lead kDigits to an integer.
     //
     Integer iValue = (Integer)mDigits[0] - (Integer)U'0';
-    for (Integer i = 1; i < kDigits; i++) {
+    for (Integer i = 1;  i < kDigits;  i++) {
         iValue = iValue * 10 + (Integer)mDigits[i] - (Integer)U'0';
     }
     Float fValue = (Float)iValue;
@@ -1295,7 +1295,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         // by the appropriate power of ten, and convert to float.
         //
         Long lValue = (Long)iValue;
-        for (Integer i = kDigits; i < mNDigits; i++) {
+        for (Integer i = kDigits;  i < mNDigits;  i++) {
             lValue = lValue * 10LL + (Long)((Integer)mDigits[i] - (Integer)U'0');
         }
         Double dValue = (Double)lValue;
@@ -1329,7 +1329,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0; exp > 0; j++, exp >>= 1) {
+            for (j = 0;  exp > 0;  j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= BIG_10_POW[j];
                 }
@@ -1351,7 +1351,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0; exp > 0; j++, exp >>= 1) {
+            for (j = 0;  exp > 0;  j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= TINY_10_POW[j];
                 }
@@ -2289,7 +2289,7 @@ ECode FloatingDecimal::ParseHexString(
         // hold another full hex digit or there are no more input
         // hex digits.
         Integer i = 0;
-        for (i = 1; i < signifLength && nextShift >= 0; i++) {
+        for (i = 1;  i < signifLength && nextShift >= 0;  i++) {
             FAIL_RETURN(GetHexDigit(significandString, i, &value))
             Long currentDigit = value;
             significand |= (currentDigit << nextShift);

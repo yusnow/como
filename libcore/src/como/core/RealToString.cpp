@@ -239,7 +239,7 @@ void RealToString::FreeFormat(
     if (k < 0) {
         sb->Append(U'0');
         sb->Append(U'.');
-        for (Integer i = k + 1; i < 0; ++i) {
+        for (Integer i = k + 1;  i < 0;  ++i) {
             sb->Append(U'0');
         }
     }
@@ -401,7 +401,7 @@ void RealToString::BigIntDigitGenerator(
     Integer digitCount = 0;
     do {
         U = 0;
-        for (i = 3; i >= 0; --i) {
+        for (i = 3;  i >= 0;  --i) {
             TempLength = SLength + 1;
             Temp[SLength] = 0;
             memcpy(Temp, S, SLength * sizeof(uint64_t));
@@ -516,7 +516,7 @@ void RealToString::LongDigitGenerator(
     while (true) {
         // Set U to floor(R/S) and R to the remainder, using *unsigned* 64-bit division
         U = 0;
-        for (Integer i = 3; i >= 0; i--) {
+        for (Integer i = 3;  i >= 0;  i--) {
             Long remainder = R - (S << i);
             if (remainder >= 0) {
                 R = remainder;

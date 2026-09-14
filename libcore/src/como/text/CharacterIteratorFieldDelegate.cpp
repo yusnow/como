@@ -108,7 +108,7 @@ ECode CharacterIteratorFieldDelegate::GetIterator(
     mAttributedStrings->GetSize(iCount);
     Array<IAttributedCharacterIterator*> iterators(iCount);
 
-    for (Integer counter = 0; counter < iCount; counter++) {
+    for (Integer counter = 0;  counter < iCount;  counter++) {
         AutoPtr<IInterface> as;
         mAttributedStrings->Get(counter, as);
         AutoPtr<IAttributedCharacterIterator> ait;

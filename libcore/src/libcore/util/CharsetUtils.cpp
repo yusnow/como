@@ -30,7 +30,7 @@ ECode CharsetUtils::AsciiBytesToChars(
     }
 
     static constexpr Char REPLACEMENT_CHAR = 0xfffd;
-    for (Integer i = 0; i < length; i++) {
+    for (Integer i = 0;  i < length;  i++) {
         Byte b = bytes[i + offset];
         chars[i] = b <= 0x7f ? b : REPLACEMENT_CHAR;
     }
@@ -47,7 +47,7 @@ ECode CharsetUtils::IsoLatin1BytesToChars(
         return NOERROR;
     }
 
-    for (Integer i = 0; i < length; i++) {
+    for (Integer i = 0;  i < length;  i++) {
         chars[i] = bytes[i + offset];
     }
     return NOERROR;

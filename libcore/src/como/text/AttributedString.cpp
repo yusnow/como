@@ -171,7 +171,7 @@ ECode AttributedString::Constructor(
         // Build the String contents
         AutoPtr<IStringBuffer> buffer;
         CStringBuffer::New(IID_IStringBuffer, (IInterface**)&buffer);
-        for (Integer counter = 0; counter < iterators.GetLength(); counter++) {
+        for (Integer counter = 0;  counter < iterators.GetLength();  counter++) {
             AppendContents(buffer, ICharacterIterator::Probe(iterators[counter]));
         }
 
@@ -183,7 +183,7 @@ ECode AttributedString::Constructor(
             Integer offset = 0;
             AutoPtr<IMap> last;
 
-            for (Integer counter = 0; counter < iterators.GetLength(); counter++) {
+            for (Integer counter = 0;  counter < iterators.GetLength();  counter++) {
                 IAttributedCharacterIterator* iterator = iterators[counter];
                 ICharacterIterator* iteratorAlias = ICharacterIterator::Probe(iterator);
                 Integer start, end;
@@ -328,7 +328,7 @@ ECode AttributedString::Constructor(
         keys->AddAll(ICollection::Probe(attrKeys));
     }
     else {
-        for (Integer i = 0; i < attributes.GetLength(); i++) {
+        for (Integer i = 0;  i < attributes.GetLength();  i++) {
             keys->Add(attributes[i]);
         }
         AutoPtr<ISet> attrKeys;
@@ -546,7 +546,7 @@ Integer AttributedString::EnsureRunBreak(
         Array<IVector*> newRunAttributes(newArraySize);
         Array<IVector*> newRunAttributeValues(newArraySize);
 
-        for (Integer i = 0; i < mRunArraySize; i++) {
+        for (Integer i = 0;  i < mRunArraySize;  i++) {
             newRunStarts[i] = mRunStarts[i];
             newRunAttributes.Set(i, mRunAttributes[i]);
             newRunAttributeValues.Set(i, mRunAttributeValues[i]);
@@ -581,7 +581,7 @@ Integer AttributedString::EnsureRunBreak(
 
     // now actually break up the run
     mRunCount++;
-    for (Integer i = mRunCount - 1; i > runIndex; i--) {
+    for (Integer i = mRunCount - 1;  i > runIndex;  i--) {
         mRunStarts[i] = mRunStarts[i - 1];
         mRunAttributes.Set(i, mRunAttributes[i - 1]);
         mRunAttributeValues.Set(i, mRunAttributeValues[i - 1]);
@@ -599,7 +599,7 @@ void AttributedString::AddAttributeRunData(
     /* [in] */ Integer beginRunIndex,
     /* [in] */ Integer endRunIndex)
 {
-    for (Integer i = beginRunIndex; i < endRunIndex; i++) {
+    for (Integer i = beginRunIndex;  i < endRunIndex;  i++) {
         Integer keyValueIndex = -1;
         if (nullptr == mRunAttributes[i]) {
             AutoPtr<IVector> newRunAttributes, newRunAttributeValues;
@@ -1224,7 +1224,7 @@ ECode AttributedString::AttributeMap::GetEntrySet(
 
         Integer size;
         mOwner->mRunAttributes[mRunIndex]->GetSize(size);
-        for (Integer i = 0; i < size; i++) {
+        for (Integer i = 0;  i < size;  i++) {
             AutoPtr<IInterface> key, value;
             mOwner->mRunAttributes[mRunIndex]->Get(i, key);
             mOwner->mRunAttributeValues[mRunIndex]->Get(i, value);

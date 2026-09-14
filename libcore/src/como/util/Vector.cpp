@@ -139,7 +139,7 @@ ECode Vector::SetSize(
         EnsureCapacityHelper(newSize);
     }
     else {
-        for (Integer i = newSize; i < mElementCount; i++) {
+        for (Integer i = newSize;  i < mElementCount;  i++) {
             mElementData.Set(i, nullptr);
         }
     }
@@ -277,7 +277,7 @@ ECode Vector::IndexOf(
     AutoLock lock(this);
 
     if (nullptr == obj) {
-        for (Integer i = fromIndex; i < mElementCount; i++) {
+        for (Integer i = fromIndex;  i < mElementCount;  i++) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
@@ -285,7 +285,7 @@ ECode Vector::IndexOf(
         }
     }
     else {
-        for (Integer i = fromIndex; i < mElementCount; i++) {
+        for (Integer i = fromIndex;  i < mElementCount;  i++) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -316,7 +316,7 @@ ECode Vector::LastIndexOf(
     }
 
     if (nullptr == obj) {
-        for (Integer i = fromIndex; i >= 0; i--) {
+        for (Integer i = fromIndex;  i >= 0;  i--) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
@@ -324,7 +324,7 @@ ECode Vector::LastIndexOf(
         }
     }
     else {
-        for (Integer i = fromIndex; i >= 0; i--) {
+        for (Integer i = fromIndex;  i >= 0;  i--) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -466,7 +466,7 @@ ECode Vector::RemoveAllElements()
     AutoLock lock(this);
 
     mModCount++;
-    for (Integer i = 0; i < mElementCount; i++) {
+    for (Integer i = 0;  i < mElementCount;  i++) {
         mElementData.Set(i, nullptr);
     }
 
@@ -501,7 +501,7 @@ ECode Vector::ToArray(
     AutoLock lock(this);
 
     Array<IInterface*> array(mElementCount);
-    for (Integer i = 0; i < mElementCount; i++) {
+    for (Integer i = 0;  i < mElementCount;  i++) {
         array.Set(i, mElementData[i]->Probe(iid));
     }
     *objs = std::move(array);

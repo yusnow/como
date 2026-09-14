@@ -2019,7 +2019,7 @@ ECode GregorianCalendar::ComputeTime()
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
         }
-        for (Integer field = 0; field < FIELD_COUNT; field++) {
+        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
             Integer value = InternalGet(field);
             if (IsExternallySet(field)) {
                 // Quick validation for any out of range values
@@ -2193,7 +2193,7 @@ OUT_OF_CALCULATE_FIXED_DATE:
     Integer mask = ComputeFields(fieldMask | GetSetStateFields(), tzMask);
 
     if (IsLenient(lenient), !lenient) {
-        for (Integer field = 0; field < FIELD_COUNT; field++) {
+        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
             if (!IsExternallySet(field)) {
                 continue;
             }

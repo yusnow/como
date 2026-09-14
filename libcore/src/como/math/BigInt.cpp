@@ -183,7 +183,7 @@ ECode BigInt::CheckString(
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     Boolean nonAscii = false;
-    for (; i < charCount; ++i) {
+    for (;  i < charCount;  ++i) {
         Char ch = s.GetChar(i);
         if (Character::Digit(ch, base) == -1) {
             Logger::E("BigInt", "Invalid BigInteger");
@@ -207,7 +207,7 @@ String BigInt::ToAscii(
     if (FAILED(ec)) {
         return nullptr;
     }
-    for (Integer i = 0; i < length; ++i) {
+    for (Integer i = 0;  i < length;  ++i) {
         Char ch = s.GetChar(i);
         Integer value = Character::Digit(ch, base);
         if (value >= 0 && value <= 9) {

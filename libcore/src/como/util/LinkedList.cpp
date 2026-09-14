@@ -461,14 +461,14 @@ AutoPtr<LinkedList::Node> LinkedList::GetNode(
 {
     if (index < (mSize >> 1)) {
         AutoPtr<Node> x = mFirst;
-        for (Integer i = 0; i < index; i++) {
+        for (Integer i = 0;  i < index;  i++) {
             x = x->mNext;
         }
         return x;
     }
     else {
         AutoPtr<Node> x = mLast;
-        for (Integer i = mSize - 1; i > index; i--) {
+        for (Integer i = mSize - 1;  i > index;  i--) {
             x = x->mPrev;
         }
         return x;
@@ -481,7 +481,7 @@ ECode LinkedList::IndexOf(
 {
     Integer idx = 0;
     if (nullptr == obj) {
-        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
+        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
             if (nullptr == x->mItem) {
                 index = idx;
                 return NOERROR;
@@ -490,7 +490,7 @@ ECode LinkedList::IndexOf(
         }
     }
     else {
-        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
+        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
             if (Object::Equals(obj, x->mItem)) {
                 index = idx;
                 return NOERROR;

@@ -799,7 +799,7 @@ ECode Locale::NormalizeAndValidateLanguage(
 Boolean Locale::IsAsciiAlphaNum(
     /* [in] */ const String& string)
 {
-    for (Integer i = 0; i < string.GetByteLength(); i++) {
+    for (Integer i = 0;  i < string.GetByteLength();  i++) {
         char c = string.string()[i];
         if (!((c >= U'a' && c <= U'z') ||
                 (c >= U'A' && c <= U'Z') ||
@@ -901,7 +901,7 @@ Boolean Locale::IsValidBcp47Alpha(
         return false;
     }
 
-    for (Integer i = 0; i < length; i++) {
+    for (Integer i = 0;  i < length;  i++) {
         char c = string.string()[i];
         if (!((c >= U'a' && c <= U'z') ||
                 (c >= U'A' && c <= U'Z'))) {
@@ -919,7 +919,7 @@ Boolean Locale::IsUnM49AreaCode(
         return false;
     }
 
-    for (Integer i = 0; i < 3; ++i) {
+    for (Integer i = 0;  i < 3;  ++i) {
         char c = code.string()[i];
         if (!(c >= U'0' && c <= U'9')) {
             return false;
@@ -977,7 +977,7 @@ ECode Locale::NormalizeAndValidateVariant(
     String normalizedVariant = variant.Replace(U'-', U'_');
     Array<String> subTags = StringUtils::Split(normalizedVariant, String("_"));
 
-    for (Integer i = 0; i < subTags.GetLength(); i++) {
+    for (Integer i = 0;  i < subTags.GetLength();  i++) {
         if (!IsValidVariantSubtag(subTags[i])) {
             Logger::E("Locale", "Invalid variant: %s", variant.string());
             return E_ILLFORMED_LOCALE_EXCEPTION;

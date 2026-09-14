@@ -94,7 +94,7 @@ ECode TreeMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    for (AutoPtr<TreeMapEntry> e = GetFirstEntry(); nullptr != e; e = Successor(e)) {
+    for (AutoPtr<TreeMapEntry> e = GetFirstEntry();  nullptr != e;  e = Successor(e)) {
         if (ValEquals(value, e->mValue)) {
             result = true;
             return NOERROR;
@@ -1276,7 +1276,7 @@ Integer TreeMap::ComputeRedLevel(
     /* [in] */ Integer sz)
 {
     Integer level = 0;
-    for (Integer m = sz - 1; m >= 0; m = m / 2 - 1) {
+    for (Integer m = sz - 1;  m >= 0;  m = m / 2 - 1) {
         level++;
     }
     return level;
@@ -1309,7 +1309,7 @@ ECode TreeMap::Values::Remove(
     /* [out]　*/ Boolean* contained)
 {
     for (AutoPtr<TreeMapEntry> e = mOwner->GetFirstEntry();
-            nullptr != e; e = Successor(e)) {
+            nullptr != e;  e = Successor(e)) {
         AutoPtr<IInterface> v;
         e->GetValue(v);
         if (ValEquals(v, obj)) {

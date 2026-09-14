@@ -57,14 +57,14 @@ Integer BitLevel::BitCount(
 
     Integer i = value->GetFirstNonzeroDigit();
     if (value->mSign > 0) {
-        for (; i < value->mNumberLength; i++) {
+        for (;  i < value->mNumberLength;  i++) {
             bCount += Math::BitCount(value->mDigits[i]);
         }
     }
     else {
         // this digit absorbs the carry
         bCount += Math::BitCount(-value->mDigits[i]);
-        for (i++; i < value->mNumberLength; i++) {
+        for (i++;  i < value->mNumberLength;  i++) {
             bCount += Math::BitCount(~value->mDigits[i]);
         }
         // We take the complement sum:
@@ -81,7 +81,7 @@ Boolean BitLevel::NonZeroDroppedBits(
     Integer bitCount = numberOfBits & 31;
     Integer i;
 
-    for (i = 0; (i < intCount) && (digits[i] == 0); i++) {
+    for (i = 0;  (i < intCount) && (digits[i] == 0);  i++) {
         ;
     }
     return ((i != intCount) || (digits[i] << (32 - bitCount) != 0));
@@ -93,7 +93,7 @@ void BitLevel::ShiftLeftOneBit(
     /* [in] */ Integer srcLen)
 {
     Integer carry = 0;
-    for (Integer i = 0; i < srcLen; i++) {
+    for (Integer i = 0;  i < srcLen;  i++) {
         Integer value = source[i];
         result[i] = (value << 1) | carry;
         carry = ((UInteger)value) >> 31;
@@ -136,13 +136,13 @@ ECode BitLevel::ShiftRight(
     if (source->mSign < 0) {
         // Checking if the dropped bits are zeros (the remainder equals to
         // 0)
-        for (i = 0; (i < intCount) && (source->mDigits[i] == 0); i++) {
+        for (i = 0;  (i < intCount) && (source->mDigits[i] == 0);  i++) {
             ;
         }
         // If the remainder is not zero, add 1 to the result
         if ((i < intCount) || ((count > 0) &&
                 ((source->mDigits[i] << (32 - count)) != 0))) {
-            for (i = 0; (i < resLength) && (resDigits[i] == -1); i++) {
+            for (i = 0;  (i < resLength) && (resDigits[i] == -1);  i++) {
                 resDigits[i] = 0;
             }
             if (i == resLength) {
@@ -164,7 +164,7 @@ Boolean BitLevel::ShiftRight(
 {
     Integer i;
     Boolean allZero = true;
-    for (i = 0; i < intCount; i++) {
+    for (i = 0;  i < intCount;  i++) {
         allZero &= source[i] == 0;
     }
     if (count == 0) {
@@ -175,7 +175,7 @@ Boolean BitLevel::ShiftRight(
         Integer leftShiftCount = 32 - count;
 
         allZero &= (source[i] << leftShiftCount) == 0;
-        for (i = 0; i < resultLen - 1; i++) {
+        for (i = 0;  i < resultLen - 1;  i++) {
             result[i] = (((UInteger)source[i + intCount]) >> count) |
                 (source[i + intCount + 1] << leftShiftCount);
         }
@@ -213,7 +213,7 @@ ECode BitLevel::FlipBit(
             }
             else if (intCount < firstNonZeroDigit) {
                 resDigits[intCount] = -bitNumber;
-                for (i = intCount + 1; i < firstNonZeroDigit; i++) {
+                for (i = intCount + 1;  i < firstNonZeroDigit;  i++) {
                     resDigits[i] = -1;
                 }
                 resDigits[i] = resDigits[i]--;
@@ -222,7 +222,7 @@ ECode BitLevel::FlipBit(
                 i = intCount;
                 resDigits[i] = -((-resDigits[intCount]) ^ bitNumber);
                 if (resDigits[i] == 0) {
-                    for (i++; resDigits[i] == -1; i++) {
+                    for (i++;  resDigits[i] == -1;  i++) {
                         resDigits[i] = 0;
                     }
                     resDigits[i]++;

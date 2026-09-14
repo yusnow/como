@@ -496,7 +496,7 @@ void Thread::DumpStack()
     GetCurrentThread(&t);
     Array<IStackTraceElement*> frames;
     t->GetStackTrace(&frames);
-    for (Integer i = 0; i < frames.GetLength(); i++) {
+    for (Integer i = 0;  i < frames.GetLength();  i++) {
         Logger::D("Thread", "Frame[%d] %s", i,
                                          Object::ToString(frames[i]).string());
     }

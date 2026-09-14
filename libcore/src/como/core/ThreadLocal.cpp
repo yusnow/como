@@ -235,7 +235,7 @@ void ThreadLocal::ThreadLocalMap::Set(
     Integer len = tab.GetLength();
     Integer i = key->mThreadLocalHashCode & (len - 1);
 
-    for (Entry* e = tab[i]; nullptr != e;
+    for (Entry* e = tab[i];  nullptr != e;
             e = tab[i = GetNextIndex(i, len)]) {
         AutoPtr<IThreadLocal> tl;
         if (nullptr != e->mKey) {
@@ -266,7 +266,7 @@ void ThreadLocal::ThreadLocalMap::Remove(
 {
     Integer len = mTable.GetLength();
     Integer i = key->mThreadLocalHashCode & (len - 1);
-    for (Entry* e = mTable[i]; nullptr != e;
+    for (Entry* e = mTable[i];  nullptr != e;
             e = mTable[i = GetNextIndex(i, len)]) {
         AutoPtr<IThreadLocal> tl;
         if (nullptr != e->mKey) {
@@ -435,7 +435,7 @@ void ThreadLocal::ThreadLocalMap::Resize()
     Array<Entry*> newTab(newLen);
     Integer count = 0;
 
-    for (Integer j = 0; j < oldLen; ++j) {
+    for (Integer j = 0;  j < oldLen;  ++j) {
         Entry* e = oldTab[j];
         if (nullptr != e) {
             AutoPtr<IThreadLocal> tl;
@@ -465,7 +465,7 @@ void ThreadLocal::ThreadLocalMap::Resize()
 void ThreadLocal::ThreadLocalMap::ExpungeStaleEntries()
 {
     Integer len = mTable.GetLength();
-    for (Integer j = 0; j < len; j++) {
+    for (Integer j = 0;  j < len;  j++) {
         Entry* e = mTable[j];
         AutoPtr<IThreadLocal> tl;
         if (nullptr != e && (nullptr == e->mKey ||

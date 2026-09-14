@@ -548,7 +548,7 @@ ECode Hashtable::GetHashCode(
     }
 
     mLoadFactor = -mLoadFactor; // Mark hashCode computation in progress
-    for (Integer i = 0; i < mTable.GetLength(); i++) {
+    for (Integer i = 0;  i < mTable.GetLength();  i++) {
         HashtableEntry* entry = mTable[i];
         while (nullptr != entry) {
             Long eh;

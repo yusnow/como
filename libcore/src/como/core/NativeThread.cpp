@@ -272,7 +272,7 @@ void NativeThread::InstallImplicitProtection()
     // Read every page from the high address to the low.
 #if defined(__aarch64__)
     volatile uint8_t dontOptimizeThis;
-    for (uint8_t* p = stackTop; p >= pregion; p -= kPageSize) {
+    for (uint8_t* p = stackTop;  p >= pregion;  p -= kPageSize) {
         dontOptimizeThis = *p;
     }
 #elif defined(__x86_64__)
@@ -282,7 +282,7 @@ void NativeThread::InstallImplicitProtection()
     Long oldRegSp;
     GET_REG(rsp, oldRegSp);
     volatile uint8_t dontOptimizeThis;
-    for (uint8_t* p = stackTop; p >= pregion; p -= kPageSize) {
+    for (uint8_t* p = stackTop;  p >= pregion;  p -= kPageSize) {
         uint8_t* pp = p + 0xf;
         SET_REG(rsp, pp);
         dontOptimizeThis = *p;
@@ -794,7 +794,7 @@ Boolean NativeThread::ModifySuspendCountInternal(
     uint16_t flags = kSuspendRequest;
     if (delta > 0 && nullptr != suspendBarrier) {
         uint32_t availableBarrier = kMaxSuspendBarriers;
-        for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
+        for (uint32_t i = 0;  i < kMaxSuspendBarriers;  ++i) {
             if (nullptr == mTlsPtr.mActiveSuspendBarriers[i]) {
                 availableBarrier = i;
                 break;
@@ -858,7 +858,7 @@ Boolean NativeThread::PassActiveSuspendBarriers(
             return false;
         }
 
-        for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
+        for (uint32_t i = 0;  i < kMaxSuspendBarriers;  ++i) {
             passBarriers[i] = mTlsPtr.mActiveSuspendBarriers[i];
             mTlsPtr.mActiveSuspendBarriers[i] = nullptr;
         }
@@ -1202,7 +1202,7 @@ int NativeThread::GetNativePriority()
     }
 
     int managedPriority = kMinThreadPriority;
-    for (Integer i = 0; i < ArrayLength(kNiceValues); i++) {
+    for (Integer i = 0;  i < ArrayLength(kNiceValues);  i++) {
         if (nativePriority >= kNiceValues[i]) {
             break;
         }

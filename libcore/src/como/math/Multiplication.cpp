@@ -38,13 +38,13 @@ Array<IBigInteger*> CreateBigTenPows()
     Long fivePow = 1LL;
     Array<IBigInteger*> bigTenPows(32);
 
-    for (i = 0; i <= 18; i++) {
+    for (i = 0;  i <= 18;  i++) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::ValueOf(fivePow << i, tempBI);
         bigTenPows.Set(i, tempBI);
         fivePow *= 5;
     }
-    for (; i < bigTenPows.GetLength(); i++) {
+    for (;  i < bigTenPows.GetLength();  i++) {
         AutoPtr<IBigInteger> tempBI;
         bigTenPows[i - 1]->Multiply(CBigInteger::GetTEN(), tempBI);
         bigTenPows.Set(i, tempBI);
@@ -59,13 +59,13 @@ Array<IBigInteger*> CreateBigFivePows()
     Long fivePow = 1LL;
     Array<IBigInteger*> bigFivePows(32);
 
-    for (i = 0; i <= 18; i++) {
+    for (i = 0;  i <= 18;  i++) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::ValueOf(fivePow, tempBI);
         bigFivePows.Set(i, tempBI);
         fivePow *= 5;
     }
-    for (; i < bigFivePows.GetLength(); i++) {
+    for (;  i < bigFivePows.GetLength();  i++) {
         AutoPtr<IBigInteger> tempBI;
         bigFivePows[i - 1]->Multiply(bigFivePows[1], tempBI);
         bigFivePows.Set(i, tempBI);

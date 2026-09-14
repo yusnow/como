@@ -188,7 +188,7 @@ AutoPtr<HashMap::Node> TreeNode::Untreeify(
 {
     AutoPtr<Node> hd;
     Node* tl = nullptr;
-    for (Node* q = this; nullptr != q; q = q->mNext) {
+    for (Node* q = this;  nullptr != q;  q = q->mNext) {
         AutoPtr<Node> p = map->ReplacementNode(q, nullptr);
         if (nullptr == tl) {
             hd = p;
@@ -409,7 +409,7 @@ void TreeNode::Split(
     AutoPtr<TreeNode> hiHead;
     TreeNode *hiTail = nullptr;
     Integer lc = 0, hc = 0;
-    for (AutoPtr<TreeNode> e = b, next; nullptr != e; e = next) {
+    for (AutoPtr<TreeNode> e = b, next;  nullptr != e;  e = next) {
         next = (TreeNode*)e->mNext.Get();
         e->mNext = nullptr;
         if ((e->mHash & bit) == 0) {

@@ -28,7 +28,7 @@ String Helpers::ToString(
     Array<Char> chars(charLength + 2 * size);
     chars[0] = U'[';
     Integer j = 1;
-    for (Integer i = 0; i < size; i++) {
+    for (Integer i = 0;  i < size;  i++) {
         if (i > 0) {
             chars[j++] = U',';
             chars[j++] = U' ';

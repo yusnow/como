@@ -139,7 +139,7 @@ ECode CalendarDataUtility::RetrieveFieldValueNamesImpl(
     }
     retNames = nullptr;
     CLinkedHashMap::New(IID_IMap, (IInterface**)&retNames);
-    for (Integer i = skipped; i < names.GetLength(); i++) {
+    for (Integer i = skipped;  i < names.GetLength();  i++) {
         if (names[i].IsEmpty()) {
             continue;
         }

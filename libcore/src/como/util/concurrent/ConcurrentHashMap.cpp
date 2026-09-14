@@ -992,7 +992,7 @@ void ConcurrentHashMap::Transfer(
                 Integer runBit = fh & n;
                 AutoPtr<Node> lastRun = f;
                 VOLATILE_GET(AutoPtr<Node> p, f->mNext);
-                for (; nullptr != p; VOLATILE_GET_INLINE(p, p->mNext)) {
+                for (;  nullptr != p;  VOLATILE_GET_INLINE(p, p->mNext)) {
                     Integer b = p->mHash & n;
                     if (b != runBit) {
                         runBit = b;
@@ -1007,7 +1007,7 @@ void ConcurrentHashMap::Transfer(
                     hn = lastRun;
                     ln = nullptr;
                 }
-                for (AutoPtr<Node> p = f; p != lastRun; VOLATILE_GET_INLINE(p, p->mNext)) {
+                for (AutoPtr<Node> p = f;  p != lastRun;  VOLATILE_GET_INLINE(p, p->mNext)) {
                     Integer ph = p->mHash;
                     AutoPtr<IInterface> pk = p->mKey;
                     VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
@@ -1029,7 +1029,7 @@ void ConcurrentHashMap::Transfer(
                 AutoPtr<TreeNode> hi, hiTail;
                 Integer lc = 0, hc = 0;
                 VOLATILE_GET(AutoPtr<Node> e, t->mFirst.Get());
-                for (; nullptr != e; VOLATILE_GET_INLINE(e, e->mNext)) {
+                for (;  nullptr != e;  VOLATILE_GET_INLINE(e, e->mNext)) {
                     Integer h = e->mHash;
                     VOLATILE_GET(IInterface* val, e->mVal);
                     AutoPtr<TreeNode> p = new TreeNode(
@@ -1074,7 +1074,7 @@ Long ConcurrentHashMap::SumCount()
     AutoPtr<CounterCell> a;
     Long sum = mBaseCount;
     if (!as.IsNull()) {
-        for (Integer i = 0; i < as.GetLength(); ++i) {
+        for (Integer i = 0;  i < as.GetLength();  ++i) {
             if (nullptr != (a = as[i])) {
                 VOLATILE_GET(Long v, a->mValue);
                 sum += v;
@@ -1142,7 +1142,7 @@ void ConcurrentHashMap::FullAddCount(
                     COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
                 if (VOLATILE_EQUALS(mCounterCells, as)) {  // Expand table unless stale
                     Array<CounterCell*> rs(n << 1);
-                    for (Integer i = 0; i < n; ++i) {
+                    for (Integer i = 0;  i < n;  ++i) {
                         rs.Set(i, as[i]);
                     }
                     VOLATILE_SET(mCounterCells, rs);
@@ -1188,7 +1188,7 @@ void ConcurrentHashMap::TreeifyBin(
             AutoLock lock(b);
             if (TabAt(tab, index) == b) {
                 AutoPtr<TreeNode> hd, tl;
-                for (AutoPtr<Node> e = b; nullptr != e; VOLATILE_GET_INLINE(e, e->mNext)) {
+                for (AutoPtr<Node> e = b;  nullptr != e;  VOLATILE_GET_INLINE(e, e->mNext)) {
                     VOLATILE_GET(IInterface* val, e->mVal);
                     AutoPtr<TreeNode> p = new TreeNode(e->mHash, e->mKey, val,
                             nullptr, nullptr);
@@ -1210,7 +1210,7 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Untreeify(
     /* [in] */ Node* b)
 {
     AutoPtr<Node> hd, tl;
-    for (AutoPtr<Node> q = b; nullptr != q; VOLATILE_GET_INLINE(q, q->mNext)) {
+    for (AutoPtr<Node> q = b;  nullptr != q;  VOLATILE_GET_INLINE(q, q->mNext)) {
         VOLATILE_GET(IInterface* val, q->mVal);
         AutoPtr<Node> p = new Node(q->mHash, q->mKey, val, nullptr);
         if (nullptr == tl) {
@@ -1434,7 +1434,7 @@ ConcurrentHashMap::TreeBin::TreeBin(
 {
     VOLATILE_SET(mFirst, b);
     AutoPtr<TreeNode> r;
-    for (AutoPtr<TreeNode> x = b, next; nullptr != x; x = next) {
+    for (AutoPtr<TreeNode> x = b, next;  nullptr != x;  x = next) {
         VOLATILE_GET(next, (TreeNode*)x->mNext.Get());
         x->mLeft = x->mRight = nullptr;
         if (nullptr == r) {

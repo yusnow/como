@@ -115,7 +115,7 @@ joinNames(char *names, int nc, char **ix)
     int i;
     char *p;
 
-    for (i = 0, p = names; i < nc; i++) {
+    for (i = 0, p = names;  i < nc;  i++) {
         if (!ix[i]) continue;
         if (i > 0) {
             p[-1] = '/';
@@ -151,7 +151,7 @@ collapse(char *path)
     ix = (char **)alloca(nc * sizeof(char *));
     splitNames(names, ix);
 
-    for (i = 0; i < nc; i++) {
+    for (i = 0;  i < nc;  i++) {
         int dots = 0;
 
         /* Find next occurrence of "." or ".." */
@@ -180,7 +180,7 @@ collapse(char *path)
         else {
             /* If there is a preceding name, remove both that name and this
                instance of ".."; otherwise, leave the ".." as is */
-            for (j = i - 1; j >= 0; j--) {
+            for (j = i - 1;  j >= 0;  j--) {
                 if (ix[j]) break;
             }
             if (j < 0) continue;

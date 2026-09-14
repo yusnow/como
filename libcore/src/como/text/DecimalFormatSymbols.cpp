@@ -537,7 +537,7 @@ Char DecimalFormatSymbols::MaybeStripMarkers(
     if (length >= 1) {
         Boolean sawNonMarker = false;
         Char nonMarker = 0;
-        for (Integer i = 0; i < length; i++) {
+        for (Integer i = 0;  i < length;  i++) {
             Char c = symbol.GetChar(i);
             if (c == 0x200E || c == 0x200F || c == 0x061C) {
                 continue;

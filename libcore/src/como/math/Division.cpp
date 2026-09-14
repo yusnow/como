@@ -29,7 +29,7 @@ Integer Division::DivideArrayByInteger(
     Long rem = 0;
     Long bLong = divisor & 0xffffffffLL;
 
-    for (Integer i = dividendLength - 1; i >= 0; i--) {
+    for (Integer i = dividendLength - 1;  i >= 0;  i--) {
         Long temp = (rem << 32) | (dividend[i] & 0xffffffffLL);
         Long quot;
         if (temp >= 0) {

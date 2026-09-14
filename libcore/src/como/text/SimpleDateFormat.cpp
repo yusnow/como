@@ -301,7 +301,7 @@ ECode SimpleDateFormat::Compile(
     Integer count = 0;
     Integer lastTag = -1;
 
-    for (Integer i = 0; i < length; i++) {
+    for (Integer i = 0;  i < length;  i++) {
         Char c = pattern.GetChar(i);
 
         if (c == U'\'') {
@@ -379,14 +379,14 @@ ECode SimpleDateFormat::Compile(
                 // Take any contiguous non-ASCII alphabet characters and
                 // put them in a single TAG_QUOTE_CHARS.
                 Integer j;
-                for (j = i + 1; j < length; j++) {
+                for (j = i + 1;  j < length;  j++) {
                     Char d = pattern.GetChar(j);
                     if (d == U'\'' || ((d >= U'a' && d <= U'z') || (d >= U'A' && d <= U'Z'))) {
                         break;
                     }
                 }
                 compiledCode->Append((Char)(TAG_QUOTE_CHARS << 8 | (j - i)));
-                for (; i < j; i++) {
+                for (;  i < j;  i++) {
                     compiledCode->Append(pattern.GetChar(i));
                 }
                 i--;
@@ -1165,7 +1165,7 @@ Integer SimpleDateFormat::MatchString(
     // We keep track of the longest match, and return that.  Note that this
     // unfortunately requires us to test all array elements.
     Integer bestMatchLength = 0, bestMatch = -1;
-    for (; i < count; ++i) {
+    for (;  i < count;  ++i) {
         Integer length = data[i].GetLength();
         // Always compare if we have no match yet; otherwise only compare
         // against potentially better matches (longer strings).
@@ -1227,7 +1227,7 @@ Integer SimpleDateFormat::MatchZoneString(
     /* [in] */ Integer start,
     /* [in] */ Array<String>& zoneNames)
 {
-    for (Integer i = 1; i <= 4; ++i) {
+    for (Integer i = 1;  i <= 4;  ++i) {
         // Checking long and short zones [1 & 2],
         // and long and short daylight [3 & 4].
         String zoneName = zoneNames[i];
@@ -1320,7 +1320,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
 
     if (nullptr == tz) {
         Integer len = zoneStrings.GetLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             zoneNames = zoneStrings[i];
             if ((nameIndex = MatchZoneString(text, start, zoneNames)) > 0) {
                 if (nameIndex <= 2) {
@@ -1953,7 +1953,7 @@ Integer SimpleDateFormat::ParseWeekday(
         Array<Integer> styles(2);
         styles[0] = ICalendar::LONG;
         styles[1] = ICalendar::SHORT;
-        for (Integer i = 0; i < styles.GetLength(); i++) {
+        for (Integer i = 0;  i < styles.GetLength();  i++) {
             Integer style = styles[i];
             AutoPtr<IMap> map;
             mCalendar->GetDisplayNames(field, style, mLocale, map);
@@ -1993,7 +1993,7 @@ ECode SimpleDateFormat::TranslatePattern(
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     Boolean inQuote = false;
-    for (Integer i = 0; i < pattern.GetLength(); ++i) {
+    for (Integer i = 0;  i < pattern.GetLength();  ++i) {
         Char c = pattern.GetChar(i);
         if (inQuote) {
             if (c == U'\'') {

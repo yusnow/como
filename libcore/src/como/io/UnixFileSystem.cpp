@@ -114,7 +114,7 @@ ECode UnixFileSystem::Normalize(
     Array<Char> normalized = path.GetChars();
     Integer index = 0;
     Char prevChar = 0;
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         Char current = normalized[i];
         // Remove duplicate slashes.
         if (!(current == U'/' && prevChar == U'/')) {

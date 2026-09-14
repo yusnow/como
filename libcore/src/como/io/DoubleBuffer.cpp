@@ -114,7 +114,7 @@ ECode DoubleBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -140,7 +140,7 @@ ECode DoubleBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         Double d;
         srcObject->Get(d);
         Put(d);
@@ -160,7 +160,7 @@ ECode DoubleBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -234,7 +234,7 @@ ECode DoubleBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1; i >= p; i--) {
+    for (i = i - 1;  i >= p;  i--) {
         Double d;
         Get(i, d);
         hash = 31 * hash + static_cast<Integer>(d);
@@ -267,7 +267,7 @@ ECode DoubleBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
+    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
         Double thisd, otherd;
         Get(i, thisd);
         other->Get(j, otherd);
@@ -304,7 +304,7 @@ ECode DoubleBuffer::CompareTo(
     otherIB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
+    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
         Double thisd, otherd;
         Get(i, thisd);
         otherIB->Get(j, otherd);

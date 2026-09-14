@@ -55,7 +55,7 @@ static void SwapShorts(
 {
     Integer* dst = reinterpret_cast<Integer*>(dstShorts);
     const Integer* src = reinterpret_cast<const Integer*>(srcShorts);
-    for (size_t i = 0; i < count / 2; ++i) {
+    for (size_t i = 0;  i < count / 2;  ++i) {
         Integer v = GetUnaligned<Integer>(src++);
         PutUnaligned<Integer>(dst++, bswap_2x16(v));
     }
@@ -70,7 +70,7 @@ static void SwapIntegers(
     /* [in] */ const Integer* srcInts,
     /* [in] */ size_t count)
 {
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0;  i < count;  ++i) {
         Integer v = GetUnaligned<Integer>(srcInts++);
         PutUnaligned<Integer>(dstInts++, bswap_32(v));
     }
@@ -83,7 +83,7 @@ static void SwapLongs(
 {
     Integer* dst = reinterpret_cast<Integer*>(dstLongs);
     const Integer* src = reinterpret_cast<const Integer*>(srcLongs);
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0;  i < count;  ++i) {
         Integer v1 = GetUnaligned<Integer>(src++);
         Integer v2 = GetUnaligned<Integer>(src++);
         PutUnaligned<Integer>(dst++, bswap_32(v2));

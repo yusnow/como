@@ -58,7 +58,7 @@ ECode InputStream::Read(
     buffer[offset] = (Byte)c;
 
     Integer i = 1;
-    for (; i < size; i++) {
+    for (;  i < size;  i++) {
         ECode ec = Read(c);
         if (FAILED(ec) || c == -1) {
             break;

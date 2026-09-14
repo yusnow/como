@@ -311,7 +311,7 @@ Array<HashMap::Node*> HashMap::Resize()
     Array<Node*> newTab(newCap);
     mTable = newTab;
     if (!oldTab.IsNull()) {
-        for (Integer j = 0; j < oldCap; ++j) {
+        for (Integer j = 0;  j < oldCap;  ++j) {
             AutoPtr<Node> e;
             if (e = oldTab[j], nullptr != e) {
                 oldTab.Set(j, nullptr);
@@ -480,7 +480,7 @@ ECode HashMap::Clear()
     mModCount++;
     if (!mTable.IsNull() && mSize > 0) {
         mSize = 0;
-        for (Integer i = 0; i < mTable.GetLength(); ++i) {
+        for (Integer i = 0;  i < mTable.GetLength();  ++i) {
             mTable.Set(i, nullptr);
         }
     }
@@ -492,8 +492,8 @@ ECode HashMap::ContainsValue(
     /* [out] */ Boolean& result)
 {
     if (!mTable.IsNull() && mSize > 0) {
-        for (Integer i = 0; i < mTable.GetLength(); ++i) {
-            for (AutoPtr<Node> e = mTable[i]; nullptr != e; e = e->mNext) {
+        for (Integer i = 0;  i < mTable.GetLength();  ++i) {
+            for (AutoPtr<Node> e = mTable[i];  nullptr != e;  e = e->mNext) {
                 AutoPtr<IInterface> v = e->mValue;
                 if (IInterface::Equals(v, value) ||
                         (nullptr != value && Object::Equals(value, v))) {

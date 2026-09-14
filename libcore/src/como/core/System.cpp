@@ -156,7 +156,7 @@ AutoPtr<IProperties> System::InitUnchangeableSystemProperties()
                                   CoreUtils::Box(String(getenv("CLASS_PATH"))));
 
     Integer N = ArrayLength(HardcodedSystemProperties::STATIC_PROPERTIES);
-    for (Integer i = 0; i < N; i++) {
+    for (Integer i = 0;  i < N;  i++) {
         String pair[2] = {
                           HardcodedSystemProperties::STATIC_PROPERTIES[i][0],
                           HardcodedSystemProperties::STATIC_PROPERTIES[i][1] };

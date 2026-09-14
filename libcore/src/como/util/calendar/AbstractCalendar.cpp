@@ -35,7 +35,7 @@ ECode AbstractCalendar::GetEra(
     /* [out] */ AutoPtr<IEra>& era)
 {
     if (!mEras.IsNull()) {
-        for (Integer i = 0; i < mEras.GetLength(); i++) {
+        for (Integer i = 0;  i < mEras.GetLength();  i++) {
             String name;
             if (mEras[i]->GetName(name), name.Equals(eraName)) {
                 era = mEras[i];
@@ -74,7 +74,7 @@ ECode AbstractCalendar::SetEra(
     if (mEras.IsNull()) {
         return NOERROR;
     }
-    for (Integer i = 0; i < mEras.GetLength(); i++) {
+    for (Integer i = 0;  i < mEras.GetLength();  i++) {
         IEra* e = mEras[i];
         String name;
         if (nullptr != e && (e->GetName(name), name.Equals(eraName))) {

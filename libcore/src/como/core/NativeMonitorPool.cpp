@@ -25,7 +25,7 @@ NativeMonitorPool::NativeMonitorPool()
     , mCurrentChunkListCapacity(0)
     , mFirstFree(nullptr)
 {
-    for (size_t i = 0; i < kMaxChunkLists; ++i) {
+    for (size_t i = 0;  i < kMaxChunkLists;  ++i) {
         mMonitorChunks[i] = nullptr;
     }
     AllocateChunk();
@@ -71,7 +71,7 @@ ECode NativeMonitorPool::AllocateChunk()
                             (kMaxListSize * kChunkSize) + (mNumChunks - 1) *
                             kChunkSize + (kChunkCapacity - 1) * kAlignedMonitorSize);
 
-    for (size_t i = 0; i < kChunkCapacity - 1; ++i) {
+    for (size_t i = 0;  i < kChunkCapacity - 1;  ++i) {
         NativeMonitor* before = reinterpret_cast<NativeMonitor*>(
                         reinterpret_cast<uintptr_t>(last) - kAlignedMonitorSize);
         before->mNextFree = last;
@@ -91,9 +91,9 @@ void NativeMonitorPool::FreeInternal()
 {
     // This is on shutdown with NO_THREAD_SAFETY_ANALYSIS, can't/don't need to lock.
     CHECK(mCurrentChunkListCapacity != 0);
-    for (size_t i = 0; i <= mCurrentChunkListIndex; ++i) {
+    for (size_t i = 0;  i <= mCurrentChunkListIndex;  ++i) {
         CHECK(mMonitorChunks[i] != static_cast<uintptr_t*>(nullptr));
-        for (size_t j = 0; j < ChunkListCapacity(i); ++j) {
+        for (size_t j = 0;  j < ChunkListCapacity(i);  ++j) {
             if (i < mCurrentChunkListIndex || j < mNumChunks) {
                 CHECK(mMonitorChunks[i][j] != 0);
                 mAllocator.deallocate(reinterpret_cast<uint8_t*>(

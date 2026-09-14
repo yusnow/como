@@ -371,7 +371,7 @@ void FDBigInteger::LeftShift(
     /* [in] */ Integer anticount,
     /* [in] */ Integer prev)
 {
-    for (; idx > 0; idx--) {
+    for (;  idx > 0;  idx--) {
         Integer v = (prev << bitcount);
         prev = src[idx - 1];
         v |= ((UInteger)prev) >> anticount;
@@ -510,7 +510,7 @@ ECode FDBigInteger::QuoRemIteration(
         Array<Integer> sd = From(s)->mData;
         Array<Integer> td = mData;
         while (sum == 0) {
-            for (Integer sIndex = 0, tIndex = tStart; tIndex < mNWords; sIndex++, tIndex++) {
+            for (Integer sIndex = 0, tIndex = tStart;  tIndex < mNWords;  sIndex++, tIndex++) {
                 sum += (td[tIndex] & LONG_MASK) + (sd[sIndex] & LONG_MASK);
                 td[tIndex] = sum;
                 sum = ((ULong)sum) >> 32; // Signed or unsigned, answer is 0 or 1
@@ -679,12 +679,12 @@ ECode FDBigInteger::LeftInplaceSub(
     }
     Long borrow = 0;
     Integer minIndex = offsetDiff;
-    for (Integer subIndex = 0; subIndex < subLen && minIndex < minLen; subIndex++, minIndex++) {
+    for (Integer subIndex = 0;  subIndex < subLen && minIndex < minLen;  subIndex++, minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) - (subData[subIndex] & LONG_MASK) + borrow;
         minData[minIndex] = diff;
         borrow = diff >> 32; // signed shift
     }
-    for (; borrow != 0 && minIndex < minLen; minIndex++) {
+    for (;  borrow != 0 && minIndex < minLen;  minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) + borrow;
         minData[minIndex] = diff;
         borrow = diff >> 32; // signed shift
@@ -747,12 +747,12 @@ ECode FDBigInteger::RightInplaceSub(
     }
     Integer subIndex = 0;
     Long borrow = 0;
-    for (; subIndex < offsetDiff; subIndex++) {
+    for (;  subIndex < offsetDiff;  subIndex++) {
         Long diff = 0LL - (subData[subIndex] & LONG_MASK) + borrow;
         subData[subIndex] = diff;
         borrow = diff >> 32; // signed shift
     }
-    for (Integer minIndex = 0; minIndex < minLen; subIndex++, minIndex++) {
+    for (Integer minIndex = 0;  minIndex < minLen;  subIndex++, minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) - (subData[subIndex] & LONG_MASK) + borrow;
         subData[subIndex] = diff;
         borrow = diff >> 32; // signed shift
@@ -1025,7 +1025,7 @@ AutoPtr<IFDBigInteger> FDBigInteger::Add(
         r[i] = carry;
         carry = carry >> 32; // signed shift.
     }
-    for (; i < bigLen; i++) {
+    for (;  i < bigLen;  i++) {
         carry += (i < From(big)->mOffset ? 0 :
                         (From(big)->mData[i - From(big)->mOffset] & LONG_MASK));
         r[i] = carry;
@@ -1050,7 +1050,7 @@ void FDBigInteger::MultAddMe(
     Long p = v * (mData[0] & LONG_MASK) + (addend & LONG_MASK);
     mData[0] = p;
     p = ((ULong)p) >> 32;
-    for (Integer i = 1; i < mNWords; i++) {
+    for (Integer i = 1;  i < mNWords;  i++) {
         p += v * (mData[i] & LONG_MASK);
         mData[i] = p;
         p = ((ULong)p) >> 32;
@@ -1090,7 +1090,7 @@ Long FDBigInteger::MultDiffMe(
             }
             Integer tIndex = 0;
             Array<Integer> td = mData;
-            for (; sIndex < From(s)->mNWords; sIndex++, tIndex++, rIndex++) {
+            for (;  sIndex < From(s)->mNWords;  sIndex++, tIndex++, rIndex++) {
                 diff += (td[tIndex] & LONG_MASK) - q * (sd[sIndex] & LONG_MASK);
                 rd[rIndex] = diff;
                 diff = diff >> 32; // signed shift.
@@ -1109,7 +1109,7 @@ Integer FDBigInteger::MultAndCarryBy10(
     /* [out] */ Array<Integer>& dst)
 {
     Long carry = 0;
-    for (Integer i = 0; i < srcLen; i++) {
+    for (Integer i = 0;  i < srcLen;  i++) {
         Long product = (src[i] & LONG_MASK) * 10LL + carry;
         dst[i] = product;
         carry = ((ULong)product) >> 32;
@@ -1204,12 +1204,12 @@ ECode FDBigInteger::ToHexString(
                                                             (IInterface**)&sb));
     for (Integer i = mNWords - 1;  i >= 0;  i--) {
         String subStr = StringUtils::ToHexString(mData[i]);
-        for (Integer j = subStr.GetLength(); j < 8; j++) {
+        for (Integer j = subStr.GetLength();  j < 8;  j++) {
             FAIL_RETURN(sb->Append(U'0'));
         }
         FAIL_RETURN(sb->Append(subStr));
     }
-    for (Integer i = mOffset; i > 0; i--) {
+    for (Integer i = mOffset;  i > 0;  i--) {
         FAIL_RETURN(sb->Append("00000000"));
     }
     return sb->ToString(str);
@@ -1219,7 +1219,7 @@ ECode FDBigInteger::ToBigInteger(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     Array<Byte> magnitude(mNWords * 4 + 1);
-    for (Integer i = 0; i < mNWords; i++) {
+    for (Integer i = 0;  i < mNWords;  i++) {
         Integer w = mData[i];
         magnitude[magnitude.GetLength() - 4 * i - 1] = w;
         magnitude[magnitude.GetLength() - 4 * i - 2] = (w >> 8);

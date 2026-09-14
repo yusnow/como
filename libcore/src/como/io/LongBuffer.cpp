@@ -114,7 +114,7 @@ ECode LongBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -140,7 +140,7 @@ ECode LongBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         Long l;
         srcObject->Get(l);
         Put(l);
@@ -159,7 +159,7 @@ ECode LongBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -232,7 +232,7 @@ ECode LongBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1; i >= p; i--) {
+    for (i = i - 1;  i >= p;  i--) {
         Long l;
         Get(i, l);
         hash = 31 * hash + static_cast<Integer>(l);
@@ -265,7 +265,7 @@ ECode LongBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
+    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
         Long thisl, otherl;
         Get(i, thisl);
         other->Get(j, otherl);
@@ -295,7 +295,7 @@ ECode LongBuffer::CompareTo(
     otherIB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
+    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
         Long thisl, otherl;
         Get(i, thisl);
         otherIB->Get(j, otherl);

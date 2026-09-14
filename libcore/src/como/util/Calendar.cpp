@@ -424,7 +424,7 @@ AutoPtr<IMap> Calendar::GetDisplayNamesImpl(
     if (!strings.IsNull()) {
         AutoPtr<IMap> names;
         CHashMap::New(IID_IMap, (IInterface**)&names);
-        for (Integer i = 0; i < strings.GetLength(); i++) {
+        for (Integer i = 0;  i < strings.GetLength();  i++) {
             if (strings[i].GetLength() == 0) {
                 continue;
             }
@@ -512,7 +512,7 @@ ECode Calendar::Complete()
 Integer Calendar::GetSetStateFields()
 {
     Integer mask = 0;
-    for (Integer i = 0; i < mFields.GetLength(); i++) {
+    for (Integer i = 0;  i < mFields.GetLength();  i++) {
         if (mStamp[i] != UNSET) {
             mask |= 1 << i;
         }
@@ -524,14 +524,14 @@ void Calendar::SetFieldsComputed(
     /* [in] */ Integer fieldMask)
 {
     if (fieldMask == ALL_FIELDS) {
-        for (Integer i = 0; i < mFields.GetLength(); i++) {
+        for (Integer i = 0;  i < mFields.GetLength();  i++) {
             mStamp[i] = COMPUTED;
             mIsSet[i] = true;
         }
         mAreFieldsSet = mAreAllFieldsSet = true;
     }
     else {
-        for (Integer i = 0; i < mFields.GetLength(); i++) {
+        for (Integer i = 0;  i < mFields.GetLength();  i++) {
             if ((fieldMask & 1) == 1) {
                 mStamp[i] = COMPUTED;
                 mIsSet[i] = true;
@@ -550,7 +550,7 @@ void Calendar::SetFieldsNormalized(
     /* [in] */ Integer fieldMask)
 {
     if (fieldMask != ALL_FIELDS) {
-        for (Integer i = 0; i < mFields.GetLength(); i++) {
+        for (Integer i = 0;  i < mFields.GetLength();  i++) {
             if ((fieldMask & 1) == 0) {
                 mStamp[i] = mFields[i] = 0; // UNSET == 0
                 mIsSet[i] = false;
@@ -1047,7 +1047,7 @@ ECode Calendar::CloneImpl(
     other->mFields = Array<Integer>(FIELD_COUNT);
     other->mIsSet = Array<Boolean>(FIELD_COUNT);
     other->mStamp = Array<Integer>(FIELD_COUNT);
-    for (Integer i = 0; i < FIELD_COUNT; i++) {
+    for (Integer i = 0;  i < FIELD_COUNT;  i++) {
         other->mFields[i] = mFields[i];
         other->mStamp[i] = mStamp[i];
         other->mIsSet[i] = mIsSet[i];
@@ -1116,7 +1116,7 @@ ECode Calendar::ToString(
     buffer->Append(mZone);
     AppendValue(buffer, String(",firstDayOfWeek"), true, (Long)mFirstDayOfWeek);
     AppendValue(buffer, String(",minimalDaysInFirstWeek"), true, (Long)mMinimalDaysInFirstWeek);
-    for (Integer i = 0; i < FIELD_COUNT; ++i) {
+    for (Integer i = 0;  i < FIELD_COUNT;  ++i) {
         Boolean set;
         IsSet(i, set);
         buffer->Append(U',');
@@ -1202,7 +1202,7 @@ void Calendar::AdjustStamp()
 
     for (;;) {
         Integer min = IInteger::MAX_VALUE;
-        for (Integer i = 0; i < mStamp.GetLength(); i++) {
+        for (Integer i = 0;  i < mStamp.GetLength();  i++) {
             Integer v = mStamp[i];
             if (v >= newStamp && min > v) {
                 min = v;
@@ -1214,7 +1214,7 @@ void Calendar::AdjustStamp()
         if (max != min && min == IInteger::MAX_VALUE) {
             break;
         }
-        for (Integer i = 0; i < mStamp.GetLength(); i++) {
+        for (Integer i = 0;  i < mStamp.GetLength();  i++) {
             if (mStamp[i] == min) {
                 mStamp[i] = newStamp;
             }

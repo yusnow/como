@@ -80,7 +80,7 @@ static Boolean CollectStandardNames(
         return false;
     }
 
-    for (int32_t i = 0; i < count; ++i) {
+    for (int32_t i = 0;  i < count;  ++i) {
         const ::icu::UnicodeString* string = e.snext(status);
         if (FAILED(MaybeThrowIcuException("StringEnumeration::snext", status))) {
             return false;
@@ -140,7 +140,7 @@ String GetCcmCanonicalName(
     // Check to see if an alias already exists with "x-" prefix, if yes then
     // make that the canonical name.
     int32_t aliasCount = ucnv_countAliases(icuCanonicalName, &status);
-    for (int i = 0; i < aliasCount; ++i) {
+    for (int i = 0;  i < aliasCount;  ++i) {
         const char* name = ucnv_getAlias(icuCanonicalName, i, &status);
         if (nullptr != name && name[0] == 'x' && name[1] == '-') {
             return String(name);
@@ -372,7 +372,7 @@ Array<String> NativeConverter::GetAvailableCharsetNames()
 {
     int32_t num = ucnv_countAvailable();
     Array<String> result(num);
-    for (Integer i = 0; i < num; ++i) {
+    for (Integer i = 0;  i < num;  ++i) {
         String canonicalName(ucnv_getAvailableName(i));
         result[i] = canonicalName;
     }
@@ -426,7 +426,7 @@ ECode NativeConverter::CharsetForName(
         return NOERROR;
     }
     Array<String> comoAliases(aliases.size());
-    for (int i = 0; i < aliases.size(); i++) {
+    for (int i = 0;  i < aliases.size();  i++) {
         comoAliases[i] = aliases[i];
     }
 

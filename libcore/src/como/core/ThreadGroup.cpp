@@ -363,7 +363,7 @@ Integer ThreadGroup::Enumerate(
         }
     }
     if (recurse) {
-        for (Integer i = 0; i < ngroupsSnapshot; i++) {
+        for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
             n = From(groupsSnapshot[i])->Enumerate(list, n, true);
         }
     }

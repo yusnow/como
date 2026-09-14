@@ -102,7 +102,7 @@ ECode ZoneInfo::ReadTimeZone(
     it->ReadIntegerArray(transitions32, 0, transitions32.GetLength());
 
     Array<Long> transitions64(tzh_timecnt);
-    for (Integer i = 0; i < tzh_timecnt; ++i) {
+    for (Integer i = 0;  i < tzh_timecnt;  ++i) {
         transitions64[i] = transitions32[i];
         if (i > 0 && transitions64[i] <= transitions64[i - 1]) {
             Logger::E("ZoneInfo", "%s transition at %i is not sorted correctly, is %lld, previous is %lld",
@@ -113,7 +113,7 @@ ECode ZoneInfo::ReadTimeZone(
 
     Array<Byte> type(tzh_timecnt);
     it->ReadByteArray(type, 0, type.GetLength());
-    for (Integer i = 0; i < type.GetLength(); i++) {
+    for (Integer i = 0;  i < type.GetLength();  i++) {
         Integer typeIndex = type[i] & 0xff;
         if (typeIndex >= tzh_typecnt) {
             Logger::E("ZoneInfo", "%s type at %d is not < %d, is %d", id.string(), i, tzh_typecnt, typeIndex);
@@ -123,7 +123,7 @@ ECode ZoneInfo::ReadTimeZone(
 
     Array<Integer> gmtOffsets(tzh_typecnt);
     Array<Byte> isDsts(tzh_typecnt);
-    for (Integer i = 0; i < tzh_typecnt; ++i) {
+    for (Integer i = 0;  i < tzh_typecnt;  ++i) {
         Integer offset;
         it->ReadInteger(&offset);
         gmtOffsets[i] = offset;
@@ -172,7 +172,7 @@ ECode ZoneInfo::Constructor(
     // Find the latest daylight and standard offsets (if any).
     Integer lastStd = -1;
     Integer lastDst = -1;
-    for (Integer i = mTransitions.GetLength() - 1; (lastStd == -1 || lastDst == -1) && i >= 0; --i) {
+    for (Integer i = mTransitions.GetLength() - 1;  (lastStd == -1 || lastDst == -1) && i >= 0;  --i) {
         Integer type = mTypes[i] & 0xff;
         if (lastStd == -1 && mIsDsts[type] == 0) {
             lastStd = i;
@@ -239,7 +239,7 @@ ECode ZoneInfo::Constructor(
     // Cache the oldest known raw offset, in case we're asked about times that predate our
     // transition data.
     Integer firstStd = -1;
-    for (Integer i = 0; i < mTransitions.GetLength(); ++i) {
+    for (Integer i = 0;  i < mTransitions.GetLength();  ++i) {
         if (mIsDsts[mTypes[i] & 0xff] == 0) {
             firstStd = i;
             break;
@@ -250,7 +250,7 @@ ECode ZoneInfo::Constructor(
     // Rather than keep offsets from UTC, we use offsets from local time, so the raw offset
     // can be changed and automatically affect all the offsets.
     mOffsets = gmtOffsets;
-    for (Integer i = 0; i < mOffsets.GetLength(); i++) {
+    for (Integer i = 0;  i < mOffsets.GetLength();  i++) {
         mOffsets[i] -= mRawOffset;
     }
 
@@ -405,7 +405,7 @@ ECode ZoneInfo::GetOffsetsByUtcTime(
             // Offset does include DST, we need to find the preceding transition that did not
             // include the DST offset so that we can calculate the DST offset.
             rawOffset = -1;
-            for (transitionIndex -= 1; transitionIndex >= 0; --transitionIndex) {
+            for (transitionIndex -= 1;  transitionIndex >= 0;  --transitionIndex) {
                 type = mTypes[transitionIndex] & 0xff;
                 if (mIsDsts[type] == 0) {
                     rawOffset = mRawOffset + mOffsets[type] * 1000;
@@ -773,7 +773,7 @@ ECode ZoneInfo::WallTime::TryOffsetAdjustments(
     /* [out] */ IInteger** time)
 {
     Array<Integer> offsetsToTry = GetOffsetsOfType(zoneInfo, transitionIndex, isDstToFind);
-    for (Integer j = 0; j < offsetsToTry.GetLength(); j++) {
+    for (Integer j = 0;  j < offsetsToTry.GetLength();  j++) {
         Integer rawOffsetSeconds = zoneInfo->mRawOffset / 1000;
         Integer jOffsetSeconds = rawOffsetSeconds + offsetsToTry[j];
         Integer targetIntervalOffsetSeconds = targetInterval->GetTotalOffsetSeconds();

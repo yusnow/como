@@ -178,7 +178,7 @@ void LocalGregorianCalendar::AdjustYear(
     /* [in] */ Integer zoneOffset)
 {
     Integer i;
-    for (i = mEras.GetLength() - 1; i >= 0; --i) {
+    for (i = mEras.GetLength() - 1;  i >= 0;  --i) {
         IEra* era = mEras[i];
         Long since;
         era->GetSince(nullptr, since);
@@ -281,7 +281,7 @@ Boolean LocalGregorianCalendar::ValidateEra(
     /* [in] */ IEra* era)
 {
     // Validate the era
-    for (Integer i = 0; i < mEras.GetLength(); i++) {
+    for (Integer i = 0;  i < mEras.GetLength();  i++) {
         if (era == mEras[i]) {
             return true;
         }
@@ -310,7 +310,7 @@ ECode LocalGregorianCalendar::Normalize(
     ldate->GetNormalizedYear(year);
     Integer i;
     AutoPtr<IEra> era;
-    for (i = mEras.GetLength() - 1; i >= 0; --i) {
+    for (i = mEras.GetLength() - 1;  i >= 0;  --i) {
         era = mEras[i];
         Boolean local;
         if (era->IsLocalTime(local), local) {

@@ -341,7 +341,7 @@ ECode ConcurrentLinkedQueue::Contains(
     /* [out] */ Boolean& result)
 {
     if (nullptr != obj) {
-        for (AutoPtr<Node> p = First(); nullptr != p; p = Succ(p)) {
+        for (AutoPtr<Node> p = First();  nullptr != p;  p = Succ(p)) {
             VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
             if (nullptr != item && Object::Equals(obj, item)) {
                 result = true;
@@ -359,7 +359,7 @@ ECode ConcurrentLinkedQueue::Remove(
 {
     if (nullptr != obj) {
         AutoPtr<Node> next, pred;
-        for (AutoPtr<Node> p = First(); nullptr != p; pred = p, p = next) {
+        for (AutoPtr<Node> p = First();  nullptr != p;  pred = p, p = next) {
             Boolean removed = false;
             VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
             if (nullptr != item) {

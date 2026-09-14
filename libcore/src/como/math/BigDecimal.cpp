@@ -108,7 +108,7 @@ static Array<Integer> CreateLONG_FIVE_POW_BIT_LENGTH(
     /* [in] */ BitLengthFunc func)
 {
     Array<Integer> long_five_pow_bit_length(long_five_pow.GetLength());
-    for (Integer i = 0; i < long_five_pow_bit_length.GetLength(); ++i) {
+    for (Integer i = 0;  i < long_five_pow_bit_length.GetLength();  ++i) {
         long_five_pow_bit_length[i] = func(long_five_pow[i]);
     }
     return long_five_pow_bit_length;
@@ -125,7 +125,7 @@ static Array<Integer> CreateLONG_POWERS_OF_TEN_BIT_LENGTH(
     /* [in] */ BitLengthFunc func)
 {
     Array<Integer> long_powers_of_ten_bit_length(MathUtils::LONG_POWERS_OF_TEN.GetLength());
-    for (Integer i = 0; i < long_powers_of_ten_bit_length.GetLength(); ++i) {
+    for (Integer i = 0;  i < long_powers_of_ten_bit_length.GetLength();  ++i) {
         long_powers_of_ten_bit_length[i] = func(MathUtils::LONG_POWERS_OF_TEN[i]);
     }
     return long_powers_of_ten_bit_length;
@@ -289,7 +289,7 @@ ECode BigDecimal::Constructor(
         offset++;
         // Accumulating all digits until a possible exponent
         begin = offset;
-        for (; (offset <= last) && (in[offset] != U'e') && (in[offset] != U'E');
+        for (;  (offset <= last) && (in[offset] != U'e') && (in[offset] != U'E');
                                                                      offset++) {
             if (!wasNonZero) {
                 if (in[offset] == U'0') {
@@ -2041,7 +2041,7 @@ ECode BigDecimal::ToEngineeringString(
                 begin += rem;
             }
             if (delta < 3) {
-                for (Integer i = rem - delta; i > 0; i--) {
+                for (Integer i = rem - delta;  i > 0;  i--) {
                     result->Insert(end++, U'0');
                 }
             }
@@ -2089,7 +2089,7 @@ ECode BigDecimal::ToPlainString(
         if (delta >= 0) {
             result->Append(String("0."));
             // To append zeros after the decimal point
-            for (; delta > GetCH_ZEROS().GetLength(); delta -= GetCH_ZEROS().GetLength()) {
+            for (;  delta > GetCH_ZEROS().GetLength();  delta -= GetCH_ZEROS().GetLength()) {
                 result->Append(GetCH_ZEROS());
             }
             result->Append(GetCH_ZEROS(), 0, delta);
@@ -2105,7 +2105,7 @@ ECode BigDecimal::ToPlainString(
     else {
         result->Append(intString.Substring(begin));
         // To append trailing zeros
-        for (; delta < -GetCH_ZEROS().GetLength(); delta += GetCH_ZEROS().GetLength()) {
+        for (;  delta < -GetCH_ZEROS().GetLength();  delta += GetCH_ZEROS().GetLength()) {
             result->Append(GetCH_ZEROS());
         }
         result->Append(GetCH_ZEROS(), 0, -delta);

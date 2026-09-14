@@ -438,7 +438,7 @@ static Integer StringSize(
     /* [in] */ Long x)
 {
     Long p = 10;
-    for (Integer i = 1; i < 19; i++) {
+    for (Integer i = 1;  i < 19;  i++) {
         if (x < p) {
             return i;
         }
@@ -754,7 +754,7 @@ ECode CaseInsensitiveComparator::Compare(
     Integer n1 = s1.GetLength();
     Integer n2 = s2.GetLength();
     Integer min = Math::Min(n1, n2);
-    for (Integer i = 0; i < min; i++) {
+    for (Integer i = 0;  i < min;  i++) {
         Char c1 = s1.GetChar(i);
         Char c2 = s2.GetChar(i);
         if (c1 != c2) {

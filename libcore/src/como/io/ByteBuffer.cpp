@@ -142,7 +142,7 @@ ECode ByteBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -232,7 +232,7 @@ ECode ByteBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -313,7 +313,7 @@ ECode ByteBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1; i >= p; i--) {
+    for (i = i - 1;  i >= p;  i--) {
         Byte b;
         Get(i, b);
         hash = 31 * hash + b;
@@ -346,7 +346,7 @@ ECode ByteBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
+    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
         Byte thisb, otherb;
         Get(i, thisb);
         other->Get(j, otherb);
@@ -376,7 +376,7 @@ ECode ByteBuffer::CompareTo(
     otherBB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
+    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
         Byte thisb, otherb;
         Get(i, thisb);
         otherBB->Get(j, otherb);

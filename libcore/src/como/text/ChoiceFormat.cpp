@@ -43,7 +43,7 @@ ECode ChoiceFormat::ApplyPattern(
     /* [in] */ const String& newPattern)
 {
     Array<IStringBuffer*> segments(2);
-    for (Integer i = 0; i < segments.GetLength(); ++i) {
+    for (Integer i = 0;  i < segments.GetLength();  ++i) {
         AutoPtr<IStringBuffer> sb;
         CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
         segments.Set(i, sb);
@@ -55,7 +55,7 @@ ECode ChoiceFormat::ApplyPattern(
     Double startValue = 0;
     Double oldStartValue = IDouble::NaN;
     Boolean inQuote = false;
-    for (Integer i = 0; i < newPattern.GetLength(); ++i) {
+    for (Integer i = 0;  i < newPattern.GetLength();  ++i) {
         Char ch = newPattern.GetChar(i);
         if (ch == U'\'') {
             // Check for "''" indicating a literal quote
@@ -141,7 +141,7 @@ ECode ChoiceFormat::ToPattern(
 {
     AutoPtr<IStringBuffer> result;
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&result);
-    for (Integer i = 0; i < mChoiceLimits.GetLength(); ++i) {
+    for (Integer i = 0;  i < mChoiceLimits.GetLength();  ++i) {
         if (i != 0) {
             result->Append(U'|');
         }
@@ -182,7 +182,7 @@ ECode ChoiceFormat::ToPattern(
             result->Append(text);
         }
         else {
-            for (Integer j = 0; j < text.GetLength(); ++j) {
+            for (Integer j = 0;  j < text.GetLength();  ++j) {
                 Char c = text.GetChar(j);
                 result->Append(c);
                 if (c == U'\'') {
@@ -262,7 +262,7 @@ ECode ChoiceFormat::Format(
     }
 
     Integer i;
-    for (i = 0; i < mChoiceLimits.GetLength(); ++i) {
+    for (i = 0;  i < mChoiceLimits.GetLength();  ++i) {
         if (number < mChoiceLimits[i]) {
             break;
         }
@@ -288,7 +288,7 @@ ECode ChoiceFormat::Parse(
     Integer furthest = start;
     Double bestNumber = IDouble::NaN;
     Double tempNumber = 0;
-    for (Integer i = 0; i < mChoiceFormats.GetLength(); ++i) {
+    for (Integer i = 0;  i < mChoiceFormats.GetLength();  ++i) {
         String tempString = mChoiceFormats[i];
         if (text.RegionMatches(start, tempString, 0, tempString.GetLength())) {
             status->SetIndex(start + tempString.GetLength());

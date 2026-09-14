@@ -101,7 +101,7 @@ ECode Method::GetParameterTypes(
      */
     Array<IClass*> klassArray(number);
     Integer count = 0;
-    for (Integer i = 0; i < number; i++) {
+    for (Integer i = 0;  i < number;  i++) {
         AutoPtr<IMetaParameter> param;
         ec = mMethod->GetParameter(i, param);
         if (FAILED(ec)) {
@@ -135,7 +135,7 @@ ECode Method::GetParameterTypes(
 
     if (count < number) {
         Array<IClass*> shrunk(count);
-        for (Integer i = 0; i < count; i++) {
+        for (Integer i = 0;  i < count;  i++) {
             shrunk[i] = klassArray[i];
         }
         klassArray = shrunk;

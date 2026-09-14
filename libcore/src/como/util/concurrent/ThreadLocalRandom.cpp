@@ -280,8 +280,8 @@ Long ThreadLocalRandom::InternalNextLong(
             r = (r & m) + origin;
         }
         else if (n > 0ll) {  // reject over-represented candidates
-            for (Long u = ((ULong)r) >> 1;            // ensure nonnegative
-                 u + m - (r = u % n) < 0ll;    // rejection check
+            for (Long u = ((ULong)r) >> 1;  // ensure nonnegative
+                 u + m - (r = u % n) < 0ll;  // rejection check
                  u = ((ULong)Mix64(NextSeed())) >> 1) // retry
                 ;
             r += origin;

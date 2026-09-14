@@ -230,7 +230,7 @@ BaseLocale::Key::Key(
     Integer h = language.GetHashCode();
     if (!region.Equals("")) {
         Integer len = region.GetByteLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
         }
     }
@@ -248,7 +248,7 @@ BaseLocale::Key::Key(
     if (!language.IsNull()) {
         mLang = language;
         Integer len = language.GetByteLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             h = 31 * h + LocaleUtils::ToLower(language.string()[i]);
         }
     }
@@ -258,7 +258,7 @@ BaseLocale::Key::Key(
     if (!script.IsNull()) {
         mScrt = script;
         Integer len = script.GetByteLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             h = 31 * h + LocaleUtils::ToLower(script.string()[i]);
         }
     }
@@ -268,7 +268,7 @@ BaseLocale::Key::Key(
     if (!region.IsNull()) {
         mRegn = region;
         Integer len = region.GetByteLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
         }
     }
@@ -278,7 +278,7 @@ BaseLocale::Key::Key(
     if (!variant.IsNull()) {
         mVart = variant;
         Integer len = variant.GetByteLength();
-        for (Integer i = 0; i < len; i++) {
+        for (Integer i = 0;  i < len;  i++) {
             h = 31 * h + variant.string()[i];
         }
     }

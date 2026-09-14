@@ -536,7 +536,7 @@ ECode File::List(
     }
     AutoPtr<IList> v;
     CArrayList::New(IID_IList, (IInterface**)&v);
-    for (Integer i = 0; i < names.GetLength(); i++) {
+    for (Integer i = 0;  i < names.GetLength();  i++) {
         Boolean accepted;
         if (filter->Accept(this, names[i], accepted), accepted) {
             v->Add(CoreUtils::Box(names[i]));
@@ -561,7 +561,7 @@ ECode File::ListFiles(
     }
     Integer n = ss.GetLength();
     Array<IFile*> fs(n);
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         AutoPtr<IFile> f;
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
         fs.Set(i, f);
@@ -584,7 +584,7 @@ ECode File::ListFiles(
     }
     AutoPtr<IList> v;
     CArrayList::New(IID_IList, (IInterface**)&v);
-    for (Integer i = 0; i < ss.GetLength(); i++) {
+    for (Integer i = 0;  i < ss.GetLength();  i++) {
         Boolean accepted;
         if (nullptr == filter ||
                 (filter->Accept(this, ss[i], accepted), accepted)) {

@@ -146,7 +146,7 @@ ECode TimeZoneNames::GetDisplayName(
 
     Array<String> needle{ id };
     Array<IInterface*> zoneStringsArray(zoneStrings.GetLength());
-    for (Long i = 0; i < zoneStrings.GetLength(); i++) {
+    for (Long i = 0;  i < zoneStrings.GetLength();  i++) {
         AutoPtr<IArrayHolder> zoneStringHolder;
         CArrayHolder::New(zoneStrings[i], IID_IArrayHolder, (IInterface**)&zoneStringHolder);
         zoneStringsArray.Set(i, zoneStringHolder);
@@ -259,7 +259,7 @@ void TimeZoneNames::FillZoneStrings(
     static const ::icu::UnicodeString kUtc("UTC", 3, ::US_INV);
 
     Long id_count = result.GetLength();
-    for (Long i = 0; i < id_count; ++i) {
+    for (Long i = 0;  i < id_count;  ++i) {
         Array<String> row = result[i];
         String zoneId = row[0];
         if (zoneId.IsNull()) {
@@ -305,7 +305,7 @@ ECode TimeZoneNames::ZoneStringsCache::Create(
 
     Array<String> availableTimeZoneIds = GetAvailableTimeZoneIds();
     Array<Array<String>> result(availableTimeZoneIds.GetLength());
-    for (Long i = 0; i < availableTimeZoneIds.GetLength(); ++i) {
+    for (Long i = 0;  i < availableTimeZoneIds.GetLength();  ++i) {
         result[i] = Array<String>(5);
         result[i][0] = availableTimeZoneIds[i];
     }

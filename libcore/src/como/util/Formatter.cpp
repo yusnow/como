@@ -401,7 +401,7 @@ ECode Formatter::Format(
 
     Array<IFormatString*> fsa;
     FAIL_RETURN(Parse(format, &fsa));
-    for (Integer i = 0; i < fsa.GetLength(); i++) {
+    for (Integer i = 0;  i < fsa.GetLength();  i++) {
         IFormatString* fs = fsa[i];
         Integer index;
         fs->GetIndex(&index);
@@ -555,7 +555,7 @@ ECode Formatter::Flags::Parse(
 
     Array<Char> ca = s.GetChars();
     AutoPtr<Flags> f = new Flags(0);
-    for (Integer i = 0; i < ca.GetLength(); i++) {
+    for (Integer i = 0;  i < ca.GetLength();  i++) {
         AutoPtr<Flags> v;
         FAIL_RETURN(Parse(ca[i], &v));
         if (f->Contains(v)) {
@@ -1023,13 +1023,13 @@ String Formatter::FormatSpecifier::Justify(
     Boolean pad = mF->Contains(Flags::GetLEFT_JUSTIFY());
     Integer sp = mWidth - s.GetLength();
     if (!pad) {
-        for (Integer i = 0; i < sp; i++) {
+        for (Integer i = 0;  i < sp;  i++) {
             sb->Append(U' ');
         }
     }
     sb->Append(s);
     if (pad) {
-        for (Integer i = 0; i < sp; i++) {
+        for (Integer i = 0;  i < sp;  i++) {
             sb->Append(U' ');
         }
     }
@@ -1154,7 +1154,7 @@ ECode Formatter::FormatSpecifier::CheckInteger()
 ECode Formatter::FormatSpecifier::CheckBadFlags(
     /* [in] */ const Array<Flags*>& badFlags)
 {
-    for (Integer i = 0; i < badFlags.GetLength(); i++) {
+    for (Integer i = 0;  i < badFlags.GetLength();  i++) {
         if (mF->Contains(badFlags[i])) {
             return FailMismatch(badFlags[i], mC);
         }
@@ -1320,7 +1320,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(U'0');
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0; i < mWidth - len; i++) {
+            for (Integer i = 0;  i < mWidth - len;  i++) {
                 sb->Append(U'0');
             }
         }
@@ -1341,7 +1341,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("0X") : String("0x"));
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0; i < mWidth - len; i++) {
+            for (Integer i = 0;  i < mWidth - len;  i++) {
                 sb->Append(U'0');
             }
         }
@@ -1424,7 +1424,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(U'0');
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0; i < mWidth - len; i++) {
+            for (Integer i = 0;  i < mWidth - len;  i++) {
                 sb->Append(U'0');
             }
         }
@@ -1447,7 +1447,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("0X") : String("0x"));
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0; i < mWidth - len; i++) {
+            for (Integer i = 0;  i < mWidth - len;  i++) {
                 sb->Append(U'0');
             }
         }
@@ -1673,7 +1673,7 @@ ECode Formatter::FormatSpecifier::Print(
         sb->Append(upper ? String("0X") : String("0x"));
 
         if (f->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0; i < mWidth - s.GetLength() - 2; i++) {
+            for (Integer i = 0;  i < mWidth - s.GetLength() - 2;  i++) {
                 sb->Append(U'0');
             }
         }
@@ -1700,7 +1700,7 @@ Array<Char> Formatter::FormatSpecifier::AddZeros(
     // Look for the dot.  If we don't find one, the we'll need to add
     // it before we add the zeros.
     Integer i;
-    for (i = 0; i < v.GetLength(); i++) {
+    for (i = 0;  i < v.GetLength();  i++) {
         if (v[i] == U'.') {
             break;
         }
@@ -1729,7 +1729,7 @@ Array<Char> Formatter::FormatSpecifier::AddZeros(
     }
 
     // Add zeros.
-    for (Integer j = start; j < tmp.GetLength(); j++) {
+    for (Integer j = start;  j < tmp.GetLength();  j++) {
         tmp[j] = U'0';
     }
 
@@ -2046,7 +2046,7 @@ Array<Char> Formatter::FormatSpecifier::TrailingZeros(
     if (nzeros > 0) {
         tmp = Array<Char>(mant.GetLength() + nzeros);
         tmp.Copy(mant, mant.GetLength());
-        for (Integer i = mant.GetLength(); i < tmp.GetLength(); i++) {
+        for (Integer i = mant.GetLength();  i < tmp.GetLength();  i++) {
             tmp[i] = U'0';
         }
     }
@@ -2383,7 +2383,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
 
     Integer len = value.GetLength();
     Integer dot = len;
-    for (Integer j = 0; j < len; j++) {
+    for (Integer j = 0;  j < len;  j++) {
         if (value[j] == U'.') {
             dot = j;
             break;
@@ -2422,7 +2422,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     }
 
     // localize the digits inserting group separators as necessary
-    for (Integer j = 0; j < len; j++) {
+    for (Integer j = 0;  j < len;  j++) {
         if (j == dot) {
             sb->Append(decSep);
             // no more group separators after the decimal separator
@@ -2440,7 +2440,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     // apply zero padding
     sb->GetLength(len);
     if (width != -1 && f->Contains(Flags::GetZERO_PAD())) {
-        for (Integer k = 0; k < width - len; k++) {
+        for (Integer k = 0;  k < width - len;  k++) {
             sb->Insert(begin, zero);
         }
     }
@@ -2650,7 +2650,7 @@ void Formatter::BigDecimalLayout::Layout(
             // 0.xxx form
             mMant->Append(String("0."));
             mDot = true;
-            for (; pad > 0; pad--) {
+            for (;  pad > 0;  pad--) {
                 mMant->Append(U'0');
             }
             mMant->Append(coeff);
@@ -2666,7 +2666,7 @@ void Formatter::BigDecimalLayout::Layout(
             else {
                 // xx form
                 mMant->Append(coeff, 0, coeff.GetLength());
-                for (Integer i = 0; i < -scale; i++) {
+                for (Integer i = 0;  i < -scale;  i++) {
                     mMant->Append(U'0');
                 }
                 mScale = 0;

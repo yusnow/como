@@ -114,7 +114,7 @@ ECode FloatBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -140,7 +140,7 @@ ECode FloatBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0; i < n; i++) {
+    for (Integer i = 0;  i < n;  i++) {
         Float f;
         srcObject->Get(f);
         Put(f);
@@ -159,7 +159,7 @@ ECode FloatBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset; i < end; i++) {
+    for (Integer i = offset;  i < end;  i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -232,7 +232,7 @@ ECode FloatBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1; i >= p; i--) {
+    for (i = i - 1;  i >= p;  i--) {
         Float f;
         Get(i, f);
         hash = 31 * hash + static_cast<Integer>(f);
@@ -265,7 +265,7 @@ ECode FloatBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
+    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
         Float thisf, otherf;
         Get(i, thisf);
         other->Get(j, otherf);
@@ -302,7 +302,7 @@ ECode FloatBuffer::CompareTo(
     otherIB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
+    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
         Float thisf, otherf;
         Get(i, thisf);
         otherIB->Get(j, otherf);

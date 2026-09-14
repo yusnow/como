@@ -90,7 +90,7 @@ outer:
 
                 // Extract usable bits from b0
                 Integer val = b0 & (0x1f >> (utfCount - 1));
-                for (Integer i = 0; i < utfCount; ++i) {
+                for (Integer i = 0;  i < utfCount;  ++i) {
                     Byte b = d[idx++];
                     if ((b & 0xc0) != 0x80) {
                         v[s++] = REPLACEMENT_CHAR;

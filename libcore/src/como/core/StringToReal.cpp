@@ -949,7 +949,7 @@ ECode StringToReal::InitialParse(
             Logger::E("StringToReal", "Invalid Double: \"%s\"", s.string());
             return E_NUMBER_FORMAT_EXCEPTION;
         }
-        for (Integer i = 0; i < exponentString.GetLength(); ++i) {
+        for (Integer i = 0;  i < exponentString.GetLength();  ++i) {
             Char ch = exponentString.GetChar(i);
             if (ch < U'0' || ch > U'9') {
                 Logger::E("StringToReal", "Invalid Double: \"%s\"", s.string());
@@ -999,7 +999,7 @@ ECode StringToReal::InitialParse(
 
     // Confirm that the mantissa should parse.
     Integer decimal = -1;
-    for (Integer i = start; i < end; i++) {
+    for (Integer i = start;  i < end;  i++) {
         Char mc = s.GetChar(i);
         if (mc == U'.') {
             if (decimal != -1) {

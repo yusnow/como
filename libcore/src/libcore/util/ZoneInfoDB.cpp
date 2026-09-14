@@ -248,7 +248,7 @@ ECode ZoneInfoDB::TzData::ReadIndex(
     mByteOffsets = Array<Integer>(entryCount);
     mIds = Array<String>(entryCount);
 
-    for (Integer i = 0; i < entryCount; i++) {
+    for (Integer i = 0;  i < entryCount;  i++) {
         // Read the fixed length timezone ID.
         FAIL_RETURN(it->ReadByteArray(idBytes, 0, idBytes.GetLength()));
 
@@ -348,7 +348,7 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
     AutoPtr<IList> matches;
     CArrayList::New(IID_IList, (IInterface**)&matches);
     Array<Integer> rawUtcOffsets = GetRawUtcOffsets();
-    for (Integer i = 0; i < rawUtcOffsets.GetLength(); ++i) {
+    for (Integer i = 0;  i < rawUtcOffsets.GetLength();  ++i) {
         if (rawUtcOffsets[i] == rawUtcOffset) {
             matches->Add(CoreUtils::Box(mIds[i]));
         }
@@ -367,7 +367,7 @@ Array<Integer> ZoneInfoDB::TzData::GetRawUtcOffsets()
         return mRawUtcOffsetsCache;
     }
     mRawUtcOffsetsCache = Array<Integer>(mIds.GetLength());
-    for (Integer i = 0; i < mIds.GetLength(); ++i) {
+    for (Integer i = 0;  i < mIds.GetLength();  ++i) {
         // This creates a TimeZone, which is quite expensive. Hence the cache.
         // Note that icu4c does the same (without the cache), so if you're
         // switching this code over to icu4j you should check its performance.

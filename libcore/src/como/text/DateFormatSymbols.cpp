@@ -227,7 +227,7 @@ ECode DateFormatSymbols::SetZoneStrings(
     /* [in] */ const Array<Array<String>>& newZoneStrings)
 {
     Array<Array<String>> aCopy(newZoneStrings.GetLength());
-    for (Integer i = 0; i < newZoneStrings.GetLength(); ++i) {
+    for (Integer i = 0;  i < newZoneStrings.GetLength();  ++i) {
         Integer len = newZoneStrings[i].GetLength();
         if (len < 5) {
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -414,7 +414,7 @@ Integer DateFormatSymbols::GetZoneIndex(
         return mLastZoneIndex;
     }
 
-    for (Integer index = 0; index < zoneStrings.GetLength(); index++) {
+    for (Integer index = 0;  index < zoneStrings.GetLength();  index++) {
         if (ID.Equals(zoneStrings[index][0])) {
             mLastZoneIndex = index;
             return index;
@@ -481,7 +481,7 @@ Array<Array<String>> DateFormatSymbols::GetZoneStringsImpl(
 
     Integer len = zoneStrings.GetLength();
     Array<Array<String>> aCopy(len);
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         Arrays::CopyOf(zoneStrings[i], zoneStrings[i].GetLength(), &aCopy[i]);
     }
     return aCopy;

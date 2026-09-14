@@ -41,7 +41,7 @@ static Array<IBigInteger*> CreateBIprimes(
     /* [in] */ const Array<Integer>& primes)
 {
     Array<IBigInteger*> biPrimes(primes.GetLength());
-    for (Integer i = 0; i < biPrimes.GetLength(); i++) {
+    for (Integer i = 0;  i < biPrimes.GetLength();  i++) {
         AutoPtr<IBigInteger> bi;
         CBigInteger::ValueOf(primes[i], bi);
         biPrimes.Set(i, bi);
@@ -68,7 +68,7 @@ ECode Primality::NextProbablePrime(
     if (ni->BitLength() <= 10) {
         Integer l = (Integer)ni->LongInt();
         if (l < sPrimes[sPrimes.GetLength() - 1]) {
-            for (i = 0; l >= sPrimes[i]; i++) {}
+            for (i = 0;  l >= sPrimes[i];  i++) {}
             value = GetBIprimes()[i];
             return NOERROR;
         }
@@ -83,7 +83,7 @@ ECode Primality::NextProbablePrime(
     startPoint->AddPositiveInteger(BigInt::RemainderByPositiveInteger(ni, 2) + 1);
 
     // To calculate modules: N mod p1, N mod p2, ... for first primes.
-    for (i = 0; i < sPrimes.GetLength(); i++) {
+    for (i = 0;  i < sPrimes.GetLength();  i++) {
         modules[i] = BigInt::RemainderByPositiveInteger(startPoint, sPrimes[i]) - gapSize;
     }
     while (true) {
@@ -91,16 +91,16 @@ ECode Primality::NextProbablePrime(
         // probably primes
         Arrays::Fill(isDivisible, false);
         // To discard multiples of first primes
-        for (i = 0; i < sPrimes.GetLength(); i++) {
+        for (i = 0;  i < sPrimes.GetLength();  i++) {
             modules[i] = (modules[i] + gapSize) % sPrimes[i];
             j = (modules[i] == 0) ? 0 : (sPrimes[i] - modules[i]);
-            for (; j < gapSize; j += sPrimes[i]) {
+            for (;  j < gapSize;  j += sPrimes[i]) {
                 isDivisible[j] = true;
             }
         }
         // To execute Miller-Rabin for non-divisible numbers by all first
         // primes
-        for (j = 0; j < gapSize; j++) {
+        for (j = 0;  j < gapSize;  j++) {
             if (!isDivisible[j]) {
                 probPrime->PutCopy(startPoint);
                 probPrime->AddPositiveInteger(j);

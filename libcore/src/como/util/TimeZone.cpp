@@ -278,7 +278,7 @@ ECode TimeZone::AppendNumber(
     /* [in] */ Integer value)
 {
     String string = StringUtils::ToString(value);
-    for (Integer i = 0; i < count - string.GetLength(); i++) {
+    for (Integer i = 0;  i < count - string.GetLength();  i++) {
         FAIL_RETURN(sb->Append(U'0'));
     }
     return sb->Append(string);

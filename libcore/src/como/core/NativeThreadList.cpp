@@ -326,11 +326,11 @@ void NativeThreadList::Register(
     CHECK(mSuspendAllCount >= mDebugSuspendAllCount);
     // Modify suspend count in increments of 1 to maintain invariants in ModifySuspendCount. While
     // this isn't particularly efficient the suspend counts are most commonly 0 or 1.
-    for (int delta = mDebugSuspendAllCount; delta > 0; delta--) {
+    for (int delta = mDebugSuspendAllCount;  delta > 0;  delta--) {
         Boolean updated = self->ModifySuspendCount(self, +1, nullptr, true);
         CHECK(updated);
     }
-    for (int delta = mSuspendAllCount - mDebugSuspendAllCount; delta > 0; delta--) {
+    for (int delta = mSuspendAllCount - mDebugSuspendAllCount;  delta > 0;  delta--) {
         Boolean updated = self->ModifySuspendCount(self, +1, nullptr, false);
         CHECK(updated);
     }
@@ -409,7 +409,7 @@ uint32_t NativeThreadList::AllocThreadId(
     /* [in] */ NativeThread* self)
 {
     NativeMutex::AutoLock lock(self, *Locks::sAllocatedThreadIdsLock);
-    for (size_t i = 0; i < mAllocatedIds.size(); ++i) {
+    for (size_t i = 0;  i < mAllocatedIds.size();  ++i) {
         if (!mAllocatedIds[i]) {
             mAllocatedIds.set(i);
             return i + 1;  // Zero is reserved to mean "invalid".

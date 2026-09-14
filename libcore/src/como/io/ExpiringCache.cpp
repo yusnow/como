@@ -143,7 +143,7 @@ void ExpiringCache::Cleanup()
         it->Next(obj);
         keys[i++] = CoreUtils::Unbox(ICharSequence::Probe(obj));
     }
-    for (Integer j = 0; j < keys.GetLength(); j++) {
+    for (Integer j = 0;  j < keys.GetLength();  j++) {
         GetEntryFor(keys[j]);
     }
     mQueryCount = 0;

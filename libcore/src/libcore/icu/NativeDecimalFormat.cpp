@@ -738,7 +738,7 @@ static Array<Char> FormatResult(
         Array<Integer> aiData;
         if (!data.empty()) {
             aiData = Array<Integer>(data.size());
-            for (Integer i = 0; i < data.size(); i++) {
+            for (Integer i = 0;  i < data.size();  i++) {
                 aiData[i] = data[i];
             }
         }
@@ -1145,7 +1145,7 @@ Integer NativeDecimalFormat::TranslateFieldId(
         AutoPtr<IFormatField> attr;
         fp->GetFieldAttribute(attr);
         if (attr != NULL) {
-            for (Long i = 0; i < Get_ICU4C_FIELD_IDS().GetLength(); ++i) {
+            for (Long i = 0;  i < Get_ICU4C_FIELD_IDS().GetLength();  ++i) {
                 if (Object::Equals(Get_ICU4C_FIELD_IDS()[i], attr)) {
                     id = i;
                     break;

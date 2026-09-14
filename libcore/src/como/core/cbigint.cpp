@@ -192,7 +192,7 @@ subtractHighPrecision (uint64_t * arg1, int32_t length1, uint64_t * arg2, int32_
 {
   /* assumes arg1 > arg2 */
   int32_t index;
-  for (index = 0; index < length1; ++index)
+  for (index = 0;  index < length1;  ++index)
     arg1[index] = ~arg1[index];
   simpleAddHighPrecision (arg1, length1, 1);
 
@@ -201,7 +201,7 @@ subtractHighPrecision (uint64_t * arg1, int32_t length1, uint64_t * arg2, int32_
 
   addHighPrecision (arg1, length1, arg2, length2);
 
-  for (index = 0; index < length1; ++index)
+  for (index = 0;  index < length1;  ++index)
     arg1[index] = ~arg1[index];
   simpleAddHighPrecision (arg1, length1, 1);
 }
@@ -314,7 +314,7 @@ multiplyHighPrecision (uint64_t * arg1, int32_t length1, uint64_t * arg2, int32_
   /* length1 > length2 */
   resultIn32 = reinterpret_cast<uint32_t*>(result);
   index = -1;
-  for (count = 0; count < length2; ++count)
+  for (count = 0;  count < length2;  ++count)
     {
       simpleMultiplyAddHighPrecision (arg1, length1, LOW_IN_U64 (arg2[count]),
                                       resultIn32 + (++index));

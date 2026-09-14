@@ -134,7 +134,7 @@ ECode MessageFormat::ApplyPattern(
     Boolean inQuote = false;
     Integer braceStack = 0;
     mMaxOffset = -1;
-    for (Integer i = 0; i < pattern.GetLength(); ++i) {
+    for (Integer i = 0;  i < pattern.GetLength();  ++i) {
         Char ch = pattern.GetChar(i);
         if (part == SEG_RAW) {
             if (ch == '\'') {
@@ -231,7 +231,7 @@ ECode MessageFormat::ToPattern(
     Integer lastOffset = 0;
     AutoPtr<IStringBuilder> result;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&result);
-    for (Integer i = 0; i <= mMaxOffset; ++i) {
+    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
         CopyAndFixQuotes(mPattern, lastOffset, mOffsets[i], result);
         lastOffset = mOffsets[i];
         result->Append(U'{');
@@ -285,7 +285,7 @@ ECode MessageFormat::ToPattern(
         }
         else if (nullptr != IDateFormat::Probe(fmt)) {
             Integer index;
-            for (index = MODIFIER_DEFAULT; index < DATE_TIME_MODIFIERS.GetLength(); index++) {
+            for (index = MODIFIER_DEFAULT;  index < DATE_TIME_MODIFIERS.GetLength();  index++) {
                 AutoPtr<IDateFormat> df;
                 FAIL_RETURN(DateFormat::GetDateInstance(DATE_TIME_MODIFIERS[index], mLocale, df));
                 if (Object::Equals(fmt, df)) {
@@ -326,7 +326,7 @@ ECode MessageFormat::ToPattern(
 ECode MessageFormat::SetFormatsByArgumentIndex(
     /* [in] */ const Array<IFormat*>& newFormats)
 {
-    for (Integer i = 0; i < mMaxOffset; i++) {
+    for (Integer i = 0;  i < mMaxOffset;  i++) {
         Integer j = mArgumentNumbers[i];
         if (j < newFormats.GetLength()) {
             mFormats.Set(i, newFormats[j]);
@@ -342,7 +342,7 @@ ECode MessageFormat::SetFormats(
     if (runsToCopy > mMaxOffset + 1) {
         runsToCopy = mMaxOffset + 1;
     }
-    for (Integer i = 0; i < runsToCopy; i++) {
+    for (Integer i = 0;  i < runsToCopy;  i++) {
         mFormats.Set(i, newFormats[i]);
     }
     return NOERROR;
@@ -352,7 +352,7 @@ ECode MessageFormat::SetFormatByArgumentIndex(
     /* [in] */ Integer argumentIndex,
     /* [in] */ IFormat* newFormat)
 {
-    for (Integer j = 0; j <= mMaxOffset; j++) {
+    for (Integer j = 0;  j <= mMaxOffset;  j++) {
         if (mArgumentNumbers[j] == argumentIndex) {
             mFormats.Set(j, newFormat);
         }
@@ -377,13 +377,13 @@ ECode MessageFormat::GetFormatsByArgumentIndex(
     VALIDATE_NOT_NULL(formats);
 
     Integer maximumArgumentNumber = -1;
-    for (Integer i = 0; i <= mMaxOffset; i++) {
+    for (Integer i = 0;  i <= mMaxOffset;  i++) {
         if (mArgumentNumbers[i] > maximumArgumentNumber) {
             maximumArgumentNumber = mArgumentNumbers[i];
         }
     }
     Array<IFormat*> resultArray(maximumArgumentNumber + 1);
-    for (Integer i = 0; i <= mMaxOffset; i++) {
+    for (Integer i = 0;  i <= mMaxOffset;  i++) {
         resultArray.Set(mArgumentNumbers[i], mFormats[i]);
     }
     *formats = resultArray;
@@ -476,7 +476,7 @@ ECode MessageFormat::Parse(
     }
 
     Integer maximumArgumentNumber = -1;
-    for (Integer i = 0; i <= mMaxOffset; i++) {
+    for (Integer i = 0;  i <= mMaxOffset;  i++) {
         if (mArgumentNumbers[i] > maximumArgumentNumber) {
             maximumArgumentNumber = mArgumentNumbers[i];
         }
@@ -488,7 +488,7 @@ ECode MessageFormat::Parse(
     pos->GetIndex(sourceOffset);
     AutoPtr<IParsePosition> tempStatus;
     CParsePosition::New(0, IID_IParsePosition, (IInterface**)&tempStatus);
-    for (Integer i = 0; i <= mMaxOffset; ++i) {
+    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
         // match up to format
         Integer len = mOffsets[i] - patternOffset;
         if (len == 0 || mPattern.RegionMatches(patternOffset,
@@ -597,7 +597,7 @@ ECode MessageFormat::CloneImpl(
     MessageFormat* other = (MessageFormat*)newObj;
 
     other->mFormats = mFormats.Clone();
-    for (Integer i = 0; i < mFormats.GetLength(); ++i) {
+    for (Integer i = 0;  i < mFormats.GetLength();  ++i) {
         if (nullptr != mFormats[i]) {
             other->mFormats.Set(i, (IFormat*)CoreUtils::Clone(mFormats[i], IID_IFormat).Get());
         }
@@ -646,7 +646,7 @@ ECode MessageFormat::Subformat(
     Integer lastOffset = 0;
     Integer last;
     result->GetLength(last);
-    for (Integer i = 0; i <= mMaxOffset; ++i) {
+    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
         ECode ecSub = result->Append(mPattern.Substring(lastOffset, mOffsets[i]));
         lastOffset = mOffsets[i];
         Integer argumentNumber = mArgumentNumbers[i];
@@ -792,7 +792,7 @@ ECode MessageFormat::MakeFormat(
     /* [in] */ const Array<IStringBuilder*>& textSegments)
 {
     Array<String> segments(textSegments.GetLength());
-    for (Integer i = 0; i < textSegments.GetLength(); i++) {
+    for (Integer i = 0;  i < textSegments.GetLength();  i++) {
         IStringBuilder* oneseg = textSegments[i];
         if (nullptr != oneseg) {
             oneseg->ToString(segments[i]);
@@ -933,7 +933,7 @@ Integer MessageFormat::FindKeyword(
     /* [in] */ const String& s,
     /* [in] */ const Array<String>& list)
 {
-    for (Integer i = 0; i < list.GetLength(); ++i) {
+    for (Integer i = 0;  i < list.GetLength();  ++i) {
         if (s.Equals(list[i])) {
             return i;
         }
@@ -942,7 +942,7 @@ Integer MessageFormat::FindKeyword(
     // Try trimmed lowercase.
     String ls = s.Trim().ToLowerCase();
     if (!ls.Equals(s)) {
-        for (Integer i = 0; i < list.GetLength(); ++i) {
+        for (Integer i = 0;  i < list.GetLength();  ++i) {
             if (ls.Equals(list[i])) {
                 return i;
             }
@@ -959,7 +959,7 @@ void MessageFormat::CopyAndFixQuotes(
 {
     Boolean quoted = false;
 
-    for (Integer i = start; i < end; ++i) {
+    for (Integer i = start;  i < end;  ++i) {
         Char ch = source.GetChar(i);
         if (ch == U'{') {
             if (!quoted) {

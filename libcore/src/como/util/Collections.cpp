@@ -36,7 +36,7 @@ void Collections::Reverse(
     Integer size;
     list->GetSize(size);
     if (size < REVERSE_THRESHOLD || nullptr != IRandomAccess::Probe(list)) {
-        for (Integer i = 0, mid = size >> 1, j = size - 1; i < mid; i++, j--) {
+        for (Integer i = 0, mid = size >> 1, j = size - 1;  i < mid;  i++, j--) {
             Swap(list, i, j);
         }
     }
@@ -44,7 +44,7 @@ void Collections::Reverse(
         AutoPtr<IListIterator> fwd, rev;
         list->GetListIterator(fwd);
         list->GetListIterator(size, rev);
-        for (Integer i = 0, mid = size >> 1; i < mid; i++) {
+        for (Integer i = 0, mid = size >> 1;  i < mid;  i++) {
             AutoPtr<IInterface> e1, e2;
             rev->Previous(e1);
             fwd->Next(e2);

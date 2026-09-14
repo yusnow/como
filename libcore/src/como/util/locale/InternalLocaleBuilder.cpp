@@ -421,7 +421,7 @@ ECode InternalLocaleBuilder::SetLanguageTag(
                 IID_IStringBuilder, (IInterface**)&var);
         Integer size;
         bcpVariants->GetSize(size);
-        for (Integer i = 1; i < size; i++) {
+        for (Integer i = 1;  i < size;  i++) {
             bcpVariants->Get(i, bcpVariant);
             var->Append(BaseLocale::SEP);
             var->Append(CoreUtils::Unbox(ICharSequence::Probe(bcpVariant)));

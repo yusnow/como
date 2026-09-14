@@ -129,7 +129,7 @@ ECode MappedByteBuffer::Load()
     Integer count = Bits::PageCount(length);
     HANDLE a = MappingAddress(offset);
     Byte x = 0;
-    for (Integer i = 0; i < count; i++) {
+    for (Integer i = 0;  i < count;  i++) {
         x ^= *reinterpret_cast<Byte*>(a);
         a += ps;
     }
@@ -173,7 +173,7 @@ ECode MappedByteBuffer::IsLoaded0(
         return E_IO_EXCEPTION;
     }
 
-    for (Integer i = 0; i < pageCount; i++) {
+    for (Integer i = 0;  i < pageCount;  i++) {
         if (vec[i] == 0) {
             loaded = false;
             break;

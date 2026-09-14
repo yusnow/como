@@ -107,7 +107,7 @@ static void ReadLoadbase(MapEntry* entry)
         return;
     }
     addr += ehdr.e_phoff;
-    for (size_t i = 0; i < ehdr.e_phnum; i++) {
+    for (size_t i = 0;  i < ehdr.e_phnum;  i++) {
         ElfW(Phdr) phdr;
         if (!GetVal<ElfW(Word)>(entry, addr + offsetof(ElfW(Phdr), p_type), &phdr.p_type)) {
             return;

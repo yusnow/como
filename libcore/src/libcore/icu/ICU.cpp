@@ -94,7 +94,7 @@ static Array<String> ToStringArray(
     }
 
     Array<String> strArray(count);
-    for (size_t i = 0; i < count; i++) {
+    for (size_t i = 0;  i < count;  i++) {
         strArray[i] = strings[i];
     }
     return strArray;
@@ -105,7 +105,7 @@ static Array<String> ToStringArray(Counter* counter, Getter* getter)
 {
     size_t count = (*counter)();
     Array<String> strArray(count);
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0;  i < count;  ++i) {
         strArray[i] = (*getter)(i);
     }
     return strArray;
@@ -166,7 +166,7 @@ Array<String> FromStringEnumeration(
     }
 
     result = Array<String>(count);
-    for (int32_t i = 0; i < count; ++i) {
+    for (int32_t i = 0;  i < count;  ++i) {
         const ::icu::UnicodeString* string = se->snext(status);
         if (FAILED(MaybeThrowIcuException("StringEnumeration::snext", status))) {
             return Array<String>::Null();
@@ -286,7 +286,7 @@ static Array<String> GetStringArrayField(
 {
     Array<String> result(size);
     StringByteSink sink;
-    for (int32_t i = 0; i < size; i++) {
+    for (int32_t i = 0;  i < size;  i++) {
         valueArray[i].toUTF8(sink);
         result[i] = sink.ToString();
         sink.Clear();
@@ -1098,7 +1098,7 @@ Boolean ICU::InitLocaleData(
     // Get the DateTimePatterns.
     UErrorCode status = U_ZERO_ERROR;
     Boolean foundDateTimePatterns = false;
-    for (LocaleNameIterator it(icuLocale.getBaseName(), status); it.HasNext(); it.Up()) {
+    for (LocaleNameIterator it(icuLocale.getBaseName(), status);  it.HasNext();  it.Up()) {
         if (GetDateTimePatterns(result, it.Get())) {
             foundDateTimePatterns = true;
             break;
@@ -1111,7 +1111,7 @@ Boolean ICU::InitLocaleData(
 
     // Get the "Yesterday", "Today", and "Tomorrow" strings.
     Boolean foundYesterdayTodayAndTomorrow = false;
-    for (LocaleNameIterator it(icuLocale.getBaseName(), status); it.HasNext(); it.Up()) {
+    for (LocaleNameIterator it(icuLocale.getBaseName(), status);  it.HasNext();  it.Up()) {
         if (GetYesterdayTodayAndTomorrow(result, icuLocale, it.Get())) {
             foundYesterdayTodayAndTomorrow = true;
             break;
@@ -1125,7 +1125,7 @@ Boolean ICU::InitLocaleData(
 #ifdef __android__
     // Get the narrow "AM" and "PM" strings.
     Boolean foundAmPmMarkersNarrow = false;
-    for (LocaleNameIterator it(icuLocale.getBaseName(), status); it.HasNext(); it.Up()) {
+    for (LocaleNameIterator it(icuLocale.getBaseName(), status);  it.HasNext();  it.Up()) {
         if (GetAmPmMarkersNarrow(result, it.Get())) {
             foundAmPmMarkersNarrow = true;
             break;

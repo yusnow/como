@@ -42,7 +42,7 @@ String LocaleUtils::ToTitleString(
     const char* str = s.string();
     Integer idx = 0;
     if (!IsLower(str[idx])) {
-        for (idx = 1; idx < len; idx++) {
+        for (idx = 1;  idx < len;  idx++) {
             if (IsUpper(str[idx])) {
                 break;
             }
@@ -53,7 +53,7 @@ String LocaleUtils::ToTitleString(
     }
 
     Array<Byte> buf(len);
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         char c = str[i];
         if (i == 0 && idx == 0) {
             buf[i] = (char)ToUpper(c);
@@ -72,7 +72,7 @@ Boolean LocaleUtils::IsAlphaString(
     /* [in] */ const String& s)
 {
     Integer len = s.GetByteLength();
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         if (!IsAlpha(s.string()[i])) {
             return false;
         }
@@ -84,7 +84,7 @@ Boolean LocaleUtils::IsNumericString(
     /* [in] */ const String& s)
 {
     Integer len = s.GetByteLength();
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         if (!IsNumeric(s.string()[i])) {
             return false;
         }
@@ -96,7 +96,7 @@ Boolean LocaleUtils::IsAlphaNumericString(
     /* [in] */ const String& s)
 {
     Integer len = s.GetByteLength();
-    for (Integer i = 0; i < len; i++) {
+    for (Integer i = 0;  i < len;  i++) {
         if (!IsAlphaNumeric(s.string()[i])) {
             return false;
         }

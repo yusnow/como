@@ -172,7 +172,7 @@ ECode ArrayList::IndexOf(
     /* [out] */ Integer& index)
 {
     if (nullptr == obj) {
-        for (Integer i = 0; i < mSize; i++) {
+        for (Integer i = 0;  i < mSize;  i++) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
@@ -180,7 +180,7 @@ ECode ArrayList::IndexOf(
         }
     }
     else {
-        for (Integer i = 0; i < mSize; i++) {
+        for (Integer i = 0;  i < mSize;  i++) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -196,7 +196,7 @@ ECode ArrayList::LastIndexOf(
     /* [out] */ Integer& index)
 {
     if (nullptr == obj) {
-        for (Integer i = mSize - 1; i >= 0; i--) {
+        for (Integer i = mSize - 1;  i >= 0;  i--) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
@@ -204,7 +204,7 @@ ECode ArrayList::LastIndexOf(
         }
     }
     else {
-        for (Integer i = mSize - 1; i >= 0; i--) {
+        for (Integer i = mSize - 1;  i >= 0;  i--) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -238,7 +238,7 @@ ECode ArrayList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> newArray(mSize);
-    for (Integer i = 0; i < mSize; i++) {
+    for (Integer i = 0;  i < mSize;  i++) {
         newArray.Set(i, nullptr != mElementData[i] ?
                 mElementData[i]->Probe(iid) : nullptr);
     }
@@ -297,7 +297,7 @@ ECode ArrayList::Add(
     }
 
     EnsureCapacityInternal(mSize + 1);
-    for (Integer i = mSize; i > index; i--) {
+    for (Integer i = mSize;  i > index;  i--) {
         mElementData.Set(i, mElementData[i - 1]);
     }
     mElementData.Set(index, obj);
@@ -322,7 +322,7 @@ ECode ArrayList::Remove(
 
     Integer numMoved = mSize - index - 1;
     if (numMoved > 0) {
-        for (Integer i = index; i < mSize - 1; i++) {
+        for (Integer i = index;  i < mSize - 1;  i++) {
             mElementData.Set(i, mElementData[i + 1]);
         }
     }
@@ -335,7 +335,7 @@ ECode ArrayList::Remove(
     /* [out] */ Boolean* result)
 {
     if (nullptr == obj) {
-        for (Integer index = 0; index < mSize; index++) {
+        for (Integer index = 0;  index < mSize;  index++) {
             if (nullptr == mElementData[index]) {
                 FastRemove(index);
                 if (nullptr != result) *result = true;
@@ -344,7 +344,7 @@ ECode ArrayList::Remove(
         }
     }
     else {
-        for (Integer index = 0; index < mSize; index++) {
+        for (Integer index = 0;  index < mSize;  index++) {
             if (Object::Equals(obj, mElementData[index])) {
                 FastRemove(index);
                 if (nullptr != result) *result = true;
@@ -362,7 +362,7 @@ void ArrayList::FastRemove(
     mModCount++;
     Integer numMoved = mSize - index - 1;
     if (numMoved > 0) {
-        for (Integer i = index; i < mSize - 1; i++) {
+        for (Integer i = index;  i < mSize - 1;  i++) {
             mElementData.Set(i, mElementData[i + 1]);
         }
     }
@@ -373,7 +373,7 @@ ECode ArrayList::Clear()
 {
     mModCount++;
 
-    for (Integer i = 0; i < mSize; i++) {
+    for (Integer i = 0;  i < mSize;  i++) {
         mElementData.Set(i, nullptr);
     }
 
@@ -417,7 +417,7 @@ ECode ArrayList::AddAll(
     EnsureCapacityInternal(mSize + numNew);
 
     if (numNew > 0) {
-        for (Integer i = mSize - 1; i > mSize - numNew - 1; i--) {
+        for (Integer i = mSize - 1;  i > mSize - numNew - 1;  i--) {
             mElementData.Set(i, mElementData[i - numNew]);
         }
     }
@@ -439,12 +439,12 @@ ECode ArrayList::RemoveRange(
 
     mModCount++;
     Integer numMoved = mSize - toIndex;
-    for (Integer i = 0; i <= numMoved; i++) {
+    for (Integer i = 0;  i <= numMoved;  i++) {
         mElementData.Set(fromIndex + i, mElementData[toIndex + i]);
     }
 
     Integer newSize = mSize - (toIndex - fromIndex);
-    for (Integer i = newSize; i < mSize; i++) {
+    for (Integer i = newSize;  i < mSize;  i++) {
         mElementData.Set(i, nullptr);
     }
     mSize = newSize;
@@ -487,14 +487,14 @@ Boolean ArrayList::BatchRemove(
 {
     Integer r = 0, w = 0;
     Boolean modified = false;
-    for (; r < mSize; r++) {
+    for (;  r < mSize;  r++) {
         Boolean contained;
         if (c->Contains(mElementData[r], contained), contained == complement) {
             mElementData.Set(w++, mElementData[r]);
         }
     }
     if (w != mSize) {
-        for (Integer i = w; i < mSize; i++) {
+        for (Integer i = w;  i < mSize;  i++) {
             mElementData.Set(i, nullptr);
         }
         mModCount += mSize - w;

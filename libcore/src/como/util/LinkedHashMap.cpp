@@ -232,7 +232,7 @@ ECode LinkedHashMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    for (LinkedHashMapEntry* e = mHead; nullptr != e; e = e->mAfter) {
+    for (LinkedHashMapEntry* e = mHead;  nullptr != e;  e = e->mAfter) {
         IInterface* v = e->mValue;
         if (IInterface::Equals(v, value) ||
                               (nullptr != value && Object::Equals(v, value))) {

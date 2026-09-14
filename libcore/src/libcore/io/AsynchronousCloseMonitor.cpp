@@ -85,7 +85,7 @@ void AsynchronousCloseMonitor::SignalBlockedThreads(
     /* [in] */ Integer fd)
 {
     std::lock_guard<std::mutex> lock(blockedThreadListMutex);
-    for (AsynchronousCloseMonitor* it = blockedThreadList; nullptr != it; it = it->mNext) {
+    for (AsynchronousCloseMonitor* it = blockedThreadList;  nullptr != it;  it = it->mNext) {
         if (it->mFd == fd) {
             it->mSignaled = true;
             pthread_kill(it->mThread, BLOCKED_THREAD_SIGNAL);

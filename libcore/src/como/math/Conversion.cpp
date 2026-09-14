@@ -97,10 +97,10 @@ String Conversion::BigInteger2String(
                         resDigit % radix, radix);
             } while (((resDigit /= radix) != 0) && (currentChar != 0));
             Integer delta = charsPerInt - previous + currentChar;
-            for (i = 0; i < delta && currentChar > 0; i++) {
+            for (i = 0;  i < delta && currentChar > 0;  i++) {
                 result[--currentChar] = U'0';
             }
-            for (i = tempLen - 1; (i > 0) && (temp[i] == 0); i--) {
+            for (i = tempLen - 1;  (i > 0) && (temp[i] == 0);  i--) {
                 ;
             }
             tempLen = i + 1;
@@ -111,8 +111,8 @@ String Conversion::BigInteger2String(
     }
     else {
         // radix == 16
-        for (Integer i = 0; i < numberLength; i++) {
-            for (Integer j = 0; (j < 8) && (currentChar > 0); j++) {
+        for (Integer i = 0;  i < numberLength;  i++) {
+            for (Integer j = 0;  (j < 8) && (currentChar > 0);  j++) {
                 resDigit = digits[i] >> (j << 2) & 0xf;
                 result[--currentChar] = Character::ForDigit(resDigit, 16);
             }
@@ -210,7 +210,7 @@ String Conversion::ToDecimalScaledString(
             // remainders
             // to characters collecting them in the char array
             Long result11 = 0;
-            for (Integer i1 = tempLen - 1; i1 >= 0; i1--) {
+            for (Integer i1 = tempLen - 1;  i1 >= 0;  i1--) {
                 Long temp1 = (result11 << 32) +
                         (temp[i1] & 0xFFFFFFFFLL);
                 Long res = DivideLongByBillion(temp1);
@@ -223,11 +223,11 @@ String Conversion::ToDecimalScaledString(
                 result[--currentChar] = (Char)(0x0030 + (resDigit % 10));
             } while (((resDigit /= 10) != 0) && (currentChar != 0));
             Integer delta = 9 - previous + currentChar;
-            for (Integer i = 0; (i < delta) && (currentChar > 0); i++) {
+            for (Integer i = 0;  (i < delta) && (currentChar > 0);  i++) {
                 result[--currentChar] = U'0';
             }
             Integer j = tempLen - 1;
-            for (; temp[j] == 0; j--) {
+            for (;  temp[j] == 0;  j--) {
                 if (j == 0) {
                     // means temp[0] == 0
                     goto BIG_LOOP;
@@ -252,7 +252,7 @@ BIG_LOOP:
         if (exponent >= 0) {
             // special case 1
             Integer insertPoint = currentChar + exponent;
-            for (Integer j = resLengthInChars - 1; j >= insertPoint; j--) {
+            for (Integer j = resLengthInChars - 1;  j >= insertPoint;  j--) {
                 result[j + 1] = result[j];
             }
             result[++insertPoint] = U'.';
@@ -262,7 +262,7 @@ BIG_LOOP:
             return String(result, currentChar, resLengthInChars - currentChar + 1);
         }
         // special case 2
-        for (Integer j = 2; j < -exponent + 1; j++) {
+        for (Integer j = 2;  j < -exponent + 1;  j++) {
             result[--currentChar] = U'0';
         }
         result[--currentChar] = U'.';
@@ -362,7 +362,7 @@ String Conversion::ToDecimalScaledString(
         if (exponent >= 0) {
             // special case 1
             Integer insertPoint = currentChar + (Integer)exponent;
-            for (Integer j = resLengthInChars - 1; j >= insertPoint; j--) {
+            for (Integer j = resLengthInChars - 1;  j >= insertPoint;  j--) {
                 result[j + 1] = result[j];
             }
             result[++insertPoint] = U'.';
@@ -372,7 +372,7 @@ String Conversion::ToDecimalScaledString(
             return String(result, currentChar, resLengthInChars - currentChar + 1);
         }
         // special case 2
-        for (Integer j = 2; j < -exponent + 1; j++) {
+        for (Integer j = 2;  j < -exponent + 1;  j++) {
             result[--currentChar] = U'0';
         }
         result[--currentChar] = U'.';

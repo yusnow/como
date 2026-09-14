@@ -69,7 +69,7 @@ Integer StringTokenIterator::NextDelimiter(
 {
     Integer textlen = mText.GetByteLength();
     if (mDlms.IsNull()) {
-        for (Integer idx = start; idx < textlen; idx++) {
+        for (Integer idx = start;  idx < textlen;  idx++) {
             if (mText.string()[idx] == mDelimiterChar) {
                 return idx;
             }
@@ -77,9 +77,9 @@ Integer StringTokenIterator::NextDelimiter(
     }
     else {
         Integer dlmslen = mDlms.GetByteLength();
-        for (Integer idx = start; idx < textlen; idx++) {
+        for (Integer idx = start;  idx < textlen;  idx++) {
             char c = mText.string()[idx];
-            for (Integer i = 0; i < dlmslen; i++) {
+            for (Integer i = 0;  i < dlmslen;  i++) {
                 if (c == mDlms.string()[i]) {
                     return idx;
                 }
