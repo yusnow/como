@@ -25,7 +25,9 @@ include_directories(
     ${LIBCORE_COMO_UTIL_HASHMAP_OBJ_DIR})
 
 set(SOURCES
-    main.cpp)
+    main.cpp
+    hashmap_api_test.cpp
+    hashmap_load_test.cpp)
 
 set(GENERATED_SOURCES
     ${LIBCORE_COMO_UTIL_HASHMAP_OBJ_DIR}/libcore.cpp)

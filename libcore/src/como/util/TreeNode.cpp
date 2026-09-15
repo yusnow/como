@@ -117,7 +117,10 @@ AutoPtr<TreeNode> TreeNode::GetTreeNode(
     /* [in] */ IInterface* k)
 {
     AutoPtr<TreeNode> node = nullptr != mParent ? Root() : AutoPtr<TreeNode>(this);
-    return node->Find(h, k, false);
+    // `compare` asks Find() to order the keys with IComparable. Without it
+    // every lookup in a bin that holds several keys of one hash walks the
+    // whole right subtree before it answers, which makes the bin a list.
+    return node->Find(h, k, true);
 }
 
 Integer TreeNode::TieBreakOrder(
@@ -128,7 +131,7 @@ Integer TreeNode::TieBreakOrder(
     String aKlsName, bKlsName;
     if (nullptr == a || nullptr == b || (aKlsName = Object::GetCoclassName(a),
                                     bKlsName = Object::GetCoclassName(b),
-                                    d = aKlsName.Compare(bKlsName), a == 0)) {
+                                    d = aKlsName.Compare(bKlsName), 0 == d)) {
         d = Object::GetHashCode(a) <= Object::GetHashCode(b) ? -1 : 1;
     }
     return d;
