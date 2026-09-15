@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DATAINPUTSTREAM_H__
-#define __COMO_IO_DATAINPUTSTREAM_H__
+#ifndef COMO_IO_DATAINPUTSTREAM_H_
+#define COMO_IO_DATAINPUTSTREAM_H_
 
 #include "como/io/FilterInputStream.h"
 #include "como/io/InputStream.h"
@@ -36,11 +36,7 @@ namespace io {
  * The deprecated readLine() of the original is deliberately left out; it is
  * not part of IDataInput either.
  */
-class DataInputStream
-    : public FilterInputStream
-    , public IDataInputStream
-    , public IDataInput
-{
+class DataInputStream : public FilterInputStream, public IDataInputStream, public IDataInput {
 public:
     COMO_INTERFACE_DECL();
 
@@ -48,9 +44,7 @@ public:
      * FilterInputStream has no default constructor, but the COMO object
      * factory needs one to instantiate a coclass before Constructor() runs.
      */
-    inline DataInputStream()
-        : FilterInputStream(nullptr)
-    {}
+    inline DataInputStream() : FilterInputStream(nullptr) {}
 
     // `in` is a CDL keyword, so the parameter is named inputStream to keep
     // the C++ declaration and the coclass definition in step.
@@ -109,7 +103,7 @@ private:
     Array<Byte> mReadBuffer;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DATAINPUTSTREAM_H__
+#endif  // COMO_IO_DATAINPUTSTREAM_H_

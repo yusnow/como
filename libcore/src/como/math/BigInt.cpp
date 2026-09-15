@@ -23,17 +23,17 @@
 
 using como::core::Character;
 using como::core::CStringBuilder;
-using como::core::IID_IStringBuilder;
-using como::core::IStringBuilder;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
+using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace math {
 
-struct BN_CTX_Deleter
-{
-    void operator()(BN_CTX* p) const {
+struct BN_CTX_Deleter {
+    void operator()(BN_CTX* p) const
+    {
         BN_CTX_free(p);
     }
 };
@@ -97,8 +97,7 @@ void BigInt::PutLongInt(
     MakeValid();
     if (val >= 0) {
         PutULongInt(val, false);
-    }
-    else {
+    } else {
         PutULongInt(-val, true);
     }
 }
@@ -173,8 +172,7 @@ ECode BigInt::CheckString(
             // We support leading +, but OpenSSL doesn't, so we need to strip it.
             s = s.Substring(1);
             --charCount;
-        }
-        else if (ch == U'-') {
+        } else if (ch == U'-') {
             ++i;
         }
     }
@@ -183,7 +181,7 @@ ECode BigInt::CheckString(
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     Boolean nonAscii = false;
-    for (;  i < charCount;  ++i) {
+    for (; i < charCount; ++i) {
         Char ch = s.GetChar(i);
         if (Character::Digit(ch, base) == -1) {
             Logger::E("BigInt", "Invalid BigInteger");
@@ -207,7 +205,7 @@ String BigInt::ToAscii(
     if (FAILED(ec)) {
         return nullptr;
     }
-    for (Integer i = 0;  i < length;  ++i) {
+    for (Integer i = 0; i < length; ++i) {
         Char ch = s.GetChar(i);
         Integer value = Character::Digit(ch, base);
         if (value >= 0 && value <= 9) {
@@ -230,8 +228,7 @@ void BigInt::PutBigEndian(
     }
 
     BIGNUM* bn = toBigNum(mBignum);
-    if (!BN_bin2bn(reinterpret_cast<const unsigned char*>(a.GetPayload()),
-            a.GetLength(), bn)) {
+    if (!BN_bin2bn(reinterpret_cast<const unsigned char*>(a.GetPayload()), a.GetLength(), bn)) {
         CHECK(0);
         return;
     }
@@ -278,7 +275,7 @@ void BigInt::PutBigEndianTwosComplement(
         return;
     }
 
-    const unsigned char* bytesTmp =  reinterpret_cast<const unsigned char*>(a.GetPayload());
+    const unsigned char* bytesTmp = reinterpret_cast<const unsigned char*>(a.GetPayload());
 
     if (!BN_bin2bn(bytesTmp, bytesLen, bn)) {
         CHECK(0);
@@ -308,9 +305,8 @@ Long BigInt::LongInt()
     uint64_t word;
 
     if (BN_get_u64(a, &word)) {
-        return BN_is_negative(a) ? -((Long) word) : word;
-    }
-    else {
+        return BN_is_negative(a) ? -((Long)word) : word;
+    } else {
         // This should be unreachable if our caller checks BigInt::twosCompFitsIntoBytes(8)
         CHECK(0);
         return 0;
@@ -322,12 +318,15 @@ static char* leadingZerosTrimmed(char* s)
     char* p = s;
     if (*p == '-') {
         p++;
-        while ((*p == '0') && (*(p + 1) != 0)) { p++; }
+        while ((*p == '0') && (*(p + 1) != 0)) {
+            p++;
+        }
         p--;
         *p = '-';
-    }
-    else {
-        while ((*p == '0') && (*(p + 1) != 0)) { p++; }
+    } else {
+        while ((*p == '0') && (*(p + 1) != 0)) {
+            p++;
+        }
     }
     return p;
 }
@@ -376,7 +375,8 @@ Array<Integer> BigInt::LittleEndianIntegersMagnitude()
     Array<Integer> result(intLen);
 
     // We can simply interpret a little-endian byte stream as a little-endian integer stream.
-    if (!BN_bn2le_padded(reinterpret_cast<uint8_t*>(result.GetPayload()), intLen * sizeof(Integer), a)) {
+    if (!BN_bn2le_padded(reinterpret_cast<uint8_t*>(result.GetPayload()), intLen * sizeof(Integer),
+                         a)) {
         CHECK(0);
         return Array<Integer>::Null();
     }
@@ -389,8 +389,7 @@ Integer BigInt::Sign()
     BIGNUM* a = toBigNum(mBignum);
     if (BN_is_zero(a)) {
         return 0;
-    }
-    else if (BN_is_negative(a)) {
+    } else if (BN_is_negative(a)) {
         return -1;
     }
     return 1;
@@ -402,8 +401,7 @@ void BigInt::SetSign(
     BIGNUM* a = toBigNum(mBignum);
     if (val > 0) {
         BN_set_negative(a, 0);
-    }
-    else if (val < 0) {
+    } else if (val < 0) {
         BN_set_negative(a, 1);
     }
 }
@@ -457,8 +455,7 @@ AutoPtr<BigInt> BigInt::Shift(
     int ok;
     if (n >= 0) {
         ok = BN_lshift(bnR, bnA, n);
-    }
-    else {
+    } else {
         ok = BN_rshift(bnR, bnA, -n);
     }
     if (!ok) {
@@ -475,8 +472,7 @@ void BigInt::Shift(
     int ok;
     if (n >= 0) {
         ok = BN_lshift(bnR, bnA, n);
-    }
-    else {
+    } else {
         ok = BN_rshift(bnR, bnA, -n);
     }
     if (!ok) {
@@ -641,15 +637,13 @@ void BigInt::Division(
     if (nullptr != quotient) {
         quotient->MakeValid();
         quot = quotient->mBignum;
-    }
-    else {
+    } else {
         quot = 0;
     }
     if (nullptr != remainder) {
         remainder->MakeValid();
         rem = remainder->mBignum;
-    }
-    else {
+    } else {
         rem = 0;
     }
 
@@ -750,5 +744,5 @@ Boolean BigInt::IsPrime(
     return is_probably_prime ? true : false;
 }
 
-}
-}
+}  // namespace math
+}  // namespace como

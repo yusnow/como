@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
-#define __COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
+#ifndef COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_
+#define COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_
 
 #include "como/text/AttributedCharacterIteratorAttribute.h"
 #include "_como_text_CAttributedCharacterIteratorAttribute.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CAttributedCharacterIteratorAttribute)
-    , public AttributedCharacterIteratorAttribute
-{
+Coclass(CAttributedCharacterIteratorAttribute), public AttributedCharacterIteratorAttribute {
 public:
     COMO_OBJECT_DECL();
 
@@ -35,7 +33,7 @@ public:
         /* [out] */ IInterface** object);
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
+#endif  // COMO_TEXT_CATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_

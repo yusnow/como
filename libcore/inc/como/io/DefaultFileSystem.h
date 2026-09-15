@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DEFAULTFILESYSTEM_H__
-#define __COMO_IO_DEFAULTFILESYSTEM_H__
+#ifndef COMO_IO_DEFAULTFILESYSTEM_H_
+#define COMO_IO_DEFAULTFILESYSTEM_H_
 
 #include "como/io/UnixFileSystem.h"
 #include <comosp.h>
@@ -23,18 +23,16 @@
 namespace como {
 namespace io {
 
-class DefaultFileSystem
-{
+class DefaultFileSystem {
 public:
     static AutoPtr<FileSystem> GetFileSystem();
 };
 
-inline AutoPtr<FileSystem> DefaultFileSystem::GetFileSystem()
-{
+inline AutoPtr<FileSystem> DefaultFileSystem::GetFileSystem() {
     return new UnixFileSystem();
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DEFAULTFILESYSTEM_H__
+#endif  // COMO_IO_DEFAULTFILESYSTEM_H_

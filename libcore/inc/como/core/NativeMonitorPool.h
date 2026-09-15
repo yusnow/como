@@ -30,8 +30,8 @@
  * limitations under the License.
  */
 
-#ifndef __COMO_CORE_NATIVEMONITORPOOL_H__
-#define __COMO_CORE_NATIVEMONITORPOOL_H__
+#ifndef COMO_CORE_NATIVEMONITORPOOL_H_
+#define COMO_CORE_NATIVEMONITORPOOL_H_
 
 #include "como/core/globals.h"
 #include "como/core/NativeLockWord.h"
@@ -43,8 +43,7 @@
 namespace como {
 namespace core {
 
-class NativeMonitorPool
-{
+class NativeMonitorPool {
 public:
     static NativeMonitorPool* Create();
 
@@ -108,8 +107,8 @@ private:
     // TODO: There are assumptions in the code that monitor addresses are 8B aligned (>>3).
     static constexpr size_t kMonitorAlignment = 8;
     // Size of a monitor, rounded up to a multiple of alignment.
-    static constexpr size_t kAlignedMonitorSize = (sizeof(NativeMonitor) + kMonitorAlignment - 1) &
-                                                  -kMonitorAlignment;
+    static constexpr size_t kAlignedMonitorSize =
+        (sizeof(NativeMonitor) + kMonitorAlignment - 1) & -kMonitorAlignment;
     // As close to a page as we can get seems a good start.
     static constexpr size_t kChunkCapacity = kPageSize / kAlignedMonitorSize;
     // Chunk size that is referenced in the id. We can collapse this to the actually used storage
@@ -122,7 +121,8 @@ private:
     // debug builds to catch growth errors. The only value we really expect to tune.
     static constexpr size_t kInitialChunkStorage = 256;
     // The number of lists, each containing pointers to storage chunks.
-    static constexpr size_t kMaxChunkLists = 8;  //  Dictated by 3 bit index. Don't increase above 8.
+    static constexpr size_t kMaxChunkLists =
+        8;  //  Dictated by 3 bit index. Don't increase above 8.
     static constexpr size_t kMaxListSize = kInitialChunkStorage << (kMaxChunkLists - 1);
 
     // Array of pointers to lists (again arrays) of pointers to chunks containing monitors.
@@ -157,63 +157,54 @@ private:
     NativeMonitor* mFirstFree;
 };
 
-inline NativeMonitorPool* NativeMonitorPool::Create()
-{
+inline NativeMonitorPool* NativeMonitorPool::Create() {
     return new NativeMonitorPool();
 }
 
 inline NativeMonitor* NativeMonitorPool::CreateMonitor(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeThread* owner,
-    /* [in] */ NativeObject* obj)
-{
+    /* [in] */ NativeObject* obj) {
     return GetMonitorPool()->CreateMonitorInPool(self, owner, obj);
 }
 
 inline void NativeMonitorPool::ReleaseMonitor(
     /* [in] */ NativeThread* self,
-    /* [in] */ NativeMonitor* monitor)
-{
+    /* [in] */ NativeMonitor* monitor) {
     GetMonitorPool()->ReleaseMonitorToPool(self, monitor);
 }
 
 inline void NativeMonitorPool::ReleaseMonitors(
     /* [in] */ NativeThread* self,
-    /* [in] */ NativeMonitorList::Monitors* monitors)
-{
+    /* [in] */ NativeMonitorList::Monitors* monitors) {
     GetMonitorPool()->ReleaseMonitorsToPool(self, monitors);
 }
 
 inline NativeMonitor* NativeMonitorPool::MonitorFromMonitorId(
-    /* [in] */ MonitorId monId)
-{
+    /* [in] */ MonitorId monId) {
     return GetMonitorPool()->LookupMonitor(monId);
 }
 
-inline NativeMonitorPool* NativeMonitorPool::GetMonitorPool()
-{
+inline NativeMonitorPool* NativeMonitorPool::GetMonitorPool() {
     return NativeRuntime::Current()->GetMonitorPool();
 }
 
 inline size_t NativeMonitorPool::MonitorIdToOffset(
-    /* [in] */ MonitorId monId)
-{
+    /* [in] */ MonitorId monId) {
     return monId << 3;
 }
 
 inline constexpr MonitorId NativeMonitorPool::OffsetToMonitorId(
-    /* [in] */ size_t offset)
-{
+    /* [in] */ size_t offset) {
     return static_cast<MonitorId>(offset >> 3);
 }
 
 inline constexpr size_t NativeMonitorPool::ChunkListCapacity(
-    /* [in] */ size_t index)
-{
+    /* [in] */ size_t index) {
     return kInitialChunkStorage << index;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEMONITORPOOL_H__
+#endif  // COMO_CORE_NATIVEMONITORPOOL_H_

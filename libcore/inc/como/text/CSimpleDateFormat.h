@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CSIMPLEDATEFORMAT_H__
-#define __COMO_TEXT_CSIMPLEDATEFORMAT_H__
+#ifndef COMO_TEXT_CSIMPLEDATEFORMAT_H_
+#define COMO_TEXT_CSIMPLEDATEFORMAT_H_
 
 #include "como/text/SimpleDateFormat.h"
 #include "_como_text_CSimpleDateFormat.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CSimpleDateFormat)
-    , public SimpleDateFormat
-{
+Coclass(CSimpleDateFormat), public SimpleDateFormat {
 public:
     COMO_OBJECT_DECL();
 
@@ -43,7 +41,7 @@ public:
     using _CSimpleDateFormat::New;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CSIMPLEDATEFORMAT_H__
+#endif  // COMO_TEXT_CSIMPLEDATEFORMAT_H_

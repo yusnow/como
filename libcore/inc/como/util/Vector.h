@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_VECTOR_H__
-#define __COMO_UTIL_VECTOR_H__
+#ifndef COMO_UTIL_VECTOR_H_
+#define COMO_UTIL_VECTOR_H_
 
 #include "como/util/AbstractList.h"
 #include "como.core.ICloneable.h"
@@ -33,18 +33,13 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Vector
-    : public AbstractList
-    , public IVector
-    , public IRandomAccess
-    , public ICloneable
-    , public ISerializable
-{
+class Vector : public AbstractList,
+               public IVector,
+               public IRandomAccess,
+               public ICloneable,
+               public ISerializable {
 protected:
-    class Itr
-        : public SyncObject
-        , public IIterator
-    {
+    class Itr : public SyncObject, public IIterator {
     public:
         Itr(
             /* [in] */ Vector* owner);
@@ -71,10 +66,7 @@ protected:
         AutoPtr<Vector> mOwner;
     };
 
-    class ListItr
-        : public Itr
-        , public IListIterator
-    {
+    class ListItr : public Itr, public IListIterator {
     public:
         ListItr(
             /* [in] */ Vector* owner,
@@ -274,7 +266,7 @@ public:
 
     ECode GetListIterator(
         /* [in] */ Integer index,
-        /* [out] */ AutoPtr<IListIterator>& it)override;
+        /* [out] */ AutoPtr<IListIterator>& it) override;
 
     ECode GetListIterator(
         /* [out] */ AutoPtr<IListIterator>& it) override;
@@ -329,7 +321,7 @@ private:
     static constexpr Integer MAX_ARRAY_SIZE = IInteger::MAX_VALUE - 8;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_VECTOR_H__
+#endif  // COMO_UTIL_VECTOR_H_

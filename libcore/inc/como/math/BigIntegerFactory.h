@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BIGINTEGERFACTORY_H__
-#define __COMO_MATH_BIGINTEGERFACTORY_H__
+#ifndef COMO_MATH_BIGINTEGERFACTORY_H_
+#define COMO_MATH_BIGINTEGERFACTORY_H_
 
 #include "como.math.IBigInteger.h"
 
 namespace como {
 namespace math {
 
-class COM_PUBLIC BigIntegerFactory
-{
+class COM_PUBLIC BigIntegerFactory {
 public:
     static ECode ValueOf(
         /* [in] */ Long value,
@@ -33,7 +32,7 @@ private:
     BigIntegerFactory();
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BIGINTEGERFACTORY_H__
+#endif  // COMO_MATH_BIGINTEGERFACTORY_H_

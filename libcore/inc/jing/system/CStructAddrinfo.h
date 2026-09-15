@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTADDRINFO_H__
-#define __JING_SYSTEM_CSTRUCTADDRINFO_H__
+#ifndef JING_SYSTEM_CSTRUCTADDRINFO_H_
+#define JING_SYSTEM_CSTRUCTADDRINFO_H_
 
 #include "jing.system.IStructAddrinfo.h"
 #include "_jing_system_CStructAddrinfo.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructAddrinfo)
-    , public Object
-    , public IStructAddrinfo
-{
+Coclass(CStructAddrinfo), public Object, public IStructAddrinfo {
 public:
     COMO_INTERFACE_DECL();
 
@@ -58,7 +55,7 @@ private:
     Integer mAiProtocol;
 };
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTADDRINFO_H__
+#endif  // JING_SYSTEM_CSTRUCTADDRINFO_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_NUMBERFORMATFACTORY_H__
-#define __COMO_TEXT_NUMBERFORMATFACTORY_H__
+#ifndef COMO_TEXT_NUMBERFORMATFACTORY_H_
+#define COMO_TEXT_NUMBERFORMATFACTORY_H_
 
 #include "como.text.INumberFormat.h"
 #include "como.util.ILocale.h"
@@ -25,8 +25,7 @@ using como::util::ILocale;
 namespace como {
 namespace text {
 
-class COM_PUBLIC NumberFormatFactory
-{
+class COM_PUBLIC NumberFormatFactory {
 public:
     static ECode GetAvailableLocales(
         /* [out, callee] */ Array<ILocale*>* locales);
@@ -70,7 +69,7 @@ private:
     NumberFormatFactory();
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_NUMBERFORMATFACTORY_H__
+#endif  // COMO_TEXT_NUMBERFORMATFACTORY_H_

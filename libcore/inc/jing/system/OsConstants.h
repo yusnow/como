@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_OSCONSTANTS_H__
-#define __JING_SYSTEM_OSCONSTANTS_H__
+#ifndef JING_SYSTEM_OSCONSTANTS_H_
+#define JING_SYSTEM_OSCONSTANTS_H_
 
 #include <comotypes.h>
 
@@ -24,8 +24,7 @@ using namespace como;
 namespace jing {
 namespace system {
 
-class OsConstants final
-{
+class OsConstants final {
 public:
     static Boolean S_ISDIR(
         /* [in] */ Integer mode);
@@ -55,12 +54,11 @@ private:
 };
 
 inline Boolean OsConstants::S_ISDIR(
-    /* [in] */ Integer mode)
-{
+    /* [in] */ Integer mode) {
     return (mode & S_IFMT_) == S_IFDIR_;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_OSCONSTANTS_H__
+#endif  // JING_SYSTEM_OSCONSTANTS_H_

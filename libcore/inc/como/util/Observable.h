@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_OBSERVABLE_H__
-#define __COMO_UTIL_OBSERVABLE_H__
+#ifndef COMO_UTIL_OBSERVABLE_H_
+#define COMO_UTIL_OBSERVABLE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IObservable.h"
@@ -37,10 +37,7 @@ namespace util {
  * IObservable interface causes all of its observers to be notified of the
  * change.
  */
-class COM_PUBLIC Observable
-    : public SyncObject
-    , public IObservable
-{
+class COM_PUBLIC Observable : public SyncObject, public IObservable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -92,7 +89,7 @@ private:
     AutoPtr<IVector> mObs;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_OBSERVABLE_H__
+#endif  // COMO_UTIL_OBSERVABLE_H_

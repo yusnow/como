@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEARRAYINPUTSTREAM_H__
-#define __COMO_IO_BYTEARRAYINPUTSTREAM_H__
+#ifndef COMO_IO_BYTEARRAYINPUTSTREAM_H_
+#define COMO_IO_BYTEARRAYINPUTSTREAM_H_
 
 #include "como/io/InputStream.h"
 #include "como.core.IInteger.h"
@@ -34,10 +34,7 @@ namespace io {
  * As in Java, closing a ByteArrayInputStream has no effect: the stream stays
  * readable afterwards, so Close() deliberately does not drop the array.
  */
-class ByteArrayInputStream
-    : public InputStream
-    , public IByteArrayInputStream
-{
+class ByteArrayInputStream : public InputStream, public IByteArrayInputStream {
 public:
     COMO_INTERFACE_DECL();
 
@@ -104,7 +101,7 @@ protected:
     Integer mCount = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEARRAYINPUTSTREAM_H__
+#endif  // COMO_IO_BYTEARRAYINPUTSTREAM_H_

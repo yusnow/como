@@ -29,9 +29,9 @@
 using como::core::CoreUtils;
 using como::core::CStringBuilder;
 using como::core::ICharSequence;
-using como::core::IStringBuilder;
 using como::core::IID_ICharSequence;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 using como::io::IID_ISerializable;
 
 namespace como {
@@ -41,7 +41,8 @@ namespace regex {
 COMO_INTERFACE_IMPL_2(Pattern, SyncObject, IPattern, ISerializable);
 
 Pattern::Pattern()
-{}
+{
+}
 
 Pattern::~Pattern()
 {
@@ -58,8 +59,8 @@ ECode Pattern::Constructor(
         Logger::E("Pattern", "CANON_EQ flag not supported");
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
-    Integer supportedFlags = CASE_INSENSITIVE | COMMENTS | DOTALL | LITERAL |
-                                            MULTILINE | UNICODE_CASE | UNIX_LINES;
+    Integer supportedFlags =
+        CASE_INSENSITIVE | COMMENTS | DOTALL | LITERAL | MULTILINE | UNICODE_CASE | UNIX_LINES;
     if ((f & ~supportedFlags) != 0) {
         Logger::E("Pattern", "Unsupported flags: 0x%08x", (f & ~supportedFlags));
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -161,7 +162,7 @@ ECode Pattern::Split(
     input->ToString(inputStr);
     Array<String> fast;
     FastSplit(mPattern, inputStr, limit, &fast);
-    if (! fast.IsEmpty()) {
+    if (!fast.IsEmpty()) {
         *strArray = fast;
         return NOERROR;
     }
@@ -177,7 +178,7 @@ ECode Pattern::Split(
     Integer size;
     Boolean found;
     while (m->Find(found), found) {
-        if (! matchLimited || (matchList->GetSize(size), size < limit - 1)) {
+        if (!matchLimited || (matchList->GetSize(size), size < limit - 1)) {
             Integer startIndex;
             m->Start(startIndex);
 
@@ -185,8 +186,7 @@ ECode Pattern::Split(
             input->SubSequence(index, startIndex, match);
             matchList->Add(match);
             m->End(index);
-        }
-        else if (matchList->GetSize(size), size == limit - 1) { // last one
+        } else if (matchList->GetSize(size), size == limit - 1) {  // last one
             Integer len;
             input->GetLength(len);
             AutoPtr<ICharSequence> match;
@@ -226,8 +226,8 @@ ECode Pattern::Split(
             matchList->Get(size - 1, obj);
             if (CoreUtils::Unbox(ICharSequence::Probe(obj)).Equals("")) {
                 size--;
-            }
-            else break;
+            } else
+                break;
         }
     }
     AutoPtr<IList> subList;
@@ -258,8 +258,7 @@ ECode Pattern::FastSplit(
     Char ch = re.GetChar(0);
     if (len == 1 && FASTSPLIT_METACHARACTERS.IndexOf(ch) == -1) {
         // We're looking for a single non-metacharacter. Easy.
-    }
-    else if (len == 2 && ch == U'\\') {
+    } else if (len == 2 && ch == U'\\') {
         // We're looking for a quoted character.
         // Quoted metacharacters are effectively single non-metacharacters.
         ch = re.GetChar(1);
@@ -267,8 +266,7 @@ ECode Pattern::FastSplit(
             *strArray = Array<String>::Null();
             return NOERROR;
         }
-    }
-    else {
+    } else {
         *strArray = Array<String>::Null();
         return NOERROR;
     }
@@ -320,7 +318,7 @@ ECode Pattern::FastSplit(
     }
 
     begin = 0;
-    for (Integer i = 0;  i != separatorCount;  ++i) {
+    for (Integer i = 0; i != separatorCount; ++i) {
         end = input.IndexOf(ch, begin);
         result[i] = input.Substring(begin, end);
         begin = end + 1;
@@ -349,8 +347,7 @@ ECode Pattern::Quote(
     }
 
     AutoPtr<IStringBuilder> sb;
-    FAIL_RETURN(CStringBuilder::New(s.GetLength() * 2, IID_IStringBuilder,
-                                                            (IInterface**)&sb));
+    FAIL_RETURN(CStringBuilder::New(s.GetLength() * 2, IID_IStringBuilder, (IInterface**)&sb));
     FAIL_RETURN(sb->Append(String("\\Q")));
     slashEIndex = 0;
     Integer current = 0;
@@ -391,28 +388,48 @@ static const char* RegexDetailMessage(UErrorCode status)
     // If we don't have a special-case, we'll just return the textual name of
     // the enum value (such as U_REGEX_RULE_SYNTAX), which is better than nothing.
     switch (status) {
-    case U_REGEX_INTERNAL_ERROR: return "An internal error was detected";
-    case U_REGEX_RULE_SYNTAX: return "Syntax error in regexp pattern";
-    case U_REGEX_INVALID_STATE: return "Matcher in invalid state for requested operation";
-    case U_REGEX_BAD_ESCAPE_SEQUENCE: return "Unrecognized backslash escape sequence in pattern";
-    case U_REGEX_PROPERTY_SYNTAX: return "Incorrect Unicode property";
-    case U_REGEX_UNIMPLEMENTED: return "Use of unimplemented feature";
-    case U_REGEX_MISMATCHED_PAREN: return "Incorrectly nested parentheses in regexp pattern";
-    case U_REGEX_NUMBER_TOO_BIG: return "Decimal number is too large";
-    case U_REGEX_BAD_INTERVAL: return "Error in {min,max} interval";
-    case U_REGEX_MAX_LT_MIN: return "In {min,max}, max is less than min";
-    case U_REGEX_INVALID_BACK_REF: return "Back-reference to a non-existent capture group";
-    case U_REGEX_INVALID_FLAG: return "Invalid value for match mode flags";
-    case U_REGEX_LOOK_BEHIND_LIMIT: return "Look-behind pattern matches must have a bounded maximum length";
-    case U_REGEX_SET_CONTAINS_STRING: return "Regular expressions cannot have UnicodeSets containing strings";
-    case U_REGEX_OCTAL_TOO_BIG: return "Octal character constants must be <= 0377.";
-    case U_REGEX_MISSING_CLOSE_BRACKET: return "Missing closing bracket in character class";
-    case U_REGEX_INVALID_RANGE: return "In a character range [x-y], x is greater than y";
-    case U_REGEX_STACK_OVERFLOW: return "Regular expression backtrack stack overflow";
-    case U_REGEX_TIME_OUT: return "Maximum allowed match time exceeded";
-    case U_REGEX_STOPPED_BY_CALLER: return "Matching operation aborted by user callback function";
-    default:
-        return u_errorName(status);
+        case U_REGEX_INTERNAL_ERROR:
+            return "An internal error was detected";
+        case U_REGEX_RULE_SYNTAX:
+            return "Syntax error in regexp pattern";
+        case U_REGEX_INVALID_STATE:
+            return "Matcher in invalid state for requested operation";
+        case U_REGEX_BAD_ESCAPE_SEQUENCE:
+            return "Unrecognized backslash escape sequence in pattern";
+        case U_REGEX_PROPERTY_SYNTAX:
+            return "Incorrect Unicode property";
+        case U_REGEX_UNIMPLEMENTED:
+            return "Use of unimplemented feature";
+        case U_REGEX_MISMATCHED_PAREN:
+            return "Incorrectly nested parentheses in regexp pattern";
+        case U_REGEX_NUMBER_TOO_BIG:
+            return "Decimal number is too large";
+        case U_REGEX_BAD_INTERVAL:
+            return "Error in {min,max} interval";
+        case U_REGEX_MAX_LT_MIN:
+            return "In {min,max}, max is less than min";
+        case U_REGEX_INVALID_BACK_REF:
+            return "Back-reference to a non-existent capture group";
+        case U_REGEX_INVALID_FLAG:
+            return "Invalid value for match mode flags";
+        case U_REGEX_LOOK_BEHIND_LIMIT:
+            return "Look-behind pattern matches must have a bounded maximum length";
+        case U_REGEX_SET_CONTAINS_STRING:
+            return "Regular expressions cannot have UnicodeSets containing strings";
+        case U_REGEX_OCTAL_TOO_BIG:
+            return "Octal character constants must be <= 0377.";
+        case U_REGEX_MISSING_CLOSE_BRACKET:
+            return "Missing closing bracket in character class";
+        case U_REGEX_INVALID_RANGE:
+            return "In a character range [x-y], x is greater than y";
+        case U_REGEX_STACK_OVERFLOW:
+            return "Regular expression backtrack stack overflow";
+        case U_REGEX_TIME_OUT:
+            return "Maximum allowed match time exceeded";
+        case U_REGEX_STOPPED_BY_CALLER:
+            return "Matching operation aborted by user callback function";
+        default:
+            return u_errorName(status);
     }
 }
 
@@ -431,7 +448,7 @@ ECode Pattern::CompileImpl(
     icu::UnicodeString regexString;
     regexString.setTo(false, (const UChar*)regexUTF16.GetPayload(), regexUTF16.GetLength());
     icu::RegexPattern* result = icu::RegexPattern::compile(regexString, flags, error, status);
-    if (! U_SUCCESS(status)) {
+    if (!U_SUCCESS(status)) {
         Logger::E("Pattern", "%s: %s", regex.string(), RegexDetailMessage(status));
         return E_PATTERN_SYNTAX_EXCEPTION;
     }
@@ -439,6 +456,6 @@ ECode Pattern::CompileImpl(
     return NOERROR;
 }
 
-} // namespace regex
-} // namespace util
-} // namespace como
+}  // namespace regex
+}  // namespace util
+}  // namespace como

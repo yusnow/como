@@ -69,9 +69,9 @@ using como::util::CDate;
 using como::util::CHashSet;
 using como::util::Collections;
 using como::util::ICollection;
+using como::util::IGregorianCalendar;
 using como::util::IID_IDate;
 using como::util::IID_ISet;
-using como::util::IGregorianCalendar;
 using como::util::IIterator;
 using como::util::IList;
 using como::util::IMap;
@@ -80,10 +80,10 @@ using como::util::TimeZone;
 using como::util::calendar::CalendarUtils;
 using como::util::concurrent::CConcurrentHashMap;
 using como::util::concurrent::IID_IConcurrentMap;
+using jing::icu::text::ITimeZoneNamesNameType;
+using jing::icu::text::TimeZoneNames;
 using libcore::icu::ILocaleData;
 using libcore::icu::LocaleData;
-using jing::icu::text::TimeZoneNames;
-using jing::icu::text::ITimeZoneNamesNameType;
 
 namespace como {
 namespace text {
@@ -131,34 +131,19 @@ AutoPtr<ISet> SimpleDateFormat::GetUTC_ZONE_IDS()
 const String SimpleDateFormat::GMT("GMT");
 constexpr Integer SimpleDateFormat::PATTERN_INDEX_TO_CALENDAR_FIELD[];
 constexpr Integer SimpleDateFormat::PATTERN_INDEX_TO_DATE_FORMAT_FIELD[];
-const IDateFormatField* SimpleDateFormat::PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[24] =
-{
-    DateFormat::Field::GetERA(),
-    DateFormat::Field::GetYEAR(),
-    DateFormat::Field::GetMONTH(),
-    DateFormat::Field::GetDAY_OF_MONTH(),
-    DateFormat::Field::GetHOUR_OF_DAY1(),
-    DateFormat::Field::GetHOUR_OF_DAY0(),
-    DateFormat::Field::GetMINUTE(),
-    DateFormat::Field::GetSECOND(),
-    DateFormat::Field::GetMILLISECOND(),
-    DateFormat::Field::GetDAY_OF_WEEK(),
-    DateFormat::Field::GetDAY_OF_YEAR(),
-    DateFormat::Field::GetDAY_OF_WEEK_IN_MONTH(),
-    DateFormat::Field::GetWEEK_OF_YEAR(),
-    DateFormat::Field::GetWEEK_OF_MONTH(),
-    DateFormat::Field::GetAM_PM(),
-    DateFormat::Field::GetHOUR1(),
-    DateFormat::Field::GetHOUR0(),
-    DateFormat::Field::GetTIME_ZONE(),
-    DateFormat::Field::GetTIME_ZONE(),
-    DateFormat::Field::GetYEAR(),
-    DateFormat::Field::GetDAY_OF_WEEK(),
-    DateFormat::Field::GetTIME_ZONE(),
+const IDateFormatField* SimpleDateFormat::PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[24] = {
+    DateFormat::Field::GetERA(), DateFormat::Field::GetYEAR(), DateFormat::Field::GetMONTH(),
+    DateFormat::Field::GetDAY_OF_MONTH(), DateFormat::Field::GetHOUR_OF_DAY1(),
+    DateFormat::Field::GetHOUR_OF_DAY0(), DateFormat::Field::GetMINUTE(),
+    DateFormat::Field::GetSECOND(), DateFormat::Field::GetMILLISECOND(),
+    DateFormat::Field::GetDAY_OF_WEEK(), DateFormat::Field::GetDAY_OF_YEAR(),
+    DateFormat::Field::GetDAY_OF_WEEK_IN_MONTH(), DateFormat::Field::GetWEEK_OF_YEAR(),
+    DateFormat::Field::GetWEEK_OF_MONTH(), DateFormat::Field::GetAM_PM(),
+    DateFormat::Field::GetHOUR1(), DateFormat::Field::GetHOUR0(), DateFormat::Field::GetTIME_ZONE(),
+    DateFormat::Field::GetTIME_ZONE(), DateFormat::Field::GetYEAR(),
+    DateFormat::Field::GetDAY_OF_WEEK(), DateFormat::Field::GetTIME_ZONE(),
     // 'L' and 'c'
-    DateFormat::Field::GetMONTH(),
-    DateFormat::Field::GetDAY_OF_WEEK()
-};
+    DateFormat::Field::GetMONTH(), DateFormat::Field::GetDAY_OF_WEEK()};
 
 const String SimpleDateFormat::UTC("UTC");
 
@@ -203,7 +188,8 @@ ECode SimpleDateFormat::Constructor(
     }
 
     mPattern = pattern;
-    mFormatData = (IDateFormatSymbols*)CoreUtils::Clone(formatSymbols, IID_IDateFormatSymbols).Get();
+    mFormatData =
+        (IDateFormatSymbols*)CoreUtils::Clone(formatSymbols, IID_IDateFormatSymbols).Get();
     mLocale = Locale::GetDefault(Locale::Category::GetFORMAT());
     InitializeCalendar(mLocale);
     FAIL_RETURN(Initialize(mLocale));
@@ -236,14 +222,11 @@ ECode SimpleDateFormat::Constructor(
         // elements it never acquired, which over-releases the CString objects
         // and corrupts the heap shortly afterwards.
         mPattern = df + String(" ") + tf;
-    }
-    else if (timeStyle >= 0) {
+    } else if (timeStyle >= 0) {
         localeData->GetTimeFormat(timeStyle, &mPattern);
-    }
-    else if (dateStyle >= 0) {
+    } else if (dateStyle >= 0) {
         localeData->GetDateFormat(dateStyle, &mPattern);
-    }
-    else {
+    } else {
         Logger::E("SimpleDateFormat", "No date or time style specified");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -282,8 +265,7 @@ void SimpleDateFormat::InitializeCalendar(
         // will be formatted using generic GMT+/-H:MM nomenclature.
         auto tz = TimeZone::GetDefault();
         mCalendar = Calendar::GetInstance(tz, locale);
-    }
-    else {
+    } else {
     }
 }
 
@@ -301,7 +283,7 @@ ECode SimpleDateFormat::Compile(
     Integer count = 0;
     Integer lastTag = -1;
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         Char c = pattern.GetChar(i);
 
         if (c == U'\'') {
@@ -318,8 +300,7 @@ ECode SimpleDateFormat::Compile(
                     }
                     if (inQuote) {
                         tmpBuffer->Append(c);
-                    }
-                    else {
+                    } else {
                         compiledCode->Append((Char)(TAG_QUOTE_ASCII_CHAR << 8 | c));
                     }
                     continue;
@@ -333,13 +314,11 @@ ECode SimpleDateFormat::Compile(
                 }
                 if (nullptr == tmpBuffer) {
                     CStringBuilder::New(length, IID_IStringBuilder, (IInterface**)&tmpBuffer);
-                }
-                else {
+                } else {
                     tmpBuffer->SetLength(0);
                 }
                 inQuote = true;
-            }
-            else {
+            } else {
                 Integer len;
                 tmpBuffer->GetLength(len);
                 if (len == 1) {
@@ -347,13 +326,11 @@ ECode SimpleDateFormat::Compile(
                     tmpBuffer->GetCharAt(0, ch);
                     if (ch < 128) {
                         compiledCode->Append((Char)(TAG_QUOTE_ASCII_CHAR << 8 | ch));
-                    }
-                    else {
+                    } else {
                         compiledCode->Append((Char)(TAG_QUOTE_CHARS << 8 | 1));
                         compiledCode->Append(ch);
                     }
-                }
-                else {
+                } else {
                     FAIL_RETURN(Encode(TAG_QUOTE_CHARS, len, compiledCode));
                     compiledCode->Append(tmpBuffer);
                 }
@@ -374,19 +351,18 @@ ECode SimpleDateFormat::Compile(
             if (c < 128) {
                 // In most cases, c would be a delimiter, such as ':'.
                 compiledCode->Append((Char)(TAG_QUOTE_ASCII_CHAR << 8 | c));
-            }
-            else {
+            } else {
                 // Take any contiguous non-ASCII alphabet characters and
                 // put them in a single TAG_QUOTE_CHARS.
                 Integer j;
-                for (j = i + 1;  j < length;  j++) {
+                for (j = i + 1; j < length; j++) {
                     Char d = pattern.GetChar(j);
                     if (d == U'\'' || ((d >= U'a' && d <= U'z') || (d >= U'A' && d <= U'Z'))) {
                         break;
                     }
                 }
                 compiledCode->Append((Char)(TAG_QUOTE_CHARS << 8 | (j - i)));
-                for (;  i < j;  i++) {
+                for (; i < j; i++) {
                     compiledCode->Append(pattern.GetChar(i));
                 }
                 i--;
@@ -437,8 +413,7 @@ ECode SimpleDateFormat::Encode(
     }
     if (length < 255) {
         buffer->Append((Char)(tag << 8 | length));
-    }
-    else {
+    } else {
         buffer->Append((Char)((tag << 8) | 0xff));
         buffer->Append((Char)(((UInteger)length) >> 16));
         buffer->Append((Char)(length & 0xffff));
@@ -506,7 +481,7 @@ ECode SimpleDateFormat::Format(
 
     Boolean useDateFormatSymbols = UseDateFormatSymbols();
 
-    for (Integer i = 0; i < mCompiledPattern.GetLength(); ) {
+    for (Integer i = 0; i < mCompiledPattern.GetLength();) {
         Integer tag = mCompiledPattern[i] >> 8;
         Integer count = mCompiledPattern[i++] & 0xff;
         if (count == 255) {
@@ -542,19 +517,16 @@ ECode SimpleDateFormat::FormatToCharacterIterator(
 
     if (nullptr != IDate::Probe(obj)) {
         FAIL_RETURN(Format(IDate::Probe(obj), sb, delegate.Get()));
-    }
-    else if (nullptr != INumber::Probe(obj)) {
+    } else if (nullptr != INumber::Probe(obj)) {
         Long value;
         INumber::Probe(obj)->LongValue(value);
         AutoPtr<IDate> date;
         CDate::New(value, IID_IDate, (IInterface**)&date);
         FAIL_RETURN(Format(date, sb, delegate.Get()));
-    }
-    else if (nullptr == obj) {
+    } else if (nullptr == obj) {
         Logger::E("SimpleDateFormat", "formatToCharacterIterator must be passed non-null object");
         return E_NULL_POINTER_EXCEPTION;
-    }
-    else {
+    } else {
         Logger::E("SimpleDateFormat", "Cannot format given Object as a Date");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -581,18 +553,15 @@ ECode SimpleDateFormat::SubFormat(
         Boolean supported;
         if (mCalendar->IsWeekDateSupported(supported), supported) {
             mCalendar->GetWeekYear(value);
-        }
-        else {
+        } else {
             patternCharIndex = DateFormatSymbols::PATTERN_YEAR;
             field = PATTERN_INDEX_TO_CALENDAR_FIELD[patternCharIndex];
             mCalendar->Get(field, value);
         }
-    }
-    else if (field == CalendarBuilder::ISO_DAY_OF_WEEK) {
+    } else if (field == CalendarBuilder::ISO_DAY_OF_WEEK) {
         mCalendar->Get(ICalendar::DAY_OF_WEEK, value);
         value = CalendarBuilder::ToISODayOfWeek(value);
-    }
-    else {
+    } else {
         mCalendar->Get(field, value);
     }
 
@@ -606,7 +575,7 @@ ECode SimpleDateFormat::SubFormat(
     // zeroPaddingNumber() must be fixed.
 
     switch (patternCharIndex) {
-        case DateFormatSymbols::PATTERN_ERA: // 'G'
+        case DateFormatSymbols::PATTERN_ERA:  // 'G'
         {
             if (useDateFormatSymbols) {
                 Array<String> eras;
@@ -621,67 +590,64 @@ ECode SimpleDateFormat::SubFormat(
             break;
         }
 
-        case DateFormatSymbols::PATTERN_WEEK_YEAR: // 'Y'
-        case DateFormatSymbols::PATTERN_YEAR: // 'y'
+        case DateFormatSymbols::PATTERN_WEEK_YEAR:  // 'Y'
+        case DateFormatSymbols::PATTERN_YEAR:       // 'y'
         {
             if (nullptr != IGregorianCalendar::Probe(mCalendar)) {
                 if (count != 2) {
                     ZeroPaddingNumber(value, count, maxIntCount, buffer);
-                }
-                else {
+                } else {
                     ZeroPaddingNumber(value, 2, 2, buffer);
-                } // clip 1996 to 96
-            }
-            else {
+                }  // clip 1996 to 96
+            } else {
                 if (current.IsNull()) {
-                    ZeroPaddingNumber(value, style == ICalendar::LONG ? 1 : count,
-                            maxIntCount, buffer);
+                    ZeroPaddingNumber(value, style == ICalendar::LONG ? 1 : count, maxIntCount,
+                                      buffer);
                 }
             }
             break;
         }
 
-        case DateFormatSymbols::PATTERN_MONTH: // 'M'
+        case DateFormatSymbols::PATTERN_MONTH:  // 'M'
         {
             current = FormatMonth(count, value, maxIntCount, buffer, useDateFormatSymbols,
-                    false /* standalone */);
+                                  false /* standalone */);
             break;
         }
 
-        case DateFormatSymbols::PATTERN_MONTH_STANDALONE: // 'L'
+        case DateFormatSymbols::PATTERN_MONTH_STANDALONE:  // 'L'
         {
             current = FormatMonth(count, value, maxIntCount, buffer, useDateFormatSymbols,
-                    true /* standalone */);
+                                  true /* standalone */);
             break;
         }
 
-        case DateFormatSymbols::PATTERN_HOUR_OF_DAY1: // 'k' 1-based.  eg, 23:59 + 1 hour =>> 24:59
+        case DateFormatSymbols::PATTERN_HOUR_OF_DAY1:  // 'k' 1-based.  eg, 23:59 + 1 hour =>> 24:59
         {
             if (current.IsNull()) {
                 if (value == 0) {
                     mCalendar->GetMaximum(ICalendar::HOUR_OF_DAY, value);
                     ZeroPaddingNumber(value + 1, count, maxIntCount, buffer);
-                }
-                else {
+                } else {
                     ZeroPaddingNumber(value, count, maxIntCount, buffer);
                 }
             }
             break;
         }
 
-        case DateFormatSymbols::PATTERN_DAY_OF_WEEK: // 'E'
+        case DateFormatSymbols::PATTERN_DAY_OF_WEEK:  // 'E'
         {
             current = FormatWeekday(count, value, useDateFormatSymbols, false /* standalone */);
             break;
         }
 
-        case DateFormatSymbols::PATTERN_STANDALONE_DAY_OF_WEEK: // 'c'
+        case DateFormatSymbols::PATTERN_STANDALONE_DAY_OF_WEEK:  // 'c'
         {
             current = FormatWeekday(count, value, useDateFormatSymbols, true /* standalone */);
             break;
         }
 
-        case DateFormatSymbols::PATTERN_AM_PM: // 'a'
+        case DateFormatSymbols::PATTERN_AM_PM:  // 'a'
         {
             if (useDateFormatSymbols) {
                 Array<String> ampm;
@@ -691,21 +657,20 @@ ECode SimpleDateFormat::SubFormat(
             break;
         }
 
-        case DateFormatSymbols::PATTERN_HOUR1: // 'h' 1-based.  eg, 11PM + 1 hour =>> 12 AM
+        case DateFormatSymbols::PATTERN_HOUR1:  // 'h' 1-based.  eg, 11PM + 1 hour =>> 12 AM
         {
             if (current.IsNull()) {
                 if (value == 0) {
                     mCalendar->GetLeastMaximum(ICalendar::HOUR, value);
                     ZeroPaddingNumber(value + 1, count, maxIntCount, buffer);
-                }
-                else {
+                } else {
                     ZeroPaddingNumber(value, count, maxIntCount, buffer);
                 }
             }
             break;
         }
 
-        case DateFormatSymbols::PATTERN_ZONE_NAME: // 'z'
+        case DateFormatSymbols::PATTERN_ZONE_NAME:  // 'z'
         {
             if (current.IsNull()) {
                 AutoPtr<ITimeZone> tz;
@@ -715,29 +680,26 @@ ECode SimpleDateFormat::SubFormat(
                 String zoneString;
                 if (DateFormatSymbols::From(mFormatData)->mIsZoneStringsSet) {
                     Integer tzstyle = count < 4 ? ITimeZone::SHORT : ITimeZone::LONG;
-                    Array<Array<String>> zoneStrings = DateFormatSymbols::From(mFormatData)->GetZoneStringsWrapper();
+                    Array<Array<String>> zoneStrings =
+                        DateFormatSymbols::From(mFormatData)->GetZoneStringsWrapper();
                     String tzID;
                     tz->GetID(tzID);
-                    libcore::icu::TimeZoneNames::GetDisplayName(zoneStrings, tzID, daylight, tzstyle, &zoneString);
-                }
-                else {
+                    libcore::icu::TimeZoneNames::GetDisplayName(zoneStrings, tzID, daylight,
+                                                                tzstyle, &zoneString);
+                } else {
                     String tzID;
                     tz->GetID(tzID);
                     Boolean contained;
                     if (GetUTC_ZONE_IDS()->Contains(CoreUtils::Box(tzID), contained), contained) {
                         zoneString = UTC;
-                    }
-                    else {
+                    } else {
                         ITimeZoneNamesNameType nameType;
                         if (count < 4) {
-                            nameType = daylight
-                                    ? ITimeZoneNamesNameType::SHORT_DAYLIGHT
-                                    : ITimeZoneNamesNameType::SHORT_STANDARD;
-                        }
-                        else {
-                            nameType =  daylight
-                                    ? ITimeZoneNamesNameType::LONG_DAYLIGHT
-                                    : ITimeZoneNamesNameType::LONG_STANDARD;
+                            nameType = daylight ? ITimeZoneNamesNameType::SHORT_DAYLIGHT
+                                                : ITimeZoneNamesNameType::SHORT_STANDARD;
+                        } else {
+                            nameType = daylight ? ITimeZoneNamesNameType::LONG_DAYLIGHT
+                                                : ITimeZoneNamesNameType::LONG_STANDARD;
                         }
                         CHECK(0);
                         // String canonicalID =
@@ -745,8 +707,7 @@ ECode SimpleDateFormat::SubFormat(
                 }
                 if (!zoneString.IsNull()) {
                     buffer->Append(zoneString);
-                }
-                else {
+                } else {
                     Integer zoneOffset, dstOffset;
                     mCalendar->Get(ICalendar::ZONE_OFFSET, zoneOffset);
                     mCalendar->Get(ICalendar::DST_OFFSET, dstOffset);
@@ -757,7 +718,7 @@ ECode SimpleDateFormat::SubFormat(
             break;
         }
 
-        case DateFormatSymbols::PATTERN_ZONE_VALUE: // 'Z' ("-/+hhmm" form)
+        case DateFormatSymbols::PATTERN_ZONE_VALUE:  // 'Z' ("-/+hhmm" form)
         {
             Integer zoneOffset, dstOffset;
             mCalendar->Get(ICalendar::ZONE_OFFSET, zoneOffset);
@@ -770,7 +731,7 @@ ECode SimpleDateFormat::SubFormat(
             break;
         }
 
-        case DateFormatSymbols::PATTERN_ISO_ZONE: // 'X'
+        case DateFormatSymbols::PATTERN_ISO_ZONE:  // 'X'
         {
             Integer zoneOffset, dstOffset;
             mCalendar->Get(ICalendar::ZONE_OFFSET, zoneOffset);
@@ -785,8 +746,7 @@ ECode SimpleDateFormat::SubFormat(
             value /= 60000;
             if (value >= 0) {
                 buffer->Append(U'+');
-            }
-            else {
+            } else {
                 buffer->Append(U'-');
                 value = -value;
             }
@@ -803,7 +763,7 @@ ECode SimpleDateFormat::SubFormat(
             break;
         }
 
-        case DateFormatSymbols::PATTERN_MILLISECOND: // 'S'
+        case DateFormatSymbols::PATTERN_MILLISECOND:  // 'S'
         {
             // Fractional seconds must be treated specially. We must always convert the parsed
             // value into a fractional second [0, 1) and then widen it out to the appropriate
@@ -811,38 +771,39 @@ ECode SimpleDateFormat::SubFormat(
             // 0.789 and then become ".7" (S) or ".78" (SS) or "0.789" (SSS) or "0.7890" (SSSS)
             // in the resulting formatted output.
             if (current.IsNull()) {
-                value = (Integer)(((Double) value / 1000) * Math::Pow(10, count));
+                value = (Integer)(((Double)value / 1000) * Math::Pow(10, count));
                 ZeroPaddingNumber(value, count, count, buffer);
             }
             break;
         }
 
         default:
-        // case DateFormatSymbols::PATTERN_DAY_OF_MONTH:         // 'd'
-        // case DateFormatSymbols::PATTERN_HOUR_OF_DAY0:         // 'H' 0-based.  eg, 23:59 + 1 hour =>> 00:59
-        // case DateFormatSymbols::PATTERN_MINUTE:               // 'm'
-        // case DateFormatSymbols::PATTERN_SECOND:               // 's'
-        // case DateFormatSymbols::PATTERN_DAY_OF_YEAR:          // 'D'
-        // case DateFormatSymbols::PATTERN_DAY_OF_WEEK_IN_MONTH: // 'F'
-        // case DateFormatSymbols::PATTERN_WEEK_OF_YEAR:         // 'w'
-        // case DateFormatSymbols::PATTERN_WEEK_OF_MONTH:        // 'W'
-        // case DateFormatSymbols::PATTERN_HOUR0:                // 'K' eg, 11PM + 1 hour =>> 0 AM
-        // case DateFormatSymbols::PATTERN_ISO_DAY_OF_WEEK:      // 'u' pseudo field, Monday = 1, ..., Sunday = 7
-        {
-            if (current.IsNull()) {
-                ZeroPaddingNumber(value, count, maxIntCount, buffer);
+            // case DateFormatSymbols::PATTERN_DAY_OF_MONTH:         // 'd'
+            // case DateFormatSymbols::PATTERN_HOUR_OF_DAY0:         // 'H' 0-based.  eg, 23:59 + 1
+            // hour =>> 00:59 case DateFormatSymbols::PATTERN_MINUTE:               // 'm' case
+            // DateFormatSymbols::PATTERN_SECOND:               // 's' case
+            // DateFormatSymbols::PATTERN_DAY_OF_YEAR:          // 'D' case
+            // DateFormatSymbols::PATTERN_DAY_OF_WEEK_IN_MONTH: // 'F' case
+            // DateFormatSymbols::PATTERN_WEEK_OF_YEAR:         // 'w' case
+            // DateFormatSymbols::PATTERN_WEEK_OF_MONTH:        // 'W' case
+            // DateFormatSymbols::PATTERN_HOUR0:                // 'K' eg, 11PM + 1 hour =>> 0 AM
+            // case DateFormatSymbols::PATTERN_ISO_DAY_OF_WEEK:      // 'u' pseudo field, Monday =
+            // 1, ..., Sunday = 7
+            {
+                if (current.IsNull()) {
+                    ZeroPaddingNumber(value, count, maxIntCount, buffer);
+                }
+                break;
             }
-            break;
-        }
-    } // switch (patternCharIndex)
+    }  // switch (patternCharIndex)
 
     if (!current.IsNull()) {
         buffer->Append(current);
     }
 
     Integer fieldID = PATTERN_INDEX_TO_DATE_FORMAT_FIELD[patternCharIndex];
-    IDateFormatField* f = const_cast<IDateFormatField*>(
-            PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[patternCharIndex]);
+    IDateFormatField* f =
+        const_cast<IDateFormatField*>(PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[patternCharIndex]);
 
     Integer length;
     buffer->GetLength(length);
@@ -860,24 +821,19 @@ String SimpleDateFormat::FormatWeekday(
         if (count == 4) {
             if (standalone) {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
-            }
-            else {
+            } else {
                 mFormatData->GetWeekdays(&weekdays);
             }
-        }
-        else if (count == 5) {
+        } else if (count == 5) {
             if (standalone) {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetTinyStandAloneWeekdays();
-            }
-            else {
+            } else {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetTinyWeekdays();
             }
-        }
-        else {
+        } else {
             if (standalone) {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
-            }
-            else {
+            } else {
                 mFormatData->GetShortWeekdays(&weekdays);
             }
         }
@@ -902,36 +858,29 @@ String SimpleDateFormat::FormatMonth(
         if (count == 4) {
             if (standalone) {
                 months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
-            }
-            else {
+            } else {
                 mFormatData->GetMonths(&months);
             }
-        }
-        else if (count == 5) {
+        } else if (count == 5) {
             if (standalone) {
                 months = DateFormatSymbols::From(mFormatData)->GetTinyStandAloneMonths();
-            }
-            else {
+            } else {
                 months = DateFormatSymbols::From(mFormatData)->GetTinyMonths();
             }
-        }
-        else if (count == 3) {
+        } else if (count == 3) {
             if (standalone) {
                 months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
-            }
-            else {
+            } else {
                 mFormatData->GetShortMonths(&months);
             }
-        }
-        else {
+        } else {
             months.Clear();
         }
 
         if (!months.IsNull()) {
             current = months[value];
         }
-    }
-    else {
+    } else {
         if (count < 3) {
             current = nullptr;
         }
@@ -962,14 +911,12 @@ void SimpleDateFormat::ZeroPaddingNumber(
                     buffer->Append(mZeroDigit);
                 }
                 buffer->Append((Char)(mZeroDigit + value));
-            }
-            else {
+            } else {
                 buffer->Append((Char)(mZeroDigit + value / 10));
                 buffer->Append((Char)(mZeroDigit + value % 10));
             }
             return;
-        }
-        else if (value >= 1000 && value < 10000) {
+        } else if (value >= 1000 && value < 10000) {
             if (minDigits == 4) {
                 buffer->Append((Char)(mZeroDigit + value / 1000));
                 value %= 1000;
@@ -1022,7 +969,7 @@ ECode SimpleDateFormat::ParseInternal(
 
     AutoPtr<CalendarBuilder> calb = new CalendarBuilder();
 
-    for (Integer i = 0; i < mCompiledPattern.GetLength(); ) {
+    for (Integer i = 0; i < mCompiledPattern.GetLength();) {
         Integer tag = mCompiledPattern[i] >> 8;
         Integer count = mCompiledPattern[i++] & 0xff;
         if (count == 255) {
@@ -1031,8 +978,7 @@ ECode SimpleDateFormat::ParseInternal(
         }
 
         switch (tag) {
-            case TAG_QUOTE_ASCII_CHAR:
-            {
+            case TAG_QUOTE_ASCII_CHAR: {
                 if (start >= textLength || text.GetChar(start) != (Char)count) {
                     pos->SetIndex(oldStart);
                     pos->SetErrorIndex(start);
@@ -1043,8 +989,7 @@ ECode SimpleDateFormat::ParseInternal(
                 break;
             }
 
-            case TAG_QUOTE_CHARS:
-            {
+            case TAG_QUOTE_CHARS: {
                 while (count-- > 0) {
                     if (start >= textLength || text.GetChar(start) != mCompiledPattern[i++]) {
                         pos->SetIndex(oldStart);
@@ -1057,8 +1002,7 @@ ECode SimpleDateFormat::ParseInternal(
                 break;
             }
 
-            default:
-            {
+            default: {
                 // Peek the next pattern to determine if we need to
                 // obey the number of pattern letters for
                 // parsing. It's required when parsing contiguous
@@ -1078,20 +1022,17 @@ ECode SimpleDateFormat::ParseInternal(
 
                 if (i < mCompiledPattern.GetLength()) {
                     Integer nextTag = mCompiledPattern[i] >> 8;
-                    if (!(nextTag == TAG_QUOTE_ASCII_CHAR ||
-                          nextTag == TAG_QUOTE_CHARS)) {
+                    if (!(nextTag == TAG_QUOTE_ASCII_CHAR || nextTag == TAG_QUOTE_CHARS)) {
                         obeyCount = true;
                     }
 
                     if (mHasFollowingMinusSign &&
-                        (nextTag == TAG_QUOTE_ASCII_CHAR ||
-                         nextTag == TAG_QUOTE_CHARS)) {
+                        (nextTag == TAG_QUOTE_ASCII_CHAR || nextTag == TAG_QUOTE_CHARS)) {
                         Integer c;
                         if (nextTag == TAG_QUOTE_ASCII_CHAR) {
                             c = mCompiledPattern[i] & 0xff;
-                        }
-                        else {
-                            c = mCompiledPattern[i+1];
+                        } else {
+                            c = mCompiledPattern[i + 1];
                         }
 
                         if (c == mMinusSign) {
@@ -1099,8 +1040,8 @@ ECode SimpleDateFormat::ParseInternal(
                         }
                     }
                 }
-                start = SubParse(text, start, tag, count, obeyCount, ambiguousYear,
-                        pos, useFollowingMinusSignAsDelimiter, calb);
+                start = SubParse(text, start, tag, count, obeyCount, ambiguousYear, pos,
+                                 useFollowingMinusSignAsDelimiter, calb);
                 if (start < 0) {
                     pos->SetIndex(oldStart);
                     date = nullptr;
@@ -1165,21 +1106,19 @@ Integer SimpleDateFormat::MatchString(
     // We keep track of the longest match, and return that.  Note that this
     // unfortunately requires us to test all array elements.
     Integer bestMatchLength = 0, bestMatch = -1;
-    for (;  i < count;  ++i) {
+    for (; i < count; ++i) {
         Integer length = data[i].GetLength();
         // Always compare if we have no match yet; otherwise only compare
         // against potentially better matches (longer strings).
-        if (length > bestMatchLength &&
-                text.RegionMatchesIgnoreCase(start, data[i], 0, length)) {
+        if (length > bestMatchLength && text.RegionMatchesIgnoreCase(start, data[i], 0, length)) {
             bestMatch = i;
             bestMatchLength = length;
         }
 
         // When the input option ends with a period (usually an abbreviated form), attempt
         // to match all chars up to that period.
-        if ((data[i].GetChar(length - 1) == U'.') &&
-                ((length - 1) > bestMatchLength) &&
-                text.RegionMatchesIgnoreCase(start, data[i], 0, length - 1)) {
+        if ((data[i].GetChar(length - 1) == U'.') && ((length - 1) > bestMatchLength) &&
+            text.RegionMatchesIgnoreCase(start, data[i], 0, length - 1)) {
             bestMatch = i;
             bestMatchLength = (length - 1);
         }
@@ -1203,14 +1142,16 @@ Integer SimpleDateFormat::MatchString(
 
         AutoPtr<ISet> keys;
         data->GetKeySet(keys);
-        FOR_EACH_2(String, name, ICharSequence::Probe, CoreUtils::Unbox, keys) {
+        FOR_EACH_2(String, name, ICharSequence::Probe, CoreUtils::Unbox, keys)
+        {
             Integer length = name.GetLength();
             if (bestMatch.IsNull() || length > bestMatch.GetLength()) {
                 if (text.RegionMatchesIgnoreCase(start, name, 0, length)) {
                     bestMatch = name;
                 }
             }
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
 
         if (!bestMatch.IsNull()) {
             AutoPtr<IInterface> value;
@@ -1227,7 +1168,7 @@ Integer SimpleDateFormat::MatchZoneString(
     /* [in] */ Integer start,
     /* [in] */ Array<String>& zoneNames)
 {
-    for (Integer i = 1;  i <= 4;  ++i) {
+    for (Integer i = 1; i <= 4; ++i) {
         // Checking long and short zones [1 & 2],
         // and long and short daylight [3 & 4].
         String zoneName = zoneNames[i];
@@ -1245,8 +1186,7 @@ Integer SimpleDateFormat::SubParseZoneString(
 {
     if (DateFormatSymbols::From(mFormatData)->mIsZoneStringsSet) {
         return SubParseZoneStringFromSymbols(text, start, calb);
-    }
-    else {
+    } else {
         return SubParseZoneStringFromICU(text, start, calb);
     }
 }
@@ -1280,7 +1220,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
     /* [in] */ Integer start,
     /* [in] */ CalendarBuilder* calb)
 {
-    Boolean useSameName = false; // true if standard and daylight time use the same abbreviation.
+    Boolean useSameName = false;  // true if standard and daylight time use the same abbreviation.
     AutoPtr<ITimeZone> currentTimeZone;
     GetTimeZone(currentTimeZone);
 
@@ -1291,12 +1231,13 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
     currentTimeZone->GetID(tzID);
     Integer zoneIndex = DateFormatSymbols::From(mFormatData)->GetZoneIndex(tzID);
     AutoPtr<ITimeZone> tz;
-    Array<Array<String>> zoneStrings = DateFormatSymbols::From(mFormatData)->GetZoneStringsWrapper();
+    Array<Array<String>> zoneStrings =
+        DateFormatSymbols::From(mFormatData)->GetZoneStringsWrapper();
     Array<String> zoneNames;
     Integer nameIndex = 0;
     if (zoneIndex != -1) {
         zoneNames = zoneStrings[zoneIndex];
-        if ((nameIndex =  MatchZoneString(text, start, zoneNames)) > 0) {
+        if ((nameIndex = MatchZoneString(text, start, zoneNames)) > 0) {
             if (nameIndex <= 2) {
                 // Check if the standard name (abbr) and the daylight name are the same.
                 useSameName = zoneNames[nameIndex].EqualsIgnoreCase(zoneNames[nameIndex + 2]);
@@ -1320,7 +1261,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
 
     if (nullptr == tz) {
         Integer len = zoneStrings.GetLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             zoneNames = zoneStrings[i];
             if ((nameIndex = MatchZoneString(text, start, zoneNames)) > 0) {
                 if (nameIndex <= 2) {
@@ -1331,7 +1272,7 @@ Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
             }
         }
     }
-    if (nullptr != tz) { // Matched any ?
+    if (nullptr != tz) {  // Matched any ?
         if (!Object::Equals(tz, currentTimeZone)) {
             SetTimeZone(tz);
         }
@@ -1375,8 +1316,7 @@ Integer SimpleDateFormat::SubParseNumericZone(
         c = text.GetChar(index++);
         if (IsDigit(c)) {
             hours = hours * 10 + (c - U'0');
-        }
-        else {
+        } else {
             --index;
         }
         if (hours > 23) {
@@ -1397,8 +1337,7 @@ Integer SimpleDateFormat::SubParseNumericZone(
             //   true        |  true    |   ok    |  ok
             if (c == U':') {
                 c = text.GetChar(index++);
-            }
-            else if (colonRequired) {
+            } else if (colonRequired) {
                 break;
             }
             if (!IsDigit(c)) {
@@ -1419,7 +1358,7 @@ Integer SimpleDateFormat::SubParseNumericZone(
         calb->Set(ICalendar::DST_OFFSET, 0);
         return index;
     }
-    return 1 - index; // -(index - 1);
+    return 1 - index;  // -(index - 1);
 }
 
 Boolean SimpleDateFormat::IsDigit(
@@ -1445,7 +1384,8 @@ Integer SimpleDateFormat::SubParse(
     CParsePosition::New(0, IID_IParsePosition, (IInterface**)&pos);
     pos->SetIndex(start);
     Boolean supported;
-    if (patternCharIndex == DateFormatSymbols::PATTERN_WEEK_YEAR && (mCalendar->IsWeekDateSupported(supported), !supported)) {
+    if (patternCharIndex == DateFormatSymbols::PATTERN_WEEK_YEAR &&
+        (mCalendar->IsWeekDateSupported(supported), !supported)) {
         // use calendar year 'y' instead
         patternCharIndex = DateFormatSymbols::PATTERN_YEAR;
     }
@@ -1473,10 +1413,10 @@ Integer SimpleDateFormat::SubParse(
         // to handle some of them here because some fields require extra processing on
         // the parsed value.
         if (patternCharIndex == DateFormatSymbols::PATTERN_HOUR_OF_DAY1 ||
-                patternCharIndex == DateFormatSymbols::PATTERN_HOUR1 ||
-                (patternCharIndex == DateFormatSymbols::PATTERN_MONTH && count <= 2) ||
-                patternCharIndex == DateFormatSymbols::PATTERN_YEAR ||
-                patternCharIndex == DateFormatSymbols::PATTERN_WEEK_YEAR) {
+            patternCharIndex == DateFormatSymbols::PATTERN_HOUR1 ||
+            (patternCharIndex == DateFormatSymbols::PATTERN_MONTH && count <= 2) ||
+            patternCharIndex == DateFormatSymbols::PATTERN_YEAR ||
+            patternCharIndex == DateFormatSymbols::PATTERN_WEEK_YEAR) {
             // It would be good to unify this with the obeyCount logic below,
             // but that's going to be difficult.
             if (obeyCount) {
@@ -1484,23 +1424,21 @@ Integer SimpleDateFormat::SubParse(
                     goto PARSING_FAILED;
                 }
                 mNumberFormat->Parse(text.Substring(0, start + count), pos, number);
-            }
-            else {
+            } else {
                 mNumberFormat->Parse(text, pos, number);
             }
             if (nullptr == number) {
-                if (patternCharIndex != DateFormatSymbols::PATTERN_YEAR || nullptr != IGregorianCalendar::Probe(mCalendar)) {
+                if (patternCharIndex != DateFormatSymbols::PATTERN_YEAR ||
+                    nullptr != IGregorianCalendar::Probe(mCalendar)) {
                     goto PARSING_FAILED;
                 }
-            }
-            else {
+            } else {
                 number->IntegerValue(value);
 
                 if (useFollowingMinusSignAsDelimiter && (value < 0) &&
-                        (((pos->GetIndex(index), index < text.GetLength()) &&
-                        (text.GetChar(index) != mMinusSign)) ||
-                        ((index == text.GetLength()) &&
-                        (text.GetChar(index - 1) == mMinusSign)))) {
+                    (((pos->GetIndex(index), index < text.GetLength()) &&
+                      (text.GetChar(index) != mMinusSign)) ||
+                     ((index == text.GetLength()) && (text.GetChar(index - 1) == mMinusSign)))) {
                     value = -value;
                     pos->SetIndex(--index);
                 }
@@ -1511,7 +1449,7 @@ Integer SimpleDateFormat::SubParse(
 
         Integer index;
         switch (patternCharIndex) {
-            case DateFormatSymbols::PATTERN_ERA: // 'G'
+            case DateFormatSymbols::PATTERN_ERA:  // 'G'
             {
                 if (useDateFormatSymbols) {
                     Array<String> eras;
@@ -1519,8 +1457,7 @@ Integer SimpleDateFormat::SubParse(
                     if ((index = MatchString(text, start, ICalendar::ERA, eras, calb)) > 0) {
                         return index;
                     }
-                }
-                else {
+                } else {
                     AutoPtr<IMap> map;
                     mCalendar->GetDisplayNames(field, ICalendar::ALL_STYLES, mLocale, map);
                     if ((index = MatchString(text, start, field, map, calb)) > 0) {
@@ -1530,8 +1467,8 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_WEEK_YEAR: // 'Y'
-            case DateFormatSymbols::PATTERN_YEAR: // 'y'
+            case DateFormatSymbols::PATTERN_WEEK_YEAR:  // 'Y'
+            case DateFormatSymbols::PATTERN_YEAR:       // 'y'
             {
                 if (nullptr == IGregorianCalendar::Probe(mCalendar)) {
                     // calendar might have text representations for year values,
@@ -1556,8 +1493,8 @@ Integer SimpleDateFormat::SubParse(
                 // century, for parsed strings from "00" to "99".  Any other string
                 // is treated literally:  "2250", "-1", "1", "002".
                 if (count <= 2 && (pos->GetIndex(index), index - start == 2) &&
-                        Character::IsDigit(text.GetChar(start)) &&
-                        Character::IsDigit(text.GetChar(start + 1))) {
+                    Character::IsDigit(text.GetChar(start)) &&
+                    Character::IsDigit(text.GetChar(start + 1))) {
                     // Assume for example that the defaultCenturyStart is 6/18/1903.
                     // This means that two-digit years will be forced into the range
                     // 6/18/1903 to 6/17/2003.  As a result, years 00, 01, and 02
@@ -1569,16 +1506,16 @@ Integer SimpleDateFormat::SubParse(
                     Integer ambiguousTwoDigitYear = mDefaultCenturyStartYear % 100;
                     ambiguousYear[0] = value == ambiguousTwoDigitYear;
                     value += (mDefaultCenturyStartYear / 100) * 100 +
-                            (value < ambiguousTwoDigitYear ? 100 : 0);
+                             (value < ambiguousTwoDigitYear ? 100 : 0);
                 }
                 calb->Set(field, value);
                 return index;
             }
 
-            case DateFormatSymbols::PATTERN_MONTH: // 'M'
+            case DateFormatSymbols::PATTERN_MONTH:  // 'M'
             {
                 Integer idx = ParseMonth(text, count, value, start, field, pos,
-                        useDateFormatSymbols, false /* isStandalone */, calb);
+                                         useDateFormatSymbols, false /* isStandalone */, calb);
                 if (idx > 0) {
                     return idx;
                 }
@@ -1586,10 +1523,10 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_MONTH_STANDALONE: // 'L'
+            case DateFormatSymbols::PATTERN_MONTH_STANDALONE:  // 'L'
             {
                 Integer idx = ParseMonth(text, count, value, start, field, pos,
-                        useDateFormatSymbols, true /* isStandalone */, calb);
+                                         useDateFormatSymbols, true /* isStandalone */, calb);
                 if (idx > 0) {
                     return idx;
                 }
@@ -1597,7 +1534,8 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_HOUR_OF_DAY1: // 'k' 1-based.  eg, 23:59 + 1 hour =>> 24:59
+            case DateFormatSymbols::PATTERN_HOUR_OF_DAY1:  // 'k' 1-based.  eg, 23:59 + 1 hour =>>
+                                                           // 24:59
             {
                 Boolean lenient;
                 if (IsLenient(lenient), !lenient) {
@@ -1616,10 +1554,10 @@ Integer SimpleDateFormat::SubParse(
                 return index;
             }
 
-            case DateFormatSymbols::PATTERN_DAY_OF_WEEK: // 'E'
+            case DateFormatSymbols::PATTERN_DAY_OF_WEEK:  // 'E'
             {
                 Integer idx = ParseWeekday(text, start, field, useDateFormatSymbols,
-                        false /* standalone */, calb);
+                                           false /* standalone */, calb);
                 if (idx > 0) {
                     return idx;
                 }
@@ -1627,10 +1565,10 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_STANDALONE_DAY_OF_WEEK: // 'c'
+            case DateFormatSymbols::PATTERN_STANDALONE_DAY_OF_WEEK:  // 'c'
             {
                 Integer idx = ParseWeekday(text, start, field, useDateFormatSymbols,
-                        true /* standalone */, calb);
+                                           true /* standalone */, calb);
                 if (idx > 0) {
                     return idx;
                 }
@@ -1638,17 +1576,15 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_AM_PM: // 'a'
+            case DateFormatSymbols::PATTERN_AM_PM:  // 'a'
             {
                 if (useDateFormatSymbols) {
                     Array<String> ampm;
                     mFormatData->GetAmPmStrings(&ampm);
-                    if ((index = MatchString(text, start, ICalendar::AM_PM,
-                            ampm, calb)) > 0) {
+                    if ((index = MatchString(text, start, ICalendar::AM_PM, ampm, calb)) > 0) {
                         return index;
                     }
-                }
-                else {
+                } else {
                     AutoPtr<IMap> map;
                     mCalendar->GetDisplayNames(field, ICalendar::ALL_STYLES, mLocale, map);
                     if ((index = MatchString(text, start, field, map, calb)) > 0) {
@@ -1659,7 +1595,7 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_HOUR1: // 'h' 1-based.  eg, 11PM + 1 hour =>> 12 AM
+            case DateFormatSymbols::PATTERN_HOUR1:  // 'h' 1-based.  eg, 11PM + 1 hour =>> 12 AM
             {
                 Boolean lenient;
                 if (IsLenient(lenient), !lenient) {
@@ -1678,23 +1614,21 @@ Integer SimpleDateFormat::SubParse(
                 return index;
             }
 
-            case DateFormatSymbols::PATTERN_ZONE_NAME: // 'z'
-            case DateFormatSymbols::PATTERN_ZONE_VALUE: // 'Z'
+            case DateFormatSymbols::PATTERN_ZONE_NAME:   // 'z'
+            case DateFormatSymbols::PATTERN_ZONE_VALUE:  // 'Z'
             {
                 Integer sign = 0;
                 pos->GetIndex(index);
                 Char c = text.GetChar(index);
                 if (c == U'+') {
                     sign = 1;
-                }
-                else if (c == U'-') {
+                } else if (c == U'-') {
                     sign = -1;
                 }
                 if (sign == 0) {
                     // Try parsing a custom time zone "GMT+hh:mm" or "GMT".
-                    if ((c == U'G' || c == U'g') &&
-                            (text.GetLength() - start) >= GMT.GetLength() &&
-                            text.RegionMatchesIgnoreCase(start, GMT, 0, GMT.GetLength())) {
+                    if ((c == U'G' || c == U'g') && (text.GetLength() - start) >= GMT.GetLength() &&
+                        text.RegionMatchesIgnoreCase(start, GMT, 0, GMT.GetLength())) {
                         index = start + GMT.GetLength();
                         pos->SetIndex(index);
 
@@ -1702,8 +1636,7 @@ Integer SimpleDateFormat::SubParse(
                             c = text.GetChar(index);
                             if (c == U'+') {
                                 sign = 1;
-                            }
-                            else if (c == U'-') {
+                            } else if (c == U'-') {
                                 sign = -1;
                             }
                         }
@@ -1715,14 +1648,12 @@ Integer SimpleDateFormat::SubParse(
                         }
 
                         // Parse the rest as "hh[:]?mm"
-                        Integer i = SubParseNumericZone(text, ++index, sign, 0,
-                                false, calb);
+                        Integer i = SubParseNumericZone(text, ++index, sign, 0, false, calb);
                         if (i > 0) {
                             return i;
                         }
                         pos->SetIndex(-i);
-                    }
-                    else {
+                    } else {
                         // Try parsing the text as a time zone
                         // name or abbreviation.
                         Integer i = SubParseZoneString(text, index, calb);
@@ -1731,11 +1662,9 @@ Integer SimpleDateFormat::SubParse(
                         }
                         pos->SetIndex(-i);
                     }
-                }
-                else {
+                } else {
                     // Parse the rest as "hh[:]?mm" (RFC 822)
-                    Integer i = SubParseNumericZone(text, ++index, sign, 0,
-                            false, calb);
+                    Integer i = SubParseNumericZone(text, ++index, sign, 0, false, calb);
                     pos->SetIndex(index);
                     if (i > 0) {
                         return i;
@@ -1746,7 +1675,7 @@ Integer SimpleDateFormat::SubParse(
                 goto PARSING_FAILED;
             }
 
-            case DateFormatSymbols::PATTERN_ISO_ZONE: // 'X'
+            case DateFormatSymbols::PATTERN_ISO_ZONE:  // 'X'
             {
                 pos->GetIndex(index);
                 if ((text.GetLength() - index) <= 0) {
@@ -1765,16 +1694,13 @@ Integer SimpleDateFormat::SubParse(
                 // parse text as "+/-hh[[:]mm]" based on count
                 if (c == U'+') {
                     sign = 1;
-                }
-                else if (c == U'-') {
+                } else if (c == U'-') {
                     sign = -1;
-                }
-                else {
+                } else {
                     pos->SetIndex(++index);
                     goto PARSING_FAILED;
                 }
-                Integer i = SubParseNumericZone(text, ++index, sign, count,
-                        count == 3, calb);
+                Integer i = SubParseNumericZone(text, ++index, sign, count, count == 3, calb);
                 pos->SetIndex(index);
                 if (i > 0) {
                     return i;
@@ -1785,66 +1711,63 @@ Integer SimpleDateFormat::SubParse(
             }
 
             default:
-            // case PATTERN_DAY_OF_MONTH:         // 'd'
-            // case PATTERN_HOUR_OF_DAY0:         // 'H' 0-based.  eg, 23:59 + 1 hour =>> 00:59
-            // case PATTERN_MINUTE:               // 'm'
-            // case PATTERN_SECOND:               // 's'
-            // case PATTERN_MILLISECOND:          // 'S'
-            // case PATTERN_DAY_OF_YEAR:          // 'D'
-            // case PATTERN_DAY_OF_WEEK_IN_MONTH: // 'F'
-            // case PATTERN_WEEK_OF_YEAR:         // 'w'
-            // case PATTERN_WEEK_OF_MONTH:        // 'W'
-            // case PATTERN_HOUR0:                // 'K' 0-based.  eg, 11PM + 1 hour =>> 0 AM
-            // case PATTERN_ISO_DAY_OF_WEEK:      // 'u' (pseudo field);
-            {
-
-                // Handle "generic" fields
-                Integer parseStart;
-                pos->GetIndex(parseStart);
-                if (obeyCount) {
-                    if ((start + count) > text.GetLength()) {
-                        goto PARSING_FAILED;
+                // case PATTERN_DAY_OF_MONTH:         // 'd'
+                // case PATTERN_HOUR_OF_DAY0:         // 'H' 0-based.  eg, 23:59 + 1 hour =>> 00:59
+                // case PATTERN_MINUTE:               // 'm'
+                // case PATTERN_SECOND:               // 's'
+                // case PATTERN_MILLISECOND:          // 'S'
+                // case PATTERN_DAY_OF_YEAR:          // 'D'
+                // case PATTERN_DAY_OF_WEEK_IN_MONTH: // 'F'
+                // case PATTERN_WEEK_OF_YEAR:         // 'w'
+                // case PATTERN_WEEK_OF_MONTH:        // 'W'
+                // case PATTERN_HOUR0:                // 'K' 0-based.  eg, 11PM + 1 hour =>> 0 AM
+                // case PATTERN_ISO_DAY_OF_WEEK:      // 'u' (pseudo field);
+                {
+                    // Handle "generic" fields
+                    Integer parseStart;
+                    pos->GetIndex(parseStart);
+                    if (obeyCount) {
+                        if ((start + count) > text.GetLength()) {
+                            goto PARSING_FAILED;
+                        }
+                        mNumberFormat->Parse(text.Substring(0, start + count), pos, number);
+                    } else {
+                        mNumberFormat->Parse(text, pos, number);
                     }
-                    mNumberFormat->Parse(text.Substring(0, start + count), pos, number);
-                }
-                else {
-                    mNumberFormat->Parse(text, pos, number);
-                }
-                if (nullptr != number) {
-                    if (patternCharIndex == DateFormatSymbols::PATTERN_MILLISECOND) {
-                        // Fractional seconds must be treated specially. We must always
-                        // normalize them to their fractional second value [0, 1) before we attempt
-                        // to parse them.
-                        //
-                        // Case 1: 11.78 seconds is 11 seconds and 780 (not 78) milliseconds.
-                        // Case 2: 11.7890567 seconds is 11 seconds and 789 (not 7890567) milliseconds.
-                        Double doubleValue;
-                        number->DoubleValue(doubleValue);
+                    if (nullptr != number) {
+                        if (patternCharIndex == DateFormatSymbols::PATTERN_MILLISECOND) {
+                            // Fractional seconds must be treated specially. We must always
+                            // normalize them to their fractional second value [0, 1) before we
+                            // attempt to parse them.
+                            //
+                            // Case 1: 11.78 seconds is 11 seconds and 780 (not 78) milliseconds.
+                            // Case 2: 11.7890567 seconds is 11 seconds and 789 (not 7890567)
+                            // milliseconds.
+                            Double doubleValue;
+                            number->DoubleValue(doubleValue);
+                            pos->GetIndex(index);
+                            Integer width = index - parseStart;
+                            Double divisor = Math::Pow(10, width);
+                            value = (Integer)((doubleValue / divisor) * 1000);
+                        } else {
+                            number->IntegerValue(value);
+                        }
+
                         pos->GetIndex(index);
-                        Integer width = index - parseStart;
-                        Double divisor = Math::Pow(10, width);
-                        value = (Integer)((doubleValue / divisor) * 1000);
-                    }
-                    else {
-                        number->IntegerValue(value);
+                        if (useFollowingMinusSignAsDelimiter && (value < 0) &&
+                            (((index < text.GetLength()) && (text.GetChar(index) != mMinusSign)) ||
+                             ((index == text.GetLength()) &&
+                              (text.GetChar(index - 1) == mMinusSign)))) {
+                            value = -value;
+                            pos->SetIndex(--index);
+                        }
+
+                        calb->Set(field, value);
+                        return index;
                     }
 
-                    pos->GetIndex(index);
-                    if (useFollowingMinusSignAsDelimiter && (value < 0) &&
-                            (((index < text.GetLength()) &&
-                            (text.GetChar(index) != mMinusSign)) ||
-                            ((index == text.GetLength()) &&
-                            (text.GetChar(index - 1) == mMinusSign)))) {
-                        value = -value;
-                        pos->SetIndex(--index);
-                    }
-
-                    calb->Set(field, value);
-                    return index;
+                    goto PARSING_FAILED;
                 }
-
-                goto PARSING_FAILED;
-            }
         }
     }
 
@@ -1867,7 +1790,7 @@ Integer SimpleDateFormat::ParseMonth(
     /* [in] */ CalendarBuilder* out)
 {
     Integer index;
-    if (count <= 2) { // i.e., M or MM.
+    if (count <= 2) {  // i.e., M or MM.
         // Don't want to parse the month if it is a string
         // while pattern uses numeric style: M or MM.
         // [We computed 'value' above.]
@@ -1884,25 +1807,22 @@ Integer SimpleDateFormat::ParseMonth(
         Array<String> months;
         if (standalone) {
             months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
-        }
-        else {
+        } else {
             mFormatData->GetMonths(&months);
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
         }
         // count == 4 failed, now try count == 3
-        if (standalone){
+        if (standalone) {
             months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
-        }
-        else {
+        } else {
             mFormatData->GetShortMonths(&months);
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
         }
-    }
-    else {
+    } else {
         AutoPtr<IMap> map;
         mCalendar->GetDisplayNames(field, ICalendar::ALL_STYLES, mLocale, map);
         if ((index = MatchString(text, start, field, map, out)) > 0) {
@@ -1928,32 +1848,27 @@ Integer SimpleDateFormat::ParseWeekday(
         Array<String> weekdays;
         if (standalone) {
             weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
-        }
-        else {
+        } else {
             mFormatData->GetWeekdays(&weekdays);
         }
-        if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK,
-                weekdays, out)) > 0) {
+        if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
         }
 
         // DDDD failed, now try DDD
         if (standalone) {
             weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
-        }
-        else {
+        } else {
             mFormatData->GetShortWeekdays(&weekdays);
         }
-        if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK,
-                weekdays, out)) > 0) {
+        if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
         }
-    }
-    else {
+    } else {
         Array<Integer> styles(2);
         styles[0] = ICalendar::LONG;
         styles[1] = ICalendar::SHORT;
-        for (Integer i = 0;  i < styles.GetLength();  i++) {
+        for (Integer i = 0; i < styles.GetLength(); i++) {
             Integer style = styles[i];
             AutoPtr<IMap> map;
             mCalendar->GetDisplayNames(field, style, mLocale, map);
@@ -1993,18 +1908,16 @@ ECode SimpleDateFormat::TranslatePattern(
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     Boolean inQuote = false;
-    for (Integer i = 0;  i < pattern.GetLength();  ++i) {
+    for (Integer i = 0; i < pattern.GetLength(); ++i) {
         Char c = pattern.GetChar(i);
         if (inQuote) {
             if (c == U'\'') {
                 inQuote = false;
             }
-        }
-        else {
+        } else {
             if (c == U'\'') {
                 inQuote = true;
-            }
-            else if ((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z')) {
+            } else if ((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z')) {
                 Integer ci = from.IndexOf(c);
                 if (ci >= 0) {
                     // patternChars is longer than localPatternChars due
@@ -2013,8 +1926,7 @@ ECode SimpleDateFormat::TranslatePattern(
                     if (ci < to.GetLength()) {
                         c = to.GetChar(ci);
                     }
-                }
-                else {
+                } else {
                     Logger::E("SimpleDateFormat", "Illegal pattern character '%c'", c);
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
@@ -2045,8 +1957,7 @@ ECode SimpleDateFormat::ToLocalizedPattern(
 
     String localPatternChars;
     mFormatData->GetLocalPatternChars(localPatternChars);
-    return TranslatePattern(mPattern, DateFormatSymbols::sPatternChars,
-            localPatternChars, pattern);
+    return TranslatePattern(mPattern, DateFormatSymbols::sPatternChars, localPatternChars, pattern);
 }
 
 ECode SimpleDateFormat::ApplyPattern(
@@ -2063,8 +1974,7 @@ ECode SimpleDateFormat::ApplyLocalizedPattern(
     String localPatternChars;
     mFormatData->GetLocalPatternChars(localPatternChars);
     String p;
-    FAIL_RETURN(TranslatePattern(pattern, localPatternChars,
-            DateFormatSymbols::sPatternChars, p));
+    FAIL_RETURN(TranslatePattern(pattern, localPatternChars, DateFormatSymbols::sPatternChars, p));
     FAIL_RETURN(Compile(p, &mCompiledPattern));
     mPattern = p;
     return NOERROR;
@@ -2073,8 +1983,8 @@ ECode SimpleDateFormat::ApplyLocalizedPattern(
 ECode SimpleDateFormat::SetDateFormatSymbols(
     /* [in] */ IDateFormatSymbols* newFormatSymbols)
 {
-    mFormatData = (IDateFormatSymbols*)CoreUtils::Clone(
-            newFormatSymbols, IID_IDateFormatSymbols).Get();
+    mFormatData =
+        (IDateFormatSymbols*)CoreUtils::Clone(newFormatSymbols, IID_IDateFormatSymbols).Get();
     mUseDateFormatSymbols = true;
     return NOERROR;
 }
@@ -2097,8 +2007,8 @@ ECode SimpleDateFormat::CloneImpl(
     newObj->mLocale = mLocale;
     newObj->mTimeZoneNames = mTimeZoneNames;
 
-    newObj->mFormatData = (IDateFormatSymbols*)CoreUtils::Clone(
-            mFormatData, IID_IDateFormatSymbols).Get();
+    newObj->mFormatData =
+        (IDateFormatSymbols*)CoreUtils::Clone(mFormatData, IID_IDateFormatSymbols).Get();
     return NOERROR;
 }
 
@@ -2117,15 +2027,14 @@ ECode SimpleDateFormat::Equals(
         return NOERROR;
     }
     SimpleDateFormat* that = (SimpleDateFormat*)ISimpleDateFormat::Probe(obj);
-    same = (mPattern.Equals(that->mPattern) && (Object::Equals(
-            mFormatData, that->mFormatData)));
+    same = (mPattern.Equals(that->mPattern) && (Object::Equals(mFormatData, that->mFormatData)));
     return NOERROR;
 }
 
 void SimpleDateFormat::CheckNegativeNumberExpression()
 {
     if ((nullptr != IDecimalFormat::Probe(mNumberFormat)) &&
-            !Object::Equals(mNumberFormat, mOriginalNumberFormat)) {
+        !Object::Equals(mNumberFormat, mOriginalNumberFormat)) {
         String numberPattern;
         IDecimalFormat::Probe(mNumberFormat)->ToPattern(numberPattern);
         if (!numberPattern.Equals(mOriginalNumberPattern)) {
@@ -2150,5 +2059,5 @@ void SimpleDateFormat::CheckNegativeNumberExpression()
     }
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

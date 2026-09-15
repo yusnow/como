@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_STANDARDCHARSETS_H__
-#define __COMO_IO_CHARSET_STANDARDCHARSETS_H__
+#ifndef COMO_IO_CHARSET_STANDARDCHARSETS_H_
+#define COMO_IO_CHARSET_STANDARDCHARSETS_H_
 
 #include "como.io.charset.ICharset.h"
 #include <comosp.h>
@@ -24,14 +24,13 @@ namespace como {
 namespace io {
 namespace charset {
 
-class StandardCharsets
-{
+class StandardCharsets {
 public:
     static AutoPtr<ICharset> GetUTF_8();
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_STANDARDCHARSETS_H__
+#endif  // COMO_IO_CHARSET_STANDARDCHARSETS_H_

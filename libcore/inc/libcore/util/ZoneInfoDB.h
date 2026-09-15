@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_ZONEINFODB_H__
-#define __LIBCORE_UTIL_ZONEINFODB_H__
+#ifndef LIBCORE_UTIL_ZONEINFODB_H_
+#define LIBCORE_UTIL_ZONEINFODB_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IFile.h"
@@ -34,14 +34,9 @@ using libcore::io::IMemoryMappedFile;
 namespace libcore {
 namespace util {
 
-class ZoneInfoDB
-    : public IZoneInfoDB
-{
+class ZoneInfoDB : public IZoneInfoDB {
 public:
-    class TzData
-        : public SyncObject
-        , public IZoneInfoDBTzData
-    {
+    class TzData : public SyncObject, public IZoneInfoDBTzData {
     public:
         virtual ~TzData();
 
@@ -160,7 +155,7 @@ private:
     ZoneInfoDB();
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_ZONEINFODB_H__
+#endif  // LIBCORE_UTIL_ZONEINFODB_H_

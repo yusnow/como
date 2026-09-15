@@ -78,5 +78,5 @@ ECode CStructPollfd::SetRevents(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

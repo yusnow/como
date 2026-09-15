@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CCHARACTER_H__
-#define __COMO_CORE_CCHARACTER_H__
+#ifndef COMO_CORE_CCHARACTER_H_
+#define COMO_CORE_CCHARACTER_H_
 
 #include "como.core.ICharacter.h"
 #include "_como_core_CCharacter.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace core {
 
-Coclass(CCharacter)
-    , public Object
-    , public ICharacter
-{
+Coclass(CCharacter), public Object, public ICharacter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -161,7 +158,7 @@ public:
         /* [out] */ String& str) override;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CCHARACTER_H__
+#endif  // COMO_CORE_CCHARACTER_H_

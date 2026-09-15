@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_BASE64_H__
-#define __COMO_UTIL_BASE64_H__
+#ifndef COMO_UTIL_BASE64_H_
+#define COMO_UTIL_BASE64_H_
 
 #include "como/io/FilterOutputStream.h"
 #include "como/io/InputStream.h"
@@ -45,13 +45,9 @@ namespace util {
  * Not ported yet: encode(ByteBuffer) and decode(ByteBuffer), the ByteBuffer
  * flavours of the encode and decode methods.
  */
-class COM_PUBLIC Base64
-{
+class COM_PUBLIC Base64 {
 public:
-    class Encoder
-        : public LightRefBase
-        , public IBase64Encoder
-    {
+    class Encoder : public LightRefBase, public IBase64Encoder {
     public:
         COMO_INTERFACE_DECL();
 
@@ -60,11 +56,7 @@ public:
             /* [in] */ const Array<Byte>& newline,
             /* [in] */ Integer lineMax,
             /* [in] */ Boolean doPadding)
-            : mIsURL(isURL)
-            , mNewline(newline)
-            , mLineMax(lineMax)
-            , mDoPadding(doPadding)
-        {}
+            : mIsURL(isURL), mNewline(newline), mLineMax(lineMax), mDoPadding(doPadding) {}
 
         ECode Encode(
             /* [in] */ const Array<Byte>& src,
@@ -103,19 +95,14 @@ public:
         Boolean mDoPadding;
     };
 
-    class Decoder
-        : public LightRefBase
-        , public IBase64Decoder
-    {
+    class Decoder : public LightRefBase, public IBase64Decoder {
     public:
         COMO_INTERFACE_DECL();
 
         inline Decoder(
             /* [in] */ Boolean isURL,
             /* [in] */ Boolean isMIME)
-            : mIsURL(isURL)
-            , mIsMIME(isMIME)
-        {}
+            : mIsURL(isURL), mIsMIME(isMIME) {}
 
         ECode Decode(
             /* [in] */ const Array<Byte>& src,
@@ -174,9 +161,7 @@ public:
      * The class is public only because COMO cannot express a private nested
      * class; treat it as an implementation detail.
      */
-    class EncOutputStream
-        : public io::FilterOutputStream
-    {
+    class EncOutputStream : public io::FilterOutputStream {
     public:
         inline EncOutputStream(
             /* [in] */ io::IOutputStream* os,
@@ -184,13 +169,12 @@ public:
             /* [in] */ const Array<Byte>& newline,
             /* [in] */ Integer lineMax,
             /* [in] */ Boolean doPadding)
-            : FilterOutputStream(os)
-            , mSingle(1)
-            , mIsURL(isURL)
-            , mNewline(newline)
-            , mLineMax(lineMax)
-            , mDoPadding(doPadding)
-        {}
+            : FilterOutputStream(os),
+              mSingle(1),
+              mIsURL(isURL),
+              mNewline(newline),
+              mLineMax(lineMax),
+              mDoPadding(doPadding) {}
 
         ECode Write(
             /* [in] */ Integer byte) override;
@@ -237,19 +221,13 @@ public:
      * The class is public only because COMO cannot express a private nested
      * class; treat it as an implementation detail.
      */
-    class DecInputStream
-        : public io::InputStream
-    {
+    class DecInputStream : public io::InputStream {
     public:
         inline DecInputStream(
             /* [in] */ io::IInputStream* is,
             /* [in] */ Boolean isURL,
             /* [in] */ Boolean isMIME)
-            : mSingle(1)
-            , mIsURL(isURL)
-            , mIsMIME(isMIME)
-            , mIn(is)
-        {}
+            : mSingle(1), mIsURL(isURL), mIsMIME(isMIME), mIn(is) {}
 
         ECode Read(
             /* [out] */ Integer& value) override;
@@ -281,11 +259,11 @@ public:
         Boolean mIsMIME;
         AutoPtr<io::IInputStream> mIn;
 
-        Integer mBits = 0;              // 24-bit buffer for decoding
-        Integer mNextIn = 18;           // next free "off" in mBits for input
-                                        // -> 18, 12, 6, 0
-        Integer mNextOut = -8;          // next free "off" in mBits for output
-                                        // -> 8, 0, -8 (no byte for output)
+        Integer mBits = 0;      // 24-bit buffer for decoding
+        Integer mNextIn = 18;   // next free "off" in mBits for input
+                                // -> 18, 12, 6, 0
+        Integer mNextOut = -8;  // next free "off" in mBits for output
+                                // -> 8, 0, -8 (no byte for output)
         Boolean mEof = false;
         Boolean mClosed = false;
     };
@@ -337,7 +315,7 @@ private:
     Base64();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_BASE64_H__
+#endif  // COMO_UTIL_BASE64_H_

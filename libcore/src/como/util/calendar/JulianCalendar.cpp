@@ -24,9 +24,9 @@
 #include <comolog.h>
 
 using como::core::CStringBuffer;
+using como::core::IID_IStringBuffer;
 using como::core::ILong;
 using como::core::IStringBuffer;
-using como::core::IID_IStringBuffer;
 using como::core::System;
 
 namespace como {
@@ -85,7 +85,8 @@ ECode JulianCalendar::NewCalendarDate(
 {
     AutoPtr<JulianCalendar::Date> d = new JulianCalendar::Date();
     ECode ec = d->Constructor();
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -96,7 +97,8 @@ ECode JulianCalendar::NewCalendarDate(
 {
     AutoPtr<JulianCalendar::Date> d = new JulianCalendar::Date();
     ECode ec = d->Constructor(zone);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -127,15 +129,13 @@ ECode JulianCalendar::GetFixedDate(
     if (y > 0) {
         // CE years
         days += (y - 1) / 4;
-    }
-    else {
+    } else {
         // BCE years
         days += CalendarUtils::FloorDivide(y - 1, (Long)4);
     }
     if (month > 0) {
         days += ((367 * (Long)month) - 362) / 12;
-    }
-    else {
+    } else {
         days += CalendarUtils::FloorDivide((367 * (Long)month) - 362, (Long)12);
     }
     if (month > FEBRUARY) {
@@ -164,8 +164,7 @@ ECode JulianCalendar::GetCalendarDateFromFixedDate(
     Integer year;
     if (fd >= 0) {
         year = (Integer)(fd / 1461);
-    }
-    else {
+    } else {
         year = (Integer)CalendarUtils::FloorDivide(fd, (Long)1461);
     }
     Long fraction;
@@ -178,8 +177,7 @@ ECode JulianCalendar::GetCalendarDateFromFixedDate(
     Integer month = 12 * priorDays + 373;
     if (month > 0) {
         month /= 367;
-    }
-    else {
+    } else {
         month = CalendarUtils::FloorDivide(month, 367);
     }
     GetFixedDate(year, month, 1, jdate, fraction);
@@ -199,7 +197,8 @@ ECode JulianCalendar::GetYearFromFixedDate(
     /* [in] */ Long fixedDate,
     /* [out] */ Integer& year)
 {
-    Integer y = (Integer)CalendarUtils::FloorDivide(4 * (fixedDate - JULIAN_EPOCH) + 1464, (Long)1461);
+    Integer y =
+        (Integer)CalendarUtils::FloorDivide(4 * (fixedDate - JULIAN_EPOCH) + 1464, (Long)1461);
     year = y;
     return NOERROR;
 }
@@ -225,10 +224,10 @@ ECode JulianCalendar::IsLeapYear(
 static const Array<IEra*> CreateEras()
 {
     AutoPtr<IEra> bce, ce;
-    CEra::New(String("BeforeCommonEra"), String("B.C.E."), ILong::MIN_VALUE, false,
-            IID_IEra, (IInterface**)&bce);
-    CEra::New(String("CommonEra"), String("C.E."), -62135709175808ll, true,
-            IID_IEra, (IInterface**)&ce);
+    CEra::New(String("BeforeCommonEra"), String("B.C.E."), ILong::MIN_VALUE, false, IID_IEra,
+              (IInterface**)&bce);
+    CEra::New(String("CommonEra"), String("C.E."), -62135709175808ll, true, IID_IEra,
+              (IInterface**)&ce);
     Array<IEra*> eras(2);
     eras.Set(0, bce);
     eras.Set(1, ce);
@@ -299,8 +298,7 @@ ECode JulianCalendar::Date::SetNormalizedYear(
     if (normalizedYear <= 0) {
         SetYear(1 - normalizedYear);
         SetKnownEra(GetEras()[BCE]);
-    }
-    else {
+    } else {
         SetYear(normalizedYear);
         SetKnownEra(GetEras()[CE]);
     }
@@ -351,6 +349,6 @@ ECode JulianCalendar::Date::Clone(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

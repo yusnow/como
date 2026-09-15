@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H__
-#define __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H__
+#ifndef COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H_
+#define COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H_
 
 #include "como/core/NativeAtomic.h"
 #include "como/core/SyncObject.h"
@@ -23,8 +23,8 @@
 #include "como.io.ISerializable.h"
 #include "como.util.concurrent.atomic.IAtomicInteger.h"
 
-using como::core::SyncObject;
 using como::core::INumber;
+using como::core::SyncObject;
 using como::io::ISerializable;
 
 namespace como {
@@ -32,12 +32,10 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-class AtomicInteger
-    : public SyncObject
-    , public IAtomicInteger
-    , public INumber
-    , public ISerializable
-{
+class AtomicInteger : public SyncObject,
+                      public IAtomicInteger,
+                      public INumber,
+                      public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -114,9 +112,9 @@ private:
     como::core::AtomicInteger mValue;
 };
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H__
+#endif  // COMO_UTIL_CONCURRENT_ATOMIC_ATOMICINTEGER_H_

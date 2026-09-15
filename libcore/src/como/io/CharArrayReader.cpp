@@ -44,8 +44,7 @@ ECode CharArrayReader::Constructor(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    if ((offset < 0) || (offset > buffer.GetLength()) || (length < 0) ||
-            ((offset + length) < 0)) {
+    if ((offset < 0) || (offset > buffer.GetLength()) || (length < 0) || ((offset + length) < 0)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Reader::Constructor();
@@ -88,8 +87,8 @@ ECode CharArrayReader::Read(
     FAIL_RETURN(EnsureOpen());
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (offset > length) || (size < 0) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (offset > length) || (size < 0) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {
@@ -177,5 +176,5 @@ ECode CharArrayReader::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

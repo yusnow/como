@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_TIMEZONE_H__
-#define __COMO_UTIL_TIMEZONE_H__
+#ifndef COMO_UTIL_TIMEZONE_H_
+#define COMO_UTIL_TIMEZONE_H_
 
 #include "como/core/SyncObject.h"
 #include "como/core/volatile.h"
@@ -35,12 +35,7 @@ using como::util::regex::IPattern;
 namespace como {
 namespace util {
 
-class TimeZone
-    : public SyncObject
-    , public ITimeZone
-    , public ISerializable
-    , public ICloneable
-{
+class TimeZone : public SyncObject, public ITimeZone, public ISerializable, public ICloneable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -142,18 +137,16 @@ private:
     static VOLATILE AutoPtr<ITimeZone> sDefaultTimeZone;
 };
 
-inline ECode TimeZone::Constructor()
-{
+inline ECode TimeZone::Constructor() {
     return NOERROR;
 }
 
 inline TimeZone* TimeZone::From(
-    /* [in] */ ITimeZone* zone)
-{
+    /* [in] */ ITimeZone* zone) {
     return (TimeZone*)zone;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_TIMEZONE_H__
+#endif  // COMO_UTIL_TIMEZONE_H_

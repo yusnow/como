@@ -35,7 +35,8 @@ using como::core::Math;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_5(CharBuffer, Buffer, ICharBuffer, IComparable, IAppendable, ICharSequence, IReadable);
+COMO_INTERFACE_IMPL_5(CharBuffer, Buffer, ICharBuffer, IComparable, IAppendable, ICharSequence,
+                      IReadable);
 
 ECode CharBuffer::Constructor(
     /* [in] */ Integer mark,
@@ -179,7 +180,7 @@ ECode CharBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -205,7 +206,7 @@ ECode CharBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Char c;
         srcObject->Get(c);
         Put(c);
@@ -224,7 +225,7 @@ ECode CharBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -256,7 +257,7 @@ ECode CharBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
 
-    for (Integer i = start;  i < end;  i++) {
+    for (Integer i = start; i < end; i++) {
         Put(src.GetChar(i));
     }
     return NOERROR;
@@ -309,7 +310,7 @@ ECode CharBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1;  i >= p;  i--) {
+    for (i = i - 1; i >= p; i--) {
         Char c;
         Get(i, c);
         hash = 31 * hash + c;
@@ -342,7 +343,7 @@ ECode CharBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
+    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
         Char thisC, otherC;
         Get(i, thisC);
         other->Get(j, otherC);
@@ -372,7 +373,7 @@ ECode CharBuffer::CompareTo(
     otherCB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
+    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
         Char thisC, otherC;
         Get(i, thisC);
         otherCB->Get(j, otherC);
@@ -416,8 +417,7 @@ ECode CharBuffer::Append(
 {
     if (nullptr == csq) {
         return Put("null");
-    }
-    else {
+    } else {
         return Put(CoreUtils::Unbox(csq));
     }
 }
@@ -442,5 +442,5 @@ ECode CharBuffer::Append(
     return Put(c);
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

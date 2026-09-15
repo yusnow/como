@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_BITSET_H__
-#define __COMO_UTIL_BITSET_H__
+#ifndef COMO_UTIL_BITSET_H_
+#define COMO_UTIL_BITSET_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/Arrays.h"
@@ -37,11 +37,7 @@ namespace util {
  * ToString() therefore only depend on the highest bit that has ever been set,
  * and never on the capacity the bit set currently has.
  */
-class BitSet
-    : public SyncObject
-    , public IBitSet
-    , public ICloneable
-{
+class BitSet : public SyncObject, public IBitSet, public ICloneable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -284,7 +280,7 @@ private:
     static const Long WORD_MASK;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_BITSET_H__
+#endif  // COMO_UTIL_BITSET_H_

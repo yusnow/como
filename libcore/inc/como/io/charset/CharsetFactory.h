@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CHARSETFACTORY_H__
-#define __COMO_IO_CHARSET_CHARSETFACTORY_H__
+#ifndef COMO_IO_CHARSET_CHARSETFACTORY_H_
+#define COMO_IO_CHARSET_CHARSETFACTORY_H_
 
 #include "como.io.charset.ICharset.h"
 
@@ -23,8 +23,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class COM_PUBLIC CharsetFactory
-{
+class COM_PUBLIC CharsetFactory {
 public:
     static ECode ForName(
         /* [in] */ const String& charsetName,
@@ -38,8 +37,8 @@ private:
     CharsetFactory();
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CHARSETFACTORY_H__
+#endif  // COMO_IO_CHARSET_CHARSETFACTORY_H_

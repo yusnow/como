@@ -178,5 +178,5 @@ ECode Field::GetTypeName(
     return Member::GetTypeName(name);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

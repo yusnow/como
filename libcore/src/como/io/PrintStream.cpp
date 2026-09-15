@@ -155,8 +155,7 @@ void PrintStream::HandleError(
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
 }
@@ -171,12 +170,9 @@ ECode PrintStream::GetTextOut(
 
     ECode ec;
     if (nullptr != mCharset) {
-        ec = COutputStreamWriter::New(mOut, mCharset,
-                                        IID_IWriter, (IInterface**)&mTextOut);
-    }
-    else {
-        ec = COutputStreamWriter::New(mOut,
-                                        IID_IWriter, (IInterface**)&mTextOut);
+        ec = COutputStreamWriter::New(mOut, mCharset, IID_IWriter, (IInterface**)&mTextOut);
+    } else {
+        ec = COutputStreamWriter::New(mOut, IID_IWriter, (IInterface**)&mTextOut);
     }
     if (FAILED(ec)) {
         return ec;
@@ -624,13 +620,12 @@ ECode PrintStream::Format(
             goto ERROR;
 
         AutoPtr<ILocale> l;
-        if ((nullptr == mFormatter) ||
-                        (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
+        if ((nullptr == mFormatter) || (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
             mFormatter = nullptr;
             // A PrintStream is both an IAppendable and an IPrintStream, so the
             // Appendable overload has to be picked out by hand.
-            FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this),
-                                    IID_IFormatter, (IInterface**)&mFormatter));
+            FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this), IID_IFormatter,
+                                        (IInterface**)&mFormatter));
         }
         ec = mFormatter->Format(Locale::GetDefault(), format, args);
         if (FAILED(ec))
@@ -665,8 +660,8 @@ ECode PrintStream::Format(
         AutoPtr<ILocale> fl;
         if ((nullptr == mFormatter) || (mFormatter->GetLocale(fl), fl != l)) {
             mFormatter = nullptr;
-            FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this), l,
-                                    IID_IFormatter, (IInterface**)&mFormatter));
+            FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this), l, IID_IFormatter,
+                                        (IInterface**)&mFormatter));
         }
         ec = mFormatter->Format(l, format, args);
         if (FAILED(ec))
@@ -714,5 +709,5 @@ ECode PrintStream::Append(
     return WriteChar(c);
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

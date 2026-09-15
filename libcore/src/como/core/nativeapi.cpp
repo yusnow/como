@@ -53,8 +53,7 @@ void SetThreadName(
     while (*s) {
         if (*s == '.') {
             hasDot = 1;
-        }
-        else if (*s == '@') {
+        } else if (*s == '@') {
             hasAt = 1;
         }
         s++;
@@ -62,18 +61,16 @@ void SetThreadName(
     int len = s - threadName;
     if (len < 15 || hasAt || !hasDot) {
         s = threadName;
-    }
-    else {
+    } else {
         s = threadName + len - 15;
     }
     // pthread_setname_np fails rather than truncating long strings.
-    char buf[16];       // MAX_TASK_COMM_LEN=16 is hard-coded in the kernel.
-    strncpy(buf, s, sizeof(buf)-1);
-    buf[sizeof(buf)-1] = '\0';
+    char buf[16];  // MAX_TASK_COMM_LEN=16 is hard-coded in the kernel.
+    strncpy(buf, s, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
     errno = pthread_setname_np(pthread_self(), buf);
     if (errno != 0) {
-        Logger::W("nativeapi", "Unable to set the name of current thread to '%s'",
-                buf);
+        Logger::W("nativeapi", "Unable to set the name of current thread to '%s'", buf);
     }
 }
 
@@ -83,7 +80,8 @@ void DumpNativeStack(
     /* [in] */ BacktraceMap* map,
     /* [in] */ const char* prefix,
     /* [in] */ void* ucontext)
-{}
+{
+}
 
 HANDLE CreateNativeObject(
     /* [in] */ HANDLE comoObject)
@@ -158,21 +156,17 @@ Boolean MaybeCauseIcuException(
     const char* exceptionClass = "java/lang/RuntimeException";
     if (error == U_ILLEGAL_ARGUMENT_ERROR) {
         Logger::E("IcuException", "E_ILLEGAL_ARGUMENT_EXCEPTION");
-    }
-    else if (error == U_INDEX_OUTOFBOUNDS_ERROR || error == U_BUFFER_OVERFLOW_ERROR) {
+    } else if (error == U_INDEX_OUTOFBOUNDS_ERROR || error == U_BUFFER_OVERFLOW_ERROR) {
         Logger::E("IcuException", "E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION");
-    }
-    else if (error == U_UNSUPPORTED_ERROR) {
+    } else if (error == U_UNSUPPORTED_ERROR) {
         Logger::E("IcuException", "E_UNSUPPORTED_OPERATION_EXCEPTION");
-    }
-    else if (error == U_FORMAT_INEXACT_ERROR) {
+    } else if (error == U_FORMAT_INEXACT_ERROR) {
         Logger::E("IcuException", "E_ARITHMETIC_EXCEPTION");
-    }
-    else {
+    } else {
         Logger::E("IcuException", "E_RUNTIME_EXCEPTION");
     }
     return true;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

@@ -78,5 +78,5 @@ ECode CStructUtsname::GetMachine(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

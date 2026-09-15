@@ -83,8 +83,7 @@ ECode StringJoiner::GetLength(
         Integer len;
         FAIL_RETURN(mValue->GetLength(len));
         length = len + mSuffix.GetLength();
-    }
-    else {
+    } else {
         length = mEmptyValue.GetLength();
     }
     return NOERROR;
@@ -137,8 +136,7 @@ ECode StringJoiner::PrepareBuilder(
 {
     if (nullptr != mValue) {
         FAIL_RETURN(mValue->Append(mDelimiter));
-    }
-    else {
+    } else {
         FAIL_RETURN(CStringBuilder::New(IID_IStringBuilder, (IInterface**)&mValue));
         FAIL_RETURN(mValue->Append(mPrefix));
     }
@@ -147,5 +145,5 @@ ECode StringJoiner::PrepareBuilder(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

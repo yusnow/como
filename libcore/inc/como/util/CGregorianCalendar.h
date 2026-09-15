@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CGREGORIANCALENDAR_H__
-#define __COMO_UTIL_CGREGORIANCALENDAR_H__
+#ifndef COMO_UTIL_CGREGORIANCALENDAR_H_
+#define COMO_UTIL_CGREGORIANCALENDAR_H_
 
 #include "como/util/GregorianCalendar.h"
 #include "_como_util_CGregorianCalendar.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace util {
 
-Coclass(CGregorianCalendar)
-    , public GregorianCalendar
-{
+Coclass(CGregorianCalendar), public GregorianCalendar {
 public:
     COMO_OBJECT_DECL();
 
@@ -59,7 +57,7 @@ public:
     using _CGregorianCalendar::New;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CGREGORIANCALENDAR_H__
+#endif  // COMO_UTIL_CGREGORIANCALENDAR_H_

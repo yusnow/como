@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTSEQUENTIALLIST_H__
-#define __COMO_UTIL_ABSTRACTSEQUENTIALLIST_H__
+#ifndef COMO_UTIL_ABSTRACTSEQUENTIALLIST_H_
+#define COMO_UTIL_ABSTRACTSEQUENTIALLIST_H_
 
 #include "como/util/AbstractList.h"
 
 namespace como {
 namespace util {
 
-class AbstractSequentialList
-    : public AbstractList
-{
+class AbstractSequentialList : public AbstractList {
 protected:
     ECode Constructor();
 
@@ -54,7 +52,7 @@ protected:
         /* [out] */ AutoPtr<IIterator>& it) override;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTSEQUENTIALLIST_H__
+#endif  // COMO_UTIL_ABSTRACTSEQUENTIALLIST_H_

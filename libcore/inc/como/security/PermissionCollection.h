@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_PERMISSIONCOLLECTION_H__
-#define __COMO_SECURITY_PERMISSIONCOLLECTION_H__
+#ifndef COMO_SECURITY_PERMISSIONCOLLECTION_H_
+#define COMO_SECURITY_PERMISSIONCOLLECTION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.security.IPermissionCollection.h"
@@ -25,10 +25,7 @@ using como::core::SyncObject;
 namespace como {
 namespace security {
 
-class PermissionCollection
-    : public SyncObject
-    , public IPermissionCollection
-{
+class PermissionCollection : public SyncObject, public IPermissionCollection {
 public:
     COMO_INTERFACE_DECL();
 
@@ -38,7 +35,7 @@ public:
         /* [out] */ Boolean& readonly) override;
 };
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_PERMISSIONCOLLECTION_H__
+#endif  // COMO_SECURITY_PERMISSIONCOLLECTION_H_

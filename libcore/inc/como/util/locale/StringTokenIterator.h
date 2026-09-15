@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H__
-#define __COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H__
+#ifndef COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H_
+#define COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H_
 
 #include <comoref.h>
 #include <comotypes.h>
@@ -24,9 +24,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class StringTokenIterator
-    : public LightRefBase
-{
+class StringTokenIterator : public LightRefBase {
 public:
     ECode Constructor(
         /* [in] */ const String& text,
@@ -66,46 +64,39 @@ private:
     Boolean mDone = false;
 };
 
-inline String StringTokenIterator::First()
-{
+inline String StringTokenIterator::First() {
     SetStart(0);
     return mToken;
 }
 
-inline String StringTokenIterator::Current()
-{
+inline String StringTokenIterator::Current() {
     return mToken;
 }
 
-inline Integer StringTokenIterator::CurrentStart()
-{
+inline Integer StringTokenIterator::CurrentStart() {
     return mStart;
 }
 
-inline Integer StringTokenIterator::CurrentEnd()
-{
+inline Integer StringTokenIterator::CurrentEnd() {
     return mEnd;
 }
 
-inline Boolean StringTokenIterator::IsDone()
-{
+inline Boolean StringTokenIterator::IsDone() {
     return mDone;
 }
 
-inline Boolean StringTokenIterator::HasNext()
-{
+inline Boolean StringTokenIterator::HasNext() {
     return mEnd < mText.GetByteLength();
 }
 
 inline void StringTokenIterator::SetText(
-    /* [in] */ const String& text)
-{
+    /* [in] */ const String& text) {
     mText = text;
     SetStart(0);
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H__
+#endif  // COMO_UTIL_LOCALE_STRINGTOKENITERATOR_H_

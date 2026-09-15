@@ -14,29 +14,31 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_COREDEF_H__
-#define __COMO_COREDEF_H__
+#ifndef COMO_COREDEF_H_
+#define COMO_COREDEF_H_
 
 #define FOR_EACH(Type, element, TypeCastFunc, container) \
-    { \
-        AutoPtr<IIterator> it; \
-        container->GetIterator(it); \
-        Boolean hasNext; \
-        while (it->HasNext(hasNext), hasNext) { \
-            AutoPtr<IInterface> obj; \
-            it->Next(obj); \
+    {                                                    \
+        AutoPtr<IIterator> it;                           \
+        container->GetIterator(it);                      \
+        Boolean hasNext;                                 \
+        while (it->HasNext(hasNext), hasNext) {          \
+            AutoPtr<IInterface> obj;                     \
+            it->Next(obj);                               \
             Type element = (Type)TypeCastFunc(obj);
 
 #define FOR_EACH_2(Type, element, TypeCastFuncInner, TypeCastFuncOuter, container) \
-    { \
-        AutoPtr<IIterator> it; \
-        container->GetIterator(it); \
-        Boolean hasNext; \
-        while (it->HasNext(hasNext), hasNext) { \
-            AutoPtr<IInterface> obj; \
-            it->Next(obj); \
+    {                                                                              \
+        AutoPtr<IIterator> it;                                                     \
+        container->GetIterator(it);                                                \
+        Boolean hasNext;                                                           \
+        while (it->HasNext(hasNext), hasNext) {                                    \
+            AutoPtr<IInterface> obj;                                               \
+            it->Next(obj);                                                         \
             Type element = (Type)TypeCastFuncOuter(TypeCastFuncInner(obj));
 
-#define END_FOR_EACH() }}
+#define END_FOR_EACH() \
+    }                  \
+    }
 
-#endif // __COMO_COREDEF_H__
+#endif  // COMO_COREDEF_H_

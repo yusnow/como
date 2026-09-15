@@ -83,5 +83,5 @@ ECode CBoolean::ToString(
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

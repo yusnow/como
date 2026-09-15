@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDARFACTORY_H__
-#define __COMO_UTIL_CALENDARFACTORY_H__
+#ifndef COMO_UTIL_CALENDARFACTORY_H_
+#define COMO_UTIL_CALENDARFACTORY_H_
 
 #include "como.util.ICalendar.h"
 #include "como.util.ILocale.h"
@@ -24,8 +24,7 @@
 namespace como {
 namespace util {
 
-class COM_PUBLIC CalendarFactory
-{
+class COM_PUBLIC CalendarFactory {
 public:
     static ECode GetInstance(
         /* [out] */ ICalendar** cal);
@@ -52,7 +51,7 @@ private:
     CalendarFactory();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDARFACTORY_H__
+#endif  // COMO_UTIL_CALENDARFACTORY_H_

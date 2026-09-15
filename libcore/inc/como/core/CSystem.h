@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSYSTEM_H__
-#define __COMO_CORE_CSYSTEM_H__
+#ifndef COMO_CORE_CSYSTEM_H_
+#define COMO_CORE_CSYSTEM_H_
 
 #include "como.core.ISystem.h"
 #include "_como_core_CSystem.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace core {
 
-Coclass(CSystem)
-    , public Object
-    , public ISystem
-{
+Coclass(CSystem), public Object, public ISystem {
 public:
     COMO_INTERFACE_DECL();
 
@@ -40,7 +37,7 @@ public:
         /* [out] */ Long& time) override;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSYSTEM_H__
+#endif  // COMO_CORE_CSYSTEM_H_

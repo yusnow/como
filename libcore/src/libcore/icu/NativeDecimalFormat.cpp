@@ -36,8 +36,8 @@ using como::core::IID_INumber;
 using como::math::CBigDecimal;
 using como::text::CAttributedString;
 using como::text::IAttributedString;
-using como::text::IID_IAttributedString;
 using como::text::IFormatField;
+using como::text::IID_IAttributedString;
 
 namespace libcore {
 namespace icu {
@@ -70,7 +70,8 @@ Integer NativeDecimalFormat::FieldPositionIterator::FieldId()
     return mData[mPos];
 }
 
-AutoPtr<IAttributedCharacterIterator::IAttribute> NativeDecimalFormat::FieldPositionIterator::Field()
+AutoPtr<IAttributedCharacterIterator::IAttribute>
+NativeDecimalFormat::FieldPositionIterator::Field()
 {
     return IAttributedCharacterIterator::IAttribute::Probe(Get_ICU4C_FIELD_IDS()[mData[mPos]]);
 }
@@ -109,17 +110,18 @@ inline static UNumberFormat* ToUNumberFormat(
 static Array<INumberFormatField*> Create_ICU4C_FIELD_IDS()
 {
     Array<INumberFormatField*> IDS = {
-        como::text::NumberFormat::Field::GetINTEGER(),               //  0 UNUM_INTEGER_FIELD
-        como::text::NumberFormat::Field::GetFRACTION(),              //  1 UNUM_FRACTION_FIELD
-        como::text::NumberFormat::Field::GetDECIMAL_SEPARATOR(),     //  2 UNUM_DECIMAL_SEPARATOR_FIELD
-        como::text::NumberFormat::Field::GetEXPONENT_SYMBOL(),       //  3 UNUM_EXPONENT_SYMBOL_FIELD
-        como::text::NumberFormat::Field::GetEXPONENT_SIGN(),         //  4 UNUM_EXPONENT_SIGN_FIELD
-        como::text::NumberFormat::Field::GetEXPONENT(),              //  5 UNUM_EXPONENT_FIELD
-        como::text::NumberFormat::Field::GetGROUPING_SEPARATOR(),    //  6 UNUM_GROUPING_SEPARATOR_FIELD
-        como::text::NumberFormat::Field::GetCURRENCY(),              //  7 UNUM_CURRENCY_FIELD
-        como::text::NumberFormat::Field::GetPERCENT(),               //  8 UNUM_PERCENT_FIELD
-        como::text::NumberFormat::Field::GetPERMILLE(),              //  9 UNUM_PERMILL_FIELD
-        como::text::NumberFormat::Field::GetSIGN(),                  // 10 UNUM_SIGN_FIELD
+        como::text::NumberFormat::Field::GetINTEGER(),            //  0 UNUM_INTEGER_FIELD
+        como::text::NumberFormat::Field::GetFRACTION(),           //  1 UNUM_FRACTION_FIELD
+        como::text::NumberFormat::Field::GetDECIMAL_SEPARATOR(),  //  2 UNUM_DECIMAL_SEPARATOR_FIELD
+        como::text::NumberFormat::Field::GetEXPONENT_SYMBOL(),    //  3 UNUM_EXPONENT_SYMBOL_FIELD
+        como::text::NumberFormat::Field::GetEXPONENT_SIGN(),      //  4 UNUM_EXPONENT_SIGN_FIELD
+        como::text::NumberFormat::Field::GetEXPONENT(),           //  5 UNUM_EXPONENT_FIELD
+        como::text::NumberFormat::Field::GetGROUPING_SEPARATOR(),  //  6
+                                                                   //  UNUM_GROUPING_SEPARATOR_FIELD
+        como::text::NumberFormat::Field::GetCURRENCY(),            //  7 UNUM_CURRENCY_FIELD
+        como::text::NumberFormat::Field::GetPERCENT(),             //  8 UNUM_PERCENT_FIELD
+        como::text::NumberFormat::Field::GetPERMILLE(),            //  9 UNUM_PERMILL_FIELD
+        como::text::NumberFormat::Field::GetSIGN(),                // 10 UNUM_SIGN_FIELD
     };
     return IDS;
 }
@@ -171,12 +173,10 @@ ECode NativeDecimalFormat::Constructor(
     dfs->GetPerMill(perMill);
     Char zeroDigit;
     dfs->GetZeroDigit(zeroDigit);
-    ECode ec = Open(pattern, currencySymbol,
-            decimalSeparator, digit, exponentSeparator,
-            groupingSeparator, infinity,
-            internationalCurrencySymbol, minusSign,
-            monetaryDecimalSeparator, naN, patternSeparator,
-            percent, perMill, zeroDigit, &mAddress);
+    ECode ec =
+        Open(pattern, currencySymbol, decimalSeparator, digit, exponentSeparator, groupingSeparator,
+             infinity, internationalCurrencySymbol, minusSign, monetaryDecimalSeparator, naN,
+             patternSeparator, percent, perMill, zeroDigit, &mAddress);
     if (FAILED(ec)) {
         return ec == E_RUNTIME_EXCEPTION ? E_ILLEGAL_ARGUMENT_EXCEPTION : ec;
     }
@@ -225,11 +225,10 @@ ECode NativeDecimalFormat::SetDecimalFormatSymbols(
     dfs->GetPerMill(perMill);
     Char zeroDigit;
     dfs->GetZeroDigit(zeroDigit);
-    SetDecimalFormatSymbols(mAddress, currencySymbol, decimalSeparator,
-            digit, exponentSeparator, groupingSeparator,
-            infinity, internationalCurrencySymbol, minusSign,
-            monetaryDecimalSeparator, NaN, patternSeparator,
-            percent, perMill, zeroDigit);
+    SetDecimalFormatSymbols(mAddress, currencySymbol, decimalSeparator, digit, exponentSeparator,
+                            groupingSeparator, infinity, internationalCurrencySymbol, minusSign,
+                            monetaryDecimalSeparator, NaN, patternSeparator, percent, perMill,
+                            zeroDigit);
     return NOERROR;
 }
 
@@ -333,21 +332,17 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
     }
     AutoPtr<FieldPositionIterator> fpIter = new FieldPositionIterator();
     String text;
-    if (nullptr != IBigInteger::Probe(number) ||
-            nullptr != IBigDecimal::Probe(number)) {
+    if (nullptr != IBigInteger::Probe(number) || nullptr != IBigDecimal::Probe(number)) {
         Array<Char> out;
         FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(number), fpIter, &out));
         text = String::ValueOf(out);
-    }
-    else if (nullptr != IDouble::Probe(number) ||
-            nullptr != IFloat::Probe(number)) {
+    } else if (nullptr != IDouble::Probe(number) || nullptr != IFloat::Probe(number)) {
         Double dv;
         number->DoubleValue(dv);
         Array<Char> out;
         FAIL_RETURN(FormatDouble(mAddress, dv, fpIter, &out));
         text = String::ValueOf(out);
-    }
-    else {
+    } else {
         Long lv;
         number->LongValue(lv);
         Array<Char> out;
@@ -617,7 +612,7 @@ ECode NativeDecimalFormat::SetRoundingMode(
         case RoundingMode::UNNECESSARY:
             nativeRoundingMode = 7;
             break;
-        default: //throw new AssertionError();
+        default:  // throw new AssertionError();
             return E_ASSERTION_ERROR;
     }
     SetRoundingMode(mAddress, nativeRoundingMode, roundingIncrement);
@@ -665,59 +660,61 @@ static U_ICU_NAMESPACE::DecimalFormatSymbols* MakeDecimalFormatSymbols(
     /* [in] */ Char zeroDigit)
 {
     UErrorCode status = U_ZERO_ERROR;
-    U_ICU_NAMESPACE::DecimalFormatSymbols* result = new U_ICU_NAMESPACE::DecimalFormatSymbols(status);
+    U_ICU_NAMESPACE::DecimalFormatSymbols* result =
+        new U_ICU_NAMESPACE::DecimalFormatSymbols(status);
 
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kCurrencySymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(currencySymbol.string()));
+                      U_ICU_NAMESPACE::UnicodeString::fromUTF8(currencySymbol.string()));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kDecimalSeparatorSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)decimalSeparator));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)decimalSeparator));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)digit));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)digit));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kExponentialSymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(exponentSeparator.string()));
+                      U_ICU_NAMESPACE::UnicodeString::fromUTF8(exponentSeparator.string()));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kGroupingSeparatorSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)groupingSeparator));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)groupingSeparator));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kMonetaryGroupingSeparatorSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)groupingSeparator));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)groupingSeparator));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kInfinitySymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(infinity.string()));
-    result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kIntlCurrencySymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(internationalCurrencySymbol.string()));
+                      U_ICU_NAMESPACE::UnicodeString::fromUTF8(infinity.string()));
+    result->setSymbol(
+        U_ICU_NAMESPACE::DecimalFormatSymbols::kIntlCurrencySymbol,
+        U_ICU_NAMESPACE::UnicodeString::fromUTF8(internationalCurrencySymbol.string()));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kMinusSignSymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(minusSign.string()));
+                      U_ICU_NAMESPACE::UnicodeString::fromUTF8(minusSign.string()));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kMonetarySeparatorSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)monetaryDecimalSeparator));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)monetaryDecimalSeparator));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kNaNSymbol,
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(nan.string()));
+                      U_ICU_NAMESPACE::UnicodeString::fromUTF8(nan.string()));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kPatternSeparatorSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)patternSeparator));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)patternSeparator));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kPercentSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)percent));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)percent));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kPerMillSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)perMill));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)perMill));
 
     // como.text.DecimalFormatSymbols just uses a zero digit,
     // but ICU >= 4.6 has a field for each decimal digit.
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kZeroDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 0)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 0)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kOneDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 1)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 1)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kTwoDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 2)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 2)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kThreeDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 3)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 3)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kFourDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 4)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 4)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kFiveDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 5)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 5)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kSixDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 6)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 6)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kSevenDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 7)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 7)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kEightDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 8)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 8)));
     result->setSymbol(U_ICU_NAMESPACE::DecimalFormatSymbols::kNineDigitSymbol,
-            U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 9)));
+                      U_ICU_NAMESPACE::UnicodeString((UChar32)(zeroDigit + 9)));
     return result;
 }
 
@@ -738,7 +735,7 @@ static Array<Char> FormatResult(
         Array<Integer> aiData;
         if (!data.empty()) {
             aiData = Array<Integer>(data.size());
-            for (Integer i = 0;  i < data.size();  i++) {
+            for (Integer i = 0; i < data.size(); i++) {
                 aiData[i] = data[i];
             }
         }
@@ -759,7 +756,8 @@ static ECode Format(
     U_ICU_NAMESPACE::UnicodeString s;
     U_ICU_NAMESPACE::DecimalFormat* fmt = ToDecimalFormat(addr);
     U_ICU_NAMESPACE::FieldPositionIterator nativeFieldPositionIterator;
-    U_ICU_NAMESPACE::FieldPositionIterator* fpi = fieldPositionIterator ? &nativeFieldPositionIterator : nullptr;
+    U_ICU_NAMESPACE::FieldPositionIterator* fpi =
+        fieldPositionIterator ? &nativeFieldPositionIterator : nullptr;
     fmt->format(value, s, fpi, status);
     FAIL_RETURN(MaybeThrowIcuException("format", status));
     *result = FormatResult(s, fpi, fieldPositionIterator);
@@ -779,13 +777,11 @@ ECode NativeDecimalFormat::ApplyPatternImpl(
     const char* function;
     if (localized) {
         function = "DecimalFormat::applyLocalizedPattern";
-        fmt->applyLocalizedPattern(
-                U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), status);
-    }
-    else {
+        fmt->applyLocalizedPattern(U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()),
+                                   status);
+    } else {
         function = "DecimalFormat::applyPattern";
-        fmt->applyPattern(
-                U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), status);
+        fmt->applyPattern(U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), status);
     }
     return MaybeThrowIcuException(function, status);
 }
@@ -896,12 +892,11 @@ ECode NativeDecimalFormat::Open(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     U_ICU_NAMESPACE::DecimalFormatSymbols* symbols = MakeDecimalFormatSymbols(
-            currencySymbol, decimalSeparator, digit, exponentSeparator, groupingSeparator,
-            infinity, internationalCurrencySymbol, minusSign,
-            monetaryDecimalSeparator, nan, patternSeparator, percent, perMill,
-            zeroDigit);
+        currencySymbol, decimalSeparator, digit, exponentSeparator, groupingSeparator, infinity,
+        internationalCurrencySymbol, minusSign, monetaryDecimalSeparator, nan, patternSeparator,
+        percent, perMill, zeroDigit);
     U_ICU_NAMESPACE::DecimalFormat* fmt = new U_ICU_NAMESPACE::DecimalFormat(
-            U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), symbols, parseError, status);
+        U_ICU_NAMESPACE::UnicodeString::fromUTF8(pattern.string()), symbols, parseError, status);
     if (nullptr == fmt) {
         delete symbols;
     }
@@ -935,8 +930,7 @@ AutoPtr<INumber> NativeDecimalFormat::Parse(
 
     if (pp.getErrorIndex() == -1) {
         position->SetIndex(pp.getIndex());
-    }
-    else {
+    } else {
         position->SetErrorIndex(pp.getErrorIndex());
         return nullptr;
     }
@@ -947,8 +941,7 @@ AutoPtr<INumber> NativeDecimalFormat::Parse(
         if (U_SUCCESS(status)) {
             int len = str.length();
             const char* data = str.data();
-            if (strncmp(data, "NaN", 3) == 0 ||
-                strncmp(data, "Inf", 3) == 0 ||
+            if (strncmp(data, "NaN", 3) == 0 || strncmp(data, "Inf", 3) == 0 ||
                 strncmp(data, "-Inf", 4) == 0) {
                 double resultDouble = res.getDouble(status);
                 AutoPtr<INumber> num;
@@ -961,7 +954,7 @@ AutoPtr<INumber> NativeDecimalFormat::Parse(
     }
 
     U_ICU_NAMESPACE::Formattable::Type numType = res.getType();
-    switch(numType) {
+    switch (numType) {
         case U_ICU_NAMESPACE::Formattable::kDouble: {
             double resultDouble = res.getDouble();
             AutoPtr<INumber> num;
@@ -1005,10 +998,9 @@ void NativeDecimalFormat::SetDecimalFormatSymbols(
     /* [in] */ Char zeroDigit)
 {
     U_ICU_NAMESPACE::DecimalFormatSymbols* symbols = MakeDecimalFormatSymbols(
-            currencySymbol, decimalSeparator, digit, exponentSeparator, groupingSeparator,
-            infinity, internationalCurrencySymbol, minusSign,
-            monetaryDecimalSeparator, nan, patternSeparator, percent, perMill,
-            zeroDigit);
+        currencySymbol, decimalSeparator, digit, exponentSeparator, groupingSeparator, infinity,
+        internationalCurrencySymbol, minusSign, monetaryDecimalSeparator, nan, patternSeparator,
+        percent, perMill, zeroDigit);
     ToDecimalFormat(addr)->adoptDecimalFormatSymbols(symbols);
 }
 
@@ -1071,8 +1063,7 @@ String NativeDecimalFormat::ToPatternImpl(
     U_ICU_NAMESPACE::UnicodeString pattern;
     if (localized) {
         fmt->toLocalizedPattern(pattern);
-    }
-    else {
+    } else {
         fmt->toPattern(pattern);
     }
     return ToUTF8String(pattern);
@@ -1106,18 +1097,18 @@ Boolean NativeDecimalFormat::Equals(
     this->GetPositiveSuffix(&thisPositiveSuffix);
     other->GetPositiveSuffix(&otherPositiveSuffix);
     return thisPattern.Equals(otherPattern) &&
-            IsDecimalSeparatorAlwaysShown() == other->IsDecimalSeparatorAlwaysShown() &&
-            GetGroupingSize() == other->GetGroupingSize() &&
-            GetMultiplier() == other->GetMultiplier() &&
-            thisNegativePrefix.Equals(otherNegativePrefix) &&
-            thisNegativeSuffix.Equals(otherNegativeSuffix) &&
-            thisPositivePrefix.Equals(otherPositivePrefix) &&
-            thisPositiveSuffix.Equals(otherPositiveSuffix) &&
-            GetMaximumIntegerDigits() == other->GetMaximumIntegerDigits() &&
-            GetMaximumFractionDigits() == other->GetMaximumFractionDigits() &&
-            GetMinimumIntegerDigits() == other->GetMinimumIntegerDigits() &&
-            GetMinimumFractionDigits() == other->GetMinimumFractionDigits() &&
-            IsGroupingUsed() == other->IsGroupingUsed();
+           IsDecimalSeparatorAlwaysShown() == other->IsDecimalSeparatorAlwaysShown() &&
+           GetGroupingSize() == other->GetGroupingSize() &&
+           GetMultiplier() == other->GetMultiplier() &&
+           thisNegativePrefix.Equals(otherNegativePrefix) &&
+           thisNegativeSuffix.Equals(otherNegativeSuffix) &&
+           thisPositivePrefix.Equals(otherPositivePrefix) &&
+           thisPositiveSuffix.Equals(otherPositiveSuffix) &&
+           GetMaximumIntegerDigits() == other->GetMaximumIntegerDigits() &&
+           GetMaximumFractionDigits() == other->GetMaximumFractionDigits() &&
+           GetMinimumIntegerDigits() == other->GetMinimumIntegerDigits() &&
+           GetMinimumFractionDigits() == other->GetMinimumFractionDigits() &&
+           IsGroupingUsed() == other->IsGroupingUsed();
 }
 
 NativeDecimalFormat* NativeDecimalFormat::Clone()
@@ -1145,7 +1136,7 @@ Integer NativeDecimalFormat::TranslateFieldId(
         AutoPtr<IFormatField> attr;
         fp->GetFieldAttribute(attr);
         if (attr != NULL) {
-            for (Long i = 0;  i < Get_ICU4C_FIELD_IDS().GetLength();  ++i) {
+            for (Long i = 0; i < Get_ICU4C_FIELD_IDS().GetLength(); ++i) {
                 if (Object::Equals(Get_ICU4C_FIELD_IDS()[i], attr)) {
                     id = i;
                     break;
@@ -1156,5 +1147,5 @@ Integer NativeDecimalFormat::TranslateFieldId(
     return id;
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore

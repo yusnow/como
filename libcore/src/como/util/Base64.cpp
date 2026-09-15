@@ -33,15 +33,14 @@ namespace util {
 /**
  * "Table 1: The Base64 Alphabet" of RFC 4648, reused by RFC 2045.
  */
-static const char TO_BASE64[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static const char TO_BASE64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
  * "Table 2: The URL and Filename safe Base64 Alphabet" of RFC 4648, where '+'
  * and '/' are replaced by '-' and '_'.
  */
 static const char TO_BASE64_URL[] =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /**
  * RFC 2045 asks for lines of no more than 76 characters each.
@@ -57,10 +56,10 @@ static Array<Integer> MakeFromBase64(
     }
 
     Integer* values = table.GetPayload();
-    for (Integer i = 0;  i < 256;  i++) {
+    for (Integer i = 0; i < 256; i++) {
         values[i] = -1;
     }
-    for (Integer i = 0;  alphabet[i] != '\0';  i++) {
+    for (Integer i = 0; alphabet[i] != '\0'; i++) {
         values[(Integer)(Byte)alphabet[i]] = i;
     }
     // '=' maps to -2 so the decoder can tell padding apart from a byte that is
@@ -115,12 +114,11 @@ Integer Base64::Encoder::OutLength(
     Integer length;
     if (mDoPadding) {
         length = 4 * ((srcLength + 2) / 3);
-    }
-    else {
+    } else {
         Integer n = srcLength % 3;
         length = 4 * (srcLength / 3) + (n == 0 ? 0 : n + 1);
     }
-    if (mLineMax > 0) {                             // line separators
+    if (mLineMax > 0) {  // line separators
         length += (length - 1) / mLineMax * (Integer)mNewline.GetLength();
     }
     return length;
@@ -147,10 +145,10 @@ ECode Base64::Encoder::Encode0(
     Integer dp = 0;
     while (sp < sl) {
         Integer sl0 = (sp + slen < sl) ? (sp + slen) : sl;
-        for (Integer sp0 = sp, dp0 = dp;  sp0 < sl0;  ) {
-            Integer bits = (((Integer)in[sp0++] & 0xff) << 16)
-                         | (((Integer)in[sp0++] & 0xff) << 8)
-                         |  ((Integer)in[sp0++] & 0xff);
+        for (Integer sp0 = sp, dp0 = dp; sp0 < sl0;) {
+            Integer bits = (((Integer)in[sp0] & 0xff) << 16) |
+                           (((Integer)in[sp0 + 1] & 0xff) << 8) | ((Integer)in[sp0 + 2] & 0xff);
+            sp0 += 3;
             out[dp0++] = (Byte)base64[(bits >> 18) & 0x3f];
             out[dp0++] = (Byte)base64[(bits >> 12) & 0x3f];
             out[dp0++] = (Byte)base64[(bits >> 6) & 0x3f];
@@ -160,13 +158,13 @@ ECode Base64::Encoder::Encode0(
         dp += dlen;
         sp = sl0;
         if ((dlen == mLineMax) && (sp < end)) {
-            for (Integer i = 0;  i < (Integer)mNewline.GetLength();  i++) {
+            for (Integer i = 0; i < (Integer)mNewline.GetLength(); i++) {
                 out[dp++] = mNewline[i];
             }
         }
     }
 
-    if (sp < end) {                                 // 1 or 2 leftover bytes
+    if (sp < end) {  // 1 or 2 leftover bytes
         Integer b0 = (Integer)in[sp++] & 0xff;
         out[dp++] = (Byte)base64[b0 >> 2];
         if (sp == end) {
@@ -175,10 +173,9 @@ ECode Base64::Encoder::Encode0(
                 out[dp++] = (Byte)'=';
                 out[dp++] = (Byte)'=';
             }
-        }
-        else {
+        } else {
             Integer b1 = (Integer)in[sp++] & 0xff;
-            out[dp++] = (Byte)base64[(b0 << 4) & 0x3f | (b1 >> 4)];
+            out[dp++] = (Byte)base64[((b0 << 4) & 0x3f) | (b1 >> 4)];
             out[dp++] = (Byte)base64[(b1 << 2) & 0x3f];
             if (mDoPadding) {
                 out[dp++] = (Byte)'=';
@@ -269,7 +266,7 @@ ECode Base64::Encoder::EncodeToString(
 
     const Byte* bytes = encoded.GetPayload();
     Char* out = chars.GetPayload();
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         out[i] = (Char)(bytes[i] & 0xff);
     }
 
@@ -297,8 +294,7 @@ ECode Base64::Encoder::Wrap(
         return E_NULL_POINTER_EXCEPTION;
     }
 
-    AutoPtr<EncOutputStream> eos =
-            new EncOutputStream(os, mIsURL, mNewline, mLineMax, mDoPadding);
+    AutoPtr<EncOutputStream> eos = new EncOutputStream(os, mIsURL, mNewline, mLineMax, mDoPadding);
     if (nullptr == eos) {
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -364,8 +360,8 @@ ECode Base64::EncOutputStream::Write(
         len--;
         FAIL_RETURN(CheckNewline());
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[mB0 >> 2]));
-        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(mB0 << 4) & 0x3f | (mB1 >> 4)]));
-        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(mB1 << 2) & 0x3f | (mB2 >> 6)]));
+        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[((mB0 << 4) & 0x3f) | (mB1 >> 4)]));
+        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[((mB1 << 2) & 0x3f) | (mB2 >> 6)]));
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[mB2 & 0x3f]));
         mLinePos += 4;
     }
@@ -374,9 +370,9 @@ ECode Base64::EncOutputStream::Write(
     mLeftover = len - (nBits24 * 3);
     while (nBits24-- > 0) {
         FAIL_RETURN(CheckNewline());
-        Integer bits = (((Integer)in[off++] & 0xff) << 16)
-                     | (((Integer)in[off++] & 0xff) << 8)
-                     |  ((Integer)in[off++] & 0xff);
+        Integer bits = (((Integer)in[off] & 0xff) << 16) | (((Integer)in[off + 1] & 0xff) << 8) |
+                       ((Integer)in[off + 2] & 0xff);
+        off += 3;
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(bits >> 18) & 0x3f]));
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(bits >> 12) & 0x3f]));
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(bits >> 6) & 0x3f]));
@@ -386,8 +382,7 @@ ECode Base64::EncOutputStream::Write(
 
     if (mLeftover == 1) {
         mB0 = (Integer)in[off++] & 0xff;
-    }
-    else if (mLeftover == 2) {
+    } else if (mLeftover == 2) {
         mB0 = (Integer)in[off++] & 0xff;
         mB1 = (Integer)in[off++] & 0xff;
     }
@@ -411,11 +406,10 @@ ECode Base64::EncOutputStream::Close()
             FAIL_RETURN(mOut->Write((Integer)'='));
             FAIL_RETURN(mOut->Write((Integer)'='));
         }
-    }
-    else if (mLeftover == 2) {
+    } else if (mLeftover == 2) {
         FAIL_RETURN(CheckNewline());
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[mB0 >> 2]));
-        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(mB0 << 4) & 0x3f | (mB1 >> 4)]));
+        FAIL_RETURN(mOut->Write((Integer)(Byte)base64[((mB0 << 4) & 0x3f) | (mB1 >> 4)]));
         FAIL_RETURN(mOut->Write((Integer)(Byte)base64[(mB1 << 2) & 0x3f]));
         if (mDoPadding) {
             FAIL_RETURN(mOut->Write((Integer)'='));
@@ -470,8 +464,7 @@ ECode Base64::Decoder::OutLength(
             }
         }
         len -= n;
-    }
-    else {
+    } else {
         if (in[sl - 1] == (Byte)'=') {
             paddings++;
             if (in[sl - 2] == (Byte)'=') {
@@ -500,23 +493,23 @@ ECode Base64::Decoder::Decode0(
 
     Integer dp = 0;
     Integer bits = 0;
-    Integer shiftto = 18;                   // pos of first byte of 4-byte atom
+    Integer shiftto = 18;  // pos of first byte of 4-byte atom
     while (sp < sl) {
         Integer b = values[(Integer)in[sp++] & 0xff];
         if (b < 0) {
-            if (b == -2) {                  // padding byte '='
+            if (b == -2) {  // padding byte '='
                 // =     shiftto==18 unnecessary padding
                 // x=    shiftto==12 a dangling single x
                 // x     to be handled together with non-padding case
                 // xx=   shiftto==6&&sp==sl missing last =
                 // xx=y  shiftto==6 last is not =
-                if (((shiftto == 6) && ((sp == sl) || (in[sp++] != (Byte)'=')))
-                        || (shiftto == 18)) {
+                if (((shiftto == 6) && ((sp == sl) || (in[sp++] != (Byte)'='))) ||
+                    (shiftto == 18)) {
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
                 break;
             }
-            if (mIsMIME) {                  // skip it for rfc2045
+            if (mIsMIME) {  // skip it for rfc2045
                 continue;
             }
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -535,12 +528,10 @@ ECode Base64::Decoder::Decode0(
     // reached end of byte array or hit padding '=' characters.
     if (shiftto == 6) {
         out[dp++] = (Byte)(bits >> 16);
-    }
-    else if (shiftto == 0) {
+    } else if (shiftto == 0) {
         out[dp++] = (Byte)(bits >> 16);
         out[dp++] = (Byte)(bits >> 8);
-    }
-    else if (shiftto == 12) {
+    } else if (shiftto == 12) {
         // dangling single "x", incorrectly encoded.
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -694,7 +685,7 @@ ECode Base64::DecInputStream::Read(
         Logger::E("Base64", "Stream is closed");
         return E_IO_EXCEPTION;
     }
-    if (mEof && (mNextOut < 0)) {                   // eof and no leftover
+    if (mEof && (mNextOut < 0)) {  // eof and no leftover
         number = -1;
         return NOERROR;
     }
@@ -708,7 +699,7 @@ ECode Base64::DecInputStream::Read(
     Integer off = offset;
     Integer len = size;
 
-    if (mNextOut >= 0) {                            // leftover output byte(s)
+    if (mNextOut >= 0) {  // leftover output byte(s)
         do {
             if (len == 0) {
                 number = off - oldOff;
@@ -736,12 +727,11 @@ ECode Base64::DecInputStream::Read(
                 // same logic as v == '=' below
                 out[off++] = (Byte)(mBits >> 16);
                 len--;
-                if (mNextIn == 0) {                 // only one padding byte
-                    if (len == 0) {                 // no enough output space
-                        mBits >>= 8;                // shift to lowest byte
+                if (mNextIn == 0) {   // only one padding byte
+                    if (len == 0) {   // no enough output space
+                        mBits >>= 8;  // shift to lowest byte
                         mNextOut = 0;
-                    }
-                    else {
+                    } else {
                         out[off++] = (Byte)(mBits >> 8);
                     }
                 }
@@ -750,7 +740,7 @@ ECode Base64::DecInputStream::Read(
             return NOERROR;
         }
 
-        if (v == '=') {                             // padding byte(s)
+        if (v == '=') {  // padding byte(s)
             // =     nextin==18 unnecessary padding
             // x=    nextin==12 dangling x, invalid unit
             // xx=   nextin==6 && missing last '='
@@ -767,12 +757,11 @@ ECode Base64::DecInputStream::Read(
             }
             out[off++] = (Byte)(mBits >> 16);
             len--;
-            if (mNextIn == 0) {                     // only one padding byte
-                if (len == 0) {                     // no enough output space
-                    mBits >>= 8;                    // shift to lowest byte
+            if (mNextIn == 0) {   // only one padding byte
+                if (len == 0) {   // no enough output space
+                    mBits >>= 8;  // shift to lowest byte
                     mNextOut = 0;
-                }
-                else {
+                } else {
                     out[off++] = (Byte)(mBits >> 8);
                 }
             }
@@ -782,7 +771,7 @@ ECode Base64::DecInputStream::Read(
 
         Integer c = values[v];
         if (c == -1) {
-            if (mIsMIME) {                          // skip it for rfc2045
+            if (mIsMIME) {  // skip it for rfc2045
                 continue;
             }
             Logger::E("Base64", "Illegal base64 character %d", c);
@@ -790,20 +779,19 @@ ECode Base64::DecInputStream::Read(
         }
         mBits |= (c << mNextIn);
         if (mNextIn == 0) {
-            mNextIn = 18;                           // clear for next
+            mNextIn = 18;  // clear for next
             mNextOut = 16;
             while (mNextOut >= 0) {
                 out[off++] = (Byte)(mBits >> mNextOut);
                 len--;
                 mNextOut -= 8;
-                if ((len == 0) && (mNextOut >= 0)) { // don't clean "mBits"
+                if ((len == 0) && (mNextOut >= 0)) {  // don't clean "mBits"
                     number = off - oldOff;
                     return NOERROR;
                 }
             }
             mBits = 0;
-        }
-        else {
+        } else {
             mNextIn -= 6;
         }
     }
@@ -838,22 +826,20 @@ ECode Base64::DecInputStream::Close()
 
 AutoPtr<IBase64Encoder> Base64::GetEncoder()
 {
-    static AutoPtr<IBase64Encoder> RFC4648 =
-            new Encoder(false, Array<Byte>::Null(), -1, true);
+    static AutoPtr<IBase64Encoder> RFC4648 = new Encoder(false, Array<Byte>::Null(), -1, true);
     return RFC4648;
 }
 
 AutoPtr<IBase64Encoder> Base64::GetUrlEncoder()
 {
     static AutoPtr<IBase64Encoder> RFC4648_URLSAFE =
-            new Encoder(true, Array<Byte>::Null(), -1, true);
+        new Encoder(true, Array<Byte>::Null(), -1, true);
     return RFC4648_URLSAFE;
 }
 
 AutoPtr<IBase64Encoder> Base64::GetMimeEncoder()
 {
-    static AutoPtr<IBase64Encoder> RFC2045 =
-            new Encoder(false, CRLF(), MIME_LINE_MAX, true);
+    static AutoPtr<IBase64Encoder> RFC2045 = new Encoder(false, CRLF(), MIME_LINE_MAX, true);
     return RFC2045;
 }
 
@@ -868,7 +854,7 @@ ECode Base64::GetMimeEncoder(
 
     const Integer* values = Decoder::FromBase64().GetPayload();
     const Byte* separator = lineSeparator.GetPayload();
-    for (Integer i = 0;  i < (Integer)lineSeparator.GetLength();  i++) {
+    for (Integer i = 0; i < (Integer)lineSeparator.GetLength(); i++) {
         if (values[(Integer)separator[i] & 0xff] != -1) {
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
@@ -901,5 +887,5 @@ AutoPtr<IBase64Decoder> Base64::GetMimeDecoder()
     return RFC2045;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

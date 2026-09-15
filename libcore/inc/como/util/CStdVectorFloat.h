@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CSTDVECTORFLOAT_H__
-#define __COMO_UTIL_CSTDVECTORFLOAT_H__
+#ifndef COMO_UTIL_CSTDVECTORFLOAT_H_
+#define COMO_UTIL_CSTDVECTORFLOAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IStdVector.h"
@@ -28,12 +28,8 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-Coclass(CStdVectorFloat)
-    , public SyncObject
-    , public IStdVector
-    , public IStdVectorFloat
-    , public CStdVectorBase<Float>
-{
+Coclass(CStdVectorFloat), public SyncObject, public IStdVector, public IStdVectorFloat,
+    public CStdVectorBase<Float> {
 public:
     COMO_INTERFACE_DECL();
 
@@ -46,7 +42,7 @@ public:
     STDVECTOR_TYPE_DECL(Float, Float);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CSTDVECTORFLOAT_H__
+#endif  // COMO_UTIL_CSTDVECTORFLOAT_H_

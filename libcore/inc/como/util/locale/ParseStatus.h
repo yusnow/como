@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_PARSESTATUS_H__
-#define __COMO_UTIL_LOCALE_PARSESTATUS_H__
+#ifndef COMO_UTIL_LOCALE_PARSESTATUS_H_
+#define COMO_UTIL_LOCALE_PARSESTATUS_H_
 
 #include <comoref.h>
 #include <comotypes.h>
@@ -24,9 +24,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class ParseStatus
-    : public LightRefBase
-{
+class ParseStatus : public LightRefBase {
 public:
     ParseStatus();
 
@@ -46,40 +44,34 @@ public:
     String mErrorMsg;
 };
 
-inline ParseStatus::ParseStatus()
-{
+inline ParseStatus::ParseStatus() {
     Reset();
 }
 
-inline void ParseStatus::Reset()
-{
+inline void ParseStatus::Reset() {
     mParseLength = 0;
     mErrorIndex = -1;
     mErrorMsg = nullptr;
 }
 
-inline Boolean ParseStatus::IsError()
-{
+inline Boolean ParseStatus::IsError() {
     return mErrorIndex >= 0;
 }
 
-inline Integer ParseStatus::GetErrorIndex()
-{
+inline Integer ParseStatus::GetErrorIndex() {
     return mErrorIndex;
 }
 
-inline Integer ParseStatus::GetParseLength()
-{
+inline Integer ParseStatus::GetParseLength() {
     return mParseLength;
 }
 
-inline String ParseStatus::GetErrorMessage()
-{
+inline String ParseStatus::GetErrorMessage() {
     return mErrorMsg;
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_PARSESTATUS_H__
+#endif  // COMO_UTIL_LOCALE_PARSESTATUS_H_

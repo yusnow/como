@@ -14,26 +14,29 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVETHREADSTATE_H__
-#define __COMO_CORE_NATIVETHREADSTATE_H__
+#ifndef COMO_CORE_NATIVETHREADSTATE_H_
+#define COMO_CORE_NATIVETHREADSTATE_H_
 
 namespace como {
 namespace core {
 
 enum NativeThreadState {
-    kTerminated = 66,                 // TERMINATED     TS_ZOMBIE    Thread.run has returned, but Thread* still around
-    kRunnable,                        // RUNNABLE       TS_RUNNING   runnable
-    kTimedWaiting,                    // TIMED_WAITING  TS_WAIT      in Object.wait() with a timeout
-    kSleeping,                        // TIMED_WAITING  TS_SLEEPING  in Thread.sleep()
-    kBlocked,                         // BLOCKED        TS_MONITOR   blocked on a monitor
-    kWaiting,                         // WAITING        TS_WAIT      in Object.wait()
-    kWaitingForSignalCatcherOutput,   // WAITING        TS_WAIT      waiting for signal catcher IO to complete
-    kWaitingInMainSignalCatcherLoop,  // WAITING        TS_WAIT      blocking/reading/processing signals
+    kTerminated =
+        66,         // TERMINATED     TS_ZOMBIE    Thread.run has returned, but Thread* still around
+    kRunnable,      // RUNNABLE       TS_RUNNING   runnable
+    kTimedWaiting,  // TIMED_WAITING  TS_WAIT      in Object.wait() with a timeout
+    kSleeping,      // TIMED_WAITING  TS_SLEEPING  in Thread.sleep()
+    kBlocked,       // BLOCKED        TS_MONITOR   blocked on a monitor
+    kWaiting,       // WAITING        TS_WAIT      in Object.wait()
+    kWaitingForSignalCatcherOutput,  // WAITING        TS_WAIT      waiting for signal catcher IO to
+                                     // complete
+    kWaitingInMainSignalCatcherLoop,  // WAITING        TS_WAIT      blocking/reading/processing
+                                      // signals
     kStarting,                        // NEW            TS_WAIT      native thread started
     kNative,                          // RUNNABLE       TS_RUNNING   running in a native method
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVETHREADSTATE_H__
+#endif  // COMO_CORE_NATIVETHREADSTATE_H_

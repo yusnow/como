@@ -29,14 +29,13 @@ Integer Division::DivideArrayByInteger(
     Long rem = 0;
     Long bLong = divisor & 0xffffffffLL;
 
-    for (Integer i = dividendLength - 1;  i >= 0;  i--) {
+    for (Integer i = dividendLength - 1; i >= 0; i--) {
         Long temp = (rem << 32) | (dividend[i] & 0xffffffffLL);
         Long quot;
         if (temp >= 0) {
             quot = (temp / bLong);
             rem = (temp % bLong);
-        }
-        else {
+        } else {
             /*
              * make the dividend positive shifting it right by 1 bit then
              * get the quotient an remainder and correct them properly
@@ -51,13 +50,11 @@ Integer Division::DivideArrayByInteger(
                 // the divisor is odd
                 if (quot <= rem) {
                     rem -= quot;
-                }
-                else {
+                } else {
                     if (quot - rem <= bLong) {
                         rem += bLong - quot;
                         quot -= 1;
-                    }
-                    else {
+                    } else {
                         rem += (bLong << 1) - quot;
                         quot -= 2;
                     }
@@ -69,5 +66,5 @@ Integer Division::DivideArrayByInteger(
     return (Integer)rem;
 }
 
-} // namespace math
-} // namespace como
+}  // namespace math
+}  // namespace como

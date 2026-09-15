@@ -35,7 +35,7 @@ ECode AbstractCalendar::GetEra(
     /* [out] */ AutoPtr<IEra>& era)
 {
     if (!mEras.IsNull()) {
-        for (Integer i = 0;  i < mEras.GetLength();  i++) {
+        for (Integer i = 0; i < mEras.GetLength(); i++) {
             String name;
             if (mEras[i]->GetName(name), name.Equals(eraName)) {
                 era = mEras[i];
@@ -56,8 +56,7 @@ ECode AbstractCalendar::GetEras(
         *eras = Array<IEra*>(mEras.GetLength());
         eras->Copy(mEras, mEras.GetLength());
         return NOERROR;
-    }
-    else {
+    } else {
         *eras = Array<IEra*>::Null();
         return NOERROR;
     }
@@ -74,7 +73,7 @@ ECode AbstractCalendar::SetEra(
     if (mEras.IsNull()) {
         return NOERROR;
     }
-    for (Integer i = 0;  i < mEras.GetLength();  i++) {
+    for (Integer i = 0; i < mEras.GetLength(); i++) {
         IEra* e = mEras[i];
         String name;
         if (nullptr != e && (e->GetName(name), name.Equals(eraName))) {
@@ -120,10 +119,10 @@ ECode AbstractCalendar::GetCalendarDate(
     /* [in] */ Long millis,
     /* [in] */ ICalendarDate* date)
 {
-    Integer ms = 0;             // time of day
+    Integer ms = 0;  // time of day
     Integer zoneOffset = 0;
     Integer saving = 0;
-    Long days = 0;              // fixed date
+    Long days = 0;  // fixed date
 
     // adjust to local time if `date' has time zone.
     AutoPtr<ITimeZone> zi;
@@ -148,13 +147,12 @@ ECode AbstractCalendar::GetCalendarDate(
     date->SetDaylightSaving(saving);
 
     days += millis / DAY_IN_MILLIS;
-    ms += (Integer) (millis % DAY_IN_MILLIS);
+    ms += (Integer)(millis % DAY_IN_MILLIS);
     if (ms >= DAY_IN_MILLIS) {
         // at most ms is (DAY_IN_MILLIS - 1) * 2.
         ms -= DAY_IN_MILLIS;
         ++days;
-    }
-    else {
+    } else {
         // at most ms is (1 - DAY_IN_MILLIS) * 2. Adding one
         // DAY_IN_MILLIS results in still negative.
         while (ms < 0) {
@@ -194,7 +192,8 @@ ECode AbstractCalendar::GetTime(
         Boolean result;
         if (date->IsNormalized(result), result) {
             date->GetZoneOffset(zoneOffset);
-            if (nullptr != time) *time = ms - zoneOffset;
+            if (nullptr != time)
+                *time = ms - zoneOffset;
             return NOERROR;
         }
         // adjust time zone and daylight saving
@@ -207,8 +206,7 @@ ECode AbstractCalendar::GetTime(
             //    as 1:30am ST (after transition)
             zi->GetRawOffset(zoneOffset);
             zi->GetOffset(ms - zoneOffset, zoneOffset);
-        }
-        else {
+        } else {
             // 1) 2:30am during starting-DST transition is
             //    intrepreted as 3:30am DT
             // 2) 5:00pm during DST is intrepreted as 5:00pm DT
@@ -220,7 +218,8 @@ ECode AbstractCalendar::GetTime(
     }
     ms -= zoneOffset;
     GetCalendarDate(ms, date);
-    if (nullptr != time) *time = ms;
+    if (nullptr != time)
+        *time = ms;
     return NOERROR;
 }
 
@@ -311,8 +310,7 @@ ECode AbstractCalendar::GetNthDayOfWeek(
     Long nfd;
     if (nth > 0) {
         nfd = 7 * nth + GetDayOfWeekDateBefore(fd, dayOfWeek);
-    }
-    else {
+    } else {
         nfd = 7 * nth + GetDayOfWeekDateAfter(fd, dayOfWeek);
     }
     GetCalendarDateFromFixedDate(ndate, nfd);
@@ -378,11 +376,10 @@ Integer AbstractCalendar::NormalizeTime(
     if (fraction >= DAY_IN_MILLIS) {
         days = fraction / DAY_IN_MILLIS;
         fraction %= DAY_IN_MILLIS;
-    }
-    else if (fraction < 0) {
+    } else if (fraction < 0) {
         days = CalendarUtils::FloorDivide(fraction, (Long)DAY_IN_MILLIS);
         if (days != 0) {
-            fraction -= DAY_IN_MILLIS * days; // mod(fraction, DAY_IN_MILLIS)
+            fraction -= DAY_IN_MILLIS * days;  // mod(fraction, DAY_IN_MILLIS)
         }
     }
     if (days != 0) {
@@ -397,6 +394,6 @@ Integer AbstractCalendar::NormalizeTime(
     return days;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

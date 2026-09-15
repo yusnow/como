@@ -51,11 +51,12 @@ using namespace como;
 /*
  * Retry the operation if it is interrupted
  */
-#define RESTARTABLE(_cmd, _result) do {             \
-    do {                                            \
-        _result = _cmd;                             \
-    } while((_result == -1) && (errno == EINTR));   \
-} while(0)
+#define RESTARTABLE(_cmd, _result)                     \
+    do {                                               \
+        do {                                           \
+            _result = _cmd;                            \
+        } while ((_result == -1) && (errno == EINTR)); \
+    } while (0)
 
 int handleOpen(const char* path, int oflag, int mode)
 {
@@ -71,8 +72,7 @@ int handleOpen(const char* path, int oflag, int mode)
                 errno = EISDIR;
                 fd = -1;
             }
-        }
-        else {
+        } else {
             close(fd);
             fd = -1;
         }
@@ -84,15 +84,14 @@ ECode fileOpen(const char* path, int flags, int* fd)
 {
 #if defined(__linux__) || defined(_ALLBSD_SOURCE)
     /* Remove trailing slashes, since the kernel won't */
-    char *p = (char *)path + strlen(path) - 1;
+    char* p = (char*)path + strlen(path) - 1;
     while ((p > path) && (*p == '/'))
         *p-- = '\0';
 #endif
     *fd = handleOpen(path, flags, 0666);
     if (*fd != -1) {
         return NOERROR;
-    }
-    else {
+    } else {
         return como::io::E_FILE_NOT_FOUND_EXCEPTION;
     }
 }

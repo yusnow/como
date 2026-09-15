@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_REGEX_PATTERNFACTORY_H__
-#define __COMO_UTIL_REGEX_PATTERNFACTORY_H__
+#ifndef COMO_UTIL_REGEX_PATTERNFACTORY_H_
+#define COMO_UTIL_REGEX_PATTERNFACTORY_H_
 
 #include "como.core.ICharSequence.h"
 
@@ -25,8 +25,7 @@ namespace como {
 namespace util {
 namespace regex {
 
-class COM_PUBLIC PatternFactory
-{
+class COM_PUBLIC PatternFactory {
 public:
     static ECode Compile(
         /* [in] */ const String& regex,
@@ -56,8 +55,8 @@ private:
     PatternFactory();
 };
 
-} // namespace regex
-} // namespace util
-} // namespace como
+}  // namespace regex
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_REGEX_PATTERNFACTORY_H__
+#endif  // COMO_UTIL_REGEX_PATTERNFACTORY_H_

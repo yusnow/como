@@ -40,8 +40,8 @@ using como::core::IID_ICharSequence;
 using como::core::System;
 using como::io::CFileInputStream;
 using como::io::E_IO_EXCEPTION;
-using como::io::IInputStream;
 using como::io::IID_IInputStream;
+using como::io::IInputStream;
 using como::util::Arrays;
 using como::util::CArrayList;
 using como::util::IID_IList;
@@ -56,9 +56,7 @@ COMO_INTERFACE_IMPL_1(ZoneInfoDB::TzData, SyncObject, IZoneInfoDBTzData);
 
 ZoneInfoDB::TzData::TzData()
 {
-    class _BasicLruCache
-        : public BasicLruCache
-    {
+    class _BasicLruCache : public BasicLruCache {
     public:
         ECode Constructor(
             /* [in] */ Integer maxSize,
@@ -74,8 +72,8 @@ ZoneInfoDB::TzData::TzData()
             /* [in] */ IInterface* id,
             /* [out] */ IInterface** value) override
         {
-            return mOwner->MakeTimeZoneUncached(
-                    CoreUtils::Unbox(ICharSequence::Probe(id)), (IZoneInfo**)value);
+            return mOwner->MakeTimeZoneUncached(CoreUtils::Unbox(ICharSequence::Probe(id)),
+                                                (IZoneInfo**)value);
         }
 
     private:
@@ -155,10 +153,9 @@ void ZoneInfoDB::TzData::PopulateFallback()
 {
     mVersion = "missing";
     mZoneTab = "# Emergency fallback data.\n";
-    mIds = { String("GMT") };
+    mIds = {String("GMT")};
     mByteOffsets = mRawUtcOffsetsCache = Array<Integer>(1);
 }
-
 
 Boolean ZoneInfoDB::TzData::LoadData(
     /* [in] */ const String& path)
@@ -172,8 +169,8 @@ Boolean ZoneInfoDB::TzData::LoadData(
     if (FAILED(ec)) {
         Close();
 
-        Logger::E("ZoneInfoDB", "%s file \"%s\" was present but invalid!",
-                TZDATA_FILE.string(), path.string());
+        Logger::E("ZoneInfoDB", "%s file \"%s\" was present but invalid!", TZDATA_FILE.string(),
+                  path.string());
         return false;
     }
     return true;
@@ -189,7 +186,7 @@ ECode ZoneInfoDB::TzData::ReadHeader()
     String magic(tzdataVersion, 0, 6);
     if (!magic.Equals("tzdata") || tzdataVersion[11] != 0) {
         Logger::E("ZoneInfoDB", "bad tzdata magic: %s",
-                String(tzdataVersion, 0, tzdataVersion.GetLength()).string());
+                  String(tzdataVersion, 0, tzdataVersion.GetLength()).string());
         return E_IO_EXCEPTION;
     }
     mVersion = String(tzdataVersion, 6, 5);
@@ -207,9 +204,10 @@ ECode ZoneInfoDB::TzData::ReadHeader()
     FAIL_RETURN(ValidateOffset(zonetabOffset, fileSize));
 
     if (indexOffset >= dataOffset || dataOffset >= zonetabOffset) {
-        Logger::E("ZoneInfoDB", "Invalid offset: index_offset=%d, data_offset=%d"
-                ", zonetab_offset=%d, fileSize=%d", indexOffset, dataOffset,
-                zonetabOffset, fileSize);
+        Logger::E("ZoneInfoDB",
+                  "Invalid offset: index_offset=%d, data_offset=%d"
+                  ", zonetab_offset=%d, fileSize=%d",
+                  indexOffset, dataOffset, zonetabOffset, fileSize);
         return E_IO_EXCEPTION;
     }
 
@@ -240,7 +238,7 @@ ECode ZoneInfoDB::TzData::ReadIndex(
     Integer indexSize = dataOffset - indexOffset;
     if (indexSize % SIZEOF_INDEX_ENTRY != 0) {
         Logger::E("ZoneInfoDB", "Index size is not divisible by %d, indexSize=%d",
-                SIZEOF_INDEX_ENTRY, indexSize);
+                  SIZEOF_INDEX_ENTRY, indexSize);
         return E_IO_EXCEPTION;
     }
     Integer entryCount = indexSize / SIZEOF_INDEX_ENTRY;
@@ -248,7 +246,7 @@ ECode ZoneInfoDB::TzData::ReadIndex(
     mByteOffsets = Array<Integer>(entryCount);
     mIds = Array<String>(entryCount);
 
-    for (Integer i = 0;  i < entryCount;  i++) {
+    for (Integer i = 0; i < entryCount; i++) {
         // Read the fixed length timezone ID.
         FAIL_RETURN(it->ReadByteArray(idBytes, 0, idBytes.GetLength()));
 
@@ -263,7 +261,7 @@ ECode ZoneInfoDB::TzData::ReadIndex(
             Logger::E("ZoneInfoDB", "length in index file < sizeof(tzhead)");
             return E_IO_EXCEPTION;
         }
-        it->Skip(4); // Skip the unused 4 bytes that used to be the raw offset.
+        it->Skip(4);  // Skip the unused 4 bytes that used to be the raw offset.
 
         // Calculate the true length of the ID.
         Integer len = 0;
@@ -277,8 +275,10 @@ ECode ZoneInfoDB::TzData::ReadIndex(
         mIds[i] = String(idBytes, 0, len);
         if (i > 0) {
             if (mIds[i].Compare(mIds[i - 1]) <= 0) {
-                Logger::E("ZoneInfoDB", "Index not sorted or contains multiple entries with the same ID"
-                        ", index=%d, ids[i]=%s, ids[i - 1]=%s", i, mIds[i].string(), mIds[i - 1].string());
+                Logger::E("ZoneInfoDB",
+                          "Index not sorted or contains multiple entries with the same ID"
+                          ", index=%d, ids[i]=%s, ids[i - 1]=%s",
+                          i, mIds[i].string(), mIds[i - 1].string());
                 return E_IO_EXCEPTION;
             }
         }
@@ -348,7 +348,7 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
     AutoPtr<IList> matches;
     CArrayList::New(IID_IList, (IInterface**)&matches);
     Array<Integer> rawUtcOffsets = GetRawUtcOffsets();
-    for (Integer i = 0;  i < rawUtcOffsets.GetLength();  ++i) {
+    for (Integer i = 0; i < rawUtcOffsets.GetLength(); ++i) {
         if (rawUtcOffsets[i] == rawUtcOffset) {
             matches->Add(CoreUtils::Box(mIds[i]));
         }
@@ -367,7 +367,7 @@ Array<Integer> ZoneInfoDB::TzData::GetRawUtcOffsets()
         return mRawUtcOffsetsCache;
     }
     mRawUtcOffsetsCache = Array<Integer>(mIds.GetLength());
-    for (Integer i = 0;  i < mIds.GetLength();  ++i) {
+    for (Integer i = 0; i < mIds.GetLength(); ++i) {
         // This creates a TimeZone, which is quite expensive. Hence the cache.
         // Note that icu4c does the same (without the cache), so if you're
         // switching this code over to icu4j you should check its performance.
@@ -415,8 +415,7 @@ ECode ZoneInfoDB::TzData::MakeTimeZone(
     if (nullptr == zoneInfo) {
         *zone = nullptr;
         return NOERROR;
-    }
-    else {
+    } else {
         AutoPtr<IZoneInfo> z = (IZoneInfo*)CoreUtils::Clone(zoneInfo, IID_IZoneInfo).Get();
         z.MoveTo(zone);
         return NOERROR;
@@ -476,7 +475,7 @@ ECode ZoneInfoDB::TzData::GetRulesVersion(
     Integer bytesRead;
     FAIL_RETURN(is->Read(tzdataVersion, 0, bytesToRead, bytesRead));
     if (bytesRead != bytesToRead) {
-        Logger::E("ZoneInfoDB",  "File too short: only able to read %s bytes.", bytesRead);
+        Logger::E("ZoneInfoDB", "File too short: only able to read %s bytes.", bytesRead);
         IAutoCloseable::Probe(is)->Close();
         return E_IO_EXCEPTION;
     }
@@ -484,7 +483,7 @@ ECode ZoneInfoDB::TzData::GetRulesVersion(
     String magic(tzdataVersion, 0, 6);
     if (!magic.Equals("tzdata") || tzdataVersion[11] != 0) {
         Logger::E("ZoneInfoDB", "bad tzdata magic: %s",
-                String(tzdataVersion, 0, tzdataVersion.GetLength()).string());
+                  String(tzdataVersion, 0, tzdataVersion.GetLength()).string());
         IAutoCloseable::Probe(is)->Close();
         return E_IO_EXCEPTION;
     }
@@ -499,7 +498,7 @@ ECode ZoneInfoDB::TzData::GetRulesVersion(
 AutoPtr<IZoneInfoDBTzData> ZoneInfoDB::GetInstance()
 {
     static const AutoPtr<IZoneInfoDBTzData> DATA =
-            TzData::LoadTzDataWithFallback(TimeZoneDataFiles::GetTimeZoneFilePaths(TZDATA_FILE));
+        TzData::LoadTzDataWithFallback(TimeZoneDataFiles::GetTimeZoneFilePaths(TZDATA_FILE));
     return DATA;
 }
 
@@ -525,5 +524,5 @@ ECode ZoneInfoDB::LoadTzDataWithFallback(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

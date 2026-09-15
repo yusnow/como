@@ -20,8 +20,8 @@
 namespace como {
 namespace io {
 
-extern const CoclassID CID_HeapFloatBuffer =
-        {{0x178f36d9,0x7846,0x4a62,0x80c8,{0x0a,0x20,0x7e,0x12,0x30,0x9e}}, &CID_libcore};
+extern const CoclassID CID_HeapFloatBuffer = {
+    {0x178f36d9, 0x7846, 0x4a62, 0x80c8, {0x0a, 0x20, 0x7e, 0x12, 0x30, 0x9e}}, &CID_libcore};
 
 ECode HeapFloatBuffer::Constructor(
     /* [in] */ Integer cap,
@@ -49,7 +49,7 @@ ECode HeapFloatBuffer::Constructor(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return Constructor(buf, off, len ,false);
+    return Constructor(buf, off, len, false);
 }
 
 ECode HeapFloatBuffer::Constructor(
@@ -99,8 +99,7 @@ ECode HeapFloatBuffer::Slice(
     if (nullptr == hfb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hfb->Constructor(
-                mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hfb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (IFloatBuffer*)hfb.Get();
     return NOERROR;
 }
@@ -117,8 +116,7 @@ ECode HeapFloatBuffer::Duplicate(
     if (nullptr == hfb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hfb->Constructor(
-                        mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hfb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
     buffer = (IFloatBuffer*)hfb.Get();
     return NOERROR;
 }
@@ -166,7 +164,7 @@ ECode HeapFloatBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -259,8 +257,7 @@ ECode HeapFloatBuffer::Put(
         hfb->SetPosition(hsbPos + n);
         SetPosition(thisPos + n);
         return NOERROR;
-    }
-    else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
+    } else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
         Integer n, remaining;
         IBuffer::Probe(src)->Remaining(n);
         if (Remaining(remaining), n > remaining) {
@@ -271,8 +268,7 @@ ECode HeapFloatBuffer::Put(
         src->Get(mHb, Ix(pos), n);
         SetPosition(pos + n);
         return NOERROR;
-    }
-    else {
+    } else {
         return FloatBuffer::Put(src);
     }
 }
@@ -307,5 +303,5 @@ ECode HeapFloatBuffer::GetCoclassID(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

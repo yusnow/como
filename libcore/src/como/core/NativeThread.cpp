@@ -48,7 +48,8 @@ using namespace como::util;
 Boolean NativeThread::sIsStarted = false;
 pthread_key_t NativeThread::sPthreadKeySelf;
 NativeConditionVariable* NativeThread::sResumeCond = nullptr;
-const size_t NativeThread::kStackOverflowImplicitCheckSize = GetStackOverflowReservedBytes(kRuntimeISA);
+const size_t NativeThread::kStackOverflowImplicitCheckSize =
+    GetStackOverflowReservedBytes(kRuntimeISA);
 
 // For implicit overflow checks we reserve an extra piece of memory at the bottom
 // of the stack (lowest memory).  The higher portion of the memory
@@ -60,14 +61,12 @@ static const char* kThreadNameDuringStartup = "<native thread without managed pe
 
 NativeThread::NativeThread(
     /* [in] */ Boolean daemon)
-    : mTls32(daemon)
-    , mWaitMonitor(nullptr)
-    , mInterrupted(false)
+    : mTls32(daemon), mWaitMonitor(nullptr), mInterrupted(false)
 {
     mWaitMutex = new NativeMutex(String("a thread wait mutex"));
     if (nullptr != mWaitMutex) {
-        mWaitCond = new NativeConditionVariable(
-                        String("a thread wait condition variable"), *mWaitMutex);
+        mWaitCond =
+            new NativeConditionVariable(String("a thread wait condition variable"), *mWaitMutex);
     }
     mTlsPtr.mName = new String(kThreadNameDuringStartup);
 
@@ -76,13 +75,13 @@ NativeThread::NativeThread(
     }
 
     static_assert((sizeof(NativeThread) % 4) == 0,
-                        "NativeThread has a size which is not a multiple of 4.");
+                  "NativeThread has a size which is not a multiple of 4.");
 
     mTls32.mStateAndFlags.mAsStruct.mFlags = 0;
     mTls32.mStateAndFlags.mAsStruct.mState = kNative;
     memset(&mTlsPtr.mHeldMutexes[0], 0, sizeof(mTlsPtr.mHeldMutexes));
 
-    for (uint32_t i = 0;  i < kMaxSuspendBarriers;  ++i) {
+    for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
         mTlsPtr.mActiveSuspendBarriers[i] = nullptr;
     }
 }
@@ -99,7 +98,7 @@ void* NativeThread::CreateCallback(
     NativeRuntime* runtime = NativeRuntime::Current();
     if (nullptr == runtime) {
         Logger::E("NativeThread", "Thread attaching to non-existent runtime: %s",
-                self->ShortDump().string());
+                  self->ShortDump().string());
         return nullptr;
     }
     {
@@ -184,14 +183,13 @@ static size_t FixStackSize(
          * top of what they requested, rather than implicitly take it away from them.
          */
         stackSize += GetStackOverflowReservedBytes(kRuntimeISA);
-    }
-    else {
+    } else {
         /**
          * If we are going to use implicit stack checks, allocate space for the
          * protected region at the bottom of the stack.
          */
         stackSize += NativeThread::kStackOverflowImplicitCheckSize +
-                                        GetStackOverflowReservedBytes(kRuntimeISA);
+                     GetStackOverflowReservedBytes(kRuntimeISA);
     }
 
     // Some systems require the stack size to be a multiple of the system page
@@ -204,22 +202,13 @@ static size_t FixStackSize(
 // Return the nearest page-aligned address below the current stack top.
 static uint8_t* FindStackTop()
 {
-    return reinterpret_cast<uint8_t*>(
-            AlignDown(__builtin_frame_address(0), kPageSize));
+    return reinterpret_cast<uint8_t*>(AlignDown(__builtin_frame_address(0), kPageSize));
 }
 
 #if defined(__x86_64__)
-#define GET_REG(reg, var)       \
-    __asm__ __volatile__(       \
-        "mov    %%"#reg", %0;"  \
-        : "=m"(var)             \
-    )
+#define GET_REG(reg, var) __asm__ __volatile__("mov    %%" #reg ", %0;" : "=m"(var))
 
-#define SET_REG(reg, var)       \
-    __asm__ __volatile__(       \
-        "mov    %0, %%"#reg";"  \
-        :: "m"(var)             \
-    )
+#define SET_REG(reg, var) __asm__ __volatile__("mov    %0, %%" #reg ";" ::"m"(var))
 #endif
 
 void NativeThread::InstallImplicitProtection()
@@ -230,8 +219,8 @@ void NativeThread::InstallImplicitProtection()
 
     // Try to directly protect the stack.
     Logger::V("NativeThread", "installing stack protected region at %p to %p",
-            static_cast<void*>(pregion),
-            static_cast<void*>(pregion + kStackOverflowProtectedSize - 1));
+              static_cast<void*>(pregion),
+              static_cast<void*>(pregion + kStackOverflowProtectedSize - 1));
     if (ProtectStack(/* fatal_on_error */ false)) {
         // Tell the kernel that we won't be needing these pages any more.
         // NB. madvise will probably write zeroes into the memory (on linux it does).
@@ -266,13 +255,12 @@ void NativeThread::InstallImplicitProtection()
      */
     UnprotectStack();
 
-    Logger::V("NativeThread", "Need to map in stack for thread at %p",
-                                                    static_cast<void*>(pregion));
+    Logger::V("NativeThread", "Need to map in stack for thread at %p", static_cast<void*>(pregion));
 
     // Read every page from the high address to the low.
 #if defined(__aarch64__)
     volatile uint8_t dontOptimizeThis;
-    for (uint8_t* p = stackTop;  p >= pregion;  p -= kPageSize) {
+    for (uint8_t* p = stackTop; p >= pregion; p -= kPageSize) {
         dontOptimizeThis = *p;
     }
 #elif defined(__x86_64__)
@@ -282,7 +270,7 @@ void NativeThread::InstallImplicitProtection()
     Long oldRegSp;
     GET_REG(rsp, oldRegSp);
     volatile uint8_t dontOptimizeThis;
-    for (uint8_t* p = stackTop;  p >= pregion;  p -= kPageSize) {
+    for (uint8_t* p = stackTop; p >= pregion; p -= kPageSize) {
         uint8_t* pp = p + 0xf;
         SET_REG(rsp, pp);
         dontOptimizeThis = *p;
@@ -291,8 +279,8 @@ void NativeThread::InstallImplicitProtection()
 #endif
 
     Logger::V("NativeThread", "(again) installing stack protected region at %p to %p",
-            static_cast<void*>(pregion),
-            static_cast<void*>(pregion + kStackOverflowProtectedSize - 1));
+              static_cast<void*>(pregion),
+              static_cast<void*>(pregion + kStackOverflowProtectedSize - 1));
 
     // Protect the bottom of the stack to prevent read/write to it.
     ProtectStack(/* fatal_on_error */ true);
@@ -311,8 +299,7 @@ ECode NativeThread::CreateNativeThread(
     CHECK(nullptr != peer);
     NativeThread* self = Current();
 
-    Logger::V("NativeThread", "Creating native thread for %s",
-            peer->mName.string());
+    Logger::V("NativeThread", "Creating native thread for %s", peer->mName.string());
 
     NativeRuntime* runtime = NativeRuntime::Current();
 
@@ -322,8 +309,7 @@ ECode NativeThread::CreateNativeThread(
         NativeMutex::AutoLock lock(self, *Locks::sRuntimeShutdownLock);
         if (runtime->IsShuttingDownLocked()) {
             threadStartDuringShutdown = true;
-        }
-        else {
+        } else {
             runtime->StartThreadBirth();
         }
     }
@@ -347,8 +333,8 @@ ECode NativeThread::CreateNativeThread(
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     pthread_attr_setstacksize(&attr, stackSize);
     pthread_t newPthread;
-    int pthreadCreateResult = pthread_create(&newPthread,
-            &attr, NativeThread::CreateCallback, childThread);
+    int pthreadCreateResult =
+        pthread_create(&newPthread, &attr, NativeThread::CreateCallback, childThread);
     pthread_attr_destroy(&attr);
 
     if (pthreadCreateResult == 0) {
@@ -366,17 +352,17 @@ ECode NativeThread::CreateNativeThread(
     childThread = nullptr;
     // TODO: remove from thread group?
     peer->mNative = 0;
-    Logger::E("NativeThread", "pthread_create (%ld stack) failed: %s",
-            stackSize, strerror(pthreadCreateResult));
+    Logger::E("NativeThread", "pthread_create (%ld stack) failed: %s", stackSize,
+              strerror(pthreadCreateResult));
     return E_OUT_OF_MEMORY_ERROR;
 }
 
 Boolean NativeThread::Init(
     /* [in] */ NativeThreadList* threadList)
 {
-    // This function does all the initialization that must be run by the native thread it applies to.
-    // (When we create a new thread from managed code, we allocate the Thread* in Thread::Create so
-    // we can handshake with the corresponding native thread when it's ready.) Check this native
+    // This function does all the initialization that must be run by the native thread it applies
+    // to. (When we create a new thread from managed code, we allocate the Thread* in Thread::Create
+    // so we can handshake with the corresponding native thread when it's ready.) Check this native
     // thread hasn't been through here already...
     CHECK(nullptr == NativeThread::Current());
 
@@ -411,11 +397,11 @@ void NativeThread::InitCpu()
 {
 }
 #elif defined(__riscv)
-    #if (__riscv_xlen == 64)
-        void NativeThread::InitCpu()
-        {
-        }
-    #endif
+#if (__riscv_xlen == 64)
+void NativeThread::InitCpu()
+{
+}
+#endif
 #elif defined(__x86_64__)
 static void arch_prctl(int code, void* val)
 {
@@ -435,10 +421,9 @@ void NativeThread::InitCpu()
 
 NativeThread* NativeThread::Current()
 {
-    if (! sIsStarted) {
+    if (!sIsStarted) {
         return nullptr;
-    }
-    else {
+    } else {
         void* thread = pthread_getspecific(NativeThread::sPthreadKeySelf);
         return reinterpret_cast<NativeThread*>(thread);
     }
@@ -453,7 +438,7 @@ NativeThread* NativeThread::Attach(
     NativeRuntime* runtime = NativeRuntime::Current();
     if (nullptr == runtime) {
         Logger::E("NativeThread", "Thread attaching to non-existent runtime: %s",
-                threadName.string());
+                  threadName.string());
         return nullptr;
     }
     NativeThread* self;
@@ -461,10 +446,9 @@ NativeThread* NativeThread::Attach(
         NativeMutex::AutoLock lock(nullptr, *Locks::sRuntimeShutdownLock);
         if (runtime->IsShuttingDownLocked()) {
             Logger::W("NativeThread", "Thread attaching while runtime is shutting down: %s",
-                    threadName.string());
+                      threadName.string());
             return nullptr;
-        }
-        else {
+        } else {
             NativeRuntime::Current()->StartThreadBirth();
             self = new NativeThread(asDaemon);
             if (nullptr == self)
@@ -492,8 +476,7 @@ NativeThread* NativeThread::Attach(
     if (DEBUG) {
         if (!threadName.IsNull()) {
             Logger::V("NativeThread", "Attaching thread %s", threadName.string());
-        }
-        else {
+        } else {
             Logger::V("NativeThread", "Attaching unnamed thread.");
         }
     }
@@ -519,16 +502,15 @@ NativeThread* NativeThread::Attach(
                 Logger::E("NativeThread", "Exception creating thread peer:0x%08x", ec);
                 return false;
             }
-        }
-        else {
-            // These aren't necessary, but they improve diagnostics for unit tests & command-line tools.
+        } else {
+            // These aren't necessary, but they improve diagnostics for unit tests & command-line
+            // tools.
             if (!threadName.IsNull()) {
                 *self->mTlsPtr.mName = threadName;
                 ::como::core::SetThreadName(threadName);
-            }
-            else {
+            } else {
                 Logger::W("NativeThread", "%s attached without supplying a name",
-                        NativeThread::Current()->ShortDump().string());
+                          NativeThread::Current()->ShortDump().string());
             }
         }
         return true;
@@ -550,15 +532,12 @@ ECode NativeThread::CreatePeer(
     Boolean threadIsDaemon = asDaemon;
 
     AutoPtr<IThread> peer;
-    FAIL_RETURN(CThread::New(reinterpret_cast<HANDLE>(this), IID_IThread,
-                                                            (IInterface**)&peer));
+    FAIL_RETURN(CThread::New(reinterpret_cast<HANDLE>(this), IID_IThread, (IInterface**)&peer));
     {
         ScopedObjectAccess soa(this);
-        mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(
-                                                Thread::From(peer)->mNativeObject);
+        mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(Thread::From(peer)->mNativeObject);
     }
-    FAIL_RETURN(Thread::From(peer)->Constructor(threadGroup, name, threadPriority,
-                                                                  threadIsDaemon));
+    FAIL_RETURN(Thread::From(peer)->Constructor(threadGroup, name, threadPriority, threadIsDaemon));
     threadGroup->Add(peer);
 
     NativeThread* self = this;
@@ -581,8 +560,7 @@ void NativeThread::SetThreadName(
 
 Thread* NativeThread::GetPeerThread() const
 {
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
-            GetPeer()->mCcmObject);
+    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(GetPeer()->mCcmObject);
     return tPeer;
 }
 
@@ -614,8 +592,9 @@ static void GetThreadStack(
             *stackSize = 8 * MB;
             *stackBase = reinterpret_cast<uint8_t*>(*stackBase) + (oldStackSize - *stackSize);
 
-            Logger::V("NativeThread", "Limiting unlimited stack (reported as %ld) to %ld with base %p",
-                    oldStackSize, *stackSize, *stackBase);
+            Logger::V("NativeThread",
+                      "Limiting unlimited stack (reported as %ld) to %ld with base %p",
+                      oldStackSize, *stackSize, *stackBase);
         }
     }
 #endif
@@ -634,15 +613,15 @@ Boolean NativeThread::InitStackHwm()
     // 8K) + the protected region size (4K) + another page (4K).  Typically this will
     // be 8+4+4 = 16K.  The thread won't be able to do much with this stack even the GC takes
     // between 8K and 12K.
-    uint32_t minStack = GetStackOverflowReservedBytes(kRuntimeISA) +
-                                                kStackOverflowProtectedSize + 4 * KB;
+    uint32_t minStack =
+        GetStackOverflowReservedBytes(kRuntimeISA) + kStackOverflowProtectedSize + 4 * KB;
     if (readStackSize <= minStack) {
         Logger::E("NativeThread", "Attempt to attach a thread with a too-small stack");
         return false;
     }
 
-    Logger::V("NativeThread", "Native stack is at %p (%lu with %lu guard)",
-                                        readStackBase, readStackSize, readGuardSize);
+    Logger::V("NativeThread", "Native stack is at %p (%lu with %lu guard)", readStackBase,
+              readStackSize, readGuardSize);
 
     // Set stack_end_ to the bottom of the stack saving space of stack overflows
 
@@ -680,8 +659,7 @@ String NativeThread::GetThreadName()
     if (nullptr == mTlsPtr.mOPeer) {
         return String();
     }
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
-                                                    mTlsPtr.mOPeer->mCcmObject);
+    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
     return tPeer->mName;
 }
 
@@ -713,7 +691,7 @@ Boolean NativeThread::IsSuspended() const
     union StateAndFlags stateAndFlags;
     stateAndFlags.mAsInt = mTls32.mStateAndFlags.mAsInt;
     return stateAndFlags.mAsStruct.mState != kRunnable &&
-                        (stateAndFlags.mAsStruct.mFlags & kSuspendRequest) != 0;
+           (stateAndFlags.mAsStruct.mFlags & kSuspendRequest) != 0;
 }
 
 Boolean NativeThread::ModifySuspendCount(
@@ -723,30 +701,30 @@ Boolean NativeThread::ModifySuspendCount(
     /* [in] */ Boolean forDebugger)
 {
     if (delta > 0 && nullptr != suspendBarrier) {
-    // When delta > 0 (requesting a suspend), ModifySuspendCountInternal() may fail either if
-    // active_suspend_barriers is full or we are in the middle of a thread flip. Retry in a loop.
+        // When delta > 0 (requesting a suspend), ModifySuspendCountInternal() may fail either if
+        // active_suspend_barriers is full or we are in the middle of a thread flip. Retry in a
+        // loop.
         while (true) {
             if (LIKELY(ModifySuspendCountInternal(self, delta, suspendBarrier, forDebugger))) {
                 return true;
-            }
-            else {
-                // Failure means the list of active_suspend_barriers is full or we are in the middle of a
-                // thread flip, we should release the thread_suspend_count_lock_ (to avoid deadlock) and
-                // wait till the target thread has executed or Thread::PassActiveSuspendBarriers() or the
-                // flip function. Note that we could not simply wait for the thread to change to a suspended
-                // state, because it might need to run checkpoint function before the state change or
-                // resumes from the resume_cond_, which also needs thread_suspend_count_lock_.
+            } else {
+                // Failure means the list of active_suspend_barriers is full or we are in the middle
+                // of a thread flip, we should release the thread_suspend_count_lock_ (to avoid
+                // deadlock) and wait till the target thread has executed or
+                // Thread::PassActiveSuspendBarriers() or the flip function. Note that we could not
+                // simply wait for the thread to change to a suspended state, because it might need
+                // to run checkpoint function before the state change or resumes from the
+                // resume_cond_, which also needs thread_suspend_count_lock_.
                 //
                 // The list of active_suspend_barriers is very unlikely to be full since more than
-                // kMaxSuspendBarriers threads need to execute SuspendAllInternal() simultaneously, and
-                // target thread stays in kRunnable in the mean time.
+                // kMaxSuspendBarriers threads need to execute SuspendAllInternal() simultaneously,
+                // and target thread stays in kRunnable in the mean time.
                 Locks::sThreadSuspendCountLock->ExclusiveUnlock(self);
                 NanoSleep(100000);
                 Locks::sThreadSuspendCountLock->ExclusiveLock(self);
             }
         }
-    }
-    else {
+    } else {
         return ModifySuspendCountInternal(self, delta, suspendBarrier, forDebugger);
     }
 }
@@ -767,7 +745,7 @@ void NativeThread::TransitionToSuspendedAndRunCheckpoints(
 
         // CAS the value with a memory ordering.
         Boolean done = mTls32.mStateAndFlags.mAsAtomicInt.CompareExchangeWeakRelease(
-                                    oldStateAndFlags.mAsInt, newStateAndFlags.mAsInt);
+            oldStateAndFlags.mAsInt, newStateAndFlags.mAsInt);
         if (LIKELY(done)) {
             break;
         }
@@ -778,7 +756,8 @@ void NativeThread::TransitionToSuspendedAndRunCheckpoints(
 static void UnsafeLogFatalForSuspendCount(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeThread* thread)
-{}
+{
+}
 
 Boolean NativeThread::ModifySuspendCountInternal(
     /* [in] */ NativeThread* self,
@@ -794,7 +773,7 @@ Boolean NativeThread::ModifySuspendCountInternal(
     uint16_t flags = kSuspendRequest;
     if (delta > 0 && nullptr != suspendBarrier) {
         uint32_t availableBarrier = kMaxSuspendBarriers;
-        for (uint32_t i = 0;  i < kMaxSuspendBarriers;  ++i) {
+        for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
             if (nullptr == mTlsPtr.mActiveSuspendBarriers[i]) {
                 availableBarrier = i;
                 break;
@@ -815,8 +794,7 @@ Boolean NativeThread::ModifySuspendCountInternal(
 
     if (mTls32.mSuspendCount == 0) {
         AtomicClearFlag(kSuspendRequest);
-    }
-    else {
+    } else {
         // Two bits might be set simultaneously.
         mTls32.mStateAndFlags.mAsAtomicInt.FetchAndOrSequentiallyConsistent(flags);
         TriggerSuspend();
@@ -830,8 +808,7 @@ void NativeThread::PassActiveSuspendBarriers()
         uint16_t currentFlags = mTls32.mStateAndFlags.mAsStruct.mFlags;
         if (LIKELY((currentFlags & kActiveSuspendBarrier) == 0)) {
             break;
-        }
-        else {
+        } else {
             PassActiveSuspendBarriers(this);
         }
     }
@@ -847,7 +824,7 @@ Boolean NativeThread::PassActiveSuspendBarriers(
     AtomicInteger* passBarriers[kMaxSuspendBarriers];
     {
         NativeMutex::AutoLock lock(self, *Locks::sThreadSuspendCountLock);
-        if (! ReadFlag(kActiveSuspendBarrier)) {
+        if (!ReadFlag(kActiveSuspendBarrier)) {
             // quick exit test: the barriers have already been claimed - this is
             // possible as there may be a race to claim and it doesn't matter
             // who wins.
@@ -858,7 +835,7 @@ Boolean NativeThread::PassActiveSuspendBarriers(
             return false;
         }
 
-        for (uint32_t i = 0;  i < kMaxSuspendBarriers;  ++i) {
+        for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
             passBarriers[i] = mTlsPtr.mActiveSuspendBarriers[i];
             mTlsPtr.mActiveSuspendBarriers[i] = nullptr;
         }
@@ -866,10 +843,9 @@ Boolean NativeThread::PassActiveSuspendBarriers(
     }
 
     uint32_t barrierCount = 0;
-    for (uint32_t i = 0;  i < kMaxSuspendBarriers;  i++) {
+    for (uint32_t i = 0; i < kMaxSuspendBarriers; i++) {
         AtomicInteger* pendingThreads = passBarriers[i];
         if (nullptr != pendingThreads) {
-
             Boolean done = false;
             do {
                 int32_t curVal = pendingThreads->LoadRelaxed();
@@ -880,7 +856,7 @@ Boolean NativeThread::PassActiveSuspendBarriers(
                 if (done && (curVal - 1) == 0) {  // Weak CAS may fail spuriously.
                     futex(pendingThreads->Address(), FUTEX_WAKE, -1, nullptr, nullptr, 0);
                 }
-            } while (! done);
+            } while (!done);
 
             ++barrierCount;
         }
@@ -918,8 +894,8 @@ NativeThreadState NativeThread::TransitionFromSuspendedToRunnable()
         CHECK(oldStateAndFlags.mAsStruct.mState == oldState);
 
         if (LIKELY(oldStateAndFlags.mAsStruct.mFlags == 0)) {
-        // Optimize for the return from native code case - this is the fast path.
-        // Atomically change from suspended to runnable if no suspend request pending.
+            // Optimize for the return from native code case - this is the fast path.
+            // Atomically change from suspended to runnable if no suspend request pending.
 
             union StateAndFlags newStateAndFlags;
             newStateAndFlags.mAsInt = oldStateAndFlags.mAsInt;
@@ -927,16 +903,14 @@ NativeThreadState NativeThread::TransitionFromSuspendedToRunnable()
 
             // CAS the value with a memory barrier.
             if (LIKELY(mTls32.mStateAndFlags.mAsAtomicInt.CompareExchangeWeakAcquire(
-                                oldStateAndFlags.mAsInt, newStateAndFlags.mAsInt))) {
+                    oldStateAndFlags.mAsInt, newStateAndFlags.mAsInt))) {
                 // Mark the acquisition of a share of the mutator_lock_.
                 Locks::sMutatorLock->TransitionFromSuspendedToRunnable(this);
                 break;
             }
-        }
-        else if ((oldStateAndFlags.mAsStruct.mFlags & kActiveSuspendBarrier) != 0) {
+        } else if ((oldStateAndFlags.mAsStruct.mFlags & kActiveSuspendBarrier) != 0) {
             PassActiveSuspendBarriers(this);
-        }
-        else if ((oldStateAndFlags.mAsStruct.mFlags & kSuspendRequest) != 0) {
+        } else if ((oldStateAndFlags.mAsStruct.mFlags & kSuspendRequest) != 0) {
             // Wait while our suspend count is non-zero.
 
             // We pass null to the MutexLock as we may be in a situation where the
@@ -967,17 +941,19 @@ void NativeThread::ThreadExitCallback(
 {
     NativeThread* self = reinterpret_cast<NativeThread*>(arg);
     if (self->mTls32.mThreadExitCheckCount == 0) {
-        Logger::W("NativeThread", "Native thread exiting without having called "
+        Logger::W("NativeThread",
+                  "Native thread exiting without having called "
                   "DetachCurrentThread (maybe it's "
                   "going to use a pthread_key_create destructor?): %s",
                   self->ShortDump().string());
         CHECK(sIsStarted);
         pthread_setspecific(NativeThread::sPthreadKeySelf, self);
         self->mTls32.mThreadExitCheckCount = 1;
-    }
-    else {
-        Logger::E("NativeThread", "Native thread exited without calling "
-                  "DetachCurrentThread: %s", self->ShortDump().string());
+    } else {
+        Logger::E("NativeThread",
+                  "Native thread exited without calling "
+                  "DetachCurrentThread: %s",
+                  self->ShortDump().string());
     }
 }
 
@@ -1000,8 +976,7 @@ void NativeThread::FinishStartup()
 
     // Finish attaching the main thread.
     ScopedObjectAccess soa(NativeThread::Current());
-    NativeThread::Current()->CreatePeer(String("main"), false,
-                                                runtime->GetMainThreadGroup());
+    NativeThread::Current()->CreatePeer(String("main"), false, runtime->GetMainThreadGroup());
 }
 
 void NativeThread::Destroy()
@@ -1014,8 +989,7 @@ void NativeThread::Destroy()
         // We may need to call user-supplied managed code, do this before final clean-up.
         RemoveFromThreadGroup(soa);
 
-        Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
-                mTlsPtr.mOPeer->mCcmObject);
+        Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
         tPeer->mNative = 0;
         NativeRuntime* runtime = NativeRuntime::Current();
         if (nullptr != runtime) {
@@ -1046,8 +1020,7 @@ void NativeThread::Destroy()
 void NativeThread::RemoveFromThreadGroup(
     /* [in] */ ScopedObjectAccess& soa)
 {
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(
-            mTlsPtr.mOPeer->mCcmObject);
+    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
     IThreadGroup* group = tPeer->mGroup;
     if (nullptr != group) {
         ScopedThreadStateChange tsc(soa.Self(), kNative);
@@ -1067,9 +1040,7 @@ static void SigAltStack(stack_t* newStack, stack_t* oldStack)
     if (-1 == ret) {
         int err = errno;
 
-        Logger::E("NativeThread",
-                  "sigaltstack failed: errno=%d, strerror=%s",
-                  err, strerror(err));
+        Logger::E("NativeThread", "sigaltstack failed: errno=%d, strerror=%s", err, strerror(err));
     }
 }
 
@@ -1089,8 +1060,7 @@ void NativeThread::SetUpAlternateSignalStack()
     // makes sigaltstack() fail with ENOMEM ("sigaltstack failed"). A local
     // static is initialized on first use (thread-safe) and is guaranteed to
     // hold a valid value by the time it is read here.
-    static int kHostAltSigStackSize =
-            32 * KB < MINSIGSTKSZ ? MINSIGSTKSZ : 32 * KB;
+    static int kHostAltSigStackSize = 32 * KB < MINSIGSTKSZ ? MINSIGSTKSZ : 32 * KB;
 
     // Create and set an alternate signal stack.
     stack_t ss;
@@ -1103,8 +1073,7 @@ void NativeThread::SetUpAlternateSignalStack()
     // Double-check that it worked.
     ss.ss_sp = nullptr;
     SigAltStack(nullptr, &ss);
-    Logger::V("NativeThread", "Alternate signal stack is %lu at %p",
-            ss.ss_size, ss.ss_sp);
+    Logger::V("NativeThread", "Alternate signal stack is %lu at %p", ss.ss_size, ss.ss_sp);
 }
 #endif
 
@@ -1157,16 +1126,16 @@ void NativeThread::SetHeldMutex(
 
 #if defined(__android__)
 static const int kNiceValues[10] = {
-    ANDROID_PRIORITY_LOWEST,                // 1 (MIN_PRIORITY)
+    ANDROID_PRIORITY_LOWEST,  // 1 (MIN_PRIORITY)
     ANDROID_PRIORITY_BACKGROUND + 6,
     ANDROID_PRIORITY_BACKGROUND + 3,
     ANDROID_PRIORITY_BACKGROUND,
-    ANDROID_PRIORITY_NORMAL,                // 5 (NORM_PRIORITY)
+    ANDROID_PRIORITY_NORMAL,  // 5 (NORM_PRIORITY)
     ANDROID_PRIORITY_NORMAL - 2,
     ANDROID_PRIORITY_NORMAL - 4,
     ANDROID_PRIORITY_URGENT_DISPLAY + 3,
     ANDROID_PRIORITY_URGENT_DISPLAY + 2,
-    ANDROID_PRIORITY_URGENT_DISPLAY         // 10 (MAX_PRIORITY)
+    ANDROID_PRIORITY_URGENT_DISPLAY  // 10 (MAX_PRIORITY)
 };
 
 void NativeThread::SetNativePriority(
@@ -1182,8 +1151,7 @@ void NativeThread::SetNativePriority(
 
     if (newNice >= ANDROID_PRIORITY_BACKGROUND) {
         set_sched_policy(tid, SP_BACKGROUND);
-    }
-    else if (getpriority(PRIO_PROCESS, tid) >= ANDROID_PRIORITY_BACKGROUND) {
+    } else if (getpriority(PRIO_PROCESS, tid) >= ANDROID_PRIORITY_BACKGROUND) {
         set_sched_policy(tid, SP_FOREGROUND);
     }
 
@@ -1202,7 +1170,7 @@ int NativeThread::GetNativePriority()
     }
 
     int managedPriority = kMinThreadPriority;
-    for (Integer i = 0;  i < ArrayLength(kNiceValues);  i++) {
+    for (Integer i = 0; i < ArrayLength(kNiceValues); i++) {
         if (nativePriority >= kNiceValues[i]) {
             break;
         }
@@ -1240,8 +1208,9 @@ Boolean NativeThread::ProtectStack(
     if (mprotect(pregion, kStackOverflowProtectedSize, PROT_NONE) == -1) {
         if (fatalOnError) {
             Logger::E("NativeThread",
-                    "Unable to create protected region in stack for implicit overflow check. "
-                    "Reason: %s size: %lu", strerror(errno), kStackOverflowProtectedSize);
+                      "Unable to create protected region in stack for implicit overflow check. "
+                      "Reason: %s size: %lu",
+                      strerror(errno), kStackOverflowProtectedSize);
         }
         return false;
     }
@@ -1255,5 +1224,5 @@ Boolean NativeThread::UnprotectStack()
     return mprotect(pregion, kStackOverflowProtectedSize, PROT_READ | PROT_WRITE) == 0;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

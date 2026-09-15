@@ -42,7 +42,7 @@ inline Integer PutThreeByteUTF(
     return at;
 }
 
-} // namespace
+}  // namespace
 
 COMO_INTERFACE_IMPL_2(DataOutputStream, FilterOutputStream, IDataOutputStream, IDataOutput);
 
@@ -89,8 +89,8 @@ ECode DataOutputStream::Write(
     AutoLock lock(this);
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (size < 0) || (offset > length) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (size < 0) || (offset > length) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -156,7 +156,7 @@ ECode DataOutputStream::WriteInt(
 ECode DataOutputStream::WriteLong(
     /* [in] */ Long value)
 {
-    for (Integer i = 0;  i < 8;  i++) {
+    for (Integer i = 0; i < 8; i++) {
         mWriteBuffer[i] = (Byte)((value >> ((7 - i) * 8)) & 0xff);
     }
 
@@ -186,7 +186,7 @@ ECode DataOutputStream::WriteBytes(
 
     // One byte per character, the high eight bits discarded.
     Integer length = s.GetLength();
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         FAIL_RETURN(mOut->Write(s.GetChar(i) & 0xff));
     }
 
@@ -202,7 +202,7 @@ ECode DataOutputStream::WriteChars(
     }
 
     Integer length = s.GetLength();
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         Integer c = s.GetChar(i);
         FAIL_RETURN(mOut->Write((c >> 8) & 0xff));
         FAIL_RETURN(mOut->Write(c & 0xff));
@@ -223,15 +223,13 @@ ECode DataOutputStream::EncodeUTF(
     // what makes this modified UTF-8 rather than plain UTF-8. A code point
     // above uffff is carried by its two UTF-16 surrogates, so it costs twice
     // as much as a character that already fits in one.
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         Char c = s.GetChar(i);
         if ((c >= 0x0001) && (c <= 0x007f)) {
             utfLength += 1;
-        }
-        else if (c > 0x07ff) {
+        } else if (c > 0x07ff) {
             utfLength += (c > 0xffff) ? 6 : 3;
-        }
-        else {
+        } else {
             utfLength += 2;
         }
     }
@@ -250,26 +248,21 @@ ECode DataOutputStream::EncodeUTF(
     encoded[1] = (Byte)(utfLength & 0xff);
 
     Integer count = 2;
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         Char c = s.GetChar(i);
         if ((c >= 0x0001) && (c <= 0x007f)) {
             encoded[count++] = (Byte)c;
-        }
-        else if (c > 0x07ff) {
+        } else if (c > 0x07ff) {
             if (c > 0xffff) {
                 // Same idea as the original's charAt pair: write the high
                 // surrogate, then the low one, each in three byte form.
                 Integer supplementary = c - 0x10000;
-                count = PutThreeByteUTF(encoded, count,
-                        0xd800 + (supplementary >> 10));
-                count = PutThreeByteUTF(encoded, count,
-                        0xdc00 + (supplementary & 0x3ff));
-            }
-            else {
+                count = PutThreeByteUTF(encoded, count, 0xd800 + (supplementary >> 10));
+                count = PutThreeByteUTF(encoded, count, 0xdc00 + (supplementary & 0x3ff));
+            } else {
                 count = PutThreeByteUTF(encoded, count, c);
             }
-        }
-        else {
+        } else {
             encoded[count++] = (Byte)(0xc0 | ((c >> 6) & 0x1f));
             encoded[count++] = (Byte)(0x80 | (c & 0x3f));
         }
@@ -292,5 +285,5 @@ ECode DataOutputStream::WriteUTF(
     return Write(encoded, 0, (Integer)encoded.GetLength());
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

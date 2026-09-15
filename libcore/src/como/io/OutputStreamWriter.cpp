@@ -135,5 +135,5 @@ ECode OutputStreamWriter::Close()
     return writer->Close();
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

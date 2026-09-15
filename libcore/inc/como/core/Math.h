@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_MATH_H__
-#define __COMO_CORE_MATH_H__
+#ifndef COMO_CORE_MATH_H_
+#define COMO_CORE_MATH_H_
 
 #include <comotypes.h>
 #include <math.h>
@@ -23,8 +23,7 @@
 namespace como {
 namespace core {
 
-class Math
-{
+class Math {
 public:
     static Double Log(
         /* [in] */ Double a);
@@ -308,227 +307,191 @@ private:
 };
 
 inline Double Math::Log(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return log(a);
 }
 
 inline Double Math::Log10(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return log10(a);
 }
 
 inline Double Math::Sqrt(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return sqrt(a);
 }
 
 inline Double Math::IEEEremainder(
     /* [in] */ Double f1,
-    /* [in] */ Double f2)
-{
+    /* [in] */ Double f2) {
     return remainder(f1, f2);
 }
 
 inline Double Math::Ceil(
-        /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return ceil(a);
 }
 
 inline Double Math::Pow(
     /* [in] */ Double a,
-    /* [in] */ Double b)
-{
+    /* [in] */ Double b) {
     return pow(a, b);
 }
 
 inline Integer Math::Abs(
-    /* [in] */ Integer a)
-{
+    /* [in] */ Integer a) {
     return (a < 0) ? -a : a;
 }
 
 inline Long Math::Abs(
-    /* [in] */ Long a)
-{
+    /* [in] */ Long a) {
     return (a < 0) ? -a : a;
 }
 
 inline Double Math::Abs(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return LongBitsToDouble(0x7fffffffffffffffll & DoubleToRawLongBits(a));
-                            // 7 6 5 4 3 2 1 0
+    // 7 6 5 4 3 2 1 0
 }
 
 inline Integer Math::Max(
     /* [in] */ Integer a,
-    /* [in] */ Integer b)
-{
+    /* [in] */ Integer b) {
     return (a >= b) ? a : b;
 }
 
 inline Long Math::Max(
     /* [in] */ Long a,
-    /* [in] */ Long b)
-{
+    /* [in] */ Long b) {
     return (a >= b) ? a : b;
 }
 
 inline Integer Math::Min(
     /* [in] */ Integer a,
-    /* [in] */ Integer b)
-{
+    /* [in] */ Integer b) {
     return (a <= b) ? a : b;
 }
 
 inline Long Math::Min(
     /* [in] */ Long a,
-    /* [in] */ Long b)
-{
+    /* [in] */ Long b) {
     return (a <= b) ? a : b;
 }
 
 inline Boolean Math::IsNaN(
-    /* [in] */ Float f)
-{
+    /* [in] */ Float f) {
     return isnan(f);
 }
 
 inline Boolean Math::IsNaN(
-    /* [in] */ Double v)
-{
+    /* [in] */ Double v) {
     return isnan(v);
 }
 
 inline Float Math::Abs(
-    /* [in] */ Float a)
-{
+    /* [in] */ Float a) {
     return (a <= 0.0f) ? 0.0f - a : a;
 }
 
 inline Float Math::Signum(
-    /* [in] */ Float a)
-{
+    /* [in] */ Float a) {
     return (a == 0.0f || isnan(a)) ? a : copysignf(1.0f, a);
 }
 
 inline Double Math::Signum(
-    /* [in] */ Double d)
-{
+    /* [in] */ Double d) {
     return (d == 0.0 || isnan(d)) ? d : copysign(1.0, d);
 }
 
 inline Double Math::Sin(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return sin(a);
 }
 
 inline Double Math::Cos(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return cos(a);
 }
 
 inline Double Math::Tan(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return tan(a);
 }
 
 inline Double Math::Asin(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return asin(a);
 }
 
 inline Double Math::Acos(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return acos(a);
 }
 
 inline Double Math::Atan(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return atan(a);
 }
 
 inline Double Math::Atan2(
     /* [in] */ Double y,
-    /* [in] */ Double x)
-{
+    /* [in] */ Double x) {
     return atan2(y, x);
 }
 
 inline Double Math::Sinh(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return sinh(a);
 }
 
 inline Double Math::Cosh(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return cosh(a);
 }
 
 inline Double Math::Tanh(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return tanh(a);
 }
 
 inline Double Math::Exp(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return exp(a);
 }
 
 inline Double Math::Expm1(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return expm1(a);
 }
 
 inline Double Math::Log1p(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return log1p(a);
 }
 
 inline Double Math::Cbrt(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return cbrt(a);
 }
 
 inline Double Math::Hypot(
     /* [in] */ Double a,
-    /* [in] */ Double b)
-{
+    /* [in] */ Double b) {
     return hypot(a, b);
 }
 
 inline Double Math::Floor(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return floor(a);
 }
 
 inline Double Math::Rint(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     return rint(a);
 }
 
 inline Long Math::Round(
-    /* [in] */ Double a)
-{
+    /* [in] */ Double a) {
     if (isnan(a)) {
         return 0;
     }
@@ -543,8 +506,7 @@ inline Long Math::Round(
 }
 
 inline Integer Math::Round(
-    /* [in] */ Float a)
-{
+    /* [in] */ Float a) {
     if (isnan(a)) {
         return 0;
     }
@@ -559,27 +521,23 @@ inline Integer Math::Round(
 }
 
 inline Double Math::ToRadians(
-    /* [in] */ Double angdeg)
-{
+    /* [in] */ Double angdeg) {
     return angdeg / 180.0 * 3.141592653589793;
 }
 
 inline Double Math::ToDegrees(
-    /* [in] */ Double angrad)
-{
+    /* [in] */ Double angrad) {
     return angrad * 180.0 / 3.141592653589793;
 }
 
 inline Float Math::CopySign(
     /* [in] */ Float magnitude,
-    /* [in] */ Float sign)
-{
+    /* [in] */ Float sign) {
     return copysignf(magnitude, sign);
 }
 
 inline Integer Math::GetExponent(
-    /* [in] */ Float f)
-{
+    /* [in] */ Float f) {
     /*
      * Bitwise convert f to int, mask out exponent bits, shift to the
      * right and then subtract out float's bias adjust to get the true
@@ -596,8 +554,7 @@ inline Integer Math::GetExponent(
 
 inline Double Math::NextAfter(
     /* [in] */ Double start,
-    /* [in] */ Double direction)
-{
+    /* [in] */ Double direction) {
     if (isnan(start) || isnan(direction)) {
         return start + direction;
     }
@@ -607,70 +564,64 @@ inline Double Math::NextAfter(
     if (start == 0.0) {
         return (direction < 0.0) ? -4.9e-324 : 4.9e-324;
     }
-    return (start < direction) ? nextafter(start, 1.0 / 0.0)
-                               : nextafter(start, -1.0 / 0.0);
+    return (start < direction) ? nextafter(start, 1.0 / 0.0) : nextafter(start, -1.0 / 0.0);
 }
 
 inline Double Math::NextUp(
-    /* [in] */ Double d)
-{
+    /* [in] */ Double d) {
     if (isnan(d) || d == 1.0 / 0.0) {
         return d;
     }
     if (d == 0.0) {
-        return 4.9e-324;                    // Double.MIN_VALUE
+        return 4.9e-324;  // Double.MIN_VALUE
     }
     return (d > 0.0) ? nextafter(d, 1.0 / 0.0) : nextafter(d, 0.0);
 }
 
 inline Double Math::NextDown(
-    /* [in] */ Double d)
-{
+    /* [in] */ Double d) {
     if (isnan(d) || d == -1.0 / 0.0) {
         return d;
     }
     if (d == 0.0) {
-        return -4.9e-324;                   // -Double.MIN_VALUE
+        return -4.9e-324;  // -Double.MIN_VALUE
     }
     return (d > 0.0) ? nextafter(d, 0.0) : nextafter(d, -1.0 / 0.0);
 }
 
 inline Double Math::Ulp(
-    /* [in] */ Double d)
-{
+    /* [in] */ Double d) {
     if (isnan(d) || isinf(d)) {
         return fabs(d);
     }
     d = fabs(d);
     if (d == 0.0) {
-        return 4.9e-324;                    // Double.MIN_VALUE
+        return 4.9e-324;  // Double.MIN_VALUE
     }
-    if (d == 1.7976931348623157e+308) {     // Double.MAX_VALUE
-        return 1.9958403095347198e+292;     // 2^971
+    if (d == 1.7976931348623157e+308) {  // Double.MAX_VALUE
+        return 1.9958403095347198e+292;  // 2^971
     }
     return nextafter(d, 1.0 / 0.0) - d;
 }
 
 inline Float Math::Ulp(
-    /* [in] */ Float f)
-{
+    /* [in] */ Float f) {
     if (isnan(f) || isinf(f)) {
         return fabsf(f);
     }
     f = fabsf(f);
     if (f == 0.0f) {
-        return 1.4e-45f;                    // Float.MIN_VALUE
+        return 1.4e-45f;  // Float.MIN_VALUE
     }
-    if (f == 3.4028235e+38f) {              // Float.MAX_VALUE
-        return 2.0282409e+31f;              // 2^104
+    if (f == 3.4028235e+38f) {  // Float.MAX_VALUE
+        return 2.0282409e+31f;  // 2^104
     }
     return nextafterf(f, 1.0f / 0.0f) - f;
 }
 
 inline Integer Math::FloorDiv(
     /* [in] */ Integer x,
-    /* [in] */ Integer y)
-{
+    /* [in] */ Integer y) {
     Integer r = x / y;
     if ((x ^ y) < 0 && (r * y != x)) {
         r--;
@@ -680,8 +631,7 @@ inline Integer Math::FloorDiv(
 
 inline Long Math::FloorDiv(
     /* [in] */ Long x,
-    /* [in] */ Long y)
-{
+    /* [in] */ Long y) {
     Long r = x / y;
     if ((x ^ y) < 0 && (r * y != x)) {
         r--;
@@ -691,19 +641,17 @@ inline Long Math::FloorDiv(
 
 inline Integer Math::FloorMod(
     /* [in] */ Integer x,
-    /* [in] */ Integer y)
-{
+    /* [in] */ Integer y) {
     return x - FloorDiv(x, y) * y;
 }
 
 inline Long Math::FloorMod(
     /* [in] */ Long x,
-    /* [in] */ Long y)
-{
+    /* [in] */ Long y) {
     return x - FloorDiv(x, y) * y;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif //__COMO_CORE_MATH_H__
+#endif  //COMO_CORE_MATH_H_

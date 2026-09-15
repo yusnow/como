@@ -64,7 +64,7 @@ ECode StackTrace::PrintStackTrace(
     AutoLock lock(s->Lock());
 
     Array<IStackTraceElement*> trace = GetOurStackTrace();
-    for (Integer i = 0;  i < trace.GetLength();  i++) {
+    for (Integer i = 0; i < trace.GetLength(); i++) {
         IStackTraceElement* traceElement = trace[i];
         s->Println(traceElement);
     }
@@ -85,8 +85,7 @@ ECode StackTrace::PrintStackTrace(
 
 ECode StackTrace::FillInStackTrace()
 {
-    mFrameCount = GetBacktrace(mFrames.GetPayload(), mFrameSps.GetPayload(),
-                                                            mFrames.GetLength());
+    mFrameCount = GetBacktrace(mFrames.GetPayload(), mFrameSps.GetPayload(), mFrames.GetLength());
     return NOERROR;
 }
 
@@ -104,8 +103,7 @@ Array<IStackTraceElement*> StackTrace::GetOurStackTrace()
     if (mFrameCount > 0) {
         Array<IStackTraceElement*> frameElements(mFrameCount);
 
-        DumpBacktrace(mFrames.GetPayload(), mFrameSps.GetPayload(), mFrameCount,
-                                                                    frameElements);
+        DumpBacktrace(mFrames.GetPayload(), mFrameSps.GetPayload(), mFrameCount, frameElements);
         // The elements DumpBacktrace just built are the trace, keeping
         // the frame count here would leave a trace made of nulls.
         VOLATILE_SET(mStackTrace, frameElements);
@@ -117,5 +115,5 @@ Array<IStackTraceElement*> StackTrace::GetOurStackTrace()
     return mStackTrace;
 }
 
-} // namespace como
-} // namespace core
+}  // namespace core
+}  // namespace como

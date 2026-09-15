@@ -138,5 +138,5 @@ ECode CStructStatVfs::GetNamemax(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

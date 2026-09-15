@@ -42,10 +42,10 @@ using como::core::CStringBuilder;
 using como::core::E_ASSERTION_ERROR;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using como::core::ICloneable;
-using como::core::ISecurityManager;
-using como::core::IStringBuilder;
 using como::core::IID_ICloneable;
 using como::core::IID_IStringBuilder;
+using como::core::ISecurityManager;
+using como::core::IStringBuilder;
 using como::core::StringUtils;
 using como::core::System;
 using como::io::IID_ISerializable;
@@ -147,7 +147,7 @@ Integer TimeZone::GetOffsets(
     if (InDaylightTime(dateObj, daylightTime), daylightTime) {
         GetDSTSavings(dstoffset);
     }
-    if (! offsets.IsNull()) {
+    if (!offsets.IsNull()) {
         offsets[0] = rawoffset;
         offsets[1] = dstoffset;
     }
@@ -174,8 +174,7 @@ ECode TimeZone::SetID(
 ECode TimeZone::GetDisplayName(
     /* [out] */ String& name)
 {
-    return GetDisplayName(false, LONG,
-            Locale::GetDefault(Locale::Category::GetDISPLAY()), name);
+    return GetDisplayName(false, LONG, Locale::GetDefault(Locale::Category::GetDISPLAY()), name);
 }
 
 ECode TimeZone::GetDisplayName(
@@ -190,8 +189,8 @@ ECode TimeZone::GetDisplayName(
     /* [in] */ Integer style,
     /* [out] */ String& name)
 {
-    return GetDisplayName(daylight, style,
-                    Locale::GetDefault(Locale::Category::GetDISPLAY()), name);
+    return GetDisplayName(daylight, style, Locale::GetDefault(Locale::Category::GetDISPLAY()),
+                          name);
 }
 
 ECode TimeZone::GetDisplayName(
@@ -234,15 +233,16 @@ ECode TimeZone::GetDisplayName(
         offsetMillis += savingTime;
     }
     name = CreateGmtOffsetString(true /* includeGmt */, true /* includeMinuteSeparator */,
-            offsetMillis);
+                                 offsetMillis);
     return NOERROR;
 }
 
-#define FAIL_RETURN_NULLPTR(expr)       \
-    do {                                \
-        ECode ec = expr;                \
-        if (FAILED(ec)) return nullptr; \
-    } while(0);
+#define FAIL_RETURN_NULLPTR(expr) \
+    do {                          \
+        ECode ec = expr;          \
+        if (FAILED(ec))           \
+            return nullptr;       \
+    } while (0);
 
 String TimeZone::CreateGmtOffsetString(
     /* [in] */ Boolean includeGmt,
@@ -278,7 +278,7 @@ ECode TimeZone::AppendNumber(
     /* [in] */ Integer value)
 {
     String string = StringUtils::ToString(value);
-    for (Integer i = 0;  i < count - string.GetLength();  i++) {
+    for (Integer i = 0; i < count - string.GetLength(); i++) {
         FAIL_RETURN(sb->Append(U'0'));
     }
     return sb->Append(string);
@@ -326,12 +326,10 @@ ECode TimeZone::GetTimeZone(
 
     if (id.GetLength() == 3) {
         if (id.Equals("GMT")) {
-            return ICloneable::Probe(GetGMT())->Clone(
-                                            IID_ITimeZone, (IInterface**)zone);
+            return ICloneable::Probe(GetGMT())->Clone(IID_ITimeZone, (IInterface**)zone);
         }
         if (id.Equals("UTC")) {
-            return ICloneable::Probe(GetUTC())->Clone(
-                                            IID_ITimeZone, (IInterface**)zone);
+            return ICloneable::Probe(GetUTC())->Clone(IID_ITimeZone, (IInterface**)zone);
         }
     }
 
@@ -346,10 +344,8 @@ ECode TimeZone::GetTimeZone(
     if (nullptr != tz) {
         tz.MoveTo(zone);
         return NOERROR;
-    }
-    else {
-        return ICloneable::Probe(GetGMT())->Clone(
-                IID_ITimeZone, (IInterface**)zone);
+    } else {
+        return ICloneable::Probe(GetGMT())->Clone(IID_ITimeZone, (IInterface**)zone);
     }
 }
 
@@ -458,13 +454,13 @@ ECode TimeZone::SetDefault(
     AutoPtr<ISecurityManager> sm = System::GetSecurityManager();
     if (nullptr != sm) {
         AutoPtr<IPermission> perm;
-        FAIL_RETURN(CPropertyPermission::New(String("user.timeZone"),
-                    String("write"), IID_IPermission, (IInterface**)&perm));
+        FAIL_RETURN(CPropertyPermission::New(String("user.timeZone"), String("write"),
+                                             IID_IPermission, (IInterface**)&perm));
         FAIL_RETURN(sm->CheckPermission(perm));
     }
 
-    sDefaultTimeZone = nullptr != timeZone ?
-            (ITimeZone*)CoreUtils::Clone(timeZone, IID_ITimeZone).Get() : nullptr;
+    sDefaultTimeZone =
+        nullptr != timeZone ? (ITimeZone*)CoreUtils::Clone(timeZone, IID_ITimeZone).Get() : nullptr;
     return NOERROR;
 }
 
@@ -500,5 +496,5 @@ ECode TimeZone::CloneImpl(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -14,22 +14,20 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_MEMUTILS_H__
-#define __COMO_UTIL_MEMUTILS_H__
+#ifndef COMO_UTIL_MEMUTILS_H_
+#define COMO_UTIL_MEMUTILS_H_
 
 namespace como {
 namespace util {
 
-class MemUtils
-{
+class MemUtils {
 public:
-
     static int CheckSomeVoidP(int cnt, ...);
 
     static void FreeSomeVoidP(int cnt, ...);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_MEMUTILS_H__
+#endif  // COMO_UTIL_MEMUTILS_H_

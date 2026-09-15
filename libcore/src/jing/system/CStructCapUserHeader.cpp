@@ -55,5 +55,5 @@ ECode CStructCapUserHeader::GetPid(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

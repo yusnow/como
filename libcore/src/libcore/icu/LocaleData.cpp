@@ -153,7 +153,7 @@ ECode LocaleData::ToString(
     sb->Append(Object::ToString(mMinimalDaysInFirstWeek));
 
     sb->Append(String(",mAmPm=("));
-    for (Long i = 0;  i < mAmPm.GetLength();  i++) {
+    for (Long i = 0; i < mAmPm.GetLength(); i++) {
         sb->Append(mAmPm[i]);
         if (i != mAmPm.GetLength() - 1) {
             sb->Append(U',');
@@ -162,7 +162,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mEras=("));
-    for (Long i = 0;  i < mEras.GetLength();  i++) {
+    for (Long i = 0; i < mEras.GetLength(); i++) {
         sb->Append(mEras[i]);
         if (i != mEras.GetLength() - 1) {
             sb->Append(U',');
@@ -171,7 +171,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mLongMonthNames=("));
-    for (Long i = 0;  i < mLongMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mLongMonthNames.GetLength(); i++) {
         sb->Append(mLongMonthNames[i]);
         if (i != mLongMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -180,7 +180,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mShortMonthNames=("));
-    for (Long i = 0;  i < mShortMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mShortMonthNames.GetLength(); i++) {
         sb->Append(mShortMonthNames[i]);
         if (i != mShortMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -189,7 +189,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mTinyMonthNames=("));
-    for (Long i = 0;  i < mTinyMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mTinyMonthNames.GetLength(); i++) {
         sb->Append(mTinyMonthNames[i]);
         if (i != mTinyMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -198,7 +198,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mLongStandAloneMonthNames=("));
-    for (Long i = 0;  i < mLongStandAloneMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mLongStandAloneMonthNames.GetLength(); i++) {
         sb->Append(mLongStandAloneMonthNames[i]);
         if (i != mLongStandAloneMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -207,7 +207,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mShortStandAloneMonthNames=("));
-    for (Long i = 0;  i < mShortStandAloneMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mShortStandAloneMonthNames.GetLength(); i++) {
         sb->Append(mShortStandAloneMonthNames[i]);
         if (i != mShortStandAloneMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -216,7 +216,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mTinyStandAloneMonthNames=("));
-    for (Long i = 0;  i < mTinyStandAloneMonthNames.GetLength();  i++) {
+    for (Long i = 0; i < mTinyStandAloneMonthNames.GetLength(); i++) {
         sb->Append(mTinyStandAloneMonthNames[i]);
         if (i != mTinyStandAloneMonthNames.GetLength() - 1) {
             sb->Append(U',');
@@ -225,7 +225,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mLongWeekdayNames=("));
-    for (Long i = 0;  i < mLongWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mLongWeekdayNames.GetLength(); i++) {
         sb->Append(mLongWeekdayNames[i]);
         if (i != mLongWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -234,7 +234,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mShortWeekdayNames=("));
-    for (Long i = 0;  i < mShortWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mShortWeekdayNames.GetLength(); i++) {
         sb->Append(mShortWeekdayNames[i]);
         if (i != mShortWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -243,7 +243,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mTinyWeekdayNames=("));
-    for (Long i = 0;  i < mTinyWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mTinyWeekdayNames.GetLength(); i++) {
         sb->Append(mTinyWeekdayNames[i]);
         if (i != mTinyWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -252,7 +252,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mLongStandAloneWeekdayNames=("));
-    for (Long i = 0;  i < mLongStandAloneWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mLongStandAloneWeekdayNames.GetLength(); i++) {
         sb->Append(mLongStandAloneWeekdayNames[i]);
         if (i != mLongStandAloneWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -261,7 +261,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mShortStandAloneWeekdayNames=("));
-    for (Long i = 0;  i < mShortStandAloneWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mShortStandAloneWeekdayNames.GetLength(); i++) {
         sb->Append(mShortStandAloneWeekdayNames[i]);
         if (i != mShortStandAloneWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -270,7 +270,7 @@ ECode LocaleData::ToString(
     sb->Append(U')');
 
     sb->Append(String(",mTinyStandAloneWeekdayNames=("));
-    for (Long i = 0;  i < mTinyStandAloneWeekdayNames.GetLength();  i++) {
+    for (Long i = 0; i < mTinyStandAloneWeekdayNames.GetLength(); i++) {
         sb->Append(mTinyStandAloneWeekdayNames[i]);
         if (i != mTinyStandAloneWeekdayNames.GetLength() - 1) {
             sb->Append(U',');
@@ -365,7 +365,7 @@ ECode LocaleData::GetDateFormat(
 {
     VALIDATE_NOT_NULL(dateFormat);
 
-    switch(style) {
+    switch (style) {
         case IDateFormat::SHORT:
             *dateFormat = mShortDateFormat;
             return NOERROR;
@@ -388,25 +388,23 @@ ECode LocaleData::GetTimeFormat(
 {
     VALIDATE_NOT_NULL(timeFormat);
 
-    switch(style) {
+    switch (style) {
         case IDateFormat::SHORT:
             if (nullptr == DateFormat::sIs24Hour) {
                 *timeFormat = mShortTimeFormat;
                 return NOERROR;
-            }
-            else {
-                *timeFormat = CoreUtils::Unbox(DateFormat::sIs24Hour) ?
-                        mTimeFormat_Hm : mTimeFormat_hm;
+            } else {
+                *timeFormat =
+                    CoreUtils::Unbox(DateFormat::sIs24Hour) ? mTimeFormat_Hm : mTimeFormat_hm;
                 return NOERROR;
             }
         case IDateFormat::MEDIUM:
             if (nullptr == DateFormat::sIs24Hour) {
                 *timeFormat = mMediumTimeFormat;
                 return NOERROR;
-            }
-            else {
-                *timeFormat = CoreUtils::Unbox(DateFormat::sIs24Hour) ?
-                        mTimeFormat_Hms : mTimeFormat_hms;
+            } else {
+                *timeFormat =
+                    CoreUtils::Unbox(DateFormat::sIs24Hour) ? mTimeFormat_Hms : mTimeFormat_hms;
                 return NOERROR;
             }
         case IDateFormat::LONG:
@@ -427,7 +425,8 @@ ECode LocaleData::InitLocaleData(
     String languageTag;
     locale->ToLanguageTag(languageTag);
     if (!ICU::InitLocaleData(languageTag, localeDataObj)) {
-        Logger::E("LocaleData", "couldn't initialize LocaleData for locale %s", Object::ToString(locale).string());
+        Logger::E("LocaleData", "couldn't initialize LocaleData for locale %s",
+                  Object::ToString(locale).string());
         return E_ASSERTION_ERROR;
     }
 
@@ -451,8 +450,8 @@ ECode LocaleData::InitLocaleData(
         // (The negative subpattern is optional, though, and not present in most locales.)
         // By only swallowing '#'es and ','s after the '.', we ensure that we don't
         // accidentally eat too much.
-        StringUtils::ReplaceAll(localeDataObj->mNumberPattern, "\\.[#,]*",
-                "", localeDataObj->mIntegerPattern);
+        StringUtils::ReplaceAll(localeDataObj->mNumberPattern, "\\.[#,]*", "",
+                                localeDataObj->mIntegerPattern);
     }
     *localeData = (ILocaleData*)localeDataObj.Get();
     REFCOUNT_ADD(*localeData);
@@ -749,5 +748,5 @@ ECode LocaleData::GetZeroDigit(
     return NOERROR;
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore

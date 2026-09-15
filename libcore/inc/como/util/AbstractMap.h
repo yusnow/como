@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTMAP_H__
-#define __COMO_UTIL_ABSTRACTMAP_H__
+#ifndef COMO_UTIL_ABSTRACTMAP_H_
+#define COMO_UTIL_ABSTRACTMAP_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -31,16 +31,9 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class AbstractMap
-    : public SyncObject
-    , public IMap
-{
+class AbstractMap : public SyncObject, public IMap {
 public:
-    class SimpleEntry
-        : public Object
-        , public IMapEntry
-        , public ISerializable
-    {
+    class SimpleEntry : public Object, public IMapEntry, public ISerializable {
     public:
         COMO_INTERFACE_DECL()
 
@@ -76,11 +69,7 @@ public:
         AutoPtr<IInterface> mValue;
     };
 
-    class SimpleImmutableEntry
-        : public Object
-        , public IMapEntry
-        , public ISerializable
-    {
+    class SimpleImmutableEntry : public Object, public IMapEntry, public ISerializable {
     public:
         COMO_INTERFACE_DECL()
 
@@ -178,7 +167,7 @@ protected:
     AutoPtr<ICollection> mValues;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTMAP_H__
+#endif  // COMO_UTIL_ABSTRACTMAP_H_

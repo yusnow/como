@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_BLOCKGUARDOS_H__
-#define __LIBCORE_IO_BLOCKGUARDOS_H__
+#ifndef LIBCORE_IO_BLOCKGUARDOS_H_
+#define LIBCORE_IO_BLOCKGUARDOS_H_
 
 #include "libcore/io/ForwardingOs.h"
 
 namespace libcore {
 namespace io {
 
-class BlockGuardOs
-    : public ForwardingOs
-{
+class BlockGuardOs : public ForwardingOs {
 public:
     BlockGuardOs(
         /* [in] */ IOs* os);
@@ -338,10 +336,9 @@ private:
 
 inline BlockGuardOs::BlockGuardOs(
     /* [in] */ IOs* os)
-    : ForwardingOs(os)
-{}
+    : ForwardingOs(os) {}
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_BLOCKGUARDOS_H__
+#endif  // LIBCORE_IO_BLOCKGUARDOS_H_

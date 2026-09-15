@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H__
-#define __COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H__
+#ifndef COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H_
+#define COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H_
 
 #include "como/util/calendar/CalendarSystem.h"
 #include "como.util.ITimeZone.h"
@@ -26,9 +26,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class AbstractCalendar
-    : public CalendarSystem
-{
+class AbstractCalendar : public CalendarSystem {
 public:
     ECode GetEra(
         /* [in] */ const String& eraName,
@@ -129,8 +127,8 @@ private:
     Array<IEra*> mEras;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H__
+#endif  // COMO_UTIL_CALENDAR_ABSTRACTCALENDAR_H_

@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorByte, como::TypeKind::Byte)
 
 STDVECTOR_TYPE_IMPL(CStdVectorByte, Byte, Byte)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

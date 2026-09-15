@@ -37,8 +37,7 @@ void CalendarBuilder::Set(
 void CalendarBuilder::Establish(
     /* [in] */ ICalendar* cal)
 {
-    Boolean weekDate = IsSet(WEEK_YEAR) &&
-            mField[WEEK_YEAR] > mField[ICalendar::YEAR];
+    Boolean weekDate = IsSet(WEEK_YEAR) && mField[WEEK_YEAR] > mField[ICalendar::YEAR];
     Boolean supported;
     if (weekDate && (cal->IsWeekDateSupported(supported), !supported)) {
         // Use YEAR instead
@@ -51,8 +50,8 @@ void CalendarBuilder::Establish(
     cal->Clear();
     // Set the fields from the min stamp to the max stamp so that
     // the field resolution works in the Calendar.
-    for (Integer stamp = MINIMUM_USER_STAMP;  stamp < mNextStamp;  stamp++) {
-        for (Integer index = 0;  index <= mMaxFieldIndex;  index++) {
+    for (Integer stamp = MINIMUM_USER_STAMP; stamp < mNextStamp; stamp++) {
+        for (Integer index = 0; index <= mMaxFieldIndex; index++) {
             if (mField[index] == stamp) {
                 cal->Set(index, mField[MAX_FIELD + index]);
                 break;
@@ -64,15 +63,13 @@ void CalendarBuilder::Establish(
         Integer weekOfYear;
         if (IsSet(ICalendar::WEEK_OF_YEAR)) {
             weekOfYear = mField[MAX_FIELD + ICalendar::WEEK_OF_YEAR];
-        }
-        else {
+        } else {
             weekOfYear = 1;
         }
         Integer dayOfWeek;
         if (IsSet(ICalendar::DAY_OF_WEEK)) {
             dayOfWeek = mField[MAX_FIELD + ICalendar::DAY_OF_WEEK];
-        }
-        else {
+        } else {
             cal->GetFirstDayOfWeek(dayOfWeek);
         }
         Boolean lenient;
@@ -81,8 +78,7 @@ void CalendarBuilder::Establish(
                 dayOfWeek--;
                 weekOfYear += dayOfWeek / 7;
                 dayOfWeek = (dayOfWeek % 7) + 1;
-            }
-            else {
+            } else {
                 while (dayOfWeek <= 0) {
                     dayOfWeek += 7;
                     weekOfYear--;
@@ -104,5 +100,5 @@ Integer CalendarBuilder::ToCalendarDayOfWeek(
     return isoDayOfWeek == 7 ? ICalendar::SUNDAY : isoDayOfWeek + 1;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

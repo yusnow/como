@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARARRAYREADER_H__
-#define __COMO_IO_CHARARRAYREADER_H__
+#ifndef COMO_IO_CHARARRAYREADER_H_
+#define COMO_IO_CHARARRAYREADER_H_
 
 #include "como/io/Reader.h"
 #include <comosp.h>
@@ -28,9 +28,7 @@ namespace io {
  * source is a char array. The array is shared, not copied, exactly as Java
  * does, and closing the reader drops the reference.
  */
-class CharArrayReader
-    : public Reader
-{
+class CharArrayReader : public Reader {
 public:
     COMO_INTERFACE_DECL();
 
@@ -80,7 +78,7 @@ private:
     Integer mCount = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARARRAYREADER_H__
+#endif  // COMO_IO_CHARARRAYREADER_H_

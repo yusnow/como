@@ -36,16 +36,16 @@ using como::core::Character;
 using como::core::CoreUtils;
 using como::core::CStringBuffer;
 using como::core::ICharSequence;
+using como::core::IID_IStringBuffer;
 using como::core::IInteger;
 using como::core::IString;
 using como::core::IStringBuffer;
-using como::core::IID_IStringBuffer;
 using como::io::CBufferedWriter;
 using como::io::COutputStreamWriter;
 using como::io::IBufferedWriter;
-using como::io::IOutputStreamWriter;
 using como::io::IID_IBufferedWriter;
 using como::io::IID_IOutputStreamWriter;
+using como::io::IOutputStreamWriter;
 using como::io::IWriter;
 
 namespace como {
@@ -72,8 +72,8 @@ ECode Properties::SetProperty(
     /* [out] */ String* prevValue)
 {
     AutoPtr<IInterface> old;
-    FAIL_RETURN(Put(CoreUtils::Box(key), CoreUtils::Box(value),
-                                        nullptr == prevValue ? nullptr : &old));
+    FAIL_RETURN(
+        Put(CoreUtils::Box(key), CoreUtils::Box(value), nullptr == prevValue ? nullptr : &old));
     if (nullptr != prevValue) {
         *prevValue = CoreUtils::Unbox(ICharSequence::Probe(old));
     }
@@ -87,7 +87,7 @@ ECode Properties::Load(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    LineReader *reader_ = new LineReader(reader);
+    LineReader* reader_ = new LineReader(reader);
     if (nullptr == reader_)
         return E_OUT_OF_MEMORY_ERROR;
 
@@ -101,7 +101,7 @@ ECode Properties::Load(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    LineReader *reader_ = new LineReader(instream);
+    LineReader* reader_ = new LineReader(instream);
     if (nullptr == reader_)
         return E_OUT_OF_MEMORY_ERROR;
 
@@ -129,20 +129,18 @@ ECode Properties::Load0(
         precedingBackslash = false;
         while (keyLen < limit) {
             c = lr->mLineBuf[keyLen];
-            //need check if escaped.
-            if ((c == U'=' ||  c == U':') && !precedingBackslash) {
+            // need check if escaped.
+            if ((c == U'=' || c == U':') && !precedingBackslash) {
                 valueStart = keyLen + 1;
                 hasSep = true;
                 break;
-            }
-            else if (Character::IsWhitespace(c) && !precedingBackslash) {
+            } else if (Character::IsWhitespace(c) && !precedingBackslash) {
                 valueStart = keyLen + 1;
                 break;
             }
             if (c == U'\\') {
                 precedingBackslash = !precedingBackslash;
-            }
-            else {
+            } else {
                 precedingBackslash = false;
             }
             keyLen++;
@@ -150,10 +148,9 @@ ECode Properties::Load0(
         while (valueStart < limit) {
             c = lr->mLineBuf[valueStart];
             if (!Character::IsWhitespace(c)) {
-                if (!hasSep && (c == U'=' ||  c == U':')) {
+                if (!hasSep && (c == U'=' || c == U':')) {
                     hasSep = true;
-                }
-                else {
+                } else {
                     break;
                 }
             }
@@ -194,40 +191,58 @@ ECode Properties::LoadConvert(
         aChar = in[off++];
         if (aChar == U'\\') {
             aChar = in[off++];
-            if(aChar == U'u') {
+            if (aChar == U'u') {
                 // Read the xxxx
                 Integer value = 0;
-                for (Integer i = 0;  i < 4;  i++) {
+                for (Integer i = 0; i < 4; i++) {
                     aChar = in[off++];
                     switch (aChar) {
-                        case U'0': case U'1': case U'2': case U'3': case U'4':
-                        case U'5': case U'6': case U'7': case U'8': case U'9':
+                        case U'0':
+                        case U'1':
+                        case U'2':
+                        case U'3':
+                        case U'4':
+                        case U'5':
+                        case U'6':
+                        case U'7':
+                        case U'8':
+                        case U'9':
                             value = (value << 4) + aChar - U'0';
                             break;
-                        case U'a': case U'b': case U'c':
-                        case U'd': case U'e': case U'f':
+                        case U'a':
+                        case U'b':
+                        case U'c':
+                        case U'd':
+                        case U'e':
+                        case U'f':
                             value = (value << 4) + 10 + aChar - U'a';
                             break;
-                        case U'A': case U'B': case U'C':
-                        case U'D': case U'E': case U'F':
+                        case U'A':
+                        case U'B':
+                        case U'C':
+                        case U'D':
+                        case U'E':
+                        case U'F':
                             value = (value << 4) + 10 + aChar - U'A';
                             break;
                         default:
                             Logger::E("Properties", "Malformed \\uxxxx encoding.");
                             return E_ILLEGAL_ARGUMENT_EXCEPTION;
                     }
-                 }
+                }
                 out[outLen++] = (char)value;
-            }
-            else {
-                if (aChar == U't') aChar = U'\t';
-                else if (aChar == U'r') aChar = U'\r';
-                else if (aChar == U'n') aChar = U'\n';
-                else if (aChar == U'f') aChar = U'\f';
+            } else {
+                if (aChar == U't')
+                    aChar = U'\t';
+                else if (aChar == U'r')
+                    aChar = U'\r';
+                else if (aChar == U'n')
+                    aChar = U'\n';
+                else if (aChar == U'f')
+                    aChar = U'\f';
                 out[outLen++] = aChar;
             }
-        }
-        else {
+        } else {
             out[outLen++] = aChar;
         }
     }
@@ -235,11 +250,12 @@ ECode Properties::LoadConvert(
     return NOERROR;
 }
 
-#define FAIL_RETURN_NULLPTR(expr)       \
-    do {                                \
-        ECode ec = expr;                \
-        if (FAILED(ec)) return nullptr; \
-    } while(0);
+#define FAIL_RETURN_NULLPTR(expr) \
+    do {                          \
+        ECode ec = expr;          \
+        if (FAILED(ec))           \
+            return nullptr;       \
+    } while (0);
 
 String Properties::SaveConvert(
     /* [in] */ const String& theString,
@@ -256,7 +272,7 @@ String Properties::SaveConvert(
     if (FAILED(ec))
         return nullptr;
 
-    for(Integer x = 0;  x < len;  x++) {
+    for (Integer x = 0; x < len; x++) {
         Char aChar = theString.GetChar(x);
         // Handle common case first, selecting largest block that
         // avoids the specials below
@@ -269,7 +285,7 @@ String Properties::SaveConvert(
             FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
             continue;
         }
-        switch(aChar) {
+        switch (aChar) {
             case U' ':
                 if (x == 0 || escapeSpace) {
                     FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
@@ -292,23 +308,22 @@ String Properties::SaveConvert(
                 FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
                 FAIL_RETURN_NULLPTR(outBuffer->Append(U'f'));
                 break;
-            case U'=': // Fall through
-            case U':': // Fall through
-            case U'#': // Fall through
+            case U'=':  // Fall through
+            case U':':  // Fall through
+            case U'#':  // Fall through
             case U'!':
                 FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
                 FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
                 break;
             default:
-                if (((aChar < 0x0020) || (aChar > 0x007e)) & escapeUnicode ) {
+                if (((aChar < 0x0020) || (aChar > 0x007e)) & escapeUnicode) {
                     FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
                     FAIL_RETURN_NULLPTR(outBuffer->Append(U'u'));
                     FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 12) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >>  8) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >>  4) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex( aChar        & 0xF)));
-                }
-                else {
+                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 8) & 0xF)));
+                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 4) & 0xF)));
+                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex(aChar & 0xF)));
+                } else {
                     FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
                 }
         }
@@ -337,21 +352,17 @@ ECode Properties::WriteComments(
             }
             if (c > 0x00ff) {
                 uu[2] = ToHex((c >> 12) & 0xf);
-                uu[3] = ToHex((c >>  8) & 0xf);
-                uu[4] = ToHex((c >>  4) & 0xf);
-                uu[5] = ToHex( c        & 0xf);
+                uu[3] = ToHex((c >> 8) & 0xf);
+                uu[4] = ToHex((c >> 4) & 0xf);
+                uu[5] = ToHex(c & 0xf);
                 FAIL_RETURN(IWriter::Probe(bw)->Write(String(uu)));
-            }
-            else {
+            } else {
                 FAIL_RETURN(bw->NewLine());
-                if (c == U'\r' &&
-                    current != len - 1 &&
-                    comments.GetChar(current + 1) == U'\n') {
+                if (c == U'\r' && current != len - 1 && comments.GetChar(current + 1) == U'\n') {
                     current++;
                 }
-                if (current == len - 1 ||
-                    (comments.GetChar(current + 1) != U'#' &&
-                    comments.GetChar(current + 1) != U'!'))
+                if (current == len - 1 || (comments.GetChar(current + 1) != U'#' &&
+                                           comments.GetChar(current + 1) != U'!'))
                     FAIL_RETURN(IWriter::Probe(bw)->Write(String("#")));
             }
             last = current + 1;
@@ -377,8 +388,7 @@ ECode Properties::Store(
     /* [in] */ IWriter* writer,
     /* [in] */ const String& comments)
 {
-    AutoPtr<IBufferedWriter> bw =
-            IBufferedWriter::Probe(writer);
+    AutoPtr<IBufferedWriter> bw = IBufferedWriter::Probe(writer);
     if (nullptr == bw) {
         FAIL_RETURN(CBufferedWriter::New(writer, IID_IBufferedWriter, (IInterface**)&bw));
     }
@@ -390,11 +400,10 @@ ECode Properties::Store(
     /* [in] */ const String& comments)
 {
     AutoPtr<IOutputStreamWriter> sw;
-    FAIL_RETURN(COutputStreamWriter::New(outstream, String("8859_1"),
-                                    IID_IOutputStreamWriter, (IInterface**)&sw));
+    FAIL_RETURN(COutputStreamWriter::New(outstream, String("8859_1"), IID_IOutputStreamWriter,
+                                         (IInterface**)&sw));
     AutoPtr<IBufferedWriter> bw;
-    FAIL_RETURN(CBufferedWriter::New(IWriter::Probe(sw),
-                                        IID_IBufferedWriter, (IInterface**)&bw));
+    FAIL_RETURN(CBufferedWriter::New(IWriter::Probe(sw), IID_IBufferedWriter, (IInterface**)&bw));
     return Store0(bw, comments, true);
 }
 
@@ -602,9 +611,8 @@ void Properties::EnumerateStringProperties(
 Char Properties::ToHex(
     /* [in] */ Integer nibble)
 {
-    static Char sHexDigit[] = {
-        U'0',U'1',U'2',U'3',U'4',U'5',U'6',U'7',U'8',U'9',U'A',U'B',U'C',U'D',U'E',U'F'
-    };
+    static Char sHexDigit[] = {U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7',
+                               U'8', U'9', U'A', U'B', U'C', U'D', U'E', U'F'};
     return sHexDigit[nibble & 0xF];
 }
 
@@ -612,15 +620,15 @@ Char Properties::ToHex(
 
 Properties::LineReader::LineReader(
     /* [in] */ IInputStream* inStream)
-    : mInStream(inStream)
-    , mInByteBuf(8192)
-{}
+    : mInByteBuf(8192), mInStream(inStream)
+{
+}
 
 Properties::LineReader::LineReader(
     /* [in] */ IReader* reader)
-    : mReader(reader)
-    , mInCharBuf(8192)
-{}
+    : mInCharBuf(8192), mReader(reader)
+{
+}
 
 ECode Properties::LineReader::ReadLine(
     /* [in] */ Integer* number)
@@ -639,8 +647,7 @@ ECode Properties::LineReader::ReadLine(
         if (mInOff >= mInLimit) {
             if (nullptr == mInStream) {
                 FAIL_RETURN(mReader->Read(mInCharBuf, mInLimit));
-            }
-            else {
+            } else {
                 FAIL_RETURN(mInStream->Read(mInByteBuf, mInLimit));
             }
             mInOff = 0;
@@ -655,11 +662,10 @@ ECode Properties::LineReader::ReadLine(
             }
         }
         if (nullptr != mInStream) {
-            //The line below is equivalent to calling a
-            //ISO8859-1 decoder.
-            c = (Char) (0xff & mInByteBuf[mInOff++]);
-        }
-        else {
+            // The line below is equivalent to calling a
+            // ISO8859-1 decoder.
+            c = (Char)(0xff & mInByteBuf[mInOff++]);
+        } else {
             c = mInCharBuf[mInOff++];
         }
         if (skipLF) {
@@ -697,15 +703,13 @@ ECode Properties::LineReader::ReadLine(
                 buf.Copy(0, mLineBuf, 0, mLineBuf.GetLength());
                 mLineBuf = buf;
             }
-            //flip the preceding backslash flag
+            // flip the preceding backslash flag
             if (c == U'\\') {
                 precedingBackslash = !precedingBackslash;
-            }
-            else {
+            } else {
                 precedingBackslash = false;
             }
-        }
-        else {
+        } else {
             // reached EOL
             if (isCommentLine || len == 0) {
                 isCommentLine = false;
@@ -717,8 +721,7 @@ ECode Properties::LineReader::ReadLine(
             if (mInOff >= mInLimit) {
                 if (nullptr == mInStream) {
                     FAIL_RETURN(mReader->Read(mInCharBuf, mInLimit));
-                }
-                else {
+                } else {
                     FAIL_RETURN(mInStream->Read(mInByteBuf, mInLimit));
                 }
                 mInOff = 0;
@@ -731,20 +734,19 @@ ECode Properties::LineReader::ReadLine(
             }
             if (precedingBackslash) {
                 len -= 1;
-                //skip the leading whitespace characters in following line
+                // skip the leading whitespace characters in following line
                 skipWhiteSpace = true;
                 appendedLineBegin = true;
                 precedingBackslash = false;
                 if (c == U'\r') {
                     skipLF = true;
                 }
-            }
-            else {
+            } else {
                 return len;
             }
         }
     }
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

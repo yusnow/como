@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTTIMEVAL_H__
-#define __JING_SYSTEM_CSTRUCTTIMEVAL_H__
+#ifndef JING_SYSTEM_CSTRUCTTIMEVAL_H_
+#define JING_SYSTEM_CSTRUCTTIMEVAL_H_
 
 #include "jing.system.IStructTimeval.h"
 #include "_jing_system_CStructTimeval.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructTimeval)
-    , public Object
-    , public IStructTimeval
-{
+Coclass(CStructTimeval), public Object, public IStructTimeval {
 public:
     COMO_INTERFACE_DECL();
 
@@ -48,7 +45,7 @@ private:
     Long mUsec;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTTIMEVAL_H__
+#endif  // JING_SYSTEM_CSTRUCTTIMEVAL_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CFILE_H__
-#define __COMO_IO_CFILE_H__
+#ifndef COMO_IO_CFILE_H_
+#define COMO_IO_CFILE_H_
 
 #include "como/io/File.h"
 #include "_como_io_CFile.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CFile)
-    , public File
-{
+Coclass(CFile), public File {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CFILE_H__
+#endif  // COMO_IO_CFILE_H_

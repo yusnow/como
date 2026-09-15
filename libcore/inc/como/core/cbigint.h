@@ -31,8 +31,8 @@
  *  limitations under the License.
  */
 
-#ifndef __COMO_CORE_CBIGINT_H__
-#define __COMO_CORE_CBIGINT_H__
+#ifndef COMO_CORE_CBIGINT_H_
+#define COMO_CORE_CBIGINT_H_
 
 #include <sys/types.h>
 #include <sys/param.h>
@@ -50,25 +50,25 @@
     negative           ==    sign bit set
 */
 #if __BYTE_ORDER == __LITTLE_ENDIAN
-#define DOUBLE_LO_OFFSET        0
-#define DOUBLE_HI_OFFSET        1
-#define LONG_LO_OFFSET          0
-#define LONG_HI_OFFSET          1
+#define DOUBLE_LO_OFFSET 0
+#define DOUBLE_HI_OFFSET 1
+#define LONG_LO_OFFSET 0
+#define LONG_HI_OFFSET 1
 #else
-#define DOUBLE_LO_OFFSET        1
-#define DOUBLE_HI_OFFSET        0
-#define LONG_LO_OFFSET          1
-#define LONG_HI_OFFSET          0
+#define DOUBLE_LO_OFFSET 1
+#define DOUBLE_HI_OFFSET 0
+#define LONG_LO_OFFSET 1
+#define LONG_HI_OFFSET 0
 #endif
 
 #define DOUBLE_EXPONENT_MASK_HI 0x7FF00000
 #define DOUBLE_MANTISSA_MASK_HI 0x000FFFFF
 
 union U64U32DBL {
-    uint64_t    u64val;
-    uint32_t    u32val[2];
-    int32_t    i32val[2];
-    double  dval;
+    uint64_t u64val;
+    uint32_t u32val[2];
+    int32_t i32val[2];
+    double dval;
 };
 
 #define DOUBLE_TO_LONGBITS(dbl) (*(reinterpret_cast<uint64_t*>(&dbl)))
@@ -77,30 +77,41 @@ union U64U32DBL {
 
 /* Replace P_FLOAT_HI and P_FLOAT_LOW */
 /* These macros are used to access the high and low 32-bit parts of a double (64-bit) value. */
-#define LOW_U32_FROM_DBL_PTR(dblptr) ((reinterpret_cast<U64U32DBL*>(dblptr))->u32val[DOUBLE_LO_OFFSET])
-#define HIGH_U32_FROM_DBL_PTR(dblptr) ((reinterpret_cast<U64U32DBL*>(dblptr))->u32val[DOUBLE_HI_OFFSET])
-#define LOW_I32_FROM_DBL_PTR(dblptr) ((reinterpret_cast<U64U32DBL*>(dblptr))->i32val[DOUBLE_LO_OFFSET])
-#define HIGH_I32_FROM_DBL_PTR(dblptr) ((reinterpret_cast<U64U32DBL*>(dblptr))->i32val[DOUBLE_HI_OFFSET])
+#define LOW_U32_FROM_DBL_PTR(dblptr) \
+    ((reinterpret_cast<U64U32DBL*>(dblptr))->u32val[DOUBLE_LO_OFFSET])
+#define HIGH_U32_FROM_DBL_PTR(dblptr) \
+    ((reinterpret_cast<U64U32DBL*>(dblptr))->u32val[DOUBLE_HI_OFFSET])
+#define LOW_I32_FROM_DBL_PTR(dblptr) \
+    ((reinterpret_cast<U64U32DBL*>(dblptr))->i32val[DOUBLE_LO_OFFSET])
+#define HIGH_I32_FROM_DBL_PTR(dblptr) \
+    ((reinterpret_cast<U64U32DBL*>(dblptr))->i32val[DOUBLE_HI_OFFSET])
 #define LOW_U32_FROM_DBL(dbl) LOW_U32_FROM_DBL_PTR(&(dbl))
 #define HIGH_U32_FROM_DBL(dbl) HIGH_U32_FROM_DBL_PTR(&(dbl))
-#define LOW_U32_FROM_LONG64_PTR(long64ptr) ((reinterpret_cast<U64U32DBL*>(long64ptr))->u32val[LONG_LO_OFFSET])
-#define HIGH_U32_FROM_LONG64_PTR(long64ptr) ((reinterpret_cast<U64U32DBL*>(long64ptr))->u32val[LONG_HI_OFFSET])
-#define LOW_I32_FROM_LONG64_PTR(long64ptr) ((reinterpret_cast<U64U32DBL*>(long64ptr))->i32val[LONG_LO_OFFSET])
-#define HIGH_I32_FROM_LONG64_PTR(long64ptr) ((reinterpret_cast<U64U32DBL*>(long64ptr))->i32val[LONG_HI_OFFSET])
+#define LOW_U32_FROM_LONG64_PTR(long64ptr) \
+    ((reinterpret_cast<U64U32DBL*>(long64ptr))->u32val[LONG_LO_OFFSET])
+#define HIGH_U32_FROM_LONG64_PTR(long64ptr) \
+    ((reinterpret_cast<U64U32DBL*>(long64ptr))->u32val[LONG_HI_OFFSET])
+#define LOW_I32_FROM_LONG64_PTR(long64ptr) \
+    ((reinterpret_cast<U64U32DBL*>(long64ptr))->i32val[LONG_LO_OFFSET])
+#define HIGH_I32_FROM_LONG64_PTR(long64ptr) \
+    ((reinterpret_cast<U64U32DBL*>(long64ptr))->i32val[LONG_HI_OFFSET])
 #define LOW_U32_FROM_LONG64(long64) LOW_U32_FROM_LONG64_PTR(&(long64))
 #define HIGH_U32_FROM_LONG64(long64) HIGH_U32_FROM_LONG64_PTR(&(long64))
 #define LOW_I32_FROM_LONG64(long64) LOW_I32_FROM_LONG64_PTR(&(long64))
 #define HIGH_I32_FROM_LONG64(long64) HIGH_I32_FROM_LONG64_PTR(&(long64))
-#define IS_DENORMAL_DBL_PTR(dblptr) (((HIGH_U32_FROM_DBL_PTR(dblptr) & DOUBLE_EXPONENT_MASK_HI) == 0) && ((HIGH_U32_FROM_DBL_PTR(dblptr) & DOUBLE_MANTISSA_MASK_HI) != 0 || (LOW_U32_FROM_DBL_PTR(dblptr) != 0)))
+#define IS_DENORMAL_DBL_PTR(dblptr)                                      \
+    (((HIGH_U32_FROM_DBL_PTR(dblptr) & DOUBLE_EXPONENT_MASK_HI) == 0) && \
+     ((HIGH_U32_FROM_DBL_PTR(dblptr) & DOUBLE_MANTISSA_MASK_HI) != 0 ||  \
+      (LOW_U32_FROM_DBL_PTR(dblptr) != 0)))
 #define IS_DENORMAL_DBL(dbl) IS_DENORMAL_DBL_PTR(&(dbl))
 
-#define LOW_U32_FROM_VAR(u64)     LOW_U32_FROM_LONG64(u64)
-#define LOW_U32_FROM_PTR(u64ptr)  LOW_U32_FROM_LONG64_PTR(u64ptr)
-#define HIGH_U32_FROM_VAR(u64)    HIGH_U32_FROM_LONG64(u64)
+#define LOW_U32_FROM_VAR(u64) LOW_U32_FROM_LONG64(u64)
+#define LOW_U32_FROM_PTR(u64ptr) LOW_U32_FROM_LONG64_PTR(u64ptr)
+#define HIGH_U32_FROM_VAR(u64) HIGH_U32_FROM_LONG64(u64)
 #define HIGH_U32_FROM_PTR(u64ptr) HIGH_U32_FROM_LONG64_PTR(u64ptr)
 
 void multiplyHighPrecision(uint64_t* arg1, int32_t length1, uint64_t* arg2, int32_t length2,
-        uint64_t* result, int32_t length);
+                           uint64_t* result, int32_t length);
 uint32_t simpleAppendDecimalDigitHighPrecision(uint64_t* arg1, int32_t length, uint64_t digit);
 double toDoubleHighPrecision(uint64_t* arg, int32_t length);
 uint64_t doubleMantissa(double z);
@@ -118,4 +129,4 @@ uint32_t floatMantissa(float z);
 int32_t simpleAddHighPrecision(uint64_t* arg1, int32_t length, uint64_t arg2);
 int32_t floatExponent(float z);
 
-#endif // __COMO_CORE_CBIGINT_H__
+#endif  // COMO_CORE_CBIGINT_H_

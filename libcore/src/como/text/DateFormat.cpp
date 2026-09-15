@@ -57,15 +57,13 @@ ECode DateFormat::Format(
 {
     if (nullptr != IDate::Probe(obj)) {
         return Format(IDate::Probe(obj), toAppendTo, pos);
-    }
-    else if (nullptr != INumber::Probe(obj)) {
+    } else if (nullptr != INumber::Probe(obj)) {
         Long value;
         INumber::Probe(obj)->LongValue(value);
         AutoPtr<IDate> date;
         CDate::New(value, IID_IDate, (IInterface**)&date);
         return Format(date, toAppendTo, pos);
-    }
-    else {
+    } else {
         Logger::E("DateFormat", "Cannot format given Object as a Date");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -113,14 +111,14 @@ ECode DateFormat::ParseObject(
 ECode DateFormat::GetTimeInstance(
     /* [out] */ AutoPtr<IDateFormat>& instance)
 {
-    return Get(DEFAULT, 0 ,1, CLocale::GetDefault(CLocale::Category::GetFORMAT()), instance);
+    return Get(DEFAULT, 0, 1, CLocale::GetDefault(CLocale::Category::GetFORMAT()), instance);
 }
 
 ECode DateFormat::GetTimeInstance(
     /* [in] */ Integer style,
     /* [out] */ AutoPtr<IDateFormat>& instance)
 {
-    return Get(style, 0 ,1, CLocale::GetDefault(CLocale::Category::GetFORMAT()), instance);
+    return Get(style, 0, 1, CLocale::GetDefault(CLocale::Category::GetFORMAT()), instance);
 }
 
 ECode DateFormat::GetTimeInstance(
@@ -163,7 +161,8 @@ ECode DateFormat::GetDateTimeInstance(
     /* [in] */ Integer timeStyle,
     /* [out] */ AutoPtr<IDateFormat>& instance)
 {
-    return Get(timeStyle, dateStyle, 3, CLocale::GetDefault(CLocale::Category::GetFORMAT()), instance);
+    return Get(timeStyle, dateStyle, 3, CLocale::GetDefault(CLocale::Category::GetFORMAT()),
+               instance);
 }
 
 ECode DateFormat::GetDateTimeInstance(
@@ -282,8 +281,7 @@ ECode DateFormat::Equals(
         same = true;
         return NOERROR;
     }
-    if (nullptr == obj ||
-            Object::GetCoclass((IObject*)this) != Object::GetCoclass(obj)) {
+    if (nullptr == obj || Object::GetCoclass((IObject*)this) != Object::GetCoclass(obj)) {
         same = false;
         return NOERROR;
     }
@@ -293,11 +291,15 @@ ECode DateFormat::Equals(
     Boolean thisLenient, otherLenient;
     AutoPtr<ITimeZone> thisTz, otherTz;
 
-    same = (mCalendar->GetFirstDayOfWeek(thisDow), other->mCalendar->GetFirstDayOfWeek(otherDow), thisDow == otherDow) &&
-            (mCalendar->GetMinimalDaysInFirstWeek(thisDfw), other->mCalendar->GetMinimalDaysInFirstWeek(otherDfw), thisDfw == otherDfw) &&
-            (mCalendar->IsLenient(thisLenient), other->mCalendar->IsLenient(otherLenient), thisLenient == otherLenient) &&
-            (mCalendar->GetTimeZone(thisTz), other->mCalendar->GetTimeZone(otherTz), Object::Equals(thisTz, otherTz)) &&
-            (Object::Equals(mNumberFormat, other->mNumberFormat));
+    same = (mCalendar->GetFirstDayOfWeek(thisDow), other->mCalendar->GetFirstDayOfWeek(otherDow),
+            thisDow == otherDow) &&
+           (mCalendar->GetMinimalDaysInFirstWeek(thisDfw),
+            other->mCalendar->GetMinimalDaysInFirstWeek(otherDfw), thisDfw == otherDfw) &&
+           (mCalendar->IsLenient(thisLenient), other->mCalendar->IsLenient(otherLenient),
+            thisLenient == otherLenient) &&
+           (mCalendar->GetTimeZone(thisTz), other->mCalendar->GetTimeZone(otherTz),
+            Object::Equals(thisTz, otherTz)) &&
+           (Object::Equals(mNumberFormat, other->mNumberFormat));
     return NOERROR;
 }
 
@@ -305,7 +307,8 @@ ECode DateFormat::CloneImpl(
     /* [in] */ DateFormat* newObj)
 {
     newObj->mCalendar = (ICalendar*)CoreUtils::Clone(mCalendar, IID_ICalendar).Get();
-    newObj->mNumberFormat = (INumberFormat*)CoreUtils::Clone(mNumberFormat, IID_INumberFormat).Get();
+    newObj->mNumberFormat =
+        (INumberFormat*)CoreUtils::Clone(mNumberFormat, IID_INumberFormat).Get();
     return NOERROR;
 }
 
@@ -321,8 +324,7 @@ ECode DateFormat::Get(
             Logger::E("DateFormat", "Illegal time style %d", timeStyle);
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
-    }
-    else {
+    } else {
         timeStyle = -1;
     }
     if ((flags & 2) != 0) {
@@ -330,18 +332,18 @@ ECode DateFormat::Get(
             Logger::E("DateFormat", "Illegal date style %d", dateStyle);
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
-    }
-    else {
+    } else {
         dateStyle = -1;
     }
     instance = nullptr;
-    ECode ec = CSimpleDateFormat::New(timeStyle, dateStyle, loc, IID_IDateFormat, (IInterface**)&instance);
+    ECode ec =
+        CSimpleDateFormat::New(timeStyle, dateStyle, loc, IID_IDateFormat, (IInterface**)&instance);
     if (SUCCEEDED(ec)) {
         return NOERROR;
     }
-    return CSimpleDateFormat::New(String("M/d/yy h:mm a"), IID_IDateFormat, (IInterface**)&instance);
+    return CSimpleDateFormat::New(String("M/d/yy h:mm a"), IID_IDateFormat,
+                                  (IInterface**)&instance);
 }
-
 
 //--------------------------------------------------------------------
 
@@ -354,13 +356,14 @@ static AutoPtr<IMap> CreateMap()
     return map;
 }
 
-AutoPtr<IMap> DateFormat::Field:: GetInstanceMap()
+AutoPtr<IMap> DateFormat::Field::GetInstanceMap()
 {
     static const AutoPtr<IMap> sInstanceMap = CreateMap();
     return sInstanceMap;
 }
 
-COMO_INTERFACE_IMPL_2(DateFormat::Field, AttributedCharacterIteratorAttribute, IDateFormatField, IFormatField);
+COMO_INTERFACE_IMPL_2(DateFormat::Field, AttributedCharacterIteratorAttribute, IDateFormatField,
+                      IFormatField);
 
 ECode DateFormat::Field::Constructor(
     /* [in] */ const String& name,
@@ -429,129 +432,121 @@ static AutoPtr<IDateFormatField> CreateField(
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetERA()
 {
-    static const AutoPtr<IDateFormatField> ERA =
-            CreateField(String("era"), ICalendar::ERA);
+    static const AutoPtr<IDateFormatField> ERA = CreateField(String("era"), ICalendar::ERA);
     return ERA;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetYEAR()
 {
-    static const AutoPtr<IDateFormatField> YEAR =
-            CreateField(String("year"), ICalendar::YEAR);
+    static const AutoPtr<IDateFormatField> YEAR = CreateField(String("year"), ICalendar::YEAR);
     return YEAR;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetMONTH()
 {
-    static const AutoPtr<IDateFormatField> MONTH =
-            CreateField(String("month"), ICalendar::MONTH);
+    static const AutoPtr<IDateFormatField> MONTH = CreateField(String("month"), ICalendar::MONTH);
     return MONTH;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetDAY_OF_MONTH()
 {
     static const AutoPtr<IDateFormatField> DAY_OF_MONTH =
-            CreateField(String("day of month"), ICalendar::DAY_OF_MONTH);
+        CreateField(String("day of month"), ICalendar::DAY_OF_MONTH);
     return DAY_OF_MONTH;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetHOUR_OF_DAY1()
 {
-    static const AutoPtr<IDateFormatField> HOUR_OF_DAY1 =
-            CreateField(String("hour of day 1"), -1);
+    static const AutoPtr<IDateFormatField> HOUR_OF_DAY1 = CreateField(String("hour of day 1"), -1);
     return HOUR_OF_DAY1;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetHOUR_OF_DAY0()
 {
     static const AutoPtr<IDateFormatField> HOUR_OF_DAY0 =
-            CreateField(String("hour of day"), ICalendar::HOUR_OF_DAY);
+        CreateField(String("hour of day"), ICalendar::HOUR_OF_DAY);
     return HOUR_OF_DAY0;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetMINUTE()
 {
     static const AutoPtr<IDateFormatField> MINUTE =
-            CreateField(String("minute"), ICalendar::MINUTE);
+        CreateField(String("minute"), ICalendar::MINUTE);
     return MINUTE;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetSECOND()
 {
     static const AutoPtr<IDateFormatField> SECOND =
-            CreateField(String("second"), ICalendar::SECOND);
+        CreateField(String("second"), ICalendar::SECOND);
     return SECOND;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetMILLISECOND()
 {
     static const AutoPtr<IDateFormatField> MILLISECOND =
-            CreateField(String("millisecond"), ICalendar::MILLISECOND);
+        CreateField(String("millisecond"), ICalendar::MILLISECOND);
     return MILLISECOND;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetDAY_OF_WEEK()
 {
     static const AutoPtr<IDateFormatField> DAY_OF_WEEK =
-            CreateField(String("day of week"), ICalendar::DAY_OF_WEEK);
+        CreateField(String("day of week"), ICalendar::DAY_OF_WEEK);
     return DAY_OF_WEEK;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetDAY_OF_YEAR()
 {
     static const AutoPtr<IDateFormatField> DAY_OF_YEAR =
-            CreateField(String("day of year"), ICalendar::DAY_OF_YEAR);
+        CreateField(String("day of year"), ICalendar::DAY_OF_YEAR);
     return DAY_OF_YEAR;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetDAY_OF_WEEK_IN_MONTH()
 {
     static const AutoPtr<IDateFormatField> DAY_OF_WEEK_IN_MONTH =
-            CreateField(String("day of week in month"), ICalendar::DAY_OF_WEEK_IN_MONTH);
+        CreateField(String("day of week in month"), ICalendar::DAY_OF_WEEK_IN_MONTH);
     return DAY_OF_WEEK_IN_MONTH;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetWEEK_OF_YEAR()
 {
     static const AutoPtr<IDateFormatField> WEEK_OF_YEAR =
-            CreateField(String("week of year"), ICalendar::WEEK_OF_YEAR);
+        CreateField(String("week of year"), ICalendar::WEEK_OF_YEAR);
     return WEEK_OF_YEAR;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetWEEK_OF_MONTH()
 {
     static const AutoPtr<IDateFormatField> WEEK_OF_MONTH =
-            CreateField(String("week of month"), ICalendar::WEEK_OF_MONTH);
+        CreateField(String("week of month"), ICalendar::WEEK_OF_MONTH);
     return WEEK_OF_MONTH;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetAM_PM()
 {
-    static const AutoPtr<IDateFormatField> AM_PM =
-            CreateField(String("am pm"), ICalendar::AM_PM);
+    static const AutoPtr<IDateFormatField> AM_PM = CreateField(String("am pm"), ICalendar::AM_PM);
     return AM_PM;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetHOUR1()
 {
-    static const AutoPtr<IDateFormatField> HOUR1 =
-            CreateField(String("hour 1"), -1);
+    static const AutoPtr<IDateFormatField> HOUR1 = CreateField(String("hour 1"), -1);
     return HOUR1;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetHOUR0()
 {
-    static const AutoPtr<IDateFormatField> HOUR0 =
-            CreateField(String("hour"), ICalendar::HOUR);
+    static const AutoPtr<IDateFormatField> HOUR0 = CreateField(String("hour"), ICalendar::HOUR);
     return HOUR0;
 }
 
 const AutoPtr<IDateFormatField> DateFormat::Field::GetTIME_ZONE()
 {
-    static const AutoPtr<IDateFormatField> TIME_ZONE =
-            CreateField(String("time zone"), -1);
+    static const AutoPtr<IDateFormatField> TIME_ZONE = CreateField(String("time zone"), -1);
     return TIME_ZONE;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

@@ -142,14 +142,14 @@ ECode NioBufferIterator::CheckReadBounds(
     /* [in] */ Integer byteCount)
 {
     if (position < 0 || byteCount < 0) {
-        Logger::E("NioBufferIterator", "Invalid read args: position=%d, byteCount=%d",
-                position, byteCount);
+        Logger::E("NioBufferIterator", "Invalid read args: position=%d, byteCount=%d", position,
+                  byteCount);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     const Integer finalReadPos = position + byteCount;
     if (finalReadPos < 0 || finalReadPos > length) {
         Logger::E("NioBufferIterator", "Read outside range: position=%d, byteCount=%d, length=%d",
-                position, byteCount, length);
+                  position, byteCount, length);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     return NOERROR;
@@ -161,18 +161,17 @@ ECode NioBufferIterator::CheckDstBounds(
     /* [in] */ Integer count)
 {
     if (dstOffset < 0 || count < 0) {
-        Logger::E("NioBufferIterator", "Invalid dst args: offset=%d, count=%d",
-                dstLength, count);
+        Logger::E("NioBufferIterator", "Invalid dst args: offset=%d, count=%d", dstLength, count);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     const Integer targetPos = dstOffset + count;
     if (targetPos < 0 || targetPos > dstLength) {
         Logger::E("NioBufferIterator", "Write outside range: dst.length=%d, offset=%d, count=%d",
-                dstLength, dstOffset, count);
+                  dstLength, dstOffset, count);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     return NOERROR;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

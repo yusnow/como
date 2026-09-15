@@ -182,5 +182,5 @@ ECode StringCharBuffer::GetOrder(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

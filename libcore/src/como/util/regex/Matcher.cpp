@@ -30,24 +30,21 @@ using como::core::AutoLock;
 using como::core::CoreUtils;
 using como::core::CStringBuffer;
 using como::core::CStringBuilder;
-using como::core::IStringBuffer;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuffer;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuffer;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
 namespace regex {
 
-class MatcherState
-{
+class MatcherState {
 public:
     MatcherState(icu::RegexMatcher* matcher)
-        : mMatcher(matcher)
-        , mUChars(nullptr)
-        , mUText(nullptr)
-        , mStatus(U_ZERO_ERROR)
-    {}
+        : mMatcher(matcher), mUChars(nullptr), mUText(nullptr), mStatus(U_ZERO_ERROR)
+    {
+    }
 
     Boolean updateInput(const String& input)
     {
@@ -121,7 +118,7 @@ public:
             return;
         }
 
-        for (size_t i = 0, groupCount = mMatcher->groupCount();  i <= groupCount;  ++i) {
+        for (size_t i = 0, groupCount = mMatcher->groupCount(); i <= groupCount; ++i) {
             offsets[2 * i + 0] = mMatcher->start(i, mStatus);
             offsets[2 * i + 1] = mMatcher->end(i, mStatus);
         }
@@ -141,7 +138,8 @@ private:
 COMO_INTERFACE_IMPL_2(Matcher, SyncObject, IMatcher, IMatchResult);
 
 Matcher::Matcher()
-{}
+{
+}
 
 ECode Matcher::Constructor(
     /* [in] */ IPattern* parent,
@@ -193,7 +191,7 @@ ECode Matcher::UsePattern(
         }
     }
 
-    if (! mInput.IsNull()) {
+    if (!mInput.IsNull()) {
         ResetForInput();
     }
 
@@ -249,8 +247,7 @@ ECode Matcher::Group(
     if (from == -1 || to == -1) {
         subseq = nullptr;
         return NOERROR;
-    }
-    else {
+    } else {
         subseq = mInput.Substring(from, to);
         return NOERROR;
     }
@@ -268,8 +265,7 @@ ECode Matcher::Group(
     if (from == -1 || to == -1) {
         subseq = nullptr;
         return NOERROR;
-    }
-    else {
+    } else {
         subseq = mInput.Substring(from, to);
         return NOERROR;
     }
@@ -345,7 +341,7 @@ ECode Matcher::QuoteReplacement(
     AutoPtr<IStringBuilder> sb;
     FAIL_RETURN(CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
 
-    for (Integer i = 0;  i < s.GetLength();  i++) {
+    for (Integer i = 0; i < s.GetLength(); i++) {
         Char c = s.GetChar(i);
         if (c == U'\\' || c == U'$') {
             sb->Append(U'\\');
@@ -375,36 +371,30 @@ ECode Matcher::AppendEvaluated(
     Boolean escapeNamedGroup = false;
     Integer escapeNamedGroupStart = -1;
 
-    for (Integer i = 0;  i < s.GetLength();  i++) {
+    for (Integer i = 0; i < s.GetLength(); i++) {
         Char c = s.GetChar(i);
         if (c == U'\\' && !escape) {
             escape = true;
-        }
-        else if (c == U'$' && !escape) {
+        } else if (c == U'$' && !escape) {
             dollar = true;
-        }
-        else if (c >= U'0' && c <= U'9' && dollar) {
+        } else if (c >= U'0' && c <= U'9' && dollar) {
             String subseq;
             FAIL_RETURN(Group(c - U'0', subseq));
             FAIL_RETURN(buffer->Append(subseq));
             dollar = false;
-        }
-        else if (c == U'{' && dollar) {
+        } else if (c == U'{' && dollar) {
             escapeNamedGroup = true;
             escapeNamedGroupStart = i;
-        }
-        else if (c == U'}' && dollar && escapeNamedGroup) {
+        } else if (c == U'}' && dollar && escapeNamedGroup) {
             String namedGroupName = s.Substring(escapeNamedGroupStart + 1, i);
             String subseq;
             FAIL_RETURN(Group(namedGroupName, subseq));
             FAIL_RETURN(buffer->Append(subseq));
             dollar = false;
             escapeNamedGroup = false;
-        }
-        else if (c != U'}' && dollar && escapeNamedGroup) {
+        } else if (c != U'}' && dollar && escapeNamedGroup) {
             continue;
-        }
-        else {
+        } else {
             FAIL_RETURN(buffer->Append(c));
             dollar = false;
             escape = false;
@@ -441,8 +431,7 @@ ECode Matcher::ReplaceAll(
     FAIL_RETURN(Reset());
 
     AutoPtr<IStringBuffer> buffer;
-    FAIL_RETURN(CStringBuffer::New(mInput.GetLength(), IID_IStringBuffer,
-                                                        (IInterface**)&buffer));
+    FAIL_RETURN(CStringBuffer::New(mInput.GetLength(), IID_IStringBuffer, (IInterface**)&buffer));
     Boolean found;
     while (Find(found), found) {
         FAIL_RETURN(AppendReplacement(buffer, replacement));
@@ -459,8 +448,7 @@ ECode Matcher::ReplaceFirst(
 
     AutoPtr<IStringBuffer> buffer;
 
-    FAIL_RETURN(CStringBuffer::New(mInput.GetLength(),
-                                        IID_IStringBuffer, (IInterface**)&buffer));
+    FAIL_RETURN(CStringBuffer::New(mInput.GetLength(), IID_IStringBuffer, (IInterface**)&buffer));
     Boolean found;
     if (Find(found), found) {
         FAIL_RETURN(AppendReplacement(buffer, replacement));
@@ -619,7 +607,7 @@ void Matcher::ResetForInput()
 
 ECode Matcher::EnsureMatch()
 {
-    if (! mMatchFound) {
+    if (!mMatchFound) {
         Logger::E("Matcher", "No successful match so far");
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -659,8 +647,7 @@ ECode Matcher::GetMatchedGroupIndex(
 {
     Integer result = GetMatchedGroupIndexImpl(patternAddr, name);
     if (result < 0) {
-        Logger::E("Matcher", "No capturing group in the pattern with the name %s",
-                name.string());
+        Logger::E("Matcher", "No capturing group in the pattern with the name %s", name.string());
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     group = result;
@@ -872,6 +859,6 @@ ECode Matcher::OffsetBasedMatchResult::GroupCount(
     return NOERROR;
 }
 
-} // namespace regex
-} // namespace util
-} // namespace como
+}  // namespace regex
+}  // namespace util
+}  // namespace como

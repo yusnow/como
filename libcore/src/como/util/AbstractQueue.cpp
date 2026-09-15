@@ -31,7 +31,8 @@ ECode AbstractQueue::Add(
     Boolean result;
     Offer(e, &result);
     if (result) {
-        if (nullptr != changed) *changed = result;
+        if (nullptr != changed)
+            *changed = result;
         return NOERROR;
     }
     Logger::E("AbstractQueue", "Queue full");
@@ -82,18 +83,20 @@ ECode AbstractQueue::AddAll(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Boolean modified = false;
-    FOR_EACH(IInterface*, e, , c) {
+    FOR_EACH(IInterface*, e, , c)
+    {
         Boolean result;
         FAIL_RETURN(Add(e, &result));
         if (result) {
             modified = true;
         }
-    } END_FOR_EACH()
+    }
+    END_FOR_EACH()
     if (nullptr != changed) {
         *changed = modified;
     }
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

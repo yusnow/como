@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ARRAYLIST_H__
-#define __COMO_UTIL_ARRAYLIST_H__
+#ifndef COMO_UTIL_ARRAYLIST_H_
+#define COMO_UTIL_ARRAYLIST_H_
 
 #include "como/util/AbstractList.h"
 #include "como.core.ICloneable.h"
@@ -32,26 +32,19 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class ArrayList
-    : public AbstractList
-    , public IArrayList
-    , public IRandomAccess
-    , public ICloneable
-    , public ISerializable
+class ArrayList : public AbstractList,
+                  public IArrayList,
+                  public IRandomAccess,
+                  public ICloneable,
+                  public ISerializable
 
 {
 private:
-    class Itr
-        : public LightRefBase
-        , public IIterator
-    {
+    class Itr : public LightRefBase, public IIterator {
     public:
         Itr(
             /* [in] */ ArrayList* owner)
-            : mOwner(owner)
-            , mLimit(owner->mSize)
-            , mExpectedModCount(owner->mModCount)
-        {}
+            : mOwner(owner), mLimit(owner->mSize), mExpectedModCount(owner->mModCount) {}
 
         COMO_INTERFACE_DECL();
 
@@ -71,16 +64,12 @@ private:
         Integer mExpectedModCount;
     };
 
-    class ListItr
-        : public Itr
-        , public IListIterator
-    {
+    class ListItr : public Itr, public IListIterator {
     public:
         ListItr(
             /* [in] */ ArrayList* owner,
             /* [in] */ Integer index)
-            : Itr(owner)
-        {
+            : Itr(owner) {
             mCursor = index;
         }
 
@@ -113,10 +102,7 @@ private:
         ECode Remove() override;
     };
 
-    class Sublist
-        : public AbstractList
-        , public IRandomAccess
-    {
+    class Sublist : public AbstractList, public IRandomAccess {
     public:
         COMO_INTERFACE_DECL();
 
@@ -360,7 +346,7 @@ private:
     static constexpr Integer MAX_ARRAY_SIZE = IInteger::MAX_VALUE - 8;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif //__COMO_UTIL_ARRAYLIST_H__
+#endif  //COMO_UTIL_ARRAYLIST_H_

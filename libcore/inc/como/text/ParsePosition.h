@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_PARSEPOSITION_H__
-#define __COMO_TEXT_PARSEPOSITION_H__
+#ifndef COMO_TEXT_PARSEPOSITION_H_
+#define COMO_TEXT_PARSEPOSITION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.text.IParsePosition.h"
@@ -25,10 +25,7 @@ using como::core::SyncObject;
 namespace como {
 namespace text {
 
-class ParsePosition
-    : public SyncObject
-    , public IParsePosition
-{
+class ParsePosition : public SyncObject, public IParsePosition {
 public:
     COMO_INTERFACE_DECL();
 
@@ -62,8 +59,7 @@ private:
     Integer mErrorIndex = -1;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-
-#endif // __COMO_TEXT_PARSEPOSITION_H__
+#endif  // COMO_TEXT_PARSEPOSITION_H_

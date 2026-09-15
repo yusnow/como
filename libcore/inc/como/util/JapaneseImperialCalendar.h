@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_JAPANESEIMPERIALCALENDAR_H__
-#define __COMO_UTIL_JAPANESEIMPERIALCALENDAR_H__
+#ifndef COMO_UTIL_JAPANESEIMPERIALCALENDAR_H_
+#define COMO_UTIL_JAPANESEIMPERIALCALENDAR_H_
 
 #include "como/util/Calendar.h"
 #include "como/util/calendar/LocalGregorianCalendar.h"
@@ -34,10 +34,7 @@ using como::util::calendar::LocalGregorianCalendar;
 namespace como {
 namespace util {
 
-class JapaneseImperialCalendar
-    : public Calendar
-    , public IJapaneseImperialCalendar
-{
+class JapaneseImperialCalendar : public Calendar, public IJapaneseImperialCalendar {
 public:
     COMO_INTERFACE_DECL();
 
@@ -203,8 +200,8 @@ private:
     Integer InternalGetEra();
 
 private:
-    static constexpr Integer EPOCH_OFFSET   = 719163; // Fixed date of January 1, 1970 (Gregorian)
-    static constexpr Integer EPOCH_YEAR     = 1970;
+    static constexpr Integer EPOCH_OFFSET = 719163;  // Fixed date of January 1, 1970 (Gregorian)
+    static constexpr Integer EPOCH_YEAR = 1970;
 
     // Useful millisecond constants.  Although ONE_DAY and ONE_WEEK can fit
     // into ints, they must be longs in order to prevent arithmetic overflow
@@ -250,42 +247,42 @@ private:
      * *: depends on eras
      */
     static constexpr Integer MIN_VALUES[] = {
-        0,              // ERA
-        -292275055,     // YEAR
-        JANUARY,        // MONTH
-        1,              // WEEK_OF_YEAR
-        0,              // WEEK_OF_MONTH
-        1,              // DAY_OF_MONTH
-        1,              // DAY_OF_YEAR
-        SUNDAY,         // DAY_OF_WEEK
-        1,              // DAY_OF_WEEK_IN_MONTH
-        AM,             // AM_PM
-        0,              // HOUR
-        0,              // HOUR_OF_DAY
-        0,              // MINUTE
-        0,              // SECOND
-        0,              // MILLISECOND
-        -13*ONE_HOUR,   // ZONE_OFFSET (UNIX compatibility)
-        0               // DST_OFFSET
+        0,               // ERA
+        -292275055,      // YEAR
+        JANUARY,         // MONTH
+        1,               // WEEK_OF_YEAR
+        0,               // WEEK_OF_MONTH
+        1,               // DAY_OF_MONTH
+        1,               // DAY_OF_YEAR
+        SUNDAY,          // DAY_OF_WEEK
+        1,               // DAY_OF_WEEK_IN_MONTH
+        AM,              // AM_PM
+        0,               // HOUR
+        0,               // HOUR_OF_DAY
+        0,               // MINUTE
+        0,               // SECOND
+        0,               // MILLISECOND
+        -13 * ONE_HOUR,  // ZONE_OFFSET (UNIX compatibility)
+        0                // DST_OFFSET
     };
     static constexpr Integer LEAST_MAX_VALUES[] = {
-        0,              // ERA (initialized later)
-        0,              // YEAR (initialized later)
-        JANUARY,        // MONTH (Showa 64 ended in January.)
-        0,              // WEEK_OF_YEAR (Showa 1 has only 6 days which could be 0 weeks.)
-        4,              // WEEK_OF_MONTH
-        28,             // DAY_OF_MONTH
-        0,              // DAY_OF_YEAR (initialized later)
-        SATURDAY,       // DAY_OF_WEEK
-        4,              // DAY_OF_WEEK_IN
-        PM,             // AM_PM
-        11,             // HOUR
-        23,             // HOUR_OF_DAY
-        59,             // MINUTE
-        59,             // SECOND
-        999,            // MILLISECOND
-        14*ONE_HOUR,    // ZONE_OFFSET
-        20*ONE_MINUTE   // DST_OFFSET (historical least maximum)
+        0,               // ERA (initialized later)
+        0,               // YEAR (initialized later)
+        JANUARY,         // MONTH (Showa 64 ended in January.)
+        0,               // WEEK_OF_YEAR (Showa 1 has only 6 days which could be 0 weeks.)
+        4,               // WEEK_OF_MONTH
+        28,              // DAY_OF_MONTH
+        0,               // DAY_OF_YEAR (initialized later)
+        SATURDAY,        // DAY_OF_WEEK
+        4,               // DAY_OF_WEEK_IN
+        PM,              // AM_PM
+        11,              // HOUR
+        23,              // HOUR_OF_DAY
+        59,              // MINUTE
+        59,              // SECOND
+        999,             // MILLISECOND
+        14 * ONE_HOUR,   // ZONE_OFFSET
+        20 * ONE_MINUTE  // DST_OFFSET (historical least maximum)
     };
     static constexpr Integer MAX_VALUES[] = {
         0,              // ERA
@@ -303,8 +300,8 @@ private:
         59,             // MINUTE
         59,             // SECOND
         999,            // MILLISECOND
-        14*ONE_HOUR,    // ZONE_OFFSET
-        2*ONE_HOUR      // DST_OFFSET (double summer time)
+        14 * ONE_HOUR,  // ZONE_OFFSET
+        2 * ONE_HOUR    // DST_OFFSET (double summer time)
     };
 
     /**
@@ -336,7 +333,7 @@ private:
     static SyncObject sInitLock;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_JAPANESEIMPERIALCALENDAR_H__
+#endif  // COMO_UTIL_JAPANESEIMPERIALCALENDAR_H_

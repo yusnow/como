@@ -32,7 +32,8 @@ AutoPtr<IInterface> TreeSet::GetPRESENT()
     return PRESENT.Get();
 }
 
-COMO_INTERFACE_IMPL_5(TreeSet, AbstractSet, ITreeSet, INavigableSet, ISortedSet, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_5(TreeSet, AbstractSet, ITreeSet, INavigableSet, ISortedSet, ICloneable,
+                      ISerializable);
 
 ECode TreeSet::Constructor(
     /* [in] */ INavigableMap* m)
@@ -154,10 +155,8 @@ ECode TreeSet::AddAll(
     }
 
     Integer size;
-    if ((IMap::Probe(mMap)->GetSize(size), size == 0) &&
-            (c->GetSize(size), size > 0) &&
-            nullptr != ISortedSet::Probe(c) &&
-            nullptr != ITreeMap::Probe(mMap)) {
+    if ((IMap::Probe(mMap)->GetSize(size), size == 0) && (c->GetSize(size), size > 0) &&
+        nullptr != ISortedSet::Probe(c) && nullptr != ITreeMap::Probe(mMap)) {
         ISortedSet* set = ISortedSet::Probe(c);
         TreeMap* map = (TreeMap*)ITreeMap::Probe(mMap);
         AutoPtr<IComparator> cc, mc;
@@ -316,11 +315,10 @@ ECode TreeSet::CloneImpl(
     TreeSet* clone = (TreeSet*)newObj;
 
     AutoPtr<INavigableMap> map;
-    FAIL_RETURN(CTreeMap::New(ISortedMap::Probe(mMap), IID_INavigableMap,
-                                                            (IInterface**)&map));
+    FAIL_RETURN(CTreeMap::New(ISortedMap::Probe(mMap), IID_INavigableMap, (IInterface**)&map));
     clone->mMap = std::move(map);
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_LOCALEDATE_H__
-#define __LIBCORE_ICU_LOCALEDATE_H__
+#ifndef LIBCORE_ICU_LOCALEDATE_H_
+#define LIBCORE_ICU_LOCALEDATE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IInteger.h"
@@ -33,10 +33,7 @@ using libcore::icu::ILocaleData;
 namespace libcore {
 namespace icu {
 
-class LocaleData
-    : public SyncObject
-    , public ILocaleData
-{
+class LocaleData : public SyncObject, public ILocaleData {
 public:
     COMO_INTERFACE_DECL();
 
@@ -173,26 +170,26 @@ public:
     AutoPtr<IInteger> mFirstDayOfWeek;
     AutoPtr<IInteger> mMinimalDaysInFirstWeek;
 
-    Array<String> mAmPm; // "AM", "PM".
-    Array<String> mEras; // "BC", "AD".
+    Array<String> mAmPm;  // "AM", "PM".
+    Array<String> mEras;  // "BC", "AD".
 
-    Array<String> mLongMonthNames; // "January", ...
-    Array<String> mShortMonthNames; // "Jan", ...
-    Array<String> mTinyMonthNames; // "J", ...
-    Array<String> mLongStandAloneMonthNames; // "January", ...
-    Array<String> mShortStandAloneMonthNames; // "Jan", ...
-    Array<String> mTinyStandAloneMonthNames; // "J", ...
+    Array<String> mLongMonthNames;             // "January", ...
+    Array<String> mShortMonthNames;            // "Jan", ...
+    Array<String> mTinyMonthNames;             // "J", ...
+    Array<String> mLongStandAloneMonthNames;   // "January", ...
+    Array<String> mShortStandAloneMonthNames;  // "Jan", ...
+    Array<String> mTinyStandAloneMonthNames;   // "J", ...
 
-    Array<String> mLongWeekdayNames; // "Sunday", ...
-    Array<String> mShortWeekdayNames; // "Sun", ...
-    Array<String> mTinyWeekdayNames; // "S", ...
-    Array<String> mLongStandAloneWeekdayNames; // "Sunday", ...
-    Array<String> mShortStandAloneWeekdayNames; // "Sun", ...
-    Array<String> mTinyStandAloneWeekdayNames; // "S", ...
+    Array<String> mLongWeekdayNames;             // "Sunday", ...
+    Array<String> mShortWeekdayNames;            // "Sun", ...
+    Array<String> mTinyWeekdayNames;             // "S", ...
+    Array<String> mLongStandAloneWeekdayNames;   // "Sunday", ...
+    Array<String> mShortStandAloneWeekdayNames;  // "Sun", ...
+    Array<String> mTinyStandAloneWeekdayNames;   // "S", ...
 
-    String mYesterday; // "Yesterday".
-    String mToday; // "Today".
-    String mTomorrow; // "Tomorrow".
+    String mYesterday;  // "Yesterday".
+    String mToday;      // "Today".
+    String mTomorrow;   // "Tomorrow".
 
     String mFullTimeFormat;
     String mLongTimeFormat;
@@ -204,8 +201,8 @@ public:
     String mMediumDateFormat;
     String mShortDateFormat;
 
-    String mNarrowAm; // "a".
-    String mNarrowPm; // "p".
+    String mNarrowAm;  // "a".
+    String mNarrowPm;  // "p".
 
     String mTimeFormat_hm;
     String mTimeFormat_Hm;
@@ -233,7 +230,7 @@ public:
     String mPercentPattern;
 };
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_LOCALEDATE_H__
+#endif  // LIBCORE_ICU_LOCALEDATE_H_

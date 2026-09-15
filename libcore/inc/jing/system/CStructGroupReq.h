@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTGROUPREQ_H__
-#define __JING_SYSTEM_CSTRUCTGROUPREQ_H__
+#ifndef JING_SYSTEM_CSTRUCTGROUPREQ_H_
+#define JING_SYSTEM_CSTRUCTGROUPREQ_H_
 
 #include "como.net.IInetAddress.h"
 #include "jing.system.IStructGroupReq.h"
@@ -25,10 +25,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructGroupReq)
-    , public Object
-    , public IStructGroupReq
-{
+Coclass(CStructGroupReq), public Object, public IStructGroupReq {
 public:
     COMO_INTERFACE_DECL();
 
@@ -49,7 +46,7 @@ private:
     AutoPtr<como::net::IInetAddress> mGrGroup;
 };
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTGROUPREQ_H__
+#endif  // JING_SYSTEM_CSTRUCTGROUPREQ_H_

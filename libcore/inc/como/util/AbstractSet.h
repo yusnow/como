@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTSET_H__
-#define __COMO_UTIL_ABSTRACTSET_H__
+#ifndef COMO_UTIL_ABSTRACTSET_H_
+#define COMO_UTIL_ABSTRACTSET_H_
 
 #include "como/util/AbstractCollection.h"
 #include "como.util.ISet.h"
@@ -23,10 +23,7 @@
 namespace como {
 namespace util {
 
-class AbstractSet
-    : public AbstractCollection
-    , public ISet
-{
+class AbstractSet : public AbstractCollection, public ISet {
 public:
     COMO_INTERFACE_DECL();
 
@@ -78,7 +75,7 @@ public:
     using ISet::GetSize;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTSET_H__
+#endif  // COMO_UTIL_ABSTRACTSET_H_

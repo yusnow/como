@@ -25,8 +25,8 @@
 using como::misc::DoubleConsts;
 using como::misc::FloatConsts;
 using como::util::CRandom;
-using como::util::IRandom;
 using como::util::IID_IRandom;
+using como::util::IRandom;
 
 namespace como {
 namespace core {
@@ -116,9 +116,7 @@ Float Math::Max(
         // a is NaN
         return a;
     }
-    if ((a == 0.0f) &&
-        (b == 0.0f) &&
-        (FloatToRawIntegerBits(a) == sNegativeZeroFloatBits)) {
+    if ((a == 0.0f) && (b == 0.0f) && (FloatToRawIntegerBits(a) == sNegativeZeroFloatBits)) {
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
@@ -135,9 +133,7 @@ Double Math::Max(
         // a is NaN
         return a;
     }
-    if ((a == 0.0) &&
-        (b == 0.0) &&
-        (DoubleToRawLongBits(a) == sNegativeZeroDoubleBits)) {
+    if ((a == 0.0) && (b == 0.0) && (DoubleToRawLongBits(a) == sNegativeZeroDoubleBits)) {
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
@@ -152,9 +148,7 @@ Float Math::Min(
         // a is NaN
         return a;
     }
-    if ((a == 0.0f) &&
-        (b == 0.0f) &&
-        (FloatToRawIntegerBits(b) == sNegativeZeroFloatBits)) {
+    if ((a == 0.0f) && (b == 0.0f) && (FloatToRawIntegerBits(b) == sNegativeZeroFloatBits)) {
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
@@ -169,9 +163,7 @@ Double Math::Min(
         // a is NaN
         return a;
     }
-    if ((a == 0.0) &&
-        (b == 0.0) &&
-        (DoubleToRawLongBits(b) == sNegativeZeroDoubleBits)) {
+    if ((a == 0.0) && (b == 0.0) && (DoubleToRawLongBits(b) == sNegativeZeroDoubleBits)) {
         // Raw conversion ok since NaN can't map to -0.0.
         return b;
     }
@@ -201,16 +193,15 @@ Short Math::ReverseBytes(
 Integer Math::ReverseBytes(
     /* [in] */ Integer i)
 {
-    return ((((UInteger)i) >> 24)) | ((i >> 8) & 0xFF00) |
-                                            ((i << 8) & 0xFF0000) | ((i << 24));
+    return ((((UInteger)i) >> 24)) | ((i >> 8) & 0xFF00) | ((i << 8) & 0xFF0000) | ((i << 24));
 }
 
 Long Math::ReverseBytes(
     /* [in] */ Long l)
 {
     l = (l & 0x00ff00ff00ff00ffLL) << 8 | ((((ULong)l) >> 8) & 0x00ff00ff00ff00ffLL);
-    return (l << 48) | ((l & 0xffff0000LL) << 16) |
-                        ((((ULong)l) >> 16) & 0xffff0000LL) | (((ULong)l) >> 48);
+    return (l << 48) | ((l & 0xffff0000LL) << 16) | ((((ULong)l) >> 16) & 0xffff0000LL) |
+           (((ULong)l) >> 48);
 }
 
 Double Math::CopySign(
@@ -223,11 +214,9 @@ Double Math::CopySign(
      * SIGNIF_BIT_MASK instead of SIGN_BIT_MASK copies fraction bits of
      * sign into the result and never makes it negative.
      */
-    return LongBitsToDouble((DoubleToRawLongBits(sign) &
-                                            (DoubleConsts::SIGN_BIT_MASK)) |
-                                            (DoubleToRawLongBits(magnitude) &
-                                            (DoubleConsts::EXP_BIT_MASK |
-                                            DoubleConsts::SIGNIF_BIT_MASK)));
+    return LongBitsToDouble((DoubleToRawLongBits(sign) & (DoubleConsts::SIGN_BIT_MASK)) |
+                            (DoubleToRawLongBits(magnitude) &
+                             (DoubleConsts::EXP_BIT_MASK | DoubleConsts::SIGNIF_BIT_MASK)));
 }
 
 Integer Math::GetExponent(
@@ -239,7 +228,8 @@ Integer Math::GetExponent(
      * get true exponent value.
      */
     return static_cast<Integer>(((DoubleToRawLongBits(d) & DoubleConsts::EXP_BIT_MASK) >>
-            (DoubleConsts::SIGNIFICAND_WIDTH - 1)) - DoubleConsts::EXP_BIAS);
+                                 (DoubleConsts::SIGNIFICAND_WIDTH - 1)) -
+                                DoubleConsts::EXP_BIAS);
 }
 
 Double Math::Scalb(
@@ -289,7 +279,7 @@ Double Math::Scalb(
     // underflow; due to rounding, scaling down takes takes an
     // additional power of two which is reflected here
     Integer MAX_SCALE = DoubleConsts::MAX_EXPONENT + -DoubleConsts::MIN_EXPONENT +
-            DoubleConsts::SIGNIFICAND_WIDTH + 1;
+                        DoubleConsts::SIGNIFICAND_WIDTH + 1;
     Integer exp_adjust = 0;
     Integer scale_increment = 0;
     Double exp_delta = IDouble::NaN;
@@ -300,8 +290,7 @@ Double Math::Scalb(
         scaleFactor = Math::Max(scaleFactor, -MAX_SCALE);
         scale_increment = -512;
         exp_delta = GetsTwoToTheDoubleScaleDown();
-    }
-    else {
+    } else {
         scaleFactor = Math::Min(scaleFactor, MAX_SCALE);
         scale_increment = 512;
         exp_delta = GetsTwoToTheDoubleScaleUp();
@@ -326,8 +315,9 @@ Double Math::PowerOfTwoD(
     /* [in] */ Integer n)
 {
     CHECK(n >= DoubleConsts::MIN_EXPONENT && n <= DoubleConsts::MAX_EXPONENT);
-    return LongBitsToDouble(( (static_cast<Long>(n) + static_cast<Long>(DoubleConsts::EXP_BIAS)) <<
-                    (DoubleConsts::SIGNIFICAND_WIDTH - 1)) & DoubleConsts::EXP_BIT_MASK);
+    return LongBitsToDouble(((static_cast<Long>(n) + static_cast<Long>(DoubleConsts::EXP_BIAS))
+                             << (DoubleConsts::SIGNIFICAND_WIDTH - 1)) &
+                            DoubleConsts::EXP_BIT_MASK);
 }
 
 Boolean Math::IsInfinite(
@@ -342,8 +332,7 @@ Boolean Math::IsFinite(
     return Abs(d) <= DoubleConsts::MAX_VALUE;
 }
 
-union FloatInteger
-{
+union FloatInteger {
     unsigned int bits;
     Float f;
 };
@@ -355,7 +344,7 @@ Integer Math::FloatToIntegerBits(
     // Check for NaN based on values of bit fields, maximum
     // exponent and nonzero significand.
     if ((result & FloatConsts::EXP_BIT_MASK) == FloatConsts::EXP_BIT_MASK &&
-            (result & FloatConsts::SIGNIF_BIT_MASK) != 0) {
+        (result & FloatConsts::SIGNIF_BIT_MASK) != 0) {
         result = 0x7fc00000;
     }
     return result;
@@ -383,16 +372,14 @@ Long Math::DoubleToLongBits(
     Long result = DoubleToRawLongBits(value);
     // Check for NaN based on values of bit fields, maximum
     // exponent and nonzero significand.
-    if (((result & DoubleConsts::EXP_BIT_MASK) ==
-            DoubleConsts::EXP_BIT_MASK) &&
-            (result & DoubleConsts::SIGNIF_BIT_MASK) != 0ll) {
+    if (((result & DoubleConsts::EXP_BIT_MASK) == DoubleConsts::EXP_BIT_MASK) &&
+        (result & DoubleConsts::SIGNIF_BIT_MASK) != 0ll) {
         result = 0x7ff8000000000000ll;
     }
     return result;
 }
 
-union DoubleInteger
-{
+union DoubleInteger {
     uint64_t bits;
     Double d;
 };
@@ -432,10 +419,22 @@ Integer Math::NumberOfLeadingZeros(
     }
     Integer n = 1;
     Integer i = value;
-    if (((UInteger)i) >> 16 == 0) { n += 16; i <<= 16; }
-    if (((UInteger)i) >> 24 == 0) { n +=  8; i <<=  8; }
-    if (((UInteger)i) >> 28 == 0) { n +=  4; i <<=  4; }
-    if (((UInteger)i) >> 30 == 0) { n +=  2; i <<=  2; }
+    if (((UInteger)i) >> 16 == 0) {
+        n += 16;
+        i <<= 16;
+    }
+    if (((UInteger)i) >> 24 == 0) {
+        n += 8;
+        i <<= 8;
+    }
+    if (((UInteger)i) >> 28 == 0) {
+        n += 4;
+        i <<= 4;
+    }
+    if (((UInteger)i) >> 30 == 0) {
+        n += 2;
+        i <<= 2;
+    }
     n -= ((UInteger)i) >> 31;
     return n;
 }
@@ -444,13 +443,30 @@ Integer Math::NumberOfTrailingZeros(
     /* [in] */ Integer value)
 {
     Integer y;
-    if (value == 0) return 32;
+    if (value == 0)
+        return 32;
     Integer n = 31;
     Integer i = value;
-    y = i <<16; if (y != 0) { n = n -16; i = y; }
-    y = i << 8; if (y != 0) { n = n - 8; i = y; }
-    y = i << 4; if (y != 0) { n = n - 4; i = y; }
-    y = i << 2; if (y != 0) { n = n - 2; i = y; }
+    y = i << 16;
+    if (y != 0) {
+        n = n - 16;
+        i = y;
+    }
+    y = i << 8;
+    if (y != 0) {
+        n = n - 8;
+        i = y;
+    }
+    y = i << 4;
+    if (y != 0) {
+        n = n - 4;
+        i = y;
+    }
+    y = i << 2;
+    if (y != 0) {
+        n = n - 2;
+        i = y;
+    }
     n -= ((UInteger)(i << 1)) >> 31;
     return n;
 }
@@ -483,16 +499,16 @@ Integer Math::NumberOfLeadingZeros(
         x <<= 16;
     }
     if (static_cast<UInteger>(x) >> 24 == 0) {
-        n +=  8;
-        x <<=  8;
+        n += 8;
+        x <<= 8;
     }
     if (static_cast<UInteger>(x) >> 28 == 0) {
-        n +=  4;
-        x <<=  4;
+        n += 4;
+        x <<= 4;
     }
     if (static_cast<UInteger>(x) >> 30 == 0) {
-        n +=  2;
-        x <<=  2;
+        n += 2;
+        x <<= 2;
     }
     n -= static_cast<UInteger>(x) >> 31;
     return n;
@@ -503,20 +519,20 @@ Integer Math::Compare(
     /* [in] */ Double d2)
 {
     if (d1 < d2) {
-        return -1;           // Neither val is NaN, thisVal is smaller
+        return -1;  // Neither val is NaN, thisVal is smaller
     }
     if (d1 > d2) {
-        return 1;            // Neither val is NaN, thisVal is larger
+        return 1;  // Neither val is NaN, thisVal is larger
     }
 
     // Cannot use doubleToRawLongBits because of possibility of NaNs.
     Long thisBits = DoubleToLongBits(d1);
     Long anotherBits = DoubleToLongBits(d2);
 
-    return (thisBits == anotherBits ?  0 : // Values are equal
-            (thisBits < anotherBits ? -1 : // (-0.0, 0.0) or (!NaN, NaN)
-             1));                          // (0.0, -0.0) or (NaN, !NaN)
+    return (thisBits == anotherBits ? 0 :       // Values are equal
+                (thisBits < anotherBits ? -1 :  // (-0.0, 0.0) or (!NaN, NaN)
+                     1));                       // (0.0, -0.0) or (NaN, !NaN)
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

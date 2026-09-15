@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CHARSETENCODER_H__
-#define __COMO_IO_CHARSET_CHARSETENCODER_H__
+#ifndef COMO_IO_CHARSET_CHARSETENCODER_H_
+#define COMO_IO_CHARSET_CHARSETENCODER_H_
 
 #include "como/core/SyncObject.h"
 #include "como/io/charset/CodingErrorAction.h"
@@ -31,10 +31,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetEncoder
-    : public SyncObject
-    , public ICharsetEncoder
-{
+class CharsetEncoder : public SyncObject, public ICharsetEncoder {
 public:
     COMO_INTERFACE_DECL();
 
@@ -113,23 +110,19 @@ protected:
         /* [in] */ Float maxBytesPerChar);
 
     virtual void ImplReplaceWith(
-        /* [in] */ const Array<Byte>& newReplacement)
-    {}
+        /* [in] */ const Array<Byte>& newReplacement) {}
 
     virtual void ImplOnMalformedInput(
-        /* [in] */ ICodingErrorAction* newAction)
-    {}
+        /* [in] */ ICodingErrorAction* newAction) {}
 
     virtual void ImplOnUnmappableCharacter(
-        /* [in] */ ICodingErrorAction* newAction)
-    {}
+        /* [in] */ ICodingErrorAction* newAction) {}
 
     virtual ECode ImplFlush(
         /* [out] */ IByteBuffer* bb,
         /* [out] */ AutoPtr<ICoderResult>& cr);
 
-    virtual void ImplReset()
-    {}
+    virtual void ImplReset() {}
 
     virtual ECode EncodeLoop(
         /* [in] */ ICharBuffer* cb,
@@ -146,10 +139,8 @@ private:
     Float mMaxBytesPerChar = 0;
 
     Array<Byte> mReplacement;
-    AutoPtr<ICodingErrorAction> mMalformedInputAction =
-            CodingErrorAction::GetREPORT();
-    AutoPtr<ICodingErrorAction> mUnmappableCharacterAction =
-            CodingErrorAction::GetREPORT();
+    AutoPtr<ICodingErrorAction> mMalformedInputAction = CodingErrorAction::GetREPORT();
+    AutoPtr<ICodingErrorAction> mUnmappableCharacterAction = CodingErrorAction::GetREPORT();
 
     static constexpr Integer ST_RESET = 0;
     static constexpr Integer ST_CODING = 1;
@@ -161,8 +152,8 @@ private:
     AutoPtr<IWeakReference> mCachedDecoder;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CHARSETENCODER_H__
+#endif  // COMO_IO_CHARSET_CHARSETENCODER_H_

@@ -60,8 +60,9 @@ static MapEntry* ParseLine(Byte* line)
     uintptr_t offset;
     char permissions[5];
     int namePos;
-    if (sscanf(reinterpret_cast<char*>(line), "%" PRIxPTR "-%" PRIxPTR " %4s %" PRIxPTR " %*x:%*x %*d %n", &start,
-            &end, permissions, &offset, &namePos) < 2) {
+    if (sscanf(reinterpret_cast<char*>(line),
+               "%" PRIxPTR "-%" PRIxPTR " %4s %" PRIxPTR " %*x:%*x %*d %n", &start, &end,
+               permissions, &offset, &namePos) < 2) {
         return nullptr;
     }
 
@@ -80,14 +81,14 @@ static MapEntry* ParseLine(Byte* line)
     return entry;
 }
 
-template<typename T>
+template <typename T>
 static inline bool GetVal(MapEntry* entry, uintptr_t addr, T* store)
 {
     if (addr < entry->mStart || addr + sizeof(T) > entry->mEnd) {
         return false;
     }
     // Make sure the address is aligned properly.
-    if (addr & (sizeof(T)-1)) {
+    if (addr & (sizeof(T) - 1)) {
         return false;
     }
     *store = *reinterpret_cast<T*>(addr);
@@ -107,7 +108,7 @@ static void ReadLoadbase(MapEntry* entry)
         return;
     }
     addr += ehdr.e_phoff;
-    for (size_t i = 0;  i < ehdr.e_phnum;  i++) {
+    for (size_t i = 0; i < ehdr.e_phnum; i++) {
         ElfW(Phdr) phdr;
         if (!GetVal<ElfW(Word)>(entry, addr + offsetof(ElfW(Phdr), p_type), &phdr.p_type)) {
             return;
@@ -152,7 +153,7 @@ const MapEntry* MapData::Find(
         return nullptr;
     }
 
-    MapEntry *entry = *it;
+    MapEntry* entry = *it;
     if (!entry->mLoadBaseRead) {
         ReadLoadbase(entry);
     }
@@ -180,8 +181,7 @@ bool MapData::ReadMaps()
         auto it = mEntries.find(entry);
         if (it == mEntries.end()) {
             mEntries.insert(entry);
-        }
-        else {
+        } else {
             delete entry;
         }
     }
@@ -189,5 +189,5 @@ bool MapData::ReadMaps()
     return true;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

@@ -58,36 +58,18 @@ using como::util::IID_IList;
 namespace como {
 namespace text {
 
-Array<String> MessageFormat::TYPE_KEYWORDS = {
-    String(""),
-    String("number"),
-    String("date"),
-    String("time"),
-    String("choice")
-};
+Array<String> MessageFormat::TYPE_KEYWORDS = {String(""), String("number"), String("date"),
+                                              String("time"), String("choice")};
 
-Array<String> MessageFormat::NUMBER_MODIFIER_KEYWORDS = {
-    String(""),
-    String("currency"),
-    String("percent"),
-    String("integer")
-};
+Array<String> MessageFormat::NUMBER_MODIFIER_KEYWORDS = {String(""), String("currency"),
+                                                         String("percent"), String("integer")};
 
 Array<String> MessageFormat::DATE_TIME_MODIFIER_KEYWORDS = {
-    String(""),
-    String("short"),
-    String("medium"),
-    String("long"),
-    String("full")
-};
+    String(""), String("short"), String("medium"), String("long"), String("full")};
 
-Array<Integer> MessageFormat::DATE_TIME_MODIFIERS = {
-    IDateFormat::DEFAULT,
-    IDateFormat::SHORT,
-    IDateFormat::MEDIUM,
-    IDateFormat::LONG,
-    IDateFormat::FULL
-};
+Array<Integer> MessageFormat::DATE_TIME_MODIFIERS = {IDateFormat::DEFAULT, IDateFormat::SHORT,
+                                                     IDateFormat::MEDIUM, IDateFormat::LONG,
+                                                     IDateFormat::FULL};
 
 COMO_INTERFACE_IMPL_1(MessageFormat, BaseFormat, IMessageFormat);
 
@@ -134,39 +116,33 @@ ECode MessageFormat::ApplyPattern(
     Boolean inQuote = false;
     Integer braceStack = 0;
     mMaxOffset = -1;
-    for (Integer i = 0;  i < pattern.GetLength();  ++i) {
+    for (Integer i = 0; i < pattern.GetLength(); ++i) {
         Char ch = pattern.GetChar(i);
         if (part == SEG_RAW) {
             if (ch == '\'') {
-                if (i + 1 < pattern.GetLength() &&
-                        pattern.GetChar(i + 1) == '\'') {
+                if (i + 1 < pattern.GetLength() && pattern.GetChar(i + 1) == '\'') {
                     segments[part]->Append(ch);
                     ++i;
-                }
-                else {
+                } else {
                     inQuote = !inQuote;
                 }
-            }
-            else if (ch == '{' && !inQuote) {
+            } else if (ch == '{' && !inQuote) {
                 part = SEG_INDEX;
                 if (nullptr == segments[SEG_INDEX]) {
                     AutoPtr<IStringBuilder> sb;
                     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
                     segments.Set(SEG_INDEX, sb);
                 }
-            }
-            else {
+            } else {
                 segments[part]->Append(ch);
             }
-        }
-        else {
+        } else {
             if (inQuote) {
                 segments[part]->Append(ch);
                 if (ch == '\'') {
                     inQuote = false;
                 }
-            }
-            else {
+            } else {
                 switch (ch) {
                     case ',':
                         if (part < SEG_MODIFIER) {
@@ -175,8 +151,7 @@ ECode MessageFormat::ApplyPattern(
                                 CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
                                 segments.Set(part, sb);
                             }
-                        }
-                        else {
+                        } else {
                             segments[part]->Append(ch);
                         }
                         break;
@@ -192,8 +167,7 @@ ECode MessageFormat::ApplyPattern(
                             segments.Set(SEG_INDEX, nullptr);
                             segments.Set(SEG_TYPE, nullptr);
                             segments.Set(SEG_MODIFIER, nullptr);
-                        }
-                        else {
+                        } else {
                             --braceStack;
                             segments[part]->Append(ch);
                         }
@@ -231,7 +205,7 @@ ECode MessageFormat::ToPattern(
     Integer lastOffset = 0;
     AutoPtr<IStringBuilder> result;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&result);
-    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
+    for (Integer i = 0; i <= mMaxOffset; ++i) {
         CopyAndFixQuotes(mPattern, lastOffset, mOffsets[i], result);
         lastOffset = mOffsets[i];
         result->Append(U'{');
@@ -239,53 +213,45 @@ ECode MessageFormat::ToPattern(
         AutoPtr<IFormat> fmt = mFormats[i];
         if (nullptr == fmt) {
             // do nothing, string format
-        }
-        else if (nullptr != INumberFormat::Probe(fmt)) {
+        } else if (nullptr != INumberFormat::Probe(fmt)) {
             AutoPtr<INumberFormat> format;
             FAIL_RETURN(NumberFormat::GetInstance(mLocale, format));
             if (Object::Equals(fmt, format)) {
                 result->Append(String(",number"));
-            }
-            else {
+            } else {
                 format = nullptr;
                 FAIL_RETURN(NumberFormat::GetCurrencyInstance(mLocale, format));
                 if (Object::Equals(fmt, format)) {
                     result->Append(String(",number,currency"));
-                }
-                else {
+                } else {
                     format = nullptr;
                     FAIL_RETURN(NumberFormat::GetPercentInstance(mLocale, format));
                     if (Object::Equals(fmt, format)) {
                         result->Append(String(",number,percent"));
-                    }
-                    else {
+                    } else {
                         format = nullptr;
                         FAIL_RETURN(NumberFormat::GetIntegerInstance(mLocale, format));
                         if (Object::Equals(fmt, format)) {
                             result->Append(String(",number,integer"));
-                        }
-                        else {
+                        } else {
                             if (nullptr != IDecimalFormat::Probe(fmt)) {
                                 IDecimalFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",number,"));
                                 result->Append(*pattern);
-                            }
-                            else if (nullptr != IChoiceFormat::Probe(fmt)) {
+                            } else if (nullptr != IChoiceFormat::Probe(fmt)) {
                                 IChoiceFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",choice,"));
                                 result->Append(*pattern);
-                            }
-                            else {
+                            } else {
                                 // UNKNOWN
                             }
                         }
                     }
                 }
             }
-        }
-        else if (nullptr != IDateFormat::Probe(fmt)) {
+        } else if (nullptr != IDateFormat::Probe(fmt)) {
             Integer index;
-            for (index = MODIFIER_DEFAULT;  index < DATE_TIME_MODIFIERS.GetLength();  index++) {
+            for (index = MODIFIER_DEFAULT; index < DATE_TIME_MODIFIERS.GetLength(); index++) {
                 AutoPtr<IDateFormat> df;
                 FAIL_RETURN(DateFormat::GetDateInstance(DATE_TIME_MODIFIERS[index], mLocale, df));
                 if (Object::Equals(fmt, df)) {
@@ -304,18 +270,15 @@ ECode MessageFormat::ToPattern(
                     ISimpleDateFormat::Probe(fmt)->ToPattern(pattern);
                     result->Append(String(",date,"));
                     result->Append(pattern);
-                }
-                else {
+                } else {
                     // UNKNOWN
                 }
-            }
-            else if (index != MODIFIER_DEFAULT) {
+            } else if (index != MODIFIER_DEFAULT) {
                 result->Append(U',');
                 result->Append(DATE_TIME_MODIFIER_KEYWORDS[index]);
             }
-        }
-        else {
-            //result.append(", unknown");
+        } else {
+            // result.append(", unknown");
         }
         result->Append(U'}');
     }
@@ -326,7 +289,7 @@ ECode MessageFormat::ToPattern(
 ECode MessageFormat::SetFormatsByArgumentIndex(
     /* [in] */ const Array<IFormat*>& newFormats)
 {
-    for (Integer i = 0;  i < mMaxOffset;  i++) {
+    for (Integer i = 0; i < mMaxOffset; i++) {
         Integer j = mArgumentNumbers[i];
         if (j < newFormats.GetLength()) {
             mFormats.Set(i, newFormats[j]);
@@ -342,7 +305,7 @@ ECode MessageFormat::SetFormats(
     if (runsToCopy > mMaxOffset + 1) {
         runsToCopy = mMaxOffset + 1;
     }
-    for (Integer i = 0;  i < runsToCopy;  i++) {
+    for (Integer i = 0; i < runsToCopy; i++) {
         mFormats.Set(i, newFormats[i]);
     }
     return NOERROR;
@@ -352,7 +315,7 @@ ECode MessageFormat::SetFormatByArgumentIndex(
     /* [in] */ Integer argumentIndex,
     /* [in] */ IFormat* newFormat)
 {
-    for (Integer j = 0;  j <= mMaxOffset;  j++) {
+    for (Integer j = 0; j <= mMaxOffset; j++) {
         if (mArgumentNumbers[j] == argumentIndex) {
             mFormats.Set(j, newFormat);
         }
@@ -377,13 +340,13 @@ ECode MessageFormat::GetFormatsByArgumentIndex(
     VALIDATE_NOT_NULL(formats);
 
     Integer maximumArgumentNumber = -1;
-    for (Integer i = 0;  i <= mMaxOffset;  i++) {
+    for (Integer i = 0; i <= mMaxOffset; i++) {
         if (mArgumentNumbers[i] > maximumArgumentNumber) {
             maximumArgumentNumber = mArgumentNumbers[i];
         }
     }
     Array<IFormat*> resultArray(maximumArgumentNumber + 1);
-    for (Integer i = 0;  i <= mMaxOffset;  i++) {
+    for (Integer i = 0; i <= mMaxOffset; i++) {
         resultArray.Set(mArgumentNumbers[i], mFormats[i]);
     }
     *formats = resultArray;
@@ -415,8 +378,9 @@ ECode MessageFormat::Format(
     /* [out] */ String& message)
 {
     AutoPtr<IArrayHolder> argumentsholder;
-    if (nullptr != arguments){
-        ECode ecHold = CArrayHolder::New(*arguments, IID_IArrayHolder, (IInterface**)&argumentsholder);
+    if (nullptr != arguments) {
+        ECode ecHold =
+            CArrayHolder::New(*arguments, IID_IArrayHolder, (IInterface**)&argumentsholder);
     }
     AutoPtr<IFormat> temp;
     ECode ecNew = CMessageFormat::New(pattern, IID_IFormat, (IInterface**)&temp);
@@ -476,7 +440,7 @@ ECode MessageFormat::Parse(
     }
 
     Integer maximumArgumentNumber = -1;
-    for (Integer i = 0;  i <= mMaxOffset;  i++) {
+    for (Integer i = 0; i <= mMaxOffset; i++) {
         if (mArgumentNumbers[i] > maximumArgumentNumber) {
             maximumArgumentNumber = mArgumentNumbers[i];
         }
@@ -488,18 +452,16 @@ ECode MessageFormat::Parse(
     pos->GetIndex(sourceOffset);
     AutoPtr<IParsePosition> tempStatus;
     CParsePosition::New(0, IID_IParsePosition, (IInterface**)&tempStatus);
-    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
+    for (Integer i = 0; i <= mMaxOffset; ++i) {
         // match up to format
         Integer len = mOffsets[i] - patternOffset;
-        if (len == 0 || mPattern.RegionMatches(patternOffset,
-                source, sourceOffset, len)) {
+        if (len == 0 || mPattern.RegionMatches(patternOffset, source, sourceOffset, len)) {
             sourceOffset += len;
             patternOffset += len;
-        }
-        else {
+        } else {
             pos->SetErrorIndex(sourceOffset);
             *result = Array<IInterface*>::Null();
-            return NOERROR; // leave index as is to signal error
+            return NOERROR;  // leave index as is to signal error
         }
 
         // now use format
@@ -513,26 +475,23 @@ ECode MessageFormat::Parse(
             Integer next;
             if (patternOffset >= tempLength) {
                 next = source.GetLength();
-            }
-            else {
-                next = source.IndexOf(mPattern.Substring(patternOffset, tempLength),
-                        sourceOffset);
+            } else {
+                next = source.IndexOf(mPattern.Substring(patternOffset, tempLength), sourceOffset);
             }
 
             if (next < 0) {
                 pos->SetErrorIndex(sourceOffset);
                 *result = Array<IInterface*>::Null();
-                return NOERROR; // leave index as is to signal error
-            }
-            else {
+                return NOERROR;  // leave index as is to signal error
+            } else {
                 String strValue = source.Substring(sourceOffset, next);
                 if (!strValue.Equals(String("{") + mArgumentNumbers[i] + "}")) {
-                    resultArray.Set(mArgumentNumbers[i], CoreUtils::Box(source.Substring(sourceOffset, next)));
+                    resultArray.Set(mArgumentNumbers[i],
+                                    CoreUtils::Box(source.Substring(sourceOffset, next)));
                 }
                 sourceOffset = next;
             }
-        }
-        else {
+        } else {
             tempStatus->SetIndex(sourceOffset);
             AutoPtr<IInterface> object;
             mFormats[i]->ParseObject(source, tempStatus, object);
@@ -542,20 +501,18 @@ ECode MessageFormat::Parse(
             if (index == sourceOffset) {
                 pos->SetErrorIndex(sourceOffset);
                 *result = Array<IInterface*>::Null();
-                return NOERROR; // leave index as is to signal error
+                return NOERROR;  // leave index as is to signal error
             }
-            sourceOffset = index; // update
+            sourceOffset = index;  // update
         }
     }
     Integer len = mPattern.GetLength() - patternOffset;
-    if (len == 0 || mPattern.RegionMatches(patternOffset, source,
-            sourceOffset, len)) {
+    if (len == 0 || mPattern.RegionMatches(patternOffset, source, sourceOffset, len)) {
         pos->SetIndex(sourceOffset + len);
-    }
-    else {
+    } else {
         pos->SetErrorIndex(sourceOffset);
         *result = Array<IInterface*>::Null();
-        return NOERROR; // leave index as is to signal error
+        return NOERROR;  // leave index as is to signal error
     }
     *result = resultArray;
     return NOERROR;
@@ -597,7 +554,7 @@ ECode MessageFormat::CloneImpl(
     MessageFormat* other = (MessageFormat*)newObj;
 
     other->mFormats = mFormats.Clone();
-    for (Integer i = 0;  i < mFormats.GetLength();  ++i) {
+    for (Integer i = 0; i < mFormats.GetLength(); ++i) {
         if (nullptr != mFormats[i]) {
             other->mFormats.Set(i, (IFormat*)CoreUtils::Clone(mFormats[i], IID_IFormat).Get());
         }
@@ -621,10 +578,8 @@ ECode MessageFormat::Equals(
         same = false;
         return NOERROR;
     }
-    same = (mMaxOffset == other->mMaxOffset &&
-            mPattern.Equals(other->mPattern) &&
-            Object::Equals(mLocale, other->mLocale) &&
-            Arrays::Equals(mOffsets, other->mOffsets) &&
+    same = (mMaxOffset == other->mMaxOffset && mPattern.Equals(other->mPattern) &&
+            Object::Equals(mLocale, other->mLocale) && Arrays::Equals(mOffsets, other->mOffsets) &&
             Arrays::Equals(mArgumentNumbers, other->mArgumentNumbers) &&
             Arrays::Equals(mFormats, other->mFormats));
     return NOERROR;
@@ -646,7 +601,7 @@ ECode MessageFormat::Subformat(
     Integer lastOffset = 0;
     Integer last;
     result->GetLength(last);
-    for (Integer i = 0;  i <= mMaxOffset;  ++i) {
+    for (Integer i = 0; i <= mMaxOffset; ++i) {
         ECode ecSub = result->Append(mPattern.Substring(lastOffset, mOffsets[i]));
         lastOffset = mOffsets[i];
         Integer argumentNumber = mArgumentNumbers[i];
@@ -661,8 +616,7 @@ ECode MessageFormat::Subformat(
         AutoPtr<IFormat> subFormatter;
         if (nullptr == obj) {
             arg = "null";
-        }
-        else if (nullptr != mFormats[i]) {
+        } else if (nullptr != mFormats[i]) {
             subFormatter = mFormats[i];
             if (nullptr != IChoiceFormat::Probe(subFormatter)) {
                 mFormats[i]->Format(obj, arg);
@@ -674,22 +628,17 @@ ECode MessageFormat::Subformat(
                     arg = nullptr;
                 }
             }
-        }
-        else if (nullptr != INumber::Probe(obj)) {
+        } else if (nullptr != INumber::Probe(obj)) {
             AutoPtr<INumberFormat> nf;
             NumberFormat::GetInstance(mLocale, nf);
             subFormatter = std::move(nf);
-        }
-        else if (nullptr != IDate::Probe(obj)) {
+        } else if (nullptr != IDate::Probe(obj)) {
             AutoPtr<IDateFormat> df;
-            DateFormat::GetDateTimeInstance(
-                    IDateFormat::SHORT, IDateFormat::SHORT, mLocale, df);
+            DateFormat::GetDateTimeInstance(IDateFormat::SHORT, IDateFormat::SHORT, mLocale, df);
             subFormatter = std::move(df);
-        }
-        else if (nullptr != IString::Probe(obj)) {
+        } else if (nullptr != IString::Probe(obj)) {
             IString::Probe(obj)->ToString(arg);
-        }
-        else {
+        } else {
             arg = Object::ToString(obj);
             if (arg.IsNull()) {
                 arg = "null";
@@ -721,9 +670,10 @@ ECode MessageFormat::Subformat(
                 result->GetLength(length);
                 if (last != length) {
                     AutoPtr<IAttributedCharacterIterator> acit;
-                    CreateAttributedCharacterIterator(subIterator,
-                            IAttributedCharacterIterator::IAttribute::Probe(Field::GetARGUMENT()),
-                            CoreUtils::Box(argumentNumber), acit);
+                    CreateAttributedCharacterIterator(
+                        subIterator,
+                        IAttributedCharacterIterator::IAttribute::Probe(Field::GetARGUMENT()),
+                        CoreUtils::Box(argumentNumber), acit);
                     characterIterators->Add(acit);
                     result->GetLength(last);
                 }
@@ -732,14 +682,13 @@ ECode MessageFormat::Subformat(
             if (!arg.IsNull() && arg.GetLength() > 0) {
                 result->Append(arg);
                 AutoPtr<IAttributedCharacterIterator> acit;
-                CreateAttributedCharacterIterator(arg,
-                        IAttributedCharacterIterator::IAttribute::Probe(Field::GetARGUMENT()),
-                        CoreUtils::Box(argumentNumber), acit);
+                CreateAttributedCharacterIterator(
+                    arg, IAttributedCharacterIterator::IAttribute::Probe(Field::GetARGUMENT()),
+                    CoreUtils::Box(argumentNumber), acit);
                 characterIterators->Add(acit);
                 result->GetLength(last);
             }
-        }
-        else {
+        } else {
             if (nullptr != subFormatter) {
                 subFormatter->Format(obj, arg);
             }
@@ -792,12 +741,11 @@ ECode MessageFormat::MakeFormat(
     /* [in] */ const Array<IStringBuilder*>& textSegments)
 {
     Array<String> segments(textSegments.GetLength());
-    for (Integer i = 0;  i < textSegments.GetLength();  i++) {
+    for (Integer i = 0; i < textSegments.GetLength(); i++) {
         IStringBuilder* oneseg = textSegments[i];
         if (nullptr != oneseg) {
             oneseg->ToString(segments[i]);
-        }
-        else {
+        } else {
             segments[i] = "";
         }
     }
@@ -870,8 +818,9 @@ ECode MessageFormat::MakeFormat(
                     }
                     default: {
                         // DecimalFormat pattern
-                        ECode ec = CDecimalFormat::New(segments[SEG_MODIFIER], DecimalFormatSymbols::GetInstance(mLocale),
-                                IID_IFormat, (IInterface**)&newFormat);
+                        ECode ec = CDecimalFormat::New(segments[SEG_MODIFIER],
+                                                       DecimalFormatSymbols::GetInstance(mLocale),
+                                                       IID_IFormat, (IInterface**)&newFormat);
                         if (FAILED(ec)) {
                             mMaxOffset = oldMaxOffset;
                             return ec;
@@ -889,17 +838,15 @@ ECode MessageFormat::MakeFormat(
                         AutoPtr<IDateFormat> df;
                         DateFormat::GetDateInstance(DATE_TIME_MODIFIERS[mod], mLocale, df);
                         newFormat = std::move(df);
-                    }
-                    else {
+                    } else {
                         AutoPtr<IDateFormat> df;
                         DateFormat::GetDateInstance(DATE_TIME_MODIFIERS[mod], mLocale, df);
                         newFormat = std::move(df);
                     }
-                }
-                else {
+                } else {
                     // SimpleDateFormat pattern
-                    ECode ec = CSimpleDateFormat::New(segments[SEG_MODIFIER], mLocale,
-                            IID_IFormat, (IInterface**)&newFormat);
+                    ECode ec = CSimpleDateFormat::New(segments[SEG_MODIFIER], mLocale, IID_IFormat,
+                                                      (IInterface**)&newFormat);
                     if (FAILED(ec)) {
                         mMaxOffset = oldMaxOffset;
                         return ec;
@@ -909,11 +856,12 @@ ECode MessageFormat::MakeFormat(
             }
 
             case TYPE_CHOICE: {
-                ECode ec = CChoiceFormat::New(segments[SEG_MODIFIER],
-                        IID_IFormat, (IInterface**)&newFormat);
+                ECode ec = CChoiceFormat::New(segments[SEG_MODIFIER], IID_IFormat,
+                                              (IInterface**)&newFormat);
                 if (FAILED(ec)) {
                     mMaxOffset = oldMaxOffset;
-                    Logger::E("MessageFormat", "Choice Pattern incorrect: %s", segments[SEG_MODIFIER].string());
+                    Logger::E("MessageFormat", "Choice Pattern incorrect: %s",
+                              segments[SEG_MODIFIER].string());
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
                 break;
@@ -933,7 +881,7 @@ Integer MessageFormat::FindKeyword(
     /* [in] */ const String& s,
     /* [in] */ const Array<String>& list)
 {
-    for (Integer i = 0;  i < list.GetLength();  ++i) {
+    for (Integer i = 0; i < list.GetLength(); ++i) {
         if (s.Equals(list[i])) {
             return i;
         }
@@ -942,7 +890,7 @@ Integer MessageFormat::FindKeyword(
     // Try trimmed lowercase.
     String ls = s.Trim().ToLowerCase();
     if (!ls.Equals(s)) {
-        for (Integer i = 0;  i < list.GetLength();  ++i) {
+        for (Integer i = 0; i < list.GetLength(); ++i) {
             if (ls.Equals(list[i])) {
                 return i;
             }
@@ -959,7 +907,7 @@ void MessageFormat::CopyAndFixQuotes(
 {
     Boolean quoted = false;
 
-    for (Integer i = start;  i < end;  ++i) {
+    for (Integer i = start; i < end; ++i) {
         Char ch = source.GetChar(i);
         if (ch == U'{') {
             if (!quoted) {
@@ -967,11 +915,9 @@ void MessageFormat::CopyAndFixQuotes(
                 quoted = true;
             }
             target->Append(ch);
-        }
-        else if (ch == U'\'') {
+        } else if (ch == U'\'') {
             target->Append(String("''"));
-        }
-        else {
+        } else {
             if (quoted) {
                 target->Append(U'\'');
                 quoted = false;
@@ -1001,6 +947,5 @@ AutoPtr<IMessageFormatField> MessageFormat::Field::GetARGUMENT()
 
 COMO_INTERFACE_IMPL_1(MessageFormat::Field, BaseFormat::Field, IMessageFormatField);
 
-
-}
-}
+}  // namespace text
+}  // namespace como

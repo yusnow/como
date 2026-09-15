@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DIRECTBYTEBUFFER_H__
-#define __COMO_IO_DIRECTBYTEBUFFER_H__
+#ifndef COMO_IO_DIRECTBYTEBUFFER_H_
+#define COMO_IO_DIRECTBYTEBUFFER_H_
 
 #include "como/io/MappedByteBuffer.h"
 #include "como.io.channels.IDirectBuffer.h"
@@ -25,14 +25,9 @@ using como::io::channels::IDirectBuffer;
 namespace como {
 namespace io {
 
-class DirectByteBuffer
-    : public MappedByteBuffer
-    , public IDirectBuffer
-{
+class DirectByteBuffer : public MappedByteBuffer, public IDirectBuffer {
 public:
-    class MemoryRef
-        : public Object
-    {
+    class MemoryRef : public Object {
     public:
         MemoryRef(
             /* [in] */ Integer capacity);
@@ -421,7 +416,7 @@ private:
     AutoPtr<MemoryRef> mMemoryRef;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DIRECTBYTEBUFFER_H__
+#endif  // COMO_IO_DIRECTBYTEBUFFER_H_

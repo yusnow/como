@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CSTDSTRING_H__
-#define __COMO_UTIL_CSTDSTRING_H__
+#ifndef COMO_UTIL_CSTDSTRING_H_
+#define COMO_UTIL_CSTDSTRING_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IStdString.h"
@@ -28,10 +28,7 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-Coclass(CStdString)
-    , public SyncObject
-    , public IStdString
-{
+Coclass(CStdString), public SyncObject, public IStdString {
 public:
     COMO_INTERFACE_DECL();
 
@@ -136,7 +133,7 @@ private:
     std::string mString;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CSTDSTRING_H__
+#endif  // COMO_UTIL_CSTDSTRING_H_

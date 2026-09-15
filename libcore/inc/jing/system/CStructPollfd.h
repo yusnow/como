@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTPOLLFD_H__
-#define __JING_SYSTEM_CSTRUCTPOLLFD_H__
+#ifndef JING_SYSTEM_CSTRUCTPOLLFD_H_
+#define JING_SYSTEM_CSTRUCTPOLLFD_H_
 
 #include "jing.system.IStructPollfd.h"
 #include "_jing_system_CStructPollfd.h"
@@ -25,10 +25,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructPollfd)
-    , public Object
-    , public IStructPollfd
-{
+Coclass(CStructPollfd), public Object, public IStructPollfd {
 public:
     COMO_INTERFACE_DECL();
 
@@ -68,7 +65,7 @@ private:
     Short mRevents;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTPOLLFD_H__
+#endif  // JING_SYSTEM_CSTRUCTPOLLFD_H_

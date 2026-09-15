@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H__
-#define __COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H__
+#ifndef COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H_
+#define COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H_
 
 #include "como/util/concurrent/ConcurrentLinkedQueue.h"
 #include "_como_util_concurrent_CConcurrentLinkedQueue.h"
@@ -24,15 +24,13 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-Coclass(CConcurrentLinkedQueue)
-    , public ConcurrentLinkedQueue
-{
+Coclass(CConcurrentLinkedQueue), public ConcurrentLinkedQueue {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H__
+#endif  // COMO_UTIL_CONCURRENT_CCONCURRENTLINKEDQUEUE_H_

@@ -44,8 +44,8 @@ ECode HashSet::Constructor(
 {
     Integer size;
     c->GetSize(size);
-    FAIL_RETURN(CHashMap::New(Math::Max((Integer)(size / .75f) + 1, 16),
-                                            IID_IHashMap, (IInterface**)&mMap));
+    FAIL_RETURN(CHashMap::New(Math::Max((Integer)(size / .75f) + 1, 16), IID_IHashMap,
+                              (IInterface**)&mMap));
     AddAll(c);
     return NOERROR;
 }
@@ -68,8 +68,7 @@ ECode HashSet::Constructor(
     /* [in] */ Float loadFactor,
     /* [in] */ Boolean dummy)
 {
-    return CLinkedHashMap::New(initialCapacity, loadFactor,
-                                            IID_IHashMap, (IInterface**)&mMap);
+    return CLinkedHashMap::New(initialCapacity, loadFactor, IID_IHashMap, (IInterface**)&mMap);
 }
 
 ECode HashSet::GetIterator(
@@ -205,5 +204,5 @@ ECode HashSet::ToArray(
     return AbstractSet::ToArray(iid, objs);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

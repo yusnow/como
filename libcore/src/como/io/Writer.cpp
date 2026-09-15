@@ -26,7 +26,8 @@ using como::core::IID_IAutoCloseable;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_5(Writer, SyncObject, IWriter, IAppendable, ICloseable, IFlushable, IAutoCloseable);
+COMO_INTERFACE_IMPL_5(Writer, SyncObject, IWriter, IAppendable, ICloseable, IFlushable,
+                      IAutoCloseable);
 
 Writer::~Writer()
 {
@@ -91,8 +92,7 @@ ECode Writer::Write(
                 return E_OUT_OF_MEMORY_ERROR;
         }
         buffer = mWriteBuffer;
-    }
-    else {
+    } else {
         buffer = Array<Char>(len);
         if (buffer.IsNull())
             return E_OUT_OF_MEMORY_ERROR;
@@ -106,8 +106,7 @@ ECode Writer::Append(
 {
     if (nullptr == csq) {
         return Write(String("null"));
-    }
-    else {
+    } else {
         return Write(CoreUtils::Unbox(csq));
     }
 }
@@ -132,5 +131,5 @@ ECode Writer::Append(
     return Write(c);
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

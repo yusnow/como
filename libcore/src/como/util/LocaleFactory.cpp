@@ -227,5 +227,5 @@ ECode LocaleFactory::GetUS(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_ARRAYHOLDER_H__
-#define __COMO_CORE_ARRAYHOLDER_H__
+#ifndef COMO_CORE_ARRAYHOLDER_H_
+#define COMO_CORE_ARRAYHOLDER_H_
 
 #include "como.core.IArrayHolder.h"
 #include <comoobj.h>
@@ -23,10 +23,7 @@
 namespace como {
 namespace core {
 
-class ArrayHolder
-    : public Object
-    , public IArrayHolder
-{
+class ArrayHolder : public Object, public IArrayHolder {
 public:
     ~ArrayHolder();
 
@@ -45,7 +42,7 @@ private:
     Triple mArray;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_ARRAYHOLDER_H__
+#endif  // COMO_CORE_ARRAYHOLDER_H_

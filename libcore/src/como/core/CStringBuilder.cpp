@@ -367,5 +367,5 @@ ECode CStringBuilder::SubSequence(
     return AbstractStringBuilder::SubSequence(start, end, subcsq);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

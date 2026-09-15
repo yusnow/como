@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEBUFFERASCHARBUFFER_H__
-#define __COMO_IO_BYTEBUFFERASCHARBUFFER_H__
+#ifndef COMO_IO_BYTEBUFFERASCHARBUFFER_H_
+#define COMO_IO_BYTEBUFFERASCHARBUFFER_H_
 
 #include "como/io/ByteBuffer.h"
 #include "como/io/CharBuffer.h"
@@ -24,9 +24,7 @@
 namespace como {
 namespace io {
 
-class ByteBufferAsCharBuffer
-    : public CharBuffer
-{
+class ByteBufferAsCharBuffer : public CharBuffer {
 public:
     ECode Constructor(
         /* [in] */ ByteBuffer* bb,
@@ -108,12 +106,11 @@ private:
 };
 
 inline Integer ByteBufferAsCharBuffer::Ix(
-    /* [in] */ Integer i)
-{
+    /* [in] */ Integer i) {
     return (i << 2) + mOffset;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEBUFFERASCHARBUFFER_H__
+#endif  // COMO_IO_BYTEBUFFERASCHARBUFFER_H_

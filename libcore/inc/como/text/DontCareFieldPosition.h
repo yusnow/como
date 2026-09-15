@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_DONTCAREFIELDPOSITION_H__
-#define __COMO_TEXT_DONTCAREFIELDPOSITION_H__
+#ifndef COMO_TEXT_DONTCAREFIELDPOSITION_H_
+#define COMO_TEXT_DONTCAREFIELDPOSITION_H_
 
 #include "como/text/FieldPosition.h"
 
@@ -24,9 +24,7 @@ namespace text {
 
 static const AutoPtr<IFieldPosition> CreateDontCareFieldPosition();
 
-class DontCareFieldPosition
-    : public FieldPosition
-{
+class DontCareFieldPosition : public FieldPosition {
 public:
     static const AutoPtr<IFieldPosition> GetInstance();
 
@@ -45,7 +43,7 @@ private:
     friend const AutoPtr<IFieldPosition> CreateDontCareFieldPosition();
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_DONTCAREFIELDPOSITION_H__
+#endif  // COMO_TEXT_DONTCAREFIELDPOSITION_H_

@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BIGDECIMALFACTORY_H__
-#define __COMO_MATH_BIGDECIMALFACTORY_H__
+#ifndef COMO_MATH_BIGDECIMALFACTORY_H_
+#define COMO_MATH_BIGDECIMALFACTORY_H_
 
 #include "como.math.IBigDecimal.h"
 
 namespace como {
 namespace math {
 
-class COM_PUBLIC BigDecimalFactory
-{
+class COM_PUBLIC BigDecimalFactory {
 public:
     static ECode GetONE(
         /* [out] */ AutoPtr<IBigDecimal>& value);
@@ -51,7 +50,7 @@ private:
     BigDecimalFactory();
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BIGDECIMALFACTORY_H__
+#endif  // COMO_MATH_BIGDECIMALFACTORY_H_

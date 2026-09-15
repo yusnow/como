@@ -219,14 +219,10 @@ ECode DataInputStream::ReadLong(
 
     // Masking each byte keeps every shift operand non negative, which rules
     // out the undefined behaviour a signed left shift of a negative would be.
-    value = ((Long)(mReadBuffer[0] & 0xff) << 56)
-          | ((Long)(mReadBuffer[1] & 0xff) << 48)
-          | ((Long)(mReadBuffer[2] & 0xff) << 40)
-          | ((Long)(mReadBuffer[3] & 0xff) << 32)
-          | ((Long)(mReadBuffer[4] & 0xff) << 24)
-          | ((Long)(mReadBuffer[5] & 0xff) << 16)
-          | ((Long)(mReadBuffer[6] & 0xff) << 8)
-          | ((Long)(mReadBuffer[7] & 0xff));
+    value = ((Long)(mReadBuffer[0] & 0xff) << 56) | ((Long)(mReadBuffer[1] & 0xff) << 48) |
+            ((Long)(mReadBuffer[2] & 0xff) << 40) | ((Long)(mReadBuffer[3] & 0xff) << 32) |
+            ((Long)(mReadBuffer[4] & 0xff) << 24) | ((Long)(mReadBuffer[5] & 0xff) << 16) |
+            ((Long)(mReadBuffer[6] & 0xff) << 8) | ((Long)(mReadBuffer[7] & 0xff));
     return NOERROR;
 }
 
@@ -296,8 +292,7 @@ ECode DataInputStream::ReadUTF(
             // 0xxxxxxx
             count++;
             chars[produced++] = (Char)c;
-        }
-        else if (((c >> 4) == 12) || ((c >> 4) == 13)) {
+        } else if (((c >> 4) == 12) || ((c >> 4) == 13)) {
             // 110x xxxx  10xx xxxx
             count += 2;
             if (count > utfLength) {
@@ -310,8 +305,7 @@ ECode DataInputStream::ReadUTF(
                 return E_UTF_DATA_FORMAT_EXCEPTION;
             }
             chars[produced++] = (Char)(((c & 0x1f) << 6) | (c2 & 0x3f));
-        }
-        else if ((c >> 4) == 14) {
+        } else if ((c >> 4) == 14) {
             // 1110 xxxx  10xx xxxx  10xx xxxx
             count += 3;
             if (count > utfLength) {
@@ -324,8 +318,7 @@ ECode DataInputStream::ReadUTF(
                 Logger::E("DataInputStream", "malformed input around byte");
                 return E_UTF_DATA_FORMAT_EXCEPTION;
             }
-            Integer ch = ((c & 0x0f) << 12) |
-                    ((c2 & 0x3f) << 6) | (c3 & 0x3f);
+            Integer ch = ((c & 0x0f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f);
 
             // A code point above uffff arrives as a surrogate pair, each half
             // in its own three byte sequence. A String holds whole code
@@ -334,10 +327,8 @@ ECode DataInputStream::ReadUTF(
                 Integer d = bytes[count] & 0xff;
                 Integer d2 = bytes[count + 1] & 0xff;
                 Integer d3 = bytes[count + 2] & 0xff;
-                if (((d >> 4) == 14) && ((d2 & 0xc0) == 0x80) &&
-                        ((d3 & 0xc0) == 0x80)) {
-                    Integer low = ((d & 0x0f) << 12) |
-                            ((d2 & 0x3f) << 6) | (d3 & 0x3f);
+                if (((d >> 4) == 14) && ((d2 & 0xc0) == 0x80) && ((d3 & 0xc0) == 0x80)) {
+                    Integer low = ((d & 0x0f) << 12) | ((d2 & 0x3f) << 6) | (d3 & 0x3f);
                     if ((low >= 0xdc00) && (low <= 0xdfff)) {
                         ch = 0x10000 + ((ch - 0xd800) << 10) + (low - 0xdc00);
                         count += 3;
@@ -345,8 +336,7 @@ ECode DataInputStream::ReadUTF(
                 }
             }
             chars[produced++] = (Char)ch;
-        }
-        else {
+        } else {
             // 10xx xxxx, 1111 xxxx
             Logger::E("DataInputStream", "malformed input around byte");
             return E_UTF_DATA_FORMAT_EXCEPTION;
@@ -357,5 +347,5 @@ ECode DataInputStream::ReadUTF(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

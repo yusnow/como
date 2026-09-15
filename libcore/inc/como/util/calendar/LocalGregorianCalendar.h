@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H__
-#define __COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H__
+#ifndef COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H_
+#define COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H_
 
 #include "como/util/calendar/BaseCalendar.h"
 #include "como.util.calendar.IEra.h"
@@ -25,20 +25,15 @@ namespace como {
 namespace util {
 class JapaneseImperialCalendar;
 }
-}
+}  // namespace como
 
 namespace como {
 namespace util {
 namespace calendar {
 
-class LocalGregorianCalendar
-    : public BaseCalendar
-    , public ILocalGregorianCalendar
-{
+class LocalGregorianCalendar : public BaseCalendar, public ILocalGregorianCalendar {
 protected:
-    class Date
-        : public BaseCalendar::Date
-    {
+    class Date : public BaseCalendar::Date {
     public:
         ECode Constructor();
 
@@ -162,8 +157,8 @@ private:
     friend class como::util::JapaneseImperialCalendar;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H__
+#endif  // COMO_UTIL_CALENDAR_LOCALGREGORIANCALENDAR_H_

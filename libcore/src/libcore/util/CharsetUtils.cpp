@@ -30,9 +30,11 @@ ECode CharsetUtils::AsciiBytesToChars(
     }
 
     static constexpr Char REPLACEMENT_CHAR = 0xfffd;
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         Byte b = bytes[i + offset];
-        chars[i] = b <= 0x7f ? b : REPLACEMENT_CHAR;
+        // `Byte` is signed, so the whole value range is <= 0x7f; testing the
+        // sign is what actually rejects non-ASCII input.
+        chars[i] = (b >= 0) ? static_cast<Char>(b) : REPLACEMENT_CHAR;
     }
     return NOERROR;
 }
@@ -47,11 +49,11 @@ ECode CharsetUtils::IsoLatin1BytesToChars(
         return NOERROR;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         chars[i] = bytes[i + offset];
     }
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

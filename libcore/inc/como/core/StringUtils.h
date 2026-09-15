@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_STRINGUTILS_H__
-#define __COMO_CORE_STRINGUTILS_H__
+#ifndef COMO_CORE_STRINGUTILS_H_
+#define COMO_CORE_STRINGUTILS_H_
 
 #include "como.util.IComparator.h"
 #include "como.util.ILocale.h"
@@ -27,8 +27,7 @@ using como::util::ILocale;
 namespace como {
 namespace core {
 
-class StringUtils
-{
+class StringUtils {
 public:
     COM_PUBLIC static ECode ParseByte(
         /* [in] */ const String& s,
@@ -166,58 +165,50 @@ private:
 
 inline ECode StringUtils::ParseByte(
     /* [in] */ const String& s,
-    /* [out] */ Byte& value)
-{
+    /* [out] */ Byte& value) {
     return ParseByte(s, 10, value);
 }
 
 inline ECode StringUtils::ParseShort(
     /* [in] */ const String& s,
-    /* [out] */ Short& value)
-{
+    /* [out] */ Short& value) {
     return ParseShort(s, 10, value);
 }
 
 inline ECode StringUtils::ParseInteger(
     /* [in] */ const String& s,
-    /* [out] */ Integer& value)
-{
+    /* [out] */ Integer& value) {
     return ParseInteger(s, 10, value);
 }
 
 inline ECode StringUtils::ParseLong(
     /* [in] */ const String& s,
-    /* [out] */ Long& value)
-{
+    /* [out] */ Long& value) {
     return ParseLong(s, 10, value);
 }
 
 inline String StringUtils::ToString(
-    /* [in] */ Boolean b)
-{
+    /* [in] */ Boolean b) {
     return b ? "true" : "false";
 }
 
 inline String StringUtils::ToString(
-    /* [in] */ Byte b)
-{
+    /* [in] */ Byte b) {
     return ToString(static_cast<Integer>(b));
 }
 
 inline String StringUtils::ToString(
-    /* [in] */ Short b)
-{
+    /* [in] */ Short b) {
     return ToString(static_cast<Integer>(b));
 }
 
 inline Array<String> StringUtils::Split(
     /* [in] */ const String& input,
-    /* [in] */ const String& regex)
-{
+    /* [in] */ const String& regex) {
     return Split(input, regex, 0);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_STRINGUTILS_H__
+#endif  // COMO_CORE_STRINGUTILS_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_DATEFORMATSYMBOLS_H__
-#define __COMO_TEXT_DATEFORMATSYMBOLS_H__
+#ifndef COMO_TEXT_DATEFORMATSYMBOLS_H_
+#define COMO_TEXT_DATEFORMATSYMBOLS_H_
 
 #include "como/core/SyncObject.h"
 #include "como/core/volatile.h"
@@ -27,8 +27,8 @@
 #include "libcore.icu.ILocaleData.h"
 #include <comosp.h>
 
-using como::core::SyncObject;
 using como::core::ICloneable;
+using como::core::SyncObject;
 using como::io::ISerializable;
 using como::util::ILocale;
 using como::util::concurrent::IConcurrentMap;
@@ -37,12 +37,10 @@ using libcore::icu::ILocaleData;
 namespace como {
 namespace text {
 
-class DateFormatSymbols
-    : public SyncObject
-    , public IDateFormatSymbols
-    , public ISerializable
-    , public ICloneable
-{
+class DateFormatSymbols : public SyncObject,
+                          public IDateFormatSymbols,
+                          public ISerializable,
+                          public ICloneable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -215,30 +213,30 @@ public:
      */
     static const String sPatternChars;
 
-    static const Integer PATTERN_ERA = 0; // G
-    static const Integer PATTERN_YEAR = 1; // y
-    static const Integer PATTERN_MONTH = 2; // M
-    static const Integer PATTERN_DAY_OF_MONTH = 3; // d
-    static const Integer PATTERN_HOUR_OF_DAY1 = 4; // k
-    static const Integer PATTERN_HOUR_OF_DAY0 = 5; // H
-    static const Integer PATTERN_MINUTE = 6; // m
-    static const Integer PATTERN_SECOND = 7; // s
-    static const Integer PATTERN_MILLISECOND = 8; // S
-    static const Integer PATTERN_DAY_OF_WEEK = 9; // E
-    static const Integer PATTERN_DAY_OF_YEAR = 10; // D
-    static const Integer PATTERN_DAY_OF_WEEK_IN_MONTH = 11; // F
-    static const Integer PATTERN_WEEK_OF_YEAR = 12; // w
-    static const Integer PATTERN_WEEK_OF_MONTH = 13; // W
-    static const Integer PATTERN_AM_PM = 14; // a
-    static const Integer PATTERN_HOUR1 = 15; // h
-    static const Integer PATTERN_HOUR0 = 16; // K
-    static const Integer PATTERN_ZONE_NAME = 17; // z
-    static const Integer PATTERN_ZONE_VALUE = 18; // Z
-    static const Integer PATTERN_WEEK_YEAR = 19; // Y
-    static const Integer PATTERN_ISO_DAY_OF_WEEK = 20; // u
-    static const Integer PATTERN_ISO_ZONE = 21; // X
-    static const Integer PATTERN_MONTH_STANDALONE = 22; // L
-    static const Integer PATTERN_STANDALONE_DAY_OF_WEEK = 23; // c
+    static const Integer PATTERN_ERA = 0;                      // G
+    static const Integer PATTERN_YEAR = 1;                     // y
+    static const Integer PATTERN_MONTH = 2;                    // M
+    static const Integer PATTERN_DAY_OF_MONTH = 3;             // d
+    static const Integer PATTERN_HOUR_OF_DAY1 = 4;             // k
+    static const Integer PATTERN_HOUR_OF_DAY0 = 5;             // H
+    static const Integer PATTERN_MINUTE = 6;                   // m
+    static const Integer PATTERN_SECOND = 7;                   // s
+    static const Integer PATTERN_MILLISECOND = 8;              // S
+    static const Integer PATTERN_DAY_OF_WEEK = 9;              // E
+    static const Integer PATTERN_DAY_OF_YEAR = 10;             // D
+    static const Integer PATTERN_DAY_OF_WEEK_IN_MONTH = 11;    // F
+    static const Integer PATTERN_WEEK_OF_YEAR = 12;            // w
+    static const Integer PATTERN_WEEK_OF_MONTH = 13;           // W
+    static const Integer PATTERN_AM_PM = 14;                   // a
+    static const Integer PATTERN_HOUR1 = 15;                   // h
+    static const Integer PATTERN_HOUR0 = 16;                   // K
+    static const Integer PATTERN_ZONE_NAME = 17;               // z
+    static const Integer PATTERN_ZONE_VALUE = 18;              // Z
+    static const Integer PATTERN_WEEK_YEAR = 19;               // Y
+    static const Integer PATTERN_ISO_DAY_OF_WEEK = 20;         // u
+    static const Integer PATTERN_ISO_ZONE = 21;                // X
+    static const Integer PATTERN_MONTH_STANDALONE = 22;        // L
+    static const Integer PATTERN_STANDALONE_DAY_OF_WEEK = 23;  // c
 
     /**
      * Localized date-time pattern characters.
@@ -294,12 +292,11 @@ private:
 };
 
 inline DateFormatSymbols* DateFormatSymbols::From(
-    /* [in] */ IDateFormatSymbols* obj)
-{
+    /* [in] */ IDateFormatSymbols* obj) {
     return (DateFormatSymbols*)obj;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_DATEFORMATSYMBOLS_H__
+#endif  // COMO_TEXT_DATEFORMATSYMBOLS_H_

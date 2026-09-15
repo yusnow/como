@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H__
-#define __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H__
+#ifndef COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H_
+#define COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H_
 
 #include "como/core/NativeAtomic.h"
 #include "como/core/SyncObject.h"
@@ -30,11 +30,7 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-class AtomicBoolean
-    : public SyncObject
-    , public IAtomicBoolean
-    , public ISerializable
-{
+class AtomicBoolean : public SyncObject, public IAtomicBoolean, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -73,9 +69,9 @@ private:
     como::core::AtomicInteger mValue;
 };
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H__
+#endif  // COMO_UTIL_CONCURRENT_ATOMIC_ATOMICBOOLEAN_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CMATH_H__
-#define __COMO_CORE_CMATH_H__
+#ifndef COMO_CORE_CMATH_H_
+#define COMO_CORE_CMATH_H_
 
 #include "como.core.IMath.h"
 #include "_como_core_CMath.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace core {
 
-Coclass(CMath)
-    , public Object
-    , public IMath
-{
+Coclass(CMath), public Object, public IMath {
 public:
     COMO_INTERFACE_DECL();
 
@@ -288,7 +285,7 @@ public:
         /* [out] */ Float& result) override;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CMATH_H__
+#endif  // COMO_CORE_CMATH_H_

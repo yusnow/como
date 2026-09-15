@@ -24,8 +24,8 @@
 #include <comosp.h>
 
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 using como::io::IID_ISerializable;
 
 namespace como {
@@ -72,8 +72,7 @@ ECode AbstractMap::ContainsValue(
                 return NOERROR;
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
@@ -108,8 +107,7 @@ ECode AbstractMap::ContainsKey(
                 return NOERROR;
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
@@ -143,8 +141,7 @@ ECode AbstractMap::Get(
                 return IMapEntry::Probe(e)->GetValue(value);
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
@@ -188,8 +185,7 @@ ECode AbstractMap::Remove(
                 correctEntry = IMapEntry::Probe(e);
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
             AutoPtr<IInterface> e;
@@ -208,8 +204,7 @@ ECode AbstractMap::Remove(
             v.MoveTo(prevValue);
         }
         it->Remove();
-    }
-    else {
+    } else {
         if (nullptr != prevValue) {
             *prevValue = nullptr;
         }
@@ -266,27 +261,24 @@ ECode AbstractMap::GetKeySet(
 {
     AutoPtr<ISet> ks = mKeySet;
     if (nullptr == ks) {
-        class _Set
-            : public AbstractSet
-        {
+        class _Set : public AbstractSet {
         public:
             _Set(
                 /* [in] */ AbstractMap* owner)
                 : mOwner(owner)
-            {}
+            {
+            }
 
             ECode GetIterator(
                 /* [out] */ AutoPtr<IIterator>& it) override
             {
-                class _Iterator
-                    : public LightRefBase
-                    , public IIterator
-                {
+                class _Iterator : public LightRefBase, public IIterator {
                 public:
                     _Iterator(
                         /* [in] */ IIterator* i)
                         : mIt(i)
-                    {}
+                    {
+                    }
 
                     Integer AddRef(
                         /* [in] */ HANDLE id = 0) override
@@ -305,8 +297,7 @@ ECode AbstractMap::GetKeySet(
                     {
                         if (iid == IID_IInterface) {
                             return (IInterface*)(IIterator*)this;
-                        }
-                        else if (iid == IID_IIterator) {
+                        } else if (iid == IID_IIterator) {
                             return (IIterator*)this;
                         }
                         return nullptr;
@@ -393,27 +384,24 @@ ECode AbstractMap::GetValues(
 {
     AutoPtr<ICollection> vals = mValues;
     if (nullptr == vals) {
-        class _Collection
-            : public AbstractCollection
-        {
+        class _Collection : public AbstractCollection {
         public:
             _Collection(
                 /* [in] */ AbstractMap* owner)
                 : mOwner(owner)
-            {}
+            {
+            }
 
             ECode GetIterator(
                 /* [out] */ AutoPtr<IIterator>& it) override
             {
-                class _Iterator
-                    : public LightRefBase
-                    , public IIterator
-                {
+                class _Iterator : public LightRefBase, public IIterator {
                 public:
                     _Iterator(
                         /* [in] */ IIterator* i)
                         : mIt(i)
-                    {}
+                    {
+                    }
 
                     Integer AddRef(
                         /* [in] */ HANDLE id = 0) override
@@ -432,8 +420,7 @@ ECode AbstractMap::GetValues(
                     {
                         if (iid == IID_IInterface) {
                             return (IInterface*)(IIterator*)this;
-                        }
-                        else if (iid == IID_IIterator) {
+                        } else if (iid == IID_IIterator) {
                             return (IIterator*)this;
                         }
                         return nullptr;
@@ -550,12 +537,11 @@ ECode AbstractMap::Equals(
             AutoPtr<IInterface> othValue;
             Boolean constains;
             if ((m->Get(key, othValue), nullptr != othValue) ||
-                    (m->ContainsKey(key, constains), !constains)) {
+                (m->ContainsKey(key, constains), !constains)) {
                 result = false;
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             AutoPtr<IInterface> othValue;
             if (m->Get(key, othValue), !Object::Equals(value, othValue)) {
                 result = false;
@@ -613,15 +599,13 @@ ECode AbstractMap::ToString(
         IMapEntry::Probe(e)->GetValue(value);
         if (IInterface::Equals(key, (IMap*)this)) {
             FAIL_RETURN(sb->Append(String("(this Map)")));
-        }
-        else {
+        } else {
             FAIL_RETURN(sb->Append(key));
         }
         FAIL_RETURN(sb->Append(U'='));
         if (IInterface::Equals(value, (IMap*)this)) {
             FAIL_RETURN(sb->Append(String("(this Map)")));
-        }
-        else {
+        } else {
             FAIL_RETURN(sb->Append(value));
         }
         if (it->HasNext(hasNext), !hasNext) {
@@ -702,7 +686,7 @@ ECode AbstractMap::SimpleEntry::GetHashCode(
     /* [out] */ Long& hashCode)
 {
     hashCode = (mKey == NULL ? 0 : Object::GetHashCode(mKey)) ^
-            (mValue == NULL ? 0 : Object::GetHashCode(mValue));
+               (mValue == NULL ? 0 : Object::GetHashCode(mValue));
     return NOERROR;
 }
 
@@ -775,7 +759,7 @@ ECode AbstractMap::SimpleImmutableEntry::GetHashCode(
     /* [out] */ Long& hashCode)
 {
     hashCode = (mKey == NULL ? 0 : Object::GetHashCode(mKey)) ^
-            (mValue == NULL ? 0 : Object::GetHashCode(mValue));
+               (mValue == NULL ? 0 : Object::GetHashCode(mValue));
     return NOERROR;
 }
 
@@ -786,5 +770,5 @@ ECode AbstractMap::SimpleImmutableEntry::ToString(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_MATH_MATHUTILS_H__
-#define __LIBCORE_MATH_MATHUTILS_H__
+#ifndef LIBCORE_MATH_MATHUTILS_H_
+#define LIBCORE_MATH_MATHUTILS_H_
 
 #include <comotypes.h>
 #include <comoarray.h>
@@ -25,8 +25,7 @@ using namespace como;
 namespace libcore {
 namespace math {
 
-class MathUtils
-{
+class MathUtils {
 private:
     MathUtils();
 
@@ -34,7 +33,7 @@ public:
     static const Array<Long> LONG_POWERS_OF_TEN;
 };
 
-}
-}
+}  // namespace math
+}  // namespace libcore
 
-#endif // __LIBCORE_MATH_MATHUTILS_H__
+#endif  // LIBCORE_MATH_MATHUTILS_H_

@@ -47,9 +47,7 @@ AutoPtr<IHashSet> DeleteOnExitHook::FILES;
 
 ECode DeleteOnExitHook::StaticInitialize()
 {
-    class _Thread
-        : public Thread
-    {
+    class _Thread : public Thread {
     public:
         ECode Run() override
         {
@@ -93,7 +91,8 @@ void DeleteOnExitHook::RunHooks()
     }
 
     AutoPtr<IArrayList> toBeDeleted;
-    ECode ec = CArrayList::New(ICollection::Probe(theFiles), IID_IArrayList, (IInterface**)&toBeDeleted);
+    ECode ec =
+        CArrayList::New(ICollection::Probe(theFiles), IID_IArrayList, (IInterface**)&toBeDeleted);
     if (FAILED(ec))
         return;
 
@@ -114,5 +113,5 @@ void DeleteOnExitHook::RunHooks()
     }
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_PRIMALITY_H__
-#define __COMO_MATH_PRIMALITY_H__
+#ifndef COMO_MATH_PRIMALITY_H_
+#define COMO_MATH_PRIMALITY_H_
 
 #include "como/math/CBigInteger.h"
 
 namespace como {
 namespace math {
 
-class Primality
-{
+class Primality {
 public:
     static ECode NextProbablePrime(
         /* [in] */ BigInteger* n,
@@ -40,7 +39,7 @@ private:
     static const Array<Integer> sPrimes;
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_PRIMALITY_H__
+#endif  // COMO_MATH_PRIMALITY_H_

@@ -209,8 +209,7 @@ ECode PrintWriter::CheckError(
     }
     if (nullptr != IPrintWriter::Probe(mOut)) {
         return IPrintWriter::Probe(mOut)->CheckError(hasErrors);
-    }
-    else if (nullptr != mPsOut) {
+    } else if (nullptr != mPsOut) {
         return mPsOut->CheckError(hasErrors);
     }
     hasErrors = mTrouble;
@@ -250,8 +249,7 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
     return NOERROR;
@@ -282,8 +280,7 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
     return NOERROR;
@@ -320,8 +317,7 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
     return NOERROR;
@@ -354,8 +350,7 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
 }
@@ -533,8 +528,7 @@ ECode PrintWriter::Format(
             goto ERROR;
 
         AutoPtr<ILocale> l;
-        if ((nullptr == mFormatter) ||
-                        (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
+        if ((nullptr == mFormatter) || (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
             mFormatter = nullptr;
             FAIL_RETURN(CFormatter::New(this, IID_IFormatter, (IInterface**)&mFormatter));
         }
@@ -555,8 +549,7 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
     return NOERROR;
@@ -586,7 +579,8 @@ ECode PrintWriter::Format(
 
         if (mAutoFlush) {
             ec = mOut->Flush();
-            if (FAILED(ec)) goto ERROR;
+            if (FAILED(ec))
+                goto ERROR;
         }
         return NOERROR;
     }
@@ -596,12 +590,11 @@ ERROR:
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
         t->Interrupt();
-    }
-    else if (ec == E_IO_EXCEPTION) {
+    } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

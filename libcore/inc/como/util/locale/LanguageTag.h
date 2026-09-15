@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_LANGUAGETAG_H__
-#define __COMO_UTIL_LOCALE_LANGUAGETAG_H__
+#ifndef COMO_UTIL_LOCALE_LANGUAGETAG_H_
+#define COMO_UTIL_LOCALE_LANGUAGETAG_H_
 
 #include "como/util/Collections.h"
 #include "como/util/locale/BaseLocale.h"
@@ -30,10 +30,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LanguageTag
-    : public SyncObject
-    , public ILanguageTag
-{
+class LanguageTag : public SyncObject, public ILanguageTag {
 public:
     COMO_INTERFACE_DECL();
 
@@ -175,67 +172,57 @@ private:
 };
 
 inline String LanguageTag::CanonicalizeLanguage(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizeExtlang(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizeScript(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToTitleString(s);
 }
 
 inline String LanguageTag::CanonicalizeRegion(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToUpperString(s);
 }
 
 inline String LanguageTag::CanonicalizeVariant(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizeExtension(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizeExtensionSingleton(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizeExtensionSubtag(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizePrivateuse(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
 inline String LanguageTag::CanonicalizePrivateuseSubtag(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return LocaleUtils::ToLowerString(s);
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_LANGUAGETAG_H__
+#endif  // COMO_UTIL_LOCALE_LANGUAGETAG_H_

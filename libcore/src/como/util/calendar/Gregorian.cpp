@@ -73,7 +73,8 @@ ECode Gregorian::NewCalendarDate(
 {
     AutoPtr<Gregorian::Date> d = new Gregorian::Date();
     ECode ec = d->Constructor();
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -84,7 +85,8 @@ ECode Gregorian::NewCalendarDate(
 {
     AutoPtr<Gregorian::Date> d = new Gregorian::Date();
     ECode ec = d->Constructor(zone);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -127,6 +129,6 @@ ECode Gregorian::Date::Clone(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

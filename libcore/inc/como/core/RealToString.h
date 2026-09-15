@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_REALTOSTRING_H__
-#define __COMO_CORE_REALTOSTRING_H__
+#ifndef COMO_CORE_REALTOSTRING_H_
+#define COMO_CORE_REALTOSTRING_H_
 
 #include "como.core.IStringBuilder.h"
 #include <comotypes.h>
@@ -23,8 +23,7 @@
 namespace como {
 namespace core {
 
-class RealToString
-{
+class RealToString {
 public:
     static String FloatToString(
         /* [in] */ Float f);
@@ -94,7 +93,7 @@ private:
     static Integer sDigitCount;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_REALTOSTRING_H__
+#endif  // COMO_CORE_REALTOSTRING_H_

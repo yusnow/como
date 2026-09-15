@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H__
-#define __COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H__
+#ifndef COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H_
+#define COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H_
 
 #include "como/util/AbstractMap.h"
 #include "_como_util_CSimpleImmutableEntry.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace util {
 
-Coclass(CSimpleImmutableEntry)
-    , public AbstractMap::SimpleImmutableEntry
-{
+Coclass(CSimpleImmutableEntry), public AbstractMap::SimpleImmutableEntry {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H__
+#endif  // COMO_UTIL_CSIMPLEIMMUTABLEENTRY_H_

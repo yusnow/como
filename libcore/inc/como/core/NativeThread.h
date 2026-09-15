@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVETHREAD_H__
-#define __COMO_CORE_NATIVETHREAD_H__
+#ifndef COMO_CORE_NATIVETHREAD_H_
+#define COMO_CORE_NATIVETHREAD_H_
 
 #include "como/core/nativeapi.h"
 #include "como/core/NativeMonitor.h"
@@ -34,24 +34,21 @@ class Thread;
 
 // Thread priorities. These must match the Thread.MIN_PRIORITY,
 // Thread.NORM_PRIORITY, and Thread.MAX_PRIORITY constants.
-enum NativeThreadPriority
-{
+enum NativeThreadPriority {
     kMinThreadPriority = 1,
     kNormThreadPriority = 5,
     kMaxThreadPriority = 10,
 };
 
-enum NativeThreadFlag
-{
-    kSuspendRequest = 1,    // If set implies that suspend_count_ > 0 and the Thread should enter the
-                            // safepoint handler.
+enum NativeThreadFlag {
+    kSuspendRequest = 1,  // If set implies that suspend_count_ > 0 and the Thread should enter the
+                          // safepoint handler.
     kCheckpointRequest = 2,  // Request that the thread do some checkpoint work and then continue.
     kEmptyCheckpointRequest = 4,  // Request that the thread do empty checkpoint and then continue.
-    kActiveSuspendBarrier = 8,  // Register that at least 1 suspend barrier needs to be passed.
+    kActiveSuspendBarrier = 8,    // Register that at least 1 suspend barrier needs to be passed.
 };
 
-class NativeThread
-{
+class NativeThread {
 public:
     // Creates a new native thread corresponding to the given managed peer.
     // Used to implement Thread.start.
@@ -106,19 +103,19 @@ public:
         /* [in] */ NativeObject* object);
 
     /*
-    * Changes the priority of this thread to match that of the java.lang.Thread object.
-    *
-    * We map a priority value from 1-10 to Linux "nice" values, where lower
-    * numbers indicate higher priority.
-    */
+     * Changes the priority of this thread to match that of the java.lang.Thread object.
+     *
+     * We map a priority value from 1-10 to Linux "nice" values, where lower
+     * numbers indicate higher priority.
+     */
     void SetNativePriority(
         /* [in] */ int newPriority);
 
     /*
-    * Returns the thread priority for the current thread by querying the system.
-    *
-    * Returns a value from 1 to 10 (compatible with como::core::Thread values).
-    */
+     * Returns the thread priority for the current thread by querying the system.
+     *
+     * Returns a value from 1 to 10 (compatible with como::core::Thread values).
+     */
     static Integer GetNativePriority();
 
     uint32_t GetThreadId() const;
@@ -264,18 +261,16 @@ private:
 
     // 32 bits of atomically changed state and flags. Keeping as 32 bits allows and atomic CAS to
     // change from being Suspended to Runnable without a suspend request occurring.
-    union PACKED(4) StateAndFlags
-    {
+    union PACKED(4) StateAndFlags {
         StateAndFlags() {}
-        struct PACKED(4)
-        {
-            // Bitfield of flag values. Must be changed atomically so that flag values aren't lost. See
-            // ThreadFlags for bit field meanings.
+        struct PACKED(4) {
+            // Bitfield of flag values. Must be changed atomically so that flag values aren't lost.
+            // See ThreadFlags for bit field meanings.
             volatile uint16_t mFlags;
-            // Holds the NativeThreadState. May be changed non-atomically between Suspended (ie not Runnable)
-            // transitions. Changing to Runnable requires that the suspend_request be part of the atomic
-            // operation. If a thread is suspended and a suspend_request is present, a thread may not
-            // change to Runnable as a GC or other operation is in progress.
+            // Holds the NativeThreadState. May be changed non-atomically between Suspended (ie not
+            // Runnable) transitions. Changing to Runnable requires that the suspend_request be part
+            // of the atomic operation. If a thread is suspended and a suspend_request is present, a
+            // thread may not change to Runnable as a GC or other operation is in progress.
             volatile uint16_t mState;
         } mAsStruct;
         AtomicInteger mAsAtomicInt;
@@ -302,16 +297,14 @@ private:
     // their suspend count is > 0.
     static NativeConditionVariable* sResumeCond;
 
-    struct PACKED(4) tls_32bit_sized_values
-    {
+    struct PACKED(4) tls_32bit_sized_values {
         explicit tls_32bit_sized_values(Boolean daemon)
-            : mSuspendCount(0)
-            , mDebugSuspendCount(0)
-            , mThinLockThreadId(0)
-            , mTid(0)
-            , mDaemon(daemon)
-            , mThreadExitCheckCount(0)
-        {}
+            : mSuspendCount(0),
+              mDebugSuspendCount(0),
+              mThinLockThreadId(0),
+              mTid(0),
+              mDaemon(daemon),
+              mThreadExitCheckCount(0) {}
 
         union StateAndFlags mStateAndFlags;
 
@@ -340,35 +333,33 @@ private:
         uint32_t mThreadExitCheckCount;
     } mTls32;
 
-    struct PACKED(sizeof(void*)) tls_ptr_sized_values
-    {
+    struct PACKED(sizeof(void*)) tls_ptr_sized_values {
         tls_ptr_sized_values()
-            : mStackEnd(nullptr)
-            , mSuspendTrigger(nullptr)
-            , mSelf(nullptr)
-            , mOPeer(nullptr)
-            , mPeer(0)
-            , mStackBegin(nullptr)
-            , mStackSize(0)
-            , mWaitNext(nullptr)
-            , mMonitorEnterObject(nullptr)
-            , mName(nullptr)
-            , mPthreadSelf(0)
-        {
+            : mStackEnd(nullptr),
+              mSuspendTrigger(nullptr),
+              mSelf(nullptr),
+              mOPeer(nullptr),
+              mPeer(0),
+              mStackBegin(nullptr),
+              mStackSize(0),
+              mWaitNext(nullptr),
+              mMonitorEnterObject(nullptr),
+              mName(nullptr),
+              mPthreadSelf(0) {
             memset(&mHeldMutexes[0], 0, sizeof(mHeldMutexes));
         }
 
-        // The end of this thread's stack. This is the lowest safely-addressable address on the stack.
-        // We leave extra space so there's room for the code that throws StackOverflowError.
+        // The end of this thread's stack. This is the lowest safely-addressable address on the
+        // stack. We leave extra space so there's room for the code that throws StackOverflowError.
         uint8_t* mStackEnd;
 
         // In certain modes, setting this to 0 will trigger a SEGV and thus a suspend check.  It is
         // normally set to the address of itself.
         uintptr_t* mSuspendTrigger;
 
-        // Initialized to "this". On certain architectures (such as x86) reading off of Thread::Current
-        // is easy but getting the address of Thread::Current is hard. This field can be read off of
-        // Thread::Current to give the address.
+        // Initialized to "this". On certain architectures (such as x86) reading off of
+        // Thread::Current is easy but getting the address of Thread::Current is hard. This field
+        // can be read off of Thread::Current to give the address.
         NativeThread* mSelf;
 
         NativeObject* mOPeer;
@@ -394,8 +385,9 @@ private:
 
         // Pending barriers that require passing or NULL if non-pending. Installation guarding by
         // Locks::thread_suspend_count_lock_.
-        // They work effectively as art::Barrier, but implemented directly using AtomicInteger and futex
-        // to avoid additional cost of a mutex and a condition variable, as used in art::Barrier.
+        // They work effectively as art::Barrier, but implemented directly using AtomicInteger and
+        // futex to avoid additional cost of a mutex and a condition variable, as used in
+        // art::Barrier.
         AtomicInteger* mActiveSuspendBarriers[kMaxSuspendBarriers];
 
         // Support for Mutex lock hierarchy bug detection.
@@ -416,34 +408,28 @@ private:
     static constexpr Boolean DEBUG = false;
 };
 
-inline NativeThreadState NativeThread::GetState() const
-{
+inline NativeThreadState NativeThread::GetState() const {
     CHECK(mTls32.mStateAndFlags.mAsStruct.mState >= kTerminated);
     CHECK(mTls32.mStateAndFlags.mAsStruct.mState <= kSuspended);
     return static_cast<NativeThreadState>(mTls32.mStateAndFlags.mAsStruct.mState);
 }
 
 inline void NativeThread::AssertThreadSuspensionIsAllowable(
-    /* [in] */ Boolean checkLocks) const
-{}
+    /* [in] */ Boolean checkLocks) const {}
 
-inline int NativeThread::GetSuspendCount() const
-{
+inline int NativeThread::GetSuspendCount() const {
     return mTls32.mSuspendCount;
 }
 
-inline uint32_t NativeThread::GetThreadId() const
-{
+inline uint32_t NativeThread::GetThreadId() const {
     return mTls32.mThinLockThreadId;
 }
 
-inline pid_t NativeThread::GetTid() const
-{
+inline pid_t NativeThread::GetTid() const {
     return mTls32.mTid;
 }
 
-inline NativeObject* NativeThread::GetPeer() const
-{
+inline NativeObject* NativeThread::GetPeer() const {
     CHECK(Current() == this);
     // mTlsPtr.mPeer is only cleared in NativeThread::Destroy, so it cannot be
     // used to detect whether the peer has been consumed yet; the peer is only
@@ -453,90 +439,74 @@ inline NativeObject* NativeThread::GetPeer() const
 }
 
 inline void NativeThread::SetMonitorEnterObject(
-    /* [in] */ NativeObject* obj)
-{
+    /* [in] */ NativeObject* obj) {
     mTlsPtr.mMonitorEnterObject = obj;
 }
 
-inline Boolean NativeThread::IsInterruptedLocked()
-{
+inline Boolean NativeThread::IsInterruptedLocked() {
     return mInterrupted;
 }
 
 inline void NativeThread::SetInterruptedLocked(
-    /* [in] */ Boolean i)
-{
+    /* [in] */ Boolean i) {
     mInterrupted = i;
 }
 
-inline NativeMutex* NativeThread::GetWaitMutex() const
-{
+inline NativeMutex* NativeThread::GetWaitMutex() const {
     return mWaitMutex;
 }
 
-inline NativeConditionVariable* NativeThread::GetWaitConditionVariable() const
-{
+inline NativeConditionVariable* NativeThread::GetWaitConditionVariable() const {
     return mWaitCond;
 }
 
-inline NativeMonitor* NativeThread::GetWaitMonitor() const
-{
+inline NativeMonitor* NativeThread::GetWaitMonitor() const {
     return mWaitMonitor;
 }
 
 inline void NativeThread::SetWaitMonitor(
-    /* [in] */ NativeMonitor* mon)
-{
+    /* [in] */ NativeMonitor* mon) {
     mWaitMonitor = mon;
 }
 
-inline NativeThread* NativeThread::GetWaitNext() const
-{
+inline NativeThread* NativeThread::GetWaitNext() const {
     return mTlsPtr.mWaitNext;
 }
 
 inline void NativeThread::SetWaitNext(
-    /* [in] */ NativeThread* next)
-{
+    /* [in] */ NativeThread* next) {
     mTlsPtr.mWaitNext = next;
 }
 
-inline uint8_t* NativeThread::GetStackEnd() const
-{
+inline uint8_t* NativeThread::GetStackEnd() const {
     return mTlsPtr.mStackEnd;
 }
 
-inline void NativeThread::ResetDefaultStackEnd()
-{
+inline void NativeThread::ResetDefaultStackEnd() {
     // Our stacks grow down, so we want stack_end_ to be near there, but reserving enough room
     // to throw a StackOverflowError.
     mTlsPtr.mStackEnd = mTlsPtr.mStackBegin + GetStackOverflowReservedBytes(kRuntimeISA);
 }
 
 inline Boolean NativeThread::ReadFlag(
-    /* [in] */ NativeThreadFlag flag) const
-{
+    /* [in] */ NativeThreadFlag flag) const {
     return (mTls32.mStateAndFlags.mAsStruct.mFlags & flag) != 0;
 }
 
 inline void NativeThread::AtomicClearFlag(
-    /* [in] */ NativeThreadFlag flag)
-{
+    /* [in] */ NativeThreadFlag flag) {
     mTls32.mStateAndFlags.mAsAtomicInt.FetchAndAndSequentiallyConsistent(-1 ^ flag);
 }
 
-inline void NativeThread::RemoveSuspendTrigger()
-{
+inline void NativeThread::RemoveSuspendTrigger() {
     mTlsPtr.mSuspendTrigger = reinterpret_cast<uintptr_t*>(&mTlsPtr.mSuspendTrigger);
 }
 
-inline void NativeThread::TriggerSuspend()
-{
+inline void NativeThread::TriggerSuspend() {
     mTlsPtr.mSuspendTrigger = nullptr;
 }
 
-class NativeThreadLifecycleCallback
-{
+class NativeThreadLifecycleCallback {
 public:
     virtual ~NativeThreadLifecycleCallback() {}
 
@@ -547,7 +517,7 @@ public:
         /* [in] */ NativeThread* self) = 0;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVETHREAD_H__
+#endif  // COMO_CORE_NATIVETHREAD_H_

@@ -69,7 +69,7 @@ ECode CDirectByteBuffer::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
+    CDirectByteBuffer* _obj = new (addr) CDirectByteBuffer();
     ec = _obj->Constructor(capacity, memoryRef);
     if (FAILED(ec)) {
         free(addr);
@@ -101,7 +101,7 @@ ECode CDirectByteBuffer::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
+    CDirectByteBuffer* _obj = new (addr) CDirectByteBuffer();
     ec = _obj->Constructor(address, cap);
     if (FAILED(ec)) {
         free(addr);
@@ -137,7 +137,7 @@ ECode CDirectByteBuffer::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
+    CDirectByteBuffer* _obj = new (addr) CDirectByteBuffer();
     ec = _obj->Constructor(memoryRef, mark, pos, lim, cap, off);
     if (FAILED(ec)) {
         free(addr);
@@ -174,7 +174,7 @@ ECode CDirectByteBuffer::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CDirectByteBuffer* _obj = new(addr) CDirectByteBuffer();
+    CDirectByteBuffer* _obj = new (addr) CDirectByteBuffer();
     ec = _obj->Constructor(memoryRef, mark, pos, lim, cap, off, isReadOnly);
     if (FAILED(ec)) {
         free(addr);
@@ -201,5 +201,5 @@ COMO_OBJECT_IMPL(CPushbackInputStream);
 COMO_OBJECT_IMPL(CStringReader);
 COMO_OBJECT_IMPL(CStringWriter);
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

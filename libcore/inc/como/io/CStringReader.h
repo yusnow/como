@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CSTRINGREADER_H__
-#define __COMO_IO_CSTRINGREADER_H__
+#ifndef COMO_IO_CSTRINGREADER_H_
+#define COMO_IO_CSTRINGREADER_H_
 
 #include "como/io/StringReader.h"
 #include "_como_io_CStringReader.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CStringReader)
-    , public StringReader
-{
+Coclass(CStringReader), public StringReader {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CSTRINGREADER_H__
+#endif  // COMO_IO_CSTRINGREADER_H_

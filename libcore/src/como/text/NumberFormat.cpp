@@ -75,14 +75,11 @@ ECode NumberFormat::Format(
     /* [in] */ IFieldPosition* pos)
 {
     Integer bitLength;
-    if (nullptr != ILong::Probe(number) ||
-        nullptr != IInteger::Probe(number) ||
-        nullptr != IShort::Probe(number) ||
-        nullptr != IByte::Probe(number) ||
-        nullptr != IAtomicInteger::Probe(number) ||
-        nullptr != IAtomicLong::Probe(number) ||
+    if (nullptr != ILong::Probe(number) || nullptr != IInteger::Probe(number) ||
+        nullptr != IShort::Probe(number) || nullptr != IByte::Probe(number) ||
+        nullptr != IAtomicInteger::Probe(number) || nullptr != IAtomicLong::Probe(number) ||
         (nullptr != IBigInteger::Probe(number) &&
-            (IBigInteger::Probe(number)->BitLength(bitLength), bitLength< 64))) {
+         (IBigInteger::Probe(number)->BitLength(bitLength), bitLength < 64))) {
         Long value;
         INumber::Probe(number)->LongValue(value);
         return Format(value, toAppendTo, pos);
@@ -192,7 +189,8 @@ ECode NumberFormat::GetIntegerInstance(
 ECode NumberFormat::GetCurrencyInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), CURRENCYSTYLE, instance);
+    return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), CURRENCYSTYLE,
+                       instance);
 }
 
 ECode NumberFormat::GetCurrencyInstance(
@@ -247,12 +245,11 @@ ECode NumberFormat::Equals(
         same = false;
         return NOERROR;
     }
-    same = (mMaximumIntegerDigits == other->mMaximumIntegerDigits
-            && mMinimumIntegerDigits == other->mMinimumIntegerDigits
-            && mMaximumFractionDigits == other->mMaximumFractionDigits
-            && mMinimumFractionDigits == other->mMinimumFractionDigits
-            && mGroupingUsed == other->mGroupingUsed
-            && mParseIntegerOnly == other->mParseIntegerOnly);
+    same = (mMaximumIntegerDigits == other->mMaximumIntegerDigits &&
+            mMinimumIntegerDigits == other->mMinimumIntegerDigits &&
+            mMaximumFractionDigits == other->mMaximumFractionDigits &&
+            mMinimumFractionDigits == other->mMinimumFractionDigits &&
+            mGroupingUsed == other->mGroupingUsed && mParseIntegerOnly == other->mParseIntegerOnly);
     return NOERROR;
 }
 
@@ -410,7 +407,8 @@ ECode NumberFormat::GetInstance(
     AutoPtr<IDecimalFormatSymbols> symbols = DecimalFormatSymbols::GetInstance(desiredLocale);
     Integer entry = (choice == INTEGERSTYLE) ? NUMBERSTYLE : choice;
     AutoPtr<IDecimalFormat> format;
-    ECode ecDF = CDecimalFormat::New(numberPatterns[entry], symbols, IID_IDecimalFormat, (IInterface**)&format);
+    ECode ecDF = CDecimalFormat::New(numberPatterns[entry], symbols, IID_IDecimalFormat,
+                                     (IInterface**)&format);
     if (FAILED(ecDF)) {
         return ecDF;
     }
@@ -419,8 +417,7 @@ ECode NumberFormat::GetInstance(
         INumberFormat::Probe(format)->SetMaximumFractionDigits(0);
         format->SetDecimalSeparatorAlwaysShown(false);
         format->SetParseIntegerOnly(true);
-    }
-    else if (choice == CURRENCYSTYLE) {
+    } else if (choice == CURRENCYSTYLE) {
         CDecimalFormat::From(format)->AdjustForCurrencyDefaultFractionDigits();
     }
 
@@ -450,7 +447,8 @@ AutoPtr<INumberFormatField> NumberFormat::Field::GetEXPONENT()
 
 AutoPtr<INumberFormatField> NumberFormat::Field::GetDECIMAL_SEPARATOR()
 {
-    static const AutoPtr<INumberFormatField> DECIMAL_SEPARATOR = Create(String("decimal separator"));
+    static const AutoPtr<INumberFormatField> DECIMAL_SEPARATOR =
+        Create(String("decimal separator"));
     return DECIMAL_SEPARATOR;
 }
 
@@ -462,7 +460,8 @@ AutoPtr<INumberFormatField> NumberFormat::Field::GetSIGN()
 
 AutoPtr<INumberFormatField> NumberFormat::Field::GetGROUPING_SEPARATOR()
 {
-    static const AutoPtr<INumberFormatField> GROUPING_SEPARATOR = Create(String("grouping separato"));
+    static const AutoPtr<INumberFormatField> GROUPING_SEPARATOR =
+        Create(String("grouping separato"));
     return GROUPING_SEPARATOR;
 }
 
@@ -512,6 +511,5 @@ AutoPtr<INumberFormatField> NumberFormat::Field::Create(
     return (INumberFormatField*)field.Get();
 }
 
-}
-}
-
+}  // namespace text
+}  // namespace como

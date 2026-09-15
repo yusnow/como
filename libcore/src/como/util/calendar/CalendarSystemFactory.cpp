@@ -41,6 +41,6 @@ ECode CalendarSystemFactory::GetGregorianCalendar(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

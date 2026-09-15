@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_UUIDFACTORY_H__
-#define __COMO_UTIL_UUIDFACTORY_H__
+#ifndef COMO_UTIL_UUIDFACTORY_H_
+#define COMO_UTIL_UUIDFACTORY_H_
 
 #include "como.util.IUUID.h"
 
@@ -30,8 +30,7 @@ namespace util {
  * methods of an object, the static methods of a class are exposed with such
  * a factory, which is usable by the clients of the component as well.
  */
-class COM_PUBLIC UUIDFactory
-{
+class COM_PUBLIC UUIDFactory {
 public:
     /**
      * Static factory to retrieve a type 4 (pseudo randomly generated) UUID.
@@ -59,7 +58,7 @@ private:
     UUIDFactory();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_UUIDFACTORY_H__
+#endif  // COMO_UTIL_UUIDFACTORY_H_

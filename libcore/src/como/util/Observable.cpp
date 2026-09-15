@@ -99,7 +99,7 @@ ECode Observable::NotifyObservers(
         mChanged = false;
     }
 
-    for (Integer i = (Integer)arrLocal.GetLength() - 1;  i >= 0;  i--) {
+    for (Integer i = (Integer)arrLocal.GetLength() - 1; i >= 0; i--) {
         IObserver* observer = IObserver::Probe(arrLocal[i]);
         if (nullptr == observer) {
             continue;
@@ -121,5 +121,5 @@ void Observable::ClearChanged()
     mChanged = false;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

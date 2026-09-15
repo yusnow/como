@@ -89,8 +89,9 @@ AutoPtr<IDateFormatSymbols> DateFormatSymbols::GetInstance()
 AutoPtr<IDateFormatSymbols> DateFormatSymbols::GetInstance(
     /* [in] */ ILocale* locale)
 {
-    AutoPtr<IDateFormatSymbols> clone = (IDateFormatSymbols*)
-            CoreUtils::Clone(GetCachedInstance(locale), IID_IDateFormatSymbols).Get();
+    AutoPtr<IDateFormatSymbols> clone =
+        (IDateFormatSymbols*)CoreUtils::Clone(GetCachedInstance(locale), IID_IDateFormatSymbols)
+            .Get();
     return clone;
 }
 
@@ -227,7 +228,7 @@ ECode DateFormatSymbols::SetZoneStrings(
     /* [in] */ const Array<Array<String>>& newZoneStrings)
 {
     Array<Array<String>> aCopy(newZoneStrings.GetLength());
-    for (Integer i = 0;  i < newZoneStrings.GetLength();  ++i) {
+    for (Integer i = 0; i < newZoneStrings.GetLength(); ++i) {
         Integer len = newZoneStrings[i].GetLength();
         if (len < 5) {
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -334,25 +335,25 @@ ECode DateFormatSymbols::Equals(
         same = false;
         return NOERROR;
     }
-    if (!(Arrays::Equals(mEras, other->mEras) &&
-            Arrays::Equals(mMonths, other->mMonths) &&
-            Arrays::Equals(mShortMonths, other->mShortMonths) &&
-            Arrays::Equals(mTinyMonths, other->mTinyMonths) &&
-            Arrays::Equals(mWeekdays, other->mWeekdays) &&
-            Arrays::Equals(mShortWeekdays, other->mShortWeekdays) &&
-            Arrays::Equals(mTinyWeekdays, other->mTinyWeekdays) &&
-            Arrays::Equals(mStandAloneMonths, other->mStandAloneMonths) &&
-            Arrays::Equals(mShortStandAloneMonths, other->mShortStandAloneMonths) &&
-            Arrays::Equals(mTinyStandAloneMonths, other->mTinyStandAloneMonths) &&
-            Arrays::Equals(mStandAloneWeekdays, other->mStandAloneWeekdays) &&
-            Arrays::Equals(mShortStandAloneWeekdays, other->mShortStandAloneWeekdays) &&
-            Arrays::Equals(mTinyStandAloneWeekdays, other->mTinyStandAloneWeekdays) &&
-            Arrays::Equals(mAmpms, other->mAmpms) &&
-            mLocalPatternChars.Equals(other->mLocalPatternChars))) {
+    if (!(Arrays::Equals(mEras, other->mEras) && Arrays::Equals(mMonths, other->mMonths) &&
+          Arrays::Equals(mShortMonths, other->mShortMonths) &&
+          Arrays::Equals(mTinyMonths, other->mTinyMonths) &&
+          Arrays::Equals(mWeekdays, other->mWeekdays) &&
+          Arrays::Equals(mShortWeekdays, other->mShortWeekdays) &&
+          Arrays::Equals(mTinyWeekdays, other->mTinyWeekdays) &&
+          Arrays::Equals(mStandAloneMonths, other->mStandAloneMonths) &&
+          Arrays::Equals(mShortStandAloneMonths, other->mShortStandAloneMonths) &&
+          Arrays::Equals(mTinyStandAloneMonths, other->mTinyStandAloneMonths) &&
+          Arrays::Equals(mStandAloneWeekdays, other->mStandAloneWeekdays) &&
+          Arrays::Equals(mShortStandAloneWeekdays, other->mShortStandAloneWeekdays) &&
+          Arrays::Equals(mTinyStandAloneWeekdays, other->mTinyStandAloneWeekdays) &&
+          Arrays::Equals(mAmpms, other->mAmpms) &&
+          mLocalPatternChars.Equals(other->mLocalPatternChars))) {
         same = false;
         return NOERROR;
     }
-    if (!mIsZoneStringsSet && !other->mIsZoneStringsSet && Object::Equals(mLocale, other->mLocale)) {
+    if (!mIsZoneStringsSet && !other->mIsZoneStringsSet &&
+        Object::Equals(mLocale, other->mLocale)) {
         same = true;
         return NOERROR;
     }
@@ -414,7 +415,7 @@ Integer DateFormatSymbols::GetZoneIndex(
         return mLastZoneIndex;
     }
 
-    for (Integer index = 0;  index < zoneStrings.GetLength();  index++) {
+    for (Integer index = 0; index < zoneStrings.GetLength(); index++) {
         if (ID.Equals(zoneStrings[index][0])) {
             mLastZoneIndex = index;
             return index;
@@ -432,8 +433,7 @@ Array<Array<String>> DateFormatSymbols::GetZoneStringsWrapper()
         Array<Array<String>> zoneStrings;
         GetZoneStrings(&zoneStrings);
         return zoneStrings;
-    }
-    else {
+    } else {
         return GetZoneStringsImpl(false);
     }
 }
@@ -481,7 +481,7 @@ Array<Array<String>> DateFormatSymbols::GetZoneStringsImpl(
 
     Integer len = zoneStrings.GetLength();
     Array<Array<String>> aCopy(len);
-    for (Integer i = 0;  i < len;  i++) {
+    for (Integer i = 0; i < len; i++) {
         Arrays::CopyOf(zoneStrings[i], zoneStrings[i].GetLength(), &aCopy[i]);
     }
     return aCopy;
@@ -514,5 +514,5 @@ void DateFormatSymbols::CopyMembers(
     dst->mTinyStandAloneWeekdays = src->mTinyStandAloneWeekdays;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

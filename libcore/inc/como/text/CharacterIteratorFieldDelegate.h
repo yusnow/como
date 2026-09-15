@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H__
-#define __COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H__
+#ifndef COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H_
+#define COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IStringBuffer.h"
@@ -30,10 +30,7 @@ using como::util::IArrayList;
 namespace como {
 namespace text {
 
-class CharacterIteratorFieldDelegate
-    : public SyncObject
-    , public IFormatFieldDelegate
-{
+class CharacterIteratorFieldDelegate : public SyncObject, public IFormatFieldDelegate {
 public:
     CharacterIteratorFieldDelegate();
 
@@ -75,7 +72,7 @@ private:
     Integer mSize = 0;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H__
+#endif  // COMO_TEXT_CHARACTERITERATORFIELDDELEGATE_H_

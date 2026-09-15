@@ -28,8 +28,7 @@ ECode StringTokenIterator::Constructor(
     mText = text;
     if (dlms.GetByteLength() == 1) {
         mDelimiterChar = dlms.string()[0];
-    }
-    else {
+    } else {
         mDlms = dlms;
     }
     SetStart(0);
@@ -42,8 +41,7 @@ String StringTokenIterator::Next()
         mStart = mEnd + 1;
         mEnd = NextDelimiter(mStart);
         mToken = mText.Substring(mStart, mEnd);
-    }
-    else {
+    } else {
         mStart = mEnd;
         mToken = nullptr;
         mDone = true;
@@ -69,17 +67,16 @@ Integer StringTokenIterator::NextDelimiter(
 {
     Integer textlen = mText.GetByteLength();
     if (mDlms.IsNull()) {
-        for (Integer idx = start;  idx < textlen;  idx++) {
+        for (Integer idx = start; idx < textlen; idx++) {
             if (mText.string()[idx] == mDelimiterChar) {
                 return idx;
             }
         }
-    }
-    else {
+    } else {
         Integer dlmslen = mDlms.GetByteLength();
-        for (Integer idx = start;  idx < textlen;  idx++) {
+        for (Integer idx = start; idx < textlen; idx++) {
             char c = mText.string()[idx];
-            for (Integer i = 0;  i < dlmslen;  i++) {
+            for (Integer i = 0; i < dlmslen; i++) {
                 if (c == mDlms.string()[i]) {
                     return idx;
                 }
@@ -89,6 +86,6 @@ Integer StringTokenIterator::NextDelimiter(
     return textlen;
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

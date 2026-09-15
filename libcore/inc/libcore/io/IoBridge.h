@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_IOBRIDGE_H__
-#define __LIBCORE_IO_IOBRIDGE_H__
+#ifndef LIBCORE_IO_IOBRIDGE_H_
+#define LIBCORE_IO_IOBRIDGE_H_
 
 #include "como.io.IByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
@@ -32,8 +32,7 @@ using como::net::IInetSocketAddress;
 namespace libcore {
 namespace io {
 
-class IoBridge
-{
+class IoBridge {
 public:
     static ECode CloseAndSignalBlockedThreads(
         /* [in] */ IFileDescriptor* fd);
@@ -151,7 +150,7 @@ private:
     IoBridge();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_IOBRIDGE_H__
+#endif  // LIBCORE_IO_IOBRIDGE_H_

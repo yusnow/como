@@ -42,4 +42,4 @@ INIT_PROI_3 const Array<Long> MathUtils::LONG_POWERS_OF_TEN = {
 };
 
 }
-}
+}  // namespace libcore

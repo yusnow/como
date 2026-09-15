@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H__
-#define __COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H__
+#ifndef COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H_
+#define COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H_
 
 #include "como.util.IProperties.h"
 #include "como.util.calendar.ICalendarSystem.h"
@@ -25,8 +25,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class COM_PUBLIC CalendarSystemFactory
-{
+class COM_PUBLIC CalendarSystemFactory {
 public:
     static ECode ForName(
         /* [in] */ const String& calendarName,
@@ -42,8 +41,8 @@ private:
     CalendarSystemFactory();
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H__
+#endif  // COMO_UTIL_CALENDAR_CALENDARSYSTEMFACTORY_H_

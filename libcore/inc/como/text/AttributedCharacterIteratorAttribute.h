@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
-#define __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
+#ifndef COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_
+#define COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.text.IAttributedCharacterIterator.h"
@@ -27,10 +27,8 @@ using como::util::IMap;
 namespace como {
 namespace text {
 
-class AttributedCharacterIteratorAttribute
-    : public SyncObject
-    , public IAttributedCharacterIterator::IAttribute
-{
+class AttributedCharacterIteratorAttribute : public SyncObject,
+                                             public IAttributedCharacterIterator::IAttribute {
 public:
     COMO_INTERFACE_DECL();
 
@@ -70,7 +68,7 @@ private:
     String mName;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H__
+#endif  // COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTE_H_

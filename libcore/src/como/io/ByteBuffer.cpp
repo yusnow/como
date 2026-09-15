@@ -142,7 +142,7 @@ ECode ByteBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -182,14 +182,12 @@ ECode ByteBuffer::Put(
         srcObj->GetPosition(srcPos);
         GetPosition(thisPos);
         mHb.Copy(thisPos + mOffset, srcObj->mHb, srcPos + srcObj->mOffset, n);
-    }
-    else {
+    } else {
         HANDLE srcAddr, dstAddr;
         Boolean direct;
         if (srcObj->IsDirect(direct), direct) {
             ((DirectByteBuffer*)srcObj)->GetAddress(srcAddr);
-        }
-        else {
+        } else {
             srcAddr = reinterpret_cast<HANDLE>(srcObj->mHb.GetPayload());
         }
         Integer srcOffset;
@@ -200,8 +198,7 @@ ECode ByteBuffer::Put(
 
         if (IsDirect(direct), direct) {
             ((DirectByteBuffer*)this)->GetAddress(dstAddr);
-        }
-        else {
+        } else {
             dstAddr = reinterpret_cast<HANDLE>(mHb.GetPayload());
         }
         Integer dstOffset;
@@ -210,7 +207,7 @@ ECode ByteBuffer::Put(
             dstOffset += mOffset;
         }
         memmove(reinterpret_cast<void*>(dstAddr + dstOffset),
-                                reinterpret_cast<void*>(srcAddr + srcOffset), n);
+                reinterpret_cast<void*>(srcAddr + srcOffset), n);
     }
     Integer limit;
     srcObj->GetLimit(limit);
@@ -232,7 +229,7 @@ ECode ByteBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -313,7 +310,7 @@ ECode ByteBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1;  i >= p;  i--) {
+    for (i = i - 1; i >= p; i--) {
         Byte b;
         Get(i, b);
         hash = 31 * hash + b;
@@ -346,7 +343,7 @@ ECode ByteBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
+    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
         Byte thisb, otherb;
         Get(i, thisb);
         other->Get(j, otherb);
@@ -376,7 +373,7 @@ ECode ByteBuffer::CompareTo(
     otherBB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
+    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
         Byte thisb, otherb;
         Get(i, thisb);
         otherBB->Get(j, otherb);
@@ -396,8 +393,7 @@ ECode ByteBuffer::GetOrder(
     if (mBigEndian) {
         bo = ByteOrder::GetBIG_ENDIAN();
         return NOERROR;
-    }
-    else {
+    } else {
         bo = ByteOrder::GetLITTLE_ENDIAN();
         return NOERROR;
     }
@@ -407,8 +403,7 @@ ECode ByteBuffer::SetOrder(
     /* [in] */ IByteOrder* bo)
 {
     mBigEndian = (bo == ByteOrder::GetBIG_ENDIAN());
-    mNativeByteOrder = (mBigEndian ==
-                            (Bits::ByteOrder() == ByteOrder::GetBIG_ENDIAN()));
+    mNativeByteOrder = (mBigEndian == (Bits::ByteOrder() == ByteOrder::GetBIG_ENDIAN()));
     return NOERROR;
 }
 
@@ -425,5 +420,5 @@ ECode ByteBuffer::SetAccessible(
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

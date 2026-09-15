@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTQUEUE_H__
-#define __COMO_UTIL_ABSTRACTQUEUE_H__
+#ifndef COMO_UTIL_ABSTRACTQUEUE_H_
+#define COMO_UTIL_ABSTRACTQUEUE_H_
 
 #include "como/util/AbstractCollection.h"
 #include "como.util.IQueue.h"
@@ -23,10 +23,7 @@
 namespace como {
 namespace util {
 
-class AbstractQueue
-    : public AbstractCollection
-    , public IQueue
-{
+class AbstractQueue : public AbstractCollection, public IQueue {
 public:
     COMO_INTERFACE_DECL();
 
@@ -49,7 +46,7 @@ public:
     using AbstractCollection::Equals;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTQUEUE_H__
+#endif  // COMO_UTIL_ABSTRACTQUEUE_H_

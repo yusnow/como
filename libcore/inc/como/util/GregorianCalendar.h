@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_GREGORIANCALENDAR_H__
-#define __COMO_UTIL_GREGORIANCALENDAR_H__
+#ifndef COMO_UTIL_GREGORIANCALENDAR_H_
+#define COMO_UTIL_GREGORIANCALENDAR_H_
 
 #include "como/util/Calendar.h"
 #include "como.core.ILong.h"
@@ -39,10 +39,7 @@ using como::util::calendar::IJulianCalendar;
 namespace como {
 namespace util {
 
-class GregorianCalendar
-    : public Calendar
-    , public IGregorianCalendar
-{
+class GregorianCalendar : public Calendar, public IGregorianCalendar {
 public:
     COMO_INTERFACE_DECL();
 
@@ -256,7 +253,7 @@ private:
     Integer InternalGetEra();
 
 private:
-    static constexpr Integer EPOCH_OFFSET = 719163; // Fixed date of January 1, 1970 (Gregorian)
+    static constexpr Integer EPOCH_OFFSET = 719163;  // Fixed date of January 1, 1970 (Gregorian)
     static constexpr Integer EPOCH_YEAR = 1970;
 
     // Useful millisecond constants.  Although ONE_DAY and ONE_WEEK can fit
@@ -273,48 +270,48 @@ public:
 
     static constexpr Integer CE = 1;
 
-    static constexpr Integer MONTH_LENGTH[]
-        = {31,28,31,30,31,30,31,31,30,31,30,31}; // 0-based
-    static constexpr Integer LEAP_MONTH_LENGTH[]
-        = {31,29,31,30,31,30,31,31,30,31,30,31}; // 0-based
+    static constexpr Integer MONTH_LENGTH[] = {31, 28, 31, 30, 31, 30,
+                                               31, 31, 30, 31, 30, 31};  // 0-based
+    static constexpr Integer LEAP_MONTH_LENGTH[] = {31, 29, 31, 30, 31, 30,
+                                                    31, 31, 30, 31, 30, 31};  // 0-based
 
     static constexpr Integer MIN_VALUES[] = {
-        BCE,            // ERA
-        1,              // YEAR
-        JANUARY,        // MONTH
-        1,              // WEEK_OF_YEAR
-        0,              // WEEK_OF_MONTH
-        1,              // DAY_OF_MONTH
-        1,              // DAY_OF_YEAR
-        SUNDAY,         // DAY_OF_WEEK
-        1,              // DAY_OF_WEEK_IN_MONTH
-        AM,             // AM_PM
-        0,              // HOUR
-        0,              // HOUR_OF_DAY
-        0,              // MINUTE
-        0,              // SECOND
-        0,              // MILLISECOND
-        -13 * ONE_HOUR, // ZONE_OFFSET (UNIX compatibility)
-        0               // DST_OFFSET
+        BCE,             // ERA
+        1,               // YEAR
+        JANUARY,         // MONTH
+        1,               // WEEK_OF_YEAR
+        0,               // WEEK_OF_MONTH
+        1,               // DAY_OF_MONTH
+        1,               // DAY_OF_YEAR
+        SUNDAY,          // DAY_OF_WEEK
+        1,               // DAY_OF_WEEK_IN_MONTH
+        AM,              // AM_PM
+        0,               // HOUR
+        0,               // HOUR_OF_DAY
+        0,               // MINUTE
+        0,               // SECOND
+        0,               // MILLISECOND
+        -13 * ONE_HOUR,  // ZONE_OFFSET (UNIX compatibility)
+        0                // DST_OFFSET
     };
     static constexpr Integer LEAST_MAX_VALUES[] = {
-        CE,             // ERA
-        292269054,      // YEAR
-        DECEMBER,       // MONTH
-        52,             // WEEK_OF_YEAR
-        4,              // WEEK_OF_MONTH
-        28,             // DAY_OF_MONTH
-        365,            // DAY_OF_YEAR
-        SATURDAY,       // DAY_OF_WEEK
-        4,              // DAY_OF_WEEK_IN
-        PM,             // AM_PM
-        11,             // HOUR
-        23,             // HOUR_OF_DAY
-        59,             // MINUTE
-        59,             // SECOND
-        999,            // MILLISECOND
-        14 * ONE_HOUR,  // ZONE_OFFSET
-        20 * ONE_MINUTE // DST_OFFSET (historical least maximum)
+        CE,              // ERA
+        292269054,       // YEAR
+        DECEMBER,        // MONTH
+        52,              // WEEK_OF_YEAR
+        4,               // WEEK_OF_MONTH
+        28,              // DAY_OF_MONTH
+        365,             // DAY_OF_YEAR
+        SATURDAY,        // DAY_OF_WEEK
+        4,               // DAY_OF_WEEK_IN
+        PM,              // AM_PM
+        11,              // HOUR
+        23,              // HOUR_OF_DAY
+        59,              // MINUTE
+        59,              // SECOND
+        999,             // MILLISECOND
+        14 * ONE_HOUR,   // ZONE_OFFSET
+        20 * ONE_MINUTE  // DST_OFFSET (historical least maximum)
     };
     static constexpr Integer MAX_VALUES[] = {
         CE,             // ERA
@@ -360,7 +357,7 @@ private:
      * The fixed date of the gregorianCutover.
      */
     Long mGregorianCutoverDate =
-            (((DEFAULT_GREGORIAN_CUTOVER + 1) / ONE_DAY) - 1) + EPOCH_OFFSET; // == 577736
+        (((DEFAULT_GREGORIAN_CUTOVER + 1) / ONE_DAY) - 1) + EPOCH_OFFSET;  // == 577736
 
     /**
      * The normalized year of the gregorianCutover in Gregorian, with
@@ -406,7 +403,7 @@ private:
     Long mCachedFixedDate = ILong::MIN_VALUE;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_GREGORIANCALENDAR_H__
+#endif  // COMO_UTIL_GREGORIANCALENDAR_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_STACKTRACEELEMENT_H__
-#define __COMO_CORE_STACKTRACEELEMENT_H__
+#ifndef COMO_CORE_STACKTRACEELEMENT_H_
+#define COMO_CORE_STACKTRACEELEMENT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IStackTraceElement.h"
@@ -26,11 +26,7 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-class StackTraceElement
-    : public SyncObject
-    , public IStackTraceElement
-    , public ISerializable
-{
+class StackTraceElement : public SyncObject, public IStackTraceElement, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -46,15 +42,15 @@ public:
         /* [out] */ String& desc) override;
 
 private:
-    int        mNo;
-    uintptr_t  mPC;
-    String     mSoname;
-    String     mSymbol;
-    uintptr_t  mRelOffset;
-    uintptr_t  mThisPointer;
+    int mNo;
+    uintptr_t mPC;
+    String mSoname;
+    String mSymbol;
+    uintptr_t mRelOffset;
+    uintptr_t mThisPointer;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSTACKTRACEELEMENT_H__
+#endif  // __COMO_CORE_CSTACKTRACEELEMENT_H__

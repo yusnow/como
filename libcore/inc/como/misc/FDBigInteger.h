@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_FDBIGINTEGER_H__
-#define __COMO_MISC_FDBIGINTEGER_H__
+#ifndef COMO_MISC_FDBIGINTEGER_H_
+#define COMO_MISC_FDBIGINTEGER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.math.IBigInteger.h"
@@ -27,13 +27,9 @@ using como::math::IBigInteger;
 namespace como {
 namespace misc {
 
-static Array<IFDBigInteger*>
-CreatePOW_5_CACHE(Integer max_five_pow, const Integer[], Integer);
+static Array<IFDBigInteger*> CreatePOW_5_CACHE(Integer max_five_pow, const Integer[], Integer);
 
-class FDBigInteger
-    : public SyncObject
-    , public IFDBigInteger
-{
+class FDBigInteger : public SyncObject, public IFDBigInteger {
 public:
     COMO_INTERFACE_DECL();
 
@@ -185,60 +181,60 @@ private:
         /* [in] */ IFDBigInteger* obj);
 
 public:
-    static constexpr Integer SMALL_5_POW[] = {
-            1,
-            5,
-            5 * 5,
-            5 * 5 * 5,
-            5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5
-    };
+    static constexpr Integer SMALL_5_POW[] = {1,
+                                              5,
+                                              5 * 5,
+                                              5 * 5 * 5,
+                                              5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+                                              5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5};
 
     static constexpr Long LONG_5_POW[] = {
-            1LL,
-            5LL,
-            5LL * 5,
-            5LL * 5 * 5,
-            5LL * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
-            5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        1LL,
+        5LL,
+        5LL * 5,
+        5LL * 5 * 5,
+        5LL * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 *
+            5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 *
+            5 * 5 * 5,
+        5LL * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 * 5 *
+            5 * 5 * 5 * 5,
     };
 
 private:
-    friend Array<IFDBigInteger*> CreatePOW_5_CACHE(
-            Integer max_five_pow, const Integer[], Integer);
+    friend Array<IFDBigInteger*> CreatePOW_5_CACHE(Integer max_five_pow, const Integer[], Integer);
 
     // Maximum size of cache of powers of 5 as FDBigIntegers.
     static constexpr Integer MAX_FIVE_POW = 340;
-;
+    ;
     // Constant for casting an int to a long via bitwise AND.
     static constexpr Long LONG_MASK = 0xffffffffLL;
 
@@ -248,18 +244,16 @@ private:
     Boolean mIsImmutable = false;
 };
 
-inline Integer FDBigInteger::Size()
-{
+inline Integer FDBigInteger::Size() {
     return mNWords + mOffset;
 }
 
 inline FDBigInteger* FDBigInteger::From(
-    /* [in] */ IFDBigInteger* obj)
-{
+    /* [in] */ IFDBigInteger* obj) {
     return (FDBigInteger*)obj;
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_FDBIGINTEGER_H__
+#endif  // COMO_MISC_FDBIGINTEGER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEORDER_H__
-#define __COMO_IO_BYTEORDER_H__
+#ifndef COMO_IO_BYTEORDER_H_
+#define COMO_IO_BYTEORDER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IByteOrder.h"
@@ -25,10 +25,7 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class ByteOrder
-    : public SyncObject
-    , public IByteOrder
-{
+class ByteOrder : public SyncObject, public IByteOrder {
 public:
     COMO_INTERFACE_DECL();
 
@@ -51,10 +48,9 @@ private:
 
 inline ByteOrder::ByteOrder(
     /* [in] */ const String& name)
-    : mName(name)
-{}
+    : mName(name) {}
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEORDER_H__
+#endif  // COMO_IO_BYTEORDER_H_

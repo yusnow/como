@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSTRINGBUILDER_H__
-#define __COMO_CORE_CSTRINGBUILDER_H__
+#ifndef COMO_CORE_CSTRINGBUILDER_H_
+#define COMO_CORE_CSTRINGBUILDER_H_
 
 #include "como/core/AbstractStringBuilder.h"
 #include "como.core.ICharSequence.h"
@@ -28,11 +28,7 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CStringBuilder)
-    , public AbstractStringBuilder
-    , public ISerializable
-    , public IStringBuilder
-{
+Coclass(CStringBuilder), public AbstractStringBuilder, public ISerializable, public IStringBuilder {
 public:
     COMO_INTERFACE_DECL();
 
@@ -222,7 +218,7 @@ public:
         /* [out] */ AutoPtr<ICharSequence>& subcsq) override;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSTRINGBUILDER_H__
+#endif  // COMO_CORE_CSTRINGBUILDER_H_

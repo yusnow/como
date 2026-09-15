@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_SYNCOBJECT_H__
-#define __COMO_CORE_SYNCOBJECT_H__
+#ifndef COMO_CORE_SYNCOBJECT_H_
+#define COMO_CORE_SYNCOBJECT_H_
 
 #include "como.core.ISynchronize.h"
 #include <comoobj.h>
@@ -23,10 +23,7 @@
 namespace como {
 namespace core {
 
-class COM_PUBLIC SyncObject
-    : public Object
-    , public ISynchronize
-{
+class COM_PUBLIC SyncObject : public Object, public ISynchronize {
 public:
     COMO_INTERFACE_DECL();
 
@@ -63,12 +60,11 @@ protected:
 };
 
 inline SyncObject* SyncObject::From(
-    /* [in] */ IInterface* obj)
-{
+    /* [in] */ IInterface* obj) {
     return (SyncObject*)ISynchronize::Probe(obj);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_SYNCOBJECT_H__
+#endif  // COMO_CORE_SYNCOBJECT_H_

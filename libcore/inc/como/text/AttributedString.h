@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_ATTRIBUTEDSTRING_H__
-#define __COMO_TEXT_ATTRIBUTEDSTRING_H__
+#ifndef COMO_TEXT_ATTRIBUTEDSTRING_H_
+#define COMO_TEXT_ATTRIBUTEDSTRING_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/AbstractMap.h"
@@ -39,17 +39,12 @@ using como::util::IVector;
 namespace como {
 namespace text {
 
-class AttributedString
-    : public SyncObject
-    , public IAttributedString
-{
+class AttributedString : public SyncObject, public IAttributedString {
 private:
-    class AttributedStringIterator
-        : public SyncObject
-        , public IAttributedCharacterIterator
-        , public ICharacterIterator
-        , public ICloneable
-    {
+    class AttributedStringIterator : public SyncObject,
+                                     public IAttributedCharacterIterator,
+                                     public ICharacterIterator,
+                                     public ICloneable {
     public:
         COMO_INTERFACE_DECL();
 
@@ -153,20 +148,14 @@ private:
         AutoPtr<AttributedString> mOwner;
     };
 
-    class AttributeMap
-        : public AbstractMap
-    {
+    class AttributeMap : public AbstractMap {
     public:
         AttributeMap(
             /* [in] */ AttributedString* owner,
             /* [in] */ Integer runIndex,
             /* [in] */ Integer beginIndex,
             /* [in] */ Integer endIndex)
-            : mRunIndex(runIndex)
-            , mBeginIndex(beginIndex)
-            , mEndIndex(endIndex)
-            , mOwner(owner)
-        {}
+            : mRunIndex(runIndex), mBeginIndex(beginIndex), mEndIndex(endIndex), mOwner(owner) {}
 
         ECode GetEntrySet(
             /* [out] */ AutoPtr<ISet>& entrySet) override;
@@ -322,12 +311,11 @@ private:
 };
 
 inline AttributedString* AttributedString::From(
-    /* [in] */ IAttributedString* obj)
-{
+    /* [in] */ IAttributedString* obj) {
     return (AttributedString*)obj;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_ATTRIBUTEDSTRING_H__
+#endif  // COMO_TEXT_ATTRIBUTEDSTRING_H_

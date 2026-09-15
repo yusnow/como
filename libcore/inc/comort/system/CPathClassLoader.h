@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMORT_SYSTEM_CPATHCLASSLOADER_H__
-#define __COMORT_SYSTEM_CPATHCLASSLOADER_H__
+#ifndef COMORT_SYSTEM_CPATHCLASSLOADER_H_
+#define COMORT_SYSTEM_CPATHCLASSLOADER_H_
 
 #include "como/core/ClassLoader.h"
 #include "_comort_system_CPathClassLoader.h"
@@ -26,9 +26,7 @@ using como::core::ClassLoader;
 namespace comort {
 namespace system {
 
-Coclass(CPathClassLoader)
-    , public ClassLoader
-{
+Coclass(CPathClassLoader), public ClassLoader {
 public:
     ECode Constructor(
         /* [in] */ const String& classPath,
@@ -51,7 +49,7 @@ private:
     Array<IMetaComponent*> mComponents;
 };
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort
 
-#endif // __COMORT_SYSTEM_CPATHCLASSLOADER_H__
+#endif  // COMORT_SYSTEM_CPATHCLASSLOADER_H_

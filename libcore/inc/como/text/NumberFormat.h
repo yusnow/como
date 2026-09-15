@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_NUMBERFORMAT_H__
-#define __COMO_TEXT_NUMBERFORMAT_H__
+#ifndef COMO_TEXT_NUMBERFORMAT_H_
+#define COMO_TEXT_NUMBERFORMAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como/text/Format.h"
@@ -38,15 +38,9 @@ using como::util::ILocale;
 namespace como {
 namespace text {
 
-class NumberFormat
-    : public BaseFormat
-    , public INumberFormat
-{
+class NumberFormat : public BaseFormat, public INumberFormat {
 public:
-    class Field
-        : public BaseFormat::Field
-        , public INumberFormatField
-    {
+    class Field : public BaseFormat::Field, public INumberFormatField {
     public:
         COMO_INTERFACE_DECL();
 
@@ -281,13 +275,11 @@ private:
      * number.
      */
     Integer mMinimumFractionDigits = 0;
-
 };
 
-inline NumberFormat::NumberFormat()
-{}
+inline NumberFormat::NumberFormat() {}
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_NUMBERFORMAT_H__
+#endif  // COMO_TEXT_NUMBERFORMAT_H_

@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_TIMEZONEFACTORY_H__
-#define __COMO_UTIL_TIMEZONEFACTORY_H__
+#ifndef COMO_UTIL_TIMEZONEFACTORY_H_
+#define COMO_UTIL_TIMEZONEFACTORY_H_
 
 #include "como.util.ITimeZone.h"
 
 namespace como {
 namespace util {
 
-class COM_PUBLIC TimeZoneFactory
-{
+class COM_PUBLIC TimeZoneFactory {
 public:
     static ECode GetTimeZone(
         /* [in] */ const String& id,
@@ -33,7 +32,7 @@ private:
     TimeZoneFactory();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_TIMEZONEFACTORY_H__
+#endif  // COMO_UTIL_TIMEZONEFACTORY_H_

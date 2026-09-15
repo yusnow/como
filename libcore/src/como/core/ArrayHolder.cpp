@@ -45,7 +45,7 @@ ECode ArrayHolder::GetArray(
 ECode ArrayHolder::GetArrayType(
     /* [out] */ Integer& type)
 {
-    switch(mArray.mType) {
+    switch (mArray.mType) {
         case TypeKind::Char:
             type = TYPE_CHAR_ARRAY;
             break;
@@ -83,5 +83,5 @@ ECode ArrayHolder::GetArrayType(
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

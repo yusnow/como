@@ -42,14 +42,14 @@ using como::core::System;
 using como::io::CFile;
 using como::io::IFile;
 using como::security::AccessController;
-using como::security::IPrivilegedAction;
 using como::security::IID_IPrivilegedAction;
+using como::security::IPrivilegedAction;
 using como::security::action::CGetPropertyAction;
 using comort::system::BlockGuard;
 using comort::system::IBlockGuardPolicy;
 
-extern int canonicalize(char *path, char *out, int len);
-int handleOpen(const char *path, int oflag, int mode);
+extern int canonicalize(char* path, char* out, int len);
+int handleOpen(const char* path, int oflag, int mode);
 
 namespace como {
 namespace io {
@@ -59,12 +59,12 @@ UnixFileSystem::UnixFileSystem()
     ECode ec = NOERROR;
 
     AutoPtr<IPrivilegedAction> fsAction, psAction, hmAction;
-    ec |= CGetPropertyAction::New(String("file.separator"),
-                                IID_IPrivilegedAction, (IInterface**)&fsAction);
-    ec |= CGetPropertyAction::New(String("path.separator"),
-                                IID_IPrivilegedAction, (IInterface**)&psAction);
-    ec |= CGetPropertyAction::New(String("como.home"),
-                                IID_IPrivilegedAction, (IInterface**)&hmAction);
+    ec |= CGetPropertyAction::New(String("file.separator"), IID_IPrivilegedAction,
+                                  (IInterface**)&fsAction);
+    ec |= CGetPropertyAction::New(String("path.separator"), IID_IPrivilegedAction,
+                                  (IInterface**)&psAction);
+    ec |= CGetPropertyAction::New(String("como.home"), IID_IPrivilegedAction,
+                                  (IInterface**)&hmAction);
     if (FAILED(ec)) {
         return;
     }
@@ -114,7 +114,7 @@ ECode UnixFileSystem::Normalize(
     Array<Char> normalized = path.GetChars();
     Integer index = 0;
     Char prevChar = 0;
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Char current = normalized[i];
         // Remove duplicate slashes.
         if (!(current == U'/' && prevChar == U'/')) {
@@ -131,8 +131,7 @@ ECode UnixFileSystem::Normalize(
 
     if (index != n) {
         *normalizedPath = String(normalized, 0, index);
-    }
-    else {
+    } else {
         *normalizedPath = path;
     }
     return NOERROR;
@@ -241,8 +240,7 @@ ECode UnixFileSystem::Canonicalize(
 
     if (!sUseCanonCaches) {
         return Canonicalize0(path, canonicalizedPath);
-    }
-    else {
+    } else {
         String res = mCache.Get(path);
         if (res.IsNull()) {
             String dir;
@@ -268,8 +266,7 @@ ECode UnixFileSystem::Canonicalize(
                 FAIL_RETURN(policy->OnReadFromDisk());
                 FAIL_RETURN(Canonicalize0(path, &res));
                 mCache.Put(path, res);
-                if (sUseCanonPrefixCache &&
-                        !dir.IsNull() && dir.StartsWith(mCcmHome)) {
+                if (sUseCanonPrefixCache && !dir.IsNull() && dir.StartsWith(mCcmHome)) {
                     resDir = ParentOrNull(res);
                     // Note that we don't allow a resolved symlink
                     // to elsewhere in java.home to pollute the
@@ -279,8 +276,7 @@ ECode UnixFileSystem::Canonicalize(
                         AutoPtr<IFile> f;
                         CFile::New(res, IID_IFile, (IInterface**)&f);
                         Boolean result;
-                        if ((f->Exists(result), result) &&
-                            (f->IsDirectory(result), !result)) {
+                        if ((f->Exists(result), result) && (f->IsDirectory(result), !result)) {
                             mCcmHomePrefixCache.Put(dir, resDir);
                         }
                     }
@@ -297,12 +293,10 @@ ECode UnixFileSystem::Canonicalize0(
     /* [out] */ String* canonicalizedPath)
 {
     char canonicalPath[MAXPATHLEN];
-    if (canonicalize(const_cast<char*>(path.string()), canonicalPath, MAXPATHLEN) < 0)
-    {
+    if (canonicalize(const_cast<char*>(path.string()), canonicalPath, MAXPATHLEN) < 0) {
         Logger::E("UnixFileSystem", "Bad pathname: %s", path.string());
         return E_IO_EXCEPTION;
-    }
-    else {
+    } else {
         *canonicalizedPath = canonicalPath;
         return NOERROR;
     }
@@ -311,7 +305,8 @@ ECode UnixFileSystem::Canonicalize0(
 String UnixFileSystem::ParentOrNull(
     /* [in] */ const String& path)
 {
-    if (path.IsNull()) return String();
+    if (path.IsNull())
+        return String();
     Char sep = File::GetSeparatorChar();
     Integer last = path.GetLength() - 1;
     Integer idx = last;
@@ -323,18 +318,15 @@ String UnixFileSystem::ParentOrNull(
             if (++adjacentDots >= 2) {
                 return String();
             }
-        }
-        else if (c == sep) {
+        } else if (c == sep) {
             if (adjacentDots == 1 && nonDotCount == 0) {
                 return String();
             }
-            if (idx == 0 || idx >= last - 1 ||
-                    path.GetChar(idx - 1) == sep) {
+            if (idx == 0 || idx >= last - 1 || path.GetChar(idx - 1) == sep) {
                 return String();
             }
             return path.Substring(0, idx);
-        }
-        else {
+        } else {
             ++nonDotCount;
             adjacentDots = 0;
         }
@@ -343,7 +335,7 @@ String UnixFileSystem::ParentOrNull(
     return String();
 }
 
-static Boolean StatMode(const char *path, int *mode)
+static Boolean StatMode(const char* path, int* mode)
 {
     struct stat64 sb;
     if (stat64(path, &sb) == 0) {
@@ -360,8 +352,8 @@ Integer UnixFileSystem::GetBooleanAttributes0(
     int mode;
     if (StatMode(abspath.string(), &mode)) {
         int fmt = mode & S_IFMT;
-        rv = static_cast<Integer>(BA_EXISTS | ((fmt == S_IFREG) ? BA_REGULAR : 0)
-                                            | ((fmt == S_IFDIR) ? BA_DIRECTORY : 0));
+        rv = static_cast<Integer>(BA_EXISTS | ((fmt == S_IFREG) ? BA_REGULAR : 0) |
+                                  ((fmt == S_IFDIR) ? BA_DIRECTORY : 0));
     }
     return rv;
 }
@@ -511,40 +503,36 @@ Boolean UnixFileSystem::SetPermission0(
     int amode = 0;
     int mode;
     switch (access) {
-    case ACCESS_READ:
-        if (owneronly) {
-            amode = S_IRUSR;
-        }
-        else {
-            amode = S_IRUSR | S_IRGRP | S_IROTH;
-        }
-        break;
-    case ACCESS_WRITE:
-        if (owneronly) {
-            amode = S_IWUSR;
-        }
-        else {
-            amode = S_IWUSR | S_IWGRP | S_IWOTH;
-        }
-        break;
-    case ACCESS_EXECUTE:
-        if (owneronly) {
-            amode = S_IXUSR;
-        }
-        else {
-            amode = S_IXUSR | S_IXGRP | S_IXOTH;
-        }
-        break;
-    default:
-        CHECK(0);
+        case ACCESS_READ:
+            if (owneronly) {
+                amode = S_IRUSR;
+            } else {
+                amode = S_IRUSR | S_IRGRP | S_IROTH;
+            }
+            break;
+        case ACCESS_WRITE:
+            if (owneronly) {
+                amode = S_IWUSR;
+            } else {
+                amode = S_IWUSR | S_IWGRP | S_IWOTH;
+            }
+            break;
+        case ACCESS_EXECUTE:
+            if (owneronly) {
+                amode = S_IXUSR;
+            } else {
+                amode = S_IXUSR | S_IXGRP | S_IXOTH;
+            }
+            break;
+        default:
+            CHECK(0);
     }
     String path;
     f->GetPath(path);
     if (StatMode(path, &mode)) {
         if (enable) {
             mode |= amode;
-        }
-        else {
+        } else {
             mode &= ~amode;
         }
         if (chmod(path, mode) >= 0) {
@@ -573,14 +561,14 @@ ECode UnixFileSystem::CreateFileExclusively0(
     Boolean rv = false;
 
     int fd;
-    if (strcmp(path, "/")) {
+    // Creating "/" can never succeed, so don't even try to open it.
+    if (strcmp(path, "/") != 0) {
         fd = handleOpen(path, O_RDWR | O_CREAT | O_EXCL, 0666);
         if (fd < 0) {
             if (errno != EEXIST) {
                 return E_IO_EXCEPTION;
             }
-        }
-        else {
+        } else {
             if (close(fd) == -1) {
                 return E_IO_EXCEPTION;
             }
@@ -856,7 +844,7 @@ Long UnixFileSystem::GetSpace0(
     struct statvfs64 fsstat;
     memset(&fsstat, 0, sizeof(fsstat));
     if (statvfs64(path, &fsstat) == 0) {
-        switch(t) {
+        switch (t) {
             case SPACE_TOTAL:
                 rv = (Long)fsstat.f_frsize * (Long)fsstat.f_blocks;
                 break;
@@ -897,5 +885,5 @@ ECode UnixFileSystem::GetHashCode(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

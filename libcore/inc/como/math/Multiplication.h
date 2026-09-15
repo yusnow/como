@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_MULTIPLICATION_H__
-#define __COMO_MATH_MULTIPLICATION_H__
+#ifndef COMO_MATH_MULTIPLICATION_H_
+#define COMO_MATH_MULTIPLICATION_H_
 
 #include "como/math/CBigInteger.h"
 
 namespace como {
 namespace math {
 
-class Multiplication
-{
+class Multiplication {
 public:
     static AutoPtr<IBigInteger> MultiplyByPositiveInteger(
         /* [in] */ BigInteger* value,
@@ -61,7 +60,7 @@ public:
     static const Array<Integer> sFivePows;
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_MULTIPLICATION_H__
+#endif  // COMO_MATH_MULTIPLICATION_H_

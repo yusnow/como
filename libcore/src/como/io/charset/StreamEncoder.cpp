@@ -57,7 +57,7 @@ ECode StreamEncoder::ForOutputStreamWriter(
     ECode ec = Charset::IsSupported(csn, supported);
     if (FAILED(ec) || !supported) {
         Logger::E("StreamEncoder", "Unsupported encoding: %s",
-                csn.IsNull() ? "<null>" : csn.string());
+                  csn.IsNull() ? "<null>" : csn.string());
         return E_UNSUPPORTED_ENCODING_EXCEPTION;
     }
 
@@ -206,8 +206,7 @@ ECode StreamEncoder::FlushLeftoverChar(
 
     if (nullptr == mLcb) {
         FAIL_RETURN(CharBuffer::Allocate(2, &mLcb));
-    }
-    else {
+    } else {
         IBuffer* lcb = IBuffer::Probe(mLcb);
         if (nullptr == lcb) {
             return como::core::E_NULL_POINTER_EXCEPTION;
@@ -388,8 +387,8 @@ ECode StreamEncoder::Write(
     FAIL_RETURN(EnsureOpen());
 
     Integer total = cbuf.GetLength();
-    if ((offset < 0) || (offset > total) || (length < 0) ||
-            ((offset + length) > total) || ((offset + length) < 0)) {
+    if ((offset < 0) || (offset > total) || (length < 0) || ((offset + length) > total) ||
+        ((offset + length) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (length == 0) {
@@ -410,8 +409,8 @@ ECode StreamEncoder::Write(
     FAIL_RETURN(EnsureOpen());
 
     Integer total = str.GetLength();
-    if ((offset < 0) || (offset > total) || (length < 0) ||
-            ((offset + length) > total) || ((offset + length) < 0)) {
+    if ((offset < 0) || (offset > total) || (length < 0) || ((offset + length) > total) ||
+        ((offset + length) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (length == 0) {
@@ -510,6 +509,6 @@ ECode StreamEncoder::Close()
     return ImplClose();
 }
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como

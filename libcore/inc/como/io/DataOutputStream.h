@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DATAOUTPUTSTREAM_H__
-#define __COMO_IO_DATAOUTPUTSTREAM_H__
+#ifndef COMO_IO_DATAOUTPUTSTREAM_H_
+#define COMO_IO_DATAOUTPUTSTREAM_H_
 
 #include "como/io/FilterOutputStream.h"
 #include "como/io/OutputStream.h"
@@ -34,11 +34,7 @@ namespace io {
  * counter in step; the bytes themselves take the same path through the
  * underlying stream as FilterOutputStream would have used.
  */
-class DataOutputStream
-    : public FilterOutputStream
-    , public IDataOutputStream
-    , public IDataOutput
-{
+class DataOutputStream : public FilterOutputStream, public IDataOutputStream, public IDataOutput {
 public:
     COMO_INTERFACE_DECL();
 
@@ -46,9 +42,7 @@ public:
      * FilterOutputStream has no default constructor, but the COMO object
      * factory needs one to instantiate a coclass before Constructor() runs.
      */
-    inline DataOutputStream()
-        : FilterOutputStream(nullptr)
-    {}
+    inline DataOutputStream() : FilterOutputStream(nullptr) {}
 
     // `out` is a CDL keyword, so the parameter is named outputStream to keep
     // the C++ declaration and the coclass definition in step.
@@ -132,7 +126,7 @@ private:
     Array<Byte> mWriteBuffer;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DATAOUTPUTSTREAM_H__
+#endif  // COMO_IO_DATAOUTPUTSTREAM_H_

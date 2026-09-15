@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LINKEDLIST_H__
-#define __COMO_UTIL_LINKEDLIST_H__
+#ifndef COMO_UTIL_LINKEDLIST_H_
+#define COMO_UTIL_LINKEDLIST_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/AbstractSequentialList.h"
@@ -34,27 +34,20 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class LinkedList
-    : public AbstractSequentialList
-    , public ILinkedList
-    , public IDeque
-    , public IQueue
-    , public ICloneable
-    , public ISerializable
-{
+class LinkedList : public AbstractSequentialList,
+                   public ILinkedList,
+                   public IDeque,
+                   public IQueue,
+                   public ICloneable,
+                   public ISerializable {
 private:
-    class Node
-        : public SyncObject
-    {
+    class Node : public SyncObject {
     public:
         Node(
             /* [in] */ Node* prev,
             /* [in] */ IInterface* element,
             /* [in] */ Node* next)
-            : mItem(element)
-            , mNext(next)
-            , mPrev(prev)
-        {}
+            : mItem(element), mNext(next), mPrev(prev) {}
 
     public:
         AutoPtr<IInterface> mItem;
@@ -62,11 +55,7 @@ private:
         Node* mPrev = nullptr;
     };
 
-    class ListItr
-        : public SyncObject
-        , public IListIterator
-        , public IIterator
-    {
+    class ListItr : public SyncObject, public IListIterator, public IIterator {
     public:
         ListItr(
             /* [in] */ LinkedList* owner,
@@ -110,10 +99,7 @@ private:
         AutoPtr<LinkedList> mOwner;
     };
 
-    class DescendingIterator
-        : public SyncObject
-        , public IIterator
-    {
+    class DescendingIterator : public SyncObject, public IIterator {
     public:
         DescendingIterator(
             /* [in] */ LinkedList* owner);
@@ -326,7 +312,7 @@ protected:
     AutoPtr<Node> mLast;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LINKEDLIST_H__
+#endif  // COMO_UTIL_LINKEDLIST_H_

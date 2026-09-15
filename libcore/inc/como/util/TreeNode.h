@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_TREENODE_H__
-#define __COMO_UTIL_TREENODE_H__
+#ifndef COMO_UTIL_TREENODE_H_
+#define COMO_UTIL_TREENODE_H_
 
 #include "como/util/LinkedHashMap.h"
 #include "como.core.IComparable.h"
@@ -27,21 +27,17 @@ namespace util {
 
 extern const InterfaceID IID_ITreeNode;
 
-INTERFACE_ID(2b2b51d9-c2c4-4312-8a06-67de1c1f754b)
-interface ITreeNode : public IInterface
-{
+INTERFACE_ID(2b2b51d9 - c2c4 - 4312 - 8a06 - 67de1c1f754b)
+interface ITreeNode : public IInterface {
     inline static ITreeNode* Probe(
-        /* [in] */ IInterface* object)
-    {
-        if (nullptr == object) return nullptr;
+        /* [in] */ IInterface* object) {
+        if (nullptr == object)
+            return nullptr;
         return (ITreeNode*)object->Probe(IID_ITreeNode);
     }
 };
 
-class TreeNode
-    : public LinkedHashMap::LinkedHashMapEntry
-    , public ITreeNode
-{
+class TreeNode : public LinkedHashMap::LinkedHashMapEntry, public ITreeNode {
 public:
     TreeNode(
         /* [in] */ Integer hash,
@@ -125,13 +121,11 @@ public:
 };
 
 inline Boolean TreeNode::IsTreeNode(
-    /* [in] */ HashMap::Node* node)
-{
+    /* [in] */ HashMap::Node* node) {
     return nullptr != ITreeNode::Probe((IMapEntry*)node);
 }
 
-}
-}
+}  // namespace util
+}  // namespace como
 
-
-#endif // __COMO_UTIL_TREENODE_H__
+#endif  // COMO_UTIL_TREENODE_H_

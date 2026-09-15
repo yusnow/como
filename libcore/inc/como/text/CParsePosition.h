@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CPARSEPOSITION_H__
-#define __COMO_TEXT_CPARSEPOSITION_H__
+#ifndef COMO_TEXT_CPARSEPOSITION_H_
+#define COMO_TEXT_CPARSEPOSITION_H_
 
 #include "como/text/ParsePosition.h"
 #include "_como_text_CParsePosition.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace text {
 
-Coclass(CParsePosition)
-    , public ParsePosition
-{
+Coclass(CParsePosition), public ParsePosition {
 public:
     COMO_OBJECT_DECL();
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CPARSEPOSITION_H__
+#endif  // COMO_TEXT_CPARSEPOSITION_H_

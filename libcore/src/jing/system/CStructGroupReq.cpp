@@ -46,5 +46,5 @@ ECode CStructGroupReq::GetGrGroup(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing

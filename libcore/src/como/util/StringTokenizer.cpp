@@ -65,7 +65,7 @@ void StringTokenizer::SetMaxDelimCodePoint()
     Integer m = 0;
     Integer c;
     Integer count = 0;
-    for (Integer i = 0;  i < mDelimiters.GetLength();  i++) {
+    for (Integer i = 0; i < mDelimiters.GetLength(); i++) {
         c = mDelimiters.GetChar(i);
         if (m < c) {
             m = c;
@@ -119,8 +119,8 @@ ECode StringTokenizer::HasMoreTokens(
 ECode StringTokenizer::NextToken(
     /* [out] */ String& token)
 {
-    mCurrentPosition = (mNewPosition >= 0 && !mDelimsChanged) ?
-                                mNewPosition : SkipDelimiters(mCurrentPosition);
+    mCurrentPosition =
+        (mNewPosition >= 0 && !mDelimsChanged) ? mNewPosition : SkipDelimiters(mCurrentPosition);
 
     mDelimsChanged = false;
     mNewPosition = -1;
@@ -175,5 +175,5 @@ ECode StringTokenizer::CountTokens(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

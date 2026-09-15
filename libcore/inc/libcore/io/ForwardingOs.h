@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_FORWARDINGOS_H__
-#define __LIBCORE_IO_FORWARDINGOS_H__
+#ifndef LIBCORE_IO_FORWARDINGOS_H_
+#define LIBCORE_IO_FORWARDINGOS_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IByteBuffer.h"
@@ -66,10 +66,7 @@ using jing::system::IStructUtsname;
 namespace libcore {
 namespace io {
 
-class ForwardingOs
-    : public SyncObject
-    , public IOs
-{
+class ForwardingOs : public SyncObject, public IOs {
 public:
     ForwardingOs(
         /* [in] */ IOs* os);
@@ -719,10 +716,9 @@ protected:
 
 inline ForwardingOs::ForwardingOs(
     /* [in] */ IOs* os)
-    : mOs(os)
-{}
+    : mOs(os) {}
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_FORWARDINGOS_H__
+#endif  // LIBCORE_IO_FORWARDINGOS_H_

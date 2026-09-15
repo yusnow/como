@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CPRINTSTREAM_H__
-#define __COMO_IO_CPRINTSTREAM_H__
+#ifndef COMO_IO_CPRINTSTREAM_H_
+#define COMO_IO_CPRINTSTREAM_H_
 
 #include "como/io/PrintStream.h"
 #include "_como_io_CPrintStream.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CPrintStream)
-    , public PrintStream
-{
+Coclass(CPrintStream), public PrintStream {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CPRINTSTREAM_H__
+#endif  // COMO_IO_CPRINTSTREAM_H_

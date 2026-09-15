@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorDouble, como::TypeKind::Double)
 
 STDVECTOR_TYPE_IMPL(CStdVectorDouble, Double, Double)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

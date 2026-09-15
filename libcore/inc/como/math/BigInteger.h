@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BIGINTEGER_H__
-#define __COMO_MATH_BIGINTEGER_H__
+#ifndef COMO_MATH_BIGINTEGER_H_
+#define COMO_MATH_BIGINTEGER_H_
 
 #include "como/core/SyncObject.h"
 #include "como/math/BigInt.h"
@@ -34,13 +34,11 @@ using como::util::IRandom;
 namespace como {
 namespace math {
 
-class BigInteger
-    : public SyncObject
-    , public IBigInteger
-    , public INumber
-    , public IComparable
-    , public ISerializable
-{
+class BigInteger : public SyncObject,
+                   public IBigInteger,
+                   public INumber,
+                   public IComparable,
+                   public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -327,12 +325,11 @@ private:
 };
 
 inline BigInteger* BigInteger::From(
-    /* [in] */ IBigInteger* obj)
-{
+    /* [in] */ IBigInteger* obj) {
     return (BigInteger*)obj;
 }
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BIGINTEGER_H__
+#endif  // COMO_MATH_BIGINTEGER_H_

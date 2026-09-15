@@ -22,7 +22,7 @@ using como::core::System;
 namespace como {
 namespace io {
 
-Boolean FileSystem::sUseCanonCaches      = true;
+Boolean FileSystem::sUseCanonCaches = true;
 Boolean FileSystem::sUseCanonPrefixCache = true;
 
 static CONS_PROI_5 void StaticInitializeFileSystem()
@@ -36,23 +36,21 @@ Boolean FileSystem::GetBooleanProperty(
 {
     String val;
     System::GetProperty(prop, val);
-    if (val.IsNull()) return defaultVal;
+    if (val.IsNull())
+        return defaultVal;
     if (val.EqualsIgnoreCase("true")) {
         return true;
-    }
-    else {
+    } else {
         return false;
     }
 }
 
 ECode FileSystem::StaticInitialize()
 {
-    sUseCanonCaches = GetBooleanProperty("como.io.useCanonCaches",
-                                                                sUseCanonCaches);
-    sUseCanonPrefixCache = GetBooleanProperty("como.io.useCanonPrefixCache",
-                                                            sUseCanonPrefixCache);
+    sUseCanonCaches = GetBooleanProperty("como.io.useCanonCaches", sUseCanonCaches);
+    sUseCanonPrefixCache = GetBooleanProperty("como.io.useCanonPrefixCache", sUseCanonPrefixCache);
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

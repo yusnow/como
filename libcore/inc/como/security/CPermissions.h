@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_CPERMISSIONS_H__
-#define __COMO_SECURITY_CPERMISSIONS_H__
+#ifndef COMO_SECURITY_CPERMISSIONS_H_
+#define COMO_SECURITY_CPERMISSIONS_H_
 
 #include "como/security/Permissions.h"
 #include "_como_security_CPermissions.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace security {
 
-Coclass(CPermissions)
-    , public Permissions
-{
+Coclass(CPermissions), public Permissions {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_CPERMISSIONS_H__
+#endif  // COMO_SECURITY_CPERMISSIONS_H_

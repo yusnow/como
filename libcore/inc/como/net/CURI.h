@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_NET_CURI_H__
-#define __COMO_NET_CURI_H__
+#ifndef COMO_NET_CURI_H_
+#define COMO_NET_CURI_H_
 
 #include "como.net.IURI.h"
 #include "_como_net_CURI.h"
@@ -46,10 +46,7 @@ namespace net {
  * Normalize(), Resolve() and Relativize() implement the RFC 2396 section 5
  * algorithms, including the RFC 3986 changes java.net.URI carries.
  */
-Coclass(CURI)
-    , public Object
-    , public IURI
-{
+Coclass(CURI), public Object, public IURI {
 public:
     COMO_INTERFACE_DECL();
 
@@ -161,7 +158,7 @@ private:
     String mFragment;
 };
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como
 
-#endif // __COMO_NET_CURI_H__
+#endif  // COMO_NET_CURI_H_

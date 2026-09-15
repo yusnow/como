@@ -86,12 +86,10 @@ Integer Arrays::BinarySearch0(
 
         if (midVal < key) {
             low = mid + 1;
-        }
-        else if (midVal > key) {
+        } else if (midVal > key) {
             high = mid - 1;
-        }
-        else {
-            return mid; // key found
+        } else {
+            return mid;  // key found
         }
     }
     return -(low + 1);  // key not found.
@@ -119,12 +117,10 @@ Integer Arrays::BinarySearch0(
 
         if (cmp < 0) {
             low = mid + 1;
-        }
-        else if (cmp > 0) {
+        } else if (cmp > 0) {
             high = mid - 1;
-        }
-        else {
-            return mid; // key found
+        } else {
+            return mid;  // key found
         }
     }
     return -(low + 1);  // key not found.
@@ -155,15 +151,13 @@ Integer Arrays::BinarySearch0(
         midVal->CompareTo(key, cmp);
         if (cmp < 0) {
             low = mid + 1;
-        }
-        else if (cmp > 0) {
+        } else if (cmp > 0) {
             high = mid - 1;
-        }
-        else {
-            return mid; // key found;
+        } else {
+            return mid;  // key found;
         }
     }
-    return -(low + 1); // key not found;
+    return -(low + 1);  // key not found;
 }
 
 Integer Arrays::BinarySearch0(
@@ -186,15 +180,13 @@ Integer Arrays::BinarySearch0(
         c->Compare(midVal, key, cmp);
         if (cmp < 0) {
             low = mid + 1;
-        }
-        else if (cmp > 0) {
+        } else if (cmp > 0) {
             high = mid - 1;
-        }
-        else {
-            return mid; // key found;
+        } else {
+            return mid;  // key found;
         }
     }
-    return -(low + 1); // key not found;
+    return -(low + 1);  // key not found;
 }
 
 Boolean Arrays::Equals(
@@ -213,7 +205,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (a[i] != a2[i]) {
             return false;
         }
@@ -238,7 +230,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (a[i] != a2[i]) {
             return false;
         }
@@ -263,7 +255,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (a[i] != a2[i]) {
             return false;
         }
@@ -288,7 +280,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (a[i] != a2[i]) {
             return false;
         }
@@ -313,7 +305,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (a[i] != a2[i]) {
             return false;
         }
@@ -338,7 +330,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (Math::DoubleToLongBits(a[i]) != Math::DoubleToLongBits(a2[i])) {
             return false;
         }
@@ -363,7 +355,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         IInterface* o1 = a[i];
         IInterface* o2 = a2[i];
         if (!(nullptr == o1 ? nullptr == o2 : Object::Equals(o1, o2))) {
@@ -390,7 +382,7 @@ Boolean Arrays::Equals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (!a[i].Equals(a2[2])) {
             return false;
         }
@@ -406,7 +398,7 @@ ECode Arrays::Fill(
     /* [in] */ Integer val)
 {
     FAIL_RETURN(RangeCheck(a.GetLength(), fromIndex, toIndex));
-    for (Integer i = fromIndex;  i < toIndex;  i++) {
+    for (Integer i = fromIndex; i < toIndex; i++) {
         a[i] = val;
     }
     return NOERROR;
@@ -416,7 +408,7 @@ ECode Arrays::Fill(
     /* [in] */ Array<Char>& a,
     /* [in] */ Char value)
 {
-    for (Integer i = 0, len = a.GetLength();  i < len;  i++) {
+    for (Integer i = 0, len = a.GetLength(); i < len; i++) {
         a[i] = value;
     }
     return NOERROR;
@@ -429,7 +421,7 @@ ECode Arrays::Fill(
     /* [in] */ Char value)
 {
     FAIL_RETURN(RangeCheck(a.GetLength(), fromIndex, toIndex));
-    for (Integer i = fromIndex;  i < toIndex;  i++) {
+    for (Integer i = fromIndex; i < toIndex; i++) {
         a[i] = value;
     }
     return NOERROR;
@@ -439,7 +431,7 @@ ECode Arrays::Fill(
     /* [in] */ Array<Boolean>& a,
     /* [in] */ Boolean value)
 {
-    for (Integer i = 0, len = a.GetLength();  i < len;  i++) {
+    for (Integer i = 0, len = a.GetLength(); i < len; i++) {
         a[i] = value;
     }
     return NOERROR;
@@ -460,7 +452,7 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
     *newArray = copy;
@@ -482,7 +474,7 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
     *newArray = copy;
@@ -504,7 +496,7 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
     *newArray = copy;
@@ -526,7 +518,7 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
     *newArray = copy;
@@ -548,7 +540,7 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy.Set(i, original[i]);
     }
     *newArray = copy;
@@ -570,23 +562,20 @@ ECode Arrays::CopyOf(
         return E_OUT_OF_MEMORY_ERROR;
 
     Integer N = Math::Min((Integer)original.GetLength(), newLength);
-    for (Integer i = 0;  i < N;  i++) {
+    for (Integer i = 0; i < N; i++) {
         copy.Set(i, original[i]);
     }
     *newArray = copy;
     return NOERROR;
 }
 
-class ArraysArrayList
-    : public AbstractList
-    , public IRandomAccess
-    , public ISerializable
-{
+class ArraysArrayList : public AbstractList, public IRandomAccess, public ISerializable {
 public:
     ArraysArrayList(
         /* [in] */ const Array<IInterface*>& array)
         : mA(array)
-    {}
+    {
+    }
 
     COMO_INTERFACE_DECL();
 
@@ -646,7 +635,7 @@ ECode ArraysArrayList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> ret(mA.GetLength());
-    for (Long i = 0;  i < mA.GetLength();  i++) {
+    for (Long i = 0; i < mA.GetLength(); i++) {
         ret.Set(0, mA[i]->Probe(iid));
     }
     *objs = ret;
@@ -678,14 +667,13 @@ ECode ArraysArrayList::IndexOf(
     /* [in] */ IInterface* obj,
     /* [out] */ Integer& index)
 {
-    for (Long i = 0;  i < mA.GetLength();  i++) {
+    for (Long i = 0; i < mA.GetLength(); i++) {
         if (nullptr == obj) {
             if (nullptr == mA[i]) {
                 index = i;
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             if (Object::Equals(obj, mA[i])) {
                 index = i;
                 return NOERROR;
@@ -848,8 +836,7 @@ Integer Arrays::GetHashCode(
 
     Integer result = 1;
     for (IInterface* element : a) {
-        result = 31 * result + (nullptr == element ?
-                0 : Object::GetHashCode(element));
+        result = 31 * result + (nullptr == element ? 0 : Object::GetHashCode(element));
     }
 
     return result;
@@ -870,7 +857,7 @@ Boolean Arrays::DeepEquals(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         if (!Equals(a[i], a2[i])) {
             return false;
         }
@@ -879,5 +866,5 @@ Boolean Arrays::DeepEquals(
     return true;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

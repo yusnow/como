@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CFILEDESCRIPTOR_H__
-#define __COMO_IO_CFILEDESCRIPTOR_H__
+#ifndef COMO_IO_CFILEDESCRIPTOR_H_
+#define COMO_IO_CFILEDESCRIPTOR_H_
 
 #include "como/io/FileDescriptor.h"
 #include "_como_io_CFileDescriptor.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CFileDescriptor)
-    , public FileDescriptor
-{
+Coclass(CFileDescriptor), public FileDescriptor {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CFILEDESCRIPTOR_H__
+#endif  // COMO_IO_CFILEDESCRIPTOR_H_

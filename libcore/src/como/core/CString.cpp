@@ -111,5 +111,5 @@ ECode CString::ToString(
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

@@ -23,9 +23,9 @@ namespace core {
 
 uint64_t NanoTime()
 {
-  timespec now;
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
 }
 
 void NanoSleep(
@@ -46,8 +46,7 @@ void InitTimeSpec(
 {
     if (absolute) {
         clock_gettime(clock, ts);
-    }
-    else {
+    } else {
         ts->tv_sec = 0;
         ts->tv_nsec = 0;
     }
@@ -69,11 +68,11 @@ void InitTimeSpec(
 
     // Catch rollover.
     if (ts->tv_nsec >= 1000000000L) {
-                     // 987654321
+        // 987654321
         ts->tv_sec++;
         ts->tv_nsec -= 1000000000L;
     }
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTUCRED_H__
-#define __JING_SYSTEM_CSTRUCTUCRED_H__
+#ifndef JING_SYSTEM_CSTRUCTUCRED_H_
+#define JING_SYSTEM_CSTRUCTUCRED_H_
 
 #include "jing.system.IStructUcred.h"
 #include "_jing_system_CStructUcred.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructUcred)
-    , public Object
-    , public IStructUcred
-{
+Coclass(CStructUcred), public Object, public IStructUcred {
 public:
     COMO_INTERFACE_DECL();
 
@@ -53,7 +50,7 @@ private:
     Integer mGid;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTUCRED_H__
+#endif  // JING_SYSTEM_CSTRUCTUCRED_H_

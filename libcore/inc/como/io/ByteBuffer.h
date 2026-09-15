@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEBUFFER_H__
-#define __COMO_IO_BYTEBUFFER_H__
+#ifndef COMO_IO_BYTEBUFFER_H_
+#define COMO_IO_BYTEBUFFER_H_
 
 #include "como/io/Buffer.h"
 #include "como.core.IArrayHolder.h"
@@ -28,11 +28,7 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class ByteBuffer
-    : public Buffer
-    , public IByteBuffer
-    , public IComparable
-{
+class ByteBuffer : public Buffer, public IByteBuffer, public IComparable {
 public:
     ByteBuffer();
 
@@ -262,7 +258,7 @@ protected:
     Boolean mNativeByteOrder;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEBUFFER_H__
+#endif  // COMO_IO_BYTEBUFFER_H_

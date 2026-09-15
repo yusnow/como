@@ -35,5 +35,5 @@ ECode XMLUtils::Save(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

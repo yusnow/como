@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEBUFFERFACTORY_H__
-#define __COMO_IO_BYTEBUFFERFACTORY_H__
+#ifndef COMO_IO_BYTEBUFFERFACTORY_H_
+#define COMO_IO_BYTEBUFFERFACTORY_H_
 
 #include "como.io.IByteBuffer.h"
 
 namespace como {
 namespace io {
 
-class COM_PUBLIC ByteBufferFactory
-{
+class COM_PUBLIC ByteBufferFactory {
 public:
     static ECode AllocateDirect(
         /* [in] */ Integer capacity,
@@ -47,7 +46,7 @@ private:
     ByteBufferFactory();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEBUFFERFACTORY_H__
+#endif  // COMO_IO_BYTEBUFFERFACTORY_H_

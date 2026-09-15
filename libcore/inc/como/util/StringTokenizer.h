@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_STRINGTOKENIZER_H__
-#define __COMO_UTIL_STRINGTOKENIZER_H__
+#ifndef COMO_UTIL_STRINGTOKENIZER_H_
+#define COMO_UTIL_STRINGTOKENIZER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IEnumeration.h"
@@ -26,11 +26,7 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-class StringTokenizer
-    : public SyncObject
-    , public IStringTokenizer
-    , public IEnumeration
-{
+class StringTokenizer : public SyncObject, public IStringTokenizer, public IEnumeration {
 public:
     COMO_INTERFACE_DECL();
 
@@ -93,22 +89,22 @@ private:
      */
     Integer mMaxDelimCodePoint;
 
-//    /**
-//     * If delimiters include any surrogates (including surrogate
-//     * pairs), hasSurrogates is true and the tokenizer uses the
-//     * different code path.
-//     */
-//    private boolean hasSurrogates = false;
-//
-//    /**
-//     * When hasSurrogates is true, delimiters are converted to code
-//     * points and isDelimiter(int) is used to determine if the given
-//     * codepoint is a delimiter.
-//     */
-//    private int[] delimiterCodePoints;
+    //    /**
+    //     * If delimiters include any surrogates (including surrogate
+    //     * pairs), hasSurrogates is true and the tokenizer uses the
+    //     * different code path.
+    //     */
+    //    private boolean hasSurrogates = false;
+    //
+    //    /**
+    //     * When hasSurrogates is true, delimiters are converted to code
+    //     * points and isDelimiter(int) is used to determine if the given
+    //     * codepoint is a delimiter.
+    //     */
+    //    private int[] delimiterCodePoints;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_STRINGTOKENIZER_H__
+#endif  // COMO_UTIL_STRINGTOKENIZER_H_

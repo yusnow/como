@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CFIELDPOSITION_H__
-#define __COMO_TEXT_CFIELDPOSITION_H__
+#ifndef COMO_TEXT_CFIELDPOSITION_H_
+#define COMO_TEXT_CFIELDPOSITION_H_
 
 #include "como/text/FieldPosition.h"
 #include "_como_text_CFieldPosition.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace text {
 
-Coclass(CFieldPosition)
-    , public FieldPosition
-{
+Coclass(CFieldPosition), public FieldPosition {
 public:
     COMO_OBJECT_DECL();
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CFIELDPOSITION_H__
+#endif  // COMO_TEXT_CFIELDPOSITION_H_

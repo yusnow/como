@@ -27,15 +27,14 @@
 #include "libcore/icu/LocaleData.h"
 #include <cstdio>
 
-
 using como::core::CoreUtils;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::IArray;
 using como::core::ICharSequence;
 using como::core::IID_ICloneable;
 using como::io::IID_ISerializable;
-using como::util::Currency;
 using como::util::CLocale;
+using como::util::Currency;
 using como::util::concurrent::CConcurrentHashMap;
 using como::util::concurrent::IID_IConcurrentHashMap;
 using libcore::icu::ICU;
@@ -54,12 +53,12 @@ AutoPtr<IConcurrentHashMap> CreateConcurrentHashMap()
 
 AutoPtr<IConcurrentHashMap> DecimalFormatSymbols::GetCachedLocaleData()
 {
-    static const AutoPtr<IConcurrentHashMap> sCachedLocaleData =
-            CreateConcurrentHashMap();
+    static const AutoPtr<IConcurrentHashMap> sCachedLocaleData = CreateConcurrentHashMap();
     return sCachedLocaleData;
 }
 
-COMO_INTERFACE_IMPL_3(DecimalFormatSymbols, SyncObject, IDecimalFormatSymbols, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_3(DecimalFormatSymbols, SyncObject, IDecimalFormatSymbols, ICloneable,
+                      ISerializable);
 
 ECode DecimalFormatSymbols::Constructor()
 {
@@ -364,8 +363,7 @@ ECode DecimalFormatSymbols::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
-    DecimalFormatSymbols* other =
-        (DecimalFormatSymbols*)IDecimalFormatSymbols::Probe(obj);
+    DecimalFormatSymbols* other = (DecimalFormatSymbols*)IDecimalFormatSymbols::Probe(obj);
     if (nullptr == other) {
         same = false;
         return NOERROR;
@@ -374,20 +372,14 @@ ECode DecimalFormatSymbols::Equals(
         same = true;
         return NOERROR;
     }
-    same = (mZeroDigit == other->mZeroDigit &&
-            mGroupingSeparator == other->mGroupingSeparator &&
-            mDecimalSeparator == other->mDecimalSeparator &&
-            mPercent == other->mPercent &&
-            mPerMill == other->mPerMill &&
-            mDigit == other->mDigit &&
-            mMinusSign == other->mMinusSign &&
-            mPatternSeparator == other->mPatternSeparator &&
-            mInfinity.Equals(other->mInfinity) &&
-            mNaN.Equals(other->mNaN) &&
+    same = (mZeroDigit == other->mZeroDigit && mGroupingSeparator == other->mGroupingSeparator &&
+            mDecimalSeparator == other->mDecimalSeparator && mPercent == other->mPercent &&
+            mPerMill == other->mPerMill && mDigit == other->mDigit &&
+            mMinusSign == other->mMinusSign && mPatternSeparator == other->mPatternSeparator &&
+            mInfinity.Equals(other->mInfinity) && mNaN.Equals(other->mNaN) &&
             mCurrencySymbol.Equals(other->mCurrencySymbol) &&
             mIntlCurrencySymbol.Equals(other->mIntlCurrencySymbol) &&
-            mCurrency == other->mCurrency &&
-            mMonetarySeparator == other->mMonetarySeparator &&
+            mCurrency == other->mCurrency && mMonetarySeparator == other->mMonetarySeparator &&
             mExponentialSeparator.Equals(other->mExponentialSeparator) &&
             Object::Equals(mLocale, other->mLocale));
     return NOERROR;
@@ -414,7 +406,6 @@ ECode DecimalFormatSymbols::GetHashCode(
     hash = hash * 37 + Object::GetHashCode(mLocale);
     return NOERROR;
 }
-
 
 void DecimalFormatSymbols::Initialize(
     /* [in] */ ILocale* _locale)
@@ -474,7 +465,7 @@ void DecimalFormatSymbols::Initialize(
     mGroupingSeparator = numberElements[1].GetChar(0);
     mPatternSeparator = numberElements[2].GetChar(0);
     mPercent = MaybeStripMarkers(numberElements[3], U'%');
-    mZeroDigit = numberElements[4].GetChar(0);  //different for Arabic,etc.
+    mZeroDigit = numberElements[4].GetChar(0);  // different for Arabic,etc.
     mDigit = numberElements[5].GetChar(0);
     mMinusSign = MaybeStripMarkers(numberElements[6], U'-');
     mExponential = numberElements[7].GetChar(0);
@@ -494,11 +485,10 @@ void DecimalFormatSymbols::Initialize(
     }
     if (nullptr != mCurrency) {
         mCurrency->GetCurrencyCode(mIntlCurrencySymbol);
-        if (nullptr != data[1] && CoreUtils::Unbox(
-                ICharSequence::Probe(data[1])).Equals(mIntlCurrencySymbol)) {
+        if (nullptr != data[1] &&
+            CoreUtils::Unbox(ICharSequence::Probe(data[1])).Equals(mIntlCurrencySymbol)) {
             mCurrencySymbol = CoreUtils::Unbox(ICharSequence::Probe(data[2]));
-        }
-        else {
+        } else {
             mCurrency->GetSymbol(locale, mCurrencySymbol);
             // Keep the boxed strings alive beyond this scope: data[] elements are
             // plain pointers and the cached IArray does not retain them. The
@@ -512,8 +502,7 @@ void DecimalFormatSymbols::Initialize(
             data.Set(2, boxedSym.Get());
             needCacheUpdate = true;
         }
-    }
-    else {
+    } else {
         // default values
         mIntlCurrencySymbol = "XXX";
         mCurrency = Currency::GetInstance(mIntlCurrencySymbol);
@@ -537,7 +526,7 @@ Char DecimalFormatSymbols::MaybeStripMarkers(
     if (length >= 1) {
         Boolean sawNonMarker = false;
         Char nonMarker = 0;
-        for (Integer i = 0;  i < length;  i++) {
+        for (Integer i = 0; i < length; i++) {
             Char c = symbol.GetChar(i);
             if (c == 0x200E || c == 0x200F || c == 0x061C) {
                 continue;
@@ -556,5 +545,5 @@ Char DecimalFormatSymbols::MaybeStripMarkers(
     return fallback;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

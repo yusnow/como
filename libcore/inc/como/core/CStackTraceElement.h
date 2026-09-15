@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSTACKTRACEELEMENT_H__
-#define __COMO_CORE_CSTACKTRACEELEMENT_H__
+#ifndef COMO_CORE_CSTACKTRACEELEMENT_H_
+#define COMO_CORE_CSTACKTRACEELEMENT_H_
 
 #include "como/core/StackTraceElement.h"
 #include "_como_core_CStackTraceElement.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace core {
 
-Coclass(CStackTraceElement)
-    , public StackTraceElement
-{
+Coclass(CStackTraceElement), public StackTraceElement {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSTACKTRACEELEMENT_H__
+#endif  // COMO_CORE_CSTACKTRACEELEMENT_H_

@@ -21,9 +21,9 @@
 #include "como.core.IStringBuilder.h"
 
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_ICloneable;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
@@ -403,9 +403,9 @@ ECode CalendarDate::IsSameDate(
     Integer thisDate, othDate;
     AutoPtr<IEra> thisEra, othEra;
     same = (GetDayOfWeek(thisDate), date->GetDayOfWeek(othDate), thisDate == othDate) &&
-            (GetMonth(thisDate), date->GetMonth(othDate), thisDate == othDate) &&
-            (GetYear(thisDate), date->GetYear(othDate), thisDate == othDate) &&
-            (GetEra(thisEra), date->GetEra(othEra), thisEra == othEra);
+           (GetMonth(thisDate), date->GetMonth(othDate), thisDate == othDate) &&
+           (GetYear(thisDate), date->GetYear(othDate), thisDate == othDate) &&
+           (GetEra(thisEra), date->GetEra(othEra), thisEra == othEra);
     return NOERROR;
 }
 
@@ -434,15 +434,10 @@ ECode CalendarDate::Equals(
         return NOERROR;
     }
     AutoPtr<IEra> thisEra, othEra;
-    same = (GetEra(thisEra), that->GetEra(othEra), thisEra == othEra) &&
-            mYear == that->mYear &&
-            mMonth == that->mMonth &&
-            mDayOfMonth == that->mDayOfMonth &&
-            mHours == that->mHours &&
-            mMinutes == that->mMinutes &&
-            mSeconds == that->mSeconds &&
-            mMillis == that->mMillis &&
-            mZoneOffset == that->mZoneOffset;
+    same = (GetEra(thisEra), that->GetEra(othEra), thisEra == othEra) && mYear == that->mYear &&
+           mMonth == that->mMonth && mDayOfMonth == that->mDayOfMonth && mHours == that->mHours &&
+           mMinutes == that->mMinutes && mSeconds == that->mSeconds && mMillis == that->mMillis &&
+           mZoneOffset == that->mZoneOffset;
     return NOERROR;
 }
 
@@ -463,7 +458,7 @@ ECode CalendarDate::GetHashCode(
         era = Object::GetHashCode(e);
     }
     Integer zone = nullptr != mZoneinfo ? Object::GetHashCode(mZoneinfo) : 0;
-    hash = (Integer) h * (Integer)(h >> 32) ^ era ^ normalized ^ zone;
+    hash = (Integer)h * (Integer)(h >> 32) ^ era ^ normalized ^ zone;
     return NOERROR;
 }
 
@@ -511,15 +506,13 @@ ECode CalendarDate::ToString(
     CalendarUtils::Sprintf0d(sb, mMillis, 3);
     if (mZoneOffset == 0) {
         sb->Append(U'Z');
-    }
-    else if (mZoneOffset != FIELD_UNDEFINED) {
+    } else if (mZoneOffset != FIELD_UNDEFINED) {
         Integer offset;
         Char sign;
         if (mZoneOffset > 0) {
             offset = mZoneOffset;
             sign = U'+';
-        }
-        else {
+        } else {
             offset = -mZoneOffset;
             sign = U'-';
         }
@@ -527,8 +520,7 @@ ECode CalendarDate::ToString(
         sb->Append(sign);
         CalendarUtils::Sprintf0d(sb, offset / 60, 2);
         CalendarUtils::Sprintf0d(sb, offset % 60, 2);
-    }
-    else {
+    } else {
         sb->Append(String(" local time"));
     }
     return sb->ToString(desc);
@@ -576,6 +568,6 @@ ECode CalendarDate::SetDaylightSaving(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

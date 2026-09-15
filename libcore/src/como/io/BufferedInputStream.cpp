@@ -73,25 +73,22 @@ ECode BufferedInputStream::Fill()
     if (mMarkPos < 0) {
         // No mark in effect, the bytes already handed out are of no use.
         mPos = 0;
-    }
-    else if (mPos >= bufferLength) {
+    } else if (mPos >= bufferLength) {
         if (mMarkPos > 0) {
             // Slide the bytes the mark still needs down to the front.
             Integer sz = mPos - mMarkPos;
             mBuf.Copy(0, mBuf, mMarkPos, sz);
             mPos = sz;
             mMarkPos = 0;
-        }
-        else if (bufferLength >= mMarkLimit) {
+        } else if (bufferLength >= mMarkLimit) {
             // The mark has outlived the read ahead limit.
             mMarkPos = -1;
             mPos = 0;
-        }
-        else {
+        } else {
             // The mark sits at the very front and the buffer is full but
             // still inside the limit, so make it bigger.
-            Integer nsz = (bufferLength <= (MAX_BUFFER_SIZE - bufferLength))
-                    ? bufferLength * 2 : MAX_BUFFER_SIZE;
+            Integer nsz = (bufferLength <= (MAX_BUFFER_SIZE - bufferLength)) ? bufferLength * 2
+                                                                             : MAX_BUFFER_SIZE;
             if (nsz > mMarkLimit) {
                 nsz = mMarkLimit;
             }
@@ -158,11 +155,10 @@ ECode BufferedInputStream::Read(
     }
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (size < 0) || (offset > length) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (size < 0) || (offset > length) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (size == 0) {
+    } else if (size == 0) {
         number = 0;
         return NOERROR;
     }
@@ -314,5 +310,5 @@ ECode BufferedInputStream::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

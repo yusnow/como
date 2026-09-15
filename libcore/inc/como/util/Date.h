@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_DATE_H__
-#define __COMO_UTIL_DATE_H__
+#ifndef COMO_UTIL_DATE_H_
+#define COMO_UTIL_DATE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICloneable.h"
@@ -38,13 +38,11 @@ using como::util::calendar::IBaseCalendarDate;
 namespace como {
 namespace util {
 
-class Date
-    : public SyncObject
-    , public IDate
-    , public ICloneable
-    , public IComparable
-    , public ISerializable
-{
+class Date : public SyncObject,
+             public IDate,
+             public ICloneable,
+             public IComparable,
+             public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -215,23 +213,47 @@ private:
     static Integer sDefaultCenturyStart;
 
     static constexpr Integer sTtb[] = {
-        14, 1, 0, 0, 0, 0, 0, 0, 0,
-        2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
-        10000 + 0, 10000 + 0, 10000 + 0,    // GMT/UT/UTC
-        10000 + 5 * 60, 10000 + 4 * 60,     // EST/EDT
-        10000 + 6 * 60, 10000 + 5 * 60,     // CST/CDT
-        10000 + 7 * 60, 10000 + 6 * 60,     // MST/MDT
-        10000 + 8 * 60, 10000 + 7 * 60      // PST/PDT
+        14,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        10000 + 0,
+        10000 + 0,
+        10000 + 0,  // GMT/UT/UTC
+        10000 + 5 * 60,
+        10000 + 4 * 60,  // EST/EDT
+        10000 + 6 * 60,
+        10000 + 5 * 60,  // CST/CDT
+        10000 + 7 * 60,
+        10000 + 6 * 60,  // MST/MDT
+        10000 + 8 * 60,
+        10000 + 7 * 60  // PST/PDT
     };
 };
 
 inline Date* Date::From(
-    /* [in] */ IDate* date)
-{
+    /* [in] */ IDate* date) {
     return (Date*)date;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_DATE_H__
+#endif  // COMO_UTIL_DATE_H_

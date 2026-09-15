@@ -30,10 +30,10 @@ namespace core {
 INIT_PROI_1 const String HardcodedSystemProperties::COMO_VERSION("0");
 
 INIT_PROI_1 const String HardcodedSystemProperties::STATIC_PROPERTIES[3][2] = {
-    { String("file.separator"), String("/") },
-    { String("line.separator"), String("\n") },
-    { String("path.separator"), String(":") },
+    {String("file.separator"), String("/")},
+    {String("line.separator"), String("\n")},
+    {String("path.separator"), String(":")},
 };
 
-}
-}
+}  // namespace core
+}  // namespace como

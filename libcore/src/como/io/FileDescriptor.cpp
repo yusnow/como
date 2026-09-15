@@ -91,8 +91,8 @@ ECode FileDescriptor::IsSocket(
 {
     int error;
     socklen_t error_length = sizeof(error);
-    socket = TEMP_FAILURE_RETRY(getsockopt(mDescriptor, SOL_SOCKET,
-                                         SO_ERROR, &error, &error_length)) == 0;
+    socket = TEMP_FAILURE_RETRY(
+                 getsockopt(mDescriptor, SOL_SOCKET, SO_ERROR, &error, &error_length)) == 0;
     return NOERROR;
 }
 
@@ -109,5 +109,5 @@ AutoPtr<IFileDescriptor> FileDescriptor::DupFd(
     return fdObj;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_STRINGWRITER_H__
-#define __COMO_IO_STRINGWRITER_H__
+#ifndef COMO_IO_STRINGWRITER_H_
+#define COMO_IO_STRINGWRITER_H_
 
 #include "como/io/Writer.h"
 #include "como.core.IStringBuffer.h"
@@ -27,10 +27,7 @@ using como::core::IStringBuffer;
 namespace como {
 namespace io {
 
-class StringWriter
-    : public Writer
-    , public IStringWriter
-{
+class StringWriter : public Writer, public IStringWriter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -69,7 +66,7 @@ private:
     AutoPtr<IStringBuffer> mBuf;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_STRINGWRITER_H__
+#endif  // COMO_IO_STRINGWRITER_H_

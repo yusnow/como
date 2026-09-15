@@ -38,5 +38,5 @@ ECode AttributedCharacterIteratorAttributeFactory::GetINPUT_METHOD_SEGMENT(
     return CAttributedCharacterIteratorAttribute::GetINPUT_METHOD_SEGMENT(attribute);
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

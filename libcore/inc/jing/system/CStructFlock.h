@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTFLOCK_H__
-#define __JING_SYSTEM_CSTRUCTFLOCK_H__
+#ifndef JING_SYSTEM_CSTRUCTFLOCK_H_
+#define JING_SYSTEM_CSTRUCTFLOCK_H_
 
 #include "jing.system.IStructFlock.h"
 #include "_jing_system_CStructFlock.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructFlock)
-    , public Object
-    , public IStructFlock
-{
+Coclass(CStructFlock), public Object, public IStructFlock {
 public:
     COMO_INTERFACE_DECL();
 
@@ -87,7 +84,7 @@ private:
     Integer mPid;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTFLOCK_H__
+#endif  // JING_SYSTEM_CSTRUCTFLOCK_H_

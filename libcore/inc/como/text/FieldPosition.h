@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_FIELDPOSITION_H__
-#define __COMO_TEXT_FIELDPOSITION_H__
+#ifndef COMO_TEXT_FIELDPOSITION_H_
+#define COMO_TEXT_FIELDPOSITION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IStringBuffer.h"
@@ -29,20 +29,13 @@ using como::core::SyncObject;
 namespace como {
 namespace text {
 
-class FieldPosition
-    : public SyncObject
-    , public IFieldPosition
-{
+class FieldPosition : public SyncObject, public IFieldPosition {
 private:
-    class Delegate
-        : public SyncObject
-        , public IFormatFieldDelegate
-    {
+    class Delegate : public SyncObject, public IFormatFieldDelegate {
     public:
         Delegate(
             /* [in] */ FieldPosition* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         COMO_INTERFACE_DECL();
 
@@ -129,7 +122,7 @@ private:
     AutoPtr<IFormatField> mAttribute;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_FIELDPOSITION_H__
+#endif  // COMO_TEXT_FIELDPOSITION_H_

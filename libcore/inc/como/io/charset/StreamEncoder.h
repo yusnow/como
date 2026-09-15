@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_STREAMENCODER_H__
-#define __COMO_IO_CHARSET_STREAMENCODER_H__
+#ifndef COMO_IO_CHARSET_STREAMENCODER_H_
+#define COMO_IO_CHARSET_STREAMENCODER_H_
 
 #include "como/io/Writer.h"
 #include "como.io.IByteBuffer.h"
@@ -40,10 +40,7 @@ namespace charset {
  * It is used by java.io.OutputStreamWriter the same way StreamDecoder is used
  * by java.io.InputStreamReader.
  */
-class StreamEncoder
-    : public Writer
-    , public IStreamEncoder
-{
+class StreamEncoder : public Writer, public IStreamEncoder {
 public:
     COMO_INTERFACE_DECL();
 
@@ -149,8 +146,8 @@ private:
     AutoPtr<IByteBuffer> mBb;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_STREAMENCODER_H__
+#endif  // COMO_IO_CHARSET_STREAMENCODER_H_

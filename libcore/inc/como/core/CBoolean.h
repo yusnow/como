@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CBOOLEAN_H__
-#define __COMO_CORE_CBOOLEAN_H__
+#ifndef COMO_CORE_CBOOLEAN_H_
+#define COMO_CORE_CBOOLEAN_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IBoolean.h"
@@ -28,12 +28,7 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CBoolean)
-    , public SyncObject
-    , public IBoolean
-    , public IComparable
-    , public ISerializable
-{
+Coclass(CBoolean), public SyncObject, public IBoolean, public IComparable, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -63,7 +58,7 @@ private:
     Boolean mValue;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CBOOLEAN_H__
+#endif  // COMO_CORE_CBOOLEAN_H_

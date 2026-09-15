@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_CFDBIGINTEGER_H__
-#define __COMO_MISC_CFDBIGINTEGER_H__
+#ifndef COMO_MISC_CFDBIGINTEGER_H_
+#define COMO_MISC_CFDBIGINTEGER_H_
 
 #include "como/misc/FDBigInteger.h"
 #include "_como_misc_CFDBigInteger.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace misc {
 
-Coclass(CFDBigInteger)
-    , public FDBigInteger
-{
+Coclass(CFDBigInteger), public FDBigInteger {
 public:
     COMO_OBJECT_DECL();
 
@@ -38,7 +36,7 @@ public:
     using _CFDBigInteger::New;
 };
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_CFDBIGINTEGER_H__
+#endif  // COMO_MISC_CFDBIGINTEGER_H_

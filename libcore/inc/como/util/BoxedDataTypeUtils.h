@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_BOXEDDATATYPEUTILS_H__
-#define __COMO_UTIL_BOXEDDATATYPEUTILS_H__
+#ifndef COMO_UTIL_BOXEDDATATYPEUTILS_H_
+#define COMO_UTIL_BOXEDDATATYPEUTILS_H_
 
 #include "comosp.h"
 #include "comotypekind.h"
@@ -28,8 +28,7 @@ namespace util {
  * IInteger, ICharSequence, ...) and the TypeKind enumeration defined in
  * comotypekind.h.
  */
-class COM_PUBLIC BoxedDataTypeUtils
-{
+class COM_PUBLIC BoxedDataTypeUtils {
 public:
     /**
      * Returns the TypeKind of the boxed data type implemented by `obj`, or
@@ -55,7 +54,7 @@ public:
         /* [in] */ IInterface* obj);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_BOXEDDATATYPEUTILS_H__
+#endif  // COMO_UTIL_BOXEDDATATYPEUTILS_H_

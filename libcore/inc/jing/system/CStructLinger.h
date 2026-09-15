@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTLINGER_H__
-#define __JING_SYSTEM_CSTRUCTLINGER_H__
+#ifndef JING_SYSTEM_CSTRUCTLINGER_H_
+#define JING_SYSTEM_CSTRUCTLINGER_H_
 
 #include "jing.system.IStructLinger.h"
 #include "_jing_system_CStructLinger.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructLinger)
-    , public Object
-    , public IStructLinger
-{
+Coclass(CStructLinger), public Object, public IStructLinger {
 public:
     COMO_INTERFACE_DECL();
 
@@ -51,7 +48,7 @@ private:
     Integer mLinger;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTLINGER_H__
+#endif  // JING_SYSTEM_CSTRUCTLINGER_H_

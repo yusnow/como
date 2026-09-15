@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_RUNNABLE_H__
-#define __COMO_CORE_RUNNABLE_H__
+#ifndef COMO_CORE_RUNNABLE_H_
+#define COMO_CORE_RUNNABLE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IRunnable.h"
@@ -23,15 +23,12 @@
 namespace como {
 namespace core {
 
-class COM_PUBLIC Runnable
-    : public SyncObject
-    , public IRunnable
-{
+class COM_PUBLIC Runnable : public SyncObject, public IRunnable {
 public:
     COMO_INTERFACE_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_RUNNABLE_H__
+#endif  // COMO_CORE_RUNNABLE_H_

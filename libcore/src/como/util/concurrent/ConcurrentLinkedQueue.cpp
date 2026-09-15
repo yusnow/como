@@ -88,19 +88,20 @@ ECode ConcurrentLinkedQueue::Constructor(
     /* [in] */ ICollection* c)
 {
     AutoPtr<Node> h, t;
-    FOR_EACH(IInterface*, e, , c) {
+    FOR_EACH(IInterface*, e, , c)
+    {
         if (nullptr == e) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
         AutoPtr<Node> newNode = NewNode(e);
         if (nullptr == h) {
             h = t = newNode;
-        }
-        else {
+        } else {
             LazySetNext(t, newNode);
             t = newNode;
         }
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (nullptr == h) {
         h = t = NewNode(nullptr);
     }
@@ -132,8 +133,7 @@ AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::Succ(
     AutoPtr<Node> next;
     if (off) {
         VOLATILE_GET(next, mHead);
-    }
-    else {
+    } else {
         VOLATILE_GET(next, p->mNext);
     }
     return next;
@@ -158,8 +158,8 @@ ECode ConcurrentLinkedQueue::Offer(
                 // Successful CAS is the linearization point
                 // for e to become an element of this queue,
                 // and for newNode to become "live".
-                if (p != t) { // hop two nodes at a time
-                    CasTail(t, newNode); // Failure is OK.
+                if (p != t) {             // hop two nodes at a time
+                    CasTail(t, newNode);  // Failure is OK.
                 }
                 if (nullptr != changed) {
                     *changed = true;
@@ -167,8 +167,7 @@ ECode ConcurrentLinkedQueue::Offer(
                 return NOERROR;
             }
             // Lost CAS race to another thread; re-read next
-        }
-        else {
+        } else {
             VOLATILE_GET(Boolean off, p->mIsOff);
             if (off) {
                 // We have fallen off list.  If tail is unchanged, it
@@ -179,19 +178,16 @@ ECode ConcurrentLinkedQueue::Offer(
                 VOLATILE_GET(t, mTail);
                 if (oldT != t) {
                     p = t;
-                }
-                else {
+                } else {
                     VOLATILE_GET(p, mHead);
                 }
-            }
-            else {
+            } else {
                 // Check for tail updates after two hops.
                 if (p != t) {
                     AutoPtr<Node> oldT = t;
                     VOLATILE_GET(t, mTail);
                     p = (oldT != t) ? t : q;
-                }
-                else {
+                } else {
                     p = q;
                 }
             }
@@ -211,26 +207,23 @@ RESTART_FROM_HEAD:
             if (nullptr != item && CasItem(p, item, nullptr)) {
                 // Successful CAS is the linearization point
                 // for item to be removed from this queue.
-                if (p != h) { // hop two nodes at a time
+                if (p != h) {  // hop two nodes at a time
                     VOLATILE_GET(q, p->mNext);
                     UpdateHead(h, (nullptr != q) ? q : p);
                 }
                 head = item;
                 return NOERROR;
-            }
-            else {
+            } else {
                 VOLATILE_GET(q, p->mNext);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     head = nullptr;
                     return NOERROR;
-                }
-                else {
+                } else {
                     VOLATILE_GET(Boolean off, p->mIsOff);
                     if (off) {
                         goto RESTART_FROM_HEAD;
-                    }
-                    else {
+                    } else {
                         p = q;
                     }
                 }
@@ -251,20 +244,17 @@ RESTART_FROM_HEAD:
                 UpdateHead(h, p);
                 head = std::move(item);
                 return NOERROR;
-            }
-            else {
+            } else {
                 VOLATILE_GET(q, p->mNext);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     head = std::move(item);
                     return NOERROR;
-                }
-                else {
+                } else {
                     VOLATILE_GET(Boolean off, p->mIsOff);
                     if (off) {
                         goto RESTART_FROM_HEAD;
-                    }
-                    else {
+                    } else {
                         p = q;
                     }
                 }
@@ -284,19 +274,16 @@ RESTART_FROM_HEAD:
             if (hasItem) {
                 UpdateHead(h, p);
                 return p;
-            }
-            else {
+            } else {
                 VOLATILE_GET(q, p->mNext);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     return nullptr;
-                }
-                else {
+                } else {
                     VOLATILE_GET(Boolean off, p->mIsOff);
                     if (off) {
                         goto RESTART_FROM_HEAD;
-                    }
-                    else {
+                    } else {
                         p = q;
                     }
                 }
@@ -341,7 +328,7 @@ ECode ConcurrentLinkedQueue::Contains(
     /* [out] */ Boolean& result)
 {
     if (nullptr != obj) {
-        for (AutoPtr<Node> p = First();  nullptr != p;  p = Succ(p)) {
+        for (AutoPtr<Node> p = First(); nullptr != p; p = Succ(p)) {
             VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
             if (nullptr != item && Object::Equals(obj, item)) {
                 result = true;
@@ -359,7 +346,7 @@ ECode ConcurrentLinkedQueue::Remove(
 {
     if (nullptr != obj) {
         AutoPtr<Node> next, pred;
-        for (AutoPtr<Node> p = First();  nullptr != p;  pred = p, p = next) {
+        for (AutoPtr<Node> p = First(); nullptr != p; pred = p, p = next) {
             Boolean removed = false;
             VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
             if (nullptr != item) {
@@ -371,7 +358,7 @@ ECode ConcurrentLinkedQueue::Remove(
             }
 
             next = Succ(p);
-            if (nullptr != pred && nullptr != next) { // unlink
+            if (nullptr != pred && nullptr != next) {  // unlink
                 CasNext(pred, p, next);
             }
             if (removed) {
@@ -402,19 +389,20 @@ ECode ConcurrentLinkedQueue::AddAll(
 
     // Copy c into a private chain of Nodes
     AutoPtr<Node> beginningOfTheEnd, last;
-    FOR_EACH(IInterface*, e, , c) {
+    FOR_EACH(IInterface*, e, , c)
+    {
         if (nullptr == e) {
             return como::core::E_NULL_POINTER_EXCEPTION;
         }
         AutoPtr<Node> newNode = NewNode(e);
         if (nullptr == beginningOfTheEnd) {
             beginningOfTheEnd = last = newNode;
-        }
-        else {
+        } else {
             LazySetNext(last, newNode);
             last = newNode;
         }
-    } END_FOR_EACH()
+    }
+    END_FOR_EACH()
     if (nullptr == beginningOfTheEnd) {
         if (nullptr != changed) {
             *changed = false;
@@ -435,7 +423,7 @@ ECode ConcurrentLinkedQueue::AddAll(
                     // Try a little harder to update tail,
                     // since we may be adding many elements.
                     VOLATILE_GET(t, mTail);
-                    VOLATILE_GET(Node* next, last->mNext);
+                    VOLATILE_GET(Node * next, last->mNext);
                     if (nullptr == next) {
                         CasTail(t, last);
                     }
@@ -446,8 +434,7 @@ ECode ConcurrentLinkedQueue::AddAll(
                 return NOERROR;
             }
             // Lost CAS race to another thread; re-read next
-        }
-        else {
+        } else {
             VOLATILE_GET(Boolean off, p->mIsOff);
             if (off) {
                 // We have fallen off list.  If tail is unchanged, it
@@ -458,19 +445,16 @@ ECode ConcurrentLinkedQueue::AddAll(
                 VOLATILE_GET(t, mTail);
                 if (oldT != t) {
                     p = t;
-                }
-                else {
+                } else {
                     VOLATILE_GET(p, mHead);
                 }
-            }
-            else {
+            } else {
                 // Check for tail updates after two hops.
                 if (p != t) {
                     AutoPtr<Node> oldT = t;
                     VOLATILE_GET(t, mTail);
                     p = (oldT != t) ? t : q;
-                }
-                else {
+                } else {
                     p = q;
                 }
             }
@@ -491,8 +475,7 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (a.IsNull()) {
                     a = Array<String>(4);
-                }
-                else if (size == a.GetLength()) {
+                } else if (size == a.GetLength()) {
                     Arrays::CopyOf(a, 2 * size, &a);
                 }
                 String s = Object::ToString(item);
@@ -527,8 +510,7 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
-                }
-                else if (size == x.GetLength()) {
+                } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &x);
                 }
                 x.Set(size++, item);
@@ -544,8 +526,7 @@ RESTART_FROM_HEAD:
         }
         if (size == x.GetLength()) {
             return x;
-        }
-        else {
+        } else {
             Arrays::CopyOf(x, size, &x);
             return x;
         }
@@ -564,8 +545,7 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
-                }
-                else if (size == x.GetLength()) {
+                } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &x);
                 }
                 x.Set(size++, item->Probe(iid));
@@ -581,8 +561,7 @@ RESTART_FROM_HEAD:
         }
         if (size == x.GetLength()) {
             return x;
-        }
-        else {
+        } else {
             Arrays::CopyOf(x, size, &x);
             return x;
         }
@@ -712,8 +691,7 @@ RESTART_FROM_HEAD:
             VOLATILE_GET(q, p->mNext);
             if (nullptr == q) {
                 break;
-            }
-            else {
+            } else {
                 VOLATILE_GET(Boolean off, p->mIsOff);
                 if (off) {
                     goto RESTART_FROM_HEAD;
@@ -775,6 +753,6 @@ ECode ConcurrentLinkedQueue::Itr::Remove()
     return NOERROR;
 }
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

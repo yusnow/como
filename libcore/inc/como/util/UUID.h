@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_UUID_H__
-#define __COMO_UTIL_UUID_H__
+#ifndef COMO_UTIL_UUID_H_
+#define COMO_UTIL_UUID_H_
 
 #include "como/core/SyncObject.h"
 #include "como/core/StringUtils.h"
@@ -40,12 +40,7 @@ namespace util {
  * time_low, time_mid, version and time_hi, and the least significant long
  * consists of the unsigned fields variant, clock_seq and node.
  */
-class UUID
-    : public SyncObject
-    , public IUUID
-    , public IComparable
-    , public ICloneable
-{
+class UUID : public SyncObject, public IUUID, public IComparable, public ICloneable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -167,7 +162,7 @@ private:
     Long mLeastSigBits;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_UUID_H__
+#endif  // COMO_UTIL_UUID_H_

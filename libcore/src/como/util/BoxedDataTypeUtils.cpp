@@ -77,5 +77,5 @@ TypeKind BoxedDataTypeUtils::GetBoxTypeKind(
     return TypeKind::Unknown;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

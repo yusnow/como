@@ -56,8 +56,10 @@ ECode CharacterIteratorFieldDelegate::Formatted(
                 Integer newIndex = index - CAttributedString::From(as)->GetLength();
                 Integer aStart = Math::Max(0, start - newIndex);
 
-                FAIL_RETURN(as->AddAttribute(IAttributedCharacterIterator::IAttribute::Probe(attr), value, aStart, Math::Min(
-                        end - start, CAttributedString::From(as)->GetLength() - aStart) + aStart));
+                FAIL_RETURN(as->AddAttribute(
+                    IAttributedCharacterIterator::IAttribute::Probe(attr), value, aStart,
+                    Math::Min(end - start, CAttributedString::From(as)->GetLength() - aStart) +
+                        aStart));
                 index = newIndex;
             }
         }
@@ -75,7 +77,8 @@ ECode CharacterIteratorFieldDelegate::Formatted(
             buffer->Substring(aStart, end, text);
             AutoPtr<IAttributedString> as;
             FAIL_RETURN(CAttributedString::New(text, IID_IAttributedString, (IInterface**)&as));
-            FAIL_RETURN(as->AddAttribute(IAttributedCharacterIterator::IAttribute::Probe(attr), value));
+            FAIL_RETURN(
+                as->AddAttribute(IAttributedCharacterIterator::IAttribute::Probe(attr), value));
             mAttributedStrings->Add(as);
             mSize = end;
         }
@@ -100,7 +103,8 @@ ECode CharacterIteratorFieldDelegate::GetIterator(
 {
     if (string.GetLength() > mSize) {
         AutoPtr<IAttributedString> as;
-        FAIL_RETURN(CAttributedString::New(string.Substring(mSize), IID_IAttributedString, (IInterface**)&as));
+        FAIL_RETURN(CAttributedString::New(string.Substring(mSize), IID_IAttributedString,
+                                           (IInterface**)&as));
         mAttributedStrings->Add(as);
         mSize = string.GetLength();
     }
@@ -108,7 +112,7 @@ ECode CharacterIteratorFieldDelegate::GetIterator(
     mAttributedStrings->GetSize(iCount);
     Array<IAttributedCharacterIterator*> iterators(iCount);
 
-    for (Integer counter = 0;  counter < iCount;  counter++) {
+    for (Integer counter = 0; counter < iCount; counter++) {
         AutoPtr<IInterface> as;
         mAttributedStrings->Get(counter, as);
         AutoPtr<IAttributedCharacterIterator> ait;
@@ -120,5 +124,5 @@ ECode CharacterIteratorFieldDelegate::GetIterator(
     return astring->GetIterator(it);
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

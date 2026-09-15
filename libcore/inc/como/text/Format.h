@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_BASEFORMAT_H__
-#define __COMO_TEXT_BASEFORMAT_H__
+#ifndef COMO_TEXT_BASEFORMAT_H_
+#define COMO_TEXT_BASEFORMAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como/text/AttributedCharacterIteratorAttribute.h"
@@ -31,17 +31,9 @@ using como::io::ISerializable;
 namespace como {
 namespace text {
 
-class BaseFormat
-    : public SyncObject
-    , public IFormat
-    , public ISerializable
-    , public ICloneable
-{
+class BaseFormat : public SyncObject, public IFormat, public ISerializable, public ICloneable {
 public:
-    class Field
-        : public AttributedCharacterIteratorAttribute
-        , public IFormatField
-    {
+    class Field : public AttributedCharacterIteratorAttribute, public IFormatField {
     protected:
         COMO_INTERFACE_DECL();
 
@@ -89,7 +81,7 @@ public:
     using IFormat::ParseObject;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_BASEFORMAT_H__
+#endif  // COMO_TEXT_BASEFORMAT_H_

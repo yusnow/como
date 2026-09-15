@@ -59,24 +59,22 @@ String RealToString::ConvertFloat(
     if (e == 255) {
         if (mantissaIsZero) {
             quickResult = positive ? "Infinity" : "-Infinity";
-        }
-        else {
+        } else {
             quickResult = "NaN";
         }
-    }
-    else if (e == 0 && mantissaIsZero) {
+    } else if (e == 0 && mantissaIsZero) {
         quickResult = positive ? "0.0" : "-0.0";
     }
     if (!quickResult.IsEmpty()) {
         return ResultOrSideEffect(sb, quickResult);
     }
 
-    Integer p = FLOAT_EXPONENT_BIAS + FLOAT_MANTISSA_BITS; // the power offset (precision)
+    Integer p = FLOAT_EXPONENT_BIAS + FLOAT_MANTISSA_BITS;  // the power offset (precision)
     Integer pow;
     Integer numBits = FLOAT_MANTISSA_BITS;
     if (e == 0) {
-        pow = 1 - p; // a denormalized number
-        if (f < 8) { // want more precision with smallest values
+        pow = 1 - p;  // a denormalized number
+        if (f < 8) {  // want more precision with smallest values
             f = f << 2;
             pow -= 2;
         }
@@ -85,8 +83,7 @@ String RealToString::ConvertFloat(
             ff = ff << 1;
             numBits--;
         }
-    }
-    else {
+    } else {
         // 0 < e < 255
         // a "normalized" number
         f = f | 0x00800000;
@@ -96,19 +93,17 @@ String RealToString::ConvertFloat(
     sFirstK = sDigitCount = 0;
     if ((-59 < pow && pow < 35) || (pow == -59 && !mantissaIsZero)) {
         LongDigitGenerator(f, pow, e == 0, mantissaIsZero, numBits);
-    }
-    else {
+    } else {
         BigIntDigitGenerator(f, pow, e == 0, numBits);
     }
     AutoPtr<IStringBuilder> dst = sb;
     if (nullptr == dst) {
         CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&dst);
     }
-    if (inputNumber >= 1e7f || inputNumber <= -1e7f
-            || (inputNumber > -1e-3f && inputNumber < 1e-3f)) {
+    if (inputNumber >= 1e7f || inputNumber <= -1e7f ||
+        (inputNumber > -1e-3f && inputNumber < 1e-3f)) {
         FreeFormatExponential(dst, positive);
-    }
-    else {
+    } else {
         FreeFormat(dst, positive);
     }
     String s;
@@ -130,7 +125,8 @@ String RealToString::ConvertDouble(
 {
     Long inputNumberBits = Math::DoubleToRawLongBits(inputNumber);
     Boolean positive = (inputNumberBits & DOUBLE_SIGN_MASK) == 0;
-    Integer e = static_cast<Integer>((inputNumberBits & DOUBLE_EXPONENT_MASK) >> DOUBLE_MANTISSA_BITS);
+    Integer e =
+        static_cast<Integer>((inputNumberBits & DOUBLE_EXPONENT_MASK) >> DOUBLE_MANTISSA_BITS);
     Long f = inputNumberBits & DOUBLE_MANTISSA_MASK;
     Boolean mantissaIsZero = f == 0;
 
@@ -138,16 +134,13 @@ String RealToString::ConvertDouble(
     if (e == 2047) {
         if (mantissaIsZero) {
             quickResult = positive ? "Infinity" : "-Infinity";
-        }
-        else {
+        } else {
             quickResult = "NaN";
         }
-    }
-    else if (e == 0) {
+    } else if (e == 0) {
         if (mantissaIsZero) {
             quickResult = positive ? "0.0" : "-0.0";
-        }
-        else if (f == 1) {
+        } else if (f == 1) {
             // special case to increase precision even though 2 * Double.MIN_VALUE is 1.0e-323
             quickResult = positive ? "4.9E-324" : "-4.9E-324";
         }
@@ -156,18 +149,17 @@ String RealToString::ConvertDouble(
         return ResultOrSideEffect(sb, quickResult);
     }
 
-    Integer p = DOUBLE_EXPONENT_BIAS + DOUBLE_MANTISSA_BITS; // the power offset (precision)
+    Integer p = DOUBLE_EXPONENT_BIAS + DOUBLE_MANTISSA_BITS;  // the power offset (precision)
     Integer pow;
     Integer numBits = DOUBLE_MANTISSA_BITS;
     if (e == 0) {
-        pow = 1 - p; // a denormalized number
+        pow = 1 - p;  // a denormalized number
         Long ff = f;
         while ((ff & 0x0010000000000000ll) == 0) {
             ff = ff << 1;
             numBits--;
         }
-    }
-    else {
+    } else {
         // 0 < e < 2047
         // a "normalized" number
         f = f | 0x0010000000000000ll;
@@ -177,19 +169,16 @@ String RealToString::ConvertDouble(
     sFirstK = sDigitCount = 0;
     if ((-59 < pow && pow < 6) || (pow == -59 && !mantissaIsZero)) {
         LongDigitGenerator(f, pow, e == 0, mantissaIsZero, numBits);
-    }
-    else {
+    } else {
         BigIntDigitGenerator(f, pow, e == 0, numBits);
     }
     AutoPtr<IStringBuilder> dst = sb;
     if (nullptr == dst) {
         CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&dst);
     }
-    if (inputNumber >= 1e7 || inputNumber <= -1e7
-            || (inputNumber > -1e-3 && inputNumber < 1e-3)) {
+    if (inputNumber >= 1e7 || inputNumber <= -1e7 || (inputNumber > -1e-3 && inputNumber < 1e-3)) {
         FreeFormatExponential(dst, positive);
-    }
-    else {
+    } else {
         FreeFormat(dst, positive);
     }
     String s;
@@ -239,7 +228,7 @@ void RealToString::FreeFormat(
     if (k < 0) {
         sb->Append(U'0');
         sb->Append(U'.');
-        for (Integer i = k + 1;  i < 0;  ++i) {
+        for (Integer i = k + 1; i < 0; ++i) {
             sb->Append(U'0');
         }
     }
@@ -247,8 +236,7 @@ void RealToString::FreeFormat(
     do {
         if (U != -1) {
             sb->Append((Char)(U'0' + U));
-        }
-        else if (k >= -1) {
+        } else if (k >= -1) {
             sb->Append(U'0');
         }
         if (k == 0) {
@@ -302,11 +290,11 @@ void RealToString::BigIntDigitGenerator(
 
     uint64_t R[RM_SIZE], S[STemp_SIZE], mplus[RM_SIZE], mminus[RM_SIZE], Temp[STemp_SIZE];
 
-    memset(R     , 0, RM_SIZE    * sizeof (uint64_t));
-    memset(S     , 0, STemp_SIZE * sizeof (uint64_t));
-    memset(mplus , 0, RM_SIZE    * sizeof (uint64_t));
-    memset(mminus, 0, RM_SIZE    * sizeof (uint64_t));
-    memset(Temp  , 0, STemp_SIZE * sizeof (uint64_t));
+    memset(R, 0, RM_SIZE * sizeof(uint64_t));
+    memset(S, 0, STemp_SIZE * sizeof(uint64_t));
+    memset(mplus, 0, RM_SIZE * sizeof(uint64_t));
+    memset(mminus, 0, RM_SIZE * sizeof(uint64_t));
+    memset(Temp, 0, STemp_SIZE * sizeof(uint64_t));
 
     if (e >= 0) {
         *R = f;
@@ -324,21 +312,18 @@ void RealToString::BigIntDigitGenerator(
              *      4710000000000000 = 2.076918743413931E34
              */
             simpleShiftLeftHighPrecision(mplus, RM_SIZE, e);
-        }
-        else {
+        } else {
             simpleShiftLeftHighPrecision(R, RM_SIZE, e + 2);
             *S = 4;
             simpleShiftLeftHighPrecision(mplus, RM_SIZE, e + 1);
         }
-    }
-    else {
+    } else {
         if (isDenormalized || (f != (2 << (p - 1)))) {
             *R = f << 1;
             *S = 1;
             simpleShiftLeftHighPrecision(S, STemp_SIZE, 1 - e);
             *mplus = *mminus = 1;
-        }
-        else {
+        } else {
             *R = f << 2;
             *S = 1;
             simpleShiftLeftHighPrecision(S, STemp_SIZE, 2 - e);
@@ -351,10 +336,9 @@ void RealToString::BigIntDigitGenerator(
 
     if (k > 0) {
         timesTenToTheEHighPrecision(S, STemp_SIZE, k);
-    }
-    else {
-        timesTenToTheEHighPrecision(R     , RM_SIZE, -k);
-        timesTenToTheEHighPrecision(mplus , RM_SIZE, -k);
+    } else {
+        timesTenToTheEHighPrecision(R, RM_SIZE, -k);
+        timesTenToTheEHighPrecision(mplus, RM_SIZE, -k);
         timesTenToTheEHighPrecision(mminus, RM_SIZE, -k);
     }
 
@@ -381,11 +365,10 @@ void RealToString::BigIntDigitGenerator(
 
     if (compareHighPrecision(Temp, TempLength, S, SLength) >= 0) {
         firstK = k;
-    }
-    else {
+    } else {
         firstK = k - 1;
-        simpleAppendDecimalDigitHighPrecision(R     , ++RLength      , 0);
-        simpleAppendDecimalDigitHighPrecision(mplus , ++mplus_Length , 0);
+        simpleAppendDecimalDigitHighPrecision(R, ++RLength, 0);
+        simpleAppendDecimalDigitHighPrecision(mplus, ++mplus_Length, 0);
         simpleAppendDecimalDigitHighPrecision(mminus, ++mminus_Length, 0);
         while (RLength > 1 && R[RLength - 1] == 0) {
             --RLength;
@@ -401,7 +384,7 @@ void RealToString::BigIntDigitGenerator(
     Integer digitCount = 0;
     do {
         U = 0;
-        for (i = 3;  i >= 0;  --i) {
+        for (i = 3; i >= 0; --i) {
             TempLength = SLength + 1;
             Temp[SLength] = 0;
             memcpy(Temp, S, SLength * sizeof(uint64_t));
@@ -425,8 +408,8 @@ void RealToString::BigIntDigitGenerator(
             break;
         }
 
-        simpleAppendDecimalDigitHighPrecision(R     , ++RLength      , 0);
-        simpleAppendDecimalDigitHighPrecision(mplus , ++mplus_Length , 0);
+        simpleAppendDecimalDigitHighPrecision(R, ++RLength, 0);
+        simpleAppendDecimalDigitHighPrecision(mplus, ++mplus_Length, 0);
         simpleAppendDecimalDigitHighPrecision(mminus, ++mminus_Length, 0);
         while (RLength > 1 && R[RLength - 1] == 0) {
             --RLength;
@@ -443,14 +426,11 @@ void RealToString::BigIntDigitGenerator(
     simpleShiftLeftHighPrecision(R, ++RLength, 1);
     if (low && !high) {
         sDigits[digitCount++] = U;
-    }
-    else if (high && !low) {
+    } else if (high && !low) {
         sDigits[digitCount++] = U + 1;
-    }
-    else if (compareHighPrecision(R, RLength, S, SLength) < 0) {
+    } else if (compareHighPrecision(R, RLength, S, SLength) < 0) {
         sDigits[digitCount++] = U;
-    }
-    else {
+    } else {
         sDigits[digitCount++] = U + 1;
     }
 
@@ -473,19 +453,16 @@ void RealToString::LongDigitGenerator(
         if (!mantissaIsZero) {
             R = f << (e + 1);
             S = 2;
-        }
-        else {
+        } else {
             R = f << (e + 2);
             S = 4;
         }
-    }
-    else {
+    } else {
         M = 1;
         if (isDenormalized || !mantissaIsZero) {
             R = f << 1;
             S = 1ll << (1 - e);
-        }
-        else {
+        } else {
             R = f << 2;
             S = 1ll << (2 - e);
         }
@@ -495,17 +472,15 @@ void RealToString::LongDigitGenerator(
 
     if (k > 0) {
         S = S * Math::LONG_POWERS_OF_TEN[k];
-    }
-    else if (k < 0) {
+    } else if (k < 0) {
         Long scale = Math::LONG_POWERS_OF_TEN[-k];
         R = R * scale;
         M = M == 1 ? scale : M * scale;
     }
 
-    if (R + M > S) { // was M_plus
+    if (R + M > S) {  // was M_plus
         sFirstK = k;
-    }
-    else {
+    } else {
         sFirstK = k - 1;
         R = R * 10;
         M = M * 10;
@@ -516,7 +491,7 @@ void RealToString::LongDigitGenerator(
     while (true) {
         // Set U to floor(R/S) and R to the remainder, using *unsigned* 64-bit division
         U = 0;
-        for (Integer i = 3;  i >= 0;  i--) {
+        for (Integer i = 3; i >= 0; i--) {
             Long remainder = R - (S << i);
             if (remainder >= 0) {
                 R = remainder;
@@ -524,8 +499,8 @@ void RealToString::LongDigitGenerator(
             }
         }
 
-        low = R < M; // was M_minus
-        high = R + M > S; // was M_plus
+        low = R < M;       // was M_minus
+        high = R + M > S;  // was M_plus
 
         if (low || high) {
             break;
@@ -536,17 +511,14 @@ void RealToString::LongDigitGenerator(
     }
     if (low && !high) {
         sDigits[sDigitCount++] = U;
-    }
-    else if (high && !low) {
+    } else if (high && !low) {
         sDigits[sDigitCount++] = U + 1;
-    }
-    else if ((R << 1) < S) {
+    } else if ((R << 1) < S) {
         sDigits[sDigitCount++] = U;
-    }
-    else {
+    } else {
         sDigits[sDigitCount++] = U + 1;
     }
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

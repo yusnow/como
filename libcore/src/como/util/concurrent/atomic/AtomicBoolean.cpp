@@ -49,8 +49,8 @@ ECode AtomicBoolean::CompareAndSet(
     /* [in] */ Boolean update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
-                                            (expect ? 1 : 0), (update ? 1 : 0));
+    Boolean result =
+        mValue.CompareExchangeStrongSequentiallyConsistent((expect ? 1 : 0), (update ? 1 : 0));
     if (nullptr != succeeded) {
         *succeeded = result;
     }
@@ -62,8 +62,8 @@ ECode AtomicBoolean::WeakCompareAndSet(
     /* [in] */ Boolean update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
-                                            (expect ? 1 : 0), (update ? 1 : 0));
+    Boolean result =
+        mValue.CompareExchangeStrongSequentiallyConsistent((expect ? 1 : 0), (update ? 1 : 0));
     if (nullptr != succeeded) {
         *succeeded = result;
     }
@@ -91,8 +91,7 @@ ECode AtomicBoolean::GetAndSet(
     Boolean v;
     do {
         v = (mValue.LoadSequentiallyConsistent() != 0);
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(
-                                                (v ? 1 : 0), (newValue ? 1 : 0)));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent((v ? 1 : 0), (newValue ? 1 : 0)));
     prevValue = v;
     return NOERROR;
 }
@@ -104,7 +103,7 @@ ECode AtomicBoolean::ToString(
     return NOERROR;
 }
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

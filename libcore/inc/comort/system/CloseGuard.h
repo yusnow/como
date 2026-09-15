@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMORT_SYSTEM_CLOSEGUARD_H__
-#define __COMORT_SYSTEM_CLOSEGUARD_H__
+#ifndef COMORT_SYSTEM_CLOSEGUARD_H_
+#define COMORT_SYSTEM_CLOSEGUARD_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IStackTrace.h"
@@ -34,15 +34,9 @@ namespace system {
  * CloseGuard is a mechanism for flagging implicit finalizer cleanup of resources
  * that should have been cleaned up by explicit close methods.
  */
-class CloseGuard
-    : public SyncObject
-    , public ICloseGuard
-{
+class CloseGuard : public SyncObject, public ICloseGuard {
 private:
-    class DefaultReporter
-        : public SyncObject
-        , public ICloseGuardReporter
-    {
+    class DefaultReporter : public SyncObject, public ICloseGuardReporter {
     public:
         COMO_INTERFACE_DECL();
 
@@ -51,10 +45,7 @@ private:
             /* [in] */ IStackTrace* allocationSite) override;
     };
 
-    class DefaultTracker
-        : public SyncObject
-        , public ICloseGuardTracker
-    {
+    class DefaultTracker : public SyncObject, public ICloseGuardTracker {
     public:
         COMO_INTERFACE_DECL();
 
@@ -109,32 +100,27 @@ private:
     AutoPtr<IStackTrace> mAllocationSite;
 };
 
-inline CloseGuard::CloseGuard()
-{}
+inline CloseGuard::CloseGuard() {}
 
 inline ECode CloseGuard::SetEnabled(
-    /* [in] */ Boolean enabled)
-{
+    /* [in] */ Boolean enabled) {
     ENABLED = enabled;
     return NOERROR;
 }
 
-inline Boolean CloseGuard::IsEnabled()
-{
+inline Boolean CloseGuard::IsEnabled() {
     return ENABLED;
 }
 
-inline AutoPtr<ICloseGuardReporter> CloseGuard::GetReporter()
-{
+inline AutoPtr<ICloseGuardReporter> CloseGuard::GetReporter() {
     return GetOrSetREPORTER(nullptr);
 }
 
-inline AutoPtr<ICloseGuardTracker> CloseGuard::GetTracker()
-{
+inline AutoPtr<ICloseGuardTracker> CloseGuard::GetTracker() {
     return GetOrSetTRACKER(nullptr);
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort
 
-#endif // __COMORT_SYSTEM_CLOSEGUARD_H__
+#endif  // COMORT_SYSTEM_CLOSEGUARD_H_

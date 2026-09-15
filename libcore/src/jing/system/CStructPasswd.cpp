@@ -78,5 +78,5 @@ ECode CStructPasswd::GetShell(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

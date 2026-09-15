@@ -77,13 +77,11 @@ AutoPtr<IBigInteger> BigInteger::GetMINUS_ONE()
 
 static Array<IBigInteger*> CreateValues()
 {
-    Array<IBigInteger*> values {
-        BigInteger::GetZERO(), BigInteger::GetONE(),
-        CreateBigInteger(1, 2), CreateBigInteger(1, 3),
-        CreateBigInteger(1, 4), CreateBigInteger(1, 5),
-        CreateBigInteger(1, 6), CreateBigInteger(1, 7),
-        CreateBigInteger(1, 8), CreateBigInteger(1, 9),
-        BigInteger::GetTEN() };
+    Array<IBigInteger*> values{
+        BigInteger::GetZERO(),  BigInteger::GetONE(),   CreateBigInteger(1, 2),
+        CreateBigInteger(1, 3), CreateBigInteger(1, 4), CreateBigInteger(1, 5),
+        CreateBigInteger(1, 6), CreateBigInteger(1, 7), CreateBigInteger(1, 8),
+        CreateBigInteger(1, 9), BigInteger::GetTEN()};
 
     return values;
 }
@@ -140,12 +138,11 @@ ECode BigInteger::Constructor(
         Array<Integer> digits(1);
         digits[0] = 0;
         SetRepresentation(0, 1, digits);
-    }
-    else {
+    } else {
         Integer sign = 1;
         Integer numberLength = (numBits + 31) >> 5;
         Array<Integer> digits(numberLength);
-        for (Integer i = 0;  i < numberLength;  i++) {
+        for (Integer i = 0; i < numberLength; i++) {
             Integer r;
             random->NextInteger(r);
             digits[i] = r;
@@ -174,9 +171,9 @@ ECode BigInteger::Constructor(
             Integer r;
             random->NextInteger(r);
             candidate = r & ((1 << bitLength) - 1);
-            candidate |= (1 << (bitLength - 1)); // Set top bit.
+            candidate |= (1 << (bitLength - 1));  // Set top bit.
             if (bitLength > 2) {
-                candidate |= 1; // Any prime longer than 2 bits must have the bottom bit set.
+                candidate |= 1;  // Any prime longer than 2 bits must have the bottom bit set.
             }
         } while (!IsSmallPrime(candidate));
 
@@ -186,8 +183,7 @@ ECode BigInteger::Constructor(
 
         prime->PutULongInt(candidate, false);
         SetBigInt(prime);
-    }
-    else {
+    } else {
         Integer bitLen;
         // We need a loop here to work around an OpenSSL bug; http://b/8588028.
         do {
@@ -207,7 +203,7 @@ Boolean BigInteger::IsSmallPrime(
         return false;
     }
     Integer max = (Integer)Math::Sqrt(x);
-    for (Integer i = 3;  i <= max;  i += 2) {
+    for (Integer i = 3; i <= max; i += 2) {
         if ((x % i) == 0) {
             return false;
         }
@@ -243,8 +239,7 @@ ECode BigInteger::Constructor(
         FAIL_RETURN(bigInt->PutDecString(value));
         SetBigInt(bigInt);
         return NOERROR;
-    }
-    else if (radix == 16) {
+    } else if (radix == 16) {
         AutoPtr<BigInt> bigInt = new BigInt();
         if (nullptr == bigInt)
             return E_OUT_OF_MEMORY_ERROR;
@@ -252,8 +247,7 @@ ECode BigInteger::Constructor(
         FAIL_RETURN(bigInt->PutHexString(value));
         SetBigInt(bigInt);
         return NOERROR;
-    }
-    else {
+    } else {
         if (radix < Character::MIN_RADIX || radix > Character::MAX_RADIX) {
             Logger::E("BigInteger", "Invalid radix: %d", radix);
             return E_NUMBER_FORMAT_EXCEPTION;
@@ -279,7 +273,7 @@ ECode BigInteger::Constructor(
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     if (signum == 0) {
-        for (Integer i = 0;  i < magnitude.GetLength();  i++) {
+        for (Integer i = 0; i < magnitude.GetLength(); i++) {
             Byte element = magnitude[i];
             if (element != 0) {
                 Logger::E("BigInteger", "signum-magnitude mismatch");
@@ -346,7 +340,8 @@ void BigInteger::SetRepresentation(
     /* [in] */ const Array<Integer>& digits)
 {
     // decrement numberLength to drop leading zeroes...
-    while (numberLength > 0 && digits[--numberLength] == 0);
+    while (numberLength > 0 && digits[--numberLength] == 0)
+        ;
     // ... and then increment it back because we always drop one too many
     if (digits[numberLength++] == 0) {
         sign = 0;
@@ -371,8 +366,7 @@ void BigInteger::PrepareRepresentation()
     Array<Integer> digits;
     if (sign != 0) {
         digits = mBigInt->LittleEndianIntegersMagnitude();
-    }
-    else {
+    } else {
         digits = Array<Integer>(1);
         digits[0] = 0;
     }
@@ -390,12 +384,10 @@ ECode BigInteger::ValueOf(
         }
         bi = GetMINUS_ONE();
         return NOERROR;
-    }
-    else if (value < GetSMALL_VALUES().GetLength()) {
+    } else if (value < GetSMALL_VALUES().GetLength()) {
         bi = GetSMALL_VALUES()[value];
         return NOERROR;
-    }
-    else {
+    } else {
         // (value > 10)
         bi = nullptr;
         return CBigInteger::New(1, value, IID_IBigInteger, (IInterface**)&bi);
@@ -515,9 +507,9 @@ ECode BigInteger::ShiftLeft(
     }
     if ((sign > 0) || (n >= 0)) {
         value = nullptr;
-        return CBigInteger::New(BigInt::Shift(GetBigInt(), n), IID_IBigInteger, (IInterface**)&value);
-    }
-    else {
+        return CBigInteger::New(BigInt::Shift(GetBigInt(), n), IID_IBigInteger,
+                                (IInterface**)&value);
+    } else {
         // Negative numbers faking 2's complement
         return BitLevel::ShiftRight(this, -n, value);
     }
@@ -529,8 +521,7 @@ AutoPtr<IBigInteger> BigInteger::ShiftLeftOneBit()
     Signum(sign);
     if (sign == 0) {
         return (IBigInteger*)this;
-    }
-    else {
+    } else {
         AutoPtr<IBigInteger> bi;
         BitLevel::ShiftLeftOneBit(this, bi);
         return bi;
@@ -561,8 +552,7 @@ ECode BigInteger::TestBit(
     if (sign > 0 && mNativeIsValid && !mIsValid) {
         set = GetBigInt()->IsBitSet(n);
         return NOERROR;
-    }
-    else {
+    } else {
         // Negative numbers faking 2's complement:
         PrepareRepresentation();
         if (n == 0) {
@@ -575,17 +565,15 @@ ECode BigInteger::TestBit(
             return NOERROR;
         }
         Integer digit = mDigits[intCount];
-        n = (1 << (n & 31)); // Integer with 1 set to the needed position
+        n = (1 << (n & 31));  // Integer with 1 set to the needed position
         if (sign < 0) {
             Integer firstNonZeroDigit = GetFirstNonzeroDigit();
             if (intCount < firstNonZeroDigit) {
                 set = false;
                 return NOERROR;
-            }
-            else if (firstNonZeroDigit == intCount) {
+            } else if (firstNonZeroDigit == intCount) {
                 digit = -digit;
-            }
-            else {
+            } else {
                 digit = ~digit;
             }
         }
@@ -602,8 +590,7 @@ ECode BigInteger::SetBit(
     Boolean set;
     if (TestBit(n, set), !set) {
         return BitLevel::FlipBit(this, n, value);
-    }
-    else {
+    } else {
         value = (IBigInteger*)this;
         return NOERROR;
     }
@@ -617,8 +604,7 @@ ECode BigInteger::ClearBit(
     Boolean set;
     if (TestBit(n, set), set) {
         return BitLevel::FlipBit(this, n, value);
-    }
-    else {
+    } else {
         value = (IBigInteger*)this;
         return NOERROR;
     }
@@ -629,7 +615,7 @@ ECode BigInteger::FlipBit(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     PrepareRepresentation();
-    if ( n < 0) {
+    if (n < 0) {
         Logger::E("BigInteger", "n < 0: %d", n);
         return E_ARITHMETIC_EXCEPTION;
     }
@@ -721,9 +707,8 @@ ECode BigInteger::LongValue(
         return NOERROR;
     }
     PrepareRepresentation();
-    Long lv = mNumberLength > 1 ?
-                    ((Long) mDigits[1]) << 32 | (mDigits[0] & 0xFFFFFFFFLL) :
-                    mDigits[0] & 0xFFFFFFFFLL;
+    Long lv = mNumberLength > 1 ? ((Long)mDigits[1]) << 32 | (mDigits[0] & 0xFFFFFFFFLL)
+                                : mDigits[0] & 0xFFFFFFFFLL;
     value = mSign * lv;
     return NOERROR;
 }
@@ -784,7 +769,7 @@ ECode BigInteger::GetHashCode(
     if (mHashCode == 0) {
         PrepareRepresentation();
         Integer h = 0;
-        for (Integer i = 0;  i < mNumberLength;  ++i) {
+        for (Integer i = 0; i < mNumberLength; ++i) {
             h = h * 33 + mDigits[i];
         }
         mHashCode = h * mSign;
@@ -826,8 +811,7 @@ ECode BigInteger::ToString(
     if (radix == 10) {
         value = GetBigInt()->DecString();
         return NOERROR;
-    }
-    else {
+    } else {
         PrepareRepresentation();
         value = Conversion::BigInteger2String(this, radix);
         return NOERROR;
@@ -839,8 +823,8 @@ ECode BigInteger::Gcd(
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
     result = nullptr;
-    return CBigInteger::New(BigInt::Gcd(GetBigInt(), From(value)->GetBigInt()),
-                                        IID_IBigInteger, (IInterface**)&result);
+    return CBigInteger::New(BigInt::Gcd(GetBigInt(), From(value)->GetBigInt()), IID_IBigInteger,
+                            (IInterface**)&result);
 }
 
 ECode BigInteger::Multiply(
@@ -848,9 +832,8 @@ ECode BigInteger::Multiply(
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
     result = nullptr;
-    return CBigInteger::New(BigInt::Product(
-                                        GetBigInt(), From(value)->GetBigInt()),
-                                        IID_IBigInteger, (IInterface**)&result);
+    return CBigInteger::New(BigInt::Product(GetBigInt(), From(value)->GetBigInt()), IID_IBigInteger,
+                            (IInterface**)&result);
 }
 
 ECode BigInteger::Pow(
@@ -862,8 +845,7 @@ ECode BigInteger::Pow(
         return E_ARITHMETIC_EXCEPTION;
     }
     value = nullptr;
-    return CBigInteger::New(BigInt::Exp(GetBigInt(), exp),
-                                        IID_IBigInteger, (IInterface**)&value);
+    return CBigInteger::New(BigInt::Exp(GetBigInt(), exp), IID_IBigInteger, (IInterface**)&value);
 }
 
 ECode BigInteger::DivideAndRemainder(
@@ -941,8 +923,8 @@ ECode BigInteger::ModInverse(
         return E_ARITHMETIC_EXCEPTION;
     }
     result = nullptr;
-    return CBigInteger::New(BigInt::ModInverse(GetBigInt(), From(m)->GetBigInt()),
-                                          IID_IBigInteger, (IInterface**)&result);
+    return CBigInteger::New(BigInt::ModInverse(GetBigInt(), From(m)->GetBigInt()), IID_IBigInteger,
+                            (IInterface**)&result);
 }
 
 ECode BigInteger::ModPow(
@@ -957,20 +939,19 @@ ECode BigInteger::ModPow(
     }
     Integer exponentSign;
     exponent->Signum(exponentSign);
-    if (exponentSign == 0) { // OpenSSL gets this case wrong; http://b/8574367.
+    if (exponentSign == 0) {  // OpenSSL gets this case wrong; http://b/8574367.
         return GetONE()->Mod(modulus, result);
     }
     AutoPtr<IBigInteger> base;
     if (exponentSign < 0) {
         FAIL_RETURN(ModInverse(modulus, base));
-    }
-    else {
+    } else {
         base = (IBigInteger*)this;
     }
     result = nullptr;
-    return CBigInteger::New(BigInt::ModExp(From(base)->GetBigInt(),
-                        From(exponent)->GetBigInt(), From(modulus)->GetBigInt()),
-                        IID_IBigInteger, (IInterface**)&result);
+    return CBigInteger::New(BigInt::ModExp(From(base)->GetBigInt(), From(exponent)->GetBigInt(),
+                                           From(modulus)->GetBigInt()),
+                            IID_IBigInteger, (IInterface**)&result);
 }
 
 ECode BigInteger::Mod(
@@ -983,8 +964,8 @@ ECode BigInteger::Mod(
         return E_ARITHMETIC_EXCEPTION;
     }
     result = nullptr;
-    return CBigInteger::New(BigInt::Modulus(GetBigInt(), From(m)->GetBigInt()),
-            IID_IBigInteger, (IInterface**)&result);
+    return CBigInteger::New(BigInt::Modulus(GetBigInt(), From(m)->GetBigInt()), IID_IBigInteger,
+                            (IInterface**)&result);
 }
 
 ECode BigInteger::IsProbablePrime(
@@ -1049,8 +1030,7 @@ ECode BigInteger::TwosComplement(
         bytes[0] = (Byte)((mSign < 0) ? -1 : 0);
         highBytes = 4;
         firstByteNumber++;
-    }
-    else {
+    } else {
         hB = bytesLen & 3;
         highBytes = (hB == 0) ? 4 : hB;
     }
@@ -1064,7 +1044,7 @@ ECode BigInteger::TwosComplement(
         if (digitIndex == mNumberLength) {
             bytesInInteger = highBytes;
         }
-        for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
+        for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
             bytes[--bytesLen] = (Byte)digit;
         }
         while (bytesLen > firstByteNumber) {
@@ -1073,19 +1053,18 @@ ECode BigInteger::TwosComplement(
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
+            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }
-    }
-    else {
+    } else {
         while (bytesLen > firstByteNumber) {
             Integer digit = temp->mDigits[digitIndex];
             digitIndex++;
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0;  i < bytesInInteger;  i++, digit >>= 8) {
+            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }
@@ -1102,7 +1081,7 @@ Integer BigInteger::MultiplyByInteger(
 {
     Long carry = 0;
 
-    for (Integer i = 0;  i < aSize;  i++) {
+    for (Integer i = 0; i < aSize; i++) {
         carry += (a[i] & 0xFFFFFFFFLL) * (factor & 0xFFFFFFFFLL);
         res[i] = (Integer)carry;
         carry = ((ULong)carry) >> 32;
@@ -1117,7 +1096,7 @@ Integer BigInteger::InplaceAdd(
 {
     Long carry = addend & 0xFFFFFFFFLL;
 
-    for (Integer i = 0;  (carry != 0) && (i < aSize);  i++) {
+    for (Integer i = 0; (carry != 0) && (i < aSize); i++) {
         carry += a[i] & 0xFFFFFFFFLL;
         a[i] = (Integer)carry;
         carry >>= 32;
@@ -1139,8 +1118,7 @@ ECode BigInteger::ParseFromString(
         sign = -1;
         startChar = 1;
         stringLength--;
-    }
-    else {
+    } else {
         sign = 1;
         startChar = 0;
     }
@@ -1164,14 +1142,14 @@ ECode BigInteger::ParseFromString(
     // Get the maximal power of radix that fits in int
     Integer bigRadix = Conversion::sBigRadices[radix - 2];
     // Parse an input string and accumulate the BigInteger's magnitude
-    Integer digitIndex = 0; // index of digits array
+    Integer digitIndex = 0;  // index of digits array
     Integer substrEnd = startChar + ((topChars == 0) ? charsPerInt : topChars);
 
-    for (Integer substrStart = startChar;  substrStart < endChar;
-            substrStart = substrEnd, substrEnd = substrStart + charsPerInt) {
+    for (Integer substrStart = startChar; substrStart < endChar;
+         substrStart = substrEnd, substrEnd = substrStart + charsPerInt) {
         Integer bigRadixDigit;
-        FAIL_RETURN(StringUtils::ParseInteger(value.Substring(substrStart,
-                                                substrEnd), radix, bigRadixDigit));
+        FAIL_RETURN(StringUtils::ParseInteger(value.Substring(substrStart, substrEnd), radix,
+                                              bigRadixDigit));
         Integer newDigit = MultiplyByInteger(digits, digits, digitIndex, bigRadix);
         newDigit += InplaceAdd(digits, digitIndex, bigRadixDigit);
         digits[digitIndex++] = newDigit;
@@ -1187,9 +1165,8 @@ Integer BigInteger::GetFirstNonzeroDigit()
         Integer i;
         if (mSign == 0) {
             i = -1;
-        }
-        else {
-            for (i = 0;  mDigits[i] == 0;  i++) {
+        } else {
+            for (i = 0; mDigits[i] == 0; i++) {
                 ;
             }
         }
@@ -1216,5 +1193,5 @@ ECode BigInteger::ShortValue(
     return NOERROR;
 }
 
-} // namespace math
-} // namespace como
+}  // namespace math
+}  // namespace como

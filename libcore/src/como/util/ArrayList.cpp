@@ -26,7 +26,8 @@ using como::io::IID_ISerializable;
 namespace como {
 namespace util {
 
-COMO_INTERFACE_IMPL_4(ArrayList, AbstractList, IArrayList, IRandomAccess, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_4(ArrayList, AbstractList, IArrayList, IRandomAccess, ICloneable,
+                      ISerializable);
 
 Array<IInterface*> ArrayList::GetEMPTY_ELEMENTDATA()
 {
@@ -45,8 +46,7 @@ ECode ArrayList::Constructor(
 {
     if (initialCapacity > 0) {
         mElementData = Array<IInterface*>(initialCapacity);
-    }
-    else if (initialCapacity == 0) {
+    } else if (initialCapacity == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
     }
     Logger::E("ArrayList", "Illegal Capacity: %d", initialCapacity);
@@ -78,8 +78,7 @@ ECode ArrayList::TrimToSize()
     if (mSize < mElementData.GetLength()) {
         if (mSize != 0) {
             Arrays::CopyOf(mElementData, mSize, &mElementData);
-        }
-        else {
+        } else {
             mElementData = GetEMPTY_ELEMENTDATA();
         }
     }
@@ -90,11 +89,11 @@ ECode ArrayList::EnsureCapacity(
     /* [in] */ Integer minCapacity)
 {
     Integer minExpand = (!mElementData.Equals(GetDEFAULTCAPACITY_EMPTY_ELEMENTDATA()))
-            // any size if not default element table
-            ? 0
-            // larger than default for default empty table. It's already
-            // supposed to be at default size.
-            : DEFAULT_CAPACITY;
+                            // any size if not default element table
+                            ? 0
+                            // larger than default for default empty table. It's already
+                            // supposed to be at default size.
+                            : DEFAULT_CAPACITY;
 
     if (minCapacity > minExpand) {
         EnsureExplicitCapacity(minCapacity);
@@ -139,8 +138,7 @@ void ArrayList::Grow(
 Integer ArrayList::HugeCapacity(
     /* [in] */ Integer minCapacity)
 {
-    return (minCapacity > MAX_ARRAY_SIZE) ?
-            IInteger::MAX_VALUE : MAX_ARRAY_SIZE;
+    return (minCapacity > MAX_ARRAY_SIZE) ? IInteger::MAX_VALUE : MAX_ARRAY_SIZE;
 }
 
 ECode ArrayList::GetSize(
@@ -172,15 +170,14 @@ ECode ArrayList::IndexOf(
     /* [out] */ Integer& index)
 {
     if (nullptr == obj) {
-        for (Integer i = 0;  i < mSize;  i++) {
+        for (Integer i = 0; i < mSize; i++) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (Integer i = 0;  i < mSize;  i++) {
+    } else {
+        for (Integer i = 0; i < mSize; i++) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -196,15 +193,14 @@ ECode ArrayList::LastIndexOf(
     /* [out] */ Integer& index)
 {
     if (nullptr == obj) {
-        for (Integer i = mSize - 1;  i >= 0;  i--) {
+        for (Integer i = mSize - 1; i >= 0; i--) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (Integer i = mSize - 1;  i >= 0;  i--) {
+    } else {
+        for (Integer i = mSize - 1; i >= 0; i--) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -238,9 +234,8 @@ ECode ArrayList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> newArray(mSize);
-    for (Integer i = 0;  i < mSize;  i++) {
-        newArray.Set(i, nullptr != mElementData[i] ?
-                mElementData[i]->Probe(iid) : nullptr);
+    for (Integer i = 0; i < mSize; i++) {
+        newArray.Set(i, nullptr != mElementData[i] ? mElementData[i]->Probe(iid) : nullptr);
     }
     *objs = newArray;
     return NOERROR;
@@ -283,7 +278,8 @@ ECode ArrayList::Add(
 {
     EnsureCapacityInternal(mSize + 1);
     mElementData.Set(mSize++, obj);
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -297,7 +293,7 @@ ECode ArrayList::Add(
     }
 
     EnsureCapacityInternal(mSize + 1);
-    for (Integer i = mSize;  i > index;  i--) {
+    for (Integer i = mSize; i > index; i--) {
         mElementData.Set(i, mElementData[i - 1]);
     }
     mElementData.Set(index, obj);
@@ -322,7 +318,7 @@ ECode ArrayList::Remove(
 
     Integer numMoved = mSize - index - 1;
     if (numMoved > 0) {
-        for (Integer i = index;  i < mSize - 1;  i++) {
+        for (Integer i = index; i < mSize - 1; i++) {
             mElementData.Set(i, mElementData[i + 1]);
         }
     }
@@ -335,24 +331,26 @@ ECode ArrayList::Remove(
     /* [out] */ Boolean* result)
 {
     if (nullptr == obj) {
-        for (Integer index = 0;  index < mSize;  index++) {
+        for (Integer index = 0; index < mSize; index++) {
             if (nullptr == mElementData[index]) {
                 FastRemove(index);
-                if (nullptr != result) *result = true;
+                if (nullptr != result)
+                    *result = true;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (Integer index = 0;  index < mSize;  index++) {
+    } else {
+        for (Integer index = 0; index < mSize; index++) {
             if (Object::Equals(obj, mElementData[index])) {
                 FastRemove(index);
-                if (nullptr != result) *result = true;
+                if (nullptr != result)
+                    *result = true;
                 return NOERROR;
             }
         }
     }
-    if (nullptr != result) *result = false;
+    if (nullptr != result)
+        *result = false;
     return NOERROR;
 }
 
@@ -362,7 +360,7 @@ void ArrayList::FastRemove(
     mModCount++;
     Integer numMoved = mSize - index - 1;
     if (numMoved > 0) {
-        for (Integer i = index;  i < mSize - 1;  i++) {
+        for (Integer i = index; i < mSize - 1; i++) {
             mElementData.Set(i, mElementData[i + 1]);
         }
     }
@@ -373,7 +371,7 @@ ECode ArrayList::Clear()
 {
     mModCount++;
 
-    for (Integer i = 0;  i < mSize;  i++) {
+    for (Integer i = 0; i < mSize; i++) {
         mElementData.Set(i, nullptr);
     }
 
@@ -394,7 +392,8 @@ ECode ArrayList::AddAll(
     EnsureCapacityInternal(mSize + numNew);
     mElementData.Copy(mSize, a, 0, numNew);
     mSize += numNew;
-    if (nullptr != result) *result = numNew != 0;
+    if (nullptr != result)
+        *result = numNew != 0;
     return NOERROR;
 }
 
@@ -417,14 +416,15 @@ ECode ArrayList::AddAll(
     EnsureCapacityInternal(mSize + numNew);
 
     if (numNew > 0) {
-        for (Integer i = mSize - 1;  i > mSize - numNew - 1;  i--) {
+        for (Integer i = mSize - 1; i > mSize - numNew - 1; i--) {
             mElementData.Set(i, mElementData[i - numNew]);
         }
     }
 
     mElementData.Copy(index, a, 0, numNew);
     mSize += numNew;
-    if (nullptr != result) *result = numNew != 0;
+    if (nullptr != result)
+        *result = numNew != 0;
     return NOERROR;
 }
 
@@ -439,12 +439,12 @@ ECode ArrayList::RemoveRange(
 
     mModCount++;
     Integer numMoved = mSize - toIndex;
-    for (Integer i = 0;  i <= numMoved;  i++) {
+    for (Integer i = 0; i <= numMoved; i++) {
         mElementData.Set(fromIndex + i, mElementData[toIndex + i]);
     }
 
     Integer newSize = mSize - (toIndex - fromIndex);
-    for (Integer i = newSize;  i < mSize;  i++) {
+    for (Integer i = newSize; i < mSize; i++) {
         mElementData.Set(i, nullptr);
     }
     mSize = newSize;
@@ -465,7 +465,8 @@ ECode ArrayList::RemoveAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean ret = BatchRemove(c, false);
-    if (nullptr != result) *result = ret;
+    if (nullptr != result)
+        *result = ret;
     return NOERROR;
 }
 
@@ -477,7 +478,8 @@ ECode ArrayList::RetainAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean ret = BatchRemove(c, true);
-    if (nullptr != result) *result = ret;
+    if (nullptr != result)
+        *result = ret;
     return NOERROR;
 }
 
@@ -487,14 +489,14 @@ Boolean ArrayList::BatchRemove(
 {
     Integer r = 0, w = 0;
     Boolean modified = false;
-    for (;  r < mSize;  r++) {
+    for (; r < mSize; r++) {
         Boolean contained;
         if (c->Contains(mElementData[r], contained), contained == complement) {
             mElementData.Set(w++, mElementData[r]);
         }
     }
     if (w != mSize) {
-        for (Integer i = w;  i < mSize;  i++) {
+        for (Integer i = w; i < mSize; i++) {
             mElementData.Set(i, nullptr);
         }
         mModCount += mSize - w;
@@ -829,8 +831,7 @@ ECode ArrayList::Sublist::RemoveRange(
     if (mOwner->mModCount != mModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    mParent->RemoveRange(mParentOffset + fromIndex,
-            mParentOffset + toIndex);
+    mParent->RemoveRange(mParentOffset + fromIndex, mParentOffset + toIndex);
     mModCount = mParent->mModCount;
     mSize -= toIndex - fromIndex;
     return NOERROR;
@@ -858,7 +859,8 @@ ECode ArrayList::Sublist::AddAll(
     Integer cSize;
     c->GetSize(cSize);
     if (cSize == 0) {
-        if (nullptr != result) *result = false;
+        if (nullptr != result)
+            *result = false;
         return NOERROR;
     }
 
@@ -868,7 +870,8 @@ ECode ArrayList::Sublist::AddAll(
     mParent->AddAll(mParentOffset + index, c);
     mModCount = mParent->mModCount;
     mSize += cSize;
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -894,21 +897,18 @@ ECode ArrayList::Sublist::GetListIterator(
     }
     Integer offset = mOffset;
 
-    class _ListIterator
-        : public LightRefBase
-        , public IListIterator
-        , public IIterator
-    {
+    class _ListIterator : public LightRefBase, public IListIterator, public IIterator {
     public:
         _ListIterator(
             /* [in] */ Sublist* owner,
             /* [in] */ Integer index,
             /* [in] */ Integer offset)
-            : mOwner(owner)
-            , mCursor(index)
-            , mExpectedModCount(owner->mOwner->mModCount)
-            , mOffset(offset)
-        {}
+            : mOwner(owner),
+              mCursor(index),
+              mExpectedModCount(owner->mOwner->mModCount),
+              mOffset(offset)
+        {
+        }
 
         Integer AddRef(
             /* [in] */ HANDLE id = 0) override
@@ -927,11 +927,9 @@ ECode ArrayList::Sublist::GetListIterator(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IIterator*)this;
-            }
-            else if (iid == IID_IListIterator) {
+            } else if (iid == IID_IListIterator) {
                 return (IListIterator*)this;
-            }
-            else if (iid == IID_IIterator) {
+            } else if (iid == IID_IIterator) {
                 return (IIterator*)this;
             }
             return nullptr;
@@ -944,8 +942,7 @@ ECode ArrayList::Sublist::GetListIterator(
             if (object == (IInterface*)(IListIterator*)this) {
                 iid = IID_IListIterator;
                 return NOERROR;
-            }
-            else if (object == (IInterface*)(IIterator*)this) {
+            } else if (object == (IInterface*)(IIterator*)this) {
                 iid = IID_IIterator;
                 return NOERROR;
             }
@@ -1102,5 +1099,5 @@ String ArrayList::Sublist::OutOfBoundsMsg(
     return String::Format("Index: %d, Size: %d", index, mSize);
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

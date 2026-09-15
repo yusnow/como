@@ -56,5 +56,5 @@ ECode CStructLinger::IsOn(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

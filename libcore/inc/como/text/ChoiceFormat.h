@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CHOICEFORMAT_H__
-#define __COMO_TEXT_CHOICEFORMAT_H__
+#ifndef COMO_TEXT_CHOICEFORMAT_H_
+#define COMO_TEXT_CHOICEFORMAT_H_
 
 #include "como/text/NumberFormat.h"
 #include "como.text.IChoiceFormat.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace text {
 
-class ChoiceFormat
-    : public NumberFormat
-    , public IChoiceFormat
-{
+class ChoiceFormat : public NumberFormat, public IChoiceFormat {
 public:
     COMO_INTERFACE_DECL();
 
@@ -115,7 +112,7 @@ private:
     static constexpr Long POSITIVEINFINITY = 0x7FF0000000000000LL;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CHOICEFORMAT_H__
+#endif  // COMO_TEXT_CHOICEFORMAT_H_

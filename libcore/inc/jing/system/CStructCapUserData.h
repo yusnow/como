@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTCAPUSERDATA_H__
-#define __JING_SYSTEM_CSTRUCTCAPUSERDATA_H__
+#ifndef JING_SYSTEM_CSTRUCTCAPUSERDATA_H_
+#define JING_SYSTEM_CSTRUCTCAPUSERDATA_H_
 
 #include "jing.system.IStructCapUserData.h"
 #include "_jing_system_CStructCapUserData.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructCapUserData)
-    , public Object
-    , public IStructCapUserData
-{
+Coclass(CStructCapUserData), public Object, public IStructCapUserData {
 public:
     COMO_INTERFACE_DECL();
 
@@ -53,7 +50,7 @@ private:
     Integer mInheritable;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTCAPUSERDATA_H__
+#endif  // JING_SYSTEM_CSTRUCTCAPUSERDATA_H_

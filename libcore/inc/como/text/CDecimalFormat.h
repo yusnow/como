@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CDECIMALFORMAT_H__
-#define __COMO_TEXT_CDECIMALFORMAT_H__
+#ifndef COMO_TEXT_CDECIMALFORMAT_H_
+#define COMO_TEXT_CDECIMALFORMAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como/text/DecimalFormat.h"
@@ -28,9 +28,7 @@ using como::core::SyncObject;
 namespace como {
 namespace text {
 
-Coclass(CDecimalFormat)
-    , public DecimalFormat
-{
+Coclass(CDecimalFormat), public DecimalFormat {
 public:
     COMO_OBJECT_DECL();
 
@@ -39,7 +37,7 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CDECIMALFORMAT_H__
+#endif  // COMO_TEXT_CDECIMALFORMAT_H_

@@ -104,8 +104,8 @@ ECode MemoryMappedFile::BigEndianIterator(
 
     FAIL_RETURN(CheckNotClosed());
     AutoPtr<NioBufferIterator> bi = new NioBufferIterator();
-    FAIL_RETURN(bi->Constructor(this, mAddress, mSize,
-            ByteOrder::Order() != ByteOrder::GetBIG_ENDIAN()));
+    FAIL_RETURN(
+        bi->Constructor(this, mAddress, mSize, ByteOrder::Order() != ByteOrder::GetBIG_ENDIAN()));
     *it = (IBufferIterator*)bi;
     REFCOUNT_ADD(*it);
     return NOERROR;
@@ -119,7 +119,7 @@ ECode MemoryMappedFile::LittleEndianIterator(
     FAIL_RETURN(CheckNotClosed());
     AutoPtr<NioBufferIterator> bi = new NioBufferIterator();
     FAIL_RETURN(bi->Constructor(this, mAddress, mSize,
-            ByteOrder::Order() != ByteOrder::GetLITTLE_ENDIAN()));
+                                ByteOrder::Order() != ByteOrder::GetLITTLE_ENDIAN()));
     *it = (IBufferIterator*)bi;
     REFCOUNT_ADD(*it);
     return NOERROR;
@@ -144,5 +144,5 @@ ECode MemoryMappedFile::GetSize(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

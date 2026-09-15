@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_MATHCONTEXT_H__
-#define __COMO_MATH_MATHCONTEXT_H__
+#ifndef COMO_MATH_MATHCONTEXT_H_
+#define COMO_MATH_MATHCONTEXT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -27,11 +27,7 @@ using como::io::ISerializable;
 namespace como {
 namespace math {
 
-class MathContext
-    : public SyncObject
-    , public IMathContext
-    , public ISerializable
-{
+class MathContext : public SyncObject, public IMathContext, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -89,7 +85,7 @@ private:
     RoundingMode mRoundingMode;
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_MATHCONTEXT_H__
+#endif  // COMO_MATH_MATHCONTEXT_H_

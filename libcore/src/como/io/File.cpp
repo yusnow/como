@@ -32,20 +32,20 @@
 
 using como::core::CoreUtils;
 using como::core::CRuntimePermission;
-using como::core::IID_IComparable;
 using como::core::ICharSequence;
 using como::core::IID_ICharSequence;
+using como::core::IID_IComparable;
 using como::core::ILong;
 using como::core::ISecurityManager;
 using como::core::Math;
 using como::core::StringUtils;
 using como::core::System;
 using como::io::IID_ISerializable;
-using como::security::IPermission;
 using como::security::IID_IPermission;
+using como::security::IPermission;
 using como::util::CArrayList;
-using como::util::IList;
 using como::util::IID_IList;
+using como::util::IList;
 
 namespace como {
 namespace io {
@@ -61,8 +61,7 @@ AutoPtr<FileSystem> File::GetFS()
 Boolean File::IsInvalid()
 {
     if (mStatus == PathStatus::UNKNOWN) {
-        mStatus = (mPath.IndexOf(U'\0') < 0) ? PathStatus::CHECKED
-                                             : PathStatus::INVALID;
+        mStatus = (mPath.IndexOf(U'\0') < 0) ? PathStatus::CHECKED : PathStatus::INVALID;
     }
     return mStatus == PathStatus::INVALID;
 }
@@ -126,8 +125,7 @@ ECode File::Constructor(
         fs->Normalize(parent, &normPpath);
         fs->Normalize(child, &normCpath);
         fs->Resolve(normPpath, normCpath, &mPath);
-    }
-    else {
+    } else {
         fs->Normalize(child, &mPath);
     }
     fs->PrefixLength(mPath, &mPrefixLength);
@@ -150,14 +148,12 @@ ECode File::Constructor(
             fs->GetDefaultParent(&normPpath);
             fs->Normalize(child, &normCpath);
             fs->Resolve(normPpath, normCpath, &mPath);
-        }
-        else {
+        } else {
             String normCpath;
             fs->Normalize(child, &normCpath);
             fs->Resolve(ppath, normCpath, &mPath);
         }
-    }
-    else {
+    } else {
         fs->Normalize(child, &mPath);
     }
     fs->PrefixLength(mPath, &mPrefixLength);
@@ -221,8 +217,7 @@ ECode File::GetName(
     Integer index = mPath.LastIndexOf(GetSeparatorChar());
     if (index < mPrefixLength) {
         name = mPath.Substring(mPrefixLength);
-    }
-    else {
+    } else {
         name = mPath.Substring(index + 1);
     }
     return NOERROR;
@@ -239,8 +234,7 @@ ECode File::GetParent(
         }
         parent = nullptr;
         return NOERROR;
-    }
-    else {
+    } else {
         parent = mPath.Substring(0, index);
         return NOERROR;
     }
@@ -536,7 +530,7 @@ ECode File::List(
     }
     AutoPtr<IList> v;
     CArrayList::New(IID_IList, (IInterface**)&v);
-    for (Integer i = 0;  i < names.GetLength();  i++) {
+    for (Integer i = 0; i < names.GetLength(); i++) {
         Boolean accepted;
         if (filter->Accept(this, names[i], accepted), accepted) {
             v->Add(CoreUtils::Box(names[i]));
@@ -561,7 +555,7 @@ ECode File::ListFiles(
     }
     Integer n = ss.GetLength();
     Array<IFile*> fs(n);
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         AutoPtr<IFile> f;
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
         fs.Set(i, f);
@@ -584,10 +578,9 @@ ECode File::ListFiles(
     }
     AutoPtr<IList> v;
     CArrayList::New(IID_IList, (IInterface**)&v);
-    for (Integer i = 0;  i < ss.GetLength();  i++) {
+    for (Integer i = 0; i < ss.GetLength(); i++) {
         Boolean accepted;
-        if (nullptr == filter ||
-                (filter->Accept(this, ss[i], accepted), accepted)) {
+        if (nullptr == filter || (filter->Accept(this, ss[i], accepted), accepted)) {
             AutoPtr<IFile> f;
             FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
             v->Add(f);
@@ -610,7 +603,7 @@ ECode File::ListFiles(
     }
     AutoPtr<IList> v;
     FAIL_RETURN(CArrayList::New(IID_IList, (IInterface**)&v));
-    for (Integer i = 0;  i < ss.GetLength();  i++) {
+    for (Integer i = 0; i < ss.GetLength(); i++) {
         AutoPtr<IFile> f;
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
         Boolean accepted;
@@ -740,8 +733,7 @@ ECode File::SetWritable(
         succeeded = false;
         return NOERROR;
     }
-    return GetFS()->SetPermission(this,
-            FileSystem::ACCESS_WRITE, writable, ownerOnly, &succeeded);
+    return GetFS()->SetPermission(this, FileSystem::ACCESS_WRITE, writable, ownerOnly, &succeeded);
 }
 
 ECode File::SetWritable(
@@ -764,8 +756,7 @@ ECode File::SetReadable(
         succeeded = false;
         return NOERROR;
     }
-    return GetFS()->SetPermission(this,
-            FileSystem::ACCESS_READ, readable, ownerOnly, &succeeded);
+    return GetFS()->SetPermission(this, FileSystem::ACCESS_READ, readable, ownerOnly, &succeeded);
 }
 
 ECode File::SetReadable(
@@ -788,8 +779,8 @@ ECode File::SetExecutable(
         succeeded = false;
         return NOERROR;
     }
-    return GetFS()->SetPermission(this,
-            FileSystem::ACCESS_EXECUTE, executable, ownerOnly, &succeeded);
+    return GetFS()->SetPermission(this, FileSystem::ACCESS_EXECUTE, executable, ownerOnly,
+                                  &succeeded);
 }
 
 ECode File::SetExecutable(
@@ -825,8 +816,8 @@ ECode File::GetTotalSpace(
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
     if (nullptr != security) {
         AutoPtr<IPermission> perm;
-        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
-                                         IID_IPermission, (IInterface**)&perm));
+        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"), IID_IPermission,
+                                            (IInterface**)&perm));
         FAIL_RETURN(security->CheckPermission(perm));
         FAIL_RETURN(security->CheckRead(mPath));
     }
@@ -843,8 +834,8 @@ ECode File::GetFreeSpace(
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
     if (nullptr != security) {
         AutoPtr<IPermission> perm;
-        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
-                                         IID_IPermission, (IInterface**)&perm));
+        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"), IID_IPermission,
+                                            (IInterface**)&perm));
         FAIL_RETURN(security->CheckPermission(perm));
         FAIL_RETURN(security->CheckRead(mPath));
     }
@@ -861,8 +852,8 @@ ECode File::GetUsableSpace(
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
     if (nullptr != security) {
         AutoPtr<IPermission> perm;
-        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"),
-                                         IID_IPermission, (IInterface**)&perm));
+        FAIL_RETURN(CRuntimePermission::New(String("getFileSystemAttributes"), IID_IPermission,
+                                            (IInterface**)&perm));
         FAIL_RETURN(security->CheckPermission(perm));
         FAIL_RETURN(security->CheckRead(mPath));
     }
@@ -898,8 +889,7 @@ ECode File::CreateTempFile(
     Integer attrs;
     do {
         TempDirectory::GenerateFile(prefix, suffix, tmpdir, temp);
-    } while (GetFS()->GetBooleanAttributes(temp, &attrs),
-            (attrs & FileSystem::BA_EXISTS) != 0);
+    } while (GetFS()->GetBooleanAttributes(temp, &attrs), (attrs & FileSystem::BA_EXISTS) != 0);
 
     String path;
     temp->GetPath(path);
@@ -962,16 +952,16 @@ ECode File::TempDirectory::GenerateFile(
 {
     Long n = Math::RandomLongInternal();
     if (n == ILong::MIN_VALUE) {
-        n = 0;      // corner case
-    }
-    else {
+        n = 0;  // corner case
+    } else {
         n = Math::Abs(n);
     }
 
     String name = prefix + StringUtils::ToString(n) + suffix;
     temp = nullptr;
     CFile::New(dir, name, IID_IFile, (IInterface**)&temp);
-    String fName; Boolean invalid;
+    String fName;
+    Boolean invalid;
     if ((temp->GetName(fName), !name.Equals(fName)) || File::From(temp)->IsInvalid()) {
         Logger::E("File", "Unable to create temporary file");
         return E_IO_EXCEPTION;
@@ -979,5 +969,5 @@ ECode File::TempDirectory::GenerateFile(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

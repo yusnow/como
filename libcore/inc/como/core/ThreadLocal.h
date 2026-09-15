@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_THREADLOCAL_H__
-#define __COMO_CORE_THREADLOCAL_H__
+#ifndef COMO_CORE_THREADLOCAL_H_
+#define COMO_CORE_THREADLOCAL_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IThread.h"
@@ -30,18 +30,11 @@ using como::util::concurrent::atomic::IAtomicInteger;
 namespace como {
 namespace core {
 
-class ThreadLocal
-    : public SyncObject
-    , public IThreadLocal
-{
+class ThreadLocal : public SyncObject, public IThreadLocal {
 protected:
-    class ThreadLocalMap
-        : public Object
-    {
+    class ThreadLocalMap : public Object {
     public:
-        class Entry
-            : public LightRefBase
-        {
+        class Entry : public LightRefBase {
         public:
             Entry(
                 /* [in] */ ThreadLocal* k,
@@ -159,12 +152,11 @@ private:
 };
 
 inline ThreadLocal* ThreadLocal::From(
-    /* [in] */ IThreadLocal* tl)
-{
+    /* [in] */ IThreadLocal* tl) {
     return (ThreadLocal*)tl;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_THREADLOCAL_H__
+#endif  // COMO_CORE_THREADLOCAL_H_

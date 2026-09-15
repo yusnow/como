@@ -56,7 +56,8 @@ ECode ZoneInfo::ReadTimeZone(
     it->ReadInteger(&tzh_magic);
     if (tzh_magic != 0x545a6966) {
         // "TZif"
-        Logger::E("ZoneInfo", "Timezone id=%s has an invalid header=0x%08x", id.string(), tzh_magic);
+        Logger::E("ZoneInfo", "Timezone id=%s has an invalid header=0x%08x", id.string(),
+                  tzh_magic);
         return E_IO_EXCEPTION;
     }
 
@@ -70,8 +71,8 @@ ECode ZoneInfo::ReadTimeZone(
     // 2 per year with 2^32 seconds would give ~272 transitions.
     constexpr Integer MAX_TRANSITIONS = 2000;
     if (tzh_timecnt < 0 || tzh_timecnt > MAX_TRANSITIONS) {
-        Logger::E("ZoneInfo", "Timezone id=%s has an invalid number of transitions=%d",
-                id.string(), tzh_timecnt);
+        Logger::E("ZoneInfo", "Timezone id=%s has an invalid number of transitions=%d", id.string(),
+                  tzh_timecnt);
         return E_IO_EXCEPTION;
     }
 
@@ -79,13 +80,14 @@ ECode ZoneInfo::ReadTimeZone(
     it->ReadInteger(&tzh_typecnt);
     constexpr Integer MAX_TYPES = 256;
     if (tzh_typecnt < 1) {
-        Logger::E("ZoneInfo", "ZoneInfo requires at least one type to be provided"
-                " for each timezone but could not find one for '%s'", id.string());
+        Logger::E("ZoneInfo",
+                  "ZoneInfo requires at least one type to be provided"
+                  " for each timezone but could not find one for '%s'",
+                  id.string());
         return E_IO_EXCEPTION;
-    }
-    else if (tzh_typecnt > MAX_TYPES) {
-        Logger::E("ZoneInfo", "Timezone with id %s  has too many types=%d",
-                id.string(), tzh_typecnt);
+    } else if (tzh_typecnt > MAX_TYPES) {
+        Logger::E("ZoneInfo", "Timezone with id %s  has too many types=%d", id.string(),
+                  tzh_typecnt);
         return E_IO_EXCEPTION;
     }
 
@@ -102,28 +104,30 @@ ECode ZoneInfo::ReadTimeZone(
     it->ReadIntegerArray(transitions32, 0, transitions32.GetLength());
 
     Array<Long> transitions64(tzh_timecnt);
-    for (Integer i = 0;  i < tzh_timecnt;  ++i) {
+    for (Integer i = 0; i < tzh_timecnt; ++i) {
         transitions64[i] = transitions32[i];
         if (i > 0 && transitions64[i] <= transitions64[i - 1]) {
-            Logger::E("ZoneInfo", "%s transition at %i is not sorted correctly, is %lld, previous is %lld",
-                    id.string(), i, transitions64[i], transitions64[i - 1]);
+            Logger::E("ZoneInfo",
+                      "%s transition at %i is not sorted correctly, is %lld, previous is %lld",
+                      id.string(), i, transitions64[i], transitions64[i - 1]);
             return E_IO_EXCEPTION;
         }
     }
 
     Array<Byte> type(tzh_timecnt);
     it->ReadByteArray(type, 0, type.GetLength());
-    for (Integer i = 0;  i < type.GetLength();  i++) {
+    for (Integer i = 0; i < type.GetLength(); i++) {
         Integer typeIndex = type[i] & 0xff;
         if (typeIndex >= tzh_typecnt) {
-            Logger::E("ZoneInfo", "%s type at %d is not < %d, is %d", id.string(), i, tzh_typecnt, typeIndex);
+            Logger::E("ZoneInfo", "%s type at %d is not < %d, is %d", id.string(), i, tzh_typecnt,
+                      typeIndex);
             return E_IO_EXCEPTION;
         }
     }
 
     Array<Integer> gmtOffsets(tzh_typecnt);
     Array<Byte> isDsts(tzh_typecnt);
-    for (Integer i = 0;  i < tzh_typecnt;  ++i) {
+    for (Integer i = 0; i < tzh_typecnt; ++i) {
         Integer offset;
         it->ReadInteger(&offset);
         gmtOffsets[i] = offset;
@@ -160,8 +164,10 @@ ECode ZoneInfo::Constructor(
     /* [in] */ Long currentTimeMillis)
 {
     if (gmtOffsets.GetLength() == 0) {
-        Logger::E("ZoneInfo", "ZoneInfo requires at least one offset to be provided "
-                "for each timezone but could not find one for '%s'", name.string());
+        Logger::E("ZoneInfo",
+                  "ZoneInfo requires at least one offset to be provided "
+                  "for each timezone but could not find one for '%s'",
+                  name.string());
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mTransitions = transitions;
@@ -172,7 +178,8 @@ ECode ZoneInfo::Constructor(
     // Find the latest daylight and standard offsets (if any).
     Integer lastStd = -1;
     Integer lastDst = -1;
-    for (Integer i = mTransitions.GetLength() - 1;  (lastStd == -1 || lastDst == -1) && i >= 0;  --i) {
+    for (Integer i = mTransitions.GetLength() - 1; (lastStd == -1 || lastDst == -1) && i >= 0;
+         --i) {
         Integer type = mTypes[i] & 0xff;
         if (lastStd == -1 && mIsDsts[type] == 0) {
             lastStd = i;
@@ -186,12 +193,13 @@ ECode ZoneInfo::Constructor(
     if (mTransitions.GetLength() == 0) {
         // If there are no transitions then use the first GMT offset.
         mRawOffset = gmtOffsets[0];
-    }
-    else {
+    } else {
         if (lastStd == -1) {
-            Logger::E("ZoneInfo", "ZoneInfo requires at least one non-DST "
-                    "transition to be provided for each timezone that has at least one "
-                    "transition but could not find one for '%s'", name.string());
+            Logger::E("ZoneInfo",
+                      "ZoneInfo requires at least one non-DST "
+                      "transition to be provided for each timezone that has at least one "
+                      "transition but could not find one for '%s'",
+                      name.string());
             return E_ILLEGAL_STATE_EXCEPTION;
         }
         mRawOffset = gmtOffsets[mTypes[lastStd] & 0xff];
@@ -226,8 +234,7 @@ ECode ZoneInfo::Constructor(
         // used.
         mDstSavings = 0;
         mUseDst = false;
-    }
-    else {
+    } else {
         // Use the latest transition's pair of offsets to compute the DST savings.
         // This isn't generally useful, but it's exposed by TimeZone.getDSTSavings.
         Integer lastGmtOffset = gmtOffsets[mTypes[lastStd] & 0xff];
@@ -239,7 +246,7 @@ ECode ZoneInfo::Constructor(
     // Cache the oldest known raw offset, in case we're asked about times that predate our
     // transition data.
     Integer firstStd = -1;
-    for (Integer i = 0;  i < mTransitions.GetLength();  ++i) {
+    for (Integer i = 0; i < mTransitions.GetLength(); ++i) {
         if (mIsDsts[mTypes[i] & 0xff] == 0) {
             firstStd = i;
             break;
@@ -250,7 +257,7 @@ ECode ZoneInfo::Constructor(
     // Rather than keep offsets from UTC, we use offsets from local time, so the raw offset
     // can be changed and automatically affect all the offsets.
     mOffsets = gmtOffsets;
-    for (Integer i = 0;  i < mOffsets.GetLength();  i++) {
+    for (Integer i = 0; i < mOffsets.GetLength(); i++) {
         mOffsets[i] -= mRawOffset;
     }
 
@@ -350,8 +357,7 @@ Long ZoneInfo::RoundDownMillisToSeconds(
         // -12000 -> -12999 / 1000 = -12
         // -12001 -> -13000 / 1000 = -13
         return (millis - 999) / 1000;
-    }
-    else {
+    } else {
         return millis / 1000;
     }
 }
@@ -366,8 +372,7 @@ Long ZoneInfo::RoundUpMillisToSeconds(
         // 12000 -> 12999 / 1000 = 12
         // 12001 -> 13000 / 1000 = 13
         return (millis + 999) / 1000;
-    }
-    else {
+    } else {
         return millis / 1000;
     }
 }
@@ -390,8 +395,7 @@ ECode ZoneInfo::GetOffsetsByUtcTime(
         rawOffset = mEarliestRawOffset;
         dstOffset = 0;
         totalOffset = rawOffset;
-    }
-    else {
+    } else {
         Integer type = mTypes[transitionIndex] & 0xff;
 
         // Get the total offset used for the transition.
@@ -400,12 +404,11 @@ ECode ZoneInfo::GetOffsetsByUtcTime(
             // Offset does not include DST so DST is 0 and the raw offset is the total offset.
             rawOffset = totalOffset;
             dstOffset = 0;
-        }
-        else {
+        } else {
             // Offset does include DST, we need to find the preceding transition that did not
             // include the DST offset so that we can calculate the DST offset.
             rawOffset = -1;
-            for (transitionIndex -= 1;  transitionIndex >= 0;  --transitionIndex) {
+            for (transitionIndex -= 1; transitionIndex >= 0; --transitionIndex) {
                 type = mTypes[transitionIndex] & 0xff;
                 if (mIsDsts[type] == 0) {
                     rawOffset = mRawOffset + mOffsets[type] * 1000;
@@ -508,11 +511,10 @@ ECode ZoneInfo::HasSameRules(
         result = mRawOffset == otherZone->mRawOffset;
         return NOERROR;
     }
-    result = mRawOffset == otherZone->mRawOffset
-            && Arrays::Equals(mOffsets, otherZone->mOffsets)
-            && Arrays::Equals(mIsDsts, otherZone->mIsDsts)
-            && Arrays::Equals(mTypes, otherZone->mTypes)
-            && Arrays::Equals(mTransitions, otherZone->mTransitions);
+    result = mRawOffset == otherZone->mRawOffset && Arrays::Equals(mOffsets, otherZone->mOffsets) &&
+             Arrays::Equals(mIsDsts, otherZone->mIsDsts) &&
+             Arrays::Equals(mTypes, otherZone->mTypes) &&
+             Arrays::Equals(mTransitions, otherZone->mTransitions);
     return NOERROR;
 }
 
@@ -555,10 +557,12 @@ ECode ZoneInfo::ToString(
 {
     String id;
     GetID(id);
-    desc = String::Format("ZoneInfo[id=\"%s\",mRawOffset=%d,"
-            "mEarliestRawOffset=%d,mUseDst=%s,mDstSavings=%d,"
-            "transitions=%d]", id.string(), mRawOffset, mEarliestRawOffset,
-            mUseDst ? "true" : "false", mDstSavings, mTransitions.GetLength());
+    desc = String::Format(
+        "ZoneInfo[id=\"%s\",mRawOffset=%d,"
+        "mEarliestRawOffset=%d,mUseDst=%s,mDstSavings=%d,"
+        "transitions=%d]",
+        id.string(), mRawOffset, mEarliestRawOffset, mUseDst ? "true" : "false", mDstSavings,
+        mTransitions.GetLength());
     return NOERROR;
 }
 
@@ -640,8 +644,7 @@ ECode ZoneInfo::WallTime::Localtime(
     Byte isDst;
     if (zoneInfoObj->mTransitions.GetLength() == 0) {
         isDst = 0;
-    }
-    else {
+    } else {
         // offsetIndex can be in the range -1..zoneInfo.mOffsets.length - 1
         Integer offsetInex = zoneInfoObj->FindOffsetIndexForTimeInSeconds(timeSeconds);
         if (offsetInex == -1) {
@@ -649,8 +652,7 @@ ECode ZoneInfo::WallTime::Localtime(
             // recorded transition is treated as a transition from non-DST and the raw
             // offset.
             isDst = 0;
-        }
-        else {
+        } else {
             offsetSeconds += zoneInfoObj->mOffsets[offsetInex];
             isDst = zoneInfoObj->mIsDsts[offsetInex];
         }
@@ -677,14 +679,13 @@ ECode ZoneInfo::WallTime::Mktime(
     ZoneInfo* zoneInfoObj = (ZoneInfo*)zoneInfo;
 
     // Normalize isDst to -1, 0 or 1 to simplify isDst equality checks below.
-    mIsDst = mIsDst > 0 ? mIsDst = 1 : mIsDst < 0 ? mIsDst = -1 : 0;
+    mIsDst = (mIsDst > 0) ? 1 : ((mIsDst < 0) ? -1 : 0);
 
     CopyFieldsToCalendar();
     Long timeInMillies;
     mCalendar->GetTimeInMillis(timeInMillies);
     Long longWallTimeSeconds = timeInMillies / 1000;
-    if (IInteger::MIN_VALUE > longWallTimeSeconds
-            || longWallTimeSeconds > IInteger::MAX_VALUE) {
+    if (IInteger::MIN_VALUE > longWallTimeSeconds || longWallTimeSeconds > IInteger::MAX_VALUE) {
         // For compatibility with the old native 32-bit implementation we must treat
         // this as an error. Note: -1 could be confused with a real time.
         *time = -1;
@@ -732,8 +733,7 @@ ECode ZoneInfo::WallTime::Mktime(
         // exist this always returns -1.
 
         AutoPtr<IInteger> result;
-        ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex,
-                wallTimeSeconds, true, &result);
+        ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex, wallTimeSeconds, true, &result);
         if (FAILED(ec) || nullptr == result) {
             *time = -1;
             return NOERROR;
@@ -747,15 +747,13 @@ ECode ZoneInfo::WallTime::Mktime(
     // if a valid wall time can be created. The result can be somewhat arbitrary.
 
     AutoPtr<IInteger> result;
-    ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex,
-            wallTimeSeconds, true, &result);
+    ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex, wallTimeSeconds, true, &result);
     if (FAILED(ec)) {
         *time = -1;
         return NOERROR;
     }
     if (nullptr == result) {
-        ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex,
-                wallTimeSeconds, false, &result);
+        ec = DoWallTimeSearch(zoneInfoObj, initialTransitionIndex, wallTimeSeconds, false, &result);
     }
     if (FAILED(ec) || nullptr == result) {
         *time = -1;
@@ -773,7 +771,7 @@ ECode ZoneInfo::WallTime::TryOffsetAdjustments(
     /* [out] */ IInteger** time)
 {
     Array<Integer> offsetsToTry = GetOffsetsOfType(zoneInfo, transitionIndex, isDstToFind);
-    for (Integer j = 0;  j < offsetsToTry.GetLength();  j++) {
+    for (Integer j = 0; j < offsetsToTry.GetLength(); j++) {
         Integer rawOffsetSeconds = zoneInfo->mRawOffset / 1000;
         Integer jOffsetSeconds = rawOffsetSeconds + offsetsToTry[j];
         Integer targetIntervalOffsetSeconds = targetInterval->GetTotalOffsetSeconds();
@@ -783,8 +781,8 @@ ECode ZoneInfo::WallTime::TryOffsetAdjustments(
         if (targetInterval->ContainsWallTime(adjustedWallTimeSeconds)) {
             // Perform any arithmetic that might overflow.
             Integer returnValue;
-            FAIL_RETURN(CheckedSubtract(adjustedWallTimeSeconds,
-                    targetIntervalOffsetSeconds, &returnValue));
+            FAIL_RETURN(CheckedSubtract(adjustedWallTimeSeconds, targetIntervalOffsetSeconds,
+                                        &returnValue));
 
             // Modify field state and return the result.
             mCalendar->SetTimeInMillis(adjustedWallTimeSeconds * 1000LL);
@@ -822,8 +820,7 @@ Array<Integer> ZoneInfo::WallTime::GetOffsetsOfType(
         if (delta < 0 && transitionIndex < -1) {
             clampBottom = true;
             continue;
-        }
-        else if (delta > 0 && transitionIndex >= zoneInfo->mTypes.GetLength()) {
+        } else if (delta > 0 && transitionIndex >= zoneInfo->mTypes.GetLength()) {
             clampTop = true;
             continue;
         }
@@ -832,7 +829,7 @@ Array<Integer> ZoneInfo::WallTime::GetOffsetsOfType(
             if (isDst == 0) {
                 // Synthesize a non-DST transition before the first transition we have
                 // data for.
-                offsets[numFound++] = 0; // offset of 0 from raw offset
+                offsets[numFound++] = 0;  // offset of 0 from raw offset
             }
             continue;
         }
@@ -878,8 +875,7 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
         loop++;
 
         // Only do any work in this iteration if we need to.
-        if ((transitionIndexDelta > 0 && clampTop) ||
-                (transitionIndexDelta < 0 && clampBottom)) {
+        if ((transitionIndexDelta > 0 && clampTop) || (transitionIndexDelta < 0 && clampBottom)) {
             continue;
         }
 
@@ -915,8 +911,7 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
                     return CInteger::New(returnValue, IID_IInteger, (IInterface**)time);
                 }
             }
-        }
-        else {
+        } else {
             // To retain similar behavior to the old native implementation: if the caller is
             // asserting the same isDst value as the OffsetInterval we are looking at we do
             // not try to find an adjustment from another OffsetInterval of the same isDst
@@ -929,7 +924,8 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
                 const Integer isDstToFind = mIsDst;
                 AutoPtr<IInteger> returnValue;
                 FAIL_RETURN(TryOffsetAdjustments(zoneInfo, wallTimeSeconds, offsetInterval,
-                        currentTransitionIndex, isDstToFind, &returnValue));
+                                                 currentTransitionIndex, isDstToFind,
+                                                 &returnValue));
                 if (nullptr != returnValue) {
                     returnValue.MoveTo(time);
                     return NOERROR;
@@ -942,15 +938,14 @@ ECode ZoneInfo::WallTime::DoWallTimeSearch(
             // If we are searching forward and the OffsetInterval we have ends
             // > MAX_SEARCH_SECONDS after the wall time, we don't need to look any further
             // forward.
-            Boolean endSearch = offsetInterval->GetEndWallTimeSeconds() - wallTimeSeconds
-                    > MAX_SEARCH_SECONDS;
+            Boolean endSearch =
+                offsetInterval->GetEndWallTimeSeconds() - wallTimeSeconds > MAX_SEARCH_SECONDS;
             if (endSearch) {
                 clampTop = true;
             }
-        }
-        else if (transitionIndexDelta < 0) {
-            Boolean endSearch = wallTimeSeconds - offsetInterval->GetStartWallTimeSeconds()
-                    >= MAX_SEARCH_SECONDS;
+        } else if (transitionIndexDelta < 0) {
+            Boolean endSearch =
+                wallTimeSeconds - offsetInterval->GetStartWallTimeSeconds() >= MAX_SEARCH_SECONDS;
             if (endSearch) {
                 // If we are searching backward and the OffsetInterval starts
                 // > MAX_SEARCH_SECONDS before the wall time, we don't need to look any
@@ -1168,7 +1163,8 @@ ECode ZoneInfo::OffsetInterval::Create(
     if (transitionIndex == -1) {
         Integer endWallTimeSeconds;
         FAIL_RETURN(CheckedAdd(timeZone->mTransitions[0], rawOffsetSeconds, &endWallTimeSeconds))
-        *offsetInterval = new OffsetInterval(IInteger::MIN_VALUE, endWallTimeSeconds, 0, rawOffsetSeconds);
+        *offsetInterval =
+            new OffsetInterval(IInteger::MIN_VALUE, endWallTimeSeconds, 0, rawOffsetSeconds);
         REFCOUNT_ADD(*offsetInterval);
         return NOERROR;
     }
@@ -1179,19 +1175,19 @@ ECode ZoneInfo::OffsetInterval::Create(
     if (transitionIndex == timeZone->mTransitions.GetLength() - 1) {
         // If this is the last transition, make up the end time.
         endWallTimeSeconds = IInteger::MAX_VALUE;
-    }
-    else {
-        FAIL_RETURN(CheckedAdd(timeZone->mTransitions[transitionIndex + 1],
-                totalOffsetSeconds, &endWallTimeSeconds));
+    } else {
+        FAIL_RETURN(CheckedAdd(timeZone->mTransitions[transitionIndex + 1], totalOffsetSeconds,
+                               &endWallTimeSeconds));
     }
     Integer isDst = timeZone->mIsDsts[type];
     Integer startWallTimeSeconds;
-    FAIL_RETURN(CheckedAdd(timeZone->mTransitions[transitionIndex],
-            totalOffsetSeconds, &startWallTimeSeconds));
-    *offsetInterval = new OffsetInterval(startWallTimeSeconds, endWallTimeSeconds, isDst, totalOffsetSeconds);
+    FAIL_RETURN(CheckedAdd(timeZone->mTransitions[transitionIndex], totalOffsetSeconds,
+                           &startWallTimeSeconds));
+    *offsetInterval =
+        new OffsetInterval(startWallTimeSeconds, endWallTimeSeconds, isDst, totalOffsetSeconds);
     REFCOUNT_ADD(*offsetInterval);
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

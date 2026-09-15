@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_NET_CINETADDRESS_H__
-#define __COMO_NET_CINETADDRESS_H__
+#ifndef COMO_NET_CINETADDRESS_H_
+#define COMO_NET_CINETADDRESS_H_
 
 #include "como.net.IInetAddress.h"
 #include "_como_net_CInetAddress.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace net {
 
-Coclass(CInetAddress)
-    , public Object
-    , public IInetAddress
-{
+Coclass(CInetAddress), public Object, public IInetAddress {
 public:
     COMO_INTERFACE_DECL();
 
@@ -58,7 +55,7 @@ private:
     String mHostName;
 };
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como
 
-#endif // __COMO_NET_CINETADDRESS_H__
+#endif  // COMO_NET_CINETADDRESS_H_

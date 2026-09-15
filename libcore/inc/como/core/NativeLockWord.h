@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVELOCKWORD_H__
-#define __COMO_CORE_NATIVELOCKWORD_H__
+#ifndef COMO_CORE_NATIVELOCKWORD_H_
+#define COMO_CORE_NATIVELOCKWORD_H_
 
 #include "comodef.h"
 #include <stdint.h>
@@ -54,11 +54,9 @@ class NativeMonitor;
  * The `r` bit stores the read barrier state.
  * The `m` bit stores the mark state.
  */
-class NativeLockWord
-{
+class NativeLockWord {
 public:
-    enum SizeShiftsAndMasks
-    {
+    enum SizeShiftsAndMasks {
         // Number of bits to encode the state, currently just fat or thin/unlocked or hash code.
         kStateSize = 2,
         kPadSize = 2,
@@ -87,8 +85,7 @@ public:
         kMonitorIdMask = (1 << kMonitorIdSize) - 1,
     };
 
-    enum LockState
-    {
+    enum LockState {
         kUnlocked,    // No lock owners.
         kThinLocked,  // Single uncontended owner.
         kFatLocked,   // See associated monitor.
@@ -136,52 +133,42 @@ private:
 
 inline NativeLockWord NativeLockWord::FromThinLockId(
     /* [in] */ uint32_t threadId,
-    /* [in] */ uint32_t count)
-{
+    /* [in] */ uint32_t count) {
     CHECK(threadId <= static_cast<uint32_t>(kThinLockMaxOwner));
     CHECK(count <= static_cast<uint32_t>(kThinLockMaxCount));
-    return NativeLockWord((threadId << kThinLockOwnerShift) |
-                          (count << kThinLockCountShift) |
+    return NativeLockWord((threadId << kThinLockOwnerShift) | (count << kThinLockCountShift) |
                           (kStateThinOrUnlocked << kStateShift));
 }
 
-inline NativeLockWord NativeLockWord::FromDefault()
-{
+inline NativeLockWord NativeLockWord::FromDefault() {
     return NativeLockWord();
 }
 
-inline NativeLockWord NativeLockWord::Default()
-{
+inline NativeLockWord NativeLockWord::Default() {
     return NativeLockWord();
 }
 
-inline uint32_t NativeLockWord::ThinLockOwner() const
-{
+inline uint32_t NativeLockWord::ThinLockOwner() const {
     CHECK(GetState() == kThinLocked);
     return (mValue >> kThinLockOwnerShift) & kThinLockOwnerMask;
 }
 
-inline uint32_t NativeLockWord::ThinLockCount() const
-{
+inline uint32_t NativeLockWord::ThinLockCount() const {
     CHECK(GetState() == kThinLocked);
     return (mValue >> kThinLockCountShift) & kThinLockCountMask;
 }
 
-inline NativeLockWord::NativeLockWord()
-    : mValue(0)
-{}
+inline NativeLockWord::NativeLockWord() : mValue(0) {}
 
 inline NativeLockWord::NativeLockWord(
     /* [in] */ uint32_t val)
-    : mValue(val)
-{}
+    : mValue(val) {}
 
-inline uint32_t NativeLockWord::GetValue() const
-{
+inline uint32_t NativeLockWord::GetValue() const {
     return mValue;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVELOCKWORD_H__
+#endif  // COMO_CORE_NATIVELOCKWORD_H_

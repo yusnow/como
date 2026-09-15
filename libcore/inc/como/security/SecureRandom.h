@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_SECURERANDOM_H__
-#define __COMO_SECURITY_SECURERANDOM_H__
+#ifndef COMO_SECURITY_SECURERANDOM_H_
+#define COMO_SECURITY_SECURERANDOM_H_
 
 #include "como/core/volatile.h"
 #include "como/util/Random.h"
@@ -28,10 +28,7 @@ using como::util::Random;
 namespace como {
 namespace security {
 
-class SecureRandom
-    : public Random
-    , public ISecureRandom
-{
+class SecureRandom : public Random, public ISecureRandom {
 public:
     COMO_INTERFACE_DECL();
 
@@ -119,23 +116,20 @@ private:
 
 inline ECode SecureRandom::Constructor(
     /* [in] */ ISecureRandomSpi* secureRandomSpi,
-    /* [in] */ IProvider* provider)
-{
+    /* [in] */ IProvider* provider) {
     return Constructor(secureRandomSpi, provider, String());
 }
 
-inline AutoPtr<ISecureRandomSpi> SecureRandom::GetSecureRandomSpi()
-{
+inline AutoPtr<ISecureRandomSpi> SecureRandom::GetSecureRandomSpi() {
     return mSecureRandomSpi;
 }
 
 inline SecureRandom* SecureRandom::From(
-    /* [in] */ ISecureRandom* random)
-{
+    /* [in] */ ISecureRandom* random) {
     return (SecureRandom*)random;
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_SECURERANDOM_H__
+#endif  // COMO_SECURITY_SECURERANDOM_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILESYSTEM_H__
-#define __COMO_IO_FILESYSTEM_H__
+#ifndef COMO_IO_FILESYSTEM_H_
+#define COMO_IO_FILESYSTEM_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IFile.h"
@@ -27,9 +27,7 @@ namespace io {
 
 static CONS_PROI_5 void StaticInitializeFileSystem();
 
-class FileSystem
-    : public SyncObject
-{
+class FileSystem : public SyncObject {
 public:
     virtual ECode GetSeparator(
         /* [out] */ Char* separator) = 0;
@@ -148,18 +146,18 @@ private:
     static ECode StaticInitialize();
 
 public:
-    static constexpr Integer BA_EXISTS    = 0x01;
-    static constexpr Integer BA_REGULAR   = 0x02;
+    static constexpr Integer BA_EXISTS = 0x01;
+    static constexpr Integer BA_REGULAR = 0x02;
     static constexpr Integer BA_DIRECTORY = 0x04;
-    static constexpr Integer BA_HIDDEN    = 0x08;
+    static constexpr Integer BA_HIDDEN = 0x08;
 
-    static constexpr Integer ACCESS_READ    = 0x04;
-    static constexpr Integer ACCESS_WRITE   = 0x02;
+    static constexpr Integer ACCESS_READ = 0x04;
+    static constexpr Integer ACCESS_WRITE = 0x02;
     static constexpr Integer ACCESS_EXECUTE = 0x01;
-    static constexpr Integer ACCESS_OK      = 0x08;
+    static constexpr Integer ACCESS_OK = 0x08;
 
-    static constexpr Integer SPACE_TOTAL  = 0;
-    static constexpr Integer SPACE_FREE   = 1;
+    static constexpr Integer SPACE_TOTAL = 0;
+    static constexpr Integer SPACE_FREE = 1;
     static constexpr Integer SPACE_USABLE = 2;
 
 protected:
@@ -169,7 +167,7 @@ protected:
     friend void StaticInitializeFileSystem();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILESYSTEM_H__
+#endif  // COMO_IO_FILESYSTEM_H_

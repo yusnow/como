@@ -30,9 +30,8 @@ namespace como {
 namespace io {
 namespace charset {
 
-const Array<String> CoderResult::sNames {
-    String("UNDERFLOW"), String("OVERFLOW"), String("MALFORMED"), String("UNMAPPABLE")
-};
+const Array<String> CoderResult::sNames{String("UNDERFLOW"), String("OVERFLOW"),
+                                        String("MALFORMED"), String("UNMAPPABLE")};
 
 static AutoPtr<ICoderResult> CreateCoderResult(
     /* [in] */ Integer type,
@@ -57,8 +56,7 @@ AutoPtr<ICoderResult> CoderResult::GetOVERFLOW()
 
 AutoPtr<CoderResult::Cache> CoderResult::GetMalformedCache()
 {
-    class _Cache : public Cache
-    {
+    class _Cache : public Cache {
     public:
         AutoPtr<ICoderResult> Create(
             /* [in] */ Integer len) override
@@ -75,8 +73,7 @@ AutoPtr<CoderResult::Cache> CoderResult::GetMalformedCache()
 
 AutoPtr<CoderResult::Cache> CoderResult::GetUnmappableCache()
 {
-    class _Cache : public Cache
-    {
+    class _Cache : public Cache {
     public:
         AutoPtr<ICoderResult> Create(
             /* [in] */ Integer len) override
@@ -107,8 +104,7 @@ ECode CoderResult::ToString(
 {
     String nm = sNames[mType];
     Boolean error;
-    desc = (IsError(error), error) ?
-            String::Format("%s[%d]", nm.string(), mLength) : nm;
+    desc = (IsError(error), error) ? String::Format("%s[%d]", nm.string(), mLength) : nm;
     return NOERROR;
 }
 
@@ -173,11 +169,17 @@ AutoPtr<ICoderResult> CoderResult::UnmappableForLength(
 ECode CoderResult::ThrowException()
 {
     switch (mType) {
-        case CR_UNDERFLOW: return E_BUFFER_UNDERFLOW_EXCEPTION;
-        case CR_OVERFLOW: return E_BUFFER_OVERFLOW_EXCEPTION;
-        case CR_MALFORMED: return E_MALFORMED_INPUT_EXCEPTION;
-        case CR_UNMAPPABLE: return E_UNMAPPABLE_CHARACTER_EXCEPTION;
-        default: CHECK(false); return NOERROR;
+        case CR_UNDERFLOW:
+            return E_BUFFER_UNDERFLOW_EXCEPTION;
+        case CR_OVERFLOW:
+            return E_BUFFER_OVERFLOW_EXCEPTION;
+        case CR_MALFORMED:
+            return E_MALFORMED_INPUT_EXCEPTION;
+        case CR_UNMAPPABLE:
+            return E_UNMAPPABLE_CHARACTER_EXCEPTION;
+        default:
+            CHECK(false);
+            return NOERROR;
     }
 }
 
@@ -210,6 +212,6 @@ AutoPtr<ICoderResult> CoderResult::Cache::Get(
     return e;
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

@@ -20,8 +20,8 @@
 namespace libcore {
 namespace icu {
 
-UStringEnumeration* UStringEnumeration::fromUEnumeration(
-    UEnumeration* uenumToAdopt, UErrorCode& status)
+UStringEnumeration* UStringEnumeration::fromUEnumeration(UEnumeration* uenumToAdopt,
+                                                         UErrorCode& status)
 {
     if (U_FAILURE(status)) {
         uenum_close(uenumToAdopt);
@@ -36,9 +36,7 @@ UStringEnumeration* UStringEnumeration::fromUEnumeration(
     return result;
 }
 
-UStringEnumeration::UStringEnumeration(
-    UEnumeration* _uenum)
-    : uenum(_uenum)
+UStringEnumeration::UStringEnumeration(UEnumeration* _uenum) : uenum(_uenum)
 {
     CHECK(_uenum != 0);
 }
@@ -48,20 +46,17 @@ UStringEnumeration::~UStringEnumeration()
     uenum_close(uenum);
 }
 
-int32_t UStringEnumeration::count(
-    UErrorCode& status) const
+int32_t UStringEnumeration::count(UErrorCode& status) const
 {
     return uenum_count(uenum, &status);
 }
 
-const char* UStringEnumeration::next(
-    int32_t* resultLength, UErrorCode& status)
+const char* UStringEnumeration::next(int32_t* resultLength, UErrorCode& status)
 {
     return uenum_next(uenum, resultLength, &status);
 }
 
-const U_ICU_NAMESPACE::UnicodeString* UStringEnumeration::snext(
-    UErrorCode& status)
+const U_ICU_NAMESPACE::UnicodeString* UStringEnumeration::snext(UErrorCode& status)
 {
     int32_t length;
     const UChar* str = uenum_unext(uenum, &length, &status);
@@ -71,11 +66,10 @@ const U_ICU_NAMESPACE::UnicodeString* UStringEnumeration::snext(
     return &unistr.setTo(str, length);
 }
 
-void UStringEnumeration::reset(
-    UErrorCode& status)
+void UStringEnumeration::reset(UErrorCode& status)
 {
     uenum_reset(uenum, &status);
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore

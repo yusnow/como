@@ -26,16 +26,22 @@ namespace io {
 // Use packed structures for access to unaligned data on targets with alignment restrictions.
 // The compiler will generate appropriate code to access these structures without
 // generating alignment exceptions.
-template <typename T> static inline T GetUnaligned(const T* address)
+template <typename T>
+static inline T GetUnaligned(const T* address)
 {
-    struct unaligned { T v; } __attribute__ ((packed));
+    struct unaligned {
+        T v;
+    } __attribute__((packed));
     const unaligned* p = reinterpret_cast<const unaligned*>(address);
     return p->v;
 }
 
-template <typename T> static inline void PutUnaligned(T* address, T v)
+template <typename T>
+static inline void PutUnaligned(T* address, T v)
 {
-    struct unaligned { T v; } __attribute__ ((packed));
+    struct unaligned {
+        T v;
+    } __attribute__((packed));
     unaligned* p = reinterpret_cast<unaligned*>(address);
     p->v = v;
 }
@@ -43,8 +49,8 @@ template <typename T> static inline void PutUnaligned(T* address, T v)
 static Integer bswap_2x16(Integer v)
 {
     // v is initially ABCD
-    v = bswap_32(v);                        // v=DCBA
-    v = (v << 16) | ((v >> 16) & 0xffff);   // v=BADC
+    v = bswap_32(v);                       // v=DCBA
+    v = (v << 16) | ((v >> 16) & 0xffff);  // v=BADC
     return v;
 }
 
@@ -55,7 +61,7 @@ static void SwapShorts(
 {
     Integer* dst = reinterpret_cast<Integer*>(dstShorts);
     const Integer* src = reinterpret_cast<const Integer*>(srcShorts);
-    for (size_t i = 0;  i < count / 2;  ++i) {
+    for (size_t i = 0; i < count / 2; ++i) {
         Integer v = GetUnaligned<Integer>(src++);
         PutUnaligned<Integer>(dst++, bswap_2x16(v));
     }
@@ -70,7 +76,7 @@ static void SwapIntegers(
     /* [in] */ const Integer* srcInts,
     /* [in] */ size_t count)
 {
-    for (size_t i = 0;  i < count;  ++i) {
+    for (size_t i = 0; i < count; ++i) {
         Integer v = GetUnaligned<Integer>(srcInts++);
         PutUnaligned<Integer>(dstInts++, bswap_32(v));
     }
@@ -83,7 +89,7 @@ static void SwapLongs(
 {
     Integer* dst = reinterpret_cast<Integer*>(dstLongs);
     const Integer* src = reinterpret_cast<const Integer*>(srcLongs);
-    for (size_t i = 0;  i < count;  ++i) {
+    for (size_t i = 0; i < count; ++i) {
         Integer v1 = GetUnaligned<Integer>(src++);
         Integer v2 = GetUnaligned<Integer>(src++);
         PutUnaligned<Integer>(dst++, bswap_32(v2));
@@ -98,7 +104,7 @@ static void UnsafeBulkCopy(
     /* [in] */ Integer sizeofElement,
     /* [in] */ Boolean swap)
 {
-    if (! swap) {
+    if (!swap) {
         memcpy(dst, src, byteCount);
         return;
     }
@@ -107,13 +113,11 @@ static void UnsafeBulkCopy(
         Short* dstShorts = reinterpret_cast<Short*>(dst);
         const Short* srcShorts = reinterpret_cast<const Short*>(src);
         SwapShorts(dstShorts, srcShorts, byteCount / 2);
-    }
-    else if (sizeofElement == 4) {
+    } else if (sizeofElement == 4) {
         Integer* dstInts = reinterpret_cast<Integer*>(dst);
         const Integer* srcInts = reinterpret_cast<const Integer*>(src);
         SwapIntegers(dstInts, srcInts, byteCount / 4);
-    }
-    else if (sizeofElement == 8) {
+    } else if (sizeofElement == 8) {
         Long* dstLongs = reinterpret_cast<Long*>(dst);
         const Long* srcLongs = reinterpret_cast<const Long*>(src);
         SwapLongs(dstLongs, srcLongs, byteCount / 8);
@@ -394,9 +398,8 @@ ECode Memory::PeekCharArray(
 {
     if (swap) {
         SwapIntegers(reinterpret_cast<Integer*>(dst.GetPayload()) + dstOffset,
-                reinterpret_cast<Integer*>(address), charCount);
-    }
-    else {
+                     reinterpret_cast<Integer*>(address), charCount);
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Char*>(address), charCount);
     }
     return NOERROR;
@@ -411,9 +414,8 @@ ECode Memory::PeekDoubleArray(
 {
     if (swap) {
         SwapLongs(reinterpret_cast<Long*>(dst.GetPayload()) + dstOffset,
-                reinterpret_cast<Long*>(address), doubleCount);
-    }
-    else {
+                  reinterpret_cast<Long*>(address), doubleCount);
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Double*>(address), doubleCount);
     }
     return NOERROR;
@@ -428,9 +430,8 @@ ECode Memory::PeekFloatArray(
 {
     if (swap) {
         SwapIntegers(reinterpret_cast<Integer*>(dst.GetPayload()) + dstOffset,
-                reinterpret_cast<Integer*>(address), floatCount);
-    }
-    else {
+                     reinterpret_cast<Integer*>(address), floatCount);
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Float*>(address), floatCount);
     }
     return NOERROR;
@@ -445,8 +446,7 @@ ECode Memory::PeekIntegerArray(
 {
     if (swap) {
         SwapIntegers(dst.GetPayload() + dstOffset, reinterpret_cast<Integer*>(address), intCount);
-    }
-    else {
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Integer*>(address), intCount);
     }
     return NOERROR;
@@ -461,8 +461,7 @@ ECode Memory::PeekLongArray(
 {
     if (swap) {
         SwapLongs(dst.GetPayload() + dstOffset, reinterpret_cast<Long*>(address), longCount);
-    }
-    else {
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Long*>(address), longCount);
     }
     return NOERROR;
@@ -477,8 +476,7 @@ ECode Memory::PeekShortArray(
 {
     if (swap) {
         SwapShorts(dst.GetPayload() + dstOffset, reinterpret_cast<Short*>(address), shortCount);
-    }
-    else {
+    } else {
         dst.Copy(dstOffset, reinterpret_cast<Short*>(address), shortCount);
     }
     return NOERROR;
@@ -547,11 +545,10 @@ ECode Memory::PokeCharArray(
 {
     if (swap) {
         SwapIntegers(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
-    }
-    else {
+                     reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
+    } else {
         memcpy(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
+               reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
     }
     return NOERROR;
 }
@@ -565,11 +562,10 @@ ECode Memory::PokeDoubleArray(
 {
     if (swap) {
         SwapLongs(reinterpret_cast<Long*>(address),
-                reinterpret_cast<Long*>(src.GetPayload() + offset), count);
-    }
-    else {
-        memcpy(reinterpret_cast<Long*>(address),
-                reinterpret_cast<Long*>(src.GetPayload() + offset), count * sizeof(Long));
+                  reinterpret_cast<Long*>(src.GetPayload() + offset), count);
+    } else {
+        memcpy(reinterpret_cast<Long*>(address), reinterpret_cast<Long*>(src.GetPayload() + offset),
+               count * sizeof(Long));
     }
     return NOERROR;
 }
@@ -583,11 +579,10 @@ ECode Memory::PokeFloatArray(
 {
     if (swap) {
         SwapIntegers(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
-    }
-    else {
+                     reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
+    } else {
         memcpy(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
+               reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
     }
     return NOERROR;
 }
@@ -601,11 +596,10 @@ ECode Memory::PokeIntegerArray(
 {
     if (swap) {
         SwapIntegers(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
-    }
-    else {
+                     reinterpret_cast<Integer*>(src.GetPayload() + offset), count);
+    } else {
         memcpy(reinterpret_cast<Integer*>(address),
-                reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
+               reinterpret_cast<Integer*>(src.GetPayload() + offset), count * sizeof(Integer));
     }
     return NOERROR;
 }
@@ -619,11 +613,10 @@ ECode Memory::PokeLongArray(
 {
     if (swap) {
         SwapLongs(reinterpret_cast<Long*>(address),
-                reinterpret_cast<Long*>(src.GetPayload() + offset), count);
-    }
-    else {
-        memcpy(reinterpret_cast<Long*>(address),
-                reinterpret_cast<Long*>(src.GetPayload() + offset), count * sizeof(Long));
+                  reinterpret_cast<Long*>(src.GetPayload() + offset), count);
+    } else {
+        memcpy(reinterpret_cast<Long*>(address), reinterpret_cast<Long*>(src.GetPayload() + offset),
+               count * sizeof(Long));
     }
     return NOERROR;
 }
@@ -637,14 +630,13 @@ ECode Memory::PokeShortArray(
 {
     if (swap) {
         SwapShorts(reinterpret_cast<Short*>(address),
-                reinterpret_cast<Short*>(src.GetPayload() + offset), count);
-    }
-    else {
+                   reinterpret_cast<Short*>(src.GetPayload() + offset), count);
+    } else {
         memcpy(reinterpret_cast<Short*>(address),
-                reinterpret_cast<Short*>(src.GetPayload() + offset), count * sizeof(Short));
+               reinterpret_cast<Short*>(src.GetPayload() + offset), count * sizeof(Short));
     }
     return NOERROR;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

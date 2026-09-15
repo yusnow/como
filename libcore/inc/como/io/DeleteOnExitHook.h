@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DELETEONEXITHOOK_H__
-#define __COMO_IO_DELETEONEXITHOOK_H__
+#ifndef COMO_IO_DELETEONEXITHOOK_H_
+#define COMO_IO_DELETEONEXITHOOK_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IHashSet.h"
@@ -27,8 +27,7 @@ using como::util::IHashSet;
 namespace como {
 namespace io {
 
-class DeleteOnExitHook
-{
+class DeleteOnExitHook {
 public:
     static ECode Add(
         /* [in] */ const String& file);
@@ -46,7 +45,7 @@ private:
     static AutoPtr<IHashSet> FILES;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DELETEONEXITHOOK_H__
+#endif  // COMO_IO_DELETEONEXITHOOK_H_

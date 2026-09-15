@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_STRINGBYTESINK_H__
-#define __LIBCORE_ICU_STRINGBYTESINK_H__
+#ifndef LIBCORE_ICU_STRINGBYTESINK_H_
+#define LIBCORE_ICU_STRINGBYTESINK_H_
 
 #include "como/core/CStringBuilder.h"
 #include <comosp.h>
@@ -28,9 +28,7 @@ using como::core::IStringBuilder;
 namespace libcore {
 namespace icu {
 
-class StringByteSink
-    : public U_ICU_NAMESPACE::ByteSink
-{
+class StringByteSink : public U_ICU_NAMESPACE::ByteSink {
 public:
     StringByteSink();
 
@@ -51,33 +49,29 @@ private:
     AutoPtr<IStringBuilder> mBuilder;
 };
 
-inline StringByteSink::StringByteSink()
-{
+inline StringByteSink::StringByteSink() {
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&mBuilder);
 }
 
 inline void StringByteSink::Append(
     /* [in] */ const char* data,
-    /* [in] */ int32_t n)
-{
+    /* [in] */ int32_t n) {
     mBuilder->Append(String(data));
 }
 
-inline void StringByteSink::Clear()
-{
+inline void StringByteSink::Clear() {
     Integer size;
     mBuilder->GetLength(size);
     mBuilder->Delete(0, size);
 }
 
-inline String StringByteSink::ToString()
-{
+inline String StringByteSink::ToString() {
     String str;
     mBuilder->ToString(str);
     return str;
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_STRINGBYTESINK_H__
+#endif  // LIBCORE_ICU_STRINGBYTESINK_H_

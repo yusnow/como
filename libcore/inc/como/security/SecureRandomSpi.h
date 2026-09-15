@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_SECURERANDOMSPI_H__
-#define __COMO_SECURITY_SECURERANDOMSPI_H__
+#ifndef COMO_SECURITY_SECURERANDOMSPI_H_
+#define COMO_SECURITY_SECURERANDOMSPI_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -27,11 +27,7 @@ using como::io::ISerializable;
 namespace como {
 namespace security {
 
-class SecureRandomSpi
-    : public SyncObject
-    , public ISecureRandomSpi
-    , public ISerializable
-{
+class SecureRandomSpi : public SyncObject, public ISecureRandomSpi, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -53,13 +49,11 @@ protected:
 };
 
 inline SecureRandomSpi* SecureRandomSpi::From(
-    /* [in] */ ISecureRandomSpi* spi)
-{
+    /* [in] */ ISecureRandomSpi* spi) {
     return (SecureRandomSpi*)spi;
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-
-#endif // __COMO_SECURITY_SECURERANDOMSPI_H__
+#endif  // COMO_SECURITY_SECURERANDOMSPI_H_

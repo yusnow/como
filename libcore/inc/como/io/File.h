@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILE_H__
-#define __COMO_IO_FILE_H__
+#ifndef COMO_IO_FILE_H_
+#define COMO_IO_FILE_H_
 
 #include "como/core/SyncObject.h"
 #include "como/io/FileSystem.h"
@@ -36,22 +36,15 @@ using como::net::IURL;
 namespace como {
 namespace io {
 
-class File
-    : public SyncObject
-    , public IFile
-    , public ISerializable
-    , public IComparable
-{
+class File : public SyncObject, public IFile, public ISerializable, public IComparable {
 private:
-    enum class PathStatus
-    {
+    enum class PathStatus {
         UNKNOWN,
         INVALID,
         CHECKED,
     };
 
-    class TempDirectory
-    {
+    class TempDirectory {
     public:
         static ECode GenerateFile(
             /* [in] */ const String& prefix,
@@ -289,12 +282,11 @@ private:
 };
 
 inline File* File::From(
-    /* [in] */ IFile* f)
-{
+    /* [in] */ IFile* f) {
     return (File*)f;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILE_H__
+#endif  // COMO_IO_FILE_H_

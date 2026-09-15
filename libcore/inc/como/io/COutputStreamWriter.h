@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_COUTPUTSTREAMWRITER_H__
-#define __COMO_IO_COUTPUTSTREAMWRITER_H__
+#ifndef COMO_IO_COUTPUTSTREAMWRITER_H_
+#define COMO_IO_COUTPUTSTREAMWRITER_H_
 
 #include "como/io/OutputStreamWriter.h"
 #include "_como_io_COutputStreamWriter.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(COutputStreamWriter)
-    , public OutputStreamWriter
-{
+Coclass(COutputStreamWriter), public OutputStreamWriter {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_COUTPUTSTREAMWRITER_H__
+#endif  // COMO_IO_COUTPUTSTREAMWRITER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BUFFEREDWRITER_H__
-#define __COMO_IO_BUFFEREDWRITER_H__
+#ifndef COMO_IO_BUFFEREDWRITER_H_
+#define COMO_IO_BUFFEREDWRITER_H_
 
 #include "como/io/Writer.h"
 #include "como.io.IBufferedWriter.h"
@@ -24,10 +24,7 @@
 namespace como {
 namespace io {
 
-class BufferedWriter
-    : public Writer
-    , public IBufferedWriter
-{
+class BufferedWriter : public Writer, public IBufferedWriter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -77,7 +74,7 @@ private:
     String mLineSeparator;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BUFFEREDWRITER_H__
+#endif  // COMO_IO_BUFFEREDWRITER_H_

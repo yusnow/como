@@ -94,5 +94,5 @@ ECode NumberFormatFactory::GetPercentInstance(
     return NumberFormat::GetPercentInstance(locale, instance);
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

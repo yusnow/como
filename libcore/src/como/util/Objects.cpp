@@ -64,7 +64,7 @@ Boolean Objects::DeepEquals(
         return false;
     }
 
-    for (Long i = 0;  i < lengthA;  i++) {
+    for (Long i = 0; i < lengthA; i++) {
         AutoPtr<IInterface> elementA;
         AutoPtr<IInterface> elementB;
         arrayA->Get(i, elementA);
@@ -188,8 +188,7 @@ ECode Objects::CheckIndex(
     /* [out] */ Integer& result)
 {
     if ((index < 0) || (index >= length)) {
-        Logger::E("Objects", "Index %d is out of bounds for length %d.",
-                index, length);
+        Logger::E("Objects", "Index %d is out of bounds for length %d.", index, length);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     result = index;
@@ -203,8 +202,8 @@ ECode Objects::CheckFromToIndex(
     /* [out] */ Integer& result)
 {
     if ((fromIndex < 0) || (fromIndex > toIndex) || (toIndex > length)) {
-        Logger::E("Objects", "Range [%d, %d) is out of bounds for length %d.",
-                fromIndex, toIndex, length);
+        Logger::E("Objects", "Range [%d, %d) is out of bounds for length %d.", fromIndex, toIndex,
+                  length);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     result = fromIndex;
@@ -218,9 +217,9 @@ ECode Objects::CheckFromIndexSize(
     /* [out] */ Integer& result)
 {
     if ((fromIndex < 0) || (size < 0) ||
-            (((length - size) < fromIndex) && ((length - fromIndex) < size))) {
-        Logger::E("Objects", "Range [%d, %d + %d) is out of bounds for length %d.",
-                fromIndex, fromIndex, size, length);
+        (((length - size) < fromIndex) && ((length - fromIndex) < size))) {
+        Logger::E("Objects", "Range [%d, %d + %d) is out of bounds for length %d.", fromIndex,
+                  fromIndex, size, length);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     result = fromIndex;
@@ -233,5 +232,5 @@ Integer Objects::HashArray(
     return (nullptr == o) ? 0 : (Integer)Object::GetHashCode(o);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

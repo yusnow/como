@@ -19,8 +19,8 @@
 #include "como/util/locale/LocaleObjectCache.h"
 #include "como.util.IMap.h"
 
-using como::util::concurrent::CConcurrentLinkedQueue;
 using como::util::concurrent::CConcurrentHashMap;
+using como::util::concurrent::CConcurrentLinkedQueue;
 using como::util::concurrent::IID_IConcurrentLinkedQueue;
 using como::util::concurrent::IID_IConcurrentMap;
 
@@ -34,8 +34,8 @@ LocaleObjectCache::LocaleObjectCache(
     /* [in] */ Integer concurrencyLevel)
 {
     CConcurrentLinkedQueue::New(IID_IConcurrentLinkedQueue, (IInterface**)&mQueue);
-    CConcurrentHashMap::New(initialCapacity, loadFactor, concurrencyLevel,
-            IID_IConcurrentMap, (IInterface**)&mMap);
+    CConcurrentHashMap::New(initialCapacity, loadFactor, concurrencyLevel, IID_IConcurrentMap,
+                            (IInterface**)&mMap);
 }
 
 ECode LocaleObjectCache::Get(
@@ -50,8 +50,7 @@ ECode LocaleObjectCache::Get(
     AutoPtr<IInterface> entry;
     IMap::Probe(mMap)->Get(key, entry);
     if (nullptr != entry) {
-        CacheEntry::From(entry)->mValue->Resolve(
-                IID_IInterface, &v);
+        CacheEntry::From(entry)->mValue->Resolve(IID_IInterface, &v);
     }
     if (nullptr == v) {
         AutoPtr<IInterface> normalizedKey = NormalizeKey(key);
@@ -66,10 +65,8 @@ ECode LocaleObjectCache::Get(
         mMap->PutIfAbsent(key, newEntry.Get(), &entry);
         if (nullptr == entry) {
             v = newVal;
-        }
-        else {
-            CacheEntry::From(entry)->mValue->Resolve(
-                    IID_IInterface, &v);
+        } else {
+            CacheEntry::From(entry)->mValue->Resolve(IID_IInterface, &v);
             if (nullptr == v) {
                 IMap::Probe(mMap)->Put(key, newEntry.Get());
                 v = newVal;
@@ -91,8 +88,7 @@ AutoPtr<IInterface> LocaleObjectCache::Put(
         return nullptr;
     }
     AutoPtr<IInterface> v;
-    CacheEntry::From(oldEntry)->mValue->Resolve(
-            IID_IInterface, &v);
+    CacheEntry::From(oldEntry)->mValue->Resolve(IID_IInterface, &v);
     return v;
 }
 
@@ -123,8 +119,7 @@ LocaleObjectCache::CacheEntry::CacheEntry(
     /* [in] */ IInterface* key,
     /* [in] */ IInterface* value,
     /* [in] */ IQueue* queue)
-    : mKey(key)
-    , mQueue(queue)
+    : mKey(key), mQueue(queue)
 {
     mValue = Object::GetWeakReference(value);
 }
@@ -157,6 +152,6 @@ ECode LocaleObjectCache::CacheEntry::OnLastWeakRef(
     return NOERROR;
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como

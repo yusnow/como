@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H__
-#define __COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H__
+#ifndef COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H_
+#define COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H_
 
 #include "como/core/NativeThreadState.h"
 
@@ -28,8 +28,7 @@ class NativeThread;
 // more complicated suspension checking. The subclasses ScopedObjectAccessUnchecked and
 // ScopedObjectAccess are used to handle the change into Runnable to Get direct access to objects,
 // the unchecked variant doesn't aid annotalysis.
-class ScopedThreadStateChange
-{
+class ScopedThreadStateChange {
 public:
     ScopedThreadStateChange(
         /* [in] */ NativeThread* self,
@@ -51,8 +50,7 @@ private:
 };
 
 // Assumes we are already runnable.
-class ScopedObjectAccessAlreadyRunnable
-{
+class ScopedObjectAccessAlreadyRunnable {
 public:
     NativeThread* Self() const;
 
@@ -69,14 +67,11 @@ protected:
 
 inline ScopedObjectAccessAlreadyRunnable::ScopedObjectAccessAlreadyRunnable(
     /* [in] */ NativeThread* self)
-    : mSelf(self)
-{}
+    : mSelf(self) {}
 
-inline ScopedObjectAccessAlreadyRunnable::~ScopedObjectAccessAlreadyRunnable()
-{}
+inline ScopedObjectAccessAlreadyRunnable::~ScopedObjectAccessAlreadyRunnable() {}
 
-inline NativeThread* ScopedObjectAccessAlreadyRunnable::Self() const
-{
+inline NativeThread* ScopedObjectAccessAlreadyRunnable::Self() const {
     return mSelf;
 }
 
@@ -94,8 +89,7 @@ inline NativeThread* ScopedObjectAccessAlreadyRunnable::Self() const
 //
 // For annotalysis the subclass ScopedObjectAccess (below) makes it explicit that a shared of
 // the mutator_lock_ will be acquired on construction.
-class ScopedObjectAccessUnchecked : public ScopedObjectAccessAlreadyRunnable
-{
+class ScopedObjectAccessUnchecked : public ScopedObjectAccessAlreadyRunnable {
 public:
     explicit ScopedObjectAccessUnchecked(
         /* [in] */ NativeThread* self);
@@ -110,17 +104,12 @@ private:
 
 inline ScopedObjectAccessUnchecked::ScopedObjectAccessUnchecked(
     /* [in] */ NativeThread* self)
-    : ScopedObjectAccessAlreadyRunnable(self)
-    , mTsc(self, kRunnable)
-{}
+    : ScopedObjectAccessAlreadyRunnable(self), mTsc(self, kRunnable) {}
 
-inline ScopedObjectAccessUnchecked::~ScopedObjectAccessUnchecked()
-{}
-
+inline ScopedObjectAccessUnchecked::~ScopedObjectAccessUnchecked() {}
 
 // Annotalysis helping variant of the above.
-class ScopedObjectAccess : public ScopedObjectAccessUnchecked
-{
+class ScopedObjectAccess : public ScopedObjectAccessUnchecked {
 public:
     explicit ScopedObjectAccess(
         /* [in] */ NativeThread* self);
@@ -130,13 +119,11 @@ public:
 
 inline ScopedObjectAccess::ScopedObjectAccess(
     /* [in] */ NativeThread* self)
-    : ScopedObjectAccessUnchecked(self)
-{}
+    : ScopedObjectAccessUnchecked(self) {}
 
-inline ScopedObjectAccess::~ScopedObjectAccess()
-{}
+inline ScopedObjectAccess::~ScopedObjectAccess() {}
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H__
+#endif  // COMO_CORE_NATIVESCOPEDTHREADSTATECHANGE_H_

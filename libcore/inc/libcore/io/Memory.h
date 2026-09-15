@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_MEMORY_H__
-#define __LIBCORE_IO_MEMORY_H__
+#ifndef LIBCORE_IO_MEMORY_H_
+#define LIBCORE_IO_MEMORY_H_
 
 #include <comotypes.h>
 
@@ -24,8 +24,7 @@ using namespace como;
 namespace libcore {
 namespace io {
 
-class Memory
-{
+class Memory {
 public:
     static void UnsafeBulkGet(
         /* [out] */ Array<Char>& dst,
@@ -269,7 +268,7 @@ private:
     Memory();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_MEMORY_H__
+#endif  // LIBCORE_IO_MEMORY_H_

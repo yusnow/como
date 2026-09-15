@@ -112,8 +112,8 @@ void Vector::Grow(
     /* [in] */ Integer minCapacity)
 {
     Integer oldCapacity = mElementData.GetLength();
-    Integer newCapacity = oldCapacity + ((mCapacityIncrement > 0) ?
-            mCapacityIncrement : oldCapacity);
+    Integer newCapacity =
+        oldCapacity + ((mCapacityIncrement > 0) ? mCapacityIncrement : oldCapacity);
     if (newCapacity - minCapacity < 0) {
         newCapacity = minCapacity;
     }
@@ -137,9 +137,8 @@ ECode Vector::SetSize(
     mModCount++;
     if (newSize > mElementCount) {
         EnsureCapacityHelper(newSize);
-    }
-    else {
-        for (Integer i = newSize;  i < mElementCount;  i++) {
+    } else {
+        for (Integer i = newSize; i < mElementCount; i++) {
             mElementData.Set(i, nullptr);
         }
     }
@@ -175,15 +174,13 @@ ECode Vector::IsEmpty(
 ECode Vector::GetElements(
     /* [out] */ AutoPtr<IEnumeration>& elements)
 {
-    class _Enumeration
-        : public SyncObject
-        , public IEnumeration
-    {
+    class _Enumeration : public SyncObject, public IEnumeration {
     public:
         _Enumeration(
             /* [in] */ Vector* owner)
             : mOwner(owner)
-        {}
+        {
+        }
 
         Integer AddRef(
             /* [in] */ HANDLE id) override
@@ -202,8 +199,7 @@ ECode Vector::GetElements(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IEnumeration*)this;
-            }
-            else if (iid == IID_IEnumeration) {
+            } else if (iid == IID_IEnumeration) {
                 return (IEnumeration*)this;
             }
             return SyncObject::Probe(iid);
@@ -277,15 +273,14 @@ ECode Vector::IndexOf(
     AutoLock lock(this);
 
     if (nullptr == obj) {
-        for (Integer i = fromIndex;  i < mElementCount;  i++) {
+        for (Integer i = fromIndex; i < mElementCount; i++) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (Integer i = fromIndex;  i < mElementCount;  i++) {
+    } else {
+        for (Integer i = fromIndex; i < mElementCount; i++) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -316,15 +311,14 @@ ECode Vector::LastIndexOf(
     }
 
     if (nullptr == obj) {
-        for (Integer i = fromIndex;  i >= 0;  i--) {
+        for (Integer i = fromIndex; i >= 0; i--) {
             if (nullptr == mElementData[i]) {
                 index = i;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (Integer i = fromIndex;  i >= 0;  i--) {
+    } else {
+        for (Integer i = fromIndex; i >= 0; i--) {
             if (Object::Equals(obj, mElementData[i])) {
                 index = i;
                 return NOERROR;
@@ -397,8 +391,7 @@ ECode Vector::RemoveElementAt(
     if (index >= mElementCount) {
         Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (index < 0) {
+    } else if (index < 0) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     Integer j = mElementCount - index - 1;
@@ -466,7 +459,7 @@ ECode Vector::RemoveAllElements()
     AutoLock lock(this);
 
     mModCount++;
-    for (Integer i = 0;  i < mElementCount;  i++) {
+    for (Integer i = 0; i < mElementCount; i++) {
         mElementData.Set(i, nullptr);
     }
 
@@ -501,7 +494,7 @@ ECode Vector::ToArray(
     AutoLock lock(this);
 
     Array<IInterface*> array(mElementCount);
-    for (Integer i = 0;  i < mElementCount;  i++) {
+    for (Integer i = 0; i < mElementCount; i++) {
         array.Set(i, mElementData[i]->Probe(iid));
     }
     *objs = std::move(array);
@@ -743,7 +736,7 @@ ECode Vector::GetListIterator(
 {
     AutoLock lock(this);
 
-    if (index < 0|| index > mElementCount) {
+    if (index < 0 || index > mElementCount) {
         Logger::E("Vector", "Index: %d", index);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -773,11 +766,9 @@ COMO_INTERFACE_IMPL_1(Vector::Itr, SyncObject, IIterator);
 
 Vector::Itr::Itr(
     /* [in] */ Vector* owner)
-    : mCursor(0)
-    , mExpectedModCount(owner->mModCount)
-    , mLimit(owner->mElementCount)
-    , mOwner(owner)
-{}
+    : mCursor(0), mExpectedModCount(owner->mModCount), mLimit(owner->mElementCount), mOwner(owner)
+{
+}
 
 ECode Vector::Itr::HasNext(
     /* [out] */ Boolean& result)
@@ -827,7 +818,6 @@ ECode Vector::Itr::CheckForComodification()
     }
     return NOERROR;
 }
-
 
 //-------------------------------------------------------------------------------
 
@@ -924,5 +914,5 @@ ECode Vector::ListItr::Remove()
     return Itr::Remove();
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

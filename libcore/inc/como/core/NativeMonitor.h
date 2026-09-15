@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVEMONITOR_H__
-#define __COMO_CORE_NATIVEMONITOR_H__
+#ifndef COMO_CORE_NATIVEMONITOR_H_
+#define COMO_CORE_NATIVEMONITOR_H_
 
 #include "como/core/NativeLockWord.h"
 #include "como/core/NativeMutex.h"
@@ -32,8 +32,7 @@ typedef uint32_t MonitorId;
 class NativeThread;
 class NativeObject;
 
-class NativeMonitor
-{
+class NativeMonitor {
 public:
     // Return the thread id of the lock owner or 0 when there is no owner.
     static uint32_t GetLockOwnerThreadId(
@@ -90,8 +89,8 @@ private:
     Boolean Install(
         /* [in] */ NativeThread* self);
 
-    // Links a thread into a monitor's wait set.  The monitor lock must be held by the caller of this
-    // routine.
+    // Links a thread into a monitor's wait set.  The monitor lock must be held by the caller of
+    // this routine.
     void AppendToWaitSet(
         /* [in] */ NativeThread* thread);
 
@@ -157,8 +156,8 @@ private:
     // a loop.  This appears to derive from concerns about pthread_cond_wait() on multiprocessor
     // systems.  Some commentary on the web casts doubt on whether these can/should occur.
     //
-    // Since we're allowed to wake up "early", we clamp extremely long durations to return at the end
-    // of the 32-bit time epoch.
+    // Since we're allowed to wake up "early", we clamp extremely long durations to return at the
+    // end of the 32-bit time epoch.
     ECode Wait(
         /* [in] */ NativeThread* self,
         /* [in] */ int64_t msec,
@@ -169,8 +168,8 @@ private:
     uint32_t GetOwnerThreadId();
 
 public:
-    // The default number of spins that are done before thread suspension is used to forcibly inflate
-    // a lock word.
+    // The default number of spins that are done before thread suspension is used to forcibly
+    // inflate a lock word.
     constexpr static size_t kDefaultMaxSpinsBeforeThinLockInflation = 50;
 
 private:
@@ -203,35 +202,29 @@ private:
 
 inline ECode NativeMonitor::Notify(
     /* [in] */ NativeThread* self,
-    /* [in] */ NativeObject* obj)
-{
+    /* [in] */ NativeObject* obj) {
     return DoNotify(self, obj, false);
 }
 
 inline ECode NativeMonitor::NotifyAll(
     /* [in] */ NativeThread* self,
-    /* [in] */ NativeObject* obj)
-{
+    /* [in] */ NativeObject* obj) {
     return DoNotify(self, obj, true);
 }
 
-inline NativeObject* NativeMonitor::GetObject()
-{
+inline NativeObject* NativeMonitor::GetObject() {
     return mObj;
 }
 
-inline NativeThread* NativeMonitor::GetOwner() const
-{
+inline NativeThread* NativeMonitor::GetOwner() const {
     return mOwner;
 }
 
-inline MonitorId NativeMonitor::GetMonitorId() const
-{
+inline MonitorId NativeMonitor::GetMonitorId() const {
     return mMonitorId;
 }
 
-class NativeMonitorList
-{
+class NativeMonitorList {
 public:
     NativeMonitorList();
 
@@ -245,16 +238,16 @@ public:
 
 private:
     // During sweeping we may free an object and on a separate thread have an object created using
-    // the newly freed memory. That object may then have its lock-word inflated and a monitor created.
-    // If we allow new monitor registration during sweeping this monitor may be incorrectly freed as
-    // the object wasn't marked when sweeping began.
+    // the newly freed memory. That object may then have its lock-word inflated and a monitor
+    // created. If we allow new monitor registration during sweeping this monitor may be incorrectly
+    // freed as the object wasn't marked when sweeping began.
     Boolean mAllowNewMonitors;
     NativeMutex mMonitorListLock;
     NativeConditionVariable mMonitorAddCondition;
     Monitors mList;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEMONITOR_H__
+#endif  // COMO_CORE_NATIVEMONITOR_H_

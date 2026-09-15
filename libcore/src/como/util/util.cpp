@@ -73,7 +73,7 @@ ECode CArrayList::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CArrayList* newObj = new(addr) CArrayList();
+    CArrayList* newObj = new (addr) CArrayList();
     ec = ArrayList::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -105,7 +105,7 @@ ECode CBitSet::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CBitSet* newObj = new(addr) CBitSet();
+    CBitSet* newObj = new (addr) CBitSet();
     ec = BitSet::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -137,7 +137,7 @@ ECode CDate::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CDate* newObj = new(addr) CDate();
+    CDate* newObj = new (addr) CDate();
     ec = Date::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -164,12 +164,14 @@ ECode CGregorianCalendar::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CGregorianCalendar, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CGregorianCalendar), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CGregorianCalendar* newObj = new(addr) CGregorianCalendar();
+    CGregorianCalendar* newObj = new (addr) CGregorianCalendar();
     ec = GregorianCalendar::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -206,7 +208,7 @@ ECode CGregorianCalendar::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
+    CGregorianCalendar* _obj = new (addr) CGregorianCalendar();
     ec = _obj->Constructor(year, month, dayOfMonth, hourOfDay, minute, second, millis);
     if (FAILED(ec)) {
         free(addr);
@@ -240,7 +242,7 @@ ECode CGregorianCalendar::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
+    CGregorianCalendar* _obj = new (addr) CGregorianCalendar();
     ec = _obj->Constructor(zone, locale, flag);
     if (FAILED(ec)) {
         free(addr);
@@ -272,7 +274,7 @@ ECode CGregorianCalendar::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CGregorianCalendar* _obj = new(addr) CGregorianCalendar();
+    CGregorianCalendar* _obj = new (addr) CGregorianCalendar();
     ec = _obj->Constructor(milliseconds);
     if (FAILED(ec)) {
         free(addr);
@@ -301,9 +303,10 @@ ECode CHashMap::Clone(
         return ec;
 
     void* addr = calloc(sizeof(CHashMap), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CHashMap* newObj = new(addr) CHashMap();
+    CHashMap* newObj = new (addr) CHashMap();
     ec = HashMap::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -335,7 +338,7 @@ ECode CHashSet::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CHashSet* newObj = new(addr) CHashSet();
+    CHashSet* newObj = new (addr) CHashSet();
     ec = HashSet::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -367,7 +370,7 @@ ECode CHashtable::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CHashtable* newObj = new(addr) CHashtable();
+    CHashtable* newObj = new (addr) CHashtable();
     ec = Hashtable::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -399,7 +402,7 @@ ECode CLinkedHashMap::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLinkedHashMap* newObj = new(addr) CLinkedHashMap();
+    CLinkedHashMap* newObj = new (addr) CLinkedHashMap();
     ec = LinkedHashMap::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -431,7 +434,7 @@ ECode CLinkedHashSet::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLinkedHashSet* newObj = new(addr) CLinkedHashSet();
+    CLinkedHashSet* newObj = new (addr) CLinkedHashSet();
     ec = LinkedHashSet::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -463,7 +466,7 @@ ECode CLinkedList::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLinkedList* newObj = new(addr) CLinkedList();
+    CLinkedList* newObj = new (addr) CLinkedList();
     ec = LinkedList::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -495,7 +498,7 @@ ECode CLocale::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLocale* newObj = new(addr) CLocale();
+    CLocale* newObj = new (addr) CLocale();
     ec = Locale::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -524,7 +527,7 @@ ECode CLocale::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLocale* _obj = new(addr) CLocale();
+    CLocale* _obj = new (addr) CLocale();
 
     AutoPtr<IMetaComponent> comp;
     clsObject->GetMetadata(comp);
@@ -550,7 +553,7 @@ ECode CLocale::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CLocale* _obj = new(addr) CLocale();
+    CLocale* _obj = new (addr) CLocale();
     ec = _obj->Constructor(baseLocale, extensions);
     if (FAILED(ec)) {
         free(addr);
@@ -586,7 +589,7 @@ ECode CProperties::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CProperties* newObj = new(addr) CProperties();
+    CProperties* newObj = new (addr) CProperties();
     ec = Properties::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -623,7 +626,7 @@ ECode CSimpleTimeZone::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CSimpleTimeZone* newObj = new(addr) CSimpleTimeZone();
+    CSimpleTimeZone* newObj = new (addr) CSimpleTimeZone();
     ec = SimpleTimeZone::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -652,8 +655,8 @@ ECode CSimpleTimeZone::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CSimpleTimeZone* _obj = new(addr) CSimpleTimeZone();
-    if (nullptr == _obj)  {
+    CSimpleTimeZone* _obj = new (addr) CSimpleTimeZone();
+    if (nullptr == _obj) {
         free(addr);
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -683,7 +686,7 @@ ECode CStack::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CStack* newObj = new(addr) CStack();
+    CStack* newObj = new (addr) CStack();
     ec = Stack::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -719,7 +722,7 @@ ECode CTreeMap::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CTreeMap* newObj = new(addr) CTreeMap();
+    CTreeMap* newObj = new (addr) CTreeMap();
     ec = CTreeMap::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -751,7 +754,7 @@ ECode CTreeSet::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CTreeSet* newObj = new(addr) CTreeSet();
+    CTreeSet* newObj = new (addr) CTreeSet();
     ec = CTreeSet::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -781,7 +784,7 @@ ECode CTreeSet::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CTreeSet* _obj = new(addr) CTreeSet();
+    CTreeSet* _obj = new (addr) CTreeSet();
     ec = _obj->Constructor(m);
     if (FAILED(ec)) {
         free(addr);
@@ -813,7 +816,7 @@ ECode CUUID::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CUUID* newObj = new(addr) CUUID();
+    CUUID* newObj = new (addr) CUUID();
     ec = UUID::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -845,7 +848,7 @@ ECode CVector::Clone(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CVector* newObj = new(addr) CVector();
+    CVector* newObj = new (addr) CVector();
     ec = CVector::CloneImpl(newObj);
     if (FAILED(ec)) {
         free(addr);
@@ -868,7 +871,7 @@ COMO_OBJECT_IMPL(CGregorian);
 COMO_OBJECT_IMPL(CJulianCalendar);
 COMO_OBJECT_IMPL(CLocalGregorianCalendar);
 
-} // namespace calendar
+}  // namespace calendar
 
 namespace concurrent {
 
@@ -881,8 +884,8 @@ COMO_OBJECT_IMPL(CAtomicBoolean);
 COMO_OBJECT_IMPL(CAtomicInteger);
 COMO_OBJECT_IMPL(CAtomicLong);
 
-} // namespace atomic
-} // namespace concurrent
+}  // namespace atomic
+}  // namespace concurrent
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

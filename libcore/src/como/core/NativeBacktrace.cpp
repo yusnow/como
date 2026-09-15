@@ -48,18 +48,16 @@ namespace core {
 static MapData sMapData;
 // static const MapEntry* sCurrentCodeMap = nullptr;
 
-struct stack_crawl_state_t
-{
+struct stack_crawl_state_t {
     uintptr_t* frames;
     uintptr_t* frameSps;
     size_t frame_count;
     size_t cur_frame = 0;
 
     stack_crawl_state_t(uintptr_t* frames_, uintptr_t* frameSps_, size_t frame_count_)
-        : frames(frames_)
-        , frameSps(frameSps_)
-        , frame_count(frame_count_)
-    {}
+        : frames(frames_), frameSps(frameSps_), frame_count(frame_count_)
+    {
+    }
 };
 
 static _Unwind_Reason_Code trace_function(_Unwind_Context* context, void* arg)
@@ -69,7 +67,7 @@ static _Unwind_Reason_Code trace_function(_Unwind_Context* context, void* arg)
     uintptr_t ip = _Unwind_GetIP(context);
 
     uintptr_t sp;
-    unw_cursor_t *cursor = (unw_cursor_t *)context;
+    unw_cursor_t* cursor = (unw_cursor_t*)context;
     unw_get_reg(cursor, UNW_REG_SP, &sp);
 
     // The instruction pointer is pointing at the instruction after the return
@@ -90,8 +88,7 @@ static _Unwind_Reason_Code trace_function(_Unwind_Context* context, void* arg)
             uint16_t value = (*reinterpret_cast<uint16_t*>(ip - 2)) >> 11;
             if (value == 0x1f || value == 0x1e || value == 0x1d) {
                 ip -= 4;
-            }
-            else {
+            } else {
                 ip -= 2;
             }
         }
@@ -128,7 +125,7 @@ int DumpBacktrace(
 {
     int frame_num;
 
-    for (frame_num = 0;  frame_num < frame_count;  frame_num++) {
+    for (frame_num = 0; frame_num < frame_count; frame_num++) {
         uintptr_t offset = 0;
         const char* symbol = nullptr;
 
@@ -136,8 +133,7 @@ int DumpBacktrace(
         if (dladdr(reinterpret_cast<void*>(frames[frame_num]), &info) != 0) {
             offset = reinterpret_cast<uintptr_t>(info.dli_saddr);
             symbol = info.dli_sname;
-        }
-        else {
+        } else {
             info.dli_fname = nullptr;
         }
 
@@ -150,7 +146,7 @@ int DumpBacktrace(
         }
 
         ECode ec;
-        IStackTraceElement *element;
+        IStackTraceElement* element;
 
         /**
          * g++ compiler, the first parameter of the function on aarch64 and x64
@@ -170,10 +166,8 @@ int DumpBacktrace(
                                          frames[frame_num] - offset, thisPointer,
                                          IID_IStackTraceElement, (IInterface**)&element);
             free(demangled_symbol);
-        }
-        else {
-            ec = CStackTraceElement::New(frame_num, rel_pc, soname, "<nosymbol>",
-                                         0, thisPointer,
+        } else {
+            ec = CStackTraceElement::New(frame_num, rel_pc, soname, "<nosymbol>", 0, thisPointer,
                                          IID_IStackTraceElement, (IInterface**)&element);
         }
 
@@ -186,5 +180,5 @@ int DumpBacktrace(
     return frame_num;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

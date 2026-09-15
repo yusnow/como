@@ -58,5 +58,5 @@ ECode CStructUcred::GetGid(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

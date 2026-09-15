@@ -111,7 +111,7 @@ ECode ShortBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -137,7 +137,7 @@ ECode ShortBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Short s;
         srcObject->Get(s);
         Put(s);
@@ -156,7 +156,7 @@ ECode ShortBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -229,7 +229,7 @@ ECode ShortBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1;  i >= p;  i--) {
+    for (i = i - 1; i >= p; i--) {
         Short s;
         Get(i, s);
         hash = 31 * hash + s;
@@ -262,7 +262,7 @@ ECode ShortBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
+    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
         Short thiss, others;
         Get(i, thiss);
         other->Get(j, others);
@@ -292,7 +292,7 @@ ECode ShortBuffer::CompareTo(
     otherSB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
+    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
         Short thiss, others;
         Get(i, thiss);
         otherSB->Get(j, others);
@@ -306,5 +306,5 @@ ECode ShortBuffer::CompareTo(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

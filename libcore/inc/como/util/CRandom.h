@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CRANDOM_H__
-#define __COMO_UTIL_CRANDOM_H__
+#ifndef COMO_UTIL_CRANDOM_H_
+#define COMO_UTIL_CRANDOM_H_
 
 #include "como/util/Random.h"
 #include "_como_util_CRandom.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace util {
 
-Coclass(CRandom)
-    , public Random
-{
+Coclass(CRandom), public Random {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CRANDOM_H__
+#endif  // COMO_UTIL_CRANDOM_H_

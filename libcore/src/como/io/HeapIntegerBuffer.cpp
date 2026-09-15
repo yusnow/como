@@ -46,7 +46,7 @@ ECode HeapIntegerBuffer::Constructor(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return Constructor(buf, off, len ,false);
+    return Constructor(buf, off, len, false);
 }
 
 ECode HeapIntegerBuffer::Constructor(
@@ -96,8 +96,7 @@ ECode HeapIntegerBuffer::Slice(
     if (nullptr == hib)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hib->Constructor(
-                mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hib->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (IIntegerBuffer*)hib.Get();
     return NOERROR;
 }
@@ -162,7 +161,7 @@ ECode HeapIntegerBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -254,5 +253,5 @@ ECode HeapIntegerBuffer::GetOrder(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

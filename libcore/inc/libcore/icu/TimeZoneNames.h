@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_TIMEZONENAMES_H__
-#define __LIBCORE_ICU_TIMEZONENAMES_H__
+#ifndef LIBCORE_ICU_TIMEZONENAMES_H_
+#define LIBCORE_ICU_TIMEZONENAMES_H_
 
 #include "como.util.IComparator.h"
 #include "como.util.ILocale.h"
@@ -29,17 +29,11 @@ using libcore::util::BasicLruCache;
 namespace libcore {
 namespace icu {
 
-class TimeZoneNames
-{
+class TimeZoneNames {
 public:
-    class ZoneStringsCache
-        : public BasicLruCache
-    {
+    class ZoneStringsCache : public BasicLruCache {
     public:
-        inline ECode Constructor()
-        {
-            return BasicLruCache::Constructor(5);
-        }
+        inline ECode Constructor() { return BasicLruCache::Constructor(5); }
 
     protected:
         ECode Create(
@@ -81,7 +75,7 @@ public:
     static constexpr Integer NAME_COUNT = 5;
 };
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_TIMEZONENAMES_H__
+#endif  // LIBCORE_ICU_TIMEZONENAMES_H_

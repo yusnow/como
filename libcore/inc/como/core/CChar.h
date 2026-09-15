@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CCHAR_H__
-#define __COMO_CORE_CCHAR_H__
+#ifndef COMO_CORE_CCHAR_H_
+#define COMO_CORE_CCHAR_H_
 
 #include "como.core.IChar.h"
 #include "como.core.IComparable.h"
@@ -28,12 +28,7 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CChar)
-    , public SyncObject
-    , public IChar
-    , public ISerializable
-    , public IComparable
-{
+Coclass(CChar), public SyncObject, public IChar, public ISerializable, public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -63,7 +58,7 @@ private:
     Char mValue;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CCHAR_H__
+#endif  // COMO_CORE_CCHAR_H_

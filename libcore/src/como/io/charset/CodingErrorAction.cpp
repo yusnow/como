@@ -28,10 +28,7 @@ namespace charset {
  * these by identity, and they are never mutated, so there is nothing else to
  * implement.
  */
-class CodingErrorActionImpl
-    : public SyncObject
-    , public ICodingErrorAction
-{
+class CodingErrorActionImpl : public SyncObject, public ICodingErrorAction {
 public:
     COMO_INTERFACE_DECL();
 
@@ -95,6 +92,6 @@ AutoPtr<ICodingErrorAction> CodingErrorAction::GetREPORT()
     return sReport;
 }
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como

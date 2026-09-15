@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_H__
-#define __COMO_UTIL_LOCALE_H__
+#ifndef COMO_UTIL_LOCALE_H_
+#define COMO_UTIL_LOCALE_H_
 
 #include "coredef.h"
 #include "como/core/SyncObject.h"
@@ -43,17 +43,9 @@ using como::util::locale::LocaleObjectCache;
 namespace como {
 namespace util {
 
-class Locale
-    : public SyncObject
-    , public ILocale
-    , public ISerializable
-    , public ICloneable
-{
+class Locale : public SyncObject, public ILocale, public ISerializable, public ICloneable {
 public:
-    class Category
-        : public LightRefBase
-        , public ILocaleCategory
-    {
+    class Category : public LightRefBase, public ILocaleCategory {
     public:
         COMO_INTERFACE_DECL();
 
@@ -66,11 +58,10 @@ public:
             /* [in] */ const String& scriptKey,
             /* [in] */ const String& countryKey,
             /* [in] */ const String& variantKey)
-            : mLanguageKey(languageKey)
-            , mScriptKey(scriptKey)
-            , mCountryKey(countryKey)
-            , mVariantKey(variantKey)
-        {}
+            : mLanguageKey(languageKey),
+              mScriptKey(scriptKey),
+              mCountryKey(countryKey),
+              mVariantKey(variantKey) {}
 
         ECode GetLanguageKey(
             /* [out] */ String& key) override;
@@ -91,10 +82,7 @@ public:
         String mVariantKey;
     };
 
-    class Builder
-        : public Object
-        , public ILocaleBuilder
-    {
+    class Builder : public Object, public ILocaleBuilder {
     public:
         COMO_INTERFACE_DECL();
 
@@ -144,17 +132,13 @@ public:
     };
 
 private:
-    class Cache
-        : public LocaleObjectCache
-    {
+    class Cache : public LocaleObjectCache {
     protected:
         AutoPtr<IInterface> CreateObject(
             /* [in] */ IInterface* key) override;
     };
 
-    class LocaleKey
-        : public Object
-    {
+    class LocaleKey : public Object {
     public:
         LocaleKey(
             /* [in] */ BaseLocale* baseLocale,
@@ -441,17 +425,15 @@ private:
     VOLATILE String mLanguageTag;
 };
 
-inline AutoPtr<BaseLocale> Locale::GetBaseLocale()
-{
+inline AutoPtr<BaseLocale> Locale::GetBaseLocale() {
     return mBaseLocale;
 }
 
-inline AutoPtr<LocaleExtensions> Locale::GetLocaleExtensions()
-{
+inline AutoPtr<LocaleExtensions> Locale::GetLocaleExtensions() {
     return mLocaleExtensions;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_H__
+#endif  // COMO_UTIL_LOCALE_H_

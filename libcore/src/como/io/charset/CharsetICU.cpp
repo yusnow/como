@@ -38,15 +38,13 @@ ECode CharsetICU::Constructor(
 ECode CharsetICU::NewDecoder(
     /* [out] */ AutoPtr<ICharsetDecoder>& decoder)
 {
-    return CharsetDecoderICU::NewInstance(
-            this, mIcuCanonicalName, &decoder);
+    return CharsetDecoderICU::NewInstance(this, mIcuCanonicalName, &decoder);
 }
 
 ECode CharsetICU::NewEncoder(
     /* [out] */ AutoPtr<ICharsetEncoder>& encoder)
 {
-    return CharsetEncoderICU::NewInstance(
-            this, mIcuCanonicalName, &encoder);
+    return CharsetEncoderICU::NewInstance(this, mIcuCanonicalName, &encoder);
 }
 
 ECode CharsetICU::Contains(
@@ -70,6 +68,6 @@ ECode CharsetICU::Contains(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

@@ -55,7 +55,7 @@ ECode CharsetDecoder::Constructor(
     /* [in] */ Float averageCharsPerByte,
     /* [in] */ Float maxCharsPerByte)
 {
-    Array<Char> replacement{ 0xFFFD };
+    Array<Char> replacement{0xFFFD};
     return Constructor(cs, averageCharsPerByte, maxCharsPerByte, String(replacement));
 }
 
@@ -155,8 +155,7 @@ ECode CharsetDecoder::Decode(
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
     Integer newState = endOfInput ? ST_END : ST_CODING;
-    if ((mState != ST_RESET) && (mState != ST_CODING) &&
-            !(endOfInput && (mState == ST_END))) {
+    if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     mState = newState;
@@ -179,8 +178,7 @@ ECode CharsetDecoder::Decode(
                 Integer remaining;
                 IBuffer::Probe(bb)->Remaining(remaining);
                 result = CoderResult::MalformedForLength(remaining);
-            }
-            else {
+            } else {
                 return NOERROR;
             }
         }
@@ -189,11 +187,9 @@ ECode CharsetDecoder::Decode(
         Boolean malformed, unmappable;
         if (result->IsMalformed(malformed), malformed) {
             action = mMalformedInputAction;
-        }
-        else if (result->IsUnmappable(unmappable), unmappable) {
+        } else if (result->IsUnmappable(unmappable), unmappable) {
             action = mUnmappableCharacterAction;
-        }
-        else {
+        } else {
             CHECK(false);
         }
 
@@ -211,7 +207,7 @@ ECode CharsetDecoder::Decode(
         }
 
         if ((action == CodingErrorAction::GetIGNORE()) ||
-                (action == CodingErrorAction::GetREPLACE())) {
+            (action == CodingErrorAction::GetREPLACE())) {
             // Skip erroneous input either way
             Integer pos, len;
             IBuffer::Probe(bb)->GetPosition(pos);
@@ -280,8 +276,7 @@ ECode CharsetDecoder::Decode(
         Boolean result;
         if (IBuffer::Probe(bb)->HasRemaining(result), result) {
             FAIL_RETURN(Decode(bb, cb, true, cr));
-        }
-        else {
+        } else {
             cr = CoderResult::GetUNDERFLOW();
         }
         if (cr->IsUnderflow(result), result) {
@@ -325,6 +320,6 @@ ECode CharsetDecoder::GetDetectedCharset(
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

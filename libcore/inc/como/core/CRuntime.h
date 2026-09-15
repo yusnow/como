@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CRUNTIME_H__
-#define __COMO_CORE_CRUNTIME_H__
+#ifndef COMO_CORE_CRUNTIME_H_
+#define COMO_CORE_CRUNTIME_H_
 
 #include "como.core.IRuntime.h"
 #include "_como_core_CRuntime.h"
@@ -35,10 +35,7 @@ namespace core {
  * Runtime::GetRuntime() hands out, so two handles and the singleton all
  * observe the same hooks.
  */
-Coclass(CRuntime)
-    , public Object
-    , public IRuntime
-{
+Coclass(CRuntime), public Object, public IRuntime {
 public:
     COMO_INTERFACE_DECL();
 
@@ -70,7 +67,7 @@ private:
     static AutoPtr<IRuntime> GetRuntimeInstance();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CRUNTIME_H__
+#endif  // COMO_CORE_CRUNTIME_H_

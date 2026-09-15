@@ -44,7 +44,7 @@ ECode FilterOutputStream::Write(
 
     // Deliberately byte by byte: this is what Java does, and it is the hook a
     // subclass uses to see every byte on its way to the underlying stream.
-    for (Integer i = 0;  i < size;  i++) {
+    for (Integer i = 0; i < size; i++) {
         FAIL_RETURN(Write(buffer[offset + i]));
     }
     return NOERROR;
@@ -65,5 +65,5 @@ ECode FilterOutputStream::Close()
     return FAILED(ec) ? ec : ecClose;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

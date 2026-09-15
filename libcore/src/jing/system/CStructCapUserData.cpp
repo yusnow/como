@@ -58,5 +58,5 @@ ECode CStructCapUserData::GetInheritable(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

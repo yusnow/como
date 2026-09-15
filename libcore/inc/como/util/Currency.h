@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CURRENCY_H__
-#define __COMO_UTIL_CURRENCY_H__
+#ifndef COMO_UTIL_CURRENCY_H_
+#define COMO_UTIL_CURRENCY_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -32,11 +32,7 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace util {
 
-class Currency
-    : public SyncObject
-    , public ICurrency
-    , public ISerializable
-{
+class Currency : public SyncObject, public ICurrency, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -87,7 +83,7 @@ private:
     static SyncObject sLock;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CURRENCY_H__
+#endif  // COMO_UTIL_CURRENCY_H_

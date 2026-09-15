@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorBoolean, como::TypeKind::Boolean)
 
 STDVECTOR_TYPE_IMPL(CStdVectorBoolean, Boolean, Boolean)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CMODIFIER_H__
-#define __COMO_CORE_CMODIFIER_H__
+#ifndef COMO_CORE_CMODIFIER_H_
+#define COMO_CORE_CMODIFIER_H_
 
 #include "_como_core_CModifier.h"
 #include "como/core/Modifier.h"
@@ -27,14 +27,12 @@ namespace core {
  * The modifiers of a declaration a component hands over the boundary, a
  * Modifier the metadata can name and CreateObject can build.
  */
-Coclass(CModifier)
-    , public Modifier
-{
+Coclass(CModifier), public Modifier {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CMODIFIER_H__
+#endif  // COMO_CORE_CMODIFIER_H_

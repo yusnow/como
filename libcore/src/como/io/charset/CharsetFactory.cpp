@@ -35,6 +35,6 @@ ECode CharsetFactory::ForNameUEE(
     return Charset::ForNameUEE(charsetName, cs);
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

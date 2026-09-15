@@ -22,10 +22,7 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-class TimeZoneGetter
-    : public SyncObject
-    , public ITimeZoneGetter
-{
+class TimeZoneGetter : public SyncObject, public ITimeZoneGetter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -38,5 +35,5 @@ private:
     static AutoPtr<ITimeZoneGetter> sInstance;
 };
 
-}
-}
+}  // namespace util
+}  // namespace como

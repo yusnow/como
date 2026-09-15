@@ -62,8 +62,7 @@ ECode CArray::Set(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (nullptr != element &&
-            nullptr == element->Probe(mElementTypeId)) {
+    if (nullptr != element && nullptr == element->Probe(mElementTypeId)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -78,5 +77,5 @@ ECode CArray::GetTypeId(
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

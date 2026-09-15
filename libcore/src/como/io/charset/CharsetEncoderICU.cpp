@@ -44,7 +44,7 @@ static AutoPtr<IMap> CreateDEFAULT_REPLACEMENTS()
 {
     AutoPtr<IMap> replacements;
     CHashMap::New(IID_IMap, (IInterface**)&replacements);
-    Array<Byte> questionMark{ '?' };
+    Array<Byte> questionMark{'?'};
     AutoPtr<IArrayHolder> holder;
     CArrayHolder::New(questionMark, IID_IArrayHolder, (IInterface**)&holder);
     replacements->Put(CoreUtils::Box(String("UTF-8")), holder);
@@ -105,7 +105,8 @@ ECode CharsetEncoderICU::Constructor(
     /* [in] */ const Array<Byte>& replacement,
     /* [in] */ HANDLE address)
 {
-    FAIL_RETURN(CharsetEncoder::Constructor(cs, averageBytesPerChar, maxBytesPerChar, replacement, true));
+    FAIL_RETURN(
+        CharsetEncoder::Constructor(cs, averageBytesPerChar, maxBytesPerChar, replacement, true));
     mConverterHandle = address;
     UpdateCallback();
     return NOERROR;
@@ -160,8 +161,8 @@ ECode CharsetEncoderICU::ImplFlush(
     mData[INVALID_CHAR_COUNT] = 0;
 
     Integer error;
-    ECode ec = NativeConverter::Encode(mConverterHandle,
-            mInput, mInEnd, mOutput, mOutEnd, mData, true, &error);
+    ECode ec = NativeConverter::Encode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
+                                       true, &error);
     if (FAILED(ec)) {
         SetPosition(bb);
         ImplReset();
@@ -175,20 +176,16 @@ ECode CharsetEncoderICU::ImplFlush(
     if (ICU::U_FAILURE(error)) {
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
-        }
-        else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
+        } else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
             if (mData[INVALID_CHAR_COUNT] > 0) {
                 result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
-            }
-            else {
+            } else {
                 result = CoderResult::GetUNDERFLOW();
             }
-        }
-        else {
+        } else {
             result = CoderResult::GetUNDERFLOW();
         }
-    }
-    else {
+    } else {
         result = CoderResult::GetUNDERFLOW();
     }
 
@@ -213,8 +210,8 @@ ECode CharsetEncoderICU::EncodeLoop(
     mData[INVALID_CHAR_COUNT] = 0;
 
     Integer error;
-    ECode ec = NativeConverter::Encode(mConverterHandle,
-            mInput, mInEnd, mOutput, mOutEnd, mData, false, &error);
+    ECode ec = NativeConverter::Encode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
+                                       false, &error);
     if (FAILED(ec)) {
         SetPosition(cb);
         SetPosition(bb);
@@ -227,20 +224,16 @@ ECode CharsetEncoderICU::EncodeLoop(
     if (ICU::U_FAILURE(error)) {
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
-        }
-        else if (error == ICU::U_INVALID_CHAR_FOUND_) {
+        } else if (error == ICU::U_INVALID_CHAR_FOUND_) {
             result = CoderResult::UnmappableForLength(mData[INVALID_CHAR_COUNT]);
-        }
-        else if (error == ICU::U_ILLEGAL_CHAR_FOUND_) {
+        } else if (error == ICU::U_ILLEGAL_CHAR_FOUND_) {
             result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
-        }
-        else {
+        } else {
             SetPosition(cb);
             SetPosition(bb);
             return E_ASSERTION_ERROR;
         }
-    }
-    else {
+    } else {
         result = CoderResult::GetUNDERFLOW();
     }
 
@@ -264,8 +257,7 @@ Integer CharsetEncoderICU::GetArray(
         b->GetPosition(pos);
         mOutEnd = offset + lim;
         return offset + pos;
-    }
-    else {
+    } else {
         b->Remaining(mOutEnd);
         if (mAllocatedOutput.IsNull() || mOutEnd > mAllocatedOutput.GetLength()) {
             mAllocatedOutput = Array<Byte>(mOutEnd);
@@ -290,8 +282,7 @@ Integer CharsetEncoderICU::GetArray(
         b->GetPosition(pos);
         mInEnd = offset + lim;
         return offset + pos;
-    }
-    else {
+    } else {
         b->Remaining(mInEnd);
         if (mAllocatedInput.IsNull() || mInEnd > mAllocatedInput.GetLength()) {
             mAllocatedInput = Array<Char>(mInEnd);
@@ -314,8 +305,7 @@ void CharsetEncoderICU::SetPosition(
         Integer offset;
         b->GetArrayOffset(offset);
         b->SetPosition(mData[OUTPUT_OFFSET] - offset);
-    }
-    else {
+    } else {
         bb->Put(mOutput, 0, mData[OUTPUT_OFFSET]);
     }
     mOutput.Clear();
@@ -338,6 +328,6 @@ void CharsetEncoderICU::SetPosition(
     mInput.Clear();
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CODINGERRORACTION_H__
-#define __COMO_IO_CHARSET_CODINGERRORACTION_H__
+#ifndef COMO_IO_CHARSET_CODINGERRORACTION_H_
+#define COMO_IO_CHARSET_CODINGERRORACTION_H_
 
 #include "como.io.charset.ICodingErrorAction.h"
 
@@ -29,8 +29,7 @@ namespace charset {
  * They are immutable process-wide singletons and ICharsetDecoder compares them
  * by identity, so every getter keeps returning the very same object.
  */
-class CodingErrorAction
-{
+class CodingErrorAction {
 public:
     COM_PUBLIC static AutoPtr<ICodingErrorAction> GetIGNORE();
 
@@ -39,8 +38,8 @@ public:
     COM_PUBLIC static AutoPtr<ICodingErrorAction> GetREPORT();
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CODINGERRORACTION_H__
+#endif  // COMO_IO_CHARSET_CODINGERRORACTION_H_

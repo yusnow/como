@@ -31,19 +31,20 @@ namespace core {
 NativeRuntime* NativeRuntime::sInstance = nullptr;
 
 NativeRuntime::NativeRuntime()
-    : mDefaultStackSize(0)
-    , mMaxSpinsBeforeThinLockInflation(NativeMonitor::kDefaultMaxSpinsBeforeThinLockInflation)
-    , mMonitorList(nullptr)
-    , mMonitorPool(nullptr)
-    , mThreadList(nullptr)
-    , mThreadsBeingBorn(0)
-    , mShutdownCond(new NativeConditionVariable(String("Runtime shutdown"), *Locks::sRuntimeShutdownLock))
-    , mShuttingDown(false)
-    , mShuttingDownStarted(false)
-    , mStarted(false)
-    , mFinishedStarting(false)
-    , mImplicitSoChecks(false)
-    , mNoSigChain(false)
+    : mDefaultStackSize(0),
+      mMaxSpinsBeforeThinLockInflation(NativeMonitor::kDefaultMaxSpinsBeforeThinLockInflation),
+      mMonitorList(nullptr),
+      mMonitorPool(nullptr),
+      mThreadList(nullptr),
+      mThreadsBeingBorn(0),
+      mShutdownCond(
+          new NativeConditionVariable(String("Runtime shutdown"), *Locks::sRuntimeShutdownLock)),
+      mShuttingDown(false),
+      mShuttingDownStarted(false),
+      mStarted(false),
+      mFinishedStarting(false),
+      mImplicitSoChecks(false),
+      mNoSigChain(false)
 {
     mCallbacks.reset(new NativeRuntimeCallbacks());
 }
@@ -173,5 +174,5 @@ NativeRuntimeCallbacks* NativeRuntime::GetRuntimeCallbacks()
     return mCallbacks.get();
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

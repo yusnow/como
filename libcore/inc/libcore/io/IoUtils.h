@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_IOUTILS_H__
-#define __LIBCORE_IO_IOUTILS_H__
+#ifndef LIBCORE_IO_IOUTILS_H_
+#define LIBCORE_IO_IOUTILS_H_
 
 #include "como.io.IFileDescriptor.h"
 #include "como.io.charset.ICharset.h"
@@ -29,12 +29,9 @@ using como::io::charset::ICharset;
 namespace libcore {
 namespace io {
 
-class IoUtils final
-{
+class IoUtils final {
 private:
-    class FileReader
-        : public Object
-    {
+    class FileReader : public Object {
     public:
         ECode Constructor(
             /* [in] */ const String& absolutePath);
@@ -77,7 +74,7 @@ private:
     IoUtils();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_IOUTILS_H__
+#endif  // LIBCORE_IO_IOUTILS_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_H__
-#define __COMO_UTIL_CALENDAR_H__
+#ifndef COMO_UTIL_CALENDAR_H_
+#define COMO_UTIL_CALENDAR_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICloneable.h"
@@ -42,13 +42,11 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace util {
 
-class Calendar
-    : public SyncObject
-    , public ICalendar
-    , public ISerializable
-    , public ICloneable
-    , public IComparable
-{
+class Calendar : public SyncObject,
+                 public ICalendar,
+                 public ISerializable,
+                 public ICloneable,
+                 public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -388,80 +386,67 @@ private:
 };
 
 inline Integer Calendar::InternalGet(
-    /* [in] */ Integer field)
-{
+    /* [in] */ Integer field) {
     return mFields[field];
 }
 
 inline void Calendar::InternalSet(
     /* [in] */ Integer field,
-    /* [in] */ Integer value)
-{
+    /* [in] */ Integer value) {
     mFields[field] = value;
 }
 
 inline Boolean Calendar::IsExternallySet(
-    /* [in] */ Integer field)
-{
+    /* [in] */ Integer field) {
     return mStamp[field] >= MINIMUM_USER_STAMP;
 }
 
-inline Boolean Calendar::IsPartiallyNormalized()
-{
+inline Boolean Calendar::IsPartiallyNormalized() {
     return mAreFieldsSet && !mAreAllFieldsSet;
 }
 
-inline Boolean Calendar::IsFullyNormalized()
-{
+inline Boolean Calendar::IsFullyNormalized() {
     return mAreFieldsSet && mAreAllFieldsSet;
 }
 
-inline void Calendar::SetUnnormalized()
-{
+inline void Calendar::SetUnnormalized() {
     mAreFieldsSet = mAreAllFieldsSet = false;
 }
 
 inline Boolean Calendar::IsFieldSet(
     /* [in] */ Integer fieldMask,
-    /* [in] */ Integer field)
-{
+    /* [in] */ Integer field) {
     return (fieldMask & (1 << field)) != 0;
 }
 
 inline Integer Calendar::GetBaseStyle(
-    /* [in] */ Integer style)
-{
+    /* [in] */ Integer style) {
     return style & ~STANDALONE_MASK;
 }
 
 inline Integer Calendar::ToStandaloneStyle(
-    /* [in] */ Integer style)
-{
+    /* [in] */ Integer style) {
     return style | STANDALONE_MASK;
 }
 
 inline Boolean Calendar::IsStandaloneStyle(
-    /* [in] */ Integer style)
-{
+    /* [in] */ Integer style) {
     return (style & STANDALONE_MASK) != 0;
 }
 
 inline Boolean Calendar::IsNarrowStyle(
-    /* [in]*/ Integer style)
-{
+    /* [in]*/ Integer style) {
     return style == NARROW_FORMAT || style == NARROW_STANDALONE;
 }
 
 inline Boolean Calendar::IsNarrowFormatStyle(
-    /* [in] */ Integer style)
-{
+    /* [in] */ Integer style) {
     return style == NARROW_FORMAT;
 }
 
 inline Integer Calendar::AggregateStamp(
     /* [in] */ Integer stamp_a,
-    /* [in] */ Integer stamp_b)
-{
+    /* [in] */ Integer stamp_b) {
     if (stamp_a == UNSET || stamp_b == UNSET) {
         return UNSET;
     }
@@ -469,12 +454,11 @@ inline Integer Calendar::AggregateStamp(
 }
 
 inline void Calendar::SetZoneShared(
-    /* [in] */ Boolean shared)
-{
+    /* [in] */ Boolean shared) {
     mSharedZone = shared;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_H__
+#endif  // COMO_UTIL_CALENDAR_H_

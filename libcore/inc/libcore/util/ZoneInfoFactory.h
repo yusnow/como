@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_ZONEINFOFACTORY_H__
-#define __LIBCORE_UTIL_ZONEINFOFACTORY_H__
+#ifndef LIBCORE_UTIL_ZONEINFOFACTORY_H_
+#define LIBCORE_UTIL_ZONEINFOFACTORY_H_
 
 #include "libcore.io.IBufferIterator.h"
 #include "libcore.util.IZoneInfo.h"
@@ -25,8 +25,7 @@ using libcore::io::IBufferIterator;
 namespace libcore {
 namespace util {
 
-class COM_PUBLIC ZoneInfoFactory
-{
+class COM_PUBLIC ZoneInfoFactory {
 public:
     static ECode ReadTimeZone(
         /* [in] */ const String& id,
@@ -38,7 +37,7 @@ private:
     ZoneInfoFactory();
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_ZONEINFOFACTORY_H__
+#endif  // LIBCORE_UTIL_ZONEINFOFACTORY_H_

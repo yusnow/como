@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_USTRINGENUMERATION_H__
-#define __LIBCORE_ICU_USTRINGENUMERATION_H__
+#ifndef LIBCORE_ICU_USTRINGENUMERATION_H_
+#define LIBCORE_ICU_USTRINGENUMERATION_H_
 
 #include <unicode/uenum.h>
 #include <unicode/strenum.h>
@@ -28,7 +28,6 @@ namespace icu {
  * wrapper adopts the UEnumeration is wraps.
  */
 class UStringEnumeration : public U_ICU_NAMESPACE::StringEnumeration {
-
 public:
     /**
      * Constructor.  This constructor adopts its UEnumeration
@@ -69,14 +68,13 @@ public:
      */
     virtual void reset(UErrorCode& status);
 
-    static UStringEnumeration* fromUEnumeration(
-            UEnumeration* enumToAdopt, UErrorCode& status);
+    static UStringEnumeration* fromUEnumeration(UEnumeration* enumToAdopt, UErrorCode& status);
 
 private:
-    UEnumeration* uenum; // owned
+    UEnumeration* uenum;  // owned
 };
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_USTRINGENUMERATION_H__
+#endif  // LIBCORE_ICU_USTRINGENUMERATION_H_

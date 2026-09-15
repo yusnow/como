@@ -185,5 +185,5 @@ ECode Package::ToString(
 
 COMO_OBJECT_IMPL(CPackage);
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

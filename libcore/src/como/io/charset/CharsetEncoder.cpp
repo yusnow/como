@@ -71,7 +71,7 @@ ECode CharsetEncoder::Constructor(
     /* [in] */ Float averageBytesPerChar,
     /* [in] */ Float maxBytesPerChar)
 {
-    Array<Byte> replacement{ '?' };
+    Array<Byte> replacement{'?'};
     return Constructor(cs, averageBytesPerChar, maxBytesPerChar, replacement);
 }
 
@@ -133,8 +133,7 @@ ECode CharsetEncoder::IsLegalReplacement(
         dec->OnMalformedInput(CodingErrorAction::GetREPORT());
         dec->OnUnmappableCharacter(CodingErrorAction::GetREPORT());
         IWeakReferenceSource::Probe(dec)->GetWeakReference(mCachedDecoder);
-    }
-    else {
+    } else {
         dec->Reset();
     }
     AutoPtr<IByteBuffer> bb;
@@ -212,8 +211,7 @@ ECode CharsetEncoder::Encode(
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
     Integer newState = endOfInput ? ST_END : ST_CODING;
-    if ((mState != ST_RESET) && (mState != ST_CODING) &&
-            !(endOfInput && (mState == ST_END))) {
+    if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     mState = newState;
@@ -236,8 +234,7 @@ ECode CharsetEncoder::Encode(
                 Integer remaining;
                 IBuffer::Probe(cb)->Remaining(remaining);
                 result = CoderResult::MalformedForLength(remaining);
-            }
-            else {
+            } else {
                 return NOERROR;
             }
         }
@@ -246,11 +243,9 @@ ECode CharsetEncoder::Encode(
         Boolean malformed, unmappable;
         if (result->IsMalformed(malformed), malformed) {
             action = mMalformedInputAction;
-        }
-        else if (result->IsUnmappable(unmappable), unmappable) {
+        } else if (result->IsUnmappable(unmappable), unmappable) {
             action = mUnmappableCharacterAction;
-        }
-        else {
+        } else {
             CHECK(false);
         }
 
@@ -268,7 +263,7 @@ ECode CharsetEncoder::Encode(
         }
 
         if (action == CodingErrorAction::GetIGNORE() ||
-                (action == CodingErrorAction::GetREPLACE())) {
+            (action == CodingErrorAction::GetREPLACE())) {
             Integer pos, len;
             IBuffer::Probe(cb)->GetPosition(pos);
             result->GetLength(len);
@@ -336,8 +331,7 @@ ECode CharsetEncoder::Encode(
         Boolean result;
         if (IBuffer::Probe(cb)->HasRemaining(result), result) {
             FAIL_RETURN(Encode(cb, bb, true, cr));
-        }
-        else {
+        } else {
             cr = CoderResult::GetUNDERFLOW();
         }
         if (cr->IsUnderflow(result), result) {
@@ -372,8 +366,7 @@ Boolean CharsetEncoder::CanEncode(
 
     if (mState == ST_FLUSHED) {
         Reset();
-    }
-    else if (mState != ST_RESET) {
+    } else if (mState != ST_RESET) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     AutoPtr<ICodingErrorAction> ma, ua;
@@ -412,14 +405,13 @@ ECode CharsetEncoder::CanEncode(
     AutoPtr<ICharBuffer> cb;
     if (nullptr != ICharBuffer::Probe(cs)) {
         ICharBuffer::Probe(cs)->Duplicate(cb);
-    }
-    else {
+    } else {
         CharBuffer::Wrap(cs, &cb);
     }
     result = CanEncode(cb);
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

@@ -50,25 +50,20 @@
 #include <errno.h>
 #include <limits.h>
 
-
 /* Note: The comments in this file use the terminology
          defined in the java.io.File class */
-
 
 /* Check the given name sequence to see if it can be further collapsed.
    Return zero if not, otherwise return the number of names in the sequence. */
 
-static int
-collapsible(char *names)
+static int collapsible(char* names)
 {
-    char *p = names;
+    char* p = names;
     int dots = 0, n = 0;
 
     while (*p) {
-        if ((p[0] == '.') && ((p[1] == '\0')
-                              || (p[1] == '/')
-                              || ((p[1] == '.') && ((p[2] == '\0')
-                                                    || (p[2] == '/'))))) {
+        if ((p[0] == '.') && ((p[1] == '\0') || (p[1] == '/') ||
+                              ((p[1] == '.') && ((p[2] == '\0') || (p[2] == '/'))))) {
             dots = 1;
         }
         n++;
@@ -83,14 +78,12 @@ collapsible(char *names)
     return (dots ? n : 0);
 }
 
-
 /* Split the names in the given name sequence,
    replacing slashes with nulls and filling in the given index array */
 
-static void
-splitNames(char *names, char **ix)
+static void splitNames(char* names, char** ix)
 {
-    char *p = names;
+    char* p = names;
     int i = 0;
 
     while (*p) {
@@ -105,31 +98,30 @@ splitNames(char *names, char **ix)
     }
 }
 
-
 /* Join the names in the given name sequence, ignoring names whose index
    entries have been cleared and replacing nulls with slashes as needed */
 
-static void
-joinNames(char *names, int nc, char **ix)
+static void joinNames(char* names, int nc, char** ix)
 {
     int i;
-    char *p;
+    char* p;
 
-    for (i = 0, p = names;  i < nc;  i++) {
-        if (!ix[i]) continue;
+    for (i = 0, p = names; i < nc; i++) {
+        if (!ix[i])
+            continue;
         if (i > 0) {
             p[-1] = '/';
         }
         if (p == ix[i]) {
             p += strlen(p) + 1;
         } else {
-            char *q = ix[i];
-            while ((*p++ = *q++));
+            char* q = ix[i];
+            while ((*p++ = *q++))
+                ;
         }
     }
     *p = '\0';
 }
-
 
 /* Collapse "." and ".." names in the given path wherever possible.
    A "." name may always be eliminated; a ".." name may be eliminated if it
@@ -137,26 +129,26 @@ joinNames(char *names, int nc, char **ix)
    that performs no filesystem queries, so it should only be used to cleanup
    after invoking the realpath() procedure. */
 
-static void
-collapse(char *path)
+static void collapse(char* path)
 {
-    char *names = (path[0] == '/') ? path + 1 : path; /* Preserve first '/' */
+    char* names = (path[0] == '/') ? path + 1 : path; /* Preserve first '/' */
     int nc;
-    char **ix;
+    char** ix;
     int i, j;
     char *p, *q;
 
     nc = collapsible(names);
-    if (nc < 2) return;         /* Nothing to do */
-    ix = (char **)alloca(nc * sizeof(char *));
+    if (nc < 2)
+        return; /* Nothing to do */
+    ix = (char**)alloca(nc * sizeof(char*));
     splitNames(names, ix);
 
-    for (i = 0;  i < nc;  i++) {
+    for (i = 0; i < nc; i++) {
         int dots = 0;
 
         /* Find next occurrence of "." or ".." */
         do {
-            char *p = ix[i];
+            char* p = ix[i];
             if (p[0] == '.') {
                 if (p[1] == '\0') {
                     dots = 1;
@@ -169,21 +161,23 @@ collapse(char *path)
             }
             i++;
         } while (i < nc);
-        if (i >= nc) break;
+        if (i >= nc)
+            break;
 
         /* At this point i is the index of either a "." or a "..", so take the
            appropriate action and then continue the outer loop */
         if (dots == 1) {
             /* Remove this instance of "." */
             ix[i] = 0;
-        }
-        else {
+        } else {
             /* If there is a preceding name, remove both that name and this
                instance of ".."; otherwise, leave the ".." as is */
-            for (j = i - 1;  j >= 0;  j--) {
-                if (ix[j]) break;
+            for (j = i - 1; j >= 0; j--) {
+                if (ix[j])
+                    break;
             }
-            if (j < 0) continue;
+            if (j < 0)
+                continue;
             ix[j] = 0;
             ix[i] = 0;
         }
@@ -193,14 +187,12 @@ collapse(char *path)
     joinNames(names, nc, ix);
 }
 
-
 /* Convert a pathname to canonical form.  The input path is assumed to contain
    no duplicate slashes.  On Solaris we can use realpath() to do most of the
    work, though once that's done we still must collapse any remaining "." and
    ".." names by hand. */
 
-int
-canonicalize(char *original, char *resolved, int len)
+int canonicalize(char* original, char* resolved, int len)
 {
     if (len < PATH_MAX) {
         errno = EINVAL;
@@ -217,8 +209,7 @@ canonicalize(char *original, char *resolved, int len)
         /* That worked, so return it */
         collapse(resolved);
         return 0;
-    }
-    else {
+    } else {
         /* Something's bogus in the original path, so remove names from the end
            until either some subpath works or we run out of names */
         char *p, *end, *r = NULL;
@@ -232,10 +223,11 @@ canonicalize(char *original, char *resolved, int len)
         end = path + strlen(path);
 
         for (p = end; p > path;) {
-
             /* Skip last element */
-            while ((--p > path) && (*p != '/'));
-            if (p == path) break;
+            while ((--p > path) && (*p != '/'))
+                ;
+            if (p == path)
+                break;
 
             /* Try realpath() on this subpath */
             *p = '\0';
@@ -258,8 +250,7 @@ canonicalize(char *original, char *resolved, int len)
                    associated with the FS is closed but the filesystem is not
                    unmounted. */
                 continue;
-            }
-            else {
+            } else {
                 return -1;
             }
         }
@@ -279,13 +270,11 @@ canonicalize(char *original, char *resolved, int len)
             strcpy(r + rn, p);
             collapse(r);
             return 0;
-        }
-        else {
+        } else {
             /* Nothing resolved, so just return the original path */
             strcpy(resolved, path);
             collapse(resolved);
             return 0;
         }
     }
-
 }

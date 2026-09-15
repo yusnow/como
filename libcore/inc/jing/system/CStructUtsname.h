@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTUTSNAME_H__
-#define __JING_SYSTEM_CSTRUCTUTSNAME_H__
+#ifndef JING_SYSTEM_CSTRUCTUTSNAME_H_
+#define JING_SYSTEM_CSTRUCTUTSNAME_H_
 
 #include "jing.system.IStructUtsname.h"
 #include "_jing_system_CStructUtsname.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructUtsname)
-    , public Object
-    , public IStructUtsname
-{
+Coclass(CStructUtsname), public Object, public IStructUtsname {
 public:
     COMO_INTERFACE_DECL();
 
@@ -72,7 +69,7 @@ private:
     String mMachine;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTUTSNAME_H__
+#endif  // JING_SYSTEM_CSTRUCTUTSNAME_H_

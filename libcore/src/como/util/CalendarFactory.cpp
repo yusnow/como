@@ -76,5 +76,5 @@ ECode CalendarFactory::GetJapaneseImperialInstance(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

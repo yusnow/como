@@ -161,5 +161,5 @@ ECode Member::GetTypeName(
     return mDeclaringClass->GetName(name);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

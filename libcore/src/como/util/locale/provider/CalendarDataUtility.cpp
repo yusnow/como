@@ -36,12 +36,8 @@ const String CalendarDataUtility::BUDDHIST_CALENDAR("buddhist");
 const String CalendarDataUtility::JAPANESE_CALENDAR("japanese");
 
 Array<Integer> CalendarDataUtility::REST_OF_STYLES = {
-    ICalendar::SHORT_STANDALONE,
-    ICalendar::LONG_FORMAT,
-    ICalendar::LONG_STANDALONE,
-    ICalendar::NARROW_FORMAT,
-    ICalendar::NARROW_STANDALONE
-};
+    ICalendar::SHORT_STANDALONE, ICalendar::LONG_FORMAT, ICalendar::LONG_STANDALONE,
+    ICalendar::NARROW_FORMAT, ICalendar::NARROW_STANDALONE};
 
 ECode CalendarDataUtility::RetrieveFieldValueName(
     /* [in] */ const String& id,
@@ -57,8 +53,7 @@ ECode CalendarDataUtility::RetrieveFieldValueName(
         if (type.Equals(BUDDHIST_CALENDAR) || type.Equals(ISLAMIC_CALENDAR)) {
             // These calendars have only one era, but represented it by the value 1.
             value -= 1;
-        }
-        else if (type.Equals(JAPANESE_CALENDAR)) {
+        } else if (type.Equals(JAPANESE_CALENDAR)) {
             // CLDR contains full data for historical eras, java.time only supports the 4
             // modern eras and numbers the modern eras starting with 1 (MEIJI). There are
             // 232 historical eras in CLDR/ICU so to get the real offset, we add 231.
@@ -99,14 +94,14 @@ ECode CalendarDataUtility::RetrieveFieldValueNames(
     /* [out] */ AutoPtr<IMap>& retNames)
 {
     if (style == ICalendar::ALL_STYLES) {
-        FAIL_RETURN(RetrieveFieldValueNamesImpl(id, field, ICalendar::SHORT_FORMAT, locale, retNames));
+        FAIL_RETURN(
+            RetrieveFieldValueNamesImpl(id, field, ICalendar::SHORT_FORMAT, locale, retNames));
         for (Integer st : REST_OF_STYLES) {
             AutoPtr<IMap> restNames;
             FAIL_RETURN(RetrieveFieldValueNamesImpl(id, field, st, locale, restNames));
             retNames->PutAll(restNames);
         }
-    }
-    else {
+    } else {
         FAIL_RETURN(RetrieveFieldValueNamesImpl(id, field, style, locale, retNames));
     }
     Boolean isEmpty;
@@ -131,21 +126,21 @@ ECode CalendarDataUtility::RetrieveFieldValueNamesImpl(
         String type = NormalizeCalendarType(id);
         if (type.Equals(BUDDHIST_CALENDAR) || type.Equals(ISLAMIC_CALENDAR)) {
             offset = 1;
-        }
-        else if (type.Equals(JAPANESE_CALENDAR)) {
+        } else if (type.Equals(JAPANESE_CALENDAR)) {
             skipped = 232;
             offset = -231;
         }
     }
     retNames = nullptr;
     CLinkedHashMap::New(IID_IMap, (IInterface**)&retNames);
-    for (Integer i = skipped;  i < names.GetLength();  i++) {
+    for (Integer i = skipped; i < names.GetLength(); i++) {
         if (names[i].IsEmpty()) {
             continue;
         }
 
         AutoPtr<IInterface> prev;
-        if (retNames->Put(CoreUtils::Box(names[i]), CoreUtils::Box(i + offset), &prev), nullptr != prev) {
+        if (retNames->Put(CoreUtils::Box(names[i]), CoreUtils::Box(i + offset), &prev),
+            nullptr != prev) {
             // Duplicate names indicate that the names would be ambiguous. Skip this style for
             // ALL_STYLES. In other cases this results in null being returned in
             // retrieveValueNames(), which is required by Calendar.getDisplayNames().
@@ -204,17 +199,15 @@ String CalendarDataUtility::NormalizeCalendarType(
     String type;
     if (requestID.Equals("gregory") || requestID.Equals("iso8601")) {
         type = GREGORIAN_CALENDAR;
-    }
-    else if (requestID.StartsWith(ISLAMIC_CALENDAR)) {
+    } else if (requestID.StartsWith(ISLAMIC_CALENDAR)) {
         type = ISLAMIC_CALENDAR;
-    }
-    else {
+    } else {
         type = requestID;
     }
     return type;
 }
 
-}
-}
-}
-}
+}  // namespace provider
+}  // namespace locale
+}  // namespace util
+}  // namespace como

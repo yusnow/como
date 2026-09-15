@@ -14,16 +14,16 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_INNERDEF_H__
-#define __COMO_INNERDEF_H__
+#ifndef COMO_INNERDEF_H_
+#define COMO_INNERDEF_H_
 
 #include "coredef.h"
 
 namespace como {
 
-typedef unsigned int            UInteger;
-typedef unsigned long long int  ULong;
+typedef unsigned int UInteger;
+typedef unsigned long long int ULong;
 
-}
+}  // namespace como
 
-#endif // __COMO_INNERDEF_H__
+#endif  // COMO_INNERDEF_H_

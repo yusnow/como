@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CARRAY_H__
-#define __COMO_CORE_CARRAY_H__
+#ifndef COMO_CORE_CARRAY_H_
+#define COMO_CORE_CARRAY_H_
 
 #include "como.core.IArray.h"
 #include "_como_core_CArray.h"
@@ -25,10 +25,7 @@
 namespace como {
 namespace core {
 
-Coclass(CArray)
-    , public SyncObject
-    , public IArray
-{
+Coclass(CArray), public SyncObject, public IArray {
 public:
     COMO_INTERFACE_DECL();
 
@@ -57,7 +54,7 @@ private:
     InterfaceID mElementTypeId;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CARRAY_H__
+#endif  // COMO_CORE_CARRAY_H_

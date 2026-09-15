@@ -73,8 +73,8 @@ ECode StringReader::Read(
     FAIL_RETURN(EnsureOpen());
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (offset > length) || (size < 0) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (offset > length) || (size < 0) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {
@@ -147,5 +147,5 @@ ECode StringReader::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

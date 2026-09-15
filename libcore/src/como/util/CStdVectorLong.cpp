@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorLong, como::TypeKind::Long)
 
 STDVECTOR_TYPE_IMPL(CStdVectorLong, Long, Long)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

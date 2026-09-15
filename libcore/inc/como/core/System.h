@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_SYSTEM_H__
-#define __COMO_CORE_SYSTEM_H__
+#ifndef COMO_CORE_SYSTEM_H_
+#define COMO_CORE_SYSTEM_H_
 
 #include "como/util/Properties.h"
 #include "como.core.ISecurityManager.h"
@@ -34,12 +34,9 @@ namespace core {
 
 static CONS_PROI_4 void StaticInitializeSystem();
 
-class COM_PUBLIC System
-{
+class COM_PUBLIC System {
 protected:
-    class PropertiesWithNonOverrideableDefaults
-        : public Properties
-    {
+    class PropertiesWithNonOverrideableDefaults : public Properties {
     public:
         ECode Constructor(
             /* [in] */ IProperties* defaults);
@@ -130,25 +127,22 @@ private:
     friend void StaticInitializeSystem();
 };
 
-inline String System::GetLineSeparator()
-{
+inline String System::GetLineSeparator() {
     return sLineSeparator;
 }
 
 inline ECode System::LogE(
-    /* [in] */ const String& message)
-{
+    /* [in] */ const String& message) {
     return Log(U'E', message, nullptr);
 }
 
 inline ECode System::LogW(
     /* [in] */ const String& message,
-    /* [in] */ IStackTrace* st)
-{
+    /* [in] */ IStackTrace* st) {
     return Log(U'W', message, st);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_SYSTEM_H__
+#endif  // COMO_CORE_SYSTEM_H_

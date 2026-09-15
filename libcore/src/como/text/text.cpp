@@ -39,12 +39,15 @@ ECode CAttributedCharacterIteratorAttribute::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CAttributedCharacterIteratorAttribute, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CAttributedCharacterIteratorAttribute), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CAttributedCharacterIteratorAttribute* _obj = new(addr) CAttributedCharacterIteratorAttribute();
+    CAttributedCharacterIteratorAttribute* _obj =
+        new (addr) CAttributedCharacterIteratorAttribute();
     ec = _obj->Constructor(name);
     if (FAILED(ec)) {
         free(addr);
@@ -68,12 +71,14 @@ ECode CAttributedString::New(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CAttributedString, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CAttributedString), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CAttributedString* _obj = new(addr) CAttributedString();
+    CAttributedString* _obj = new (addr) CAttributedString();
     ec = _obj->Constructor(iterators);
     if (FAILED(ec)) {
         free(addr);
@@ -96,12 +101,14 @@ ECode CChoiceFormat::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CChoiceFormat, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CChoiceFormat), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CChoiceFormat* cfObj = new(addr) CChoiceFormat();
+    CChoiceFormat* cfObj = new (addr) CChoiceFormat();
     ec = ChoiceFormat::CloneImpl(cfObj);
     if (FAILED(ec)) {
         free(addr);
@@ -124,12 +131,14 @@ ECode CDateFormatField::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CDateFormatField, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CDateFormatField), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CDateFormatField* _obj = new(addr) CDateFormatField();
+    CDateFormatField* _obj = new (addr) CDateFormatField();
     ec = _obj->Constructor(name, calendarField);
     if (FAILED(ec)) {
         free(addr);
@@ -152,12 +161,14 @@ ECode CDateFormatSymbols::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CDateFormatSymbols, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CDateFormatSymbols), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CDateFormatSymbols* dfsObj = new(addr) CDateFormatSymbols();
+    CDateFormatSymbols* dfsObj = new (addr) CDateFormatSymbols();
     ec = DateFormatSymbols::CloneImpl(dfsObj);
     if (FAILED(ec)) {
         free(addr);
@@ -180,12 +191,14 @@ ECode CDecimalFormat::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CDecimalFormat, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CDecimalFormat), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CDecimalFormat* dfObj = new(addr) CDecimalFormat();
+    CDecimalFormat* dfObj = new (addr) CDecimalFormat();
     ec = DecimalFormat::CloneImpl(dfObj);
     if (FAILED(ec)) {
         free(addr);
@@ -208,12 +221,14 @@ ECode CDecimalFormatSymbols::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CDecimalFormatSymbols, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CDecimalFormatSymbols), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CDecimalFormatSymbols* dfsObj = new(addr) CDecimalFormatSymbols();
+    CDecimalFormatSymbols* dfsObj = new (addr) CDecimalFormatSymbols();
     ec = DecimalFormatSymbols::CloneImpl(dfsObj);
     if (FAILED(ec)) {
         free(addr);
@@ -238,12 +253,14 @@ ECode CMessageFormat::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CMessageFormat, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CMessageFormat), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CMessageFormat* mfObj = new(addr) CMessageFormat();
+    CMessageFormat* mfObj = new (addr) CMessageFormat();
     ec = MessageFormat::CloneImpl(mfObj);
     if (FAILED(ec)) {
         free(addr);
@@ -269,12 +286,14 @@ ECode CSimpleDateFormat::New(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CSimpleDateFormat, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CSimpleDateFormat), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CSimpleDateFormat* sdfObj = new(addr) CSimpleDateFormat();
+    CSimpleDateFormat* sdfObj = new (addr) CSimpleDateFormat();
     ec = sdfObj->Constructor(timeStyle, dateStyle, loc);
     if (FAILED(ec)) {
         free(addr);
@@ -296,12 +315,14 @@ ECode CSimpleDateFormat::Clone(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CSimpleDateFormat, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CSimpleDateFormat), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CSimpleDateFormat* sdfObj = new(addr) CSimpleDateFormat();
+    CSimpleDateFormat* sdfObj = new (addr) CSimpleDateFormat();
     ec = CSimpleDateFormat::CloneImpl(sdfObj);
     if (FAILED(ec)) {
         free(addr);
@@ -317,6 +338,5 @@ ECode CSimpleDateFormat::Clone(
 
 COMO_OBJECT_IMPL(CParsePosition);
 
-}
-}
-
+}  // namespace text
+}  // namespace como

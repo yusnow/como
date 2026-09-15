@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CFIELD_H__
-#define __COMO_CORE_CFIELD_H__
+#ifndef COMO_CORE_CFIELD_H_
+#define COMO_CORE_CFIELD_H_
 
 #include "_como_core_CField.h"
 #include "como/core/Field.h"
@@ -27,14 +27,12 @@ namespace core {
  * The field of a type a component hands over the boundary, a Field the
  * metadata can name and CreateObject can build.
  */
-Coclass(CField)
-    , public Field
-{
+Coclass(CField), public Field {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CFIELD_H__
+#endif  // COMO_CORE_CFIELD_H_

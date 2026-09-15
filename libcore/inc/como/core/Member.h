@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_MEMBER_H__
-#define __COMO_CORE_MEMBER_H__
+#ifndef COMO_CORE_MEMBER_H_
+#define COMO_CORE_MEMBER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAccessibleObject.h"
@@ -42,10 +42,7 @@ namespace core {
  * the name of that type, the answer java.lang.reflect has no member to
  * ask for.
  */
-class Member
-    : public SyncObject
-    , public IAccessibleObject
-{
+class Member : public SyncObject, public IAccessibleObject {
 public:
     COMO_INTERFACE_DECL();
 
@@ -118,7 +115,7 @@ protected:
     String mName;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_MEMBER_H__
+#endif  // COMO_CORE_MEMBER_H_

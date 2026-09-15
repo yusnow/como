@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_HASHMAP_H__
-#define __COMO_UTIL_HASHMAP_H__
+#ifndef COMO_UTIL_HASHMAP_H_
+#define COMO_UTIL_HASHMAP_H_
 
 #include "como/util/AbstractCollection.h"
 #include "como/util/AbstractMap.h"
@@ -35,28 +35,16 @@ namespace util {
 
 class TreeNode;
 
-class HashMap
-    : public AbstractMap
-    , public IHashMap
-    , public ICloneable
-    , public ISerializable
-{
+class HashMap : public AbstractMap, public IHashMap, public ICloneable, public ISerializable {
 public:
-    class Node
-        : public Object
-        , public IMapEntry
-    {
+    class Node : public Object, public IMapEntry {
     public:
         Node(
             /* [in] */ Integer hash,
             /* [in] */ IInterface* key,
             /* [in] */ IInterface* value,
             /* [in] */ Node* next)
-            : mHash(hash)
-            , mKey(key)
-            , mValue(value)
-            , mNext(next)
-        {}
+            : mHash(hash), mKey(key), mValue(value), mNext(next) {}
 
         COMO_INTERFACE_DECL();
 
@@ -90,14 +78,11 @@ public:
         AutoPtr<Node> mNext;
     };
 
-    class KeySet
-        : public AbstractSet
-    {
+    class KeySet : public AbstractSet {
     public:
         KeySet(
             /* [in] */ HashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -119,14 +104,11 @@ public:
         HashMap* mOwner;
     };
 
-    class Values
-        : public AbstractCollection
-    {
+    class Values : public AbstractCollection {
     public:
         Values(
             /* [in] */ HashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -144,14 +126,11 @@ public:
         HashMap* mOwner;
     };
 
-    class EntrySet
-        : public AbstractSet
-    {
+    class EntrySet : public AbstractSet {
     public:
         EntrySet(
             /* [in] */ HashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -173,10 +152,7 @@ public:
         HashMap* mOwner;
     };
 
-    class HashIterator
-        : public LightRefBase
-        , public IIterator
-    {
+    class HashIterator : public LightRefBase, public IIterator {
     public:
         HashIterator(
             /* [in] */ HashMap* owner);
@@ -199,9 +175,7 @@ public:
         Integer mIndex;
     };
 
-    class KeyIterator
-        : public HashIterator
-    {
+    class KeyIterator : public HashIterator {
     public:
         KeyIterator(
             /* [in] */ HashMap* owner);
@@ -210,9 +184,7 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class ValueIterator
-        : public HashIterator
-    {
+    class ValueIterator : public HashIterator {
     public:
         ValueIterator(
             /* [in] */ HashMap* owner);
@@ -221,9 +193,7 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class EntryIterator
-        : public HashIterator
-    {
+    class EntryIterator : public HashIterator {
     public:
         EntryIterator(
             /* [in] */ HashMap* owner);
@@ -384,7 +354,7 @@ protected:
     /**
      * The default initial capacity - MUST be a power of two.
      */
-    static constexpr Integer DEFAULT_INITIAL_CAPACITY = 1 << 4; // aka 16
+    static constexpr Integer DEFAULT_INITIAL_CAPACITY = 1 << 4;  // aka 16
 
     /**
      * The maximum capacity, used if a higher value is implicitly specified
@@ -460,7 +430,7 @@ protected:
     friend class TreeNode;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_HASHMAP_H__
+#endif  // COMO_UTIL_HASHMAP_H_

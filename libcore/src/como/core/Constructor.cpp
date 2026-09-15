@@ -104,7 +104,7 @@ ECode Constructor::GetParameterTypes(
     Integer declared = (number >= 2) ? (number - 2) : 0;
     Array<IClass*> klassArray(declared);
     Integer count = 0;
-    for (Integer i = 0;  i < declared;  i++) {
+    for (Integer i = 0; i < declared; i++) {
         AutoPtr<IMetaParameter> param;
         ec = mConstructor->GetParameter(i, param);
         if (FAILED(ec)) {
@@ -138,7 +138,7 @@ ECode Constructor::GetParameterTypes(
 
     if (count < declared) {
         Array<IClass*> shrunk(count);
-        for (Integer i = 0;  i < count;  i++) {
+        for (Integer i = 0; i < count; i++) {
             shrunk[i] = klassArray[i];
         }
         klassArray = shrunk;
@@ -265,5 +265,5 @@ ECode Constructor::GetTypeName(
     return Member::GetTypeName(name);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

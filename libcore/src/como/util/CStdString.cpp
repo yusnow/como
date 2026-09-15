@@ -32,8 +32,7 @@ ECode CStdString::Constructor(
     const char* s = str.string();
     if (nullptr == s) {
         mString = "";
-    }
-    else {
+    } else {
         mString = s;
     }
     return NOERROR;
@@ -128,8 +127,7 @@ ECode CStdString::IndexOf(
     size_t pos = mString.find(str.string());
     if (pos == std::string::npos) {
         index = -1;
-    }
-    else {
+    } else {
         index = static_cast<Integer>(pos);
     }
     return NOERROR;
@@ -145,8 +143,7 @@ ECode CStdString::LastIndexOf(
     size_t pos = mString.rfind(str.string());
     if (pos == std::string::npos) {
         index = -1;
-    }
-    else {
+    } else {
         index = static_cast<Integer>(pos);
     }
     return NOERROR;
@@ -209,7 +206,7 @@ ECode CStdString::ToLowerCase(
 {
     std::string lower(mString);
     std::transform(lower.begin(), lower.end(), lower.begin(),
-            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     str = lower.c_str();
     return NOERROR;
 }
@@ -219,7 +216,7 @@ ECode CStdString::ToUpperCase(
 {
     std::string upper(mString);
     std::transform(upper.begin(), upper.end(), upper.begin(),
-            [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
     str = upper.c_str();
     return NOERROR;
 }
@@ -228,13 +225,11 @@ ECode CStdString::Trim(
     /* [out] */ String& str)
 {
     size_t begin = 0;
-    while (begin < mString.length()
-            && std::isspace(static_cast<unsigned char>(mString[begin]))) {
+    while (begin < mString.length() && std::isspace(static_cast<unsigned char>(mString[begin]))) {
         begin++;
     }
     size_t end = mString.length();
-    while ((end > begin)
-            && std::isspace(static_cast<unsigned char>(mString[end - 1]))) {
+    while ((end > begin) && std::isspace(static_cast<unsigned char>(mString[end - 1]))) {
         end--;
     }
     str = mString.substr(begin, end - begin).c_str();
@@ -245,8 +240,7 @@ ECode CStdString::TrimStart(
     /* [out] */ String& str)
 {
     size_t begin = 0;
-    while ((begin < mString.length())
-            && std::isspace(static_cast<unsigned char>(mString[begin]))) {
+    while ((begin < mString.length()) && std::isspace(static_cast<unsigned char>(mString[begin]))) {
         begin++;
     }
     str = mString.substr(begin).c_str();
@@ -273,7 +267,7 @@ ECode CStdString::Repeat(
     }
     std::string repeated;
     repeated.reserve(mString.length() * static_cast<size_t>(count));
-    for (Integer i = 0;  i < count;  i++) {
+    for (Integer i = 0; i < count; i++) {
         repeated.append(mString);
     }
     str = repeated.c_str();
@@ -403,5 +397,5 @@ ECode CStdString::ToString(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

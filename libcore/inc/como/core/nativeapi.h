@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVEAPI_H__
-#define __COMO_CORE_NATIVEAPI_H__
+#ifndef COMO_CORE_NATIVEAPI_H_
+#define COMO_CORE_NATIVEAPI_H_
 
 #include "como/core/globals.h"
 #include <comotypes.h>
@@ -73,7 +73,7 @@ Boolean MaybeCauseIcuException(
     /* [in] */ const char* function,
     /* [in] */ UErrorCode error);
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEAPI_H__
+#endif  // COMO_CORE_NATIVEAPI_H_

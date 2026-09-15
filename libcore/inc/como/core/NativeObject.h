@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVEOBJECT_H__
-#define __COMO_CORE_NATIVEOBJECT_H__
+#ifndef COMO_CORE_NATIVEOBJECT_H_
+#define COMO_CORE_NATIVEOBJECT_H_
 
 #include "como/core/NativeLockWord.h"
 #include "como/core/NativeMonitor.h"
@@ -24,8 +24,7 @@
 namespace como {
 namespace core {
 
-class NativeObject
-{
+class NativeObject {
 public:
     NativeObject(
         /* [in] */ HANDLE comoObject);
@@ -87,64 +86,53 @@ private:
 
 inline Boolean NativeObject::CasLockWordWeakAcquire(
     /* [in] */ NativeLockWord oldVal,
-    /* [in] */ NativeLockWord newVal)
-{
-    return mMonitor.CompareExchangeWeakAcquire(
-            oldVal.GetValue(), newVal.GetValue());
+    /* [in] */ NativeLockWord newVal) {
+    return mMonitor.CompareExchangeWeakAcquire(oldVal.GetValue(), newVal.GetValue());
 }
 
 inline Boolean NativeObject::CasLockWordWeakRelease(
     /* [in] */ NativeLockWord oldVal,
-    /* [in] */ NativeLockWord newVal)
-{
-    return mMonitor.CompareExchangeWeakRelease(
-            oldVal.GetValue(), newVal.GetValue());
+    /* [in] */ NativeLockWord newVal) {
+    return mMonitor.CompareExchangeWeakRelease(oldVal.GetValue(), newVal.GetValue());
 }
 
-inline uint32_t NativeObject::GetLockOwnerThreadId()
-{
+inline uint32_t NativeObject::GetLockOwnerThreadId() {
     return NativeMonitor::GetLockOwnerThreadId(this);
 }
 
 inline ECode NativeObject::MonitorEnter(
-    /* [in] */ NativeThread* self)
-{
-    return NativeMonitor::MonitorEnter(self, this, /*trylock*/true);
+    /* [in] */ NativeThread* self) {
+    return NativeMonitor::MonitorEnter(self, this, /*trylock*/ true);
 }
 
 inline ECode NativeObject::MonitorExit(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     return NativeMonitor::MonitorExit(self, this);
 }
 
 inline ECode NativeObject::Notify(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     return NativeMonitor::Notify(self, this);
 }
 
 inline ECode NativeObject::NotifyAll(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     return NativeMonitor::NotifyAll(self, this);
 }
 
 inline ECode NativeObject::Wait(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     return NativeMonitor::Wait(self, this, 0, 0, true, kWaiting);
 }
 
 inline ECode NativeObject::Wait(
     /* [in] */ NativeThread* self,
     /* [in] */ int64_t ms,
-    /* [in] */ int32_t ns)
-{
+    /* [in] */ int32_t ns) {
     return NativeMonitor::Wait(self, this, ms, ns, true, kTimedWaiting);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEOBJECT_H__
+#endif  // COMO_CORE_NATIVEOBJECT_H_

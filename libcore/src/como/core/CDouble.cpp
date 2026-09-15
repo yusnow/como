@@ -141,5 +141,5 @@ ECode CDouble::ToString(
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

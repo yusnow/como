@@ -97,8 +97,7 @@ ECode Reader::Skip(
     }
     while (remaining > 0) {
         Integer n = 0;
-        FAIL_RETURN(Read(mSkipBuffer, 0,
-                (Integer)Math::Min((Long)size, remaining), n));
+        FAIL_RETURN(Read(mSkipBuffer, 0, (Integer)Math::Min((Long)size, remaining), n));
         if (n == -1) {
             break;
         }
@@ -135,5 +134,5 @@ ECode Reader::Reset()
     return E_IO_EXCEPTION;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

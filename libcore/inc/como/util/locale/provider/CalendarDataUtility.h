@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H__
-#define __COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H__
+#ifndef COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H_
+#define COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H_
 
 #include "como.text.IDateFormatSymbols.h"
 #include "como.util.ILocale.h"
@@ -29,8 +29,7 @@ namespace util {
 namespace locale {
 namespace provider {
 
-class CalendarDataUtility
-{
+class CalendarDataUtility {
 public:
     static ECode RetrieveFieldValueName(
         /* [in] */ const String& id,
@@ -93,9 +92,9 @@ private:
     static Array<Integer> REST_OF_STYLES;
 };
 
-} // namespace provider
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace provider
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H__
+#endif  // COMO_UTIL_LOCALE_PROVIDER_CALENDARDATAUTILITY_H_

@@ -36,5 +36,5 @@ Double StrictMath::Sqrt(
     return (Double)sqrt((double)a);
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

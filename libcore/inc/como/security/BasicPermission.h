@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_BASICPERMISSION_H__
-#define __COMO_SECURITY_BASICPERMISSION_H__
+#ifndef COMO_SECURITY_BASICPERMISSION_H_
+#define COMO_SECURITY_BASICPERMISSION_H_
 
 #include "como/security/Permission.h"
 #include "como.io.ISerializable.h"
@@ -25,9 +25,7 @@ using como::io::ISerializable;
 namespace como {
 namespace security {
 
-class BasicPermission
-    : public Permission
-{
+class BasicPermission : public Permission {
 public:
     ECode Constructor(
         /* [in] */ const String& name);
@@ -45,19 +43,17 @@ public:
 };
 
 inline ECode BasicPermission::Constructor(
-    /* [in] */ const String& name)
-{
+    /* [in] */ const String& name) {
     return Permission::Constructor(String(""));
 }
 
 inline ECode BasicPermission::Constructor(
     /* [in] */ const String& name,
-    /* [in] */ const String& actions)
-{
+    /* [in] */ const String& actions) {
     return Permission::Constructor(String(""));
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_BASICPERMISSION_H__
+#endif  // COMO_SECURITY_BASICPERMISSION_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSHORT_H__
-#define __COMO_CORE_CSHORT_H__
+#ifndef COMO_CORE_CSHORT_H_
+#define COMO_CORE_CSHORT_H_
 
 #include "como.core.IShort.h"
 #include "como.core.INumber.h"
@@ -29,13 +29,8 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CShort)
-    , public SyncObject
-    , public IShort
-    , public INumber
-    , public ISerializable
-    , public IComparable
-{
+Coclass(CShort), public SyncObject, public IShort, public INumber, public ISerializable,
+    public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -83,7 +78,7 @@ private:
     Short mValue;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSHORT_H__
+#endif  // COMO_CORE_CSHORT_H_

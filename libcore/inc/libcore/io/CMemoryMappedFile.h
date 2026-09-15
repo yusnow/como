@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_CMEMORYMAPPEDFILE_H__
-#define __LIBCORE_IO_CMEMORYMAPPEDFILE_H__
+#ifndef LIBCORE_IO_CMEMORYMAPPEDFILE_H_
+#define LIBCORE_IO_CMEMORYMAPPEDFILE_H_
 
 #include "libcore/io/MemoryMappedFile.h"
 #include "_libcore_io_CMemoryMappedFile.h"
@@ -23,14 +23,12 @@
 namespace libcore {
 namespace io {
 
-Coclass(CMemoryMappedFile)
-    , public MemoryMappedFile
-{
+Coclass(CMemoryMappedFile), public MemoryMappedFile {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_CMEMORYMAPPEDFILE_H__
+#endif  // LIBCORE_IO_CMEMORYMAPPEDFILE_H_

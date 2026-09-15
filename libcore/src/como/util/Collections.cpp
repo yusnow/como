@@ -27,8 +27,8 @@ using como::io::IID_ISerializable;
 namespace como {
 namespace util {
 
-static const InterfaceID IID_ReverseComparator2 =
-        {{0xe78c4caa,0x878f,0x42e1,0x8394,{0x2a,0x91,0x4d,0x6d,0x53,0xb5}}, &CID_libcore};
+static const InterfaceID IID_ReverseComparator2 = {
+    {0xe78c4caa, 0x878f, 0x42e1, 0x8394, {0x2a, 0x91, 0x4d, 0x6d, 0x53, 0xb5}}, &CID_libcore};
 
 void Collections::Reverse(
     /* [in] */ IList* list)
@@ -36,15 +36,14 @@ void Collections::Reverse(
     Integer size;
     list->GetSize(size);
     if (size < REVERSE_THRESHOLD || nullptr != IRandomAccess::Probe(list)) {
-        for (Integer i = 0, mid = size >> 1, j = size - 1;  i < mid;  i++, j--) {
+        for (Integer i = 0, mid = size >> 1, j = size - 1; i < mid; i++, j--) {
             Swap(list, i, j);
         }
-    }
-    else {
+    } else {
         AutoPtr<IListIterator> fwd, rev;
         list->GetListIterator(fwd);
         list->GetListIterator(size, rev);
-        for (Integer i = 0, mid = size >> 1;  i < mid;  i++) {
+        for (Integer i = 0, mid = size >> 1; i < mid; i++) {
             AutoPtr<IInterface> e1, e2;
             rev->Previous(e1);
             fwd->Next(e2);
@@ -74,9 +73,8 @@ AutoPtr<ISet> Collections::CreateUnmodifiableSet(
 AutoPtr<IList> Collections::CreateUnmodifiableList(
     /* [in] */ IList* list)
 {
-    return (nullptr != IRandomAccess::Probe(list)) ?
-            new UnmodifiableRandomAccessList(list) :
-            new UnmodifiableList(list);
+    return (nullptr != IRandomAccess::Probe(list)) ? new UnmodifiableRandomAccessList(list)
+                                                   : new UnmodifiableList(list);
 }
 
 AutoPtr<ICollection> Collections::CreateSynchronizedCollection(
@@ -99,8 +97,7 @@ AutoPtr<IList> Collections::CreateSynchronizedList(
 {
     if (nullptr != IRandomAccess::Probe(l)) {
         return new SynchronizedRandomAccessList(l, mutex);
-    }
-    else {
+    } else {
         return new SynchronizedList(l, mutex);
     }
 }
@@ -202,15 +199,13 @@ ECode Collections::UnmodifiableCollection::ToString(
 ECode Collections::UnmodifiableCollection::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    class _Iterator
-        : public LightRefBase
-        , public IIterator
-    {
+    class _Iterator : public LightRefBase, public IIterator {
     public:
         _Iterator(
             /* [in] */ IIterator* it)
             : mI(it)
-        {}
+        {
+        }
 
         Integer AddRef(
             /* [in] */ HANDLE id = 0) override
@@ -229,8 +224,7 @@ ECode Collections::UnmodifiableCollection::GetIterator(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IIterator*)this;
-            }
-            else if (iid == IID_IIterator) {
+            } else if (iid == IID_IIterator) {
                 return (IIterator*)this;
             }
             return nullptr;
@@ -511,16 +505,13 @@ ECode Collections::UnmodifiableList::GetListIterator(
 {
     VALIDATE_NOT_NULL(it);
 
-    class _ListIterator
-        : public LightRefBase
-        , public IListIterator
-        , public IIterator
-    {
+    class _ListIterator : public LightRefBase, public IListIterator, public IIterator {
     public:
         _ListIterator(
             /* [in] */ IListIterator* it)
             : mI(it)
-        {}
+        {
+        }
 
         Integer AddRef(
             /* [in] */ HANDLE id = 0) override
@@ -539,11 +530,9 @@ ECode Collections::UnmodifiableList::GetListIterator(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IIterator*)this;
-            }
-            else if (iid == IID_IListIterator) {
+            } else if (iid == IID_IListIterator) {
                 return (IListIterator*)this;
-            }
-            else if (iid == IID_IIterator) {
+            } else if (iid == IID_IIterator) {
                 return (IIterator*)this;
             }
             return nullptr;
@@ -556,8 +545,7 @@ ECode Collections::UnmodifiableList::GetListIterator(
             if (object == (IInterface*)(IListIterator*)this) {
                 iid = IID_IListIterator;
                 return NOERROR;
-            }
-            else if (object == (IInterface*)(IIterator*)this) {
+            } else if (object == (IInterface*)(IIterator*)this) {
                 iid = IID_IIterator;
                 return NOERROR;
             }
@@ -1172,7 +1160,8 @@ ECode Collections::SynchronizedList::ToArray(
 
 //----------------------------------------------------------------
 
-COMO_INTERFACE_IMPL_1(Collections::SynchronizedRandomAccessList, Collections::SynchronizedList, IRandomAccess);
+COMO_INTERFACE_IMPL_1(Collections::SynchronizedRandomAccessList, Collections::SynchronizedList,
+                      IRandomAccess);
 
 ECode Collections::SynchronizedRandomAccessList::SubList(
     /* [in] */ Integer fromIndex,
@@ -1333,7 +1322,7 @@ ECode Collections::EmptySet::Contains(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    result= false;
+    result = false;
     return NOERROR;
 }
 
@@ -1614,5 +1603,5 @@ ECode Collections::ReverseComparator2::GetHashCode(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

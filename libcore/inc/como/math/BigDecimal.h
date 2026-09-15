@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BIGDECIMAL_H__
-#define __COMO_MATH_BIGDECIMAL_H__
+#ifndef COMO_MATH_BIGDECIMAL_H_
+#define COMO_MATH_BIGDECIMAL_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IComparable.h"
@@ -33,13 +33,11 @@ using como::io::ISerializable;
 namespace como {
 namespace math {
 
-class BigDecimal
-    : public SyncObject
-    , public IBigDecimal
-    , public INumber
-    , public IComparable
-    , public ISerializable
-{
+class BigDecimal : public SyncObject,
+                   public IBigDecimal,
+                   public INumber,
+                   public IComparable,
+                   public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -476,12 +474,11 @@ private:
 };
 
 inline BigDecimal* BigDecimal::From(
-    /* [in] */ IBigDecimal* obj)
-{
+    /* [in] */ IBigDecimal* obj) {
     return (BigDecimal*)obj;
 }
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BIGDECIMAL_H__
+#endif  // COMO_MATH_BIGDECIMAL_H_

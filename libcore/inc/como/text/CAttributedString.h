@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CATTRIBUTEDSTRING_H__
-#define __COMO_TEXT_CATTRIBUTEDSTRING_H__
+#ifndef COMO_TEXT_CATTRIBUTEDSTRING_H_
+#define COMO_TEXT_CATTRIBUTEDSTRING_H_
 
 #include "como/text/AttributedString.h"
 #include "_como_text_CAttributedString.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CAttributedString)
-    , public AttributedString
-{
+Coclass(CAttributedString), public AttributedString {
 public:
     COMO_OBJECT_DECL();
 
@@ -37,7 +35,7 @@ public:
     using _CAttributedString::New;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CATTRIBUTEDSTRING_H__
+#endif  // COMO_TEXT_CATTRIBUTEDSTRING_H_

@@ -54,11 +54,12 @@ namespace misc {
 FloatingDecimal::ExceptionalBinaryToASCIIBuffer::ExceptionalBinaryToASCIIBuffer(
     /* [in] */ const String& image,
     /* [in] */ Boolean isNegative)
-    : mImage(image)
-    , mIsNegative(isNegative)
-{}
+    : mImage(image), mIsNegative(isNegative)
+{
+}
 
-COMO_INTERFACE_IMPL_1(FloatingDecimal::ExceptionalBinaryToASCIIBuffer, Object, IFloatingDecimalBinaryToASCIIConverter);
+COMO_INTERFACE_IMPL_1(FloatingDecimal::ExceptionalBinaryToASCIIBuffer, Object,
+                      IFloatingDecimalBinaryToASCIIConverter);
 
 ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::ToFormatString(
     /* [out] */ String& str)
@@ -74,11 +75,9 @@ ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::AppendTo(
 
     if (nullptr != IStringBuilder::Probe(buf)) {
         return IStringBuilder::Probe(buf)->Append(mImage);
-    }
-    else if (nullptr != IStringBuffer::Probe(buf)) {
+    } else if (nullptr != IStringBuffer::Probe(buf)) {
         return IStringBuffer::Probe(buf)->Append(mImage);
-    }
-    else {
+    } else {
         CHECK(0);
         return NOERROR;
     }
@@ -132,21 +131,20 @@ ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::DecimalDigitsExact(
 constexpr Integer FloatingDecimal::BinaryToASCIIBuffer::sInsignificantDigitsNumber[];
 constexpr Integer FloatingDecimal::BinaryToASCIIBuffer::N_5_BITS[];
 
-FloatingDecimal::BinaryToASCIIBuffer::BinaryToASCIIBuffer()
-    : mDigits(20)
-    , mBuffer(26)
-{}
+FloatingDecimal::BinaryToASCIIBuffer::BinaryToASCIIBuffer() : mDigits(20), mBuffer(26)
+{
+}
 
 FloatingDecimal::BinaryToASCIIBuffer::BinaryToASCIIBuffer(
     /* [in] */ Boolean isNegative,
     /* [in] */ Array<Char>& digits)
-    : mIsNegative(isNegative)
-    , mDigits(digits)
+    : mIsNegative(isNegative), mDigits(digits)
 {
     mNDigits = digits.GetLength();
 }
 
-COMO_INTERFACE_IMPL_1(FloatingDecimal::BinaryToASCIIBuffer, Object, IFloatingDecimalBinaryToASCIIConverter);
+COMO_INTERFACE_IMPL_1(FloatingDecimal::BinaryToASCIIBuffer, Object,
+                      IFloatingDecimalBinaryToASCIIConverter);
 
 ECode FloatingDecimal::BinaryToASCIIBuffer::ToFormatString(
     /* [out] */ String& str)
@@ -162,11 +160,9 @@ ECode FloatingDecimal::BinaryToASCIIBuffer::AppendTo(
     Integer len = GetChars(mBuffer);
     if (nullptr != IStringBuilder::Probe(buf)) {
         IStringBuilder::Probe(buf)->Append(mBuffer, 0, len);
-    }
-    else if (nullptr != IStringBuffer::Probe(buf)) {
+    } else if (nullptr != IStringBuffer::Probe(buf)) {
         IStringBuffer::Probe(buf)->Append(mBuffer, 0, len);
-    }
-    else {
+    } else {
         CHECK(0);
     }
     return NOERROR;
@@ -224,11 +220,12 @@ void FloatingDecimal::BinaryToASCIIBuffer::DevelopLongDigits(
     if (insignificantDigits != 0) {
         // Discard non-significant low-order bits, while rounding,
         // up to insignificant value.
-        Long pow10 = CFDBigInteger::LONG_5_POW[insignificantDigits] << insignificantDigits; // 10^i == 5^i * 2^i;
+        Long pow10 = CFDBigInteger::LONG_5_POW[insignificantDigits]
+                     << insignificantDigits;  // 10^i == 5^i * 2^i;
         Long residue = lvalue % pow10;
         lvalue /= pow10;
         decExponent += insignificantDigits;
-        if (residue >= (pow10 >> 1)){
+        if (residue >= (pow10 >> 1)) {
             // round up based on the low-order bits we're discarding
             lvalue++;
         }
@@ -254,8 +251,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::DevelopLongDigits(
             ivalue /= 10;
         }
         mDigits[digitno] = (Char)(c + U'0');
-    }
-    else {
+    } else {
         // same algorithm as above (same bugs, too )
         // but using long arithmetic.
         c = (Integer)(lvalue % 10LL);
@@ -306,7 +302,8 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
         // Look more closely at the number to decide if,
         // with scaling by 10^nTinyBits, the result will fit in
         // a long.
-        if ((nTinyBits < ArrayLength(CFDBigInteger::LONG_5_POW)) && ((nFractBits + N_5_BITS[nTinyBits]) < 64)) {
+        if ((nTinyBits < ArrayLength(CFDBigInteger::LONG_5_POW)) &&
+            ((nFractBits + N_5_BITS[nTinyBits]) < 64)) {
             //
             // We can do this:
             // take the fraction bits, which are normalized.
@@ -326,15 +323,13 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
                 Integer insignificant;
                 if (binExp > nSignificantBits) {
                     insignificant = InsignificantDigitsForPow2(binExp - nSignificantBits - 1);
-                }
-                else {
+                } else {
                     insignificant = 0;
                 }
                 if (binExp >= EXP_SHIFT) {
                     fractBits <<= (binExp - EXP_SHIFT);
-                }
-                else {
-                    fractBits = ((ULong)fractBits)>> (EXP_SHIFT - binExp);
+                } else {
+                    fractBits = ((ULong)fractBits) >> (EXP_SHIFT - binExp);
                 }
                 DevelopLongDigits(0, fractBits, insignificant);
                 return;
@@ -376,9 +371,9 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
     // We keep track of powers of 2 and powers of 5.
     //
     Integer decExp = EstimateDecExp(fractBits, binExp);
-    int B2, B5; // powers of 2 and powers of 5, respectively, in B
-    int S2, S5; // powers of 2 and powers of 5, respectively, in S
-    int M2, M5; // powers of 2 and powers of 5, respectively, in M
+    int B2, B5;  // powers of 2 and powers of 5, respectively, in B
+    int S2, S5;  // powers of 2 and powers of 5, respectively, in S
+    int M2, M5;  // powers of 2 and powers of 5, respectively, in M
 
     B5 = Math::Max(0, -decExp);
     B2 = B5 + nTinyBits + binExp;
@@ -420,7 +415,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
         // we must scale the other values up.
         B2 -= M2;
         S2 -= M2;
-        M2 =  0;
+        M2 = 0;
     }
     //
     // Construct, Scale, iterate.
@@ -454,7 +449,8 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
     Integer Bbits = nFractBits + B2 + ((B5 < ArrayLength(N_5_BITS)) ? N_5_BITS[B5] : (B5 * 3));
 
     // binary digits needed to represent 10*S, approx.
-    Integer tenSbits = S2 + 1 + (((S5 + 1) < ArrayLength(N_5_BITS)) ? N_5_BITS[(S5 + 1)] : ((S5 + 1) * 3));
+    Integer tenSbits =
+        S2 + 1 + (((S5 + 1) < ArrayLength(N_5_BITS)) ? N_5_BITS[(S5 + 1)] : ((S5 + 1) * 3));
     if (Bbits < 64 && tenSbits < 64) {
         if (Bbits < 32 && tenSbits < 32) {
             // wa-hoo! They're all ints!
@@ -477,8 +473,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             if ((q == 0) && !high) {
                 // oops. Usually ignore leading zero.
                 decExp--;
-            }
-            else {
+            } else {
                 mDigits[ndigit++] = (Char)(U'0' + q);
             }
             //
@@ -490,16 +485,15 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             if (!isCompatibleFormat || decExp < -3 || decExp >= 8) {
                 high = low = false;
             }
-            while(!low && !high) {
+            while (!low && !high) {
                 q = b / s;
                 b = 10 * (b % s);
                 m *= 10;
                 CHECK(q < 10);
-                if (m > 0LL){
+                if (m > 0LL) {
                     low = (b < m);
                     high = (b + m > tens);
-                }
-                else {
+                } else {
                     // hack -- m might overflow!
                     // in this case, it is certainly > b,
                     // which won't
@@ -512,8 +506,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             }
             lowDigitDifference = (b << 1) - tens;
             mExactDecimalConversion = (b == 0);
-        }
-        else {
+        } else {
             // still good! they're all longs!
             Long b = (fractBits * CFDBigInteger::LONG_5_POW[B5]) << B2;
             Long s = CFDBigInteger::LONG_5_POW[S5] << S2;
@@ -525,17 +518,16 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             // case, we discard it and decrement decExp.
             //
             ndigit = 0;
-            q = (Integer) (b / s);
+            q = (Integer)(b / s);
             b = 10LL * (b % s);
             m *= 10LL;
             low = (b < m);
             high = (b + m > tens);
             CHECK(q < 10);
-            if ((q == 0) && !high){
+            if ((q == 0) && !high) {
                 // oops. Usually ignore leading zero.
                 decExp--;
-            }
-            else {
+            } else {
                 mDigits[ndigit++] = (Char)(U'0' + q);
             }
             //
@@ -547,16 +539,15 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             if (!isCompatibleFormat || decExp < -3 || decExp >= 8) {
                 high = low = false;
             }
-            while(!low && !high) {
-                q = (Integer) (b / s);
+            while (!low && !high) {
+                q = (Integer)(b / s);
                 b = 10 * (b % s);
                 m *= 10;
                 CHECK(q < 10);
                 if (m > 0LL) {
                     low = (b < m);
                     high = (b + m > tens);
-                }
-                else {
+                } else {
                     // hack -- m might overflow!
                     // in this case, it is certainly > b,
                     // which won't
@@ -570,8 +561,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             lowDigitDifference = (b << 1) - tens;
             mExactDecimalConversion = (b == 0);
         }
-    }
-    else {
+    } else {
         //
         // We really must do FDBigInteger arithmetic.
         // Fist, construct our FDBigInteger initial values.
@@ -584,7 +574,8 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
         AutoPtr<IFDBigInteger> bval = CFDBigInteger::ValueOfMulPow52(fractBits, B5, B2 + shiftBias);
         AutoPtr<IFDBigInteger> mval = CFDBigInteger::ValueOfPow52(M5 + 1, M2 + shiftBias + 1);
 
-        AutoPtr<IFDBigInteger> tenSval = CFDBigInteger::ValueOfPow52(S5 + 1, S2 + shiftBias + 1); //Sval.mult( 10 );
+        AutoPtr<IFDBigInteger> tenSval =
+            CFDBigInteger::ValueOfPow52(S5 + 1, S2 + shiftBias + 1);  // Sval.mult( 10 );
         //
         // Unroll the first iteration. If our decExp estimate
         // was too high, our first quotient will be zero. In this
@@ -602,8 +593,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
         if ((q == 0) && !high) {
             // oops. Usually ignore leading zero.
             decExp--;
-        }
-        else {
+        } else {
             mDigits[ndigit++] = (Char)(U'0' + q);
         }
         //
@@ -615,10 +605,10 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
         if (!isCompatibleFormat || decExp < -3 || decExp >= 8) {
             high = low = false;
         }
-        while(!low && !high){
+        while (!low && !high) {
             bval->QuoRemIteration(sval, q);
             CHECK(q < 10);
-            mval->MultBy10(mval); //Mval = Mval.mult( 10 );
+            mval->MultBy10(mval);  // Mval = Mval.mult( 10 );
             bval->Cmp(mval, comRes);
             low = (comRes < 0);
             tenSval->AddAndCmp(bval, mval, comRes);
@@ -629,9 +619,8 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             bval->LeftShift(1, bval);
             bval->Cmp(tenSval, comRes);
             lowDigitDifference = comRes;
-        }
-        else {
-            lowDigitDifference = 0LL; // this here only for flow analysis!
+        } else {
+            lowDigitDifference = 0LL;  // this here only for flow analysis!
         }
         bval->Cmp(CFDBigInteger::GetZERO(), comRes);
         mExactDecimalConversion = (comRes == 0);
@@ -650,12 +639,10 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
                 if ((mDigits[mFirstDigitIndex + mNDigits - 1] & 1) != 0) {
                     Roundup();
                 }
-            }
-            else if (lowDigitDifference > 0) {
+            } else if (lowDigitDifference > 0) {
                 Roundup();
             }
-        }
-        else {
+        } else {
             Roundup();
         }
     }
@@ -687,19 +674,18 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::EstimateDecExp(
 {
     Double d2 = Math::LongBitsToDouble(EXP_ONE | (fractBits & DoubleConsts::SIGNIF_BIT_MASK));
     Double d = (d2 - 1.5) * 0.289529654 + 0.176091259 + (Double)binExp * 0.301029995663981;
-    Long dBits = Math::DoubleToRawLongBits(d);  //can't be NaN here so use raw
-    Integer exponent = (Integer)((dBits & DoubleConsts::EXP_BIT_MASK) >> EXP_SHIFT) - DoubleConsts::EXP_BIAS;
-    Boolean isNegative = (dBits & DoubleConsts::SIGN_BIT_MASK) != 0; // discover sign
-    if (exponent >= 0 && exponent < 52) { // hot path
+    Long dBits = Math::DoubleToRawLongBits(d);  // can't be NaN here so use raw
+    Integer exponent =
+        (Integer)((dBits & DoubleConsts::EXP_BIT_MASK) >> EXP_SHIFT) - DoubleConsts::EXP_BIAS;
+    Boolean isNegative = (dBits & DoubleConsts::SIGN_BIT_MASK) != 0;  // discover sign
+    if (exponent >= 0 && exponent < 52) {                             // hot path
         Long mask = DoubleConsts::SIGNIF_BIT_MASK >> exponent;
-        Integer r = (Integer)(((dBits & DoubleConsts::SIGNIF_BIT_MASK) | FRACT_HOB) >> (EXP_SHIFT - exponent));
+        Integer r = (Integer)(((dBits & DoubleConsts::SIGNIF_BIT_MASK) | FRACT_HOB) >>
+                              (EXP_SHIFT - exponent));
         return isNegative ? (((mask & dBits) == 0LL) ? -r : -r - 1) : r;
-    }
-    else if (exponent < 0) {
-        return (((dBits & ~DoubleConsts::SIGN_BIT_MASK) == 0) ? 0 :
-                ((isNegative) ? -1 : 0));
-    }
-    else { //if (exponent >= 52)
+    } else if (exponent < 0) {
+        return (((dBits & ~DoubleConsts::SIGN_BIT_MASK) == 0) ? 0 : ((isNegative) ? -1 : 0));
+    } else {  // if (exponent >= 52)
         return (Integer)d;
     }
 }
@@ -708,7 +694,7 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::InsignificantDigits(
     /* [in] */ Integer insignificant)
 {
     Integer i;
-    for (i = 0;  insignificant >= 10;  i++) {
+    for (i = 0; insignificant >= 10; i++) {
         insignificant /= 10;
     }
     return i;
@@ -742,20 +728,17 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::GetChars(
             i += charLength;
             result[i++] = U'.';
             result[i++] = U'0';
-        }
-        else {
+        } else {
             result[i++] = U'.';
             if (charLength < mNDigits) {
                 Integer t = mNDigits - charLength;
                 result.Copy(i, mDigits, mFirstDigitIndex + charLength, t);
                 i += t;
-            }
-            else {
+            } else {
                 result[i++] = U'0';
             }
         }
-    }
-    else if (mDecExponent <= 0 && mDecExponent > -3) {
+    } else if (mDecExponent <= 0 && mDecExponent > -3) {
         result[i++] = U'0';
         result[i++] = U'.';
         if (mDecExponent != 0) {
@@ -764,15 +747,13 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::GetChars(
         }
         result.Copy(i, mDigits, mFirstDigitIndex, mNDigits);
         i += mNDigits;
-    }
-    else {
+    } else {
         result[i++] = mDigits[mFirstDigitIndex];
         result[i++] = '.';
         if (mNDigits > 1) {
             result.Copy(i, mDigits, mFirstDigitIndex + 1, mNDigits - 1);
             i += mNDigits - 1;
-        }
-        else {
+        } else {
             result[i++] = U'0';
         }
         result[i++] = U'E';
@@ -780,23 +761,20 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::GetChars(
         if (mDecExponent <= 0) {
             result[i++] = U'-';
             e = -mDecExponent + 1;
-        }
-        else {
+        } else {
             e = mDecExponent - 1;
         }
         // decExponent has 1, 2, or 3, digits
         if (e <= 9) {
-            result[i++] = (Char) (e + U'0');
-        }
-        else if (e <= 99) {
-            result[i++] = (Char) (e / 10 + U'0');
-            result[i++] = (Char) (e % 10 + U'0');
-        }
-        else {
-            result[i++] = (Char) (e / 100 + U'0');
+            result[i++] = (Char)(e + U'0');
+        } else if (e <= 99) {
+            result[i++] = (Char)(e / 10 + U'0');
+            result[i++] = (Char)(e % 10 + U'0');
+        } else {
+            result[i++] = (Char)(e / 100 + U'0');
             e %= 100;
-            result[i++] = (Char) (e / 10 + U'0');
-            result[i++] = (Char) (e % 10 + U'0');
+            result[i++] = (Char)(e / 10 + U'0');
+            result[i++] = (Char)(e % 10 + U'0');
         }
     }
     return i;
@@ -807,11 +785,12 @@ Integer FloatingDecimal::BinaryToASCIIBuffer::GetChars(
 FloatingDecimal::PreparedASCIIToBinaryBuffer::PreparedASCIIToBinaryBuffer(
     /* [in] */ Double doubleVal,
     /* [in] */ Float floatVal)
-    : mDoubleVal(doubleVal)
-    , mFloatVal(floatVal)
-{}
+    : mDoubleVal(doubleVal), mFloatVal(floatVal)
+{
+}
 
-COMO_INTERFACE_IMPL_1(FloatingDecimal::PreparedASCIIToBinaryBuffer, Object, IFloatingDecimalASCIIToBinaryConverter);
+COMO_INTERFACE_IMPL_1(FloatingDecimal::PreparedASCIIToBinaryBuffer, Object,
+                      IFloatingDecimalASCIIToBinaryConverter);
 
 ECode FloatingDecimal::PreparedASCIIToBinaryBuffer::DoubleValue(
     /* [out] */ Double& value)
@@ -834,20 +813,20 @@ constexpr Float FloatingDecimal::ASCIIToBinaryBuffer::SINGLE_SMALL_10_POW[];
 constexpr Double FloatingDecimal::ASCIIToBinaryBuffer::BIG_10_POW[];
 constexpr Double FloatingDecimal::ASCIIToBinaryBuffer::TINY_10_POW[];
 const Integer FloatingDecimal::ASCIIToBinaryBuffer::MAX_SMALL_TEN = ArrayLength(SMALL_10_POW) - 1;
-const Integer FloatingDecimal::ASCIIToBinaryBuffer::SINGLE_MAX_SMALL_TEN = ArrayLength(SINGLE_SMALL_10_POW) - 1;
+const Integer FloatingDecimal::ASCIIToBinaryBuffer::SINGLE_MAX_SMALL_TEN =
+    ArrayLength(SINGLE_SMALL_10_POW) - 1;
 
 FloatingDecimal::ASCIIToBinaryBuffer::ASCIIToBinaryBuffer(
     /* [in] */ Boolean negSign,
     /* [in] */ Integer decExponent,
     /* [in] */ Array<Char>& digits,
     /* [in] */ Integer n)
-    : mIsNegative(negSign)
-    , mDecExponent(decExponent)
-    , mDigits(digits)
-    , mNDigits(n)
-{}
+    : mIsNegative(negSign), mDecExponent(decExponent), mDigits(digits), mNDigits(n)
+{
+}
 
-COMO_INTERFACE_IMPL_1(FloatingDecimal::ASCIIToBinaryBuffer, Object, IFloatingDecimalASCIIToBinaryConverter);
+COMO_INTERFACE_IMPL_1(FloatingDecimal::ASCIIToBinaryBuffer, Object,
+                      IFloatingDecimalASCIIToBinaryConverter);
 
 ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
     /* [out] */ Double& value)
@@ -859,11 +838,11 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
     // (special performance hack: start to do it using int)
     Integer iValue = (Integer)mDigits[0] - (Integer)U'0';
     Integer iDigits = Math::Min(kDigits, INT_DECIMAL_DIGITS);
-    for (Integer i = 1;  i < iDigits;  i++) {
+    for (Integer i = 1; i < iDigits; i++) {
         iValue = iValue * 10 + (Integer)mDigits[i] - (Integer)U'0';
     }
     Long lValue = (Long)iValue;
-    for (Integer i = iDigits;  i < kDigits;  i++) {
+    for (Integer i = iDigits; i < kDigits; i++) {
         lValue = lValue * 10LL + (Long)((Integer)mDigits[i] - (Integer)U'0');
     }
     Double dValue = (Double)lValue;
@@ -886,10 +865,9 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         // will always end up here
         //
         if (exp == 0 || dValue == 0.0) {
-            value = (mIsNegative) ? -dValue : dValue; // small floating integer
+            value = (mIsNegative) ? -dValue : dValue;  // small floating integer
             return NOERROR;
-        }
-        else if (exp >= 0) {
+        } else if (exp >= 0) {
             if (exp <= MAX_SMALL_TEN) {
                 //
                 // Can get the answer with one operation,
@@ -915,8 +893,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
             //
             // Else we have a hard case with a positive exp.
             //
-        }
-        else {
+        } else {
             if (exp >= -MAX_SMALL_TEN) {
                 //
                 // Can get the answer in one division.
@@ -953,7 +930,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0;  exp > 1;  j++, exp >>= 1) {
+            for (j = 0; exp > 1; j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= BIG_10_POW[j];
                 }
@@ -988,8 +965,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
             }
             dValue = t;
         }
-    }
-    else if (exp < 0) {
+    } else if (exp < 0) {
         exp = -exp;
         if (mDecExponent < MIN_DECIMAL_EXPONENT - 1) {
             //
@@ -1004,7 +980,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0;  exp > 1;  j++, exp >>= 1) {
+            for (j = 0; exp > 1; j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= TINY_10_POW[j];
                 }
@@ -1056,24 +1032,25 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
     CFDBigInteger::New(lValue, mDigits, kDigits, mNDigits, IID_IFDBigInteger, (IInterface**)&bigD0);
     exp = mDecExponent - mNDigits;
 
-    Long ieeeBits = Math::DoubleToRawLongBits(dValue); // IEEE-754 bits of double candidate
-    const Integer B5 = Math::Max(0, -exp); // powers of 5 in bigB, value is not modified inside correctionLoop
-    const Integer D5 = Math::Max(0, exp); // powers of 5 in bigD, value is not modified inside correctionLoop
+    Long ieeeBits = Math::DoubleToRawLongBits(dValue);  // IEEE-754 bits of double candidate
+    const Integer B5 =
+        Math::Max(0, -exp);  // powers of 5 in bigB, value is not modified inside correctionLoop
+    const Integer D5 =
+        Math::Max(0, exp);  // powers of 5 in bigD, value is not modified inside correctionLoop
     AutoPtr<IFDBigInteger> tempVal;
     bigD0->MultByPow52(D5, 0, tempVal);
     bigD0 = std::move(tempVal);
-    bigD0->MakeImmutable();   // prevent bigD0 modification inside correctionLoop
+    bigD0->MakeImmutable();  // prevent bigD0 modification inside correctionLoop
     AutoPtr<IFDBigInteger> bigD;
     Integer prevD2 = 0;
 
     while (true) {
         // here ieeeBits can't be NaN, Infinity or zero
-        Integer binexp = (Integer) (((ULong)ieeeBits) >> EXP_SHIFT);
+        Integer binexp = (Integer)(((ULong)ieeeBits) >> EXP_SHIFT);
         Long bigBbits = ieeeBits & DoubleConsts::SIGNIF_BIT_MASK;
         if (binexp > 0) {
             bigBbits |= FRACT_HOB;
-        }
-        else { // Normalize denormalized numbers.
+        } else {  // Normalize denormalized numbers.
             CHECK(bigBbits != 0LL);
             Integer leadingZeros = Math::NumberOfLeadingZeros(bigBbits);
             Integer shift = leadingZeros - (63 - EXP_SHIFT);
@@ -1095,13 +1072,12 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         // powers of 2 we would use, then factor out
         // common divisors before doing the work.
         //
-        Integer B2 = B5; // powers of 2 in bigB
-        Integer D2 = D5; // powers of 2 in bigD
-        Integer Ulp2;   // powers of 2 in halfUlp.
+        Integer B2 = B5;  // powers of 2 in bigB
+        Integer D2 = D5;  // powers of 2 in bigD
+        Integer Ulp2;     // powers of 2 in halfUlp.
         if (bigIntExp >= 0) {
             B2 += bigIntExp;
-        }
-        else {
+        } else {
             D2 -= bigIntExp;
         }
         Ulp2 = B2;
@@ -1113,8 +1089,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
             // (if not actually zero).
             // half an ULP is at 2^-(DoubleConsts.EXP_BIAS+EXP_SHIFT+1)
             hulpbias = binexp + lowOrderZeros + DoubleConsts::EXP_BIAS;
-        }
-        else {
+        } else {
             hulpbias = 1 + lowOrderZeros;
         }
         B2 += hulpbias;
@@ -1150,8 +1125,8 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
         Integer cmpResult;
         Boolean overvalue;
         if (bigB->Cmp(bigD, cmpResult), cmpResult > 0) {
-            overvalue = true; // our candidate is too big.
-            bigB->LeftInplaceSub(bigD, diff); // bigB is not user further - reuse
+            overvalue = true;                  // our candidate is too big.
+            bigB->LeftInplaceSub(bigD, diff);  // bigB is not user further - reuse
             if ((bigIntNBits == 1) && (bigIntExp > -DoubleConsts::EXP_BIAS + 1)) {
                 // candidate is a normalized exact power of 2 and
                 // is too big (larger than Double.MIN_NORMAL). We will be subtracting.
@@ -1166,12 +1141,10 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
                     diff = std::move(tempVal);
                 }
             }
-        }
-        else if (cmpResult < 0) {
-            overvalue = false; // our candidate is too small.
-            bigD->RightInplaceSub(bigB, diff); // bigB is not user further - reuse
-        }
-        else {
+        } else if (cmpResult < 0) {
+            overvalue = false;                  // our candidate is too small.
+            bigD->RightInplaceSub(bigB, diff);  // bigB is not user further - reuse
+        } else {
             // the candidate is exactly right!
             // this happens with surprising frequency
             break;
@@ -1181,25 +1154,24 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::DoubleValue(
             // difference is small.
             // this is close enough
             break;
-        }
-        else if (cmpResult == 0) {
+        } else if (cmpResult == 0) {
             // difference is exactly half an ULP
             // round to some other value maybe, then finish
-            if ((ieeeBits & 1) != 0) { // half ties to even
-                ieeeBits += overvalue ? -1 : 1; // nextDown or nextUp
+            if ((ieeeBits & 1) != 0) {           // half ties to even
+                ieeeBits += overvalue ? -1 : 1;  // nextDown or nextUp
             }
             break;
-        }
-        else {
+        } else {
             // difference is non-trivial.
             // could scale addend by ratio of difference to
             // halfUlp here, if we bothered to compute that difference.
             // Most of the time ( I hope ) it is about 1 anyway.
-            ieeeBits += overvalue ? -1 : 1; // nextDown or nextUp
-            if (ieeeBits == 0 || ieeeBits == DoubleConsts::EXP_BIT_MASK) { // 0.0 or Double.POSITIVE_INFINITY
-                break; // oops. Fell off end of range.
+            ieeeBits += overvalue ? -1 : 1;  // nextDown or nextUp
+            if (ieeeBits == 0 ||
+                ieeeBits == DoubleConsts::EXP_BIT_MASK) {  // 0.0 or Double.POSITIVE_INFINITY
+                break;                                     // oops. Fell off end of range.
             }
-            continue; // try again.
+            continue;  // try again.
         }
     }
     if (mIsNegative) {
@@ -1217,7 +1189,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
     // convert the lead kDigits to an integer.
     //
     Integer iValue = (Integer)mDigits[0] - (Integer)U'0';
-    for (Integer i = 1;  i < kDigits;  i++) {
+    for (Integer i = 1; i < kDigits; i++) {
         iValue = iValue * 10 + (Integer)mDigits[i] - (Integer)U'0';
     }
     Float fValue = (Float)iValue;
@@ -1240,10 +1212,9 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         // will always end up here.
         //
         if (exp == 0 || fValue == 0.0f) {
-            value = (mIsNegative) ? -fValue : fValue; // small floating integer
+            value = (mIsNegative) ? -fValue : fValue;  // small floating integer
             return NOERROR;
-        }
-        else if (exp >= 0) {
+        } else if (exp >= 0) {
             if (exp <= SINGLE_MAX_SMALL_TEN) {
                 //
                 // Can get the answer with one operation,
@@ -1269,8 +1240,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
             //
             // Else we have a hard case with a positive exp.
             //
-        }
-        else {
+        } else {
             if (exp >= -SINGLE_MAX_SMALL_TEN) {
                 //
                 // Can get the answer in one division.
@@ -1283,8 +1253,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
             // Else we have a hard case with a negative exp.
             //
         }
-    }
-    else if ((mDecExponent >= mNDigits) && (mNDigits + mDecExponent <= MAX_DECIMAL_DIGITS)) {
+    } else if ((mDecExponent >= mNDigits) && (mNDigits + mDecExponent <= MAX_DECIMAL_DIGITS)) {
         //
         // In double-precision, this is an exact floating integer.
         // So we can compute to double, then shorten to float
@@ -1295,7 +1264,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         // by the appropriate power of ten, and convert to float.
         //
         Long lValue = (Long)iValue;
-        for (Integer i = kDigits;  i < mNDigits;  i++) {
+        for (Integer i = kDigits; i < mNDigits; i++) {
             lValue = lValue * 10LL + (Long)((Integer)mDigits[i] - (Integer)U'0');
         }
         Double dValue = (Double)lValue;
@@ -1329,14 +1298,13 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0;  exp > 0;  j++, exp >>= 1) {
+            for (j = 0; exp > 0; j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= BIG_10_POW[j];
                 }
             }
         }
-    }
-    else if (exp < 0) {
+    } else if (exp < 0) {
         exp = -exp;
         if (mDecExponent < SINGLE_MIN_DECIMAL_EXPONENT - 1) {
             //
@@ -1351,7 +1319,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         }
         if ((exp >>= 4) != 0) {
             Integer j;
-            for (j = 0;  exp > 0;  j++, exp >>= 1) {
+            for (j = 0; exp > 0; j++, exp >>= 1) {
                 if ((exp & 1) != 0) {
                     dValue *= TINY_10_POW[j];
                 }
@@ -1375,13 +1343,15 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
     CFDBigInteger::New(iValue, mDigits, kDigits, mNDigits, IID_IFDBigInteger, (IInterface**)&bigD0);
     exp = mDecExponent - mNDigits;
 
-    Integer ieeeBits = Math::FloatToRawIntegerBits(fValue); // IEEE-754 bits of float candidate
-    const Integer B5 = Math::Max(0, -exp); // powers of 5 in bigB, value is not modified inside correctionLoop
-    const Integer D5 = Math::Max(0, exp); // powers of 5 in bigD, value is not modified inside correctionLoop
+    Integer ieeeBits = Math::FloatToRawIntegerBits(fValue);  // IEEE-754 bits of float candidate
+    const Integer B5 =
+        Math::Max(0, -exp);  // powers of 5 in bigB, value is not modified inside correctionLoop
+    const Integer D5 =
+        Math::Max(0, exp);  // powers of 5 in bigD, value is not modified inside correctionLoop
     AutoPtr<IFDBigInteger> tempVal;
     bigD0->MultByPow52(D5, 0, tempVal);
     bigD0 = std::move(tempVal);
-    bigD0->MakeImmutable();   // prevent bigD0 modification inside correctionLoop
+    bigD0->MakeImmutable();  // prevent bigD0 modification inside correctionLoop
     AutoPtr<IFDBigInteger> bigD;
     Integer prevD2 = 0;
 
@@ -1391,8 +1361,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         Integer bigBbits = ieeeBits & FloatConsts::SIGNIF_BIT_MASK;
         if (binexp > 0) {
             bigBbits |= SINGLE_FRACT_HOB;
-        }
-        else { // Normalize denormalized numbers.
+        } else {  // Normalize denormalized numbers.
             CHECK(bigBbits != 0)
             Integer leadingZeros = Math::NumberOfLeadingZeros(bigBbits);
             Integer shift = leadingZeros - (31 - SINGLE_EXP_SHIFT);
@@ -1414,13 +1383,12 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         // powers of 2 we would use, then factor out
         // common divisors before doing the work.
         //
-        Integer B2 = B5; // powers of 2 in bigB
-        Integer D2 = D5; // powers of 2 in bigD
-        Integer Ulp2;   // powers of 2 in halfUlp.
+        Integer B2 = B5;  // powers of 2 in bigB
+        Integer D2 = D5;  // powers of 2 in bigD
+        Integer Ulp2;     // powers of 2 in halfUlp.
         if (bigIntExp >= 0) {
             B2 += bigIntExp;
-        }
-        else {
+        } else {
             D2 -= bigIntExp;
         }
         Ulp2 = B2;
@@ -1432,8 +1400,7 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
             // (if not actually zero).
             // half an ULP is at 2^-(FloatConsts.EXP_BIAS+SINGLE_EXP_SHIFT+1)
             hulpbias = binexp + lowOrderZeros + FloatConsts::EXP_BIAS;
-        }
-        else {
+        } else {
             hulpbias = 1 + lowOrderZeros;
         }
         B2 += hulpbias;
@@ -1469,8 +1436,8 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
         Integer cmpResult;
         Boolean overvalue;
         if (bigB->Cmp(bigD, cmpResult), cmpResult > 0) {
-            overvalue = true; // our candidate is too big.
-            bigB->LeftInplaceSub(bigD, diff); // bigB is not user further - reuse
+            overvalue = true;                  // our candidate is too big.
+            bigB->LeftInplaceSub(bigD, diff);  // bigB is not user further - reuse
             if ((bigIntNBits == 1) && (bigIntExp > -FloatConsts::EXP_BIAS + 1)) {
                 // candidate is a normalized exact power of 2 and
                 // is too big (larger than Float.MIN_NORMAL). We will be subtracting.
@@ -1485,12 +1452,10 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
                     diff = std::move(tempVal);
                 }
             }
-        }
-        else if (cmpResult < 0) {
-            overvalue = false; // our candidate is too small.
-            bigD->RightInplaceSub(bigB, diff); // bigB is not user further - reuse
-        }
-        else {
+        } else if (cmpResult < 0) {
+            overvalue = false;                  // our candidate is too small.
+            bigD->RightInplaceSub(bigB, diff);  // bigB is not user further - reuse
+        } else {
             // the candidate is exactly right!
             // this happens with surprising frequency
             break;
@@ -1500,25 +1465,24 @@ ECode FloatingDecimal::ASCIIToBinaryBuffer::FloatValue(
             // difference is small.
             // this is close enough
             break;
-        }
-        else if (cmpResult == 0) {
+        } else if (cmpResult == 0) {
             // difference is exactly half an ULP
             // round to some other value maybe, then finish
-            if ((ieeeBits & 1) != 0) { // half ties to even
-                ieeeBits += overvalue ? -1 : 1; // nextDown or nextUp
+            if ((ieeeBits & 1) != 0) {           // half ties to even
+                ieeeBits += overvalue ? -1 : 1;  // nextDown or nextUp
             }
             break;
-        }
-        else {
+        } else {
             // difference is non-trivial.
             // could scale addend by ratio of difference to
             // halfUlp here, if we bothered to compute that difference.
             // Most of the time ( I hope ) it is about 1 anyway.
-            ieeeBits += overvalue ? -1 : 1; // nextDown or nextUp
-            if (ieeeBits == 0 || ieeeBits == FloatConsts::EXP_BIT_MASK) { // 0.0 or Float.POSITIVE_INFINITY
-                break; // oops. Fell off end of range.
+            ieeeBits += overvalue ? -1 : 1;  // nextDown or nextUp
+            if (ieeeBits == 0 ||
+                ieeeBits == FloatConsts::EXP_BIT_MASK) {  // 0.0 or Float.POSITIVE_INFINITY
+                break;                                    // oops. Fell off end of range.
             }
-            continue; // try again.
+            continue;  // try again.
         }
     }
     if (mIsNegative) {
@@ -1538,78 +1502,78 @@ const Integer FloatingDecimal::NAN_LENGTH = FloatingDecimal::NAN_REP.GetLength()
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::Get_B2AC_POSITIVE_INFINITY()
 {
     static const AutoPtr<IFloatingDecimalBinaryToASCIIConverter> B2AC_POSITIVE_INFINITY =
-                                    new ExceptionalBinaryToASCIIBuffer(INFINITY_REP, false);
+        new ExceptionalBinaryToASCIIBuffer(INFINITY_REP, false);
     return B2AC_POSITIVE_INFINITY;
 }
 
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::Get_B2AC_NEGATIVE_INFINITY()
 {
     static const AutoPtr<IFloatingDecimalBinaryToASCIIConverter> B2AC_NEGATIVE_INFINITY =
-                    new ExceptionalBinaryToASCIIBuffer(String("-") + INFINITY_REP, true);
+        new ExceptionalBinaryToASCIIBuffer(String("-") + INFINITY_REP, true);
     return B2AC_NEGATIVE_INFINITY;
 }
 
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::Get_B2AC_NOT_A_NUMBER()
 {
     static const AutoPtr<IFloatingDecimalBinaryToASCIIConverter> B2AC_NOT_A_NUMBER =
-                                    new ExceptionalBinaryToASCIIBuffer(NAN_REP, false);
+        new ExceptionalBinaryToASCIIBuffer(NAN_REP, false);
     return B2AC_NOT_A_NUMBER;
 }
 
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::Get_B2AC_POSITIVE_ZERO()
 {
-    static Array<Char> digits{ U'0' };
+    static Array<Char> digits{U'0'};
     if (digits.IsNull())
         return nullptr;
 
     static const AutoPtr<IFloatingDecimalBinaryToASCIIConverter> B2AC_POSITIVE_ZERO =
-                                                new BinaryToASCIIBuffer(false, digits);
+        new BinaryToASCIIBuffer(false, digits);
     return B2AC_POSITIVE_ZERO;
 }
 
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::Get_B2AC_NEGATIVE_ZERO()
 {
-    static Array<Char> digits{ U'0' };
+    static Array<Char> digits{U'0'};
     if (digits.IsNull())
         return nullptr;
 
     static const AutoPtr<IFloatingDecimalBinaryToASCIIConverter> B2AC_NEGATIVE_ZERO =
-                                                new BinaryToASCIIBuffer(true, digits);
+        new BinaryToASCIIBuffer(true, digits);
     return B2AC_NEGATIVE_ZERO;
 }
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_POSITIVE_INFINITY()
 {
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_POSITIVE_INFINITY =
-            new PreparedASCIIToBinaryBuffer(IDouble::POSITIVE_INFINITY, IFloat::POSITIVE_INFINITY);
+        new PreparedASCIIToBinaryBuffer(IDouble::POSITIVE_INFINITY, IFloat::POSITIVE_INFINITY);
     return A2BC_POSITIVE_INFINITY;
 }
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_NEGATIVE_INFINITY()
 {
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_NEGATIVE_INFINITY =
-            new PreparedASCIIToBinaryBuffer(IDouble::NEGATIVE_INFINITY, IFloat::NEGATIVE_INFINITY);
+        new PreparedASCIIToBinaryBuffer(IDouble::NEGATIVE_INFINITY, IFloat::NEGATIVE_INFINITY);
     return A2BC_NEGATIVE_INFINITY;
 }
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_NOT_A_NUMBER()
 {
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_NOT_A_NUMBER =
-                        new PreparedASCIIToBinaryBuffer(IDouble::NaN, IFloat::NaN);
+        new PreparedASCIIToBinaryBuffer(IDouble::NaN, IFloat::NaN);
     return A2BC_NOT_A_NUMBER;
 }
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_POSITIVE_ZERO()
 {
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_POSITIVE_ZERO =
-                                        new PreparedASCIIToBinaryBuffer(0.0, 0.0f);
+        new PreparedASCIIToBinaryBuffer(0.0, 0.0f);
     return A2BC_POSITIVE_ZERO;
 }
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_NEGATIVE_ZERO()
 {
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_NEGATIVE_ZERO =
-                                    new PreparedASCIIToBinaryBuffer(-0.0, -0.0f);
+        new PreparedASCIIToBinaryBuffer(-0.0, -0.0f);
     return A2BC_NEGATIVE_ZERO;
 }
 
@@ -1624,8 +1588,9 @@ static AutoPtr<IPattern> CreatePattern(
 AutoPtr<IPattern> FloatingDecimal::GET_HEX_FLOAT_PATTERN()
 {
     static const AutoPtr<IPattern> HEX_FLOAT_PATTERN = CreatePattern(
-                  //1           234                   56                7                   8      9
-            String("([-+])?0[xX](((\\p{XDigit}+)\\.?)|((\\p{XDigit}*)\\.(\\p{XDigit}+)))[pP]([-+])?(\\p{Digit}+)[fFdD]?"));
+        // 1           234                   56                7                   8      9
+        String("([-+])?0[xX](((\\p{XDigit}+)\\.?)|((\\p{XDigit}*)\\.(\\p{XDigit}+)))[pP]([-+])?("
+               "\\p{Digit}+)[fFdD]?"));
     return HEX_FLOAT_PATTERN;
 }
 
@@ -1679,20 +1644,16 @@ ECode FloatingDecimal::ParseFloat(
 
 AutoPtr<IThreadLocal> FloatingDecimal::GetThreadLocalBinaryToASCIIBuffer()
 {
-    class _ThreadLocal
-        : public ThreadLocal
-    {
+    class _ThreadLocal : public ThreadLocal {
     protected:
         AutoPtr<IInterface> InitialValue() override
         {
-            AutoPtr<IFloatingDecimalBinaryToASCIIConverter> buffer =
-                    new BinaryToASCIIBuffer();
+            AutoPtr<IFloatingDecimalBinaryToASCIIConverter> buffer = new BinaryToASCIIBuffer();
             return buffer.Get();
         }
     };
 
-    static AutoPtr<IThreadLocal> sThreadLocalBinaryToASCIIBuffer =
-            new _ThreadLocal();
+    static AutoPtr<IThreadLocal> sThreadLocalBinaryToASCIIBuffer = new _ThreadLocal();
     return sThreadLocalBinaryToASCIIBuffer;
 }
 
@@ -1715,8 +1676,7 @@ AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::GetBinaryToASCI
     if (binExp == (Integer)(DoubleConsts::EXP_BIT_MASK >> EXP_SHIFT)) {
         if (fractBits == 0LL) {
             return isNegative ? Get_B2AC_NEGATIVE_INFINITY() : Get_B2AC_POSITIVE_INFINITY();
-        }
-        else {
+        } else {
             return Get_B2AC_NOT_A_NUMBER();
         }
     }
@@ -1734,9 +1694,8 @@ AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::GetBinaryToASCI
         Integer shift = leadingZeros - (63 - EXP_SHIFT);
         fractBits <<= shift;
         binExp = 1 - shift;
-        nSignificantBits = 64 - leadingZeros; // recall binExp is  - shift count.
-    }
-    else {
+        nSignificantBits = 64 - leadingZeros;  // recall binExp is  - shift count.
+    } else {
         fractBits |= FRACT_HOB;
         nSignificantBits = EXP_SHIFT + 1;
     }
@@ -1759,8 +1718,7 @@ AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::GetBinaryToASCI
     if (binExp == (FloatConsts::EXP_BIT_MASK >> SINGLE_EXP_SHIFT)) {
         if (fractBits == 0) {
             return isNegative ? Get_B2AC_NEGATIVE_INFINITY() : Get_B2AC_POSITIVE_INFINITY();
-        }
-        else {
+        } else {
             return Get_B2AC_NOT_A_NUMBER();
         }
     }
@@ -1778,9 +1736,8 @@ AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::GetBinaryToASCI
         Integer shift = leadingZeros - (31 - SINGLE_EXP_SHIFT);
         fractBits <<= shift;
         binExp = 1 - shift;
-        nSignificantBits =  32 - leadingZeros; // recall binExp is  - shift count.
-    }
-    else {
+        nSignificantBits = 32 - leadingZeros;  // recall binExp is  - shift count.
+    } else {
         fractBits |= SINGLE_FRACT_HOB;
         nSignificantBits = SINGLE_EXP_SHIFT + 1;
     }
@@ -1821,26 +1778,23 @@ ECode FloatingDecimal::ReadFormatString(
     if (c == U'N') {
         // Check for NaN
         if ((len - i) == NAN_LENGTH && in.IndexOf(NAN_REP, i) == i) {
-            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
-                    Get_A2BC_NOT_A_NUMBER();
+            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = Get_A2BC_NOT_A_NUMBER();
             conv.MoveTo(converter);
             return NOERROR;
         }
         Logger::E("FloatingDecimal", "For input string: \"%s\"", in.string());
         return E_NUMBER_FORMAT_EXCEPTION;
-    }
-    else if (c == U'I') {
+    } else if (c == U'I') {
         // Check for Infinity strings
         if ((len - i) == INFINITY_LENGTH && in.IndexOf(INFINITY_REP, i) == i) {
-            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                    Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_POSITIVE_INFINITY();
+            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+                isNegative ? Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_POSITIVE_INFINITY();
             conv.MoveTo(converter);
             return NOERROR;
         }
         Logger::E("FloatingDecimal", "For input string: \"%s\"", in.string());
         return E_NUMBER_FORMAT_EXCEPTION;
-    }
-    else if (c == U'0') {
+    } else if (c == U'0') {
         // check for hexadecimal floating-point number
         if (len > i + 1) {
             Char ch = in.GetChar(i + 1);
@@ -1862,8 +1816,7 @@ ECode FloatingDecimal::ReadFormatString(
         c = in.GetChar(i);
         if (c == U'0') {
             nLeadZero++;
-        }
-        else if (c == U'.') {
+        } else if (c == U'.') {
             if (decSeen) {
                 // already saw one ., this is the 2nd.
                 Logger::E("FloatingDecimal", "multiple points");
@@ -1874,23 +1827,20 @@ ECode FloatingDecimal::ReadFormatString(
                 decPt -= 1;
             }
             decSeen = true;
-        }
-        else {
+        } else {
             break;
         }
         i++;
     }
-    while(i < len) {
+    while (i < len) {
         c = in.GetChar(i);
         if (c >= U'1' && c <= U'9') {
             digits[nDigits++] = c;
             nTrailZero = 0;
-        }
-        else if (c == U'0') {
+        } else if (c == U'0') {
             digits[nDigits++] = c;
             nTrailZero++;
-        }
-        else if (c == U'.') {
+        } else if (c == U'.') {
             if (decSeen) {
                 // already saw one ., this is the 2nd.
                 Logger::E("FloatingDecimal", "multiple points");
@@ -1901,8 +1851,7 @@ ECode FloatingDecimal::ReadFormatString(
                 decPt -= 1;
             }
             decSeen = true;
-        }
-        else {
+        } else {
             break;
         }
         i++;
@@ -1942,8 +1891,7 @@ ECode FloatingDecimal::ReadFormatString(
     //
     if (decSeen) {
         decExp = decPt - nLeadZero;
-    }
-    else {
+    } else {
         decExp = nDigits + nTrailZero;
     }
 
@@ -1972,8 +1920,7 @@ ECode FloatingDecimal::ReadFormatString(
             c = in.GetChar(i++);
             if (c >= U'0' && c <= U'9') {
                 expVal = expVal * 10 + (c - U'0');
-            }
-            else {
+            } else {
                 i--;
                 break;
             }
@@ -1993,8 +1940,7 @@ ECode FloatingDecimal::ReadFormatString(
             // really outrageous nDigits+nTrailZero, such as 2 billion. )
             //
             decExp = expSign * expLimit;
-        }
-        else {
+        } else {
             // this should not overflow, since we tested
             // for expVal > (MAX+N), where N >= abs(decExp)
             decExp = decExp + expSign * expVal;
@@ -2015,17 +1961,14 @@ ECode FloatingDecimal::ReadFormatString(
     // We parsed everything we could.
     // If there are leftovers, then this is not good input!
     //
-    if (i < len && ((i != len - 1) ||
-            (in.GetChar(i) != U'f' &&
-             in.GetChar(i) != U'F' &&
-             in.GetChar(i) != U'd' &&
-             in.GetChar(i) != U'D'))) {
+    if (i < len && ((i != len - 1) || (in.GetChar(i) != U'f' && in.GetChar(i) != U'F' &&
+                                       in.GetChar(i) != U'd' && in.GetChar(i) != U'D'))) {
         Logger::E("FloatingDecimal", "For input string: \"%s\"", in.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     if (isZero) {
-        AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
+        AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+            isNegative ? Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
         conv.MoveTo(converter);
         return NOERROR;
     }
@@ -2047,8 +1990,7 @@ ECode FloatingDecimal::ParseHexString(
     if (!validInput) {
         Logger::E("FloatingDecimal", "For input string: \"%s\"", in.string());
         return E_NUMBER_FORMAT_EXCEPTION;
-    }
-    else {
+    } else {
         //
         // We must isolate the sign, significand, and exponent
         // fields.  The sign value is straightforward.  Since
@@ -2110,10 +2052,10 @@ ECode FloatingDecimal::ParseHexString(
         Integer signifLength = 0;
         Integer exponentAdjust = 0;
         {
-            Integer leftDigits = 0; // number of meaningful digits to
+            Integer leftDigits = 0;  // number of meaningful digits to
             // left of "decimal" point
             // (leading zeros stripped)
-            Integer rightDigits = 0; // number of digits to right of
+            Integer rightDigits = 0;  // number of digits to right of
             // "decimal" point; leading zeros
             // must always be accounted for
             //
@@ -2133,8 +2075,7 @@ ECode FloatingDecimal::ParseHexString(
                 // Leading zeros never matter on the integer portion
                 significandString = StripLeadingZeros(group4);
                 leftDigits = significandString.GetLength();
-            }
-            else {
+            } else {
                 // Group 6 is the optional integer; leading zeros
                 // never matter on the integer portion
                 String group6;
@@ -2159,17 +2100,16 @@ ECode FloatingDecimal::ParseHexString(
             //
             if (leftDigits >= 1) {  // Cases 1 and 2
                 exponentAdjust = 4 * (leftDigits - 1);
-            }
-            else {                // Cases 3 and 4
+            } else {  // Cases 3 and 4
                 exponentAdjust = -4 * (rightDigits - signifLength + 1);
             }
 
             // If the significand is zero, the exponent doesn't
             // matter; return a properly signed zero.
 
-            if (signifLength == 0) { // Only zeros in input
-                AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                        Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
+            if (signifLength == 0) {  // Only zeros in input
+                AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+                    isNegative ? Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
                 conv.MoveTo(converter);
                 return NOERROR;
             }
@@ -2204,17 +2144,17 @@ ECode FloatingDecimal::ParseHexString(
             //                      +               -
             // exponent     +       +infinity       -infinity
             //              -       +0.0            -0.0
-            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                      (positiveExponent ? Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_NEGATIVE_ZERO())
+            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+                isNegative
+                    ? (positiveExponent ? Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_NEGATIVE_ZERO())
                     : (positiveExponent ? Get_A2BC_POSITIVE_INFINITY() : Get_A2BC_POSITIVE_ZERO());
             conv.MoveTo(converter);
             return NOERROR;
         }
         Long unsignedRawExponent = value;
 
-        Long rawExponent =
-                (positiveExponent ? 1LL : -1LL) * // exponent sign
-                        unsignedRawExponent;            // exponent magnitude
+        Long rawExponent = (positiveExponent ? 1LL : -1LL) *  // exponent sign
+                           unsignedRawExponent;               // exponent magnitude
 
         // Calculate partially adjusted exponent
         Long exponent = rawExponent + exponentAdjust;
@@ -2249,23 +2189,19 @@ ECode FloatingDecimal::ParseHexString(
             significand |= leadingDigit << 52;
             nextShift = 52 - 4;
             // exponent += 0
-        }
-        else if (leadingDigit <= 3) { // [2, 3]
+        } else if (leadingDigit <= 3) {  // [2, 3]
             significand |= leadingDigit << 51;
             nextShift = 52 - 5;
             exponent += 1;
-        }
-        else if (leadingDigit <= 7) { // [4, 7]
+        } else if (leadingDigit <= 7) {  // [4, 7]
             significand |= leadingDigit << 50;
             nextShift = 52 - 6;
             exponent += 2;
-        }
-        else if (leadingDigit <= 15) { // [8, f]
+        } else if (leadingDigit <= 15) {  // [8, f]
             significand |= leadingDigit << 49;
             nextShift = 52 - 7;
             exponent += 3;
-        }
-        else {
+        } else {
             Logger::E("FloatingDecimal", "Result from digit conversion too large!");
             return E_ASSERTION_ERROR;
         }
@@ -2289,7 +2225,7 @@ ECode FloatingDecimal::ParseHexString(
         // hold another full hex digit or there are no more input
         // hex digits.
         Integer i = 0;
-        for (i = 1;  i < signifLength && nextShift >= 0;  i++) {
+        for (i = 1; i < signifLength && nextShift >= 0; i++) {
             FAIL_RETURN(GetHexDigit(significandString, i, &value))
             Long currentDigit = value;
             significand |= (currentDigit << nextShift);
@@ -2301,13 +2237,13 @@ ECode FloatingDecimal::ParseHexString(
         // significand AND compute the round bit and start computing
         // sticky bit.
 
-        if (i < signifLength) { // at least one hex input digit exists
+        if (i < signifLength) {  // at least one hex input digit exists
             FAIL_RETURN(GetHexDigit(significandString, i, &value));
             Long currentDigit = value;
 
             // from nextShift, figure out how many bits need
             // to be copied, if any
-            switch (nextShift) { // must be negative
+            switch (nextShift) {  // must be negative
                 case -1:
                     // three bits need to be copied in; can
                     // set round bit
@@ -2366,34 +2302,35 @@ ECode FloatingDecimal::ParseHexString(
             if (exponent > FloatConsts::MAX_EXPONENT) {
                 // Float.POSITIVE_INFINITY
                 floatBits |= FloatConsts::EXP_BIT_MASK;
-            }
-            else {
-                Integer threshShift = DoubleConsts::SIGNIFICAND_WIDTH -
-                                             FloatConsts::SIGNIFICAND_WIDTH - 1;
-                Boolean floatSticky = (significand & ((1LL << threshShift) - 1))
-                                                        != 0 || round || sticky;
+            } else {
+                Integer threshShift =
+                    DoubleConsts::SIGNIFICAND_WIDTH - FloatConsts::SIGNIFICAND_WIDTH - 1;
+                Boolean floatSticky =
+                    (significand & ((1LL << threshShift) - 1)) != 0 || round || sticky;
 
                 Integer iValue = (Integer)(((ULong)significand) >> threshShift);
                 if ((iValue & 3) != 1 || floatSticky) {
                     iValue++;
                 }
-                floatBits |= (((((Integer)exponent) + (FloatConsts::EXP_BIAS - 1)))
-                                              << SINGLE_EXP_SHIFT) + (iValue >> 1);
+                floatBits |=
+                    (((((Integer)exponent) + (FloatConsts::EXP_BIAS - 1))) << SINGLE_EXP_SHIFT) +
+                    (iValue >> 1);
             }
-        }
-        else {
+        } else {
             if (exponent < FloatConsts::MIN_SUB_EXPONENT - 1) {
                 // 0
-            }
-            else {
+            } else {
                 // exponent == -127 ==> threshShift = 53 - 2 + (-149) - (-127) = 53 - 24
-                Integer threshShift = (Integer)((DoubleConsts::SIGNIFICAND_WIDTH -
-                                    2 + FloatConsts::MIN_SUB_EXPONENT) - exponent);
+                Integer threshShift = (Integer)((DoubleConsts::SIGNIFICAND_WIDTH - 2 +
+                                                 FloatConsts::MIN_SUB_EXPONENT) -
+                                                exponent);
 
-                CHECK(threshShift >= DoubleConsts::SIGNIFICAND_WIDTH - FloatConsts::SIGNIFICAND_WIDTH);
+                CHECK(threshShift >=
+                      DoubleConsts::SIGNIFICAND_WIDTH - FloatConsts::SIGNIFICAND_WIDTH);
                 CHECK(threshShift < DoubleConsts::SIGNIFICAND_WIDTH);
 
-                Boolean floatSticky = (significand & ((1LL << threshShift) - 1)) != 0 || round || sticky;
+                Boolean floatSticky =
+                    (significand & ((1LL << threshShift) - 1)) != 0 || round || sticky;
                 Integer iValue = (Integer)(((ULong)significand) >> threshShift);
                 if ((iValue & 3) != 1 || floatSticky) {
                     iValue++;
@@ -2404,17 +2341,15 @@ ECode FloatingDecimal::ParseHexString(
         Float fValue = Math::IntegerBitsToFloat(floatBits);
 
         // Check for overflow and update exponent accordingly.
-        if (exponent > DoubleConsts::MAX_EXPONENT) {         // Infinite result
+        if (exponent > DoubleConsts::MAX_EXPONENT) {  // Infinite result
             // overflow to properly signed infinity
-            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                    Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_POSITIVE_INFINITY();
+            AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+                isNegative ? Get_A2BC_NEGATIVE_INFINITY() : Get_A2BC_POSITIVE_INFINITY();
             conv.MoveTo(converter);
             return NOERROR;
-        }
-        else {  // Finite return value
-            if (exponent <= DoubleConsts::MAX_EXPONENT && // (Usually) normal result
-                    exponent >= DoubleConsts::MIN_EXPONENT) {
-
+        } else {                                           // Finite return value
+            if (exponent <= DoubleConsts::MAX_EXPONENT &&  // (Usually) normal result
+                exponent >= DoubleConsts::MIN_EXPONENT) {
                 // The result returned in this block cannot be a
                 // zero or subnormal; however after the
                 // significand is adjusted from rounding, we could
@@ -2426,25 +2361,23 @@ ECode FloatingDecimal::ParseHexString(
                 // exponent correctly, even in the case of
                 // Double.MAX_VALUE overflowing to infinity.
 
-                significand = ( ((exponent + (Long)DoubleConsts::EXP_BIAS) <<
-                                (DoubleConsts::SIGNIFICAND_WIDTH - 1)) &
-                              DoubleConsts::EXP_BIT_MASK)
-                              | (DoubleConsts::SIGNIF_BIT_MASK & significand);
+                significand = (((exponent + (Long)DoubleConsts::EXP_BIAS)
+                                << (DoubleConsts::SIGNIFICAND_WIDTH - 1)) &
+                               DoubleConsts::EXP_BIT_MASK) |
+                              (DoubleConsts::SIGNIF_BIT_MASK & significand);
 
-            }
-            else {  // Subnormal or zero
+            } else {  // Subnormal or zero
                 // (exponent < DoubleConsts.MIN_EXPONENT)
 
                 if (exponent < (DoubleConsts::MIN_SUB_EXPONENT - 1)) {
                     // No way to round back to nonzero value
                     // regardless of significand if the exponent is
                     // less than -1075.
-                    AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv = isNegative ?
-                            Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
+                    AutoPtr<IFloatingDecimalASCIIToBinaryConverter> conv =
+                        isNegative ? Get_A2BC_NEGATIVE_ZERO() : Get_A2BC_POSITIVE_ZERO();
                     conv.MoveTo(converter);
                     return NOERROR;
-                }
-                else { //  -1075 <= exponent <= MIN_EXPONENT -1 = -1023
+                } else {  //  -1075 <= exponent <= MIN_EXPONENT -1 = -1023
                     //
                     // Find bit position to round to; recompute
                     // round and sticky bits, and shift
@@ -2460,8 +2393,8 @@ ECode FloatingDecimal::ParseHexString(
                     // -1075 +1074 + 1 = 0
                     // -1023 +1074 + 1 = 52
 
-                    Integer bitsDiscarded = 53 -
-                            ((Integer)exponent - DoubleConsts::MIN_SUB_EXPONENT + 1);
+                    Integer bitsDiscarded =
+                        53 - ((Integer)exponent - DoubleConsts::MIN_SUB_EXPONENT + 1);
                     CHECK(bitsDiscarded >= 1 && bitsDiscarded <= 53);
 
                     // What to do here:
@@ -2470,18 +2403,18 @@ ECode FloatingDecimal::ParseHexString(
                     if (bitsDiscarded > 1) {
                         // create mask to update sticky bits; low
                         // order bitsDiscarded bits should be 1
-                        Long mask = ~((~0LL) << (bitsDiscarded - 1));
+                        Long mask = (1LL << (bitsDiscarded - 1)) - 1;
                         sticky = sticky || ((significand & mask) != 0LL);
                     }
 
                     // Now, discard the bits
                     significand = significand >> bitsDiscarded;
 
-                    significand = ((((Long)(DoubleConsts::MIN_EXPONENT - 1) + // subnorm exp.
-                            (Long)DoubleConsts::EXP_BIAS) <<
-                            (DoubleConsts::SIGNIFICAND_WIDTH - 1))
-                            & DoubleConsts::EXP_BIT_MASK) |
-                            (DoubleConsts::SIGNIF_BIT_MASK & significand);
+                    significand = ((((Long)(DoubleConsts::MIN_EXPONENT - 1) +  // subnorm exp.
+                                     (Long)DoubleConsts::EXP_BIAS)
+                                    << (DoubleConsts::SIGNIFICAND_WIDTH - 1)) &
+                                   DoubleConsts::EXP_BIT_MASK) |
+                                  (DoubleConsts::SIGNIF_BIT_MASK & significand);
                 }
             }
 
@@ -2514,9 +2447,9 @@ ECode FloatingDecimal::ParseHexString(
                 significand++;
             }
 
-            Double value = isNegative ?
-                    Math::LongBitsToDouble(significand | DoubleConsts::SIGN_BIT_MASK) :
-                    Math::LongBitsToDouble(significand );
+            Double value = isNegative
+                               ? Math::LongBitsToDouble(significand | DoubleConsts::SIGN_BIT_MASK)
+                               : Math::LongBitsToDouble(significand);
 
             *converter = new PreparedASCIIToBinaryBuffer(value, fValue);
             REFCOUNT_ADD(*converter);
@@ -2529,7 +2462,7 @@ String FloatingDecimal::StripLeadingZeros(
     /* [in] */ const String& s)
 {
     if (!s.IsEmpty() && s.GetChar(0) == U'0') {
-        for (Integer i = 1;  i < s.GetLength();  i++) {
+        for (Integer i = 1; i < s.GetLength(); i++) {
             if (s.GetChar(i) != U'0') {
                 return s.Substring(i);
             }
@@ -2547,11 +2480,11 @@ ECode FloatingDecimal::GetHexDigit(
     *value = Character::Digit(s.GetChar(position), 16);
     if (*value <= -1 || *value >= 16) {
         Logger::E("FloatingDecimal", "Unexpected failure of digit conversion of %c",
-                s.GetChar(position));
+                  s.GetChar(position));
         return E_ASSERTION_ERROR;
     }
     return NOERROR;
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como

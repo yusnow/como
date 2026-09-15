@@ -41,8 +41,7 @@ static inline uint64_t SafeGetTid(
 {
     if (nullptr != self) {
         return static_cast<uint64_t>(self->GetTid());
-    }
-    else {
+    } else {
         return static_cast<uint64_t>(GetTid());
     }
 }
@@ -50,9 +49,9 @@ static inline uint64_t SafeGetTid(
 BaseMutex::BaseMutex(
     /* [in] */ const String& name,
     /* [in] */ LockLevel level)
-    : mLevel(level)
-    , mName(name)
-{}
+    : mLevel(level), mName(name)
+{
+}
 
 void BaseMutex::RegisterAsLocked(
     /* [in] */ NativeThread* self)
@@ -80,7 +79,8 @@ void BaseMutex::RegisterAsUnlocked(
 
 void BaseMutex::CheckSafeToWait(
     /* [in] */ NativeThread* self)
-{}
+{
+}
 
 //----------------------------------------------------------------------------
 
@@ -88,9 +88,7 @@ NativeMutex::NativeMutex(
     /* [in] */ const String& name,
     /* [in] */ LockLevel level,
     /* [in] */ Boolean recursive)
-    : BaseMutex(name, level)
-    , mRecursive(recursive)
-    , mRecursionCount(0)
+    : BaseMutex(name, level), mRecursive(recursive), mRecursionCount(0)
 {
     CHECK(mState.LoadRelaxed() == 0);
     CHECK(mNumContenders.LoadRelaxed() == 0);
@@ -101,15 +99,13 @@ NativeMutex::~NativeMutex()
 {
     if (mState.LoadRelaxed() != 0) {
         Logger::E("NativeMutex", "destroying mutex with owner: %llu", mExclusiveOwner);
-    }
-    else {
+    } else {
         if (mExclusiveOwner != 0) {
             Logger::E("NativeMutex", "unexpectedly found an owner on unlocked mutex %s",
-                    mName.string());
+                      mName.string());
         }
         if (mNumContenders.LoadSequentiallyConsistent() != 0) {
-            Logger::E("NativeMutex", "unexpectedly found a contender on mutex %s",
-                    mName.string());
+            Logger::E("NativeMutex", "unexpectedly found a contender on mutex %s", mName.string());
         }
     }
 }
@@ -127,8 +123,7 @@ void NativeMutex::ExclusiveLock(
                 // Change state from 0 to 1 and impose load/store ordering
                 // appropriate for lock acquisition.
                 done = mState.CompareExchangeWeakAcquire(0 /* cur_state */, 1 /* new state */);
-            }
-            else {
+            } else {
                 mNumContenders++;
                 if (futex(mState.Address(), FUTEX_WAIT, 1, nullptr, nullptr, 0) != 0) {
                     // EAGAIN and EINTR both indicate a spurious failure, try
@@ -166,19 +161,19 @@ void NativeMutex::ExclusiveUnlock(
                 // TODO: the ordering here is non-trivial as state is split
                 // across 3 fields, fix by placing a status bit into the state
                 // on contention.
-                done =  mState.CompareExchangeWeakSequentiallyConsistent(curState, 0 /* new state */);
+                done =
+                    mState.CompareExchangeWeakSequentiallyConsistent(curState, 0 /* new state */);
                 if (LIKELY(done)) {
                     // Wake a contender.
                     if (UNLIKELY(mNumContenders.LoadRelaxed() > 0)) {
                         futex(mState.Address(), FUTEX_WAKE, 1, nullptr, nullptr, 0);
                     }
                 }
+            } else {
+                Logger::E("NativeMutex", "Unexpected state_ in unlock %d for %s", curState,
+                          mName.string());
             }
-            else {
-                Logger::E("NativeMutex", "Unexpected state_ in unlock %d for %s",
-                                                            curState, mName.string());
-            }
-        } while(!done);
+        } while (!done);
     }
 }
 
@@ -195,11 +190,11 @@ Boolean NativeMutex::IsExclusiveHeld(
 NativeReaderWriterMutex::NativeReaderWriterMutex(
     /* [in] */ const String& name,
     /* [in] */ LockLevel level)
-    : BaseMutex(name, level)
-    , mState(0)
-    , mExclusiveOwner(0)
-    , mNumPendingReaders(0)
-    , mNumPendingWriters(0)
+    : BaseMutex(name, level),
+      mState(0),
+      mExclusiveOwner(0),
+      mNumPendingReaders(0),
+      mNumPendingWriters(0)
 {  // NOLINT(whitespace/braces)
 }
 
@@ -208,9 +203,7 @@ NativeReaderWriterMutex::NativeReaderWriterMutex(
 NativeConditionVariable::NativeConditionVariable(
     /* [in] */ const String& name,
     /* [in] */ NativeMutex& mutex)
-    : mName(name)
-    , mGuard(mutex)
-    , mNumWaiters(0)
+    : mName(name), mGuard(mutex), mNumWaiters(0)
 {
     CHECK(mSequence.LoadRelaxed() == 0);
 }
@@ -231,12 +224,12 @@ void NativeConditionVariable::Broadcast(
             // on the mutex high ensuring mutex unlocks will awaken the requeued
             // waiter thread.
             done = futex(mSequence.Address(), FUTEX_CMP_REQUEUE, 0,
-                       reinterpret_cast<const timespec*>(std::numeric_limits<int32_t>::max()),
-                       mGuard.mState.Address(), curSequence) != -1;
+                         reinterpret_cast<const timespec*>(std::numeric_limits<int32_t>::max()),
+                         mGuard.mState.Address(), curSequence) != -1;
             if (!done) {
                 if (errno != EAGAIN && errno != EINTR) {
                     Logger::E("NativeConditionVariable", "futex cmp requeue failed for %s",
-                            mName.string());
+                              mName.string());
                 }
             }
         } while (!done);
@@ -250,7 +243,7 @@ void NativeConditionVariable::Signal(
 
     mGuard.AssertExclusiveHeld(self);
     if (mNumWaiters > 0) {
-        mSequence++; // Indicate a signal occurred.
+        mSequence++;  // Indicate a signal occurred.
 
         // Futex wake 1 waiter who will then come and in contend on mutex.
         // It'd be nice to requeue them to avoid this, however, requeueing can
@@ -329,13 +322,10 @@ Boolean NativeConditionVariable::TimedWait(
         if (errno == ETIMEDOUT) {
             // Timed out we're done.
             timedOut = true;
-        }
-        else if ((errno == EAGAIN) || (errno == EINTR)) {
+        } else if ((errno == EAGAIN) || (errno == EINTR)) {
             // A signal or ConditionVariable::Signal/Broadcast has come in.
-        }
-        else {
-            Logger::E("NativeConditionVariable",
-                    "timed futex wait failed for %s", mName.string());
+        } else {
+            Logger::E("NativeConditionVariable", "timed futex wait failed for %s", mName.string());
         }
     }
     mGuard.ExclusiveLock(self);
@@ -365,42 +355,40 @@ ECode Locks::Init()
     sMutatorLock = new NativeMutatorMutex(String("mutator lock"), kMutatorLock);
 
     CHECK(nullptr == sRuntimeShutdownLock);
-    sRuntimeShutdownLock = new NativeMutex(String("runtime shutdown lock"),
-                                                            kRuntimeShutdownLock);
+    sRuntimeShutdownLock = new NativeMutex(String("runtime shutdown lock"), kRuntimeShutdownLock);
     CHECK(nullptr == sThreadListLock);
     sThreadListLock = new NativeMutex(String("thread list lock"), kThreadListLock);
 
     CHECK(nullptr == sAllocatedMonitorIdsLock);
-    sAllocatedMonitorIdsLock = new NativeMutex(String("allocated monitor ids lock"),
-                                                                    kMonitorPoolLock);
+    sAllocatedMonitorIdsLock =
+        new NativeMutex(String("allocated monitor ids lock"), kMonitorPoolLock);
 
     CHECK(nullptr == sAllocatedThreadIdsLock);
-    sAllocatedThreadIdsLock = new NativeMutex(String("allocated thread ids lock"),
-                                                            kAllocatedThreadIdsLock);
+    sAllocatedThreadIdsLock =
+        new NativeMutex(String("allocated thread ids lock"), kAllocatedThreadIdsLock);
     if (kRuntimeISA == kX86_64) {
         CHECK(nullptr == sModifyLdtLock);
         sModifyLdtLock = new NativeMutex(String("modify_ldt lock"), kModifyLdtLock);
     }
 
     CHECK(nullptr == sThreadSuspendCountLock);
-    sThreadSuspendCountLock = new NativeMutex(String("thread suspend count lock"),
-                                                            kThreadSuspendCountLock);
-    sThreadExitCond = new NativeConditionVariable(
-                            String("thread exit condition variable"), *sThreadListLock);
+    sThreadSuspendCountLock =
+        new NativeMutex(String("thread suspend count lock"), kThreadSuspendCountLock);
+    sThreadExitCond =
+        new NativeConditionVariable(String("thread exit condition variable"), *sThreadListLock);
 
-    if (como::util::MemUtils::CheckSomeVoidP(8, sMutatorLock, sRuntimeShutdownLock,
-                              sThreadListLock, sAllocatedMonitorIdsLock,
-                              sAllocatedThreadIdsLock, sModifyLdtLock,
-                              sThreadSuspendCountLock, sThreadExitCond) != 8) {
-        como::util::MemUtils::FreeSomeVoidP(8, sMutatorLock, sRuntimeShutdownLock,
-                                      sThreadListLock, sAllocatedMonitorIdsLock,
-                                      sAllocatedThreadIdsLock, sModifyLdtLock,
-                                      sThreadSuspendCountLock, sThreadExitCond);
+    if (como::util::MemUtils::CheckSomeVoidP(8, sMutatorLock, sRuntimeShutdownLock, sThreadListLock,
+                                             sAllocatedMonitorIdsLock, sAllocatedThreadIdsLock,
+                                             sModifyLdtLock, sThreadSuspendCountLock,
+                                             sThreadExitCond) != 8) {
+        como::util::MemUtils::FreeSomeVoidP(
+            8, sMutatorLock, sRuntimeShutdownLock, sThreadListLock, sAllocatedMonitorIdsLock,
+            sAllocatedThreadIdsLock, sModifyLdtLock, sThreadSuspendCountLock, sThreadExitCond);
         return E_OUT_OF_MEMORY_ERROR;
     }
 
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

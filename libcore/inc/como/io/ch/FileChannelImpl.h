@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CH_FILECHANNELIMPL_H__
-#define __COMO_IO_CH_FILECHANNELIMPL_H__
+#ifndef COMO_IO_CH_FILECHANNELIMPL_H_
+#define COMO_IO_CH_FILECHANNELIMPL_H_
 
 #include "como.io.IFileDescriptor.h"
 #include "como.io.channels.IFileChannel.h"
@@ -27,8 +27,7 @@ namespace como {
 namespace io {
 namespace ch {
 
-class FileChannelImpl
-{
+class FileChannelImpl {
 public:
     static AutoPtr<IFileChannel> Open(
         /* [in] */ IFileDescriptor* fd,
@@ -46,8 +45,8 @@ public:
         /* [in] */ IInterface* parent);
 };
 
-} // namespace ch
-} // namespace io
-} // namespace como
+}  // namespace ch
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CH_FILECHANNELIMPL_H__
+#endif  // COMO_IO_CH_FILECHANNELIMPL_H_

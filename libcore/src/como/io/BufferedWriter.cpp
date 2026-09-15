@@ -98,10 +98,9 @@ ECode BufferedWriter::Write(
     FAIL_RETURN(EnsureOpen());
 
     if ((off < 0) || (off > buffer.GetLength()) || (len < 0) ||
-                      ((off + len) > buffer.GetLength()) || ((off + len) < 0)) {
+        ((off + len) > buffer.GetLength()) || ((off + len) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (len == 0) {
+    } else if (len == 0) {
         return NOERROR;
     }
 
@@ -181,5 +180,5 @@ ECode BufferedWriter::Close()
     return ecClose;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

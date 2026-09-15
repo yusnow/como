@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H__
-#define __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H__
+#ifndef COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H_
+#define COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H_
 
 #include "como/util/concurrent/atomic/AtomicInteger.h"
 #include "_como_util_concurrent_atomic_CAtomicInteger.h"
@@ -25,16 +25,14 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-Coclass(CAtomicInteger)
-    , public AtomicInteger
-{
+Coclass(CAtomicInteger), public AtomicInteger {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H__
+#endif  // COMO_UTIL_CONCURRENT_ATOMIC_CATOMICINTEGER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CALENDARBUILDER_H__
-#define __COMO_TEXT_CALENDARBUILDER_H__
+#ifndef COMO_TEXT_CALENDARBUILDER_H_
+#define COMO_TEXT_CALENDARBUILDER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.ICalendar.h"
@@ -26,9 +26,7 @@ using como::util::ICalendar;
 namespace como {
 namespace text {
 
-class CalendarBuilder
-    : public SyncObject
-{
+class CalendarBuilder : public SyncObject {
 public:
     CalendarBuilder();
 
@@ -59,7 +57,7 @@ public:
 
 public:
     static constexpr Integer WEEK_YEAR = ICalendar::FIELD_COUNT;
-    static constexpr Integer ISO_DAY_OF_WEEK = 1000; // pseudo field index
+    static constexpr Integer ISO_DAY_OF_WEEK = 1000;  // pseudo field index
 
 private:
     static constexpr Integer UNSET = 0;
@@ -74,21 +72,16 @@ private:
 };
 
 inline CalendarBuilder::CalendarBuilder()
-    : mField(MAX_FIELD * 2)
-    , mNextStamp(MINIMUM_USER_STAMP)
-    , mMaxFieldIndex(-1)
-{}
+    : mField(MAX_FIELD * 2), mNextStamp(MINIMUM_USER_STAMP), mMaxFieldIndex(-1) {}
 
 inline void CalendarBuilder::AddYear(
-    /* [in] */ Integer value)
-{
+    /* [in] */ Integer value) {
     mField[MAX_FIELD + ICalendar::YEAR] += value;
     mField[MAX_FIELD + WEEK_YEAR] += value;
 }
 
 inline Boolean CalendarBuilder::IsSet(
-    /* [in] */ Integer index)
-{
+    /* [in] */ Integer index) {
     if (index == ISO_DAY_OF_WEEK) {
         index = ICalendar::DAY_OF_WEEK;
     }
@@ -96,8 +89,7 @@ inline Boolean CalendarBuilder::IsSet(
 }
 
 inline void CalendarBuilder::Clear(
-    /* [in] */ Integer index)
-{
+    /* [in] */ Integer index) {
     if (index == ISO_DAY_OF_WEEK) {
         index = ICalendar::DAY_OF_WEEK;
     }
@@ -106,18 +98,16 @@ inline void CalendarBuilder::Clear(
 }
 
 inline Integer CalendarBuilder::ToISODayOfWeek(
-    /* [in] */ Integer calendarDayOfWeek)
-{
-    return calendarDayOfWeek == ICalendar::SUNDAY ? 7 : calendarDayOfWeek -1 ;
+    /* [in] */ Integer calendarDayOfWeek) {
+    return calendarDayOfWeek == ICalendar::SUNDAY ? 7 : calendarDayOfWeek - 1;
 }
 
 inline Boolean CalendarBuilder::IsValidDayOfWeek(
-    /* [in] */ Integer dayOfWeek)
-{
+    /* [in] */ Integer dayOfWeek) {
     return dayOfWeek > 0 && dayOfWeek <= 7;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CALENDARBUILDER_H__
+#endif  // COMO_TEXT_CALENDARBUILDER_H_

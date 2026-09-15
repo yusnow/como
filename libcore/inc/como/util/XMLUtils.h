@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_XMLUTILS_H__
-#define __COMO_UTIL_XMLUTILS_H__
+#ifndef COMO_UTIL_XMLUTILS_H_
+#define COMO_UTIL_XMLUTILS_H_
 
 #include "como.io.IInputStream.h"
 #include "como.io.IOutputStream.h"
@@ -27,8 +27,7 @@ using como::io::IOutputStream;
 namespace como {
 namespace util {
 
-class XMLUtils
-{
+class XMLUtils {
 public:
     static ECode Load(
         /* [in] */ IProperties* props,
@@ -41,7 +40,7 @@ public:
         /* [in] */ const String& encoding);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_XMLUTILS_H__
+#endif  // COMO_UTIL_XMLUTILS_H_

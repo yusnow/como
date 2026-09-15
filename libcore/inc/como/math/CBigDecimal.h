@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_CBIGDECIMAL_H__
-#define __COMO_MATH_CBIGDECIMAL_H__
+#ifndef COMO_MATH_CBIGDECIMAL_H_
+#define COMO_MATH_CBIGDECIMAL_H_
 
 #include "como/math/BigDecimal.h"
 #include "_como_math_CBigDecimal.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace math {
 
-Coclass(CBigDecimal)
-    , public BigDecimal
-{
+Coclass(CBigDecimal), public BigDecimal {
 public:
     COMO_OBJECT_DECL();
 
@@ -44,7 +42,7 @@ public:
     using _CBigDecimal::New;
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_CBIGDECIMAL_H__
+#endif  // COMO_MATH_CBIGDECIMAL_H_

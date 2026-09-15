@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_SIZEOF_H__
-#define __LIBCORE_IO_SIZEOF_H__
+#ifndef LIBCORE_IO_SIZEOF_H_
+#define LIBCORE_IO_SIZEOF_H_
 
 #include <comotypes.h>
 
@@ -29,8 +29,7 @@ namespace io {
  * as the sizes of the C++ types on every platform: a Java Char is 2 bytes and
  * a Java Long is 8 bytes wherever the code runs.
  */
-class SizeOf
-{
+class SizeOf {
 public:
     static constexpr Integer CHAR = 2;
     static constexpr Integer DOUBLE = 8;
@@ -43,7 +42,7 @@ private:
     SizeOf();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_SIZEOF_H__
+#endif  // LIBCORE_IO_SIZEOF_H_

@@ -65,10 +65,10 @@ ECode BitSet::And(
 
     Integer wordsInUse = mWordsInUse;
     Integer minWords = Math::Min(wordsInUse, other->mWordsInUse);
-    for (Integer i = 0;  i < minWords;  i++) {
+    for (Integer i = 0; i < minWords; i++) {
         mWords.Set(i, mWords[i] & other->mWords[i]);
     }
-    for (Integer i = minWords;  i < wordsInUse;  i++) {
+    for (Integer i = minWords; i < wordsInUse; i++) {
         mWords.Set(i, 0LL);
     }
     RecalculateWordsInUse();
@@ -82,7 +82,7 @@ ECode BitSet::AndNot(
     BitSet* other = (BitSet*)set;
 
     Integer n = Math::Min(mWordsInUse, other->mWordsInUse) - 1;
-    for (Integer i = n;  i >= 0;  i--) {
+    for (Integer i = n; i >= 0; i--) {
         mWords.Set(i, mWords[i] & ~other->mWords[i]);
     }
     RecalculateWordsInUse();
@@ -94,7 +94,7 @@ ECode BitSet::Cardinality(
     /* [out] */ Integer& number)
 {
     Integer sum = 0;
-    for (Integer i = 0;  i < mWordsInUse;  i++) {
+    for (Integer i = 0; i < mWordsInUse; i++) {
         sum += BitCount(mWords[i]);
     }
     number = sum;
@@ -157,16 +157,14 @@ ECode BitSet::Clear(
 
     if (startWordIndex == endWordIndex) {
         // Case 1: One word
-        mWords.Set(startWordIndex,
-                mWords[startWordIndex] & ~(firstWordMask & lastWordMask));
-    }
-    else {
+        mWords.Set(startWordIndex, mWords[startWordIndex] & ~(firstWordMask & lastWordMask));
+    } else {
         // Case 2: Multiple words
         // Handle first word
         mWords.Set(startWordIndex, mWords[startWordIndex] & ~firstWordMask);
 
         // Handle intermediate words, if any
-        for (Integer i = startWordIndex + 1;  i < endWordIndex;  i++) {
+        for (Integer i = startWordIndex + 1; i < endWordIndex; i++) {
             mWords.Set(i, 0LL);
         }
 
@@ -201,7 +199,7 @@ ECode BitSet::Equals(
     }
 
     // Check words in use by both BitSets
-    for (Integer i = 0;  i < mWordsInUse;  i++) {
+    for (Integer i = 0; i < mWordsInUse; i++) {
         if (mWords[i] != other->mWords[i]) {
             return NOERROR;
         }
@@ -213,7 +211,7 @@ ECode BitSet::Equals(
 
 ECode BitSet::Flip()
 {
-    for (Integer i = 0;  i < mWordsInUse;  i++) {
+    for (Integer i = 0; i < mWordsInUse; i++) {
         mWords.Set(i, ~mWords[i]);
     }
     RecalculateWordsInUse();
@@ -257,16 +255,14 @@ ECode BitSet::Flip(
     Long lastWordMask = LogicalShiftRight(WORD_MASK, -toIndex);
     if (startWordIndex == endWordIndex) {
         // Case 1: One word
-        mWords.Set(startWordIndex,
-                mWords[startWordIndex] ^ (firstWordMask & lastWordMask));
-    }
-    else {
+        mWords.Set(startWordIndex, mWords[startWordIndex] ^ (firstWordMask & lastWordMask));
+    } else {
         // Case 2: Multiple words
         // Handle first word
         mWords.Set(startWordIndex, mWords[startWordIndex] ^ firstWordMask);
 
         // Handle intermediate words, if any
-        for (Integer i = startWordIndex + 1;  i < endWordIndex;  i++) {
+        for (Integer i = startWordIndex + 1; i < endWordIndex; i++) {
             mWords.Set(i, mWords[i] ^ WORD_MASK);
         }
 
@@ -290,8 +286,7 @@ ECode BitSet::Get(
     CheckInvariants();
 
     Integer wordIndex = WordIndex(bitIndex);
-    value = (mWordsInUse > wordIndex) &&
-            ((mWords[wordIndex] & ShiftLeft(1LL, bitIndex)) != 0);
+    value = (mWordsInUse > wordIndex) && ((mWords[wordIndex] & ShiftLeft(1LL, bitIndex)) != 0);
     return NOERROR;
 }
 
@@ -326,19 +321,19 @@ ECode BitSet::Get(
     Boolean wordAligned = BitIndex(fromIndex) == 0;
 
     // Process all words but the last word
-    for (Integer i = 0;  i < targetWords - 1;  i++, sourceIndex++) {
-        bs->mWords.Set(i, wordAligned ? mWords[sourceIndex] :
-                (LogicalShiftRight(mWords[sourceIndex], fromIndex) |
-                 ShiftLeft(mWords[sourceIndex + 1], -fromIndex)));
+    for (Integer i = 0; i < targetWords - 1; i++, sourceIndex++) {
+        bs->mWords.Set(i, wordAligned ? mWords[sourceIndex]
+                                      : (LogicalShiftRight(mWords[sourceIndex], fromIndex) |
+                                         ShiftLeft(mWords[sourceIndex + 1], -fromIndex)));
     }
 
     // Process the last word
     Long lastWordMask = LogicalShiftRight(WORD_MASK, -toIndex);
     bs->mWords.Set(targetWords - 1,
-            (BitIndex(toIndex - 1) < BitIndex(fromIndex)) ?
-            (LogicalShiftRight(mWords[sourceIndex], fromIndex) |
-             ShiftLeft(mWords[sourceIndex + 1] & lastWordMask, -fromIndex)) :
-            LogicalShiftRight(mWords[sourceIndex] & lastWordMask, fromIndex));
+                   (BitIndex(toIndex - 1) < BitIndex(fromIndex))
+                       ? (LogicalShiftRight(mWords[sourceIndex], fromIndex) |
+                          ShiftLeft(mWords[sourceIndex + 1] & lastWordMask, -fromIndex))
+                       : LogicalShiftRight(mWords[sourceIndex] & lastWordMask, fromIndex));
 
     // Set wordsInUse correctly
     bs->mWordsInUse = targetWords;
@@ -353,7 +348,7 @@ ECode BitSet::GetHashCode(
     /* [out] */ Long& hash)
 {
     Long h = 1234;
-    for (Integer i = mWordsInUse;  --i >= 0;  ) {
+    for (Integer i = mWordsInUse; --i >= 0;) {
         h ^= mWords[i] * (i + 1);
     }
     hash = (Integer)((h >> 32) ^ h);
@@ -367,7 +362,7 @@ ECode BitSet::Intersects(
     BitSet* other = (BitSet*)set;
 
     result = false;
-    for (Integer i = Math::Min(mWordsInUse, other->mWordsInUse) - 1;  i >= 0;  i--) {
+    for (Integer i = Math::Min(mWordsInUse, other->mWordsInUse) - 1; i >= 0; i--) {
         if ((mWords[i] & other->mWords[i]) != 0) {
             result = true;
             return NOERROR;
@@ -392,7 +387,7 @@ ECode BitSet::Length(
     }
 
     length = BITS_PER_WORD * (mWordsInUse - 1) +
-            (BITS_PER_WORD - NumberOfLeadingZeros(mWords[mWordsInUse - 1]));
+             (BITS_PER_WORD - NumberOfLeadingZeros(mWords[mWordsInUse - 1]));
     return NOERROR;
 }
 
@@ -471,13 +466,13 @@ ECode BitSet::Or(
 
     // Perform logical OR on words in common
     Integer commonWords = Math::Min(wordsInUse, other->mWordsInUse);
-    for (Integer i = 0;  i < commonWords;  i++) {
+    for (Integer i = 0; i < commonWords; i++) {
         mWords.Set(i, mWords[i] | other->mWords[i]);
     }
 
     // Copy any remaining words
     if (sizeChanged) {
-        for (Integer i = commonWords;  i < other->mWordsInUse;  i++) {
+        for (Integer i = commonWords; i < other->mWordsInUse; i++) {
             mWords.Set(i, other->mWords[i]);
         }
     }
@@ -598,16 +593,14 @@ ECode BitSet::Set(
     Long lastWordMask = LogicalShiftRight(WORD_MASK, -toIndex);
     if (startWordIndex == endWordIndex) {
         // Case 1: One word
-        mWords.Set(startWordIndex,
-                mWords[startWordIndex] | (firstWordMask & lastWordMask));
-    }
-    else {
+        mWords.Set(startWordIndex, mWords[startWordIndex] | (firstWordMask & lastWordMask));
+    } else {
         // Case 2: Multiple words
         // Handle first word
         mWords.Set(startWordIndex, mWords[startWordIndex] | firstWordMask);
 
         // Handle intermediate words, if any
-        for (Integer i = startWordIndex + 1;  i < endWordIndex;  i++) {
+        for (Integer i = startWordIndex + 1; i < endWordIndex; i++) {
             mWords.Set(i, WORD_MASK);
         }
 
@@ -652,21 +645,21 @@ ECode BitSet::ToByteArray(
         return NOERROR;
     }
     Integer len = 8 * (n - 1);
-    for (Long x = mWords[n - 1];  x != 0;  x = LogicalShiftRight(x, 8)) {
+    for (Long x = mWords[n - 1]; x != 0; x = LogicalShiftRight(x, 8)) {
         len++;
     }
     Array<Byte> result(len);
 
     // Write out the words, in little endian order
     Integer index = 0;
-    for (Integer i = 0;  i < n - 1;  i++) {
+    for (Integer i = 0; i < n - 1; i++) {
         Long x = mWords[i];
-        for (Integer j = 0;  j < 8;  j++) {
+        for (Integer j = 0; j < 8; j++) {
             result.Set(index++, (Byte)(x & 0xff));
             x = LogicalShiftRight(x, 8);
         }
     }
-    for (Long x = mWords[n - 1];  x != 0;  x = LogicalShiftRight(x, 8)) {
+    for (Long x = mWords[n - 1]; x != 0; x = LogicalShiftRight(x, 8)) {
         result.Set(index++, (Byte)(x & 0xff));
     }
 
@@ -696,8 +689,7 @@ ECode BitSet::ToString(
     }
 
     AutoPtr<IStringBuilder> b;
-    FAIL_RETURN(CStringBuilder::New(6 * numBits + 2, IID_IStringBuilder,
-            (IInterface**)&b));
+    FAIL_RETURN(CStringBuilder::New(6 * numBits + 2, IID_IStringBuilder, (IInterface**)&b));
     FAIL_RETURN(b->Append(U'{'));
     Integer i;
     FAIL_RETURN(NextSetBit(0, i));
@@ -739,13 +731,13 @@ ECode BitSet::Xor(
 
     // Perform logical XOR on words in common
     Integer commonWords = Math::Min(wordsInUse, other->mWordsInUse);
-    for (Integer i = 0;  i < commonWords;  i++) {
+    for (Integer i = 0; i < commonWords; i++) {
         mWords.Set(i, mWords[i] ^ other->mWords[i]);
     }
 
     // Copy any remaining words
     if (sizeChanged) {
-        for (Integer i = commonWords;  i < other->mWordsInUse;  i++) {
+        for (Integer i = commonWords; i < other->mWordsInUse; i++) {
             mWords.Set(i, other->mWords[i]);
         }
     }
@@ -771,7 +763,7 @@ ECode BitSet::ValueOf(
     BitSet* result = (BitSet*)(IBitSet*)bs;
 
     Array<Long> words(n);
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         words.Set(i, longs[i]);
     }
     result->mWords = words;
@@ -795,11 +787,10 @@ ECode BitSet::ValueOf(
         n--;
     }
     Array<Long> words((n + 7) / 8);
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Integer wordIndex = WordIndex(i);
         Integer shift = (i & BIT_INDEX_MASK) * 8;
-        words.Set(wordIndex,
-                words[wordIndex] | ((Long)(bytes[i] & 0xff) << shift));
+        words.Set(wordIndex, words[wordIndex] | ((Long)(bytes[i] & 0xff) << shift));
     }
 
     return ValueOf(words, iid, object);
@@ -866,7 +857,7 @@ void BitSet::RecalculateWordsInUse()
 {
     // Traverse the bitset until a used word is found
     Integer i;
-    for (i = mWordsInUse - 1;  i >= 0;  i--) {
+    for (i = mWordsInUse - 1; i >= 0; i--) {
         if (mWords[i] != 0) {
             break;
         }
@@ -954,5 +945,5 @@ Long BitSet::ShiftLeft(
     return (Long)((unsigned long long)value << (count & BIT_INDEX_MASK));
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -20,8 +20,8 @@
 namespace como {
 namespace io {
 
-extern const CoclassID CID_HeapLongBuffer =
-        {{0x2bceaadf,0x64fd,0x445e,0xb537,{0xc3,0xa8,0x40,0x35,0x64,0x4f}}, &CID_libcore};
+extern const CoclassID CID_HeapLongBuffer = {
+    {0x2bceaadf, 0x64fd, 0x445e, 0xb537, {0xc3, 0xa8, 0x40, 0x35, 0x64, 0x4f}}, &CID_libcore};
 
 ECode HeapLongBuffer::Constructor(
     /* [in] */ Integer cap,
@@ -49,7 +49,7 @@ ECode HeapLongBuffer::Constructor(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return Constructor(buf, off, len ,false);
+    return Constructor(buf, off, len, false);
 }
 
 ECode HeapLongBuffer::Constructor(
@@ -99,8 +99,7 @@ ECode HeapLongBuffer::Slice(
     if (nullptr == hlb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hlb->Constructor(
-                mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hlb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (ILongBuffer*)hlb.Get();
     return NOERROR;
 }
@@ -117,8 +116,7 @@ ECode HeapLongBuffer::Duplicate(
     if (nullptr == hlb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hlb->Constructor(
-                        mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hlb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
     buffer = (ILongBuffer*)hlb.Get();
     return NOERROR;
 }
@@ -166,7 +164,7 @@ ECode HeapLongBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -259,8 +257,7 @@ ECode HeapLongBuffer::Put(
         hlb->SetPosition(hlbPos + n);
         SetPosition(thisPos + n);
         return NOERROR;
-    }
-    else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
+    } else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
         Integer n, remaining;
         IBuffer::Probe(src)->Remaining(n);
         if (Remaining(remaining), n > remaining) {
@@ -271,8 +268,7 @@ ECode HeapLongBuffer::Put(
         src->Get(mHb, Ix(pos), n);
         SetPosition(pos + n);
         return NOERROR;
-    }
-    else {
+    } else {
         return LongBuffer::Put(src);
     }
 }
@@ -307,5 +303,5 @@ ECode HeapLongBuffer::GetCoclassID(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -61,8 +61,7 @@ FileOutputStream::~FileOutputStream()
     if (nullptr != mFd) {
         if (mFd == FileDescriptor::GetOUT() || mFd == FileDescriptor::GetERR()) {
             Flush();
-        }
-        else {
+        } else {
             Close();
         }
     }
@@ -72,7 +71,7 @@ ECode FileOutputStream::Constructor(
     /* [in] */ const String& name)
 {
     AutoPtr<IFile> f;
-    if (! name.IsNull()) {
+    if (!name.IsNull()) {
         FAIL_RETURN(CFile::New(name, IID_IFile, (IInterface**)&f));
     }
     return Constructor(f, false);
@@ -83,7 +82,7 @@ ECode FileOutputStream::Constructor(
     /* [in] */ Boolean append)
 {
     AutoPtr<IFile> f;
-    if (! name.IsNull()) {
+    if (!name.IsNull()) {
         FAIL_RETURN(CFile::New(name, IID_IFile, (IInterface**)&f));
     }
     return Constructor(f, append);
@@ -151,8 +150,7 @@ ECode FileOutputStream::Open(
     /* [in] */ Boolean append)
 {
     int fd;
-    FAIL_RETURN(fileOpen(mPath.string(),
-                      O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC), &fd));
+    FAIL_RETURN(fileOpen(mPath.string(), O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC), &fd));
     mFd->SetInt(fd);
     return NOERROR;
 }
@@ -233,8 +231,8 @@ ECode FileOutputStream::GetChannel(
     AutoLock lock(this);
 
     if (nullptr == mChannel) {
-        mChannel = FileChannelImpl::Open(mFd, mPath, false, true, mAppend,
-                                                      (IFileOutputStream*)this);
+        mChannel =
+            FileChannelImpl::Open(mFd, mPath, false, true, mAppend, (IFileOutputStream*)this);
     }
     channel = mChannel;
     if (nullptr == mChannel)
@@ -243,5 +241,5 @@ ECode FileOutputStream::GetChannel(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

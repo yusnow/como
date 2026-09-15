@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FLOATBUFFER_H__
-#define __COMO_IO_FLOATBUFFER_H__
+#ifndef COMO_IO_FLOATBUFFER_H_
+#define COMO_IO_FLOATBUFFER_H_
 
 #include "como/io/Buffer.h"
 #include "como.core.IArrayHolder.h"
@@ -28,11 +28,7 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class FloatBuffer
-    : public Buffer
-    , public IFloatBuffer
-    , public IComparable
-{
+class FloatBuffer : public Buffer, public IFloatBuffer, public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -123,7 +119,7 @@ protected:
     Boolean mIsReadOnly = false;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FLOATBUFFER_H__
+#endif  // COMO_IO_FLOATBUFFER_H_

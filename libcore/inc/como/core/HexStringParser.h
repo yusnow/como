@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_HEXSTRINGPARSER_H__
-#define __COMO_CORE_HEXSTRINGPARSER_H__
+#ifndef COMO_CORE_HEXSTRINGPARSER_H_
+#define COMO_CORE_HEXSTRINGPARSER_H_
 
 #include "como.util.regex.IPattern.h"
 #include <comosp.h>
@@ -26,8 +26,7 @@ using como::util::regex::IPattern;
 namespace como {
 namespace core {
 
-class HexStringParser
-{
+class HexStringParser {
 public:
     static ECode ParseFloat(
         /* [in] */ const String& s,
@@ -122,7 +121,7 @@ private:
     String mAbandonedNumber = String("");
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_HEXSTRINGPARSER_H__
+#endif  // COMO_CORE_HEXSTRINGPARSER_H_

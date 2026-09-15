@@ -22,7 +22,11 @@
 #include <comolog.h>
 #include <cstdio>
 
-#define FMT_TRACE(fmt, ...) do { fprintf(stderr, "[FMT-TRACE] " fmt "\n", ##__VA_ARGS__); fflush(stderr); } while (0)
+#define FMT_TRACE(fmt, ...)                                      \
+    do {                                                         \
+        fprintf(stderr, "[FMT-TRACE] " fmt "\n", ##__VA_ARGS__); \
+        fflush(stderr);                                          \
+    } while (0)
 
 using como::core::CStringBuffer;
 using como::core::IID_ICloneable;
@@ -42,10 +46,12 @@ ECode BaseFormat::Format(
     FMT_TRACE("BaseFormat::Format entry obj=%p", obj);
     AutoPtr<IStringBuffer> sb;
     ECode ec1 = CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
-    FMT_TRACE("BaseFormat::Format: after CStringBuffer::New ec=0x%x sb=%p", (unsigned)ec1, sb.Get());
+    FMT_TRACE("BaseFormat::Format: after CStringBuffer::New ec=0x%x sb=%p", (unsigned)ec1,
+              sb.Get());
     AutoPtr<IFieldPosition> fp;
     ECode ec2 = CFieldPosition::New(0, IID_IFieldPosition, (IInterface**)&fp);
-    FMT_TRACE("BaseFormat::Format: after CFieldPosition::New ec=0x%x fp=%p", (unsigned)ec2, fp.Get());
+    FMT_TRACE("BaseFormat::Format: after CFieldPosition::New ec=0x%x fp=%p", (unsigned)ec2,
+              fp.Get());
     if (FAILED(ec1) || FAILED(ec2)) {
         return FAILED(ec1) ? ec1 : ec2;
     }
@@ -131,5 +137,5 @@ ECode BaseFormat::Field::Constructor(
     return AttributedCharacterIteratorAttribute::Constructor(fieldName);
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

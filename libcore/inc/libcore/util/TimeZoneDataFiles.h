@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_TIMEZONEDATAFILES_H__
-#define __LIBCORE_UTIL_TIMEZONEDATAFILES_H__
+#ifndef LIBCORE_UTIL_TIMEZONEDATAFILES_H_
+#define LIBCORE_UTIL_TIMEZONEDATAFILES_H_
 
 #include <comotypes.h>
 
@@ -24,8 +24,7 @@ using namespace como;
 namespace libcore {
 namespace util {
 
-class TimeZoneDataFiles
-{
+class TimeZoneDataFiles {
 public:
     static Array<String> GetTimeZoneFilePaths(
         /* [in] */ const String& fileName);
@@ -50,7 +49,7 @@ private:
     static const String COMO_DATA_ENV;
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif //__LIBCORE_UTIL_TIMEZONEDATAFILES_H__
+#endif  //LIBCORE_UTIL_TIMEZONEDATAFILES_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_METHOD_H__
-#define __COMO_CORE_METHOD_H__
+#ifndef COMO_CORE_METHOD_H_
+#define COMO_CORE_METHOD_H_
 
 #include "como/core/Member.h"
 #include "como.core.IMethod.h"
@@ -34,10 +34,7 @@ namespace core {
  * carries a result hands it over an out parameter, so GetReturnType
  * answers with a null class for every method of a CDL interface.
  */
-class Method
-    : public Member
-    , public IMethod
-{
+class Method : public Member, public IMethod {
 public:
     COMO_INTERFACE_DECL();
 
@@ -136,7 +133,7 @@ private:
     AutoPtr<IMetaMethod> mMethod;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_METHOD_H__
+#endif  // COMO_CORE_METHOD_H_

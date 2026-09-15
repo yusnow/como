@@ -24,30 +24,26 @@ namespace core {
 ScopedThreadStateChange::ScopedThreadStateChange(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeThreadState newThreadState)
-    : mSelf(self)
-    , mThreadState(newThreadState)
-    , mExpectedHasNoThread(false)
+    : mSelf(self), mThreadState(newThreadState), mExpectedHasNoThread(false)
 {
     if (UNLIKELY(nullptr == mSelf)) {
         // Value chosen arbitrarily and won't be used in the destructor since thread_ == null.
         mOldThreadState = kTerminated;
         NativeRuntime* runtime = NativeRuntime::Current();
         CHECK(nullptr == runtime || !runtime->IsStarted() || runtime->IsShuttingDown(mSelf));
-    }
-    else {
+    } else {
         CHECK(self == Thread::Current());
-        // Read state without locks, ok as state is effectively thread local and we're not interested
-        // in the suspend count (this will be handled in the runnable transitions).
+        // Read state without locks, ok as state is effectively thread local and we're not
+        // interested in the suspend count (this will be handled in the runnable transitions).
         mOldThreadState = self->GetState();
         if (mOldThreadState != newThreadState) {
             if (newThreadState == kRunnable) {
                 mSelf->TransitionFromSuspendedToRunnable();
-            }
-            else if (mOldThreadState == kRunnable) {
+            } else if (mOldThreadState == kRunnable) {
                 mSelf->TransitionFromRunnableToSuspended(newThreadState);
-            }
-            else {
-                // A suspended transition to another effectively suspended transition, ok to use Unsafe.
+            } else {
+                // A suspended transition to another effectively suspended transition, ok to use
+                // Unsafe.
                 mSelf->SetState(newThreadState);
             }
         }
@@ -58,26 +54,24 @@ ScopedThreadStateChange::~ScopedThreadStateChange()
 {
     if (UNLIKELY(nullptr == mSelf)) {
         if (!mExpectedHasNoThread) {
-           NativeRuntime* runtime = NativeRuntime::Current();
-           Boolean shuttingDown = (nullptr == runtime) || runtime->IsShuttingDown(nullptr);
-           CHECK(shuttingDown);
+            NativeRuntime* runtime = NativeRuntime::Current();
+            Boolean shuttingDown = (nullptr == runtime) || runtime->IsShuttingDown(nullptr);
+            CHECK(shuttingDown);
         }
-    }
-    else {
+    } else {
         if (mOldThreadState != mThreadState) {
             if (mOldThreadState == kRunnable) {
                 mSelf->TransitionFromSuspendedToRunnable();
-            }
-            else if (mThreadState == kRunnable) {
+            } else if (mThreadState == kRunnable) {
                 mSelf->TransitionFromRunnableToSuspended(mOldThreadState);
-            }
-            else {
-                // A suspended transition to another effectively suspended transition, ok to use Unsafe.
+            } else {
+                // A suspended transition to another effectively suspended transition, ok to use
+                // Unsafe.
                 mSelf->SetState(mOldThreadState);
             }
         }
     }
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

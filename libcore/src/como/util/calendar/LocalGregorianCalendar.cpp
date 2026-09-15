@@ -25,8 +25,8 @@
 #include <comolog.h>
 
 using como::core::CStringBuffer;
-using como::core::IStringBuffer;
 using como::core::IID_IStringBuffer;
+using como::core::IStringBuffer;
 using como::core::StringUtils;
 using como::core::System;
 
@@ -83,20 +83,16 @@ ECode LocalGregorianCalendar::GetLocalGregorianCalendar(
             String value = item.Substring(index + 1);
             if (String("name").Equals(key)) {
                 eraName = value;
-            }
-            else if (String("since").Equals(key)) {
+            } else if (String("since").Equals(key)) {
                 if (value.EndsWith("u")) {
                     localTime = false;
                     StringUtils::ParseLong(value.Substring(0, value.GetLength() - 1), since);
-                }
-                else {
+                } else {
                     StringUtils::ParseLong(value, since);
                 }
-            }
-            else if (String("abbr").Equals(key)) {
+            } else if (String("abbr").Equals(key)) {
                 abbr = value;
-            }
-            else {
+            } else {
                 Logger::E("LocalGregorianCalendar", "Unknown key word: %s", key.string());
                 return E_RUNTIME_EXCEPTION;
             }
@@ -178,7 +174,7 @@ void LocalGregorianCalendar::AdjustYear(
     /* [in] */ Integer zoneOffset)
 {
     Integer i;
-    for (i = mEras.GetLength() - 1;  i >= 0;  --i) {
+    for (i = mEras.GetLength() - 1; i >= 0; --i) {
         IEra* era = mEras[i];
         Long since;
         era->GetSince(nullptr, since);
@@ -213,7 +209,8 @@ ECode LocalGregorianCalendar::NewCalendarDate(
 {
     AutoPtr<LocalGregorianCalendar::Date> d = new LocalGregorianCalendar::Date();
     ECode ec = d->Constructor();
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -224,7 +221,8 @@ ECode LocalGregorianCalendar::NewCalendarDate(
 {
     AutoPtr<LocalGregorianCalendar::Date> d = new LocalGregorianCalendar::Date();
     ECode ec = d->Constructor(zone);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     date = d.Get();
     return NOERROR;
 }
@@ -263,8 +261,7 @@ ECode LocalGregorianCalendar::Validate(
             result = false;
             return NOERROR;
         }
-    }
-    else {
+    } else {
         AutoPtr<ICalendarDate> sinceDate;
         mEras[0]->GetSinceDate(sinceDate);
         Integer sinceYear, year;
@@ -281,7 +278,7 @@ Boolean LocalGregorianCalendar::ValidateEra(
     /* [in] */ IEra* era)
 {
     // Validate the era
-    for (Integer i = 0;  i < mEras.GetLength();  i++) {
+    for (Integer i = 0; i < mEras.GetLength(); i++) {
         if (era == mEras[i]) {
             return true;
         }
@@ -295,7 +292,8 @@ ECode LocalGregorianCalendar::Normalize(
 {
     Boolean normalized;
     if (date->IsNormalized(normalized), normalized) {
-        if (nullptr != result) *result = true;
+        if (nullptr != result)
+            *result = true;
         return NOERROR;
     }
 
@@ -310,7 +308,7 @@ ECode LocalGregorianCalendar::Normalize(
     ldate->GetNormalizedYear(year);
     Integer i;
     AutoPtr<IEra> era;
-    for (i = mEras.GetLength() - 1;  i >= 0;  --i) {
+    for (i = mEras.GetLength() - 1; i >= 0; --i) {
         era = mEras[i];
         Boolean local;
         if (era->IsLocalTime(local), local) {
@@ -347,8 +345,7 @@ ECode LocalGregorianCalendar::Normalize(
                     }
                 }
             }
-        }
-        else {
+        } else {
             if (!hasMillis) {
                 BaseCalendar::GetTime(date, &millis);
                 hasMillis = true;
@@ -371,15 +368,15 @@ ECode LocalGregorianCalendar::Normalize(
         sinceDate->GetYear(sinceYear);
         ldate->GetNormalizedYear(year);
         ldate->SetLocalYear(year - sinceYear + 1);
-    }
-    else {
+    } else {
         // Set Gregorian year with no era
         ldate->SetEra(nullptr);
         ldate->SetLocalYear(year);
         ldate->SetNormalizedYear(year);
     }
     ldate->SetNormalized(true);
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -402,8 +399,7 @@ void LocalGregorianCalendar::NormalizeYear(
         Integer year;
         ldate->GetYear(year);
         ldate->SetNormalizedYear(year);
-    }
-    else {
+    } else {
         AutoPtr<ICalendarDate> sinceDate;
         era->GetSinceDate(sinceDate);
         Integer sinceYear, year;
@@ -560,6 +556,6 @@ ECode LocalGregorianCalendar::Date::Clone(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

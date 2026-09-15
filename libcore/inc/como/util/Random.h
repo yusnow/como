@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_RANDOM_H__
-#define __COMO_UTIL_RANDOM_H__
+#ifndef COMO_UTIL_RANDOM_H_
+#define COMO_UTIL_RANDOM_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -30,11 +30,7 @@ using como::util::concurrent::atomic::IAtomicLong;
 namespace como {
 namespace util {
 
-class Random
-    : public SyncObject
-    , public IRandom
-    , public ISerializable
-{
+class Random : public SyncObject, public IRandom, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -96,7 +92,7 @@ private:
     Boolean mHaveNextNextGaussian = false;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_RANDOM_H__
+#endif  // COMO_UTIL_RANDOM_H_

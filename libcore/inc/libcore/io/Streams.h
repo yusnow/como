@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_STREAMS_H__
-#define __LIBCORE_IO_STREAMS_H__
+#ifndef LIBCORE_IO_STREAMS_H_
+#define LIBCORE_IO_STREAMS_H_
 
 #include "como.io.IInputStream.h"
 #include "como.io.IOutputStream.h"
@@ -30,8 +30,7 @@ using como::io::IReader;
 namespace libcore {
 namespace io {
 
-class Streams
-{
+class Streams {
 public:
     /**
      * Implements InputStream.read(int) in terms of InputStream.read(byte[], int, int).
@@ -131,7 +130,7 @@ private:
     Streams();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_STREAMS_H__
+#endif  // LIBCORE_IO_STREAMS_H_

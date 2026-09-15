@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_NET_CINETSOCKETADDRESS_H__
-#define __COMO_NET_CINETSOCKETADDRESS_H__
+#ifndef COMO_NET_CINETSOCKETADDRESS_H_
+#define COMO_NET_CINETSOCKETADDRESS_H_
 
 #include "como.net.IInetAddress.h"
 #include "como.net.IInetSocketAddress.h"
@@ -25,10 +25,7 @@
 namespace como {
 namespace net {
 
-Coclass(CInetSocketAddress)
-    , public Object
-    , public IInetSocketAddress
-{
+Coclass(CInetSocketAddress), public Object, public IInetSocketAddress {
 public:
     COMO_INTERFACE_DECL();
 
@@ -61,7 +58,7 @@ private:
     Integer mPort;
 };
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como
 
-#endif // __COMO_NET_CINETSOCKETADDRESS_H__
+#endif  // COMO_NET_CINETSOCKETADDRESS_H_

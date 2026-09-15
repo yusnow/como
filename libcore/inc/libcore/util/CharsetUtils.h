@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_CHARSETUTILS_H__
-#define __LIBCORE_UTIL_CHARSETUTILS_H__
+#ifndef LIBCORE_UTIL_CHARSETUTILS_H_
+#define LIBCORE_UTIL_CHARSETUTILS_H_
 
 #include <comotypes.h>
 
@@ -24,8 +24,7 @@ using namespace como;
 namespace libcore {
 namespace util {
 
-class CharsetUtils
-{
+class CharsetUtils {
 public:
     static ECode AsciiBytesToChars(
         /* [in] */ const Array<Byte>& bytes,
@@ -43,7 +42,7 @@ private:
     CharsetUtils();
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_CHARSETUTILS_H__
+#endif  // LIBCORE_UTIL_CHARSETUTILS_H_

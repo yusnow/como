@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_MEMORYMAPPEDFILE_H__
-#define __LIBCORE_IO_MEMORYMAPPEDFILE_H__
+#ifndef LIBCORE_IO_MEMORYMAPPEDFILE_H_
+#define LIBCORE_IO_MEMORYMAPPEDFILE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAutoCloseable.h"
@@ -28,11 +28,7 @@ using libcore::io::IMemoryMappedFile;
 namespace libcore {
 namespace io {
 
-class MemoryMappedFile
-    : public SyncObject
-    , public IMemoryMappedFile
-    , public IAutoCloseable
-{
+class MemoryMappedFile : public SyncObject, public IMemoryMappedFile, public IAutoCloseable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -70,12 +66,11 @@ private:
 };
 
 inline MemoryMappedFile* MemoryMappedFile::From(
-    /* [in] */ IMemoryMappedFile* obj)
-{
+    /* [in] */ IMemoryMappedFile* obj) {
     return (MemoryMappedFile*)obj;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_MEMORYMAPPEDFILE_H__
+#endif  // LIBCORE_IO_MEMORYMAPPEDFILE_H_

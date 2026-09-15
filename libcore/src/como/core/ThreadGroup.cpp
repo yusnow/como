@@ -37,8 +37,8 @@ static AutoPtr<IThreadGroup> CreateSystemThreadGroup()
 static AutoPtr<IThreadGroup> CreateMainThreadGroup()
 {
     AutoPtr<IThreadGroup> tg;
-    CThreadGroup::New(ThreadGroup::GetSystemThreadGroup(),
-                           String("main"), IID_IThreadGroup, (IInterface**)&tg);
+    CThreadGroup::New(ThreadGroup::GetSystemThreadGroup(), String("main"), IID_IThreadGroup,
+                      (IInterface**)&tg);
     return tg;
 }
 
@@ -153,7 +153,7 @@ ECode ThreadGroup::SetMaxPriority(
             mMaxPriority = Math::Min(pri, pprior);
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -161,7 +161,7 @@ ECode ThreadGroup::SetMaxPriority(
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         groupsSnapshot[i]->SetMaxPriority(pri);
     }
     return NOERROR;
@@ -204,7 +204,7 @@ ECode ThreadGroup::ActiveCount(
         }
         result = mNthreads;
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -212,7 +212,7 @@ ECode ThreadGroup::ActiveCount(
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         Integer ac;
         groupsSnapshot[i]->ActiveCount(ac);
         result += ac;
@@ -257,7 +257,7 @@ Integer ThreadGroup::Enumerate(
         if (nt > list.GetLength() - n) {
             nt = list.GetLength() - n;
         }
-        for (Integer i = 0;  i < nt;  i++) {
+        for (Integer i = 0; i < nt; i++) {
             Boolean alive;
             if (mThreads[i]->IsAlive(alive), alive) {
                 list.Set(n++, mThreads[i]);
@@ -265,7 +265,7 @@ Integer ThreadGroup::Enumerate(
         }
         if (recurse) {
             ngroupsSnapshot = mNgroups;
-            if (! mGroups.IsEmpty()) {
+            if (!mGroups.IsEmpty()) {
                 groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
                 if (groupsSnapshot.IsNull())
                     return E_OUT_OF_MEMORY_ERROR;
@@ -275,7 +275,7 @@ Integer ThreadGroup::Enumerate(
         }
     }
     if (recurse) {
-        for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+        for (Integer i = 0; i < ngroupsSnapshot; i++) {
             n = From(groupsSnapshot[i])->Enumerate(list, n, true);
         }
     }
@@ -294,7 +294,7 @@ ECode ThreadGroup::ActiveGroupCount(
             return NOERROR;
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -303,7 +303,7 @@ ECode ThreadGroup::ActiveGroupCount(
         }
     }
     Integer n = ngroupsSnapshot;
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         Integer agc;
         groupsSnapshot[i]->ActiveGroupCount(agc);
         n += agc;
@@ -353,7 +353,7 @@ Integer ThreadGroup::Enumerate(
         }
         if (recurse) {
             ngroupsSnapshot = mNgroups;
-            if (! mGroups.IsEmpty()) {
+            if (!mGroups.IsEmpty()) {
                 groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
                 if (groupsSnapshot.IsNull())
                     return E_OUT_OF_MEMORY_ERROR;
@@ -363,7 +363,7 @@ Integer ThreadGroup::Enumerate(
         }
     }
     if (recurse) {
-        for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+        for (Integer i = 0; i < ngroupsSnapshot; i++) {
             n = From(groupsSnapshot[i])->Enumerate(list, n, true);
         }
     }
@@ -387,13 +387,13 @@ ECode ThreadGroup::Interrupt()
     {
         AutoLock lock(this);
         FAIL_RETURN(CheckAccess());
-        for (Integer i = 0;  i < mNthreads;  i++) {
+        for (Integer i = 0; i < mNthreads; i++) {
             if (nullptr != mThreads[i]) {
                 mThreads[i]->Interrupt();
             }
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -401,7 +401,7 @@ ECode ThreadGroup::Interrupt()
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Interrupt();
         }
@@ -431,22 +431,20 @@ Boolean ThreadGroup::StopOrSuspend(
         AutoLock lock(this);
 
         FAIL_RETURN(CheckAccess());
-        for (Integer i = 0;  i < mNthreads;  i++) {
+        for (Integer i = 0; i < mNthreads; i++) {
             if (nullptr == mThreads[i]) {
                 continue;
             }
             if (mThreads[i] == us) {
                 suicide = true;
-            }
-            else if (suspend) {
+            } else if (suspend) {
                 mThreads[i]->Suspend();
-            }
-            else {
+            } else {
                 mThreads[i]->Stop();
             }
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -454,7 +452,7 @@ Boolean ThreadGroup::StopOrSuspend(
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         if (nullptr == groupsSnapshot[i]) {
             continue;
         }
@@ -472,13 +470,13 @@ ECode ThreadGroup::Resume()
         AutoLock lock(this);
 
         FAIL_RETURN(CheckAccess());
-        for (Integer i = 0;  i < mNthreads;  i++) {
+        for (Integer i = 0; i < mNthreads; i++) {
             if (nullptr != mThreads[i]) {
                 mThreads[i]->Resume();
             }
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -486,7 +484,7 @@ ECode ThreadGroup::Resume()
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Resume();
         }
@@ -506,7 +504,7 @@ ECode ThreadGroup::Destroy()
             return E_ILLEGAL_THREAD_STATE_EXCEPTION;
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -521,7 +519,7 @@ ECode ThreadGroup::Destroy()
             mThreads.Clear();
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         if (nullptr != groupsSnapshot[i]) {
             groupsSnapshot[i]->Destroy();
         }
@@ -541,8 +539,7 @@ ECode ThreadGroup::Add(
     }
     if (mGroups.IsEmpty()) {
         mGroups = Array<IThreadGroup*>(4);
-    }
-    else if (mNgroups == mGroups.GetLength()) {
+    } else if (mNgroups == mGroups.GetLength()) {
         Array<IThreadGroup*> oldGroups = mGroups;
         mGroups = Array<IThreadGroup*>(mNgroups * 2);
         if (mGroups.IsNull())
@@ -565,11 +562,11 @@ void ThreadGroup::Remove(
     if (mDestroyed) {
         return;
     }
-    for (Integer i = 0;  i < mNgroups;  i++) {
+    for (Integer i = 0; i < mNgroups; i++) {
         if (mGroups[i] == g) {
             mGroups.Set(i, nullptr);
             mNgroups -= 1;
-            for (Integer j = i;  j < mNgroups;  j++) {
+            for (Integer j = i; j < mNgroups; j++) {
                 mGroups[j] = mGroups[j + 1];
             }
             mGroups[mNgroups] = nullptr;
@@ -579,8 +576,7 @@ void ThreadGroup::Remove(
     if (mNthreads == 0) {
         NotifyAll();
     }
-    if (mDaemon && (mNthreads == 0) &&
-                                (mNUnstartedThreads == 0) && (mNgroups == 0)) {
+    if (mDaemon && (mNthreads == 0) && (mNUnstartedThreads == 0) && (mNgroups == 0)) {
         Destroy();
     }
 }
@@ -605,8 +601,7 @@ ECode ThreadGroup::Add(
     }
     if (mThreads.IsEmpty()) {
         mThreads = Array<IThread*>(4);
-    }
-    else if (mNthreads == mThreads.GetLength()) {
+    } else if (mNthreads == mThreads.GetLength()) {
         Array<IThread*> oldArr = mThreads;
         mThreads = Array<IThread*>(mNthreads * 2);
         mThreads.Copy(oldArr, oldArr.GetLength());
@@ -645,8 +640,7 @@ ECode ThreadGroup::ThreadTerminated(
     if (mNthreads == 0) {
         NotifyAll();
     }
-    if (mDaemon && (mNthreads == 0) &&
-                                (mNUnstartedThreads == 0) && (mNgroups == 0)) {
+    if (mDaemon && (mNthreads == 0) && (mNUnstartedThreads == 0) && (mNgroups == 0)) {
         Destroy();
     }
     return NOERROR;
@@ -659,11 +653,11 @@ void ThreadGroup::Remove(
     if (mDestroyed) {
         return;
     }
-    for (Integer i = 0;  i < mNthreads;  i++) {
+    for (Integer i = 0; i < mNthreads; i++) {
         if (mThreads[i] == t) {
             mThreads.Set(i, nullptr);
             mNthreads -= 1;
-            for (Integer j = i;  j < mNthreads;  j++) {
+            for (Integer j = i; j < mNthreads; j++) {
                 mThreads[j] = mThreads[j + 1];
             }
             mThreads[mNthreads] = nullptr;
@@ -690,19 +684,19 @@ ECode ThreadGroup::List(
     Array<IThreadGroup*> groupsSnapshot;
     {
         AutoLock lock(this);
-        for (Integer j = 0;  j < indent;  j++) {
+        for (Integer j = 0; j < indent; j++) {
             out->Print(String(" "));
         }
         out->Println((IThreadGroup*)this);
         indent += 4;
-        for (Integer i = 0;  i < mNthreads;  i++) {
-            for (Integer j = 0;  j < indent;  j++) {
+        for (Integer i = 0; i < mNthreads; i++) {
+            for (Integer j = 0; j < indent; j++) {
                 out->Print(String(" "));
             }
             out->Println(mThreads[i]);
         }
         ngroupsSnapshot = mNgroups;
-        if (! mGroups.IsEmpty()) {
+        if (!mGroups.IsEmpty()) {
             groupsSnapshot = Array<IThreadGroup*>(ngroupsSnapshot);
             if (groupsSnapshot.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -710,7 +704,7 @@ ECode ThreadGroup::List(
             groupsSnapshot.Copy(mGroups, ngroupsSnapshot);
         }
     }
-    for (Integer i = 0;  i < ngroupsSnapshot;  i++) {
+    for (Integer i = 0; i < ngroupsSnapshot; i++) {
         From(groupsSnapshot[i])->List(out, indent);
     }
 
@@ -726,10 +720,9 @@ ECode ThreadGroup::ToString(
     FAIL_RETURN(klass->GetName(cName));
     String name;
     FAIL_RETURN(GetName(name));
-    desc = String::Format("%s[name=%s,maxpri=%d]",
-                          cName.string(), name.string(), mMaxPriority);
+    desc = String::Format("%s[name=%s,maxpri=%d]", cName.string(), name.string(), mMaxPriority);
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

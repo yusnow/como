@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CHARSET_H__
-#define __COMO_IO_CHARSET_CHARSET_H__
+#ifndef COMO_IO_CHARSET_CHARSET_H_
+#define COMO_IO_CHARSET_CHARSET_H_
 
 #include "como/core/SyncObject.h"
 #include "como/core/volatile.h"
@@ -50,11 +50,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class Charset
-    : public SyncObject
-    , public ICharset
-    , public IComparable
-{
+class Charset : public SyncObject, public ICharset, public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -167,8 +163,8 @@ private:
     static SyncObject sLock;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CHARSET_H__
+#endif  // COMO_IO_CHARSET_CHARSET_H_

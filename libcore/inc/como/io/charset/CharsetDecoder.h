@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CHARSETDECODER_H__
-#define __COMO_IO_CHARSET_CHARSETDECODER_H__
+#ifndef COMO_IO_CHARSET_CHARSETDECODER_H_
+#define COMO_IO_CHARSET_CHARSETDECODER_H_
 
 #include "como/core/SyncObject.h"
 #include "como/io/charset/CodingErrorAction.h"
@@ -32,10 +32,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetDecoder
-    : public SyncObject
-    , public ICharsetDecoder
-{
+class CharsetDecoder : public SyncObject, public ICharsetDecoder {
 public:
     COMO_INTERFACE_DECL();
 
@@ -98,23 +95,19 @@ protected:
         /* [in] */ Float maxCharsPerByte);
 
     virtual void ImplReplaceWith(
-        /* [in] */ const String& newReplacement)
-    {}
+        /* [in] */ const String& newReplacement) {}
 
     virtual void ImplOnMalformedInput(
-        /* [in] */ ICodingErrorAction* newAction)
-    {}
+        /* [in] */ ICodingErrorAction* newAction) {}
 
     virtual void ImplOnUnmappableCharacter(
-        /* [in] */ ICodingErrorAction* newAction)
-    {}
+        /* [in] */ ICodingErrorAction* newAction) {}
 
     virtual ECode ImplFlush(
         /* [out] */ ICharBuffer* cb,
         /* [out] */ AutoPtr<ICoderResult>& result);
 
-    virtual void ImplReset()
-    {}
+    virtual void ImplReset() {}
 
     virtual ECode DecodeLoop(
         /* [in] */ IByteBuffer* bb,
@@ -134,10 +127,8 @@ private:
     Float mMaxCharsPerByte = 0;
 
     String mReplacement;
-    AutoPtr<ICodingErrorAction> mMalformedInputAction =
-            CodingErrorAction::GetREPORT();
-    AutoPtr<ICodingErrorAction> mUnmappableCharacterAction =
-            CodingErrorAction::GetREPORT();
+    AutoPtr<ICodingErrorAction> mMalformedInputAction = CodingErrorAction::GetREPORT();
+    AutoPtr<ICodingErrorAction> mUnmappableCharacterAction = CodingErrorAction::GetREPORT();
 
     static constexpr Integer ST_RESET = 0;
     static constexpr Integer ST_CODING = 1;
@@ -147,8 +138,8 @@ private:
     Integer mState = ST_RESET;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CHARSETDECODER_H__
+#endif  // COMO_IO_CHARSET_CHARSETDECODER_H_

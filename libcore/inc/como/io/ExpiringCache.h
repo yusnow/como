@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_EXPIRINGCACHE_H__
-#define __COMO_IO_EXPIRINGCACHE_H__
+#ifndef COMO_IO_EXPIRINGCACHE_H_
+#define COMO_IO_EXPIRINGCACHE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IMap.h"
@@ -27,43 +27,28 @@ using como::util::IMap;
 namespace como {
 namespace io {
 
-class ExpiringCache
-    : public SyncObject
-{
+class ExpiringCache : public SyncObject {
 protected:
-    class Entry
-        : public LightRefBase
-        , public IInterface
-    {
+    class Entry : public LightRefBase, public IInterface {
     public:
         inline Entry(
             /* [in] */ Long timestamp,
             /* [in] */ const String& val)
-            : mTimestamp(timestamp)
-            , mVal(val)
-        {}
+            : mTimestamp(timestamp), mVal(val) {}
 
         COMO_INTERFACE_DECL();
 
-        inline Long GetTimestamp()
-        {
-            return mTimestamp;
-        }
+        inline Long GetTimestamp() { return mTimestamp; }
 
         inline void SetTimestamp(
-            /* [in] */ Long timestamp)
-        {
+            /* [in] */ Long timestamp) {
             mTimestamp = timestamp;
         }
 
-        inline String GetVal()
-        {
-            return mVal;
-        }
+        inline String GetVal() { return mVal; }
 
         inline void SetVal(
-            /* [in] */ const String& val)
-        {
+            /* [in] */ const String& val) {
             mVal = val;
         }
 
@@ -73,9 +58,7 @@ protected:
     };
 
 public:
-    inline ExpiringCache()
-        : ExpiringCache(30000)
-    {}
+    inline ExpiringCache() : ExpiringCache(30000) {}
 
     ExpiringCache(
         /* [in] */ Long millisUntilExpiration);
@@ -103,7 +86,7 @@ private:
     static constexpr Integer MAX_ENTRIES = 200;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_EXPIRINGCACHE_H__
+#endif  // COMO_IO_EXPIRINGCACHE_H_

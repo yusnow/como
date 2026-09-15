@@ -35,21 +35,18 @@ namespace io {
 
 DirectByteBuffer::MemoryRef::MemoryRef(
     /* [in] */ Integer capacity)
-    : mIsAccessible(true)
-    , mIsFreed(false)
+    : mIsAccessible(true), mIsFreed(false)
 {
     mBuffer = Array<Byte>::Allocate(capacity + 7);
     mAllocatedAddress = reinterpret_cast<HANDLE>(mBuffer.GetPayload());
-    mOffset = (Integer) (((mAllocatedAddress + 7) & ~(HANDLE)7) - mAllocatedAddress);
+    mOffset = (Integer)(((mAllocatedAddress + 7) & ~(HANDLE)7) - mAllocatedAddress);
 }
 
 DirectByteBuffer::MemoryRef::MemoryRef(
     /* [in] */ HANDLE allocatedAddress)
-    : mAllocatedAddress(allocatedAddress)
-    , mOffset(0)
-    , mIsAccessible(true)
-    , mIsFreed(false)
-{}
+    : mAllocatedAddress(allocatedAddress), mOffset(0), mIsAccessible(true), mIsFreed(false)
+{
+}
 
 void DirectByteBuffer::MemoryRef::Free()
 {
@@ -67,7 +64,8 @@ ECode DirectByteBuffer::Constructor(
     /* [in] */ Integer cap,
     /* [in] */ MemoryRef* memoryRef)
 {
-    FAIL_RETURN(MappedByteBuffer::Constructor(-1, 0, cap, cap, memoryRef->mBuffer, memoryRef->mOffset));
+    FAIL_RETURN(
+        MappedByteBuffer::Constructor(-1, 0, cap, cap, memoryRef->mBuffer, memoryRef->mOffset));
     mMemoryRef = memoryRef;
     mAddress = memoryRef->mAllocatedAddress + memoryRef->mOffset;
     mIsReadOnly = false;
@@ -140,7 +138,7 @@ ECode DirectByteBuffer::GetAttachment(
 ECode DirectByteBuffer::Slice(
     /* [out] */ AutoPtr<IByteBuffer>& buffer)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -155,8 +153,8 @@ ECode DirectByteBuffer::Slice(
     CHECK(off >= 0);
 
     buffer = nullptr;
-    return CDirectByteBuffer::New(mMemoryRef, -1, 0, rem, rem, off, mIsReadOnly,
-                                  IID_IByteBuffer, (IInterface**)&buffer);
+    return CDirectByteBuffer::New(mMemoryRef, -1, 0, rem, rem, off, mIsReadOnly, IID_IByteBuffer,
+                                  (IInterface**)&buffer);
 }
 
 ECode DirectByteBuffer::Duplicate(
@@ -173,8 +171,8 @@ ECode DirectByteBuffer::Duplicate(
     Integer cap;
     GetCapacity(cap);
     buffer = nullptr;
-    return CDirectByteBuffer::New(mMemoryRef, MarkValue(), pos, lim, cap, mOffset,
-                            mIsReadOnly, IID_IByteBuffer, (IInterface**)&buffer);
+    return CDirectByteBuffer::New(mMemoryRef, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly,
+                                  IID_IByteBuffer, (IInterface**)&buffer);
 }
 
 ECode DirectByteBuffer::AsReadOnlyBuffer(
@@ -191,8 +189,8 @@ ECode DirectByteBuffer::AsReadOnlyBuffer(
     Integer cap;
     GetCapacity(cap);
     buffer = nullptr;
-    return CDirectByteBuffer::New(mMemoryRef, MarkValue(), pos, lim, cap, mOffset,
-                                    true, IID_IByteBuffer, (IInterface**)&buffer);
+    return CDirectByteBuffer::New(mMemoryRef, MarkValue(), pos, lim, cap, mOffset, true,
+                                  IID_IByteBuffer, (IInterface**)&buffer);
 }
 
 ECode DirectByteBuffer::GetAddress(
@@ -217,7 +215,7 @@ Byte DirectByteBuffer::Get(
 ECode DirectByteBuffer::Get(
     /* [out] */ Byte& b)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -231,7 +229,7 @@ ECode DirectByteBuffer::Get(
     /* [in] */ Integer i,
     /* [out] */ Byte& b)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -246,7 +244,7 @@ ECode DirectByteBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -256,7 +254,7 @@ ECode DirectByteBuffer::Get(
     GetPosition(pos);
     Integer lim;
     GetLimit(lim);
-    CHECK(pos <=  lim);
+    CHECK(pos <= lim);
 
     Integer rem = (pos <= lim ? lim - pos : 0);
     if (length > rem) {
@@ -277,7 +275,7 @@ void DirectByteBuffer::Put(
 ECode DirectByteBuffer::Put(
     /* [in] */ Byte b)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -294,7 +292,7 @@ ECode DirectByteBuffer::Put(
     /* [in] */ Integer i,
     /* [in] */ Byte b)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -311,7 +309,7 @@ ECode DirectByteBuffer::Put(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -337,7 +335,7 @@ ECode DirectByteBuffer::Put(
 
 ECode DirectByteBuffer::Compact()
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -394,7 +392,7 @@ ECode DirectByteBuffer::_Put(
 ECode DirectByteBuffer::GetChar(
     /* [out] */ Char& c)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -413,7 +411,7 @@ ECode DirectByteBuffer::GetChar(
     /* [in] */ Integer index,
     /* [out] */ Char& c)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -426,7 +424,7 @@ ECode DirectByteBuffer::GetCharUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Char& c)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -440,7 +438,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -458,7 +456,7 @@ void DirectByteBuffer::PutChar(
 ECode DirectByteBuffer::PutChar(
     /* [in] */ Char value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -475,7 +473,7 @@ ECode DirectByteBuffer::PutChar(
     /* [in] */ Integer index,
     /* [in] */ Char value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -491,7 +489,7 @@ ECode DirectByteBuffer::PutCharUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Char value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -505,7 +503,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -549,7 +547,7 @@ Short DirectByteBuffer::GetShort(
 ECode DirectByteBuffer::GetShort(
     /* [out] */ Short& s)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -563,7 +561,7 @@ ECode DirectByteBuffer::GetShort(
     /* [in] */ Integer index,
     /* [out] */ Short& s)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -576,7 +574,7 @@ ECode DirectByteBuffer::GetShortUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Short& value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -590,7 +588,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -608,7 +606,7 @@ void DirectByteBuffer::PutShort(
 ECode DirectByteBuffer::PutShort(
     /* in] */ Short value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -625,7 +623,7 @@ ECode DirectByteBuffer::PutShort(
     /* [in] */ Integer index,
     /* [in] */ Short value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -641,7 +639,7 @@ ECode DirectByteBuffer::PutShortUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Short value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -655,7 +653,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -699,7 +697,7 @@ Integer DirectByteBuffer::GetInteger(
 ECode DirectByteBuffer::GetInteger(
     /* [out] */ Integer& i)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -713,7 +711,7 @@ ECode DirectByteBuffer::GetInteger(
     /* [in] */ Integer index,
     /* [out] */ Integer& i)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -726,7 +724,7 @@ ECode DirectByteBuffer::GetIntegerUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Integer& value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -740,7 +738,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -758,7 +756,7 @@ void DirectByteBuffer::PutInteger(
 ECode DirectByteBuffer::PutInteger(
     /* [in] */ Integer value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -775,7 +773,7 @@ ECode DirectByteBuffer::PutInteger(
     /* [in] */ Integer index,
     /* [in] */ Integer value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -791,7 +789,7 @@ ECode DirectByteBuffer::PutIntegerUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Integer value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -805,7 +803,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -847,7 +845,7 @@ Long DirectByteBuffer::GetLong(
 ECode DirectByteBuffer::GetLong(
     /* [out] */ Long& l)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -861,7 +859,7 @@ ECode DirectByteBuffer::GetLong(
     /* [in] */ Integer index,
     /* [out] */ Long& l)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -874,7 +872,7 @@ ECode DirectByteBuffer::GetLongUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Long& value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -888,7 +886,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -906,7 +904,7 @@ void DirectByteBuffer::PutLong(
 ECode DirectByteBuffer::PutLong(
     /* [in] */ Long value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -923,7 +921,7 @@ ECode DirectByteBuffer::PutLong(
     /* [in] */ Integer index,
     /* [in] */ Long value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -939,7 +937,7 @@ ECode DirectByteBuffer::PutLongUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Long value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -953,7 +951,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -998,7 +996,7 @@ Float DirectByteBuffer::GetFloat(
 ECode DirectByteBuffer::GetFloat(
     /* [out] */ Float& f)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1012,7 +1010,7 @@ ECode DirectByteBuffer::GetFloat(
     /* [in] */ Integer index,
     /* [out] */ Float& f)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1025,7 +1023,7 @@ ECode DirectByteBuffer::GetFloatUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Float& value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1039,7 +1037,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1058,7 +1056,7 @@ void DirectByteBuffer::PutFloat(
 ECode DirectByteBuffer::PutFloat(
     /* [in] */ Float value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1075,7 +1073,7 @@ ECode DirectByteBuffer::PutFloat(
     /* [in] */ Integer index,
     /* [in] */ Float value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1091,7 +1089,7 @@ ECode DirectByteBuffer::PutFloatUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Float value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1105,7 +1103,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1150,7 +1148,7 @@ Double DirectByteBuffer::GetDouble(
 ECode DirectByteBuffer::GetDouble(
     /* [out] */ Double& d)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1164,7 +1162,7 @@ ECode DirectByteBuffer::GetDouble(
     /* [in] */ Integer index,
     /* [out] */ Double& d)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1177,7 +1175,7 @@ ECode DirectByteBuffer::GetDoubleUnchecked(
     /* [in] */ Integer index,
     /* [out] */ Double& value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1191,7 +1189,7 @@ ECode DirectByteBuffer::GetUnchecked(
     /* [in] */ Integer dstOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1210,7 +1208,7 @@ void DirectByteBuffer::PutDouble(
 ECode DirectByteBuffer::PutDouble(
     /* [in] */ Double value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1227,7 +1225,7 @@ ECode DirectByteBuffer::PutDouble(
     /* [in] */ Integer index,
     /* [in] */ Double value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1243,7 +1241,7 @@ ECode DirectByteBuffer::PutDoubleUnchecked(
     /* [in] */ Integer index,
     /* [in] */ Double value)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1257,7 +1255,7 @@ ECode DirectByteBuffer::PutUnchecked(
     /* [in] */ Integer srcOffset,
     /* [in] */ Integer length)
 {
-    if (! mMemoryRef->mIsAccessible) {
+    if (!mMemoryRef->mIsAccessible) {
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
@@ -1305,5 +1303,5 @@ ECode DirectByteBuffer::SetAccessible(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -79,8 +79,8 @@ AutoPtr<ICurrency> Currency::GetInstance(
     }
     AutoPtr<Currency> currency = new Currency();
     currency->Constructor(currencyCode);
-    instances->PutIfAbsent(CoreUtils::Box(currencyCode),
-            (ICurrency*)currency.Get(), (IInterface**)&instance);
+    instances->PutIfAbsent(CoreUtils::Box(currencyCode), (ICurrency*)currency.Get(),
+                           (IInterface**)&instance);
     return (nullptr != instance ? instance.Get() : (ICurrency*)currency.Get());
 }
 
@@ -91,8 +91,8 @@ AutoPtr<ICurrency> Currency::GetInstance(
     String country;
     locale->GetCountry(country);
     locale->GetVariant(variant);
-    if (! variant.IsEmpty() && (variant.Equals("EURO") || variant.Equals("HK")
-                                                || variant.Equals("PREEURO"))) {
+    if (!variant.IsEmpty() &&
+        (variant.Equals("EURO") || variant.Equals("HK") || variant.Equals("PREEURO"))) {
         country = country + String("_") + variant;
     }
 
@@ -103,7 +103,8 @@ AutoPtr<ICurrency> Currency::GetInstance(
         // DecimalFormatSymbols::Initialize already handle a null currency by
         // falling back to the generic defaults (XXX / the currency placeholder),
         // so degrade gracefully instead of aborting the process.
-        Logger::E("Currency", "Cannot resolve currency for country: %s (ICU currency data unavailable?)",
+        Logger::E("Currency",
+                  "Cannot resolve currency for country: %s (ICU currency data unavailable?)",
                   country.IsNull() ? "(null)" : country.string());
         return nullptr;
     }
@@ -217,5 +218,5 @@ ECode Currency::ToString(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -58,7 +58,8 @@ ECode AttributedCharacterIteratorAttribute::Constructor(
     CoclassID cid;
     GetCoclassID(cid);
     if (cid == CID_CAttributedCharacterIteratorAttribute) {
-        GetInstanceMap()->Put(CoreUtils::Box(name), (IAttributedCharacterIterator::IAttribute*)this);
+        GetInstanceMap()->Put(CoreUtils::Box(name),
+                              (IAttributedCharacterIterator::IAttribute*)this);
     }
     return NOERROR;
 }
@@ -66,8 +67,9 @@ ECode AttributedCharacterIteratorAttribute::Constructor(
 ECode AttributedCharacterIteratorAttribute::ToString(
     /* [out] */ String& str)
 {
-    str = String::Format("%s(%s)",
-            Object::GetCoclassName((IAttributedCharacterIterator::IAttribute*)this).string(), mName.string());
+    str = String::Format(
+        "%s(%s)", Object::GetCoclassName((IAttributedCharacterIterator::IAttribute*)this).string(),
+        mName.string());
     return NOERROR;
 }
 
@@ -81,7 +83,7 @@ ECode AttributedCharacterIteratorAttribute::Equals(
     }
 
     IAttributedCharacterIterator::IAttribute* other =
-            IAttributedCharacterIterator::IAttribute::Probe(obj);
+        IAttributedCharacterIterator::IAttribute::Probe(obj);
     if (nullptr == other) {
         same = false;
         return NOERROR;
@@ -119,7 +121,8 @@ ECode AttributedCharacterIteratorAttribute::ReadResolve(
     CoclassID cid;
     GetCoclassID(cid);
     if (cid != CID_CAttributedCharacterIteratorAttribute) {
-        Logger::E("AttributedCharacterIteratorAttribute", "subclass didn't correctly implement readResolve");
+        Logger::E("AttributedCharacterIteratorAttribute",
+                  "subclass didn't correctly implement readResolve");
         return E_INVALID_OBJECT_EXCEPTION;
     }
 
@@ -137,7 +140,8 @@ static AutoPtr<IAttributedCharacterIterator::IAttribute> CreateAttributedCharact
     /* [in] */ const String& name)
 {
     AutoPtr<IAttributedCharacterIterator::IAttribute> attribute;
-    CAttributedCharacterIteratorAttribute::New(name, IAttributedCharacterIterator::IID_IAttribute, (IInterface**)&attribute);
+    CAttributedCharacterIteratorAttribute::New(name, IAttributedCharacterIterator::IID_IAttribute,
+                                               (IInterface**)&attribute);
     return attribute;
 }
 
@@ -147,7 +151,7 @@ ECode AttributedCharacterIteratorAttribute::GetLANGUAGE(
     VALIDATE_NOT_NULL(attribute);
 
     static const AutoPtr<IAttributedCharacterIterator::IAttribute> sLANGUAGE =
-            CreateAttributedCharacterIteratorAttribute(String("language"));
+        CreateAttributedCharacterIteratorAttribute(String("language"));
 
     *attribute = sLANGUAGE;
     REFCOUNT_ADD(*attribute);
@@ -160,7 +164,7 @@ ECode AttributedCharacterIteratorAttribute::GetREADING(
     VALIDATE_NOT_NULL(attribute);
 
     static const AutoPtr<IAttributedCharacterIterator::IAttribute> sREADING =
-            CreateAttributedCharacterIteratorAttribute(String("reading"));
+        CreateAttributedCharacterIteratorAttribute(String("reading"));
 
     *attribute = sREADING;
     REFCOUNT_ADD(*attribute);
@@ -173,12 +177,12 @@ ECode AttributedCharacterIteratorAttribute::GetINPUT_METHOD_SEGMENT(
     VALIDATE_NOT_NULL(attribute);
 
     static const AutoPtr<IAttributedCharacterIterator::IAttribute> sINPUT_METHOD_SEGMENT =
-            CreateAttributedCharacterIteratorAttribute(String("input_method_segment"));
+        CreateAttributedCharacterIteratorAttribute(String("input_method_segment"));
 
     *attribute = sINPUT_METHOD_SEGMENT;
     REFCOUNT_ADD(*attribute);
     return NOERROR;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

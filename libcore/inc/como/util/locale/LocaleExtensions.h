@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H__
-#define __COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H__
+#ifndef COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H_
+#define COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/locale/Extension.h"
@@ -29,9 +29,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LocaleExtensions
-    : public SyncObject
-{
+class LocaleExtensions : public SyncObject {
 public:
     IInterface* Probe(
         /* [in] */ const InterfaceID& iid) override;
@@ -94,13 +92,12 @@ private:
     String mId;
 };
 
-inline String LocaleExtensions::GetID()
-{
+inline String LocaleExtensions::GetID() {
     return mId;
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H__
+#endif  // COMO_UTIL_LOCALE_LOCALEEXTENSIONS_H_

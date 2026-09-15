@@ -17,8 +17,8 @@
 #include "como/util/LinkedList.h"
 #include <comolog.h>
 
-using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::ICloneable;
 using como::core::IID_ICloneable;
 using como::io::IID_ISerializable;
@@ -26,7 +26,8 @@ using como::io::IID_ISerializable;
 namespace como {
 namespace util {
 
-COMO_INTERFACE_IMPL_5(LinkedList, AbstractSequentialList, ILinkedList, IDeque, IQueue, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_5(LinkedList, AbstractSequentialList, ILinkedList, IDeque, IQueue, ICloneable,
+                      ISerializable);
 
 ECode LinkedList::Constructor()
 {
@@ -51,8 +52,7 @@ void LinkedList::LinkFirst(
     mFirst = std::move(newNode);
     if (nullptr == f) {
         mLast = mFirst;
-    }
-    else {
+    } else {
         f->mPrev = mFirst;
     }
     mSize++;
@@ -70,8 +70,7 @@ void LinkedList::LinkLast(
     mLast = std::move(newNode);
     if (nullptr == l) {
         mFirst = mLast;
-    }
-    else {
+    } else {
         l->mNext = mLast;
     }
     mSize++;
@@ -90,8 +89,7 @@ void LinkedList::LinkBefore(
     succ->mPrev = newNode;
     if (nullptr == pred) {
         mFirst = std::move(newNode);
-    }
-    else {
+    } else {
         pred->mNext = std::move(newNode);
     }
     mSize++;
@@ -108,8 +106,7 @@ AutoPtr<IInterface> LinkedList::UnlinkFirst(
     mFirst = std::move(next);
     if (nullptr == mFirst) {
         mLast = nullptr;
-    }
-    else {
+    } else {
         mFirst->mPrev = nullptr;
     }
     mSize--;
@@ -127,8 +124,7 @@ AutoPtr<IInterface> LinkedList::UnlinkLast(
     mLast = std::move(prev);
     if (nullptr == mLast) {
         mFirst = nullptr;
-    }
-    else {
+    } else {
         mLast->mNext = nullptr;
     }
     mSize--;
@@ -145,16 +141,14 @@ AutoPtr<IInterface> LinkedList::Unlink(
 
     if (nullptr == prev) {
         mFirst = next;
-    }
-    else {
+    } else {
         prev->mNext = next;
         x->mPrev = nullptr;
     }
 
     if (nullptr == next) {
         mLast = prev;
-    }
-    else {
+    } else {
         next->mPrev = prev;
         x->mNext = nullptr;
     }
@@ -258,7 +252,7 @@ ECode LinkedList::Remove(
     /* [out] */ Boolean* result)
 {
     if (nullptr == obj) {
-        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
             if (nullptr == x->mItem) {
                 Unlink(x);
                 if (nullptr != result) {
@@ -267,9 +261,8 @@ ECode LinkedList::Remove(
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+    } else {
+        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
             if (Object::Equals(obj, x->mItem)) {
                 Unlink(x);
                 if (nullptr != result) {
@@ -315,8 +308,7 @@ ECode LinkedList::AddAll(
     AutoPtr<Node> pred, succ;
     if (index == mSize) {
         pred = mLast;
-    }
-    else {
+    } else {
         succ = GetNode(index);
         pred = succ->mPrev;
     }
@@ -328,8 +320,7 @@ ECode LinkedList::AddAll(
 
         if (nullptr == pred) {
             mFirst = newNode;
-        }
-        else {
+        } else {
             pred->mNext = newNode;
         }
         pred = std::move(newNode);
@@ -337,8 +328,7 @@ ECode LinkedList::AddAll(
 
     if (nullptr == succ) {
         mLast = pred;
-    }
-    else {
+    } else {
         pred->mNext = succ;
         succ->mPrev = pred;
     }
@@ -353,7 +343,7 @@ ECode LinkedList::AddAll(
 
 ECode LinkedList::Clear()
 {
-    for (AutoPtr<Node> x = mFirst;  nullptr != x; ) {
+    for (AutoPtr<Node> x = mFirst; nullptr != x;) {
         AutoPtr<Node> next = std::move(x->mNext);
         x->mItem = nullptr;
         x->mNext = nullptr;
@@ -399,8 +389,7 @@ ECode LinkedList::Add(
 
     if (index == mSize) {
         LinkLast(obj);
-    }
-    else {
+    } else {
         LinkBefore(obj, GetNode(index));
     }
     return NOERROR;
@@ -461,14 +450,13 @@ AutoPtr<LinkedList::Node> LinkedList::GetNode(
 {
     if (index < (mSize >> 1)) {
         AutoPtr<Node> x = mFirst;
-        for (Integer i = 0;  i < index;  i++) {
+        for (Integer i = 0; i < index; i++) {
             x = x->mNext;
         }
         return x;
-    }
-    else {
+    } else {
         AutoPtr<Node> x = mLast;
-        for (Integer i = mSize - 1;  i > index;  i--) {
+        for (Integer i = mSize - 1; i > index; i--) {
             x = x->mPrev;
         }
         return x;
@@ -481,16 +469,15 @@ ECode LinkedList::IndexOf(
 {
     Integer idx = 0;
     if (nullptr == obj) {
-        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
             if (nullptr == x->mItem) {
                 index = idx;
                 return NOERROR;
             }
             idx++;
         }
-    }
-    else {
-        for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+    } else {
+        for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
             if (Object::Equals(obj, x->mItem)) {
                 index = idx;
                 return NOERROR;
@@ -508,16 +495,15 @@ ECode LinkedList::LastIndexOf(
 {
     Integer idx = mSize;
     if (nullptr == obj) {
-        for (AutoPtr<Node> x = mLast;  nullptr != x;  x = x->mPrev) {
+        for (AutoPtr<Node> x = mLast; nullptr != x; x = x->mPrev) {
             idx--;
             if (nullptr == x->mItem) {
                 index = idx;
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (AutoPtr<Node> x = mLast;  nullptr != x;  x = x->mPrev) {
+    } else {
+        for (AutoPtr<Node> x = mLast; nullptr != x; x = x->mPrev) {
             idx--;
             if (Object::Equals(obj, x->mItem)) {
                 index = idx;
@@ -547,8 +533,7 @@ ECode LinkedList::Poll(
 {
     if (nullptr == mFirst) {
         e = nullptr;
-    }
-    else {
+    } else {
         e = UnlinkFirst(mFirst);
     }
     return NOERROR;
@@ -608,8 +593,7 @@ ECode LinkedList::PollFirst(
 {
     if (nullptr == mFirst) {
         e = nullptr;
-    }
-    else {
+    } else {
         e = UnlinkFirst(mFirst);
     }
     return NOERROR;
@@ -620,8 +604,7 @@ ECode LinkedList::PollLast(
 {
     if (nullptr == mLast) {
         e = nullptr;
-    }
-    else {
+    } else {
         e = UnlinkLast(mLast);
     }
     return NOERROR;
@@ -651,7 +634,7 @@ ECode LinkedList::RemoveLastOccurrence(
     /* [out] */ Boolean* changed)
 {
     if (nullptr == e) {
-        for (AutoPtr<Node> x = mLast;  nullptr != x;  x = x->mPrev) {
+        for (AutoPtr<Node> x = mLast; nullptr != x; x = x->mPrev) {
             if (nullptr == x->mItem) {
                 Unlink(x);
                 if (nullptr != changed) {
@@ -660,9 +643,8 @@ ECode LinkedList::RemoveLastOccurrence(
                 return NOERROR;
             }
         }
-    }
-    else {
-        for (AutoPtr<Node> x = mLast;  nullptr != x;  x = x->mPrev) {
+    } else {
+        for (AutoPtr<Node> x = mLast; nullptr != x; x = x->mPrev) {
             if (Object::Equals(e, x->mItem)) {
                 Unlink(x);
                 if (nullptr != changed) {
@@ -704,7 +686,7 @@ ECode LinkedList::CloneImpl(
     clone->mSize = 0;
     clone->mModCount = 0;
 
-    for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+    for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         clone->Add(x->mItem);
     }
     return NOERROR;
@@ -717,7 +699,7 @@ ECode LinkedList::ToArray(
 
     Array<IInterface*> result(mSize);
     Integer i = 0;
-    for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+    for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         result.Set(i++, x->mItem);
     }
     *objs = result;
@@ -732,7 +714,7 @@ ECode LinkedList::ToArray(
 
     Array<IInterface*> result(mSize);
     Integer i = 0;
-    for (AutoPtr<Node> x = mFirst;  nullptr != x;  x = x->mNext) {
+    for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         result.Set(i++, x->mItem->Probe(iid));
     }
     *objs = result;
@@ -752,9 +734,7 @@ COMO_INTERFACE_IMPL_2(LinkedList::ListItr, SyncObject, IListIterator, IIterator)
 LinkedList::ListItr::ListItr(
     /* [in] */ LinkedList* owner,
     /* [in] */ Integer index)
-    : mNextIndex(index)
-    , mExpectedModCount(owner->mModCount)
-    , mOwner(owner)
+    : mNextIndex(index), mExpectedModCount(owner->mModCount), mOwner(owner)
 {
     if (index != mOwner->mSize) {
         mNext = mOwner->GetNode(index);
@@ -832,8 +812,7 @@ ECode LinkedList::ListItr::Remove()
     mOwner->Unlink(mLastReturned);
     if (mNext == mLastReturned) {
         mNext = lastNext;
-    }
-    else {
+    } else {
         mNextIndex--;
     }
     mLastReturned = nullptr;
@@ -859,8 +838,7 @@ ECode LinkedList::ListItr::Add(
     mLastReturned = nullptr;
     if (nullptr == mNext) {
         mOwner->LinkLast(object);
-    }
-    else {
+    } else {
         mOwner->LinkBefore(object, mNext);
     }
     mNextIndex++;
@@ -905,5 +883,5 @@ ECode LinkedList::DescendingIterator::Remove()
     return mItr->Remove();
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

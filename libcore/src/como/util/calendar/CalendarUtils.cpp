@@ -60,10 +60,10 @@ ECode CalendarUtils::Sprintf0d(
         --width;
     }
     Integer n = 10;
-    for (Integer i = 2;  i < width;  i++) {
+    for (Integer i = 2; i < width; i++) {
         n *= 10;
     }
-    for (Integer i = 1;  i < width && d < n;  i++) {
+    for (Integer i = 1; i < width && d < n; i++) {
         sb->Append(U'0');
         n /= 10;
     }
@@ -83,10 +83,10 @@ ECode CalendarUtils::Sprintf0d(
         --width;
     }
     Integer n = 10;
-    for (Integer i = 2;  i < width;  i++) {
+    for (Integer i = 2; i < width; i++) {
         n *= 10;
     }
-    for (Integer i = 1;  i < width && d < n;  i++) {
+    for (Integer i = 1; i < width && d < n; i++) {
         sb->Append(U'0');
         n /= 10;
     }
@@ -94,6 +94,6 @@ ECode CalendarUtils::Sprintf0d(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

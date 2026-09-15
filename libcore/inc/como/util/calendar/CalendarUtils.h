@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_CALENDARUTILS_H__
-#define __COMO_UTIL_CALENDAR_CALENDARUTILS_H__
+#ifndef COMO_UTIL_CALENDAR_CALENDARUTILS_H_
+#define COMO_UTIL_CALENDAR_CALENDARUTILS_H_
 
 #include "como.core.IStringBuffer.h"
 #include "como.core.IStringBuilder.h"
@@ -27,8 +27,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class CalendarUtils
-{
+class CalendarUtils {
 public:
     static Boolean IsGregorianLeapYear(
         /* [in] */ Integer gregorianYear);
@@ -82,66 +81,56 @@ public:
 };
 
 inline Boolean CalendarUtils::IsGregorianLeapYear(
-    /* [in] */ Integer gregorianYear)
-{
-    return (((gregorianYear % 4) == 0)
-            && (((gregorianYear % 100) != 0) || ((gregorianYear % 400) == 0)));
+    /* [in] */ Integer gregorianYear) {
+    return (((gregorianYear % 4) == 0) &&
+            (((gregorianYear % 100) != 0) || ((gregorianYear % 400) == 0)));
 }
 
 inline Boolean CalendarUtils::IsJulianLeapYear(
-    /* [in] */ Integer normalizedJulianYear)
-{
+    /* [in] */ Integer normalizedJulianYear) {
     return (normalizedJulianYear % 4) == 0;
 }
 
 inline Long CalendarUtils::FloorDivide(
     /* [in] */ Long n,
-    /* [in] */ Long d)
-{
-    return ((n >= 0) ?
-            (n / d) : (((n + 1ll) / d) - 1ll));
+    /* [in] */ Long d) {
+    return ((n >= 0) ? (n / d) : (((n + 1ll) / d) - 1ll));
 }
 
 inline Integer CalendarUtils::FloorDivide(
     /* [in] */ Integer n,
-    /* [in] */ Integer d)
-{
-    return ((n >= 0) ?
-            (n / d) : (((n + 1) / d) - 1));
+    /* [in] */ Integer d) {
+    return ((n >= 0) ? (n / d) : (((n + 1) / d) - 1));
 }
 
 inline Long CalendarUtils::Mod(
     /* [in] */ Long x,
-    /* [in] */ Long y)
-{
+    /* [in] */ Long y) {
     return (x - y * FloorDivide(x, y));
 }
 
 inline Integer CalendarUtils::Mod(
     /* [in] */ Integer x,
-    /* [in] */ Integer y)
-{
+    /* [in] */ Integer y) {
     return (x - y * FloorDivide(x, y));
 }
 
 inline Integer CalendarUtils::Amod(
     /* [in] */ Integer x,
-    /* [in] */ Integer y)
-{
+    /* [in] */ Integer y) {
     Integer z = Mod(x, y);
     return (z == 0) ? y : z;
 }
 
 inline Long CalendarUtils::Amod(
     /* [in] */ Long x,
-    /* [in] */ Long y)
-{
+    /* [in] */ Long y) {
     Long z = Mod(x, y);
     return (z == 0) ? y : z;
 }
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_CALENDARUTILS_H__
+#endif  // COMO_UTIL_CALENDAR_CALENDARUTILS_H_

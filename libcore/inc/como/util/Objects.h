@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_OBJECTS_H__
-#define __COMO_UTIL_OBJECTS_H__
+#ifndef COMO_UTIL_OBJECTS_H_
+#define COMO_UTIL_OBJECTS_H_
 
 #include "como.util.IComparator.h"
 
@@ -31,8 +31,7 @@ namespace util {
  * NullPointerException or an IndexOutOfBoundsException return the matching
  * error code instead, so that they can be used with FAIL_RETURN.
  */
-class Objects
-{
+class Objects {
 public:
     /**
      * Returns true if the arguments are equal to each other and false
@@ -168,14 +167,13 @@ public:
         /* [out] */ Integer& result);
 
 private:
-    Objects()
-    {}
+    Objects() {}
 
     static Integer HashArray(
         /* [in] */ IInterface* o);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_OBJECTS_H__
+#endif  // COMO_UTIL_OBJECTS_H_

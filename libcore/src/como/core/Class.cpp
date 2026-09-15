@@ -39,29 +39,29 @@ COMO_OBJECT_IMPL(CClass);
  * matches and the name of a primitive GetName answers with.
  */
 static struct PrimitiveType {
-    TypeKind    mKind;
-    const char* mName;      // the CDL name, the one GetName answers with
-    const char* mPrinted;   // the spelling java.lang.Class prints it with
+    TypeKind mKind;
+    const char* mName;     // the CDL name, the one GetName answers with
+    const char* mPrinted;  // the spelling java.lang.Class prints it with
 } sPrimitiveTypes[] = {
-    { TypeKind::Boolean,     "Boolean",     "boolean" },
-    { TypeKind::Char,        "Char",        "char" },
-    { TypeKind::Byte,        "Byte",        "byte" },
-    { TypeKind::Short,       "Short",       "short" },
-    { TypeKind::Integer,     "Integer",     "int" },
-    { TypeKind::Long,        "Long",        "long" },
-    { TypeKind::Float,       "Float",       "float" },
-    { TypeKind::Double,      "Double",      "double" },
-    { TypeKind::String,      "String",      "String" },
-    { TypeKind::CoclassID,   "CoclassID",   "CoclassID" },
-    { TypeKind::ComponentID, "ComponentID", "ComponentID" },
-    { TypeKind::InterfaceID, "InterfaceID", "InterfaceID" },
-    { TypeKind::HANDLE,      "HANDLE",      "HANDLE" },
-    { TypeKind::ECode,       "ECode",       "ECode" },
-    { TypeKind::Triple,      "Triple",      "Triple" },
+    {TypeKind::Boolean, "Boolean", "boolean"},
+    {TypeKind::Char, "Char", "char"},
+    {TypeKind::Byte, "Byte", "byte"},
+    {TypeKind::Short, "Short", "short"},
+    {TypeKind::Integer, "Integer", "int"},
+    {TypeKind::Long, "Long", "long"},
+    {TypeKind::Float, "Float", "float"},
+    {TypeKind::Double, "Double", "double"},
+    {TypeKind::String, "String", "String"},
+    {TypeKind::CoclassID, "CoclassID", "CoclassID"},
+    {TypeKind::ComponentID, "ComponentID", "ComponentID"},
+    {TypeKind::InterfaceID, "InterfaceID", "InterfaceID"},
+    {TypeKind::HANDLE, "HANDLE", "HANDLE"},
+    {TypeKind::ECode, "ECode", "ECode"},
+    {TypeKind::Triple, "Triple", "Triple"},
 };
 
 static const Integer sPrimitiveTypeNumber =
-        (Integer)(sizeof(sPrimitiveTypes) / sizeof(sPrimitiveTypes[0]));
+    (Integer)(sizeof(sPrimitiveTypes) / sizeof(sPrimitiveTypes[0]));
 
 /*
  * Answers with the name of a built-in type, a null one when the kind names
@@ -70,7 +70,7 @@ static const Integer sPrimitiveTypeNumber =
 static const char* NameOfTypeKind(
     /* [in] */ TypeKind kind)
 {
-    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
+    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
         if (sPrimitiveTypes[i].mKind == kind) {
             return sPrimitiveTypes[i].mName;
         }
@@ -86,7 +86,7 @@ static const char* NameOfTypeKind(
 static const char* PrintedNameOfTypeKind(
     /* [in] */ TypeKind kind)
 {
-    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
+    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
         if (sPrimitiveTypes[i].mKind == kind) {
             return sPrimitiveTypes[i].mPrinted;
         }
@@ -141,7 +141,7 @@ static Boolean NamesSameTypes(
         return false;
     }
 
-    for (Integer i = 0;  i < left.GetLength();  i++) {
+    for (Integer i = 0; i < left.GetLength(); i++) {
         IClass* one = left[i];
         if (nullptr == one) {
             return false;
@@ -157,7 +157,8 @@ static Boolean NamesSameTypes(
 }
 
 Class::Class()
-{}
+{
+}
 
 ECode Class::Constructor()
 {
@@ -181,8 +182,7 @@ ECode Class::Constructor(
     AutoPtr<IClassLoader> classLoader;
     if (nullptr != loader) {
         classLoader = loader;
-    }
-    else {
+    } else {
         classLoader = ClassLoader::GetSystemClassLoader();
     }
     if (nullptr == classLoader) {
@@ -349,8 +349,7 @@ ECode Class::IsInstance(
         CoclassID otherID;
         FAIL_RETURN(klass->GetCoclassID(otherID));
         result = (otherID == id);
-    }
-    else if (mKind == ClassKind::INTERFACE && nullptr != mInterface) {
+    } else if (mKind == ClassKind::INTERFACE && nullptr != mInterface) {
         InterfaceID id;
         FAIL_RETURN(mInterface->GetInterfaceID(id));
         result = (nullptr != object->Probe(id));
@@ -449,7 +448,7 @@ ECode Class::IsAssignableFrom(
     Array<IMetaInterface*> interfaces(number);
     FAIL_RETURN(klass->GetAllInterfaces(interfaces));
 
-    for (Integer i = 0;  i < number;  i++) {
+    for (Integer i = 0; i < number; i++) {
         if (nullptr != interfaces[i] && ExtendsInterface(interfaces[i], mInterface)) {
             result = true;
             break;
@@ -495,7 +494,7 @@ ECode Class::NewInstance(
     Array<IConstructor*> constructors;
     FAIL_RETURN(GetConstructors(&constructors));
 
-    for (Integer i = 0;  i < constructors.GetLength();  i++) {
+    for (Integer i = 0; i < constructors.GetLength(); i++) {
         if (nullptr == constructors[i]) {
             continue;
         }
@@ -564,12 +563,10 @@ ECode Class::GetModifiers(
             modifiers = IModifier::PUBLIC | IModifier::FINAL;
             break;
         case ClassKind::INTERFACE:
-            modifiers = IModifier::PUBLIC | IModifier::INTERFACE
-                    | IModifier::ABSTRACT;
+            modifiers = IModifier::PUBLIC | IModifier::INTERFACE | IModifier::ABSTRACT;
             break;
         case ClassKind::ENUMERATION:
-            modifiers = IModifier::PUBLIC | IModifier::FINAL
-                    | IModifier::ABSTRACT;
+            modifiers = IModifier::PUBLIC | IModifier::FINAL | IModifier::ABSTRACT;
             break;
         default:
             modifiers = IModifier::PUBLIC;
@@ -633,18 +630,16 @@ ECode Class::GetInterfaces(
             if (number > 0) {
                 Array<IMetaInterface*> metaInterfaces(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(metaInterfaces));
-                for (Integer i = 0;  i < number;  i++) {
+                for (Integer i = 0; i < number; i++) {
                     if (nullptr == metaInterfaces[i]) {
                         continue;
                     }
                     AutoPtr<IClass> intf;
-                    FAIL_RETURN(CClass::New(metaInterfaces[i], IID_IClass,
-                            (IInterface**)&intf));
+                    FAIL_RETURN(CClass::New(metaInterfaces[i], IID_IClass, (IInterface**)&intf));
                     list.Set(i, intf);
                 }
             }
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             AutoPtr<IMetaInterface> base;
             FAIL_RETURN(mInterface->GetBaseInterface(base));
             if (nullptr != base) {
@@ -652,12 +647,10 @@ ECode Class::GetInterfaces(
                 AutoPtr<IClass> intf;
                 FAIL_RETURN(CClass::New(base, IID_IClass, (IInterface**)&intf));
                 list.Set(0, intf);
-            }
-            else {
+            } else {
                 list = Array<IClass*>(0);
             }
-        }
-        else {
+        } else {
             list = Array<IClass*>(0);
         }
 
@@ -682,7 +675,7 @@ ECode Class::GetGenericInterfaces(
 
     Integer number = classes.GetLength();
     Array<IType*> types(number);
-    for (Integer i = 0;  i < number;  i++) {
+    for (Integer i = 0; i < number; i++) {
         types.Set(i, classes[i]);
     }
 
@@ -875,7 +868,7 @@ ECode Class::GetMethods(
             if (number > 0) {
                 interfaces = Array<IMetaInterface*>(number);
                 FAIL_RETURN(mCoclass->GetAllInterfaces(interfaces));
-                for (Integer i = 0;  i < number;  i++) {
+                for (Integer i = 0; i < number; i++) {
                     if (nullptr == interfaces[i]) {
                         continue;
                     }
@@ -884,8 +877,7 @@ ECode Class::GetMethods(
                     size += count;
                 }
             }
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             FAIL_RETURN(mInterface->GetMethodNumber(size));
         }
 
@@ -893,11 +885,10 @@ ECode Class::GetMethods(
         Integer count = 0;
 
         if (nullptr != mCoclass) {
-            for (Integer i = 0;  i < interfaces.GetLength();  i++) {
+            for (Integer i = 0; i < interfaces.GetLength(); i++) {
                 AppendMethods(interfaces[i], false, list, count);
             }
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             AppendMethods(mInterface, false, list, count);
         }
 
@@ -921,8 +912,7 @@ ECode Class::GetDeclaredMethods(
         if (nullptr != mCoclass) {
             /* the interfaces a coclass serves declare all of its methods */
             FAIL_RETURN(GetMethods(&mDeclaredMethods));
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             Integer size = 0;
             FAIL_RETURN(mInterface->GetDeclaredMethodNumber(size));
 
@@ -932,21 +922,20 @@ ECode Class::GetDeclaredMethods(
             if (size > 0) {
                 Array<IMetaMethod*> metaMethods(size);
                 FAIL_RETURN(mInterface->GetDeclaredMethods(metaMethods));
-                for (Integer i = 0;  i < size;  i++) {
+                for (Integer i = 0; i < size; i++) {
                     if (nullptr == metaMethods[i]) {
                         continue;
                     }
                     AutoPtr<IMethod> method;
-                    FAIL_RETURN(CMethod::New(metaMethods[i], this, IID_IMethod,
-                            (IInterface**)&method));
+                    FAIL_RETURN(
+                        CMethod::New(metaMethods[i], this, IID_IMethod, (IInterface**)&method));
                     list.Set(count, method);
                     count++;
                 }
             }
 
             mDeclaredMethods = list;
-        }
-        else {
+        } else {
             mDeclaredMethods = Array<IMethod*>(0);
         }
 
@@ -968,7 +957,7 @@ ECode Class::GetMethod(
     Array<IMethod*> methods;
     FAIL_RETURN(GetMethods(&methods));
 
-    for (Integer i = 0;  i < methods.GetLength();  i++) {
+    for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
         if (nullptr == candidate) {
             continue;
@@ -1004,7 +993,7 @@ ECode Class::GetDeclaredMethod(
     Array<IMethod*> methods;
     FAIL_RETURN(GetDeclaredMethods(&methods));
 
-    for (Integer i = 0;  i < methods.GetLength();  i++) {
+    for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
         if (nullptr == candidate) {
             continue;
@@ -1047,18 +1036,17 @@ ECode Class::GetConstructors(
             if (number > 0) {
                 Array<IMetaConstructor*> metaConstructors(number);
                 FAIL_RETURN(mCoclass->GetAllConstructors(metaConstructors));
-                for (Integer i = 0;  i < number;  i++) {
+                for (Integer i = 0; i < number; i++) {
                     if (nullptr == metaConstructors[i]) {
                         continue;
                     }
                     AutoPtr<IConstructor> constructor;
-                    FAIL_RETURN(CConstructor::New(metaConstructors[i], this,
-                            IID_IConstructor, (IInterface**)&constructor));
+                    FAIL_RETURN(CConstructor::New(metaConstructors[i], this, IID_IConstructor,
+                                                  (IInterface**)&constructor));
                     list.Set(i, constructor);
                 }
             }
-        }
-        else {
+        } else {
             /* only a coclass is created, a built-in type and a declared
                interface hold no constructor */
             list = Array<IConstructor*>(0);
@@ -1101,7 +1089,7 @@ ECode Class::GetConstructor(
     Array<IConstructor*> constructors;
     FAIL_RETURN(GetConstructors(&constructors));
 
-    for (Integer i = 0;  i < constructors.GetLength();  i++) {
+    for (Integer i = 0; i < constructors.GetLength(); i++) {
         IConstructor* candidate = constructors[i];
         if (nullptr == candidate) {
             continue;
@@ -1143,25 +1131,22 @@ ECode Class::GetFields(
             if (number > 0) {
                 Array<IMetaConstant*> constants(number);
                 FAIL_RETURN(mCoclass->GetAllConstants(constants));
-                for (Integer i = 0;  i < number;  i++) {
+                for (Integer i = 0; i < number; i++) {
                     if (nullptr == constants[i]) {
                         continue;
                     }
                     AutoPtr<IField> field;
-                    FAIL_RETURN(CField::New(constants[i], this, IID_IField,
-                            (IInterface**)&field));
+                    FAIL_RETURN(CField::New(constants[i], this, IID_IField, (IInterface**)&field));
                     list.Set(i, field);
                 }
             }
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             Integer number = 0;
             FAIL_RETURN(mInterface->GetConstantNumber(number));
             list = Array<IField*>(number);
             Integer count = 0;
             AppendConstants(mInterface, false, list, count);
-        }
-        else {
+        } else {
             list = Array<IField*>(0);
         }
 
@@ -1185,8 +1170,7 @@ ECode Class::GetDeclaredFields(
         if (nullptr != mCoclass) {
             /* the constants a coclass declares are the ones it holds */
             FAIL_RETURN(GetFields(&mDeclaredFields));
-        }
-        else if (nullptr != mInterface) {
+        } else if (nullptr != mInterface) {
             /*
              * The metadata of an interface holds the constants of its base
              * interface as well, and a constant the base interface declares
@@ -1208,7 +1192,7 @@ ECode Class::GetDeclaredFields(
             Array<IField*> list(number);
             Integer count = 0;
 
-            for (Integer i = 0;  i < number;  i++) {
+            for (Integer i = 0; i < number; i++) {
                 IMetaConstant* constant = constants[i];
                 if (nullptr == constant) {
                     continue;
@@ -1219,15 +1203,13 @@ ECode Class::GetDeclaredFields(
                     FAIL_RETURN(constant->GetName(name));
 
                     AutoPtr<IMetaConstant> inherited;
-                    if (SUCCEEDED(base->GetConstant(name, inherited)) &&
-                            nullptr != inherited) {
+                    if (SUCCEEDED(base->GetConstant(name, inherited)) && nullptr != inherited) {
                         continue;
                     }
                 }
 
                 AutoPtr<IField> field;
-                FAIL_RETURN(CField::New(constant, this, IID_IField,
-                        (IInterface**)&field));
+                FAIL_RETURN(CField::New(constant, this, IID_IField, (IInterface**)&field));
                 list.Set(count, field);
                 count++;
             }
@@ -1238,16 +1220,14 @@ ECode Class::GetDeclaredFields(
                  * the fields are gathered in an array of their own.
                  */
                 Array<IField*> declared(count);
-                for (Integer i = 0;  i < count;  i++) {
+                for (Integer i = 0; i < count; i++) {
                     declared.Set(i, list[i]);
                 }
                 mDeclaredFields = declared;
-            }
-            else {
+            } else {
                 mDeclaredFields = list;
             }
-        }
-        else {
+        } else {
             mDeclaredFields = Array<IField*>(0);
         }
 
@@ -1268,11 +1248,9 @@ ECode Class::GetField(
     AutoPtr<IMetaConstant> constant;
     if (nullptr != mCoclass) {
         FAIL_RETURN(mCoclass->GetConstant(name, constant));
-    }
-    else if (nullptr != mInterface) {
+    } else if (nullptr != mInterface) {
         FAIL_RETURN(mInterface->GetConstant(name, constant));
-    }
-    else {
+    } else {
         return E_CONST_NOT_FOUND_EXCEPTION;
     }
 
@@ -1299,8 +1277,7 @@ ECode Class::GetDeclaredField(
         FAIL_RETURN(mInterface->GetBaseInterface(base));
         if (nullptr != base) {
             AutoPtr<IMetaConstant> inherited;
-            if (SUCCEEDED(base->GetConstant(name, inherited)) &&
-                    nullptr != inherited) {
+            if (SUCCEEDED(base->GetConstant(name, inherited)) && nullptr != inherited) {
                 return E_CONST_NOT_FOUND_EXCEPTION;
             }
         }
@@ -1329,8 +1306,8 @@ ECode Class::ForName(
     /* an array type, the name of its element type followed by "[]" */
     if (name.EndsWith("[]")) {
         AutoPtr<IClass> componentType;
-        FAIL_RETURN(ForName(name.Substring(0, name.GetLength() - 2),
-                initialize, loader, componentType));
+        FAIL_RETURN(
+            ForName(name.Substring(0, name.GetLength() - 2), initialize, loader, componentType));
         return GetArrayClass(componentType, klass);
     }
 
@@ -1373,32 +1350,23 @@ ECode Class::GetWrapperClass(
     TypeKind kind;
     if (mSimpleName.Equals("CBoolean")) {
         kind = TypeKind::Boolean;
-    }
-    else if (mSimpleName.Equals("CByte")) {
+    } else if (mSimpleName.Equals("CByte")) {
         kind = TypeKind::Byte;
-    }
-    else if (mSimpleName.Equals("CChar") || mSimpleName.Equals("CCharacter")) {
+    } else if (mSimpleName.Equals("CChar") || mSimpleName.Equals("CCharacter")) {
         kind = TypeKind::Char;
-    }
-    else if (mSimpleName.Equals("CDouble")) {
+    } else if (mSimpleName.Equals("CDouble")) {
         kind = TypeKind::Double;
-    }
-    else if (mSimpleName.Equals("CFloat")) {
+    } else if (mSimpleName.Equals("CFloat")) {
         kind = TypeKind::Float;
-    }
-    else if (mSimpleName.Equals("CInteger")) {
+    } else if (mSimpleName.Equals("CInteger")) {
         kind = TypeKind::Integer;
-    }
-    else if (mSimpleName.Equals("CLong")) {
+    } else if (mSimpleName.Equals("CLong")) {
         kind = TypeKind::Long;
-    }
-    else if (mSimpleName.Equals("CShort")) {
+    } else if (mSimpleName.Equals("CShort")) {
         kind = TypeKind::Short;
-    }
-    else if (mSimpleName.Equals("CString")) {
+    } else if (mSimpleName.Equals("CString")) {
         kind = TypeKind::String;
-    }
-    else {
+    } else {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
 
@@ -1607,16 +1575,13 @@ void Class::BuildNames()
     if (nullptr != mCoclass) {
         mCoclass->GetName(mName);
         mCoclass->GetNamespace(mNamespace);
-    }
-    else if (nullptr != mInterface) {
+    } else if (nullptr != mInterface) {
         mInterface->GetName(mName);
         mInterface->GetNamespace(mNamespace);
-    }
-    else if (nullptr != mEnumeration) {
+    } else if (nullptr != mEnumeration) {
         mEnumeration->GetName(mName);
         mEnumeration->GetNamespace(mNamespace);
-    }
-    else {
+    } else {
         return;
     }
 
@@ -1655,8 +1620,7 @@ AutoPtr<IClassLoader> Class::GetComponentClassLoader()
 
 Boolean Class::IsDeclaredType() const
 {
-    return mKind == ClassKind::COCLASS ||
-           mKind == ClassKind::INTERFACE ||
+    return mKind == ClassKind::COCLASS || mKind == ClassKind::INTERFACE ||
            mKind == ClassKind::ENUMERATION;
 }
 
@@ -1730,7 +1694,7 @@ ECode Class::MatchesParameters(
         return NOERROR;
     }
 
-    for (Integer i = 0;  i < number;  i++) {
+    for (Integer i = 0; i < number; i++) {
         AutoPtr<IMetaParameter> param;
         FAIL_RETURN(method->GetParameter(i, param));
 
@@ -1770,23 +1734,21 @@ void Class::AppendConstants(
     AutoPtr<IClass> declaringClass;
     if (!inherited && intf == mInterface) {
         declaringClass = this;
-    }
-    else {
+    } else {
         CClass::New(intf, IID_IClass, (IInterface**)&declaringClass);
     }
 
     Integer number = 0;
     intf->GetConstantNumber(number);
 
-    for (Integer i = 0;  i < number && count < fields.GetLength();  i++) {
+    for (Integer i = 0; i < number && count < fields.GetLength(); i++) {
         AutoPtr<IMetaConstant> constant;
         if (FAILED(intf->GetConstant(i, constant)) || nullptr == constant) {
             continue;
         }
 
         AutoPtr<IField> field;
-        if (FAILED(CField::New(constant, declaringClass, IID_IField,
-                (IInterface**)&field))) {
+        if (FAILED(CField::New(constant, declaringClass, IID_IField, (IInterface**)&field))) {
             continue;
         }
 
@@ -1813,23 +1775,21 @@ void Class::AppendMethods(
     AutoPtr<IClass> declaringClass;
     if (!inherited && intf == mInterface) {
         declaringClass = this;
-    }
-    else {
+    } else {
         CClass::New(intf, IID_IClass, (IInterface**)&declaringClass);
     }
 
     Integer number = 0;
     intf->GetMethodNumber(number);
 
-    for (Integer i = 0;  i < number && count < methods.GetLength();  i++) {
+    for (Integer i = 0; i < number && count < methods.GetLength(); i++) {
         AutoPtr<IMetaMethod> metaMethod;
         if (FAILED(intf->GetMethod(i, metaMethod)) || nullptr == metaMethod) {
             continue;
         }
 
         AutoPtr<IMethod> method;
-        if (FAILED(CMethod::New(metaMethod, declaringClass, IID_IMethod,
-                (IInterface**)&method))) {
+        if (FAILED(CMethod::New(metaMethod, declaringClass, IID_IMethod, (IInterface**)&method))) {
             continue;
         }
 
@@ -1879,7 +1839,7 @@ Boolean Class::FindPrimitiveKind(
     }
 
     String lower = name.ToLowerCase();
-    for (Integer i = 0;  i < sPrimitiveTypeNumber;  i++) {
+    for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {
         String leaf(sPrimitiveTypes[i].mName);
         if (leaf.ToLowerCase().Equals(lower)) {
             kind = sPrimitiveTypes[i].mKind;
@@ -1890,5 +1850,5 @@ Boolean Class::FindPrimitiveKind(
     return false;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

@@ -22,8 +22,8 @@
 #include "comort.system.IBlockGuardPolicy.h"
 
 using comort::system::BlockGuard;
-using comort::system::SocketTagger;
 using comort::system::IBlockGuardPolicy;
+using comort::system::SocketTagger;
 using jing::system::OsConstants;
 
 namespace libcore {
@@ -148,9 +148,10 @@ Boolean BlockGuardOs::IsLingerSocket(
     /* [in] */ IFileDescriptor* fd)
 {
     AutoPtr<IStructLinger> linger;
-    FAIL_RETURN(Libcore::GetOs()->GetsockoptLinger(
-                fd, OsConstants::SOL_SOCKET_, OsConstants::SO_LINGER_, &linger));
-    Boolean on; Integer l;
+    FAIL_RETURN(Libcore::GetOs()->GetsockoptLinger(fd, OsConstants::SOL_SOCKET_,
+                                                   OsConstants::SO_LINGER_, &linger));
+    Boolean on;
+    Integer l;
     return (linger->IsOn(&on), on) && (linger->GetLinger(&l), l > 0);
 }
 
@@ -791,5 +792,5 @@ ECode BlockGuardOs::Writev(
     return mOs->Writev(fd, buffers, offsets, byteCounts, result);
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTSTAT_H__
-#define __JING_SYSTEM_CSTRUCTSTAT_H__
+#ifndef JING_SYSTEM_CSTRUCTSTAT_H_
+#define JING_SYSTEM_CSTRUCTSTAT_H_
 
 #include "jing.system.IStructStat.h"
 #include "_jing_system_CStructStat.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructStat)
-    , public Object
-    , public IStructStat
-{
+Coclass(CStructStat), public Object, public IStructStat {
 public:
     COMO_INTERFACE_DECL();
 
@@ -88,7 +85,6 @@ public:
         /* [out] */ Integer* uid) override;
 
 private:
-
     /** Device ID of device containing file. */
     Long mDev;
 
@@ -138,7 +134,7 @@ private:
     Long mBlocks;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTSTAT_H__
+#endif  // JING_SYSTEM_CSTRUCTSTAT_H_

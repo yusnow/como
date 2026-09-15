@@ -20,8 +20,8 @@
 namespace como {
 namespace io {
 
-extern const CoclassID CID_HeapDoubleBuffer =
-        {{0x4f9fbfc5,0x7abe,0x4756,0xbc71,{0x74,0xbb,0x23,0x5d,0xaf,0x9a}}, &CID_libcore};
+extern const CoclassID CID_HeapDoubleBuffer = {
+    {0x4f9fbfc5, 0x7abe, 0x4756, 0xbc71, {0x74, 0xbb, 0x23, 0x5d, 0xaf, 0x9a}}, &CID_libcore};
 
 ECode HeapDoubleBuffer::Constructor(
     /* [in] */ Integer cap,
@@ -35,7 +35,7 @@ ECode HeapDoubleBuffer::Constructor(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return Constructor(buf, off, len ,false);
+    return Constructor(buf, off, len, false);
 }
 
 ECode HeapDoubleBuffer::Constructor(
@@ -99,8 +99,7 @@ ECode HeapDoubleBuffer::Slice(
     if (nullptr == hdb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hdb->Constructor(
-                mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hdb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (IDoubleBuffer*)hdb.Get();
     return NOERROR;
 }
@@ -117,8 +116,7 @@ ECode HeapDoubleBuffer::Duplicate(
     if (nullptr == hdb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hdb->Constructor(
-                        mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hdb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
     buffer = (IDoubleBuffer*)hdb.Get();
     return NOERROR;
 }
@@ -166,7 +164,7 @@ ECode HeapDoubleBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -259,8 +257,7 @@ ECode HeapDoubleBuffer::Put(
         hdb->SetPosition(hsbPos + n);
         SetPosition(thisPos + n);
         return NOERROR;
-    }
-    else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
+    } else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
         Integer n, remaining;
         IBuffer::Probe(src)->Remaining(n);
         if (Remaining(remaining), n > remaining) {
@@ -271,8 +268,7 @@ ECode HeapDoubleBuffer::Put(
         src->Get(mHb, Ix(pos), n);
         SetPosition(pos + n);
         return NOERROR;
-    }
-    else {
+    } else {
         return DoubleBuffer::Put(src);
     }
 }
@@ -307,5 +303,5 @@ ECode HeapDoubleBuffer::GetCoclassID(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

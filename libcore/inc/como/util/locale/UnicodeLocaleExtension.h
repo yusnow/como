@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H__
-#define __COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H__
+#ifndef COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H_
+#define COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H_
 
 #include "como/util/locale/Extension.h"
 #include "como/util/locale/LocaleUtils.h"
@@ -31,10 +31,8 @@ namespace locale {
 
 extern const CoclassID CID_UnicodeLocaleExtension;
 
-COCLASS_ID(94c64925-5b95-400c-ac19-4d2568340a47)
-class UnicodeLocaleExtension
-    : public Extension
-{
+COCLASS_ID(94c64925 - 5b95 - 400c - ac19 - 4d2568340a47)
+class UnicodeLocaleExtension : public Extension {
 public:
     UnicodeLocaleExtension(
         /* [in] */ ISortedSet* attributes,
@@ -81,20 +79,18 @@ private:
 };
 
 inline Boolean UnicodeLocaleExtension::IsSingletonChar(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return (SINGLETON == LocaleUtils::ToLower(c));
 }
 
 inline Boolean UnicodeLocaleExtension::IsKey(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     // 2alphanum
     return (s.GetByteLength() == 2) && LocaleUtils::IsAlphaNumericString(s);
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H__
+#endif  // COMO_UTIL_LOCALE_UNICODELOCALEEXTENSION_H_

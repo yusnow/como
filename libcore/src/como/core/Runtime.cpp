@@ -25,8 +25,8 @@
 
 using como::util::CArrayList;
 using como::util::IID_IList;
-using libcore::io::Libcore;
 using jing::system::OsConstants;
+using libcore::io::Libcore;
 
 namespace como {
 namespace core {
@@ -76,11 +76,11 @@ ECode Runtime::Exit(
             mShutdownHooks->ToArray((Array<IInterface*>*)&hooks);
         }
 
-        for (Integer i = 0;  i < hooks.GetLength();  i++) {
+        for (Integer i = 0; i < hooks.GetLength(); i++) {
             hooks[i]->Start();
         }
 
-        for (Integer i = 0;  i < hooks.GetLength();  i++) {
+        for (Integer i = 0; i < hooks.GetLength(); i++) {
             hooks[i]->Join();
         }
 
@@ -160,8 +160,7 @@ ECode Runtime::RemoveShutdownHook(
     Boolean result;
     if (mShutdownHooks->Remove(hook, &result), result) {
         removed = true;
-    }
-    else {
+    } else {
         /** Not registered is not an error, the caller is told so. */
         removed = false;
     }
@@ -181,5 +180,5 @@ ECode Runtime::TraceMethodCalls(
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

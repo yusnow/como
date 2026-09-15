@@ -62,8 +62,7 @@ ECode BaseCalendar::Validate(
     }
     Integer bdow, dow;
     bdate->GetDayOfWeek(bdow);
-    if (bdow != Date::FIELD_UNDEFINED &&
-            (GetDayOfWeek(bdate, dow), bdow != dow)) {
+    if (bdow != Date::FIELD_UNDEFINED && (GetDayOfWeek(bdate, dow), bdow != dow)) {
         result = false;
         return NOERROR;
     }
@@ -88,7 +87,8 @@ ECode BaseCalendar::Normalize(
 
     Boolean normalized;
     if (date->IsNormalized(normalized), normalized) {
-        if (nullptr != result) *result = true;
+        if (nullptr != result)
+            *result = true;
         return NOERROR;
     }
 
@@ -100,7 +100,8 @@ ECode BaseCalendar::Normalize(
     // the calendar fields. Let getTime() do it.
     if (nullptr != zi) {
         GetTime(date);
-        if (nullptr != result) *result = true;
+        if (nullptr != result)
+            *result = true;
         return NOERROR;
     }
 
@@ -124,8 +125,7 @@ ECode BaseCalendar::Normalize(
                 bdate->SetNormalizedYear(y - 1);
             }
             bdate->SetMonth(m);
-        }
-        else if (d > ml && d < (ml + 28)) {
+        } else if (d > ml && d < (ml + 28)) {
             d -= ml;
             ++m;
             bdate->SetDayOfMonth((Integer)d);
@@ -134,15 +134,13 @@ ECode BaseCalendar::Normalize(
                 m = JANUARY;
             }
             bdate->SetMonth(m);
-        }
-        else {
+        } else {
             Long fixedDate;
             GetFixedDate(y, m, 1, bdate, fixedDate);
             fixedDate = d + fixedDate - 1ll;
             GetCalendarDateFromFixedDate(bdate, fixedDate);
         }
-    }
-    else {
+    } else {
         Integer dow;
         GetDayOfWeek(bdate, dow);
         bdate->SetDayOfWeek(dow);
@@ -154,7 +152,8 @@ ECode BaseCalendar::Normalize(
     date->SetZoneOffset(0);
     date->SetDaylightSaving(0);
     date->SetNormalized(true);
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -172,8 +171,7 @@ void BaseCalendar::NormalizeMonth(
         month = 13 - (Integer)(xm % 12);
         bdate->SetNormalizedYear(year);
         bdate->SetMonth(month);
-    }
-    else if (month > DECEMBER) {
+    } else if (month > DECEMBER) {
         year += ((month - 1) / 12);
         month = (month - 1) % 12 + 1;
         bdate->SetNormalizedYear(year);
@@ -261,8 +259,8 @@ Long BaseCalendar::GetDayOfYear(
     /* [in] */ Integer dayOfMonth)
 {
     Boolean isLeap;
-    return dayOfMonth + ((IsLeapYear(year, isLeap), isLeap) ?
-            ACCUMULATED_DAYS_IN_MONTH_LEAP[month] : ACCUMULATED_DAYS_IN_MONTH[month]);
+    return dayOfMonth + ((IsLeapYear(year, isLeap), isLeap) ? ACCUMULATED_DAYS_IN_MONTH_LEAP[month]
+                                                            : ACCUMULATED_DAYS_IN_MONTH[month]);
 }
 
 ECode BaseCalendar::GetFixedDate(
@@ -322,18 +320,13 @@ ECode BaseCalendar::GetFixedDate(
     Long days = dayOfMonth;
 
     if (prevyear >= 0) {
-        days += (365 * prevyear)
-               + (prevyear / 4)
-               - (prevyear / 100)
-               + (prevyear / 400)
-               + ((367 * month - 362) / 12);
-    }
-    else {
-        days += (365 * prevyear)
-               + CalendarUtils::FloorDivide(prevyear, (Long)4)
-               - CalendarUtils::FloorDivide(prevyear, (Long)100)
-               + CalendarUtils::FloorDivide(prevyear, (Long)400)
-               + CalendarUtils::FloorDivide((367 * month - 362), 12);
+        days += (365 * prevyear) + (prevyear / 4) - (prevyear / 100) + (prevyear / 400) +
+                ((367 * month - 362) / 12);
+    } else {
+        days += (365 * prevyear) + CalendarUtils::FloorDivide(prevyear, (Long)4) -
+                CalendarUtils::FloorDivide(prevyear, (Long)100) +
+                CalendarUtils::FloorDivide(prevyear, (Long)400) +
+                CalendarUtils::FloorDivide((367 * month - 362), 12);
     }
 
     if (month > FEBRUARY) {
@@ -367,8 +360,7 @@ ECode BaseCalendar::GetCalendarDateFromFixedDate(
         year = bdate->GetCachedYear();
         jan1 = bdate->GetCachedJan1();
         IsLeapYear(year, isLeap);
-    }
-    else {
+    } else {
         // Looking up FIXED_DATES[] here didn't improve performance
         // much. So we calculate year and jan1. getFixedDate()
         // will look up FIXED_DATES[] actually.
@@ -390,8 +382,7 @@ ECode BaseCalendar::GetCalendarDateFromFixedDate(
     Integer month = 12 * priorDays + 373;
     if (month > 0) {
         month /= 367;
-    }
-    else {
+    } else {
         month = CalendarUtils::FloorDivide(month, 367);
     }
     Long month1 = jan1 + ACCUMULATED_DAYS_IN_MONTH[month];
@@ -456,8 +447,7 @@ Integer BaseCalendar::GetGregorianYearFromFixedDate(
         d3 = d2 % 1461;
         n1 = d3 / 365;
         d4 = (d3 % 365) + 1;
-    }
-    else {
+    } else {
         d0 = fixedDate - 1;
         n400 = (Integer)CalendarUtils::FloorDivide(d0, 146097ll);
         d1 = (Integer)CalendarUtils::Mod(d0, 146097ll);
@@ -529,8 +519,7 @@ Boolean BaseCalendar::Date::Hit(
 Boolean BaseCalendar::Date::Hit(
     /* [in] */ Long fixedDate)
 {
-    return (fixedDate >= mCachedFixedDateJan1 &&
-            fixedDate < mCachedFixedDateNextJan1);
+    return (fixedDate >= mCachedFixedDateJan1 && fixedDate < mCachedFixedDateNextJan1);
 }
 
 Integer BaseCalendar::Date::GetCachedYear()
@@ -564,6 +553,6 @@ ECode BaseCalendar::Date::CloneImpl(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

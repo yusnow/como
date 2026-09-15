@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CUUID_H__
-#define __COMO_UTIL_CUUID_H__
+#ifndef COMO_UTIL_CUUID_H_
+#define COMO_UTIL_CUUID_H_
 
 #include "como/util/UUID.h"
 #include "_como_util_CUUID.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace util {
 
-Coclass(CUUID)
-    , public UUID
-{
+Coclass(CUUID), public UUID {
 public:
     COMO_OBJECT_DECL();
 
@@ -36,7 +34,7 @@ public:
     using _CUUID::New;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CUUID_H__
+#endif  // COMO_UTIL_CUUID_H_

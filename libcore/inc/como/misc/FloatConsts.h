@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_FLOATCONSTS_H__
-#define __COMO_MISC_FLOATCONSTS_H__
+#ifndef COMO_MISC_FLOATCONSTS_H_
+#define COMO_MISC_FLOATCONSTS_H_
 
 #include <comotypes.h>
 
 namespace como {
 namespace misc {
 
-class FloatConsts
-{
+class FloatConsts {
 public:
     static const Float POSITIVE_INFINITY;
     static const Float NEGATIVE_INFINITY;
@@ -91,7 +90,7 @@ private:
     FloatConsts();
 };
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_FLOATCONSTS_H__
+#endif  // COMO_MISC_FLOATCONSTS_H_

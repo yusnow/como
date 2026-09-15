@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARBUFFER_H__
-#define __COMO_IO_CHARBUFFER_H__
+#ifndef COMO_IO_CHARBUFFER_H_
+#define COMO_IO_CHARBUFFER_H_
 
 #include "como/io/Buffer.h"
 #include "como.core.IAppendable.h"
@@ -34,14 +34,12 @@ using como::core::IReadable;
 namespace como {
 namespace io {
 
-class CharBuffer
-    : public Buffer
-    , public ICharBuffer
-    , public IComparable
-    , public IAppendable
-    , public ICharSequence
-    , public IReadable
-{
+class CharBuffer : public Buffer,
+                   public ICharBuffer,
+                   public IComparable,
+                   public IAppendable,
+                   public ICharSequence,
+                   public IReadable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -169,7 +167,7 @@ protected:
     Boolean mIsReadOnly = false;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARBUFFER_H__
+#endif  // COMO_IO_CHARBUFFER_H_

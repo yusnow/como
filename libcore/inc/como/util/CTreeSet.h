@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CTREESET_H__
-#define __COMO_UTIL_CTREESET_H__
+#ifndef COMO_UTIL_CTREESET_H_
+#define COMO_UTIL_CTREESET_H_
 
 #include "como/util/TreeSet.h"
 #include "_como_util_CTreeSet.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace util {
 
-Coclass(CTreeSet)
-    , public TreeSet
-{
+Coclass(CTreeSet), public TreeSet {
 public:
     COMO_OBJECT_DECL();
 
@@ -41,7 +39,7 @@ public:
     using _CTreeSet::New;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CTREESET_H__
+#endif  // COMO_UTIL_CTREESET_H_

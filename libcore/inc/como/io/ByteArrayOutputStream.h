@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEARRAYOUTPUTSTREAM_H__
-#define __COMO_IO_BYTEARRAYOUTPUTSTREAM_H__
+#ifndef COMO_IO_BYTEARRAYOUTPUTSTREAM_H_
+#define COMO_IO_BYTEARRAYOUTPUTSTREAM_H_
 
 #include "como/io/OutputStream.h"
 #include "como.core.IInteger.h"
@@ -26,10 +26,7 @@ using como::core::IInteger;
 namespace como {
 namespace io {
 
-class ByteArrayOutputStream
-    : public OutputStream
-    , public IByteArrayOutputStream
-{
+class ByteArrayOutputStream : public OutputStream, public IByteArrayOutputStream {
 public:
     COMO_INTERFACE_DECL();
 
@@ -83,7 +80,7 @@ protected:
     static constexpr Integer MAX_ARRAY_SIZE = IInteger::MAX_VALUE - 8;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEARRAYOUTPUTSTREAM_H__
+#endif  // COMO_IO_BYTEARRAYOUTPUTSTREAM_H_

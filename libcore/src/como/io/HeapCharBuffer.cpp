@@ -22,8 +22,8 @@ using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 namespace como {
 namespace io {
 
-extern const CoclassID CID_HeapCharBuffer =
-        {{0xcc2cd1e7,0x7c8b,0x4374,0xac26,{0xe0,0x78,0x69,0x12,0x0b,0xfd}}, &CID_libcore};
+extern const CoclassID CID_HeapCharBuffer = {
+    {0xcc2cd1e7, 0x7c8b, 0x4374, 0xac26, {0xe0, 0x78, 0x69, 0x12, 0x0b, 0xfd}}, &CID_libcore};
 
 ECode HeapCharBuffer::Constructor(
     /* [in] */ Integer cap,
@@ -97,8 +97,7 @@ ECode HeapCharBuffer::Slice(
     Remaining(remaining);
     GetPosition(pos);
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
-    FAIL_RETURN(hcb->Constructor(
-            mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hcb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (ICharBuffer*)hcb.Get();
     return NOERROR;
 }
@@ -111,8 +110,7 @@ ECode HeapCharBuffer::Duplicate(
     GetLimit(lim);
     GetCapacity(cap);
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
-    FAIL_RETURN(hcb->Constructor(
-            mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hcb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
     buffer = (ICharBuffer*)hcb.Get();
     return NOERROR;
 }
@@ -125,8 +123,7 @@ ECode HeapCharBuffer::AsReadOnlyBuffer(
     GetLimit(lim);
     GetCapacity(cap);
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
-    FAIL_RETURN(hcb->Constructor(
-            mHb, MarkValue(), pos, lim, cap, mOffset, true));
+    FAIL_RETURN(hcb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, true));
     buffer = (ICharBuffer*)hcb.Get();
     return NOERROR;
 }
@@ -165,7 +162,7 @@ ECode HeapCharBuffer::Get(
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -258,8 +255,7 @@ ECode HeapCharBuffer::Put(
         hcb->SetPosition(hcbPos + n);
         SetPosition(thisPos + n);
         return NOERROR;
-    }
-    else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
+    } else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
         Integer n, remaining;
         IBuffer::Probe(src)->Remaining(n);
         if (Remaining(remaining), n > remaining) {
@@ -270,8 +266,7 @@ ECode HeapCharBuffer::Put(
         src->Get(mHb, Ix(pos), n);
         SetPosition(pos + n);
         return NOERROR;
-    }
-    else {
+    } else {
         return CharBuffer::Put(src);
     }
 }
@@ -307,9 +302,7 @@ ECode HeapCharBuffer::SubSequence(
     /* [out] */ AutoPtr<ICharSequence>& subcsq)
 {
     Integer len;
-    if ((start < 0) ||
-            (GetLength(len), end > len) ||
-            (start > end)) {
+    if ((start < 0) || (GetLength(len), end > len) || (start > end)) {
         subcsq = nullptr;
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -317,8 +310,7 @@ ECode HeapCharBuffer::SubSequence(
     GetPosition(pos);
     GetCapacity(cap);
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
-    FAIL_RETURN(hcb->Constructor(
-            mHb, -1, pos + start, pos + end, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hcb->Constructor(mHb, -1, pos + start, pos + end, cap, mOffset, mIsReadOnly));
     subcsq = (ICharSequence*)hcb.Get();
     return NOERROR;
 }
@@ -337,6 +329,5 @@ ECode HeapCharBuffer::GetCoclassID(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
-
+}  // namespace io
+}  // namespace como

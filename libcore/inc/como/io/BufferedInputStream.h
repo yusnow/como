@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BUFFEREDINPUTSTREAM_H__
-#define __COMO_IO_BUFFEREDINPUTSTREAM_H__
+#ifndef COMO_IO_BUFFEREDINPUTSTREAM_H_
+#define COMO_IO_BUFFEREDINPUTSTREAM_H_
 
 #include "como/io/FilterInputStream.h"
 #include "como.core.IInteger.h"
@@ -36,10 +36,7 @@ namespace io {
  * allows, and the mark is dropped once more than readLimit bytes have been
  * consumed since it was taken.
  */
-class BufferedInputStream
-    : public FilterInputStream
-    , public IBufferedInputStream
-{
+class BufferedInputStream : public FilterInputStream, public IBufferedInputStream {
 public:
     COMO_INTERFACE_DECL();
 
@@ -47,9 +44,7 @@ public:
      * FilterInputStream has no default constructor, but the COMO object
      * factory needs one to instantiate a coclass before Constructor() runs.
      */
-    inline BufferedInputStream()
-        : FilterInputStream(nullptr)
-    {}
+    inline BufferedInputStream() : FilterInputStream(nullptr) {}
 
     // `in` is a CDL keyword, so the parameter is named inputStream to keep
     // the C++ declaration and the coclass definition in step.
@@ -147,7 +142,7 @@ protected:
     Integer mMarkLimit = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BUFFEREDINPUTSTREAM_H__
+#endif  // COMO_IO_BUFFEREDINPUTSTREAM_H_

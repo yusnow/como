@@ -67,7 +67,7 @@ static Array<IFDBigInteger*> CreatePOW_5_CACHE(
     Array<IFDBigInteger*> array(max_five_pow);
     Integer i = 0;
     while (i < small_5_pow_len) {
-        Array<Integer> data{ small_5_pow[i] };
+        Array<Integer> data{small_5_pow[i]};
         if (data.IsNull()) {
             // return an NULL array
             array.Clear();
@@ -97,8 +97,8 @@ static Array<IFDBigInteger*> CreatePOW_5_CACHE(
 
 const Array<IFDBigInteger*>& FDBigInteger::GetPOW_5_CACHE()
 {
-    static const Array<IFDBigInteger*> POW_5_CACHE = CreatePOW_5_CACHE(
-                            MAX_FIVE_POW, SMALL_5_POW, ArrayLength(SMALL_5_POW));
+    static const Array<IFDBigInteger*> POW_5_CACHE =
+        CreatePOW_5_CACHE(MAX_FIVE_POW, SMALL_5_POW, ArrayLength(SMALL_5_POW));
     return POW_5_CACHE;
 }
 
@@ -163,13 +163,12 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow52(
     if (p5 != 0) {
         if (p2 == 0) {
             return (IFDBigInteger*)Big5pow(p5).Get();
-        }
-        else if (p5 < ArrayLength(SMALL_5_POW)) {
+        } else if (p5 < ArrayLength(SMALL_5_POW)) {
             Integer pow5 = SMALL_5_POW[p5];
             Integer wordcount = p2 >> 5;
             Integer bitcount = p2 & 0x1f;
             if (bitcount == 0) {
-                Array<Integer> data{ pow5 };
+                Array<Integer> data{pow5};
                 if (data.IsNull())
                     return nullptr;
 
@@ -180,8 +179,8 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow52(
 
                 return value;
             } else {
-                Array<Integer> data{ pow5 << bitcount,
-                                (Integer)(((UInteger)pow5) >> (32 - bitcount))};
+                Array<Integer> data{pow5 << bitcount,
+                                    (Integer)(((UInteger)pow5) >> (32 - bitcount))};
                 if (data.IsNull())
                     return nullptr;
 
@@ -197,8 +196,7 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow52(
             Big5pow(p5)->LeftShift(p2, value);
             return value;
         }
-    }
-    else {
+    } else {
         return ValueOfPow2(p2);
     }
 }
@@ -227,7 +225,21 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
             v1 = carry;
             Integer v2 = (Integer)(((ULong)carry) >> 32);
             if (bitcount == 0) {
-                Array<Integer> data{ v0, v1, v2 };
+                Array<Integer> data{v0, v1, v2};
+                if (data.IsNull())
+                    return nullptr;
+
+                AutoPtr<IFDBigInteger> fdValue;
+                ec = CFDBigInteger::New(data, wordcount, IID_IFDBigInteger, (IInterface**)&fdValue);
+                if (FAILED(ec))
+                    return nullptr;
+
+                return fdValue;
+            } else {
+                Array<Integer> data{v0 << bitcount,
+                                    (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
+                                    (v2 << bitcount) | (Integer)(((UInteger)v1) >> (32 - bitcount)),
+                                    (Integer)(((UInteger)v2) >> (32 - bitcount))};
                 if (data.IsNull())
                     return nullptr;
 
@@ -238,31 +250,13 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
 
                 return fdValue;
             }
-            else {
-                Array<Integer> data{
-                    v0 << bitcount,
-                    (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
-                    (v2 << bitcount) | (Integer)(((UInteger)v1) >> (32 - bitcount)),
-                    (Integer)(((UInteger)v2) >> (32 - bitcount)) };
-                if (data.IsNull())
-                    return nullptr;
-
-                AutoPtr<IFDBigInteger> fdValue;
-                ec = CFDBigInteger::New(data, wordcount, IID_IFDBigInteger, (IInterface**)&fdValue);
-                if (FAILED(ec))
-                    return nullptr;
-
-                return fdValue;
-            }
-        }
-        else {
+        } else {
             AutoPtr<FDBigInteger> pow5 = From(Big5pow(p5));
             Array<Integer> r;
             if (v1 == 0) {
                 r = Array<Integer>(pow5->mNWords + 1 + ((p2 != 0) ? 1 : 0));
                 Mult(pow5->mData, pow5->mNWords, v0, r);
-            }
-            else {
+            } else {
                 r = Array<Integer>(pow5->mNWords + 2 + ((p2 != 0) ? 1 : 0));
                 Mult(pow5->mData, pow5->mNWords, v0, v1, r);
             }
@@ -277,10 +271,9 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
             tmpValue->LeftShift(p2, fdValue);
             return fdValue;
         }
-    }
-    else if (p2 != 0) {
+    } else if (p2 != 0) {
         if (bitcount == 0) {
-            Array<Integer> data{ v0, v1 };
+            Array<Integer> data{v0, v1};
             if (data.IsNull())
                 return nullptr;
 
@@ -290,12 +283,10 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
                 return nullptr;
 
             return fdValue;
-        }
-        else {
-            Array<Integer> data{
-                v0 << bitcount,
-                (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
-                (Integer)(((UInteger)v1) >> (32 - bitcount)) };
+        } else {
+            Array<Integer> data{v0 << bitcount,
+                                (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
+                                (Integer)(((UInteger)v1) >> (32 - bitcount))};
             if (data.IsNull())
                 return nullptr;
 
@@ -307,7 +298,7 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
             return fdValue;
         }
     }
-    Array<Integer> data{ v0, v1 };
+    Array<Integer> data{v0, v1};
     if (data.IsNull())
         return nullptr;
 
@@ -319,13 +310,12 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
     return fdValue;
 };
 
-
 AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow2(
     /* [in] */ Integer p2)
 {
     Integer wordcount = p2 >> 5;
     Integer bitcount = p2 & 0x1f;
-    Array<Integer> data{ 1 << bitcount };
+    Array<Integer> data{1 << bitcount};
     if (data.IsNull())
         return nullptr;
 
@@ -371,7 +361,7 @@ void FDBigInteger::LeftShift(
     /* [in] */ Integer anticount,
     /* [in] */ Integer prev)
 {
-    for (;  idx > 0;  idx--) {
+    for (; idx > 0; idx--) {
         Integer v = (prev << bitcount);
         prev = src[idx - 1];
         v |= ((UInteger)prev) >> anticount;
@@ -397,9 +387,9 @@ ECode FDBigInteger::LeftShift(
             Array<Integer> data;
             Arrays::CopyOf(mData, mNWords, &data);
             value = nullptr;
-            return CFDBigInteger::New(data, mOffset + wordcount, IID_IFDBigInteger, (IInterface**)&value);
-        }
-        else {
+            return CFDBigInteger::New(data, mOffset + wordcount, IID_IFDBigInteger,
+                                      (IInterface**)&value);
+        } else {
             Integer anticount = 32 - bitcount;
             Integer idx = mNWords - 1;
             Integer prev = mData[idx];
@@ -409,8 +399,7 @@ ECode FDBigInteger::LeftShift(
             if (hi != 0) {
                 result = Array<Integer>(mNWords + 1);
                 result[mNWords] = hi;
-            }
-            else {
+            } else {
                 result = Array<Integer>(mNWords);
             }
             if (result.IsNull())
@@ -418,16 +407,16 @@ ECode FDBigInteger::LeftShift(
 
             LeftShift(mData, idx, result, bitcount, anticount, prev);
             value = nullptr;
-            return CFDBigInteger::New(result, mOffset + wordcount, IID_IFDBigInteger, (IInterface**)&value);
+            return CFDBigInteger::New(result, mOffset + wordcount, IID_IFDBigInteger,
+                                      (IInterface**)&value);
         }
-    }
-    else {
+    } else {
         if (bitcount != 0) {
             Integer anticount = 32 - bitcount;
             if ((mData[0] << bitcount) == 0) {
                 Integer idx = 0;
                 Integer prev = mData[idx];
-                for (;  idx < mNWords - 1;  idx++) {
+                for (; idx < mNWords - 1; idx++) {
                     Integer v = ((UInteger)prev) >> anticount;
                     prev = mData[idx + 1];
                     v |= (prev << bitcount);
@@ -439,8 +428,7 @@ ECode FDBigInteger::LeftShift(
                     mNWords--;
                 }
                 mOffset++;
-            }
-            else {
+            } else {
                 Integer idx = mNWords - 1;
                 Integer prev = mData[idx];
                 Integer hi = ((UInteger)prev) >> anticount;
@@ -485,14 +473,12 @@ ECode FDBigInteger::QuoRemIteration(
         Integer p = MultAndCarryBy10(mData, mNWords, mData);
         if (p != 0) {
             mData[mNWords++] = p;
-        }
-        else {
+        } else {
             TrimLeadingZeros();
         }
         ret = 0;
         return NOERROR;
-    }
-    else if (thSize > sSize) {
+    } else if (thSize > sSize) {
         Logger::E("FDBigInteger", "disparate values");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -510,10 +496,10 @@ ECode FDBigInteger::QuoRemIteration(
         Array<Integer> sd = From(s)->mData;
         Array<Integer> td = mData;
         while (sum == 0) {
-            for (Integer sIndex = 0, tIndex = tStart;  tIndex < mNWords;  sIndex++, tIndex++) {
+            for (Integer sIndex = 0, tIndex = tStart; tIndex < mNWords; sIndex++, tIndex++) {
                 sum += (td[tIndex] & LONG_MASK) + (sd[sIndex] & LONG_MASK);
                 td[tIndex] = sum;
-                sum = ((ULong)sum) >> 32; // Signed or unsigned, answer is 0 or 1
+                sum = ((ULong)sum) >> 32;  // Signed or unsigned, answer is 0 or 1
             }
             //
             // Originally the following line read
@@ -549,24 +535,21 @@ ECode FDBigInteger::MultBy10(
         res[mNWords] = MultAndCarryBy10(mData, mNWords, res);
         value = nullptr;
         return CFDBigInteger::New(res, mOffset, IID_IFDBigInteger, (IInterface**)&value);
-    }
-    else {
+    } else {
         Integer p = MultAndCarryBy10(mData, mNWords, mData);
         if (p != 0) {
             if (mNWords == mData.GetLength()) {
                 if (mData[0] == 0) {
                     mData.Copy(0, mData, 1, --mNWords);
                     mOffset++;
-                }
-                else {
+                } else {
                     Array<Integer> newData;
                     Arrays::CopyOf(mData, mData.GetLength() + 1, &newData);
                     mData = newData;
                 }
             }
             mData[mNWords++] = p;
-        }
-        else {
+        } else {
             TrimLeadingZeros();
         }
         value = this;
@@ -595,11 +578,9 @@ ECode FDBigInteger::MultByPow52(
             Mult(mData, mNWords, SMALL_5_POW[p5], r);
 
             AutoPtr<IFDBigInteger> fdValue;
-            FAIL_RETURN(CFDBigInteger::New(r, mOffset, IID_IFDBigInteger,
-                                                       (IInterface**)&fdValue));
+            FAIL_RETURN(CFDBigInteger::New(r, mOffset, IID_IFDBigInteger, (IInterface**)&fdValue));
             res = std::move(fdValue);
-        }
-        else {
+        } else {
             AutoPtr<FDBigInteger> pow5 = From(Big5pow(p5));
             r = Array<Integer>(mNWords + pow5->Size() + extraSize);
             if (r.IsNull())
@@ -608,8 +589,8 @@ ECode FDBigInteger::MultByPow52(
             Mult(mData, mNWords, pow5->mData, pow5->mNWords, r);
 
             AutoPtr<IFDBigInteger> fdValue;
-            FAIL_RETURN(CFDBigInteger::New(r, mOffset + pow5->mOffset,
-                                    IID_IFDBigInteger, (IInterface**)&fdValue));
+            FAIL_RETURN(CFDBigInteger::New(r, mOffset + pow5->mOffset, IID_IFDBigInteger,
+                                           (IInterface**)&fdValue));
 
             res = std::move(fdValue);
         }
@@ -624,10 +605,10 @@ void FDBigInteger::Mult(
     /* [in] */ Integer s2Len,
     /* [out] */ Array<Integer>& dst)
 {
-    for (Integer i = 0;  i < s1Len;  i++) {
+    for (Integer i = 0; i < s1Len; i++) {
         Long v = s1[i] & LONG_MASK;
         Long p = 0;
-        for (Integer j = 0;  j < s2Len;  j++) {
+        for (Integer j = 0; j < s2Len; j++) {
             p += (dst[i + j] & LONG_MASK) + v * (s2[j] & LONG_MASK);
             dst[i + j] = p;
             p = ((ULong)p) >> 32;
@@ -648,10 +629,9 @@ ECode FDBigInteger::LeftInplaceSub(
 
     AutoPtr<IFDBigInteger> minuend;
     if (mIsImmutable) {
-        FAIL_RETURN(CFDBigInteger::New(mData.Clone(), mOffset, IID_IFDBigInteger,
-                                                        (IInterface**)&minuend));
-    }
-    else {
+        FAIL_RETURN(
+            CFDBigInteger::New(mData.Clone(), mOffset, IID_IFDBigInteger, (IInterface**)&minuend));
+    } else {
         minuend = this;
     }
 
@@ -666,8 +646,7 @@ ECode FDBigInteger::LeftInplaceSub(
         if (rLen < minData.GetLength()) {
             minData.Copy(-offsetDiff, minData, 0, minLen);
             Arrays::Fill(minData, 0, -offsetDiff, 0);
-        }
-        else {
+        } else {
             Array<Integer> r(rLen);
             r.Copy(-offsetDiff, minData, 0, minLen);
             minData = r;
@@ -679,15 +658,15 @@ ECode FDBigInteger::LeftInplaceSub(
     }
     Long borrow = 0;
     Integer minIndex = offsetDiff;
-    for (Integer subIndex = 0;  subIndex < subLen && minIndex < minLen;  subIndex++, minIndex++) {
+    for (Integer subIndex = 0; subIndex < subLen && minIndex < minLen; subIndex++, minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) - (subData[subIndex] & LONG_MASK) + borrow;
         minData[minIndex] = diff;
-        borrow = diff >> 32; // signed shift
+        borrow = diff >> 32;  // signed shift
     }
-    for (;  borrow != 0 && minIndex < minLen;  minIndex++) {
+    for (; borrow != 0 && minIndex < minLen; minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) + borrow;
         minData[minIndex] = diff;
-        borrow = diff >> 32; // signed shift
+        borrow = diff >> 32;  // signed shift
     }
     CHECK(borrow == 0);
     // result should be positive;
@@ -709,11 +688,9 @@ ECode FDBigInteger::RightInplaceSub(
     AutoPtr<IFDBigInteger> minuend = this;
     AutoPtr<IFDBigInteger> newSubtrahend;
     if (From(subtrahend)->mIsImmutable) {
-        FAIL_RETURN(CFDBigInteger::New(From(subtrahend)->mData.Clone(),
-                    From(subtrahend)->mOffset,
-                    IID_IFDBigInteger, (IInterface**)&newSubtrahend));
-    }
-    else {
+        FAIL_RETURN(CFDBigInteger::New(From(subtrahend)->mData.Clone(), From(subtrahend)->mOffset,
+                                       IID_IFDBigInteger, (IInterface**)&newSubtrahend));
+    } else {
         newSubtrahend = subtrahend;
     }
 
@@ -727,8 +704,7 @@ ECode FDBigInteger::RightInplaceSub(
         if (rLen < subData.GetLength()) {
             subData.Copy(-offsetDiff, subData, 0, subLen);
             Arrays::Fill(subData, 0, -offsetDiff, 0);
-        }
-        else {
+        } else {
             Array<Integer> r(rLen);
             subData.Copy(-offsetDiff, subData, 0, subLen);
             subData = r;
@@ -737,8 +713,7 @@ ECode FDBigInteger::RightInplaceSub(
         From(newSubtrahend)->mOffset = From(minuend)->mOffset;
         subLen -= offsetDiff;
         offsetDiff = 0;
-    }
-    else {
+    } else {
         Integer rLen = minLen + offsetDiff;
         if (rLen >= subData.GetLength()) {
             Arrays::CopyOf(subData, rLen, &subData);
@@ -747,17 +722,17 @@ ECode FDBigInteger::RightInplaceSub(
     }
     Integer subIndex = 0;
     Long borrow = 0;
-    for (;  subIndex < offsetDiff;  subIndex++) {
+    for (; subIndex < offsetDiff; subIndex++) {
         Long diff = 0LL - (subData[subIndex] & LONG_MASK) + borrow;
         subData[subIndex] = diff;
-        borrow = diff >> 32; // signed shift
+        borrow = diff >> 32;  // signed shift
     }
-    for (Integer minIndex = 0;  minIndex < minLen;  subIndex++, minIndex++) {
+    for (Integer minIndex = 0; minIndex < minLen; subIndex++, minIndex++) {
         Long diff = (minData[minIndex] & LONG_MASK) - (subData[subIndex] & LONG_MASK) + borrow;
         subData[subIndex] = diff;
-        borrow = diff >> 32; // signed shift
+        borrow = diff >> 32;  // signed shift
     }
-    CHECK(borrow == 0); // borrow out of subtract,
+    CHECK(borrow == 0);  // borrow out of subtract,
     // result should be positive
     From(newSubtrahend)->mNWords = subIndex;
     From(newSubtrahend)->TrimLeadingZeros();
@@ -790,8 +765,7 @@ ECode FDBigInteger::Cmp(
     if (aSize > bSize) {
         result = 1;
         return NOERROR;
-    }
-    else if (aSize < bSize) {
+    } else if (aSize < bSize) {
         result = -1;
         return NOERROR;
     }
@@ -829,8 +803,7 @@ ECode FDBigInteger::CmpPow52(
         if (size > wordcount + 1) {
             result = 1;
             return NOERROR;
-        }
-        else if (size < wordcount + 1) {
+        } else if (size < wordcount + 1) {
             result = -1;
             return NOERROR;
         }
@@ -866,8 +839,7 @@ ECode FDBigInteger::AddAndCmp(
         small = y;
         bSize = xSize;
         sSize = ySize;
-    }
-    else {
+    } else {
         big = y;
         small = x;
         bSize = ySize;
@@ -911,8 +883,7 @@ ECode FDBigInteger::AddAndCmp(
                 return NOERROR;
             }
         }
-    }
-    else { // (top>>>32)!=0 guaranteed carry extension
+    } else {  // (top>>>32)!=0 guaranteed carry extension
         if (bSize + 1 > thSize) {
             result = -1;
             return NOERROR;
@@ -982,8 +953,8 @@ AutoPtr<IFDBigInteger> FDBigInteger::Mult(
     Mult(mData, mNWords, From(other)->mData, From(other)->mNWords, r);
 
     AutoPtr<IFDBigInteger> value;
-    ECode ec = CFDBigInteger::New(r, mOffset + From(other)->mOffset,
-                                        IID_IFDBigInteger, (IInterface**)&value);
+    ECode ec = CFDBigInteger::New(r, mOffset + From(other)->mOffset, IID_IFDBigInteger,
+                                  (IInterface**)&value);
     if (FAILED(ec))
         return nullptr;
 
@@ -1002,8 +973,7 @@ AutoPtr<IFDBigInteger> FDBigInteger::Add(
         bigLen = tSize;
         small = other;
         smallLen = oSize;
-    }
-    else {
+    } else {
         big = other;
         bigLen = oSize;
         small = this;
@@ -1016,20 +986,19 @@ AutoPtr<IFDBigInteger> FDBigInteger::Add(
 
     Integer i = 0;
     Long carry = 0;
-    for (;  i < smallLen;  i++) {
-        carry += (i < From(big)->mOffset ? 0 :
-                        (From(big)->mData[i - From(big)->mOffset] & LONG_MASK))
-                 +
-                 (i < From(small)->mOffset ? 0 :
-                    (From(small)->mData[i - From(small)->mOffset] & LONG_MASK));
+    for (; i < smallLen; i++) {
+        carry +=
+            (i < From(big)->mOffset ? 0 : (From(big)->mData[i - From(big)->mOffset] & LONG_MASK)) +
+            (i < From(small)->mOffset ? 0
+                                      : (From(small)->mData[i - From(small)->mOffset] & LONG_MASK));
         r[i] = carry;
-        carry = carry >> 32; // signed shift.
+        carry = carry >> 32;  // signed shift.
     }
-    for (;  i < bigLen;  i++) {
-        carry += (i < From(big)->mOffset ? 0 :
-                        (From(big)->mData[i - From(big)->mOffset] & LONG_MASK));
+    for (; i < bigLen; i++) {
+        carry +=
+            (i < From(big)->mOffset ? 0 : (From(big)->mData[i - From(big)->mOffset] & LONG_MASK));
         r[i] = carry;
-        carry = carry >> 32; // signed shift.
+        carry = carry >> 32;  // signed shift.
     }
     r[bigLen] = carry;
 
@@ -1050,13 +1019,13 @@ void FDBigInteger::MultAddMe(
     Long p = v * (mData[0] & LONG_MASK) + (addend & LONG_MASK);
     mData[0] = p;
     p = ((ULong)p) >> 32;
-    for (Integer i = 1;  i < mNWords;  i++) {
+    for (Integer i = 1; i < mNWords; i++) {
         p += v * (mData[i] & LONG_MASK);
         mData[i] = p;
         p = ((ULong)p) >> 32;
     }
     if (p != 0) {
-        mData[mNWords++] = p; // will fail noisily if illegal!
+        mData[mNWords++] = p;  // will fail noisily if illegal!
     }
 }
 
@@ -1070,30 +1039,29 @@ Long FDBigInteger::MultDiffMe(
         if (deltaSize >= 0) {
             Array<Integer> sd = From(s)->mData;
             Array<Integer> td = mData;
-            for (Integer sIndex = 0, tIndex = deltaSize;
-                               sIndex < From(s)->mNWords;  sIndex++, tIndex++) {
+            for (Integer sIndex = 0, tIndex = deltaSize; sIndex < From(s)->mNWords;
+                 sIndex++, tIndex++) {
                 diff += (td[tIndex] & LONG_MASK) - q * (sd[sIndex] & LONG_MASK);
                 td[tIndex] = diff;
-                diff = diff >> 32; // signed shift.
+                diff = diff >> 32;  // signed shift.
             }
-        }
-        else {
+        } else {
             deltaSize = -deltaSize;
             Array<Integer> rd(mNWords + deltaSize);
             Integer sIndex = 0;
             Integer rIndex = 0;
             Array<Integer> sd = From(s)->mData;
-            for (;  rIndex < deltaSize && sIndex < From(s)->mNWords;  sIndex++, rIndex++) {
+            for (; rIndex < deltaSize && sIndex < From(s)->mNWords; sIndex++, rIndex++) {
                 diff -= q * (sd[sIndex] & LONG_MASK);
                 rd[rIndex] = diff;
-                diff = diff >> 32; // signed shift.
+                diff = diff >> 32;  // signed shift.
             }
             Integer tIndex = 0;
             Array<Integer> td = mData;
-            for (;  sIndex < From(s)->mNWords;  sIndex++, tIndex++, rIndex++) {
+            for (; sIndex < From(s)->mNWords; sIndex++, tIndex++, rIndex++) {
                 diff += (td[tIndex] & LONG_MASK) - q * (sd[sIndex] & LONG_MASK);
                 rd[rIndex] = diff;
-                diff = diff >> 32; // signed shift.
+                diff = diff >> 32;  // signed shift.
             }
             mNWords += deltaSize;
             mOffset -= deltaSize;
@@ -1109,7 +1077,7 @@ Integer FDBigInteger::MultAndCarryBy10(
     /* [out] */ Array<Integer>& dst)
 {
     Long carry = 0;
-    for (Integer i = 0;  i < srcLen;  i++) {
+    for (Integer i = 0; i < srcLen; i++) {
         Long product = (src[i] & LONG_MASK) * 10LL + carry;
         dst[i] = product;
         carry = ((ULong)product) >> 32;
@@ -1125,7 +1093,7 @@ void FDBigInteger::Mult(
 {
     Long val = value & LONG_MASK;
     Long carry = 0;
-    for (Integer i = 0;  i < srcLen;  i++) {
+    for (Integer i = 0; i < srcLen; i++) {
         Long product = (src[i] & LONG_MASK) * val + carry;
         dst[i] = product;
         carry = ((ULong)product) >> 32;
@@ -1142,7 +1110,7 @@ void FDBigInteger::Mult(
 {
     Long v = v0 & LONG_MASK;
     Long carry = 0;
-    for (Integer j = 0;  j < srcLen;  j++) {
+    for (Integer j = 0; j < srcLen; j++) {
         Long product = v * (src[j] & LONG_MASK) + carry;
         dst[j] = product;
         carry = ((ULong)product) >> 32;
@@ -1150,7 +1118,7 @@ void FDBigInteger::Mult(
     dst[srcLen] = carry;
     v = v1 & LONG_MASK;
     carry = 0;
-    for (Integer j = 0;  j < srcLen;  j++) {
+    for (Integer j = 0; j < srcLen; j++) {
         Long product = (dst[j + 1] & LONG_MASK) + v * (src[j] & LONG_MASK) + carry;
         dst[j + 1] = product;
         carry = ((ULong)product) >> 32;
@@ -1186,8 +1154,7 @@ AutoPtr<IFDBigInteger> FDBigInteger::Big5powRec(
     AutoPtr<IFDBigInteger> bigq = Big5powRec(q);
     if (r < ArrayLength(SMALL_5_POW)) {
         return From(bigq)->Mult(SMALL_5_POW[r]);
-    }
-    else {
+    } else {
         return From(bigq)->Mult(Big5powRec(r));
     }
 }
@@ -1200,16 +1167,16 @@ ECode FDBigInteger::ToHexString(
         return NOERROR;
     }
     AutoPtr<IStringBuilder> sb;
-    FAIL_RETURN(CStringBuilder::New((mNWords + mOffset) * 8, IID_IStringBuilder,
-                                                            (IInterface**)&sb));
-    for (Integer i = mNWords - 1;  i >= 0;  i--) {
+    FAIL_RETURN(
+        CStringBuilder::New((mNWords + mOffset) * 8, IID_IStringBuilder, (IInterface**)&sb));
+    for (Integer i = mNWords - 1; i >= 0; i--) {
         String subStr = StringUtils::ToHexString(mData[i]);
-        for (Integer j = subStr.GetLength();  j < 8;  j++) {
+        for (Integer j = subStr.GetLength(); j < 8; j++) {
             FAIL_RETURN(sb->Append(U'0'));
         }
         FAIL_RETURN(sb->Append(subStr));
     }
-    for (Integer i = mOffset;  i > 0;  i--) {
+    for (Integer i = mOffset; i > 0; i--) {
         FAIL_RETURN(sb->Append("00000000"));
     }
     return sb->ToString(str);
@@ -1219,7 +1186,7 @@ ECode FDBigInteger::ToBigInteger(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     Array<Byte> magnitude(mNWords * 4 + 1);
-    for (Integer i = 0;  i < mNWords;  i++) {
+    for (Integer i = 0; i < mNWords; i++) {
         Integer w = mData[i];
         magnitude[magnitude.GetLength() - 4 * i - 1] = w;
         magnitude[magnitude.GetLength() - 4 * i - 2] = (w >> 8);
@@ -1239,5 +1206,5 @@ ECode FDBigInteger::ToString(
     return IObject::Probe(value)->ToString(str);
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como

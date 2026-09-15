@@ -32,9 +32,7 @@ const String TimeZoneDataFiles::COMO_DATA_ENV("DATA_PATH");
 Array<String> TimeZoneDataFiles::GetTimeZoneFilePaths(
     /* [in] */ const String& fileName)
 {
-    return Array<String>{
-            GetDataTimeZoneFile(fileName),
-            GetSystemTimeZoneFile(fileName) };
+    return Array<String>{GetDataTimeZoneFile(fileName), GetSystemTimeZoneFile(fileName)};
 }
 
 String TimeZoneDataFiles::GetDataTimeZoneFile(
@@ -58,7 +56,8 @@ String TimeZoneDataFiles::GenerateIcuDataPath()
     AutoPtr<IStringBuilder> icuDataPathBuilder;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&icuDataPathBuilder);
 
-    String dataIcuDataPath = GetEnvironmentPath(COMO_DATA_ENV, String("/misc/zoneinfo/current/icu"));
+    String dataIcuDataPath =
+        GetEnvironmentPath(COMO_DATA_ENV, String("/misc/zoneinfo/current/icu"));
     if (!dataIcuDataPath.IsNull()) {
         icuDataPathBuilder->Append(dataIcuDataPath);
     }
@@ -88,5 +87,5 @@ String TimeZoneDataFiles::GetEnvironmentPath(
     return value + path;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

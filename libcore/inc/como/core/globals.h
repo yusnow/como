@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_GLOBALS_H__
-#define __COMO_CORE_GLOBALS_H__
+#ifndef COMO_CORE_GLOBALS_H_
+#define COMO_CORE_GLOBALS_H_
 
 #include <stddef.h>
 #include <stdint.h>
@@ -46,11 +46,7 @@ static constexpr size_t GB = KB * KB * KB;
 // compile-time constant so the compiler can generate better code.
 static constexpr int kPageSize = 4096;
 
-enum InstructionSet {
-    kNone,
-    kArm64,
-    kX86_64
-};
+enum InstructionSet { kNone, kArm64, kX86_64 };
 
 #if defined(__aarch64__)
 static constexpr InstructionSet kRuntimeISA = kArm64;
@@ -60,12 +56,12 @@ static constexpr InstructionSet kRuntimeISA = kX86_64;
 static constexpr InstructionSet kRuntimeISA = kNone;
 #endif
 
-static constexpr size_t kArm64StackOverflowReservedBytes  = 8192;
+static constexpr size_t kArm64StackOverflowReservedBytes = 8192;
 static constexpr size_t kX86_64StackOverflowReservedBytes = 8192;
 
 constexpr size_t kMemoryToolStackGuardSizeScale = 2;
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_GLOBALS_H__
+#endif  // COMO_CORE_GLOBALS_H_

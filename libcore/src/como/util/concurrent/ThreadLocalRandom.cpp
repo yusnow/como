@@ -45,8 +45,8 @@ using como::core::StrictMath;
 using como::core::System;
 using como::security::AccessController;
 using como::security::CSecureRandom;
-using como::security::IPrivilegedAction;
 using como::security::IID_IPrivilegedAction;
+using como::security::IPrivilegedAction;
 using como::util::concurrent::atomic::CAtomicInteger;
 using como::util::concurrent::atomic::CAtomicLong;
 using como::util::concurrent::atomic::IAtomicInteger;
@@ -103,9 +103,8 @@ static AutoPtr<IAtomicLong> CreateAtomicLong(
 
 AutoPtr<IAtomicLong> ThreadLocalRandom::GetSeeder()
 {
-    static AutoPtr<IAtomicLong> sSeeder = CreateAtomicLong(
-                                        Mix64(System::GetCurrentTimeMillis()) ^
-                                        Mix64(System::GetNanoTime()));
+    static AutoPtr<IAtomicLong> sSeeder =
+        CreateAtomicLong(Mix64(System::GetCurrentTimeMillis()) ^ Mix64(System::GetNanoTime()));
     if (nullptr == sSeeder) {
         Logger::E("ThreadLocalRandom::GetSeeder", "CreateAtomicLong error");
     }
@@ -117,10 +116,7 @@ static pthread_once_t sThreadLocalRandomIsStaticInitialized = PTHREAD_ONCE_INIT;
 
 void ThreadLocalRandom::StaticInitialize()
 {
-    class _PrivilegedAction
-        : public LightRefBase
-        , public IPrivilegedAction
-    {
+    class _PrivilegedAction : public LightRefBase, public IPrivilegedAction {
     public:
         Integer AddRef(
             /* [in] */ HANDLE id)
@@ -139,8 +135,7 @@ void ThreadLocalRandom::StaticInitialize()
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IPrivilegedAction*)this;
-            }
-            else if (iid == IID_IPrivilegedAction) {
+            } else if (iid == IID_IPrivilegedAction) {
                 return (IPrivilegedAction*)this;
             }
             return nullptr;
@@ -160,8 +155,7 @@ void ThreadLocalRandom::StaticInitialize()
         ECode Run(
             /* [out] */ AutoPtr<IInterface>& result)
         {
-            result = CoreUtils::Box(
-                            CoreUtils::GetBoolean("como.util.secureRandomSeed"));
+            result = CoreUtils::Box(CoreUtils::GetBoolean("como.util.secureRandomSeed"));
             return NOERROR;
         }
     };
@@ -169,15 +163,13 @@ void ThreadLocalRandom::StaticInitialize()
     AutoPtr<IInterface> lsRet;
     AutoPtr<IPrivilegedAction> lsAction = new _PrivilegedAction();
     if (nullptr == lsAction) {
-        Logger::E("ThreadLocalRandom::StaticInitialize",
-                                                 "new _PrivilegedAction error");
+        Logger::E("ThreadLocalRandom::StaticInitialize", "new _PrivilegedAction error");
         return;
     }
 
     ECode ec = AccessController::DoPrivileged(lsAction, lsRet);
     if (FAILED(ec)) {
-        Logger::E("ThreadLocalRandom::StaticInitialize",
-                                        "AccessController::DoPrivileged error");
+        Logger::E("ThreadLocalRandom::StaticInitialize", "AccessController::DoPrivileged error");
         return;
     }
 
@@ -185,7 +177,7 @@ void ThreadLocalRandom::StaticInitialize()
         Array<Byte> seedBytes;
         CSecureRandom::GetSeed(8, &seedBytes);
         Long s = (Long)seedBytes[0] & 0xffll;
-        for (Integer i = 1;  i < 8;  ++i) {
+        for (Integer i = 1; i < 8; ++i) {
             s = (s << 8) | ((Long)seedBytes[i] & 0xffll);
         }
         GetSeeder()->Set(s);
@@ -197,7 +189,7 @@ Long ThreadLocalRandom::Mix64(
 {
     z = (z ^ (((ULong)z) >> 33)) * 0xff51afd7ed558ccdll;
     z = (z ^ (((ULong)z) >> 33)) * 0xc4ceb9fe1a85ec53ll;
-                                   // 7 6 5 4 3 2 1 0
+    // 7 6 5 4 3 2 1 0
     return z ^ (((ULong)z) >> 33);
 }
 
@@ -206,7 +198,7 @@ Integer ThreadLocalRandom::Mix32(
 {
     z = (z ^ (((ULong)z) >> 33)) * 0xff51afd7ed558ccdll;
     z = (z ^ (((ULong)z) >> 33)) * 0xc4ceb9fe1a85ec53ll;
-                                   // 7 6 5 4 3 2 1 0
+    // 7 6 5 4 3 2 1 0
     return (Integer)(((ULong)z) >> 32);
 }
 
@@ -219,7 +211,7 @@ void ThreadLocalRandom::LocalInit()
 
     Integer p;
     sProbeGenerator->AddAndGet(PROBE_INCREMENT, p);
-    Integer probe = (p == 0) ? 1 : p; // skip 0
+    Integer probe = (p == 0) ? 1 : p;  // skip 0
     Long seed;
     GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed);
     seed = Mix64(seed);
@@ -276,17 +268,15 @@ Long ThreadLocalRandom::InternalNextLong(
     Long r = Mix64(NextSeed());
     if (origin < bound) {
         Long n = bound - origin, m = n - 1;
-        if ((n & m) == 0ll) { // power of two
+        if ((n & m) == 0ll) {  // power of two
             r = (r & m) + origin;
-        }
-        else if (n > 0ll) {  // reject over-represented candidates
-            for (Long u = ((ULong)r) >> 1;  // ensure nonnegative
-                 u + m - (r = u % n) < 0ll;  // rejection check
-                 u = ((ULong)Mix64(NextSeed())) >> 1) // retry
+        } else if (n > 0ll) {                          // reject over-represented candidates
+            for (Long u = ((ULong)r) >> 1;             // ensure nonnegative
+                 u + m - (r = u % n) < 0ll;            // rejection check
+                 u = ((ULong)Mix64(NextSeed())) >> 1)  // retry
                 ;
             r += origin;
-        }
-        else {              // range not representable as long
+        } else {  // range not representable as long
             while (r < origin || r >= bound) {
                 r = Mix64(NextSeed());
             }
@@ -304,15 +294,12 @@ Integer ThreadLocalRandom::InternalNextInt(
         Integer n = bound - origin, m = n - 1;
         if ((n & m) == 0) {
             r = (r & m) + origin;
-        }
-        else if (n > 0) {
-            for (Integer u = ((UInteger)r) >> 1;
-                 u + m - (r = u % n) < 0;
+        } else if (n > 0) {
+            for (Integer u = ((UInteger)r) >> 1; u + m - (r = u % n) < 0;
                  u = ((UInteger)Mix32(NextSeed())) >> 1)
                 ;
             r += origin;
-        }
-        else {
+        } else {
             while (r < origin || r >= bound) {
                 r = Mix32(NextSeed());
             }
@@ -330,7 +317,7 @@ Double ThreadLocalRandom::InternalNextDouble(
     Double r = ((ULong)l >> 11) * DOUBLE_UNIT;
     if (origin < bound) {
         r = r * (bound - origin) + origin;
-        if (r >= bound) { // correct for rounding
+        if (r >= bound) {  // correct for rounding
             r = Math::LongBitsToDouble(Math::DoubleToLongBits(bound) - 1);
         }
     }
@@ -354,12 +341,10 @@ ECode ThreadLocalRandom::NextInteger(
     }
     Integer r = Mix32(NextSeed());
     Integer m = bound - 1;
-    if ((bound & m) == 0) { // power of two
+    if ((bound & m) == 0) {  // power of two
         r &= m;
-    }
-    else { // reject over-represented candidates
-        for (Integer u = (UInteger)r >> 1;
-             u + m - (r = u % bound) < 0;
+    } else {  // reject over-represented candidates
+        for (Integer u = (UInteger)r >> 1; u + m - (r = u % bound) < 0;
              u = (UInteger)Mix32(NextSeed()) >> 1)
             ;
     }
@@ -397,12 +382,10 @@ ECode ThreadLocalRandom::NextLong(
     }
     Long r = Mix64(NextSeed());
     Long m = bound - 1;
-    if ((bound & m) == 0ll) { // power of two
+    if ((bound & m) == 0ll) {  // power of two
         r &= m;
-    }
-    else { // reject over-represented candidates
-        for (Long u = (ULong)r >> 1;
-             u + m - (r = u % bound) < 0ll;
+    } else {  // reject over-represented candidates
+        for (Long u = (ULong)r >> 1; u + m - (r = u % bound) < 0ll;
              u = (ULong)Mix64(NextSeed()) >> 1)
             ;
     }
@@ -439,8 +422,8 @@ ECode ThreadLocalRandom::NextDouble(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Double result = ((ULong)Mix64(NextSeed()) >> 11) * DOUBLE_UNIT * bound;
-    value = (result < bound) ? result : // correct for rounding
-            Math::LongBitsToDouble(Math::DoubleToLongBits(bound) - 1);
+    value = (result < bound) ? result :  // correct for rounding
+                Math::LongBitsToDouble(Math::DoubleToLongBits(bound) - 1);
     return NOERROR;
 }
 
@@ -484,8 +467,8 @@ ECode ThreadLocalRandom::NextGaussian(
     }
     Double v1, v2, s;
     do {
-        v1 = 2 * (NextDouble(v1), v1) - 1; // between -1 and 1
-        v2 = 2 * (NextDouble(v2), v2) - 1; // between -1 and 1
+        v1 = 2 * (NextDouble(v1), v1) - 1;  // between -1 and 1
+        v2 = 2 * (NextDouble(v2), v2) - 1;  // between -1 and 1
         s = v1 * v1 + v2 * v2;
     } while (s >= 1 || s == 0);
     Double multiplier = StrictMath::Sqrt(-2 * StrictMath::Log(s) / s);
@@ -504,7 +487,7 @@ Integer ThreadLocalRandom::GetProbe()
 Integer ThreadLocalRandom::AdvanceProbe(
     /* [in] */ Integer probe)
 {
-    probe ^= probe << 13;   // xorshift
+    probe ^= probe << 13;  // xorshift
     probe ^= ((UInteger)probe) >> 17;
     probe ^= probe << 5;
     AutoPtr<IThread> t;
@@ -521,18 +504,16 @@ Integer ThreadLocalRandom::NextSecondarySeed()
     AutoPtr<IThread> t;
     CThread::GetCurrentThread(&t);
     if ((r = GET_INT(CThread::From(t), mThreadLocalRandomSecondarySeed)) != 0) {
-        r ^= r << 13;   // xorshift
+        r ^= r << 13;  // xorshift
         r ^= (UInteger)r >> 17;
         r ^= r << 5;
-    }
-    else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed),
-            (r = Mix32(seed)) == 0) {
-        r = 1; // avoid zero
+    } else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed), (r = Mix32(seed)) == 0) {
+        r = 1;  // avoid zero
     }
     PUT_INT(CThread::From(t), mThreadLocalRandomSecondarySeed, r);
     return r;
 }
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CHARACTER_H__
-#define __COMO_CORE_CHARACTER_H__
+#ifndef COMO_CORE_CHARACTER_H_
+#define COMO_CORE_CHARACTER_H_
 
 #include <comosp.h>
 #include <comoref.h>
@@ -24,25 +24,19 @@
 namespace como {
 namespace core {
 
-class Character final
-{
+class Character final {
 public:
-    class Subset
-        : public LightRefBase
-    {
+    class Subset : public LightRefBase {
     protected:
         Subset(
             /* [in] */ const String& name)
-            : mName(name)
-        {}
+            : mName(name) {}
 
     private:
         String mName;
     };
 
-    class UnicodeBlock
-        : public Subset
-    {
+    class UnicodeBlock : public Subset {
     public:
         static AutoPtr<UnicodeBlock> Of(
             /* [in] */ Char c);
@@ -876,7 +870,7 @@ public:
 private:
     Character();
     Character(const Character&);
-    Character& operator= (const Character&);
+    Character& operator=(const Character&);
 
     COM_PUBLIC static Boolean IsLowerCaseImpl(
         /* [in] */ Char c);
@@ -1120,7 +1114,7 @@ public:
     static constexpr Byte DIRECTIONALITY_RIGHT_TO_LEFT = 1;
 
     /**
-    * Strong bidirectional character type "AL" in the Unicode specification.
+     * Strong bidirectional character type "AL" in the Unicode specification.
      */
     static constexpr Byte DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC = 2;
 
@@ -1229,7 +1223,7 @@ public:
      * in the UTF-16 encoding, constant {@code '\u005CuDC00'}.
      * A low-surrogate is also known as a <i>trailing-surrogate</i>.
      */
-    static constexpr Char MIN_LOW_SURROGATE  = 0xDC00;
+    static constexpr Char MIN_LOW_SURROGATE = 0xDC00;
 
     /**
      * The maximum value of a
@@ -1238,7 +1232,7 @@ public:
      * in the UTF-16 encoding, constant {@code '\u005CuDFFF'}.
      * A low-surrogate is also known as a <i>trailing-surrogate</i>.
      */
-    static constexpr Char MAX_LOW_SURROGATE  = 0xDFFF;
+    static constexpr Char MAX_LOW_SURROGATE = 0xDFFF;
 
     /**
      * The minimum value of a Unicode surrogate code unit in the
@@ -1273,162 +1267,141 @@ public:
      */
     static constexpr Integer MAX_CODE_POINT = 0X10FFFF;
 
-
 private:
     /**
      * Error flag. Use int (code point) to avoid confusion with U+FFFF.
      */
     static constexpr Integer ERROR = 0xFFFFFFFF;
 
-    static constexpr Byte DIRECTIONALITY[] = {
-        DIRECTIONALITY_LEFT_TO_RIGHT, DIRECTIONALITY_RIGHT_TO_LEFT,
-        DIRECTIONALITY_EUROPEAN_NUMBER,
-        DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR,
-        DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR,
-        DIRECTIONALITY_ARABIC_NUMBER,
-        DIRECTIONALITY_COMMON_NUMBER_SEPARATOR,
-        DIRECTIONALITY_PARAGRAPH_SEPARATOR,
-        DIRECTIONALITY_SEGMENT_SEPARATOR, DIRECTIONALITY_WHITESPACE,
-        DIRECTIONALITY_OTHER_NEUTRALS,
-        DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING,
-        DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE,
-        DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
-        DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING,
-        DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE,
-        DIRECTIONALITY_POP_DIRECTIONAL_FORMAT,
-        DIRECTIONALITY_NONSPACING_MARK, DIRECTIONALITY_BOUNDARY_NEUTRAL};
+    static constexpr Byte DIRECTIONALITY[] = {DIRECTIONALITY_LEFT_TO_RIGHT,
+                                              DIRECTIONALITY_RIGHT_TO_LEFT,
+                                              DIRECTIONALITY_EUROPEAN_NUMBER,
+                                              DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR,
+                                              DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR,
+                                              DIRECTIONALITY_ARABIC_NUMBER,
+                                              DIRECTIONALITY_COMMON_NUMBER_SEPARATOR,
+                                              DIRECTIONALITY_PARAGRAPH_SEPARATOR,
+                                              DIRECTIONALITY_SEGMENT_SEPARATOR,
+                                              DIRECTIONALITY_WHITESPACE,
+                                              DIRECTIONALITY_OTHER_NEUTRALS,
+                                              DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING,
+                                              DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE,
+                                              DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+                                              DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING,
+                                              DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE,
+                                              DIRECTIONALITY_POP_DIRECTIONAL_FORMAT,
+                                              DIRECTIONALITY_NONSPACING_MARK,
+                                              DIRECTIONALITY_BOUNDARY_NEUTRAL};
 };
 
 inline Integer Character::HashCode(
-    /* [in] */ Char value)
-{
+    /* [in] */ Char value) {
     return static_cast<Integer>(value);
 }
 
 inline String Character::ToString(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return String::ValueOf(c);
 }
 
 inline Boolean Character::IsValidCodePoint(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     Integer plane = c >> 16;
     return plane < (static_cast<unsigned int>(MAX_CODE_POINT + 1) >> 16);
 }
 
 inline Boolean Character::IsBmpCodePoint(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return c >> 16 == 0;
 }
 
 inline Boolean Character::IsSupplementaryCodePoint(
-    /* [in] */ Char c)
-{
-    return c >= MIN_SUPPLEMENTARY_CODE_POINT
-            && c <  MAX_CODE_POINT + 1;
+    /* [in] */ Char c) {
+    return c >= MIN_SUPPLEMENTARY_CODE_POINT && c < MAX_CODE_POINT + 1;
 }
 
 inline Boolean Character::IsLowerCase(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsLowerCaseImpl(c);
 }
 
 inline Boolean Character::IsUpperCase(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsUpperCaseImpl(c);
 }
 
 inline Boolean Character::IsTitleCase(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsTitleCaseImpl(c);
 }
 
 inline Boolean Character::IsDigit(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsDigitImpl(c);
 }
 
 inline Boolean Character::IsDefined(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsDefinedImpl(c);
 }
 
 inline Boolean Character::IsLetter(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsLetterImpl(c);
 }
 
 inline Boolean Character::IsLetterOrDigit(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsLetterOrDigitImpl(c);
 }
 
 inline Boolean Character::IsAlphabetic(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsAlphabeticImpl(c);
 }
 
 inline Boolean Character::IsIdeographic(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsIdeographicImpl(c);
 }
 
 inline Boolean Character::IsUnicodeIdentifierStart(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsUnicodeIdentifierStartImpl(c);
 }
 
 inline Boolean Character::IsUnicodeIdentifierPart(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsUnicodeIdentifierPartImpl(c);
 }
 
 inline Boolean Character::IsIdentifierIgnorable(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsIdentifierIgnorableImpl(c);
 }
 
 inline Char Character::ToTitleCase(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return ToTitleCaseImpl(c);
 }
 
 inline Boolean Character::IsISOControl(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return c <= 0x9F && (c >= 0x7F || (c >> 5 == 0));
 }
 
 inline Boolean Character::IsMirrored(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsMirroredImpl(c);
 }
 
 inline Integer Character::Compare(
     /* [in] */ Char x,
-    /* [in] */ Char y)
-{
+    /* [in] */ Char y) {
     return x - y;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CHARACTER_H__
+#endif  // COMO_CORE_CHARACTER_H_

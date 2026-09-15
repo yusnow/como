@@ -23,8 +23,8 @@
 
 using como::core::CStringBuilder;
 using como::core::E_NULL_POINTER_EXCEPTION;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 using como::io::CByteArrayOutputStream;
 using como::io::CStringWriter;
 using como::io::E_EOF_EXCEPTION;
@@ -172,8 +172,7 @@ ECode Streams::ReadFullyNoClose(
     *result = Array<Byte>::Null();
 
     AutoPtr<IByteArrayOutputStream> bytes;
-    FAIL_RETURN(CByteArrayOutputStream::New(IID_IByteArrayOutputStream,
-            (IInterface**)&bytes));
+    FAIL_RETURN(CByteArrayOutputStream::New(IID_IByteArrayOutputStream, (IInterface**)&bytes));
     IOutputStream* out = IOutputStream::Probe(bytes);
 
     Array<Byte> buffer(1024);
@@ -270,8 +269,8 @@ ECode Streams::SkipByReading(
     Long skipped = 0;
     while (skipped < byteCount) {
         Long remaining = byteCount - skipped;
-        Integer toRead = (remaining < buffer.GetLength())
-                ? (Integer)remaining : (Integer)buffer.GetLength();
+        Integer toRead =
+            (remaining < buffer.GetLength()) ? (Integer)remaining : (Integer)buffer.GetLength();
         Integer read = 0;
         ECode ec = in->Read(buffer, 0, toRead, read);
         if (FAILED(ec)) {
@@ -340,8 +339,7 @@ ECode Streams::ReadAsciiLine(
         FAIL_RETURN(in->Read(c));
         if (c == -1) {
             return E_EOF_EXCEPTION;
-        }
-        else if (c == '\n') {
+        } else if (c == '\n') {
             break;
         }
         FAIL_RETURN(sb->Append((Char)c));
@@ -359,5 +357,5 @@ ECode Streams::ReadAsciiLine(
     return sb->ToString(*result);
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

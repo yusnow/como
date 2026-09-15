@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BITLEVEL_H__
-#define __COMO_MATH_BITLEVEL_H__
+#ifndef COMO_MATH_BITLEVEL_H_
+#define COMO_MATH_BITLEVEL_H_
 
 #include "como/math/CBigInteger.h"
 
 namespace como {
 namespace math {
 
-class BitLevel
-{
+class BitLevel {
 public:
     static Integer BitLength(
         /* [in] */ BigInteger* value);
@@ -71,13 +70,12 @@ private:
 
 inline Boolean BitLevel::TestBit(
     /* [in] */ BigInteger* value,
-    /* [in] */ Integer n)
-{
+    /* [in] */ Integer n) {
     value->PrepareRepresentation();
     return ((value->mDigits[n >> 5] & (1 << (n & 31))) != 0);
 }
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BITLEVEL_H__
+#endif  // COMO_MATH_BITLEVEL_H_

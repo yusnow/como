@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorInteger, como::TypeKind::Integer)
 
 STDVECTOR_TYPE_IMPL(CStdVectorInteger, Integer, Integer)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

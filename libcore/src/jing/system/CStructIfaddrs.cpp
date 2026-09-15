@@ -82,5 +82,5 @@ ECode CStructIfaddrs::GetHwaddr(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing

@@ -41,7 +41,7 @@ ECode CSecureRandom::New(
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CSecureRandom* _obj = new(addr) CSecureRandom();
+    CSecureRandom* _obj = new (addr) CSecureRandom();
     ec = _obj->Constructor(secureRandomSpi, provider, algorithm);
     if (FAILED(ec)) {
         free(addr);
@@ -62,5 +62,5 @@ COMO_OBJECT_IMPL(CGetPropertyAction);
 
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como

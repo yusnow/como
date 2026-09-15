@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_DECIMALFORMATSYMBOLS_H__
-#define __COMO_TEXT_DECIMALFORMATSYMBOLS_H__
+#ifndef COMO_TEXT_DECIMALFORMATSYMBOLS_H_
+#define COMO_TEXT_DECIMALFORMATSYMBOLS_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICloneable.h"
@@ -35,12 +35,10 @@ using como::util::concurrent::IConcurrentHashMap;
 namespace como {
 namespace text {
 
-class DecimalFormatSymbols
-    : public SyncObject
-    , public IDecimalFormatSymbols
-    , public ICloneable
-    , public ISerializable
-{
+class DecimalFormatSymbols : public SyncObject,
+                             public IDecimalFormatSymbols,
+                             public ICloneable,
+                             public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -214,7 +212,7 @@ private:
     AutoPtr<ICurrency> mCurrency;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_DECIMALFORMATSYMBOLS_H__
+#endif  // COMO_TEXT_DECIMALFORMATSYMBOLS_H_

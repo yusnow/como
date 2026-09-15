@@ -106,5 +106,5 @@ ECode BlockGuard::Policy::GetPolicyMask(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort

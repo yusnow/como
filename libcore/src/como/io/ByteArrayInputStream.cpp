@@ -91,8 +91,8 @@ ECode ByteArrayInputStream::Read(
     AutoLock lock(this);
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (offset > length) || (size < 0) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (offset > length) || (size < 0) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -173,5 +173,5 @@ ECode ByteArrayInputStream::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

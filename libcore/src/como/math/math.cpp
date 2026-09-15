@@ -32,12 +32,14 @@ ECode CBigDecimal::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CBigDecimal, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CBigDecimal), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CBigDecimal* _obj = new(addr) CBigDecimal();
+    CBigDecimal* _obj = new (addr) CBigDecimal();
     ec = _obj->Constructor(smallValue, scale);
     if (FAILED(ec)) {
         free(addr);
@@ -59,12 +61,14 @@ ECode CBigDecimal::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CBigDecimal, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CBigDecimal), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CBigDecimal* _obj = new(addr) CBigDecimal();
+    CBigDecimal* _obj = new (addr) CBigDecimal();
     ec = _obj->Constructor(smallValue, scale);
     if (FAILED(ec)) {
         free(addr);
@@ -86,12 +90,14 @@ ECode CBigInteger::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CBigInteger, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CBigInteger* _obj = new(addr) CBigInteger();
+    CBigInteger* _obj = new (addr) CBigInteger();
     ec = _obj->Constructor(bigInt);
     if (FAILED(ec)) {
         free(addr);
@@ -113,12 +119,14 @@ ECode CBigInteger::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CBigInteger, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CBigInteger* _obj = new(addr) CBigInteger();
+    CBigInteger* _obj = new (addr) CBigInteger();
     ec = _obj->Constructor(sign, value);
     if (FAILED(ec)) {
         free(addr);
@@ -141,12 +149,14 @@ ECode CBigInteger::New(
 {
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CBigInteger, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CBigInteger), 1);
-    if (nullptr == addr) return E_OUT_OF_MEMORY_ERROR;
+    if (nullptr == addr)
+        return E_OUT_OF_MEMORY_ERROR;
 
-    CBigInteger* _obj = new(addr) CBigInteger();
+    CBigInteger* _obj = new (addr) CBigInteger();
     ec = _obj->Constructor(sign, numberLength, digits);
     if (FAILED(ec)) {
         free(addr);
@@ -162,5 +172,5 @@ ECode CBigInteger::New(
 
 COMO_OBJECT_IMPL(CMathContext);
 
-}
-}
+}  // namespace math
+}  // namespace como

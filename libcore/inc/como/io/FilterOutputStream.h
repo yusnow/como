@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILTEROUTPUTSTREAM_H__
-#define __COMO_IO_FILTEROUTPUTSTREAM_H__
+#ifndef COMO_IO_FILTEROUTPUTSTREAM_H_
+#define COMO_IO_FILTEROUTPUTSTREAM_H_
 
 #include "como/io/OutputStream.h"
 #include <comosp.h>
@@ -32,14 +32,11 @@ namespace io {
  * class, the same shape as HeapByteBuffer. A derived object is still reachable
  * as an IOutputStream through the OutputStream base.
  */
-class FilterOutputStream
-    : public OutputStream
-{
+class FilterOutputStream : public OutputStream {
 public:
     inline FilterOutputStream(
         /* [in] */ IOutputStream* out)
-        : mOut(out)
-    {}
+        : mOut(out) {}
 
     ECode Write(
         /* [in] */ Integer byte) override;
@@ -63,7 +60,7 @@ protected:
     AutoPtr<IOutputStream> mOut;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILTEROUTPUTSTREAM_H__
+#endif  // COMO_IO_FILTEROUTPUTSTREAM_H_

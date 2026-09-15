@@ -20,8 +20,8 @@
 namespace como {
 namespace io {
 
-extern const CoclassID CID_HeapShortBuffer =
-        {{0x8a24eb0b,0xef94,0x4356,0x83a3,{0x3e,0x0c,0xbd,0x8f,0x5e,0x50}}, &CID_libcore};
+extern const CoclassID CID_HeapShortBuffer = {
+    {0x8a24eb0b, 0xef94, 0x4356, 0x83a3, {0x3e, 0x0c, 0xbd, 0x8f, 0x5e, 0x50}}, &CID_libcore};
 
 ECode HeapShortBuffer::Constructor(
     /* [in] */ Integer cap,
@@ -99,8 +99,7 @@ ECode HeapShortBuffer::Slice(
     if (nullptr == hsb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hsb->Constructor(
-            mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hsb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (IShortBuffer*)hsb.Get();
     return NOERROR;
 }
@@ -117,8 +116,7 @@ ECode HeapShortBuffer::Duplicate(
     if (nullptr == hsb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hsb->Constructor(
-                        mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
+    FAIL_RETURN(hsb->Constructor(mHb, MarkValue(), pos, lim, cap, mOffset, mIsReadOnly));
     buffer = (IShortBuffer*)hsb.Get();
     return NOERROR;
 }
@@ -166,7 +164,7 @@ ECode HeapShortBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -259,8 +257,7 @@ ECode HeapShortBuffer::Put(
         hsb->SetPosition(hsbPos + n);
         SetPosition(thisPos + n);
         return NOERROR;
-    }
-    else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
+    } else if (IBuffer::Probe(src)->IsDirect(direct), direct) {
         Integer n, remaining;
         IBuffer::Probe(src)->Remaining(n);
         if (Remaining(remaining), n > remaining) {
@@ -271,8 +268,7 @@ ECode HeapShortBuffer::Put(
         src->Get(mHb, Ix(pos), n);
         SetPosition(pos + n);
         return NOERROR;
-    }
-    else {
+    } else {
         return ShortBuffer::Put(src);
     }
 }
@@ -307,5 +303,5 @@ ECode HeapShortBuffer::GetCoclassID(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

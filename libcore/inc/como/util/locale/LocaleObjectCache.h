@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H__
-#define __COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H__
+#ifndef COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H_
+#define COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H_
 
 #include "como.util.IQueue.h"
 #include "como.util.concurrent.IConcurrentLinkedQueue.h"
@@ -31,14 +31,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LocaleObjectCache
-    : public Object
-{
+class LocaleObjectCache : public Object {
 private:
-    class CacheEntry
-        : public LightRefBase
-        , public IObjectObserver
-    {
+    class CacheEntry : public LightRefBase, public IObjectObserver {
     public:
         CacheEntry(
             /* [in] */ IInterface* key,
@@ -60,8 +55,7 @@ private:
             /* [in] */ HANDLE value) override;
 
         static CacheEntry* From(
-            /* [in] */ IInterface* entry)
-        {
+            /* [in] */ IInterface* entry) {
             return (CacheEntry*)entry;
         }
 
@@ -102,12 +96,10 @@ private:
     AutoPtr<IConcurrentLinkedQueue> mQueue;
 };
 
-inline LocaleObjectCache::LocaleObjectCache()
-    : LocaleObjectCache(16, 0.75f, 16)
-{}
+inline LocaleObjectCache::LocaleObjectCache() : LocaleObjectCache(16, 0.75f, 16) {}
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H__
+#endif  // COMO_UTIL_LOCALE_LOCALEOBJECTCACHE_H_

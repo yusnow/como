@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CDATEFORMATSYMBOLS_H__
-#define __COMO_TEXT_CDATEFORMATSYMBOLS_H__
+#ifndef COMO_TEXT_CDATEFORMATSYMBOLS_H_
+#define COMO_TEXT_CDATEFORMATSYMBOLS_H_
 
 #include "como/text/DateFormatSymbols.h"
 #include "_como_text_CDateFormatSymbols.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CDateFormatSymbols)
-    , public DateFormatSymbols
-{
+Coclass(CDateFormatSymbols), public DateFormatSymbols {
 public:
     COMO_OBJECT_DECL();
 
@@ -34,7 +32,7 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CDATEFORMATSYMBOLS_H__
+#endif  // COMO_TEXT_CDATEFORMATSYMBOLS_H_

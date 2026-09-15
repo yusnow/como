@@ -91,8 +91,7 @@ ECode BasicLruCache::Put(
     if (nullptr == key) {
         Logger::E("BasicLruCache", "key == null");
         return E_NULL_POINTER_EXCEPTION;
-    }
-    else if (nullptr == value) {
+    } else if (nullptr == value) {
         Logger::E("BasicLruCache", "value == null");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -122,7 +121,8 @@ void BasicLruCache::TrimToSize(
 void BasicLruCache::EntryEvicted(
     /* [in] */ IInterface* key,
     /* [in] */ IInterface* value)
-{}
+{
+}
 
 ECode BasicLruCache::Create(
     /* [in] */ IInterface* key,
@@ -144,5 +144,5 @@ ECode BasicLruCache::EvictAll()
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

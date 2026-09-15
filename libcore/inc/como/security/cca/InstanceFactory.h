@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_CCA_INSTANCEFACTORY_H__
-#define __COMO_SECURITY_CCA_INSTANCEFACTORY_H__
+#ifndef COMO_SECURITY_CCA_INSTANCEFACTORY_H_
+#define COMO_SECURITY_CCA_INSTANCEFACTORY_H_
 
 #include "como.security.IProvider.h"
 #include "como.security.cca.IInstance.h"
@@ -24,15 +24,13 @@ namespace como {
 namespace security {
 namespace cca {
 
-class InstanceFactory
-{
+class InstanceFactory {
 public:
     static ECode GetInstance(
         /* [in] */ const String& type,
         /* [in] */ const InterfaceID& iid,
         /* [in] */ const String& algorithm,
-        /* [out] */ IInstance** instance)
-    {
+        /* [out] */ IInstance** instance) {
         return NOERROR;
     }
 
@@ -41,8 +39,7 @@ public:
         /* [in] */ const InterfaceID& iid,
         /* [in] */ const String& algorithm,
         /* [in] */ const String& provider,
-        /* [out] */ IInstance** instance)
-    {
+        /* [out] */ IInstance** instance) {
         return NOERROR;
     }
 
@@ -51,14 +48,13 @@ public:
         /* [in] */ const InterfaceID& iid,
         /* [in] */ const String& algorithm,
         /* [in] */ IProvider* provider,
-        /* [out] */ IInstance** instance)
-    {
+        /* [out] */ IInstance** instance) {
         return NOERROR;
     }
 };
 
-} // namespace cca
-} // namespace security
-} // namespace como
+}  // namespace cca
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_CCA_INSTANCEFACTORY_H__
+#endif  // COMO_SECURITY_CCA_INSTANCEFACTORY_H_

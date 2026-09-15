@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_AUTOLOCK_H__
-#define __COMO_CORE_AUTOLOCK_H__
+#ifndef COMO_CORE_AUTOLOCK_H_
+#define COMO_CORE_AUTOLOCK_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ISynchronize.h"
@@ -23,8 +23,7 @@
 namespace como {
 namespace core {
 
-class AutoLock
-{
+class AutoLock {
 public:
     AutoLock(
         /* [in] */ SyncObject& obj);
@@ -43,31 +42,27 @@ private:
 
 inline AutoLock::AutoLock(
     /* [in] */ SyncObject& obj)
-    : mSyncObj((ISynchronize*)&obj)
-{
+    : mSyncObj((ISynchronize*)&obj) {
     mSyncObj->Lock();
 }
 
 inline AutoLock::AutoLock(
     /* [in] */ SyncObject* obj)
-    : mSyncObj((ISynchronize*)obj)
-{
+    : mSyncObj((ISynchronize*)obj) {
     mSyncObj->Lock();
 }
 
 inline AutoLock::AutoLock(
     /* [in] */ ISynchronize* obj)
-    : mSyncObj(obj)
-{
+    : mSyncObj(obj) {
     mSyncObj->Lock();
 }
 
-inline AutoLock::~AutoLock()
-{
+inline AutoLock::~AutoLock() {
     mSyncObj->Unlock();
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_AUTOLOCK_H__
+#endif  // COMO_CORE_AUTOLOCK_H_

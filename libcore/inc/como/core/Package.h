@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_PACKAGE_H__
-#define __COMO_CORE_PACKAGE_H__
+#ifndef COMO_CORE_PACKAGE_H_
+#define COMO_CORE_PACKAGE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IPackage.h"
@@ -33,10 +33,7 @@ namespace core {
  * package answers with a null string and a false result the way a Java
  * package without a manifest does.
  */
-class Package
-    : public SyncObject
-    , public IPackage
-{
+class Package : public SyncObject, public IPackage {
 public:
     COMO_INTERFACE_DECL();
 
@@ -110,7 +107,7 @@ private:
     String mName;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_PACKAGE_H__
+#endif  // COMO_CORE_PACKAGE_H_

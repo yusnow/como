@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_JULIANCALENDAR_H__
-#define __COMO_UTIL_CALENDAR_JULIANCALENDAR_H__
+#ifndef COMO_UTIL_CALENDAR_JULIANCALENDAR_H_
+#define COMO_UTIL_CALENDAR_JULIANCALENDAR_H_
 
 #include "como/util/calendar/BaseCalendar.h"
 #include "como.util.calendar.IJulianCalendar.h"
@@ -24,14 +24,9 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class JulianCalendar
-    : public BaseCalendar
-    , public IJulianCalendar
-{
+class JulianCalendar : public BaseCalendar, public IJulianCalendar {
 protected:
-    class Date
-        : public BaseCalendar::Date
-    {
+    class Date : public BaseCalendar::Date {
     public:
         ECode Constructor();
 
@@ -125,8 +120,8 @@ private:
     static constexpr Integer JULIAN_EPOCH = -1;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_JULIANCALENDAR_H__
+#endif  // COMO_UTIL_CALENDAR_JULIANCALENDAR_H_

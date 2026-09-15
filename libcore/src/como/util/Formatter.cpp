@@ -59,14 +59,14 @@
 using como::core::Character;
 using como::core::CoreUtils;
 using como::core::CStringBuilder;
-using como::core::IID_IAppendable;
-using como::core::IID_IAutoCloseable;
-using como::core::IID_IStringBuilder;
 using como::core::IBoolean;
 using como::core::IByte;
 using como::core::IChar;
 using como::core::IDouble;
 using como::core::IFloat;
+using como::core::IID_IAppendable;
+using como::core::IID_IAutoCloseable;
+using como::core::IID_IStringBuilder;
 using como::core::IInteger;
 using como::core::ILong;
 using como::core::IShort;
@@ -104,8 +104,8 @@ using como::text::INumberFormat;
 using como::text::NumberFormat;
 using como::util::Calendar;
 using como::util::IDate;
-using libcore::icu::LocaleData;
 using libcore::icu::ILocaleData;
+using libcore::icu::LocaleData;
 
 namespace como {
 namespace util {
@@ -196,7 +196,7 @@ ECode Formatter::Constructor(
 }
 
 ECode Formatter::Constructor(
-    /* [in] */  const String& fileName)
+    /* [in] */ const String& fileName)
 {
     AutoPtr<ILocale> l = Locale::GetDefault(Locale::Category::GetFORMAT());
     AutoPtr<IOutputStream> fos;
@@ -308,8 +308,7 @@ Char Formatter::GetZero(
         Char c;
         dfs->GetZeroDigit(c);
         return c;
-    }
-    else {
+    } else {
         return U'0';
     }
 }
@@ -401,19 +400,19 @@ ECode Formatter::Format(
 
     Array<IFormatString*> fsa;
     FAIL_RETURN(Parse(format, &fsa));
-    for (Integer i = 0;  i < fsa.GetLength();  i++) {
+    for (Integer i = 0; i < fsa.GetLength(); i++) {
         IFormatString* fs = fsa[i];
         Integer index;
         fs->GetIndex(&index);
         switch (index) {
-            case -2: { // fixed string, "%n", or "%%"
+            case -2: {  // fixed string, "%n", or "%%"
                 ECode ec = fs->Print(nullptr, l);
                 if (FAILED(ec)) {
                     mLastException = ec;
                 }
                 break;
             }
-            case -1: { // relative index
+            case -1: {  // relative index
                 if (last < 0 || (nullptr != args && last > args->GetLength() - 1)) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
                 }
@@ -423,7 +422,7 @@ ECode Formatter::Format(
                 }
                 break;
             }
-            case 0: { // ordinary index
+            case 0: {  // ordinary index
                 lasto++;
                 last = lasto;
                 if (nullptr != args && lasto > args->GetLength() - 1) {
@@ -435,7 +434,7 @@ ECode Formatter::Format(
                 }
                 break;
             }
-            default: { // explicit index
+            default: {  // explicit index
                 last = index - 1;
                 if (nullptr != args && last > args->GetLength() - 1) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
@@ -466,12 +465,10 @@ ECode Formatter::Parse(
             Integer plainTextStart = i;
             Integer plainTextEnd = (nextPercent == -1) ? len : nextPercent;
 
-            FixedString *fstr = new FixedString(this, s.Substring(plainTextStart,
-                                                                  plainTextEnd));
+            FixedString* fstr = new FixedString(this, s.Substring(plainTextStart, plainTextEnd));
             al->Add(fstr);
             i = plainTextEnd;
-        }
-        else {
+        } else {
             // We have a format specifier
             AutoPtr<FormatSpecifierParser> fsp = new FormatSpecifierParser();
             if (nullptr == fsp)
@@ -489,61 +486,61 @@ ECode Formatter::Parse(
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetNONE()
 {
-    static AutoPtr<Flags> NONE = new Flags(0); // ''
+    static AutoPtr<Flags> NONE = new Flags(0);  // ''
     return NONE;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetLEFT_JUSTIFY()
 {
-    static AutoPtr<Flags> LEFT_JUSTIFY = new Flags(1 << 0); // '-'
+    static AutoPtr<Flags> LEFT_JUSTIFY = new Flags(1 << 0);  // '-'
     return LEFT_JUSTIFY;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetUPPERCASE()
 {
-    static AutoPtr<Flags> UPPERCASE = new Flags(1 << 1); // '^'
+    static AutoPtr<Flags> UPPERCASE = new Flags(1 << 1);  // '^'
     return UPPERCASE;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetALTERNATE()
 {
-    static AutoPtr<Flags> ALTERNATE = new Flags(1 << 2); // '#'
+    static AutoPtr<Flags> ALTERNATE = new Flags(1 << 2);  // '#'
     return ALTERNATE;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetPLUS()
 {
-    static AutoPtr<Flags> PLUS = new Flags(1 << 3); // '+'
+    static AutoPtr<Flags> PLUS = new Flags(1 << 3);  // '+'
     return PLUS;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetLEADING_SPACE()
 {
-    static AutoPtr<Flags> LEADING_SPACE = new Flags(1 << 4); // ' '
+    static AutoPtr<Flags> LEADING_SPACE = new Flags(1 << 4);  // ' '
     return LEADING_SPACE;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetZERO_PAD()
 {
-    static AutoPtr<Flags> ZERO_PAD = new Flags(1 << 5); // '0'
+    static AutoPtr<Flags> ZERO_PAD = new Flags(1 << 5);  // '0'
     return ZERO_PAD;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetGROUP()
 {
-    static AutoPtr<Flags> GROUP = new Flags(1 << 6); // ','
+    static AutoPtr<Flags> GROUP = new Flags(1 << 6);  // ','
     return GROUP;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetPARENTHESES()
 {
-    static AutoPtr<Flags> PARENTHESES = new Flags(1 << 7); // '('
+    static AutoPtr<Flags> PARENTHESES = new Flags(1 << 7);  // '('
     return PARENTHESES;
 }
 
 AutoPtr<Formatter::Flags> Formatter::Flags::GetPREVIOUS()
 {
-    static AutoPtr<Flags> PREVIOUS = new Flags(1 << 8); // '<'
+    static AutoPtr<Flags> PREVIOUS = new Flags(1 << 8);  // '<'
     return PREVIOUS;
 }
 
@@ -555,7 +552,7 @@ ECode Formatter::Flags::Parse(
 
     Array<Char> ca = s.GetChars();
     AutoPtr<Flags> f = new Flags(0);
-    for (Integer i = 0;  i < ca.GetLength();  i++) {
+    for (Integer i = 0; i < ca.GetLength(); i++) {
         AutoPtr<Flags> v;
         FAIL_RETURN(Parse(ca[i], &v));
         if (f->Contains(v)) {
@@ -573,14 +570,30 @@ ECode Formatter::Flags::Parse(
 {
     AutoPtr<Flags> f;
     switch (c) {
-        case U'-': f = GetLEFT_JUSTIFY(); break;
-        case U'#': f = GetALTERNATE(); break;
-        case U'+': f = GetPLUS(); break;
-        case U' ': f = GetLEADING_SPACE(); break;
-        case U'0': f = GetZERO_PAD(); break;
-        case U',': f = GetGROUP(); break;
-        case U'(': f = GetPARENTHESES(); break;
-        case U'<': f = GetPREVIOUS(); break;
+        case U'-':
+            f = GetLEFT_JUSTIFY();
+            break;
+        case U'#':
+            f = GetALTERNATE();
+            break;
+        case U'+':
+            f = GetPLUS();
+            break;
+        case U' ':
+            f = GetLEADING_SPACE();
+            break;
+        case U'0':
+            f = GetZERO_PAD();
+            break;
+        case U',':
+            f = GetGROUP();
+            break;
+        case U'(':
+            f = GetPARENTHESES();
+            break;
+        case U'<':
+            f = GetPREVIOUS();
+            break;
         default:
             return E_UNKNOWN_FORMAT_FLAGS_EXCEPTION;
     }
@@ -592,15 +605,24 @@ String Formatter::Flags::ToString()
 {
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
-    if (Contains(GetLEFT_JUSTIFY()))  sb->Append(U'-');
-    if (Contains(GetUPPERCASE()))     sb->Append(U'^');
-    if (Contains(GetALTERNATE()))     sb->Append(U'#');
-    if (Contains(GetPLUS()))          sb->Append(U'+');
-    if (Contains(GetLEADING_SPACE())) sb->Append(U' ');
-    if (Contains(GetZERO_PAD()))      sb->Append(U'0');
-    if (Contains(GetGROUP()))         sb->Append(U',');
-    if (Contains(GetPARENTHESES()))   sb->Append(U'(');
-    if (Contains(GetPREVIOUS()))      sb->Append(U'<');
+    if (Contains(GetLEFT_JUSTIFY()))
+        sb->Append(U'-');
+    if (Contains(GetUPPERCASE()))
+        sb->Append(U'^');
+    if (Contains(GetALTERNATE()))
+        sb->Append(U'#');
+    if (Contains(GetPLUS()))
+        sb->Append(U'+');
+    if (Contains(GetLEADING_SPACE()))
+        sb->Append(U' ');
+    if (Contains(GetZERO_PAD()))
+        sb->Append(U'0');
+    if (Contains(GetGROUP()))
+        sb->Append(U',');
+    if (Contains(GetPARENTHESES()))
+        sb->Append(U'(');
+    if (Contains(GetPREVIOUS()))
+        sb->Append(U'<');
     String str;
     sb->ToString(str);
     return str;
@@ -608,8 +630,8 @@ String Formatter::Flags::ToString()
 
 //-------------------------------------------------------------------------
 
-const InterfaceID Formatter::IID_IFormatString =
-    {{0xd6dc3cb6,0x3ca2,0x4066,0xa773,{0xe8,0x9e,0x69,0xb0,0x0a,0x6d}}, &CID_libcore};
+const InterfaceID Formatter::IID_IFormatString = {
+    {0xd6dc3cb6, 0x3ca2, 0x4066, 0xa773, {0xe8, 0x9e, 0x69, 0xb0, 0x0a, 0x6d}}, &CID_libcore};
 
 COMO_INTERFACE_IMPL_LIGHT_1(Formatter::FixedString, LightRefBase, IFormatString);
 
@@ -669,23 +691,17 @@ ECode Formatter::FormatSpecifier::Constructor(
 
     if (mDt) {
         FAIL_RETURN(CheckDateTime());
-    }
-    else if (Conversion::IsGeneral(mC)) {
+    } else if (Conversion::IsGeneral(mC)) {
         FAIL_RETURN(CheckGeneral())
-    }
-    else if (Conversion::IsCharacter(mC)) {
+    } else if (Conversion::IsCharacter(mC)) {
         FAIL_RETURN(CheckCharacter());
-    }
-    else if (Conversion::IsInteger(mC)) {
+    } else if (Conversion::IsInteger(mC)) {
         FAIL_RETURN(CheckInteger());
-    }
-    else if (Conversion::IsFloat(mC)) {
+    } else if (Conversion::IsFloat(mC)) {
         FAIL_RETURN(CheckFloat());
-    }
-    else if (Conversion::IsText(mC)) {
+    } else if (Conversion::IsText(mC)) {
         FAIL_RETURN(CheckText());
-    }
-    else {
+    } else {
         return E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION;
     }
     return NOERROR;
@@ -697,8 +713,7 @@ Integer Formatter::FormatSpecifier::Index(
     if (!s.IsNull()) {
         ECode ec = StringUtils::ParseInteger(s, mIndex);
         CHECK(SUCCEEDED(ec));
-    }
-    else {
+    } else {
         mIndex = 0;
     }
     return mIndex;
@@ -813,31 +828,25 @@ ECode Formatter::FormatSpecifier::PrintInteger(
 {
     if (nullptr == arg) {
         return Print(String("null"));
-    }
-    else if (nullptr != IByte::Probe(arg)) {
+    } else if (nullptr != IByte::Probe(arg)) {
         Byte value;
         IByte::Probe(arg)->ByteValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != IShort::Probe(arg)) {
+    } else if (nullptr != IShort::Probe(arg)) {
         Short value;
         IShort::Probe(arg)->ShortValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != IInteger::Probe(arg)) {
+    } else if (nullptr != IInteger::Probe(arg)) {
         Integer value;
         IInteger::Probe(arg)->IntegerValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != ILong::Probe(arg)) {
+    } else if (nullptr != ILong::Probe(arg)) {
         Long value;
         ILong::Probe(arg)->LongValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != IBigInteger::Probe(arg)) {
+    } else if (nullptr != IBigInteger::Probe(arg)) {
         return Print(IBigInteger::Probe(arg), l);
-    }
-    else {
+    } else {
         return FailConversion();
     }
 }
@@ -848,21 +857,17 @@ ECode Formatter::FormatSpecifier::PrintFloat(
 {
     if (nullptr == arg) {
         return Print(String("null"));
-    }
-    else if (nullptr != IFloat::Probe(arg)) {
+    } else if (nullptr != IFloat::Probe(arg)) {
         Float value;
         IFloat::Probe(arg)->FloatValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != IDouble::Probe(arg)) {
+    } else if (nullptr != IDouble::Probe(arg)) {
         Double value;
         IDouble::Probe(arg)->DoubleValue(value);
         return Print(value, l);
-    }
-    else if (nullptr != IBigDecimal::Probe(arg)) {
+    } else if (nullptr != IBigDecimal::Probe(arg)) {
         return Print(IBigDecimal::Probe(arg), l);
-    }
-    else {
+    } else {
         return FailConversion();
     }
 }
@@ -879,16 +884,13 @@ ECode Formatter::FormatSpecifier::PrintDateTime(
     if (nullptr != ILong::Probe(arg)) {
         cal = Calendar::GetInstance(nullptr == l ? Locale::GetUS().Get() : l);
         cal->SetTimeInMillis(CoreUtils::Unbox(ILong::Probe(arg)));
-    }
-    else if (nullptr != IDate::Probe(arg)) {
+    } else if (nullptr != IDate::Probe(arg)) {
         cal = Calendar::GetInstance(nullptr == l ? Locale::GetUS().Get() : l);
         cal->SetTime(IDate::Probe(arg));
-    }
-    else if (nullptr != ICalendar::Probe(arg)) {
+    } else if (nullptr != ICalendar::Probe(arg)) {
         cal = (ICalendar*)CoreUtils::Clone(arg, IID_ICalendar).Get();
         cal->SetLenient(true);
-    }
-    else {
+    } else {
         return FailConversion();
     }
     return Print(cal, mC, l);
@@ -905,38 +907,31 @@ ECode Formatter::FormatSpecifier::PrintCharacter(
         Char c;
         IChar::Probe(arg)->GetValue(c);
         s = String::ValueOf(c);
-    }
-    else if (nullptr != IByte::Probe(arg)) {
+    } else if (nullptr != IByte::Probe(arg)) {
         Byte i;
         IByte::Probe(arg)->ByteValue(i);
         if (Character::IsValidCodePoint(i)) {
             s = String::ValueOf((Char)i);
-        }
-        else {
+        } else {
             return E_ILLEGAL_FORMAT_CODE_POINT_EXCEPTION;
         }
-    }
-    else if (nullptr != IShort::Probe(arg)) {
+    } else if (nullptr != IShort::Probe(arg)) {
         Short i;
         IShort::Probe(arg)->ShortValue(i);
         if (Character::IsValidCodePoint(i)) {
             s = String::ValueOf((Char)i);
-        }
-        else {
+        } else {
             return E_ILLEGAL_FORMAT_CODE_POINT_EXCEPTION;
         }
-    }
-    else if (nullptr != IInteger::Probe(arg)) {
+    } else if (nullptr != IInteger::Probe(arg)) {
         Integer i;
         IInteger::Probe(arg)->IntegerValue(i);
         if (Character::IsValidCodePoint(i)) {
             s = String::ValueOf((Char)i);
-        }
-        else {
+        } else {
             return E_ILLEGAL_FORMAT_CODE_POINT_EXCEPTION;
         }
-    }
-    else {
+    } else {
         return FailConversion();
     }
     return Print(s);
@@ -956,15 +951,13 @@ ECode Formatter::FormatSpecifier::PrintString(
             CFormatter::New(out, l, IID_IFormatter, (IInterface**)&fmt);
         }
         IFormattable::Probe(arg)->FormatTo(fmt, mF->ValueOf(), mWidth, mPrecision);
-    }
-    else {
+    } else {
         if (mF->Contains(Flags::GetALTERNATE())) {
             return FailMismatch(Flags::GetALTERNATE(), U's');
         }
         if (nullptr == arg) {
             return Print(String("null"));
-        }
-        else {
+        } else {
             return Print(Object::ToString(arg));
         }
     }
@@ -976,11 +969,8 @@ ECode Formatter::FormatSpecifier::PrintBoolean(
 {
     String s;
     if (nullptr != arg) {
-        s = (nullptr != IBoolean::Probe(arg)) ?
-                Object::ToString(arg) :
-                StringUtils::ToString(true);
-    }
-    else {
+        s = (nullptr != IBoolean::Probe(arg)) ? Object::ToString(arg) : StringUtils::ToString(true);
+    } else {
         s = StringUtils::ToString(false);
     }
     return Print(s);
@@ -992,8 +982,7 @@ ECode Formatter::FormatSpecifier::PrintHashCode(
     String s;
     if (nullptr == arg) {
         s = "null";
-    }
-    else {
+    } else {
         s = StringUtils::ToString(Object::GetHashCode(arg), 16);
     }
     return Print(s);
@@ -1023,13 +1012,13 @@ String Formatter::FormatSpecifier::Justify(
     Boolean pad = mF->Contains(Flags::GetLEFT_JUSTIFY());
     Integer sp = mWidth - s.GetLength();
     if (!pad) {
-        for (Integer i = 0;  i < sp;  i++) {
+        for (Integer i = 0; i < sp; i++) {
             sb->Append(U' ');
         }
     }
     sb->Append(s);
     if (pad) {
-        for (Integer i = 0;  i < sp;  i++) {
+        for (Integer i = 0; i < sp; i++) {
             sb->Append(U' ');
         }
     }
@@ -1060,15 +1049,14 @@ ECode Formatter::FormatSpecifier::ToString(
     if (mDt) {
         sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? U'T' : U't');
     }
-    sb->Append(mF->Contains(Flags::GetUPPERCASE()) ?
-            Character::ToUpperCase(mC) : mC);
+    sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? Character::ToUpperCase(mC) : mC);
     return sb->ToString(str);
 }
 
 ECode Formatter::FormatSpecifier::CheckGeneral()
 {
     if ((mC == Conversion::BOOLEAN || mC == Conversion::HASHCODE) &&
-            mF->Contains(Flags::GetALTERNATE())) {
+        mF->Contains(Flags::GetALTERNATE())) {
         return FailMismatch(Flags::GetALTERNATE(), mC);
     }
     // '-' requires a width
@@ -1138,13 +1126,11 @@ ECode Formatter::FormatSpecifier::CheckInteger()
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetALTERNATE());
         return CheckBadFlags(badFlags);
-    }
-    else if (mC == Conversion::OCTAL_INTEGER) {
+    } else if (mC == Conversion::OCTAL_INTEGER) {
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
-    }
-    else {
+    } else {
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
@@ -1154,7 +1140,7 @@ ECode Formatter::FormatSpecifier::CheckInteger()
 ECode Formatter::FormatSpecifier::CheckBadFlags(
     /* [in] */ const Array<Flags*>& badFlags)
 {
-    for (Integer i = 0;  i < badFlags.GetLength();  i++) {
+    for (Integer i = 0; i < badFlags.GetLength(); i++) {
         if (mF->Contains(badFlags[i])) {
             return FailMismatch(badFlags[i], mC);
         }
@@ -1166,19 +1152,16 @@ ECode Formatter::FormatSpecifier::CheckFloat()
 {
     FAIL_RETURN(CheckNumeric());
     if (mC == Conversion::DECIMAL_FLOAT) {
-    }
-    else if (mC == Conversion::HEXADECIMAL_FLOAT) {
+    } else if (mC == Conversion::HEXADECIMAL_FLOAT) {
         Array<Flags*> badFlags(2);
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
-    }
-    else if (mC == Conversion::SCIENTIFIC) {
+    } else if (mC == Conversion::SCIENTIFIC) {
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
-    }
-    else if (mC == Conversion::GENERAL) {
+    } else if (mC == Conversion::GENERAL) {
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetALTERNATE());
         return CheckBadFlags(badFlags);
@@ -1197,14 +1180,14 @@ ECode Formatter::FormatSpecifier::CheckNumeric()
     }
 
     // '-' and '0' require a width
-    if (mWidth == -1 && (mF->Contains(Flags::GetLEFT_JUSTIFY()) ||
-            mF->Contains(Flags::GetZERO_PAD()))) {
+    if (mWidth == -1 &&
+        (mF->Contains(Flags::GetLEFT_JUSTIFY()) || mF->Contains(Flags::GetZERO_PAD()))) {
         return E_MISSING_FORMAT_WIDTH_EXCEPTION;
     }
 
     // bad combination
     if ((mF->Contains(Flags::GetPLUS()) && mF->Contains(Flags::GetLEADING_SPACE())) ||
-            (mF->Contains(Flags::GetLEFT_JUSTIFY()) && mF->Contains(Flags::GetZERO_PAD()))) {
+        (mF->Contains(Flags::GetLEFT_JUSTIFY()) && mF->Contains(Flags::GetZERO_PAD()))) {
         return E_ILLEGAL_FORMAT_FLAGS_EXCEPTION;
     }
     return NOERROR;
@@ -1218,7 +1201,7 @@ ECode Formatter::FormatSpecifier::CheckText()
     switch (mC) {
         case Conversion::PERCENT_SIGN:
             if (mF->ValueOf() != Flags::GetLEFT_JUSTIFY()->ValueOf() &&
-                    mF->ValueOf() != Flags::GetNONE()->ValueOf()) {
+                mF->ValueOf() != Flags::GetNONE()->ValueOf()) {
                 return E_ILLEGAL_FORMAT_FLAGS_EXCEPTION;
             }
             // '-' requires a width
@@ -1245,9 +1228,7 @@ ECode Formatter::FormatSpecifier::Print(
     /* [in] */ ILocale* l)
 {
     Long v = value;
-    if (value < 0 &&
-            (mC == Conversion::OCTAL_INTEGER ||
-             mC == Conversion::HEXADECIMAL_INTEGER)) {
+    if (value < 0 && (mC == Conversion::OCTAL_INTEGER || mC == Conversion::HEXADECIMAL_INTEGER)) {
         v += (1ll << 8);
     }
     return Print(v, l);
@@ -1258,9 +1239,7 @@ ECode Formatter::FormatSpecifier::Print(
     /* [in] */ ILocale* l)
 {
     Long v = value;
-    if (value < 0 &&
-            (mC == Conversion::OCTAL_INTEGER ||
-             mC == Conversion::HEXADECIMAL_INTEGER)) {
+    if (value < 0 && (mC == Conversion::OCTAL_INTEGER || mC == Conversion::HEXADECIMAL_INTEGER)) {
         v += (1ll << 16);
     }
     return Print(v, l);
@@ -1271,9 +1250,7 @@ ECode Formatter::FormatSpecifier::Print(
     /* [in] */ ILocale* l)
 {
     Long v = value;
-    if (value < 0 &&
-            (mC == Conversion::OCTAL_INTEGER ||
-             mC == Conversion::HEXADECIMAL_INTEGER)) {
+    if (value < 0 && (mC == Conversion::OCTAL_INTEGER || mC == Conversion::HEXADECIMAL_INTEGER)) {
         v += (1ll << 32);
     }
     return Print(v, l);
@@ -1291,8 +1268,7 @@ ECode Formatter::FormatSpecifier::Print(
         Array<Char> va;
         if (value < 0) {
             va = StringUtils::ToString(value, 10).Substring(1).GetChars();
-        }
-        else {
+        } else {
             va = StringUtils::ToString(value, 10).GetChars();
         }
 
@@ -1304,44 +1280,40 @@ ECode Formatter::FormatSpecifier::Print(
 
         // trailing sign indicator
         TrailingSign(sb, neg);
-    }
-    else if (mC == Conversion::OCTAL_INTEGER) {
+    } else if (mC == Conversion::OCTAL_INTEGER) {
         Array<Flags*> badFlags(3);
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetLEADING_SPACE());
         badFlags.Set(2, Flags::GetPLUS());
         FAIL_RETURN(CheckBadFlags(badFlags));
         String s = StringUtils::ToOctalString(value);
-        Integer len = mF->Contains(Flags::GetALTERNATE()) ?
-                s.GetLength() + 1 : s.GetLength();
+        Integer len = mF->Contains(Flags::GetALTERNATE()) ? s.GetLength() + 1 : s.GetLength();
 
         // apply ALTERNATE (radix indicator for octal) before ZERO_PAD
         if (mF->Contains(Flags::GetALTERNATE())) {
             sb->Append(U'0');
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0;  i < mWidth - len;  i++) {
+            for (Integer i = 0; i < mWidth - len; i++) {
                 sb->Append(U'0');
             }
         }
         sb->Append(s);
-    }
-    else if (mC == Conversion::HEXADECIMAL_INTEGER) {
+    } else if (mC == Conversion::HEXADECIMAL_INTEGER) {
         Array<Flags*> badFlags(3);
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetLEADING_SPACE());
         badFlags.Set(2, Flags::GetPLUS());
         FAIL_RETURN(CheckBadFlags(badFlags));
         String s = StringUtils::ToHexString(value);
-        Integer len = mF->Contains(Flags::GetALTERNATE()) ?
-                s.GetLength() + 2 : s.GetLength();
+        Integer len = mF->Contains(Flags::GetALTERNATE()) ? s.GetLength() + 2 : s.GetLength();
 
         // apply ALTERNATE (radix indicator for hex) before ZERO_PAD
         if (mF->Contains(Flags::GetALTERNATE())) {
             sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("0X") : String("0x"));
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0;  i < mWidth - len;  i++) {
+            for (Integer i = 0; i < mWidth - len; i++) {
                 sb->Append(U'0');
             }
         }
@@ -1364,16 +1336,13 @@ void Formatter::FormatSpecifier::LeadingSign(
     if (!neg) {
         if (mF->Contains(Flags::GetPLUS())) {
             sb->Append(U'+');
-        }
-        else if (mF->Contains(Flags::GetLEADING_SPACE())) {
+        } else if (mF->Contains(Flags::GetLEADING_SPACE())) {
             sb->Append(U' ');
         }
-    }
-    else {
+    } else {
         if (mF->Contains(Flags::GetPARENTHESES())) {
             sb->Append(U'(');
-        }
-        else {
+        } else {
             sb->Append(U'-');
         }
     }
@@ -1406,8 +1375,7 @@ ECode Formatter::FormatSpecifier::Print(
     if (mC == Conversion::DECIMAL_INTEGER) {
         Array<Char> va = Object::ToString(v).GetChars();
         LocalizedMagnitude(sb, va, mF, AdjustWidth(mWidth, mF, neg), l);
-    }
-    else if (mC == Conversion::OCTAL_INTEGER) {
+    } else if (mC == Conversion::OCTAL_INTEGER) {
         String s;
         v->ToString(8, s);
 
@@ -1424,13 +1392,12 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(U'0');
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0;  i < mWidth - len;  i++) {
+            for (Integer i = 0; i < mWidth - len; i++) {
                 sb->Append(U'0');
             }
         }
         sb->Append(s);
-    }
-    else if (mC == Conversion::HEXADECIMAL_INTEGER) {
+    } else if (mC == Conversion::HEXADECIMAL_INTEGER) {
         String s;
         v->ToString(16, s);
 
@@ -1447,7 +1414,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("0X") : String("0x"));
         }
         if (mF->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0;  i < mWidth - len;  i++) {
+            for (Integer i = 0; i < mWidth - len; i++) {
                 sb->Append(U'0');
             }
         }
@@ -1488,16 +1455,14 @@ ECode Formatter::FormatSpecifier::Print(
         // the value
         if (!Math::IsInfinite(v)) {
             FAIL_RETURN(Print(sb, v, l, mF, mC, mPrecision, neg));
-        }
-        else {
-            sb->Append(mF->Contains(Flags::GetUPPERCASE()) ?
-                    String("INFINITY") : String("Infinity"));
+        } else {
+            sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("INFINITY")
+                                                           : String("Infinity"));
         }
 
         // trailing sign indicator
         TrailingSign(sb, neg);
-    }
-    else {
+    } else {
         sb->Append(mF->Contains(Flags::GetUPPERCASE()) ? String("NAN") : String("NaN"));
     }
 
@@ -1520,8 +1485,8 @@ ECode Formatter::FormatSpecifier::Print(
         Integer prec = (precision == -1 ? 6 : precision);
 
         AutoPtr<IFormattedFloatingDecimal> fd;
-        FormattedFloatingDecimal::ValueOf(value, prec,
-                FormattedFloatingDecimalForm::SCIENTIFIC, &fd);
+        FormattedFloatingDecimal::ValueOf(value, prec, FormattedFloatingDecimalForm::SCIENTIFIC,
+                                          &fd);
 
         Array<Char> mantissa;
         fd->GetMantissa(&mantissa);
@@ -1529,15 +1494,14 @@ ECode Formatter::FormatSpecifier::Print(
 
         // If the precision is zero and the '#' flag is set, add the
         // requested decimal point.
-        if (f->Contains(Flags::GetALTERNATE()) && (prec == 0)){
+        if (f->Contains(Flags::GetALTERNATE()) && (prec == 0)) {
             mant = AddDot(mant);
         }
 
         Array<Char> exp;
         if (value == 0.0) {
-            exp = { U'+', U'0', U'0' };
-        }
-        else {
+            exp = {U'+', U'0', U'0'};
+        } else {
             fd->GetExponent(&exp);
         }
 
@@ -1552,9 +1516,8 @@ ECode Formatter::FormatSpecifier::Print(
         LocaleData::Get(separatorLocale, &localeData);
         String exponentSeparator;
         localeData->GetExponentSeparator(&exponentSeparator);
-        sb->Append(f->Contains(Flags::GetUPPERCASE()) ?
-                exponentSeparator.ToUpperCase() :
-                exponentSeparator.ToLowerCase());
+        sb->Append(f->Contains(Flags::GetUPPERCASE()) ? exponentSeparator.ToUpperCase()
+                                                      : exponentSeparator.ToLowerCase());
 
         AutoPtr<Flags> flags = f->Dup();
         flags->Remove(Flags::GetGROUP());
@@ -1565,15 +1528,14 @@ ECode Formatter::FormatSpecifier::Print(
         Array<Char> tmp(exp.GetLength() - 1);
         tmp.Copy(0, exp, 1, exp.GetLength() - 1);
         sb->Append(LocalizedMagnitude(nullptr, tmp, flags, -1, l));
-    }
-    else if (mC == Conversion::DECIMAL_FLOAT) {
+    } else if (mC == Conversion::DECIMAL_FLOAT) {
         // Create a new FormattedFloatingDecimal with the desired
         // precision.
         Integer prec = (precision == -1 ? 6 : precision);
 
         AutoPtr<IFormattedFloatingDecimal> fd;
-        FormattedFloatingDecimal::ValueOf(value, prec,
-                FormattedFloatingDecimalForm::DECIMAL_FLOAT, &fd);
+        FormattedFloatingDecimal::ValueOf(value, prec, FormattedFloatingDecimalForm::DECIMAL_FLOAT,
+                                          &fd);
 
         Array<Char> mantissa;
         fd->GetMantissa(&mantissa);
@@ -1590,13 +1552,11 @@ ECode Formatter::FormatSpecifier::Print(
             newW = AdjustWidth(mWidth, f, neg);
         }
         LocalizedMagnitude(sb, mant, f, newW, l);
-    }
-    else if (mC == Conversion::GENERAL) {
+    } else if (mC == Conversion::GENERAL) {
         Integer prec = precision;
         if (precision == -1) {
             prec = 6;
-        }
-        else if (precision == 0) {
+        } else if (precision == 0) {
             prec = 1;
         }
 
@@ -1605,13 +1565,12 @@ ECode Formatter::FormatSpecifier::Print(
         Integer expRounded;
         if (value == 0.0) {
             exp = Array<Char>::Null();
-            mant = { U'0' };
+            mant = {U'0'};
             expRounded = 0;
-        }
-        else {
+        } else {
             AutoPtr<IFormattedFloatingDecimal> fd;
-            FormattedFloatingDecimal::ValueOf(value, prec,
-                    FormattedFloatingDecimalForm::GENERAL, &fd);
+            FormattedFloatingDecimal::ValueOf(value, prec, FormattedFloatingDecimalForm::GENERAL,
+                                              &fd);
             fd->GetExponent(&exp);
             fd->GetMantissa(&mant);
             fd->GetExponentRounded(expRounded);
@@ -1619,8 +1578,7 @@ ECode Formatter::FormatSpecifier::Print(
 
         if (!exp.IsNull()) {
             prec -= 1;
-        }
-        else {
+        } else {
             prec -= expRounded + 1;
         }
 
@@ -1635,8 +1593,7 @@ ECode Formatter::FormatSpecifier::Print(
         if (mWidth != -1) {
             if (!exp.IsNull()) {
                 newW = AdjustWidth(mWidth - exp.GetLength() - 1, f, neg);
-            }
-            else {
+            } else {
                 newW = AdjustWidth(mWidth, f, neg);
             }
         }
@@ -1655,14 +1612,12 @@ ECode Formatter::FormatSpecifier::Print(
             tmp.Copy(0, exp, 1, exp.GetLength() - 1);
             sb->Append(LocalizedMagnitude(nullptr, tmp, flags, -1, l));
         }
-    }
-    else if (mC == Conversion::HEXADECIMAL_FLOAT) {
+    } else if (mC == Conversion::HEXADECIMAL_FLOAT) {
         Integer prec = precision;
         if (precision == -1) {
             // assume that we want all of the digits
             prec = 0;
-        }
-        else if (precision == 0) {
+        } else if (precision == 0) {
             prec = 1;
         }
 
@@ -1673,7 +1628,7 @@ ECode Formatter::FormatSpecifier::Print(
         sb->Append(upper ? String("0X") : String("0x"));
 
         if (f->Contains(Flags::GetZERO_PAD())) {
-            for (Integer i = 0;  i < mWidth - s.GetLength() - 2;  i++) {
+            for (Integer i = 0; i < mWidth - s.GetLength() - 2; i++) {
                 sb->Append(U'0');
             }
         }
@@ -1700,7 +1655,7 @@ Array<Char> Formatter::FormatSpecifier::AddZeros(
     // Look for the dot.  If we don't find one, the we'll need to add
     // it before we add the zeros.
     Integer i;
-    for (i = 0;  i < v.GetLength();  i++) {
+    for (i = 0; i < v.GetLength(); i++) {
         if (v[i] == U'.') {
             break;
         }
@@ -1729,7 +1684,7 @@ Array<Char> Formatter::FormatSpecifier::AddZeros(
     }
 
     // Add zeros.
-    for (Integer j = start;  j < tmp.GetLength();  j++) {
+    for (Integer j = start; j < tmp.GetLength(); j++) {
         tmp[j] = U'0';
     }
 
@@ -1743,8 +1698,7 @@ String Formatter::FormatSpecifier::HexDouble(
     if (!Math::IsFinite(d) || d == 0.0 || prec == 0 || prec >= 13) {
         // remove "0x"
         return StringUtils::ToHexString(d).Substring(2);
-    }
-    else {
+    } else {
         Integer exponent = Math::GetExponent(d);
         Boolean subnormal = (exponent == DoubleConsts::MIN_EXPONENT - 1);
 
@@ -1756,8 +1710,7 @@ String Formatter::FormatSpecifier::HexDouble(
             // Calculate the exponent.  This is not just exponent + 54
             // since the former is not the normalized exponent.
             exponent = Math::GetExponent(d);
-            CHECK(exponent >= DoubleConsts::MIN_EXPONENT &&
-                    exponent <= DoubleConsts::MAX_EXPONENT);
+            CHECK(exponent >= DoubleConsts::MIN_EXPONENT && exponent <= DoubleConsts::MAX_EXPONENT);
         }
 
         Integer precision = 1 + prec * 4;
@@ -1766,10 +1719,10 @@ String Formatter::FormatSpecifier::HexDouble(
 
         Long doppel = Math::DoubleToLongBits(d);
         // Deterime the number of bits to keep.
-        Long newSignif = (doppel & (DoubleConsts::EXP_BIT_MASK |
-                DoubleConsts::SIGNIF_BIT_MASK)) >> shiftDistance;
+        Long newSignif = (doppel & (DoubleConsts::EXP_BIT_MASK | DoubleConsts::SIGNIF_BIT_MASK)) >>
+                         shiftDistance;
         // Bits to round away.
-        Long roundingBits = doppel & ~(~0LL << shiftDistance);
+        Long roundingBits = doppel & ((1LL << shiftDistance) - 1);
 
         // To decide how to round, look at the low-order bit of the
         // working significand, the highest order discarded bit (the
@@ -1778,8 +1731,7 @@ String Formatter::FormatSpecifier::HexDouble(
 
         Boolean leastZero = (newSignif & 0x1LL) == 0LL;
         Boolean round = ((1LL << (shiftDistance - 1)) & roundingBits) != 0LL;
-        Boolean sticky = shiftDistance > 1 &&
-                (~(1LL << (shiftDistance - 1)) & roundingBits) != 0;
+        Boolean sticky = shiftDistance > 1 && (~(1LL << (shiftDistance - 1)) & roundingBits) != 0;
         if ((leastZero && round && sticky) || (!leastZero && round)) {
             newSignif++;
         }
@@ -1791,21 +1743,18 @@ String Formatter::FormatSpecifier::HexDouble(
         if (Math::IsInfinite(result)) {
             // Infinite result generated by rounding
             return String("1.0p1024");
-        }
-        else {
+        } else {
             String res = StringUtils::ToHexString(result).Substring(2);
             if (!subnormal) {
                 return res;
-            }
-            else {
+            } else {
                 // Create a normalized subnormal string.
                 Integer idx = res.IndexOf(U'p');
                 if (idx == -1) {
                     // No 'p' character in hex string.
                     CHECK(0);
                     return String(nullptr);
-                }
-                else {
+                } else {
                     // Get exponent and append at the end.
                     String exp = res.Substring(idx + 1);
                     Integer iexp;
@@ -1869,8 +1818,7 @@ ECode Formatter::FormatSpecifier::Print(
         if (prec > origPrec - 1) {
             compPrec = origPrec;
             nzeros = prec - (origPrec - 1);
-        }
-        else {
+        } else {
             compPrec = prec + 1;
         }
 
@@ -1892,8 +1840,8 @@ ECode Formatter::FormatSpecifier::Print(
         // representation has no fractional part) or the original
         // precision is one. Append a decimal point if '#' is set or if
         // we require zero padding to get to the requested precision.
-        if ((origPrec == 1 || !bdl.HasDot()) && (
-                nzeros > 0 || f->Contains(Flags::GetALTERNATE()))) {
+        if ((origPrec == 1 || !bdl.HasDot()) &&
+            (nzeros > 0 || f->Contains(Flags::GetALTERNATE()))) {
             mMant = AddDot(mMant);
         }
 
@@ -1919,8 +1867,7 @@ ECode Formatter::FormatSpecifier::Print(
         Array<Char> tmp(exp.GetLength() - 1);
         tmp.Copy(0, exp, 1, exp.GetLength() - 1);
         sb->Append(LocalizedMagnitude(nullptr, tmp, flags, -1, l));
-    }
-    else if (c == Conversion::DECIMAL_FLOAT) {
+    } else if (c == Conversion::DECIMAL_FLOAT) {
         // Create a new BigDecimal with the desired precision.
         Integer prec = (precision == -1 ? 6 : precision);
         Integer scale;
@@ -1933,8 +1880,7 @@ ECode Formatter::FormatSpecifier::Print(
             if (compPrec <= scale) {
                 // case of 0.xxxxxx
                 value->SetScale(prec, RoundingMode::HALF_UP, value);
-            }
-            else {
+            } else {
                 compPrec -= (scale - prec);
                 AutoPtr<IMathContext> mc;
                 CMathContext::New(compPrec, IID_IMathContext, (IInterface**)&mc);
@@ -1967,13 +1913,11 @@ ECode Formatter::FormatSpecifier::Print(
         mant = TrailingZeros(mant, nzeros);
 
         LocalizedMagnitude(sb, mant, f, AdjustWidth(mWidth, f, neg), l);
-    }
-    else if (c == Conversion::GENERAL) {
+    } else if (c == Conversion::GENERAL) {
         Integer prec = precision;
         if (precision == -1) {
             prec = 6;
-        }
-        else if (precision == 0) {
+        } else if (precision == 0) {
             prec = 1;
         }
 
@@ -1983,8 +1927,8 @@ ECode Formatter::FormatSpecifier::Print(
         CBigDecimal::ValueOf(1, -prec, tenToThePrec);
         Integer comp;
         if ((Object::Equals(value, CBigDecimal::GetZERO())) ||
-                ((IComparable::Probe(value)->CompareTo(tenToTheNegFour, comp), comp != -1) &&
-                (IComparable::Probe(value)->CompareTo(tenToThePrec, comp), comp == -1))) {
+            ((IComparable::Probe(value)->CompareTo(tenToTheNegFour, comp), comp != -1) &&
+             (IComparable::Probe(value)->CompareTo(tenToThePrec, comp), comp == -1))) {
             Integer scale;
             value->Scale(scale);
             AutoPtr<IBigInteger> bi;
@@ -2004,12 +1948,10 @@ ECode Formatter::FormatSpecifier::Print(
             prec = prec - e - 1;
 
             return Print(sb, value, l, f, Conversion::DECIMAL_FLOAT, prec, neg);
-        }
-        else {
+        } else {
             return Print(sb, value, l, f, Conversion::SCIENTIFIC, prec - 1, neg);
         }
-    }
-    else if (c == Conversion::HEXADECIMAL_FLOAT) {
+    } else if (c == Conversion::HEXADECIMAL_FLOAT) {
         // This conversion isn't supported.  The error should be
         // reported earlier.
         CHECK(0);
@@ -2046,7 +1988,7 @@ Array<Char> Formatter::FormatSpecifier::TrailingZeros(
     if (nzeros > 0) {
         tmp = Array<Char>(mant.GetLength() + nzeros);
         tmp.Copy(mant, mant.GetLength());
-        for (Integer i = mant.GetLength();  i < tmp.GetLength();  i++) {
+        for (Integer i = mant.GetLength(); i < tmp.GetLength(); i++) {
             tmp[i] = U'0';
         }
     }
@@ -2083,29 +2025,30 @@ ECode Formatter::FormatSpecifier::Print(
     if (nullptr == sb) {
         CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     }
-    switch(c) {
-        case DateTime::HOUR_OF_DAY_0: // 'H' (00 - 23)
-        case DateTime::HOUR_0:        // 'I' (01 - 12)
-        case DateTime::HOUR_OF_DAY:   // 'k' (0 - 23) -- like H
-        case DateTime::HOUR: {        // 'l' (1 - 12) -- like I
+    switch (c) {
+        case DateTime::HOUR_OF_DAY_0:  // 'H' (00 - 23)
+        case DateTime::HOUR_0:         // 'I' (01 - 12)
+        case DateTime::HOUR_OF_DAY:    // 'k' (0 - 23) -- like H
+        case DateTime::HOUR: {         // 'l' (1 - 12) -- like I
             Integer i;
             t->Get(ICalendar::HOUR_OF_DAY, i);
             if (c == DateTime::HOUR_0 || c == DateTime::HOUR) {
                 i = ((i == 0 || i == 12) ? 12 : i % 12);
             }
-            AutoPtr<Flags> flags = ((c == DateTime::HOUR_OF_DAY_0 ||
-                    c == DateTime::HOUR_0) ? Flags::GetZERO_PAD() : Flags::GetNONE());
+            AutoPtr<Flags> flags =
+                ((c == DateTime::HOUR_OF_DAY_0 || c == DateTime::HOUR_0) ? Flags::GetZERO_PAD()
+                                                                         : Flags::GetNONE());
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 2, l));
             break;
         }
-        case DateTime::MINUTE: { // 'M' (00 - 59)
+        case DateTime::MINUTE: {  // 'M' (00 - 59)
             Integer i;
             t->Get(ICalendar::MINUTE, i);
             AutoPtr<Flags> flags = Flags::GetZERO_PAD();
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 2, l));
             break;
         }
-        case DateTime::NANOSECOND: { // 'N' (000000000 - 999999999)
+        case DateTime::NANOSECOND: {  // 'N' (000000000 - 999999999)
             Integer i;
             t->Get(ICalendar::MILLISECOND, i);
             i = i * 1000000;
@@ -2113,15 +2056,15 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 9, l));
             break;
         }
-        case DateTime::MILLISECOND_SINCE_EPOCH: { // 'Q' (0 - 99...?)
+        case DateTime::MILLISECOND_SINCE_EPOCH: {  // 'Q' (0 - 99...?)
             Long i;
             t->GetTimeInMillis(i);
             AutoPtr<Flags> flags = Flags::GetNONE();
             sb->Append(LocalizedMagnitude(nullptr, i, flags, mWidth, l));
             break;
         }
-        case DateTime::AM_PM: { // 'p' (am or pm)
-            Array<String> ampm { String("AM"), String("PM") };
+        case DateTime::AM_PM: {  // 'p' (am or pm)
+            Array<String> ampm{String("AM"), String("PM")};
             if (nullptr != l && l != Locale::GetUS()) {
                 AutoPtr<IDateFormatSymbols> dfs = DateFormatSymbols::GetInstance(l);
                 dfs->GetAmPmStrings(&ampm);
@@ -2132,7 +2075,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(s.ToLowerCase(/* nullptr != l ? l : Locale::GetUS() */));
             break;
         }
-        case DateTime::SECONDS_SINCE_EPOCH: { // 's' (0 - 99...?)
+        case DateTime::SECONDS_SINCE_EPOCH: {  // 's' (0 - 99...?)
             Long i;
             t->GetTimeInMillis(i);
             i = i / 1000;
@@ -2140,14 +2083,14 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(LocalizedMagnitude(nullptr, i, flags, mWidth, l));
             break;
         }
-        case DateTime::SECOND: { // 'S' (00 - 60 - leap second)
+        case DateTime::SECOND: {  // 'S' (00 - 60 - leap second)
             Integer i;
             t->Get(ICalendar::SECOND, i);
             AutoPtr<Flags> flags = Flags::GetZERO_PAD();
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 2, l));
             break;
         }
-        case DateTime::ZONE_NUMERIC: { // 'z' ({-|+}####) - ls minus?
+        case DateTime::ZONE_NUMERIC: {  // 'z' ({-|+}####) - ls minus?
             Integer zoff, doff;
             t->Get(ICalendar::ZONE_OFFSET, zoff);
             t->Get(ICalendar::DST_OFFSET, doff);
@@ -2164,21 +2107,21 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(LocalizedMagnitude(nullptr, offset, flags, 4, l));
             break;
         }
-        case DateTime::ZONE: { // 'Z' (symbol)
+        case DateTime::ZONE: {  // 'Z' (symbol)
             AutoPtr<ITimeZone> tz;
             t->GetTimeZone(tz);
             Integer i;
             t->Get(ICalendar::DST_OFFSET, i);
             String disName;
-            tz->GetDisplayName(i != 0, ITimeZone::SHORT,
-                    (nullptr == l) ? Locale::GetUS().Get() : l, disName);
+            tz->GetDisplayName(i != 0, ITimeZone::SHORT, (nullptr == l) ? Locale::GetUS().Get() : l,
+                               disName);
             sb->Append(disName);
             break;
         }
 
         // Date
-        case DateTime::NAME_OF_DAY_ABBREV: // 'a'
-        case DateTime::NAME_OF_DAY: {      // 'A'
+        case DateTime::NAME_OF_DAY_ABBREV:  // 'a'
+        case DateTime::NAME_OF_DAY: {       // 'A'
             Integer i;
             t->Get(ICalendar::DAY_OF_WEEK, i);
             AutoPtr<ILocale> lt = ((nullptr == l) ? Locale::GetUS().Get() : l);
@@ -2187,17 +2130,16 @@ ECode Formatter::FormatSpecifier::Print(
                 Array<String> weekdays;
                 dfs->GetWeekdays(&weekdays);
                 sb->Append(weekdays[i]);
-            }
-            else {
+            } else {
                 Array<String> weekdays;
                 dfs->GetShortWeekdays(&weekdays);
                 sb->Append(weekdays[i]);
             }
             break;
         }
-        case DateTime::NAME_OF_MONTH_ABBREV:     // 'b'
-        case DateTime::NAME_OF_MONTH_ABBREV_X: // 'h' -- same b
-        case DateTime::NAME_OF_MONTH: {        // 'B'
+        case DateTime::NAME_OF_MONTH_ABBREV:    // 'b'
+        case DateTime::NAME_OF_MONTH_ABBREV_X:  // 'h' -- same b
+        case DateTime::NAME_OF_MONTH: {         // 'B'
             Integer i;
             t->Get(ICalendar::MONTH, i);
             AutoPtr<ILocale> lt = ((nullptr == l) ? Locale::GetUS().Get() : l);
@@ -2206,21 +2148,20 @@ ECode Formatter::FormatSpecifier::Print(
                 Array<String> months;
                 dfs->GetMonths(&months);
                 sb->Append(months[i]);
-            }
-            else {
+            } else {
                 Array<String> months;
                 dfs->GetShortMonths(&months);
                 sb->Append(months[i]);
             }
             break;
         }
-        case DateTime::CENTURY:     // 'C' (00 - 99)
-        case DateTime::YEAR_2:      // 'y' (00 - 99)
-        case DateTime::YEAR_4: {    // 'Y' (0000 - 9999)
+        case DateTime::CENTURY:   // 'C' (00 - 99)
+        case DateTime::YEAR_2:    // 'y' (00 - 99)
+        case DateTime::YEAR_4: {  // 'Y' (0000 - 9999)
             Integer i;
             t->Get(ICalendar::YEAR, i);
             Integer size = 2;
-            switch(c) {
+            switch (c) {
                 case DateTime::CENTURY:
                     i /= 100;
                     break;
@@ -2239,8 +2180,8 @@ ECode Formatter::FormatSpecifier::Print(
         case DateTime::DAY_OF_MONTH: {  // 'e' (1 - 31) -- like d
             Integer i;
             t->Get(ICalendar::DATE, i);
-            AutoPtr<Flags> flags = (c == DateTime::DAY_OF_MONTH_0 ?
-                    Flags::GetZERO_PAD() : Flags::GetNONE());
+            AutoPtr<Flags> flags =
+                (c == DateTime::DAY_OF_MONTH_0 ? Flags::GetZERO_PAD() : Flags::GetNONE());
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 2, l));
             break;
         }
@@ -2251,7 +2192,7 @@ ECode Formatter::FormatSpecifier::Print(
             sb->Append(LocalizedMagnitude(nullptr, i, flags, 3, l));
             break;
         }
-        case DateTime::MONTH: { // 'm' (01 - 12)
+        case DateTime::MONTH: {  // 'm' (01 - 12)
             Integer i;
             t->Get(ICalendar::MONTH, i);
             i = i + 1;
@@ -2261,7 +2202,7 @@ ECode Formatter::FormatSpecifier::Print(
         }
 
         // Composites
-        case DateTime::TIME:        // 'T' (24 hour hh:mm:ss - %tH:%tM:%tS)
+        case DateTime::TIME:            // 'T' (24 hour hh:mm:ss - %tH:%tM:%tS)
         case DateTime::TIME_24_HOUR: {  // 'R' (hh:mm same as %H:%M)
             Char sep = U':';
             Print(sb, t, DateTime::HOUR_OF_DAY_0, l);
@@ -2285,10 +2226,11 @@ ECode Formatter::FormatSpecifier::Print(
             AutoPtr<IStringBuilder> tsb;
             CStringBuilder::New(IID_IStringBuilder, (IInterface**)&tsb);
             Print(tsb, t, DateTime::AM_PM, l);
-            sb->Append(Object::ToString(tsb).ToUpperCase(/*nullptr != l ? l : Locale::GetUS().Get()*/));
+            sb->Append(
+                Object::ToString(tsb).ToUpperCase(/*nullptr != l ? l : Locale::GetUS().Get()*/));
             break;
         }
-        case DateTime::DATE_TIME: { // 'c' (Sat Nov 04 12:02:33 EST 1999)
+        case DateTime::DATE_TIME: {  // 'c' (Sat Nov 04 12:02:33 EST 1999)
             Char sep = U' ';
             Print(sb, t, DateTime::NAME_OF_DAY_ABBREV, l);
             sb->Append(sep);
@@ -2312,7 +2254,7 @@ ECode Formatter::FormatSpecifier::Print(
             Print(sb, t, DateTime::YEAR_2, l);
             break;
         }
-        case DateTime::ISO_STANDARD_DATE: { // 'F' (%Y-%m-%d)
+        case DateTime::ISO_STANDARD_DATE: {  // 'F' (%Y-%m-%d)
             Char sep = U'-';
             Print(sb, t, DateTime::YEAR_4, l);
             sb->Append(sep);
@@ -2383,7 +2325,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
 
     Integer len = value.GetLength();
     Integer dot = len;
-    for (Integer j = 0;  j < len;  j++) {
+    for (Integer j = 0; j < len; j++) {
         if (value[j] == U'.') {
             dot = j;
             break;
@@ -2393,8 +2335,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     if (dot < len) {
         if (nullptr == l || Object::Equals(l, Locale::GetUS())) {
             decSep = U'.';
-        }
-        else {
+        } else {
             AutoPtr<IDecimalFormatSymbols> dfs = DecimalFormatSymbols::GetInstance(l);
             dfs->GetDecimalSeparator(decSep);
         }
@@ -2404,8 +2345,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
         if (nullptr == l || Object::Equals(l, Locale::GetUS())) {
             grpSep = U',';
             grpSize = 3;
-        }
-        else {
+        } else {
             AutoPtr<IDecimalFormatSymbols> dfs = DecimalFormatSymbols::GetInstance(l);
             dfs->GetGroupingSeparator(grpSep);
             AutoPtr<INumberFormat> nf;
@@ -2422,7 +2362,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     }
 
     // localize the digits inserting group separators as necessary
-    for (Integer j = 0;  j < len;  j++) {
+    for (Integer j = 0; j < len; j++) {
         if (j == dot) {
             sb->Append(decSep);
             // no more group separators after the decimal separator
@@ -2440,7 +2380,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
     // apply zero padding
     sb->GetLength(len);
     if (width != -1 && f->Contains(Flags::GetZERO_PAD())) {
-        for (Integer k = 0;  k < width - len;  k++) {
+        for (Integer k = 0; k < width - len; k++) {
             sb->Insert(begin, zero);
         }
     }
@@ -2471,12 +2411,10 @@ ECode Formatter::FormatSpecifierParser::Constructor(
         if (c == U'$') {
             mIndex = nint;
             Advance();
-        }
-        else if (nint.GetChar(0) == U'0') {
+        } else if (nint.GetChar(0) == U'0') {
             // This is a flag, skip to parsing flags.
             Back(nint.GetLength());
-        }
-        else {
+        } else {
             // This is the width, skip to parsing precision.
             mWidth = nint;
         }
@@ -2532,7 +2470,8 @@ Boolean Formatter::FormatSpecifierParser::NextIsInt()
 {
     Char c;
     ECode ec = Peek(&c);
-    if (FAILED(ec)) return false;
+    if (FAILED(ec))
+        return false;
     return !IsEnd() && Character::IsDigit(c);
 }
 
@@ -2624,16 +2563,13 @@ void Formatter::BigDecimalLayout::Layout(
                 if (len < 10) {
                     mExp->Append(String("0"));
                     mExp->Append(len - 1);
-                }
-                else {
+                } else {
                     mExp->Append(len - 1);
                 }
+            } else {
+                mMant->Append(coeff, 1, len - 1);
             }
-            else {
-                mMant->Append(coeff, 1, len -1 );
-            }
-        }
-        else {
+        } else {
             mMant->Append(coeff);
             if (form == FormatterBigDecimalLayoutForm::SCIENTIFIC) {
                 mExp = nullptr;
@@ -2650,30 +2586,27 @@ void Formatter::BigDecimalLayout::Layout(
             // 0.xxx form
             mMant->Append(String("0."));
             mDot = true;
-            for (;  pad > 0;  pad--) {
+            for (; pad > 0; pad--) {
                 mMant->Append(U'0');
             }
             mMant->Append(coeff);
-        }
-        else {
+        } else {
             if (-pad < coeff.GetLength()) {
                 // xx.xx form
                 mMant->Append(coeff, 0, -pad);
                 mMant->Append(U'.');
                 mDot = true;
                 mMant->Append(coeff, -pad, scale);
-            }
-            else {
+            } else {
                 // xx form
                 mMant->Append(coeff, 0, coeff.GetLength());
-                for (Integer i = 0;  i < -scale;  i++) {
+                for (Integer i = 0; i < -scale; i++) {
                     mMant->Append(U'0');
                 }
                 mScale = 0;
             }
         }
-    }
-    else {
+    } else {
         // x.xxx form
         mMant->Append(coeff[0]);
         if (coeff.GetLength() > 1) {
@@ -2691,8 +2624,7 @@ void Formatter::BigDecimalLayout::Layout(
                 mExp->Append(U'0');
             }
             mExp->Append(abs);
-        }
-        else {
+        } else {
             mExp->Append(String("+00"));
         }
     }
@@ -2703,8 +2635,7 @@ void Formatter::BigDecimalLayout::Layout(
 Boolean Formatter::Conversion::IsValid(
     /* [in] */ Char c)
 {
-    return (IsGeneral(c) || IsInteger(c) || IsFloat(c) || IsText(c)
-            || c == U't' || IsCharacter(c));
+    return (IsGeneral(c) || IsInteger(c) || IsFloat(c) || IsText(c) || c == U't' || IsCharacter(c));
 }
 
 Boolean Formatter::Conversion::IsGeneral(
@@ -2825,5 +2756,5 @@ Boolean Formatter::DateTime::IsValid(
     }
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

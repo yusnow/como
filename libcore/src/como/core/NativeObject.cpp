@@ -24,13 +24,13 @@ namespace core {
 NativeObject::NativeObject(
     /* [in] */ HANDLE comoObject)
     : mCcmObject(comoObject)
-{}
+{
+}
 
 NativeLockWord NativeObject::GetLockWord(
     /* [in] */ Boolean asVolatile)
 {
-    uint32_t val = asVolatile ? mMonitor.LoadSequentiallyConsistent() :
-            mMonitor.LoadRelaxed();
+    uint32_t val = asVolatile ? mMonitor.LoadSequentiallyConsistent() : mMonitor.LoadRelaxed();
     return NativeLockWord(val);
 }
 
@@ -41,8 +41,7 @@ void NativeObject::SetLockWord(
     // Force use of non-transactional mode and do not check.
     if (asVolatile) {
         mMonitor.StoreSequentiallyConsistent(newVal.GetValue());
-    }
-    else {
+    } else {
         mMonitor.StoreRelaxed(newVal.GetValue());
     }
 }
@@ -67,5 +66,5 @@ String NativeObject::PrettyTypeOf()
     return ns + name;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

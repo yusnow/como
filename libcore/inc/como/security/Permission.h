@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_PERMISSION_H__
-#define __COMO_SECURITY_PERMISSION_H__
+#ifndef COMO_SECURITY_PERMISSION_H_
+#define COMO_SECURITY_PERMISSION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.ISerializable.h"
@@ -36,12 +36,7 @@ namespace security {
  * list (such as "read, write") specifies which actions are granted for the
  * specified file (or for files in the specified directory).
  */
-class Permission
-    : public SyncObject
-    , public IPermission
-    , public IGuard
-    , public ISerializable
-{
+class Permission : public SyncObject, public IPermission, public IGuard, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -59,12 +54,11 @@ public:
 };
 
 inline ECode Permission::Constructor(
-    /* [in] */ const String& name)
-{
+    /* [in] */ const String& name) {
     return NOERROR;
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_PERMISSION_H__
+#endif  // COMO_SECURITY_PERMISSION_H_

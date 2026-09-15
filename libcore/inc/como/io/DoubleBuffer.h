@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_DOUBLEBUFFER_H__
-#define __COMO_IO_DOUBLEBUFFER_H__
+#ifndef COMO_IO_DOUBLEBUFFER_H_
+#define COMO_IO_DOUBLEBUFFER_H_
 
 #include "como/io/Buffer.h"
 #include "como.core.IArrayHolder.h"
@@ -28,11 +28,7 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class DoubleBuffer
-    : public Buffer
-    , public IDoubleBuffer
-    , public IComparable
-{
+class DoubleBuffer : public Buffer, public IDoubleBuffer, public IComparable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -119,7 +115,7 @@ protected:
     Boolean mIsReadOnly = false;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_DOUBLEBUFFER_H__
+#endif  // COMO_IO_DOUBLEBUFFER_H_

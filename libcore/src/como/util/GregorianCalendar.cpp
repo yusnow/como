@@ -63,15 +63,13 @@ Array<IEra*> GregorianCalendar::sJeras;
 
 AutoPtr<IGregorian> GregorianCalendar::GetGcal()
 {
-    static AutoPtr<IGregorian> gcal =
-            CalendarSystem::GetGregorianCalendar();
+    static AutoPtr<IGregorian> gcal = CalendarSystem::GetGregorianCalendar();
     return gcal;
 }
 
 ECode GregorianCalendar::Constructor()
 {
-    Constructor(TimeZone::GetDefaultRef(),
-            CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+    Constructor(TimeZone::GetDefaultRef(), CLocale::GetDefault(CLocale::Category::GetFORMAT()));
     SetZoneShared(true);
     return NOERROR;
 }
@@ -156,8 +154,7 @@ ECode GregorianCalendar::Constructor(
         // non-lenient later.
         InternalSet(AM_PM, PM);
         InternalSet(HOUR, hourOfDay - 12);
-    }
-    else {
+    } else {
         // The default value for AM_PM is AM.
         // We don't care any out of range value here for leniency.
         InternalSet(HOUR, hourOfDay);
@@ -217,8 +214,7 @@ void GregorianCalendar::SetGregorianChange(
     /* [in] */ Long cutoverTime)
 {
     mGregorianCutover = cutoverTime;
-    mGregorianCutoverDate = CalendarUtils::FloorDivide(cutoverTime, ONE_DAY)
-            + EPOCH_OFFSET;
+    mGregorianCutoverDate = CalendarUtils::FloorDivide(cutoverTime, ONE_DAY) + EPOCH_OFFSET;
 
     // To provide the "pure" Julian calendar as advertised.
     // Strictly speaking, the last millisecond should be a
@@ -265,23 +261,22 @@ ECode GregorianCalendar::IsLeapYear(
     }
 
     if (year > mGregorianCutoverYear) {
-        leap = (year % 100 != 0) || (year % 400 == 0); // Gregorian
+        leap = (year % 100 != 0) || (year % 400 == 0);  // Gregorian
         return NOERROR;
     }
     if (year < mGregorianCutoverYearJulian) {
-        leap = true; // Julian
+        leap = true;  // Julian
         return NOERROR;
     }
     Boolean gregorian;
     // If the given year is the Gregorian cutover year, we need to
     // determine which calendar system to be applied to February in the year.
     if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
-        AutoPtr<IBaseCalendarDate> d = GetCalendarDate(mGregorianCutoverDate); // Gregorian
+        AutoPtr<IBaseCalendarDate> d = GetCalendarDate(mGregorianCutoverDate);  // Gregorian
         Integer month;
         ICalendarDate::Probe(d)->GetMonth(month);
         gregorian = month < IBaseCalendar::MARCH;
-    }
-    else {
+    } else {
         gregorian = year == mGregorianCutoverYear;
     }
     leap = gregorian ? (year % 100 != 0) || (year % 400 == 0) : true;
@@ -327,7 +322,7 @@ ECode GregorianCalendar::Add(
     // If amount == 0, do nothing even the given field is out of
     // range. This is tested by JCK.
     if (amount == 0) {
-        return NOERROR;   // Do nothing!
+        return NOERROR;  // Do nothing!
     }
 
     if (field < 0 || field >= ZONE_OFFSET) {
@@ -343,35 +338,30 @@ ECode GregorianCalendar::Add(
             year += amount;
             if (year > 0) {
                 Set(YEAR, year);
-            }
-            else { // year <= 0
+            } else {  // year <= 0
                 Set(YEAR, 1 - year);
                 // if year == 0, you get 1 BCE.
                 Set(ERA, BCE);
             }
-        }
-        else { // era == BCE
+        } else {  // era == BCE
             year -= amount;
             if (year > 0) {
                 Set(YEAR, year);
-            }
-            else { // year <= 0
+            } else {  // year <= 0
                 Set(YEAR, 1 - year);
                 // if year == 0, you get 1 CE.
                 Set(ERA, CE);
             }
         }
         PinDayOfMonth();
-    }
-    else if (field == MONTH) {
+    } else if (field == MONTH) {
         Integer month = InternalGet(MONTH) + amount;
         Integer year = InternalGet(YEAR);
         Integer y_amount;
 
         if (month >= 0) {
             y_amount = month / 12;
-        }
-        else {
+        } else {
             y_amount = (month + 1) / 12 - 1;
         }
         if (y_amount != 0) {
@@ -379,19 +369,16 @@ ECode GregorianCalendar::Add(
                 year += y_amount;
                 if (year > 0) {
                     Set(YEAR, year);
-                }
-                else { // year <= 0
+                } else {  // year <= 0
                     Set(YEAR, 1 - year);
                     // if year == 0, you get 1 BCE
                     Set(ERA, BCE);
                 }
-            }
-            else { // era == BCE
+            } else {  // era == BCE
                 year -= y_amount;
                 if (year > 0) {
                     Set(YEAR, year);
-                }
-                else { // year <= 0
+                } else {  // year <= 0
                     Set(YEAR, 1 - year);
                     // if year == 0, you get 1 CE
                     Set(ERA, CE);
@@ -400,9 +387,8 @@ ECode GregorianCalendar::Add(
         }
 
         if (month >= 0) {
-            Set(MONTH,  month % 12);
-        }
-        else {
+            Set(MONTH, month % 12);
+        } else {
             // month < 0
             month %= 12;
             if (month < 0) {
@@ -411,8 +397,7 @@ ECode GregorianCalendar::Add(
             Set(MONTH, JANUARY + month);
         }
         PinDayOfMonth();
-    }
-    else if (field == ERA) {
+    } else if (field == ERA) {
         Integer era = InternalGet(ERA) + amount;
         if (era < 0) {
             era = 0;
@@ -421,8 +406,7 @@ ECode GregorianCalendar::Add(
             era = 1;
         }
         Set(ERA, era);
-    }
-    else {
+    } else {
         Long delta = amount;
         Long timeOfDay = 0;
         switch (field) {
@@ -430,15 +414,15 @@ ECode GregorianCalendar::Add(
             // amount to milliseconds and call setTimeInMillis.
             case HOUR:
             case HOUR_OF_DAY:
-                delta *= 60 * 60 * 1000;        // hours to minutes
+                delta *= 60 * 60 * 1000;  // hours to minutes
                 break;
 
             case MINUTE:
-                delta *= 60 * 1000;             // minutes to seconds
+                delta *= 60 * 1000;  // minutes to seconds
                 break;
 
             case SECOND:
-                delta *= 1000;                  // seconds to milliseconds
+                delta *= 1000;  // seconds to milliseconds
                 break;
 
             case MILLISECOND:
@@ -453,7 +437,7 @@ ECode GregorianCalendar::Add(
                 delta *= 7;
                 break;
 
-            case DAY_OF_MONTH: // synonym of DATE
+            case DAY_OF_MONTH:  // synonym of DATE
             case DAY_OF_YEAR:
             case DAY_OF_WEEK:
                 break;
@@ -490,13 +474,12 @@ ECode GregorianCalendar::Add(
         if (timeOfDay >= ONE_DAY) {
             fd++;
             timeOfDay -= ONE_DAY;
-        }
-        else if (timeOfDay < 0) {
+        } else if (timeOfDay < 0) {
             fd--;
             timeOfDay += ONE_DAY;
         }
 
-        fd += delta; // fd is the expected fixed date after the calculation
+        fd += delta;  // fd is the expected fixed date after the calculation
         // Calculate the time in the UTC time zone.
         Long utcTime = (fd - EPOCH_OFFSET) * ONE_DAY + timeOfDay;
 
@@ -541,7 +524,7 @@ ECode GregorianCalendar::Roll(
     GetMinimum(field, min);
     GetMaximum(field, max);
 
-    switch(field) {
+    switch (field) {
         case AM_PM:
         case ERA:
         case YEAR:
@@ -555,53 +538,48 @@ ECode GregorianCalendar::Roll(
             break;
 
         case HOUR:
-        case HOUR_OF_DAY:
-            {
-                Integer unit = max + 1; // 12 or 24 hours
-                Integer h = InternalGet(field);
-                Integer nh = (h + amount) % unit;
-                if (nh < 0) {
-                    nh += unit;
-                }
-                mTime += ONE_HOUR * (nh - h);
-
-                // The day might have changed, which could happen if
-                // the daylight saving time transition brings it to
-                // the next day, although it's very unlikely. But we
-                // have to make sure not to change the larger fields.
-                AutoPtr<ICalendarDate> d;
-                ICalendarSystem::Probe(mCalsys)->GetCalendarDate(
-                        mTime, GetZone(), d);
-                Integer days;
-                if (d->GetDayOfMonth(days), days != InternalGet(DAY_OF_MONTH)) {
-                    d->SetDate(InternalGet(YEAR),
-                            InternalGet(MONTH) + 1,
-                            InternalGet(DAY_OF_MONTH));
-                    if (field == HOUR) {
-                        CHECK(InternalGet(AM_PM) == PM);
-                        d->AddHours(+12); // restore PM
-                    }
-                    ICalendarSystem::Probe(mCalsys)->GetTime(d, &mTime);
-                }
-                Integer hourOfDay;
-                d->GetHours(hourOfDay);
-                InternalSet(field, hourOfDay % unit);
-                if (field == HOUR) {
-                    InternalSet(HOUR_OF_DAY, hourOfDay);
-                }
-                else {
-                    InternalSet(AM_PM, hourOfDay / 12);
-                    InternalSet(HOUR, hourOfDay % 12);
-                }
-
-                // Time zone offset and/or daylight saving might have changed.
-                Integer zoneOffset, saving;
-                d->GetZoneOffset(zoneOffset);
-                d->GetDaylightSaving(saving);
-                InternalSet(ZONE_OFFSET, zoneOffset - saving);
-                InternalSet(DST_OFFSET, saving);
-                return NOERROR;
+        case HOUR_OF_DAY: {
+            Integer unit = max + 1;  // 12 or 24 hours
+            Integer h = InternalGet(field);
+            Integer nh = (h + amount) % unit;
+            if (nh < 0) {
+                nh += unit;
             }
+            mTime += ONE_HOUR * (nh - h);
+
+            // The day might have changed, which could happen if
+            // the daylight saving time transition brings it to
+            // the next day, although it's very unlikely. But we
+            // have to make sure not to change the larger fields.
+            AutoPtr<ICalendarDate> d;
+            ICalendarSystem::Probe(mCalsys)->GetCalendarDate(mTime, GetZone(), d);
+            Integer days;
+            if (d->GetDayOfMonth(days), days != InternalGet(DAY_OF_MONTH)) {
+                d->SetDate(InternalGet(YEAR), InternalGet(MONTH) + 1, InternalGet(DAY_OF_MONTH));
+                if (field == HOUR) {
+                    CHECK(InternalGet(AM_PM) == PM);
+                    d->AddHours(+12);  // restore PM
+                }
+                ICalendarSystem::Probe(mCalsys)->GetTime(d, &mTime);
+            }
+            Integer hourOfDay;
+            d->GetHours(hourOfDay);
+            InternalSet(field, hourOfDay % unit);
+            if (field == HOUR) {
+                InternalSet(HOUR_OF_DAY, hourOfDay);
+            } else {
+                InternalSet(AM_PM, hourOfDay / 12);
+                InternalSet(HOUR, hourOfDay % 12);
+            }
+
+            // Time zone offset and/or daylight saving might have changed.
+            Integer zoneOffset, saving;
+            d->GetZoneOffset(zoneOffset);
+            d->GetDaylightSaving(saving);
+            InternalSet(ZONE_OFFSET, zoneOffset - saving);
+            InternalSet(DST_OFFSET, saving);
+            return NOERROR;
+        }
 
         case MONTH:
             // Rolling the month involves both pinning the final value to [0, 11]
@@ -625,8 +603,7 @@ ECode GregorianCalendar::Roll(
                     if (InternalGet(DAY_OF_MONTH) > monthLen) {
                         Set(DAY_OF_MONTH, monthLen);
                     }
-                }
-                else {
+                } else {
                     // We need to take care of different lengths in
                     // year and month due to the cutover.
                     Integer yearLength;
@@ -646,303 +623,290 @@ ECode GregorianCalendar::Roll(
                 return NOERROR;
             }
 
-        case WEEK_OF_YEAR:
-            {
-                Integer y;
-                mCdate->GetNormalizedYear(y);
-                GetActualMaximum(WEEK_OF_YEAR, max);
-                Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK));
-                Integer woy = InternalGet(WEEK_OF_YEAR);
-                Integer value = woy + amount;
-                if (!IsCutoverYear(y)) {
-                    Integer weekYear;
-                    GetWeekYear(weekYear);
-                    if (weekYear == y) {
-                        // If the new value is in between min and max
-                        // (exclusive), then we can use the value.
-                        if (value > min && value < max) {
-                            Set(WEEK_OF_YEAR, value);
-                            return NOERROR;
-                        }
-                        Long fd = GetCurrentFixedDate();
-                        // Make sure that the min week has the current DAY_OF_WEEK
-                        // in the calendar year
-                        Long day1 = fd - (7 * (woy - min));
-                        Integer year;
-                        if (mCalsys->GetYearFromFixedDate(day1, year), year != y) {
-                            min++;
-                        }
-
-                        // Make sure the same thing for the max week
-                        fd += 7 * (max - InternalGet(WEEK_OF_YEAR));
-                        if (mCalsys->GetYearFromFixedDate(fd, year), year != y) {
-                            max--;
-                        }
+        case WEEK_OF_YEAR: {
+            Integer y;
+            mCdate->GetNormalizedYear(y);
+            GetActualMaximum(WEEK_OF_YEAR, max);
+            Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK));
+            Integer woy = InternalGet(WEEK_OF_YEAR);
+            Integer value = woy + amount;
+            if (!IsCutoverYear(y)) {
+                Integer weekYear;
+                GetWeekYear(weekYear);
+                if (weekYear == y) {
+                    // If the new value is in between min and max
+                    // (exclusive), then we can use the value.
+                    if (value > min && value < max) {
+                        Set(WEEK_OF_YEAR, value);
+                        return NOERROR;
                     }
-                    else {
-                        // When WEEK_OF_YEAR and YEAR are out of sync,
-                        // adjust woy and amount to stay in the calendar year.
-                        if (weekYear > y) {
-                            if (amount < 0) {
-                                amount++;
-                            }
-                            woy = max;
-                        }
-                        else {
-                            if (amount > 0) {
-                                amount -= woy - max;
-                            }
-                            woy = min;
-                        }
+                    Long fd = GetCurrentFixedDate();
+                    // Make sure that the min week has the current DAY_OF_WEEK
+                    // in the calendar year
+                    Long day1 = fd - (7 * (woy - min));
+                    Integer year;
+                    if (mCalsys->GetYearFromFixedDate(day1, year), year != y) {
+                        min++;
                     }
-                    Set(field, GetRolledValue(woy, amount, min, max));
-                    return NOERROR;
-                }
 
-                // Handle cutover here.
-                Long fd = GetCurrentFixedDate();
-                AutoPtr<IBaseCalendar> cal;
-                if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
-                    cal = GetCutoverCalendarSystem();
+                    // Make sure the same thing for the max week
+                    fd += 7 * (max - InternalGet(WEEK_OF_YEAR));
+                    if (mCalsys->GetYearFromFixedDate(fd, year), year != y) {
+                        max--;
+                    }
+                } else {
+                    // When WEEK_OF_YEAR and YEAR are out of sync,
+                    // adjust woy and amount to stay in the calendar year.
+                    if (weekYear > y) {
+                        if (amount < 0) {
+                            amount++;
+                        }
+                        woy = max;
+                    } else {
+                        if (amount > 0) {
+                            amount -= woy - max;
+                        }
+                        woy = min;
+                    }
                 }
-                else if (y == mGregorianCutoverYear) {
-                    cal = IBaseCalendar::Probe(GetGcal());
-                }
-                else {
-                    cal = GetJulianCalendarSystem();
-                }
-                Long day1 = fd - (7 * (woy - min));
-                // Make sure that the min week has the current DAY_OF_WEEK
-                Integer year;
-                if (cal->GetYearFromFixedDate(day1, year), year != y) {
-                    min++;
-                }
-
-                // Make sure the same thing for the max week
-                fd += 7 * (max - woy);
-                cal = (fd >= mGregorianCutoverDate) ? IBaseCalendar::Probe(GetGcal()) : GetJulianCalendarSystem().Get();
-                if (cal->GetYearFromFixedDate(fd, year), year != y) {
-                    max--;
-                }
-                // value: the new WEEK_OF_YEAR which must be converted
-                // to month and day of month.
-                value = GetRolledValue(woy, amount, min, max) - 1;
-                AutoPtr<IBaseCalendarDate> d = GetCalendarDate(day1 + value * 7);
-                Integer month, days;
-                ICalendarDate::Probe(d)->GetMonth(month);
-                ICalendarDate::Probe(d)->GetDayOfMonth(days);
-                Set(MONTH, month - 1);
-                Set(DAY_OF_MONTH, days);
+                Set(field, GetRolledValue(woy, amount, min, max));
                 return NOERROR;
             }
 
-        case WEEK_OF_MONTH:
-            {
-                Integer normYear;
-                mCdate->GetNormalizedYear(normYear);
-                Boolean isCutoverYear = IsCutoverYear(normYear);
-                // dow: relative day of week from first day of week
-                Integer firstDay;
-                GetFirstDayOfWeek(firstDay);
-                Integer dow = InternalGet(DAY_OF_WEEK) - firstDay;
-                if (dow < 0) {
-                    dow += 7;
-                }
-
-                Long fd = GetCurrentFixedDate();
-                Long month1;     // fixed date of the first day (usually 1) of the month
-                Integer monthLen; // actual month length
-                if (isCutoverYear) {
-                    month1 = GetFixedDateMonth1(mCdate, fd);
-                    monthLen = ActualMonthLength();
-                }
-                else {
-                    month1 = fd - InternalGet(DAY_OF_MONTH) + 1;
-                    ICalendarSystem::Probe(mCalsys)->GetMonthLength(
-                            ICalendarDate::Probe(mCdate), monthLen);
-                }
-
-                // the first day of week of the month.
-                Long monthDay1st = BaseCalendar::GetDayOfWeekDateOnOrBefore(
-                        month1 + 6, firstDay);
-
-                // if the week has enough days to form a week, the
-                // week starts from the previous month.
-                Integer minDays;
-                GetMinimalDaysInFirstWeek(minDays);
-                if ((Integer)(monthDay1st - month1) >= minDays) {
-                    monthDay1st -= 7;
-                }
-                GetActualMaximum(field, max);
-
-                // value: the new WEEK_OF_MONTH value
-                Integer value = GetRolledValue(InternalGet(field), amount, 1, max) - 1;
-
-                // nfd: fixed date of the rolled date
-                Long nfd = monthDay1st + value * 7 + dow;
-
-                // Unlike WEEK_OF_YEAR, we need to change day of week if the
-                // nfd is out of the month.
-                if (nfd < month1) {
-                    nfd = month1;
-                }
-                else if (nfd >= (month1 + monthLen)) {
-                    nfd = month1 + monthLen - 1;
-                }
-                Integer dayOfMonth;
-                if (isCutoverYear) {
-                    // If we are in the cutover year, convert nfd to
-                    // its calendar date and use dayOfMonth.
-                    AutoPtr<IBaseCalendarDate> d = GetCalendarDate(nfd);
-                    ICalendarDate::Probe(d)->GetDayOfMonth(dayOfMonth);
-                }
-                else {
-                    dayOfMonth = (Integer)(nfd - month1) + 1;
-                }
-                Set(DAY_OF_MONTH, dayOfMonth);
-                return NOERROR;
+            // Handle cutover here.
+            Long fd = GetCurrentFixedDate();
+            AutoPtr<IBaseCalendar> cal;
+            if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
+                cal = GetCutoverCalendarSystem();
+            } else if (y == mGregorianCutoverYear) {
+                cal = IBaseCalendar::Probe(GetGcal());
+            } else {
+                cal = GetJulianCalendarSystem();
+            }
+            Long day1 = fd - (7 * (woy - min));
+            // Make sure that the min week has the current DAY_OF_WEEK
+            Integer year;
+            if (cal->GetYearFromFixedDate(day1, year), year != y) {
+                min++;
             }
 
-        case DAY_OF_MONTH:
-            {
-                Integer normYear;
-                mCdate->GetNormalizedYear(normYear);
-                if (!IsCutoverYear(normYear)) {
-                    ICalendarSystem::Probe(mCalsys)->GetMonthLength(
-                            ICalendarDate::Probe(mCdate), max);
-                    break;
-                }
+            // Make sure the same thing for the max week
+            fd += 7 * (max - woy);
+            cal = (fd >= mGregorianCutoverDate) ? IBaseCalendar::Probe(GetGcal())
+                                                : GetJulianCalendarSystem().Get();
+            if (cal->GetYearFromFixedDate(fd, year), year != y) {
+                max--;
+            }
+            // value: the new WEEK_OF_YEAR which must be converted
+            // to month and day of month.
+            value = GetRolledValue(woy, amount, min, max) - 1;
+            AutoPtr<IBaseCalendarDate> d = GetCalendarDate(day1 + value * 7);
+            Integer month, days;
+            ICalendarDate::Probe(d)->GetMonth(month);
+            ICalendarDate::Probe(d)->GetDayOfMonth(days);
+            Set(MONTH, month - 1);
+            Set(DAY_OF_MONTH, days);
+            return NOERROR;
+        }
 
-                // Cutover year handling
-                Long fd = GetCurrentFixedDate();
-                Long month1 = GetFixedDateMonth1(mCdate, fd);
-                // It may not be a regular month. Convert the date and range to
-                // the relative values, perform the roll, and
-                // convert the result back to the rolled date.
-                Integer value = GetRolledValue((Integer)(fd - month1), amount, 0, ActualMonthLength() - 1);
-                AutoPtr<IBaseCalendarDate> d = GetCalendarDate(month1 + value);
-                BLOCK_CHECK() {
-                    Integer month;
-                    ICalendarDate::Probe(d)->GetMonth(month);
-                    CHECK(month - 1 == InternalGet(MONTH));
-                }
-                Integer dayOfMonth;
+        case WEEK_OF_MONTH: {
+            Integer normYear;
+            mCdate->GetNormalizedYear(normYear);
+            Boolean isCutoverYear = IsCutoverYear(normYear);
+            // dow: relative day of week from first day of week
+            Integer firstDay;
+            GetFirstDayOfWeek(firstDay);
+            Integer dow = InternalGet(DAY_OF_WEEK) - firstDay;
+            if (dow < 0) {
+                dow += 7;
+            }
+
+            Long fd = GetCurrentFixedDate();
+            Long month1;       // fixed date of the first day (usually 1) of the month
+            Integer monthLen;  // actual month length
+            if (isCutoverYear) {
+                month1 = GetFixedDateMonth1(mCdate, fd);
+                monthLen = ActualMonthLength();
+            } else {
+                month1 = fd - InternalGet(DAY_OF_MONTH) + 1;
+                ICalendarSystem::Probe(mCalsys)->GetMonthLength(ICalendarDate::Probe(mCdate),
+                                                                monthLen);
+            }
+
+            // the first day of week of the month.
+            Long monthDay1st = BaseCalendar::GetDayOfWeekDateOnOrBefore(month1 + 6, firstDay);
+
+            // if the week has enough days to form a week, the
+            // week starts from the previous month.
+            Integer minDays;
+            GetMinimalDaysInFirstWeek(minDays);
+            if ((Integer)(monthDay1st - month1) >= minDays) {
+                monthDay1st -= 7;
+            }
+            GetActualMaximum(field, max);
+
+            // value: the new WEEK_OF_MONTH value
+            Integer value = GetRolledValue(InternalGet(field), amount, 1, max) - 1;
+
+            // nfd: fixed date of the rolled date
+            Long nfd = monthDay1st + value * 7 + dow;
+
+            // Unlike WEEK_OF_YEAR, we need to change day of week if the
+            // nfd is out of the month.
+            if (nfd < month1) {
+                nfd = month1;
+            } else if (nfd >= (month1 + monthLen)) {
+                nfd = month1 + monthLen - 1;
+            }
+            Integer dayOfMonth;
+            if (isCutoverYear) {
+                // If we are in the cutover year, convert nfd to
+                // its calendar date and use dayOfMonth.
+                AutoPtr<IBaseCalendarDate> d = GetCalendarDate(nfd);
                 ICalendarDate::Probe(d)->GetDayOfMonth(dayOfMonth);
-                Set(DAY_OF_MONTH, dayOfMonth);
-                return NOERROR;
+            } else {
+                dayOfMonth = (Integer)(nfd - month1) + 1;
+            }
+            Set(DAY_OF_MONTH, dayOfMonth);
+            return NOERROR;
+        }
+
+        case DAY_OF_MONTH: {
+            Integer normYear;
+            mCdate->GetNormalizedYear(normYear);
+            if (!IsCutoverYear(normYear)) {
+                ICalendarSystem::Probe(mCalsys)->GetMonthLength(ICalendarDate::Probe(mCdate), max);
+                break;
             }
 
-        case DAY_OF_YEAR:
+            // Cutover year handling
+            Long fd = GetCurrentFixedDate();
+            Long month1 = GetFixedDateMonth1(mCdate, fd);
+            // It may not be a regular month. Convert the date and range to
+            // the relative values, perform the roll, and
+            // convert the result back to the rolled date.
+            Integer value =
+                GetRolledValue((Integer)(fd - month1), amount, 0, ActualMonthLength() - 1);
+            AutoPtr<IBaseCalendarDate> d = GetCalendarDate(month1 + value);
+            BLOCK_CHECK()
             {
-                GetActualMaximum(field, max);
-                Integer normYear;
-                mCdate->GetNormalizedYear(normYear);
-                if (!IsCutoverYear(normYear)) {
-                    break;
-                }
-
-                // Handle cutover here.
-                Long fd = GetCurrentFixedDate();
-                Long jan1 = fd - InternalGet(DAY_OF_YEAR) + 1;
-                Integer value = GetRolledValue((Integer)(fd - jan1) + 1, amount, min, max);
-                AutoPtr<IBaseCalendarDate> d = GetCalendarDate(jan1 + value - 1);
-                Integer month, dayOfMonth;
+                Integer month;
                 ICalendarDate::Probe(d)->GetMonth(month);
-                ICalendarDate::Probe(d)->GetDayOfMonth(dayOfMonth);
-                Set(MONTH, month - 1);
-                Set(DAY_OF_MONTH, dayOfMonth);
-                return NOERROR;
+                CHECK(month - 1 == InternalGet(MONTH));
+            }
+            Integer dayOfMonth;
+            ICalendarDate::Probe(d)->GetDayOfMonth(dayOfMonth);
+            Set(DAY_OF_MONTH, dayOfMonth);
+            return NOERROR;
+        }
+
+        case DAY_OF_YEAR: {
+            GetActualMaximum(field, max);
+            Integer normYear;
+            mCdate->GetNormalizedYear(normYear);
+            if (!IsCutoverYear(normYear)) {
+                break;
             }
 
-        case DAY_OF_WEEK:
-            {
-                Integer normYear;
-                mCdate->GetNormalizedYear(normYear);
-                if (!IsCutoverYear(normYear)) {
-                    // If the week of year is in the same year, we can
-                    // just change DAY_OF_WEEK.
-                    Integer weekOfYear = InternalGet(WEEK_OF_YEAR);
-                    if (weekOfYear > 1 && weekOfYear < 52) {
-                        Set(WEEK_OF_YEAR, weekOfYear); // update stamp[WEEK_OF_YEAR]
-                        max = SATURDAY;
-                        break;
-                    }
-                }
+            // Handle cutover here.
+            Long fd = GetCurrentFixedDate();
+            Long jan1 = fd - InternalGet(DAY_OF_YEAR) + 1;
+            Integer value = GetRolledValue((Integer)(fd - jan1) + 1, amount, min, max);
+            AutoPtr<IBaseCalendarDate> d = GetCalendarDate(jan1 + value - 1);
+            Integer month, dayOfMonth;
+            ICalendarDate::Probe(d)->GetMonth(month);
+            ICalendarDate::Probe(d)->GetDayOfMonth(dayOfMonth);
+            Set(MONTH, month - 1);
+            Set(DAY_OF_MONTH, dayOfMonth);
+            return NOERROR;
+        }
 
-                // We need to handle it in a different way around year
-                // boundaries and in the cutover year. Note that
-                // changing era and year values violates the roll
-                // rule: not changing larger calendar fields...
-                amount %= 7;
-                if (amount == 0) {
-                    return NOERROR;
-                }
-                Long fd = GetCurrentFixedDate();
-                Integer firstDay;
-                GetFirstDayOfWeek(firstDay);
-                Long dowFirst = BaseCalendar::GetDayOfWeekDateOnOrBefore(
-                        fd, firstDay);
-                fd += amount;
-                if (fd < dowFirst) {
-                    fd += 7;
-                }
-                else if (fd >= dowFirst + 7) {
-                    fd -= 7;
-                }
-                AutoPtr<IBaseCalendarDate> d = GetCalendarDate(fd);
-                Integer year, month, dayOfMonth;
-                d->GetNormalizedYear(normYear);
-                ICalendarDate* date = ICalendarDate::Probe(d);
-                date->GetYear(year);
-                date->GetMonth(month);
-                date->GetDayOfMonth(dayOfMonth);
-                Set(ERA, (normYear <= 0 ? BCE : CE));
-                Set(year, month - 1, dayOfMonth);
-                return NOERROR;
-            }
-
-        case DAY_OF_WEEK_IN_MONTH:
-            {
-                min = 1; // after normalized, min should be 1.
-                Integer normYear;
-                mCdate->GetNormalizedYear(normYear);
-                if (!IsCutoverYear(normYear)) {
-                    Integer dom = InternalGet(DAY_OF_MONTH);
-                    Integer monthLen;
-                    ICalendarSystem::Probe(mCalsys)->GetMonthLength(
-                            ICalendarDate::Probe(mCdate), monthLen);
-                    Integer lastDays = monthLen % 7;
-                    max = monthLen / 7;
-                    Integer x = (dom - 1) % 7;
-                    if (x < lastDays) {
-                        max++;
-                    }
-                    Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK));
+        case DAY_OF_WEEK: {
+            Integer normYear;
+            mCdate->GetNormalizedYear(normYear);
+            if (!IsCutoverYear(normYear)) {
+                // If the week of year is in the same year, we can
+                // just change DAY_OF_WEEK.
+                Integer weekOfYear = InternalGet(WEEK_OF_YEAR);
+                if (weekOfYear > 1 && weekOfYear < 52) {
+                    Set(WEEK_OF_YEAR, weekOfYear);  // update stamp[WEEK_OF_YEAR]
+                    max = SATURDAY;
                     break;
                 }
+            }
 
-                // Cutover year handling
-                Long fd = GetCurrentFixedDate();
-                Long month1 = GetFixedDateMonth1(mCdate, fd);
-                Integer monthLen = ActualMonthLength();
+            // We need to handle it in a different way around year
+            // boundaries and in the cutover year. Note that
+            // changing era and year values violates the roll
+            // rule: not changing larger calendar fields...
+            amount %= 7;
+            if (amount == 0) {
+                return NOERROR;
+            }
+            Long fd = GetCurrentFixedDate();
+            Integer firstDay;
+            GetFirstDayOfWeek(firstDay);
+            Long dowFirst = BaseCalendar::GetDayOfWeekDateOnOrBefore(fd, firstDay);
+            fd += amount;
+            if (fd < dowFirst) {
+                fd += 7;
+            } else if (fd >= dowFirst + 7) {
+                fd -= 7;
+            }
+            AutoPtr<IBaseCalendarDate> d = GetCalendarDate(fd);
+            Integer year, month, dayOfMonth;
+            d->GetNormalizedYear(normYear);
+            ICalendarDate* date = ICalendarDate::Probe(d);
+            date->GetYear(year);
+            date->GetMonth(month);
+            date->GetDayOfMonth(dayOfMonth);
+            Set(ERA, (normYear <= 0 ? BCE : CE));
+            Set(year, month - 1, dayOfMonth);
+            return NOERROR;
+        }
+
+        case DAY_OF_WEEK_IN_MONTH: {
+            min = 1;  // after normalized, min should be 1.
+            Integer normYear;
+            mCdate->GetNormalizedYear(normYear);
+            if (!IsCutoverYear(normYear)) {
+                Integer dom = InternalGet(DAY_OF_MONTH);
+                Integer monthLen;
+                ICalendarSystem::Probe(mCalsys)->GetMonthLength(ICalendarDate::Probe(mCdate),
+                                                                monthLen);
                 Integer lastDays = monthLen % 7;
                 max = monthLen / 7;
-                Integer x = (Integer)(fd - month1) % 7;
+                Integer x = (dom - 1) % 7;
                 if (x < lastDays) {
                     max++;
                 }
-                Integer value = GetRolledValue(InternalGet(field), amount, min, max) - 1;
-                fd = month1 + value * 7 + x;
-                AutoPtr<IBaseCalendar> cal = (fd >= mGregorianCutoverDate) ?
-                        IBaseCalendar::Probe(GetGcal()) : GetJulianCalendarSystem().Get();
-                AutoPtr<ICalendarDate> date;
-                ICalendarSystem::Probe(cal)->NewCalendarDate(TimeZone::NO_TIMEZONE, date);
-                cal->GetCalendarDateFromFixedDate(date, fd);
-                Integer dayOfMonth;
-                date->GetDayOfMonth(dayOfMonth);
-                Set(DAY_OF_MONTH, dayOfMonth);
-                return NOERROR;
+                Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK));
+                break;
             }
+
+            // Cutover year handling
+            Long fd = GetCurrentFixedDate();
+            Long month1 = GetFixedDateMonth1(mCdate, fd);
+            Integer monthLen = ActualMonthLength();
+            Integer lastDays = monthLen % 7;
+            max = monthLen / 7;
+            Integer x = (Integer)(fd - month1) % 7;
+            if (x < lastDays) {
+                max++;
+            }
+            Integer value = GetRolledValue(InternalGet(field), amount, min, max) - 1;
+            fd = month1 + value * 7 + x;
+            AutoPtr<IBaseCalendar> cal = (fd >= mGregorianCutoverDate)
+                                             ? IBaseCalendar::Probe(GetGcal())
+                                             : GetJulianCalendarSystem().Get();
+            AutoPtr<ICalendarDate> date;
+            ICalendarSystem::Probe(cal)->NewCalendarDate(TimeZone::NO_TIMEZONE, date);
+            cal->GetCalendarDateFromFixedDate(date, fd);
+            Integer dayOfMonth;
+            date->GetDayOfMonth(dayOfMonth);
+            Set(DAY_OF_MONTH, dayOfMonth);
+            return NOERROR;
+        }
     }
 
     Set(field, GetRolledValue(InternalGet(field), amount, min, max));
@@ -976,27 +940,26 @@ ECode GregorianCalendar::GetMaximum(
         case WEEK_OF_YEAR:
         case WEEK_OF_MONTH:
         case DAY_OF_WEEK_IN_MONTH:
-        case YEAR:
-            {
-                // On or after Gregorian 200-3-1, Julian and Gregorian
-                // calendar dates are the same or Gregorian dates are
-                // larger (i.e., there is a "gap") after 300-3-1.
-                if (mGregorianCutoverYear > 200) {
-                    break;
-                }
-                // There might be "overlapping" dates.
-                AutoPtr<IGregorianCalendar> clone;
-                Clone(IID_IGregorianCalendar, (IInterface**)&clone);
-                GregorianCalendar* gc = (GregorianCalendar*)clone.Get();
-                gc->SetLenient(true);
-                gc->SetTimeInMillis(mGregorianCutover);
-                Integer v1, v2;
-                gc->GetActualMaximum(field, v1);
-                gc->SetTimeInMillis(mGregorianCutover - 1);
-                gc->GetActualMaximum(field, v2);
-                value = Math::Max(MAX_VALUES[field], Math::Max(v1, v2));
-                return NOERROR;
+        case YEAR: {
+            // On or after Gregorian 200-3-1, Julian and Gregorian
+            // calendar dates are the same or Gregorian dates are
+            // larger (i.e., there is a "gap") after 300-3-1.
+            if (mGregorianCutoverYear > 200) {
+                break;
             }
+            // There might be "overlapping" dates.
+            AutoPtr<IGregorianCalendar> clone;
+            Clone(IID_IGregorianCalendar, (IInterface**)&clone);
+            GregorianCalendar* gc = (GregorianCalendar*)clone.Get();
+            gc->SetLenient(true);
+            gc->SetTimeInMillis(mGregorianCutover);
+            Integer v1, v2;
+            gc->GetActualMaximum(field, v1);
+            gc->SetTimeInMillis(mGregorianCutover - 1);
+            gc->GetActualMaximum(field, v2);
+            value = Math::Max(MAX_VALUES[field], Math::Max(v1, v2));
+            return NOERROR;
+        }
     }
     value = MAX_VALUES[field];
     return NOERROR;
@@ -1038,20 +1001,19 @@ ECode GregorianCalendar::GetLeastMaximum(
         case WEEK_OF_YEAR:
         case WEEK_OF_MONTH:
         case DAY_OF_WEEK_IN_MONTH:
-        case YEAR:
-            {
-                AutoPtr<IGregorianCalendar> clone;
-                Clone(IID_IGregorianCalendar, (IInterface**)&clone);
-                GregorianCalendar* gc = (GregorianCalendar*)clone.Get();
-                gc->SetLenient(true);
-                gc->SetTimeInMillis(mGregorianCutover);
-                Integer v1, v2;
-                gc->GetActualMaximum(field, v1);
-                gc->SetTimeInMillis(mGregorianCutover - 1);
-                gc->GetActualMaximum(field, v2);
-                value = Math::Min(LEAST_MAX_VALUES[field], Math::Min(v1, v2));
-                return NOERROR;
-            }
+        case YEAR: {
+            AutoPtr<IGregorianCalendar> clone;
+            Clone(IID_IGregorianCalendar, (IInterface**)&clone);
+            GregorianCalendar* gc = (GregorianCalendar*)clone.Get();
+            gc->SetLenient(true);
+            gc->SetTimeInMillis(mGregorianCutover);
+            Integer v1, v2;
+            gc->GetActualMaximum(field, v1);
+            gc->SetTimeInMillis(mGregorianCutover - 1);
+            gc->GetActualMaximum(field, v2);
+            value = Math::Min(LEAST_MAX_VALUES[field], Math::Min(v1, v2));
+            return NOERROR;
+        }
     }
     value = LEAST_MAX_VALUES[field];
     return NOERROR;
@@ -1089,8 +1051,8 @@ ECode GregorianCalendar::GetActualMaximum(
     }
 
     Integer fieldsForFixedMax = ERA_MASK | DAY_OF_WEEK_MASK | HOUR_MASK | AM_PM_MASK |
-            HOUR_OF_DAY_MASK | MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK |
-            ZONE_OFFSET_MASK | DST_OFFSET_MASK;
+                                HOUR_OF_DAY_MASK | MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK |
+                                ZONE_OFFSET_MASK | DST_OFFSET_MASK;
     if ((fieldsForFixedMax & (1 << field)) != 0) {
         return GetMaximum(field, retValue);
     }
@@ -1103,224 +1065,211 @@ ECode GregorianCalendar::GetActualMaximum(
 
     Integer value = -1;
     switch (field) {
-        case MONTH:
-            {
-                if (!gc->IsCutoverYear(normalizedYear)) {
-                    value = DECEMBER;
-                    break;
-                }
+        case MONTH: {
+            if (!gc->IsCutoverYear(normalizedYear)) {
+                value = DECEMBER;
+                break;
+            }
 
-                // January 1 of the next year may or may not exist.
-                Long nextJan1;
-                do {
-                    IBaseCalendar::Probe(GetGcal())->GetFixedDate(
-                            ++normalizedYear, IBaseCalendar::JANUARY, 1, nullptr, nextJan1);
-                } while (nextJan1 < mGregorianCutoverDate);
+            // January 1 of the next year may or may not exist.
+            Long nextJan1;
+            do {
+                IBaseCalendar::Probe(GetGcal())->GetFixedDate(
+                    ++normalizedYear, IBaseCalendar::JANUARY, 1, nullptr, nextJan1);
+            } while (nextJan1 < mGregorianCutoverDate);
+            AutoPtr<ICalendarDate> d;
+            ICloneable::Probe(date)->Clone(IID_ICalendarDate, (IInterface**)&d);
+            cal->GetCalendarDateFromFixedDate(d, nextJan1 - 1);
+            Integer month;
+            d->GetMonth(month);
+            value = month - 1;
+        } break;
+
+        case DAY_OF_MONTH: {
+            ICalendarSystem::Probe(cal)->GetMonthLength(ICalendarDate::Probe(date), value);
+            Integer dayOfMonth;
+            if (!gc->IsCutoverYear(normalizedYear) ||
+                (ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth), dayOfMonth == value)) {
+                break;
+            }
+
+            // Handle cutover year.
+            Long fd = gc->GetCurrentFixedDate();
+            if (fd >= mGregorianCutoverDate) {
+                break;
+            }
+            Integer monthLen = gc->ActualMonthLength();
+            Long monthEnd = gc->GetFixedDateMonth1(gc->mCdate, fd) + monthLen - 1;
+            // Convert the fixed date to its calendar date.
+            AutoPtr<IBaseCalendarDate> d = gc->GetCalendarDate(monthEnd);
+            ICalendarDate::Probe(d)->GetDayOfMonth(value);
+        } break;
+
+        case DAY_OF_YEAR: {
+            if (!gc->IsCutoverYear(normalizedYear)) {
+                ICalendarSystem::Probe(cal)->GetYearLength(ICalendarDate::Probe(date), value);
+                break;
+            }
+
+            // Handle cutover year.
+            Long jan1;
+            if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
+                AutoPtr<IBaseCalendar> cocal = gc->GetCutoverCalendarSystem();
+                cocal->GetFixedDate(normalizedYear, 1, 1, nullptr, jan1);
+            } else if (normalizedYear == mGregorianCutoverYearJulian) {
+                cal->GetFixedDate(normalizedYear, 1, 1, nullptr, jan1);
+            } else {
+                jan1 = mGregorianCutoverDate;
+            }
+            // January 1 of the next year may or may not exist.
+            Long nextJan1;
+            IBaseCalendar::Probe(GetGcal())->GetFixedDate(++normalizedYear, 1, 1, nullptr,
+                                                          nextJan1);
+            if (nextJan1 < mGregorianCutoverDate) {
+                nextJan1 = mGregorianCutoverDate;
+            }
+            BLOCK_CHECK()
+            {
+                Integer normYear, month, dayOfMonth;
+                date->GetNormalizedYear(normYear);
+                ICalendarDate::Probe(date)->GetMonth(month);
+                ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth);
+                Long d;
+                cal->GetFixedDate(normYear, month, dayOfMonth, date, d);
+                CHECK(jan1 < d);
+                CHECK(nextJan1 >= d);
+            }
+            value = (Integer)(nextJan1 - jan1);
+        } break;
+
+        case WEEK_OF_YEAR: {
+            if (!gc->IsCutoverYear(normalizedYear)) {
+                // Get the day of week of January 1 of the year
+                AutoPtr<ICalendarDate> d;
+                ICalendarSystem::Probe(cal)->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
+                Integer year;
+                ICalendarDate::Probe(date)->GetYear(year);
+                d->SetDate(year, IBaseCalendar::JANUARY, 1);
+                Integer dayOfWeek;
+                cal->GetDayOfWeek(d, dayOfWeek);
+                // Normalize the day of week with the firstDayOfWeek value
+                Integer firstDayOfWeek;
+                GetFirstDayOfWeek(firstDayOfWeek);
+                dayOfWeek -= firstDayOfWeek;
+                if (dayOfWeek < 0) {
+                    dayOfWeek += 7;
+                }
+                value = 52;
+                Integer minDays;
+                GetMinimalDaysInFirstWeek(minDays);
+                Integer magic = dayOfWeek + minDays - 1;
+                Boolean leap;
+                if ((magic == 6) || ((ICalendarDate::Probe(date)->IsLeapYear(leap), leap) &&
+                                     (magic == 5 || magic == 12))) {
+                    value++;
+                }
+                break;
+            }
+
+            if (gc == this) {
+                AutoPtr<IGregorianCalendar> clone;
+                gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
+                gc = (GregorianCalendar*)clone.Get();
+            }
+            Integer maxDayOfYear;
+            GetActualMaximum(DAY_OF_YEAR, maxDayOfYear);
+            gc->Set(DAY_OF_YEAR, maxDayOfYear);
+            gc->Get(WEEK_OF_YEAR, value);
+            Integer weeks;
+            gc->GetWeekYear(weeks);
+            if (InternalGet(YEAR) != weeks) {
+                gc->Set(DAY_OF_YEAR, maxDayOfYear - 7);
+                gc->Get(WEEK_OF_YEAR, value);
+            }
+        } break;
+
+        case WEEK_OF_MONTH: {
+            if (!gc->IsCutoverYear(normalizedYear)) {
+                AutoPtr<ICalendarDate> d;
+                ICalendarSystem::Probe(cal)->NewCalendarDate(nullptr, d);
+                Integer year, month;
+                ICalendarDate::Probe(date)->GetYear(year);
+                ICalendarDate::Probe(date)->GetMonth(month);
+                d->SetDate(year, month, 1);
+                Integer dayOfWeek;
+                cal->GetDayOfWeek(d, dayOfWeek);
+                Integer monthLen;
+                ICalendarSystem::Probe(cal)->GetMonthLength(d, monthLen);
+                Integer firstDayOfWeek;
+                GetFirstDayOfWeek(firstDayOfWeek);
+                dayOfWeek -= firstDayOfWeek;
+                if (dayOfWeek < 0) {
+                    dayOfWeek += 7;
+                }
+                Integer nDaysFirstWeek = 7 - dayOfWeek;  // # of days in the first week
+                value = 3;
+                Integer minDays;
+                GetMinimalDaysInFirstWeek(minDays);
+                if (nDaysFirstWeek >= minDays) {
+                    value++;
+                }
+                monthLen -= nDaysFirstWeek + 7 * 3;
+                if (monthLen > 0) {
+                    value++;
+                    if (monthLen > 7) {
+                        value++;
+                    }
+                }
+                break;
+            }
+
+            // Cutover year handling
+            if (gc == this) {
+                AutoPtr<IGregorianCalendar> clone;
+                gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
+                gc = (GregorianCalendar*)clone.Get();
+            }
+            Integer y = gc->InternalGet(YEAR);
+            Integer m = gc->InternalGet(MONTH);
+            Integer year, month;
+            do {
+                gc->Get(WEEK_OF_MONTH, value);
+                gc->Add(WEEK_OF_MONTH, +1);
+            } while ((gc->Get(YEAR, year), year == y) && (gc->Get(MONTH, month), month == m));
+        } break;
+
+        case DAY_OF_WEEK_IN_MONTH: {
+            // may be in the Gregorian cutover month
+            Integer ndays, dow1;
+            Integer dow;
+            ICalendarDate::Probe(date)->GetDayOfWeek(dow);
+            if (!gc->IsCutoverYear(normalizedYear)) {
                 AutoPtr<ICalendarDate> d;
                 ICloneable::Probe(date)->Clone(IID_ICalendarDate, (IInterface**)&d);
-                cal->GetCalendarDateFromFixedDate(d, nextJan1 - 1);
-                Integer month;
-                d->GetMonth(month);
-                value = month - 1;
-            }
-            break;
-
-        case DAY_OF_MONTH:
-            {
-                ICalendarSystem::Probe(cal)->GetMonthLength(ICalendarDate::Probe(date), value);
+                ICalendarSystem::Probe(cal)->GetMonthLength(d, ndays);
+                d->SetDayOfMonth(1);
+                ICalendarSystem::Probe(cal)->Normalize(d);
+                d->GetDayOfWeek(dow1);
+            } else {
+                // Let a cloned GregorianCalendar take care of the cutover cases.
+                if (gc == this) {
+                    AutoPtr<IGregorianCalendar> clone;
+                    gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
+                    gc = (GregorianCalendar*)clone.Get();
+                }
+                ndays = gc->ActualMonthLength();
                 Integer dayOfMonth;
-                if (!gc->IsCutoverYear(normalizedYear) ||
-                        (ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth), dayOfMonth == value)) {
-                    break;
-                }
-
-                // Handle cutover year.
-                Long fd = gc->GetCurrentFixedDate();
-                if (fd >= mGregorianCutoverDate) {
-                    break;
-                }
-                Integer monthLen = gc->ActualMonthLength();
-                Long monthEnd = gc->GetFixedDateMonth1(gc->mCdate, fd) + monthLen - 1;
-                // Convert the fixed date to its calendar date.
-                AutoPtr<IBaseCalendarDate> d = gc->GetCalendarDate(monthEnd);
-                ICalendarDate::Probe(d)->GetDayOfMonth(value);
+                gc->GetActualMinimum(DAY_OF_MONTH, dayOfMonth);
+                gc->Set(DAY_OF_MONTH, dayOfMonth);
+                gc->Get(DAY_OF_WEEK, dow1);
             }
-            break;
-
-        case DAY_OF_YEAR:
-            {
-                if (!gc->IsCutoverYear(normalizedYear)) {
-                    ICalendarSystem::Probe(cal)->GetYearLength(ICalendarDate::Probe(date), value);
-                    break;
-                }
-
-                // Handle cutover year.
-                Long jan1;
-                if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
-                    AutoPtr<IBaseCalendar> cocal = gc->GetCutoverCalendarSystem();
-                    cocal->GetFixedDate(normalizedYear, 1, 1, nullptr, jan1);
-                }
-                else if (normalizedYear == mGregorianCutoverYearJulian) {
-                    cal->GetFixedDate(normalizedYear, 1, 1, nullptr, jan1);
-                }
-                else {
-                    jan1 = mGregorianCutoverDate;
-                }
-                // January 1 of the next year may or may not exist.
-                Long nextJan1;
-                IBaseCalendar::Probe(GetGcal())->GetFixedDate(++normalizedYear, 1, 1, nullptr, nextJan1);
-                if (nextJan1 < mGregorianCutoverDate) {
-                    nextJan1 = mGregorianCutoverDate;
-                }
-                BLOCK_CHECK() {
-                    Integer normYear, month, dayOfMonth;
-                    date->GetNormalizedYear(normYear);
-                    ICalendarDate::Probe(date)->GetMonth(month);
-                    ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth);
-                    Long d;
-                    cal->GetFixedDate(normYear, month, dayOfMonth, date, d);
-                    CHECK(jan1 < d);
-                    CHECK(nextJan1 >= d);
-                }
-                value = (Integer)(nextJan1 - jan1);
+            Integer x = dow - dow1;
+            if (x < 0) {
+                x += 7;
             }
-            break;
-
-        case WEEK_OF_YEAR:
-            {
-                if (!gc->IsCutoverYear(normalizedYear)) {
-                    // Get the day of week of January 1 of the year
-                    AutoPtr<ICalendarDate> d;
-                    ICalendarSystem::Probe(cal)->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
-                    Integer year;
-                    ICalendarDate::Probe(date)->GetYear(year);
-                    d->SetDate(year, IBaseCalendar::JANUARY, 1);
-                    Integer dayOfWeek;
-                    cal->GetDayOfWeek(d, dayOfWeek);
-                    // Normalize the day of week with the firstDayOfWeek value
-                    Integer firstDayOfWeek;
-                    GetFirstDayOfWeek(firstDayOfWeek);
-                    dayOfWeek -= firstDayOfWeek;
-                    if (dayOfWeek < 0) {
-                        dayOfWeek += 7;
-                    }
-                    value = 52;
-                    Integer minDays;
-                    GetMinimalDaysInFirstWeek(minDays);
-                    Integer magic = dayOfWeek + minDays - 1;
-                    Boolean leap;
-                    if ((magic == 6) ||
-                        ((ICalendarDate::Probe(date)->IsLeapYear(leap), leap) && (magic == 5 || magic == 12))) {
-                        value++;
-                    }
-                    break;
-                }
-
-                if (gc == this) {
-                    AutoPtr<IGregorianCalendar> clone;
-                    gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
-                    gc = (GregorianCalendar*)clone.Get();
-                }
-                Integer maxDayOfYear;
-                GetActualMaximum(DAY_OF_YEAR, maxDayOfYear);
-                gc->Set(DAY_OF_YEAR, maxDayOfYear);
-                gc->Get(WEEK_OF_YEAR, value);
-                Integer weeks;
-                gc->GetWeekYear(weeks);
-                if (InternalGet(YEAR) != weeks) {
-                    gc->Set(DAY_OF_YEAR, maxDayOfYear - 7);
-                    gc->Get(WEEK_OF_YEAR, value);
-                }
-            }
-            break;
-
-        case WEEK_OF_MONTH:
-            {
-                if (!gc->IsCutoverYear(normalizedYear)) {
-                    AutoPtr<ICalendarDate> d;
-                    ICalendarSystem::Probe(cal)->NewCalendarDate(nullptr, d);
-                    Integer year, month;
-                    ICalendarDate::Probe(date)->GetYear(year);
-                    ICalendarDate::Probe(date)->GetMonth(month);
-                    d->SetDate(year, month, 1);
-                    Integer dayOfWeek;
-                    cal->GetDayOfWeek(d, dayOfWeek);
-                    Integer monthLen;
-                    ICalendarSystem::Probe(cal)->GetMonthLength(d, monthLen);
-                    Integer firstDayOfWeek;
-                    GetFirstDayOfWeek(firstDayOfWeek);
-                    dayOfWeek -= firstDayOfWeek;
-                    if (dayOfWeek < 0) {
-                        dayOfWeek += 7;
-                    }
-                    Integer nDaysFirstWeek = 7 - dayOfWeek; // # of days in the first week
-                    value = 3;
-                    Integer minDays;
-                    GetMinimalDaysInFirstWeek(minDays);
-                    if (nDaysFirstWeek >= minDays) {
-                        value++;
-                    }
-                    monthLen -= nDaysFirstWeek + 7 * 3;
-                    if (monthLen > 0) {
-                        value++;
-                        if (monthLen > 7) {
-                            value++;
-                        }
-                    }
-                    break;
-                }
-
-                // Cutover year handling
-                if (gc == this) {
-                    AutoPtr<IGregorianCalendar> clone;
-                    gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
-                    gc = (GregorianCalendar*)clone.Get();
-                }
-                Integer y = gc->InternalGet(YEAR);
-                Integer m = gc->InternalGet(MONTH);
-                Integer year, month;
-                do {
-                    gc->Get(WEEK_OF_MONTH, value);
-                    gc->Add(WEEK_OF_MONTH, +1);
-                } while ((gc->Get(YEAR, year), year == y) && (gc->Get(MONTH, month), month == m));
-            }
-            break;
-
-        case DAY_OF_WEEK_IN_MONTH:
-            {
-                // may be in the Gregorian cutover month
-                Integer ndays, dow1;
-                Integer dow;
-                ICalendarDate::Probe(date)->GetDayOfWeek(dow);
-                if (!gc->IsCutoverYear(normalizedYear)) {
-                    AutoPtr<ICalendarDate> d;
-                    ICloneable::Probe(date)->Clone(IID_ICalendarDate, (IInterface**)&d);
-                    ICalendarSystem::Probe(cal)->GetMonthLength(d, ndays);
-                    d->SetDayOfMonth(1);
-                    ICalendarSystem::Probe(cal)->Normalize(d);
-                    d->GetDayOfWeek(dow1);
-                }
-                else {
-                    // Let a cloned GregorianCalendar take care of the cutover cases.
-                    if (gc == this) {
-                        AutoPtr<IGregorianCalendar> clone;
-                        gc->Clone(IID_IGregorianCalendar, (IInterface**)&clone);
-                        gc = (GregorianCalendar*)clone.Get();
-                    }
-                    ndays = gc->ActualMonthLength();
-                    Integer dayOfMonth;
-                    gc->GetActualMinimum(DAY_OF_MONTH, dayOfMonth);
-                    gc->Set(DAY_OF_MONTH, dayOfMonth);
-                    gc->Get(DAY_OF_WEEK, dow1);
-                }
-                Integer x = dow - dow1;
-                if (x < 0) {
-                    x += 7;
-                }
-                ndays -= x;
-                value = (ndays + 6) / 7;
-            }
-            break;
+            ndays -= x;
+            value = (ndays + 6) / 7;
+        } break;
 
         case YEAR:
             /* The year computation is no different, in principle, from the
@@ -1362,12 +1311,13 @@ ECode GregorianCalendar::GetActualMaximum(
                     if (current > maxEnd) {
                         value--;
                     }
-                }
-                else {
+                } else {
                     Long time;
                     gc->GetTimeInMillis(time);
-                    AutoPtr<ICalendarSystem> mincal = time >= mGregorianCutover ?
-                        ICalendarSystem::Probe(GetGcal()) : ICalendarSystem::Probe(GetJulianCalendarSystem());
+                    AutoPtr<ICalendarSystem> mincal =
+                        time >= mGregorianCutover
+                            ? ICalendarSystem::Probe(GetGcal())
+                            : ICalendarSystem::Probe(GetJulianCalendarSystem());
                     AutoPtr<ICalendarDate> d;
                     mincal->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
                     Long dayOfYear;
@@ -1407,14 +1357,13 @@ ECode GregorianCalendar::GetActualMaximum(
 Long GregorianCalendar::GetYearOffsetInMillis()
 {
     Long t = (InternalGet(DAY_OF_YEAR) - 1) * 24;
-        t += InternalGet(HOUR_OF_DAY);
-        t *= 60;
-        t += InternalGet(MINUTE);
-        t *= 60;
-        t += InternalGet(SECOND);
-        t *= 1000;
-    return t + InternalGet(MILLISECOND) -
-            (InternalGet(ZONE_OFFSET) + InternalGet(DST_OFFSET));
+    t += InternalGet(HOUR_OF_DAY);
+    t *= 60;
+    t += InternalGet(MINUTE);
+    t *= 60;
+    t += InternalGet(SECOND);
+    t *= 1000;
+    return t + InternalGet(MILLISECOND) - (InternalGet(ZONE_OFFSET) + InternalGet(DST_OFFSET));
 }
 
 ECode GregorianCalendar::CloneImpl(
@@ -1435,9 +1384,9 @@ ECode GregorianCalendar::CloneImpl(
     other->mGdate = (IBaseCalendarDate*)CoreUtils::Clone(mGdate, IID_IBaseCalendarDate).Get();
     if (nullptr != mCdate) {
         if (mCdate != mGdate) {
-            other->mCdate = (IBaseCalendarDate*)CoreUtils::Clone(mCdate, IID_IBaseCalendarDate).Get();
-        }
-        else {
+            other->mCdate =
+                (IBaseCalendarDate*)CoreUtils::Clone(mCdate, IID_IBaseCalendarDate).Get();
+        } else {
             other->mCdate = other->mGdate;
         }
     }
@@ -1479,7 +1428,7 @@ ECode GregorianCalendar::GetWeekYear(
     /* [out] */ Integer& weekYear)
 {
     Integer year;
-    Get(YEAR, year); // implicitly calls complete()
+    Get(YEAR, year);  // implicitly calls complete()
     if (InternalGetEra() == BCE) {
         year = 1 - year;
     }
@@ -1492,8 +1441,7 @@ ECode GregorianCalendar::GetWeekYear(
             if (weekOfYear >= 52) {
                 --year;
             }
-        }
-        else {
+        } else {
             if (weekOfYear == 1) {
                 ++year;
             }
@@ -1547,8 +1495,7 @@ ECode GregorianCalendar::GetWeekYear(
         if (minDayOfYear <= minimalDays) {
             --year;
         }
-    }
-    else {
+    } else {
         cal->Set(YEAR, year + 1);
         cal->Set(DAY_OF_YEAR, 1);
         cal->Complete();
@@ -1612,17 +1559,15 @@ ECode GregorianCalendar::SetWeekDate(
     days += 7 * (weekOfYear - 1);
     if (days != 0) {
         gc->Add(DAY_OF_YEAR, days);
-    }
-    else {
+    } else {
         gc->Complete();
     }
 
     Boolean lenient;
     Integer gcWeekYear;
-    if ((IsLenient(lenient), !lenient) &&
-        ((gc->GetWeekYear(gcWeekYear), gcWeekYear != weekYear)
-         || gc->InternalGet(WEEK_OF_YEAR) != weekOfYear
-         || gc->InternalGet(DAY_OF_WEEK) != dayOfWeek)) {
+    if ((IsLenient(lenient), !lenient) && ((gc->GetWeekYear(gcWeekYear), gcWeekYear != weekYear) ||
+                                           gc->InternalGet(WEEK_OF_YEAR) != weekOfYear ||
+                                           gc->InternalGet(DAY_OF_WEEK) != dayOfWeek)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1668,12 +1613,10 @@ ECode GregorianCalendar::ComputeFields()
         // We have to call computTime in case calsys == null in
         // order to set calsys and cdate. (6263644)
         if (fieldMask != 0 || nullptr == mCalsys) {
-            mask |= ComputeFields(fieldMask,
-                    mask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK));
+            mask |= ComputeFields(fieldMask, mask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK));
             CHECK(mask == ALL_FIELDS);
         }
-    }
-    else {
+    } else {
         mask = ALL_FIELDS;
         ComputeFields(mask, 0);
     }
@@ -1695,8 +1638,7 @@ Integer GregorianCalendar::ComputeFields(
         if (nullptr != IZoneInfo::Probe(tz)) {
             IZoneInfo* zoneInfo = IZoneInfo::Probe(tz);
             zoneInfo->GetOffsetsByUtcTime(mTime, mZoneOffsets, &zoneOffset);
-        }
-        else {
+        } else {
             tz->GetOffset(mTime, zoneOffset);
             tz->GetRawOffset(mZoneOffsets[0]);
             mZoneOffsets[1] = zoneOffset - mZoneOffsets[0];
@@ -1718,12 +1660,11 @@ Integer GregorianCalendar::ComputeFields(
     Long fixedDate = zoneOffset / ONE_DAY;
     Integer timeOfDay = zoneOffset % (Integer)ONE_DAY;
     fixedDate += mTime / ONE_DAY;
-    timeOfDay += (Integer) (mTime % ONE_DAY);
+    timeOfDay += (Integer)(mTime % ONE_DAY);
     if (timeOfDay >= ONE_DAY) {
         timeOfDay -= ONE_DAY;
         ++fixedDate;
-    }
-    else {
+    } else {
         while (timeOfDay < 0) {
             timeOfDay += ONE_DAY;
             --fixedDate;
@@ -1734,29 +1675,32 @@ Integer GregorianCalendar::ComputeFields(
     Integer era = CE;
     Integer year;
     if (fixedDate >= mGregorianCutoverDate) {
-        BLOCK_CHECK() {
+        BLOCK_CHECK()
+        {
             Boolean normalized;
             if (mCachedFixedDate != ILong::MIN_VALUE &&
-                    (ICalendarDate::Probe(mGdate)->IsNormalized(normalized), !normalized)) {
+                (ICalendarDate::Probe(mGdate)->IsNormalized(normalized), !normalized)) {
                 Logger::E("GregorianCalendar", "cache control: not normalized");
             }
             Integer normYear, month, dayOfMonth;
             Long date;
             if (mCachedFixedDate != ILong::MIN_VALUE &&
-                    (mGdate->GetNormalizedYear(normYear),
-                     ICalendarDate::Probe(mGdate)->GetMonth(month),
-                     ICalendarDate::Probe(mGdate)->GetDayOfMonth(dayOfMonth),
-                     IBaseCalendar::Probe(GetGcal())->GetFixedDate(normYear, month, dayOfMonth, mGdate, date),
-                     date == mCachedFixedDate)) {
-                Logger::E("GregorianCalendar", "cache control: inconsictency, cachedFixedDate=%lld"
-                        ", computed=%lld, date=%s", mCachedFixedDate, date, Object::ToString(mGdate).string());
+                (mGdate->GetNormalizedYear(normYear), ICalendarDate::Probe(mGdate)->GetMonth(month),
+                 ICalendarDate::Probe(mGdate)->GetDayOfMonth(dayOfMonth),
+                 IBaseCalendar::Probe(GetGcal())->GetFixedDate(normYear, month, dayOfMonth, mGdate,
+                                                               date),
+                 date == mCachedFixedDate)) {
+                Logger::E("GregorianCalendar",
+                          "cache control: inconsictency, cachedFixedDate=%lld"
+                          ", computed=%lld, date=%s",
+                          mCachedFixedDate, date, Object::ToString(mGdate).string());
             }
         }
 
         // See if we can use gdate to avoid date calculation.
         if (fixedDate != mCachedFixedDate) {
             IBaseCalendar::Probe(GetGcal())->GetCalendarDateFromFixedDate(
-                    ICalendarDate::Probe(mGdate), fixedDate);
+                ICalendarDate::Probe(mGdate), fixedDate);
             mCachedFixedDate = fixedDate;
         }
 
@@ -1767,15 +1711,16 @@ Integer GregorianCalendar::ComputeFields(
         }
         mCalsys = IBaseCalendar::Probe(GetGcal());
         mCdate = mGdate;
-        BLOCK_CHECK() {
+        BLOCK_CHECK()
+        {
             Integer dayOfWeek;
             ICalendarDate::Probe(mCdate)->GetDayOfWeek(dayOfWeek);
             if (dayOfWeek <= 0) {
-                Logger::E("GregorianCalendar", "dow=%d, date=%s", dayOfWeek, Object::ToString(mCdate).string());
+                Logger::E("GregorianCalendar", "dow=%d, date=%s", dayOfWeek,
+                          Object::ToString(mCdate).string());
             }
         }
-    }
-    else {
+    } else {
         // Handle Julian calendar dates.
         mCalsys = GetJulianCalendarSystem();
         AutoPtr<ICalendarDate> date;
@@ -1797,12 +1742,11 @@ Integer GregorianCalendar::ComputeFields(
 
     Integer month, dayOfMonth;
     ICalendarDate::Probe(mCdate)->GetMonth(month);
-    month = month - 1; // 0-based;
+    month = month - 1;  // 0-based;
     ICalendarDate::Probe(mCdate)->GetDayOfMonth(dayOfMonth);
 
     // Set the basic date fields.
-    if ((fieldMask & (MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK))
-            != 0) {
+    if ((fieldMask & (MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK)) != 0) {
         Integer dayOfWeek;
         ICalendarDate::Probe(mCdate)->GetDayOfWeek(dayOfWeek);
         InternalSet(MONTH, month);
@@ -1811,20 +1755,19 @@ Integer GregorianCalendar::ComputeFields(
         mask |= MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK;
     }
 
-    if ((fieldMask & (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK
-            | MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK)) != 0) {
+    if ((fieldMask & (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK | MINUTE_MASK | SECOND_MASK |
+                      MILLISECOND_MASK)) != 0) {
         if (timeOfDay != 0) {
             Integer hours = timeOfDay / ONE_HOUR;
             InternalSet(HOUR_OF_DAY, hours);
-            InternalSet(AM_PM, hours / 12); // Assume AM == 0
+            InternalSet(AM_PM, hours / 12);  // Assume AM == 0
             InternalSet(HOUR, hours % 12);
             Integer r = timeOfDay % ONE_HOUR;
             InternalSet(MINUTE, r / ONE_MINUTE);
             r %= ONE_MINUTE;
             InternalSet(SECOND, r / ONE_SECOND);
             InternalSet(MILLISECOND, r % ONE_SECOND);
-        }
-        else {
+        } else {
             InternalSet(HOUR_OF_DAY, 0);
             InternalSet(AM_PM, AM);
             InternalSet(HOUR, 0);
@@ -1832,8 +1775,8 @@ Integer GregorianCalendar::ComputeFields(
             InternalSet(SECOND, 0);
             InternalSet(MILLISECOND, 0);
         }
-        mask |= (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK
-                | MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK);
+        mask |= (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK | MINUTE_MASK | SECOND_MASK |
+                 MILLISECOND_MASK);
     }
 
     if ((fieldMask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK)) != 0) {
@@ -1842,7 +1785,8 @@ Integer GregorianCalendar::ComputeFields(
         mask |= (ZONE_OFFSET_MASK | DST_OFFSET_MASK);
     }
 
-    if ((fieldMask & (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK)) != 0) {
+    if ((fieldMask & (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK |
+                      DAY_OF_WEEK_IN_MONTH_MASK)) != 0) {
         Integer normalizedYear;
         mCdate->GetNormalizedYear(normalizedYear);
         Long fixedDateJan1;
@@ -1850,7 +1794,9 @@ Integer GregorianCalendar::ComputeFields(
         Integer dayOfYear = (Integer)(fixedDate - fixedDateJan1) + 1;
         Long fixedDateMonth1 = fixedDate - dayOfMonth + 1;
         Integer cutoverGap = 0;
-        Integer cutoverYear = (mCalsys == IBaseCalendar::Probe(GetGcal())) ? mGregorianCutoverYear : mGregorianCutoverYearJulian;
+        Integer cutoverYear = (mCalsys == IBaseCalendar::Probe(GetGcal()))
+                                  ? mGregorianCutoverYear
+                                  : mGregorianCutoverYearJulian;
         Integer relativeDayOfMonth = dayOfMonth - 1;
 
         // If we are in the cutover year, we need some special handling.
@@ -1886,44 +1832,39 @@ Integer GregorianCalendar::ComputeFields(
             // December 31, which is not always true in
             // GregorianCalendar.
             Long fixedDec31 = fixedDateJan1 - 1;
-            Long prevJan1  = fixedDateJan1 - 365;
+            Long prevJan1 = fixedDateJan1 - 365;
             if (normalizedYear > (cutoverYear + 1)) {
                 if (CalendarUtils::IsGregorianLeapYear(normalizedYear - 1)) {
                     --prevJan1;
                 }
-            }
-            else if (normalizedYear <= mGregorianCutoverYearJulian) {
+            } else if (normalizedYear <= mGregorianCutoverYearJulian) {
                 if (CalendarUtils::IsJulianLeapYear(normalizedYear - 1)) {
                     --prevJan1;
                 }
-            }
-            else {
+            } else {
                 AutoPtr<IBaseCalendar> calForJan1 = mCalsys;
-                //int prevYear = normalizedYear - 1;
+                // int prevYear = normalizedYear - 1;
                 Integer prevYear;
                 GetCalendarDate(fixedDec31)->GetNormalizedYear(prevYear);
                 if (prevYear == mGregorianCutoverYear) {
                     calForJan1 = GetCutoverCalendarSystem();
                     if (calForJan1 == IBaseCalendar::Probe(sJcal)) {
-                        calForJan1->GetFixedDate(prevYear,
-                                IBaseCalendar::JANUARY, 1, nullptr, prevJan1);
-                    }
-                    else {
+                        calForJan1->GetFixedDate(prevYear, IBaseCalendar::JANUARY, 1, nullptr,
+                                                 prevJan1);
+                    } else {
                         prevJan1 = mGregorianCutoverDate;
                         calForJan1 = IBaseCalendar::Probe(GetGcal());
                     }
-                }
-                else if (prevYear <= mGregorianCutoverYearJulian) {
+                } else if (prevYear <= mGregorianCutoverYearJulian) {
                     calForJan1 = GetJulianCalendarSystem();
-                    calForJan1->GetFixedDate(prevYear,
-                            IBaseCalendar::JANUARY, 1, nullptr, prevJan1);
+                    calForJan1->GetFixedDate(prevYear, IBaseCalendar::JANUARY, 1, nullptr,
+                                             prevJan1);
                 }
             }
             weekOfYear = GetWeekNumber(prevJan1, fixedDec31);
-        }
-        else {
+        } else {
             if (normalizedYear > mGregorianCutoverYear ||
-                    normalizedYear < (mGregorianCutoverYearJulian - 1)) {
+                normalizedYear < (mGregorianCutoverYearJulian - 1)) {
                 // Regular years
                 if (weekOfYear >= 52) {
                     Long nextJan1 = fixedDateJan1 + 365;
@@ -1933,17 +1874,17 @@ Integer GregorianCalendar::ComputeFields(
                     }
                     Integer firstDayOfWeek;
                     GetFirstDayOfWeek(firstDayOfWeek);
-                    Long nextJan1st = BaseCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6,
-                            firstDayOfWeek);
+                    Long nextJan1st =
+                        BaseCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6, firstDayOfWeek);
                     Integer ndays = (Integer)(nextJan1st - nextJan1);
                     Integer minimalDays;
-                    if ((GetMinimalDaysInFirstWeek(minimalDays), ndays >= minimalDays) && fixedDate >= (nextJan1st - 7)) {
+                    if ((GetMinimalDaysInFirstWeek(minimalDays), ndays >= minimalDays) &&
+                        fixedDate >= (nextJan1st - 7)) {
                         // The first days forms a week in which the date is included.
                         weekOfYear = 1;
                     }
                 }
-            }
-            else {
+            } else {
                 AutoPtr<IBaseCalendar> calForJan1 = mCalsys;
                 Integer nextYear = normalizedYear + 1;
                 if (nextYear == (mGregorianCutoverYearJulian + 1) &&
@@ -1956,24 +1897,24 @@ Integer GregorianCalendar::ComputeFields(
                 }
 
                 Long nextJan1;
-                if (nextYear > mGregorianCutoverYear
-                    || mGregorianCutoverYearJulian == mGregorianCutoverYear
-                    || nextYear == mGregorianCutoverYearJulian) {
-                    calForJan1->GetFixedDate(nextYear,
-                            IBaseCalendar::JANUARY, 1, nullptr, nextJan1);
-                }
-                else {
+                if (nextYear > mGregorianCutoverYear ||
+                    mGregorianCutoverYearJulian == mGregorianCutoverYear ||
+                    nextYear == mGregorianCutoverYearJulian) {
+                    calForJan1->GetFixedDate(nextYear, IBaseCalendar::JANUARY, 1, nullptr,
+                                             nextJan1);
+                } else {
                     nextJan1 = mGregorianCutoverDate;
                     calForJan1 = IBaseCalendar::Probe(GetGcal());
                 }
 
                 Integer firstDayOfWeek;
                 GetFirstDayOfWeek(firstDayOfWeek);
-                Long nextJan1st = BaseCalendar::GetDayOfWeekDateOnOrBefore(
-                        nextJan1 + 6, firstDayOfWeek);
+                Long nextJan1st =
+                    BaseCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6, firstDayOfWeek);
                 Integer ndays = (Integer)(nextJan1st - nextJan1);
                 Integer minimalDays;
-                if ((GetMinimalDaysInFirstWeek(minimalDays), ndays >= minimalDays) && fixedDate >= (nextJan1st - 7)) {
+                if ((GetMinimalDaysInFirstWeek(minimalDays), ndays >= minimalDays) &&
+                    fixedDate >= (nextJan1st - 7)) {
                     // The first days forms a week in which the date is included.
                     weekOfYear = 1;
                 }
@@ -1981,7 +1922,8 @@ Integer GregorianCalendar::ComputeFields(
         }
         InternalSet(WEEK_OF_YEAR, weekOfYear);
         InternalSet(WEEK_OF_MONTH, GetWeekNumber(fixedDateMonth1, fixedDate));
-        mask |= (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK);
+        mask |=
+            (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK);
     }
     return mask;
 }
@@ -2019,13 +1961,13 @@ ECode GregorianCalendar::ComputeTime()
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
         }
-        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
+        for (Integer field = 0; field < FIELD_COUNT; field++) {
             Integer value = InternalGet(field);
             if (IsExternallySet(field)) {
                 // Quick validation for any out of range values
                 Integer min, max;
                 if (value < (GetMinimum(field, min), min) ||
-                        value > (GetMaximum(field, max), max)) {
+                    value > (GetMaximum(field, max), max)) {
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
             }
@@ -2046,8 +1988,7 @@ ECode GregorianCalendar::ComputeTime()
     Integer era = InternalGetEra();
     if (era == BCE) {
         year = 1 - year;
-    }
-    else if (era != CE) {
+    } else if (era != CE) {
         // Even in lenient mode we disallow ERA values other than CE & BCE.
         // (The same normalization rule as add()/roll() could be
         // applied here in lenient mode. But this checking is kept
@@ -2067,8 +2008,7 @@ ECode GregorianCalendar::ComputeTime()
     Long timeOfDay = 0;
     if (IsFieldSet(fieldMask, HOUR_OF_DAY)) {
         timeOfDay += (Long)InternalGet(HOUR_OF_DAY);
-    }
-    else {
+    } else {
         timeOfDay += InternalGet(HOUR);
         // The default value of AM_PM is 0 which designates AM.
         if (IsFieldSet(fieldMask, AM_PM)) {
@@ -2101,16 +2041,14 @@ ECode GregorianCalendar::ComputeTime()
                 goto OUT_OF_CALCULATE_FIXED_DATE;
             }
             jfd = fixedDate + GetFixedDate(GetJulianCalendarSystem(), year, fieldMask);
-        }
-        else if (year < mGregorianCutoverYear && year < mGregorianCutoverYearJulian) {
+        } else if (year < mGregorianCutoverYear && year < mGregorianCutoverYearJulian) {
             jfd = fixedDate + GetFixedDate(GetJulianCalendarSystem(), year, fieldMask);
             if (jfd < mGregorianCutoverDate) {
                 fixedDate = jfd;
                 goto OUT_OF_CALCULATE_FIXED_DATE;
             }
             gfd = jfd;
-        }
-        else {
+        } else {
             jfd = fixedDate + GetFixedDate(GetJulianCalendarSystem(), year, fieldMask);
             gfd = fixedDate + GetFixedDate(IBaseCalendar::Probe(GetGcal()), year, fieldMask);
         }
@@ -2123,8 +2061,7 @@ ECode GregorianCalendar::ComputeTime()
             if (mGregorianCutoverYear == mGregorianCutoverYearJulian) {
                 fixedDate = jfd;
                 goto OUT_OF_CALCULATE_FIXED_DATE;
-            }
-            else if (year == mGregorianCutoverYear) {
+            } else if (year == mGregorianCutoverYear) {
                 fixedDate = gfd;
                 goto OUT_OF_CALCULATE_FIXED_DATE;
             }
@@ -2133,24 +2070,20 @@ ECode GregorianCalendar::ComputeTime()
         if (gfd >= mGregorianCutoverDate) {
             if (jfd >= mGregorianCutoverDate) {
                 fixedDate = gfd;
-            }
-            else {
+            } else {
                 // The date is in an "overlapping" period. No way
                 // to disambiguate it. Determine it using the
                 // previous date calculation.
                 if (mCalsys == IBaseCalendar::Probe(GetGcal()) || nullptr == mCalsys) {
                     fixedDate = gfd;
-                }
-                else {
+                } else {
                     fixedDate = jfd;
                 }
             }
-        }
-        else {
+        } else {
             if (jfd < mGregorianCutoverDate) {
                 fixedDate = jfd;
-            }
-            else {
+            } else {
                 // The date is in a "missing" period.
                 if (IsLenient(lenient), !lenient) {
                     Logger::E("GregorianCalendar", "the specified date doesn't exist");
@@ -2193,7 +2126,7 @@ OUT_OF_CALCULATE_FIXED_DATE:
     Integer mask = ComputeFields(fieldMask | GetSetStateFields(), tzMask);
 
     if (IsLenient(lenient), !lenient) {
-        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
+        for (Integer field = 0; field < FIELD_COUNT; field++) {
             if (!IsExternallySet(field)) {
                 continue;
             }
@@ -2229,8 +2162,7 @@ Long GregorianCalendar::AdjustForZoneAndDaylightSavingsTime(
         Integer gmtOffset;
         if (IsFieldSet(tzMask, ZONE_OFFSET)) {
             gmtOffset = InternalGet(ZONE_OFFSET);
-        }
-        else {
+        } else {
             zone->GetRawOffset(gmtOffset);
         }
 
@@ -2247,8 +2179,7 @@ Long GregorianCalendar::AdjustForZoneAndDaylightSavingsTime(
             // Android-changed: libcore ZoneInfo uses different method to get offsets.
             IZoneInfo* zoneInfo = IZoneInfo::Probe(zone);
             zoneInfo->GetOffsetsByUtcTime(standardTimeInZone, mZoneOffsets);
-        }
-        else {
+        } else {
             TimeZone::From(zone)->GetOffsets(standardTimeInZone, mZoneOffsets);
         }
         zoneOffset = mZoneOffsets[0];
@@ -2307,8 +2238,7 @@ Long GregorianCalendar::GetFixedDate(
         if (month > DECEMBER) {
             year += month / 12;
             month %= 12;
-        }
-        else if (month < JANUARY) {
+        } else if (month < JANUARY) {
             Array<Integer> rem(1);
             year += CalendarUtils::FloorDivide(month, 12, rem);
             month = rem[0];
@@ -2318,8 +2248,8 @@ Long GregorianCalendar::GetFixedDate(
     // Get the fixed date since Jan 1, 1 (Gregorian). We are on
     // the first day of either `month' or January in 'year'.
     Long fixedDate;
-    cal->GetFixedDate(year, month + 1, 1,
-            cal == IBaseCalendar::Probe(GetGcal()) ? mGdate : nullptr, fixedDate);
+    cal->GetFixedDate(year, month + 1, 1, cal == IBaseCalendar::Probe(GetGcal()) ? mGdate : nullptr,
+                      fixedDate);
     if (IsFieldSet(fieldMask, MONTH)) {
         // Month-based calculations
         if (IsFieldSet(fieldMask, DAY_OF_MONTH)) {
@@ -2336,33 +2266,31 @@ Long GregorianCalendar::GetFixedDate(
                 fixedDate += InternalGet(DAY_OF_MONTH);
                 fixedDate--;
             }
-        }
-        else {
+        } else {
             if (IsFieldSet(fieldMask, WEEK_OF_MONTH)) {
                 Integer dateValue;
                 GetFirstDayOfWeek(dateValue);
-                Long firstDayOfWeek = BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6,
-                        dateValue);
+                Long firstDayOfWeek =
+                    BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6, dateValue);
                 // If we have enough days in the first week, then
                 // move to the previous week.
-                if ((firstDayOfWeek - fixedDate) >= (GetMinimalDaysInFirstWeek(dateValue), dateValue)) {
+                if ((firstDayOfWeek - fixedDate) >=
+                    (GetMinimalDaysInFirstWeek(dateValue), dateValue)) {
                     firstDayOfWeek -= 7;
                 }
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK)) {
-                    firstDayOfWeek = BaseCalendar::GetDayOfWeekDateOnOrBefore(firstDayOfWeek + 6,
-                            InternalGet(DAY_OF_WEEK));
+                    firstDayOfWeek = BaseCalendar::GetDayOfWeekDateOnOrBefore(
+                        firstDayOfWeek + 6, InternalGet(DAY_OF_WEEK));
                 }
                 // In lenient mode, we treat days of the previous
                 // months as a part of the specified
                 // WEEK_OF_MONTH. See 4633646.
                 fixedDate = firstDayOfWeek + 7 * (InternalGet(WEEK_OF_MONTH) - 1);
-            }
-            else {
+            } else {
                 Integer dayOfWeek;
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK)) {
                     dayOfWeek = InternalGet(DAY_OF_WEEK);
-                }
-                else {
+                } else {
                     GetFirstDayOfWeek(dayOfWeek);
                 }
                 // We are basing this on the day-of-week-in-month.  The only
@@ -2371,29 +2299,26 @@ Long GregorianCalendar::GetFixedDate(
                 Integer dowim;
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK_IN_MONTH)) {
                     dowim = InternalGet(DAY_OF_WEEK_IN_MONTH);
-                }
-                else {
+                } else {
                     dowim = 1;
                 }
                 if (dowim >= 0) {
-                    fixedDate = BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + (7 * dowim) - 1,
-                            dayOfWeek);
-                }
-                else {
+                    fixedDate = BaseCalendar::GetDayOfWeekDateOnOrBefore(
+                        fixedDate + (7 * dowim) - 1, dayOfWeek);
+                } else {
                     // Go to the first day of the next week of
                     // the specified week boundary.
                     Integer lastDate = MonthLength(month, year) + (7 * (dowim + 1));
                     // Then, get the day of week date on or before the last date.
                     fixedDate = BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + lastDate - 1,
-                            dayOfWeek);
+                                                                         dayOfWeek);
                 }
             }
         }
-    }
-    else {
-        if (year == mGregorianCutoverYear && cal == IBaseCalendar::Probe(GetGcal())
-            && fixedDate < mGregorianCutoverDate
-            && mGregorianCutoverYear != mGregorianCutoverYearJulian) {
+    } else {
+        if (year == mGregorianCutoverYear && cal == IBaseCalendar::Probe(GetGcal()) &&
+            fixedDate < mGregorianCutoverDate &&
+            mGregorianCutoverYear != mGregorianCutoverYearJulian) {
             // January 1 of the year doesn't exist.  Use
             // gregorianCutoverDate as the first day of the
             // year.
@@ -2404,12 +2329,11 @@ Long GregorianCalendar::GetFixedDate(
             // Add the offset, then subtract 1. (Make sure to avoid underflow.)
             fixedDate += InternalGet(DAY_OF_YEAR);
             fixedDate--;
-        }
-        else {
+        } else {
             Integer dateValue;
             GetFirstDayOfWeek(dateValue);
-            Long firstDayOfWeek = BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6,
-                    dateValue);
+            Long firstDayOfWeek =
+                BaseCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6, dateValue);
             // If we have enough days in the first week, then move
             // to the previous week.
             if ((firstDayOfWeek - fixedDate) >= (GetMinimalDaysInFirstWeek(dateValue), dateValue)) {
@@ -2418,8 +2342,8 @@ Long GregorianCalendar::GetFixedDate(
             if (IsFieldSet(fieldMask, DAY_OF_WEEK)) {
                 Integer dayOfWeek = InternalGet(DAY_OF_WEEK);
                 if (dayOfWeek != (GetFirstDayOfWeek(dateValue), dateValue)) {
-                    firstDayOfWeek = BaseCalendar::GetDayOfWeekDateOnOrBefore(firstDayOfWeek + 6,
-                            dayOfWeek);
+                    firstDayOfWeek =
+                        BaseCalendar::GetDayOfWeekDateOnOrBefore(firstDayOfWeek + 6, dayOfWeek);
                 }
             }
             fixedDate = firstDayOfWeek + 7 * ((Long)InternalGet(WEEK_OF_YEAR) - 1);
@@ -2434,8 +2358,7 @@ AutoPtr<GregorianCalendar> GregorianCalendar::GetNormalizedCalendar()
     AutoPtr<GregorianCalendar> gc;
     if (IsFullyNormalized()) {
         gc = this;
-    }
-    else {
+    } else {
         // Create a clone and normalize the calendar fields
         AutoPtr<IGregorianCalendar> clone;
         Clone(IID_IGregorianCalendar, (IInterface**)&clone);
@@ -2469,7 +2392,8 @@ AutoPtr<IBaseCalendar> GregorianCalendar::GetCutoverCalendarSystem()
 Boolean GregorianCalendar::IsCutoverYear(
     /* [in] */ Integer normalizedYear)
 {
-    int cutoverYear = (mCalsys == IBaseCalendar::Probe(GetGcal())) ? mGregorianCutoverYear : mGregorianCutoverYearJulian;
+    int cutoverYear = (mCalsys == IBaseCalendar::Probe(GetGcal())) ? mGregorianCutoverYear
+                                                                   : mGregorianCutoverYearJulian;
     return normalizedYear == cutoverYear;
 }
 
@@ -2477,11 +2401,11 @@ Long GregorianCalendar::GetFixedDateJan1(
     /* [in] */ IBaseCalendarDate* date,
     /* [in] */ Long fixedDate)
 {
-    BLOCK_CHECK() {
+    BLOCK_CHECK()
+    {
         Integer normYear;
         date->GetNormalizedYear(normYear);
-        CHECK(normYear == mGregorianCutoverYear ||
-                normYear == mGregorianCutoverYearJulian);
+        CHECK(normYear == mGregorianCutoverYear || normYear == mGregorianCutoverYearJulian);
     }
     if (mGregorianCutoverYear != mGregorianCutoverYearJulian) {
         if (fixedDate >= mGregorianCutoverDate) {
@@ -2505,16 +2429,16 @@ Long GregorianCalendar::GetFixedDateMonth1(
     /* [in] */ IBaseCalendarDate* date,
     /* [in] */ Long fixedDate)
 {
-    BLOCK_CHECK() {
+    BLOCK_CHECK()
+    {
         Integer normYear;
         date->GetNormalizedYear(normYear);
-        CHECK(normYear == mGregorianCutoverYear ||
-                normYear == mGregorianCutoverYearJulian);
+        CHECK(normYear == mGregorianCutoverYear || normYear == mGregorianCutoverYearJulian);
     }
     AutoPtr<ICalendarDate> gCutover = ICalendarDate::Probe(GetGregorianCutoverDate());
     Integer month, dayOfMonth;
-    if ((gCutover->GetMonth(month), month == IBaseCalendar::JANUARY)
-        && (gCutover->GetDayOfMonth(dayOfMonth), dayOfMonth == 1)) {
+    if ((gCutover->GetMonth(month), month == IBaseCalendar::JANUARY) &&
+        (gCutover->GetDayOfMonth(dayOfMonth), dayOfMonth == 1)) {
         // The cutover happened on January 1.
         ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth);
         return fixedDate - dayOfMonth + 1;
@@ -2527,19 +2451,18 @@ Long GregorianCalendar::GetFixedDateMonth1(
         // The cutover happened in the month.
         AutoPtr<IBaseCalendarDate> jLastDate = GetLastJulianDate();
         Integer month2;
-        if (mGregorianCutoverYear == mGregorianCutoverYearJulian
-            && (ICalendarDate::Probe(jLastDate)->GetMonth(month2), month == month2)) {
+        if (mGregorianCutoverYear == mGregorianCutoverYearJulian &&
+            (ICalendarDate::Probe(jLastDate)->GetMonth(month2), month == month2)) {
             // The "gap" fits in the same month.
             Integer normYear;
             date->GetNormalizedYear(normYear);
-            IBaseCalendar::Probe(sJcal)->GetFixedDate(normYear, month1, 1, nullptr, fixedDateMonth1);
-        }
-        else {
+            IBaseCalendar::Probe(sJcal)->GetFixedDate(normYear, month1, 1, nullptr,
+                                                      fixedDateMonth1);
+        } else {
             // Use the cutover date as the first day of the month.
             fixedDateMonth1 = mGregorianCutoverDate;
         }
-    }
-    else {
+    } else {
         // The cutover happened before the month.
         ICalendarDate::Probe(date)->GetDayOfMonth(dayOfMonth);
         fixedDateMonth1 = fixedDate - dayOfMonth + 1;
@@ -2551,8 +2474,8 @@ Long GregorianCalendar::GetFixedDateMonth1(
 AutoPtr<IBaseCalendarDate> GregorianCalendar::GetCalendarDate(
     /* [in] */ Long fd)
 {
-    AutoPtr<IBaseCalendar> cal = (fd >= mGregorianCutoverDate) ?
-            IBaseCalendar::Probe(GetGcal()) : GetJulianCalendarSystem().Get();
+    AutoPtr<IBaseCalendar> cal = (fd >= mGregorianCutoverDate) ? IBaseCalendar::Probe(GetGcal())
+                                                               : GetJulianCalendarSystem().Get();
     AutoPtr<ICalendarDate> d;
     ICalendarSystem::Probe(cal)->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
     cal->GetCalendarDateFromFixedDate(d, fd);
@@ -2593,8 +2516,7 @@ Integer GregorianCalendar::ActualMonthLength()
     mCdate->GetNormalizedYear(year);
     if (year != mGregorianCutoverYear && year != mGregorianCutoverYearJulian) {
         Integer monthLen;
-        ICalendarSystem::Probe(mCalsys)->GetMonthLength(
-                ICalendarDate::Probe(mCdate), monthLen);
+        ICalendarSystem::Probe(mCalsys)->GetMonthLength(ICalendarDate::Probe(mCdate), monthLen);
         return monthLen;
     }
     AutoPtr<ICalendarDate> date;
@@ -2622,8 +2544,7 @@ void GregorianCalendar::PinDayOfMonth()
     Integer monthLen;
     if (year > mGregorianCutoverYear || year < mGregorianCutoverYearJulian) {
         monthLen = MonthLength(InternalGet(MONTH));
-    }
-    else {
+    } else {
         AutoPtr<GregorianCalendar> gc = GetNormalizedCalendar();
         gc->GetActualMaximum(DAY_OF_MONTH, monthLen);
     }
@@ -2636,8 +2557,9 @@ void GregorianCalendar::PinDayOfMonth()
 Long GregorianCalendar::GetCurrentFixedDate()
 {
     Long date;
-    return (mCalsys == IBaseCalendar::Probe(GetGcal())) ?
-            mCachedFixedDate : (mCalsys->GetFixedDate(ICalendarDate::Probe(mCdate), date), date);
+    return (mCalsys == IBaseCalendar::Probe(GetGcal()))
+               ? mCachedFixedDate
+               : (mCalsys->GetFixedDate(ICalendarDate::Probe(mCdate), date), date);
 }
 
 Integer GregorianCalendar::GetRolledValue(
@@ -2652,8 +2574,7 @@ Integer GregorianCalendar::GetRolledValue(
     Integer n = value + amount;
     if (n > max) {
         n -= range;
-    }
-    else if (n < min) {
+    } else if (n < min) {
         n += range;
     }
     CHECK(n >= min && n <= max);
@@ -2666,6 +2587,5 @@ Integer GregorianCalendar::InternalGetEra()
     return (IsSet(ERA, set), set) ? InternalGet(ERA) : CE;
 }
 
-}
-}
-
+}  // namespace util
+}  // namespace como

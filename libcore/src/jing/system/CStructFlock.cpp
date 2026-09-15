@@ -113,5 +113,5 @@ ECode CStructFlock::SetPid(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BITS_H__
-#define __COMO_IO_BITS_H__
+#ifndef COMO_IO_BITS_H_
+#define COMO_IO_BITS_H_
 
 #include "como/io/ByteBuffer.h"
 #include "como.io.IByteOrder.h"
@@ -24,8 +24,7 @@
 namespace como {
 namespace io {
 
-class Bits
-{
+class Bits {
 public:
     static Char GetCharL(
         /* [in] */ ByteBuffer* bb,
@@ -301,54 +300,43 @@ inline Char Bits::MakeChar(
     /* [in] */ Byte b3,
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
-    /* [in] */ Byte b0)
-{
-    return (((b3) << 24) |
-            ((b2 & 0xff) << 16) |
-            ((b1 & 0xff) << 8) |
-            ((b0 & 0xff)));
+    /* [in] */ Byte b0) {
+    return (((b3) << 24) | ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
 }
 
 inline Byte Bits::Char3(
-    /* [in] */ Char x)
-{
+    /* [in] */ Char x) {
     return (Byte)(x >> 24);
 }
 
 inline Byte Bits::Char2(
-    /* [in] */ Char x)
-{
+    /* [in] */ Char x) {
     return (Byte)(x >> 16);
 }
 
 inline Byte Bits::Char1(
-    /* [in] */ Char x)
-{
+    /* [in] */ Char x) {
     return (Byte)(x >> 8);
 }
 
 inline Byte Bits::Char0(
-    /* [in] */ Char x)
-{
+    /* [in] */ Char x) {
     return (Byte)(x);
 }
 
 inline Short Bits::MakeShort(
     /* [in] */ Byte b1,
-    /* [in] */ Byte b0)
-{
+    /* [in] */ Byte b0) {
     return (Short)((b1 << 8) | (b0 & 0xff));
 }
 
 inline Byte Bits::Short1(
-    /* [in] */ Short x)
-{
+    /* [in] */ Short x) {
     return (Byte)(x >> 8);
 }
 
 inline Byte Bits::Short0(
-    /* [in] */ Short x)
-{
+    /* [in] */ Short x) {
     return (Byte)(x);
 }
 
@@ -356,35 +344,27 @@ inline Integer Bits::MakeInteger(
     /* [in] */ Byte b3,
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
-    /* [in] */ Byte b0)
-{
-    return (((b3) << 24) |
-            ((b2 & 0xff) << 16) |
-            ((b1 & 0xff) << 8) |
-            ((b0 & 0xff)));
+    /* [in] */ Byte b0) {
+    return (((b3) << 24) | ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
 }
 
 inline Byte Bits::Integer3(
-    /* [in] */ Integer x)
-{
+    /* [in] */ Integer x) {
     return (Byte)(x >> 24);
 }
 
 inline Byte Bits::Integer2(
-    /* [in] */ Integer x)
-{
+    /* [in] */ Integer x) {
     return (Byte)(x >> 16);
 }
 
 inline Byte Bits::Integer1(
-    /* [in] */ Integer x)
-{
+    /* [in] */ Integer x) {
     return (Byte)(x >> 8);
 }
 
 inline Byte Bits::Integer0(
-    /* [in] */ Integer x)
-{
+    /* [in] */ Integer x) {
     return (Byte)(x);
 }
 
@@ -396,73 +376,58 @@ inline Long Bits::MakeLong(
     /* [in] */ Byte b3,
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
-    /* [in] */ Byte b0)
-{
-    return ((((Long) b7) << 56) |
-            (((Long) b6 & 0xff) << 48) |
-            (((Long) b5 & 0xff) << 40) |
-            (((Long) b4 & 0xff) << 32) |
-            (((Long) b3 & 0xff) << 24) |
-            (((Long) b2 & 0xff) << 16) |
-            (((Long) b1 & 0xff) << 8) |
-            (((Long) b0 & 0xff)));
+    /* [in] */ Byte b0) {
+    return ((((Long)b7) << 56) | (((Long)b6 & 0xff) << 48) | (((Long)b5 & 0xff) << 40) |
+            (((Long)b4 & 0xff) << 32) | (((Long)b3 & 0xff) << 24) | (((Long)b2 & 0xff) << 16) |
+            (((Long)b1 & 0xff) << 8) | (((Long)b0 & 0xff)));
 }
 
 inline Byte Bits::Long7(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 56);
 }
 
 inline Byte Bits::Long6(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 48);
 }
 
 inline Byte Bits::Long5(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 40);
 }
 
 inline Byte Bits::Long4(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 32);
 }
 
 inline Byte Bits::Long3(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 24);
 }
 
 inline Byte Bits::Long2(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 16);
 }
 
 inline Byte Bits::Long1(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x >> 8);
 }
 
 inline Byte Bits::Long0(
-    /* [in] */ Long x)
-{
+    /* [in] */ Long x) {
     return (Byte)(x);
 }
 
 inline Integer Bits::PageCount(
-    /* [in] */ Long size)
-{
+    /* [in] */ Long size) {
     return (Integer)(size + (Long)PageSize() - 1LL) / PageSize();
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BITS_H__
+#endif  // COMO_IO_BITS_H_

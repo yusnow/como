@@ -42,10 +42,7 @@ static AutoPtr<IReporter> sReporter;
 // class inside DropBox; COMO can only instantiate a coclass, and the reporter
 // is an implementation detail, so it is a file-local class here rather than a
 // coclass exposed through the metadata.
-class _DefaultReporter
-    : public LightRefBase
-    , public IReporter
-{
+class _DefaultReporter : public LightRefBase, public IReporter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -150,5 +147,5 @@ ECode DropBox::AddText(
     return reporter->AddText(tag, data);
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMORT_SYSTEM_SOCKETTAGGER_H__
-#define __COMORT_SYSTEM_SOCKETTAGGER_H__
+#ifndef COMORT_SYSTEM_SOCKETTAGGER_H_
+#define COMORT_SYSTEM_SOCKETTAGGER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.net.IDatagramSocket.h"
@@ -33,10 +33,7 @@ namespace system {
 /**
  * Callbacks for socket assignment and reassignment.
  */
-class SocketTagger
-    : public SyncObject
-    , public ISocketTagger
-{
+class SocketTagger : public SyncObject, public ISocketTagger {
 public:
     COMO_INTERFACE_DECL();
 
@@ -65,12 +62,11 @@ private:
         /* [in] */ ISocketTagger* tagger);
 };
 
-inline AutoPtr<ISocketTagger> SocketTagger::Get()
-{
+inline AutoPtr<ISocketTagger> SocketTagger::Get() {
     return GetOrSet(nullptr);
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort
 
-#endif // __COMORT_SYSTEM_SOCKETTAGGER_H__
+#endif  // COMORT_SYSTEM_SOCKETTAGGER_H_

@@ -22,4 +22,4 @@ namespace util {
 COMO_OBJECT_IMPL(CZoneInfoWallTime);
 
 }
-}
+}  // namespace libcore

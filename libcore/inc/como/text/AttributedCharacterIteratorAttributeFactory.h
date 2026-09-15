@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H__
-#define __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H__
+#ifndef COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H_
+#define COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H_
 
 #include "como.text.IAttributedCharacterIterator.h"
 
 namespace como {
 namespace text {
 
-class COM_PUBLIC AttributedCharacterIteratorAttributeFactory
-{
+class COM_PUBLIC AttributedCharacterIteratorAttributeFactory {
 public:
     static ECode GetLANGUAGE(
         /* [out] */ IAttributedCharacterIterator::IAttribute** attribute);
@@ -38,7 +37,7 @@ private:
     AttributedCharacterIteratorAttributeFactory();
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H__
+#endif  // COMO_TEXT_ATTRIBUTEDCHARACTERITERATORATTRIBUTEFACTORY_H_

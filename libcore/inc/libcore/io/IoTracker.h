@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_IOTRACKER_H__
-#define __LIBCORE_IO_IOTRACKER_H__
+#ifndef LIBCORE_IO_IOTRACKER_H_
+#define LIBCORE_IO_IOTRACKER_H_
 
 #include "como/core/SyncObject.h"
 
@@ -24,15 +24,9 @@ using como::core::SyncObject;
 namespace libcore {
 namespace io {
 
-class IoTracker final
-    : public SyncObject
-{
+class IoTracker final : public SyncObject {
 public:
-    enum class Mode
-    {
-        READ,
-        WRITE
-    };
+    enum class Mode { READ, WRITE };
 
 public:
     ECode TrackIo(
@@ -51,7 +45,7 @@ private:
     Mode mMode = Mode::READ;
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_IOTRACKER_H__
+#endif  // LIBCORE_IO_IOTRACKER_H_

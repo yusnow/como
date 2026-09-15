@@ -38,10 +38,10 @@ using como::core::AutoLock;
 using como::core::CStringBuilder;
 using como::core::CThread;
 using como::core::IComparable;
+using como::core::IID_IStringBuilder;
 using como::core::IInteger;
 using como::core::IRuntime;
 using como::core::IStringBuilder;
-using como::core::IID_IStringBuilder;
 using como::core::Math;
 using como::core::Runtime;
 using como::io::IID_ISerializable;
@@ -51,14 +51,15 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-static const InterfaceID IID_ForwardingNode =
-        {{0x60a47a03,0x2ec4,0x48ed,0x9e61,{0x73,0x7d,0xce,0xe3,0x1b,0x02}}, &CID_libcore};
-static const InterfaceID IID_ReservationNode =
-        {{0xf29f2849,0xecbb,0x42c1,0x9e1e,{0xbe,0x8e,0xfb,0xc6,0xf7,0x8a}}, &CID_libcore};
-static const InterfaceID IID_TreeBin =
-        {{0xd0cca191,0x9e15,0x48d4,0xb94a,{0xfb,0x28,0x89,0x2e,0x45,0xa9}}, &CID_libcore};
+static const InterfaceID IID_ForwardingNode = {
+    {0x60a47a03, 0x2ec4, 0x48ed, 0x9e61, {0x73, 0x7d, 0xce, 0xe3, 0x1b, 0x02}}, &CID_libcore};
+static const InterfaceID IID_ReservationNode = {
+    {0xf29f2849, 0xecbb, 0x42c1, 0x9e1e, {0xbe, 0x8e, 0xfb, 0xc6, 0xf7, 0x8a}}, &CID_libcore};
+static const InterfaceID IID_TreeBin = {
+    {0xd0cca191, 0x9e15, 0x48d4, 0xb94a, {0xfb, 0x28, 0x89, 0x2e, 0x45, 0xa9}}, &CID_libcore};
 
-COMO_INTERFACE_IMPL_4(ConcurrentHashMap, SyncObject, IConcurrentHashMap, IConcurrentMap, IMap, ISerializable);
+COMO_INTERFACE_IMPL_4(ConcurrentHashMap, SyncObject, IConcurrentHashMap, IConcurrentMap, IMap,
+                      ISerializable);
 
 static Integer AcquireNCPU()
 {
@@ -135,9 +136,9 @@ ECode ConcurrentHashMap::Constructor(
     if (initialCapacity < 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    Integer cap = (initialCapacity >= (((UInteger)MAXIMUM_CAPACITY) >> 1)) ?
-            MAXIMUM_CAPACITY :
-            TableSizeFor(initialCapacity + (((UInteger)initialCapacity) >> 1) + 1);
+    Integer cap = (initialCapacity >= (((UInteger)MAXIMUM_CAPACITY) >> 1))
+                      ? MAXIMUM_CAPACITY
+                      : TableSizeFor(initialCapacity + (((UInteger)initialCapacity) >> 1) + 1);
     mSizeCtl = cap;
     return NOERROR;
 }
@@ -171,9 +172,7 @@ ECode ConcurrentHashMap::GetSize(
     /* [out] */ Integer& size)
 {
     Long n = SumCount();
-    size = (n < 0ll) ? 0 :
-                        (n > (Long)IInteger::MAX_VALUE) ? IInteger::MAX_VALUE :
-                        (Integer)n;
+    size = (n < 0ll) ? 0 : (n > (Long)IInteger::MAX_VALUE) ? IInteger::MAX_VALUE : (Integer)n;
     return NOERROR;
 }
 
@@ -194,29 +193,25 @@ ECode ConcurrentHashMap::Get(
     AutoPtr<IInterface> ek;
     Integer h = Spread(Object::GetHashCode(key));
     VOLATILE_GET(tab, mTable);
-    if (!tab.IsNull() && (n = tab.GetLength()) > 0 &&
-                                    nullptr != (e = TabAt(tab, (n - 1) & h))) {
+    if (!tab.IsNull() && (n = tab.GetLength()) > 0 && nullptr != (e = TabAt(tab, (n - 1) & h))) {
         if ((eh = e->mHash) == h) {
             if (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                  (nullptr != ek && Object::Equals(key, ek))) {
+                (nullptr != ek && Object::Equals(key, ek))) {
                 VOLATILE_GET(value, e->mVal);
                 return NOERROR;
             }
-        }
-        else if (eh < 0) {
+        } else if (eh < 0) {
             p = e->Find(h, key);
             if (nullptr != p) {
                 VOLATILE_GET(value, p->mVal);
-            }
-            else {
+            } else {
                 value = nullptr;
             }
             return NOERROR;
         }
         while (VOLATILE_GET_INLINE(e, e->mNext), nullptr != e) {
-            if (e->mHash == h &&
-                            (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                            (nullptr != ek && Object::Equals(key, ek)))) {
+            if (e->mHash == h && (((ek = e->mKey), IInterface::Equals(ek, key)) ||
+                                  (nullptr != ek && Object::Equals(key, ek)))) {
                 VOLATILE_GET(value, e->mVal);
                 return NOERROR;
             }
@@ -245,12 +240,11 @@ ECode ConcurrentHashMap::ContainsValue(
     }
 
     VOLATILE_GET(Array<Node*> t, mTable);
-    if (! t.IsNull()) {
+    if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
-        for (AutoPtr<Node> p;  nullptr != (p = it.Advance()); ) {
+        for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
             VOLATILE_GET(AutoPtr<IInterface> v, p->mVal);
-            if (IInterface::Equals(v, value) ||
-                                   (nullptr != v && Object::Equals(value ,v))) {
+            if (IInterface::Equals(v, value) || (nullptr != v && Object::Equals(value, v))) {
                 result = true;
                 return NOERROR;
             }
@@ -286,20 +280,17 @@ ECode ConcurrentHashMap::PutVal(
         Integer n, i, fh;
         if (tab.IsNull() || (n = tab.GetLength()) == 0) {
             tab = InitTable();
-        }
-        else if (nullptr == (f = TabAt(tab, i = (n - 1) & hash))) {
+        } else if (nullptr == (f = TabAt(tab, i = (n - 1) & hash))) {
             AutoPtr<Node> newNode = new Node(hash, key, value, nullptr);
             if (nullptr == newNode)
                 return E_OUT_OF_MEMORY_ERROR;
 
             if (CasTabAt(tab, i, nullptr, newNode)) {
-                break; // no lock when adding to empty bin
+                break;  // no lock when adding to empty bin
             }
-        }
-        else if ((fh = f->mHash) == MOVED) {
+        } else if ((fh = f->mHash) == MOVED) {
             tab = HelpTransfer(tab, f);
-        }
-        else {
+        } else {
             AutoPtr<IInterface> oldVal;
             {
                 AutoLock lock(f);
@@ -309,10 +300,10 @@ ECode ConcurrentHashMap::PutVal(
                         for (AutoPtr<Node> e = f;; ++binCount) {
                             AutoPtr<IInterface> ek;
                             if (e->mHash == hash &&
-                                    (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                    (nullptr != ek && Object::Equals(key, ek)))) {
+                                (((ek = e->mKey), IInterface::Equals(ek, key)) ||
+                                 (nullptr != ek && Object::Equals(key, ek)))) {
                                 VOLATILE_GET(oldVal, e->mVal);
-                                if (! onlyIfAbsent) {
+                                if (!onlyIfAbsent) {
                                     VOLATILE_SET(e->mVal, value);
                                 }
                                 break;
@@ -324,8 +315,7 @@ ECode ConcurrentHashMap::PutVal(
                                 break;
                             }
                         }
-                    }
-                    else if (nullptr != f->Probe(IID_TreeBin)) {
+                    } else if (nullptr != f->Probe(IID_TreeBin)) {
                         AutoPtr<Node> p;
                         binCount = 2;
                         if (nullptr != (p = TreeBin::From(f)->PutTreeVal(hash, key, value))) {
@@ -334,8 +324,7 @@ ECode ConcurrentHashMap::PutVal(
                                 VOLATILE_SET(p->mVal, value);
                             }
                         }
-                    }
-                    else if (nullptr != f->Probe(IID_ReservationNode)) {
+                    } else if (nullptr != f->Probe(IID_ReservationNode)) {
                         Logger::E("ConcurrentHashMap", "Recursive update");
                         return como::core::E_ILLEGAL_STATE_EXCEPTION;
                     }
@@ -376,12 +365,14 @@ ECode ConcurrentHashMap::PutAll(
     AutoPtr<ISet> entrySet;
     m->GetEntrySet(entrySet);
 
-    FOR_EACH(IMapEntry*, e, IMapEntry::Probe, entrySet) {
+    FOR_EACH(IMapEntry*, e, IMapEntry::Probe, entrySet)
+    {
         AutoPtr<IInterface> k, v;
         e->GetKey(k);
         e->GetValue(v);
         FAIL_RETURN(PutVal(k, v, false));
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
 
     return NOERROR;
 }
@@ -405,13 +396,11 @@ ECode ConcurrentHashMap::ReplaceNode(
         AutoPtr<Node> f;
         Integer n, i, fh;
         if (tab.IsNull() || (n = tab.GetLength()) == 0 ||
-                nullptr == (f = TabAt(tab, i = (n - 1) & hash))) {
+            nullptr == (f = TabAt(tab, i = (n - 1) & hash))) {
             break;
-        }
-        else if ((fh = f->mHash) == MOVED) {
+        } else if ((fh = f->mHash) == MOVED) {
             tab = HelpTransfer(tab, f);
-        }
-        else {
+        } else {
             AutoPtr<IInterface> oldVal;
             Boolean validated = false;
             {
@@ -422,20 +411,18 @@ ECode ConcurrentHashMap::ReplaceNode(
                         for (AutoPtr<Node> e = f, pred;;) {
                             AutoPtr<IInterface> ek;
                             if (e->mHash == hash &&
-                                    (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                    (nullptr != ek && Object::Equals(key, ek)))) {
+                                (((ek = e->mKey), IInterface::Equals(ek, key)) ||
+                                 (nullptr != ek && Object::Equals(key, ek)))) {
                                 VOLATILE_GET(AutoPtr<IInterface> ev, e->mVal);
                                 if (nullptr == cv || IInterface::Equals(cv, ev) ||
                                     (nullptr != ev && Object::Equals(cv, ev))) {
                                     oldVal = ev;
                                     if (nullptr != value) {
                                         VOLATILE_SET(e->mVal, value);
-                                    }
-                                    else if (nullptr != pred) {
+                                    } else if (nullptr != pred) {
                                         VOLATILE_GET(AutoPtr<Node> next, e->mNext);
                                         VOLATILE_SET(pred->mNext, next);
-                                    }
-                                    else {
+                                    } else {
                                         VOLATILE_GET(AutoPtr<Node> next, e->mNext);
                                         SetTabAt(tab, i, next);
                                     }
@@ -448,28 +435,25 @@ ECode ConcurrentHashMap::ReplaceNode(
                                 break;
                             }
                         }
-                    }
-                    else if (nullptr != f->Probe(IID_TreeBin)) {
+                    } else if (nullptr != f->Probe(IID_TreeBin)) {
                         validated = true;
                         TreeBin* t = TreeBin::From(f);
                         AutoPtr<TreeNode> r, p;
                         if (nullptr != (r = t->mRoot) &&
-                                nullptr != (p = r->FindTreeNode(hash, key, false))) {
+                            nullptr != (p = r->FindTreeNode(hash, key, false))) {
                             VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
                             if (nullptr == cv || IInterface::Equals(cv, pv) ||
-                                    (nullptr != pv && Object::Equals(cv, pv))) {
+                                (nullptr != pv && Object::Equals(cv, pv))) {
                                 oldVal = pv;
                                 if (nullptr != value) {
                                     VOLATILE_SET(p->mVal, value);
-                                }
-                                else if (t->RemoveTreeNode(p)) {
+                                } else if (t->RemoveTreeNode(p)) {
                                     VOLATILE_GET(AutoPtr<TreeNode> node, t->mFirst);
                                     SetTabAt(tab, i, Untreeify(node));
                                 }
                             }
                         }
-                    }
-                    else if (nullptr != f->Probe(IID_ReservationNode)) {
+                    } else if (nullptr != f->Probe(IID_ReservationNode)) {
                         Logger::E("ConcurrentHashMap", "Recursive update");
                         return como::core::E_ILLEGAL_STATE_EXCEPTION;
                     }
@@ -497,7 +481,7 @@ ECode ConcurrentHashMap::ReplaceNode(
 
 ECode ConcurrentHashMap::Clear()
 {
-    Long delta = 0ll; // negative number of deletions
+    Long delta = 0ll;  // negative number of deletions
     Integer i = 0;
     VOLATILE_GET(Array<Node*> tab, mTable);
     while (!tab.IsNull() && i < tab.GetLength()) {
@@ -505,19 +489,16 @@ ECode ConcurrentHashMap::Clear()
         AutoPtr<Node> f = TabAt(tab, i);
         if (nullptr == f) {
             ++i;
-        }
-        else if ((fh = f->mHash) == MOVED) {
+        } else if ((fh = f->mHash) == MOVED) {
             tab = HelpTransfer(tab, f);
-            i = 0; // restart
-        }
-        else {
+            i = 0;  // restart
+        } else {
             AutoLock lock(f);
             if (TabAt(tab, i) == f) {
                 AutoPtr<Node> p;
                 if (fh >= 0) {
                     p = f;
-                }
-                else if (nullptr != f->Probe(IID_TreeBin)) {
+                } else if (nullptr != f->Probe(IID_TreeBin)) {
                     VOLATILE_GET(p, TreeBin::From(f)->mFirst);
                 }
                 while (nullptr != p) {
@@ -577,11 +558,11 @@ ECode ConcurrentHashMap::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    VOLATILE_GET(Array<Node*>t, mTable);
+    VOLATILE_GET(Array<Node*> t, mTable);
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
-            VOLATILE_GET(IInterface* val, p->mVal);
+            VOLATILE_GET(IInterface * val, p->mVal);
             hash += Object::GetHashCode(p->mKey) ^ Object::GetHashCode(val);
         }
     }
@@ -606,11 +587,11 @@ ECode ConcurrentHashMap::ToString(
             AutoPtr<IInterface> k = p->mKey;
             VOLATILE_GET(AutoPtr<IInterface> v, p->mVal);
 
-            FAIL_RETURN(sb->Append(IInterface::Equals(k, (IMap*)this) ?
-                                String("(this Map)") : Object::ToString(k)));
+            FAIL_RETURN(sb->Append(IInterface::Equals(k, (IMap*)this) ? String("(this Map)")
+                                                                      : Object::ToString(k)));
             FAIL_RETURN(sb->Append(U'='));
-            FAIL_RETURN(sb->Append(IInterface::Equals(v, (IMap*)this) ?
-                                String("(this Map)") : Object::ToString(v)));
+            FAIL_RETURN(sb->Append(IInterface::Equals(v, (IMap*)this) ? String("(this Map)")
+                                                                      : Object::ToString(v)));
             if (nullptr == (p = it.Advance())) {
                 break;
             }
@@ -646,7 +627,8 @@ ECode ConcurrentHashMap::Equals(
         }
         AutoPtr<ISet> entrySet;
         m->GetEntrySet(entrySet);
-        FOR_EACH(IMapEntry*, e, IMapEntry::Probe, entrySet) {
+        FOR_EACH(IMapEntry*, e, IMapEntry::Probe, entrySet)
+        {
             AutoPtr<IInterface> mk, mv, v;
             e->GetKey(mk);
             if (nullptr == mk) {
@@ -659,11 +641,12 @@ ECode ConcurrentHashMap::Equals(
                 return NOERROR;
             }
             Get(mk, v);
-            if (nullptr == v || (!IInterface::Equals(mv ,v) && !Object::Equals(mv, v))) {
+            if (nullptr == v || (!IInterface::Equals(mv, v) && !Object::Equals(mv, v))) {
                 result = false;
                 return NOERROR;
             }
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
     }
     result = true;
     return NOERROR;
@@ -792,9 +775,8 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
     while (VOLATILE_GET_INLINE(tab, mTable), tab.IsNull() || tab.GetLength() == 0) {
         VOLATILE_GET(sc, mSizeCtl);
         if (sc < 0) {
-            CThread::Yield(); // lost initialization race; just spin
-        }
-        else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
+            CThread::Yield();  // lost initialization race; just spin
+        } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
             VOLATILE_GET(tab, mTable);
             if (tab.IsNull() || tab.GetLength() == 0) {
                 Integer n = (sc > 0) ? sc : DEFAULT_CAPACITY;
@@ -816,17 +798,16 @@ void ConcurrentHashMap::AddCount(
     Array<CounterCell*> as;
     Long b, s = 0;
     VOLATILE_GET(as, mCounterCells);
-    if (!as.IsNull() ||
-            (VOLATILE_GET_INLINE(b, mBaseCount),
-            !COMPARE_AND_SWAP_LONG(this, mBaseCount, b, s = b + x))) {
+    if (!as.IsNull() || (VOLATILE_GET_INLINE(b, mBaseCount),
+                         !COMPARE_AND_SWAP_LONG(this, mBaseCount, b, s = b + x))) {
         AutoPtr<CounterCell> a;
         Long v;
         Integer m;
         Boolean uncontended = true;
         if (as.IsNull() || (m = as.GetLength() - 1) < 0 ||
-                nullptr == (a = as[ThreadLocalRandom::GetProbe() & m]) ||
-                (VOLATILE_GET_INLINE(v, a->mValue),
-                    !(uncontended = COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)))) {
+            nullptr == (a = as[ThreadLocalRandom::GetProbe() & m]) ||
+            (VOLATILE_GET_INLINE(v, a->mValue),
+             !(uncontended = COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)))) {
             FullAddCount(x, uncontended);
             return;
         }
@@ -839,22 +820,20 @@ void ConcurrentHashMap::AddCount(
         Array<Node*> tab, nt;
         Integer n, sc;
         while ((VOLATILE_GET_INLINE(sc, mSizeCtl), s >= sc) &&
-                (VOLATILE_GET_INLINE(tab, mTable), !tab.IsNull()) &&
-                (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
+               (VOLATILE_GET_INLINE(tab, mTable), !tab.IsNull()) &&
+               (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
             Integer rs = ResizeStamp(n);
             if (sc < 0) {
                 Integer transferIndex;
                 if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
-                        sc == rs + MAX_RESIZERS || (VOLATILE_GET_INLINE(nt, mNextTable), nt.IsNull()) ||
-                        (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
+                    sc == rs + MAX_RESIZERS || (VOLATILE_GET_INLINE(nt, mNextTable), nt.IsNull()) ||
+                    (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
                     break;
                 }
                 if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
                     Transfer(tab, &nt);
                 }
-            }
-            else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc,
-                    (rs << RESIZE_STAMP_SHIFT) + 2)) {
+            } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, (rs << RESIZE_STAMP_SHIFT) + 2)) {
                 Transfer(tab, nullptr);
             }
             s = SumCount();
@@ -869,14 +848,14 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
     Array<Node*> nextTab;
     Integer sc;
     if (!tab.IsNull() && nullptr != f->Probe(IID_ForwardingNode) &&
-            (nextTab = ((ForwardingNode*)f)->mNextTable, !nextTab.IsNull())) {
+        (nextTab = ((ForwardingNode*)f)->mNextTable, !nextTab.IsNull())) {
         Integer rs = ResizeStamp(tab.GetLength());
         while (VOLATILE_EQUALS(nextTab, mNextTable) && VOLATILE_EQUALS(mTable, tab) &&
-                (VOLATILE_GET_INLINE(sc, mSizeCtl), sc < 0)) {
+               (VOLATILE_GET_INLINE(sc, mSizeCtl), sc < 0)) {
             Integer transferIndex;
             if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
-                    sc == rs + MAX_RESIZERS ||
-                    (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
+                sc == rs + MAX_RESIZERS ||
+                (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
                 break;
             }
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
@@ -893,8 +872,9 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
 void ConcurrentHashMap::TryPresize(
     /* [in] */ Integer size)
 {
-    Integer c = (size >= (((UInteger)MAXIMUM_CAPACITY) >> 1)) ? MAXIMUM_CAPACITY :
-                                 TableSizeFor(size + (((UInteger)size) >> 1) + 1);
+    Integer c = (size >= (((UInteger)MAXIMUM_CAPACITY) >> 1))
+                    ? MAXIMUM_CAPACITY
+                    : TableSizeFor(size + (((UInteger)size) >> 1) + 1);
     Integer sc;
     while (VOLATILE_GET_INLINE(sc, mSizeCtl), sc >= 0) {
         VOLATILE_GET(Array<Node*> tab, mTable);
@@ -905,18 +885,15 @@ void ConcurrentHashMap::TryPresize(
                 if (VOLATILE_EQUALS(mTable, tab)) {
                     Array<Node*> nt(n);
                     VOLATILE_SET(mTable, nt);
-                    sc =  n - (((UInteger)n) >> 2);
+                    sc = n - (((UInteger)n) >> 2);
                 }
                 VOLATILE_SET(mSizeCtl, sc);
             }
-        }
-        else if (c <= sc || n >= MAXIMUM_CAPACITY) {
+        } else if (c <= sc || n >= MAXIMUM_CAPACITY) {
             break;
-        }
-        else if (VOLATILE_EQUALS(tab, mTable)) {
+        } else if (VOLATILE_EQUALS(tab, mTable)) {
             Integer rs = ResizeStamp(n);
-            if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc,
-                    (rs << RESIZE_STAMP_SHIFT) + 2)) {
+            if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, (rs << RESIZE_STAMP_SHIFT) + 2)) {
                 Transfer(tab, nullptr);
             }
         }
@@ -930,7 +907,7 @@ void ConcurrentHashMap::Transfer(
     Integer n = tab.GetLength();
     Integer stride;
     if ((stride = (GetNCPU() > 1) ? (((UInteger)n) >> 3) / GetNCPU() : n) < MIN_TRANSFER_STRIDE) {
-        stride = MIN_TRANSFER_STRIDE; // subdivide range
+        stride = MIN_TRANSFER_STRIDE;  // subdivide range
     }
     if (nullptr == nextTab) {
         Array<Node*> nt(n << 1);
@@ -941,7 +918,7 @@ void ConcurrentHashMap::Transfer(
     Integer nextn = nextTab->GetLength();
     AutoPtr<ForwardingNode> fwd = new ForwardingNode(*nextTab);
     Boolean advance = true;
-    Boolean finishing = false; // to ensure sweep before committing nextTab
+    Boolean finishing = false;  // to ensure sweep before committing nextTab
     for (Integer i = 0, bound = 0;;) {
         AutoPtr<Node> f;
         Integer fh;
@@ -949,14 +926,12 @@ void ConcurrentHashMap::Transfer(
             Integer nextIndex, nextBound;
             if (--i >= bound || finishing) {
                 advance = false;
-            }
-            else if (VOLATILE_GET_INLINE(nextIndex, mTransferIndex), nextIndex <= 0) {
+            } else if (VOLATILE_GET_INLINE(nextIndex, mTransferIndex), nextIndex <= 0) {
                 i = -1;
                 advance = false;
-            }
-            else if (COMPARE_AND_SWAP_INT(this, mTransferIndex, nextIndex,
-                    nextBound = (nextIndex > stride ?
-                        nextIndex - stride : 0))) {
+            } else if (COMPARE_AND_SWAP_INT(
+                           this, mTransferIndex, nextIndex,
+                           nextBound = (nextIndex > stride ? nextIndex - stride : 0))) {
                 bound = nextBound;
                 i = nextIndex - 1;
                 advance = false;
@@ -971,28 +946,25 @@ void ConcurrentHashMap::Transfer(
                 return;
             }
             if (VOLATILE_GET_INLINE(sc, mSizeCtl),
-                    COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc - 1)) {
+                COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc - 1)) {
                 if ((sc - 2) != ResizeStamp(n) << RESIZE_STAMP_SHIFT) {
                     return;
                 }
                 finishing = advance = true;
-                i = n; // recheck before commit
+                i = n;  // recheck before commit
             }
-        }
-        else if (nullptr == (f = TabAt(tab, i))) {
+        } else if (nullptr == (f = TabAt(tab, i))) {
             advance = CasTabAt(tab, i, nullptr, (Node*)fwd.Get());
-        }
-        else if ((fh = f->mHash) == MOVED) {
-            advance = true; // already processed
-        }
-        else {
+        } else if ((fh = f->mHash) == MOVED) {
+            advance = true;  // already processed
+        } else {
             AutoLock lock(f);
             AutoPtr<Node> ln, hn;
             if (fh >= 0) {
                 Integer runBit = fh & n;
                 AutoPtr<Node> lastRun = f;
                 VOLATILE_GET(AutoPtr<Node> p, f->mNext);
-                for (;  nullptr != p;  VOLATILE_GET_INLINE(p, p->mNext)) {
+                for (; nullptr != p; VOLATILE_GET_INLINE(p, p->mNext)) {
                     Integer b = p->mHash & n;
                     if (b != runBit) {
                         runBit = b;
@@ -1002,19 +974,17 @@ void ConcurrentHashMap::Transfer(
                 if (runBit == 0) {
                     ln = lastRun;
                     hn = nullptr;
-                }
-                else {
+                } else {
                     hn = lastRun;
                     ln = nullptr;
                 }
-                for (AutoPtr<Node> p = f;  p != lastRun;  VOLATILE_GET_INLINE(p, p->mNext)) {
+                for (AutoPtr<Node> p = f; p != lastRun; VOLATILE_GET_INLINE(p, p->mNext)) {
                     Integer ph = p->mHash;
                     AutoPtr<IInterface> pk = p->mKey;
                     VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
                     if ((ph & n) == 0) {
                         ln = new Node(ph, pk, pv, ln);
-                    }
-                    else {
+                    } else {
                         hn = new Node(ph, pk, pv, hn);
                     }
                 }
@@ -1022,43 +992,36 @@ void ConcurrentHashMap::Transfer(
                 SetTabAt(*nextTab, i + n, hn);
                 SetTabAt(tab, i, fwd);
                 advance = true;
-            }
-            else if (nullptr != f->Probe(IID_TreeBin)) {
+            } else if (nullptr != f->Probe(IID_TreeBin)) {
                 TreeBin* t = (TreeBin*)f.Get();
                 AutoPtr<TreeNode> lo, loTail;
                 AutoPtr<TreeNode> hi, hiTail;
                 Integer lc = 0, hc = 0;
                 VOLATILE_GET(AutoPtr<Node> e, t->mFirst.Get());
-                for (;  nullptr != e;  VOLATILE_GET_INLINE(e, e->mNext)) {
+                for (; nullptr != e; VOLATILE_GET_INLINE(e, e->mNext)) {
                     Integer h = e->mHash;
-                    VOLATILE_GET(IInterface* val, e->mVal);
-                    AutoPtr<TreeNode> p = new TreeNode(
-                            h, e->mKey, val, nullptr, nullptr);
+                    VOLATILE_GET(IInterface * val, e->mVal);
+                    AutoPtr<TreeNode> p = new TreeNode(h, e->mKey, val, nullptr, nullptr);
                     if ((h & n) == 0) {
                         if (nullptr == (p->mPrev = loTail)) {
                             lo = p;
-                        }
-                        else {
+                        } else {
                             VOLATILE_SET(loTail->mNext, p);
                         }
                         loTail = p;
                         ++lc;
-                    }
-                    else {
+                    } else {
                         if (nullptr == (p->mPrev = hiTail)) {
                             hi = p;
-                        }
-                        else {
+                        } else {
                             VOLATILE_SET(hiTail->mNext, p);
                         }
                         hiTail = p;
                         ++hc;
                     }
                 }
-                ln = (lc <= UNTREEIFY_THRESHOLD) ? Untreeify(lo) :
-                        (hc != 0) ? new TreeBin(lo) : t;
-                hn = (hc <= UNTREEIFY_THRESHOLD) ? Untreeify(hi) :
-                        (lc != 0) ? new TreeBin(hi) : t;
+                ln = (lc <= UNTREEIFY_THRESHOLD) ? Untreeify(lo) : (hc != 0) ? new TreeBin(lo) : t;
+                hn = (hc <= UNTREEIFY_THRESHOLD) ? Untreeify(hi) : (lc != 0) ? new TreeBin(hi) : t;
                 SetTabAt(*nextTab, i, ln);
                 SetTabAt(*nextTab, i + n, hn);
                 SetTabAt(tab, i, fwd);
@@ -1074,7 +1037,7 @@ Long ConcurrentHashMap::SumCount()
     AutoPtr<CounterCell> a;
     Long sum = mBaseCount;
     if (!as.IsNull()) {
-        for (Integer i = 0;  i < as.GetLength();  ++i) {
+        for (Integer i = 0; i < as.GetLength(); ++i) {
             if (nullptr != (a = as[i])) {
                 VOLATILE_GET(Long v, a->mValue);
                 sum += v;
@@ -1100,19 +1063,17 @@ void ConcurrentHashMap::FullAddCount(
         AutoPtr<CounterCell> a;
         Integer n;
         Long v;
-        if ((VOLATILE_GET_INLINE(as, mCounterCells), !as.IsNull()) &&
-                (n = as.GetLength()) > 0) {
+        if ((VOLATILE_GET_INLINE(as, mCounterCells), !as.IsNull()) && (n = as.GetLength()) > 0) {
             if (nullptr == (a = as[(n - 1) & h])) {
-                if (VOLATILE_EQUALS(mCellsBusy, 0)) { // Try to attach new Cell
+                if (VOLATILE_EQUALS(mCellsBusy, 0)) {  // Try to attach new Cell
                     AutoPtr<CounterCell> r = new CounterCell(x);
                     if (VOLATILE_EQUALS(mCellsBusy, 0) &&
-                            COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
+                        COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
                         Boolean created = false;
                         Array<CounterCell*> rs;
                         Integer m, j;
                         if ((VOLATILE_GET_INLINE(rs, mCounterCells), !rs.IsNull()) &&
-                                (m = rs.GetLength()) > 0 &&
-                                nullptr == rs[j = (m - 1) & h]) {
+                            (m = rs.GetLength()) > 0 && nullptr == rs[j = (m - 1) & h]) {
                             rs.Set(j, r);
                             created = true;
                         }
@@ -1120,41 +1081,35 @@ void ConcurrentHashMap::FullAddCount(
                         if (created) {
                             break;
                         }
-                        continue; // Slot is now non-empty
+                        continue;  // Slot is now non-empty
                     }
                 }
                 collide = false;
-            }
-            else if (!wasUncontended) { // CAS already known to fail
-                wasUncontended = true; // Continue after rehash
-            }
-            else if (VOLATILE_GET_INLINE(v, a->mValue),
-                    COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)) {
+            } else if (!wasUncontended) {  // CAS already known to fail
+                wasUncontended = true;     // Continue after rehash
+            } else if (VOLATILE_GET_INLINE(v, a->mValue),
+                       COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)) {
                 break;
-            }
-            else if (!VOLATILE_EQUALS(mCounterCells, as) || n >= GetNCPU()) {
-                collide = false; // At max size or stale
-            }
-            else if (!collide) {
+            } else if (!VOLATILE_EQUALS(mCounterCells, as) || n >= GetNCPU()) {
+                collide = false;  // At max size or stale
+            } else if (!collide) {
                 collide = true;
-            }
-            else if (VOLATILE_EQUALS(mCellsBusy, 0) &&
-                    COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
+            } else if (VOLATILE_EQUALS(mCellsBusy, 0) &&
+                       COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
                 if (VOLATILE_EQUALS(mCounterCells, as)) {  // Expand table unless stale
                     Array<CounterCell*> rs(n << 1);
-                    for (Integer i = 0;  i < n;  ++i) {
+                    for (Integer i = 0; i < n; ++i) {
                         rs.Set(i, as[i]);
                     }
                     VOLATILE_SET(mCounterCells, rs);
                 }
                 VOLATILE_SET(mCellsBusy, 0);
                 collide = false;
-                continue; // Retry with expanded table
+                continue;  // Retry with expanded table
             }
             h = ThreadLocalRandom::AdvanceProbe(h);
-        }
-        else if (VOLATILE_EQUALS(mCellsBusy, 0) && VOLATILE_EQUALS(mCounterCells, as) &&
-                COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
+        } else if (VOLATILE_EQUALS(mCellsBusy, 0) && VOLATILE_EQUALS(mCounterCells, as) &&
+                   COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
             Boolean init = false;
             if (VOLATILE_EQUALS(mCounterCells, as)) {
                 Array<CounterCell*> rs(2);
@@ -1166,9 +1121,8 @@ void ConcurrentHashMap::FullAddCount(
             if (init) {
                 break;
             }
-        }
-        else if (VOLATILE_GET_INLINE(v, mBaseCount),
-                COMPARE_AND_SWAP_LONG(this, mBaseCount, v, v + x)) {
+        } else if (VOLATILE_GET_INLINE(v, mBaseCount),
+                   COMPARE_AND_SWAP_LONG(this, mBaseCount, v, v + x)) {
             break;
         }
     }
@@ -1183,19 +1137,16 @@ void ConcurrentHashMap::TreeifyBin(
     if (!tab.IsNull()) {
         if ((n = tab.GetLength()) < MIN_TREEIFY_CAPACITY) {
             TryPresize(n << 1);
-        }
-        else if (nullptr != (b = TabAt(tab, index)) && b->mHash >= 0) {
+        } else if (nullptr != (b = TabAt(tab, index)) && b->mHash >= 0) {
             AutoLock lock(b);
             if (TabAt(tab, index) == b) {
                 AutoPtr<TreeNode> hd, tl;
-                for (AutoPtr<Node> e = b;  nullptr != e;  VOLATILE_GET_INLINE(e, e->mNext)) {
-                    VOLATILE_GET(IInterface* val, e->mVal);
-                    AutoPtr<TreeNode> p = new TreeNode(e->mHash, e->mKey, val,
-                            nullptr, nullptr);
+                for (AutoPtr<Node> e = b; nullptr != e; VOLATILE_GET_INLINE(e, e->mNext)) {
+                    VOLATILE_GET(IInterface * val, e->mVal);
+                    AutoPtr<TreeNode> p = new TreeNode(e->mHash, e->mKey, val, nullptr, nullptr);
                     if (nullptr == (p->mPrev = tl)) {
                         hd = p;
-                    }
-                    else {
+                    } else {
                         VOLATILE_SET(tl->mNext, p);
                     }
                     tl = p;
@@ -1210,13 +1161,12 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Untreeify(
     /* [in] */ Node* b)
 {
     AutoPtr<Node> hd, tl;
-    for (AutoPtr<Node> q = b;  nullptr != q;  VOLATILE_GET_INLINE(q, q->mNext)) {
-        VOLATILE_GET(IInterface* val, q->mVal);
+    for (AutoPtr<Node> q = b; nullptr != q; VOLATILE_GET_INLINE(q, q->mNext)) {
+        VOLATILE_GET(IInterface * val, q->mVal);
         AutoPtr<Node> p = new Node(q->mHash, q->mKey, val, nullptr);
         if (nullptr == tl) {
             hd = p;
-        }
-        else {
+        } else {
             VOLATILE_SET(tl->mNext, p);
         }
         tl = p;
@@ -1245,7 +1195,7 @@ ECode ConcurrentHashMap::Node::GetValue(
 ECode ConcurrentHashMap::Node::GetHashCode(
     /* [out] */ Long& hash)
 {
-    VOLATILE_GET(IInterface* val, mVal);
+    VOLATILE_GET(IInterface * val, mVal);
     hash = Object::GetHashCode(mKey) ^ Object::GetHashCode(val);
     return NOERROR;
 }
@@ -1275,8 +1225,7 @@ ECode ConcurrentHashMap::Node::Equals(
     }
     AutoPtr<IInterface> k, v;
     entry->GetKey(k);
-    if (nullptr == k || (!IInterface::Equals(k, mKey) &&
-            !Object::Equals(k, mKey))) {
+    if (nullptr == k || (!IInterface::Equals(k, mKey) && !Object::Equals(k, mKey))) {
         result = false;
         return NOERROR;
     }
@@ -1298,9 +1247,8 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Node::Find(
     if (nullptr != k) {
         do {
             AutoPtr<IInterface> ek;
-            if (e->mHash == h &&
-                    ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                        (nullptr != ek && Object::Equals(k, ek)))) {
+            if (e->mHash == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
+                                  (nullptr != ek && Object::Equals(k, ek)))) {
                 return e;
             }
         } while (VOLATILE_GET_INLINE(e, e->mNext), nullptr != e);
@@ -1330,23 +1278,21 @@ OUTER:
         AutoPtr<Node> e;
         Integer n;
         if (nullptr == k || tab.IsNull() || (n = tab.GetLength()) == 0 ||
-                nullptr == (e = TabAt(tab, (n - 1) & h))) {
+            nullptr == (e = TabAt(tab, (n - 1) & h))) {
             return nullptr;
         }
         for (;;) {
             Integer eh;
             AutoPtr<IInterface> ek;
-            if ((eh = e->mHash) == h &&
-                    ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                        (nullptr != ek && Object::Equals(k, ek)))) {
+            if ((eh = e->mHash) == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
+                                         (nullptr != ek && Object::Equals(k, ek)))) {
                 return e;
             }
             if (eh < 0) {
                 if (nullptr != e->Probe(IID_ForwardingNode)) {
                     tab = ((ForwardingNode*)e.Get())->mNextTable;
                     goto OUTER;
-                }
-                else {
+                } else {
                     return e->Find(h, k);
                 }
             }
@@ -1397,28 +1343,21 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeNode::FindTreeNode(
             AutoPtr<TreeNode> q, pl = p->mLeft, pr = p->mRight;
             if ((ph = p->mHash) > h) {
                 p = pl;
-            }
-            else if (ph < h) {
+            } else if (ph < h) {
                 p = pr;
-            }
-            else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                    (nullptr != pk && Object::Equals(k, pk))) {
+            } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
+                       (nullptr != pk && Object::Equals(k, pk))) {
                 return p;
-            }
-            else if (nullptr == pl) {
+            } else if (nullptr == pl) {
                 p = pr;
-            }
-            else if (nullptr == pr) {
+            } else if (nullptr == pr) {
                 p = pl;
-            }
-            else if ((compare || nullptr != IComparable::Probe(k)) &&
-                    (dir = CompareComparables(k, pk)) != 0) {
+            } else if ((compare || nullptr != IComparable::Probe(k)) &&
+                       (dir = CompareComparables(k, pk)) != 0) {
                 p = (dir < 0) ? pl : pr;
-            }
-            else if (nullptr != (q = pr->FindTreeNode(h, k, compare))) {
+            } else if (nullptr != (q = pr->FindTreeNode(h, k, compare))) {
                 return q;
-            }
-            else {
+            } else {
                 p = pl;
             }
         } while (nullptr != p);
@@ -1434,15 +1373,14 @@ ConcurrentHashMap::TreeBin::TreeBin(
 {
     VOLATILE_SET(mFirst, b);
     AutoPtr<TreeNode> r;
-    for (AutoPtr<TreeNode> x = b, next;  nullptr != x;  x = next) {
+    for (AutoPtr<TreeNode> x = b, next; nullptr != x; x = next) {
         VOLATILE_GET(next, (TreeNode*)x->mNext.Get());
         x->mLeft = x->mRight = nullptr;
         if (nullptr == r) {
             x->mParent = nullptr;
             x->mRed = false;
             r = x;
-        }
-        else {
+        } else {
             AutoPtr<IInterface> k = x->mKey;
             Integer h = x->mHash;
             Boolean compare = false;
@@ -1451,12 +1389,10 @@ ConcurrentHashMap::TreeBin::TreeBin(
                 AutoPtr<IInterface> pk = p->mKey;
                 if ((ph = p->mHash) > h) {
                     dir = -1;
-                }
-                else if (ph < h) {
+                } else if (ph < h) {
                     dir = 1;
-                }
-                else if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
-                        (dir = CompareComparables(k, pk)) == 0) {
+                } else if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
+                           (dir = CompareComparables(k, pk)) == 0) {
                     dir = TieBreakOrder(k, pk);
                 }
                 AutoPtr<TreeNode> xp = p;
@@ -1464,8 +1400,7 @@ ConcurrentHashMap::TreeBin::TreeBin(
                     x->mParent = xp;
                     if (dir <= 0) {
                         xp->mLeft = x;
-                    }
-                    else {
+                    } else {
                         xp->mRight = x;
                     }
                     r = BalanceInsertion(r, x);
@@ -1493,10 +1428,8 @@ Integer ConcurrentHashMap::TreeBin::TieBreakOrder(
 {
     Integer d = 0;
     if (nullptr == a || nullptr == b ||
-            (d = Object::GetCoclassName(a).Compare(
-                Object::GetCoclassName(b))) == 0) {
-        d = Object::GetHashCode(a) <= Object::GetHashCode(b) ?
-                -1 : 1;
+        (d = Object::GetCoclassName(a).Compare(Object::GetCoclassName(b))) == 0) {
+        d = Object::GetHashCode(a) <= Object::GetHashCode(b) ? -1 : 1;
     }
     return d;
 }
@@ -1504,7 +1437,7 @@ Integer ConcurrentHashMap::TreeBin::TieBreakOrder(
 void ConcurrentHashMap::TreeBin::LockRoot()
 {
     if (!COMPARE_AND_SWAP_INT(this, mLockState, 0, WRITER)) {
-        ContendedLock(); // offload to separate method
+        ContendedLock();  // offload to separate method
     }
 }
 
@@ -1524,14 +1457,12 @@ void ConcurrentHashMap::TreeBin::ContendedLock()
                 }
                 return;
             }
-        }
-        else if ((s & WAITER) == 0) {
+        } else if ((s & WAITER) == 0) {
             if (COMPARE_AND_SWAP_INT(this, mLockState, s, s | WAITER)) {
                 waiting = true;
                 CThread::GetCurrentThread(&mWaiter);
             }
-        }
-        else if (waiting) {
+        } else if (waiting) {
             LockSupport::Park((IObject*)this);
         }
     }
@@ -1547,21 +1478,17 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeBin::Find(
             AutoPtr<IInterface> ek;
             VOLATILE_GET(s, mLockState);
             if ((s & (WAITER | WRITER)) != 0) {
-                if (e->mHash == h &&
-                    ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                        (nullptr != ek && Object::Equals(k, ek)))) {
+                if (e->mHash == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
+                                      (nullptr != ek && Object::Equals(k, ek)))) {
                     return e;
                 }
                 VOLATILE_GET(e, e->mNext);
-            }
-            else if (COMPARE_AND_SWAP_INT(this, mLockState, s,
-                    s + READER)) {
+            } else if (COMPARE_AND_SWAP_INT(this, mLockState, s, s + READER)) {
                 AutoPtr<TreeNode> r, p;
-                p = nullptr == (r = mRoot) ? nullptr :
-                        r->FindTreeNode(h, k, false);
+                p = nullptr == (r = mRoot) ? nullptr : r->FindTreeNode(h, k, false);
                 AutoPtr<IThread> w;
-                if (GET_AND_ADD_INT(this, mLockState, -READER) ==
-                        (READER | WAITER) && nullptr != (w = mWaiter)) {
+                if (GET_AND_ADD_INT(this, mLockState, -READER) == (READER | WAITER) &&
+                    nullptr != (w = mWaiter)) {
                     LockSupport::Unpark(w);
                 }
             }
@@ -1583,26 +1510,22 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::PutTreeVal(
         if (nullptr == p) {
             mFirst = mRoot = new TreeNode(h, k, v, nullptr, nullptr);
             break;
-        }
-        else if ((ph = p->mHash) > h) {
+        } else if ((ph = p->mHash) > h) {
             dir = -1;
-        }
-        else if (ph < h) {
+        } else if (ph < h) {
             dir = 1;
-        }
-        else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                (nullptr != pk && Object::Equals(k, pk))) {
+        } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
+                   (nullptr != pk && Object::Equals(k, pk))) {
             return p;
-        }
-        else if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
-                        (dir = CompareComparables(k, pk)) == 0) {
+        } else if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
+                   (dir = CompareComparables(k, pk)) == 0) {
             if (!searched) {
                 AutoPtr<TreeNode> q, ch;
                 searched = true;
                 if ((nullptr != (ch = p->mLeft) &&
-                        nullptr != (q = ch->FindTreeNode(h, k, compare))) ||
-                        (nullptr != (ch = p->mRight) &&
-                            nullptr != (q = ch->FindTreeNode(h, k, compare)))) {
+                     nullptr != (q = ch->FindTreeNode(h, k, compare))) ||
+                    (nullptr != (ch = p->mRight) &&
+                     nullptr != (q = ch->FindTreeNode(h, k, compare)))) {
                     return q;
                 }
             }
@@ -1618,14 +1541,12 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::PutTreeVal(
             }
             if (dir <= 0) {
                 xp->mLeft = x;
-            }
-            else {
+            } else {
                 xp->mRight = x;
             }
             if (!xp->mRed) {
                 x->mRed = true;
-            }
-            else {
+            } else {
                 LockRoot();
                 mRoot = BalanceInsertion(mRoot, x);
                 UnlockRoot();
@@ -1641,12 +1562,11 @@ Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(
     /* [in] */ TreeNode* p)
 {
     VOLATILE_GET(AutoPtr<TreeNode> next, (TreeNode*)p->mNext.Get());
-    AutoPtr<TreeNode> pred = p->mPrev; // unlink traversal pointers
+    AutoPtr<TreeNode> pred = p->mPrev;  // unlink traversal pointers
     AutoPtr<TreeNode> r, rl;
     if (nullptr == pred) {
         mFirst = next;
-    }
-    else {
+    } else {
         VOLATILE_SET(pred->mNext, next);
     }
     if (nullptr != next) {
@@ -1656,8 +1576,8 @@ Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(
         mRoot = nullptr;
         return true;
     }
-    if (nullptr == (r = mRoot) || nullptr == r->mRight || // too small
-            nullptr == (rl = r->mLeft) || nullptr == rl->mLeft) {
+    if (nullptr == (r = mRoot) || nullptr == r->mRight ||  // too small
+        nullptr == (rl = r->mLeft) || nullptr == rl->mLeft) {
         return true;
     }
     LockRoot();
@@ -1666,25 +1586,23 @@ Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(
     AutoPtr<TreeNode> pr = p->mRight;
     if (nullptr != pl && nullptr != pr) {
         AutoPtr<TreeNode> s = pr, sl;
-        while (nullptr != (sl = s->mLeft)) { // find successor
+        while (nullptr != (sl = s->mLeft)) {  // find successor
             s = sl;
         }
         Boolean c = s->mRed;
         s->mRed = p->mRed;
-        p->mRed = c; // swap colors
+        p->mRed = c;  // swap colors
         AutoPtr<TreeNode> sr = s->mRight;
         AutoPtr<TreeNode> pp = p->mParent;
-        if (s == pr) { // p was s's direct parent
+        if (s == pr) {  // p was s's direct parent
             p->mParent = s;
             s->mRight = p;
-        }
-        else {
+        } else {
             AutoPtr<TreeNode> sp = s->mParent;
             if (nullptr != (p->mParent = sp)) {
                 if (s == sp->mLeft) {
                     sp->mLeft = p;
-                }
-                else {
+                } else {
                     sp->mRight = p;
                 }
             }
@@ -1701,38 +1619,30 @@ Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(
         }
         if (nullptr == (s->mParent = pp)) {
             r = s;
-        }
-        else if (p == pp->mLeft) {
+        } else if (p == pp->mLeft) {
             pp->mLeft = s;
-        }
-        else {
+        } else {
             pp->mRight = s;
         }
         if (nullptr != sr) {
             replacement = sr;
-        }
-        else {
+        } else {
             replacement = p;
         }
-    }
-    else if (nullptr != pl) {
+    } else if (nullptr != pl) {
         replacement = pl;
-    }
-    else if (nullptr != pr) {
+    } else if (nullptr != pr) {
         replacement = pr;
-    }
-    else {
+    } else {
         replacement = p;
     }
     if (replacement != p) {
         AutoPtr<TreeNode> pp = replacement->mParent = p->mParent;
         if (nullptr == pp) {
             r = replacement;
-        }
-        else if (p == pp->mLeft) {
+        } else if (p == pp->mLeft) {
             pp->mLeft = replacement;
-        }
-        else {
+        } else {
             pp->mRight = replacement;
         }
         p->mLeft = p->mRight = p->mParent = nullptr;
@@ -1740,13 +1650,12 @@ Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(
 
     mRoot = p->mRed ? r : BalanceDeletion(r, replacement);
 
-    if (p == replacement) { // detach pointers
+    if (p == replacement) {  // detach pointers
         AutoPtr<TreeNode> pp;
         if (nullptr != (pp = p->mParent)) {
             if (p == pp->mLeft) {
                 pp->mLeft = nullptr;
-            }
-            else if (p == pp->mRight) {
+            } else if (p == pp->mRight) {
                 pp->mRight = nullptr;
             }
             p->mParent = nullptr;
@@ -1768,11 +1677,9 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::RotateLeft(
         }
         if (nullptr == (pp = r->mParent = p->mParent)) {
             (root = r)->mRed = false;
-        }
-        else if (pp->mLeft == p) {
+        } else if (pp->mLeft == p) {
             pp->mLeft = r;
-        }
-        else {
+        } else {
             pp->mRight = r;
         }
         r->mLeft = p;
@@ -1792,11 +1699,9 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::RotateRight(
         }
         if (nullptr == (pp = l->mParent = p->mParent)) {
             (root = l)->mRed = false;
-        }
-        else if (pp->mRight == p) {
+        } else if (pp->mRight == p) {
             pp->mRight = l;
-        }
-        else {
+        } else {
             pp->mLeft = l;
         }
         l->mRight = p;
@@ -1815,8 +1720,7 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceInsertio
         if (nullptr == (xp = x->mParent)) {
             x->mRed = false;
             return x;
-        }
-        else if (!xp->mRed || nullptr == (xpp = xp->mParent)) {
+        } else if (!xp->mRed || nullptr == (xpp = xp->mParent)) {
             return root;
         }
         if (xp == (xppl = xpp->mLeft)) {
@@ -1825,8 +1729,7 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceInsertio
                 xp->mRed = false;
                 xpp->mRed = true;
                 x = xpp;
-            }
-            else {
+            } else {
                 if (x == xp->mRight) {
                     root = RotateLeft(root, x = xp);
                     xpp = nullptr == (xp = x->mParent) ? nullptr : xp->mParent;
@@ -1839,15 +1742,13 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceInsertio
                     }
                 }
             }
-        }
-        else {
+        } else {
             if (nullptr != xppl && xppl->mRed) {
                 xppl->mRed = false;
                 xp->mRed = false;
                 xpp->mRed = true;
                 x = xpp;
-            }
-            else {
+            } else {
                 if (x == xp->mLeft) {
                     root = RotateRight(root, x = xp);
                     xpp = nullptr == (xp = x->mParent) ? nullptr : xp->mParent;
@@ -1872,16 +1773,13 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceDeletion
     for (AutoPtr<TreeNode> xp, xpl, xpr;;) {
         if (nullptr == x || x == root) {
             return root;
-        }
-        else if (nullptr == (xp = x->mParent)) {
+        } else if (nullptr == (xp = x->mParent)) {
             x->mRed = false;
             return x;
-        }
-        else if (x->mRed) {
+        } else if (x->mRed) {
             x->mRed = false;
             return root;
-        }
-        else if ((xpl = xp->mLeft) == x) {
+        } else if ((xpl = xp->mLeft) == x) {
             if (nullptr != (xpr = xp->mRight) && xpr->mRed) {
                 xpr->mRed = false;
                 xp->mRed = true;
@@ -1890,23 +1788,19 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceDeletion
             }
             if (nullptr == xpr) {
                 x = xp;
-            }
-            else {
+            } else {
                 AutoPtr<TreeNode> sl = xpr->mLeft, sr = xpr->mRight;
-                if ((nullptr == sr || !sr->mRed) &&
-                    (nullptr == sl || !sl->mRed)) {
+                if ((nullptr == sr || !sr->mRed) && (nullptr == sl || !sl->mRed)) {
                     xpr->mRed = true;
                     x = xp;
-                }
-                else {
+                } else {
                     if (nullptr == sr || !sr->mRed) {
                         if (nullptr != sl) {
                             sl->mRed = false;
                         }
                         xpr->mRed = true;
                         root = RotateRight(root, xpr);
-                        xpr = nullptr == (xp = x->mParent) ?
-                            nullptr : xp->mRight;
+                        xpr = nullptr == (xp = x->mParent) ? nullptr : xp->mRight;
                     }
                     if (nullptr != xpr) {
                         xpr->mRed = (nullptr == xp) ? false : xp->mRed;
@@ -1921,8 +1815,7 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceDeletion
                     x = root;
                 }
             }
-        }
-        else { // symmetric
+        } else {  // symmetric
             if (nullptr != xpl && xpl->mRed) {
                 xpl->mRed = false;
                 xp->mRed = true;
@@ -1931,23 +1824,19 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceDeletion
             }
             if (nullptr == xpl) {
                 x = xp;
-            }
-            else {
+            } else {
                 AutoPtr<TreeNode> sl = xpl->mLeft, sr = xpl->mRight;
-                if ((nullptr == sl || !sl->mRed) &&
-                    (nullptr == sr || !sr->mRed)) {
+                if ((nullptr == sl || !sl->mRed) && (nullptr == sr || !sr->mRed)) {
                     xpl->mRed = true;
                     x = xp;
-                }
-                else {
+                } else {
                     if (nullptr == sl || !sl->mRed) {
                         if (nullptr != sr) {
                             sr->mRed = false;
                         }
                         xpl->mRed = true;
                         root = RotateLeft(root, xpl);
-                        xpl = nullptr == (xp = x->mParent) ?
-                            nullptr : xp->mLeft;
+                        xpl = nullptr == (xp = x->mParent) ? nullptr : xp->mLeft;
                     }
                     if (nullptr != xpl) {
                         xpl->mRed = (nullptr == xp) ? false : xp->mRed;
@@ -1969,8 +1858,7 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::BalanceDeletion
 Boolean ConcurrentHashMap::TreeBin::CheckInvariants(
     /* [in] */ TreeNode* t)
 {
-    AutoPtr<TreeNode> tp = t->mParent, tl = t->mLeft, tr = t->mRight,
-        tb = t->mPrev;
+    AutoPtr<TreeNode> tp = t->mParent, tl = t->mLeft, tr = t->mRight, tb = t->mPrev;
     VOLATILE_GET(AutoPtr<TreeNode> tn, (TreeNode*)t->mNext.Get());
     if (nullptr != tb && !VOLATILE_EQUALS(t, (TreeNode*)tb->mNext.Get())) {
         return false;
@@ -2009,12 +1897,12 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Traverser::Advance()
     }
     for (;;) {
         Array<Node*> t;
-        Integer i, n; // must use locals in checks
+        Integer i, n;  // must use locals in checks
         if (nullptr != e) {
             return mNext = e;
         }
         if (mBaseIndex >= mBaseLimit || (t = mTab, t.IsNull()) ||
-                (n = t.GetLength()) <= (i = mIndex) || i < 0) {
+            (n = t.GetLength()) <= (i = mIndex) || i < 0) {
             return mNext = nullptr;
         }
         if (nullptr != (e = TabAt(t, i)) && e->mHash < 0) {
@@ -2023,19 +1911,16 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Traverser::Advance()
                 e = nullptr;
                 PushState(t, i, n);
                 continue;
-            }
-            else if (nullptr != e->Probe(IID_TreeBin)) {
+            } else if (nullptr != e->Probe(IID_TreeBin)) {
                 e = ((TreeBin*)e.Get())->mFirst;
-            }
-            else {
+            } else {
                 e = nullptr;
             }
         }
         if (nullptr != mStack) {
             RecoverState(n);
-        }
-        else if ((mIndex = i + mBaseSize) >= n) {
-            mIndex = ++mBaseIndex; // visit upper slots if present
+        } else if ((mIndex = i + mBaseSize) >= n) {
+            mIndex = ++mBaseIndex;  // visit upper slots if present
         }
     }
 }
@@ -2045,11 +1930,10 @@ void ConcurrentHashMap::Traverser::PushState(
     /* [in] */ Integer i,
     /* [in] */ Integer n)
 {
-    AutoPtr<TableStack> s = mSpare; // reuse if possible
+    AutoPtr<TableStack> s = mSpare;  // reuse if possible
     if (nullptr != s) {
         mSpare = s->mNext;
-    }
-    else {
+    } else {
         s = new TableStack();
     }
     s->mTab = t;
@@ -2070,7 +1954,7 @@ void ConcurrentHashMap::Traverser::RecoverState(
         mTab = s->mTab;
         s->mTab = Array<Node*>::Null();
         AutoPtr<TableStack> next = s->mNext;
-        s->mNext = mSpare; // save for reuse
+        s->mNext = mSpare;  // save for reuse
         mStack = next;
         mSpare = s;
     }
@@ -2149,7 +2033,8 @@ ECode ConcurrentHashMap::KeyIterator::HasMoreElements(
 
 //-------------------------------------------------------------------------
 
-COMO_INTERFACE_IMPL_LIGHT_2(ConcurrentHashMap::ValueIterator, LightRefBase, IIterator, IEnumeration);
+COMO_INTERFACE_IMPL_LIGHT_2(ConcurrentHashMap::ValueIterator, LightRefBase, IIterator,
+                            IEnumeration);
 
 ECode ConcurrentHashMap::ValueIterator::Next(
     /* [out] */ AutoPtr<IInterface>& object)
@@ -2262,9 +2147,9 @@ ECode ConcurrentHashMap::MapEntry::Equals(
     AutoPtr<IInterface> k, v;
     entry->GetKey(k);
     entry->GetValue(v);
-    result = (nullptr != k && nullptr != v &&
-            (IInterface::Equals(k, mKey) || Object::Equals(k, mKey)) &&
-            (IInterface::Equals(v, mVal) || Object::Equals(v, mVal)));
+    result =
+        (nullptr != k && nullptr != v && (IInterface::Equals(k, mKey) || Object::Equals(k, mKey)) &&
+         (IInterface::Equals(v, mVal) || Object::Equals(v, mVal)));
     return NOERROR;
 }
 
@@ -2316,26 +2201,26 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
     Integer n = sz;
     Array<IInterface*> r(n);
     Integer i = 0;
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         if (i == n) {
             if (n >= MAX_ARRAY_SIZE) {
                 return E_OUT_OF_MEMORY_ERROR;
             }
             if (n >= MAX_ARRAY_SIZE - (((UInteger)MAX_ARRAY_SIZE) >> 1) - 1) {
                 n = MAX_ARRAY_SIZE;
-            }
-            else {
+            } else {
                 n += (((UInteger)n) >> 1) + 1;
             }
             Arrays::CopyOf(r, n, &r);
         }
         r.Set(i++, e);
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (i == n) {
         *objs = r;
         return NOERROR;
-    }
-    else {
+    } else {
         return Arrays::CopyOf(r, i, objs);
     }
 }
@@ -2352,26 +2237,26 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
     Integer n = sz;
     Array<IInterface*> r(n);
     Integer i = 0;
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         if (i == n) {
             if (n >= MAX_ARRAY_SIZE) {
                 return E_OUT_OF_MEMORY_ERROR;
             }
             if (n >= MAX_ARRAY_SIZE - (((UInteger)MAX_ARRAY_SIZE) >> 1) - 1) {
                 n = MAX_ARRAY_SIZE;
-            }
-            else {
+            } else {
                 n += (((UInteger)n) >> 1) + 1;
             }
             Arrays::CopyOf(r, n, &r);
         }
         r.Set(i++, e->Probe(iid));
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (i == n) {
         *objs = r;
         return NOERROR;
-    }
-    else {
+    } else {
         return Arrays::CopyOf(r, i, objs);
     }
 }
@@ -2382,11 +2267,11 @@ ECode ConcurrentHashMap::CollectionView::ToString(
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     sb->Append(U'[');
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         if (IInterface::Equals(e, (IObject*)this)) {
             sb->Append(String("(this Collection)"));
-        }
-        else {
+        } else {
             sb->Append(Object::ToString(e));
         }
         if (it->HasNext(hasNext), !hasNext) {
@@ -2394,7 +2279,8 @@ ECode ConcurrentHashMap::CollectionView::ToString(
         }
         sb->Append(U',');
         sb->Append(U' ');
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     sb->Append(U']');
     return sb->ToString(desc);
 }
@@ -2404,13 +2290,15 @@ ECode ConcurrentHashMap::CollectionView::ContainsAll(
     /* [out] */ Boolean& result)
 {
     if (c != (ICollection*)this) {
-        FOR_EACH(IInterface*, e, , c) {
+        FOR_EACH(IInterface*, e, , c)
+        {
             Boolean contains;
             if (nullptr == e || (Contains(e, contains), !contains)) {
                 result = false;
                 return NOERROR;
             }
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
     }
     result = true;
     return NOERROR;
@@ -2424,13 +2312,15 @@ ECode ConcurrentHashMap::CollectionView::RemoveAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean modified = false;
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         Boolean contains;
         if (c->Contains(e, contains), contains) {
             it->Remove();
             modified = true;
         }
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (nullptr != changed) {
         *changed = modified;
     }
@@ -2445,13 +2335,15 @@ ECode ConcurrentHashMap::CollectionView::RetainAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Boolean modified = false;
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         Boolean contains;
         if (c->Contains(e, contains), !contains) {
             it->Remove();
             modified = true;
         }
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (nullptr != changed) {
         *changed = modified;
     }
@@ -2513,13 +2405,15 @@ ECode ConcurrentHashMap::KeySetView::AddAll(
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
     Boolean added = false;
-    FOR_EACH(IInterface*, e, , c) {
+    FOR_EACH(IInterface*, e, , c)
+    {
         AutoPtr<IInterface> ov;
         FAIL_RETURN(mMap->PutVal(e, mValue, true, &ov));
         if (nullptr == ov) {
             added = true;
         }
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (nullptr != changed) {
         *changed = added;
     }
@@ -2530,9 +2424,11 @@ ECode ConcurrentHashMap::KeySetView::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    FOR_EACH(IInterface*, e, , this) {
+    FOR_EACH(IInterface*, e, , this)
+    {
         hash += Object::GetHashCode(e);
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     return NOERROR;
 }
 
@@ -2551,7 +2447,7 @@ ECode ConcurrentHashMap::KeySetView::Equals(
     }
     Boolean contains;
     result = ((ContainsAll(ICollection::Probe(c), contains), contains) &&
-            (c->ContainsAll(this, contains), contains));
+              (c->ContainsAll(this, contains), contains));
     return NOERROR;
 }
 
@@ -2620,7 +2516,8 @@ ECode ConcurrentHashMap::ValuesView::Remove(
     /* [out] */ Boolean* changed)
 {
     if (nullptr != obj) {
-        FOR_EACH(IInterface*, e, , this) {
+        FOR_EACH(IInterface*, e, , this)
+        {
             if (Object::Equals(obj, e)) {
                 it->Remove();
                 if (nullptr != changed) {
@@ -2628,7 +2525,8 @@ ECode ConcurrentHashMap::ValuesView::Remove(
                 }
                 return NOERROR;
             }
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
     }
     if (nullptr != changed) {
         *changed = false;
@@ -2640,7 +2538,7 @@ ECode ConcurrentHashMap::ValuesView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     VOLATILE_GET(Array<Node*> t, mMap->mTable);
-    Integer f =  t.IsNull() ? 0 : t.GetLength();
+    Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new ValueIterator(t, f, 0, f, mMap);
     return NOERROR;
 }
@@ -2760,12 +2658,14 @@ ECode ConcurrentHashMap::EntrySetView::AddAll(
     /* [out] */ Boolean* changed)
 {
     Boolean added = false;
-    FOR_EACH(IInterface*, e, , c) {
+    FOR_EACH(IInterface*, e, , c)
+    {
         Boolean r;
         if (Add(e, &r), r) {
             added = true;
         }
-    } END_FOR_EACH();
+    }
+    END_FOR_EACH();
     if (nullptr != changed) {
         *changed = added;
     }
@@ -2779,7 +2679,7 @@ ECode ConcurrentHashMap::EntrySetView::GetHashCode(
     VOLATILE_GET(Array<Node*> t, mMap->mTable);
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
-        for (AutoPtr<Node>p; nullptr != (p = it.Advance());) {
+        for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
             hash += Object::GetHashCode((IObject*)p);
         }
     }
@@ -2796,9 +2696,8 @@ ECode ConcurrentHashMap::EntrySetView::Equals(
         return NOERROR;
     }
     Boolean contains;
-    result = (c == (ISet*)this) ||
-            ((ContainsAll(ICollection::Probe(c), contains), contains) &&
-            (c->ContainsAll(this, contains), contains));
+    result = (c == (ISet*)this) || ((ContainsAll(ICollection::Probe(c), contains), contains) &&
+                                    (c->ContainsAll(this, contains), contains));
     return NOERROR;
 }
 
@@ -2853,6 +2752,6 @@ ECode ConcurrentHashMap::EntrySetView::ToArray(
     return CollectionView::ToArray(iid, objs);
 }
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

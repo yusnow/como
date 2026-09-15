@@ -34,15 +34,14 @@ NativeLockWord::LockState NativeLockWord::GetState() const
 {
     if (UNLIKELY(mValue == 0)) {
         return kUnlocked;
-    }
-    else {
+    } else {
         uint32_t internalState = (mValue >> kStateShift) & kStateMask;
         switch (internalState) {
             case kStateThinOrUnlocked:
                 return kThinLocked;
             default:
                 CHECK(internalState == kStateFat);
-               return kFatLocked;
+                return kFatLocked;
         }
     }
 }
@@ -54,5 +53,5 @@ NativeMonitor* NativeLockWord::FatLockMonitor() const
     return NativeMonitorPool::MonitorFromMonitorId(monId);
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

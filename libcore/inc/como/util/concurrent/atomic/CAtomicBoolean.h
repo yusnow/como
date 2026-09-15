@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H__
-#define __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H__
+#ifndef COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H_
+#define COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H_
 
 #include "como/util/concurrent/atomic/AtomicBoolean.h"
 #include "_como_util_concurrent_atomic_CAtomicBoolean.h"
@@ -25,16 +25,14 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-Coclass(CAtomicBoolean)
-    , public AtomicBoolean
-{
+Coclass(CAtomicBoolean), public AtomicBoolean {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H__
+#endif  // COMO_UTIL_CONCURRENT_ATOMIC_CATOMICBOOLEAN_H_

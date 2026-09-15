@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BUFFEREDREADER_H__
-#define __COMO_IO_BUFFEREDREADER_H__
+#ifndef COMO_IO_BUFFEREDREADER_H_
+#define COMO_IO_BUFFEREDREADER_H_
 
 #include "como/io/Reader.h"
 #include "como.io.IBufferedReader.h"
@@ -31,10 +31,7 @@ namespace io {
  * the read-ahead limit demands it, the same way the Android implementation
  * does.
  */
-class BufferedReader
-    : public Reader
-    , public IBufferedReader
-{
+class BufferedReader : public Reader, public IBufferedReader {
 public:
     COMO_INTERFACE_DECL();
 
@@ -113,7 +110,7 @@ private:
     static constexpr Integer DEFAULT_EXPECTED_LINE_LENGTH = 80;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BUFFEREDREADER_H__
+#endif  // COMO_IO_BUFFEREDREADER_H_

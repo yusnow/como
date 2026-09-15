@@ -87,5 +87,5 @@ ECode Stack::CloneImpl(
     return Vector::CloneImpl(clone);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

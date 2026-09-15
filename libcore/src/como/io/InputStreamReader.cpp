@@ -149,5 +149,5 @@ ECode InputStreamReader::Close()
     return closeable->Close();
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

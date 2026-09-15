@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTLIST_H__
-#define __COMO_UTIL_ABSTRACTLIST_H__
+#ifndef COMO_UTIL_ABSTRACTLIST_H_
+#define COMO_UTIL_ABSTRACTLIST_H_
 
 #include "como/util/AbstractCollection.h"
 #include "como.util.IIterator.h"
@@ -26,21 +26,13 @@
 namespace como {
 namespace util {
 
-class AbstractList
-    : public AbstractCollection
-    , public IList
-{
+class AbstractList : public AbstractCollection, public IList {
 private:
-    class Itr
-        : public LightRefBase
-        , public IIterator
-    {
+    class Itr : public LightRefBase, public IIterator {
     public:
         Itr(
             /* [in] */ AbstractList* owner)
-            : mOwner(owner)
-            , mExpectedModCount(mOwner->mModCount)
-        {}
+            : mOwner(owner), mExpectedModCount(mOwner->mModCount) {}
 
         COMO_INTERFACE_DECL();
 
@@ -78,16 +70,12 @@ private:
         Integer mExpectedModCount;
     };
 
-    class ListItr
-        : public Itr
-        , public IListIterator
-    {
+    class ListItr : public Itr, public IListIterator {
     public:
         ListItr(
             /* [in] */ AbstractList* owner,
             /* [in] */ Integer index)
-            : Itr(owner)
-        {
+            : Itr(owner) {
             mCursor = index;
         }
 
@@ -231,7 +219,7 @@ public:
     Integer mModCount = 0;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTLIST_H__
+#endif  // COMO_UTIL_ABSTRACTLIST_H_

@@ -36,29 +36,25 @@ static AutoPtr<IMathContext> CreateMathContext(
 
 const AutoPtr<IMathContext> MathContext::GetDECIMAL128()
 {
-    static const AutoPtr<IMathContext> DECIMAL128 =
-            CreateMathContext(34, RoundingMode::HALF_EVEN);
+    static const AutoPtr<IMathContext> DECIMAL128 = CreateMathContext(34, RoundingMode::HALF_EVEN);
     return DECIMAL128;
 }
 
 const AutoPtr<IMathContext> MathContext::GetDECIMAL32()
 {
-    static const AutoPtr<IMathContext> DECIMAL32 =
-            CreateMathContext(7, RoundingMode::HALF_EVEN);
+    static const AutoPtr<IMathContext> DECIMAL32 = CreateMathContext(7, RoundingMode::HALF_EVEN);
     return DECIMAL32;
 }
 
 const AutoPtr<IMathContext> MathContext::GetDECIMAL64()
 {
-    static const AutoPtr<IMathContext> DECIMAL64 =
-            CreateMathContext(16, RoundingMode::HALF_EVEN);
+    static const AutoPtr<IMathContext> DECIMAL64 = CreateMathContext(16, RoundingMode::HALF_EVEN);
     return DECIMAL64;
 }
 
 const AutoPtr<IMathContext> MathContext::GetUNLIMITED()
 {
-    static const AutoPtr<IMathContext> UNLIMITED =
-            CreateMathContext(0, RoundingMode::HALF_UP);
+    static const AutoPtr<IMathContext> UNLIMITED = CreateMathContext(0, RoundingMode::HALF_UP);
     return UNLIMITED;
 }
 
@@ -158,8 +154,7 @@ ECode MathContext::GetHashCode(
 ECode MathContext::ToString(
     /* [out] */ String& desc)
 {
-    desc = String::Format("precision=%d roundingMode=%d",
-            mPrecision, mRoundingMode);
+    desc = String::Format("precision=%d roundingMode=%d", mPrecision, mRoundingMode);
     return NOERROR;
 }
 
@@ -168,31 +163,24 @@ RoundingMode MathContext::ParseRoundingMode(
 {
     if (mode.Equals("UP")) {
         return RoundingMode::UP;
-    }
-    else if (mode.Equals("DOWN")) {
+    } else if (mode.Equals("DOWN")) {
         return RoundingMode::DOWN;
-    }
-    else if (mode.Equals("CEILING")) {
+    } else if (mode.Equals("CEILING")) {
         return RoundingMode::CEILING;
-    }
-    else if (mode.Equals("FLOOR")) {
+    } else if (mode.Equals("FLOOR")) {
         return RoundingMode::FLOOR;
-    }
-    else if (mode.Equals("HALF_UP")) {
+    } else if (mode.Equals("HALF_UP")) {
         return RoundingMode::HALF_UP;
-    }
-    else if (mode.Equals("HALF_DOWN")) {
+    } else if (mode.Equals("HALF_DOWN")) {
         return RoundingMode::HALF_DOWN;
-    }
-    else if (mode.Equals("HALF_EVEN")) {
+    } else if (mode.Equals("HALF_EVEN")) {
         return RoundingMode::HALF_EVEN;
-    }
-    else if (mode.Equals("UNNECESSARY")) {
+    } else if (mode.Equals("UNNECESSARY")) {
         return RoundingMode::UNNECESSARY;
     }
 
     return static_cast<RoundingMode>(-1);
 }
 
-}
-}
+}  // namespace math
+}  // namespace como

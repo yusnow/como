@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CDATEFORMATFIELD_H__
-#define __COMO_TEXT_CDATEFORMATFIELD_H__
+#ifndef COMO_TEXT_CDATEFORMATFIELD_H_
+#define COMO_TEXT_CDATEFORMATFIELD_H_
 
 #include "como/text/DateFormat.h"
 #include "_como_text_CDateFormatField.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CDateFormatField)
-    , public DateFormat::Field
-{
+Coclass(CDateFormatField), public DateFormat::Field {
 public:
     COMO_OBJECT_DECL();
 
@@ -36,7 +34,7 @@ public:
         /* [out] */ IInterface** object);
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CDATEFORMATFIELD_H__
+#endif  // COMO_TEXT_CDATEFORMATFIELD_H_

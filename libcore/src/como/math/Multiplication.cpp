@@ -23,14 +23,12 @@ using como::core::IInteger;
 namespace como {
 namespace math {
 
-const Array<Integer> Multiplication::sTenPows{
-    1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000
-};
+const Array<Integer> Multiplication::sTenPows{1,      10,      100,      1000,      10000,
+                                              100000, 1000000, 10000000, 100000000, 1000000000};
 
-const Array<Integer> Multiplication::sFivePows{
-    1, 5, 25, 125, 625, 3125, 15625, 78125, 390625,
-    1953125, 9765625, 48828125, 244140625, 1220703125
-};
+const Array<Integer> Multiplication::sFivePows{1,       5,        25,        125,       625,
+                                               3125,    15625,    78125,     390625,    1953125,
+                                               9765625, 48828125, 244140625, 1220703125};
 
 Array<IBigInteger*> CreateBigTenPows()
 {
@@ -38,13 +36,13 @@ Array<IBigInteger*> CreateBigTenPows()
     Long fivePow = 1LL;
     Array<IBigInteger*> bigTenPows(32);
 
-    for (i = 0;  i <= 18;  i++) {
+    for (i = 0; i <= 18; i++) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::ValueOf(fivePow << i, tempBI);
         bigTenPows.Set(i, tempBI);
         fivePow *= 5;
     }
-    for (;  i < bigTenPows.GetLength();  i++) {
+    for (; i < bigTenPows.GetLength(); i++) {
         AutoPtr<IBigInteger> tempBI;
         bigTenPows[i - 1]->Multiply(CBigInteger::GetTEN(), tempBI);
         bigTenPows.Set(i, tempBI);
@@ -59,13 +57,13 @@ Array<IBigInteger*> CreateBigFivePows()
     Long fivePow = 1LL;
     Array<IBigInteger*> bigFivePows(32);
 
-    for (i = 0;  i <= 18;  i++) {
+    for (i = 0; i <= 18; i++) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::ValueOf(fivePow, tempBI);
         bigFivePows.Set(i, tempBI);
         fivePow *= 5;
     }
-    for (;  i < bigFivePows.GetLength();  i++) {
+    for (; i < bigFivePows.GetLength(); i++) {
         AutoPtr<IBigInteger> tempBI;
         bigFivePows[i - 1]->Multiply(bigFivePows[1], tempBI);
         bigFivePows.Set(i, tempBI);
@@ -103,8 +101,7 @@ AutoPtr<IBigInteger> Multiplication::MultiplyByTenPow(
 {
     if (exp < sTenPows.GetLength()) {
         return MultiplyByPositiveInteger(value, sTenPows[(Integer)exp]);
-    }
-    else {
+    } else {
         AutoPtr<IBigInteger> tempBI;
         value->Multiply(PowerOf10(exp), tempBI);
         return tempBI;
@@ -119,8 +116,7 @@ AutoPtr<IBigInteger> Multiplication::PowerOf10(
     if (exp < GetBigTenPows().GetLength()) {
         // The largest power that fit in 'long' type
         return GetBigTenPows()[intExp];
-    }
-    else if (exp <= 50) {
+    } else if (exp <= 50) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::GetTEN()->Pow(intExp, tempBI);
         return tempBI;
@@ -133,8 +129,7 @@ AutoPtr<IBigInteger> Multiplication::PowerOf10(
         AutoPtr<IBigInteger> tempBI;
         GetBigFivePows()[1]->Pow(intExp, tempBI);
         tempBI->ShiftLeft(intExp, res);
-    }
-    else {
+    } else {
         /*
          * "HUGE POWERS"
          *
@@ -179,13 +174,11 @@ AutoPtr<IBigInteger> Multiplication::MultiplyByFivePow(
 {
     if (exp < sFivePows.GetLength()) {
         return MultiplyByPositiveInteger(value, sFivePows[exp]);
-    }
-    else if (exp > GetBigFivePows().GetLength()) {
+    } else if (exp > GetBigFivePows().GetLength()) {
         AutoPtr<IBigInteger> result;
         value->Multiply(GetBigFivePows()[exp], result);
         return result;
-    }
-    else {
+    } else {
         // Large powers of five
         AutoPtr<IBigInteger> tempBI, result;
         GetBigFivePows()[1]->Pow(exp, tempBI);
@@ -194,5 +187,5 @@ AutoPtr<IBigInteger> Multiplication::MultiplyByFivePow(
     }
 }
 
-}
-}
+}  // namespace math
+}  // namespace como

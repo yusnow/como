@@ -92,7 +92,7 @@ ECode ByteArrayOutputStream::Write(
     /* [in] */ Integer size)
 {
     if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-            ((offset + size) - buffer.GetLength() > 0)) {
+        ((offset + size) - buffer.GetLength() > 0)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -157,5 +157,5 @@ ECode ByteArrayOutputStream::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

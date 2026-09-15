@@ -30,5 +30,5 @@ ECode ZoneInfoDBFactory::GetInstance(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

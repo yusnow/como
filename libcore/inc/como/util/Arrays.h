@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ARRAYS_H__
-#define __COMO_UTIL_ARRAYS_H__
+#ifndef COMO_UTIL_ARRAYS_H_
+#define COMO_UTIL_ARRAYS_H_
 
 #include "como.util.IComparator.h"
 #include "como.util.IList.h"
@@ -23,8 +23,7 @@
 namespace como {
 namespace util {
 
-class Arrays
-{
+class Arrays {
 public:
     static ECode CheckOffsetAndCount(
         /* [in] */ Integer arrayLength,
@@ -162,8 +161,7 @@ public:
         /* [in] */ const Array<Array<String>>& a2);
 
 private:
-    Arrays()
-    {}
+    Arrays() {}
 
     static ECode RangeCheck(
         /* [in] */ Integer arrayLength,
@@ -196,7 +194,7 @@ private:
         /* [in] */ IComparator* c);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ARRAYS_H__
+#endif  // COMO_UTIL_ARRAYS_H_

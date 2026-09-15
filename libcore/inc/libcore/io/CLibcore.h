@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_CLIBCORE_H__
-#define __LIBCORE_IO_CLIBCORE_H__
+#ifndef LIBCORE_IO_CLIBCORE_H_
+#define LIBCORE_IO_CLIBCORE_H_
 
 #include "libcore.io.ILibcore.h"
 #include "_libcore_io_CLibcore.h"
@@ -24,23 +24,20 @@
 namespace libcore {
 namespace io {
 
-Coclass(CLibcore)
-    , public Object
-    , public ILibcore
-{
+Coclass(CLibcore), public Object, public ILibcore {
 public:
     COMO_INTERFACE_DECL();
 
     COMO_OBJECT_DECL();
 
     ECode GetRawOs(
-        /* [out] */ IOs** os) override;
+        /* [out] */ IOs * *os) override;
 
     ECode GetOs(
-        /* [out] */ IOs** os) override;
+        /* [out] */ IOs * *os) override;
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_CLIBCORE_H__
+#endif  // LIBCORE_IO_CLIBCORE_H_

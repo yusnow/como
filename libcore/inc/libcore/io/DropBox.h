@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_DROPBOX_H__
-#define __LIBCORE_IO_DROPBOX_H__
+#ifndef LIBCORE_IO_DROPBOX_H_
+#define LIBCORE_IO_DROPBOX_H_
 
 #include "libcore.io.IReporter.h"
 #include <comotypes.h>
@@ -32,8 +32,7 @@ namespace io {
  * the field is a file-local reference reachable only through GetReporter() and
  * SetReporter().
  */
-class DropBox
-{
+class DropBox {
 public:
     /**
      * Replaces the IReporter used for logging events. Must be non-null.
@@ -61,7 +60,7 @@ private:
     DropBox();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_DROPBOX_H__
+#endif  // LIBCORE_IO_DROPBOX_H_

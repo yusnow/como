@@ -32,13 +32,14 @@ ECode CFDBigInteger::New(
 
     AutoPtr<IClassObject> clsObject;
     ECode ec = CoAcquireClassFactory(CID_CFDBigInteger, nullptr, clsObject);
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
 
     void* addr = calloc(sizeof(CFDBigInteger), 1);
     if (nullptr == addr)
         return E_OUT_OF_MEMORY_ERROR;
 
-    CFDBigInteger* _obj = new(addr) CFDBigInteger();
+    CFDBigInteger* _obj = new (addr) CFDBigInteger();
     ec = _obj->Constructor(data, offset);
     if (FAILED(ec)) {
         free(addr);
@@ -52,5 +53,5 @@ ECode CFDBigInteger::New(
     return NOERROR;
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como

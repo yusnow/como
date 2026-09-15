@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H__
-#define __COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H__
+#ifndef COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H_
+#define COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/locale/BaseLocale.h"
@@ -31,21 +31,14 @@ namespace como {
 namespace util {
 namespace locale {
 
-class InternalLocaleBuilder
-    : public SyncObject
-{
+class InternalLocaleBuilder : public SyncObject {
 public:
-    class CaseInsensitiveString
-        : public Object
-    {
+    class CaseInsensitiveString : public Object {
     public:
         CaseInsensitiveString(
             /* [in] */ const String& s);
 
-        inline String Value()
-        {
-            return mStr;
-        }
+        inline String Value() { return mStr; }
 
         ECode GetHashCode(
             /* [out] */ Long& hash) override;
@@ -62,9 +55,7 @@ public:
         String mLowerStr;
     };
 
-    class CaseInsensitiveChar
-        : public Object
-    {
+    class CaseInsensitiveChar : public Object {
     public:
         CaseInsensitiveChar(
             /* [in] */ const String& s);
@@ -72,10 +63,7 @@ public:
         CaseInsensitiveChar(
             /* [in] */ Char c);
 
-        inline Char Value()
-        {
-            return mCh;
-        }
+        inline Char Value() { return mCh; }
 
         ECode GetHashCode(
             /* [out] */ Long& hash) override;
@@ -167,8 +155,8 @@ private:
     AutoPtr<IMap> mUkeywords;
 };
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H__
+#endif  // COMO_UTIL_LOCALE_INTERNALLOCALEBUILDER_H_

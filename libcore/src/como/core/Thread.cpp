@@ -85,10 +85,9 @@ ECode Thread::Sleep(
     /* [in] */ Long millis,
     /* [in] */ Integer nanos)
 {
-    return NativeMonitor::Wait(
-            NativeThread::Current(),
-            reinterpret_cast<NativeObject*>(lock->mNativeObject),
-            millis, nanos, true, kSleeping);
+    return NativeMonitor::Wait(NativeThread::Current(),
+                               reinterpret_cast<NativeObject*>(lock->mNativeObject), millis, nanos,
+                               true, kSleeping);
 }
 
 ECode Thread::Sleep(
@@ -290,8 +289,7 @@ ECode Thread::Interrupt()
 
 Boolean Thread::Interrupted()
 {
-    return NativeThread::Current()->Interrupted() ?
-            true : false;
+    return NativeThread::Current()->Interrupted() ? true : false;
 }
 
 ECode Thread::IsInterrupted(
@@ -299,7 +297,7 @@ ECode Thread::IsInterrupted(
 {
     NativeThread* self = NativeThread::Current();
     NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
-    NativeThread* thread =  NativeThread::FromManagedThread(this);
+    NativeThread* thread = NativeThread::FromManagedThread(this);
     interrupted = (nullptr != thread) ? thread->IsInterrupted() : false;
     return NOERROR;
 }
@@ -449,8 +447,7 @@ ECode Thread::Join(
         while (IsAlive(alive), alive) {
             FAIL_RETURN(mLock.Wait(0));
         }
-    }
-    else {
+    } else {
         Boolean alive;
         while (IsAlive(alive), alive) {
             Long delay = millis - now;
@@ -496,9 +493,8 @@ void Thread::DumpStack()
     GetCurrentThread(&t);
     Array<IStackTraceElement*> frames;
     t->GetStackTrace(&frames);
-    for (Integer i = 0;  i < frames.GetLength();  i++) {
-        Logger::D("Thread", "Frame[%d] %s", i,
-                                         Object::ToString(frames[i]).string());
+    for (Integer i = 0; i < frames.GetLength(); i++) {
+        Logger::D("Thread", "Frame[%d] %s", i, Object::ToString(frames[i]).string());
     }
 }
 
@@ -540,8 +536,7 @@ ECode Thread::ToString(
         g->GetName(gName);
         desc = String::Format("Thread[%s,%d,%s]", name.string(), prio, gName.string());
         return NOERROR;
-    }
-    else {
+    } else {
         String name;
         GetName(name);
         Integer prio;
@@ -648,10 +643,11 @@ void Thread::NativeSetName(
             thread->SetThreadName(newName);
         }
         threadList->Resume(thread, false);
-    }
-    else if (timedOut) {
-        Logger::E("Thread", "Trying to set thread name to '%s' failed as the thread "
-                "failed to suspend within a generous timeout.", newName.string());
+    } else if (timedOut) {
+        Logger::E("Thread",
+                  "Trying to set thread name to '%s' failed as the thread "
+                  "failed to suspend within a generous timeout.",
+                  newName.string());
     }
 }
 
@@ -682,16 +678,26 @@ ThreadState Thread::NativeGetStatus(
         threadState = thread->GetState();
     }
     switch (threadState) {
-        case kTerminated:                       return ThreadState::TERMINATED;
-        case kRunnable:                         return ThreadState::RUNNABLE;
-        case kTimedWaiting:                     return ThreadState::TIMED_WAITING;
-        case kSleeping:                         return ThreadState::TIMED_WAITING;
-        case kBlocked:                          return ThreadState::BLOCKED;
-        case kWaiting:                          return ThreadState::WAITING;
-        case kStarting:                         return ThreadState::NEW;
-        case kNative:                           return ThreadState::RUNNABLE;
-        case kWaitingForSignalCatcherOutput:    return ThreadState::WAITING;
-        case kWaitingInMainSignalCatcherLoop:   return ThreadState::WAITING;
+        case kTerminated:
+            return ThreadState::TERMINATED;
+        case kRunnable:
+            return ThreadState::RUNNABLE;
+        case kTimedWaiting:
+            return ThreadState::TIMED_WAITING;
+        case kSleeping:
+            return ThreadState::TIMED_WAITING;
+        case kBlocked:
+            return ThreadState::BLOCKED;
+        case kWaiting:
+            return ThreadState::WAITING;
+        case kStarting:
+            return ThreadState::NEW;
+        case kNative:
+            return ThreadState::RUNNABLE;
+        case kWaitingForSignalCatcherOutput:
+            return ThreadState::WAITING;
+        case kWaitingInMainSignalCatcherLoop:
+            return ThreadState::WAITING;
         default:
             Logger::E("Thread", "Unexpected thread state: %d", threadState);
             return (ThreadState)-1;
@@ -775,8 +781,7 @@ ECode Thread::ParkUntil(
     if (time < currentTime) {
         mParkState = ParkState::UNPARKED;
         return NOERROR;
-    }
-    else {
+    } else {
         Long delayMillis = time - currentTime;
         // Long.MAX_VALUE / NANOS_PER_MILLI (0x8637BD05SF6) is the largest
         // long value that won't overflow to negative value when
@@ -795,5 +800,5 @@ SyncObject* Thread::GetStaticLock()
     return sLock;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

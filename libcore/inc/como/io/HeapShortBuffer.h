@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_HEAPSHORTBUFFER_H__
-#define __COMO_IO_HEAPSHORTBUFFER_H__
+#ifndef COMO_IO_HEAPSHORTBUFFER_H_
+#define COMO_IO_HEAPSHORTBUFFER_H_
 
 #include "como/io/ShortBuffer.h"
 
 namespace como {
 namespace io {
 
-class HeapShortBuffer
-    : public ShortBuffer
-{
+class HeapShortBuffer : public ShortBuffer {
 public:
     ECode Constructor(
         /* [in] */ Integer cap,
@@ -119,12 +117,11 @@ protected:
 };
 
 inline Integer HeapShortBuffer::Ix(
-    /* [in] */ Integer i)
-{
+    /* [in] */ Integer i) {
     return i + mOffset;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_HEAPSHORTBUFFER_H__
+#endif  // COMO_IO_HEAPSHORTBUFFER_H_

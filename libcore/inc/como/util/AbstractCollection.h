@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_ABSTRACTCOLLECTION_H__
-#define __COMO_UTIL_ABSTRACTCOLLECTION_H__
+#ifndef COMO_UTIL_ABSTRACTCOLLECTION_H_
+#define COMO_UTIL_ABSTRACTCOLLECTION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IInteger.h"
@@ -29,11 +29,7 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-class AbstractCollection
-    : public SyncObject
-    , public ICollection
-    , public IIterable
-{
+class AbstractCollection : public SyncObject, public ICollection, public IIterable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -110,7 +106,7 @@ private:
     static constexpr Integer MAX_ARRAY_SIZE = IInteger::MAX_VALUE - 8;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_ABSTRACTCOLLECTION_H__
+#endif  // COMO_UTIL_ABSTRACTCOLLECTION_H_

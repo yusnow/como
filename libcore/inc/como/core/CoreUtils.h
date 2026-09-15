@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_COREUTILS_H__
-#define __COMO_CORE_COREUTILS_H__
+#ifndef COMO_CORE_COREUTILS_H_
+#define COMO_CORE_COREUTILS_H_
 
 #include "como.core.IArray.h"
 #include "como.core.IChar.h"
@@ -27,8 +27,7 @@
 namespace como {
 namespace core {
 
-class CoreUtils
-{
+class CoreUtils {
 public:
     COM_PUBLIC static AutoPtr<IChar> Box(
         /* [in] */ Char c);
@@ -96,7 +95,7 @@ public:
         /* [in] */ const InterfaceID& iid);
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_COREUTILS_H__
+#endif  // COMO_CORE_COREUTILS_H_

@@ -22,8 +22,8 @@
 #include <comolog.h>
 
 using como::core::E_CLASS_CAST_EXCEPTION;
-using como::core::E_INTERNAL_ERROR;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_INTERNAL_ERROR;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::IComparable;
 using como::core::IID_ICloneable;
@@ -39,7 +39,8 @@ AutoPtr<IInterface> TreeMap::GetUNBOUNDED()
     return UNBOUNDED;
 }
 
-COMO_INTERFACE_IMPL_5(TreeMap, AbstractMap, ITreeMap, INavigableMap, ISortedMap, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_5(TreeMap, AbstractMap, ITreeMap, INavigableMap, ISortedMap, ICloneable,
+                      ISerializable);
 
 ECode TreeMap::Constructor()
 {
@@ -94,7 +95,7 @@ ECode TreeMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    for (AutoPtr<TreeMapEntry> e = GetFirstEntry();  nullptr != e;  e = Successor(e)) {
+    for (AutoPtr<TreeMapEntry> e = GetFirstEntry(); nullptr != e; e = Successor(e)) {
         if (ValEquals(value, e->mValue)) {
             result = true;
             return NOERROR;
@@ -186,11 +187,9 @@ ECode TreeMap::GetEntry(
         k->CompareTo(p->mKey, cmp);
         if (cmp < 0) {
             p = p->mLeft;
-        }
-        else if (cmp > 0) {
+        } else if (cmp > 0) {
             p = p->mRight;
-        }
-        else {
+        } else {
             *entry = p;
             REFCOUNT_ADD(*entry);
             return NOERROR;
@@ -211,11 +210,9 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::GetEntryUsingComparator(
             cpr->Compare(key, p->mKey, cmp);
             if (cmp < 0) {
                 p = p->mLeft;
-            }
-            else if (cmp > 0) {
+            } else if (cmp > 0) {
                 p = p->mRight;
-            }
-            else {
+            } else {
                 return p;
             }
         }
@@ -231,23 +228,20 @@ ECode TreeMap::GetCeilingEntry(
         return E_NULL_POINTER_EXCEPTION;
     }
     TreeMapEntry* p = mRoot;
-    while (nullptr != p){
+    while (nullptr != p) {
         Integer cmp = Compare(key, p->mKey);
         if (cmp < 0) {
             if (nullptr != p->mLeft) {
                 p = p->mLeft;
-            }
-            else {
+            } else {
                 *entry = p;
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else if (cmp > 0) {
+        } else if (cmp > 0) {
             if (nullptr != p->mRight) {
                 p = p->mRight;
-            }
-            else {
+            } else {
                 TreeMapEntry* parent = p->mParent;
                 TreeMapEntry* ch = p;
                 while (nullptr != parent && ch == parent->mRight) {
@@ -258,8 +252,7 @@ ECode TreeMap::GetCeilingEntry(
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             *entry = p;
             REFCOUNT_ADD(*entry);
             return NOERROR;
@@ -282,18 +275,15 @@ ECode TreeMap::GetFloorEntry(
         if (cmp > 0) {
             if (nullptr != p->mRight) {
                 p = p->mRight;
-            }
-            else {
+            } else {
                 *entry = p;
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else if (cmp < 0) {
+        } else if (cmp < 0) {
             if (nullptr != p->mLeft) {
                 p = p->mLeft;
-            }
-            else {
+            } else {
                 TreeMapEntry* parent = p->mParent;
                 TreeMapEntry* ch = p;
                 while (nullptr != parent && ch == parent->mLeft) {
@@ -304,8 +294,7 @@ ECode TreeMap::GetFloorEntry(
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             *entry = p;
             REFCOUNT_ADD(*entry);
             return NOERROR;
@@ -328,18 +317,15 @@ ECode TreeMap::GetHigherEntry(
         if (cmp < 0) {
             if (nullptr != p->mLeft) {
                 p = p->mLeft;
-            }
-            else {
+            } else {
                 *entry = p;
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             if (nullptr != p->mRight) {
                 p = p->mRight;
-            }
-            else {
+            } else {
                 TreeMapEntry* parent = p->mParent;
                 TreeMapEntry* ch = p;
                 while (nullptr != parent && ch == parent->mRight) {
@@ -369,18 +355,15 @@ ECode TreeMap::GetLowerEntry(
         if (cmp > 0) {
             if (nullptr != p->mRight) {
                 p = p->mRight;
-            }
-            else {
+            } else {
                 *entry = p;
                 REFCOUNT_ADD(*entry);
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             if (nullptr != p->mLeft) {
                 p = p->mLeft;
-            }
-            else {
+            } else {
                 TreeMapEntry* parent = p->mParent;
                 TreeMapEntry* ch = p;
                 while (nullptr != parent && ch == parent->mLeft) {
@@ -409,15 +392,13 @@ ECode TreeMap::Put(
                 Integer cmp;
                 FAIL_RETURN(mComparator->Compare(key, key, cmp));
             }
-        }
-        else {
+        } else {
             if (nullptr == key) {
                 Logger::E("TreeMap", "key == nullptr");
                 return E_NULL_POINTER_EXCEPTION;
-            }
-            else if (nullptr == IComparable::Probe(key)) {
+            } else if (nullptr == IComparable::Probe(key)) {
                 Logger::E("TreeMap", "Cannot cast %s to Comparable.",
-                        Object::GetCoclassName(key).string());
+                          Object::GetCoclassName(key).string());
                 return E_CLASS_CAST_EXCEPTION;
             }
         }
@@ -439,16 +420,13 @@ ECode TreeMap::Put(
             cpr->Compare(key, t->mKey, cmp);
             if (cmp < 0) {
                 t = t->mLeft;
-            }
-            else if (cmp > 0) {
+            } else if (cmp > 0) {
                 t = t->mRight;
-            }
-            else {
+            } else {
                 return t->SetValue(value, prevValue);
             }
         } while (nullptr != t);
-    }
-    else {
+    } else {
         if (nullptr == key) {
             return E_NULL_POINTER_EXCEPTION;
         }
@@ -458,11 +436,9 @@ ECode TreeMap::Put(
             k->CompareTo(t->mKey, cmp);
             if (cmp < 0) {
                 t = t->mLeft;
-            }
-            else if (cmp > 0) {
+            } else if (cmp > 0) {
                 t = t->mRight;
-            }
-            else {
+            } else {
                 return t->SetValue(value, prevValue);
             }
         } while (nullptr != t);
@@ -470,8 +446,7 @@ ECode TreeMap::Put(
     AutoPtr<TreeMapEntry> e = new TreeMapEntry(key, value, parent);
     if (cmp < 0) {
         parent->mLeft = e;
-    }
-    else {
+    } else {
         parent->mRight = e;
     }
     FixAfterInsertion(e);
@@ -807,8 +782,7 @@ Integer TreeMap::Compare(
     Integer cmp;
     if (nullptr == mComparator) {
         IComparable::Probe(k1)->CompareTo(k2, cmp);
-    }
-    else {
+    } else {
         mComparator->Compare(k1, k2, cmp);
     }
     return cmp;
@@ -827,8 +801,7 @@ AutoPtr<IMapEntry> TreeMap::ExportEntry(
     if (nullptr == e) {
         return nullptr;
     }
-    AutoPtr<AbstractMap::SimpleImmutableEntry> entry =
-                                        new AbstractMap::SimpleImmutableEntry();
+    AutoPtr<AbstractMap::SimpleImmutableEntry> entry = new AbstractMap::SimpleImmutableEntry();
     if (nullptr == entry)
         return nullptr;
 
@@ -863,15 +836,13 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::Successor(
 {
     if (nullptr == t) {
         return nullptr;
-    }
-    else if (nullptr != t->mRight) {
+    } else if (nullptr != t->mRight) {
         TreeMapEntry* p = t->mRight;
         while (nullptr != p->mLeft) {
             p = p->mLeft;
         }
         return p;
-    }
-    else {
+    } else {
         TreeMapEntry* p = t->mParent;
         TreeMapEntry* ch = t;
         while (nullptr != p && ch == p->mRight) {
@@ -887,15 +858,13 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::Predecessor(
 {
     if (nullptr == t) {
         return nullptr;
-    }
-    else if (nullptr != t->mLeft) {
+    } else if (nullptr != t->mLeft) {
         TreeMapEntry* p = t->mLeft;
         while (nullptr != p->mRight) {
             p = p->mRight;
         }
         return p;
-    }
-    else {
+    } else {
         TreeMapEntry* p = t->mParent;
         TreeMapEntry* ch = t;
         while (nullptr != p && ch == p->mLeft) {
@@ -951,11 +920,9 @@ void TreeMap::RotateLeft(
         r->mParent = p->mParent;
         if (nullptr == p->mParent) {
             mRoot = r;
-        }
-        else if (p->mParent->mLeft == p) {
+        } else if (p->mParent->mLeft == p) {
             p->mParent->mLeft = r;
-        }
-        else {
+        } else {
             p->mParent->mRight = r;
         }
         r->mLeft = p;
@@ -975,11 +942,9 @@ void TreeMap::RotateRight(
         l->mParent = p->mParent;
         if (nullptr == p->mParent) {
             mRoot = l;
-        }
-        else if (p->mParent->mRight == p) {
+        } else if (p->mParent->mRight == p) {
             p->mParent->mRight = l;
-        }
-        else {
+        } else {
             p->mParent->mLeft = l;
         }
         l->mRight = p;
@@ -1000,8 +965,7 @@ void TreeMap::FixAfterInsertion(
                 SetColor(y, BLACK);
                 SetColor(ParentOf(ParentOf(x)), RED);
                 x = ParentOf(ParentOf(x));
-            }
-            else {
+            } else {
                 if (x == RightOf(ParentOf(x))) {
                     x = ParentOf(x);
                     RotateLeft(x);
@@ -1010,16 +974,14 @@ void TreeMap::FixAfterInsertion(
                 SetColor(ParentOf(ParentOf(x)), RED);
                 RotateRight(ParentOf(ParentOf(x)));
             }
-        }
-        else {
+        } else {
             AutoPtr<TreeMapEntry> y = LeftOf(ParentOf(ParentOf(x)));
             if (ColorOf(y) == RED) {
                 SetColor(ParentOf(x), BLACK);
                 SetColor(y, BLACK);
                 SetColor(ParentOf(ParentOf(x)), RED);
                 x = ParentOf(ParentOf(x));
-            }
-            else {
+            } else {
                 if (x == LeftOf(ParentOf(x))) {
                     x = ParentOf(x);
                     RotateRight(x);
@@ -1056,11 +1018,9 @@ void TreeMap::DeleteEntry(
         replacement->mParent = p->mParent;
         if (nullptr == p->mParent) {
             mRoot = replacement;
-        }
-        else if (p == p->mParent->mLeft) {
+        } else if (p == p->mParent->mLeft) {
             p->mParent->mLeft = replacement;
-        }
-        else {
+        } else {
             p->mParent->mRight = replacement;
         }
 
@@ -1071,22 +1031,19 @@ void TreeMap::DeleteEntry(
         if (p->mColor == BLACK) {
             FixAfterDeletion(replacement);
         }
-    }
-    else if (nullptr == p->mParent) {
+    } else if (nullptr == p->mParent) {
         // return if we are the only node.
         mRoot = nullptr;
-    }
-    else {
+    } else {
         //  No children. Use self as phantom replacement and unlink.
         if (p->mColor == BLACK) {
             FixAfterDeletion(p);
         }
 
         if (nullptr != p->mParent) {
-            if (p == p->mParent->mLeft){
+            if (p == p->mParent->mLeft) {
                 p->mParent->mLeft = nullptr;
-            }
-            else if (p == p->mParent->mRight) {
+            } else if (p == p->mParent->mRight) {
                 p->mParent->mRight = nullptr;
             }
             p->mParent = nullptr;
@@ -1108,12 +1065,10 @@ void TreeMap::FixAfterDeletion(
                 sib = RightOf(ParentOf(x));
             }
 
-            if (ColorOf(LeftOf(sib)) == BLACK &&
-                ColorOf(RightOf(sib)) == BLACK) {
+            if (ColorOf(LeftOf(sib)) == BLACK && ColorOf(RightOf(sib)) == BLACK) {
                 SetColor(sib, RED);
                 x = ParentOf(x);
-            }
-            else {
+            } else {
                 if (ColorOf(RightOf(sib)) == BLACK) {
                     SetColor(LeftOf(sib), BLACK);
                     SetColor(sib, RED);
@@ -1126,8 +1081,7 @@ void TreeMap::FixAfterDeletion(
                 RotateLeft(ParentOf(x));
                 x = mRoot;
             }
-        }
-        else {
+        } else {
             AutoPtr<TreeMapEntry> sib = LeftOf(ParentOf(x));
 
             if (ColorOf(sib) == RED) {
@@ -1137,12 +1091,10 @@ void TreeMap::FixAfterDeletion(
                 sib = LeftOf(ParentOf(x));
             }
 
-            if (ColorOf(RightOf(sib)) == BLACK &&
-                    ColorOf(LeftOf(sib)) == BLACK) {
+            if (ColorOf(RightOf(sib)) == BLACK && ColorOf(LeftOf(sib)) == BLACK) {
                 SetColor(sib, RED);
                 x = ParentOf(x);
-            }
-            else {
+            } else {
                 if (ColorOf(LeftOf(sib)) == BLACK) {
                     SetColor(RightOf(sib), BLACK);
                     SetColor(sib, RED);
@@ -1181,8 +1133,7 @@ ECode TreeMap::BuildFromSorted(
     /* [out] */ TreeMapEntry** entry)
 {
     mSize = size;
-    return BuildFromSorted(0, 0, size - 1, ComputeRedLevel(size),
-            it, str, defaultVal, &mRoot);
+    return BuildFromSorted(0, 0, size - 1, ComputeRedLevel(size), it, str, defaultVal, &mRoot);
 }
 
 ECode TreeMap::BuildFromSorted(
@@ -1218,8 +1169,7 @@ ECode TreeMap::BuildFromSorted(
 
     AutoPtr<TreeMapEntry> left;
     if (lo < mid) {
-        FAIL_RETURN(BuildFromSorted(level + 1, lo, mid - 1, redLevel,
-                it, str, defaultVal, &left));
+        FAIL_RETURN(BuildFromSorted(level + 1, lo, mid - 1, redLevel, it, str, defaultVal, &left));
     }
 
     // extract key and/or value from iterator or stream
@@ -1230,18 +1180,15 @@ ECode TreeMap::BuildFromSorted(
             it->Next(entry);
             IMapEntry::Probe(entry)->GetKey(key);
             IMapEntry::Probe(entry)->GetValue(value);
-        }
-        else {
+        } else {
             it->Next(key);
             value = defaultVal;
         }
-    }
-    else {
+    } else {
         IObjectInput::Probe(str)->ReadObject(key);
         if (nullptr != defaultVal) {
             value = defaultVal;
-        }
-        else {
+        } else {
             IObjectInput::Probe(str)->ReadObject(value);
         }
     }
@@ -1260,8 +1207,7 @@ ECode TreeMap::BuildFromSorted(
 
     if (mid < hi) {
         AutoPtr<TreeMapEntry> right;
-        FAIL_RETURN(BuildFromSorted(level + 1, mid + 1, hi, redLevel,
-                it, str, defaultVal, &right));
+        FAIL_RETURN(BuildFromSorted(level + 1, mid + 1, hi, redLevel, it, str, defaultVal, &right));
         middle->mRight = right;
         right->mParent = middle;
     }
@@ -1276,7 +1222,7 @@ Integer TreeMap::ComputeRedLevel(
     /* [in] */ Integer sz)
 {
     Integer level = 0;
-    for (Integer m = sz - 1;  m >= 0;  m = m / 2 - 1) {
+    for (Integer m = sz - 1; m >= 0; m = m / 2 - 1) {
         level++;
     }
     return level;
@@ -1308,8 +1254,7 @@ ECode TreeMap::Values::Remove(
     /* [in] */ IInterface* obj,
     /* [out]　*/ Boolean* contained)
 {
-    for (AutoPtr<TreeMapEntry> e = mOwner->GetFirstEntry();
-            nullptr != e;  e = Successor(e)) {
+    for (AutoPtr<TreeMapEntry> e = mOwner->GetFirstEntry(); nullptr != e; e = Successor(e)) {
         AutoPtr<IInterface> v;
         e->GetValue(v);
         if (ValEquals(v, obj)) {
@@ -1423,8 +1368,7 @@ COMO_INTERFACE_IMPL_2(TreeMap::KeySet, AbstractSet, INavigableSet, ISortedSet);
 TreeMap::KeySet::KeySet(
     /* [in] */ INavigableMap* map,
     /* [in] */ Boolean holdRef)
-    : mMap(map)
-    , mHoldRef(holdRef)
+    : mMap(map), mHoldRef(holdRef)
 {
     if (mHoldRef) {
         REFCOUNT_ADD(mMap);
@@ -1443,8 +1387,7 @@ ECode TreeMap::KeySet::GetIterator(
 {
     if (ITreeMap::Probe(mMap)) {
         it = ((TreeMap*)mMap)->GetKeyIterator();
-    }
-    else {
+    } else {
         it = ((TreeMap::NavigableSubMap*)mMap)->GetKeyIterator();
     }
     return NOERROR;
@@ -1455,8 +1398,7 @@ ECode TreeMap::KeySet::GetDescendingIterator(
 {
     if (ITreeMap::Probe(mMap)) {
         it = ((TreeMap*)mMap)->GetDescendingKeyIterator();
-    }
-    else {
+    } else {
         it = ((TreeMap::NavigableSubMap*)mMap)->GetDescendingKeyIterator();
     }
     return NOERROR;
@@ -1671,10 +1613,9 @@ COMO_INTERFACE_IMPL_1(TreeMap::PrivateEntryIterator, Object, IIterator);
 TreeMap::PrivateEntryIterator::PrivateEntryIterator(
     /* [in] */ TreeMapEntry* first,
     /* [in] */ TreeMap* owner)
-    : mNext(first)
-    , mExpectedModCount(owner->mModCount)
-    , mOwner(owner)
-{}
+    : mNext(first), mExpectedModCount(owner->mModCount), mOwner(owner)
+{
+}
 
 ECode TreeMap::PrivateEntryIterator::HasNext(
     /* [out] */ Boolean& result)
@@ -1792,7 +1733,8 @@ ECode TreeMap::DescendingKeyIterator::Remove()
 
 //--------------------------------------------------------------------------
 
-COMO_INTERFACE_IMPL_3(TreeMap::NavigableSubMap, AbstractMap, INavigableMap, ISortedMap, ISerializable);
+COMO_INTERFACE_IMPL_3(TreeMap::NavigableSubMap, AbstractMap, INavigableMap, ISortedMap,
+                      ISerializable);
 
 TreeMap::NavigableSubMap::~NavigableSubMap()
 {
@@ -1853,7 +1795,6 @@ Boolean TreeMap::NavigableSubMap::TooHigh(
         if (c > 0 || (c == 0 && !mHiInclusive)) {
             return true;
         }
-
     }
     return false;
 }
@@ -1867,8 +1808,7 @@ Boolean TreeMap::NavigableSubMap::InRange(
 Boolean TreeMap::NavigableSubMap::InClosedRange(
     /* [in] */ IInterface* key)
 {
-    return (mFromStart || mMap->Compare(key, mLo) >= 0) &&
-            (mToEnd || mMap->Compare(mHi, key) >= 0);
+    return (mFromStart || mMap->Compare(key, mLo) >= 0) && (mToEnd || mMap->Compare(mHi, key) >= 0);
 }
 
 Boolean TreeMap::NavigableSubMap::InRange(
@@ -1883,11 +1823,9 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::NavigableSubMap::AbsLowest()
     AutoPtr<TreeMapEntry> e;
     if (mFromStart) {
         e = mMap->GetFirstEntry();
-    }
-    else if (mLoInclusive) {
+    } else if (mLoInclusive) {
         mMap->GetCeilingEntry(mLo, &e);
-    }
-    else {
+    } else {
         mMap->GetHigherEntry(mLo, &e);
     }
     return (nullptr == e || TooHigh(e->mKey)) ? nullptr : e;
@@ -1898,11 +1836,9 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::NavigableSubMap::AbsHighest()
     AutoPtr<TreeMapEntry> e;
     if (mToEnd) {
         e = mMap->GetLastEntry();
-    }
-    else if (mHiInclusive) {
+    } else if (mHiInclusive) {
         mMap->GetFloorEntry(mHi, &e);
-    }
-    else {
+    } else {
         mMap->GetLowerEntry(mHi, &e);
     }
     return (nullptr == e || TooLow(e->mKey)) ? nullptr : e;
@@ -1957,12 +1893,10 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::NavigableSubMap::AbsHighFence()
     AutoPtr<TreeMapEntry> e;
     if (mToEnd) {
         return e;
-    }
-    else if (mHiInclusive) {
+    } else if (mHiInclusive) {
         mMap->GetHigherEntry(mHi, &e);
         return e;
-    }
-    else {
+    } else {
         mMap->GetCeilingEntry(mHi, &e);
         return e;
     }
@@ -1973,12 +1907,10 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::NavigableSubMap::AbsLowFence()
     AutoPtr<TreeMapEntry> e;
     if (mFromStart) {
         return e;
-    }
-    else if (mLoInclusive) {
+    } else if (mLoInclusive) {
         mMap->GetLowerEntry(mLo, &e);
         return e;
-    }
-    else {
+    } else {
         mMap->GetFloorEntry(mLo, &e);
         return e;
     }
@@ -1989,8 +1921,7 @@ ECode TreeMap::NavigableSubMap::IsEmpty(
 {
     if (mFromStart && mToEnd) {
         return mMap->IsEmpty(result);
-    }
-    else {
+    } else {
         AutoPtr<ISet> entries;
         GetEntrySet(entries);
         return entries->IsEmpty(result);
@@ -2002,8 +1933,7 @@ ECode TreeMap::NavigableSubMap::GetSize(
 {
     if (mFromStart && mToEnd) {
         return mMap->GetSize(size);
-    }
-    else {
+    } else {
         AutoPtr<ISet> entries;
         GetEntrySet(entries);
         return entries->GetSize(size);
@@ -2018,7 +1948,7 @@ ECode TreeMap::NavigableSubMap::ContainsKey(
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (! InRange(key)) {
+    if (!InRange(key)) {
         result = false;
         return NOERROR;
     }
@@ -2034,7 +1964,7 @@ ECode TreeMap::NavigableSubMap::Put(
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (! InRange(key)) {
+    if (!InRange(key)) {
         Logger::E("TreeMap::NavigableSubMap", "key out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2049,7 +1979,7 @@ ECode TreeMap::NavigableSubMap::Get(
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (! InRange(key)) {
+    if (!InRange(key)) {
         value = nullptr;
         return NOERROR;
     }
@@ -2064,7 +1994,7 @@ ECode TreeMap::NavigableSubMap::Remove(
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (! InRange(key)) {
+    if (!InRange(key)) {
         if (nullptr != prevValue) {
             *prevValue = nullptr;
         }
@@ -2376,9 +2306,7 @@ TreeMap::NavigableSubMap::SubMapIterator::SubMapIterator(
     /* [in] */ TreeMapEntry* first,
     /* [in] */ TreeMapEntry* fence,
     /* [in] */ NavigableSubMap* owner)
-    : mNext(first)
-    , mExpectedModCount(owner->mMap->mModCount)
-    , mOwner(owner)
+    : mNext(first), mExpectedModCount(owner->mMap->mModCount), mOwner(owner)
 {
     mFenceKey = (nullptr == fence) ? GetUNBOUNDED() : fence->mKey;
 }
@@ -2529,8 +2457,8 @@ ECode TreeMap::AscendingSubMap::Constructor(
     /* [in] */ Boolean hiInclusive,
     /* [in] */ Boolean holdRef)
 {
-    return NavigableSubMap::Constructor(m, fromStart, lo, loInclusive,
-                                                toEnd, hi, hiInclusive, holdRef);
+    return NavigableSubMap::Constructor(m, fromStart, lo, loInclusive, toEnd, hi, hiInclusive,
+                                        holdRef);
 }
 
 ECode TreeMap::AscendingSubMap::Comparator(
@@ -2554,11 +2482,11 @@ ECode TreeMap::AscendingSubMap::SubMap(
         Logger::E("TreeMap::AscendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (! InRange(fromKey, fromInclusive)) {
+    if (!InRange(fromKey, fromInclusive)) {
         Logger::E("TreeMap::AscendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    if (! InRange(toKey, toInclusive)) {
+    if (!InRange(toKey, toInclusive)) {
         Logger::E("TreeMap::AscendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2566,8 +2494,8 @@ ECode TreeMap::AscendingSubMap::SubMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, false, fromKey, fromInclusive,
-                                              false, toKey, toInclusive, true));
+    FAIL_RETURN(
+        map->Constructor(mMap, false, fromKey, fromInclusive, false, toKey, toInclusive, true));
     submap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2581,8 +2509,8 @@ ECode TreeMap::AscendingSubMap::HeadMap(
         Logger::E("TreeMap::AscendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (!InRange(toKey) && !(!mToEnd && (mMap->Compare(toKey, mHi) == 0) &&
-                                                !mHiInclusive && !inclusive)) {
+    if (!InRange(toKey) &&
+        !(!mToEnd && (mMap->Compare(toKey, mHi) == 0) && !mHiInclusive && !inclusive)) {
         Logger::E("TreeMap::AscendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2590,8 +2518,8 @@ ECode TreeMap::AscendingSubMap::HeadMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, mFromStart, mLo, mLoInclusive,
-                                                false, toKey, inclusive, true));
+    FAIL_RETURN(
+        map->Constructor(mMap, mFromStart, mLo, mLoInclusive, false, toKey, inclusive, true));
     headmap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2605,8 +2533,8 @@ ECode TreeMap::AscendingSubMap::TailMap(
         Logger::E("TreeMap::AscendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (!InRange(fromKey) && !(!mFromStart && (mMap->Compare(fromKey, mLo) == 0) &&
-                                                    !mLoInclusive && !inclusive)) {
+    if (!InRange(fromKey) &&
+        !(!mFromStart && (mMap->Compare(fromKey, mLo) == 0) && !mLoInclusive && !inclusive)) {
         Logger::E("TreeMap::AscendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2614,8 +2542,7 @@ ECode TreeMap::AscendingSubMap::TailMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, false, fromKey, inclusive, mToEnd, mHi,
-                                                            mHiInclusive, true));
+    FAIL_RETURN(map->Constructor(mMap, false, fromKey, inclusive, mToEnd, mHi, mHiInclusive, true));
     tailmap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2628,8 +2555,8 @@ ECode TreeMap::AscendingSubMap::DescendingMap(
         if (nullptr == submap)
             return E_OUT_OF_MEMORY_ERROR;
 
-        FAIL_RETURN(submap->Constructor(mMap, mFromStart, mLo, mLoInclusive,
-                                            mToEnd, mHi, mHiInclusive, mHoldRef));
+        FAIL_RETURN(submap->Constructor(mMap, mFromStart, mLo, mLoInclusive, mToEnd, mHi,
+                                        mHiInclusive, mHoldRef));
         mDescendingMapView = (INavigableMap*)submap.Get();
     }
     map = mDescendingMapView;
@@ -2719,8 +2646,8 @@ ECode TreeMap::DescendingSubMap::Constructor(
 {
     mReverseComparator = Collections::ReverseOrder(m->mComparator);
 
-    return NavigableSubMap::Constructor(m, fromStart, lo, loInclusive,
-                                                toEnd, hi, hiInclusive, holdRef);
+    return NavigableSubMap::Constructor(m, fromStart, lo, loInclusive, toEnd, hi, hiInclusive,
+                                        holdRef);
 }
 
 ECode TreeMap::DescendingSubMap::Comparator(
@@ -2757,8 +2684,8 @@ ECode TreeMap::DescendingSubMap::SubMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, false, toKey, toInclusive,
-                                          false, fromKey, fromInclusive, true));
+    FAIL_RETURN(
+        map->Constructor(mMap, false, toKey, toInclusive, false, fromKey, fromInclusive, true));
     submap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2772,8 +2699,8 @@ ECode TreeMap::DescendingSubMap::HeadMap(
         Logger::E("TreeMap::DescendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (!InRange(toKey) && !(!mFromStart && mMap->Compare(toKey, mLo) == 0 &&
-                                                !mLoInclusive && !inclusive)) {
+    if (!InRange(toKey) &&
+        !(!mFromStart && mMap->Compare(toKey, mLo) == 0 && !mLoInclusive && !inclusive)) {
         Logger::E("TreeMap::DescendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2781,8 +2708,7 @@ ECode TreeMap::DescendingSubMap::HeadMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, false, toKey, inclusive,
-                                              mToEnd, mHi, mHiInclusive, true));
+    FAIL_RETURN(map->Constructor(mMap, false, toKey, inclusive, mToEnd, mHi, mHiInclusive, true));
     headmap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2796,8 +2722,8 @@ ECode TreeMap::DescendingSubMap::TailMap(
         Logger::E("TreeMap::DescendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (!InRange(fromKey) && !(!mToEnd && mMap->Compare(fromKey, mHi) == 0 &&
-                                                !mHiInclusive && !inclusive)) {
+    if (!InRange(fromKey) &&
+        !(!mToEnd && mMap->Compare(fromKey, mHi) == 0 && !mHiInclusive && !inclusive)) {
         Logger::E("TreeMap::DescendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -2805,8 +2731,8 @@ ECode TreeMap::DescendingSubMap::TailMap(
     if (nullptr == map)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(map->Constructor(mMap, mFromStart, mLo, mLoInclusive,
-                                              false, fromKey, inclusive, true));
+    FAIL_RETURN(
+        map->Constructor(mMap, mFromStart, mLo, mLoInclusive, false, fromKey, inclusive, true));
     tailmap = (INavigableMap*)map.Get();
     return NOERROR;
 }
@@ -2816,8 +2742,8 @@ ECode TreeMap::DescendingSubMap::DescendingMap(
 {
     if (nullptr == mDescendingMapView) {
         AutoPtr<AscendingSubMap> submap = new AscendingSubMap();
-        submap->Constructor(mMap, mFromStart, mLo, mLoInclusive,
-                mToEnd, mHi, mHiInclusive, mHoldRef);
+        submap->Constructor(mMap, mFromStart, mLo, mLoInclusive, mToEnd, mHi, mHiInclusive,
+                            mHoldRef);
         mDescendingMapView = (INavigableMap*)submap.Get();
     }
     map = mDescendingMapView;
@@ -3009,5 +2935,5 @@ ECode TreeMap::TreeMapEntry::ToString(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

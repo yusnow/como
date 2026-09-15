@@ -38,12 +38,12 @@
 #include "libcore/icu/NativeConverter.h"
 
 using como::core::AutoLock;
+using como::core::CoreUtils;
 using como::core::CThreadLocal;
 using como::core::ICharSequence;
 using como::core::IID_IComparable;
 using como::core::IID_IThreadLocal;
 using como::core::IIterable;
-using como::core::CoreUtils;
 using como::io::charset::spi::ICharsetProvider;
 using como::io::charset::spi::IID_ICharsetProvider;
 using como::misc::ASCIICaseInsensitiveComparator;
@@ -56,12 +56,12 @@ using como::util::Collections;
 using como::util::CSimpleImmutableEntry;
 using como::util::CTreeMap;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+using como::util::IHashSet;
 using como::util::IID_IHashMap;
 using como::util::IID_IHashSet;
 using como::util::IID_IIterator;
 using como::util::IID_IMapEntry;
 using como::util::IID_ITreeMap;
-using como::util::IHashSet;
 using como::util::IServiceLoader;
 using como::util::ITreeMap;
 using como::util::ServiceLoader;
@@ -110,16 +110,24 @@ ECode Charset::CheckName(
     if (n == 0) {
         return E_ILLEGAL_CHARSET_NAME_EXCEPTION;
     }
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Char c = s.GetChar(i);
-        if (c >= U'A' && c <= U'Z') continue;
-        if (c >= U'a' && c <= U'z') continue;
-        if (c >= U'0' && c <= U'9') continue;
-        if (c == U'-' && i != 0) continue;
-        if (c == U'+' && i != 0) continue;
-        if (c == U':' && i != 0) continue;
-        if (c == U'_' && i != 0) continue;
-        if (c == U'.' && i != 0) continue;
+        if (c >= U'A' && c <= U'Z')
+            continue;
+        if (c >= U'a' && c <= U'z')
+            continue;
+        if (c >= U'0' && c <= U'9')
+            continue;
+        if (c == U'-' && i != 0)
+            continue;
+        if (c == U'+' && i != 0)
+            continue;
+        if (c == U':' && i != 0)
+            continue;
+        if (c == U'_' && i != 0)
+            continue;
+        if (c == U'.' && i != 0)
+            continue;
         return E_ILLEGAL_CHARSET_NAME_EXCEPTION;
     }
     return NOERROR;
@@ -142,31 +150,30 @@ void Charset::Cache(
 
         if (nullptr != canonicalCharset) {
             cs = canonicalCharset;
-        }
-        else {
+        } else {
             cache2->Put(CoreUtils::Box(canonicalName), cs);
 
             AutoPtr<ISet> aliases;
             cs->GetAliases(aliases);
-            FOR_EACH(ICharSequence*, alias, ICharSequence::Probe, aliases) {
+            FOR_EACH(ICharSequence*, alias, ICharSequence::Probe, aliases)
+            {
                 cache2->Put(alias, cs);
-            } END_FOR_EACH();
+            }
+            END_FOR_EACH();
         }
 
         cache2->Put(CoreUtils::Box(charsetName), cs);
     }
 
     AutoPtr<IMapEntry> entry;
-    CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry, (IInterface**)&entry);
+    CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry,
+                               (IInterface**)&entry);
     VOLATILE_SET(sCache1, entry);
 }
 
 AutoPtr<IIterator> Charset::GetProviders()
 {
-    class _Iterator
-        : public LightRefBase
-        , public IIterator
-    {
+    class _Iterator : public LightRefBase, public IIterator {
     public:
         _Iterator()
         {
@@ -193,8 +200,7 @@ AutoPtr<IIterator> Charset::GetProviders()
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IIterator*)this;
-            }
-            else if (iid == IID_IIterator) {
+            } else if (iid == IID_IIterator) {
                 return (IIterator*)this;
             }
             return nullptr;
@@ -275,15 +281,13 @@ ECode Charset::LookupViaProviders(
 
     gate->Set(gate);
 
-    class _PrivilegedAction
-        : public LightRefBase
-        , public IPrivilegedAction
-    {
+    class _PrivilegedAction : public LightRefBase, public IPrivilegedAction {
     public:
         _PrivilegedAction(
             /* [in] */ const String& charsetName)
             : mCharsetName(charsetName)
-        {}
+        {
+        }
 
         Integer AddRef(
             /* [in] */ HANDLE id)
@@ -302,8 +306,7 @@ ECode Charset::LookupViaProviders(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IPrivilegedAction*)this;
-            }
-            else if (iid == IID_IPrivilegedAction) {
+            } else if (iid == IID_IPrivilegedAction) {
                 return (IPrivilegedAction*)this;
             }
             return nullptr;
@@ -387,7 +390,8 @@ ECode Charset::Lookup2(
         cs = std::move(v);
         if (nullptr != cs) {
             AutoPtr<IMapEntry> entry;
-            CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry, (IInterface**)&entry);
+            CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry,
+                                       (IInterface**)&entry);
             VOLATILE_SET(sCache1, entry);
             return NOERROR;
         }
@@ -462,10 +466,7 @@ void Charset::Put(
 ECode Charset::AvailableCharsets(
     /* [out] */ AutoPtr<ISortedMap>& map)
 {
-    class _PrivilegedAction
-        : public LightRefBase
-        , public IPrivilegedAction
-    {
+    class _PrivilegedAction : public LightRefBase, public IPrivilegedAction {
     public:
         Integer AddRef(
             /* [in] */ HANDLE id)
@@ -484,8 +485,7 @@ ECode Charset::AvailableCharsets(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IPrivilegedAction*)this;
-            }
-            else if (iid == IID_IPrivilegedAction) {
+            } else if (iid == IID_IPrivilegedAction) {
                 return (IPrivilegedAction*)this;
             }
             return nullptr;
@@ -506,8 +506,8 @@ ECode Charset::AvailableCharsets(
             /* [out] */ AutoPtr<IInterface>& result)
         {
             AutoPtr<ITreeMap> m;
-            CTreeMap::New(ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER(),
-                    IID_ITreeMap, (IInterface**)&m);
+            CTreeMap::New(ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER(), IID_ITreeMap,
+                          (IInterface**)&m);
             for (String charsetName : NativeConverter::GetAvailableCharsetNames()) {
                 AutoPtr<ICharset> charset;
                 NativeConverter::CharsetForName(charsetName, charset);
@@ -517,7 +517,7 @@ ECode Charset::AvailableCharsets(
             }
             AutoPtr<IIterator> i = GetProviders();
             Boolean hasNext;
-            while(i->HasNext(hasNext), hasNext) {
+            while (i->HasNext(hasNext), hasNext) {
                 AutoPtr<ICharsetProvider> cp;
                 i->Next(cp);
                 AutoPtr<IIterator> it;
@@ -560,7 +560,7 @@ ECode Charset::Constructor(
     if (as.IsNull()) {
         as = Array<String>(0);
     }
-    for (Integer i = 0;  i < as.GetLength();  i++) {
+    for (Integer i = 0; i < as.GetLength(); i++) {
         FAIL_RETURN(CheckName(as[i]));
     }
     mName = canonicalName;
@@ -585,7 +585,7 @@ ECode Charset::GetAliases(
     Integer n = mAliases.GetLength();
     AutoPtr<IHashSet> hs;
     CHashSet::New(n, IID_IHashSet, (IInterface**)&hs);
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         hs->Add(CoreUtils::Box(mAliases[i]));
     }
     mAliasSet = Collections::CreateUnmodifiableSet(ISet::Probe(hs));
@@ -708,6 +708,6 @@ ECode Charset::ToString(
     return GetName(desc);
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

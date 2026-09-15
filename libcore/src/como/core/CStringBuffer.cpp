@@ -409,5 +409,5 @@ ECode CStringBuffer::ToString(
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

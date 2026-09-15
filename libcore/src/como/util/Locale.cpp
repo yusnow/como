@@ -39,15 +39,15 @@ using como::core::AutoLock;
 using como::core::CoreUtils;
 using como::core::CStringBuilder;
 using como::core::ICharSequence;
+using como::core::IID_ICloneable;
+using como::core::IID_IStringBuilder;
 using como::core::ISecurityManager;
 using como::core::IStringBuilder;
-using como::core::IID_IStringBuilder;
-using como::core::IID_ICloneable;
-using como::core::System;
 using como::core::StringUtils;
+using como::core::System;
 using como::io::IID_ISerializable;
-using como::security::IPermission;
 using como::security::IID_IPermission;
+using como::security::IPermission;
 using como::util::locale::ILanguageTag;
 using como::util::locale::LanguageTag;
 using como::util::locale::LocaleUtils;
@@ -232,7 +232,8 @@ ECode Locale::Constructor(
     if (language.IsNull() || country.IsNull() || variant.IsNull()) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    mBaseLocale = BaseLocale::GetInstance(ConvertOldISOCodes(language), String(""), country, variant);
+    mBaseLocale =
+        BaseLocale::GetInstance(ConvertOldISOCodes(language), String(""), country, variant);
     mLocaleExtensions = GetCompatibilityExtensions(language, String(""), country, variant);
     return NOERROR;
 }
@@ -351,14 +352,12 @@ AutoPtr<ILocale> Locale::InitDefault()
         if (i >= 0) {
             country = region.Substring(0, i);
             variant = region.Substring(i + 1);
-        }
-        else {
+        } else {
             country = region;
             variant = "";
         }
         script = "";
-    }
-    else {
+    } else {
         System::GetProperty("user.script", "", script);
         System::GetProperty("user.country", "", country);
         System::GetProperty("user.variant", "", variant);
@@ -421,8 +420,8 @@ ECode Locale::SetDefault(
     AutoPtr<ISecurityManager> sm = System::GetSecurityManager();
     if (nullptr != sm) {
         AutoPtr<IPermission> pp;
-        CPropertyPermission::New(String("user.language"), String("write"),
-                IID_IPermission, (IInterface**)&pp);
+        CPropertyPermission::New(String("user.language"), String("write"), IID_IPermission,
+                                 (IInterface**)&pp);
         FAIL_RETURN(sm->CheckPermission(pp));
     }
     if (category == Category::GetDISPLAY()) {
@@ -566,7 +565,7 @@ ECode Locale::ToString(
     CStringBuilder::New(mBaseLocale->GetLanguage(), IID_IStringBuilder, (IInterface**)&result);
     if (r || (l && (v || s || e))) {
         result->Append(U'_');
-        result->Append(mBaseLocale->GetRegion()); // This may just append '_'
+        result->Append(mBaseLocale->GetRegion());  // This may just append '_'
     }
     if (v && (l || r)) {
         result->Append(U'_');
@@ -638,8 +637,8 @@ ECode Locale::ToLanguageTag(
         AutoPtr<IInterface> obj;
         it->Next(obj);
         buf->Append(ILanguageTag::SEP);
-        buf->Append(LanguageTag::CanonicalizeExtension(
-                CoreUtils::Unbox(ICharSequence::Probe(obj))));
+        buf->Append(
+            LanguageTag::CanonicalizeExtension(CoreUtils::Unbox(ICharSequence::Probe(obj))));
     }
 
     tag->GetPrivateuse(subtag);
@@ -676,8 +675,8 @@ AutoPtr<ILocale> Locale::ForLanguageTag(
     AutoPtr<BaseLocale> base = bldr->GetBaseLocale();
     AutoPtr<LocaleExtensions> exts = bldr->GetLocaleExtensions();
     if (nullptr == exts && (base->GetVariant().GetLength() > 0)) {
-        exts = GetCompatibilityExtensions(base->GetLanguage(), base->GetScript(),
-                base->GetRegion(), base->GetVariant());
+        exts = GetCompatibilityExtensions(base->GetLanguage(), base->GetScript(), base->GetRegion(),
+                                          base->GetVariant());
     }
     return GetInstance(base, exts);
 }
@@ -689,8 +688,7 @@ ECode Locale::GetISO3Language(
     if (lang.GetLength() == 3) {
         language = lang;
         return NOERROR;
-    }
-    else if (lang.IsEmpty()) {
+    } else if (lang.IsEmpty()) {
         language = "";
         return NOERROR;
     }
@@ -700,7 +698,7 @@ ECode Locale::GetISO3Language(
         String str;
         ToString(str);
         Logger::E("Locale", "Couldn't find 3-letter language code for %sFormatData_%sShortLanguage",
-                lang.string(), str.string());
+                  lang.string(), str.string());
         return E_MISSING_RESOURCE_EXCEPTION;
     }
     language = language3;
@@ -714,8 +712,7 @@ ECode Locale::GetISO3Country(
     if (region.GetLength() == 3) {
         country = region;
         return NOERROR;
-    }
-    else if (region.IsEmpty()) {
+    } else if (region.IsEmpty()) {
         country = "";
         return NOERROR;
     }
@@ -726,7 +723,7 @@ ECode Locale::GetISO3Country(
         String str;
         ToString(str);
         Logger::E("Locale", "Couldn't find 3-letter country code for %sFormatData_%sShortCountry",
-                region.string(), str.string());
+                  region.string(), str.string());
         return E_MISSING_RESOURCE_EXCEPTION;
     }
     country = country3;
@@ -756,8 +753,7 @@ ECode Locale::GetDisplayLanguage(
     // display language for the indeterminate language code.
     //
     String normalizedLanguage;
-    FAIL_RETURN(NormalizeAndValidateLanguage(
-            languageCode, false, &normalizedLanguage));
+    FAIL_RETURN(NormalizeAndValidateLanguage(languageCode, false, &normalizedLanguage));
     if (UNDETERMINED_LANGUAGE.Equals(normalizedLanguage)) {
         language = languageCode;
         return NOERROR;
@@ -785,8 +781,7 @@ ECode Locale::NormalizeAndValidateLanguage(
         if (strict) {
             Logger::E("Locale", "Invalid language: %s", language.string());
             return E_ILLFORMED_LOCALE_EXCEPTION;
-        }
-        else {
+        } else {
             *retLanguage = UNDETERMINED_LANGUAGE;
             return NOERROR;
         }
@@ -799,11 +794,9 @@ ECode Locale::NormalizeAndValidateLanguage(
 Boolean Locale::IsAsciiAlphaNum(
     /* [in] */ const String& string)
 {
-    for (Integer i = 0;  i < string.GetByteLength();  i++) {
+    for (Integer i = 0; i < string.GetByteLength(); i++) {
         char c = string.string()[i];
-        if (!((c >= U'a' && c <= U'z') ||
-                (c >= U'A' && c <= U'Z') ||
-                (c >= U'0' && c <= U'9'))) {
+        if (!((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') || (c >= U'0' && c <= U'9'))) {
             return false;
         }
     }
@@ -875,13 +868,11 @@ ECode Locale::NormalizeAndValidateRegion(
     }
 
     String uppercaseRegion = region.ToUpperCase(/*Locale::ROOT*/);
-    if (!IsValidBcp47Alpha(uppercaseRegion, 2, 2) &&
-            !IsUnM49AreaCode(uppercaseRegion)) {
+    if (!IsValidBcp47Alpha(uppercaseRegion, 2, 2) && !IsUnM49AreaCode(uppercaseRegion)) {
         if (strict) {
             Logger::E("Locale", "Invalid region: %s", region.string());
             return E_ILLFORMED_LOCALE_EXCEPTION;
-        }
-        else {
+        } else {
             *retRegion = "";
             return NOERROR;
         }
@@ -901,10 +892,9 @@ Boolean Locale::IsValidBcp47Alpha(
         return false;
     }
 
-    for (Integer i = 0;  i < length;  i++) {
+    for (Integer i = 0; i < length; i++) {
         char c = string.string()[i];
-        if (!((c >= U'a' && c <= U'z') ||
-                (c >= U'A' && c <= U'Z'))) {
+        if (!((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z'))) {
             return false;
         }
     }
@@ -919,7 +909,7 @@ Boolean Locale::IsUnM49AreaCode(
         return false;
     }
 
-    for (Integer i = 0;  i < 3;  ++i) {
+    for (Integer i = 0; i < 3; ++i) {
         char c = code.string()[i];
         if (!(c >= U'0' && c <= U'9')) {
             return false;
@@ -977,7 +967,7 @@ ECode Locale::NormalizeAndValidateVariant(
     String normalizedVariant = variant.Replace(U'-', U'_');
     Array<String> subTags = StringUtils::Split(normalizedVariant, String("_"));
 
-    for (Integer i = 0;  i < subTags.GetLength();  i++) {
+    for (Integer i = 0; i < subTags.GetLength(); i++) {
         if (!IsValidVariantSubtag(subTags[i])) {
             Logger::E("Locale", "Invalid variant: %s", variant.string());
             return E_ILLFORMED_LOCALE_EXCEPTION;
@@ -998,8 +988,7 @@ Boolean Locale::IsValidVariantSubtag(
         if (IsAsciiAlphaNum(subTag)) {
             return true;
         }
-    }
-    else if (subTag.GetByteLength() == 4) {
+    } else if (subTag.GetByteLength() == 4) {
         char firstChar = subTag.string()[0];
         if ((firstChar >= U'0' && firstChar <= U'9') && IsAsciiAlphaNum(subTag)) {
             return true;
@@ -1043,8 +1032,7 @@ ECode Locale::GetDisplayName(
     if (!countryCode.IsEmpty()) {
         if (count == 1) {
             buffer->Append(String(" ("));
-        }
-        else if (count == 2) {
+        } else if (count == 2) {
             buffer->Append(U',');
         }
         String displayCountry;
@@ -1056,8 +1044,7 @@ ECode Locale::GetDisplayName(
     if (!variantCode.IsEmpty()) {
         if (count == 1) {
             buffer->Append(String(" ("));
-        }
-        else if (count == 2 || count == 3) {
+        } else if (count == 2 || count == 3) {
             buffer->Append(U',');
         }
         String displayVariant;
@@ -1137,14 +1124,11 @@ String Locale::ConvertOldISOCodes(
     String language = LocaleUtils::ToLowerString(language_);
     if (language.Equals("he")) {
         return String("iw");
-    }
-    else if (language.Equals("yi")) {
+    } else if (language.Equals("yi")) {
         return String("ji");
-    }
-    else if (language.Equals("id")) {
+    } else if (language.Equals("id")) {
         return String("in");
-    }
-    else {
+    } else {
         return language;
     }
 }
@@ -1157,17 +1141,12 @@ AutoPtr<LocaleExtensions> Locale::GetCompatibilityExtensions(
 {
     AutoPtr<LocaleExtensions> extensions;
     // Special cases for backward compatibility support
-    if (LocaleUtils::CaseIgnoreMatch(language, String("ja")) &&
-            script.GetLength() == 0 &&
-            LocaleUtils::CaseIgnoreMatch(country, String("jp")) &&
-            variant.Equals("JP")) {
+    if (LocaleUtils::CaseIgnoreMatch(language, String("ja")) && script.GetLength() == 0 &&
+        LocaleUtils::CaseIgnoreMatch(country, String("jp")) && variant.Equals("JP")) {
         // ja_JP_JP -> u-ca-japanese (calendar = japanese)
         extensions = LocaleExtensions::GetCALENDAR_JAPANESE();
-    }
-    else if (LocaleUtils::CaseIgnoreMatch(language, String("th")) &&
-            script.GetLength() == 0 &&
-            LocaleUtils::CaseIgnoreMatch(country, String("th")) &&
-            variant.Equals("TH")) {
+    } else if (LocaleUtils::CaseIgnoreMatch(language, String("th")) && script.GetLength() == 0 &&
+               LocaleUtils::CaseIgnoreMatch(country, String("th")) && variant.Equals("TH")) {
         // th_TH_TH -> u-nu-thai (numbersystem = thai)
         extensions = LocaleExtensions::GetNUMBER_THAI();
     }
@@ -1187,14 +1166,13 @@ AutoPtr<IInterface> Locale::Cache::CreateObject(
 
 //-------------------------------------------------------------------------
 
-const InterfaceID IID_LocaleKey =
-        {{0x90e49e2f,0xbd27,0x480b,0xb2a5,{0x23,0x38,0xb1,0xfb,0x9f,0x6d}}, &CID_libcore};
+const InterfaceID IID_LocaleKey = {
+    {0x90e49e2f, 0xbd27, 0x480b, 0xb2a5, {0x23, 0x38, 0xb1, 0xfb, 0x9f, 0x6d}}, &CID_libcore};
 
 Locale::LocaleKey::LocaleKey(
     /* [in] */ BaseLocale* baseLocale,
     /* [in] */ LocaleExtensions* extensions)
-    : mBase(baseLocale)
-    , mExts(extensions)
+    : mBase(baseLocale), mExts(extensions)
 {
     // Calculate the hash value here because it's always used.
     Long h;
@@ -1230,8 +1208,7 @@ ECode Locale::LocaleKey::Equals(
     }
     LocaleKey* other = (LocaleKey*)IObject::Probe(obj);
     Boolean equals;
-    if (mHash != other->mHash ||
-            (mBase->Equals((IObject*)other->mBase, equals), !equals)) {
+    if (mHash != other->mHash || (mBase->Equals((IObject*)other->mBase, equals), !equals)) {
         same = false;
         return NOERROR;
     }
@@ -1255,21 +1232,16 @@ COMO_INTERFACE_IMPL_LIGHT_1(Locale::Category, LightRefBase, ILocaleCategory);
 
 AutoPtr<ILocaleCategory> Locale::Category::GetDISPLAY()
 {
-    static AutoPtr<ILocaleCategory> DISPLAY = new Category(
-            "user.language.display",
-            "user.script.display",
-            "user.country.display",
-            "user.variant.display");
+    static AutoPtr<ILocaleCategory> DISPLAY =
+        new Category("user.language.display", "user.script.display", "user.country.display",
+                     "user.variant.display");
     return DISPLAY;
 }
 
 AutoPtr<ILocaleCategory> Locale::Category::GetFORMAT()
 {
     static AutoPtr<ILocaleCategory> FORMAT = new Category(
-            "user.language.format",
-            "user.script.format",
-            "user.country.format",
-            "user.variant.format");
+        "user.language.format", "user.script.format", "user.country.format", "user.variant.format");
     return FORMAT;
 }
 
@@ -1277,7 +1249,7 @@ ECode Locale::Category::GetLanguageKey(
     /* [out] */ String& key)
 {
     key = mLanguageKey;
-    return  NOERROR;
+    return NOERROR;
 }
 
 ECode Locale::Category::GetScriptKey(
@@ -1414,13 +1386,13 @@ ECode Locale::Builder::Build(
     AutoPtr<BaseLocale> baseloc = mLocaleBuilder->GetBaseLocale();
     AutoPtr<LocaleExtensions> extensions = mLocaleBuilder->GetLocaleExtensions();
     if (nullptr == extensions && baseloc->GetVariant().GetLength() > 0) {
-        extensions = Locale::GetCompatibilityExtensions(
-                baseloc->GetLanguage(), baseloc->GetScript(),
-                baseloc->GetRegion(), baseloc->GetVariant());
+        extensions =
+            Locale::GetCompatibilityExtensions(baseloc->GetLanguage(), baseloc->GetScript(),
+                                               baseloc->GetRegion(), baseloc->GetVariant());
     }
     locale = Locale::GetInstance(baseloc, extensions);
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

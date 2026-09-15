@@ -74,8 +74,8 @@ AutoPtr<ICalendarSystem> JapaneseImperialCalendar::GetJcal()
 
 AutoPtr<ICalendarSystem> JapaneseImperialCalendar::GetGcal()
 {
-    static AutoPtr<ICalendarSystem> sGcal = ICalendarSystem::Probe(
-            CalendarSystem::GetGregorianCalendar());
+    static AutoPtr<ICalendarSystem> sGcal =
+        ICalendarSystem::Probe(CalendarSystem::GetGregorianCalendar());
     return sGcal;
 }
 
@@ -92,8 +92,8 @@ inline static AutoPtr<IEra> CreateEra(
 
 AutoPtr<IEra> JapaneseImperialCalendar::GetBEFORE_MEIJI_ERA()
 {
-    static AutoPtr<IEra> BEFORE_MEIJI_ERA = CreateEra(
-            String("BeforeMeiji"), String("BM"), ILong::MIN_VALUE, false);
+    static AutoPtr<IEra> BEFORE_MEIJI_ERA =
+        CreateEra(String("BeforeMeiji"), String("BM"), ILong::MIN_VALUE, false);
     return BEFORE_MEIJI_ERA;
 }
 
@@ -101,7 +101,8 @@ ECode JapaneseImperialCalendar::StaticInitialize()
 {
     AutoLock lock(sInitLock);
 
-    if (sInitialized) return NOERROR;
+    if (sInitialized)
+        return NOERROR;
 
     Array<IEra*> es;
     GetJcal()->GetEras(&es);
@@ -116,7 +117,7 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     GetBEFORE_MEIJI_ERA()->GetSinceDate(date);
     IBaseCalendar::Probe(GetGcal())->GetFixedDate(date, sSinceFixedDates[index]);
     sEras.Set(index++, GetBEFORE_MEIJI_ERA());
-    for (Integer i = 0;  i < es.GetLength();  i++) {
+    for (Integer i = 0; i < es.GetLength(); i++) {
         IEra* e = es[i];
         AutoPtr<ICalendarDate> d;
         e->GetSinceDate(d);
@@ -133,7 +134,7 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     Integer year = IInteger::MAX_VALUE;
     Integer dayOfYear = IInteger::MAX_VALUE;
     GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, date);
-    for (Integer i = 0;  i < sEras.GetLength();  i++) {
+    for (Integer i = 0; i < sEras.GetLength(); i++) {
         Long fd = sSinceFixedDates[i];
         AutoPtr<ICalendarDate> transitionDate;
         sEras[i]->GetSinceDate(transitionDate);
@@ -164,7 +165,8 @@ ECode JapaneseImperialCalendar::StaticInitialize()
         year = Math::Min(y, year);
     }
 
-    *const_cast<Integer*>(&LEAST_MAX_VALUES[YEAR]) = year; // Max year could be smaller than this value.
+    *const_cast<Integer*>(&LEAST_MAX_VALUES[YEAR]) =
+        year;  // Max year could be smaller than this value.
     *const_cast<Integer*>(&LEAST_MAX_VALUES[DAY_OF_YEAR]) = dayOfYear;
 
     sInitialized = true;
@@ -233,7 +235,7 @@ ECode JapaneseImperialCalendar::Add(
     // If amount == 0, do nothing even the given field is out of
     // range.
     if (amount == 0) {
-        return NOERROR;   // Do nothing!
+        return NOERROR;  // Do nothing!
     }
 
     if (field < 0 || field >= ZONE_OFFSET) {
@@ -257,8 +259,7 @@ ECode JapaneseImperialCalendar::Add(
         Set(YEAR, y);
         Set(MONTH, m - 1);
         Set(DAY_OF_MONTH, day);
-    }
-    else if (field == MONTH) {
+    } else if (field == MONTH) {
         AutoPtr<ICalendarDate> date;
         mJdate->Clone(IID_ICalendarDate, (IInterface**)&date);
         LocalGregorianCalendar::Date* d = (LocalGregorianCalendar::Date*)date.Get();
@@ -272,18 +273,15 @@ ECode JapaneseImperialCalendar::Add(
         Set(YEAR, y);
         Set(MONTH, m - 1);
         Set(DAY_OF_MONTH, day);
-    }
-    else if (field == ERA) {
+    } else if (field == ERA) {
         Integer era = InternalGet(ERA) + amount;
         if (era < 0) {
             era = 0;
-        }
-        else if (era > sEras.GetLength() - 1) {
+        } else if (era > sEras.GetLength() - 1) {
             era = sEras.GetLength() - 1;
         }
         Set(ERA, era);
-    }
-    else {
+    } else {
         Long delta = amount;
         Long timeOfDay = 0;
         switch (field) {
@@ -291,15 +289,15 @@ ECode JapaneseImperialCalendar::Add(
             // amount to milliseconds and call setTimeInMillis.
             case HOUR:
             case HOUR_OF_DAY:
-                delta *= 60 * 60 * 1000;        // hours to milliseconds
+                delta *= 60 * 60 * 1000;  // hours to milliseconds
                 break;
 
             case MINUTE:
-                delta *= 60 * 1000;             // minutes to milliseconds
+                delta *= 60 * 1000;  // minutes to milliseconds
                 break;
 
             case SECOND:
-                delta *= 1000;                  // seconds to milliseconds
+                delta *= 1000;  // seconds to milliseconds
                 break;
 
             case MILLISECOND:
@@ -314,7 +312,7 @@ ECode JapaneseImperialCalendar::Add(
                 delta *= 7;
                 break;
 
-            case DAY_OF_MONTH: // synonym of DATE
+            case DAY_OF_MONTH:  // synonym of DATE
             case DAY_OF_YEAR:
             case DAY_OF_WEEK:
                 break;
@@ -351,13 +349,12 @@ ECode JapaneseImperialCalendar::Add(
         if (timeOfDay >= ONE_DAY) {
             fd++;
             timeOfDay -= ONE_DAY;
-        }
-        else if (timeOfDay < 0) {
+        } else if (timeOfDay < 0) {
             fd--;
             timeOfDay += ONE_DAY;
         }
 
-        fd += delta; // fd is the expected fixed date after the calculation
+        fd += delta;  // fd is the expected fixed date after the calculation
         Integer zoneOffset = InternalGet(ZONE_OFFSET) + InternalGet(DST_OFFSET);
         SetTimeInMillis((fd - EPOCH_OFFSET) * ONE_DAY + timeOfDay - zoneOffset);
         zoneOffset -= InternalGet(ZONE_OFFSET) + InternalGet(DST_OFFSET);
@@ -416,9 +413,8 @@ ECode JapaneseImperialCalendar::Roll(
             break;
 
         case HOUR:
-        case HOUR_OF_DAY:
-        {
-            Integer unit = max + 1; // 12 or 24 hours
+        case HOUR_OF_DAY: {
+            Integer unit = max + 1;  // 12 or 24 hours
             Integer h = InternalGet(field);
             Integer nh = (h + amount) % unit;
             if (nh < 0) {
@@ -437,12 +433,10 @@ ECode JapaneseImperialCalendar::Roll(
                 AutoPtr<IEra> era;
                 mJdate->GetEra(era);
                 d->SetEra(era);
-                d->SetDate(InternalGet(YEAR),
-                           InternalGet(MONTH) + 1,
-                           InternalGet(DAY_OF_MONTH));
+                d->SetDate(InternalGet(YEAR), InternalGet(MONTH) + 1, InternalGet(DAY_OF_MONTH));
                 if (field == HOUR) {
                     CHECK(InternalGet(AM_PM) == PM);
-                    d->AddHours(+12); // restore PM
+                    d->AddHours(+12);  // restore PM
                 }
                 GetJcal()->GetTime(d, &mTime);
             }
@@ -451,8 +445,7 @@ ECode JapaneseImperialCalendar::Roll(
             InternalSet(field, hourOfDay % unit);
             if (field == HOUR) {
                 InternalSet(HOUR_OF_DAY, hourOfDay);
-            }
-            else {
+            } else {
                 InternalSet(AM_PM, hourOfDay / 12);
                 InternalSet(HOUR, hourOfDay % 12);
             }
@@ -472,155 +465,149 @@ ECode JapaneseImperialCalendar::Roll(
             break;
 
         case MONTH:
-        // Rolling the month involves both pinning the final value to [0, 11]
-        // and adjusting the DAY_OF_MONTH if necessary.  We only adjust the
-        // DAY_OF_MONTH if, after updating the MONTH field, it is illegal.
-        // E.g., <jan31>.roll(MONTH, 1) -> <feb28> or <feb29>.
-        {
-            Integer normYear;
-            mJdate->GetNormalizedYear(normYear);
-            if (!IsTransitionYear(normYear)) {
-                Integer year;
-                mJdate->GetYear(year);
-                Integer maxYear, minYear;
-                if (year == (GetMaximum(YEAR, maxYear), maxYear)) {
-                    AutoPtr<ICalendarDate> jd, d;
-                    GetJcal()->GetCalendarDate(mTime, GetZone(), jd);
-                    GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), d);
-                    Integer m;
-                    max = (d->GetMonth(m), m) - 1;
-                    Integer n = GetRolledValue(InternalGet(field), amount, min, max);
-                    if (n == max) {
-                        // To avoid overflow, use an equivalent year.
-                        jd->AddYear(-400);
-                        jd->SetMonth(n + 1);
-                        Integer jdDayOfMonth, dDayOfMonth;
-                        if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) >
-                                (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth)) {
-                            jd->SetDayOfMonth(dDayOfMonth);
-                            GetJcal()->Normalize(jd);
-                        }
-                        Long jdTimeOfDay, dTimeOfDay;
-                        if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) ==
-                                (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth)
-                                && (jd->GetTimeOfDay(jdTimeOfDay), jdTimeOfDay) >
-                                (d->GetTimeOfDay(dTimeOfDay), dTimeOfDay)) {
+            // Rolling the month involves both pinning the final value to [0, 11]
+            // and adjusting the DAY_OF_MONTH if necessary.  We only adjust the
+            // DAY_OF_MONTH if, after updating the MONTH field, it is illegal.
+            // E.g., <jan31>.roll(MONTH, 1) -> <feb28> or <feb29>.
+            {
+                Integer normYear;
+                mJdate->GetNormalizedYear(normYear);
+                if (!IsTransitionYear(normYear)) {
+                    Integer year;
+                    mJdate->GetYear(year);
+                    Integer maxYear, minYear;
+                    if (year == (GetMaximum(YEAR, maxYear), maxYear)) {
+                        AutoPtr<ICalendarDate> jd, d;
+                        GetJcal()->GetCalendarDate(mTime, GetZone(), jd);
+                        GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), d);
+                        Integer m;
+                        max = (d->GetMonth(m), m) - 1;
+                        Integer n = GetRolledValue(InternalGet(field), amount, min, max);
+                        if (n == max) {
+                            // To avoid overflow, use an equivalent year.
+                            jd->AddYear(-400);
                             jd->SetMonth(n + 1);
-                            jd->SetDayOfMonth(dDayOfMonth - 1);
-                            GetJcal()->Normalize(jd);
-                            // Month may have changed by the normalization.
-                            n = (jd->GetMonth(m), m) - 1;
-                        }
-                        Set(DAY_OF_MONTH, (jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth));
-                    }
-                    Set(MONTH, n);
-                }
-                else if (year == (GetMinimum(YEAR, minYear), minYear)) {
-                    AutoPtr<ICalendarDate> jd, d;
-                    GetJcal()->GetCalendarDate(mTime, GetZone(), jd);
-                    GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
-                    Integer m;
-                    min = (d->GetMonth(m), m) - 1;
-                    Integer n = GetRolledValue(InternalGet(field), amount, min, max);
-                    if (n == min) {
-                        // To avoid underflow, use an equivalent year.
-                        jd->AddYear(+400);
-                        jd->SetMonth(n + 1);
-                        Integer jdDayOfMonth, dDayOfMonth;
-                        if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) <
+                            Integer jdDayOfMonth, dDayOfMonth;
+                            if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) >
                                 (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth)) {
-                            jd->SetDayOfMonth(dDayOfMonth);
-                            GetJcal()->Normalize(jd);
+                                jd->SetDayOfMonth(dDayOfMonth);
+                                GetJcal()->Normalize(jd);
+                            }
+                            Long jdTimeOfDay, dTimeOfDay;
+                            if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) ==
+                                    (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth) &&
+                                (jd->GetTimeOfDay(jdTimeOfDay), jdTimeOfDay) >
+                                    (d->GetTimeOfDay(dTimeOfDay), dTimeOfDay)) {
+                                jd->SetMonth(n + 1);
+                                jd->SetDayOfMonth(dDayOfMonth - 1);
+                                GetJcal()->Normalize(jd);
+                                // Month may have changed by the normalization.
+                                n = (jd->GetMonth(m), m) - 1;
+                            }
+                            Set(DAY_OF_MONTH, (jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth));
                         }
-                        Long jdTimeOfDay, dTimeOfDay;
-                        if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) ==
-                                (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth)
-                                && (jd->GetTimeOfDay(jdTimeOfDay), jdTimeOfDay) <
-                                (d->GetTimeOfDay(dTimeOfDay), dTimeOfDay)) {
+                        Set(MONTH, n);
+                    } else if (year == (GetMinimum(YEAR, minYear), minYear)) {
+                        AutoPtr<ICalendarDate> jd, d;
+                        GetJcal()->GetCalendarDate(mTime, GetZone(), jd);
+                        GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
+                        Integer m;
+                        min = (d->GetMonth(m), m) - 1;
+                        Integer n = GetRolledValue(InternalGet(field), amount, min, max);
+                        if (n == min) {
+                            // To avoid underflow, use an equivalent year.
+                            jd->AddYear(+400);
                             jd->SetMonth(n + 1);
-                            jd->SetDayOfMonth(dDayOfMonth - 1);
-                            GetJcal()->Normalize(jd);
-                            // Month may have changed by the normalization.
-                            n = (jd->GetMonth(m), m) - 1;
+                            Integer jdDayOfMonth, dDayOfMonth;
+                            if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) <
+                                (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth)) {
+                                jd->SetDayOfMonth(dDayOfMonth);
+                                GetJcal()->Normalize(jd);
+                            }
+                            Long jdTimeOfDay, dTimeOfDay;
+                            if ((jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) ==
+                                    (d->GetDayOfMonth(dDayOfMonth), dDayOfMonth) &&
+                                (jd->GetTimeOfDay(jdTimeOfDay), jdTimeOfDay) <
+                                    (d->GetTimeOfDay(dTimeOfDay), dTimeOfDay)) {
+                                jd->SetMonth(n + 1);
+                                jd->SetDayOfMonth(dDayOfMonth - 1);
+                                GetJcal()->Normalize(jd);
+                                // Month may have changed by the normalization.
+                                n = (jd->GetMonth(m), m) - 1;
+                            }
+                            Set(DAY_OF_MONTH, (jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth));
                         }
-                        Set(DAY_OF_MONTH, (jd->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth));
-                    }
-                    Set(MONTH, n);
-                }
-                else {
-                    Integer mon = (InternalGet(MONTH) + amount) % 12;
-                    if (mon < 0) {
-                        mon += 12;
-                    }
-                    Set(MONTH, mon);
+                        Set(MONTH, n);
+                    } else {
+                        Integer mon = (InternalGet(MONTH) + amount) % 12;
+                        if (mon < 0) {
+                            mon += 12;
+                        }
+                        Set(MONTH, mon);
 
-                    // Keep the day of month in the range.  We
-                    // don't want to spill over into the next
-                    // month; e.g., we don't want jan31 + 1 mo ->
-                    // feb31 -> mar3.
-                    Integer monthLen = MonthLength(mon);
-                    if (InternalGet(DAY_OF_MONTH) > monthLen) {
-                        Set(DAY_OF_MONTH, monthLen);
+                        // Keep the day of month in the range.  We
+                        // don't want to spill over into the next
+                        // month; e.g., we don't want jan31 + 1 mo ->
+                        // feb31 -> mar3.
+                        Integer monthLen = MonthLength(mon);
+                        if (InternalGet(DAY_OF_MONTH) > monthLen) {
+                            Set(DAY_OF_MONTH, monthLen);
+                        }
                     }
-                }
-            }
-            else {
-                Integer eraIndex = GetEraIndex(mJdate);
-                AutoPtr<ICalendarDate> transition;
-                Integer year, month;
-                if ((mJdate->GetYear(year), year) == 1) {
-                    sEras[eraIndex]->GetSinceDate(transition);
-                    min = (transition->GetMonth(month), month) - 1;
-                }
-                else {
-                    if (eraIndex < sEras.GetLength() - 1) {
-                        sEras[eraIndex + 1]->GetSinceDate(transition);
-                        Integer normYear;
-                        if ((transition->GetYear(year), year) ==
+                } else {
+                    Integer eraIndex = GetEraIndex(mJdate);
+                    AutoPtr<ICalendarDate> transition;
+                    Integer year, month;
+                    if ((mJdate->GetYear(year), year) == 1) {
+                        sEras[eraIndex]->GetSinceDate(transition);
+                        min = (transition->GetMonth(month), month) - 1;
+                    } else {
+                        if (eraIndex < sEras.GetLength() - 1) {
+                            sEras[eraIndex + 1]->GetSinceDate(transition);
+                            Integer normYear;
+                            if ((transition->GetYear(year), year) ==
                                 (mJdate->GetNormalizedYear(normYear), normYear)) {
-                            max = (transition->GetMonth(month), month) - 1;
-                            Integer dayOfMonth;
-                            if ((transition->GetDayOfMonth(dayOfMonth), dayOfMonth) == 1) {
-                                max--;
+                                max = (transition->GetMonth(month), month) - 1;
+                                Integer dayOfMonth;
+                                if ((transition->GetDayOfMonth(dayOfMonth), dayOfMonth) == 1) {
+                                    max--;
+                                }
                             }
                         }
                     }
-                }
 
-                if (min == max) {
-                    // The year has only one month. No need to
-                    // process further. (Showa Gan-nen (year 1)
-                    // and the last year have only one month.)
-                    return NOERROR;
-                }
-                Integer n = GetRolledValue(InternalGet(field), amount, min, max);
-                Set(MONTH, n);
-                if (n == min) {
-                    Integer jdDayOfMonth, tDayOfMonth;
-                    if (!((transition->GetMonth(month), month) == IBaseCalendar::JANUARY
-                          && (transition->GetDayOfMonth(tDayOfMonth), tDayOfMonth) == 1)) {
-                        if ((mJdate->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) < tDayOfMonth) {
-                            Set(DAY_OF_MONTH, tDayOfMonth);
+                    if (min == max) {
+                        // The year has only one month. No need to
+                        // process further. (Showa Gan-nen (year 1)
+                        // and the last year have only one month.)
+                        return NOERROR;
+                    }
+                    Integer n = GetRolledValue(InternalGet(field), amount, min, max);
+                    Set(MONTH, n);
+                    if (n == min) {
+                        Integer jdDayOfMonth, tDayOfMonth;
+                        if (!((transition->GetMonth(month), month) == IBaseCalendar::JANUARY &&
+                              (transition->GetDayOfMonth(tDayOfMonth), tDayOfMonth) == 1)) {
+                            if ((mJdate->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) < tDayOfMonth) {
+                                Set(DAY_OF_MONTH, tDayOfMonth);
+                            }
+                        }
+                    } else if (n == max && ((transition->GetMonth(month), month) - 1 == n)) {
+                        Integer tDayOfMonth, jdDayOfMonth;
+                        transition->GetDayOfMonth(tDayOfMonth);
+                        if ((mJdate->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) >= tDayOfMonth) {
+                            Set(DAY_OF_MONTH, tDayOfMonth - 1);
                         }
                     }
                 }
-                else if (n == max && ((transition->GetMonth(month), month) - 1 == n)) {
-                    Integer tDayOfMonth, jdDayOfMonth;
-                    transition->GetDayOfMonth(tDayOfMonth);
-                    if ((mJdate->GetDayOfMonth(jdDayOfMonth), jdDayOfMonth) >= tDayOfMonth) {
-                        Set(DAY_OF_MONTH, tDayOfMonth - 1);
-                    }
-                }
+                return NOERROR;
             }
-            return NOERROR;
-        }
 
-        case WEEK_OF_YEAR:
-        {
+        case WEEK_OF_YEAR: {
             Integer y;
             mJdate->GetNormalizedYear(y);
             GetActualMaximum(WEEK_OF_YEAR, max);
-            Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK)); // update stamp[field]
+            Set(DAY_OF_WEEK, InternalGet(DAY_OF_WEEK));  // update stamp[field]
             Integer woy = InternalGet(WEEK_OF_YEAR);
             Integer value = woy + amount;
             Integer normYear;
@@ -630,15 +617,13 @@ ECode JapaneseImperialCalendar::Roll(
                 mJdate->GetYear(year);
                 if (year == (GetMaximum(YEAR, maxYear), maxYear)) {
                     GetActualMaximum(WEEK_OF_YEAR, max);
-                }
-                else if (year == (GetMinimum(YEAR, minYear), minYear)) {
+                } else if (year == (GetMinimum(YEAR, minYear), minYear)) {
                     GetActualMinimum(WEEK_OF_YEAR, min);
                     GetActualMaximum(WEEK_OF_YEAR, max);
                     if (value > min && value < max) {
                         Set(WEEK_OF_YEAR, value);
                         return NOERROR;
                     }
-
                 }
                 // If the new value is in between min and max
                 // (exclusive), then we can use the value.
@@ -651,11 +636,11 @@ ECode JapaneseImperialCalendar::Roll(
                 Long day1 = fd - (7 * (woy - min));
                 if (year != (GetMinimum(YEAR, minYear), minYear)) {
                     Integer yy;
-                    if ((IBaseCalendar::Probe(GetGcal())->GetYearFromFixedDate(day1, yy), yy) != y) {
+                    if ((IBaseCalendar::Probe(GetGcal())->GetYearFromFixedDate(day1, yy), yy) !=
+                        y) {
                         min++;
                     }
-                }
-                else {
+                } else {
                     AutoPtr<ICalendarDate> d;
                     GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
                     Long date;
@@ -681,7 +666,7 @@ ECode JapaneseImperialCalendar::Roll(
             AutoPtr<IEra> dEra, jdEra;
             Integer dy, jdy;
             if (!((d->GetEra(dEra), dEra) == (mJdate->GetEra(jdEra), jdEra) &&
-                    (d->GetYear(dy), dy) == (mJdate->GetYear(jdy), jdy))) {
+                  (d->GetYear(dy), dy) == (mJdate->GetYear(jdy), jdy))) {
                 min++;
             }
 
@@ -689,7 +674,7 @@ ECode JapaneseImperialCalendar::Roll(
             fd += 7 * (max - woy);
             IBaseCalendar::Probe(GetJcal())->GetCalendarDateFromFixedDate(d, fd);
             if (!((d->GetEra(dEra), dEra) == (mJdate->GetEra(jdEra), jdEra) &&
-                    (d->GetYear(dy), dy) == (mJdate->GetYear(jdy), jdy))) {
+                  (d->GetYear(dy), dy) == (mJdate->GetYear(jdy), jdy))) {
                 max--;
             }
             // value: the new WEEK_OF_YEAR which must be converted
@@ -704,8 +689,7 @@ ECode JapaneseImperialCalendar::Roll(
             return NOERROR;
         }
 
-        case WEEK_OF_MONTH:
-        {
+        case WEEK_OF_MONTH: {
             Integer normYear;
             mJdate->GetNormalizedYear(normYear);
             Boolean isTransitionYear = IsTransitionYear(normYear);
@@ -717,20 +701,19 @@ ECode JapaneseImperialCalendar::Roll(
             }
 
             Long fd = mCachedFixedDate;
-            Long month1;     // fixed date of the first day (usually 1) of the month
-            Integer monthLength; // actual month length
+            Long month1;          // fixed date of the first day (usually 1) of the month
+            Integer monthLength;  // actual month length
             if (isTransitionYear) {
                 month1 = GetFixedDateMonth1(mJdate, fd);
                 monthLength = ActualMonthLength();
-            }
-            else {
+            } else {
                 month1 = fd - InternalGet(DAY_OF_MONTH) + 1;
                 GetJcal()->GetMonthLength(mJdate, monthLength);
             }
 
             // the first day of week of the month.
-            Long monthDay1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(month1 + 6,
-                    (GetFirstDayOfWeek(dayOfWeek), dayOfWeek));
+            Long monthDay1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
+                month1 + 6, (GetFirstDayOfWeek(dayOfWeek), dayOfWeek));
             // if the week has enough days to form a week, the
             // week starts from the previous month.
             Integer minDays;
@@ -749,16 +732,14 @@ ECode JapaneseImperialCalendar::Roll(
             // nfd is out of the month.
             if (nfd < month1) {
                 nfd = month1;
-            }
-            else if (nfd >= (month1 + monthLength)) {
+            } else if (nfd >= (month1 + monthLength)) {
                 nfd = month1 + monthLength - 1;
             }
             Set(DAY_OF_MONTH, (Integer)(nfd - month1) + 1);
             return NOERROR;
         }
 
-        case DAY_OF_MONTH:
-        {
+        case DAY_OF_MONTH: {
             Integer normYear;
             mJdate->GetNormalizedYear(normYear);
             if (!IsTransitionYear(normYear)) {
@@ -775,14 +756,15 @@ ECode JapaneseImperialCalendar::Roll(
             // It may not be a regular month. Convert the date and range to
             // the relative values, perform the roll, and
             // convert the result back to the rolled date.
-            Integer value = GetRolledValue((Integer)(mCachedFixedDate - month1), amount,
-                                       0, ActualMonthLength() - 1);
+            Integer value = GetRolledValue((Integer)(mCachedFixedDate - month1), amount, 0,
+                                           ActualMonthLength() - 1);
             AutoPtr<LocalGregorianCalendar::Date> d = GetCalendarDate(month1 + value);
-            BLOCK_CHECK() {
+            BLOCK_CHECK()
+            {
                 Integer y, m;
                 CHECK(GetEraIndex(d) == InternalGetEra());
                 CHECK((d->GetYear(&y), y) == InternalGet(YEAR));
-                CHECK((d->GetMonth(&m), m) -1 == InternalGet(MONTH));
+                CHECK((d->GetMonth(&m), m) - 1 == InternalGet(MONTH));
             }
             Integer dayOfMonth;
             d->GetDayOfMonth(dayOfMonth);
@@ -790,8 +772,7 @@ ECode JapaneseImperialCalendar::Roll(
             return NOERROR;
         }
 
-        case DAY_OF_YEAR:
-        {
+        case DAY_OF_YEAR: {
             GetActualMaximum(field, max);
             Integer normYear;
             mJdate->GetNormalizedYear(normYear);
@@ -804,7 +785,8 @@ ECode JapaneseImperialCalendar::Roll(
             Integer value = GetRolledValue(InternalGet(DAY_OF_YEAR), amount, min, max);
             Long jan0 = mCachedFixedDate - InternalGet(DAY_OF_YEAR);
             AutoPtr<LocalGregorianCalendar::Date> d = GetCalendarDate(jan0 + value);
-            BLOCK_CHECK() {
+            BLOCK_CHECK()
+            {
                 Integer y;
                 CHECK(GetEraIndex(d) == InternalGetEra());
                 CHECK((d->GetYear(&y), y) == InternalGet(YEAR));
@@ -817,8 +799,7 @@ ECode JapaneseImperialCalendar::Roll(
             return NOERROR;
         }
 
-        case DAY_OF_WEEK:
-        {
+        case DAY_OF_WEEK: {
             Integer normYear;
             mJdate->GetNormalizedYear(normYear);
             if (!IsTransitionYear(normYear) && !IsTransitionYear(normYear - 1)) {
@@ -847,8 +828,7 @@ ECode JapaneseImperialCalendar::Roll(
             fd += amount;
             if (fd < dowFirst) {
                 fd += 7;
-            }
-            else if (fd >= dowFirst + 7) {
+            } else if (fd >= dowFirst + 7) {
                 fd -= 7;
             }
             AutoPtr<LocalGregorianCalendar::Date> d = GetCalendarDate(fd);
@@ -861,9 +841,8 @@ ECode JapaneseImperialCalendar::Roll(
             return NOERROR;
         }
 
-        case DAY_OF_WEEK_IN_MONTH:
-        {
-            min = 1; // after having normalized, min should be 1.
+        case DAY_OF_WEEK_IN_MONTH: {
+            min = 1;  // after having normalized, min should be 1.
             Integer normYear;
             mJdate->GetNormalizedYear(normYear);
             if (!IsTransitionYear(normYear)) {
@@ -911,8 +890,9 @@ ECode JapaneseImperialCalendar::GetDisplayName(
     /* [out] */ String& name)
 {
     Boolean result;
-    FAIL_RETURN(CheckDisplayNameParams(field, style, SHORT, NARROW_FORMAT, locale,
-            ERA_MASK | YEAR_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result))
+    FAIL_RETURN(CheckDisplayNameParams(
+        field, style, SHORT, NARROW_FORMAT, locale,
+        ERA_MASK | YEAR_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result))
     if (!result) {
         name = nullptr;
         return NOERROR;
@@ -923,24 +903,22 @@ ECode JapaneseImperialCalendar::GetDisplayName(
 
     // "GanNen" is supported only in the LONG style.
     Integer eraValue;
-    if (field == YEAR
-            && (GetBaseStyle(style) != LONG || fieldValue != 1 || (Get(ERA, eraValue), eraValue) == 0)) {
+    if (field == YEAR &&
+        (GetBaseStyle(style) != LONG || fieldValue != 1 || (Get(ERA, eraValue), eraValue) == 0)) {
         name = nullptr;
         return NOERROR;
     }
 
     String type;
     GetCalendarType(type);
-    CalendarDataUtility::RetrieveFieldValueName(type, field,
-            fieldValue, style, locale, name);
+    CalendarDataUtility::RetrieveFieldValueName(type, field, fieldValue, style, locale, name);
     // If the ERA value is null, then
     // try to get its name or abbreviation from the Era instance.
     if (name.IsNull() && field == ERA && fieldValue < sEras.GetLength()) {
         IEra* era = sEras[fieldValue];
         if (style == SHORT) {
             era->GetAbbreviation(name);
-        }
-        else {
+        } else {
             era->GetName(name);
         }
     }
@@ -954,8 +932,9 @@ ECode JapaneseImperialCalendar::GetDisplayNames(
     /* [out] */ AutoPtr<IMap>& names)
 {
     Boolean result;
-    FAIL_RETURN(CheckDisplayNameParams(field, style, ALL_STYLES, NARROW_FORMAT, locale,
-            ERA_MASK | YEAR_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result));
+    FAIL_RETURN(CheckDisplayNameParams(
+        field, style, ALL_STYLES, NARROW_FORMAT, locale,
+        ERA_MASK | YEAR_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result));
     if (!result) {
         names = nullptr;
         return NOERROR;
@@ -975,19 +954,21 @@ ECode JapaneseImperialCalendar::GetDisplayNames(
                 // count unique era values
                 AutoPtr<ISet> keySet;
                 names->GetKeySet(keySet);
-                FOR_EACH(IInterface*, key, , keySet) {
+                FOR_EACH(IInterface*, key, , keySet)
+                {
                     AutoPtr<IInterface> value;
                     names->Get(key, value);
                     values->Add(value);
-                } END_FOR_EACH();
+                }
+                END_FOR_EACH();
                 values->GetSize(size);
             }
             if (size < sEras.GetLength()) {
                 Integer baseStyle = GetBaseStyle(style);
-                for (Integer i = size;  i < sEras.GetLength();  i++) {
+                for (Integer i = size; i < sEras.GetLength(); i++) {
                     IEra* era = sEras[i];
-                    if (baseStyle == ALL_STYLES || baseStyle == SHORT
-                            || baseStyle == NARROW_FORMAT) {
+                    if (baseStyle == ALL_STYLES || baseStyle == SHORT ||
+                        baseStyle == NARROW_FORMAT) {
                         String name;
                         era->GetAbbreviation(name);
                         names->Put(CoreUtils::Box(name), CoreUtils::Box(i));
@@ -1025,8 +1006,7 @@ ECode JapaneseImperialCalendar::GetMaximum(
     }
 
     switch (field) {
-        case YEAR:
-        {
+        case YEAR: {
             // The value should depend on the time zone of this calendar.
             AutoPtr<ICalendarDate> d;
             GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), d);
@@ -1061,8 +1041,7 @@ ECode JapaneseImperialCalendar::GetLeastMaximum(
     }
 
     switch (field) {
-        case YEAR:
-        {
+        case YEAR: {
             Integer y;
             GetMaximum(YEAR, y);
             value = Math::Min(LEAST_MAX_VALUES[YEAR], y);
@@ -1095,8 +1074,7 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
     GetJcal()->GetCalendarDate(millis, GetZone(), jd);
     Integer eraIndex = GetEraIndex((LocalGregorianCalendar::Date*)jd.Get());
     switch (field) {
-        case YEAR:
-        {
+        case YEAR: {
             if (eraIndex > BEFORE_MEIJI) {
                 value = 1;
                 Long since;
@@ -1110,7 +1088,8 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
                 d->GetYear(y);
                 jd->SetYear(y);
                 GetJcal()->Normalize(jd);
-                BLOCK_CHECK() {
+                BLOCK_CHECK()
+                {
                     Boolean jdLeap, dLeap;
                     jd->IsLeapYear(jdLeap);
                     d->IsLeapYear(dLeap);
@@ -1119,8 +1098,7 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
                 if (GetYearOffsetInMillis(jd) < GetYearOffsetInMillis(d)) {
                     value++;
                 }
-            }
-            else {
+            } else {
                 GetMinimum(field, value);
                 AutoPtr<ICalendarDate> d;
                 GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
@@ -1141,8 +1119,7 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
             break;
         }
 
-        case MONTH:
-        {
+        case MONTH: {
             // In Before Meiji and Meiji, January is the first month.
             Integer y;
             if (eraIndex > MEIJI && (jd->GetYear(y), y) == 1) {
@@ -1152,16 +1129,14 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
                 GetJcal()->GetCalendarDate(since, GetZone(), d);
                 Integer m, jdDom, dDom;
                 value = (d->GetMonth(m), m) - 1;
-                if ((jd->GetDayOfMonth(jdDom), jdDom) <
-                        (d->GetDayOfMonth(dDom), dDom)) {
+                if ((jd->GetDayOfMonth(jdDom), jdDom) < (d->GetDayOfMonth(dDom), dDom)) {
                     value++;
                 }
             }
             break;
         }
 
-        case WEEK_OF_YEAR:
-        {
+        case WEEK_OF_YEAR: {
             value = 1;
             AutoPtr<ICalendarDate> d;
             GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
@@ -1183,10 +1158,8 @@ ECode JapaneseImperialCalendar::GetActualMinimum(
             Integer woy = GetWeekNumber(jan1, fd);
             Long day1 = fd - (7 * (woy - 1));
             Long jdTod, dTod;
-            if ((day1 < jan1) ||
-                    (day1 == jan1 &&
-                    (jd->GetTimeOfDay(jdTod), jdTod) <
-                    (d->GetTimeOfDay(dTod), dTod))) {
+            if ((day1 < jan1) || (day1 == jan1 && (jd->GetTimeOfDay(jdTod), jdTod) <
+                                                      (d->GetTimeOfDay(dTod), dTod))) {
                 value++;
             }
             break;
@@ -1203,9 +1176,9 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
         return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    constexpr Integer fieldsForFixedMax = ERA_MASK | DAY_OF_WEEK_MASK |
-            HOUR_MASK | AM_PM_MASK | HOUR_OF_DAY_MASK |MINUTE_MASK |
-            SECOND_MASK | MILLISECOND_MASK | ZONE_OFFSET_MASK | DST_OFFSET_MASK;
+    constexpr Integer fieldsForFixedMax = ERA_MASK | DAY_OF_WEEK_MASK | HOUR_MASK | AM_PM_MASK |
+                                          HOUR_OF_DAY_MASK | MINUTE_MASK | SECOND_MASK |
+                                          MILLISECOND_MASK | ZONE_OFFSET_MASK | DST_OFFSET_MASK;
     if ((fieldsForFixedMax & (1 << field)) != 0) {
         return GetMaximum(field, value);
     }
@@ -1217,8 +1190,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
 
     value = -1;
     switch (field) {
-        case MONTH:
-        {
+        case MONTH: {
             value = DECEMBER;
             if (IsTransitionYear(normalizedYear)) {
                 // TODO: there may be multiple transitions in a year.
@@ -1233,18 +1205,18 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                 if (fd < transition) {
                     AutoPtr<ICalendarDate> ldate;
                     date->Clone(IID_ICalendarDate, (IInterface**)&ldate);
-                    IBaseCalendar::Probe(GetJcal())->GetCalendarDateFromFixedDate(ldate, transition - 1);
+                    IBaseCalendar::Probe(GetJcal())->GetCalendarDateFromFixedDate(ldate,
+                                                                                  transition - 1);
                     Integer m;
                     value = (ldate->GetMonth(m), m) - 1;
                 }
-            }
-            else {
+            } else {
                 AutoPtr<ICalendarDate> d;
                 GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), d);
                 AutoPtr<IEra> daEra, dEra;
                 Integer daY, dY;
                 if ((date->GetEra(daEra), daEra) == (d->GetEra(dEra), dEra) &&
-                        (date->GetYear(daY), daY) == (d->GetYear(dY), dY)) {
+                    (date->GetYear(daY), daY) == (d->GetYear(dY), dY)) {
                     Integer m;
                     value = (d->GetMonth(m), m) - 1;
                 }
@@ -1256,8 +1228,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
             GetJcal()->GetMonthLength(date, value);
             break;
 
-        case DAY_OF_YEAR:
-        {
+        case DAY_OF_YEAR: {
             if (IsTransitionYear(normalizedYear)) {
                 // Handle transition year.
                 // TODO: there may be multiple transitions in a year.
@@ -1276,27 +1247,24 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                     Long date;
                     IBaseCalendar::Probe(GetGcal())->GetFixedDate(d, date);
                     value = (Integer)(transition - date);
-                }
-                else {
+                } else {
                     d->AddYear(+1);
                     Long date;
                     IBaseCalendar::Probe(GetGcal())->GetFixedDate(d, date);
                     value = (Integer)(date - transition);
                 }
-            }
-            else {
+            } else {
                 AutoPtr<ICalendarDate> d;
                 GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), d);
                 AutoPtr<IEra> daEra, dEra;
                 Integer daY, dY;
                 if ((date->GetEra(daEra), daEra) == (d->GetEra(dEra), dEra) &&
-                        (date->GetYear(daY), daY) == (d->GetYear(dY), dY)) {
+                    (date->GetYear(daY), daY) == (d->GetYear(dY), dY)) {
                     Long fd;
                     IBaseCalendar::Probe(GetGcal())->GetFixedDate(d, fd);
                     Long jan1 = GetFixedDateJan1((LocalGregorianCalendar::Date*)d.Get(), fd);
                     value = (Integer)(fd - jan1) + 1;
-                }
-                else if ((date->GetYear(daY), daY) == (GetMinimum(YEAR, dY), dY)) {
+                } else if ((date->GetYear(daY), daY) == (GetMinimum(YEAR, dY), dY)) {
                     AutoPtr<ICalendarDate> d1;
                     GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d1);
                     Long fd1;
@@ -1308,30 +1276,27 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                     Long fd2;
                     IBaseCalendar::Probe(GetGcal())->GetFixedDate(d1, fd2);
                     value = (Integer)(fd2 - fd1);
-                }
-                else {
+                } else {
                     GetJcal()->GetYearLength(date, value);
                 }
             }
             break;
         }
 
-        case WEEK_OF_YEAR:
-        {
+        case WEEK_OF_YEAR: {
             if (!IsTransitionYear(normalizedYear)) {
                 AutoPtr<ICalendarDate> jd;
                 GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), jd);
                 AutoPtr<IEra> daEra, jdEra;
                 Integer daY, jdY;
                 if ((date->GetEra(daEra), daEra) == (jd->GetEra(jdEra), jdEra) &&
-                        (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY)) {
+                    (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY)) {
                     Long fd;
                     IBaseCalendar::Probe(GetJcal())->GetFixedDate(jd, fd);
                     Long jan1 = GetFixedDateJan1((LocalGregorianCalendar::Date*)jd.Get(), fd);
                     value = GetWeekNumber(jan1, fd);
-                }
-                else if (nullptr == (date->GetEra(daEra), daEra) &&
-                        (date->GetYear(daY), daY) == (GetMinimum(YEAR, jdY), jdY)) {
+                } else if (nullptr == (date->GetEra(daEra), daEra) &&
+                           (date->GetYear(daY), daY) == (GetMinimum(YEAR, jdY), jdY)) {
                     AutoPtr<ICalendarDate> d;
                     GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
                     // shift 400 years to avoid underflow
@@ -1349,8 +1314,8 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                     IBaseCalendar::Probe(GetJcal())->GetFixedDate(jd, nextJan1);
                     Integer dayOfWeek;
                     GetFirstDayOfWeek(dayOfWeek);
-                    Long nextJan1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6,
-                            dayOfWeek);
+                    Long nextJan1st =
+                        LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6, dayOfWeek);
                     Integer ndays = (Integer)(nextJan1st - nextJan1);
                     Integer minDays;
                     GetMinimalDaysInFirstWeek(minDays);
@@ -1358,8 +1323,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                         nextJan1st -= 7;
                     }
                     value = GetWeekNumber(jan1, nextJan1st);
-                }
-                else {
+                } else {
                     // Get the day of week of January 1 of the year
                     AutoPtr<ICalendarDate> d;
                     GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
@@ -1377,7 +1341,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                     Integer magic = dayOfWeek + minDays - 1;
                     Boolean leap;
                     if ((magic == 6) ||
-                            ((date->IsLeapYear(leap), leap) && (magic == 5 || magic == 12))) {
+                        ((date->IsLeapYear(leap), leap) && (magic == 5 || magic == 12))) {
                         value++;
                     }
                 }
@@ -1400,14 +1364,13 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
             break;
         }
 
-        case WEEK_OF_MONTH:
-        {
+        case WEEK_OF_MONTH: {
             AutoPtr<ICalendarDate> jd;
             GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), jd);
             AutoPtr<IEra> daEra, jdEra;
             Integer daY, jdY;
             if ((date->GetEra(daEra), daEra) == (jd->GetEra(jdEra), jdEra) &&
-                    (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY)) {
+                (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY)) {
                 AutoPtr<ICalendarDate> d;
                 GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
                 Integer m;
@@ -1420,7 +1383,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                 if (dayOfWeek < 0) {
                     dayOfWeek += 7;
                 }
-                Integer nDaysFirstWeek = 7 - dayOfWeek; // # of days in the first week
+                Integer nDaysFirstWeek = 7 - dayOfWeek;  // # of days in the first week
                 value = 3;
                 Integer minDays;
                 GetMinimalDaysInFirstWeek(minDays);
@@ -1434,8 +1397,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                         value++;
                     }
                 }
-            }
-            else {
+            } else {
                 Long fd;
                 IBaseCalendar::Probe(GetJcal())->GetFixedDate(jd, fd);
                 Integer dom;
@@ -1445,8 +1407,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
             break;
         }
 
-        case DAY_OF_WEEK_IN_MONTH:
-        {
+        case DAY_OF_WEEK_IN_MONTH: {
             Integer ndays, dow1, dow;
             date->GetDayOfWeek(dow);
             AutoPtr<ICalendarDate> d;
@@ -1464,8 +1425,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
             break;
         }
 
-        case YEAR:
-        {
+        case YEAR: {
             Long millis;
             jc->GetTimeInMillis(millis);
             AutoPtr<ICalendarDate> jd, d;
@@ -1479,8 +1439,7 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
                 if (value > 400) {
                     jd->SetYear(value - 400);
                 }
-            }
-            else {
+            } else {
                 Long time;
                 sEras[eraIndex + 1]->GetSince(GetZone(), time);
                 GetJcal()->GetCalendarDate(time - 1, GetZone(), d);
@@ -1555,12 +1514,10 @@ ECode JapaneseImperialCalendar::ComputeFields()
         mask = GetSetStateFields();
         Integer fieldMask = ~mask & ALL_FIELDS;
         if (fieldMask != 0 || mCachedFixedDate == ILong::MIN_VALUE) {
-            mask |= ComputeFields(fieldMask,
-                    mask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK));
+            mask |= ComputeFields(fieldMask, mask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK));
             CHECK(mask == ALL_FIELDS);
         }
-    }
-    else {
+    } else {
         // Specify all fields
         mask = ALL_FIELDS;
         ComputeFields(mask, 0);
@@ -1601,12 +1558,11 @@ Integer JapaneseImperialCalendar::ComputeFields(
     Long fixedDate = zoneOffset / ONE_DAY;
     Integer timeOfDay = zoneOffset % (Integer)ONE_DAY;
     fixedDate += mTime / ONE_DAY;
-    timeOfDay += (Integer) (mTime % ONE_DAY);
+    timeOfDay += (Integer)(mTime % ONE_DAY);
     if (timeOfDay >= ONE_DAY) {
         timeOfDay -= ONE_DAY;
         ++fixedDate;
-    }
-    else {
+    } else {
         while (timeOfDay < 0) {
             timeOfDay += ONE_DAY;
             --fixedDate;
@@ -1630,12 +1586,11 @@ Integer JapaneseImperialCalendar::ComputeFields(
 
     Integer month, dayOfMonth;
     mJdate->GetMonth(month);
-    month -= 1; // 0-based
+    month -= 1;  // 0-based
     mJdate->GetDayOfMonth(dayOfMonth);
 
     // Set the basic date fields.
-    if ((fieldMask & (MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK))
-            != 0) {
+    if ((fieldMask & (MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK)) != 0) {
         Integer dayOfWeek;
         mJdate->GetDayOfWeek(dayOfWeek);
         InternalSet(MONTH, month);
@@ -1644,20 +1599,19 @@ Integer JapaneseImperialCalendar::ComputeFields(
         mask |= MONTH_MASK | DAY_OF_MONTH_MASK | DAY_OF_WEEK_MASK;
     }
 
-    if ((fieldMask & (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK |
-            MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK)) != 0) {
+    if ((fieldMask & (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK | MINUTE_MASK | SECOND_MASK |
+                      MILLISECOND_MASK)) != 0) {
         if (timeOfDay != 0) {
             Integer hours = timeOfDay / ONE_HOUR;
             InternalSet(HOUR_OF_DAY, hours);
-            InternalSet(AM_PM, hours / 12); // Assume AM == 0
+            InternalSet(AM_PM, hours / 12);  // Assume AM == 0
             InternalSet(HOUR, hours % 12);
             Integer r = timeOfDay % ONE_HOUR;
             InternalSet(MINUTE, r / ONE_MINUTE);
             r %= ONE_MINUTE;
             InternalSet(SECOND, r / ONE_SECOND);
             InternalSet(MILLISECOND, r % ONE_SECOND);
-        }
-        else {
+        } else {
             InternalSet(HOUR_OF_DAY, 0);
             InternalSet(AM_PM, AM);
             InternalSet(HOUR, 0);
@@ -1665,8 +1619,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
             InternalSet(SECOND, 0);
             InternalSet(MILLISECOND, 0);
         }
-        mask |= (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK |
-                MINUTE_MASK | SECOND_MASK | MILLISECOND_MASK);
+        mask |= (HOUR_OF_DAY_MASK | AM_PM_MASK | HOUR_MASK | MINUTE_MASK | SECOND_MASK |
+                 MILLISECOND_MASK);
     }
 
     if ((fieldMask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK)) != 0) {
@@ -1675,8 +1629,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
         mask |= (ZONE_OFFSET_MASK | DST_OFFSET_MASK);
     }
 
-    if ((fieldMask & (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK |
-            WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK)) != 0) {
+    if ((fieldMask & (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK |
+                      DAY_OF_WEEK_IN_MONTH_MASK)) != 0) {
         Integer normalizedYear;
         mJdate->GetNormalizedYear(normalizedYear);
         // If it's a year of an era transition, we need to handle
@@ -1687,21 +1641,19 @@ Integer JapaneseImperialCalendar::ComputeFields(
         if (transitionYear) {
             fixedDateJan1 = GetFixedDateJan1(mJdate, fixedDate);
             dayOfYear = (Integer)(fixedDate - fixedDateJan1) + 1;
-        }
-        else if (normalizedYear == MIN_VALUES[YEAR]) {
+        } else if (normalizedYear == MIN_VALUES[YEAR]) {
             AutoPtr<ICalendarDate> dx;
             GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), dx);
             IBaseCalendar::Probe(GetJcal())->GetFixedDate(dx, fixedDateJan1);
             dayOfYear = (Integer)(fixedDate - fixedDateJan1) + 1;
-        }
-        else {
+        } else {
             Long doy;
             IBaseCalendar::Probe(GetJcal())->GetDayOfYear(mJdate, doy);
             dayOfYear = doy;
             fixedDateJan1 = fixedDate - dayOfYear + 1;
         }
-        Long fixedDateMonth1 = transitionYear ?
-                GetFixedDateMonth1(mJdate, fixedDate) : fixedDate - dayOfMonth + 1;
+        Long fixedDateMonth1 =
+            transitionYear ? GetFixedDateMonth1(mJdate, fixedDate) : fixedDate - dayOfMonth + 1;
 
         InternalSet(DAY_OF_YEAR, dayOfYear);
         InternalSet(DAY_OF_WEEK_IN_MONTH, (dayOfMonth - 1) / 7 + 1);
@@ -1728,8 +1680,7 @@ Integer JapaneseImperialCalendar::ComputeFields(
                 if (d->IsLeapYear(leap), leap) {
                     --prevJan1;
                 }
-            }
-            else if (transitionYear) {
+            } else if (transitionYear) {
                 Integer y;
                 if (mJdate->GetYear(y), y == 1) {
                     // As of Heisei (since Meiji) there's no case
@@ -1747,23 +1698,20 @@ Integer JapaneseImperialCalendar::ComputeFields(
                             d->SetMonth(m);
                             d->SetDayOfMonth(dom);
                         }
-                    }
-                    else {
+                    } else {
                         d->SetMonth(LocalGregorianCalendar::JANUARY);
                         d->SetDayOfMonth(1);
                     }
                     GetJcal()->Normalize(d);
                     IBaseCalendar::Probe(GetJcal())->GetFixedDate(d, prevJan1);
-                }
-                else {
+                } else {
                     prevJan1 = fixedDateJan1 - 365;
                     Boolean leap;
                     if (d->IsLeapYear(leap), leap) {
                         --prevJan1;
                     }
                 }
-            }
-            else {
+            } else {
                 AutoPtr<ICalendarDate> cd;
                 sEras[GetEraIndex(mJdate)]->GetSinceDate(cd);
                 Integer m, dom;
@@ -1775,8 +1723,7 @@ Integer JapaneseImperialCalendar::ComputeFields(
                 IBaseCalendar::Probe(GetJcal())->GetFixedDate(d, prevJan1);
             }
             weekOfYear = GetWeekNumber(prevJan1, fixedDec31);
-        }
-        else {
+        } else {
             if (!transitionYear) {
                 // Regular years
                 if (weekOfYear >= 52) {
@@ -1787,8 +1734,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
                     }
                     Integer dayOfWeek;
                     GetFirstDayOfWeek(dayOfWeek);
-                    Long nextJan1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6,
-                            dayOfWeek);
+                    Long nextJan1st =
+                        LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6, dayOfWeek);
                     Integer ndays = (Integer)(nextJan1st - nextJan1);
                     Integer minDays;
                     GetMinimalDaysInFirstWeek(minDays);
@@ -1797,8 +1744,7 @@ Integer JapaneseImperialCalendar::ComputeFields(
                         weekOfYear = 1;
                     }
                 }
-            }
-            else {
+            } else {
                 AutoPtr<ICalendarDate> d;
                 mJdate->Clone(IID_ICalendarDate, (IInterface**)&d);
                 Long nextJan1;
@@ -1808,8 +1754,7 @@ Integer JapaneseImperialCalendar::ComputeFields(
                     d->SetMonth(LocalGregorianCalendar::JANUARY);
                     d->SetDayOfMonth(1);
                     IBaseCalendar::Probe(GetJcal())->GetFixedDate(d, nextJan1);
-                }
-                else {
+                } else {
                     Integer nextEraIndex = GetEraIndex((LocalGregorianCalendar::Date*)d.Get()) + 1;
                     AutoPtr<ICalendarDate> cd;
                     sEras[nextEraIndex]->GetSinceDate(cd);
@@ -1823,8 +1768,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
                 }
                 Integer dayOfWeek;
                 GetFirstDayOfWeek(dayOfWeek);
-                Long nextJan1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6,
-                        dayOfWeek);
+                Long nextJan1st =
+                    LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(nextJan1 + 6, dayOfWeek);
                 Integer ndays = (Integer)(nextJan1st - nextJan1);
                 Integer minDays;
                 GetMinimalDaysInFirstWeek(minDays);
@@ -1836,7 +1781,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
         }
         InternalSet(WEEK_OF_YEAR, weekOfYear);
         InternalSet(WEEK_OF_MONTH, GetWeekNumber(fixedDateMonth1, fixedDate));
-        mask |= (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK);
+        mask |=
+            (DAY_OF_YEAR_MASK | WEEK_OF_YEAR_MASK | WEEK_OF_MONTH_MASK | DAY_OF_WEEK_IN_MONTH_MASK);
     }
     return mask;
 }
@@ -1849,8 +1795,7 @@ Integer JapaneseImperialCalendar::GetWeekNumber(
     // same thing for this calculation.
     Integer dayOfWeek;
     GetFirstDayOfWeek(dayOfWeek);
-    Long fixedDay1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(fixedDay1 + 6,
-            dayOfWeek);
+    Long fixedDay1st = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(fixedDay1 + 6, dayOfWeek);
     Integer ndays = (Integer)(fixedDay1st - fixedDay1);
     CHECK(ndays <= 7);
     Integer minDays;
@@ -1876,13 +1821,15 @@ ECode JapaneseImperialCalendar::ComputeTime()
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
         }
-        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
+        for (Integer field = 0; field < FIELD_COUNT; field++) {
             Integer value = InternalGet(field);
             if (IsExternallySet(field)) {
                 // Quick validation for any out of range values
                 Integer min, max;
-                if (value < (GetMinimum(field, min), min) || value > (GetMaximum(field, max), max)) {
-                    Logger::E("JapaneseImperialCalendar", "illegal field %s", GetFieldName(field).string());
+                if (value < (GetMinimum(field, min), min) ||
+                    value > (GetMaximum(field, max), max)) {
+                    Logger::E("JapaneseImperialCalendar", "illegal field %s",
+                              GetFieldName(field).string());
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
             }
@@ -1901,13 +1848,11 @@ ECode JapaneseImperialCalendar::ComputeTime()
     if (IsSet(ERA, set), set) {
         era = InternalGet(ERA);
         year = (IsSet(YEAR, set), set) ? InternalGet(YEAR) : 1;
-    }
-    else {
+    } else {
         if (IsSet(YEAR, set), set) {
             era = sEras.GetLength() - 1;
             year = InternalGet(YEAR);
-        }
-        else {
+        } else {
             // Equivalent to 1970 (Gregorian)
             era = SHOWA;
             year = 45;
@@ -1918,9 +1863,8 @@ ECode JapaneseImperialCalendar::ComputeTime()
     // an UNSET field has 0.
     Long timeOfDay = 0;
     if (IsFieldSet(fieldMask, HOUR_OF_DAY)) {
-        timeOfDay += (Long) InternalGet(HOUR_OF_DAY);
-    }
-    else {
+        timeOfDay += (Long)InternalGet(HOUR_OF_DAY);
+    } else {
         timeOfDay += InternalGet(HOUR);
         // The default value of AM_PM is 0 which designates AM.
         if (IsFieldSet(fieldMask, AM_PM)) {
@@ -1991,7 +1935,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
     Integer mask = ComputeFields(fieldMask | GetSetStateFields(), tzMask);
 
     if (IsLenient(lenient), !lenient) {
-        for (Integer field = 0;  field < FIELD_COUNT;  field++) {
+        for (Integer field = 0; field < FIELD_COUNT; field++) {
             if (!IsExternallySet(field)) {
                 continue;
             }
@@ -2000,7 +1944,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
                 // Restore the original field values
                 mFields.Copy(mOriginalFields, 0, mFields.GetLength());
                 Logger::E("JapaneseImperialCalendar", "%s = %d, expected %d",
-                            GetFieldName(field).string(), wrongValue, mOriginalFields[field]);
+                          GetFieldName(field).string(), wrongValue, mOriginalFields[field]);
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
         }
@@ -2025,14 +1969,12 @@ Long JapaneseImperialCalendar::GetFixedDate(
         if (month > DECEMBER) {
             year += month / 12;
             month %= 12;
-        }
-        else if (month < JANUARY) {
+        } else if (month < JANUARY) {
             Array<Integer> rem(1);
             year += CalendarUtils::FloorDivide(month, 12, rem);
             month = rem[0];
         }
-    }
-    else {
+    } else {
         if (year == 1 && era != 0) {
             AutoPtr<ICalendarDate> d;
             sEras[era]->GetSinceDate(d);
@@ -2084,13 +2026,12 @@ Long JapaneseImperialCalendar::GetFixedDate(
                 fixedDate += InternalGet(DAY_OF_MONTH);
                 fixedDate -= firstDayOfMonth;
             }
-        }
-        else {
+        } else {
             if (IsFieldSet(fieldMask, WEEK_OF_MONTH)) {
                 Integer dayOfWeek;
                 GetFirstDayOfWeek(dayOfWeek);
-                Long firstDayOfWeek = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                        fixedDate + 6, dayOfWeek);
+                Long firstDayOfWeek =
+                    LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6, dayOfWeek);
                 // If we have enough days in the first week, then
                 // move to the previous week.
                 Integer minDays;
@@ -2100,19 +2041,17 @@ Long JapaneseImperialCalendar::GetFixedDate(
                 }
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK)) {
                     firstDayOfWeek = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                            firstDayOfWeek + 6, InternalGet(DAY_OF_WEEK));
+                        firstDayOfWeek + 6, InternalGet(DAY_OF_WEEK));
                 }
                 // In lenient mode, we treat days of the previous
                 // months as a part of the specified
                 // WEEK_OF_MONTH. See 4633646.
                 fixedDate = firstDayOfWeek + 7 * (InternalGet(WEEK_OF_MONTH) - 1);
-            }
-            else {
+            } else {
                 Integer dayOfWeek;
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK)) {
                     dayOfWeek = InternalGet(DAY_OF_WEEK);
-                }
-                else {
+                } else {
                     GetFirstDayOfWeek(dayOfWeek);
                 }
                 // We are basing this on the day-of-week-in-month.  The only
@@ -2121,26 +2060,23 @@ Long JapaneseImperialCalendar::GetFixedDate(
                 Integer dowim;
                 if (IsFieldSet(fieldMask, DAY_OF_WEEK_IN_MONTH)) {
                     dowim = InternalGet(DAY_OF_WEEK_IN_MONTH);
-                }
-                else {
+                } else {
                     dowim = 1;
                 }
                 if (dowim >= 0) {
                     fixedDate = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                            fixedDate + (7 * dowim) - 1, dayOfWeek);
-                }
-                else {
+                        fixedDate + (7 * dowim) - 1, dayOfWeek);
+                } else {
                     // Go to the first day of the next week of
                     // the specified week boundary.
                     Integer lastDate = MonthLength(month, year) + (7 * (dowim + 1));
                     // Then, get the day of week date on or before the last date.
                     fixedDate = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                            fixedDate + lastDate - 1, dayOfWeek);
+                        fixedDate + lastDate - 1, dayOfWeek);
                 }
             }
         }
-    }
-    else {
+    } else {
         // We are on the first day of the year.
         if (IsFieldSet(fieldMask, DAY_OF_YEAR)) {
             Integer normalizedYear;
@@ -2151,12 +2087,11 @@ Long JapaneseImperialCalendar::GetFixedDate(
             // Add the offset, then subtract 1. (Make sure to avoid underflow.)
             fixedDate += InternalGet(DAY_OF_YEAR);
             fixedDate--;
-        }
-        else {
+        } else {
             Integer dow;
             GetFirstDayOfWeek(dow);
-            Long firstDayOfWeek = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                    fixedDate + 6, dow);
+            Long firstDayOfWeek =
+                LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(fixedDate + 6, dow);
             // If we have enough days in the first week, then move
             // to the previous week.
             Integer minDays;
@@ -2168,7 +2103,7 @@ Long JapaneseImperialCalendar::GetFixedDate(
                 Integer dayOfWeek = InternalGet(DAY_OF_WEEK);
                 if (dayOfWeek != dow) {
                     firstDayOfWeek = LocalGregorianCalendar::GetDayOfWeekDateOnOrBefore(
-                            firstDayOfWeek + 6, dayOfWeek);
+                        firstDayOfWeek + 6, dayOfWeek);
                 }
             }
             fixedDate = firstDayOfWeek + 7 * ((Long)InternalGet(WEEK_OF_YEAR) - 1);
@@ -2185,7 +2120,7 @@ Long JapaneseImperialCalendar::GetFixedDateJan1(
     date->GetEra(era);
     Integer y;
     if (nullptr != era && (date->GetYear(y), y) == 1) {
-        for (Integer eraIndex = GetEraIndex(date);  eraIndex > 0;  eraIndex--) {
+        for (Integer eraIndex = GetEraIndex(date); eraIndex > 0; eraIndex--) {
             AutoPtr<ICalendarDate> d;
             sEras[eraIndex]->GetSinceDate(d);
             Long fd;
@@ -2240,21 +2175,23 @@ Integer JapaneseImperialCalendar::MonthLength(
     /* [in] */ Integer month,
     /* [in] */ Integer gregorianYear)
 {
-    return CalendarUtils::IsGregorianLeapYear(gregorianYear) ?
-            CGregorianCalendar::LEAP_MONTH_LENGTH[month] : CGregorianCalendar::MONTH_LENGTH[month];
+    return CalendarUtils::IsGregorianLeapYear(gregorianYear)
+               ? CGregorianCalendar::LEAP_MONTH_LENGTH[month]
+               : CGregorianCalendar::MONTH_LENGTH[month];
 }
 
 Integer JapaneseImperialCalendar::MonthLength(
     /* [in] */ Integer month)
 {
-    BLOCK_CHECK() {
+    BLOCK_CHECK()
+    {
         Boolean normalized;
         mJdate->IsNormalized(normalized);
         CHECK(normalized);
     }
     Boolean leap;
-    return (mJdate->IsLeapYear(leap), leap) ?
-            CGregorianCalendar::LEAP_MONTH_LENGTH[month] : CGregorianCalendar::MONTH_LENGTH[month];
+    return (mJdate->IsLeapYear(leap), leap) ? CGregorianCalendar::LEAP_MONTH_LENGTH[month]
+                                            : CGregorianCalendar::MONTH_LENGTH[month];
 }
 
 Integer JapaneseImperialCalendar::ActualMonthLength()
@@ -2270,8 +2207,7 @@ Integer JapaneseImperialCalendar::ActualMonthLength()
         d->GetDayOfMonth(dom);
         if (transitionFixedDate <= mCachedFixedDate) {
             length -= dom - 1;
-        }
-        else {
+        } else {
             length = dom - 1;
         }
     }
@@ -2286,13 +2222,13 @@ Integer JapaneseImperialCalendar::GetTransitionEraIndex(
     sEras[eraIndex]->GetSinceDate(transitionDate);
     Integer ty, tm, dy, dm;
     if ((transitionDate->GetYear(ty), ty) == (date->GetNormalizedYear(dy), dy) &&
-            (transitionDate->GetMonth(tm), tm) == (date->GetMonth(dm), dm)) {
+        (transitionDate->GetMonth(tm), tm) == (date->GetMonth(dm), dm)) {
         return eraIndex;
     }
     if (eraIndex < sEras.GetLength() - 1) {
         sEras[++eraIndex]->GetSinceDate(transitionDate);
         if ((transitionDate->GetYear(ty), ty) == (date->GetNormalizedYear(dy), dy) &&
-                (transitionDate->GetMonth(tm), tm) == (date->GetMonth(dm), dm)) {
+            (transitionDate->GetMonth(tm), tm) == (date->GetMonth(dm), dm)) {
             return eraIndex;
         }
     }
@@ -2302,7 +2238,7 @@ Integer JapaneseImperialCalendar::GetTransitionEraIndex(
 Boolean JapaneseImperialCalendar::IsTransitionYear(
     /* [in] */ Integer normalizedYear)
 {
-    for (Integer i = sEras.GetLength() - 1;  i > 0;  i--) {
+    for (Integer i = sEras.GetLength() - 1; i > 0; i--) {
         AutoPtr<ICalendarDate> date;
         sEras[i]->GetSinceDate(date);
         Integer transitionYear;
@@ -2322,7 +2258,7 @@ Integer JapaneseImperialCalendar::GetEraIndex(
 {
     AutoPtr<IEra> era;
     date->GetEra(era);
-    for (Integer i = sEras.GetLength() - 1;  i > 0;  i--) {
+    for (Integer i = sEras.GetLength() - 1; i > 0; i--) {
         if (sEras[i] == era) {
             return i;
         }
@@ -2335,8 +2271,7 @@ AutoPtr<JapaneseImperialCalendar> JapaneseImperialCalendar::GetNormalizedCalenda
     AutoPtr<JapaneseImperialCalendar> jc;
     if (IsFullyNormalized()) {
         jc = this;
-    }
-    else {
+    } else {
         // Create a clone and normalize the calendar fields
         AutoPtr<IJapaneseImperialCalendar> cal;
         Clone(IID_IJapaneseImperialCalendar, (IInterface**)&cal);
@@ -2360,13 +2295,11 @@ void JapaneseImperialCalendar::PinDayOfMonth(
         GetJcal()->GetMonthLength(date, monthLength);
         if (dom > monthLength) {
             date->SetDayOfMonth(monthLength);
-        }
-        else {
+        } else {
             date->SetDayOfMonth(dom);
         }
         GetJcal()->Normalize(date);
-    }
-    else {
+    } else {
         AutoPtr<ICalendarDate> d, realDate;
         GetJcal()->GetCalendarDate(ILong::MIN_VALUE, GetZone(), d);
         GetJcal()->GetCalendarDate(mTime, GetZone(), realDate);
@@ -2383,21 +2316,19 @@ void JapaneseImperialCalendar::PinDayOfMonth(
         GetJcal()->GetMonthLength(realDate, monthLength);
         if (dom > monthLength) {
             realDate->SetDayOfMonth(monthLength);
-        }
-        else {
+        } else {
             Integer dDom;
             d->GetDayOfMonth(dDom);
             if (dom < dDom) {
                 realDate->SetDayOfMonth(dDom);
-            }
-            else {
+            } else {
                 realDate->SetDayOfMonth(dom);
             }
         }
         Integer rDom, dDom;
         Long dTod;
         if ((realDate->GetDayOfMonth(rDom), rDom) == (d->GetDayOfMonth(dDom), dDom) &&
-                tod < (d->GetTimeOfDay(dTod), dTod)) {
+            tod < (d->GetTimeOfDay(dTod), dTod)) {
             realDate->SetDayOfMonth(Math::Min(dom + 1, monthLength));
         }
         // restore the year.
@@ -2419,8 +2350,7 @@ Integer JapaneseImperialCalendar::GetRolledValue(
     Integer n = value + amount;
     if (n > max) {
         n -= range;
-    }
-    else if (n < min) {
+    } else if (n < min) {
         n += range;
     }
     CHECK(n >= min && n <= max);
@@ -2433,5 +2363,5 @@ Integer JapaneseImperialCalendar::InternalGetEra()
     return (IsSet(ERA, set), set) ? InternalGet(ERA) : sEras.GetLength() - 1;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

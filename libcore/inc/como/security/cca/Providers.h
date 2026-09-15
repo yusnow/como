@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_CCA_PROVIDERS_H__
-#define __COMO_SECURITY_CCA_PROVIDERS_H__
+#ifndef COMO_SECURITY_CCA_PROVIDERS_H_
+#define COMO_SECURITY_CCA_PROVIDERS_H_
 
 #include "como.security.cca.IProviderList.h"
 #include <comosp.h>
@@ -24,17 +24,13 @@ namespace como {
 namespace security {
 namespace cca {
 
-class Providers
-{
+class Providers {
 public:
-    static AutoPtr<IProviderList> GetProviderList()
-    {
-        return nullptr;
-    }
+    static AutoPtr<IProviderList> GetProviderList() { return nullptr; }
 };
 
-} // namespace cca
-} // namespace security
-} // namespace como
+}  // namespace cca
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_CCA_PROVIDERS_H__
+#endif  // COMO_SECURITY_CCA_PROVIDERS_H_

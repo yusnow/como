@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_ZONEINFODBFACTORY_H__
-#define __LIBCORE_UTIL_ZONEINFODBFACTORY_H__
+#ifndef LIBCORE_UTIL_ZONEINFODBFACTORY_H_
+#define LIBCORE_UTIL_ZONEINFODBFACTORY_H_
 
 #include "libcore.util.IZoneInfoDBTzData.h"
 
 namespace libcore {
 namespace util {
 
-class COM_PUBLIC ZoneInfoDBFactory
-{
+class COM_PUBLIC ZoneInfoDBFactory {
 public:
     static ECode GetInstance(
         /* [out] */ IZoneInfoDBTzData** instance);
@@ -32,7 +31,7 @@ private:
     ZoneInfoDBFactory();
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_ZONEINFODBFACTORY_H__
+#endif  // LIBCORE_UTIL_ZONEINFODBFACTORY_H_

@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_STRICTMATH_H__
-#define __COMO_CORE_STRICTMATH_H__
+#ifndef COMO_CORE_STRICTMATH_H_
+#define COMO_CORE_STRICTMATH_H_
 
 #include <comotypes.h>
 
 namespace como {
 namespace core {
 
-class StrictMath
-{
+class StrictMath {
 public:
     static Double Log(
         /* [in] */ Double a);
@@ -32,7 +31,7 @@ public:
         /* [in] */ Double a);
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_STRICTMATH_H__
+#endif  // COMO_CORE_STRICTMATH_H_

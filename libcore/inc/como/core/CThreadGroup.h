@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CTHREADGROUP_H__
-#define __COMO_CORE_CTHREADGROUP_H__
+#ifndef COMO_CORE_CTHREADGROUP_H_
+#define COMO_CORE_CTHREADGROUP_H_
 
 #include "como/core/ThreadGroup.h"
 #include "_como_core_CThreadGroup.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace core {
 
-Coclass(CThreadGroup)
-    , public ThreadGroup
-{
+Coclass(CThreadGroup), public ThreadGroup {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CTHREADGROUP_H__
+#endif  // COMO_CORE_CTHREADGROUP_H_

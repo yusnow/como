@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CDECIMALFORMATSYMBOLS_H__
-#define __COMO_TEXT_CDECIMALFORMATSYMBOLS_H__
+#ifndef COMO_TEXT_CDECIMALFORMATSYMBOLS_H_
+#define COMO_TEXT_CDECIMALFORMATSYMBOLS_H_
 
 #include "como/text/DecimalFormatSymbols.h"
 #include "_como_text_CDecimalFormatSymbols.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CDecimalFormatSymbols)
-    , public DecimalFormatSymbols
-{
+Coclass(CDecimalFormatSymbols), public DecimalFormatSymbols {
 public:
     COMO_OBJECT_DECL();
 
@@ -34,7 +32,7 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CDECIMALFORMATSYMBOLS_H__
+#endif  // COMO_TEXT_CDECIMALFORMATSYMBOLS_H_

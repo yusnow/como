@@ -80,8 +80,7 @@ COMO_INTERFACE_IMPL_4(Calendar, SyncObject, ICalendar, ISerializable, ICloneable
 
 ECode Calendar::Constructor()
 {
-    Constructor(TimeZone::GetDefaultRef(),
-            CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+    Constructor(TimeZone::GetDefaultRef(), CLocale::GetDefault(CLocale::Category::GetFORMAT()));
     mSharedZone = true;
     return NOERROR;
 }
@@ -106,14 +105,13 @@ ECode Calendar::Constructor(
 AutoPtr<ICalendar> Calendar::GetInstance()
 {
     return CreateCalendar(TimeZone::GetDefault(),
-            CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+                          CLocale::GetDefault(CLocale::Category::GetFORMAT()));
 }
 
 AutoPtr<ICalendar> Calendar::GetInstance(
     /* [in] */ ITimeZone* zone)
 {
-    return CreateCalendar(zone,
-            CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+    return CreateCalendar(zone, CLocale::GetDefault(CLocale::Category::GetFORMAT()));
 }
 
 AutoPtr<ICalendar> Calendar::GetInstance(
@@ -222,7 +220,7 @@ ECode Calendar::Set(
         return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    if (mAreFieldsSet && ! mAreAllFieldsSet) {
+    if (mAreFieldsSet && !mAreAllFieldsSet) {
         ComputeFields();
     }
     InternalSet(field, value);
@@ -281,7 +279,7 @@ ECode Calendar::Set(
 
 ECode Calendar::Clear()
 {
-    for (Integer i = 0; i < mFields.GetLength(); ) {
+    for (Integer i = 0; i < mFields.GetLength();) {
         mStamp[i] = mFields[i] = 0;
         mIsSet[i++] = false;
     }
@@ -329,7 +327,8 @@ ECode Calendar::GetDisplayName(
     }
     Boolean result;
     FAIL_RETURN(CheckDisplayNameParams(field, style, SHORT, NARROW_FORMAT, locale,
-            ERA_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result));
+                                       ERA_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK,
+                                       &result));
     if (!result) {
         name = nullptr;
         return NOERROR;
@@ -342,18 +341,17 @@ ECode Calendar::GetDisplayName(
     // the standalone and narrow styles are supported only through CalendarDataProviders.
     if (IsStandaloneStyle(style) || IsNarrowFormatStyle(style)) {
         String val;
-        FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(calendarType,
-                field, fieldValue, style, locale, val));
+        FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(calendarType, field, fieldValue,
+                                                                style, locale, val));
 
         // Perform fallback here to follow the CLDR rules
         if (val.IsNull()) {
             if (IsNarrowFormatStyle(style)) {
-                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(calendarType,
-                        field, fieldValue, ToStandaloneStyle(style), locale, val));
-            }
-            else if (IsStandaloneStyle(style)) {
-                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(calendarType,
-                        field, fieldValue, GetBaseStyle(style), locale, val));
+                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(
+                    calendarType, field, fieldValue, ToStandaloneStyle(style), locale, val));
+            } else if (IsStandaloneStyle(style)) {
+                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueName(
+                    calendarType, field, fieldValue, GetBaseStyle(style), locale, val));
             }
         }
         name = val;
@@ -380,7 +378,8 @@ ECode Calendar::GetDisplayNames(
 {
     Boolean result;
     FAIL_RETURN(CheckDisplayNameParams(field, style, ALL_STYLES, NARROW_FORMAT, locale,
-            ERA_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK, &result));
+                                       ERA_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK,
+                                       &result));
     if (!result) {
         names = nullptr;
         return NOERROR;
@@ -392,16 +391,16 @@ ECode Calendar::GetDisplayNames(
     GetCalendarType(calendarType);
     if (style == ALL_STYLES || IsStandaloneStyle(style) || IsNarrowFormatStyle(style)) {
         AutoPtr<IMap> map;
-        FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(calendarType, field, style, locale, map));
+        FAIL_RETURN(
+            CalendarDataUtility::RetrieveFieldValueNames(calendarType, field, style, locale, map));
 
         if (nullptr == map) {
             if (IsNarrowFormatStyle(style)) {
-                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(calendarType, field,
-                        ToStandaloneStyle(style), locale, map));
-            }
-            else if (style != ALL_STYLES) {
-                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(calendarType, field,
-                        GetBaseStyle(style), locale, map));
+                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(
+                    calendarType, field, ToStandaloneStyle(style), locale, map));
+            } else if (style != ALL_STYLES) {
+                FAIL_RETURN(CalendarDataUtility::RetrieveFieldValueNames(
+                    calendarType, field, GetBaseStyle(style), locale, map));
             }
         }
         names = std::move(map);
@@ -424,7 +423,7 @@ AutoPtr<IMap> Calendar::GetDisplayNamesImpl(
     if (!strings.IsNull()) {
         AutoPtr<IMap> names;
         CHashMap::New(IID_IMap, (IInterface**)&names);
-        for (Integer i = 0;  i < strings.GetLength();  i++) {
+        for (Integer i = 0; i < strings.GetLength(); i++) {
             if (strings[i].GetLength() == 0) {
                 continue;
             }
@@ -446,9 +445,8 @@ ECode Calendar::CheckDisplayNameParams(
 {
     VALIDATE_NOT_NULL(result);
 
-    Integer baseStyle = GetBaseStyle(style); // Ignore the standalone mask
-    if (field < 0 || field > mFields.GetLength() ||
-            baseStyle < minStyle || baseStyle > maxStyle) {
+    Integer baseStyle = GetBaseStyle(style);  // Ignore the standalone mask
+    if (field < 0 || field > mFields.GetLength() || baseStyle < minStyle || baseStyle > maxStyle) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     // 3 is not a valid base style (unlike 1, 2 and 4). Throw if used.
@@ -467,7 +465,7 @@ Array<String> Calendar::GetFieldStrings(
     /* [in] */ Integer style,
     /* [in] */ IDateFormatSymbols* symbols)
 {
-    Integer baseStyle = GetBaseStyle(style); // ignore the standalone mask
+    Integer baseStyle = GetBaseStyle(style);  // ignore the standalone mask
 
     // DateFormatSymbols doesn't support any narrow names.
     if (baseStyle == NARROW_FORMAT) {
@@ -481,13 +479,12 @@ Array<String> Calendar::GetFieldStrings(
             break;
 
         case MONTH:
-            baseStyle == LONG ? symbols->GetMonths(&strings) :
-                                symbols->GetShortMonths(&strings);
+            baseStyle == LONG ? symbols->GetMonths(&strings) : symbols->GetShortMonths(&strings);
             break;
 
         case DAY_OF_WEEK:
-            baseStyle == LONG ? symbols->GetWeekdays(&strings) :
-                                symbols->GetShortWeekdays(&strings);
+            baseStyle == LONG ? symbols->GetWeekdays(&strings)
+                              : symbols->GetShortWeekdays(&strings);
             break;
 
         case AM_PM:
@@ -503,7 +500,7 @@ ECode Calendar::Complete()
         FAIL_RETURN(UpdateTime());
     }
     if (!mAreFieldsSet || !mAreAllFieldsSet) {
-        ComputeFields(); // fills in unset fields
+        ComputeFields();  // fills in unset fields
         mAreAllFieldsSet = mAreFieldsSet = true;
     }
     return NOERROR;
@@ -512,7 +509,7 @@ ECode Calendar::Complete()
 Integer Calendar::GetSetStateFields()
 {
     Integer mask = 0;
-    for (Integer i = 0;  i < mFields.GetLength();  i++) {
+    for (Integer i = 0; i < mFields.GetLength(); i++) {
         if (mStamp[i] != UNSET) {
             mask |= 1 << i;
         }
@@ -524,19 +521,17 @@ void Calendar::SetFieldsComputed(
     /* [in] */ Integer fieldMask)
 {
     if (fieldMask == ALL_FIELDS) {
-        for (Integer i = 0;  i < mFields.GetLength();  i++) {
+        for (Integer i = 0; i < mFields.GetLength(); i++) {
             mStamp[i] = COMPUTED;
             mIsSet[i] = true;
         }
         mAreFieldsSet = mAreAllFieldsSet = true;
-    }
-    else {
-        for (Integer i = 0;  i < mFields.GetLength();  i++) {
+    } else {
+        for (Integer i = 0; i < mFields.GetLength(); i++) {
             if ((fieldMask & 1) == 1) {
                 mStamp[i] = COMPUTED;
                 mIsSet[i] = true;
-            }
-            else {
+            } else {
                 if (mAreAllFieldsSet && !mIsSet[i]) {
                     mAreAllFieldsSet = false;
                 }
@@ -550,9 +545,9 @@ void Calendar::SetFieldsNormalized(
     /* [in] */ Integer fieldMask)
 {
     if (fieldMask != ALL_FIELDS) {
-        for (Integer i = 0;  i < mFields.GetLength();  i++) {
+        for (Integer i = 0; i < mFields.GetLength(); i++) {
             if ((fieldMask & 1) == 0) {
-                mStamp[i] = mFields[i] = 0; // UNSET == 0
+                mStamp[i] = mFields[i] = 0;  // UNSET == 0
                 mIsSet[i] = false;
             }
             fieldMask >>= 1;
@@ -632,13 +627,12 @@ Integer Calendar::SelectFields()
     }
 
     if (bestStamp == domStamp ||
-       (bestStamp == womStamp && mStamp[WEEK_OF_MONTH] >= mStamp[WEEK_OF_YEAR]) ||
-       (bestStamp == dowimStamp && mStamp[DAY_OF_WEEK_IN_MONTH] >= mStamp[WEEK_OF_YEAR])) {
+        (bestStamp == womStamp && mStamp[WEEK_OF_MONTH] >= mStamp[WEEK_OF_YEAR]) ||
+        (bestStamp == dowimStamp && mStamp[DAY_OF_WEEK_IN_MONTH] >= mStamp[WEEK_OF_YEAR])) {
         fieldMask |= MONTH_MASK;
         if (bestStamp == domStamp) {
             fieldMask |= DAY_OF_MONTH_MASK;
-        }
-        else {
+        } else {
             CHECK(bestStamp == womStamp || bestStamp == dowimStamp);
             if (dowStamp != UNSET) {
                 fieldMask |= DAY_OF_WEEK_MASK;
@@ -648,16 +642,13 @@ Integer Calendar::SelectFields()
                 // WEEK_OF_MONTH for compatibility.
                 if (mStamp[WEEK_OF_MONTH] >= mStamp[DAY_OF_WEEK_IN_MONTH]) {
                     fieldMask |= WEEK_OF_MONTH_MASK;
-                }
-                else {
+                } else {
                     fieldMask |= DAY_OF_WEEK_IN_MONTH_MASK;
                 }
-            }
-            else {
+            } else {
                 if (bestStamp == womStamp) {
                     fieldMask |= WEEK_OF_MONTH_MASK;
-                }
-                else {
+                } else {
                     CHECK(bestStamp == dowimStamp);
                     if (mStamp[DAY_OF_WEEK_IN_MONTH] != UNSET) {
                         fieldMask |= DAY_OF_WEEK_IN_MONTH_MASK;
@@ -665,14 +656,11 @@ Integer Calendar::SelectFields()
                 }
             }
         }
-    }
-    else {
-        CHECK(bestStamp == doyStamp || bestStamp == woyStamp ||
-                bestStamp == UNSET);
+    } else {
+        CHECK(bestStamp == doyStamp || bestStamp == woyStamp || bestStamp == UNSET);
         if (bestStamp == doyStamp) {
             fieldMask |= DAY_OF_YEAR_MASK;
-        }
-        else {
+        } else {
             CHECK(bestStamp == woyStamp);
             if (dowStamp != UNSET) {
                 fieldMask |= DAY_OF_WEEK_MASK;
@@ -697,8 +685,7 @@ Integer Calendar::SelectFields()
     if (bestStamp != UNSET) {
         if (bestStamp == hourOfDayStamp) {
             fieldMask |= HOUR_OF_DAY_MASK;
-        }
-        else {
+        } else {
             fieldMask |= HOUR_MASK;
             if (mStamp[AM_PM] != UNSET) {
                 fieldMask |= AM_PM_MASK;
@@ -715,7 +702,7 @@ Integer Calendar::SelectFields()
         fieldMask |= MILLISECOND_MASK;
     }
     if (mStamp[ZONE_OFFSET] >= MINIMUM_USER_STAMP) {
-            fieldMask |= ZONE_OFFSET_MASK;
+        fieldMask |= ZONE_OFFSET_MASK;
     }
     if (mStamp[DST_OFFSET] >= MINIMUM_USER_STAMP) {
         fieldMask |= DST_OFFSET_MASK;
@@ -744,23 +731,20 @@ ECode Calendar::Equals(
         same = false;
         return NOERROR;
     }
-    same = CompareTo(GetMillisOf(that)) == 0 &&
-            mLenient == that->mLenient &&
-            mFirstDayOfWeek == that->mFirstDayOfWeek &&
-            mMinimalDaysInFirstWeek == that->mMinimalDaysInFirstWeek &&
-            Object::Equals(mZone, that->mZone);
+    same = CompareTo(GetMillisOf(that)) == 0 && mLenient == that->mLenient &&
+           mFirstDayOfWeek == that->mFirstDayOfWeek &&
+           mMinimalDaysInFirstWeek == that->mMinimalDaysInFirstWeek &&
+           Object::Equals(mZone, that->mZone);
     return NOERROR;
 }
 
 ECode Calendar::GetHashCode(
     /* [out] */ Long& hash)
 {
-    Integer otheritems = (mLenient ? 1 : 0)
-            | (mFirstDayOfWeek << 1)
-            | (mMinimalDaysInFirstWeek << 4)
-            | (Object::GetHashCode(mZone) << 7);
+    Integer otheritems = (mLenient ? 1 : 0) | (mFirstDayOfWeek << 1) |
+                         (mMinimalDaysInFirstWeek << 4) | (Object::GetHashCode(mZone) << 7);
     Long t = GetMillisOf(this);
-    hash = (Integer) t ^ (Integer)(t >> 32) ^ otheritems;
+    hash = (Integer)t ^ (Integer)(t >> 32) ^ otheritems;
     return NOERROR;
 }
 
@@ -968,8 +952,7 @@ ECode Calendar::GetActualMinimum(
         work->Set(field, fieldValue);
         if (work->Get(field, value), value != fieldValue) {
             break;
-        }
-        else {
+        } else {
             result = fieldValue;
             fieldValue--;
         }
@@ -1014,8 +997,7 @@ ECode Calendar::GetActualMaximum(
         work->Set(field, fieldValue);
         if (work->Get(field, value), value != fieldValue) {
             break;
-        }
-        else {
+        } else {
             result = fieldValue;
             fieldValue++;
         }
@@ -1047,7 +1029,7 @@ ECode Calendar::CloneImpl(
     other->mFields = Array<Integer>(FIELD_COUNT);
     other->mIsSet = Array<Boolean>(FIELD_COUNT);
     other->mStamp = Array<Integer>(FIELD_COUNT);
-    for (Integer i = 0;  i < FIELD_COUNT;  i++) {
+    for (Integer i = 0; i < FIELD_COUNT; i++) {
         other->mFields[i] = mFields[i];
         other->mStamp[i] = mStamp[i];
         other->mIsSet[i] = mIsSet[i];
@@ -1116,7 +1098,7 @@ ECode Calendar::ToString(
     buffer->Append(mZone);
     AppendValue(buffer, String(",firstDayOfWeek"), true, (Long)mFirstDayOfWeek);
     AppendValue(buffer, String(",minimalDaysInFirstWeek"), true, (Long)mMinimalDaysInFirstWeek);
-    for (Integer i = 0;  i < FIELD_COUNT;  ++i) {
+    for (Integer i = 0; i < FIELD_COUNT; ++i) {
         Boolean set;
         IsSet(i, set);
         buffer->Append(U',');
@@ -1136,8 +1118,7 @@ void Calendar::AppendValue(
     sb->Append(U'=');
     if (valid) {
         sb->Append(value);
-    }
-    else {
+    } else {
         sb->Append(U'?');
     }
 }
@@ -1202,7 +1183,7 @@ void Calendar::AdjustStamp()
 
     for (;;) {
         Integer min = IInteger::MAX_VALUE;
-        for (Integer i = 0;  i < mStamp.GetLength();  i++) {
+        for (Integer i = 0; i < mStamp.GetLength(); i++) {
             Integer v = mStamp[i];
             if (v >= newStamp && min > v) {
                 min = v;
@@ -1214,7 +1195,7 @@ void Calendar::AdjustStamp()
         if (max != min && min == IInteger::MAX_VALUE) {
             break;
         }
-        for (Integer i = 0;  i < mStamp.GetLength();  i++) {
+        for (Integer i = 0; i < mStamp.GetLength(); i++) {
             if (mStamp[i] == min) {
                 mStamp[i] = newStamp;
             }
@@ -1229,8 +1210,7 @@ void Calendar::AdjustStamp()
 
 void Calendar::InvalidateWeekFields()
 {
-    if (mStamp[WEEK_OF_MONTH] != COMPUTED &&
-        mStamp[WEEK_OF_YEAR] != COMPUTED) {
+    if (mStamp[WEEK_OF_MONTH] != COMPUTED && mStamp[WEEK_OF_YEAR] != COMPUTED) {
         return;
     }
 
@@ -1266,5 +1246,5 @@ SyncObject& Calendar::GetClassLock()
     return sLock;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

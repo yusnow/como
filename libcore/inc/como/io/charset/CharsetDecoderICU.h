@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CHARSETDECODERICU_H__
-#define __COMO_IO_CHARSET_CHARSETDECODERICU_H__
+#ifndef COMO_IO_CHARSET_CHARSETDECODERICU_H_
+#define COMO_IO_CHARSET_CHARSETDECODERICU_H_
 
 #include "como/io/charset/CharsetDecoder.h"
 #include "como.io.charset.ICharset.h"
@@ -25,9 +25,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetDecoderICU
-    : public CharsetDecoder
-{
+class CharsetDecoderICU : public CharsetDecoder {
 public:
     ~CharsetDecoderICU();
 
@@ -84,9 +82,9 @@ private:
     static constexpr Integer OUTPUT_OFFSET = 1;
     static constexpr Integer INVALID_BYTE_COUNT = 2;
     /*
-     * data[INPUT_OFFSET]   = on input contains the start of input and on output the number of input bytes consumed
-     * data[OUTPUT_OFFSET]  = on input contains the start of output and on output the number of output chars written
-     * data[INVALID_BYTE_COUNT]  = number of invalid bytes
+     * data[INPUT_OFFSET]   = on input contains the start of input and on output the number of input
+     * bytes consumed data[OUTPUT_OFFSET]  = on input contains the start of output and on output the
+     * number of output chars written data[INVALID_BYTE_COUNT]  = number of invalid bytes
      */
     Array<Integer> mData = Array<Integer>(3);
 
@@ -104,8 +102,8 @@ private:
     Integer mOutEnd;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CHARSETDECODERICU_H__
+#endif  // COMO_IO_CHARSET_CHARSETDECODERICU_H_

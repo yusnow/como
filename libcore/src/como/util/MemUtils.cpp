@@ -23,13 +23,13 @@ namespace util {
 
 int MemUtils::CheckSomeVoidP(int cnt, ...)
 {
-    void *vp;
+    void* vp;
 
     va_list argptr;
     va_start(argptr, cnt);
 
     int num = 0;
-    for (int i = 0;  i < cnt;  i++) {
+    for (int i = 0; i < cnt; i++) {
         vp = va_arg(argptr, void*);
         if (nullptr != vp) {
             num++;
@@ -42,12 +42,12 @@ int MemUtils::CheckSomeVoidP(int cnt, ...)
 
 void MemUtils::FreeSomeVoidP(int cnt, ...)
 {
-    void *vp;
+    void* vp;
 
     va_list argptr;
     va_start(argptr, cnt);
 
-    for (int i = 0;  i < cnt;  i++) {
+    for (int i = 0; i < cnt; i++) {
         vp = va_arg(argptr, void*);
         if (nullptr != vp) {
             free(vp);
@@ -56,5 +56,5 @@ void MemUtils::FreeSomeVoidP(int cnt, ...)
     va_end(argptr);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

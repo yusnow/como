@@ -131,5 +131,5 @@ ECode AbstractSequentialList::GetIterator(
     return NOERROR;
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

@@ -32,8 +32,8 @@
 #include <comolog.h>
 
 using como::core::AutoLock;
-using como::security::cca::InstanceFactory;
 using como::security::cca::IInstance;
+using como::security::cca::InstanceFactory;
 using como::security::cca::IProviderList;
 using como::security::cca::Providers;
 using como::util::IIterator;
@@ -68,8 +68,7 @@ ECode SecureRandom::GetDefaultPRNG(
     if (prng.IsNull()) {
         Logger::E("SecureRandom", "No SecureRandom implementation!");
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
-    }
-    else  {
+    } else {
         AutoPtr<ISecureRandom> random;
         ECode ec = SecureRandom::GetInstance(prng, random);
         if (FAILED(ec)) {
@@ -111,15 +110,15 @@ ECode SecureRandom::GetInstance(
     /* [out] */ AutoPtr<ISecureRandom>& sr)
 {
     AutoPtr<IInstance> instance;
-    FAIL_RETURN(InstanceFactory::GetInstance(String("CSecureRandom"),
-                                   IID_ISecureRandomSpi, algorithm, &instance));
+    FAIL_RETURN(InstanceFactory::GetInstance(String("CSecureRandom"), IID_ISecureRandomSpi,
+                                             algorithm, &instance));
     AutoPtr<IInterface> impl;
     instance->GetImpl(impl);
     AutoPtr<IProvider> provider;
     instance->GetProvider(provider);
     sr = nullptr;
-    return CSecureRandom::New(ISecureRandomSpi::Probe(impl),
-                     provider, algorithm, IID_ISecureRandom, (IInterface**)&sr);
+    return CSecureRandom::New(ISecureRandomSpi::Probe(impl), provider, algorithm, IID_ISecureRandom,
+                              (IInterface**)&sr);
 }
 
 ECode SecureRandom::GetInstance(
@@ -128,8 +127,8 @@ ECode SecureRandom::GetInstance(
     /* [out] */ AutoPtr<ISecureRandom>& sr)
 {
     AutoPtr<IInstance> instance;
-    ECode ec = InstanceFactory::GetInstance(String("CSecureRandom"),
-                          IID_ISecureRandomSpi, algorithm, provider, &instance);
+    ECode ec = InstanceFactory::GetInstance(String("CSecureRandom"), IID_ISecureRandomSpi,
+                                            algorithm, provider, &instance);
     if (FAILED(ec)) {
         if (provider.Equals("Crypto")) {
             Logger::E("SecureRandom", "COMO no longer support the Crypto provider.");
@@ -141,8 +140,8 @@ ECode SecureRandom::GetInstance(
     AutoPtr<IProvider> providerObj;
     instance->GetProvider(providerObj);
     sr = nullptr;
-    return CSecureRandom::New(ISecureRandomSpi::Probe(impl),
-                  providerObj, algorithm, IID_ISecureRandom, (IInterface**)&sr);
+    return CSecureRandom::New(ISecureRandomSpi::Probe(impl), providerObj, algorithm,
+                              IID_ISecureRandom, (IInterface**)&sr);
 }
 
 ECode SecureRandom::GetInstance(
@@ -151,15 +150,15 @@ ECode SecureRandom::GetInstance(
     /* [out] */ AutoPtr<ISecureRandom>& sr)
 {
     AutoPtr<IInstance> instance;
-    FAIL_RETURN(InstanceFactory::GetInstance(String("CSecureRandom"),
-                         IID_ISecureRandomSpi, algorithm, provider, &instance));
+    FAIL_RETURN(InstanceFactory::GetInstance(String("CSecureRandom"), IID_ISecureRandomSpi,
+                                             algorithm, provider, &instance));
     AutoPtr<IInterface> impl;
     instance->GetImpl(impl);
     AutoPtr<IProvider> providerObj;
     instance->GetProvider(providerObj);
     sr = nullptr;
-    return CSecureRandom::New(ISecureRandomSpi::Probe(impl),
-                  providerObj, algorithm, IID_ISecureRandom, (IInterface**)&sr);
+    return CSecureRandom::New(ISecureRandomSpi::Probe(impl), providerObj, algorithm,
+                              IID_ISecureRandom, (IInterface**)&sr);
 }
 
 ECode SecureRandom::GetProvider(
@@ -193,8 +192,7 @@ ECode SecureRandom::SetSeed(
      * yet been initialized at that point.
      */
     if (seed != 0) {
-        return SecureRandomSpi::From(mSecureRandomSpi)->EngineSetSeed(
-                LongToByteArray(seed));
+        return SecureRandomSpi::From(mSecureRandomSpi)->EngineSetSeed(LongToByteArray(seed));
     }
     return NOERROR;
 }
@@ -214,7 +212,7 @@ Integer SecureRandom::Next(
     Integer next = 0;
 
     NextBytes(b);
-    for (Integer i = 0;  i < numBytes;  i++) {
+    for (Integer i = 0; i < numBytes; i++) {
         next = (next << 8) + (b[i] & 0xff);
     }
 
@@ -243,8 +241,8 @@ Array<Byte> SecureRandom::LongToByteArray(
 {
     Array<Byte> retVal(8);
 
-    for (Integer i = 0;  i < 8;  i++) {
-        retVal[i] = (Byte) l;
+    for (Integer i = 0; i < 8; i++) {
+        retVal[i] = (Byte)l;
         l >>= 8;
     }
 
@@ -259,10 +257,12 @@ String SecureRandom::GetPrngAlgorithm()
     if (nullptr != pl) {
         pl->Providers(ps);
         if (nullptr != ps) {
-            FOR_EACH(IProvider*, p, IProvider::Probe, ps) {
+            FOR_EACH(IProvider*, p, IProvider::Probe, ps)
+            {
                 AutoPtr<ISet> ss;
                 p->GetServices(ss);
-                FOR_EACH(IProviderService*, s, IProviderService::Probe, ss) {
+                FOR_EACH(IProviderService*, s, IProviderService::Probe, ss)
+                {
                     String type;
                     s->GetType(type);
                     if (type.Equals("CSecureRandom")) {
@@ -270,12 +270,14 @@ String SecureRandom::GetPrngAlgorithm()
                         s->GetAlgorithm(algorithm);
                         return algorithm;
                     }
-                } END_FOR_EACH();
-            } END_FOR_EACH();
+                }
+                END_FOR_EACH();
+            }
+            END_FOR_EACH();
         }
     }
     return String();
 }
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como

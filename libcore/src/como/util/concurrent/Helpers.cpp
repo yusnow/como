@@ -28,7 +28,7 @@ String Helpers::ToString(
     Array<Char> chars(charLength + 2 * size);
     chars[0] = U'[';
     Integer j = 1;
-    for (Integer i = 0;  i < size;  i++) {
+    for (Integer i = 0; i < size; i++) {
         if (i > 0) {
             chars[j++] = U',';
             chars[j++] = U' ';
@@ -49,7 +49,7 @@ String Helpers::MapEntryToString(
     String k, v;
     Integer klen, vlen;
     Array<Char> chars((klen = (k = ObjectToString(key)).GetLength()) +
-            (vlen = (v = ObjectToString(val)).GetLength()) + 1);
+                      (vlen = (v = ObjectToString(val)).GetLength()) + 1);
     k.GetChars(0, klen, chars, 0);
     chars[klen] = U'=';
     v.GetChars(0, vlen, chars, klen + 1);
@@ -71,6 +71,6 @@ String Helpers::ObjectToString(
     return s.IsNull() ? "null" : s;
 }
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

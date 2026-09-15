@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CSTACK_H__
-#define __COMO_UTIL_CSTACK_H__
+#ifndef COMO_UTIL_CSTACK_H_
+#define COMO_UTIL_CSTACK_H_
 
 #include "como/util/Stack.h"
 #include "_como_util_CStack.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace util {
 
-Coclass(CStack)
-    , public Stack
-{
+Coclass(CStack), public Stack {
 public:
     COMO_OBJECT_DECL();
 
@@ -36,7 +34,7 @@ public:
     using _CStack::New;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CSTACK_H__
+#endif  // COMO_UTIL_CSTACK_H_

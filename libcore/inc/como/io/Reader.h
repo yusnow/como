@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_READER_H__
-#define __COMO_IO_READER_H__
+#ifndef COMO_IO_READER_H_
+#define COMO_IO_READER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAutoCloseable.h"
@@ -36,12 +36,7 @@ namespace io {
  * Read(Array<Char>, Integer, Integer, Integer) and Close(); everything else
  * is expressed in terms of them.
  */
-class Reader
-    : public SyncObject
-    , public IReader
-    , public ICloseable
-    , public IAutoCloseable
-{
+class Reader : public SyncObject, public IReader, public ICloseable, public IAutoCloseable {
 protected:
     virtual ~Reader();
 
@@ -85,7 +80,7 @@ private:
     static constexpr Integer MAX_SKIP_BUFFER_SIZE = 8192;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_READER_H__
+#endif  // COMO_IO_READER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CBYTEARRAYOUTPUTSTREAM_H__
-#define __COMO_IO_CBYTEARRAYOUTPUTSTREAM_H__
+#ifndef COMO_IO_CBYTEARRAYOUTPUTSTREAM_H_
+#define COMO_IO_CBYTEARRAYOUTPUTSTREAM_H_
 
 #include "como/io/ByteArrayOutputStream.h"
 #include "_como_io_CByteArrayOutputStream.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CByteArrayOutputStream)
-    , public ByteArrayOutputStream
-{
+Coclass(CByteArrayOutputStream), public ByteArrayOutputStream {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CBYTEARRAYOUTPUTSTREAM_H__
+#endif  // COMO_IO_CBYTEARRAYOUTPUTSTREAM_H_

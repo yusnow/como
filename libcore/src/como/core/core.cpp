@@ -33,5 +33,5 @@ COMO_OBJECT_IMPL(CThread);
 COMO_OBJECT_IMPL(CThreadGroup);
 COMO_OBJECT_IMPL(CThreadLocal);
 
-}
-}
+}  // namespace core
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_CSECURERANDOM_H__
-#define __COMO_SECURITY_CSECURERANDOM_H__
+#ifndef COMO_SECURITY_CSECURERANDOM_H_
+#define COMO_SECURITY_CSECURERANDOM_H_
 
 #include "como/security/SecureRandom.h"
 #include "_como_security_CSecureRandom.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace security {
 
-Coclass(CSecureRandom)
-    , public SecureRandom
-{
+Coclass(CSecureRandom), public SecureRandom {
 public:
     COMO_OBJECT_DECL();
 
@@ -39,7 +37,7 @@ public:
     using _CSecureRandom::New;
 };
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_CSECURERANDOM_H__
+#endif  // COMO_SECURITY_CSECURERANDOM_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_CALENDARSYSTEM_H__
-#define __COMO_UTIL_CALENDAR_CALENDARSYSTEM_H__
+#ifndef COMO_UTIL_CALENDAR_CALENDARSYSTEM_H_
+#define COMO_UTIL_CALENDAR_CALENDARSYSTEM_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IMap.h"
@@ -32,10 +32,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class CalendarSystem
-    : public SyncObject
-    , public ICalendarSystem
-{
+class CalendarSystem : public SyncObject, public ICalendarSystem {
 public:
     COMO_INTERFACE_DECL();
 
@@ -59,8 +56,8 @@ private:
     static AutoPtr<IGregorian> GREGORIAN_INSTANCE;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_CALENDARSYSTEM_H__
+#endif  // COMO_UTIL_CALENDAR_CALENDARSYSTEM_H_

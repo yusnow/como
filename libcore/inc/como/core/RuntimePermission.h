@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_RUNTIMEPERMISSION_H__
-#define __COMO_CORE_RUNTIMEPERMISSION_H__
+#ifndef COMO_CORE_RUNTIMEPERMISSION_H_
+#define COMO_CORE_RUNTIMEPERMISSION_H_
 
 #include "como/security/BasicPermission.h"
 
@@ -24,9 +24,7 @@ using como::security::BasicPermission;
 namespace como {
 namespace core {
 
-class RuntimePermission
-    : public BasicPermission
-{
+class RuntimePermission : public BasicPermission {
 public:
     ECode Constructor(
         /* [in] */ const String& name);
@@ -37,19 +35,17 @@ public:
 };
 
 inline ECode RuntimePermission::Constructor(
-    /* [in] */ const String& name)
-{
+    /* [in] */ const String& name) {
     return BasicPermission::Constructor(name);
 }
 
 inline ECode RuntimePermission::Constructor(
     /* [in] */ const String& name,
-    /* [in] */ const String& actions)
-{
+    /* [in] */ const String& actions) {
     return BasicPermission::Constructor(name, actions);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_RUNTIMEPERMISSION_H__
+#endif  // COMO_CORE_RUNTIMEPERMISSION_H_

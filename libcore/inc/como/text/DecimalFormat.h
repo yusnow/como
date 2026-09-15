@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_DECIMALFORMAT_H__
-#define __COMO_TEXT_DECIMALFORMAT_H__
+#ifndef COMO_TEXT_DECIMALFORMAT_H_
+#define COMO_TEXT_DECIMALFORMAT_H_
 
 #include "como/text/NumberFormat.h"
 #include "como.core.IInteger.h"
@@ -35,10 +35,7 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace text {
 
-class DecimalFormat
-    : public NumberFormat
-    , public IDecimalFormat
-{
+class DecimalFormat : public NumberFormat, public IDecimalFormat {
 public:
     ~DecimalFormat();
 
@@ -243,19 +240,18 @@ private:
     static constexpr Integer DOUBLE_FRACTION_DIGITS = 340;
 
     // Upper limit on integer and fraction digits for BigDecimal and BigInteger
-    static constexpr Integer MAXIMUM_INTEGER_DIGITS  = IInteger::MAX_VALUE;
+    static constexpr Integer MAXIMUM_INTEGER_DIGITS = IInteger::MAX_VALUE;
     static constexpr Integer MAXIMUM_FRACTION_DIGITS = IInteger::MAX_VALUE;
 
     HANDLE mNativeDF = 0;
 };
 
 DecimalFormat* DecimalFormat::From(
-    /* [in] */ IDecimalFormat* obj)
-{
+    /* [in] */ IDecimalFormat* obj) {
     return (DecimalFormat*)obj;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_DECIMALFORMAT_H__
+#endif  // COMO_TEXT_DECIMALFORMAT_H_

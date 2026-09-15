@@ -28,6 +28,6 @@ AutoPtr<ICharset> StandardCharsets::GetUTF_8()
     return cs;
 }
 
-}
-}
-}
+}  // namespace charset
+}  // namespace io
+}  // namespace como

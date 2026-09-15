@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILEINPUTSTREAM_H__
-#define __COMO_IO_FILEINPUTSTREAM_H__
+#ifndef COMO_IO_FILEINPUTSTREAM_H_
+#define COMO_IO_FILEINPUTSTREAM_H_
 
 #include "como/core/volatile.h"
 #include "como/io/InputStream.h"
@@ -34,10 +34,7 @@ using libcore::io::IoTracker;
 namespace como {
 namespace io {
 
-class FileInputStream
-    : public InputStream
-    , public IFileInputStream
-{
+class FileInputStream : public InputStream, public IFileInputStream {
 public:
     FileInputStream();
 
@@ -105,7 +102,7 @@ private:
     AutoPtr<IoTracker> mTracker;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILEINPUTSTREAM_H__
+#endif  // COMO_IO_FILEINPUTSTREAM_H_

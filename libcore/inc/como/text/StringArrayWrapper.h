@@ -14,39 +14,32 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_STRINGARRAYWRAPPER_H__
-#define __COMO_TEXT_STRINGARRAYWRAPPER_H__
+#ifndef COMO_TEXT_STRINGARRAYWRAPPER_H_
+#define COMO_TEXT_STRINGARRAYWRAPPER_H_
 
 #include <comoarray.h>
 
 namespace como {
 namespace text {
 
-class StringArrayWrapper
-    : public LightRefBase
-    , public IInterface
-{
+class StringArrayWrapper : public LightRefBase, public IInterface {
 public:
     StringArrayWrapper(
         /* [in] */ const Array<String>& values)
-        : mValues(values)
-    {}
+        : mValues(values) {}
 
     Integer AddRef(
-        /* [in] */ HANDLE id)
-    {
+        /* [in] */ HANDLE id) {
         return LightRefBase::AddRef(id);
     }
 
     Integer Release(
-        /* [in] */ HANDLE id)
-    {
+        /* [in] */ HANDLE id) {
         return LightRefBase::Release(id);
     }
 
     IInterface* Probe(
-        /* [in] */ const InterfaceID& iid)
-    {
+        /* [in] */ const InterfaceID& iid) {
         if (iid == IID_IInterface) {
             return (IInterface*)this;
         }
@@ -55,8 +48,7 @@ public:
 
     ECode GetInterfaceID(
         /* [in] */ IInterface* object,
-        /* [out] */ InterfaceID& iid)
-    {
+        /* [out] */ InterfaceID& iid) {
         if (object == (IInterface*)this) {
             iid = IID_IInterface;
             return NOERROR;
@@ -68,7 +60,7 @@ public:
     Array<String> mValues;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_STRINGARRAYWRAPPER_H__
+#endif  // COMO_TEXT_STRINGARRAYWRAPPER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CSTDVECTORINTERFACE_H__
-#define __COMO_UTIL_CSTDVECTORINTERFACE_H__
+#ifndef COMO_UTIL_CSTDVECTORINTERFACE_H_
+#define COMO_UTIL_CSTDVECTORINTERFACE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IStdVector.h"
@@ -28,12 +28,8 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-Coclass(CStdVectorInterface)
-    , public SyncObject
-    , public IStdVector
-    , public IStdVectorInterface
-    , public CStdVectorBase<AutoPtr<IInterface>>
-{
+Coclass(CStdVectorInterface), public SyncObject, public IStdVector, public IStdVectorInterface,
+    public CStdVectorBase<AutoPtr<IInterface>> {
 public:
     COMO_INTERFACE_DECL();
 
@@ -104,7 +100,7 @@ public:
         /* [out] */ AutoPtr<IInterface>& result) override;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CSTDVECTORINTERFACE_H__
+#endif  // COMO_UTIL_CSTDVECTORINTERFACE_H_

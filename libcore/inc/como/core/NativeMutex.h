@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVEMUTEX_H__
-#define __COMO_CORE_NATIVEMUTEX_H__
+#ifndef COMO_CORE_NATIVEMUTEX_H_
+#define COMO_CORE_NATIVEMUTEX_H_
 
 #include "como/core/NativeAtomic.h"
 #include <comotypes.h>
@@ -51,16 +51,14 @@ enum LockLevel {
     kLockLevelCount  // Must come last.
 };
 
-static inline int futex(volatile int *uaddr, int op, int val, const struct timespec *timeout,
-                        volatile int *uaddr2, int val3)
-{
+static inline int futex(volatile int* uaddr, int op, int val, const struct timespec* timeout,
+                        volatile int* uaddr2, int val3) {
     return syscall(SYS_futex, uaddr, op, val, timeout, uaddr2, val3);
 }
 
 class NativeThread;
 
-class BaseMutex
-{
+class BaseMutex {
 public:
     BaseMutex(
         /* [in] */ const String& name,
@@ -83,12 +81,9 @@ protected:
     const String mName;
 };
 
-class NativeMutex
-    : public BaseMutex
-{
+class NativeMutex : public BaseMutex {
 public:
-    class AutoLock
-    {
+    class AutoLock {
     public:
         inline explicit AutoLock(
             /* [in] */ NativeThread* self,
@@ -136,8 +131,8 @@ public:
     void AssertNotHeld(
         /* [in] */ const NativeThread* self);
 
-    // Id associated with exclusive owner. No memory ordering semantics if called from a thread other
-    // than the owner.
+    // Id associated with exclusive owner. No memory ordering semantics if called from a thread
+    // other than the owner.
     uint64_t GetExclusiveOwnerTid() const;
 
 private:
@@ -154,51 +149,42 @@ private:
 };
 
 inline void NativeMutex::Lock(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     ExclusiveLock(self);
 }
 
 inline void NativeMutex::Unlock(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     ExclusiveUnlock(self);
 }
 
 inline void NativeMutex::AssertExclusiveHeld(
-    /* [in] */ const NativeThread* self)
-{
+    /* [in] */ const NativeThread* self) {
     CHECK(IsExclusiveHeld(self));
 }
 
 inline void NativeMutex::AssertNotHeldExclusive(
-    /* [in] */ const NativeThread* self)
-{
+    /* [in] */ const NativeThread* self) {
     CHECK(!IsExclusiveHeld(self));
 }
 
 inline void NativeMutex::AssertNotHeld(
-    /* [in] */ const NativeThread* self)
-{
+    /* [in] */ const NativeThread* self) {
     AssertNotHeldExclusive(self);
 }
 
-inline uint64_t NativeMutex::GetExclusiveOwnerTid() const
-{
+inline uint64_t NativeMutex::GetExclusiveOwnerTid() const {
     return mExclusiveOwner;
 }
 
 NativeMutex::AutoLock::AutoLock(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeMutex& mutex)
-    : mSelf(self)
-    , mLock(mutex)
-{
+    : mSelf(self), mLock(mutex) {
     mLock.ExclusiveLock(mSelf);
 }
 
-NativeMutex::AutoLock::~AutoLock()
-{
+NativeMutex::AutoLock::~AutoLock() {
     mLock.ExclusiveUnlock(mSelf);
 }
 
@@ -218,9 +204,7 @@ NativeMutex::AutoLock::~AutoLock()
 // Exclusive | Block         | Free            | Block            | error
 // Shared(n) | Block         | error           | SharedLock(n+1)* | Shared(n-1) or Free
 // * for large values of n the SharedLock may block.
-class NativeReaderWriterMutex
-    : public BaseMutex
-{
+class NativeReaderWriterMutex : public BaseMutex {
 public:
     explicit NativeReaderWriterMutex(
         /* [in] */ const String& name,
@@ -247,13 +231,10 @@ private:
 };
 
 inline void NativeReaderWriterMutex::AssertSharedHeld(
-    /* [in] */ const NativeThread* self)
-{}
+    /* [in] */ const NativeThread* self) {}
 
 inline void NativeReaderWriterMutex::AssertNotHeld(
-    /* [in] */ const NativeThread* self)
-{}
-
+    /* [in] */ const NativeThread* self) {}
 
 // MutatorMutex is a special kind of ReaderWriterMutex created specifically for the
 // Locks::mutator_lock_ mutex. The behaviour is identical to the ReaderWriterMutex except that
@@ -268,9 +249,7 @@ inline void NativeReaderWriterMutex::AssertNotHeld(
 // *) The most important consequence of this behaviour is that all threads must be in one of the
 // suspended states before exclusive ownership of the mutator mutex is sought.
 //
-class NativeMutatorMutex
-    : public NativeReaderWriterMutex
-{
+class NativeMutatorMutex : public NativeReaderWriterMutex {
 public:
     explicit NativeMutatorMutex(
         /* [in] */ const String& name,
@@ -288,25 +267,21 @@ private:
 inline NativeMutatorMutex::NativeMutatorMutex(
     /* [in] */ const String& name,
     /* [in] */ LockLevel level)
-    : NativeReaderWriterMutex(name, level)
-{}
+    : NativeReaderWriterMutex(name, level) {}
 
 inline void NativeMutatorMutex::TransitionFromRunnableToSuspended(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     AssertSharedHeld(self);
     RegisterAsUnlocked(self);
 }
 
 inline void NativeMutatorMutex::TransitionFromSuspendedToRunnable(
-    /* [in] */ NativeThread* self)
-{
+    /* [in] */ NativeThread* self) {
     RegisterAsLocked(self);
     AssertSharedHeld(self);
 }
 
-class NativeConditionVariable
-{
+class NativeConditionVariable {
 public:
     NativeConditionVariable(
         /* [in] */ const String& name,
@@ -339,10 +314,10 @@ private:
     // The Mutex being used by waiters. It is an error to mix condition variables between different
     // Mutexes.
     NativeMutex& mGuard;
-    // A counter that is modified by signals and broadcasts. This ensures that when a waiter gives up
-    // their Mutex and another thread takes it and signals, the waiting thread observes that sequence_
-    // changed and doesn't enter the wait. Modified while holding guard_, but is read by futex wait
-    // without guard_ held.
+    // A counter that is modified by signals and broadcasts. This ensures that when a waiter gives
+    // up their Mutex and another thread takes it and signals, the waiting thread observes that
+    // sequence_ changed and doesn't enter the wait. Modified while holding guard_, but is read by
+    // futex wait without guard_ held.
     AtomicInteger mSequence;
     // Number of threads that have come into to wait, not the length of the waiters on the futex as
     // waiters may have been requeued onto guard_. Guarded by guard_.
@@ -350,16 +325,16 @@ private:
 };
 
 // Global mutexes corresponding to the levels above.
-class Locks
-{
+class Locks {
 public:
     static ECode Init();
 
-    // A barrier is used to synchronize the GC/Debugger thread with mutator threads. When GC/Debugger
-    // thread wants to suspend all mutator threads, it needs to wait for all mutator threads to pass
-    // a barrier. Threads that are already suspended will get their barrier passed by the GC/Debugger
-    // thread; threads in the runnable state will pass the barrier when they transit to the suspended
-    // state. GC/Debugger thread will be woken up when all mutator threads are suspended.
+    // A barrier is used to synchronize the GC/Debugger thread with mutator threads. When
+    // GC/Debugger thread wants to suspend all mutator threads, it needs to wait for all mutator
+    // threads to pass a barrier. Threads that are already suspended will get their barrier passed
+    // by the GC/Debugger thread; threads in the runnable state will pass the barrier when they
+    // transit to the suspended state. GC/Debugger thread will be woken up when all mutator threads
+    // are suspended.
     //
     // Thread suspension:
     // mutator thread                                | GC/Debugger
@@ -415,7 +390,7 @@ public:
     static NativeMutex* sThreadSuspendCountLock;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEMUTEX_H__
+#endif  // COMO_CORE_NATIVEMUTEX_H_

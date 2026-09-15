@@ -26,27 +26,27 @@
 using como::core::CoreUtils;
 using como::core::CStringBuilder;
 using como::core::ICharSequence;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
 namespace locale {
 
-extern const CoclassID CID_UnicodeLocaleExtension =
-        {{0x94c64925,0x5b95,0x400c,0xac19,{0x4d,0x25,0x68,0x34,0x0a,0x47}}, &CID_libcore};
+extern const CoclassID CID_UnicodeLocaleExtension = {
+    {0x94c64925, 0x5b95, 0x400c, 0xac19, {0x4d, 0x25, 0x68, 0x34, 0x0a, 0x47}}, &CID_libcore};
 
 AutoPtr<UnicodeLocaleExtension> UnicodeLocaleExtension::GetCA_JAPANESE()
 {
     static AutoPtr<UnicodeLocaleExtension> CA_JAPANESE =
-            new UnicodeLocaleExtension(String("ca"), String("japanese"));
+        new UnicodeLocaleExtension(String("ca"), String("japanese"));
     return CA_JAPANESE;
 }
 
 AutoPtr<UnicodeLocaleExtension> UnicodeLocaleExtension::GetNU_THAI()
 {
     static AutoPtr<UnicodeLocaleExtension> NU_THAI =
-            new UnicodeLocaleExtension(String("nu"), String("thai"));
+        new UnicodeLocaleExtension(String("nu"), String("thai"));
     return NU_THAI;
 }
 
@@ -56,8 +56,7 @@ UnicodeLocaleExtension::UnicodeLocaleExtension(
     : Extension(SINGLETON, key + "-" + value)
 {
     mAttributes = Collections::GetEmptySet();
-    mKeywords = Collections::CreateSingletonMap(
-            CoreUtils::Box(key), CoreUtils::Box(value));
+    mKeywords = Collections::CreateSingletonMap(CoreUtils::Box(key), CoreUtils::Box(value));
 }
 
 UnicodeLocaleExtension::UnicodeLocaleExtension(
@@ -67,20 +66,17 @@ UnicodeLocaleExtension::UnicodeLocaleExtension(
 {
     if (nullptr != attributes) {
         mAttributes = ISet::Probe(attributes);
-    }
-    else {
+    } else {
         mAttributes = Collections::GetEmptySet();
     }
     if (nullptr != keywords) {
         mKeywords = IMap::Probe(keywords);
-    }
-    else {
+    } else {
         mKeywords = Collections::GetEmptyMap();
     }
 
     Boolean empty;
-    if ((mAttributes->IsEmpty(empty), !empty) ||
-            (mKeywords->IsEmpty(empty), !empty)) {
+    if ((mAttributes->IsEmpty(empty), !empty) || (mKeywords->IsEmpty(empty), !empty)) {
         AutoPtr<IStringBuilder> sb;
         CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
         AutoPtr<IIterator> it;
@@ -109,11 +105,10 @@ UnicodeLocaleExtension::UnicodeLocaleExtension(
                 sb->Append(ILanguageTag::SEP);
                 sb->Append(ICharSequence::Probe(value));
             }
-
         }
         String str;
         sb->Substring(1, str);
-        SetValue(str); // skip leading '-'
+        SetValue(str);  // skip leading '-'
     }
 }
 
@@ -168,6 +163,6 @@ ECode UnicodeLocaleExtension::GetCoclassID(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

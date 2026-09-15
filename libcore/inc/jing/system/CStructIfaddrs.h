@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTIFADDRS_H__
-#define __JING_SYSTEM_CSTRUCTIFADDRS_H__
+#ifndef JING_SYSTEM_CSTRUCTIFADDRS_H_
+#define JING_SYSTEM_CSTRUCTIFADDRS_H_
 
 #include "como.net.IInetAddress.h"
 #include "jing.system.IStructIfaddrs.h"
@@ -25,10 +25,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructIfaddrs)
-    , public Object
-    , public IStructIfaddrs
-{
+Coclass(CStructIfaddrs), public Object, public IStructIfaddrs {
 public:
     COMO_INTERFACE_DECL();
 
@@ -69,7 +66,7 @@ private:
     Array<Byte> mHwaddr;
 };
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTIFADDRS_H__
+#endif  // JING_SYSTEM_CSTRUCTIFADDRS_H_

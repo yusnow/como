@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_PRINTSTREAM_H__
-#define __COMO_IO_PRINTSTREAM_H__
+#ifndef COMO_IO_PRINTSTREAM_H_
+#define COMO_IO_PRINTSTREAM_H_
 
 #include "como/io/FilterOutputStream.h"
 #include "como.core.IAppendable.h"
@@ -52,18 +52,11 @@ namespace io {
  * a failure is remembered and only surfaces through CheckError, which is what
  * makes a PrintStream usable for System.out.
  */
-class PrintStream
-    : public FilterOutputStream
-    , public IPrintStream
-    , public IAppendable
-{
+class PrintStream : public FilterOutputStream, public IPrintStream, public IAppendable {
 public:
     COMO_INTERFACE_DECL();
 
-    inline PrintStream()
-        : FilterOutputStream(nullptr)
-        , mAutoFlush(false)
-    {}
+    inline PrintStream() : FilterOutputStream(nullptr), mAutoFlush(false) {}
 
     ECode Constructor(
         /* [in] */ IOutputStream* out);
@@ -273,7 +266,7 @@ private:
     String mLineSeparator;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_PRINTSTREAM_H__
+#endif  // COMO_IO_PRINTSTREAM_H_

@@ -42,16 +42,14 @@ extern String ToUTF8String(
 
 #define MAX_REPLACEMENT_LENGTH 32
 
-struct DecoderCallbackContext
-{
+struct DecoderCallbackContext {
     UChar replacementChars[MAX_REPLACEMENT_LENGTH];
     size_t replacementCharCount;
     UConverterToUCallback onUnmappableInput;
     UConverterToUCallback onMalformedInput;
 };
 
-struct EncoderCallbackContext
-{
+struct EncoderCallbackContext {
     char replacementBytes[MAX_REPLACEMENT_LENGTH];
     size_t replacementByteCount;
     UConverterFromUCallback onUnmappableInput;
@@ -80,7 +78,7 @@ static Boolean CollectStandardNames(
         return false;
     }
 
-    for (int32_t i = 0;  i < count;  ++i) {
+    for (int32_t i = 0; i < count; ++i) {
         const ::icu::UnicodeString* string = e.snext(status);
         if (FAILED(MaybeThrowIcuException("StringEnumeration::snext", status))) {
             return false;
@@ -89,9 +87,9 @@ static Boolean CollectStandardNames(
         if (s.IndexOf("+,") == -1) {
             result.push_back(s);
         }
-  }
+    }
 
-  return true;
+    return true;
 }
 
 static const char* GetICUCanonicalName(
@@ -101,18 +99,14 @@ static const char* GetICUCanonicalName(
     const char* canonicalName = nullptr;
     if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "MIME", &error))) {
         return canonicalName;
-    }
-    else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "IANA", &error))) {
+    } else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "IANA", &error))) {
         return canonicalName;
-    }
-    else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "", &error))) {
+    } else if (nullptr != (canonicalName = ucnv_getCanonicalName(name, "", &error))) {
         return canonicalName;
-    }
-    else if (nullptr != (canonicalName = ucnv_getAlias(name, 0, &error))) {
+    } else if (nullptr != (canonicalName = ucnv_getAlias(name, 0, &error))) {
         // We have some aliases in the form x-blah .. match those first.
         return canonicalName;
-    }
-    else if (strstr(name, "x-") == name) {
+    } else if (strstr(name, "x-") == name) {
         // Check if the converter can be opened with the name given.
         error = U_ZERO_ERROR;
         ::icu::LocalUConverterPointer cnv(ucnv_open(name + 2, &error));
@@ -124,7 +118,7 @@ static const char* GetICUCanonicalName(
 }
 
 String GetCcmCanonicalName(
-    /* [in] */  const char* icuCanonicalName)
+    /* [in] */ const char* icuCanonicalName)
 {
     UErrorCode status = U_ZERO_ERROR;
 
@@ -132,15 +126,14 @@ String GetCcmCanonicalName(
     const char* cName = nullptr;
     if (nullptr != (cName = ucnv_getStandardName(icuCanonicalName, "MIME", &status))) {
         return String(cName);
-    }
-    else if (nullptr != (cName = ucnv_getStandardName(icuCanonicalName, "IANA", &status))) {
+    } else if (nullptr != (cName = ucnv_getStandardName(icuCanonicalName, "IANA", &status))) {
         return String(cName);
     }
 
     // Check to see if an alias already exists with "x-" prefix, if yes then
     // make that the canonical name.
     int32_t aliasCount = ucnv_countAliases(icuCanonicalName, &status);
-    for (int i = 0;  i < aliasCount;  ++i) {
+    for (int i = 0; i < aliasCount; ++i) {
         const char* name = ucnv_getAlias(icuCanonicalName, i, &status);
         if (nullptr != name && name[0] == 'x' && name[1] == '-') {
             return String(name);
@@ -169,9 +162,9 @@ static bool ShouldCodecThrow(
 {
     if (flush) {
         return (error != U_BUFFER_OVERFLOW_ERROR && error != U_TRUNCATED_CHAR_FOUND);
-    }
-    else {
-        return (error != U_BUFFER_OVERFLOW_ERROR && error != U_INVALID_CHAR_FOUND && error != U_ILLEGAL_CHAR_FOUND);
+    } else {
+        return (error != U_BUFFER_OVERFLOW_ERROR && error != U_INVALID_CHAR_FOUND &&
+                error != U_ILLEGAL_CHAR_FOUND);
     }
 }
 
@@ -195,7 +188,8 @@ ECode NativeConverter::Decode(
     UChar* cTarget = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + *targetOffset;
     const UChar* cTargetLimit = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + outEnd;
     UErrorCode errorCode = U_ZERO_ERROR;
-    ucnv_toUnicode(cnv, &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, flush, &errorCode);
+    ucnv_toUnicode(cnv, &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, flush,
+                   &errorCode);
     *sourceOffset = mySource - reinterpret_cast<const char*>(input.GetPayload()) - *sourceOffset;
     *targetOffset = cTarget - reinterpret_cast<UChar*>(utf16chars.GetPayload()) - *targetOffset;
 
@@ -236,11 +230,12 @@ ECode NativeConverter::Encode(
     int* sourceOffset = &data[0];
     int* targetOffset = &data[1];
     const UChar* mySource = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + *sourceOffset;
-    const UChar* mySourceLimit= reinterpret_cast<UChar*>(utf16chars.GetPayload()) + inEnd;
+    const UChar* mySourceLimit = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + inEnd;
     char* cTarget = reinterpret_cast<char*>(output.GetPayload() + *targetOffset);
     const char* cTargetLimit = reinterpret_cast<const char*>(output.GetPayload() + outEnd);
     UErrorCode errorCode = U_ZERO_ERROR;
-    ucnv_fromUnicode(cnv , &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, (UBool)flush, &errorCode);
+    ucnv_fromUnicode(cnv, &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, (UBool)flush,
+                     &errorCode);
     *sourceOffset = (mySource - reinterpret_cast<UChar*>(utf16chars.GetPayload())) - *sourceOffset;
     *targetOffset = (reinterpret_cast<Byte*>(cTarget) - output.GetPayload());
 
@@ -372,7 +367,7 @@ Array<String> NativeConverter::GetAvailableCharsetNames()
 {
     int32_t num = ucnv_countAvailable();
     Array<String> result(num);
-    for (Integer i = 0;  i < num;  ++i) {
+    for (Integer i = 0; i < num; ++i) {
         String canonicalName(ucnv_getAvailableName(i));
         result[i] = canonicalName;
     }
@@ -426,7 +421,7 @@ ECode NativeConverter::CharsetForName(
         return NOERROR;
     }
     Array<String> comoAliases(aliases.size());
-    for (int i = 0;  i < aliases.size();  i++) {
+    for (int i = 0; i < aliases.size(); i++) {
         comoAliases[i] = aliases[i];
     }
 
@@ -464,7 +459,7 @@ ECode NativeConverter::SetCallbackDecode(
     String replacement;
     decoder->GetReplacement(replacement);
     return SetCallbackDecode(handle, TranslateCodingErrorAction(action1),
-            TranslateCodingErrorAction(action2), replacement);
+                             TranslateCodingErrorAction(action2), replacement);
 }
 
 ECode NativeConverter::SetCallbackEncode(
@@ -477,61 +472,65 @@ ECode NativeConverter::SetCallbackEncode(
     Array<Byte> replacement;
     encoder->GetReplacement(&replacement);
     return SetCallbackEncode(handle, TranslateCodingErrorAction(action1),
-            TranslateCodingErrorAction(action2), replacement);
+                             TranslateCodingErrorAction(action2), replacement);
 }
 
-static void decoderIgnoreCallback(const void*, UConverterToUnicodeArgs*, const char*, int32_t, UConverterCallbackReason, UErrorCode* err)
+static void decoderIgnoreCallback(const void*, UConverterToUnicodeArgs*, const char*, int32_t,
+                                  UConverterCallbackReason, UErrorCode* err)
 {
     // The icu4c UCNV_FROM_U_CALLBACK_SKIP callback requires that the context is NULL, which is
     // never true for us.
     *err = U_ZERO_ERROR;
 }
 
-static void decoderReplaceCallback(const void* rawContext,
-        UConverterToUnicodeArgs* toArgs, const char*, int32_t, UConverterCallbackReason,
-        UErrorCode* err)
+static void decoderReplaceCallback(const void* rawContext, UConverterToUnicodeArgs* toArgs,
+                                   const char*, int32_t, UConverterCallbackReason, UErrorCode* err)
 {
     if (!rawContext) {
         return;
     }
-    const DecoderCallbackContext* context = reinterpret_cast<const DecoderCallbackContext*>(rawContext);
+    const DecoderCallbackContext* context =
+        reinterpret_cast<const DecoderCallbackContext*>(rawContext);
     *err = U_ZERO_ERROR;
-    ucnv_cbToUWriteUChars(toArgs,context->replacementChars, context->replacementCharCount, 0, err);
+    ucnv_cbToUWriteUChars(toArgs, context->replacementChars, context->replacementCharCount, 0, err);
 }
 
 static UConverterToUCallback GetToUCallback(
     /* [in] */ int32_t mode)
 {
     switch (mode) {
-    case NativeConverter::IGNORE: return decoderIgnoreCallback;
-    case NativeConverter::REPLACE: return decoderReplaceCallback;
-    case NativeConverter::REPORT: return UCNV_TO_U_CALLBACK_STOP;
+        case NativeConverter::IGNORE:
+            return decoderIgnoreCallback;
+        case NativeConverter::REPLACE:
+            return decoderReplaceCallback;
+        case NativeConverter::REPORT:
+            return UCNV_TO_U_CALLBACK_STOP;
     }
     abort();
 }
 
 static void CHARSET_DECODER_CALLBACK(const void* rawContext, UConverterToUnicodeArgs* args,
-        const char* codeUnits, int32_t length,
-        UConverterCallbackReason reason, UErrorCode* status)
+                                     const char* codeUnits, int32_t length,
+                                     UConverterCallbackReason reason, UErrorCode* status)
 {
     if (!rawContext) {
         return;
     }
     const DecoderCallbackContext* ctx = reinterpret_cast<const DecoderCallbackContext*>(rawContext);
-    switch(reason) {
-    case UCNV_UNASSIGNED:
-        ctx->onUnmappableInput(ctx, args, codeUnits, length, reason, status);
-        return;
-    case UCNV_ILLEGAL:
-    case UCNV_IRREGULAR:
-        ctx->onMalformedInput(ctx, args, codeUnits, length, reason, status);
-        return;
-    case UCNV_CLOSE:
-        delete ctx;
-        return;
-    default:
-        *status = U_ILLEGAL_ARGUMENT_ERROR;
-        return;
+    switch (reason) {
+        case UCNV_UNASSIGNED:
+            ctx->onUnmappableInput(ctx, args, codeUnits, length, reason, status);
+            return;
+        case UCNV_ILLEGAL:
+        case UCNV_IRREGULAR:
+            ctx->onMalformedInput(ctx, args, codeUnits, length, reason, status);
+            return;
+        case UCNV_CLOSE:
+            delete ctx;
+            return;
+        default:
+            *status = U_ILLEGAL_ARGUMENT_ERROR;
+            return;
     }
 }
 
@@ -552,7 +551,7 @@ ECode NativeConverter::SetCallbackDecode(
     ucnv_getToUCallBack(cnv, &oldCallback, &oldCallbackContext);
 
     DecoderCallbackContext* callbackContext = const_cast<DecoderCallbackContext*>(
-            reinterpret_cast<const DecoderCallbackContext*>(oldCallbackContext));
+        reinterpret_cast<const DecoderCallbackContext*>(oldCallbackContext));
     if (nullptr == callbackContext) {
         callbackContext = new DecoderCallbackContext;
     }
@@ -561,58 +560,65 @@ ECode NativeConverter::SetCallbackDecode(
     callbackContext->onUnmappableInput = GetToUCallback(onUnmappableInput);
 
     Array<Short> replacementChars = replacement.GetUTF16Chars();
-    u_strncpy(callbackContext->replacementChars, reinterpret_cast<UChar*>(replacementChars.GetPayload()), replacement.GetLength());
+    u_strncpy(callbackContext->replacementChars,
+              reinterpret_cast<UChar*>(replacementChars.GetPayload()), replacement.GetLength());
     callbackContext->replacementCharCount = replacement.GetLength();
 
     UErrorCode errorCode = U_ZERO_ERROR;
-    ucnv_setToUCallBack(cnv, CHARSET_DECODER_CALLBACK, callbackContext, nullptr, nullptr, &errorCode);
+    ucnv_setToUCallBack(cnv, CHARSET_DECODER_CALLBACK, callbackContext, nullptr, nullptr,
+                        &errorCode);
     return MaybeThrowIcuException("ucnv_setToUCallBack", errorCode);
 }
 
 static void CHARSET_ENCODER_CALLBACK(const void* rawContext, UConverterFromUnicodeArgs* args,
-        const UChar* codeUnits, int32_t length, UChar32 codePoint, UConverterCallbackReason reason,
-        UErrorCode* status)
+                                     const UChar* codeUnits, int32_t length, UChar32 codePoint,
+                                     UConverterCallbackReason reason, UErrorCode* status)
 {
     if (!rawContext) {
         return;
     }
     const EncoderCallbackContext* ctx = reinterpret_cast<const EncoderCallbackContext*>(rawContext);
-    switch(reason) {
-    case UCNV_UNASSIGNED:
-        ctx->onUnmappableInput(ctx, args, codeUnits, length, codePoint, reason, status);
-        return;
-    case UCNV_ILLEGAL:
-    case UCNV_IRREGULAR:
-        ctx->onMalformedInput(ctx, args, codeUnits, length, codePoint, reason, status);
-        return;
-    case UCNV_CLOSE:
-        delete ctx;
-        return;
-    default:
-        *status = U_ILLEGAL_ARGUMENT_ERROR;
-        return;
+    switch (reason) {
+        case UCNV_UNASSIGNED:
+            ctx->onUnmappableInput(ctx, args, codeUnits, length, codePoint, reason, status);
+            return;
+        case UCNV_ILLEGAL:
+        case UCNV_IRREGULAR:
+            ctx->onMalformedInput(ctx, args, codeUnits, length, codePoint, reason, status);
+            return;
+        case UCNV_CLOSE:
+            delete ctx;
+            return;
+        default:
+            *status = U_ILLEGAL_ARGUMENT_ERROR;
+            return;
     }
 }
 
-static void encoderReplaceCallback(const void* rawContext,
-        UConverterFromUnicodeArgs* fromArgs, const UChar*, int32_t, UChar32,
-        UConverterCallbackReason, UErrorCode * err)
+static void encoderReplaceCallback(const void* rawContext, UConverterFromUnicodeArgs* fromArgs,
+                                   const UChar*, int32_t, UChar32, UConverterCallbackReason,
+                                   UErrorCode* err)
 {
     if (nullptr == rawContext) {
         return;
     }
-    const EncoderCallbackContext* context = reinterpret_cast<const EncoderCallbackContext*>(rawContext);
+    const EncoderCallbackContext* context =
+        reinterpret_cast<const EncoderCallbackContext*>(rawContext);
     *err = U_ZERO_ERROR;
-    ucnv_cbFromUWriteBytes(fromArgs, context->replacementBytes, context->replacementByteCount, 0, err);
+    ucnv_cbFromUWriteBytes(fromArgs, context->replacementBytes, context->replacementByteCount, 0,
+                           err);
 }
 
 static UConverterFromUCallback GetFromUCallback(
     /* [in] */ int32_t mode)
 {
-    switch(mode) {
-    case NativeConverter::IGNORE: return UCNV_FROM_U_CALLBACK_SKIP;
-    case NativeConverter::REPLACE: return encoderReplaceCallback;
-    case NativeConverter::REPORT: return UCNV_FROM_U_CALLBACK_STOP;
+    switch (mode) {
+        case NativeConverter::IGNORE:
+            return UCNV_FROM_U_CALLBACK_SKIP;
+        case NativeConverter::REPLACE:
+            return encoderReplaceCallback;
+        case NativeConverter::REPORT:
+            return UCNV_FROM_U_CALLBACK_STOP;
     }
     abort();
 }
@@ -634,7 +640,7 @@ ECode NativeConverter::SetCallbackEncode(
     ucnv_getFromUCallBack(cnv, &oldCallback, &oldCallbackContext);
 
     EncoderCallbackContext* callbackContext = const_cast<EncoderCallbackContext*>(
-            reinterpret_cast<const EncoderCallbackContext*>(oldCallbackContext));
+        reinterpret_cast<const EncoderCallbackContext*>(oldCallbackContext));
     if (nullptr == callbackContext) {
         callbackContext = new EncoderCallbackContext;
     }
@@ -646,9 +652,10 @@ ECode NativeConverter::SetCallbackEncode(
     callbackContext->replacementByteCount = replacement.GetLength();
 
     UErrorCode errorCode = U_ZERO_ERROR;
-    ucnv_setFromUCallBack(cnv, CHARSET_ENCODER_CALLBACK, callbackContext, nullptr, nullptr, &errorCode);
+    ucnv_setFromUCallBack(cnv, CHARSET_ENCODER_CALLBACK, callbackContext, nullptr, nullptr,
+                          &errorCode);
     return MaybeThrowIcuException("ucnv_setFromUCallBack", errorCode);
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore

@@ -34,31 +34,29 @@ using como::core::CoreUtils;
 using como::core::CStringBuilder;
 using como::core::IChar;
 using como::core::ICharSequence;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
 namespace locale {
 
-static const InterfaceID IID_LocaleExtensions =
-        {{0xd0928ef6,0x5d64,0x40af,0xb577,{0xc6,0x2e,0xbd,0x1c,0xe8,0x6b}}, &CID_libcore};
+static const InterfaceID IID_LocaleExtensions = {
+    {0xd0928ef6, 0x5d64, 0x40af, 0xb577, {0xc6, 0x2e, 0xbd, 0x1c, 0xe8, 0x6b}}, &CID_libcore};
 
 AutoPtr<LocaleExtensions> LocaleExtensions::GetCALENDAR_JAPANESE()
 {
     static AutoPtr<LocaleExtensions> CALENDAR_JAPANESE =
-            new LocaleExtensions(String("u-ca-japanese"),
-                                 UnicodeLocaleExtension::SINGLETON,
-                                 UnicodeLocaleExtension::GetCA_JAPANESE());
+        new LocaleExtensions(String("u-ca-japanese"), UnicodeLocaleExtension::SINGLETON,
+                             UnicodeLocaleExtension::GetCA_JAPANESE());
     return CALENDAR_JAPANESE;
 }
 
 AutoPtr<LocaleExtensions> LocaleExtensions::GetNUMBER_THAI()
 {
     static AutoPtr<LocaleExtensions> NUMBER_THAI =
-            new LocaleExtensions(String("u-nu-thai"),
-                                 UnicodeLocaleExtension::SINGLETON,
-                                 UnicodeLocaleExtension::GetNU_THAI());
+        new LocaleExtensions(String("u-nu-thai"), UnicodeLocaleExtension::SINGLETON,
+                             UnicodeLocaleExtension::GetNU_THAI());
     return NUMBER_THAI;
 }
 
@@ -91,12 +89,13 @@ LocaleExtensions::LocaleExtensions(
     if (hasExtension) {
         AutoPtr<ISet> entryset;
         extensions->GetEntrySet(entryset);
-        FOR_EACH(IMapEntry*, ext, IMapEntry::Probe, entryset) {
+        FOR_EACH(IMapEntry*, ext, IMapEntry::Probe, entryset)
+        {
             AutoPtr<IInterface> keyObj, valueObj;
             ext->GetKey(keyObj);
             ext->GetValue(valueObj);
             Char key = LocaleUtils::ToLower(
-                    ((InternalLocaleBuilder::CaseInsensitiveChar*)IObject::Probe(keyObj))->Value());
+                ((InternalLocaleBuilder::CaseInsensitiveChar*)IObject::Probe(keyObj))->Value());
             String value = CoreUtils::Unbox(ICharSequence::Probe(valueObj));
 
             if (LanguageTag::IsPrivateusePrefixChar(key)) {
@@ -107,8 +106,10 @@ LocaleExtensions::LocaleExtensions(
                 }
             }
 
-            IMap::Probe(map)->Put(CoreUtils::Box(key), (IObject*)new Extension(key, LocaleUtils::ToLowerString(value)));
-        } END_FOR_EACH()
+            IMap::Probe(map)->Put(CoreUtils::Box(key),
+                                  (IObject*)new Extension(key, LocaleUtils::ToLowerString(value)));
+        }
+        END_FOR_EACH()
     }
 
     if (hasUAttributes || hasUKeywords) {
@@ -117,28 +118,36 @@ LocaleExtensions::LocaleExtensions(
 
         if (hasUAttributes) {
             CTreeSet::New(IID_ISortedSet, (IInterface**)&uaset);
-            FOR_EACH(InternalLocaleBuilder::CaseInsensitiveString*, cis, IObject::Probe, uattributes) {
+            FOR_EACH(InternalLocaleBuilder::CaseInsensitiveString*, cis, IObject::Probe,
+                     uattributes)
+            {
                 ISet::Probe(uaset)->Add(CoreUtils::Box(LocaleUtils::ToLowerString(cis->Value())));
-            } END_FOR_EACH()
+            }
+            END_FOR_EACH()
         }
 
         if (hasUKeywords) {
             CTreeMap::New(IID_ISortedMap, (IInterface**)&ukmap);
             AutoPtr<ISet> entryset;
             ukeywords->GetEntrySet(entryset);
-            FOR_EACH(IMapEntry*, kwd, IMapEntry::Probe, entryset) {
+            FOR_EACH(IMapEntry*, kwd, IMapEntry::Probe, entryset)
+            {
                 AutoPtr<IInterface> keyObj, valueObj;
                 kwd->GetKey(keyObj);
                 kwd->GetValue(valueObj);
                 String key = LocaleUtils::ToLowerString(
-                        ((InternalLocaleBuilder::CaseInsensitiveString*)IObject::Probe(keyObj))->Value());
-                String type = LocaleUtils::ToLowerString(CoreUtils::Unbox(ICharSequence::Probe(valueObj)));
+                    ((InternalLocaleBuilder::CaseInsensitiveString*)IObject::Probe(keyObj))
+                        ->Value());
+                String type =
+                    LocaleUtils::ToLowerString(CoreUtils::Unbox(ICharSequence::Probe(valueObj)));
                 IMap::Probe(ukmap)->Put(CoreUtils::Box(key), CoreUtils::Box(type));
-            } END_FOR_EACH()
+            }
+            END_FOR_EACH()
         }
 
         AutoPtr<UnicodeLocaleExtension> ule = new UnicodeLocaleExtension(uaset, ukmap);
-        IMap::Probe(map)->Put(CoreUtils::Box(UnicodeLocaleExtension::SINGLETON), (IObject*)ule.Get());
+        IMap::Probe(map)->Put(CoreUtils::Box(UnicodeLocaleExtension::SINGLETON),
+                              (IObject*)ule.Get());
     }
 
     Boolean empty;
@@ -146,8 +155,7 @@ LocaleExtensions::LocaleExtensions(
         // this could happen when only privuateuse with special variant
         mId = "";
         mExtensionMap = Collections::GetEmptyMap();
-    }
-    else {
+    } else {
         mId = ToID(map);
         mExtensionMap = IMap::Probe(map);
     }
@@ -220,8 +228,8 @@ String LocaleExtensions::GetUnicodeLocaleType(
     if (nullptr == value) {
         return String();
     }
-    return ((UnicodeLocaleExtension*)IObject::Probe(value))->GetUnicodeLocaleType(
-            LocaleUtils::ToLowerString(unicodeLocaleKey));
+    return ((UnicodeLocaleExtension*)IObject::Probe(value))
+        ->GetUnicodeLocaleType(LocaleUtils::ToLowerString(unicodeLocaleKey));
 }
 
 Boolean LocaleExtensions::IsEmpty()
@@ -234,8 +242,7 @@ Boolean LocaleExtensions::IsEmpty()
 Boolean LocaleExtensions::IsValidKey(
     /* [in] */ Char c)
 {
-    return LanguageTag::IsExtensionSingletonChar(c) ||
-           LanguageTag::IsPrivateusePrefixChar(c);
+    return LanguageTag::IsExtensionSingletonChar(c) || LanguageTag::IsPrivateusePrefixChar(c);
 }
 
 Boolean LocaleExtensions::IsValidUnicodeLocaleKey(
@@ -252,21 +259,22 @@ String LocaleExtensions::ToID(
     AutoPtr<Extension> privuse;
     AutoPtr<ISet> entryset;
     IMap::Probe(map)->GetEntrySet(entryset);
-    FOR_EACH(IMapEntry*, entry, IMapEntry::Probe, entryset) {
+    FOR_EACH(IMapEntry*, entry, IMapEntry::Probe, entryset)
+    {
         AutoPtr<IInterface> singleton, extension;
         entry->GetKey(singleton);
         entry->GetValue(extension);
         if (LanguageTag::IsPrivateusePrefixChar(CoreUtils::Unbox(IChar::Probe(singleton)))) {
             privuse = (Extension*)IObject::Probe(extension);
-        }
-        else {
+        } else {
             Integer len;
             if (buf->GetLength(len), len > 0) {
                 buf->Append(ILanguageTag::SEP);
             }
             buf->Append(extension);
         }
-    } END_FOR_EACH()
+    }
+    END_FOR_EACH()
     if (nullptr != privuse) {
         Integer len;
         if (buf->GetLength(len), len > 0) {
@@ -309,6 +317,6 @@ ECode LocaleExtensions::Equals(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_REGEX_MATCHER_H__
-#define __COMO_UTIL_REGEX_MATCHER_H__
+#ifndef COMO_UTIL_REGEX_MATCHER_H_
+#define COMO_UTIL_REGEX_MATCHER_H_
 
 #include "como.core.ICharSequence.h"
 #include "como.core.IStringBuffer.h"
@@ -34,16 +34,9 @@ namespace como {
 namespace util {
 namespace regex {
 
-class Matcher final
-    : public SyncObject
-    , public IMatcher
-    , public IMatchResult
-{
+class Matcher final : public SyncObject, public IMatcher, public IMatchResult {
 private:
-    class OffsetBasedMatchResult
-        : public LightRefBase
-        , public IMatchResult
-    {
+    class OffsetBasedMatchResult : public LightRefBase, public IMatchResult {
     public:
         OffsetBasedMatchResult(
             /* [in] */ const String& input,
@@ -321,8 +314,8 @@ private:
     Boolean mTransparentBounds = false;
 };
 
-} // namespace regex
-} // namespace util
-} // namespace como
+}  // namespace regex
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_REGEX_MATCHER_H__
+#endif  // COMO_UTIL_REGEX_MATCHER_H_

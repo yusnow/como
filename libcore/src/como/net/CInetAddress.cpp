@@ -55,5 +55,5 @@ ECode CInetAddress::GetHostName(
     return NOERROR;
 }
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como

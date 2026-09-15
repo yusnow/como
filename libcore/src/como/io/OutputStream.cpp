@@ -21,7 +21,8 @@ using como::core::IID_IAutoCloseable;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_4(OutputStream, SyncObject, IOutputStream, IFlushable, ICloseable, IAutoCloseable);
+COMO_INTERFACE_IMPL_4(OutputStream, SyncObject, IOutputStream, IFlushable, ICloseable,
+                      IAutoCloseable);
 
 ECode OutputStream::Write(
     /* [in] */ const Array<Byte>& buffer)
@@ -35,13 +36,12 @@ ECode OutputStream::Write(
     /* [in] */ Integer size)
 {
     if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-            ((offset + size) > buffer.GetLength()) || ((offset + size) < 0)) {
+        ((offset + size) > buffer.GetLength()) || ((offset + size) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (size == 0) {
+    } else if (size == 0) {
         return NOERROR;
     }
-    for (Integer i = 0;  i < size;  i++) {
+    for (Integer i = 0; i < size; i++) {
         FAIL_RETURN(Write(buffer[offset + i]));
     }
     return NOERROR;
@@ -57,5 +57,5 @@ ECode OutputStream::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

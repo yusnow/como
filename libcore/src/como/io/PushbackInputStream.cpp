@@ -90,8 +90,7 @@ ECode PushbackInputStream::Read(
     }
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (size < 0) || (offset > length) ||
-            ((offset + size) > length)) {
+    if ((offset < 0) || (size < 0) || (offset > length) || ((offset + size) > length)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {
@@ -106,7 +105,7 @@ ECode PushbackInputStream::Read(
         if (size < avail) {
             avail = size;
         }
-        for (Integer i = 0;  i < avail;  i++) {
+        for (Integer i = 0; i < avail; i++) {
             buffer[offset + i] = mBuf[mPos + i];
         }
         mPos += avail;
@@ -162,8 +161,7 @@ ECode PushbackInputStream::Unread(
     }
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (size < 0) || (offset > length) ||
-            ((offset + size) > length)) {
+    if ((offset < 0) || (size < 0) || (offset > length) || ((offset + size) > length)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size > mPos) {
@@ -174,7 +172,7 @@ ECode PushbackInputStream::Unread(
     // Filling backwards keeps the pushed back run in the same order it had in
     // the source array.
     mPos -= size;
-    for (Integer i = 0;  i < size;  i++) {
+    for (Integer i = 0; i < size; i++) {
         mBuf[mPos + i] = buffer[offset + i];
     }
     return NOERROR;
@@ -265,5 +263,5 @@ ECode PushbackInputStream::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

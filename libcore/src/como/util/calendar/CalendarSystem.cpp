@@ -54,7 +54,8 @@ ECode CalendarSystem::StaticInitialize()
             AutoPtr<IMetaCoclass> gregorianClass;
             loader->LoadCoclass(String("como::util::calendar::CGregorian"), gregorianClass);
             AutoPtr<IMetaCoclass> japaneseClass;
-            loader->LoadCoclass(String("como::util::calendar::CLocalGregorianCalendar"), japaneseClass);
+            loader->LoadCoclass(String("como::util::calendar::CLocalGregorianCalendar"),
+                                japaneseClass);
             AutoPtr<IMetaCoclass> julianClass;
             loader->LoadCoclass(String("como::util::calendar::CJulianCalendar"), julianClass);
             CHashMap::New(IID_IMap, (IInterface**)&sNames);
@@ -65,7 +66,7 @@ ECode CalendarSystem::StaticInitialize()
             // sCalendars is read (and written back) by ForName below; it used to
             // be left null, so the very first non-gregorian lookup crashed.
             CConcurrentHashMap::New(3, como::util::concurrent::IID_IConcurrentMap,
-                    (IInterface**)&sCalendars);
+                                    (IInterface**)&sCalendars);
 
             CGregorian::New(IID_IGregorian, (IInterface**)&GREGORIAN_INSTANCE);
 
@@ -110,14 +111,13 @@ ECode CalendarSystem::ForName(
 
     Boolean contains;
     if (calendarClass->ContainsInterface(String("como::util::calendar::ILocalGregorianCalendar"),
-            contains), contains) {
+                                         contains),
+        contains) {
         AutoPtr<ILocalGregorianCalendar> lgCalendar;
         LocalGregorianCalendar::GetLocalGregorianCalendar(calendarName, lgCalendar);
         cal = ICalendarSystem::Probe(lgCalendar);
-    }
-    else {
-        ECode ec = calendarClass->CreateObject(IID_ICalendarSystem,
-                (IInterface**)&cal);
+    } else {
+        ECode ec = calendarClass->CreateObject(IID_ICalendarSystem, (IInterface**)&cal);
         if (FAILED(ec)) {
             Logger::E("CalendarSystem", "internal error");
             return E_RUNTIME_EXCEPTION;
@@ -132,8 +132,7 @@ ECode CalendarSystem::ForName(
     sCalendars->PutIfAbsent(CoreUtils::Box(calendarName), cal, (IInterface**)&cs);
     if (nullptr == cs) {
         system = std::move(cal);
-    }
-    else {
+    } else {
         system = std::move(cs);
     }
     return NOERROR;
@@ -146,15 +145,16 @@ ECode CalendarSystem::GetCalendarProperties(
 
     AutoPtr<IProperties> calendarProps;
     CProperties::New(IID_IProperties, (IInterface**)&calendarProps);
-    AutoPtr<IInputStream> is = ClassLoader::GetSystemResourceAsStream(
-            String("calendars.properties"));
+    AutoPtr<IInputStream> is =
+        ClassLoader::GetSystemResourceAsStream(String("calendars.properties"));
     ECode ec = calendarProps->Load(is);
     is->Close();
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     prop = std::move(calendarProps);
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_BASICLRUCACHE_H__
-#define __LIBCORE_UTIL_BASICLRUCACHE_H__
+#ifndef LIBCORE_UTIL_BASICLRUCACHE_H_
+#define LIBCORE_UTIL_BASICLRUCACHE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.IMap.h"
@@ -27,10 +27,7 @@ using como::util::IMap;
 namespace libcore {
 namespace util {
 
-class BasicLruCache
-    : public SyncObject
-    , public IBasicLruCache
-{
+class BasicLruCache : public SyncObject, public IBasicLruCache {
 public:
     COMO_INTERFACE_DECL();
 
@@ -69,7 +66,7 @@ private:
     Integer mMaxSize = 0;
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_BASICLRUCACHE_H__
+#endif  // LIBCORE_UTIL_BASICLRUCACHE_H_

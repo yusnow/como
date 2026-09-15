@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_LIBCORE_H__
-#define __LIBCORE_IO_LIBCORE_H__
+#ifndef LIBCORE_IO_LIBCORE_H_
+#define LIBCORE_IO_LIBCORE_H_
 
 #include "libcore.io.IOs.h"
 #include <comosp.h>
@@ -23,8 +23,7 @@
 namespace libcore {
 namespace io {
 
-class Libcore
-{
+class Libcore {
 public:
     static AutoPtr<IOs> GetRawOs();
 
@@ -34,7 +33,7 @@ private:
     Libcore();
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_LIBCORE_H__
+#endif  // LIBCORE_IO_LIBCORE_H_

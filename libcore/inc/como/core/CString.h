@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSTRING_H__
-#define __COMO_CORE_CSTRING_H__
+#ifndef COMO_CORE_CSTRING_H_
+#define COMO_CORE_CSTRING_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICharSequence.h"
@@ -30,13 +30,8 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CString)
-    , public SyncObject
-    , public ICharSequence
-    , public IComparable
-    , public ISerializable
-    , public IString
-{
+Coclass(CString), public SyncObject, public ICharSequence, public IComparable, public ISerializable,
+    public IString {
 public:
     COMO_INTERFACE_DECL();
 
@@ -75,7 +70,7 @@ private:
     String mString;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSTRING_H__
+#endif  // COMO_CORE_CSTRING_H_

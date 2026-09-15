@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CONSTRUCTOR_H__
-#define __COMO_CORE_CONSTRUCTOR_H__
+#ifndef COMO_CORE_CONSTRUCTOR_H_
+#define COMO_CORE_CONSTRUCTOR_H_
 
 #include "como/core/Member.h"
 #include "como.core.IConstructor.h"
@@ -33,10 +33,7 @@ namespace core {
  * CreateObject of the metadata is the creation a COMO client makes with
  * CClass::New.
  */
-class Constructor
-    : public Member
-    , public IConstructor
-{
+class Constructor : public Member, public IConstructor {
 public:
     COMO_INTERFACE_DECL();
 
@@ -126,7 +123,7 @@ private:
     AutoPtr<IMetaConstructor> mConstructor;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CONSTRUCTOR_H__
+#endif  // COMO_CORE_CONSTRUCTOR_H_

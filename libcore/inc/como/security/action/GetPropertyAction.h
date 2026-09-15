@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_ACTION_GETPROPERTYACTION_H__
-#define __COMO_SECURITY_ACTION_GETPROPERTYACTION_H__
+#ifndef COMO_SECURITY_ACTION_GETPROPERTYACTION_H_
+#define COMO_SECURITY_ACTION_GETPROPERTYACTION_H_
 
 #include "como/core/SyncObject.h"
 #include "como.security.IPrivilegedAction.h"
@@ -46,10 +46,7 @@ namespace action {
  * </pre>
  *
  */
-class GetPropertyAction
-    : public SyncObject
-    , public IPrivilegedAction
-{
+class GetPropertyAction : public SyncObject, public IPrivilegedAction {
 public:
     COMO_INTERFACE_DECL();
 
@@ -68,8 +65,8 @@ private:
     String mDefaultVal;
 };
 
-} // namespace action
-} // namespace security
-} // namespace como
+}  // namespace action
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_ACTION_GETPROPERTYACTION_H__
+#endif  // COMO_SECURITY_ACTION_GETPROPERTYACTION_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVERUNTIMECALLBACKS_H__
-#define __COMO_CORE_NATIVERUNTIMECALLBACKS_H__
+#ifndef COMO_CORE_NATIVERUNTIMECALLBACKS_H_
+#define COMO_CORE_NATIVERUNTIMECALLBACKS_H_
 
 #include <vector>
 
@@ -25,8 +25,7 @@ namespace core {
 class NativeThread;
 class NativeThreadLifecycleCallback;
 
-class NativeRuntimeCallbacks
-{
+class NativeRuntimeCallbacks {
 public:
     void ThreadStart(
         /* [in] */ NativeThread* self);
@@ -38,7 +37,7 @@ private:
     std::vector<NativeThreadLifecycleCallback*> mThreadCallbacks;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVERUNTIMECALLBACKS_H__
+#endif  // COMO_CORE_NATIVERUNTIMECALLBACKS_H_

@@ -21,15 +21,15 @@
 
 using como::core::CStringBuilder;
 using como::core::IID_IComparable;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
 namespace locale {
 
-static const InterfaceID IID_BaseLocale =
-        {{0xd4f5d57e,0x3ac4,0x4289,0xbda9,{0x78,0x0f,0x40,0x97,0xac,0x65}}, &CID_libcore};
+static const InterfaceID IID_BaseLocale = {
+    {0xd4f5d57e, 0x3ac4, 0x4289, 0xbda9, {0x78, 0x0f, 0x40, 0x97, 0xac, 0x65}}, &CID_libcore};
 
 const String BaseLocale::SEP("_");
 
@@ -42,11 +42,9 @@ BaseLocale::Cache* BaseLocale::Get_CACHE()
 BaseLocale::BaseLocale(
     /* [in] */ const String& language,
     /* [in] */ const String& region)
-    : mLanguage(language)
-    , mScript("")
-    , mRegion(region)
-    , mVariant("")
-{}
+    : mLanguage(language), mScript(""), mRegion(region), mVariant("")
+{
+}
 
 BaseLocale::BaseLocale(
     /* [in] */ const String& language,
@@ -89,11 +87,9 @@ AutoPtr<BaseLocale> BaseLocale::GetInstance(
     if (!language.IsNull()) {
         if (LocaleUtils::CaseIgnoreMatch(language, String("he"))) {
             language = "iw";
-        }
-        else if (LocaleUtils::CaseIgnoreMatch(language, String("yi"))) {
+        } else if (LocaleUtils::CaseIgnoreMatch(language, String("yi"))) {
             language = "ji";
-        }
-        else if (LocaleUtils::CaseIgnoreMatch(language, String("id"))) {
+        } else if (LocaleUtils::CaseIgnoreMatch(language, String("id"))) {
             language = "in";
         }
     }
@@ -117,10 +113,8 @@ ECode BaseLocale::Equals(
         return NOERROR;
     }
     BaseLocale* oth = (BaseLocale*)IObject::Probe(obj);
-    same = mLanguage.Equals(oth->mLanguage) &&
-            mScript.Equals(oth->mScript) &&
-            mRegion.Equals(oth->mRegion) &&
-            mVariant.Equals(oth->mVariant);
+    same = mLanguage.Equals(oth->mLanguage) && mScript.Equals(oth->mScript) &&
+           mRegion.Equals(oth->mRegion) && mVariant.Equals(oth->mVariant);
     return NOERROR;
 }
 
@@ -177,8 +171,8 @@ ECode BaseLocale::GetHashCode(
 
 //-------------------------------------------------------------------------
 
-static const InterfaceID IID_BaseLocaleKey =
-        {{0x5d8edb21,0x2caf,0x425d,0x825b,{0x0d,0x8a,0x43,0x69,0x14,0xb7}}, &CID_libcore};
+static const InterfaceID IID_BaseLocaleKey = {
+    {0x5d8edb21, 0x2caf, 0x425d, 0x825b, {0x0d, 0x8a, 0x43, 0x69, 0x14, 0xb7}}, &CID_libcore};
 
 Integer BaseLocale::Key::AddRef(
     /* [in] */ HANDLE id)
@@ -197,11 +191,9 @@ IInterface* BaseLocale::Key::Probe(
 {
     if (iid == IID_IInterface) {
         return (IInterface*)(IComparable*)this;
-    }
-    else if (iid == IID_IComparable) {
+    } else if (iid == IID_IComparable) {
         return (IComparable*)this;
-    }
-    else if (iid == IID_BaseLocaleKey) {
+    } else if (iid == IID_BaseLocaleKey) {
         return (IComparable*)this;
     }
     return Object::Probe(iid);
@@ -221,16 +213,12 @@ ECode BaseLocale::Key::GetInterfaceID(
 BaseLocale::Key::Key(
     /* [in] */ const String& language,
     /* [in] */ const String& region)
-    : mLang(language)
-    , mScrt("")
-    , mRegn(region)
-    , mVart("")
-    , mNormalized(true)
+    : mLang(language), mScrt(""), mRegn(region), mVart(""), mNormalized(true)
 {
     Integer h = language.GetHashCode();
     if (!region.Equals("")) {
         Integer len = region.GetByteLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
         }
     }
@@ -248,41 +236,37 @@ BaseLocale::Key::Key(
     if (!language.IsNull()) {
         mLang = language;
         Integer len = language.GetByteLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             h = 31 * h + LocaleUtils::ToLower(language.string()[i]);
         }
-    }
-    else {
+    } else {
         mLang = "";
     }
     if (!script.IsNull()) {
         mScrt = script;
         Integer len = script.GetByteLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             h = 31 * h + LocaleUtils::ToLower(script.string()[i]);
         }
-    }
-    else {
+    } else {
         mScrt = "";
     }
     if (!region.IsNull()) {
         mRegn = region;
         Integer len = region.GetByteLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
         }
-    }
-    else {
+    } else {
         mRegn = "";
     }
     if (!variant.IsNull()) {
         mVart = variant;
         Integer len = variant.GetByteLength();
-        for (Integer i = 0;  i < len;  i++) {
+        for (Integer i = 0; i < len; i++) {
             h = 31 * h + variant.string()[i];
         }
-    }
-    else {
+    } else {
         mVart = "";
     }
     mHash = h;
@@ -300,11 +284,9 @@ ECode BaseLocale::Key::Equals(
 
     if (nullptr != obj->Probe(IID_BaseLocaleKey)) {
         Key* oth = (Key*)IComparable::Probe(obj);
-        same = mHash == oth->mHash &&
-                LocaleUtils::CaseIgnoreMatch(oth->mLang, mLang) &&
-                LocaleUtils::CaseIgnoreMatch(oth->mScrt, mScrt) &&
-                LocaleUtils::CaseIgnoreMatch(oth->mRegn, mRegn) &&
-                oth->mVart.Equals(mVart);
+        same = mHash == oth->mHash && LocaleUtils::CaseIgnoreMatch(oth->mLang, mLang) &&
+               LocaleUtils::CaseIgnoreMatch(oth->mScrt, mScrt) &&
+               LocaleUtils::CaseIgnoreMatch(oth->mRegn, mRegn) && oth->mVart.Equals(mVart);
         return NOERROR;
     }
 
@@ -366,9 +348,9 @@ AutoPtr<IInterface> BaseLocale::Cache::CreateObject(
     /* [in] */ IInterface* key)
 {
     Key* kObj = (Key*)IComparable::Probe(key);
-    return (IObject*) new BaseLocale(kObj->mLang, kObj->mScrt, kObj->mRegn, kObj->mVart);
+    return (IObject*)new BaseLocale(kObj->mLang, kObj->mScrt, kObj->mRegn, kObj->mVart);
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

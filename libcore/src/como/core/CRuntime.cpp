@@ -108,5 +108,5 @@ ECode CRuntime::TraceMethodCalls(
     return runtime->TraceMethodCalls(on);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

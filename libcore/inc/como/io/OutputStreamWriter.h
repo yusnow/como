@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_OUTPUTSTREAMWRITER_H__
-#define __COMO_IO_OUTPUTSTREAMWRITER_H__
+#ifndef COMO_IO_OUTPUTSTREAMWRITER_H_
+#define COMO_IO_OUTPUTSTREAMWRITER_H_
 
 #include "como/io/Writer.h"
 #include "como/io/charset/StreamEncoder.h"
@@ -34,10 +34,7 @@ using como::io::charset::StreamEncoder;
 namespace como {
 namespace io {
 
-class OutputStreamWriter
-    : public Writer
-    , public IOutputStreamWriter
-{
+class OutputStreamWriter : public Writer, public IOutputStreamWriter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -83,7 +80,7 @@ private:
     AutoPtr<IStreamEncoder> mSe;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_OUTPUTSTREAMWRITER_H__
+#endif  // COMO_IO_OUTPUTSTREAMWRITER_H_

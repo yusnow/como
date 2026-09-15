@@ -63,5 +63,5 @@ ECode BigDecimalFactory::ValueOf(
     return BigDecimal::ValueOf(value, result);
 }
 
-}
-}
+}  // namespace math
+}  // namespace como

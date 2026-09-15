@@ -23,9 +23,9 @@
 #include <comolog.h>
 
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_IIterable;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
@@ -57,8 +57,7 @@ ECode AbstractCollection::Contains(
                 return NOERROR;
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
@@ -84,7 +83,7 @@ ECode AbstractCollection::ToArray(
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
     GetIterator(it);
-    for (Integer i = 0;  i < r.GetLength();  i++) {
+    for (Integer i = 0; i < r.GetLength(); i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
             return Arrays::CopyOf(r, i, objs);
@@ -97,8 +96,7 @@ ECode AbstractCollection::ToArray(
     it->HasNext(hasNext);
     if (hasNext) {
         return FinishToArray(r, it, objs);
-    }
-    else {
+    } else {
         *objs = r;
         return NOERROR;
     }
@@ -116,7 +114,7 @@ ECode AbstractCollection::ToArray(
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
     GetIterator(it);
-    for (Integer i = 0;  i < r.GetLength();  i++) {
+    for (Integer i = 0; i < r.GetLength(); i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
             return Arrays::CopyOf(r, i, objs);
@@ -129,8 +127,7 @@ ECode AbstractCollection::ToArray(
     it->HasNext(hasNext);
     if (hasNext) {
         return FinishToArray(r, it, iid, objs);
-    }
-    else {
+    } else {
         *objs = r;
         return NOERROR;
     }
@@ -163,8 +160,7 @@ ECode AbstractCollection::FinishToArray(
     if (i == r.GetLength()) {
         *objs = r;
         return NOERROR;
-    }
-    else {
+    } else {
         return Arrays::CopyOf(r, i, objs);
     }
 }
@@ -197,8 +193,7 @@ ECode AbstractCollection::FinishToArray(
     if (i == r.GetLength()) {
         *objs = r;
         return NOERROR;
-    }
-    else {
+    } else {
         return Arrays::CopyOf(r, i, objs);
     }
 }
@@ -235,24 +230,26 @@ ECode AbstractCollection::Remove(
             it->Next(e);
             if (nullptr == e) {
                 it->Remove();
-                if (nullptr != changed) *changed = true;
+                if (nullptr != changed)
+                    *changed = true;
                 return NOERROR;
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> e;
             it->Next(e);
             if (Object::Equals(obj, e)) {
                 it->Remove();
-                if (nullptr != changed) *changed = true;
+                if (nullptr != changed)
+                    *changed = true;
                 return NOERROR;
             }
         }
     }
-    if (nullptr != changed) *changed = false;
+    if (nullptr != changed)
+        *changed = false;
     return NOERROR;
 }
 
@@ -298,7 +295,8 @@ ECode AbstractCollection::AddAll(
             modified = true;
         }
     }
-    if (nullptr != changed) *changed = modified;
+    if (nullptr != changed)
+        *changed = modified;
     return NOERROR;
 }
 
@@ -322,7 +320,8 @@ ECode AbstractCollection::RemoveAll(
             modified = true;
         }
     }
-    if (nullptr != changed) *changed = modified;
+    if (nullptr != changed)
+        *changed = modified;
     return NOERROR;
 }
 
@@ -346,7 +345,8 @@ ECode AbstractCollection::RetainAll(
             modified = true;
         }
     }
-    if (nullptr != changed) *changed = modified;
+    if (nullptr != changed)
+        *changed = modified;
     return NOERROR;
 }
 
@@ -380,8 +380,8 @@ ECode AbstractCollection::ToString(
     for (;;) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        sb->Append(IInterface::Equals(e, (ICollection*)this) ?
-                String("(this Collection)") : Object::ToString(e));
+        sb->Append(IInterface::Equals(e, (ICollection*)this) ? String("(this Collection)")
+                                                             : Object::ToString(e));
         if (it->HasNext(hasNext), !hasNext) {
             sb->Append(U']');
             sb->ToString(str);
@@ -405,5 +405,5 @@ ECode AbstractCollection::GetHashCode(
     return SyncObject::GetHashCode(hash);
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

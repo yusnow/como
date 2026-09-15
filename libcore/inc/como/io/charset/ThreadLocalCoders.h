@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_THREADLOCALCODERS_H__
-#define __COMO_IO_CHARSET_THREADLOCALCODERS_H__
+#ifndef COMO_IO_CHARSET_THREADLOCALCODERS_H_
+#define COMO_IO_CHARSET_THREADLOCALCODERS_H_
 
 #include "como.io.charset.ICharsetDecoder.h"
 #include "como.io.charset.ICharsetEncoder.h"
@@ -24,24 +24,21 @@ namespace como {
 namespace io {
 namespace charset {
 
-class ThreadLocalCoders
-{
+class ThreadLocalCoders {
 public:
     static AutoPtr<ICharsetDecoder> DecoderFor(
-        /* [in] */ IInterface* name)
-    {
+        /* [in] */ IInterface* name) {
         return nullptr;
     }
 
     static AutoPtr<ICharsetEncoder> EncoderFor(
-        /* [in] */ IInterface* name)
-    {
+        /* [in] */ IInterface* name) {
         return nullptr;
     }
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_THREADLOCALCODERS_H__
+#endif  // COMO_IO_CHARSET_THREADLOCALCODERS_H_

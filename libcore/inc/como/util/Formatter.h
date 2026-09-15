@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_FORMATTER_H__
-#define __COMO_UTIL_FORMATTER_H__
+#ifndef COMO_UTIL_FORMATTER_H_
+#define COMO_UTIL_FORMATTER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAppendable.h"
@@ -51,17 +51,13 @@ using como::math::IBigInteger;
 namespace como {
 namespace util {
 
-class Formatter
-    : public SyncObject
-    , public IFormatter
-    , public ICloseable
-    , public IFlushable
-    , public IAutoCloseable
-{
+class Formatter : public SyncObject,
+                  public IFormatter,
+                  public ICloseable,
+                  public IFlushable,
+                  public IAutoCloseable {
 private:
-    class Flags
-        : public LightRefBase
-    {
+    class Flags : public LightRefBase {
     public:
         static AutoPtr<Flags> GetNONE();
         static AutoPtr<Flags> GetLEFT_JUSTIFY();
@@ -74,31 +70,22 @@ private:
         static AutoPtr<Flags> GetPARENTHESES();
         static AutoPtr<Flags> GetPREVIOUS();
 
-        inline Integer ValueOf()
-        {
-            return mFlags;
-        }
+        inline Integer ValueOf() { return mFlags; }
 
         inline Boolean Contains(
-            /* [in] */ Flags* f)
-        {
+            /* [in] */ Flags* f) {
             return (mFlags & f->ValueOf()) == f->ValueOf();
         }
 
-        inline AutoPtr<Flags> Dup()
-        {
-            return new Flags(mFlags);
-        }
+        inline AutoPtr<Flags> Dup() { return new Flags(mFlags); }
 
         inline void Add(
-            /* [in] */ Flags* f)
-        {
+            /* [in] */ Flags* f) {
             mFlags |= f->ValueOf();
         }
 
         inline void Remove(
-            /* [in] */ Flags* f)
-        {
+            /* [in] */ Flags* f) {
             mFlags &= ~f->ValueOf();
         }
 
@@ -111,8 +98,7 @@ private:
             /* [out] */ Flags** f);
 
         inline static String ToString(
-            /* [in] */ Flags* f)
-        {
+            /* [in] */ Flags* f) {
             return f->ToString();
         }
 
@@ -121,22 +107,19 @@ private:
     private:
         inline Flags(
             /* [in] */ Integer f)
-            : mFlags(f)
-        {}
+            : mFlags(f) {}
 
     private:
         Integer mFlags;
     };
 
     static const InterfaceID IID_IFormatString;
-    INTERFACE_ID(d6dc3cb6-3ca2-4066-a773-e89e69b00a6d)
-    interface IFormatString
-        : public IInterface
-    {
+    INTERFACE_ID(d6dc3cb6 - 3ca2 - 4066 - a773 - e89e69b00a6d)
+    interface IFormatString : public IInterface {
         inline static IFormatString* Probe(
-            /* [in] */ IInterface* object)
-        {
-            if (nullptr == object) return nullptr;
+            /* [in] */ IInterface* object) {
+            if (nullptr == object)
+                return nullptr;
             return (IFormatString*)object->Probe(IID_IFormatString);
         }
 
@@ -151,19 +134,14 @@ private:
             /* [out] */ String& str) = 0;
     };
 
-    class FixedString
-        : public LightRefBase
-        , public IFormatString
-    {
+    class FixedString : public LightRefBase, public IFormatString {
     public:
         COMO_INTERFACE_DECL();
 
         FixedString(
             /* [in] */ Formatter* owner,
             /* [in] */ const String& s)
-            : mOwner(owner)
-            , mS(s)
-        {}
+            : mOwner(owner), mS(s) {}
 
         ECode GetIndex(
             /* [out] */ Integer* idx) override;
@@ -180,10 +158,7 @@ private:
         String mS;
     };
 
-    class FormatSpecifier
-        : public LightRefBase
-        , public IFormatString
-    {
+    class FormatSpecifier : public LightRefBase, public IFormatString {
     public:
         COMO_INTERFACE_DECL();
 
@@ -199,20 +174,11 @@ private:
         ECode GetIndex(
             /* [out] */ Integer* idx) override;
 
-        inline AutoPtr<Flags> GetFlags()
-        {
-            return mF;
-        }
+        inline AutoPtr<Flags> GetFlags() { return mF; }
 
-        inline Integer Width()
-        {
-            return mWidth;
-        }
+        inline Integer Width() { return mWidth; }
 
-        inline Integer Precision()
-        {
-            return mPrecision;
-        }
+        inline Integer Precision() { return mPrecision; }
 
         ECode Print(
             /* [in] */ IInterface* arg,
@@ -237,10 +203,7 @@ private:
         ECode Conversion(
             /* [in] */ const String& s);
 
-        inline Char Conversion()
-        {
-            return mC;
-        }
+        inline Char Conversion() { return mC; }
 
         ECode PrintInteger(
             /* [in] */ IInterface* arg,
@@ -383,10 +346,7 @@ private:
             /* [in] */ Flags* f,
             /* [in] */ Char c);
 
-        inline ECode FailConversion()
-        {
-            return E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION;
-        }
+        inline ECode FailConversion() { return E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION; }
 
         Char GetZero(
             /* [in] */ ILocale* l);
@@ -415,9 +375,7 @@ private:
         Char mC = 0;
     };
 
-    class FormatSpecifierParser
-        : public LightRefBase
-    {
+    class FormatSpecifierParser : public LightRefBase {
     public:
         ECode Constructor(
             /* [in] */ Formatter* owner,
@@ -428,15 +386,9 @@ private:
 
         Boolean NextIsInt();
 
-        inline AutoPtr<FormatSpecifier> GetFormatSpecifier()
-        {
-            return mFs;
-        }
+        inline AutoPtr<FormatSpecifier> GetFormatSpecifier() { return mFs; }
 
-        inline Integer GetEndIdx()
-        {
-            return mCursor;
-        }
+        inline Integer GetEndIdx() { return mCursor; }
 
     private:
         static String GetFLAGS();
@@ -448,15 +400,11 @@ private:
             /* [out] */ Char* c = nullptr);
 
         inline void Back(
-            /* [in] */ Integer len)
-        {
+            /* [in] */ Integer len) {
             mCursor -= len;
         }
 
-        inline Boolean IsEnd()
-        {
-            return mCursor == mFormat.GetLength();
-        }
+        inline Boolean IsEnd() { return mCursor == mFormat.GetLength(); }
 
     private:
         String mFormat;
@@ -471,35 +419,22 @@ private:
         String mConv;
     };
 
-    class BigDecimalLayout
-    {
+    class BigDecimalLayout {
     public:
         BigDecimalLayout(
             /* [in] */ IBigInteger* integerValue,
             /* [in] */ Integer scale,
             /* [in] */ FormatterBigDecimalLayoutForm form);
 
-        inline Boolean HasDot()
-        {
-            return mDot;
-        }
+        inline Boolean HasDot() { return mDot; }
 
-        inline Integer Scale()
-        {
-            return mScale;
-        }
+        inline Integer Scale() { return mScale; }
 
         Array<Char> LayoutChars();
 
-        inline Array<Char> Mantissa()
-        {
-            return ToCharArray(mMant);
-        }
+        inline Array<Char> Mantissa() { return ToCharArray(mMant); }
 
-        inline Array<Char> Exponent()
-        {
-            return ToCharArray(mExp);
-        }
+        inline Array<Char> Exponent() { return ToCharArray(mExp); }
 
     private:
         Array<Char> ToCharArray(
@@ -517,8 +452,7 @@ private:
         Integer mScale = 0;
     };
 
-    class Conversion
-    {
+    class Conversion {
     public:
         static Boolean IsValid(
             /* [in] */ Char c);
@@ -543,46 +477,45 @@ private:
 
     public:
         // Byte, Short, Integer, Long, BigInteger
-        static constexpr Char DECIMAL_INTEGER     = U'd';
-        static constexpr Char OCTAL_INTEGER       = U'o';
+        static constexpr Char DECIMAL_INTEGER = U'd';
+        static constexpr Char OCTAL_INTEGER = U'o';
         static constexpr Char HEXADECIMAL_INTEGER = U'x';
         static constexpr Char HEXADECIMAL_INTEGER_UPPER = U'X';
 
         // Float, Double, BigDecimal
-        static constexpr Char SCIENTIFIC          = U'e';
-        static constexpr Char SCIENTIFIC_UPPER    = U'E';
-        static constexpr Char GENERAL             = U'g';
-        static constexpr Char GENERAL_UPPER       = U'G';
-        static constexpr Char DECIMAL_FLOAT       = U'f';
-        static constexpr Char HEXADECIMAL_FLOAT   = U'a';
+        static constexpr Char SCIENTIFIC = U'e';
+        static constexpr Char SCIENTIFIC_UPPER = U'E';
+        static constexpr Char GENERAL = U'g';
+        static constexpr Char GENERAL_UPPER = U'G';
+        static constexpr Char DECIMAL_FLOAT = U'f';
+        static constexpr Char HEXADECIMAL_FLOAT = U'a';
         static constexpr Char HEXADECIMAL_FLOAT_UPPER = U'A';
 
         // Character, Byte, Short, Integer
-        static constexpr Char CHARACTER           = U'c';
-        static constexpr Char CHARACTER_UPPER     = U'C';
+        static constexpr Char CHARACTER = U'c';
+        static constexpr Char CHARACTER_UPPER = U'C';
 
         // como.util.CDate, como.util.CCalendar, long
-        static constexpr Char DATE_TIME           = U't';
-        static constexpr Char DATE_TIME_UPPER     = U'T';
+        static constexpr Char DATE_TIME = U't';
+        static constexpr Char DATE_TIME_UPPER = U'T';
 
         // if (arg.TYPE != boolean) return boolean
         // if (arg != null) return true; else return false;
-        static constexpr Char BOOLEAN             = U'b';
-        static constexpr Char BOOLEAN_UPPER       = U'B';
+        static constexpr Char BOOLEAN = U'b';
+        static constexpr Char BOOLEAN_UPPER = U'B';
         // if (arg instanceof Formattable) arg.formatTo()
         // else arg.toString();
-        static constexpr Char STRING              = U's';
-        static constexpr Char STRING_UPPER        = U'S';
+        static constexpr Char STRING = U's';
+        static constexpr Char STRING_UPPER = U'S';
         // arg.hashCode()
-        static constexpr Char HASHCODE            = U'h';
-        static constexpr Char HASHCODE_UPPER      = U'H';
+        static constexpr Char HASHCODE = U'h';
+        static constexpr Char HASHCODE_UPPER = U'H';
 
-        static constexpr Char LINE_SEPARATOR      = U'n';
-        static constexpr Char PERCENT_SIGN        = U'%';
+        static constexpr Char LINE_SEPARATOR = U'n';
+        static constexpr Char PERCENT_SIGN = U'%';
     };
 
-    class DateTime
-    {
+    class DateTime {
     public:
         static Boolean IsValid(
             /* [in] */ Char c);
@@ -591,42 +524,42 @@ private:
         DateTime();
 
     public:
-        static constexpr Char HOUR_OF_DAY_0 = U'H'; // (00 - 23)
-        static constexpr Char HOUR_0        = U'I'; // (01 - 12)
-        static constexpr Char HOUR_OF_DAY   = U'k'; // (0 - 23) -- like H
-        static constexpr Char HOUR          = U'l'; // (1 - 12) -- like I
-        static constexpr Char MINUTE        = U'M'; // (00 - 59)
-        static constexpr Char NANOSECOND    = U'N'; // (000000000 - 999999999)
-        static constexpr Char MILLISECOND   = U'L'; // (000 - 999)
-        static constexpr Char MILLISECOND_SINCE_EPOCH = U'Q'; // (0 - 99...?)
-        static constexpr Char AM_PM         = U'p'; // (am or pm)
-        static constexpr Char SECONDS_SINCE_EPOCH = U's'; // (0 - 99...?)
-        static constexpr Char SECOND        = U'S'; // (00 - 60 - leap second)
-        static constexpr Char TIME          = U'T'; // (24 hour hh:mm:ss)
-        static constexpr Char ZONE_NUMERIC  = U'z'; // (-1200 - +1200) - ls minus?
-        static constexpr Char ZONE          = U'Z'; // (symbol)
+        static constexpr Char HOUR_OF_DAY_0 = U'H';            // (00 - 23)
+        static constexpr Char HOUR_0 = U'I';                   // (01 - 12)
+        static constexpr Char HOUR_OF_DAY = U'k';              // (0 - 23) -- like H
+        static constexpr Char HOUR = U'l';                     // (1 - 12) -- like I
+        static constexpr Char MINUTE = U'M';                   // (00 - 59)
+        static constexpr Char NANOSECOND = U'N';               // (000000000 - 999999999)
+        static constexpr Char MILLISECOND = U'L';              // (000 - 999)
+        static constexpr Char MILLISECOND_SINCE_EPOCH = U'Q';  // (0 - 99...?)
+        static constexpr Char AM_PM = U'p';                    // (am or pm)
+        static constexpr Char SECONDS_SINCE_EPOCH = U's';      // (0 - 99...?)
+        static constexpr Char SECOND = U'S';                   // (00 - 60 - leap second)
+        static constexpr Char TIME = U'T';                     // (24 hour hh:mm:ss)
+        static constexpr Char ZONE_NUMERIC = U'z';             // (-1200 - +1200) - ls minus?
+        static constexpr Char ZONE = U'Z';                     // (symbol)
 
         // Date
-        static constexpr Char NAME_OF_DAY_ABBREV    = U'a'; // 'a'
-        static constexpr Char NAME_OF_DAY           = U'A'; // 'A'
-        static constexpr Char NAME_OF_MONTH_ABBREV  = U'b'; // 'b'
-        static constexpr Char NAME_OF_MONTH         = U'B'; // 'B'
-        static constexpr Char CENTURY               = U'C'; // (00 - 99)
-        static constexpr Char DAY_OF_MONTH_0        = U'd'; // (01 - 31)
-        static constexpr Char DAY_OF_MONTH          = U'e'; // (1 - 31) -- like d
-        static constexpr Char NAME_OF_MONTH_ABBREV_X  = U'h'; // -- same b
-        static constexpr Char DAY_OF_YEAR           = U'j'; // (001 - 366)
-        static constexpr Char MONTH                 = U'm'; // (01 - 12)
-        static constexpr Char YEAR_2                = U'y'; // (00 - 99)
-        static constexpr Char YEAR_4                = U'Y'; // (0000 - 9999)
+        static constexpr Char NAME_OF_DAY_ABBREV = U'a';      // 'a'
+        static constexpr Char NAME_OF_DAY = U'A';             // 'A'
+        static constexpr Char NAME_OF_MONTH_ABBREV = U'b';    // 'b'
+        static constexpr Char NAME_OF_MONTH = U'B';           // 'B'
+        static constexpr Char CENTURY = U'C';                 // (00 - 99)
+        static constexpr Char DAY_OF_MONTH_0 = U'd';          // (01 - 31)
+        static constexpr Char DAY_OF_MONTH = U'e';            // (1 - 31) -- like d
+        static constexpr Char NAME_OF_MONTH_ABBREV_X = U'h';  // -- same b
+        static constexpr Char DAY_OF_YEAR = U'j';             // (001 - 366)
+        static constexpr Char MONTH = U'm';                   // (01 - 12)
+        static constexpr Char YEAR_2 = U'y';                  // (00 - 99)
+        static constexpr Char YEAR_4 = U'Y';                  // (0000 - 9999)
 
         // Composites
-        static constexpr Char TIME_12_HOUR  = U'r'; // (hh:mm:ss [AP]M)
-        static constexpr Char TIME_24_HOUR  = U'R'; // (hh:mm same as %H:%M)
-        static constexpr Char DATE_TIME             = U'c';
-                                            // (Sat Nov 04 12:02:33 EST 1999)
-        static constexpr Char DATE                  = U'D'; // (mm/dd/yy)
-        static constexpr Char ISO_STANDARD_DATE     = U'F'; // (%Y-%m-%d)
+        static constexpr Char TIME_12_HOUR = U'r';  // (hh:mm:ss [AP]M)
+        static constexpr Char TIME_24_HOUR = U'R';  // (hh:mm same as %H:%M)
+        static constexpr Char DATE_TIME = U'c';
+        // (Sat Nov 04 12:02:33 EST 1999)
+        static constexpr Char DATE = U'D';               // (mm/dd/yy)
+        static constexpr Char ISO_STANDARD_DATE = U'F';  // (%Y-%m-%d)
     };
 
 public:
@@ -645,7 +578,7 @@ public:
         /* [in] */ ILocale* l);
 
     ECode Constructor(
-        /* [in] */  const String& fileName);
+        /* [in] */ const String& fileName);
 
     ECode Constructor(
         /* [in] */ const String& fileName,
@@ -744,7 +677,7 @@ private:
     static Double sScaleUp;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_FORMATTER_H__
+#endif  // COMO_UTIL_FORMATTER_H_

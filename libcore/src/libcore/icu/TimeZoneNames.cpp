@@ -72,10 +72,7 @@ AutoPtr<TimeZoneNames::ZoneStringsCache> TimeZoneNames::GetCachedZoneStrings()
 
 AutoPtr<IComparator> TimeZoneNames::GetZONE_STRINGS_COMPARATOR()
 {
-    class _Comparator
-        : public Object
-        , public IComparator
-    {
+    class _Comparator : public Object, public IComparator {
     public:
         Integer AddRef(
             /* [in] */ HANDLE id) override
@@ -94,8 +91,7 @@ AutoPtr<IComparator> TimeZoneNames::GetZONE_STRINGS_COMPARATOR()
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IComparator*)this;
-            }
-            else if (iid == IID_IComparator) {
+            } else if (iid == IID_IComparator) {
                 return (IComparator*)this;
             }
             return nullptr;
@@ -144,33 +140,30 @@ ECode TimeZoneNames::GetDisplayName(
 {
     VALIDATE_NOT_NULL(name);
 
-    Array<String> needle{ id };
+    Array<String> needle{id};
     Array<IInterface*> zoneStringsArray(zoneStrings.GetLength());
-    for (Long i = 0;  i < zoneStrings.GetLength();  i++) {
+    for (Long i = 0; i < zoneStrings.GetLength(); i++) {
         AutoPtr<IArrayHolder> zoneStringHolder;
         CArrayHolder::New(zoneStrings[i], IID_IArrayHolder, (IInterface**)&zoneStringHolder);
         zoneStringsArray.Set(i, zoneStringHolder);
     }
     AutoPtr<IArrayHolder> needleHolder;
     CArrayHolder::New(needle, IID_IArrayHolder, (IInterface**)&needleHolder);
-    Integer index = Arrays::BinarySearch(zoneStringsArray,
-            needleHolder, GetZONE_STRINGS_COMPARATOR());
+    Integer index =
+        Arrays::BinarySearch(zoneStringsArray, needleHolder, GetZONE_STRINGS_COMPARATOR());
     if (index >= 0) {
         Array<String> row = zoneStrings[index];
         if (daylight) {
             if (style == ITimeZone::LONG) {
                 *name = row[LONG_NAME_DST];
-            }
-            else {
+            } else {
                 *name = row[SHORT_NAME_DST];
             }
             return NOERROR;
-        }
-        else {
+        } else {
             if (style == ITimeZone::LONG) {
                 *name = row[LONG_NAME];
-            }
-            else {
+            } else {
                 *name = row[SHORT_NAME];
             }
             return NOERROR;
@@ -209,8 +202,8 @@ static bool IsUtc(
     static const ::icu::UnicodeString kUniversal("Universal", 9, ::US_INV);
     static const ::icu::UnicodeString kZulu("Zulu", 4, ::US_INV);
 
-    return id == kEtcUct || id == kEtcUtc || id == kEtcUniversal || id == kEtcZulu ||
-            id == kUct || id == kUtc || id == kUniversal || id == kZulu;
+    return id == kEtcUct || id == kEtcUtc || id == kEtcUniversal || id == kEtcZulu || id == kUct ||
+           id == kUtc || id == kUniversal || id == kZulu;
 }
 
 extern String ToUTF8String(
@@ -224,7 +217,8 @@ static bool SetStringArrayElement(
     // Fill in whatever we got. We don't use the display names if they're "GMT[+-]xx:xx"
     // because icu4c doesn't use the up-to-date time zone transition data, so it gets these
     // wrong. TimeZone.getDisplayName creates accurate names on demand.
-    // TODO: investigate whether it's worth doing that work once in the Java wrapper instead of on-demand.
+    // TODO: investigate whether it's worth doing that work once in the Java wrapper instead of
+    // on-demand.
     static const ::icu::UnicodeString kGmt("GMT", 3, ::US_INV);
     if (!s.isBogus() && !s.startsWith(kGmt)) {
         String str = ToUTF8String(s);
@@ -249,7 +243,8 @@ void TimeZoneNames::FillZoneStrings(
     }
 
     UErrorCode status = U_ZERO_ERROR;
-    std::unique_ptr<::icu::TimeZoneNames> names(::icu::TimeZoneNames::createInstance(icuLocale, status));
+    std::unique_ptr<::icu::TimeZoneNames> names(
+        ::icu::TimeZoneNames::createInstance(icuLocale, status));
     if (FAILED(MaybeThrowIcuException("TimeZoneNames::createInstance", status))) {
         return;
     }
@@ -259,7 +254,7 @@ void TimeZoneNames::FillZoneStrings(
     static const ::icu::UnicodeString kUtc("UTC", 3, ::US_INV);
 
     Long id_count = result.GetLength();
-    for (Long i = 0;  i < id_count;  ++i) {
+    for (Long i = 0; i < id_count; ++i) {
         Array<String> row = result[i];
         String zoneId = row[0];
         if (zoneId.IsNull()) {
@@ -285,10 +280,9 @@ void TimeZoneNames::FillZoneStrings(
             long_std = short_std = long_dst = short_dst = kUtc;
         }
 
-        bool okay = SetStringArrayElement(row, 1, long_std) &&
-                SetStringArrayElement(row, 2, short_std) &&
-                SetStringArrayElement(row, 3, long_dst) &&
-                SetStringArrayElement(row, 4, short_dst);
+        bool okay =
+            SetStringArrayElement(row, 1, long_std) && SetStringArrayElement(row, 2, short_std) &&
+            SetStringArrayElement(row, 3, long_dst) && SetStringArrayElement(row, 4, short_dst);
         if (!okay) {
             return;
         }
@@ -305,7 +299,7 @@ ECode TimeZoneNames::ZoneStringsCache::Create(
 
     Array<String> availableTimeZoneIds = GetAvailableTimeZoneIds();
     Array<Array<String>> result(availableTimeZoneIds.GetLength());
-    for (Long i = 0;  i < availableTimeZoneIds.GetLength();  ++i) {
+    for (Long i = 0; i < availableTimeZoneIds.GetLength(); ++i) {
         result[i] = Array<String>(5);
         result[i][0] = availableTimeZoneIds[i];
     }
@@ -317,10 +311,10 @@ ECode TimeZoneNames::ZoneStringsCache::Create(
     Long end = System::GetNanoTime();
     Long duration = TimeUnit::NANOSECONDS::ToMillis(end - start);
     Logger::V("TimeZoneNames", "Loaded time zone names for \"%s\" in %lld ms",
-            Object::ToString(key).string(), duration);
+              Object::ToString(key).string(), duration);
 
     return CArrayHolder::New(result, IID_IArrayHolder, value);
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore

@@ -102,8 +102,8 @@ ECode BufferedOutputStream::Write(
     FAIL_RETURN(EnsureOpen());
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (size < 0) || (offset > length) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (size < 0) || (offset > length) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -152,5 +152,5 @@ ECode BufferedOutputStream::Close()
     return FAILED(ec) ? ec : ecClose;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

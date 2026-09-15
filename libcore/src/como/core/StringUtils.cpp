@@ -53,8 +53,7 @@ ECode StringUtils::ParseByte(
     Integer i;
     FAIL_RETURN(ParseInteger(s, radix, i));
     if (i < IByte::MIN_VALUE || i > IByte::MAX_VALUE) {
-        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d",
-                                                             s.string(), radix);
+        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d", s.string(), radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = static_cast<Byte>(i);
@@ -69,8 +68,7 @@ ECode StringUtils::ParseShort(
     Integer i;
     FAIL_RETURN(ParseInteger(s, radix, i));
     if (i < IShort::MIN_VALUE || i > IShort::MAX_VALUE) {
-        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d",
-                  s.string(), radix);
+        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d", s.string(), radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = static_cast<Short>(i);
@@ -106,17 +104,16 @@ ECode StringUtils::ParseInteger(
 
     if (len > 0) {
         Char firstChar = s.GetChar(0);
-        if (firstChar < U'0') { // Possible leading "+" or "-"
+        if (firstChar < U'0') {  // Possible leading "+" or "-"
             if (firstChar == U'-') {
                 negative = true;
                 limit = IInteger::MIN_VALUE;
-            }
-            else if (firstChar != U'+') {
+            } else if (firstChar != U'+') {
                 Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
 
-            if (len == 1) { // Cannot have lone "+" or "-"
+            if (len == 1) {  // Cannot have lone "+" or "-"
                 Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
@@ -141,8 +138,7 @@ ECode StringUtils::ParseInteger(
             }
             result -= digit;
         }
-    }
-    else {
+    } else {
         Logger::E("StringUtils", "s == %s", s.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
@@ -179,17 +175,16 @@ ECode StringUtils::ParseLong(
 
     if (len > 0) {
         Char firstChar = s.GetChar(0);
-        if (firstChar < U'0') { // Possible leading "+" or "-"
+        if (firstChar < U'0') {  // Possible leading "+" or "-"
             if (firstChar == U'-') {
                 negative = true;
                 limit = ILong::MIN_VALUE;
-            }
-            else if (firstChar != U'+') {
+            } else if (firstChar != U'+') {
                 Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
 
-            if (len == 1) { // Cannot have lone "+" or "-"
+            if (len == 1) {  // Cannot have lone "+" or "-"
                 Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
@@ -214,8 +209,7 @@ ECode StringUtils::ParseLong(
             }
             result -= digit;
         }
-    }
-    else {
+    } else {
         Logger::E("StringUtils", "s == %s", s.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
@@ -237,47 +231,32 @@ ECode StringUtils::ParseDouble(
     return StringToReal::ParseDouble(s, value);
 }
 
-static Char digits[] = {
-    U'0' , U'1' , U'2' , U'3' , U'4' , U'5' ,
-    U'6' , U'7' , U'8' , U'9' , U'a' , U'b' ,
-    U'c' , U'd' , U'e' , U'f' , U'g' , U'h' ,
-    U'i' , U'j' , U'k' , U'l' , U'm' , U'n' ,
-    U'o' , U'p' , U'q' , U'r' , U's' , U't' ,
-    U'u' , U'v' , U'w' , U'x' , U'y' , U'z'
-};
+static Char digits[] = {U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9', U'a', U'b',
+                        U'c', U'd', U'e', U'f', U'g', U'h', U'i', U'j', U'k', U'l', U'm', U'n',
+                        U'o', U'p', U'q', U'r', U's', U't', U'u', U'v', U'w', U'x', U'y', U'z'};
 
-static Char upperCaseDigits[] = {
-    U'0' , U'1' , U'2' , U'3' , U'4' , U'5' ,
-    U'6' , U'7' , U'8' , U'9' , U'A' , U'B' ,
-    U'C' , U'D' , U'E' , U'F' , U'G' , U'H' ,
-    U'I' , U'J' , U'K' , U'L' , U'M' , U'N' ,
-    U'O' , U'P' , U'Q' , U'R' , U'S' , U'T' ,
-    U'U' , U'V' , U'W' , U'X' , U'Y' , U'Z'
-};
+static Char upperCaseDigits[] = {U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8',
+                                 U'9', U'A', U'B', U'C', U'D', U'E', U'F', U'G', U'H',
+                                 U'I', U'J', U'K', U'L', U'M', U'N', U'O', U'P', U'Q',
+                                 U'R', U'S', U'T', U'U', U'V', U'W', U'X', U'Y', U'Z'};
 
 static Char digitTens[] = {
-    U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0',
-    U'1', U'1', U'1', U'1', U'1', U'1', U'1', U'1', U'1', U'1',
-    U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2',
-    U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3',
-    U'4', U'4', U'4', U'4', U'4', U'4', U'4', U'4', U'4', U'4',
-    U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5',
-    U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6',
-    U'7', U'7', U'7', U'7', U'7', U'7', U'7', U'7', U'7', U'7',
-    U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8',
+    U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'0', U'1', U'1', U'1', U'1', U'1',
+    U'1', U'1', U'1', U'1', U'1', U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2', U'2',
+    U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'3', U'4', U'4', U'4', U'4', U'4',
+    U'4', U'4', U'4', U'4', U'4', U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5', U'5',
+    U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'6', U'7', U'7', U'7', U'7', U'7',
+    U'7', U'7', U'7', U'7', U'7', U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8', U'8',
     U'9', U'9', U'9', U'9', U'9', U'9', U'9', U'9', U'9', U'9',
 };
 
 static Char digitOnes[] = {
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
-    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
+    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4',
+    U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
+    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4',
+    U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
+    U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4',
+    U'5', U'6', U'7', U'8', U'9', U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
     U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9',
 };
 
@@ -310,23 +289,23 @@ static void GetChars(
     for (;;) {
         q = (unsigned int)(i * 52429) >> (16 + 3);
         r = i - ((q << 3) + (q << 1));  // r = i-(q*10) ...
-        buf [--charPos] = digits[r];
+        buf[--charPos] = digits[r];
         i = q;
-        if (i == 0) break;
+        if (i == 0)
+            break;
     }
     if (sign != 0) {
         buf[--charPos] = sign;
     }
 }
 
-static Integer sizeTable[] = {
-                              9, 99, 999, 9999, 99999, 999999, 9999999,
-                              99999999, 999999999, IInteger::MAX_VALUE };
+static Integer sizeTable[] = {9,      99,      999,      9999,      99999,
+                              999999, 9999999, 99999999, 999999999, IInteger::MAX_VALUE};
 
 static Integer StringSize(
     /* [in] */ Integer x)
 {
-    for (Integer i = 0; ; i++) {
+    for (Integer i = 0;; i++) {
         if (x <= sizeTable[i]) {
             return i + 1;
         }
@@ -366,7 +345,7 @@ String StringUtils::ToString(
     Boolean negative = (i < 0);
     Integer charPos = 32;
 
-    if (! negative) {
+    if (!negative) {
         i = -i;
     }
 
@@ -423,11 +402,12 @@ static void GetChars(
     // Fall thru to fast mode for smaller numbers
     // assert(i2 <= 65536, i2);
     for (;;) {
-        q2 = (static_cast<UInteger>(i2 * 52429)) >> (16+3);
+        q2 = (static_cast<UInteger>(i2 * 52429)) >> (16 + 3);
         r = i2 - ((q2 << 3) + (q2 << 1));  // r = i2-(q2*10) ...
         buf[--charPos] = digits[r];
         i2 = q2;
-        if (i2 == 0) break;
+        if (i2 == 0)
+            break;
     }
     if (sign != 0) {
         buf[--charPos] = sign;
@@ -438,7 +418,7 @@ static Integer StringSize(
     /* [in] */ Long x)
 {
     Long p = 10;
-    for (Integer i = 1;  i < 19;  i++) {
+    for (Integer i = 1; i < 19; i++) {
         if (x < p) {
             return i;
         }
@@ -476,7 +456,7 @@ String StringUtils::ToString(
     Integer charPos = 64;
     Boolean negative = (i < 0);
 
-    if (! negative) {
+    if (!negative) {
         i = -i;
     }
 
@@ -514,7 +494,7 @@ String StringUtils::ToOctalString(
 
     do {
         buf[--cursor] = digits[i & 7];
-    } while ((i = (static_cast<UInteger>(i) >> 3) ) != 0);
+    } while ((i = (static_cast<UInteger>(i) >> 3)) != 0);
 
     return String(buf + cursor, bufLen - cursor);
 }
@@ -579,18 +559,17 @@ String StringUtils::ToHexString(
 String StringUtils::ToHexString(
     /* [in] */ Double d)
 {
-    if (! Math::IsFinite(d)) {
+    if (!Math::IsFinite(d)) {
         // For infinity and NaN, use the decimal output.
         return ToString(d);
-    }
-    else {
+    } else {
         // Initialized to maximum size of output.
         AutoPtr<IStringBuilder> answer;
         ECode ec = CStringBuilder::New(24, IID_IStringBuilder, (IInterface**)&answer);
         if (FAILED(ec))
             return nullptr;
 
-        if (Math::CopySign(1.0, d) == -1.0){
+        if (Math::CopySign(1.0, d) == -1.0) {
             answer->Append(U'-');
         }
 
@@ -600,17 +579,15 @@ String StringUtils::ToHexString(
 
         if (d == 0.0) {
             answer->Append(String("0.0p0"));
-        }
-        else {
+        } else {
             Boolean subnormal = (d < DoubleConsts::MIN_NORMAL);
 
             // Isolate significand bits and OR in a high-order bit
             // so that the string representation has a known
             // length.
-            Long signifBits = (Math::DoubleToLongBits(d) &
-                                            DoubleConsts::SIGNIF_BIT_MASK) |
-                                            0x1000000000000000LL;
-                                            // 7 6 5 4 3 2 1 0
+            Long signifBits =
+                (Math::DoubleToLongBits(d) & DoubleConsts::SIGNIF_BIT_MASK) | 0x1000000000000000LL;
+            // 7 6 5 4 3 2 1 0
 
             // Subnormal values have a 0 implicit bit; normal
             // values have a 1 implicit bit.
@@ -621,10 +598,9 @@ String StringUtils::ToHexString(
             // replace with a single 0; otherwise, remove all
             // trailing zeros.
             String signif = StringUtils::ToHexString(signifBits).Substring(3, 16);
-            if (signif.Equals("0000000000000")) { // 13 zeros
+            if (signif.Equals("0000000000000")) {  // 13 zeros
                 answer->Append(U'0');
-            }
-            else {
+            } else {
                 String replacedStr;
                 StringUtils::ReplaceFirst(signif, String("0{1,12}$"), String(""), replacedStr);
                 answer->Append(replacedStr);
@@ -635,8 +611,7 @@ String StringUtils::ToHexString(
             // value for double; otherwise, extract and report d's
             // exponent (the representation of a subnormal uses
             // E_min -1).
-            answer->Append(subnormal ? DoubleConsts::MIN_EXPONENT :
-                                                            Math::GetExponent(d));
+            answer->Append(subnormal ? DoubleConsts::MIN_EXPONENT : Math::GetExponent(d));
         }
         String answerStr;
         answer->ToString(answerStr);
@@ -688,7 +663,7 @@ Array<String> StringUtils::Split(
     // Try fast splitting without allocating Pattern object
     Array<String> strArr;
     Pattern::FastSplit(regex, input, limit, &strArr);
-    if (! strArr.IsNull()) {
+    if (!strArr.IsNull()) {
         return strArr;
     }
 
@@ -723,10 +698,7 @@ String StringUtils::Format(
     return Object::ToString(formatter);
 }
 
-class CaseInsensitiveComparator
-    : public Object
-    , public IComparator
-{
+class CaseInsensitiveComparator : public Object, public IComparator {
 public:
     COMO_INTERFACE_DECL();
 
@@ -754,7 +726,7 @@ ECode CaseInsensitiveComparator::Compare(
     Integer n1 = s1.GetLength();
     Integer n2 = s2.GetLength();
     Integer min = Math::Min(n1, n2);
-    for (Integer i = 0;  i < min;  i++) {
+    for (Integer i = 0; i < min; i++) {
         Char c1 = s1.GetChar(i);
         Char c2 = s2.GetChar(i);
         if (c1 != c2) {
@@ -788,5 +760,5 @@ AutoPtr<IComparator> StringUtils::GetStringCASE_INSENSITIVE_ORDER()
     return CASE_INSENSITIVE_ORDER;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

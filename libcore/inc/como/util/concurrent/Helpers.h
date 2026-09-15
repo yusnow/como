@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_HELPERS_H__
-#define __COMO_UTIL_CONCURRENT_HELPERS_H__
+#ifndef COMO_UTIL_CONCURRENT_HELPERS_H_
+#define COMO_UTIL_CONCURRENT_HELPERS_H_
 
 #include <comotypes.h>
 #include <comointfs.h>
@@ -24,8 +24,7 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class Helpers
-{
+class Helpers {
 public:
     static String ToString(
         /* [in] */ const Array<String>& a,
@@ -43,8 +42,8 @@ private:
         /* [in] */ IInterface* x);
 };
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_HELPERS_H__
+#endif  // COMO_UTIL_CONCURRENT_HELPERS_H_

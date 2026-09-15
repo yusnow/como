@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVETHREADLIST_H__
-#define __COMO_CORE_NATIVETHREADLIST_H__
+#ifndef COMO_CORE_NATIVETHREADLIST_H_
+#define COMO_CORE_NATIVETHREADLIST_H_
 
 #include "como/core/NativeThread.h"
 #include "como/core/NativeTimeUtils.h"
@@ -28,8 +28,7 @@ namespace core {
 class NativeThread;
 class Thread;
 
-class NativeThreadList
-{
+class NativeThreadList {
 public:
     explicit NativeThreadList(
         /* [in] */ uint64_t threadSuspendTimeoutNs);
@@ -39,10 +38,10 @@ public:
         /* [in] */ Boolean forDebugger = false);
 
     // Suspend a thread using a peer, typically used by the debugger. Returns the thread on success,
-    // else null. The peer is used to identify the thread to avoid races with the thread terminating.
-    // If the thread should be suspended then value of requestSuspension should be true otherwise
-    // the routine will wait for a previous suspend request. If the suspension times out then *timeout
-    // is set to true.
+    // else null. The peer is used to identify the thread to avoid races with the thread
+    // terminating. If the thread should be suspended then value of requestSuspension should be true
+    // otherwise the routine will wait for a previous suspend request. If the suspension times out
+    // then *timeout is set to true.
     NativeThread* SuspendThreadByPeer(
         /* [in] */ Thread* peer,
         /* [in] */ Boolean requestSuspension,
@@ -51,8 +50,9 @@ public:
 
     // Suspend a thread using its thread id, typically used by lock/monitor inflation. Returns the
     // thread on success else null. The thread id is used to identify the thread to avoid races with
-    // the thread terminating. Note that as thread ids are recycled this may not suspend the expected
-    // thread, that may be terminating. If the suspension times out then *timeout is set to true.
+    // the thread terminating. Note that as thread ids are recycled this may not suspend the
+    // expected thread, that may be terminating. If the suspension times out then *timeout is set to
+    // true.
     NativeThread* SuspendThreadByThreadId(
         /* [in] */ uint32_t threadId,
         /* [in] */ Boolean debugSuspension,
@@ -104,7 +104,7 @@ private:
     const uint64_t mThreadSuspendTimeoutNs;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVETHREADLIST_H__
+#endif  // COMO_CORE_NATIVETHREADLIST_H_

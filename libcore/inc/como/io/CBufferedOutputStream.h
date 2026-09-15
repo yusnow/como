@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CBUFFEREDOUTPUTSTREAM_H__
-#define __COMO_IO_CBUFFEREDOUTPUTSTREAM_H__
+#ifndef COMO_IO_CBUFFEREDOUTPUTSTREAM_H_
+#define COMO_IO_CBUFFEREDOUTPUTSTREAM_H_
 
 #include "como/io/BufferedOutputStream.h"
 #include "_como_io_CBufferedOutputStream.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CBufferedOutputStream)
-    , public BufferedOutputStream
-{
+Coclass(CBufferedOutputStream), public BufferedOutputStream {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CBUFFEREDOUTPUTSTREAM_H__
+#endif  // COMO_IO_CBUFFEREDOUTPUTSTREAM_H_

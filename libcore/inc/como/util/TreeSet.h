@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_TREESET_H__
-#define __COMO_UTIL_TREESET_H__
+#ifndef COMO_UTIL_TREESET_H_
+#define COMO_UTIL_TREESET_H_
 
 #include "como/util/AbstractSet.h"
 #include "como.core.ICloneable.h"
@@ -32,14 +32,12 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class TreeSet
-    : public AbstractSet
-    , public ITreeSet
-    , public INavigableSet
-    , public ISortedSet
-    , public ICloneable
-    , public ISerializable
-{
+class TreeSet : public AbstractSet,
+                public ITreeSet,
+                public INavigableSet,
+                public ISortedSet,
+                public ICloneable,
+                public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -162,7 +160,7 @@ private:
     AutoPtr<INavigableMap> mMap;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_TREESET_H__
+#endif  // COMO_UTIL_TREESET_H_

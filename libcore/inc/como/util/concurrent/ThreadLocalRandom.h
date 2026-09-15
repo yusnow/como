@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H__
-#define __COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H__
+#ifndef COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H_
+#define COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H_
 
 #include "como/util/Random.h"
 #include "como.core.IThreadLocal.h"
@@ -29,10 +29,7 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ThreadLocalRandom
-    : public Random
-    , public IThreadLocalRandom
-{
+class ThreadLocalRandom : public Random, public IThreadLocalRandom {
 public:
     COMO_INTERFACE_DECL();
 
@@ -150,15 +147,13 @@ private:
 
     // Constants from SplittableRandom
     static constexpr Double DOUBLE_UNIT = 0x1.0p-53;  // 1.0  / (1L << 53)
-    static constexpr Float FLOAT_UNIT  = 0x1.0p-24f; // 1.0f / (1 << 24)
+    static constexpr Float FLOAT_UNIT = 0x1.0p-24f;   // 1.0f / (1 << 24)
 };
 
-inline ThreadLocalRandom::ThreadLocalRandom()
-    : mInitialized(true)
-{}
+inline ThreadLocalRandom::ThreadLocalRandom() : mInitialized(true) {}
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H__
+#endif  // COMO_UTIL_CONCURRENT_THREADLOCALRANDOM_H_

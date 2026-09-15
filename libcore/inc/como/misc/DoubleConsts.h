@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_DOUBLECONSTS_H__
-#define __COMO_MISC_DOUBLECONSTS_H__
+#ifndef COMO_MISC_DOUBLECONSTS_H_
+#define COMO_MISC_DOUBLECONSTS_H_
 
 #include <comotypes.h>
 
 namespace como {
 namespace misc {
 
-class DoubleConsts
-{
+class DoubleConsts {
 public:
     static const Double POSITIVE_INFINITY;
     static const Double NEGATIVE_INFINITY;
@@ -88,7 +87,7 @@ private:
     DoubleConsts();
 };
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_DOUBLECONSTS_H__
+#endif  // COMO_MISC_DOUBLECONSTS_H_

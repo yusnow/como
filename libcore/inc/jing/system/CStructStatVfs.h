@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTSTATVFS_H__
-#define __JING_SYSTEM_CSTRUCTSTATVFS_H__
+#ifndef JING_SYSTEM_CSTRUCTSTATVFS_H_
+#define JING_SYSTEM_CSTRUCTSTATVFS_H_
 
 #include "jing.system.IStructStatVfs.h"
 #include "_jing_system_CStructStatVfs.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructStatVfs)
-    , public Object
-    , public IStructStatVfs
-{
+Coclass(CStructStatVfs), public Object, public IStructStatVfs {
 public:
     COMO_INTERFACE_DECL();
 
@@ -114,7 +111,7 @@ private:
     Long mNamemax;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTSTATVFS_H__
+#endif  // JING_SYSTEM_CSTRUCTSTATVFS_H_

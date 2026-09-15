@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_UNIXFILESYSTEM_H__
-#define __COMO_IO_UNIXFILESYSTEM_H__
+#ifndef COMO_IO_UNIXFILESYSTEM_H_
+#define COMO_IO_UNIXFILESYSTEM_H_
 
 #include "como/io/ExpiringCache.h"
 #include "como/io/FileSystem.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace io {
 
-class UnixFileSystem
-    : public FileSystem
-{
+class UnixFileSystem : public FileSystem {
 public:
     UnixFileSystem();
 
@@ -206,7 +204,7 @@ private:
     ExpiringCache mCcmHomePrefixCache;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_UNIXFILESYSTEM_H__
+#endif  // COMO_IO_UNIXFILESYSTEM_H_

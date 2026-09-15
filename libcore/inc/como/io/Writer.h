@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_WRITER_H__
-#define __COMO_IO_WRITER_H__
+#ifndef COMO_IO_WRITER_H_
+#define COMO_IO_WRITER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAppendable.h"
@@ -35,14 +35,12 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class Writer
-    : public SyncObject
-    , public IWriter
-    , public IAppendable
-    , public ICloseable
-    , public IFlushable
-    , public IAutoCloseable
-{
+class Writer : public SyncObject,
+               public IWriter,
+               public IAppendable,
+               public ICloseable,
+               public IFlushable,
+               public IAutoCloseable {
 protected:
     virtual ~Writer();
 
@@ -89,7 +87,7 @@ private:
     static constexpr Integer WRITE_BUFFER_SIZE = 1024;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_WRITER_H__
+#endif  // COMO_IO_WRITER_H_

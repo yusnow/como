@@ -22,9 +22,7 @@
 namespace como {
 namespace util {
 
-class Sublist
-    : public AbstractList
-{
+class Sublist : public AbstractList {
 public:
     ECode Constructor(
         /* [in] */ AbstractList* list,
@@ -99,10 +97,7 @@ private:
 
 //-------------------------------------------------------------------------
 
-class RandomAccessSubList
-    : public Sublist
-    , public IRandomAccess
-{
+class RandomAccessSubList : public Sublist, public IRandomAccess {
 public:
     COMO_INTERFACE_DECL();
 
@@ -133,7 +128,8 @@ ECode AbstractList::Add(
     Integer size;
     GetSize(size);
     FAIL_RETURN(Add(size, obj));
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -174,8 +170,7 @@ ECode AbstractList::IndexOf(
                 return it->GetPreviousIndex(index);
             }
         }
-    }
-    else {
+    } else {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> next;
@@ -206,8 +201,7 @@ ECode AbstractList::LastIndexOf(
                 return it->GetNextIndex(index);
             }
         }
-    }
-    else {
+    } else {
         Boolean hasPrev;
         while (it->HasPrevious(hasPrev), hasPrev) {
             AutoPtr<IInterface> prev;
@@ -294,8 +288,7 @@ ECode AbstractList::SubList(
         FAIL_RETURN(list->Constructor(this, fromIndex, toIndex));
         subList = list.Get();
         return NOERROR;
-    }
-    else {
+    } else {
         AutoPtr<Sublist> list = new Sublist();
         if (nullptr == list)
             return E_OUT_OF_MEMORY_ERROR;
@@ -364,7 +357,7 @@ ECode AbstractList::RemoveRange(
     AutoPtr<IListIterator> it;
     FAIL_RETURN(GetListIterator(fromIndex, it));
 
-    for (Integer i = 0, n = toIndex - fromIndex;  i < n;  i++) {
+    for (Integer i = 0, n = toIndex - fromIndex; i < n; i++) {
         AutoPtr<IInterface> e;
         it->Next(e);
         it->Remove();
@@ -603,8 +596,7 @@ ECode Sublist::Constructor(
     /* [in] */ Integer toIndex)
 {
     Integer size;
-    if (fromIndex < 0 || (list->GetSize(size), toIndex > size) ||
-                                                        (fromIndex > toIndex)) {
+    if (fromIndex < 0 || (list->GetSize(size), toIndex > size) || (fromIndex > toIndex)) {
         Logger::E("SubList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -676,7 +668,7 @@ ECode Sublist::RemoveRange(
     FAIL_RETURN(CheckForComodification());
     mL->RemoveRange(fromIndex + mOffset, toIndex + mOffset);
     mModCount = mL->mModCount;
-    mSize -= (toIndex-fromIndex);
+    mSize -= (toIndex - fromIndex);
     return NOERROR;
 }
 
@@ -699,7 +691,8 @@ ECode Sublist::AddAll(
     Integer cSize;
     c->GetSize(cSize);
     if (cSize == 0) {
-        if (nullptr != result) *result = false;
+        if (nullptr != result)
+            *result = false;
         return NOERROR;
     }
 
@@ -707,7 +700,8 @@ ECode Sublist::AddAll(
     mL->AddAll(index + mOffset, c, result);
     mModCount = mL->mModCount;
     mSize += cSize;
-    if (nullptr != result) *result = true;
+    if (nullptr != result)
+        *result = true;
     return NOERROR;
 }
 
@@ -728,11 +722,7 @@ ECode Sublist::GetListIterator(
     FAIL_RETURN(CheckForComodification());
     FAIL_RETURN(RangeCheckForAdd(index));
 
-    class _ListIterator
-        : public LightRefBase
-        , public IListIterator
-        , public IIterator
-    {
+    class _ListIterator : public LightRefBase, public IListIterator, public IIterator {
     public:
         _ListIterator(
             /* [in] */ Sublist* owner,
@@ -759,11 +749,9 @@ ECode Sublist::GetListIterator(
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IIterator*)this;
-            }
-            else if (iid == IID_IListIterator) {
+            } else if (iid == IID_IListIterator) {
                 return (IListIterator*)this;
-            }
-            else if (iid == IID_IIterator) {
+            } else if (iid == IID_IIterator) {
                 return (IIterator*)this;
             }
             return nullptr;
@@ -776,8 +764,7 @@ ECode Sublist::GetListIterator(
             if (object == (IInterface*)(IListIterator*)this) {
                 iid = IID_IListIterator;
                 return NOERROR;
-            }
-            else if (object == (IInterface*)(IIterator*)this) {
+            } else if (object == (IInterface*)(IIterator*)this) {
                 iid = IID_IIterator;
                 return NOERROR;
             }
@@ -946,5 +933,5 @@ ECode RandomAccessSubList::SubList(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

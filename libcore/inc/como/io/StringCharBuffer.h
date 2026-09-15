@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_STRINGCHARBUFFER_H__
-#define __COMO_IO_STRINGCHARBUFFER_H__
+#ifndef COMO_IO_STRINGCHARBUFFER_H_
+#define COMO_IO_STRINGCHARBUFFER_H_
 
 #include "como/io/CharBuffer.h"
 
 namespace como {
 namespace io {
 
-class StringCharBuffer
-    : public CharBuffer
-{
+class StringCharBuffer : public CharBuffer {
 public:
     ECode Constructor(
         /* [in] */ ICharSequence* s,
@@ -92,7 +90,7 @@ protected:
     AutoPtr<ICharSequence> mStr;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_STRINGCHARBUFFER_H__
+#endif  // COMO_IO_STRINGCHARBUFFER_H_

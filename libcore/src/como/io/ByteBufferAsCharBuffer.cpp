@@ -81,8 +81,7 @@ ECode ByteBufferAsCharBuffer::Duplicate(
     if (nullptr == bb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(bb->Constructor(
-                            mBB, MarkValue(), pos, lim, cap, mOffset, mOrder));
+    FAIL_RETURN(bb->Constructor(mBB, MarkValue(), pos, lim, cap, mOffset, mOrder));
     buffer = (ICharBuffer*)bb.Get();
     return NOERROR;
 }
@@ -101,8 +100,8 @@ ECode ByteBufferAsCharBuffer::AsReadOnlyBuffer(
     if (nullptr == bb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(bb->Constructor(
-            (ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
+    FAIL_RETURN(
+        bb->Constructor((ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
     buffer = (ICharBuffer*)bb.Get();
     return NOERROR;
 }
@@ -131,7 +130,7 @@ ECode ByteBufferAsCharBuffer::Get(
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -207,8 +206,7 @@ ECode ByteBufferAsCharBuffer::Compact()
         FAIL_RETURN(holder->GetArray(&bytes));
 
         bytes.Copy(Ix(0), bytes, Ix(pos), rem << 2);
-    }
-    else {
+    } else {
         void* dst = reinterpret_cast<void*>(mBB->mAddress + Ix(0));
         void* src = reinterpret_cast<void*>(mBB->mAddress + Ix(pos));
         memmove(dst, src, rem << 2);
@@ -278,8 +276,7 @@ ECode ByteBufferAsCharBuffer::SubSequence(
     if (nullptr == bb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(bb->Constructor(
-                        mBB, -1, pos + start, pos + end, cap, mOffset, mOrder));
+    FAIL_RETURN(bb->Constructor(mBB, -1, pos + start, pos + end, cap, mOffset, mOrder));
     subcsq = (ICharSequence*)bb.Get();
     return NOERROR;
 }
@@ -291,5 +288,5 @@ ECode ByteBufferAsCharBuffer::GetOrder(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

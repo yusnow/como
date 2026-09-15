@@ -21,8 +21,7 @@
 namespace como {
 namespace core {
 
-static CONS_PROI_2
-void CoreStartup()
+static CONS_PROI_2 void CoreStartup()
 {
     if (!NativeRuntime::Create()) {
         Logger::E("CoreStartup", "Creating NativeRuntime failed.");
@@ -36,5 +35,5 @@ void CoreStartup()
     }
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

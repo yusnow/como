@@ -49,8 +49,7 @@ namespace util {
  * purpose digest: the callers can only ask for the digest of the data that
  * has been given to Update() once.
  */
-class Md5
-{
+class Md5 {
 public:
     Md5()
     {
@@ -84,22 +83,21 @@ public:
     void Final(
         /* [out] */ Array<Byte>& digest)
     {
-        static const unsigned char PADDING[64] = { 0x80 };
+        static const unsigned char PADDING[64] = {0x80};
 
         ULong bitLength = mTotalLength << 3;
-        Integer padLength = (mBufferLength < 56)
-                ? (56 - mBufferLength) : (120 - mBufferLength);
+        Integer padLength = (mBufferLength < 56) ? (56 - mBufferLength) : (120 - mBufferLength);
         Update((const Byte*)PADDING, padLength);
 
         Byte lengthBytes[8];
-        for (Integer i = 0;  i < 8;  i++) {
+        for (Integer i = 0; i < 8; i++) {
             lengthBytes[i] = (Byte)(bitLength >> (8 * i));
         }
         Update(lengthBytes, 8);
 
         digest = Array<Byte>(16);
-        for (Integer i = 0;  i < 4;  i++) {
-            for (Integer j = 0;  j < 4;  j++) {
+        for (Integer i = 0; i < 4; i++) {
+            for (Integer j = 0; j < 4; j++) {
                 digest[i * 4 + j] = (Byte)(mState[i] >> (8 * j));
             }
         }
@@ -117,36 +115,27 @@ private:
         /* [in] */ const Byte* block)
     {
         static const UInteger K[64] = {
-            0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee,
-            0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
-            0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be,
-            0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
-            0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa,
-            0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
-            0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
-            0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
-            0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c,
-            0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
-            0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05,
-            0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
-            0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039,
-            0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
-            0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1,
-            0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391
-        };
-        static const Integer S[64] = {
-            7, 12, 17, 22,  7, 12, 17, 22,  7, 12, 17, 22,  7, 12, 17, 22,
-            5,  9, 14, 20,  5,  9, 14, 20,  5,  9, 14, 20,  5,  9, 14, 20,
-            4, 11, 16, 23,  4, 11, 16, 23,  4, 11, 16, 23,  4, 11, 16, 23,
-            6, 10, 15, 21,  6, 10, 15, 21,  6, 10, 15, 21,  6, 10, 15, 21
-        };
+            0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
+            0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
+            0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
+            0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
+            0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122,
+            0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa,
+            0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244,
+            0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+            0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
+            0xeb86d391};
+        static const Integer S[64] = {7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+                                      5, 9,  14, 20, 5, 9,  14, 20, 5, 9,  14, 20, 5, 9,  14, 20,
+                                      4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+                                      6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21};
 
         UInteger words[16];
-        for (Integer i = 0;  i < 16;  i++) {
-            words[i] = ((UInteger)(unsigned char)block[i * 4])
-                    | (((UInteger)(unsigned char)block[i * 4 + 1]) << 8)
-                    | (((UInteger)(unsigned char)block[i * 4 + 2]) << 16)
-                    | (((UInteger)(unsigned char)block[i * 4 + 3]) << 24);
+        for (Integer i = 0; i < 16; i++) {
+            words[i] = ((UInteger)(unsigned char)block[i * 4]) |
+                       (((UInteger)(unsigned char)block[i * 4 + 1]) << 8) |
+                       (((UInteger)(unsigned char)block[i * 4 + 2]) << 16) |
+                       (((UInteger)(unsigned char)block[i * 4 + 3]) << 24);
         }
 
         UInteger a = mState[0];
@@ -154,22 +143,19 @@ private:
         UInteger c = mState[2];
         UInteger d = mState[3];
 
-        for (Integer i = 0;  i < 64;  i++) {
+        for (Integer i = 0; i < 64; i++) {
             UInteger f;
             Integer g;
-            if (i < 16) {                   /* F(b, c, d) */
+            if (i < 16) { /* F(b, c, d) */
                 f = (b & c) | (~b & d);
                 g = i;
-            }
-            else if (i < 32) {              /* G(b, c, d) */
+            } else if (i < 32) { /* G(b, c, d) */
                 f = (b & d) | (c & ~d);
                 g = (5 * i + 1) & 0x0f;
-            }
-            else if (i < 48) {              /* H(b, c, d) */
+            } else if (i < 48) { /* H(b, c, d) */
                 f = b ^ c ^ d;
                 g = (3 * i + 5) & 0x0f;
-            }
-            else {                          /* I(b, c, d) */
+            } else { /* I(b, c, d) */
                 f = c ^ (b | ~d);
                 g = (7 * i) & 0x0f;
             }
@@ -211,10 +197,9 @@ private:
 
 COMO_INTERFACE_IMPL_3(UUID, SyncObject, IUUID, IComparable, ICloneable);
 
-UUID::UUID()
-    : mMostSigBits(0)
-    , mLeastSigBits(0)
-{}
+UUID::UUID() : mMostSigBits(0), mLeastSigBits(0)
+{
+}
 
 ECode UUID::Constructor(
     /* [in] */ Long mostSigBits,
@@ -271,10 +256,13 @@ ECode UUID::CompareTo(
 
     // The ordering is intentionally set up so that the UUIDs can simply be
     // numerically compared as two numbers.
-    result = (mMostSigBits < id->mMostSigBits ? -1 :
-             (mMostSigBits > id->mMostSigBits ? 1 :
-             (mLeastSigBits < id->mLeastSigBits ? -1 :
-             (mLeastSigBits > id->mLeastSigBits ? 1 : 0))));
+    result = (mMostSigBits < id->mMostSigBits
+                  ? -1
+                  : (mMostSigBits > id->mMostSigBits
+                         ? 1
+                         : (mLeastSigBits < id->mLeastSigBits
+                                ? -1
+                                : (mLeastSigBits > id->mLeastSigBits ? 1 : 0))));
     return NOERROR;
 }
 
@@ -283,9 +271,8 @@ ECode UUID::Equals(
     /* [out] */ Boolean& same)
 {
     UUID* id = (UUID*)IUUID::Probe(obj);
-    same = (nullptr != id)
-            && (mMostSigBits == id->mMostSigBits)
-            && (mLeastSigBits == id->mLeastSigBits);
+    same = (nullptr != id) && (mMostSigBits == id->mMostSigBits) &&
+           (mLeastSigBits == id->mLeastSigBits);
     return NOERROR;
 }
 
@@ -335,20 +322,17 @@ ECode UUID::Timestamp(
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
 
-    timestamp = ((mMostSigBits & 0x0FFFLL) << 48)
-            | (((mMostSigBits >> 16) & 0x0FFFFLL) << 32)
-            | (((ULong)mMostSigBits) >> 32);
+    timestamp = ((mMostSigBits & 0x0FFFLL) << 48) | (((mMostSigBits >> 16) & 0x0FFFFLL) << 32) |
+                (((ULong)mMostSigBits) >> 32);
     return NOERROR;
 }
 
 ECode UUID::ToString(
     /* [out] */ String& desc)
 {
-    desc = Digits(mMostSigBits >> 32, 8) + "-"
-         + Digits(mMostSigBits >> 16, 4) + "-"
-         + Digits(mMostSigBits, 4) + "-"
-         + Digits(mLeastSigBits >> 48, 4) + "-"
-         + Digits(mLeastSigBits, 12);
+    desc = Digits(mMostSigBits >> 32, 8) + "-" + Digits(mMostSigBits >> 16, 4) + "-" +
+           Digits(mMostSigBits, 4) + "-" + Digits(mLeastSigBits >> 48, 4) + "-" +
+           Digits(mLeastSigBits, 12);
     return NOERROR;
 }
 
@@ -385,26 +369,26 @@ ECode UUID::RandomUUID(
         IRandom* random = IRandom::Probe(secureRandom);
         if (nullptr != random) {
             ec = random->NextBytes(randomBytes);
-        }
-        else {
+        } else {
             ec = E_FAILED_EXCEPTION;
         }
     }
     if (FAILED(ec)) {
         // The security provider is not usable in this environment, the
         // pseudo random generator of this library is used instead.
-        Logger::W("UUID", "The secure random generator is unavailable, "
-                "the pseudo random generator is used instead.");
+        Logger::W("UUID",
+                  "The secure random generator is unavailable, "
+                  "the pseudo random generator is used instead.");
 
         AutoPtr<IRandom> random;
         FAIL_RETURN(CRandom::New(IID_IRandom, (IInterface**)&random));
         FAIL_RETURN(random->NextBytes(randomBytes));
     }
 
-    randomBytes[6] = (Byte)(randomBytes[6] & 0x0f);   /* clear version    */
-    randomBytes[6] = (Byte)(randomBytes[6] | 0x40);   /* set to version 4 */
-    randomBytes[8] = (Byte)(randomBytes[8] & 0x3f);   /* clear variant    */
-    randomBytes[8] = (Byte)(randomBytes[8] | 0x80);   /* set to IETF      */
+    randomBytes[6] = (Byte)(randomBytes[6] & 0x0f); /* clear version    */
+    randomBytes[6] = (Byte)(randomBytes[6] | 0x40); /* set to version 4 */
+    randomBytes[8] = (Byte)(randomBytes[8] & 0x3f); /* clear variant    */
+    randomBytes[8] = (Byte)(randomBytes[8] | 0x80); /* set to IETF      */
 
     FromBytes(randomBytes, uuid);
     return NOERROR;
@@ -420,10 +404,10 @@ ECode UUID::NameUUIDFromBytes(
     Array<Byte> digest;
     md5.Final(digest);
 
-    digest[6] = (Byte)(digest[6] & 0x0f);             /* clear version    */
-    digest[6] = (Byte)(digest[6] | 0x30);             /* set to version 3 */
-    digest[8] = (Byte)(digest[8] & 0x3f);             /* clear variant    */
-    digest[8] = (Byte)(digest[8] | 0x80);             /* set to IETF      */
+    digest[6] = (Byte)(digest[6] & 0x0f); /* clear version    */
+    digest[6] = (Byte)(digest[6] | 0x30); /* set to version 3 */
+    digest[8] = (Byte)(digest[8] & 0x3f); /* clear variant    */
+    digest[8] = (Byte)(digest[8] | 0x80); /* set to IETF      */
 
     FromBytes(digest, uuid);
     return NOERROR;
@@ -446,7 +430,7 @@ ECode UUID::Parse(
     /* [out] */ Long& mostSigBits,
     /* [out] */ Long& leastSigBits)
 {
-    static const Integer GROUPS[] = { 8, 4, 4, 4, 12 };
+    static const Integer GROUPS[] = {8, 4, 4, 4, 12};
 
     if (name.GetLength() != 36) {
         Logger::E("UUID", "Invalid UUID string: %s.", name.string());
@@ -455,14 +439,14 @@ ECode UUID::Parse(
 
     Long groups[5];
     Integer index = 0;
-    for (Integer i = 0;  i < 5;  i++) {
+    for (Integer i = 0; i < 5; i++) {
         if ((i > 0) && (name.GetChar(index++) != (Char)'-')) {
             Logger::E("UUID", "Invalid UUID string: %s.", name.string());
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
 
         Long value = 0;
-        for (Integer j = 0;  j < GROUPS[i];  j++, index++) {
+        for (Integer j = 0; j < GROUPS[i]; j++, index++) {
             Integer digit = Character::Digit(name.GetChar(index), 16);
             if (digit < 0) {
                 Logger::E("UUID", "Invalid UUID string: %s.", name.string());
@@ -489,10 +473,10 @@ ECode UUID::FromBytes(
 
     Long mostSigBits = 0;
     Long leastSigBits = 0;
-    for (Integer i = 0;  i < 8;  i++) {
+    for (Integer i = 0; i < 8; i++) {
         mostSigBits = (mostSigBits << 8) | (data[i] & 0xff);
     }
-    for (Integer i = 8;  i < 16;  i++) {
+    for (Integer i = 8; i < 16; i++) {
         leastSigBits = (leastSigBits << 8) | (data[i] & 0xff);
     }
 
@@ -506,8 +490,7 @@ void UUID::FromBits(
     /* [out] */ AutoPtr<IUUID>& uuid)
 {
     AutoPtr<IUUID> newUuid;
-    ECode ec = CUUID::New(mostSigBits, leastSigBits, IID_IUUID,
-                                                 (IInterface**)&newUuid);
+    ECode ec = CUUID::New(mostSigBits, leastSigBits, IID_IUUID, (IInterface**)&newUuid);
     if (FAILED(ec)) {
         Logger::E("UUID", "Failed to create the UUID object.");
         uuid = nullptr;
@@ -524,5 +507,5 @@ String UUID::Digits(
     return StringUtils::ToHexString(hi | (val & (hi - 1))).Substring(1);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

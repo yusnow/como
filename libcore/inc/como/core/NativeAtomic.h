@@ -30,8 +30,8 @@
  * limitations under the License.
  */
 
-#ifndef __COMO_CORE_NATIVEATOMIC_H__
-#define __COMO_CORE_NATIVEATOMIC_H__
+#ifndef COMO_CORE_NATIVEATOMIC_H_
+#define COMO_CORE_NATIVEATOMIC_H_
 
 #include <comotypes.h>
 #include <atomic>
@@ -54,8 +54,7 @@ namespace core {
 // non-quasiatomic operations on the same address, nor about
 // quasiatomic operations that are performed on partially-overlapping
 // memory.
-class QuasiAtomic
-{
+class QuasiAtomic {
 public:
     static void ThreadFenceAcquire();
 
@@ -64,25 +63,20 @@ public:
     static void ThreadFenceSequentiallyConsistent();
 };
 
-inline void QuasiAtomic::ThreadFenceAcquire()
-{
+inline void QuasiAtomic::ThreadFenceAcquire() {
     std::atomic_thread_fence(std::memory_order_acquire);
 }
 
-inline void QuasiAtomic::ThreadFenceRelease()
-{
+inline void QuasiAtomic::ThreadFenceRelease() {
     std::atomic_thread_fence(std::memory_order_release);
 }
 
-inline void QuasiAtomic::ThreadFenceSequentiallyConsistent()
-{
+inline void QuasiAtomic::ThreadFenceSequentiallyConsistent() {
     std::atomic_thread_fence(std::memory_order_seq_cst);
 }
 
-
-template<typename T>
-class PACKED(sizeof(T)) Atomic : public std::atomic<T>
-{
+template <typename T>
+class PACKED(sizeof(T)) Atomic : public std::atomic<T> {
 public:
     Atomic<T>();
 
@@ -132,9 +126,9 @@ public:
         /* [in] */ T expected,
         /* [in] */ T desired);
 
-    // Atomically replace the value with desired value if it matches the expected value. Prior writes
-    // to other memory locations become visible to the threads that do a consume or an acquire on the
-    // same location.
+    // Atomically replace the value with desired value if it matches the expected value. Prior
+    // writes to other memory locations become visible to the threads that do a consume or an
+    // acquire on the same location.
     Boolean CompareExchangeStrongRelease(
         /* [in] */ T expected,
         /* [in] */ T desired);
@@ -144,16 +138,16 @@ public:
         /* [in] */ T expected,
         /* [in] */ T desired);
 
-    // Atomically replace the value with desired value if it matches the expected value. Prior writes
-    // made to other memory locations by the thread that did the release become visible in this
-    // thread.
+    // Atomically replace the value with desired value if it matches the expected value. Prior
+    // writes made to other memory locations by the thread that did the release become visible in
+    // this thread.
     Boolean CompareExchangeWeakAcquire(
         /* [in] */ T expected,
         /* [in] */ T desired);
 
-    // Atomically replace the value with desired value if it matches the expected value. prior writes
-    // to other memory locations become visible to the threads that do a consume or an acquire on the
-    // same location.
+    // Atomically replace the value with desired value if it matches the expected value. prior
+    // writes to other memory locations become visible to the threads that do a consume or an
+    // acquire on the same location.
     Boolean CompareExchangeWeakRelease(
         /* [in] */ T expected,
         /* [in] */ T desired);
@@ -181,200 +175,175 @@ public:
     static T MaxValue();
 };
 
-template<typename T>
-Atomic<T>::Atomic()
-    : std::atomic<T>(0)
-{}
+template <typename T>
+Atomic<T>::Atomic() : std::atomic<T>(0) {}
 
-template<typename T>
+template <typename T>
 Atomic<T>::Atomic(
     /* [in] */ T value)
-    : std::atomic<T>(value)
-{}
+    : std::atomic<T>(value) {}
 
 // Load from memory without ordering or synchronization constraints.
-template<typename T>
-T Atomic<T>::LoadRelaxed() const
-{
+template <typename T>
+T Atomic<T>::LoadRelaxed() const {
     return this->load(std::memory_order_relaxed);
 }
 
 // Load from memory with acquire ordering.
-template<typename T>
-T Atomic<T>::LoadAcquire() const
-{
+template <typename T>
+T Atomic<T>::LoadAcquire() const {
     return this->load(std::memory_order_acquire);
 }
 
 // Load from memory with a total ordering.
 // Corresponds exactly to a Java volatile load.
-template<typename T>
-T Atomic<T>::LoadSequentiallyConsistent() const
-{
+template <typename T>
+T Atomic<T>::LoadSequentiallyConsistent() const {
     return this->load(std::memory_order_seq_cst);
 }
 
 // Store to memory without ordering or synchronization constraints.
-template<typename T>
+template <typename T>
 void Atomic<T>::StoreRelaxed(
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     this->store(desired, std::memory_order_relaxed);
 }
 
 // Store to memory with release ordering.
-template<typename T>
+template <typename T>
 void Atomic<T>::StoreRelease(
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     this->store(desired, std::memory_order_release);
 }
 
 // Store to memory with a total ordering.
-template<typename T>
+template <typename T>
 void Atomic<T>::StoreSequentiallyConsistent(
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     this->store(desired, std::memory_order_seq_cst);
 }
 
 // Atomically replace the value with desired value.
-template<typename T>
+template <typename T>
 T Atomic<T>::ExchangeRelaxed(
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->exchange(desired, std::memory_order_relaxed);
 }
 
 // Atomically replace the value with desired value if it matches the expected value.
 // Participates in total ordering of atomic operations.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeStrongSequentiallyConsistent(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_strong(expected, desired, std::memory_order_seq_cst);
 }
 
 // The same, except it may fail spuriously.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeWeakSequentiallyConsistent(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_weak(expected, desired, std::memory_order_seq_cst);
 }
 
 // Atomically replace the value with desired value if it matches the expected value. Doesn't
 // imply ordering or synchronization constraints.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeStrongRelaxed(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_strong(expected, desired, std::memory_order_relaxed);
 }
 
 // Atomically replace the value with desired value if it matches the expected value. Prior writes
 // to other memory locations become visible to the threads that do a consume or an acquire on the
 // same location.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeStrongRelease(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_strong(expected, desired, std::memory_order_release);
 }
 
 // The same, except it may fail spuriously.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeWeakRelaxed(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_weak(expected, desired, std::memory_order_relaxed);
 }
 
 // Atomically replace the value with desired value if it matches the expected value. Prior writes
 // made to other memory locations by the thread that did the release become visible in this
 // thread.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeWeakAcquire(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_weak(expected, desired, std::memory_order_acquire);
 }
 
 // Atomically replace the value with desired value if it matches the expected value. prior writes
 // to other memory locations become visible to the threads that do a consume or an acquire on the
 // same location.
-template<typename T>
+template <typename T>
 Boolean Atomic<T>::CompareExchangeWeakRelease(
     /* [in] */ T expected,
-    /* [in] */ T desired)
-{
+    /* [in] */ T desired) {
     return this->compare_exchange_weak(expected, desired, std::memory_order_release);
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndAddSequentiallyConsistent(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_add(value, std::memory_order_seq_cst);  // Return old_value.
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndAddRelaxed(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_add(value, std::memory_order_relaxed);  // Return old_value.
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndSubSequentiallyConsistent(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_sub(value, std::memory_order_seq_cst);  // Return old value.
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndSubRelaxed(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_sub(value, std::memory_order_relaxed);  // Return old value.
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndOrSequentiallyConsistent(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_or(value, std::memory_order_seq_cst);  // Return old_value.
 }
 
-template<typename T>
+template <typename T>
 T Atomic<T>::FetchAndAndSequentiallyConsistent(
-    /* [in] */ const T value)
-{
+    /* [in] */ const T value) {
     return this->fetch_and(value, std::memory_order_seq_cst);  // Return old_value.
 }
 
-template<typename T>
-volatile T* Atomic<T>::Address()
-{
+template <typename T>
+volatile T* Atomic<T>::Address() {
     return reinterpret_cast<T*>(this);
 }
 
-template<typename T>
-T Atomic<T>::MaxValue()
-{
+template <typename T>
+T Atomic<T>::MaxValue() {
     return std::numeric_limits<T>::max();
 }
 
 typedef Atomic<int32_t> AtomicInteger;
 typedef Atomic<int64_t> AtomicLong;
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEATOMIC_H__
+#endif  // COMO_CORE_NATIVEATOMIC_H_

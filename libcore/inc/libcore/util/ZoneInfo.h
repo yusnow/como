@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_ZONEINFO_H__
-#define __LIBCORE_UTIL_ZONEINFO_H__
+#ifndef LIBCORE_UTIL_ZONEINFO_H_
+#define LIBCORE_UTIL_ZONEINFO_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/TimeZone.h"
@@ -36,18 +36,12 @@ using libcore::io::IBufferIterator;
 namespace libcore {
 namespace util {
 
-class ZoneInfo final
-    : public TimeZone
-    , public IZoneInfo
-{
+class ZoneInfo final : public TimeZone, public IZoneInfo {
 private:
     class OffsetInterval;
 
 public:
-    class WallTime
-        : public SyncObject
-        , public IZoneInfoWallTime
-    {
+    class WallTime : public SyncObject, public IZoneInfoWallTime {
     public:
         COMO_INTERFACE_DECL();
 
@@ -162,9 +156,7 @@ public:
     };
 
 private:
-    class OffsetInterval
-        : public Object
-    {
+    class OffsetInterval : public Object {
     public:
         static ECode Create(
             /* [in] */ ZoneInfo* timeZone,
@@ -172,31 +164,18 @@ private:
             /* [out] */ OffsetInterval** offsetInterval);
 
         inline Boolean ContainsWallTime(
-            /* [in] */ Long wallTimeSeconds)
-        {
+            /* [in] */ Long wallTimeSeconds) {
             return wallTimeSeconds >= mStartWallTimeSeconds &&
-                    wallTimeSeconds < mEndWallTimeSeconds;
+                   wallTimeSeconds < mEndWallTimeSeconds;
         }
 
-        inline Integer GetIsDst()
-        {
-            return mIsDst;
-        }
+        inline Integer GetIsDst() { return mIsDst; }
 
-        inline Integer GetTotalOffsetSeconds()
-        {
-            return mTotalOffsetSeconds;
-        }
+        inline Integer GetTotalOffsetSeconds() { return mTotalOffsetSeconds; }
 
-        inline Long GetEndWallTimeSeconds()
-        {
-            return mEndWallTimeSeconds;
-        }
+        inline Long GetEndWallTimeSeconds() { return mEndWallTimeSeconds; }
 
-        inline Long GetStartWallTimeSeconds()
-        {
-            return mStartWallTimeSeconds;
-        }
+        inline Long GetStartWallTimeSeconds() { return mStartWallTimeSeconds; }
 
     private:
         inline OffsetInterval(
@@ -204,11 +183,10 @@ private:
             /* [in] */ Integer endWallTimeSeconds,
             /* [in] */ Integer isDst,
             /* [in] */ Integer totalOffsetSeconds)
-            : mStartWallTimeSeconds(startWallTimeSeconds)
-            , mEndWallTimeSeconds(endWallTimeSeconds)
-            , mIsDst(isDst)
-            , mTotalOffsetSeconds(totalOffsetSeconds)
-        {}
+            : mStartWallTimeSeconds(startWallTimeSeconds),
+              mEndWallTimeSeconds(endWallTimeSeconds),
+              mIsDst(isDst),
+              mTotalOffsetSeconds(totalOffsetSeconds) {}
 
     private:
         Integer mStartWallTimeSeconds;
@@ -317,8 +295,7 @@ private:
 
 private:
     static constexpr Long MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-    static constexpr Long MILLISECONDS_PER_400_YEARS =
-            MILLISECONDS_PER_DAY * (400 * 365 + 100 - 3);
+    static constexpr Long MILLISECONDS_PER_400_YEARS = MILLISECONDS_PER_DAY * (400 * 365 + 100 - 3);
 
     static constexpr Long UNIX_OFFSET = 62167219200000LL;
 
@@ -407,10 +384,9 @@ private:
     static constexpr Integer E_CHECKED_ARITHMETIC_EXCEPTION = 0x80011af0;
 };
 
-inline ZoneInfo::ZoneInfo()
-{}
+inline ZoneInfo::ZoneInfo() {}
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_ZONEINFO_H__
+#endif  // LIBCORE_UTIL_ZONEINFO_H_

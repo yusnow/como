@@ -20,8 +20,8 @@
 #include "como/util/calendar/ImmutableGregorianDate.h"
 
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
@@ -45,7 +45,8 @@ ECode Era::Constructor(
     ICalendarSystem::Probe(gcal)->GetCalendarDate(since, d);
     AutoPtr<ImmutableGregorianDate> date = new ImmutableGregorianDate();
     ECode ec = date->Constructor(IBaseCalendarDate::Probe(d));
-    if (FAILED(ec)) return ec;
+    if (FAILED(ec))
+        return ec;
     mSinceDate = (ICalendarDate*)date.Get();
     return NOERROR;
 }
@@ -117,10 +118,8 @@ ECode Era::Equals(
         return NOERROR;
     }
     Era* that = (Era*)IEra::Probe(obj);
-    same = mName.Equals(that->mName) &&
-            mAbbr.Equals(that->mAbbr) &&
-            mSince == that->mSince &&
-            mLocalTime == that->mLocalTime;
+    same = mName.Equals(that->mName) && mAbbr.Equals(that->mAbbr) && mSince == that->mSince &&
+           mLocalTime == that->mLocalTime;
     return NOERROR;
 }
 
@@ -128,8 +127,8 @@ ECode Era::GetHashCode(
     /* [out] */ Long& hash)
 {
     if (mHash == 0) {
-        mHash = mName.GetHashCode() ^ mAbbr.GetHashCode() ^ (Integer)mSince ^ (Integer)(mSince >> 32)
-                ^ (mLocalTime ? 1 : 0);
+        mHash = mName.GetHashCode() ^ mAbbr.GetHashCode() ^ (Integer)mSince ^
+                (Integer)(mSince >> 32) ^ (mLocalTime ? 1 : 0);
     }
     hash = mHash;
     return NOERROR;
@@ -155,13 +154,13 @@ ECode Era::ToString(
     if (mLocalTime) {
         Integer length;
         sb->GetLength(length);
-        sb->SetLength(length - 1); // remove 'Z'
+        sb->SetLength(length - 1);  // remove 'Z'
         sb->Append(String(" local time"));
     }
     sb->Append(U']');
     return sb->ToString(desc);
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

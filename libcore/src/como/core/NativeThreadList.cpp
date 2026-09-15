@@ -34,10 +34,10 @@ static constexpr useconds_t kThreadSuspendMaxSleepUs = 5000;
 
 NativeThreadList::NativeThreadList(
     /* [in] */ uint64_t threadSuspendTimeoutNs)
-    : mSuspendAllCount(0)
-    , mDebugSuspendAllCount(0)
-    , mUnregisteringCount(0)
-    , mThreadSuspendTimeoutNs(threadSuspendTimeoutNs)
+    : mSuspendAllCount(0),
+      mDebugSuspendAllCount(0),
+      mUnregisteringCount(0),
+      mThreadSuspendTimeoutNs(threadSuspendTimeoutNs)
 {
     CHECK(NativeMonitor::IsValidLockWord(NativeLockWord::FromThinLockId(kMaxThreadId, 1, 0)));
 }
@@ -56,8 +56,7 @@ static void ThreadSuspendSleep(
 {
     if (delayUs == 0) {
         sched_yield();
-    }
-    else {
+    } else {
         usleep(delayUs);
     }
 }
@@ -76,11 +75,11 @@ void NativeThreadList::Resume(
         // To check IsSuspended.
         NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
         CHECK(thread->IsSuspended());
-        if (! Contains(thread)) {
+        if (!Contains(thread)) {
             // We only expect threads within the thread-list to have been suspended
             // otherwise we can't stop such threads from delete-ing themselves.
             Logger::E("NativeThreadList", "Resume(%p) thread not within thread list",
-                                                        reinterpret_cast<void*>(thread));
+                      reinterpret_cast<void*>(thread));
             return;
         }
         Boolean updated = thread->ModifySuspendCount(self, -1, nullptr, forDebugger);
@@ -88,8 +87,7 @@ void NativeThreadList::Resume(
     }
 
     {
-        Logger::V("NativeThreadList", "Resume(%p) waking others",
-                                                    reinterpret_cast<void*>(thread));
+        Logger::V("NativeThreadList", "Resume(%p) waking others", reinterpret_cast<void*>(thread));
         NativeMutex::AutoLock lock(self, *Locks::sThreadSuspendCountLock);
         NativeThread::sResumeCond->Broadcast(self);
     }
@@ -116,11 +114,11 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
     while (true) {
         NativeThread* thread;
         {
-            // Note: this will transition to runnable and potentially suspend. We ensure only one thread
-            // is requesting another suspend, to avoid deadlock, by requiring this function be called
-            // holding Locks::thread_list_suspend_thread_lock_. Its important this thread suspend rather
-            // than request thread suspension, to avoid potential cycles in threads requesting each other
-            // suspend.
+            // Note: this will transition to runnable and potentially suspend. We ensure only one
+            // thread is requesting another suspend, to avoid deadlock, by requiring this function
+            // be called holding Locks::thread_list_suspend_thread_lock_. Its important this thread
+            // suspend rather than request thread suspension, to avoid potential cycles in threads
+            // requesting each other suspend.
             ScopedObjectAccess soa(self);
             NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
             thread = NativeThread::FromManagedThread(peer);
@@ -130,8 +128,8 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
                     // If we incremented the suspend count but the thread reset its peer, we need to
                     // re-decrement it since it is shutting down and may deadlock the runtime in
                     // ThreadList::WaitForOtherNonDaemonThreadsToExit.
-                    Boolean updated = suspendedThread->ModifySuspendCount(
-                            soa.Self(), -1, nullptr, debugSuspension);
+                    Boolean updated = suspendedThread->ModifySuspendCount(soa.Self(), -1, nullptr,
+                                                                          debugSuspension);
                     CHECK(updated);
                 }
                 Logger::W("NativeThreadList", "No such thread for suspend %p", peer);
@@ -139,42 +137,43 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
             }
             if (!Contains(thread)) {
                 CHECK(nullptr == suspendedThread);
-                Logger::V("NativeThreadList", "SuspendThreadByPeer failed for unattached thread: %p",
-                        thread);
+                Logger::V("NativeThreadList",
+                          "SuspendThreadByPeer failed for unattached thread: %p", thread);
                 return nullptr;
             }
             Logger::V("NativeThreadList", "SuspendThreadByPeer found thread: %s",
-                    thread->ShortDump().string());
+                      thread->ShortDump().string());
             {
                 NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
                 if (requestSuspension) {
                     if (self->GetSuspendCount() > 0) {
-                        // We hold the suspend count lock but another thread is trying to suspend us. Its not
-                        // safe to try to suspend another thread in case we get a cycle. Start the loop again
-                        // which will allow this thread to be suspended.
+                        // We hold the suspend count lock but another thread is trying to suspend
+                        // us. Its not safe to try to suspend another thread in case we get a cycle.
+                        // Start the loop again which will allow this thread to be suspended.
                         continue;
                     }
                     CHECK(nullptr == suspendedThread);
                     suspendedThread = thread;
-                    Boolean updated = suspendedThread->ModifySuspendCount(self, +1, nullptr, debugSuspension);
+                    Boolean updated =
+                        suspendedThread->ModifySuspendCount(self, +1, nullptr, debugSuspension);
                     CHECK(updated);
                     requestSuspension = false;
-                }
-                else {
-                    // If the caller isn't requesting suspension, a suspension should have already occurred.
+                } else {
+                    // If the caller isn't requesting suspension, a suspension should have already
+                    // occurred.
                     CHECK(thread->GetSuspendCount() > 0);
                 }
                 // IsSuspended on the current thread will fail as the current thread is changed into
                 // Runnable above. As the suspend count is now raised if this is the current thread
-                // it will self suspend on transition to Runnable, making it hard to work with. It's simpler
-                // to just explicitly handle the current thread in the callers to this code.
+                // it will self suspend on transition to Runnable, making it hard to work with. It's
+                // simpler to just explicitly handle the current thread in the callers to this code.
                 CHECK(thread != self);
-                // If thread is suspended (perhaps it was already not Runnable but didn't have a suspend
-                // count, or else we've waited and it has self suspended) or is the current thread, we're
-                // done.
+                // If thread is suspended (perhaps it was already not Runnable but didn't have a
+                // suspend count, or else we've waited and it has self suspended) or is the current
+                // thread, we're done.
                 if (thread->IsSuspended()) {
                     Logger::V("NativeThreadList", "SuspendThreadByPeer thread suspended: %s",
-                            thread->ShortDump().string());
+                              thread->ShortDump().string());
                     return thread;
                 }
                 const uint64_t totalDelay = NanoTime() - startTime;
@@ -183,21 +182,21 @@ NativeThread* NativeThreadList::SuspendThreadByPeer(
                     if (nullptr != suspendedThread) {
                         CHECK(suspendedThread == thread);
                         Boolean updated = suspendedThread->ModifySuspendCount(
-                                soa.Self(), -1, nullptr, debugSuspension);
+                            soa.Self(), -1, nullptr, debugSuspension);
                         CHECK(updated);
                     }
                     *timedOut = true;
                     return nullptr;
-                }
-                else if (sleepUs == 0 &&
-                    totalDelay > static_cast<uint64_t>(kThreadSuspendMaxYieldUs) * 1000) {
+                } else if (sleepUs == 0 &&
+                           totalDelay > static_cast<uint64_t>(kThreadSuspendMaxYieldUs) * 1000) {
                     // We have spun for kThreadSuspendMaxYieldUs time, switch to sleeps to prevent
                     // excessive CPU usage.
                     sleepUs = kThreadSuspendMaxYieldUs / 2;
                 }
             }
         }
-        Logger::V("NativeThreadList", "SuspendThreadByPeer waiting to allow thread chance to suspend");
+        Logger::V("NativeThreadList",
+                  "SuspendThreadByPeer waiting to allow thread chance to suspend");
         ThreadSuspendSleep(sleepUs);
         sleepUs = std::min(sleepUs * 2, kThreadSuspendMaxSleepUs);
     }
@@ -220,11 +219,11 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
     Logger::V("NativeThreadList", "SuspendThreadByThreadId starting");
     while (true) {
         {
-            // Note: this will transition to runnable and potentially suspend. We ensure only one thread
-            // is requesting another suspend, to avoid deadlock, by requiring this function be called
-            // holding Locks::thread_list_suspend_thread_lock_. Its important this thread suspend rather
-            // than request thread suspension, to avoid potential cycles in threads requesting each other
-            // suspend.
+            // Note: this will transition to runnable and potentially suspend. We ensure only one
+            // thread is requesting another suspend, to avoid deadlock, by requiring this function
+            // be called holding Locks::thread_list_suspend_thread_lock_. Its important this thread
+            // suspend rather than request thread suspension, to avoid potential cycles in threads
+            // requesting each other suspend.
             ScopedObjectAccess soa(self);
             NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
             NativeThread* thread = nullptr;
@@ -236,57 +235,60 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
             }
             if (nullptr == thread) {
                 CHECK(nullptr == suspendedThread);
-                // There's a race in inflating a lock and the owner giving up ownership and then dying.
+                // There's a race in inflating a lock and the owner giving up ownership and then
+                // dying.
                 Logger::W("NativeThreadList", "No such thread id for suspend: %d", threadId);
                 return nullptr;
             }
             Logger::V("NativeThreadList", "SuspendThreadByThreadId found thread: %s",
-                    thread->ShortDump().string());
+                      thread->ShortDump().string());
             CHECK(Contains(thread));
             {
                 NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
                 if (nullptr == suspendedThread) {
                     if (self->GetSuspendCount() > 0) {
-                        // We hold the suspend count lock but another thread is trying to suspend us. Its not
-                        // safe to try to suspend another thread in case we get a cycle. Start the loop again
-                        // which will allow this thread to be suspended.
-                     continue;
+                        // We hold the suspend count lock but another thread is trying to suspend
+                        // us. Its not safe to try to suspend another thread in case we get a cycle.
+                        // Start the loop again which will allow this thread to be suspended.
+                        continue;
                     }
-                    Boolean updated = thread->ModifySuspendCount(self, +1, nullptr, debugSuspension);
+                    Boolean updated =
+                        thread->ModifySuspendCount(self, +1, nullptr, debugSuspension);
                     CHECK(updated);
                     suspendedThread = thread;
-                }
-                else {
+                } else {
                     CHECK(suspendedThread == thread);
-                    // If the caller isn't requesting suspension, a suspension should have already occurred.
+                    // If the caller isn't requesting suspension, a suspension should have already
+                    // occurred.
                     CHECK(thread->GetSuspendCount() > 0);
                 }
                 // IsSuspended on the current thread will fail as the current thread is changed into
                 // Runnable above. As the suspend count is now raised if this is the current thread
-                // it will self suspend on transition to Runnable, making it hard to work with. It's simpler
-                // to just explicitly handle the current thread in the callers to this code.
+                // it will self suspend on transition to Runnable, making it hard to work with. It's
+                // simpler to just explicitly handle the current thread in the callers to this code.
                 CHECK(thread != self);
-                Logger::V("NativeThreadList", "Attempt to suspend the current thread for the debugger");
-                // If thread is suspended (perhaps it was already not Runnable but didn't have a suspend
-                // count, or else we've waited and it has self suspended) or is the current thread, we're
-                // done.
+                Logger::V("NativeThreadList",
+                          "Attempt to suspend the current thread for the debugger");
+                // If thread is suspended (perhaps it was already not Runnable but didn't have a
+                // suspend count, or else we've waited and it has self suspended) or is the current
+                // thread, we're done.
                 if (thread->IsSuspended()) {
                     Logger::V("NativeThreadList", "SuspendThreadByThreadId thread suspended: %s",
-                            thread->ShortDump().string());
+                              thread->ShortDump().string());
                     return thread;
                 }
                 const uint64_t totalDelay = NanoTime() - startTime;
                 if (totalDelay >= mThreadSuspendTimeoutNs) {
                     Logger::W("NativeThreadList", "Thread suspension timed out: %d", threadId);
                     if (nullptr != suspendedThread) {
-                        Boolean updated = thread->ModifySuspendCount(soa.Self(), -1, nullptr, debugSuspension);
+                        Boolean updated =
+                            thread->ModifySuspendCount(soa.Self(), -1, nullptr, debugSuspension);
                         CHECK(updated);
                     }
                     *timedOut = true;
                     return nullptr;
-                }
-                else if (sleepUs == 0 &&
-                    totalDelay > static_cast<uint64_t>(kThreadSuspendMaxYieldUs) * 1000) {
+                } else if (sleepUs == 0 &&
+                           totalDelay > static_cast<uint64_t>(kThreadSuspendMaxYieldUs) * 1000) {
                     // We have spun for kThreadSuspendMaxYieldUs time, switch to sleeps to prevent
                     // excessive CPU usage.
                     sleepUs = kThreadSuspendMaxYieldUs / 2;
@@ -294,7 +296,8 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
             }
             // Release locks and come out of runnable state.
         }
-        Logger::V("NativeThreadList", "SuspendThreadByThreadId waiting to allow thread chance to suspend");
+        Logger::V("NativeThreadList",
+                  "SuspendThreadByThreadId waiting to allow thread chance to suspend");
         ThreadSuspendSleep(sleepUs);
         sleepUs = std::min(sleepUs * 2, kThreadSuspendMaxSleepUs);
     }
@@ -316,8 +319,7 @@ void NativeThreadList::Register(
 {
     CHECK(self == NativeThread::Current());
 
-    Logger::V("NativeThreadList", "ThreadList::Register() %s",
-            self->ShortDump().string());
+    Logger::V("NativeThreadList", "ThreadList::Register() %s", self->ShortDump().string());
 
     // Atomically add self to the thread list and make its thread_suspend_count_ reflect ongoing
     // SuspendAll requests.
@@ -326,11 +328,11 @@ void NativeThreadList::Register(
     CHECK(mSuspendAllCount >= mDebugSuspendAllCount);
     // Modify suspend count in increments of 1 to maintain invariants in ModifySuspendCount. While
     // this isn't particularly efficient the suspend counts are most commonly 0 or 1.
-    for (int delta = mDebugSuspendAllCount;  delta > 0;  delta--) {
+    for (int delta = mDebugSuspendAllCount; delta > 0; delta--) {
         Boolean updated = self->ModifySuspendCount(self, +1, nullptr, true);
         CHECK(updated);
     }
-    for (int delta = mSuspendAllCount - mDebugSuspendAllCount;  delta > 0;  delta--) {
+    for (int delta = mSuspendAllCount - mDebugSuspendAllCount; delta > 0; delta--) {
         Boolean updated = self->ModifySuspendCount(self, +1, nullptr, false);
         CHECK(updated);
     }
@@ -345,8 +347,7 @@ void NativeThreadList::Unregister(
     CHECK(self->GetState() != kRunnable);
     Locks::sMutatorLock->AssertNotHeld(self);
 
-    Logger::V("NativeThreadList", "ThreadList::Unregister() %s",
-            self->ShortDump().string());
+    Logger::V("NativeThreadList", "ThreadList::Unregister() %s", self->ShortDump().string());
 
     {
         NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
@@ -372,10 +373,9 @@ void NativeThreadList::Unregister(
             String os;
             DumpNativeStack(&os, GetTid(), nullptr, nullptr);
             Logger::E("NativeThreadList", "Request to unregister unattached thread %s\n%s",
-                    threadName.string(), os.string());
+                      threadName.string(), os.string());
             break;
-        }
-        else {
+        } else {
             NativeMutex::AutoLock lock2(self, *Locks::sThreadSuspendCountLock);
             if (!self->IsSuspended()) {
                 mList.remove(self);
@@ -409,7 +409,7 @@ uint32_t NativeThreadList::AllocThreadId(
     /* [in] */ NativeThread* self)
 {
     NativeMutex::AutoLock lock(self, *Locks::sAllocatedThreadIdsLock);
-    for (size_t i = 0;  i < mAllocatedIds.size();  ++i) {
+    for (size_t i = 0; i < mAllocatedIds.size(); ++i) {
         if (!mAllocatedIds[i]) {
             mAllocatedIds.set(i);
             return i + 1;  // Zero is reserved to mean "invalid".
@@ -429,5 +429,5 @@ void NativeThreadList::ReleaseThreadId(
     mAllocatedIds.reset(id);
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

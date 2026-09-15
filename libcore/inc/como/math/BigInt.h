@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_BIGINT_H__
-#define __COMO_MATH_BIGINT_H__
+#ifndef COMO_MATH_BIGINT_H_
+#define COMO_MATH_BIGINT_H_
 
 #include <comoobj.h>
 
 namespace como {
 namespace math {
 
-class BigInt
-    : public Object
-{
+class BigInt : public Object {
 public:
     ~BigInt();
 
@@ -173,26 +171,23 @@ public:
     Long mBignum = 0;
 };
 
-inline Long BigInt::GetNativeBIGNUM()
-{
+inline Long BigInt::GetNativeBIGNUM() {
     return mBignum;
 }
 
-inline AutoPtr<BigInt> BigInt::Copy()
-{
+inline AutoPtr<BigInt> BigInt::Copy() {
     AutoPtr<BigInt> bi = new BigInt();
     bi->PutCopy(this);
     return bi;
 }
 
 inline Boolean BigInt::TwosCompFitsIntoBytes(
-    /* [in] */ Integer desiredByteCount)
-{
+    /* [in] */ Integer desiredByteCount) {
     Integer actualByteCount = (BitLength() + 7) / 8;
     return actualByteCount <= desiredByteCount;
 }
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_BIGINT_H__
+#endif  // COMO_MATH_BIGINT_H_

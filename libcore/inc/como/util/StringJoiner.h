@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_STRINGJOINER_H__
-#define __COMO_UTIL_STRINGJOINER_H__
+#ifndef COMO_UTIL_STRINGJOINER_H_
+#define COMO_UTIL_STRINGJOINER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICharSequence.h"
@@ -37,10 +37,7 @@ namespace util {
  * delimiter and optionally starting with a supplied prefix and ending with a
  * supplied suffix.
  */
-class StringJoiner
-    : public SyncObject
-    , public IStringJoiner
-{
+class StringJoiner : public SyncObject, public IStringJoiner {
 public:
     COMO_INTERFACE_DECL();
 
@@ -97,7 +94,7 @@ private:
     String mEmptyValue;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_STRINGJOINER_H__
+#endif  // COMO_UTIL_STRINGJOINER_H_

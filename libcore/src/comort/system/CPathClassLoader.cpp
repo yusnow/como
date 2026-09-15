@@ -26,7 +26,7 @@ namespace system {
 /**
  * The expression of classPath is as follows: a.so:b.so:c.so
  */
-ECode CPathClassLoader::Constructor (
+ECode CPathClassLoader::Constructor(
     /* [in] */ const String& classPath,
     /* [in] */ IClassLoader* parent)
 {
@@ -45,7 +45,7 @@ ECode CPathClassLoader::FindCoclass(
     /* [in] */ const String& fullName,
     /* [out] */ AutoPtr<IMetaCoclass>& klass)
 {
-    for (Integer i = 0;  i < mComponents.GetLength();  i++) {
+    for (Integer i = 0; i < mComponents.GetLength(); i++) {
         if (nullptr == mComponents[i]) {
             continue;
         }
@@ -61,7 +61,7 @@ ECode CPathClassLoader::FindInterface(
     /* [in] */ const String& fullName,
     /* [out] */ AutoPtr<IMetaInterface>& intf)
 {
-    for (Integer i = 0;  i < mComponents.GetLength();  i++) {
+    for (Integer i = 0; i < mComponents.GetLength(); i++) {
         if (nullptr == mComponents[i]) {
             continue;
         }
@@ -83,11 +83,11 @@ ECode CPathClassLoader::LoadComponentsInClassPath()
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    for (Integer i = 0;  i < mClassPath.GetLength();  i++) {
+    for (Integer i = 0; i < mClassPath.GetLength(); i++) {
         AutoPtr<IMetaComponent> component;
 
         String path = mClassPath[i];
-        if (! path.IsEmpty()) {
+        if (!path.IsEmpty()) {
             parent->LoadComponent(path, component);
         }
         mComponents.Set(i, component.Get());
@@ -96,5 +96,5 @@ ECode CPathClassLoader::LoadComponentsInClassPath()
     return NOERROR;
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort

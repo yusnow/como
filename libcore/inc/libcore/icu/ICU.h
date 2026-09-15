@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_ICU_H__
-#define __LIBCORE_ICU_ICU_H__
+#ifndef LIBCORE_ICU_ICU_H_
+#define LIBCORE_ICU_ICU_H_
 
 #include "como.util.ILocale.h"
 #include "libcore/icu/LocaleData.h"
@@ -28,8 +28,7 @@ using libcore::util::BasicLruCache;
 namespace libcore {
 namespace icu {
 
-class ICU
-{
+class ICU {
 public:
     static Array<String> GetISOLanguages();
 
@@ -139,12 +138,11 @@ private:
 };
 
 Boolean ICU::U_FAILURE(
-    /* [in] */ Integer error)
-{
+    /* [in] */ Integer error) {
     return error > U_ZERO_ERROR_;
 }
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_ICU_H__
+#endif  // LIBCORE_ICU_ICU_H_

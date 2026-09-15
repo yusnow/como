@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorShort, como::TypeKind::Short)
 
 STDVECTOR_TYPE_IMPL(CStdVectorShort, Short, Short)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

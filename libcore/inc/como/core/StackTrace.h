@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_STACKTRACK_H__
-#define __COMO_CORE_STACKTRACK_H__
+#ifndef COMO_CORE_STACKTRACK_H_
+#define COMO_CORE_STACKTRACK_H_
 
 #include "como/core/SyncObject.h"
 #include "como/core/volatile.h"
@@ -34,15 +34,9 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-class StackTrace
-    : public SyncObject
-    , public IStackTrace
-    , public ISerializable
-{
+class StackTrace : public SyncObject, public IStackTrace, public ISerializable {
 private:
-    class PrintStreamOrWriter
-        : public LightRefBase
-    {
+    class PrintStreamOrWriter : public LightRefBase {
     public:
         virtual AutoPtr<ISynchronize> Lock() = 0;
 
@@ -50,23 +44,16 @@ private:
             /* [in] */ IInterface* o) = 0;
     };
 
-    class WrappedPrintStream
-        : public PrintStreamOrWriter
-    {
+    class WrappedPrintStream : public PrintStreamOrWriter {
     public:
         WrappedPrintStream(
             /* [in] */ IPrintStream* printStream)
-            : mPrintStream(printStream)
-        {}
+            : mPrintStream(printStream) {}
 
-        AutoPtr<ISynchronize> Lock() override
-        {
-            return ISynchronize::Probe(mPrintStream);
-        }
+        AutoPtr<ISynchronize> Lock() override { return ISynchronize::Probe(mPrintStream); }
 
         ECode Println(
-            /* [in] */ IInterface* o) override
-        {
+            /* [in] */ IInterface* o) override {
             return mPrintStream->Println(o);
         }
 
@@ -74,23 +61,16 @@ private:
         AutoPtr<IPrintStream> mPrintStream;
     };
 
-    class WrappedPrintWriter
-        : public PrintStreamOrWriter
-    {
+    class WrappedPrintWriter : public PrintStreamOrWriter {
     public:
         WrappedPrintWriter(
             /* [in] */ IPrintWriter* printWriter)
-            : mPrintWriter(printWriter)
-        {}
+            : mPrintWriter(printWriter) {}
 
-        AutoPtr<ISynchronize> Lock() override
-        {
-            return ISynchronize::Probe(mPrintWriter);
-        }
+        AutoPtr<ISynchronize> Lock() override { return ISynchronize::Probe(mPrintWriter); }
 
         ECode Println(
-            /* [in] */ IInterface* o) override
-        {
+            /* [in] */ IInterface* o) override {
             return mPrintWriter->Println(o);
         }
 
@@ -135,7 +115,7 @@ private:
     Integer mFrameCount = 0;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_STACKTRACK_H__
+#endif  // COMO_CORE_STACKTRACK_H_

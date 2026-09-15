@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H__
-#define __COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H__
+#ifndef COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H_
+#define COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H_
 
 #include <comotypes.h>
 
 namespace como {
 namespace core {
 
-class HardcodedSystemProperties final
-{
+class HardcodedSystemProperties final {
 private:
     HardcodedSystemProperties();
 
@@ -33,7 +32,7 @@ public:
     static const String STATIC_PROPERTIES[3][2];
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H__
+#endif  // COMO_CORE_HARDCODEDSYSTEMPROPERTIES_H_

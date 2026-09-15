@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LINKEDHASHMAP_H__
-#define __COMO_UTIL_LINKEDHASHMAP_H__
+#ifndef COMO_UTIL_LINKEDHASHMAP_H_
+#define COMO_UTIL_LINKEDHASHMAP_H_
 
 #include "como/util/AbstractSet.h"
 #include "como/util/HashMap.h"
@@ -24,36 +24,27 @@
 namespace como {
 namespace util {
 
-class LinkedHashMap
-    : public HashMap
-    , public ILinkedHashMap
-{
+class LinkedHashMap : public HashMap, public ILinkedHashMap {
 public:
-    class LinkedHashMapEntry
-        : public HashMap::Node
-    {
+    class LinkedHashMapEntry : public HashMap::Node {
     public:
         LinkedHashMapEntry(
             /* [in] */ Integer hash,
             /* [in] */ IInterface* key,
             /* [in] */ IInterface* value,
             /* [in] */ Node* next)
-            : HashMap::Node(hash, key, value, next)
-        {}
+            : HashMap::Node(hash, key, value, next) {}
 
     public:
         LinkedHashMapEntry* mBefore = nullptr;
         LinkedHashMapEntry* mAfter = nullptr;
     };
 
-    class LinkedKeySet
-        : public AbstractSet
-    {
+    class LinkedKeySet : public AbstractSet {
     public:
         inline LinkedKeySet(
             /* [in] */ LinkedHashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -75,14 +66,11 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedValues
-        : public AbstractCollection
-    {
+    class LinkedValues : public AbstractCollection {
     public:
         inline LinkedValues(
             /* [in] */ LinkedHashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -100,14 +88,11 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedEntrySet
-        : public AbstractSet
-    {
+    class LinkedEntrySet : public AbstractSet {
     public:
         inline LinkedEntrySet(
             /* [in] */ LinkedHashMap* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -129,17 +114,11 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedHashIterator
-        : public LightRefBase
-        , public IIterator
-    {
+    class LinkedHashIterator : public LightRefBase, public IIterator {
     public:
         inline LinkedHashIterator(
             /* [in] */ LinkedHashMap* owner)
-            : mOwner(owner)
-            , mNext(mOwner->mHead)
-            , mExpectedModCount(mOwner->mModCount)
-        {}
+            : mOwner(owner), mNext(mOwner->mHead), mExpectedModCount(mOwner->mModCount) {}
 
         COMO_INTERFACE_DECL();
 
@@ -159,40 +138,31 @@ public:
         Integer mExpectedModCount;
     };
 
-    class LinkedKeyIterator
-        : public LinkedHashIterator
-    {
+    class LinkedKeyIterator : public LinkedHashIterator {
     public:
         inline LinkedKeyIterator(
             /* [in] */ LinkedHashMap* owner)
-            : LinkedHashIterator(owner)
-        {}
+            : LinkedHashIterator(owner) {}
 
         ECode Next(
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class LinkedValueIterator
-        : public LinkedHashIterator
-    {
+    class LinkedValueIterator : public LinkedHashIterator {
     public:
         inline LinkedValueIterator(
             /* [in] */ LinkedHashMap* owner)
-            : LinkedHashIterator(owner)
-        {}
+            : LinkedHashIterator(owner) {}
 
         ECode Next(
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class LinkedEntryIterator
-        : public LinkedHashIterator
-    {
+    class LinkedEntryIterator : public LinkedHashIterator {
     public:
         inline LinkedEntryIterator(
             /* [in] */ LinkedHashMap* owner)
-            : LinkedHashIterator(owner)
-        {}
+            : LinkedHashIterator(owner) {}
 
         ECode Next(
             /* [out] */ AutoPtr<IInterface>& object) override;
@@ -294,7 +264,7 @@ protected:
     Boolean mAccessOrder;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LINKEDHASHMAP_H__
+#endif  // COMO_UTIL_LINKEDHASHMAP_H_

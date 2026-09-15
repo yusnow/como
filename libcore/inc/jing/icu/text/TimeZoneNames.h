@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_ICU_TEXT_H__
-#define __JING_ICU_TEXT_H__
+#ifndef JING_ICU_TEXT_H_
+#define JING_ICU_TEXT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.ILocale.h"
@@ -28,20 +28,16 @@ namespace jing {
 namespace icu {
 namespace text {
 
-class TimeZoneNames
-    : public SyncObject
-    , public ITimeZoneNames
-{
+class TimeZoneNames : public SyncObject, public ITimeZoneNames {
 public:
     static AutoPtr<ITimeZoneNames> GetInstance(
-        /* [in] */ ILocale* locale)
-    {
+        /* [in] */ ILocale* locale) {
         return nullptr;
     }
 };
 
-}
-}
-}
+}  // namespace text
+}  // namespace icu
+}  // namespace jing
 
-#endif // __JING_ICU_TEXT_H__
+#endif  // JING_ICU_TEXT_H_

@@ -21,9 +21,7 @@
 namespace como {
 namespace text {
 
-Coclass(CMessageFormat)
-    , public MessageFormat
-{
+Coclass(CMessageFormat), public MessageFormat {
 public:
     COMO_OBJECT_DECL();
 
@@ -32,5 +30,5 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como

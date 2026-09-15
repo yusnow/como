@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_LOCALEUTILS_H__
-#define __COMO_UTIL_LOCALE_LOCALEUTILS_H__
+#ifndef COMO_UTIL_LOCALE_LOCALEUTILS_H_
+#define COMO_UTIL_LOCALE_LOCALEUTILS_H_
 
 #include "como.util.IList.h"
 #include "como.util.IMap.h"
@@ -26,8 +26,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LocaleUtils
-{
+class LocaleUtils {
 public:
     static Boolean CaseIgnoreMatch(
         /* [in] */ const String& s1,
@@ -94,89 +93,76 @@ private:
 
 inline Boolean LocaleUtils::CaseIgnoreMatch(
     /* [in] */ const String& s1,
-    /* [in] */ const String& s2)
-{
+    /* [in] */ const String& s2) {
     return s1.EqualsIgnoreCase(s2);
 }
 
 inline Integer LocaleUtils::CaseIgnoreCompare(
-        /* [in] */ const String& s1,
-        /* [in] */ const String& s2)
-{
+    /* [in] */ const String& s1,
+    /* [in] */ const String& s2) {
     return s1.CompareIgnoreCase(s2);
 }
 
 inline String LocaleUtils::ToLowerString(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return s.ToLowerCase();
 }
 
 inline String LocaleUtils::ToUpperString(
-    /* [in] */ const String& s)
-{
+    /* [in] */ const String& s) {
     return s.ToUpperCase();
 }
 
 inline Boolean LocaleUtils::IsUpper(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return c >= U'A' && c <= U'Z';
 }
 
 inline Boolean LocaleUtils::IsLower(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return c >= U'a' && c <= U'z';
 }
 
 inline Boolean LocaleUtils::IsAlpha(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return (c >= U'A' && c <= U'Z') || (c >= U'a' && c <= U'z');
 }
 
 inline Boolean LocaleUtils::IsNumeric(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return (c >= U'0' && c <= U'9');
 }
 
 inline Boolean LocaleUtils::IsAlphaNumeric(
-    /* [in] */ Char c)
-{
+    /* [in] */ Char c) {
     return IsAlpha(c) || IsNumeric(c);
 }
 
 inline Boolean LocaleUtils::IsEmpty(
-    /* [in] */ const String& str)
-{
+    /* [in] */ const String& str) {
     return str.IsEmpty();
 }
 
 inline Boolean LocaleUtils::IsEmpty(
-    /* [in] */ ISet* set)
-{
+    /* [in] */ ISet* set) {
     Boolean empty;
     return nullptr == set || (set->IsEmpty(empty), empty);
 }
 
 inline Boolean LocaleUtils::IsEmpty(
-    /* [in] */ IMap* map)
-{
+    /* [in] */ IMap* map) {
     Boolean empty;
     return nullptr == map || (map->IsEmpty(empty), empty);
 }
 
 inline Boolean LocaleUtils::IsEmpty(
-    /* [in] */ IList* list)
-{
+    /* [in] */ IList* list) {
     Boolean empty;
     return nullptr == list || (list->IsEmpty(empty), empty);
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_LOCALEUTILS_H__
+#endif  // COMO_UTIL_LOCALE_LOCALEUTILS_H_

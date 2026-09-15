@@ -103,8 +103,7 @@ ECode CloseGuard::Open(
     if ((ICloseGuard*)this == GetNOOP() || !ENABLED) {
         return NOERROR;
     }
-    String message = String::Format("Explicit termination method '%s' not called",
-                                                                closer.string());
+    String message = String::Format("Explicit termination method '%s' not called", closer.string());
     FAIL_RETURN(CStackTrace::New(message, IID_IStackTrace, (IInterface**)&mAllocationSite));
     GetOrSetTRACKER(nullptr)->Open(mAllocationSite);
     return NOERROR;
@@ -123,8 +122,9 @@ ECode CloseGuard::WarnIfOpen()
         return NOERROR;
     }
 
-    String message("A resource was acquired at attached stack trace but never released. "
-                   "See como.io.ICloseable for information on avoiding resource leaks.");
+    String message(
+        "A resource was acquired at attached stack trace but never released. "
+        "See como.io.ICloseable for information on avoiding resource leaks.");
 
     GetOrSetREPORTER(nullptr)->Report(message, mAllocationSite);
     return NOERROR;
@@ -157,5 +157,5 @@ ECode CloseGuard::DefaultTracker::Close(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort

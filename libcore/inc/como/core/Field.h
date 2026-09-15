@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_FIELD_H__
-#define __COMO_CORE_FIELD_H__
+#ifndef COMO_CORE_FIELD_H_
+#define COMO_CORE_FIELD_H_
 
 #include "como/core/Member.h"
 #include "como.core.IField.h"
@@ -31,10 +31,7 @@ namespace core {
  * its modifiers are PUBLIC|STATIC|FINAL, and the value is reported
  * through the type it was declared with.
  */
-class Field
-    : public Member
-    , public IField
-{
+class Field : public Member, public IField {
 public:
     COMO_INTERFACE_DECL();
 
@@ -111,7 +108,7 @@ private:
     AutoPtr<IMetaConstant> mConstant;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_FIELD_H__
+#endif  // COMO_CORE_FIELD_H_

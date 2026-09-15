@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_COLLECTIONS_H__
-#define __COMO_UTIL_COLLECTIONS_H__
+#ifndef COMO_UTIL_COLLECTIONS_H_
+#define COMO_UTIL_COLLECTIONS_H_
 
 #include "como/core/SyncObject.h"
 #include "como/util/AbstractList.h"
@@ -44,19 +44,13 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Collections
-{
+class Collections {
 private:
-    class UnmodifiableCollection
-        : public SyncObject
-        , public ICollection
-        , public ISerializable
-    {
+    class UnmodifiableCollection : public SyncObject, public ICollection, public ISerializable {
     public:
         UnmodifiableCollection(
             /* [in] */ ICollection* c)
-            : mC(c)
-        {}
+            : mC(c) {}
 
         COMO_INTERFACE_DECL();
 
@@ -113,15 +107,11 @@ private:
         AutoPtr<ICollection> mC;
     };
 
-    class UnmodifiableSet
-        : public UnmodifiableCollection
-        , public ISet
-    {
+    class UnmodifiableSet : public UnmodifiableCollection, public ISet {
     public:
         UnmodifiableSet(
             /* [in] */ ISet* set)
-            : UnmodifiableCollection(ICollection::Probe(set))
-        {}
+            : UnmodifiableCollection(ICollection::Probe(set)) {}
 
         COMO_INTERFACE_DECL();
 
@@ -179,16 +169,11 @@ private:
             /* [out, callee] */ Array<IInterface*>* objs) override;
     };
 
-    class UnmodifiableList
-        : public UnmodifiableCollection
-        , public IList
-    {
+    class UnmodifiableList : public UnmodifiableCollection, public IList {
     public:
         UnmodifiableList(
             /* [in] */ IList* list)
-            : UnmodifiableCollection(ICollection::Probe(list))
-            , mList(list)
-        {}
+            : UnmodifiableCollection(ICollection::Probe(list)), mList(list) {}
 
         COMO_INTERFACE_DECL();
 
@@ -291,15 +276,11 @@ private:
         AutoPtr<IList> mList;
     };
 
-    class UnmodifiableRandomAccessList
-        : public UnmodifiableList
-        , public IRandomAccess
-    {
+    class UnmodifiableRandomAccessList : public UnmodifiableList, public IRandomAccess {
     public:
         UnmodifiableRandomAccessList(
             /* [in] */ IList* list)
-            : UnmodifiableList(list)
-        {}
+            : UnmodifiableList(list) {}
 
         COMO_INTERFACE_DECL();
 
@@ -309,24 +290,16 @@ private:
             /* [out] */ AutoPtr<IList>& subList) override;
     };
 
-    class SynchronizedCollection
-        : public SyncObject
-        , public ICollection
-        , public ISerializable
-    {
+    class SynchronizedCollection : public SyncObject, public ICollection, public ISerializable {
     public:
         SynchronizedCollection(
             /* [in] */ ICollection* c)
-            : mC(c)
-            , mMutex(this)
-        {}
+            : mC(c), mMutex(this) {}
 
         SynchronizedCollection(
             /* [in] */ ICollection* c,
             /* [in] */ ISynchronize* mutex)
-            : mC(c)
-            , mMutex(mutex)
-        {}
+            : mC(c), mMutex(mutex) {}
 
         COMO_INTERFACE_DECL();
 
@@ -387,26 +360,21 @@ private:
             /* [out] */ Long& hash) override;
 
     protected:
-        AutoPtr<ICollection> mC; // Backing Collection
+        AutoPtr<ICollection> mC;  // Backing Collection
 
-        ISynchronize* mMutex; // Object on which to synchronize
+        ISynchronize* mMutex;  // Object on which to synchronize
     };
 
-    class SynchronizedSet
-        : public SynchronizedCollection
-        , public ISet
-    {
+    class SynchronizedSet : public SynchronizedCollection, public ISet {
     public:
         SynchronizedSet(
             /* [in] */ ISet* s)
-            : SynchronizedCollection(ICollection::Probe(s))
-        {}
+            : SynchronizedCollection(ICollection::Probe(s)) {}
 
         SynchronizedSet(
             /* [in] */ ISet* s,
             /* [in] */ ISynchronize* mutex)
-            : SynchronizedCollection(ICollection::Probe(s), mutex)
-        {}
+            : SynchronizedCollection(ICollection::Probe(s), mutex) {}
 
         COMO_INTERFACE_DECL();
 
@@ -464,24 +432,16 @@ private:
             /* [out, callee] */ Array<IInterface*>* objs) override;
     };
 
-
-    class SynchronizedList
-        : public SynchronizedCollection
-        , public IList
-    {
+    class SynchronizedList : public SynchronizedCollection, public IList {
     public:
         SynchronizedList(
             /* [in] */ IList* list)
-            : SynchronizedCollection(ICollection::Probe(list))
-            , mList(list)
-        {}
+            : SynchronizedCollection(ICollection::Probe(list)), mList(list) {}
 
         SynchronizedList(
             /* [in] */ IList* list,
             /* [in] */ ISynchronize* mutex)
-            : SynchronizedCollection(ICollection::Probe(list), mutex)
-            , mList(list)
-        {}
+            : SynchronizedCollection(ICollection::Probe(list), mutex), mList(list) {}
 
         COMO_INTERFACE_DECL();
 
@@ -584,21 +544,16 @@ private:
         AutoPtr<IList> mList;
     };
 
-    class SynchronizedRandomAccessList
-        : public SynchronizedList
-        , public IRandomAccess
-    {
+    class SynchronizedRandomAccessList : public SynchronizedList, public IRandomAccess {
     public:
         SynchronizedRandomAccessList(
             /* [in] */ IList* list)
-            : SynchronizedList(list)
-        {}
+            : SynchronizedList(list) {}
 
         SynchronizedRandomAccessList(
             /* [in] */ IList* list,
             /* [in] */ ISynchronize* mutex)
-            : SynchronizedList(list, mutex)
-        {}
+            : SynchronizedList(list, mutex) {}
 
         COMO_INTERFACE_DECL();
 
@@ -608,10 +563,7 @@ private:
             /* [out] */ AutoPtr<IList>& subList) override;
     };
 
-    class EmptyIterator
-        : public LightRefBase
-        , public IIterator
-    {
+    class EmptyIterator : public LightRefBase, public IIterator {
     public:
         COMO_INTERFACE_DECL();
 
@@ -626,10 +578,7 @@ private:
         static AutoPtr<IIterator> Get_EMPTY_ITERATOR();
     };
 
-    class EmptyListIterator
-        : public EmptyIterator
-        , public IListIterator
-    {
+    class EmptyListIterator : public EmptyIterator, public IListIterator {
     public:
         COMO_INTERFACE_DECL();
 
@@ -662,10 +611,7 @@ private:
         static AutoPtr<IListIterator> Get_EMPTY_ITERATOR();
     };
 
-    class EmptyEnumeration
-        : public LightRefBase
-        , public IEnumeration
-    {
+    class EmptyEnumeration : public LightRefBase, public IEnumeration {
     public:
         COMO_INTERFACE_DECL();
 
@@ -678,10 +624,7 @@ private:
         static AutoPtr<IEnumeration> Get_EMPTY_ENUMERATION();
     };
 
-    class EmptySet
-        : public AbstractSet
-        , public ISerializable
-    {
+    class EmptySet : public AbstractSet, public ISerializable {
     public:
         COMO_INTERFACE_DECL();
 
@@ -710,11 +653,7 @@ private:
             /* [out, callee] */ Array<IInterface*>* objs) override;
     };
 
-    class EmptyList
-        : public AbstractList
-        , public IRandomAccess
-        , public ISerializable
-    {
+    class EmptyList : public AbstractList, public IRandomAccess, public ISerializable {
     public:
         COMO_INTERFACE_DECL();
 
@@ -761,10 +700,7 @@ private:
             /* [out] */ Boolean* result = nullptr) override;
     };
 
-    class EmptyMap
-        : public AbstractMap
-        , public ISerializable
-    {
+    class EmptyMap : public AbstractMap, public ISerializable {
     public:
         COMO_INTERFACE_DECL();
 
@@ -808,10 +744,7 @@ private:
             /* [out] */ IInterface** prevValue = nullptr) override;
     };
 
-    class ReverseComparator
-        : public Object
-        , public IComparator
-    {
+    class ReverseComparator : public Object, public IComparator {
     public:
         COMO_INTERFACE_DECL();
 
@@ -827,15 +760,11 @@ private:
         static AutoPtr<ReverseComparator> GetREVERSE_ORDER();
     };
 
-    class ReverseComparator2
-        : public Object
-        , public IComparator
-    {
+    class ReverseComparator2 : public Object, public IComparator {
     public:
         ReverseComparator2(
             /* [in] */ IComparator* cmp)
-            : mCmp(cmp)
-        {}
+            : mCmp(cmp) {}
 
         COMO_INTERFACE_DECL();
 
@@ -871,8 +800,7 @@ public:
         /* [in] */ IList* list);
 
     static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
-        /* [in] */ ISortedMap* m)
-    {
+        /* [in] */ ISortedMap* m) {
         return nullptr;
     }
 
@@ -892,22 +820,15 @@ public:
 
     static AutoPtr<IEnumeration> GetEmptyEnumeration();
 
-    static AutoPtr<ISet> GetEmptySet()
-    {
-        return nullptr;
-    }
+    static AutoPtr<ISet> GetEmptySet() { return nullptr; }
 
     static AutoPtr<IList> GetEmptyList();
 
-    static AutoPtr<IMap> GetEmptyMap()
-    {
-        return nullptr;
-    }
+    static AutoPtr<IMap> GetEmptyMap() { return nullptr; }
 
     static AutoPtr<IMap> CreateSingletonMap(
         /* [in] */ IInterface* key,
-        /* [in] */ IInterface* value)
-    {
+        /* [in] */ IInterface* value) {
         return nullptr;
     }
 
@@ -926,7 +847,7 @@ private:
     static constexpr Integer REVERSE_THRESHOLD = 18;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_COLLECTIONS_H__
+#endif  // COMO_UTIL_COLLECTIONS_H_

@@ -55,5 +55,5 @@ ECode CStructGroupSourceReq::GetGsrSource(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_OUTPUTSTREAM_H__
-#define __COMO_IO_OUTPUTSTREAM_H__
+#ifndef COMO_IO_OUTPUTSTREAM_H_
+#define COMO_IO_OUTPUTSTREAM_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAutoCloseable.h"
@@ -29,13 +29,11 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class COM_PUBLIC OutputStream
-    : public SyncObject
-    , public IOutputStream
-    , public IFlushable
-    , public ICloseable
-    , public IAutoCloseable
-{
+class COM_PUBLIC OutputStream : public SyncObject,
+                                public IOutputStream,
+                                public IFlushable,
+                                public ICloseable,
+                                public IAutoCloseable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -52,7 +50,7 @@ public:
     ECode Close() override;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_OUTPUTSTREAM_H__
+#endif  // COMO_IO_OUTPUTSTREAM_H_

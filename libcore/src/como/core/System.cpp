@@ -40,18 +40,18 @@ using como::io::CPrintWriter;
 using como::io::CStringWriter;
 using como::io::FileDescriptor;
 using como::io::IFileDescriptor;
-using como::io::IOutputStream;
-using como::io::IPrintWriter;
-using como::io::IStringWriter;
 using como::io::IID_IOutputStream;
 using como::io::IID_IPrintStream;
 using como::io::IID_IPrintWriter;
 using como::io::IID_IStringWriter;
+using como::io::IOutputStream;
+using como::io::IPrintWriter;
+using como::io::IStringWriter;
 using como::util::CLocale;
 using como::util::CProperties;
-using como::util::IID_IProperties;
 using como::util::IHashtable;
 using como::util::IID_IHashtable;
+using como::util::IID_IProperties;
 using libcore::io::Libcore;
 
 namespace como {
@@ -76,8 +76,7 @@ AutoPtr<IPrintStream> System::NewPrintStream(
     /* [in] */ Boolean isErr,
     /* [in] */ const String& encodingKey)
 {
-    AutoPtr<IFileDescriptor> fd = isErr ? FileDescriptor::GetERR()
-                                        : FileDescriptor::GetOUT();
+    AutoPtr<IFileDescriptor> fd = isErr ? FileDescriptor::GetERR() : FileDescriptor::GetOUT();
     if (nullptr == fd) {
         return nullptr;
     }
@@ -88,8 +87,7 @@ AutoPtr<IPrintStream> System::NewPrintStream(
     }
 
     AutoPtr<IOutputStream> bos;
-    if (FAILED(CBufferedOutputStream::New(fos, 128,
-                                    IID_IOutputStream, (IInterface**)&bos))) {
+    if (FAILED(CBufferedOutputStream::New(fos, 128, IID_IOutputStream, (IInterface**)&bos))) {
         return nullptr;
     }
 
@@ -100,10 +98,8 @@ AutoPtr<IPrintStream> System::NewPrintStream(
     ECode ec;
     if (encoding.IsNull() || encoding.IsEmpty()) {
         ec = CPrintStream::New(bos, true, IID_IPrintStream, (IInterface**)&ps);
-    }
-    else {
-        ec = CPrintStream::New(bos, true, encoding,
-                                    IID_IPrintStream, (IInterface**)&ps);
+    } else {
+        ec = CPrintStream::New(bos, true, encoding, IID_IPrintStream, (IInterface**)&ps);
     }
     if (FAILED(ec)) {
         return nullptr;
@@ -113,15 +109,13 @@ AutoPtr<IPrintStream> System::NewPrintStream(
 
 AutoPtr<IPrintStream> System::GetOut()
 {
-    static AutoPtr<IPrintStream> sOut =
-                    NewPrintStream(false, String("stdout.encoding"));
+    static AutoPtr<IPrintStream> sOut = NewPrintStream(false, String("stdout.encoding"));
     return sOut;
 }
 
 AutoPtr<IPrintStream> System::GetErr()
 {
-    static AutoPtr<IPrintStream> sErr =
-                    NewPrintStream(true, String("stderr.encoding"));
+    static AutoPtr<IPrintStream> sErr = NewPrintStream(true, String("stderr.encoding"));
     return sErr;
 }
 
@@ -133,7 +127,7 @@ AutoPtr<ISecurityManager> System::GetSecurityManager()
 Long System::GetCurrentTimeMillis()
 {
     struct timeval tv;
-    gettimeofday(&tv, (struct timezone *) nullptr);
+    gettimeofday(&tv, (struct timezone*)nullptr);
     Long when = tv.tv_sec * 1000LL + tv.tv_usec / 1000;
     return when;
 }
@@ -143,7 +137,7 @@ Long System::GetNanoTime()
     timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     return static_cast<Long>(now.tv_sec) * 1000000000LL + now.tv_nsec;
-                                         // 987654321
+    // 987654321
 }
 
 AutoPtr<IProperties> System::InitUnchangeableSystemProperties()
@@ -152,22 +146,19 @@ AutoPtr<IProperties> System::InitUnchangeableSystemProperties()
     if (FAILED(CProperties::New(IID_IHashtable, (IInterface**)&p)))
         return nullptr;
 
-    p->Put(CoreUtils::Box(String("como.class.path")),
-                                  CoreUtils::Box(String(getenv("CLASS_PATH"))));
+    p->Put(CoreUtils::Box(String("como.class.path")), CoreUtils::Box(String(getenv("CLASS_PATH"))));
 
     Integer N = ArrayLength(HardcodedSystemProperties::STATIC_PROPERTIES);
-    for (Integer i = 0;  i < N;  i++) {
-        String pair[2] = {
-                          HardcodedSystemProperties::STATIC_PROPERTIES[i][0],
-                          HardcodedSystemProperties::STATIC_PROPERTIES[i][1] };
+    for (Integer i = 0; i < N; i++) {
+        String pair[2] = {HardcodedSystemProperties::STATIC_PROPERTIES[i][0],
+                          HardcodedSystemProperties::STATIC_PROPERTIES[i][1]};
         Boolean contains;
         if (p->ContainsKey(CoreUtils::Box(pair[0]), contains), contains) {
             LogE(String("Ignoring command line argument: -D") + pair[0]);
         }
         if (pair[1].IsNull()) {
             p->Remove(CoreUtils::Box(pair[0]));
-        }
-        else {
+        } else {
             p->Put(CoreUtils::Box(pair[0]), CoreUtils::Box(pair[1]));
         }
     }
@@ -197,16 +188,16 @@ AutoPtr<IProperties> System::SetDefaultChangeableProperties(
     Boolean contains;
 
     String tmpdirProp("como.io.tmpdir");
-    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(
-                            CoreUtils::Box(tmpdirProp), contains), !contains) {
+    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(CoreUtils::Box(tmpdirProp), contains),
+        !contains) {
         ec = p->SetProperty(tmpdirProp, String("/tmp"));
         if (FAILED(ec))
             return nullptr;
     }
 
     String uhProp("user.home");
-    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(
-                                CoreUtils::Box(uhProp), contains), !contains) {
+    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(CoreUtils::Box(uhProp), contains),
+        !contains) {
         ec = p->SetProperty(uhProp, String(""));
         if (FAILED(ec))
             return nullptr;
@@ -231,7 +222,7 @@ ECode System::AddLegacyLocaleSystemProperties()
 {
     String locale;
     FAIL_RETURN(GetProperty("user.locale", "", locale));
-    if (! locale.IsEmpty()) {
+    if (!locale.IsEmpty()) {
         AutoPtr<ILocale> l = CLocale::ForLanguageTag(locale);
         String language, country, variant;
         l->GetLanguage(language);
@@ -240,8 +231,7 @@ ECode System::AddLegacyLocaleSystemProperties()
         SetUnchangeableSystemProperty("user.language", language);
         SetUnchangeableSystemProperty("user.region", country);
         SetUnchangeableSystemProperty("user.variant", variant);
-    }
-    else {
+    } else {
         // If "user.locale" isn't set we fall back to our old defaults of
         // language="en" and region="US" (if unset) and don't attempt to set it.
         // The Locale class will fall back to using user.language and
@@ -331,12 +321,26 @@ ECode System::Log(
     /* [in] */ IStackTrace* st)
 {
     Integer level;
-    switch(type) {
-        case U'D': case U'd': level = Logger::DEBUG; break;
-        case U'E': case U'e': level = Logger::ERROR; break;
-        case U'V': case U'v': level = Logger::VERBOSE; break;
-        case U'W': case U'w': level = Logger::WARNING; break;
-        default: level = Logger::VERBOSE; break;
+    switch (type) {
+        case U'D':
+        case U'd':
+            level = Logger::DEBUG;
+            break;
+        case U'E':
+        case U'e':
+            level = Logger::ERROR;
+            break;
+        case U'V':
+        case U'v':
+            level = Logger::VERBOSE;
+            break;
+        case U'W':
+        case U'w':
+            level = Logger::WARNING;
+            break;
+        default:
+            level = Logger::VERBOSE;
+            break;
     }
 
     Logger::Log(level, "System", "%s", message.string());
@@ -401,5 +405,5 @@ ECode System::PropertiesWithNonOverrideableDefaults::ToString(
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

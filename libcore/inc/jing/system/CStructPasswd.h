@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTPASSWD_H__
-#define __JING_SYSTEM_CSTRUCTPASSWD_H__
+#ifndef JING_SYSTEM_CSTRUCTPASSWD_H_
+#define JING_SYSTEM_CSTRUCTPASSWD_H_
 
 #include "jing.system.IStructPasswd.h"
 #include "_jing_system_CStructPasswd.h"
@@ -24,10 +24,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructPasswd)
-    , public Object
-    , public IStructPasswd
-{
+Coclass(CStructPasswd), public Object, public IStructPasswd {
 public:
     COMO_INTERFACE_DECL();
 
@@ -72,7 +69,7 @@ private:
     String mShell;
 };
 
-}
-}
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTPASSWD_H__
+#endif  // JING_SYSTEM_CSTRUCTPASSWD_H_

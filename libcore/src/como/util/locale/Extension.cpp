@@ -27,6 +27,6 @@ ECode Extension::ToString(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

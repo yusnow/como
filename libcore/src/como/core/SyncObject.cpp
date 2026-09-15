@@ -70,5 +70,5 @@ ECode SyncObject::Wait(
     return NativeObjectWait(mNativeObject, millis, nanos);
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

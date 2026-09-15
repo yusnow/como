@@ -94,8 +94,7 @@ ECode HeapByteBuffer::Slice(
     if (nullptr == hbb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hbb->Constructor(
-            mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
+    FAIL_RETURN(hbb->Constructor(mHb, -1, 0, remaining, remaining, pos + mOffset, mIsReadOnly));
     buffer = (IByteBuffer*)hbb.Get();
     return NOERROR;
 }
@@ -160,7 +159,7 @@ ECode HeapByteBuffer::Get(
     FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -844,5 +843,5 @@ ECode HeapByteBuffer::AsDoubleBuffer(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

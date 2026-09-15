@@ -58,10 +58,10 @@ AutoPtr<IAtomicLong> Random::GetSeedUniquifier()
 }
 
 /**
-  * Creates a new random number generator. This constructor sets
-  * the seed of the random number generator to a value very likely
-  * to be distinct from any other invocation of this constructor.
-  */
+ * Creates a new random number generator. This constructor sets
+ * the seed of the random number generator to a value very likely
+ * to be distinct from any other invocation of this constructor.
+ */
 ECode Random::Constructor()
 {
     return Constructor(SeedUniquifier() ^ System::GetNanoTime());
@@ -73,10 +73,8 @@ ECode Random::Constructor(
     CoclassID cid;
     GetCoclassID(cid);
     if (cid == CID_CRandom) {
-        FAIL_RETURN(CAtomicLong::New(InitialScramble(seed), IID_IAtomicLong,
-                                                         (IInterface**)&mSeed));
-    }
-    else {
+        FAIL_RETURN(CAtomicLong::New(InitialScramble(seed), IID_IAtomicLong, (IInterface**)&mSeed));
+    } else {
         FAIL_RETURN(CAtomicLong::New(IID_IAtomicLong, (IInterface**)&mSeed));
         SetSeed(seed);
     }
@@ -131,8 +129,8 @@ ECode Random::NextBytes(
 {
     for (Integer i = 0, len = bytes.GetLength(); i < len;) {
         Integer rnd, n;
-        for (NextInteger(rnd), n = Math::Min(len - i, IInteger::SIZE / IByte::SIZE);
-                n-- >0;  rnd >>= IByte::SIZE) {
+        for (NextInteger(rnd), n = Math::Min(len - i, IInteger::SIZE / IByte::SIZE); n-- > 0;
+             rnd >>= IByte::SIZE) {
             bytes[i++] = (Byte)rnd;
         }
     }
@@ -157,13 +155,11 @@ ECode Random::NextInteger(
 
     Integer r = Next(31);
     Integer m = bound - 1;
-    if ((bound & m) == 0) { // i.e., bound is a power of 2
+    if ((bound & m) == 0) {  // i.e., bound is a power of 2
         r = (Integer)((bound * (Long)r) >> 31);
-    }
-    else {
-        for (Integer u = r;
-             u - (r = u % bound) + m < 0;
-             u = Next(31));
+    } else {
+        for (Integer u = r; u - (r = u % bound) + m < 0; u = Next(31))
+            ;
     }
     value = r;
     return NOERROR;
@@ -205,17 +201,16 @@ ECode Random::NextGaussian(
         mHaveNextNextGaussian = false;
         value = mNextNextGaussian;
         return NOERROR;
-    }
-    else {
+    } else {
         Double v1, v2, s;
         do {
             NextDouble(v1);
             NextDouble(v2);
-            v1 = 2 * v1 - 1; // between -1 and 1
-            v2 = 2 * v2 - 1; // between -1 and 1
+            v1 = 2 * v1 - 1;  // between -1 and 1
+            v2 = 2 * v2 - 1;  // between -1 and 1
             s = v1 * v1 + v2 * v2;
         } while (s >= 1 || s == 0);
-        Double multiplier = StrictMath::Sqrt(-2 * StrictMath::Log(s)/s);
+        Double multiplier = StrictMath::Sqrt(-2 * StrictMath::Log(s) / s);
         mNextNextGaussian = v2 * sMultiplier;
         mHaveNextNextGaussian = true;
         value = v1 * multiplier;
@@ -223,5 +218,5 @@ ECode Random::NextGaussian(
     }
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

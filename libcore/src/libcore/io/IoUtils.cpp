@@ -61,8 +61,7 @@ ECode IoUtils::SetBlocking(
 
     if (!blocking) {
         flags |= O_NONBLOCK;
-    }
-    else {
+    } else {
         flags &= ~O_NONBLOCK;
     }
 
@@ -128,8 +127,7 @@ ECode IoUtils::FileReader::ReadFully()
                 newBytes.Copy(0, mBytes, 0, capacity);
                 mBytes = newBytes;
                 capacity = newCapacity;
-            }
-            else {
+            } else {
                 break;
             }
         }
@@ -162,5 +160,5 @@ String IoUtils::FileReader::ToString(
     return str;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

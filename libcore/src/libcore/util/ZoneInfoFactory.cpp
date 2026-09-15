@@ -29,5 +29,5 @@ ECode ZoneInfoFactory::ReadTimeZone(
     return ZoneInfo::ReadTimeZone(id, it, currentTimeMillis, zoneInfo);
 }
 
-}
-}
+}  // namespace util
+}  // namespace libcore

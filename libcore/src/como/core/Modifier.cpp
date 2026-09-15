@@ -198,5 +198,5 @@ ECode Modifier::ToString(
 
 COMO_OBJECT_IMPL(CModifier);
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

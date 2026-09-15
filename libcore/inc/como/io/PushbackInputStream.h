@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_PUSHBACKINPUTSTREAM_H__
-#define __COMO_IO_PUSHBACKINPUTSTREAM_H__
+#ifndef COMO_IO_PUSHBACKINPUTSTREAM_H_
+#define COMO_IO_PUSHBACKINPUTSTREAM_H_
 
 #include "como/io/FilterInputStream.h"
 #include "como.io.IPushbackInputStream.h"
@@ -35,16 +35,11 @@ namespace io {
  * As in Java, this stream does not support mark and reset: Mark() does
  * nothing and Reset() reports E_IO_EXCEPTION.
  */
-class PushbackInputStream
-    : public FilterInputStream
-    , public IPushbackInputStream
-{
+class PushbackInputStream : public FilterInputStream, public IPushbackInputStream {
 public:
     COMO_INTERFACE_DECL();
 
-    inline PushbackInputStream()
-        : FilterInputStream(nullptr)
-    {}
+    inline PushbackInputStream() : FilterInputStream(nullptr) {}
 
     ECode Constructor(
         /* [in] */ IInputStream* inputStream);
@@ -112,7 +107,7 @@ protected:
     Integer mPos = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_PUSHBACKINPUTSTREAM_H__
+#endif  // COMO_IO_PUSHBACKINPUTSTREAM_H_

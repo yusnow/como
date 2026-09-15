@@ -24,8 +24,8 @@
 
 using como::core::AutoLock;
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 using como::util::GregorianCalendar;
 using como::util::calendar::CalendarSystem;
 using como::util::calendar::CalendarUtils;
@@ -66,9 +66,8 @@ ECode SimpleTimeZone::Constructor(
     /* [in] */ Integer endDayOfWeek,
     /* [in] */ Integer endTime)
 {
-    return Constructor(rawOffset, id, startMonth, startDay,
-                       startDayOfWeek, startTime, WALL_TIME, endMonth,
-                       endDay, endDayOfWeek, endTime, WALL_TIME, mMillisPerHour);
+    return Constructor(rawOffset, id, startMonth, startDay, startDayOfWeek, startTime, WALL_TIME,
+                       endMonth, endDay, endDayOfWeek, endTime, WALL_TIME, mMillisPerHour);
 }
 
 ECode SimpleTimeZone::Constructor(
@@ -84,9 +83,8 @@ ECode SimpleTimeZone::Constructor(
     /* [in] */ Integer endTime,
     /* [in] */ Integer dstSavings)
 {
-    return Constructor(rawOffset, id, startMonth, startDay,
-                       startDayOfWeek, startTime, WALL_TIME, endMonth,
-                       endDay, endDayOfWeek, endTime, WALL_TIME, dstSavings);
+    return Constructor(rawOffset, id, startMonth, startDay, startDayOfWeek, startTime, WALL_TIME,
+                       endMonth, endDay, endDayOfWeek, endTime, WALL_TIME, dstSavings);
 }
 
 ECode SimpleTimeZone::Constructor(
@@ -167,8 +165,7 @@ ECode SimpleTimeZone::SetStartRule(
 {
     if (after) {
         return SetStartRule(startMonth, startDay, -startDayOfWeek, startTime);
-    }
-    else {
+    } else {
         return SetStartRule(startMonth, -startDay, -startDayOfWeek, startTime);
     }
 }
@@ -206,8 +203,7 @@ ECode SimpleTimeZone::SetEndRule(
 {
     if (after) {
         return SetEndRule(endMonth, endDay, -endDayOfWeek, endTime);
-    }
-    else {
+    } else {
         return SetEndRule(endMonth, -endDay, -endDayOfWeek, endTime);
     }
 }
@@ -239,8 +235,7 @@ Integer SimpleTimeZone::GetOffsets(
         AutoPtr<ICalendarSystem> cal;
         if (date >= GregorianCalendar::DEFAULT_GREGORIAN_CUTOVER) {
             cal = ICalendarSystem::Probe(GetGcal());
-        }
-        else {
+        } else {
             AutoPtr<ICalendarSystem> cs;
             CalendarSystem::ForName("julian", cs);
             cal = cs;
@@ -290,9 +285,8 @@ ECode SimpleTimeZone::GetOffset(
     // integer in milliseconds, convert the year to an
     // equivalent year.
     if (y >= 292278994) {
-            y = 2800 + y % 2800;
-    }
-    else if (y <= -292269054) {
+        y = 2800 + y % 2800;
+    } else if (y <= -292269054) {
         // y %= 28 also produces an equivalent year, but positive
         // year numbers would be convenient to use the UNIX cal
         // command.
@@ -308,8 +302,8 @@ ECode SimpleTimeZone::GetOffset(
     cal->NewCalendarDate(TimeZone::NO_TIMEZONE, cdate);
     cdate->SetDate(y, m, day);
     Long time;
-    cal->GetTime(cdate, &time); // normalize cdate
-    time += milliseconds - mRawOffset; // UTC time
+    cal->GetTime(cdate, &time);         // normalize cdate
+    time += milliseconds - mRawOffset;  // UTC time
 
     // If the time value represents a time before the default
     // Gregorian cutover, recalculate time using the Julian
@@ -328,14 +322,14 @@ ECode SimpleTimeZone::GetOffset(
     }
 
     Integer yy, mm, dd;
-    if ((IBaseCalendarDate::Probe(cdate)->GetNormalizedYear(yy), yy != y)
-            || (cdate->GetMonth(mm), mm != m)
-            || (cdate->GetDayOfMonth(dd), dd != day)
-            // The validation should be cdate.getDayOfWeek() ==
-            // dayOfWeek. However, we don't check dayOfWeek for
-            // compatibility.
-            || (dayOfWeek < ICalendar::SUNDAY || dayOfWeek > ICalendar::SATURDAY)
-            || (milliseconds < 0 || milliseconds >= (24 * 60 * 60 * 1000))) {
+    if ((IBaseCalendarDate::Probe(cdate)->GetNormalizedYear(yy), yy != y) ||
+        (cdate->GetMonth(mm), mm != m) ||
+        (cdate->GetDayOfMonth(dd), dd != day)
+        // The validation should be cdate.getDayOfWeek() ==
+        // dayOfWeek. However, we don't check dayOfWeek for
+        // compatibility.
+        || (dayOfWeek < ICalendar::SUNDAY || dayOfWeek > ICalendar::SATURDAY) ||
+        (milliseconds < 0 || milliseconds >= (24 * 60 * 60 * 1000))) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -381,8 +375,7 @@ Integer SimpleTimeZone::GetOffset(
             mCacheStart = start;
             mCacheEnd = end;
         }
-    }
-    else {
+    } else {
         if (time < end) {
             // TODO: support Gregorian cutover. The previous year
             // may be in the other calendar system.
@@ -390,8 +383,7 @@ Integer SimpleTimeZone::GetOffset(
             if (time >= start) {
                 offset += mDstSavings;
             }
-        }
-        else if (time >= start) {
+        } else if (time >= start) {
             // TODO: support Gregorian cutover. The next year
             // may be in the other calendar system.
             end = GetEnd(cal, cdate, year + 1);
@@ -404,7 +396,7 @@ Integer SimpleTimeZone::GetOffset(
                 AutoLock lock(this);
 
                 // The start and end transitions are in multiple years.
-                mCacheYear = (Long) mStartYear - 1;
+                mCacheYear = (Long)mStartYear - 1;
                 mCacheStart = start;
                 mCacheEnd = end;
             }
@@ -422,8 +414,8 @@ Long SimpleTimeZone::GetStart(
     if (mStartTimeMode != UTC_TIME) {
         time -= mRawOffset;
     }
-    return GetTransition(cal, cdate, mStartMode, year, mStartMonth,
-            mStartDay, mStartDayOfWeek, time);
+    return GetTransition(cal, cdate, mStartMode, year, mStartMonth, mStartDay, mStartDayOfWeek,
+                         time);
 }
 
 Long SimpleTimeZone::GetEnd(
@@ -438,8 +430,7 @@ Long SimpleTimeZone::GetEnd(
     if (mEndTimeMode == WALL_TIME) {
         time -= mDstSavings;
     }
-    return GetTransition(cal, cdate, mEndMode, year, mEndMonth,
-            mEndDay, mEndDayOfWeek, time);
+    return GetTransition(cal, cdate, mEndMode, year, mEndMonth, mEndDay, mEndDayOfWeek, time);
 }
 
 Long SimpleTimeZone::GetTransition(
@@ -460,10 +451,9 @@ Long SimpleTimeZone::GetTransition(
             cdate->SetDayOfMonth(dayOfMonth);
             break;
 
-        case DOW_IN_MONTH_MODE:
-        {
+        case DOW_IN_MONTH_MODE: {
             cdate->SetDayOfMonth(1);
-            if (dayOfMonth < 0){
+            if (dayOfMonth < 0) {
                 Integer dom;
                 cal->GetMonthLength(cdate, dom);
                 cdate->SetDayOfMonth(dom);
@@ -474,8 +464,7 @@ Long SimpleTimeZone::GetTransition(
             break;
         }
 
-        case DOW_GE_DOM_MODE:
-        {
+        case DOW_GE_DOM_MODE: {
             cdate->SetDayOfMonth(dayOfMonth);
             AutoPtr<ICalendarDate> date;
             cal->GetNthDayOfWeek(1, dayOfWeek, cdate, date);
@@ -483,8 +472,7 @@ Long SimpleTimeZone::GetTransition(
             break;
         }
 
-        case DOW_LE_DOM_MODE:
-        {
+        case DOW_LE_DOM_MODE: {
             cdate->SetDayOfMonth(dayOfMonth);
             AutoPtr<ICalendarDate> date;
             cal->GetNthDayOfWeek(-1, dayOfWeek, cdate, date);
@@ -517,8 +505,7 @@ ECode SimpleTimeZone::SetDSTSavings(
     /* [in] */ Integer millisSavedDuringDST)
 {
     if (millisSavedDuringDST <= 0) {
-        Logger::E("SimpleTimeZone", "Illegal daylight saving value: %d",
-                millisSavedDuringDST);
+        Logger::E("SimpleTimeZone", "Illegal daylight saving value: %d", millisSavedDuringDST);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mDstSavings = millisSavedDuringDST;
@@ -596,8 +583,8 @@ ECode SimpleTimeZone::GetHashCode(
 {
     AutoLock lock(this);
 
-    hash = mStartMonth ^ mStartDay ^ mStartDayOfWeek ^ mStartTime ^
-            mEndMonth ^ mEndDay ^ mEndDayOfWeek ^ mEndTime ^ mRawOffset;
+    hash = mStartMonth ^ mStartDay ^ mStartDayOfWeek ^ mStartTime ^ mEndMonth ^ mEndDay ^
+           mEndDayOfWeek ^ mEndTime ^ mRawOffset;
     return NOERROR;
 }
 
@@ -644,24 +631,16 @@ ECode SimpleTimeZone::HasSameRules(
         result = true;
         return NOERROR;
     }
-    result = mRawOffset == that->mRawOffset &&
-            mUseDaylight == that->mUseDaylight &&
-            (! mUseDaylight
-                 // Only check rules if using DST
-                 || (mDstSavings == that->mDstSavings &&
-                     mStartMode == that->mStartMode &&
-                     mStartMonth == that->mStartMonth &&
-                     mStartDay == that->mStartDay &&
-                     mStartDayOfWeek == that->mStartDayOfWeek &&
-                     mStartTime == that->mStartTime &&
-                     mStartTimeMode == that->mStartTimeMode &&
-                     mEndMode == that->mEndMode &&
-                     mEndMonth == that->mEndMonth &&
-                     mEndDay == that->mEndDay &&
-                     mEndDayOfWeek == that->mEndDayOfWeek &&
-                     mEndTime == that->mEndTime &&
-                     mEndTimeMode == that->mEndTimeMode &&
-                     mStartYear == that->mStartYear));
+    result = mRawOffset == that->mRawOffset && mUseDaylight == that->mUseDaylight &&
+             (!mUseDaylight
+              // Only check rules if using DST
+              || (mDstSavings == that->mDstSavings && mStartMode == that->mStartMode &&
+                  mStartMonth == that->mStartMonth && mStartDay == that->mStartDay &&
+                  mStartDayOfWeek == that->mStartDayOfWeek && mStartTime == that->mStartTime &&
+                  mStartTimeMode == that->mStartTimeMode && mEndMode == that->mEndMode &&
+                  mEndMonth == that->mEndMonth && mEndDay == that->mEndDay &&
+                  mEndDayOfWeek == that->mEndDayOfWeek && mEndTime == that->mEndTime &&
+                  mEndTimeMode == that->mEndTimeMode && mStartYear == that->mStartYear));
     return NOERROR;
 }
 
@@ -738,17 +717,14 @@ ECode SimpleTimeZone::DecodeStartRule()
         }
         if (mStartDayOfWeek == 0) {
             mStartMode = DOM_MODE;
-        }
-        else {
+        } else {
             if (mStartDayOfWeek > 0) {
                 mStartMode = DOW_IN_MONTH_MODE;
-            }
-            else {
+            } else {
                 mStartDayOfWeek = -mStartDayOfWeek;
                 if (mStartDay > 0) {
                     mStartMode = DOW_GE_DOM_MODE;
-                }
-                else {
+                } else {
                     mStartDay = -mStartDay;
                     mStartMode = DOW_LE_DOM_MODE;
                 }
@@ -763,8 +739,7 @@ ECode SimpleTimeZone::DecodeStartRule()
                 Logger::E("SimpleTimeZone", "Illegal start day of week in month %d", mStartDay);
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
-        }
-        else if (mStartDay < 1 || mStartDay > sStaticMonthLength[mStartMonth]) {
+        } else if (mStartDay < 1 || mStartDay > sStaticMonthLength[mStartMonth]) {
             Logger::E("SimpleTimeZone", "Illegal start day %d", mStartDay);
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
@@ -786,17 +761,14 @@ ECode SimpleTimeZone::DecodeEndRule()
         }
         if (mEndDayOfWeek == 0) {
             mEndMode = DOM_MODE;
-        }
-        else {
+        } else {
             if (mEndDayOfWeek > 0) {
                 mEndMode = DOW_IN_MONTH_MODE;
-            }
-            else {
+            } else {
                 mEndDayOfWeek = -mEndDayOfWeek;
                 if (mEndDay > 0) {
                     mEndMode = DOW_GE_DOM_MODE;
-                }
-                else {
+                } else {
                     mEndDay = -mEndDay;
                     mEndMode = DOW_LE_DOM_MODE;
                 }
@@ -811,8 +783,7 @@ ECode SimpleTimeZone::DecodeEndRule()
                 Logger::E("SimpleTimeZone", "Illegal end day of week in month %d", mEndDay);
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
-        }
-        else if (mEndDay < 1 || mEndDay > sStaticMonthLength[mEndMonth]) {
+        } else if (mEndDay < 1 || mEndDay > sStaticMonthLength[mEndMonth]) {
             Logger::E("SimpleTimeZone", "Illegal end day %d", mEndDay);
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
@@ -820,5 +791,5 @@ ECode SimpleTimeZone::DecodeEndRule()
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

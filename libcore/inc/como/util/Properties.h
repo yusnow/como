@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_PROPERTIES_H__
-#define __COMO_UTIL_PROPERTIES_H__
+#ifndef COMO_UTIL_PROPERTIES_H_
+#define COMO_UTIL_PROPERTIES_H_
 
 #include "como/util/Hashtable.h"
 #include "como.io.IBufferedWriter.h"
@@ -39,14 +39,9 @@ using como::io::IWriter;
 namespace como {
 namespace util {
 
-class Properties
-    : public Hashtable
-    , public IProperties
-{
+class Properties : public Hashtable, public IProperties {
 private:
-    class LineReader
-        : public LightRefBase
-    {
+    class LineReader : public LightRefBase {
     public:
         LineReader(
             /* [in] */ IInputStream* inStream);
@@ -132,7 +127,7 @@ public:
         /* [in] */ IPrintWriter* outwriter) override;
 
 private:
-    ECode Load0 (
+    ECode Load0(
         /* [in] */ AutoPtr<LineReader> lr);
 
     ECode LoadConvert(
@@ -169,7 +164,7 @@ protected:
     AutoPtr<IProperties> mDefaults;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_PROPERTIES_H__
+#endif  // COMO_UTIL_PROPERTIES_H_

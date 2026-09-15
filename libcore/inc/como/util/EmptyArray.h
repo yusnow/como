@@ -14,23 +14,22 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_EMPTYARRAY_H__
-#define __COMO_UTIL_EMPTYARRAY_H__
+#ifndef COMO_UTIL_EMPTYARRAY_H_
+#define COMO_UTIL_EMPTYARRAY_H_
 
 #include "comotypes.h"
 
-namespace como  {
+namespace como {
 namespace util {
 
-class EmptyArray
-{
+class EmptyArray {
 public:
     COM_PUBLIC static const Array<Byte> BYTE;
     COM_PUBLIC static const Array<Char> CHAR;
     COM_PUBLIC static const Array<String> STRING;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_EMPTYARRAY_H__
+#endif  // COMO_UTIL_EMPTYARRAY_H_

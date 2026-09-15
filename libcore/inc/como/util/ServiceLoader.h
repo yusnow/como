@@ -14,25 +14,23 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_SERVICELOADER_H__
-#define __COMO_UTIL_SERVICELOADER_H__
+#ifndef COMO_UTIL_SERVICELOADER_H_
+#define COMO_UTIL_SERVICELOADER_H_
 
 #include "como.util.IServiceLoader.h"
 
 namespace como {
 namespace util {
 
-class ServiceLoader
-{
+class ServiceLoader {
 public:
     static AutoPtr<IServiceLoader> Load(
-        /* [in] */ const InterfaceID& iid)
-    {
+        /* [in] */ const InterfaceID& iid) {
         return nullptr;
     }
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_SERVICELOADER_H__
+#endif  // COMO_UTIL_SERVICELOADER_H_

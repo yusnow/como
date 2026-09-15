@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CHARSET_CODERRESULT_H__
-#define __COMO_IO_CHARSET_CODERRESULT_H__
+#ifndef COMO_IO_CHARSET_CODERRESULT_H_
+#define COMO_IO_CHARSET_CODERRESULT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.charset.ICoderResult.h"
@@ -30,14 +30,9 @@ namespace charset {
 
 static AutoPtr<ICoderResult> CreateCoderResult(Integer, Integer);
 
-class CoderResult
-    : public SyncObject
-    , public ICoderResult
-{
+class CoderResult : public SyncObject, public ICoderResult {
 private:
-    class Cache
-        : public SyncObject
-    {
+    class Cache : public SyncObject {
     public:
         AutoPtr<ICoderResult> Get(
             /* [in] */ Integer len);
@@ -110,8 +105,8 @@ private:
     Integer mLength = 0;
 };
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CHARSET_CODERRESULT_H__
+#endif  // COMO_IO_CHARSET_CODERRESULT_H_

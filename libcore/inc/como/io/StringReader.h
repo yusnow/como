@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_STRINGREADER_H__
-#define __COMO_IO_STRINGREADER_H__
+#ifndef COMO_IO_STRINGREADER_H_
+#define COMO_IO_STRINGREADER_H_
 
 #include "como/io/Reader.h"
 #include <comosp.h>
@@ -28,9 +28,7 @@ namespace io {
  * source is a string. Closing the reader clears the string, which is what
  * ensureOpen() then reports as "Stream closed".
  */
-class StringReader
-    : public Reader
-{
+class StringReader : public Reader {
 public:
     COMO_INTERFACE_DECL();
 
@@ -74,7 +72,7 @@ private:
     Integer mMark = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_STRINGREADER_H__
+#endif  // COMO_IO_STRINGREADER_H_

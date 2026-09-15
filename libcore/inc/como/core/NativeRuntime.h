@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVERUNTIME_H__
-#define __COMO_CORE_NATIVERUNTIME_H__
+#ifndef COMO_CORE_NATIVERUNTIME_H_
+#define COMO_CORE_NATIVERUNTIME_H_
 
 #include "como/core/NativeMutex.h"
 #include "como/core/NativeRuntimeCallbacks.h"
@@ -32,8 +32,7 @@ class NativeMonitorPool;
 class NativeThread;
 class NativeThreadList;
 
-class NativeRuntime
-{
+class NativeRuntime {
 public:
     ~NativeRuntime();
 
@@ -117,7 +116,7 @@ private:
 
     AutoPtr<IThreadGroup> mSystemThreadGroup;
 
-    Boolean mImplicitSoChecks;         // StackOverflow checks are implicit.
+    Boolean mImplicitSoChecks;  // StackOverflow checks are implicit.
 
     // Whether or not the sig chain (and implicitly the fault handler) should be
     // disabled.
@@ -126,52 +125,43 @@ private:
     std::unique_ptr<NativeRuntimeCallbacks> mCallbacks;
 };
 
-inline Boolean NativeRuntime::IsShuttingDownLocked()
-{
+inline Boolean NativeRuntime::IsShuttingDownLocked() {
     return mShuttingDown;
 }
 
-inline void NativeRuntime::StartThreadBirth()
-{
+inline void NativeRuntime::StartThreadBirth() {
     mThreadsBeingBorn++;
 }
 
-inline NativeRuntime* NativeRuntime::Current()
-{
+inline NativeRuntime* NativeRuntime::Current() {
     return sInstance;
 }
 
-inline size_t NativeRuntime::GetDefaultStackSize() const
-{
+inline size_t NativeRuntime::GetDefaultStackSize() const {
     return mDefaultStackSize;
 }
 
-inline size_t NativeRuntime::GetMaxSpinsBeforeThinLockInflation() const
-{
+inline size_t NativeRuntime::GetMaxSpinsBeforeThinLockInflation() const {
     return mMaxSpinsBeforeThinLockInflation;
 }
 
-inline NativeMonitorList* NativeRuntime::GetMonitorList() const
-{
+inline NativeMonitorList* NativeRuntime::GetMonitorList() const {
     return mMonitorList;
 }
 
-inline NativeMonitorPool* NativeRuntime::GetMonitorPool() const
-{
+inline NativeMonitorPool* NativeRuntime::GetMonitorPool() const {
     return mMonitorPool;
 }
 
-inline NativeThreadList* NativeRuntime::GetThreadList() const
-{
+inline NativeThreadList* NativeRuntime::GetThreadList() const {
     return mThreadList;
 }
 
-inline Boolean NativeRuntime::ExplicitStackOverflowChecks() const
-{
+inline Boolean NativeRuntime::ExplicitStackOverflowChecks() const {
     return !mImplicitSoChecks;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVERUNTIME_H__
+#endif  // COMO_CORE_NATIVERUNTIME_H_

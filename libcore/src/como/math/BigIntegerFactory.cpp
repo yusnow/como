@@ -27,5 +27,5 @@ ECode BigIntegerFactory::ValueOf(
     return BigInteger::ValueOf(value, result);
 }
 
-}
-}
+}  // namespace math
+}  // namespace como

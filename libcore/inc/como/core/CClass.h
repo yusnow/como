@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CCLASS_H__
-#define __COMO_CORE_CCLASS_H__
+#ifndef COMO_CORE_CCLASS_H_
+#define COMO_CORE_CCLASS_H_
 
 #include "_como_core_CClass.h"
 #include "como/core/Class.h"
@@ -27,14 +27,12 @@ namespace core {
  * The type of a component a client hands over the boundary, a Class the
  * metadata can name and CreateObject can build.
  */
-Coclass(CClass)
-    , public Class
-{
+Coclass(CClass), public Class {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CCLASS_H__
+#endif  // COMO_CORE_CCLASS_H_

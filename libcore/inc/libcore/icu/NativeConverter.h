@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_NATIVECONVERTER_H__
-#define __LIBCORE_ICU_NATIVECONVERTER_H__
+#ifndef LIBCORE_ICU_NATIVECONVERTER_H_
+#define LIBCORE_ICU_NATIVECONVERTER_H_
 
 #include "como.io.charset.ICharset.h"
 #include "como.io.charset.ICharsetDecoder.h"
@@ -30,8 +30,7 @@ using como::io::charset::ICodingErrorAction;
 namespace libcore {
 namespace icu {
 
-class NativeConverter
-{
+class NativeConverter {
 public:
     static ECode Decode(
         /* [in] */ HANDLE handle,
@@ -121,7 +120,7 @@ public:
     static constexpr Integer REPLACE = 2;
 };
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_NATIVECONVERTER_H__
+#endif  // LIBCORE_ICU_NATIVECONVERTER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_INPUTSTREAM_H__
-#define __COMO_IO_INPUTSTREAM_H__
+#ifndef COMO_IO_INPUTSTREAM_H_
+#define COMO_IO_INPUTSTREAM_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IAutoCloseable.h"
@@ -28,12 +28,10 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class COM_PUBLIC InputStream
-    : public SyncObject
-    , public IInputStream
-    , public ICloseable
-    , public IAutoCloseable
-{
+class COM_PUBLIC InputStream : public SyncObject,
+                               public IInputStream,
+                               public ICloseable,
+                               public IAutoCloseable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -70,7 +68,7 @@ private:
     static constexpr Integer MAX_SKIP_BUFFER_SIZE = 2048;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_INPUTSTREAM_H__
+#endif  // COMO_IO_INPUTSTREAM_H_

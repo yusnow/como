@@ -43,8 +43,7 @@ ECode InputStream::Read(
 {
     if (offset < 0 || size < 0 || size > buffer.GetLength() - offset) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (size == 0) {
+    } else if (size == 0) {
         number = 0;
         return NOERROR;
     }
@@ -58,7 +57,7 @@ ECode InputStream::Read(
     buffer[offset] = (Byte)c;
 
     Integer i = 1;
-    for (;  i < size;  i++) {
+    for (; i < size; i++) {
         ECode ec = Read(c);
         if (FAILED(ec) || c == -1) {
             break;
@@ -131,5 +130,5 @@ ECode InputStream::IsMarkSupported(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

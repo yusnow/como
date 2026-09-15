@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_CCHOICEFORMAT_H__
-#define __COMO_TEXT_CCHOICEFORMAT_H__
+#ifndef COMO_TEXT_CCHOICEFORMAT_H_
+#define COMO_TEXT_CCHOICEFORMAT_H_
 
 #include "como/text/ChoiceFormat.h"
 #include "_como_text_CChoiceFormat.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace text {
 
-Coclass(CChoiceFormat)
-    , public ChoiceFormat
-{
+Coclass(CChoiceFormat), public ChoiceFormat {
 public:
     COMO_OBJECT_DECL();
 
@@ -34,7 +32,7 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_CCHOICEFORMAT_H__
+#endif  // COMO_TEXT_CCHOICEFORMAT_H_

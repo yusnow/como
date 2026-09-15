@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CRUNTIMEPERMISSION_H__
-#define __COMO_CORE_CRUNTIMEPERMISSION_H__
+#ifndef COMO_CORE_CRUNTIMEPERMISSION_H_
+#define COMO_CORE_CRUNTIMEPERMISSION_H_
 
 #include "como/core/RuntimePermission.h"
 #include "_como_core_CRuntimePermission.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace core {
 
-Coclass(CRuntimePermission)
-    , public RuntimePermission
-{
+Coclass(CRuntimePermission), public RuntimePermission {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CRUNTIMEPERMISSION_H__
+#endif  // COMO_CORE_CRUNTIMEPERMISSION_H_

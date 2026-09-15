@@ -43,7 +43,7 @@ ECode ChoiceFormat::ApplyPattern(
     /* [in] */ const String& newPattern)
 {
     Array<IStringBuffer*> segments(2);
-    for (Integer i = 0;  i < segments.GetLength();  ++i) {
+    for (Integer i = 0; i < segments.GetLength(); ++i) {
         AutoPtr<IStringBuffer> sb;
         CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
         segments.Set(i, sb);
@@ -55,22 +55,19 @@ ECode ChoiceFormat::ApplyPattern(
     Double startValue = 0;
     Double oldStartValue = IDouble::NaN;
     Boolean inQuote = false;
-    for (Integer i = 0;  i < newPattern.GetLength();  ++i) {
+    for (Integer i = 0; i < newPattern.GetLength(); ++i) {
         Char ch = newPattern.GetChar(i);
         if (ch == U'\'') {
             // Check for "''" indicating a literal quote
             if ((i + 1) < newPattern.GetLength() && newPattern.GetChar(i + 1) == ch) {
                 segments[part]->Append(ch);
                 ++i;
-            }
-            else {
+            } else {
                 inQuote = !inQuote;
             }
-        }
-        else if (inQuote) {
+        } else if (inQuote) {
             segments[part]->Append(ch);
-        }
-        else if (ch == U'<' || ch == U'#' || ch == 0x2264) {
+        } else if (ch == U'<' || ch == U'#' || ch == 0x2264) {
             Integer size;
             if (segments[0]->GetLength(size), size == 0) {
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -79,18 +76,16 @@ ECode ChoiceFormat::ApplyPattern(
             segments[0]->ToString(tempBuffer);
             if (tempBuffer.Equals(String::ValueOf(0x221E))) {
                 startValue = IDouble::POSITIVE_INFINITY;
-            }
-            else if (tempBuffer.Equals(String::ValueOf(-0x221E))) {
+            } else if (tempBuffer.Equals(String::ValueOf(-0x221E))) {
                 startValue = IDouble::NEGATIVE_INFINITY;
-            }
-            else {
+            } else {
                 ECode ec = StringUtils::ParseDouble(tempBuffer, startValue);
                 if (FAILED(ec)) {
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
                 }
             }
             if (ch == U'<' && startValue != IDouble::POSITIVE_INFINITY &&
-                    startValue != IDouble::NEGATIVE_INFINITY) {
+                startValue != IDouble::NEGATIVE_INFINITY) {
                 startValue = NextDouble(startValue);
             }
             if (startValue <= oldStartValue) {
@@ -98,8 +93,7 @@ ECode ChoiceFormat::ApplyPattern(
             }
             segments[0]->SetLength(0);
             part = 1;
-        }
-        else if (ch == U'|') {
+        } else if (ch == U'|') {
             if (count == newChoiceLimits.GetLength()) {
                 newChoiceLimits = DoubleArraySize(newChoiceLimits);
                 newChoiceFormats = DoubleArraySize(newChoiceFormats);
@@ -112,8 +106,7 @@ ECode ChoiceFormat::ApplyPattern(
             oldStartValue = startValue;
             segments[1]->SetLength(0);
             part = 0;
-        }
-        else {
+        } else {
             segments[part]->Append(ch);
         }
     }
@@ -141,7 +134,7 @@ ECode ChoiceFormat::ToPattern(
 {
     AutoPtr<IStringBuffer> result;
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&result);
-    for (Integer i = 0;  i < mChoiceLimits.GetLength();  ++i) {
+    for (Integer i = 0; i < mChoiceLimits.GetLength(); ++i) {
         if (i != 0) {
             result->Append(U'|');
         }
@@ -155,15 +148,12 @@ ECode ChoiceFormat::ToPattern(
         if (tryLessOrEqual < tryLess) {
             result->Append(String("") + mChoiceLimits[i]);
             result->Append(U'#');
-        }
-        else {
+        } else {
             if (mChoiceLimits[i] == IDouble::POSITIVE_INFINITY) {
                 result->Append(String::ValueOf(0x221E));
-            }
-            else if (mChoiceLimits[i] == IDouble::NEGATIVE_INFINITY) {
+            } else if (mChoiceLimits[i] == IDouble::NEGATIVE_INFINITY) {
                 result->Append(String::ValueOf(-0x221E));
-            }
-            else {
+            } else {
                 result->Append(less);
             }
             result->Append(U'<');
@@ -171,18 +161,15 @@ ECode ChoiceFormat::ToPattern(
         // Append choiceFormats[i], using quotes if there are special characters.
         // Single quotes themselves must be escaped in either case.
         String text = mChoiceFormats[i];
-        Boolean needQuote = text.IndexOf(U'<') >= 0 ||
-                text.IndexOf(U'#') >= 0 ||
-                text.IndexOf((Char)0x2264) >= 0 ||
-                text.IndexOf(U'|') >= 0;
+        Boolean needQuote = text.IndexOf(U'<') >= 0 || text.IndexOf(U'#') >= 0 ||
+                            text.IndexOf((Char)0x2264) >= 0 || text.IndexOf(U'|') >= 0;
         if (needQuote) {
             result->Append(U'\'');
         }
         if (text.IndexOf(U'\'') < 0) {
             result->Append(text);
-        }
-        else {
-            for (Integer j = 0;  j < text.GetLength();  ++j) {
+        } else {
+            for (Integer j = 0; j < text.GetLength(); ++j) {
                 Char c = text.GetChar(j);
                 result->Append(c);
                 if (c == U'\'') {
@@ -262,7 +249,7 @@ ECode ChoiceFormat::Format(
     }
 
     Integer i;
-    for (i = 0;  i < mChoiceLimits.GetLength();  ++i) {
+    for (i = 0; i < mChoiceLimits.GetLength(); ++i) {
         if (number < mChoiceLimits[i]) {
             break;
         }
@@ -288,7 +275,7 @@ ECode ChoiceFormat::Parse(
     Integer furthest = start;
     Double bestNumber = IDouble::NaN;
     Double tempNumber = 0;
-    for (Integer i = 0;  i < mChoiceFormats.GetLength();  ++i) {
+    for (Integer i = 0; i < mChoiceFormats.GetLength(); ++i) {
         String tempString = mChoiceFormats[i];
         if (text.RegionMatches(start, tempString, 0, tempString.GetLength())) {
             status->SetIndex(start + tempString.GetLength());
@@ -358,7 +345,7 @@ ECode ChoiceFormat::Equals(
         return NOERROR;
     }
     same = Arrays::Equals(mChoiceLimits, other->mChoiceLimits) &&
-            Arrays::Equals(mChoiceFormats, other->mChoiceFormats);
+           Arrays::Equals(mChoiceFormats, other->mChoiceFormats);
     return NOERROR;
 }
 
@@ -375,8 +362,7 @@ Double ChoiceFormat::NextDouble(
         Double smallestPositiveDouble = Math::LongBitsToDouble(1LL);
         if (positive) {
             return smallestPositiveDouble;
-        }
-        else {
+        } else {
             return -smallestPositiveDouble;
         }
     }
@@ -394,8 +380,7 @@ Double ChoiceFormat::NextDouble(
         if (magnitude != POSITIVEINFINITY) {
             magnitude += 1;
         }
-    }
-    else {
+    } else {
         /* else decrease magnitude */
         magnitude -= 1;
     }
@@ -423,5 +408,5 @@ Array<String> ChoiceFormat::DoubleArraySize(
     return newArray;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

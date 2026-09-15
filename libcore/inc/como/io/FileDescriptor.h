@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILEDESCRIPTOR_H__
-#define __COMO_IO_FILEDESCRIPTOR_H__
+#ifndef COMO_IO_FILEDESCRIPTOR_H_
+#define COMO_IO_FILEDESCRIPTOR_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IFileDescriptor.h"
@@ -26,10 +26,7 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class FileDescriptor
-    : public SyncObject
-    , public IFileDescriptor
-{
+class FileDescriptor : public SyncObject, public IFileDescriptor {
 public:
     COMO_INTERFACE_DECL();
 
@@ -66,7 +63,7 @@ private:
     Integer mDescriptor;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILEDESCRIPTOR_H__
+#endif  // COMO_IO_FILEDESCRIPTOR_H_

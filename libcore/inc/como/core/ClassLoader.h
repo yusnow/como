@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CLASSLOADER_H__
-#define __COMO_CORE_CLASSLOADER_H__
+#ifndef COMO_CORE_CLASSLOADER_H_
+#define COMO_CORE_CLASSLOADER_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IInputStream.h"
@@ -28,13 +28,9 @@ using como::util::IHashMap;
 namespace como {
 namespace core {
 
-class COM_PUBLIC ClassLoader
-    : public SyncObject
-    , public IClassLoader
-{
+class COM_PUBLIC ClassLoader : public SyncObject, public IClassLoader {
 private:
-    class SystemClassLoader
-    {
+    class SystemClassLoader {
     public:
         static AutoPtr<IClassLoader> GetInstance();
     };
@@ -48,8 +44,7 @@ public:
 
     ECode LoadCoclass(
         /* [in] */ const CoclassID& cid,
-        /* [out] */ AutoPtr<IMetaCoclass>& klass) override
-    {
+        /* [out] */ AutoPtr<IMetaCoclass>& klass) override {
         return NOERROR;
     }
 
@@ -75,8 +70,7 @@ public:
 
     ECode LoadMetadata(
         /* [in] */ const Array<Byte>& metadata,
-        /* [out] */ AutoPtr<IMetaComponent>& component) override
-    {
+        /* [out] */ AutoPtr<IMetaComponent>& component) override {
         return NOERROR;
     }
 
@@ -112,12 +106,11 @@ private:
     AutoPtr<IHashMap> mLoadedInterfaces;
 };
 
-inline AutoPtr<IClassLoader> ClassLoader::GetSystemClassLoader()
-{
+inline AutoPtr<IClassLoader> ClassLoader::GetSystemClassLoader() {
     return SystemClassLoader::GetInstance();
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CLASSLOADER_H__
+#endif  // COMO_CORE_CLASSLOADER_H_

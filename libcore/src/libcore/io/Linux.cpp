@@ -77,8 +77,8 @@
 using como::io::CFileDescriptor;
 using como::io::E_INTERRUPTED_IO_EXCEPTION;
 using como::io::IBuffer;
-using como::io::channels::IDirectBuffer;
 using como::io::IID_IFileDescriptor;
+using como::io::channels::IDirectBuffer;
 using como::net::CInetAddress;
 using como::net::CInetSocketAddress;
 using como::net::IID_IInetAddress;
@@ -118,40 +118,42 @@ namespace io {
  * -1: an IOException if the file descriptor is already closed, a InterruptedIOException if signaled
  * via AsynchronousCloseMonitor, or ErrnoException for other failures.
  */
-#define IO_FAILURE_RETRY(outEc, return_type, syscall_name, fdObj, ...) ({                       \
-    return_type _rc = -1;                                                                       \
-    int _syscallErrno;                                                                          \
-    do {                                                                                        \
-        bool _wasSignaled;                                                                      \
-        {                                                                                       \
-            int _fd;                                                                            \
-            fdObj->GetInt(_fd);                                                                 \
-            AsynchronousCloseMonitor _monitor(_fd);                                             \
-            _rc = syscall_name(_fd, __VA_ARGS__);                                               \
-            _syscallErrno = errno;                                                              \
-            _wasSignaled = _monitor.WasSignaled();                                              \
-        }                                                                                       \
-        if (_wasSignaled) {                                                                     \
-            Logger::E("Linux", #syscall_name " interrupted");                                   \
-            *outEc = E_INTERRUPTED_IO_EXCEPTION;                                                \
-            _rc = -1;                                                                           \
-            break;                                                                              \
-        }                                                                                       \
-        if (_rc == -1 && _syscallErrno != EINTR) {                                              \
-            /* TODO: with a format string we could show the arguments too, like strace(1). */   \
-            *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                  \
-            break;                                                                              \
-        }                                                                                       \
-    } while (_rc == -1); /* && _syscallErrno == EINTR && !_wasSignaled */                       \
-    if (_rc == -1) {                                                                            \
-        /* If the syscall failed, re-set errno: throwing an exception might have modified it.*/ \
-        errno = _syscallErrno;                                                                  \
-        *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                      \
-    }                                                                                           \
-    else {                                                                                      \
-        *outEc = NOERROR;                                                                       \
-    }                                                                                           \
-    _rc; })
+#define IO_FAILURE_RETRY(outEc, return_type, syscall_name, fdObj, ...)                            \
+    ({                                                                                            \
+        return_type _rc = -1;                                                                     \
+        int _syscallErrno;                                                                        \
+        do {                                                                                      \
+            bool _wasSignaled;                                                                    \
+            {                                                                                     \
+                int _fd;                                                                          \
+                fdObj->GetInt(_fd);                                                               \
+                AsynchronousCloseMonitor _monitor(_fd);                                           \
+                _rc = syscall_name(_fd, __VA_ARGS__);                                             \
+                _syscallErrno = errno;                                                            \
+                _wasSignaled = _monitor.WasSignaled();                                            \
+            }                                                                                     \
+            if (_wasSignaled) {                                                                   \
+                Logger::E("Linux", #syscall_name " interrupted");                                 \
+                *outEc = E_INTERRUPTED_IO_EXCEPTION;                                              \
+                _rc = -1;                                                                         \
+                break;                                                                            \
+            }                                                                                     \
+            if (_rc == -1 && _syscallErrno != EINTR) {                                            \
+                /* TODO: with a format string we could show the arguments too, like strace(1). */ \
+                *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                \
+                break;                                                                            \
+            }                                                                                     \
+        } while (_rc == -1); /* && _syscallErrno == EINTR && !_wasSignaled */                     \
+        if (_rc == -1) {                                                                          \
+            /* If the syscall failed, re-set errno: throwing an exception might have modified     \
+             * it.*/                                                                              \
+            errno = _syscallErrno;                                                                \
+            *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                    \
+        } else {                                                                                  \
+            *outEc = NOERROR;                                                                     \
+        }                                                                                         \
+        _rc;                                                                                      \
+    })
 
 /**
  * Used to retry networking system calls that can be interrupted with a signal. Unlike
@@ -164,40 +166,41 @@ namespace io {
  * -1:  a SocketException if signaled via AsynchronousCloseMonitor, or ErrnoException for other
  * failures.
  */
-#define NET_FAILURE_RETRY(outEc, return_type, syscall_name, fdObj, ...) ({                      \
-    return_type _rc = -1;                                                                       \
-    int _syscallErrno;                                                                          \
-    do {                                                                                        \
-        bool _wasSignaled;                                                                      \
-        {                                                                                       \
-            int _fd;                                                                            \
-            AsynchronousCloseMonitor _monitor(_fd);                                             \
-            _rc = syscall_name(_fd, __VA_ARGS__);                                               \
-            _syscallErrno = errno;                                                              \
-            _wasSignaled = _monitor.WasSignaled();                                              \
-        }                                                                                       \
-        if (_wasSignaled) {                                                                     \
-            Logger::E("Linux", #syscall_name " Socket closed");                                 \
-            *outEc = E_INTERRUPTED_IO_EXCEPTION;                                                \
-            _rc = -1;                                                                           \
-            break;                                                                              \
-        }                                                                                       \
-        if (_rc == -1 && _syscallErrno != EINTR) {                                              \
-            /* TODO: with a format string we could show the arguments too, like strace(1). */   \
-            *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                  \
-            break;                                                                              \
-        }                                                                                       \
-    } while (_rc == -1); /* _syscallErrno == EINTR && !_wasSignaled */                          \
-    if (_rc == -1) {                                                                            \
-        /* If the syscall failed, re-set errno: throwing an exception might have modified it.*/ \
-        errno = _syscallErrno;                                                                  \
-        *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                      \
-    }                                                                                           \
-    else {                                                                                      \
-        *outEc = NOERROR;                                                                       \
-    }                                                                                           \
-    _rc; })
-
+#define NET_FAILURE_RETRY(outEc, return_type, syscall_name, fdObj, ...)                           \
+    ({                                                                                            \
+        return_type _rc = -1;                                                                     \
+        int _syscallErrno;                                                                        \
+        do {                                                                                      \
+            bool _wasSignaled;                                                                    \
+            {                                                                                     \
+                int _fd;                                                                          \
+                AsynchronousCloseMonitor _monitor(_fd);                                           \
+                _rc = syscall_name(_fd, __VA_ARGS__);                                             \
+                _syscallErrno = errno;                                                            \
+                _wasSignaled = _monitor.WasSignaled();                                            \
+            }                                                                                     \
+            if (_wasSignaled) {                                                                   \
+                Logger::E("Linux", #syscall_name " Socket closed");                               \
+                *outEc = E_INTERRUPTED_IO_EXCEPTION;                                              \
+                _rc = -1;                                                                         \
+                break;                                                                            \
+            }                                                                                     \
+            if (_rc == -1 && _syscallErrno != EINTR) {                                            \
+                /* TODO: with a format string we could show the arguments too, like strace(1). */ \
+                *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                \
+                break;                                                                            \
+            }                                                                                     \
+        } while (_rc == -1); /* _syscallErrno == EINTR && !_wasSignaled */                        \
+        if (_rc == -1) {                                                                          \
+            /* If the syscall failed, re-set errno: throwing an exception might have modified     \
+             * it.*/                                                                              \
+            errno = _syscallErrno;                                                                \
+            *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                    \
+        } else {                                                                                  \
+            *outEc = NOERROR;                                                                     \
+        }                                                                                         \
+        _rc;                                                                                      \
+    })
 
 /**
  * Creates an InetAddress object from a native socket address.
@@ -210,20 +213,15 @@ static ECode MakeInetAddress(
     Array<Byte> address;
     if (family == AF_INET) {
         address = Array<Byte>(4);
-        memcpy(address.GetPayload(),
-                &reinterpret_cast<const sockaddr_in&>(ss).sin_addr, 4);
-    }
-    else if (family == AF_INET6) {
+        memcpy(address.GetPayload(), &reinterpret_cast<const sockaddr_in&>(ss).sin_addr, 4);
+    } else if (family == AF_INET6) {
         address = Array<Byte>(16);
-        memcpy(address.GetPayload(),
-                &reinterpret_cast<const sockaddr_in6&>(ss).sin6_addr, 16);
-    }
-    else {
+        memcpy(address.GetPayload(), &reinterpret_cast<const sockaddr_in6&>(ss).sin6_addr, 16);
+    } else {
         *out = nullptr;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    return CInetAddress::New(address, family, String(""),
-            IID_IInetAddress, (IInterface**)out);
+    return CInetAddress::New(address, family, String(""), IID_IInetAddress, (IInterface**)out);
 }
 
 /**
@@ -287,11 +285,9 @@ static ECode MakeSocketAddress(
     Integer port;
     if (ss.ss_family == AF_INET) {
         port = ntohs(reinterpret_cast<const sockaddr_in&>(ss).sin_port);
-    }
-    else if (ss.ss_family == AF_INET6) {
+    } else if (ss.ss_family == AF_INET6) {
         port = ntohs(reinterpret_cast<const sockaddr_in6&>(ss).sin6_port);
-    }
-    else {
+    } else {
         Logger::E("Linux", "makeSocketAddress unsupported family: %d", ss.ss_family);
         *out = nullptr;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -307,8 +303,7 @@ static ECode MakeSocketAddress(
         *out = nullptr;
         return ec;
     }
-    return CInetSocketAddress::New(address, port,
-            IID_ISocketAddress, (IInterface**)out);
+    return CInetSocketAddress::New(address, port, IID_ISocketAddress, (IInterface**)out);
 }
 
 /**
@@ -377,11 +372,9 @@ static Boolean FillInetSocketAddress(
     Integer port;
     if (ss.ss_family == AF_INET) {
         port = ntohs(reinterpret_cast<const sockaddr_in&>(ss).sin_port);
-    }
-    else if (ss.ss_family == AF_INET6) {
+    } else if (ss.ss_family == AF_INET6) {
         port = ntohs(reinterpret_cast<const sockaddr_in6&>(ss).sin6_port);
-    }
-    else {
+    } else {
         return false;
     }
 
@@ -511,12 +504,11 @@ ECode Linux::Capget(
 
     size_t resultSize = (capHeader.version == _LINUX_CAPABILITY_VERSION_1) ? 1 : 2;
     Array<IStructCapUserData*> result(resultSize);
-    for (size_t i = 0;  i < resultSize;  i++) {
+    for (size_t i = 0; i < resultSize; i++) {
         AutoPtr<IStructCapUserData> value;
         ECode ec = CStructCapUserData::New(
-                (Integer)capData[i].effective, (Integer)capData[i].permitted,
-                (Integer)capData[i].inheritable,
-                IID_IStructCapUserData, (IInterface**)&value);
+            (Integer)capData[i].effective, (Integer)capData[i].permitted,
+            (Integer)capData[i].inheritable, IID_IStructCapUserData, (IInterface**)&value);
         if (FAILED(ec)) {
             *data = Array<IStructCapUserData*>::Null();
             return ec;
@@ -549,7 +541,7 @@ ECode Linux::Capset(
 
     __user_cap_data_struct capData[2];
     memset(capData, 0, sizeof(capData));
-    for (size_t i = 0;  i < resultSize;  i++) {
+    for (size_t i = 0; i < resultSize; i++) {
         IStructCapUserData* value = data[i];
         if (nullptr == value) {
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -720,7 +712,7 @@ ECode Linux::Environ(
     }
 
     Array<String> result(count);
-    for (size_t i = 0;  i < count;  i++) {
+    for (size_t i = 0; i < count; i++) {
         result[i] = environ[i];
     }
     *env = result;
@@ -733,7 +725,7 @@ ECode Linux::Execv(
 {
     Long argc = argv.GetLength();
     char** argvChars = new char*[argc + 1];
-    for (Long i = 0;  i < argc;  i++) {
+    for (Long i = 0; i < argc; i++) {
         argvChars[i] = const_cast<char*>(argv[i].string());
     }
     argvChars[argc] = nullptr;
@@ -752,14 +744,14 @@ ECode Linux::Execve(
 {
     Long argc = argv.GetLength();
     char** argvChars = new char*[argc + 1];
-    for (Long i = 0;  i < argc;  i++) {
+    for (Long i = 0; i < argc; i++) {
         argvChars[i] = const_cast<char*>(argv[i].string());
     }
     argvChars[argc] = nullptr;
 
     Long envc = envp.GetLength();
     char** envpChars = new char*[envc + 1];
-    for (Long i = 0;  i < envc;  i++) {
+    for (Long i = 0; i < envc; i++) {
         envpChars[i] = const_cast<char*>(envp[i].string());
     }
     envpChars[envc] = nullptr;
@@ -908,11 +900,9 @@ ECode Linux::Fstat(
         *stat = nullptr;
         return E_ERRNO_EXCEPTION;
     }
-    return CStructStat::New(sb.st_dev, sb.st_ino,
-                            sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
-                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime,
-                            sb.st_ctime, sb.st_blksize, sb.st_blocks,
-                            IID_IStructStat, (IInterface**)stat);
+    return CStructStat::New(sb.st_dev, sb.st_ino, sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
+                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime, sb.st_ctime,
+                            sb.st_blksize, sb.st_blocks, IID_IStructStat, (IInterface**)stat);
 }
 
 ECode Linux::Fstatvfs(
@@ -930,11 +920,9 @@ ECode Linux::Fstatvfs(
         *statVfs = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructStatVfs::New(sb.f_bsize, sb.f_frsize, sb.f_blocks,
-                               sb.f_bfree, sb.f_bavail, sb.f_files,
-                               sb.f_ffree, sb.f_favail, sb.f_fsid,
-                               sb.f_flag, sb.f_namemax,
-                               IID_IStructStatVfs, (IInterface**)statVfs);
+    return CStructStatVfs::New(sb.f_bsize, sb.f_frsize, sb.f_blocks, sb.f_bfree, sb.f_bavail,
+                               sb.f_files, sb.f_ffree, sb.f_favail, sb.f_fsid, sb.f_flag,
+                               sb.f_namemax, IID_IStructStatVfs, (IInterface**)statVfs);
 }
 
 ECode Linux::Fsync(
@@ -1029,8 +1017,8 @@ ECode Linux::Getnameinfo(
     }
 
     char tmp[NI_MAXHOST];
-    if (getnameinfo(reinterpret_cast<sockaddr*>(&ss), socklen,
-            tmp, sizeof(tmp), nullptr, 0, flags) != 0) {
+    if (getnameinfo(reinterpret_cast<sockaddr*>(&ss), socklen, tmp, sizeof(tmp), nullptr, 0,
+                    flags) != 0) {
         Logger::E("Linux", "getnameinfo failed, reason is: %s", strerror(errno));
         *info = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1110,8 +1098,7 @@ ECode Linux::Getpwnam(
         *pwnam = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructPasswd::New(pw->pw_name, pw->pw_uid, pw->pw_gid,
-                              pw->pw_dir, pw->pw_shell,
+    return CStructPasswd::New(pw->pw_name, pw->pw_uid, pw->pw_gid, pw->pw_dir, pw->pw_shell,
                               IID_IStructPasswd, (IInterface**)pwnam);
 }
 
@@ -1127,8 +1114,7 @@ ECode Linux::Getpwuid(
         *pwuid = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructPasswd::New(pw->pw_name, pw->pw_uid, pw->pw_gid,
-                              pw->pw_dir, pw->pw_shell,
+    return CStructPasswd::New(pw->pw_name, pw->pw_uid, pw->pw_gid, pw->pw_dir, pw->pw_shell,
                               IID_IStructPasswd, (IInterface**)pwuid);
 }
 
@@ -1243,8 +1229,7 @@ ECode Linux::GetsockoptLinger(
         *linger = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructLinger::New(l.l_onoff, l.l_linger,
-            IID_IStructLinger, (IInterface**)linger);
+    return CStructLinger::New(l.l_onoff, l.l_linger, IID_IStructLinger, (IInterface**)linger);
 }
 
 ECode Linux::GetsockoptTimeval(
@@ -1265,8 +1250,7 @@ ECode Linux::GetsockoptTimeval(
         *timeval = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructTimeval::New(tv.tv_sec, tv.tv_usec,
-            IID_IStructTimeval, (IInterface**)timeval);
+    return CStructTimeval::New(tv.tv_sec, tv.tv_usec, IID_IStructTimeval, (IInterface**)timeval);
 }
 
 ECode Linux::GetsockoptUcred(
@@ -1287,8 +1271,7 @@ ECode Linux::GetsockoptUcred(
         *ucred = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructUcred::New(u.pid, u.uid, u.gid,
-            IID_IStructUcred, (IInterface**)ucred);
+    return CStructUcred::New(u.pid, u.uid, u.gid, IID_IStructUcred, (IInterface**)ucred);
 }
 
 ECode Linux::Gettid(
@@ -1362,7 +1345,7 @@ ECode Linux::Getifaddrs(
 
     // Count results so we know how to size the output array.
     Integer count = 0;
-    for (ifaddrs* ifa = ifaddr;  nullptr != ifa;  ifa = ifa->ifa_next) {
+    for (ifaddrs* ifa = ifaddr; nullptr != ifa; ifa = ifa->ifa_next) {
         count++;
     }
 
@@ -1370,7 +1353,7 @@ ECode Linux::Getifaddrs(
 
     // Traverse the list and populate the output array.
     Integer index = 0;
-    for (ifaddrs* ifa = ifaddr;  nullptr != ifa;  ifa = ifa->ifa_next, index++) {
+    for (ifaddrs* ifa = ifaddr; nullptr != ifa; ifa = ifa->ifa_next, index++) {
         String name(ifa->ifa_name);
         Integer flags = ifa->ifa_flags;
         AutoPtr<IInetAddress> addr;
@@ -1378,12 +1361,9 @@ ECode Linux::Getifaddrs(
         AutoPtr<IInetAddress> broad;
         Array<Byte> hwaddr;
 
-        sockaddr_storage* interfaceAddr =
-                reinterpret_cast<sockaddr_storage*>(ifa->ifa_addr);
-        sockaddr_storage* netmaskAddr =
-                reinterpret_cast<sockaddr_storage*>(ifa->ifa_netmask);
-        sockaddr_storage* broadAddr =
-                reinterpret_cast<sockaddr_storage*>(ifa->ifa_broadaddr);
+        sockaddr_storage* interfaceAddr = reinterpret_cast<sockaddr_storage*>(ifa->ifa_addr);
+        sockaddr_storage* netmaskAddr = reinterpret_cast<sockaddr_storage*>(ifa->ifa_netmask);
+        sockaddr_storage* broadAddr = reinterpret_cast<sockaddr_storage*>(ifa->ifa_broadaddr);
 
         if (nullptr != interfaceAddr) {
             switch (interfaceAddr->ss_family) {
@@ -1391,14 +1371,14 @@ ECode Linux::Getifaddrs(
                 case AF_INET6: {
                     // IPv4 / IPv6. interfaceAddr and netmaskAddr are never null.
                     ECode ec = MakeInetAddress(*interfaceAddr, interfaceAddr->ss_family,
-                            (IInetAddress**)&addr);
+                                               (IInetAddress**)&addr);
                     if (FAILED(ec)) {
                         freeifaddrs(ifaddr);
                         *addrs = Array<IStructIfaddrs*>::Null();
                         return ec;
                     }
                     ec = MakeInetAddress(*netmaskAddr, netmaskAddr->ss_family,
-                            (IInetAddress**)&netmask);
+                                         (IInetAddress**)&netmask);
                     if (FAILED(ec)) {
                         freeifaddrs(ifaddr);
                         *addrs = Array<IStructIfaddrs*>::Null();
@@ -1406,7 +1386,7 @@ ECode Linux::Getifaddrs(
                     }
                     if (nullptr != broadAddr && (ifa->ifa_flags & IFF_BROADCAST)) {
                         ec = MakeInetAddress(*broadAddr, broadAddr->ss_family,
-                                (IInetAddress**)&broad);
+                                             (IInetAddress**)&broad);
                         if (FAILED(ec)) {
                             freeifaddrs(ifaddr);
                             *addrs = Array<IStructIfaddrs*>::Null();
@@ -1419,7 +1399,7 @@ ECode Linux::Getifaddrs(
                     // Raw interface.
                     sockaddr_ll* sll = reinterpret_cast<sockaddr_ll*>(ifa->ifa_addr);
                     Boolean allZero = true;
-                    for (int i = 0;  i < sll->sll_halen;  i++) {
+                    for (int i = 0; i < sll->sll_halen; i++) {
                         if (sll->sll_addr[i] != 0) {
                             allZero = false;
                             break;
@@ -1439,7 +1419,7 @@ ECode Linux::Getifaddrs(
 
         AutoPtr<IStructIfaddrs> one;
         ECode ec = CStructIfaddrs::New(name, flags, addr, netmask, broad, hwaddr,
-                IID_IStructIfaddrs, (IInterface**)&one);
+                                       IID_IStructIfaddrs, (IInterface**)&one);
         if (FAILED(ec)) {
             freeifaddrs(ifaddr);
             *addrs = Array<IStructIfaddrs*>::Null();
@@ -1499,11 +1479,9 @@ ECode Linux::Inet_pton(
     void* dst;
     if (family == AF_INET) {
         dst = &reinterpret_cast<sockaddr_in*>(&ss)->sin_addr;
-    }
-    else if (family == AF_INET6) {
+    } else if (family == AF_INET6) {
         dst = &reinterpret_cast<sockaddr_in6*>(&ss)->sin6_addr;
-    }
-    else {
+    } else {
         Logger::E("Linux", "inet_pton unsupported family: %d", family);
         *addr = nullptr;
         errno = EAFNOSUPPORT;
@@ -1682,7 +1660,7 @@ ECode Linux::Listxattr(
 
         // Count the number of '\0'-terminated names.
         Long count = 0;
-        for (Long i = 0, start = 0;  i < valueLength;  i++) {
+        for (Long i = 0, start = 0; i < valueLength; i++) {
             if (data[i] == '\0') {
                 if (i > start) {
                     count++;
@@ -1693,7 +1671,7 @@ ECode Linux::Listxattr(
 
         Array<String> result(count);
         Long index = 0;
-        for (Long i = 0, start = 0;  i < valueLength;  i++) {
+        for (Long i = 0, start = 0; i < valueLength; i++) {
             if (data[i] == '\0') {
                 if (i > start) {
                     result[index++] = String(data + start);
@@ -1738,11 +1716,9 @@ ECode Linux::Lstat(
         *stat = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructStat::New(sb.st_dev, sb.st_ino,
-                            sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
-                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime,
-                            sb.st_ctime, sb.st_blksize, sb.st_blocks,
-                            IID_IStructStat, (IInterface**)stat);
+    return CStructStat::New(sb.st_dev, sb.st_ino, sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
+                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime, sb.st_ctime,
+                            sb.st_blksize, sb.st_blocks, IID_IStructStat, (IInterface**)stat);
 }
 
 ECode Linux::Mincore(
@@ -1898,7 +1874,7 @@ ECode Linux::Pipe2(
     }
 
     Array<IFileDescriptor*> result(2);
-    for (int i = 0;  i < 2;  i++) {
+    for (int i = 0; i < 2; i++) {
         AutoPtr<IFileDescriptor> fd;
         ECode ec = CFileDescriptor::New(fdsBuf[i], IID_IFileDescriptor, (IInterface**)&fd);
         if (FAILED(ec)) {
@@ -1949,7 +1925,7 @@ ECode Linux::Pisces_Getaddrinfo(
 
     // Count results so we know how to size the output array.
     Integer count = 0;
-    for (addrinfo* ai = addressList;  nullptr != ai;  ai = ai->ai_next) {
+    for (addrinfo* ai = addressList; nullptr != ai; ai = ai->ai_next) {
         if (ai->ai_family == AF_INET || ai->ai_family == AF_INET6) {
             count++;
         }
@@ -1958,14 +1934,13 @@ ECode Linux::Pisces_Getaddrinfo(
     Array<IInetAddress*> result(count);
 
     Integer index = 0;
-    for (addrinfo* ai = addressList;  nullptr != ai;  ai = ai->ai_next) {
+    for (addrinfo* ai = addressList; nullptr != ai; ai = ai->ai_next) {
         if (ai->ai_family != AF_INET && ai->ai_family != AF_INET6) {
             continue;
         }
         sockaddr_storage* address = reinterpret_cast<sockaddr_storage*>(ai->ai_addr);
         AutoPtr<IInetAddress> inetAddress;
-        if (FAILED(MakeInetAddress(*address, ai->ai_family,
-                (IInetAddress**)&inetAddress))) {
+        if (FAILED(MakeInetAddress(*address, ai->ai_family, (IInetAddress**)&inetAddress))) {
             continue;
         }
         result.Set(index, inetAddress);
@@ -1996,7 +1971,7 @@ ECode Linux::Poll(
     memset(pollFds, 0, sizeof(struct pollfd) * arrayLength);
 
     Long count = 0;
-    for (Long i = 0;  i < arrayLength;  i++) {
+    for (Long i = 0; i < arrayLength; i++) {
         IStructPollfd* pollfd = fds[i];
         if (nullptr == pollfd) {
             break;
@@ -2016,7 +1991,7 @@ ECode Linux::Poll(
     }
 
     AsynchronousCloseMonitor** monitors = new AsynchronousCloseMonitor*[count];
-    for (Long i = 0;  i < count;  i++) {
+    for (Long i = 0; i < count; i++) {
         monitors[i] = new AsynchronousCloseMonitor(pollFds[i].fd);
     }
 
@@ -2051,7 +2026,7 @@ ECode Linux::Poll(
         }
     }
 
-    for (Long i = 0;  i < count;  i++) {
+    for (Long i = 0; i < count; i++) {
         delete monitors[i];
     }
     delete[] monitors;
@@ -2063,7 +2038,7 @@ ECode Linux::Poll(
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
-    for (Long i = 0;  i < count;  i++) {
+    for (Long i = 0; i < count; i++) {
         fds[i]->SetRevents(pollFds[i].revents);
     }
     delete[] pollFds;
@@ -2099,9 +2074,9 @@ ECode Linux::Prctl(
 {
     VALIDATE_NOT_NULL(prctl);
 
-    int rc = TEMP_FAILURE_RETRY(::prctl(option,
-            static_cast<unsigned long>(arg2), static_cast<unsigned long>(arg3),
-            static_cast<unsigned long>(arg4), static_cast<unsigned long>(arg5)));
+    int rc = TEMP_FAILURE_RETRY(
+        ::prctl(option, static_cast<unsigned long>(arg2), static_cast<unsigned long>(arg3),
+                static_cast<unsigned long>(arg4), static_cast<unsigned long>(arg5)));
     if (rc == -1) {
         Logger::E("Linux", "prctl failed, reason is: %s", strerror(errno));
         *prctl = -1;
@@ -2122,8 +2097,8 @@ ECode Linux::Pread(
     VALIDATE_NOT_NULL(num);
 
     ECode ec;
-    *num = IO_FAILURE_RETRY(&ec, ssize_t, pread64, fd,
-            bytes.GetPayload() + byteOffset, byteCount, offset);
+    *num = IO_FAILURE_RETRY(&ec, ssize_t, pread64, fd, bytes.GetPayload() + byteOffset, byteCount,
+                            offset);
     return ec;
 }
 
@@ -2145,7 +2120,7 @@ ECode Linux::Pread(
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, pread, fd,
-            reinterpret_cast<char*>(data) + position, remaining, offset);
+                                  reinterpret_cast<char*>(data) + position, remaining, offset);
     if (rc == -1) {
         Logger::E("Linux", "pread failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2169,8 +2144,8 @@ ECode Linux::Pwrite(
     VALIDATE_NOT_NULL(num);
 
     ECode ec;
-    *num = IO_FAILURE_RETRY(&ec, ssize_t, pwrite64, fd,
-            bytes.GetPayload() + byteOffset, byteCount, offset);
+    *num = IO_FAILURE_RETRY(&ec, ssize_t, pwrite64, fd, bytes.GetPayload() + byteOffset, byteCount,
+                            offset);
     return ec;
 }
 
@@ -2192,7 +2167,7 @@ ECode Linux::Pwrite(
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, pwrite, fd,
-            reinterpret_cast<char*>(data) + position, remaining, offset);
+                                  reinterpret_cast<char*>(data) + position, remaining, offset);
     if (rc == -1) {
         Logger::E("Linux", "pwrite failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2236,7 +2211,7 @@ ECode Linux::Read(
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, read, fd,
-            reinterpret_cast<char*>(data) + position, remaining);
+                                  reinterpret_cast<char*>(data) + position, remaining);
     if (rc == -1) {
         Logger::E("Linux", "read failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2295,7 +2270,7 @@ ECode Linux::Readv(
 
     Integer bufferCount = buffers.GetLength();
     std::vector<iovec> iovs;
-    for (Integer i = 0;  i < bufferCount;  i++) {
+    for (Integer i = 0; i < bufferCount; i++) {
         IByteBuffer* javaBuffer = IByteBuffer::Probe(buffers[i]);
         if (nullptr == javaBuffer) {
             Logger::E("Linux", "readv not a byte buffer");
@@ -2310,14 +2285,14 @@ ECode Linux::Readv(
         }
         HANDLE addr;
         directBuffer->GetAddress(addr);
-        iovec iov = { reinterpret_cast<char*>(addr) + offsets[i],
-                static_cast<size_t>(byteCounts[i]) };
+        iovec iov = {reinterpret_cast<char*>(addr) + offsets[i],
+                     static_cast<size_t>(byteCounts[i])};
         iovs.push_back(iov);
     }
 
     ECode outEc;
-    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, readv, fd,
-            iovs.data(), static_cast<int>(iovs.size()));
+    ssize_t rc =
+        IO_FAILURE_RETRY(&outEc, ssize_t, readv, fd, iovs.data(), static_cast<int>(iovs.size()));
     if (rc == -1) {
         Logger::E("Linux", "readv failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2326,7 +2301,7 @@ ECode Linux::Readv(
 
     // Now we have to adjust the positions of the buffers.
     ssize_t bytesLeft = rc;
-    for (Integer i = 0;  i < bufferCount && bytesLeft > 0;  i++) {
+    for (Integer i = 0; i < bufferCount && bytesLeft > 0; i++) {
         Integer byteCount = byteCounts[i];
         if (byteCount == 0) {
             continue;
@@ -2335,8 +2310,7 @@ ECode Linux::Readv(
             offsets[i] = offsets[i] + byteCount;
             byteCounts[i] = 0;
             bytesLeft -= byteCount;
-        }
-        else {
+        } else {
             offsets[i] = offsets[i] + static_cast<Integer>(bytesLeft);
             byteCounts[i] = byteCount - static_cast<Integer>(bytesLeft);
             bytesLeft = 0;
@@ -2370,8 +2344,8 @@ ECode Linux::Recvfrom(
     socklen_t* srcLength = (nullptr != srcAddress) ? &sl : nullptr;
 
     ECode outEc;
-    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd,
-            bytes.GetPayload() + byteOffset, byteCount, flags, src, srcLength);
+    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd, bytes.GetPayload() + byteOffset,
+                                  byteCount, flags, src, srcLength);
     if (rc == -1) {
         Logger::E("Linux", "recvfrom failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2411,8 +2385,9 @@ ECode Linux::Recvfrom(
     socklen_t* srcLength = (nullptr != srcAddress) ? &sl : nullptr;
 
     ECode outEc;
-    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd,
-            reinterpret_cast<char*>(data) + position, remaining, flags, src, srcLength);
+    ssize_t rc =
+        IO_FAILURE_RETRY(&outEc, ssize_t, recvfrom, fd, reinterpret_cast<char*>(data) + position,
+                         remaining, flags, src, srcLength);
     if (rc == -1) {
         Logger::E("Linux", "recvfrom failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -2488,8 +2463,8 @@ ECode Linux::Sendto(
     ssize_t rc;
     {
         AsynchronousCloseMonitor monitor(nfd);
-        rc = TEMP_FAILURE_RETRY(sendto(nfd, bytes.GetPayload() + byteOffset, byteCount,
-                flags, reinterpret_cast<sockaddr*>(&ss), sa_len));
+        rc = TEMP_FAILURE_RETRY(sendto(nfd, bytes.GetPayload() + byteOffset, byteCount, flags,
+                                       reinterpret_cast<sockaddr*>(&ss), sa_len));
     }
     if (rc == -1) {
         Logger::E("Linux", "sendto failed, reason is: %s", strerror(errno));
@@ -2524,8 +2499,8 @@ ECode Linux::Sendto(
     ssize_t rc;
     {
         AsynchronousCloseMonitor monitor(nfd);
-        rc = TEMP_FAILURE_RETRY(sendto(nfd, bytes.GetPayload() + byteOffset, byteCount,
-                flags, reinterpret_cast<sockaddr*>(&ss), sa_len));
+        rc = TEMP_FAILURE_RETRY(sendto(nfd, bytes.GetPayload() + byteOffset, byteCount, flags,
+                                       reinterpret_cast<sockaddr*>(&ss), sa_len));
     }
     if (rc == -1) {
         Logger::E("Linux", "sendto failed, reason is: %s", strerror(errno));
@@ -2563,9 +2538,9 @@ ECode Linux::Sendto(
     }
 
     ECode outEc;
-    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, sendto, fd,
-            reinterpret_cast<char*>(data) + position, remaining, flags,
-            reinterpret_cast<sockaddr*>(&ss), sa_len);
+    ssize_t rc =
+        IO_FAILURE_RETRY(&outEc, ssize_t, sendto, fd, reinterpret_cast<char*>(data) + position,
+                         remaining, flags, reinterpret_cast<sockaddr*>(&ss), sa_len);
     if (rc == -1) {
         Logger::E("Linux", "sendto failed, reason is: %s", strerror(errno));
         *result = -1;
@@ -2946,8 +2921,7 @@ ECode Linux::Setxattr(
     /* [in] */ const Array<Byte>& value,
     /* [in] */ Integer flags)
 {
-    int res = setxattr(path.string(), name.string(), value.GetPayload(),
-            value.GetLength(), flags);
+    int res = setxattr(path.string(), name.string(), value.GetPayload(), value.GetLength(), flags);
     if (res < 0) {
         Logger::E("Linux", "setxattr failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -3019,11 +2993,9 @@ ECode Linux::Stat(
         *stat = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructStat::New(sb.st_dev, sb.st_ino,
-                            sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
-                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime,
-                            sb.st_ctime, sb.st_blksize, sb.st_blocks,
-                            IID_IStructStat, (IInterface**)stat);
+    return CStructStat::New(sb.st_dev, sb.st_ino, sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
+                            sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime, sb.st_ctime,
+                            sb.st_blksize, sb.st_blocks, IID_IStructStat, (IInterface**)stat);
 }
 
 ECode Linux::StatVfs(
@@ -3039,11 +3011,9 @@ ECode Linux::StatVfs(
         *statfs = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructStatVfs::New(sb.f_bsize, sb.f_frsize, sb.f_blocks,
-                               sb.f_bfree, sb.f_bavail, sb.f_files,
-                               sb.f_ffree, sb.f_favail, sb.f_fsid,
-                               sb.f_flag, sb.f_namemax,
-                               IID_IStructStatVfs, (IInterface**)statfs);
+    return CStructStatVfs::New(sb.f_bsize, sb.f_frsize, sb.f_blocks, sb.f_bfree, sb.f_bavail,
+                               sb.f_files, sb.f_ffree, sb.f_favail, sb.f_fsid, sb.f_flag,
+                               sb.f_namemax, IID_IStructStatVfs, (IInterface**)statfs);
 }
 
 ECode Linux::Strerror(
@@ -3142,8 +3112,7 @@ ECode Linux::Uname(
         *uname = nullptr;
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
-    return CStructUtsname::New(buf.sysname, buf.nodename, buf.release,
-                               buf.version, buf.machine,
+    return CStructUtsname::New(buf.sysname, buf.nodename, buf.release, buf.version, buf.machine,
                                IID_IStructUtsname, (IInterface**)uname);
 }
 
@@ -3218,7 +3187,7 @@ ECode Linux::Write(
 
     ECode outEc;
     ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, write, fd,
-            reinterpret_cast<char*>(data) + position, remaining);
+                                  reinterpret_cast<char*>(data) + position, remaining);
     if (rc == -1) {
         Logger::E("Linux", "write failed, reason is: %s", strerror(errno));
         *num = -1;
@@ -3242,7 +3211,7 @@ ECode Linux::Writev(
 
     Integer bufferCount = buffers.GetLength();
     std::vector<iovec> iovs;
-    for (Integer i = 0;  i < bufferCount;  i++) {
+    for (Integer i = 0; i < bufferCount; i++) {
         IByteBuffer* javaBuffer = IByteBuffer::Probe(buffers[i]);
         if (nullptr == javaBuffer) {
             Logger::E("Linux", "writev not a byte buffer");
@@ -3257,14 +3226,14 @@ ECode Linux::Writev(
         }
         HANDLE addr;
         directBuffer->GetAddress(addr);
-        iovec iov = { reinterpret_cast<char*>(addr) + offsets[i],
-                static_cast<size_t>(byteCounts[i]) };
+        iovec iov = {reinterpret_cast<char*>(addr) + offsets[i],
+                     static_cast<size_t>(byteCounts[i])};
         iovs.push_back(iov);
     }
 
     ECode outEc;
-    ssize_t rc = IO_FAILURE_RETRY(&outEc, ssize_t, writev, fd,
-            iovs.data(), static_cast<int>(iovs.size()));
+    ssize_t rc =
+        IO_FAILURE_RETRY(&outEc, ssize_t, writev, fd, iovs.data(), static_cast<int>(iovs.size()));
     if (rc == -1) {
         Logger::E("Linux", "writev failed, reason is: %s", strerror(errno));
         *result = -1;
@@ -3274,5 +3243,5 @@ ECode Linux::Writev(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

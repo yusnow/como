@@ -61,8 +61,7 @@ ECode StringWriter::Write(
     if ((off < 0) || (off > buffer.GetLength()) || (len < 0) ||
         ((off + len) > buffer.GetLength()) || ((off + len) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (len == 0) {
+    } else if (len == 0) {
         return NOERROR;
     }
     return mBuf->Append(buffer, off, len);
@@ -105,5 +104,5 @@ ECode StringWriter::Close()
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

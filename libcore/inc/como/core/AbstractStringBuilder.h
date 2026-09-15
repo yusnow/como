@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_ABSTRACTSTRINGBUILDER_H__
-#define __COMO_CORE_ABSTRACTSTRINGBUILDER_H__
+#ifndef COMO_CORE_ABSTRACTSTRINGBUILDER_H_
+#define COMO_CORE_ABSTRACTSTRINGBUILDER_H_
 
 #include "como.core.IAppendable.h"
 #include "como.core.ICharSequence.h"
@@ -26,11 +26,7 @@
 namespace como {
 namespace core {
 
-class AbstractStringBuilder
-    : public SyncObject
-    , public IAppendable
-    , public ICharSequence
-{
+class AbstractStringBuilder : public SyncObject, public IAppendable, public ICharSequence {
 public:
     COMO_INTERFACE_DECL();
 
@@ -235,12 +231,11 @@ private:
 };
 
 Boolean AbstractStringBuilder::IsASCII(
-    /* [in] */ char c)
-{
+    /* [in] */ char c) {
     return (c & 0x80) == 0;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_ABSTRACTSTRINGBUILDER_H__
+#endif  // COMO_CORE_ABSTRACTSTRINGBUILDER_H_

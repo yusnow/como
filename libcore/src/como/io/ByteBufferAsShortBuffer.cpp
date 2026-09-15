@@ -96,8 +96,8 @@ ECode ByteBufferAsShortBuffer::AsReadOnlyBuffer(
     if (nullptr == bb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(bb->Constructor(
-            (ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
+    FAIL_RETURN(
+        bb->Constructor((ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
     buffer = (IShortBuffer*)bb.Get();
     return NOERROR;
 }
@@ -126,7 +126,7 @@ ECode ByteBufferAsShortBuffer::Get(
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -195,8 +195,7 @@ ECode ByteBufferAsShortBuffer::Compact()
         FAIL_RETURN(holder->GetArray(&bytes));
 
         bytes.Copy(Ix(0), bytes, Ix(pos), rem << 1);
-    }
-    else {
+    } else {
         void* dst = reinterpret_cast<void*>(mBB->mAddress + Ix(0));
         void* src = reinterpret_cast<void*>(mBB->mAddress + Ix(pos));
         memmove(dst, src, rem << 1);
@@ -228,5 +227,5 @@ ECode ByteBufferAsShortBuffer::GetOrder(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

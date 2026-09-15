@@ -22,11 +22,11 @@
 
 using como::core::CArrayHolder;
 using como::core::CStringBuffer;
-using como::core::Math;
 using como::core::IID_IArrayHolder;
 using como::core::IID_IComparable;
 using como::core::IID_IStringBuffer;
 using como::core::IStringBuffer;
+using como::core::Math;
 
 namespace como {
 namespace io {
@@ -111,7 +111,7 @@ ECode IntegerBuffer::Get(
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Get(dst[i]);
     }
     return NOERROR;
@@ -137,7 +137,7 @@ ECode IntegerBuffer::Put(
     if (Remaining(remaining), n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Integer iv;
         srcObject->Get(iv);
         Put(iv);
@@ -156,7 +156,7 @@ ECode IntegerBuffer::Put(
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     Integer end = offset + length;
-    for (Integer i = offset;  i < end;  i++) {
+    for (Integer i = offset; i < end; i++) {
         Put(src[i]);
     }
     return NOERROR;
@@ -229,7 +229,7 @@ ECode IntegerBuffer::GetHashCode(
     GetPosition(p);
     Integer i;
     GetLimit(i);
-    for (i = i - 1;  i >= p;  i--) {
+    for (i = i - 1; i >= p; i--) {
         Integer iv;
         Get(i, iv);
         hash = 31 * hash + iv;
@@ -262,7 +262,7 @@ ECode IntegerBuffer::Equals(
     Integer i, j;
     GetLimit(i);
     other->GetLimit(j);
-    for (i = i - 1, j = j - 1;  i >= p;  i--, j--) {
+    for (i = i - 1, j = j - 1; i >= p; i--, j--) {
         Integer thisiv, otheriv;
         Get(i, thisiv);
         other->Get(j, otheriv);
@@ -292,7 +292,7 @@ ECode IntegerBuffer::CompareTo(
     otherIB->GetPosition(otherPos);
 
     Integer n = thisPos + Math::Min(thisRemaining, otherRemaining);
-    for (Integer i = thisPos, j = otherPos;  i < n;  i++, j++) {
+    for (Integer i = thisPos, j = otherPos; i < n; i++, j++) {
         Integer thisiv, otheriv;
         Get(i, thisiv);
         otherIB->Get(j, otheriv);
@@ -306,5 +306,5 @@ ECode IntegerBuffer::CompareTo(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_CMATHCONTEXT_H__
-#define __COMO_MATH_CMATHCONTEXT_H__
+#ifndef COMO_MATH_CMATHCONTEXT_H_
+#define COMO_MATH_CMATHCONTEXT_H_
 
 #include "como/math/MathContext.h"
 #include "_como_math_CMathContext.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace math {
 
-Coclass(CMathContext)
-    , public MathContext
-{
+Coclass(CMathContext), public MathContext {
 public:
     COMO_OBJECT_DECL();
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_CMATHCONTEXT_H__
+#endif  // COMO_MATH_CMATHCONTEXT_H_

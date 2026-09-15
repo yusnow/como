@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_PRINTWRITER_H__
-#define __COMO_IO_PRINTWRITER_H__
+#ifndef COMO_IO_PRINTWRITER_H_
+#define COMO_IO_PRINTWRITER_H_
 
 #include "como/io/Writer.h"
 #include "como.io.IFile.h"
@@ -33,10 +33,7 @@ using como::util::ILocale;
 namespace como {
 namespace io {
 
-class PrintWriter
-    : public Writer
-    , public IPrintWriter
-{
+class PrintWriter : public Writer, public IPrintWriter {
 public:
     COMO_INTERFACE_DECL();
 
@@ -201,7 +198,7 @@ private:
     String mLineSeparator;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_PRINTWRITER_H__
+#endif  // COMO_IO_PRINTWRITER_H_

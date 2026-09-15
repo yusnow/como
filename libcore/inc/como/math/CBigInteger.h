@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_CBIGINTEGER_H__
-#define __COMO_MATH_CBIGINTEGER_H__
+#ifndef COMO_MATH_CBIGINTEGER_H_
+#define COMO_MATH_CBIGINTEGER_H_
 
 #include "como/math/BigInteger.h"
 #include "_como_math_CBigInteger.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace math {
 
-Coclass(CBigInteger)
-    , public BigInteger
-{
+Coclass(CBigInteger), public BigInteger {
 public:
     COMO_OBJECT_DECL();
 
@@ -50,7 +48,7 @@ public:
     using _CBigInteger::New;
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_CBIGINTEGER_H__
+#endif  // COMO_MATH_CBIGINTEGER_H_

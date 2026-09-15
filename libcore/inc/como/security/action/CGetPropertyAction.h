@@ -21,13 +21,11 @@ namespace como {
 namespace security {
 namespace action {
 
-Coclass(CGetPropertyAction)
-    , public GetPropertyAction
-{
+Coclass(CGetPropertyAction), public GetPropertyAction {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace action
-} // namespace security
-} // namespace como
+}  // namespace action
+}  // namespace security
+}  // namespace como

@@ -35,13 +35,14 @@ namespace core {
 HexStringParser::HexStringParser(
     /* [in] */ Integer exponentWidth,
     /* [in] */ Integer mantissaWidth)
-    : EXPONENT_WIDTH(exponentWidth)
-    , MANTISSA_WIDTH(mantissaWidth)
-    , EXPONENT_BASE(~(-1LL << (exponentWidth - 1)))
-    , MAX_EXPONENT(~(-1LL << exponentWidth))
-    , MIN_EXPONENT(-(MANTISSA_WIDTH + 1))
-    , MANTISSA_MASK(~(-1LL << mantissaWidth))
-{}
+    : EXPONENT_WIDTH(exponentWidth),
+      MANTISSA_WIDTH(mantissaWidth),
+      EXPONENT_BASE((1LL << (exponentWidth - 1)) - 1),
+      MAX_EXPONENT((1LL << exponentWidth) - 1),
+      MIN_EXPONENT(-(MANTISSA_WIDTH + 1)),
+      MANTISSA_MASK((1LL << mantissaWidth) - 1)
+{
+}
 
 ECode HexStringParser::ParseFloat(
     /* [in] */ const String& s,
@@ -76,8 +77,8 @@ ECode HexStringParser::Parse(
     PATTERN->Matcher(CoreUtils::Box(hexString), matcher);
     Boolean matched;
     if (matcher->Matches(matched), !matched) {
-        Logger::E("HexStringParser", "Invalid hex %s:%s",
-                isDouble ? "double" : "float", hexString.string());
+        Logger::E("HexStringParser", "Invalid hex %s:%s", isDouble ? "double" : "float",
+                  hexString.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
@@ -157,8 +158,7 @@ void HexStringParser::ParseMantissa(
 
     if (mExponent >= 1) {
         ProcessNormalNumber();
-    }
-    else{
+    } else {
         ProcessSubNormalNumber();
     }
 }
@@ -182,8 +182,7 @@ void HexStringParser::CheckedAddExponent(
     Integer expSign = Math::Signum(mExponent);
     if (expSign * Math::Signum(offset) > 0 && expSign * Math::Signum(result) < 0) {
         mExponent = expSign * ILong::MAX_VALUE;
-    }
-    else {
+    } else {
         mExponent = result;
     }
 }
@@ -199,7 +198,7 @@ void HexStringParser::ProcessNormalNumber()
 void HexStringParser::ProcessSubNormalNumber()
 {
     Integer desiredWidth = MANTISSA_WIDTH + 1;
-    desiredWidth += static_cast<Integer>(mExponent);    //lends bit from mantissa to exponent
+    desiredWidth += static_cast<Integer>(mExponent);  // lends bit from mantissa to exponent
     mExponent = 0;
     FitMantissaInDesiredWidth(desiredWidth);
     Round();
@@ -212,8 +211,7 @@ void HexStringParser::FitMantissaInDesiredWidth(
     Integer bitLength = CountBitsLength(mMantissa);
     if (bitLength > desiredWidth) {
         DiscardTrailingBits(bitLength - desiredWidth);
-    }
-    else {
+    } else {
         mMantissa <<= (desiredWidth - bitLength);
     }
 }
@@ -221,9 +219,8 @@ void HexStringParser::FitMantissaInDesiredWidth(
 void HexStringParser::DiscardTrailingBits(
     /* [in] */ Long num)
 {
-    Long mask = ~(-1LL << num);
-    mAbandonedNumber = String::Format("%s%lld",
-                                mAbandonedNumber.string(), mMantissa & mask);
+    Long mask = (1LL << num) - 1;
+    mAbandonedNumber = String::Format("%s%lld", mAbandonedNumber.string(), mMantissa & mask);
     mMantissa >>= num;
 }
 
@@ -242,7 +239,7 @@ void HexStringParser::Round()
         mMantissa += 1LL;
         Integer newLength = CountBitsLength(mMantissa);
 
-        //Rounds up to exponent when whole bits of mantissa are one-bits.
+        // Rounds up to exponent when whole bits of mantissa are one-bits.
         if (oldLength >= MANTISSA_WIDTH && newLength > oldLength) {
             CheckedAddExponent(1);
         }
@@ -267,7 +264,7 @@ Integer HexStringParser::GetOffset(
 {
     StringUtils::ReplaceFirst(strIntegerPart, String("^0+"), String(""), strIntegerPart);
 
-    //If the Integer part is a nonzero number.
+    // If the Integer part is a nonzero number.
     if (strIntegerPart.GetLength() != 0) {
         String leadingNumber = strIntegerPart.Substring(0, 1);
         Long value;
@@ -275,9 +272,10 @@ Integer HexStringParser::GetOffset(
         return (strIntegerPart.GetLength() - 1) * 4 + CountBitsLength(value) - 1;
     }
 
-    //If the Integer part is a zero number.
+    // If the Integer part is a zero number.
     Integer i;
-    for (i = 0;  i < strDecimalPart.GetLength() && strDecimalPart.GetChar(i) == U'0';  i++);
+    for (i = 0; i < strDecimalPart.GetLength() && strDecimalPart.GetChar(i) == U'0'; i++)
+        ;
     if (i == strDecimalPart.GetLength()) {
         return 0;
     }
@@ -299,12 +297,12 @@ AutoPtr<IPattern> HexStringParser::MAKE_PATTERN()
     static const String HEX_SIGNIFICANT("0[xX](\\p{XDigit}+\\.?|\\p{XDigit}*\\.\\p{XDigit}+)");
     static const String BINARY_EXPONENT("[pP]([+-]?\\d+)");
     static const String FLOAT_TYPE_SUFFIX("[fFdD]?");
-    static const String HEX_PATTERN = String("[\\x00-\\x20]*([+-]?)") + HEX_SIGNIFICANT
-            + BINARY_EXPONENT + FLOAT_TYPE_SUFFIX + "[\\x00-\\x20]*";
+    static const String HEX_PATTERN = String("[\\x00-\\x20]*([+-]?)") + HEX_SIGNIFICANT +
+                                      BINARY_EXPONENT + FLOAT_TYPE_SUFFIX + "[\\x00-\\x20]*";
     AutoPtr<IPattern> p;
     Pattern::Compile(HEX_PATTERN, p);
     return p;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

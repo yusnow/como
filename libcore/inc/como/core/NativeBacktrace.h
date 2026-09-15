@@ -42,8 +42,8 @@
  * SUCH DAMAGE.
  */
 
-#ifndef __COMO_CORE_NATIVEBACKTRACE_H__
-#define __COMO_CORE_NATIVEBACKTRACE_H__
+#ifndef COMO_CORE_NATIVEBACKTRACE_H_
+#define COMO_CORE_NATIVEBACKTRACE_H_
 
 #include <comotypes.h>
 #include "como/core/StackTraceElement.h"
@@ -62,7 +62,7 @@ int DumpBacktrace(
     /* [in] */ size_t frame_count,
     /* [out] */ Array<IStackTraceElement*>& frameElements);
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEBACKTRACE_H__
+#endif  // COMO_CORE_NATIVEBACKTRACE_H_

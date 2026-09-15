@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_HASHTABLE_H__
-#define __COMO_UTIL_HASHTABLE_H__
+#ifndef COMO_UTIL_HASHTABLE_H_
+#define COMO_UTIL_HASHTABLE_H_
 
 #include "como/core/volatile.h"
 #include "como/core/SyncObject.h"
@@ -40,23 +40,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Hashtable
-    : public SyncObject
-    , public IHashtable
-    , public IDictionary
-    , public IMap
-    , public ICloneable
-    , public ISerializable
-{
+class Hashtable : public SyncObject,
+                  public IHashtable,
+                  public IDictionary,
+                  public IMap,
+                  public ICloneable,
+                  public ISerializable {
 private:
-    class KeySet
-        : public AbstractSet
-    {
+    class KeySet : public AbstractSet {
     public:
         KeySet(
             /* [in] */ Hashtable* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetIterator(
             /* [out] */ AutoPtr<IIterator>& it) override;
@@ -78,14 +73,11 @@ private:
         Hashtable* mOwner;
     };
 
-    class EntrySet
-        : public AbstractSet
-    {
+    class EntrySet : public AbstractSet {
     public:
         EntrySet(
             /* [in] */ Hashtable* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetIterator(
             /* [out] */ AutoPtr<IIterator>& it) override;
@@ -111,14 +103,11 @@ private:
         Hashtable* mOwner;
     };
 
-    class ValueCollection
-        : public AbstractCollection
-    {
+    class ValueCollection : public AbstractCollection {
     public:
         ValueCollection(
             /* [in] */ Hashtable* owner)
-            : mOwner(owner)
-        {}
+            : mOwner(owner) {}
 
         ECode GetIterator(
             /* [out] */ AutoPtr<IIterator>& it) override;
@@ -136,21 +125,14 @@ private:
         Hashtable* mOwner;
     };
 
-    class HashtableEntry
-        : public LightRefBase
-        , public IMapEntry
-    {
+    class HashtableEntry : public LightRefBase, public IMapEntry {
     public:
         HashtableEntry(
             /* [in] */ Integer hash,
             /* [in] */ IInterface* key,
             /* [in] */ IInterface* value,
             /* [in] */ HashtableEntry* next)
-            : mHash(hash)
-            , mKey(key)
-            , mValue(value)
-            , mNext(next)
-        {}
+            : mHash(hash), mKey(key), mValue(value), mNext(next) {}
 
         COMO_INTERFACE_DECL();
 
@@ -185,23 +167,18 @@ private:
         friend class Hashtable;
     };
 
-    class Enumerator
-        : public LightRefBase
-        , public IEnumeration
-        , public IIterator
-    {
+    class Enumerator : public LightRefBase, public IEnumeration, public IIterator {
     public:
         Enumerator(
             /* [in] */ Hashtable* owner,
             /* [in] */ Integer type,
             /* [in] */ Boolean iterator)
-            : mOwner(owner)
-            , mTable(owner->mTable)
-            , mIndex(mTable.GetLength())
-            , mType(type)
-            , mIterator(iterator)
-            , mExpectedModCount(mOwner->mModCount)
-        {}
+            : mOwner(owner),
+              mTable(owner->mTable),
+              mIndex(mTable.GetLength()),
+              mType(type),
+              mIterator(iterator),
+              mExpectedModCount(mOwner->mModCount) {}
 
         COMO_INTERFACE_DECL();
 
@@ -377,7 +354,7 @@ private:
     static constexpr Integer ENTRIES = 2;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_HASHTABLE_H__
+#endif  // COMO_UTIL_HASHTABLE_H_

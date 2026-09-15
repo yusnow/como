@@ -72,8 +72,7 @@ ECode ByteBufferAsFloatBuffer::Duplicate(
     GetLimit(lim);
     GetCapacity(cap);
     AutoPtr<ByteBufferAsFloatBuffer> bb = new ByteBufferAsFloatBuffer();
-    FAIL_RETURN(bb->Constructor(
-            mBB, MarkValue(), pos, lim, cap, mOffset, mOrder));
+    FAIL_RETURN(bb->Constructor(mBB, MarkValue(), pos, lim, cap, mOffset, mOrder));
     buffer = (IFloatBuffer*)bb.Get();
     return NOERROR;
 }
@@ -88,8 +87,8 @@ ECode ByteBufferAsFloatBuffer::AsReadOnlyBuffer(
     GetLimit(lim);
     GetCapacity(cap);
     AutoPtr<ByteBufferAsFloatBuffer> bb = new ByteBufferAsFloatBuffer();
-    FAIL_RETURN(bb->Constructor(
-            (ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
+    FAIL_RETURN(
+        bb->Constructor((ByteBuffer*)rb.Get(), MarkValue(), pos, lim, cap, mOffset, mOrder));
     buffer = (IFloatBuffer*)bb.Get();
     return NOERROR;
 }
@@ -118,7 +117,7 @@ ECode ByteBufferAsFloatBuffer::Get(
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
-    if (length > remaining){
+    if (length > remaining) {
         return E_BUFFER_UNDERFLOW_EXCEPTION;
     }
     Integer pos;
@@ -187,8 +186,7 @@ ECode ByteBufferAsFloatBuffer::Compact()
         FAIL_RETURN(holder->GetArray(&bytes));
 
         bytes.Copy(Ix(0), bytes, Ix(pos), rem << 2);
-    }
-    else {
+    } else {
         void* dst = reinterpret_cast<void*>(mBB->mAddress + Ix(0));
         void* src = reinterpret_cast<void*>(mBB->mAddress + Ix(pos));
         memmove(dst, src, rem << 2);
@@ -220,5 +218,5 @@ ECode ByteBufferAsFloatBuffer::GetOrder(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

@@ -27,25 +27,19 @@ using como::util::Arrays;
 namespace como {
 namespace misc {
 
-class Wrapper
-    : public Object
-{
+class Wrapper : public Object {
 public:
-    Wrapper()
-        : mBuffer(20)
-    {};
+    Wrapper() : mBuffer(20){};
 
 public:
     Array<Char> mBuffer;
 };
 
-class ThreadLocalCharBuffer
-    : public ThreadLocal
-{
+class ThreadLocalCharBuffer : public ThreadLocal {
 protected:
     AutoPtr<IInterface> InitialValue() override
     {
-        Wrapper *wrapper = new Wrapper();
+        Wrapper* wrapper = new Wrapper();
         if ((nullptr == wrapper) || (wrapper->mBuffer.IsNull()))
             return nullptr;
 
@@ -55,8 +49,7 @@ protected:
 
 AutoPtr<IThreadLocal> FormattedFloatingDecimal::GetThreadLocalCharBuffer()
 {
-    static const AutoPtr<IThreadLocal> sThreadLocalCharBuffer =
-                                                    new ThreadLocalCharBuffer();
+    static const AutoPtr<IThreadLocal> sThreadLocalCharBuffer = new ThreadLocalCharBuffer();
     return sThreadLocalCharBuffer;
 }
 
@@ -71,7 +64,8 @@ ECode FormattedFloatingDecimal::ValueOf(
     VALIDATE_NOT_NULL(fd);
 
     AutoPtr<IFloatingDecimalBinaryToASCIIConverter> fdConverter =
-            FloatingDecimal::GetBinaryToASCIIConverter(d, form == FormattedFloatingDecimalForm::COMPATIBLE);
+        FloatingDecimal::GetBinaryToASCIIConverter(
+            d, form == FormattedFloatingDecimalForm::COMPATIBLE);
     AutoPtr<FormattedFloatingDecimal> fdObj = new FormattedFloatingDecimal();
     if (nullptr == fdObj)
         return E_OUT_OF_MEMORY_ERROR;
@@ -141,8 +135,7 @@ ECode FormattedFloatingDecimal::Constructor(
                 // form = Form.SCIENTIFIC;
                 precision--;
                 FAIL_RETURN(FillScientific(precision, digits, nDigits, exp, isNegative));
-            }
-            else {
+            } else {
                 // form = Form.DECIMAL_FLOAT;
                 precision = precision - exp;
                 FAIL_RETURN(FillDecimal(precision, digits, nDigits, exp, isNegative));
@@ -199,8 +192,7 @@ Integer FormattedFloatingDecimal::ApplyPrecision(
             digits[0] = U'1';
             Arrays::Fill(digits, 1, nDigits, U'0');
             return decExp + 1;
-        }
-        else {
+        } else {
             Arrays::Fill(digits, 0, nDigits, U'0');
             return decExp;
         }
@@ -222,8 +214,7 @@ Integer FormattedFloatingDecimal::ApplyPrecision(
         }
         digits[i] = (Char)(q + 1);
         Arrays::Fill(digits, i + 1, nDigits, U'0');
-    }
-    else {
+    } else {
         Arrays::Fill(digits, prec, nDigits, U'0');
     }
     return decExp;
@@ -249,8 +240,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
             Arrays::Fill(mMantissa, startIndex + nDigits, startIndex + nDigits + extraZeros, U'0');
             mMantissa[startIndex + nDigits + extraZeros] = U'.';
             mMantissa[startIndex + nDigits + extraZeros + 1] = U'0';
-        }
-        else if (exp < nDigits) {
+        } else if (exp < nDigits) {
             Integer t = Math::Min(nDigits - exp, precision);
             mMantissa = Create(isNegative, exp + 1 + t);
             if (mMantissa.IsNull())
@@ -259,8 +249,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
             mMantissa.Copy(startIndex, digits, 0, exp);
             mMantissa[startIndex + exp] = U'.';
             mMantissa.Copy(startIndex + exp + 1, digits, exp, t);
-        }
-        else {
+        } else {
             mMantissa = Create(isNegative, nDigits + 2);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -269,8 +258,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
             mMantissa[startIndex + nDigits] = U'.';
             mMantissa[startIndex + nDigits + 1] = U'0';
         }
-    }
-    else if (exp <= 0 && exp > -3) {
+    } else if (exp <= 0 && exp > -3) {
         Integer zeros = Math::Max(0, Math::Min(-exp, precision));
         Integer t = Math::Max(0, Math::Min(nDigits, precision + exp));
         // write '0' s before the significant digits
@@ -286,8 +274,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
                 // copy only when significant digits are within the precision
                 mMantissa.Copy(startIndex + 2 + zeros, digits, 0, t);
             }
-        }
-        else if (t > 0) {
+        } else if (t > 0) {
             mMantissa = Create(isNegative, zeros + 2 + t);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -296,13 +283,11 @@ ECode FormattedFloatingDecimal::FillCompatible(
             mMantissa[startIndex + 1] = U'.';
             // copy only when significant digits are within the precision
             mMantissa.Copy(startIndex + 2, digits, 0, t);
-        }
-        else {
+        } else {
             mMantissa = Create(isNegative, 1);
             mMantissa[startIndex] = U'0';
         }
-    }
-    else {
+    } else {
         if (nDigits > 1) {
             mMantissa = Create(isNegative, nDigits + 1);
             if (mMantissa.IsNull())
@@ -311,8 +296,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
             mMantissa[startIndex] = digits[0];
             mMantissa[startIndex + 1] = U'.';
             mMantissa.Copy(startIndex + 2, digits, 1, nDigits - 1);
-        }
-        else {
+        } else {
             mMantissa = Create(isNegative, 3);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -326,8 +310,7 @@ ECode FormattedFloatingDecimal::FillCompatible(
         if (isNegExp) {
             e = -exp + 1;
             expStartIndex = 1;
-        }
-        else {
+        } else {
             e = exp - 1;
             expStartIndex = 0;
         }
@@ -338,16 +321,14 @@ ECode FormattedFloatingDecimal::FillCompatible(
                 return E_OUT_OF_MEMORY_ERROR;
 
             mExponent[expStartIndex] = (Char)(e + U'0');
-        }
-        else if (e <= 99) {
+        } else if (e <= 99) {
             mExponent = Create(isNegExp, 2);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
 
             mExponent[expStartIndex] = (Char)(e / 10 + U'0');
             mExponent[expStartIndex + 1] = (Char)(e % 10 + U'0');
-        }
-        else {
+        } else {
             mExponent = Create(isNegExp, 3);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -370,8 +351,7 @@ Array<Char> FormattedFloatingDecimal::Create(
         Array<Char> r(size + 1);
         r[0] = U'-';
         return r;
-    }
-    else {
+    } else {
         return Array<Char>(size);
     }
 }
@@ -395,8 +375,7 @@ ECode FormattedFloatingDecimal::FillDecimal(
             // Do not append ".0" for formatted floats since the user
             // may request that it be omitted. It is added as necessary
             // by the Formatter.
-        }
-        else {
+        } else {
             Integer t = Math::Min(nDigits - exp, precision);
             mMantissa = Create(isNegative, exp + (t > 0 ? (t + 1) : 0));
             if (mMantissa.IsNull())
@@ -411,8 +390,7 @@ ECode FormattedFloatingDecimal::FillDecimal(
                 mMantissa.Copy(startIndex + exp + 1, digits, exp, t);
             }
         }
-    }
-    else if (exp <= 0) {
+    } else if (exp <= 0) {
         Integer zeros = Math::Max(0, Math::Min(-exp, precision));
         Integer t = Math::Max(0, Math::Min(nDigits, precision + exp));
         // write '0' s before the significant digits
@@ -428,8 +406,7 @@ ECode FormattedFloatingDecimal::FillDecimal(
                 // copy only when significant digits are within the precision
                 mMantissa.Copy(startIndex + 2 + zeros, digits, 0, t);
             }
-        }
-        else if (t > 0) {
+        } else if (t > 0) {
             mMantissa = Create(isNegative, zeros + 2 + t);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -438,8 +415,7 @@ ECode FormattedFloatingDecimal::FillDecimal(
             mMantissa[startIndex + 1] = U'.';
             // copy only when significant digits are within the precision
             mMantissa.Copy(startIndex + 2, digits, 0, t);
-        }
-        else {
+        } else {
             mMantissa = Create(isNegative, 1);
             if (mMantissa.IsNull())
                 return E_OUT_OF_MEMORY_ERROR;
@@ -468,8 +444,7 @@ ECode FormattedFloatingDecimal::FillScientific(
         mMantissa[startIndex] = digits[0];
         mMantissa[startIndex + 1] = U'.';
         mMantissa.Copy(startIndex + 2, digits, 1, t);
-    }
-    else {
+    } else {
         mMantissa = Create(isNegative, 1);
         if (mMantissa.IsNull())
             return E_OUT_OF_MEMORY_ERROR;
@@ -481,27 +456,23 @@ ECode FormattedFloatingDecimal::FillScientific(
     if (exp <= 0) {
         expSign = U'-';
         e = -exp + 1;
-    }
-    else {
+    } else {
         expSign = U'+';
         e = exp - 1;
     }
     // decExponent has 1, 2, or 3, digits
     if (e <= 9) {
-        mExponent = { expSign, U'0', (Char)(e + U'0') };
-    }
-    else if (e <= 99) {
-        mExponent = { expSign, (Char)(e / 10 + U'0'), (Char)(e % 10 + U'0') };
-    }
-    else {
+        mExponent = {expSign, U'0', (Char)(e + U'0')};
+    } else if (e <= 99) {
+        mExponent = {expSign, (Char)(e / 10 + U'0'), (Char)(e % 10 + U'0')};
+    } else {
         Char hiExpChar = (Char)(e / 100 + U'0');
         e %= 100;
-        mExponent = { expSign, hiExpChar, (Char)(e / 10 + U'0'),
-                (Char)(e % 10 + U'0') };
+        mExponent = {expSign, hiExpChar, (Char)(e / 10 + U'0'), (Char)(e % 10 + U'0')};
     }
 
     return NOERROR;
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como

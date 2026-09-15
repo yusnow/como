@@ -66,8 +66,7 @@ AutoPtr<IClassLoader> ClassLoader::CreateSystemClassLoader()
 
     AutoPtr<IClassLoader> bcl, cl;
     CoGetBootClassLoader(bcl);
-    if (FAILED(CPathClassLoader::New(classPath, bcl, IID_IClassLoader,
-                                                          (IInterface**)&cl))) {
+    if (FAILED(CPathClassLoader::New(classPath, bcl, IID_IClassLoader, (IInterface**)&cl))) {
         return nullptr;
     }
 
@@ -172,5 +171,5 @@ AutoPtr<IClassLoader> ClassLoader::SystemClassLoader::GetInstance()
     return sLoader;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

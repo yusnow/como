@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H__
-#define __COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H__
+#ifndef COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H_
+#define COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H_
 
 #include "como/util/calendar/BaseCalendar.h"
 #include "como.util.calendar.IBaseCalendarDate.h"
@@ -24,9 +24,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class ImmutableGregorianDate
-    : public BaseCalendar::Date
-{
+class ImmutableGregorianDate : public BaseCalendar::Date {
 public:
     IInterface* Probe(
         /* [in] */ const InterfaceID& iid) override;
@@ -208,8 +206,8 @@ private:
     AutoPtr<BaseCalendar::Date> mDate;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H__
+#endif  // COMO_UTIL_CALENDAR_IMMUTABLEGREGORIANDATE_H_

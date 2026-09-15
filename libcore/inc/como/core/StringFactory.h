@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_STRINGFACTORY_H__
-#define __COMO_CORE_STRINGFACTORY_H__
+#ifndef COMO_CORE_STRINGFACTORY_H_
+#define COMO_CORE_STRINGFACTORY_H_
 
 #include "como.io.charset.ICharset.h"
 
@@ -24,8 +24,7 @@ using como::io::charset::ICharset;
 namespace como {
 namespace core {
 
-class StringFactory
-{
+class StringFactory {
 public:
     static ECode NewStringFromBytes(
         /* [in] */ const Array<Byte>& data,
@@ -41,7 +40,7 @@ private:
     static constexpr Char REPLACEMENT_CHAR = 0xfffd;
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_STRINGFACTORY_H__
+#endif  // COMO_CORE_STRINGFACTORY_H_

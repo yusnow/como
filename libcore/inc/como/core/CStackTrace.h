@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CSTACKTRACE_H__
-#define __COMO_CORE_CSTACKTRACE_H__
+#ifndef COMO_CORE_CSTACKTRACE_H_
+#define COMO_CORE_CSTACKTRACE_H_
 
 #include "como/core/StackTrace.h"
 #include "_como_core_CStackTrace.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace core {
 
-Coclass(CStackTrace)
-    , public StackTrace
-{
+Coclass(CStackTrace), public StackTrace {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CSTACKTRACE_H__
+#endif  // COMO_CORE_CSTACKTRACE_H_

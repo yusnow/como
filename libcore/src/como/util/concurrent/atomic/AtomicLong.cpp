@@ -68,7 +68,7 @@ ECode AtomicLong::GetAndSet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, newValue));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, newValue));
     prevValue = v;
     return NOERROR;
 }
@@ -78,8 +78,7 @@ ECode AtomicLong::CompareAndSet(
     /* [in] */ Long update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
-                                                                expect, update);
+    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(expect, update);
     if (nullptr != succeeded) {
         *succeeded = result;
     }
@@ -91,8 +90,7 @@ ECode AtomicLong::WeakCompareAndSet(
     /* [in] */ Long update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(
-                                                                expect, update);
+    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(expect, update);
     if (nullptr != succeeded) {
         *succeeded = result;
     }
@@ -105,7 +103,7 @@ ECode AtomicLong::GetAndIncrement(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
     prevValue = v;
     return NOERROR;
 }
@@ -116,7 +114,7 @@ ECode AtomicLong::GetAndDecrement(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
     prevValue = v;
     return NOERROR;
 }
@@ -128,7 +126,7 @@ ECode AtomicLong::GetAndAdd(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
     prevValue = v;
     return NOERROR;
 }
@@ -139,7 +137,7 @@ ECode AtomicLong::IncrementAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
     value = v + 1;
     return NOERROR;
 }
@@ -150,7 +148,7 @@ ECode AtomicLong::DecrementAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
     value = v - 1;
     return NOERROR;
 }
@@ -162,7 +160,7 @@ ECode AtomicLong::AddAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (! mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
     value = v + delta;
     return NOERROR;
 }
@@ -225,7 +223,7 @@ ECode AtomicLong::ShortValue(
     return NOERROR;
 }
 
-} // namespace atomic
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como

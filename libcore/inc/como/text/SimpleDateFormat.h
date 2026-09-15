@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_SIMPLEDATEFORMAT_H__
-#define __COMO_TEXT_SIMPLEDATEFORMAT_H__
+#ifndef COMO_TEXT_SIMPLEDATEFORMAT_H_
+#define COMO_TEXT_SIMPLEDATEFORMAT_H_
 
 #include "como/text/CalendarBuilder.h"
 #include "como/text/DateFormat.h"
@@ -30,8 +30,8 @@
 #include "como.util.concurrent.IConcurrentMap.h"
 #include "jing.icu.text.ITimeZoneNames.h"
 
-using como::core::IStringBuilder;
 using como::core::IStringBuffer;
+using como::core::IStringBuilder;
 using como::util::ISet;
 using como::util::concurrent::IConcurrentMap;
 using jing::icu::text::ITimeZoneNames;
@@ -39,10 +39,7 @@ using jing::icu::text::ITimeZoneNames;
 namespace como {
 namespace text {
 
-class SimpleDateFormat
-    : public DateFormat
-    , public ISimpleDateFormat
-{
+class SimpleDateFormat : public DateFormat, public ISimpleDateFormat {
 public:
     COMO_INTERFACE_DECL();
 
@@ -348,68 +345,36 @@ private:
 
     // Map index into pattern character string to Calendar field number
     static constexpr Integer PATTERN_INDEX_TO_CALENDAR_FIELD[] = {
-        ICalendar::ERA,
-        ICalendar::YEAR,
-        ICalendar::MONTH,
-        ICalendar::DATE,
-        ICalendar::HOUR_OF_DAY,
-        ICalendar::HOUR_OF_DAY,
-        ICalendar::MINUTE,
-        ICalendar::SECOND,
-        ICalendar::MILLISECOND,
-        ICalendar::DAY_OF_WEEK,
-        ICalendar::DAY_OF_YEAR,
-        ICalendar::DAY_OF_WEEK_IN_MONTH,
-        ICalendar::WEEK_OF_YEAR,
-        ICalendar::WEEK_OF_MONTH,
-        ICalendar::AM_PM,
-        ICalendar::HOUR,
-        ICalendar::HOUR,
-        ICalendar::ZONE_OFFSET,
-        ICalendar::ZONE_OFFSET,
-        CalendarBuilder::WEEK_YEAR,         // Pseudo Calendar field
-        CalendarBuilder::ISO_DAY_OF_WEEK,   // Pseudo Calendar field
+        ICalendar::ERA, ICalendar::YEAR, ICalendar::MONTH, ICalendar::DATE, ICalendar::HOUR_OF_DAY,
+        ICalendar::HOUR_OF_DAY, ICalendar::MINUTE, ICalendar::SECOND, ICalendar::MILLISECOND,
+        ICalendar::DAY_OF_WEEK, ICalendar::DAY_OF_YEAR, ICalendar::DAY_OF_WEEK_IN_MONTH,
+        ICalendar::WEEK_OF_YEAR, ICalendar::WEEK_OF_MONTH, ICalendar::AM_PM, ICalendar::HOUR,
+        ICalendar::HOUR, ICalendar::ZONE_OFFSET, ICalendar::ZONE_OFFSET,
+        CalendarBuilder::WEEK_YEAR,        // Pseudo Calendar field
+        CalendarBuilder::ISO_DAY_OF_WEEK,  // Pseudo Calendar field
         ICalendar::ZONE_OFFSET,
         // 'L' and 'c',
-        ICalendar::MONTH,
-        ICalendar::DAY_OF_WEEK
-    };
+        ICalendar::MONTH, ICalendar::DAY_OF_WEEK};
 
     // Map index into pattern character string to DateFormat field number
     static constexpr Integer PATTERN_INDEX_TO_DATE_FORMAT_FIELD[] = {
-        IDateFormat::ERA_FIELD,
-        IDateFormat::YEAR_FIELD,
-        IDateFormat::MONTH_FIELD,
-        IDateFormat::DATE_FIELD,
-        IDateFormat::HOUR_OF_DAY1_FIELD,
-        IDateFormat::HOUR_OF_DAY0_FIELD,
-        IDateFormat::MINUTE_FIELD,
-        IDateFormat::SECOND_FIELD,
-        IDateFormat::MILLISECOND_FIELD,
-        IDateFormat::DAY_OF_WEEK_FIELD,
-        IDateFormat::DAY_OF_YEAR_FIELD,
-        IDateFormat::DAY_OF_WEEK_IN_MONTH_FIELD,
-        IDateFormat::WEEK_OF_YEAR_FIELD,
-        IDateFormat::WEEK_OF_MONTH_FIELD,
-        IDateFormat::AM_PM_FIELD,
-        IDateFormat::HOUR1_FIELD,
-        IDateFormat::HOUR0_FIELD,
-        IDateFormat::TIMEZONE_FIELD,
-        IDateFormat::TIMEZONE_FIELD,
-        IDateFormat::YEAR_FIELD,
-        IDateFormat::DAY_OF_WEEK_FIELD,
-        IDateFormat::TIMEZONE_FIELD,
+        IDateFormat::ERA_FIELD, IDateFormat::YEAR_FIELD, IDateFormat::MONTH_FIELD,
+        IDateFormat::DATE_FIELD, IDateFormat::HOUR_OF_DAY1_FIELD, IDateFormat::HOUR_OF_DAY0_FIELD,
+        IDateFormat::MINUTE_FIELD, IDateFormat::SECOND_FIELD, IDateFormat::MILLISECOND_FIELD,
+        IDateFormat::DAY_OF_WEEK_FIELD, IDateFormat::DAY_OF_YEAR_FIELD,
+        IDateFormat::DAY_OF_WEEK_IN_MONTH_FIELD, IDateFormat::WEEK_OF_YEAR_FIELD,
+        IDateFormat::WEEK_OF_MONTH_FIELD, IDateFormat::AM_PM_FIELD, IDateFormat::HOUR1_FIELD,
+        IDateFormat::HOUR0_FIELD, IDateFormat::TIMEZONE_FIELD, IDateFormat::TIMEZONE_FIELD,
+        IDateFormat::YEAR_FIELD, IDateFormat::DAY_OF_WEEK_FIELD, IDateFormat::TIMEZONE_FIELD,
         // 'L' and 'c'
-        IDateFormat::MONTH_FIELD,
-        IDateFormat::DAY_OF_WEEK_FIELD
-    };
+        IDateFormat::MONTH_FIELD, IDateFormat::DAY_OF_WEEK_FIELD};
 
     static const IDateFormatField* PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[24];
 
     static const String UTC;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_SIMPLEDATEFORMAT_H__
+#endif  // COMO_TEXT_SIMPLEDATEFORMAT_H_

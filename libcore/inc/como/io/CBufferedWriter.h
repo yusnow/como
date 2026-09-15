@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_CBUFFEREDWRITER_H__
-#define __COMO_IO_CBUFFEREDWRITER_H__
+#ifndef COMO_IO_CBUFFEREDWRITER_H_
+#define COMO_IO_CBUFFEREDWRITER_H_
 
 #include "como/io/BufferedWriter.h"
 #include "_como_io_CBufferedWriter.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace io {
 
-Coclass(CBufferedWriter)
-    , public BufferedWriter
-{
+Coclass(CBufferedWriter), public BufferedWriter {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_CBUFFEREDWRITER_H__
+#endif  // COMO_IO_CBUFFEREDWRITER_H_

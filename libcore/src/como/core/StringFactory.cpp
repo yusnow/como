@@ -59,7 +59,7 @@ ECode StringFactory::NewStringFromBytes(
         Integer idx = offset;
         Integer last = offset + byteCount;
         Integer s = 0;
-outer:
+    outer:
         while (idx < last) {
             Byte b0 = d[idx++];
             if ((b0 & 0x80) == 0) {
@@ -67,14 +67,17 @@ outer:
                 // Range:  U-00000000 - U-0000007F
                 Integer val = b0 & 0xff;
                 v[s++] = val;
-            }
-            else if (((b0 & 0xe0) == 0xc0) || ((b0 & 0xf0) == 0xe0) ||
-                    ((b0 & 0xf8) == 0xf0) || ((b0 & 0xfc) == 0xf8) || ((b0 & 0xfe) == 0xfc)) {
+            } else if (((b0 & 0xe0) == 0xc0) || ((b0 & 0xf0) == 0xe0) || ((b0 & 0xf8) == 0xf0) ||
+                       ((b0 & 0xfc) == 0xf8) || ((b0 & 0xfe) == 0xfc)) {
                 Integer utfCount = 1;
-                if ((b0 & 0xf0) == 0xe0) utfCount = 2;
-                else if ((b0 & 0xf8) == 0xf0) utfCount = 3;
-                else if ((b0 & 0xfc) == 0xf8) utfCount = 4;
-                else if ((b0 & 0xfe) == 0xfc) utfCount = 5;
+                if ((b0 & 0xf0) == 0xe0)
+                    utfCount = 2;
+                else if ((b0 & 0xf8) == 0xf0)
+                    utfCount = 3;
+                else if ((b0 & 0xfc) == 0xf8)
+                    utfCount = 4;
+                else if ((b0 & 0xfe) == 0xfc)
+                    utfCount = 5;
 
                 // 110xxxxx (10xxxxxx)+
                 // Range:  U-00000080 - U-000007FF (count == 1)
@@ -90,7 +93,7 @@ outer:
 
                 // Extract usable bits from b0
                 Integer val = b0 & (0x1f >> (utfCount - 1));
-                for (Integer i = 0;  i < utfCount;  ++i) {
+                for (Integer i = 0; i < utfCount; ++i) {
                     Byte b = d[idx++];
                     if ((b & 0xc0) != 0x80) {
                         v[s++] = REPLACEMENT_CHAR;
@@ -115,8 +118,7 @@ outer:
                 }
 
                 v[s++] = val;
-            }
-            else {
+            } else {
                 // Illegal values 0x8*, 0x9*, 0xa*, 0xb*, 0xfd-0xff
                 v[s++] = REPLACEMENT_CHAR;
             }
@@ -126,25 +128,21 @@ outer:
             // We guessed right, so we can use our temporary array as-is.
             value = v;
             length = s;
-        }
-        else {
+        } else {
             // Our temporary array was too big, so reallocate and copy.
             value = Array<Char>(s);
             length = s;
             value.Copy(0, v, 0, s);
         }
-    }
-    else if (canonicalCharsetName.Equals("ISO-8859-1")) {
+    } else if (canonicalCharsetName.Equals("ISO-8859-1")) {
         value = Array<Char>(byteCount);
         length = byteCount;
         CharsetUtils::IsoLatin1BytesToChars(data, offset, byteCount, value);
-    }
-    else if (canonicalCharsetName.Equals("US-ASCII")) {
+    } else if (canonicalCharsetName.Equals("US-ASCII")) {
         value = Array<Char>(byteCount);
         length = byteCount;
         CharsetUtils::AsciiBytesToChars(data, offset, byteCount, value);
-    }
-    else {
+    } else {
         AutoPtr<IByteBuffer> bb;
         ByteBuffer::Wrap(data, offset, byteCount, &bb);
         AutoPtr<ICharBuffer> cb;
@@ -157,8 +155,7 @@ outer:
             Array<Char> cbArray;
             holder->GetArray(&cbArray);
             value.Copy(0, cbArray, 0, length);
-        }
-        else {
+        } else {
             value = EmptyArray::CHAR;
         }
     }
@@ -166,5 +163,5 @@ outer:
     return NOERROR;
 }
 
-}
-}
+}  // namespace core
+}  // namespace como

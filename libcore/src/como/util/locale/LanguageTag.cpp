@@ -33,8 +33,8 @@ using como::core::IChar;
 using como::core::ICharSequence;
 using como::core::IID_IArray;
 using como::core::IID_ICharSequence;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
@@ -63,16 +63,16 @@ static AutoPtr<IMap> CreateGRANDFATHERED()
     AutoPtr<IMap> map;
     CHashMap::New(IID_IMap, (IInterface**)&map);
     PutStringArray(map, String("art-lojban"), String("jbo"));
-    PutStringArray(map, String("cel-gaulish"), String("xtg-x-cel-gaulish"));   // fallback
-    PutStringArray(map, String("en-GB-oed"), String("en-GB-x-oed"));         // fallback
+    PutStringArray(map, String("cel-gaulish"), String("xtg-x-cel-gaulish"));  // fallback
+    PutStringArray(map, String("en-GB-oed"), String("en-GB-x-oed"));          // fallback
     PutStringArray(map, String("i-ami"), String("ami"));
     PutStringArray(map, String("i-bnn"), String("bnn"));
-    PutStringArray(map, String("i-default"), String("en-x-i-default"));      // fallback
-    PutStringArray(map, String("i-enochian"), String("und-x-i-enochian"));    // fallback
+    PutStringArray(map, String("i-default"), String("en-x-i-default"));     // fallback
+    PutStringArray(map, String("i-enochian"), String("und-x-i-enochian"));  // fallback
     PutStringArray(map, String("i-hak"), String("hak"));
     PutStringArray(map, String("i-klingon"), String("tlh"));
     PutStringArray(map, String("i-lux"), String("lb"));
-    PutStringArray(map, String("i-mingo"), String("see-x-i-mingo"));       // fallback
+    PutStringArray(map, String("i-mingo"), String("see-x-i-mingo"));  // fallback
     PutStringArray(map, String("i-navajo"), String("nv"));
     PutStringArray(map, String("i-pwn"), String("pwn"));
     PutStringArray(map, String("i-tao"), String("tao"));
@@ -85,7 +85,7 @@ static AutoPtr<IMap> CreateGRANDFATHERED()
     PutStringArray(map, String("sgn-CH-DE"), String("sgg"));
     PutStringArray(map, String("zh-guoyu"), String("cmn"));
     PutStringArray(map, String("zh-hakka"), String("hak"));
-    PutStringArray(map, String("zh-min"), String("nan-x-zh-min"));        // fallback
+    PutStringArray(map, String("zh-min"), String("nan-x-zh-min"));  // fallback
     PutStringArray(map, String("zh-min-nan"), String("nan"));
     PutStringArray(map, String("zh-xiang"), String("hsn"));
     return map;
@@ -103,24 +103,21 @@ AutoPtr<ILanguageTag> LanguageTag::Parse(
 {
     if (nullptr == sts) {
         sts = new ParseStatus();
-    }
-    else {
+    } else {
         sts->Reset();
     }
 
     AutoPtr<StringTokenIterator> itr;
 
     AutoPtr<IInterface> v;
-    GetGRANDFATHERED()->Get(CoreUtils::Box(
-            LocaleUtils::ToLowerString(languageTag)), v);
+    GetGRANDFATHERED()->Get(CoreUtils::Box(LocaleUtils::ToLowerString(languageTag)), v);
     AutoPtr<IArray> gfmap = std::move(v);
     if (nullptr != gfmap) {
         AutoPtr<IInterface> text;
         gfmap->Get(1, text);
         itr = new StringTokenIterator();
         itr->Constructor(CoreUtils::Unbox(ICharSequence::Probe(text)), SEP);
-    }
-    else {
+    } else {
         itr = new StringTokenIterator();
         itr->Constructor(languageTag, SEP);
     }
@@ -141,8 +138,7 @@ AutoPtr<ILanguageTag> LanguageTag::Parse(
         sts->mErrorIndex = itr->CurrentStart();
         if (s.GetByteLength() == 0) {
             sts->mErrorMsg = "Empty subtag";
-        }
-        else {
+        } else {
             sts->mErrorMsg = String::Format("Invalid subtag: %s", s.string());
         }
     }
@@ -302,8 +298,7 @@ Boolean LanguageTag::ParseExtensions(
                     sb->Append(SEP);
                     sb->Append(s);
                     sts->mParseLength = itr->CurrentEnd();
-                }
-                else {
+                } else {
                     break;
                 }
                 itr->Next();
@@ -324,8 +319,7 @@ Boolean LanguageTag::ParseExtensions(
             sb->ToString(str);
             mExtensions->Add(CoreUtils::Box(str));
             found = true;
-        }
-        else {
+        } else {
             break;
         }
     }
@@ -365,8 +359,7 @@ Boolean LanguageTag::ParsePrivateuse(
             // need at least 1 private subtag
             sts->mErrorIndex = start;
             sts->mErrorMsg = "Incomplete privateuse";
-        }
-        else {
+        } else {
             sb->ToString(mPrivateuse);
             found = true;
         }
@@ -394,11 +387,9 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
         // Convert a deprecated language code to its new code
         if (language.Equals("iw")) {
             language = "he";
-        }
-        else if (language.Equals("ji")) {
+        } else if (language.Equals("ji")) {
             language = "yi";
-        }
-        else if (language.Equals("in")) {
+        } else if (language.Equals("in")) {
             language = "id";
         }
         tag->mLanguage = language;
@@ -474,17 +465,16 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IChar> locextKey;
             it->Next(locextKey);
-            AutoPtr<Extension> ext = localeExtensions->GetExtension(
-                    CoreUtils::Unbox(locextKey));
+            AutoPtr<Extension> ext = localeExtensions->GetExtension(CoreUtils::Unbox(locextKey));
             if (IsPrivateusePrefixChar(CoreUtils::Unbox(locextKey))) {
                 privateuse = ext->GetValue();
-            }
-            else {
+            } else {
                 if (nullptr == extensions) {
                     CArrayList::New(IID_IList, (IInterface**)&extensions);
                 }
-                extensions->Add(CoreUtils::Box(String::Format("%c%s%s",
-                        CoreUtils::Unbox(locextKey), SEP.string(), ext->GetValue().string())));
+                extensions->Add(
+                    CoreUtils::Box(String::Format("%c%s%s", CoreUtils::Unbox(locextKey),
+                                                  SEP.string(), ext->GetValue().string())));
             }
         }
     }
@@ -498,10 +488,9 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
     if (!privuseVar.IsNull()) {
         if (privateuse.IsNull()) {
             privateuse = PRIVUSE_VARIANT_PREFIX + SEP + privuseVar;
-        }
-        else {
-            privateuse = privateuse + SEP + PRIVUSE_VARIANT_PREFIX
-                         + SEP + privuseVar.Replace(BaseLocale::SEP, SEP);
+        } else {
+            privateuse = privateuse + SEP + PRIVUSE_VARIANT_PREFIX + SEP +
+                         privuseVar.Replace(BaseLocale::SEP, SEP);
         }
     }
 
@@ -615,8 +604,8 @@ Boolean LanguageTag::IsRegion(
 {
     // region        = 2ALPHA              ; ISO 3166-1 code
     //               / 3DIGIT              ; UN M.49 code
-    return ((s.GetByteLength() == 2) && LocaleUtils::IsAlphaString(s))
-            || ((s.GetByteLength() == 3) && LocaleUtils::IsNumericString(s));
+    return ((s.GetByteLength() == 2) && LocaleUtils::IsAlphaString(s)) ||
+           ((s.GetByteLength() == 3) && LocaleUtils::IsNumericString(s));
 }
 
 Boolean LanguageTag::IsVariant(
@@ -629,10 +618,10 @@ Boolean LanguageTag::IsVariant(
         return LocaleUtils::IsAlphaNumericString(s);
     }
     if (len == 4) {
-        return LocaleUtils::IsNumeric(s.string()[0])
-                && LocaleUtils::IsAlphaNumeric(s.string()[1])
-                && LocaleUtils::IsAlphaNumeric(s.string()[2])
-                && LocaleUtils::IsAlphaNumeric(s.string()[3]);
+        return LocaleUtils::IsNumeric(s.string()[0]) &&
+               LocaleUtils::IsAlphaNumeric(s.string()[1]) &&
+               LocaleUtils::IsAlphaNumeric(s.string()[2]) &&
+               LocaleUtils::IsAlphaNumeric(s.string()[3]);
     }
     return false;
 }
@@ -646,9 +635,8 @@ Boolean LanguageTag::IsExtensionSingleton(
     //               / %x61-77             ; a - w
     //               / %x79-7A             ; y - z
 
-    return (s.GetByteLength() == 1)
-            && LocaleUtils::IsAlphaString(s)
-            && !LocaleUtils::CaseIgnoreMatch(PRIVATEUSE, s);
+    return (s.GetByteLength() == 1) && LocaleUtils::IsAlphaString(s) &&
+           !LocaleUtils::CaseIgnoreMatch(PRIVATEUSE, s);
 }
 
 Boolean LanguageTag::IsExtensionSingletonChar(
@@ -668,9 +656,8 @@ Boolean LanguageTag::IsExtensionSubtag(
 Boolean LanguageTag::IsPrivateusePrefix(
     /* [in] */ const String& s)
 {
-   // privateuse    = "x" 1*("-" (1*8alphanum))
-    return (s.GetByteLength() == 1)
-            && LocaleUtils::CaseIgnoreMatch(PRIVATEUSE, s);
+    // privateuse    = "x" 1*("-" (1*8alphanum))
+    return (s.GetByteLength() == 1) && LocaleUtils::CaseIgnoreMatch(PRIVATEUSE, s);
 }
 
 Boolean LanguageTag::IsPrivateusePrefixChar(
@@ -743,6 +730,6 @@ ECode LanguageTag::ToString(
     return sb->ToString(desc);
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

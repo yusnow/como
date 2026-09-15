@@ -33,8 +33,8 @@ using como::core::CoreUtils;
 using como::core::CStringBuilder;
 using como::core::IChar;
 using como::core::ICharSequence;
-using como::core::IStringBuilder;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 
 namespace como {
 namespace util {
@@ -42,24 +42,22 @@ namespace locale {
 
 AutoPtr<InternalLocaleBuilder::CaseInsensitiveChar> InternalLocaleBuilder::GetPRIVATEUSE_KEY()
 {
-    static AutoPtr<CaseInsensitiveChar> PRIVATEUSE_KEY = new CaseInsensitiveChar(ILanguageTag::PRIVATEUSE);
+    static AutoPtr<CaseInsensitiveChar> PRIVATEUSE_KEY =
+        new CaseInsensitiveChar(ILanguageTag::PRIVATEUSE);
     return PRIVATEUSE_KEY;
 }
 
 InternalLocaleBuilder::InternalLocaleBuilder()
-    : mLanguage("")
-    , mScript("")
-    , mRegion("")
-    , mVariant("")
-{}
+    : mLanguage(""), mScript(""), mRegion(""), mVariant("")
+{
+}
 
 ECode InternalLocaleBuilder::SetLanguage(
     /* [in] */ const String& language)
 {
     if (LocaleUtils::IsEmpty(language)) {
         mLanguage = "";
-    }
-    else {
+    } else {
         if (!LanguageTag::IsLanguage(language)) {
             Logger::E("InternalLocaleBuilder", "Ill-formed language: %s", language.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
@@ -74,8 +72,7 @@ ECode InternalLocaleBuilder::SetScript(
 {
     if (LocaleUtils::IsEmpty(script)) {
         mScript = "";
-    }
-    else {
+    } else {
         if (!LanguageTag::IsScript(script)) {
             Logger::E("InternalLocaleBuilder", "Ill-formed script: %s", script.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
@@ -90,8 +87,7 @@ ECode InternalLocaleBuilder::SetRegion(
 {
     if (LocaleUtils::IsEmpty(region)) {
         mRegion = "";
-    }
-    else {
+    } else {
         if (!LanguageTag::IsRegion(region)) {
             Logger::E("InternalLocaleBuilder", "Ill-formed region: %s", region.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
@@ -106,8 +102,7 @@ ECode InternalLocaleBuilder::SetVariant(
 {
     if (LocaleUtils::IsEmpty(variant)) {
         mVariant = "";
-    }
-    else {
+    } else {
         String var = variant.Replace(ILanguageTag::SEP, BaseLocale::SEP);
         Integer errIdx = CheckVariants(var, BaseLocale::SEP);
         if (errIdx != -1) {
@@ -123,7 +118,8 @@ ECode InternalLocaleBuilder::AddUnicodeLocaleAttribute(
     /* [in] */ const String& attribute)
 {
     if (!UnicodeLocaleExtension::IsAttribute(attribute)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s", attribute.string());
+        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s",
+                  attribute.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
     if (nullptr == mUattributes) {
@@ -138,7 +134,8 @@ ECode InternalLocaleBuilder::RemoveUnicodeLocaleAttribute(
     /* [in] */ const String& attribute)
 {
     if (attribute.IsNull() || !UnicodeLocaleExtension::IsAttribute(attribute)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s", attribute.string());
+        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s",
+                  attribute.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
     if (nullptr != mUattributes) {
@@ -153,7 +150,8 @@ ECode InternalLocaleBuilder::SetUnicodeLocaleKeyword(
     /* [in] */ const String& type)
 {
     if (!UnicodeLocaleExtension::IsKey(key)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword key: %s", key.string());
+        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword key: %s",
+                  key.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -163,8 +161,7 @@ ECode InternalLocaleBuilder::SetUnicodeLocaleKeyword(
             // null type is used for remove the key
             mUkeywords->Remove((IObject*)ciKey.Get());
         }
-    }
-    else {
+    } else {
         if (type.GetLength() != 0) {
             String tp = type.Replace(BaseLocale::SEP, ILanguageTag::SEP);
             // validate
@@ -173,7 +170,8 @@ ECode InternalLocaleBuilder::SetUnicodeLocaleKeyword(
             while (!itr->IsDone()) {
                 String s = itr->Current();
                 if (!UnicodeLocaleExtension::IsTypeSubtag(s)) {
-                    Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword type: %s", type.string());
+                    Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword type: %s",
+                              type.string());
                     return E_LOCALE_SYNTAX_EXCEPTION;
                 }
                 itr->Next();
@@ -209,16 +207,14 @@ ECode InternalLocaleBuilder::SetExtension(
             if (nullptr != mUkeywords) {
                 mUkeywords->Clear();
             }
-        }
-        else {
+        } else {
             Boolean contained;
             if (nullptr != mExtensions &&
-                    (mExtensions->ContainsKey((IObject*)key.Get(), contained), contained)) {
+                (mExtensions->ContainsKey((IObject*)key.Get(), contained), contained)) {
                 mExtensions->Remove((IObject*)key.Get());
             }
         }
-    }
-    else {
+    } else {
         // validate
         String val = value.Replace(BaseLocale::SEP, ILanguageTag::SEP);
         AutoPtr<StringTokenIterator> itr = new StringTokenIterator();
@@ -228,8 +224,7 @@ ECode InternalLocaleBuilder::SetExtension(
             Boolean validSubtag;
             if (isBcpPrivateuse) {
                 validSubtag = LanguageTag::IsPrivateuseSubtag(s);
-            }
-            else {
+            } else {
                 validSubtag = LanguageTag::IsExtensionSubtag(s);
             }
             if (!validSubtag) {
@@ -241,8 +236,7 @@ ECode InternalLocaleBuilder::SetExtension(
 
         if (UnicodeLocaleExtension::IsSingletonChar(key->Value())) {
             SetUnicodeLocaleExtension(val);
-        }
-        else {
+        } else {
             if (nullptr == mExtensions) {
                 CHashMap::New(4, IID_IMap, (IInterface**)&mExtensions);
             }
@@ -285,15 +279,15 @@ ECode InternalLocaleBuilder::SetExtensions(
                     sb->Append(ILanguageTag::SEP);
                     sb->Append(s);
                     parsed = itr->CurrentEnd();
-                }
-                else {
+                } else {
                     break;
                 }
                 itr->Next();
             }
 
             if (parsed < start) {
-                Logger::E("InternalLocaleBuilder", "Incomplete extension \"%s\"", singleton.string());
+                Logger::E("InternalLocaleBuilder", "Incomplete extension \"%s\"",
+                          singleton.string());
                 return E_LOCALE_SYNTAX_EXCEPTION;
             }
 
@@ -303,8 +297,7 @@ ECode InternalLocaleBuilder::SetExtensions(
             String extension;
             sb->ToString(extension);
             extensions->Add(CoreUtils::Box(extension));
-        }
-        else {
+        } else {
             break;
         }
     }
@@ -328,19 +321,18 @@ ECode InternalLocaleBuilder::SetExtensions(
                 itr->Next();
             }
             if (parsed <= start) {
-                Logger::E("InternalLocaleBuilder", "Incomplete privateuse:",
-                        subtags.Substring(start).string());
+                Logger::E("InternalLocaleBuilder",
+                          "Incomplete privateuse:", subtags.Substring(start).string());
                 return E_LOCALE_SYNTAX_EXCEPTION;
-            }
-            else {
+            } else {
                 sb->ToString(privateuse);
             }
         }
     }
 
     if (!itr->IsDone()) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed extension subtags:",
-                subtags.Substring(itr->CurrentStart()).string());
+        Logger::E("InternalLocaleBuilder",
+                  "Ill-formed extension subtags:", subtags.Substring(itr->CurrentStart()).string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -358,7 +350,8 @@ ECode InternalLocaleBuilder::SetExtensions(
         bcpExtensions->GetSize(size);
         AutoPtr<ISet> done;
         CHashSet::New(size, IID_ISet, (IInterface**)&done);
-        FOR_EACH(ICharSequence*, bcpExtension, ICharSequence::Probe, done) {
+        FOR_EACH(ICharSequence*, bcpExtension, ICharSequence::Probe, done)
+        {
             String bcpExt = CoreUtils::Unbox(bcpExtension);
             AutoPtr<CaseInsensitiveChar> key = new CaseInsensitiveChar(bcpExt);
             Boolean contained;
@@ -366,8 +359,7 @@ ECode InternalLocaleBuilder::SetExtensions(
                 // each extension string contains singleton, e.g. "a-abc-def"
                 if (UnicodeLocaleExtension::IsSingletonChar(key->Value())) {
                     SetUnicodeLocaleExtension(bcpExt.Substring(2));
-                }
-                else {
+                } else {
                     if (nullptr == mExtensions) {
                         CHashMap::New(4, IID_IMap, (IInterface**)&mExtensions);
                     }
@@ -375,7 +367,8 @@ ECode InternalLocaleBuilder::SetExtensions(
                 }
             }
             done->Add((IObject*)key.Get());
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
     }
     if (!privateuse.IsNull() && privateuse.GetLength() > 0) {
         // privateuse string contains prefix, e.g. "x-abc-def"
@@ -400,8 +393,7 @@ ECode InternalLocaleBuilder::SetLanguageTag(
         AutoPtr<IInterface> extLang;
         extLangs->Get(0, extLang);
         mLanguage = CoreUtils::Unbox(ICharSequence::Probe(extLang));
-    }
-    else {
+    } else {
         String lang;
         langtag->GetLanguage(lang);
         if (!lang.Equals(ILanguageTag::UNDETERMINED)) {
@@ -417,11 +409,11 @@ ECode InternalLocaleBuilder::SetLanguageTag(
         AutoPtr<IInterface> bcpVariant;
         bcpVariants->Get(0, bcpVariant);
         AutoPtr<IStringBuilder> var;
-        CStringBuilder::New(CoreUtils::Unbox(ICharSequence::Probe(bcpVariant)),
-                IID_IStringBuilder, (IInterface**)&var);
+        CStringBuilder::New(CoreUtils::Unbox(ICharSequence::Probe(bcpVariant)), IID_IStringBuilder,
+                            (IInterface**)&var);
         Integer size;
         bcpVariants->GetSize(size);
-        for (Integer i = 1;  i < size;  i++) {
+        for (Integer i = 1; i < size; i++) {
             bcpVariants->Get(i, bcpVariant);
             var->Append(BaseLocale::SEP);
             var->Append(CoreUtils::Unbox(ICharSequence::Probe(bcpVariant)));
@@ -506,38 +498,47 @@ ECode InternalLocaleBuilder::SetLocale(
         extKeys = localeExtensions->GetKeys();
     }
     if (nullptr != extKeys) {
-        FOR_EACH(IChar*, key, IChar::Probe, extKeys) {
+        FOR_EACH(IChar*, key, IChar::Probe, extKeys)
+        {
             AutoPtr<Extension> e = localeExtensions->GetExtension(CoreUtils::Unbox(key));
             CoclassID cid;
             e->GetCoclassID(cid);
             if (cid == CID_UnicodeLocaleExtension) {
                 UnicodeLocaleExtension* ue = (UnicodeLocaleExtension*)e.Get();
                 AutoPtr<ISet> uattributes = ue->GetUnicodeLocaleAttributes();
-                FOR_EACH(ICharSequence*, uatr, ICharSequence::Probe, uattributes) {
+                FOR_EACH(ICharSequence*, uatr, ICharSequence::Probe, uattributes)
+                {
                     if (nullptr == mUattributes) {
                         CHashSet::New(4, IID_ISet, (IInterface**)&mUattributes);
                     }
-                    AutoPtr<CaseInsensitiveString> attr = new CaseInsensitiveString(CoreUtils::Unbox(uatr));
+                    AutoPtr<CaseInsensitiveString> attr =
+                        new CaseInsensitiveString(CoreUtils::Unbox(uatr));
                     mUattributes->Add((IObject*)attr.Get());
-                } END_FOR_EACH();
+                }
+                END_FOR_EACH();
                 AutoPtr<ISet> ukeys = ue->GetUnicodeLocaleKeys();
-                FOR_EACH(ICharSequence*, ukey, ICharSequence::Probe, ukeys) {
+                FOR_EACH(ICharSequence*, ukey, ICharSequence::Probe, ukeys)
+                {
                     if (nullptr == mUkeywords) {
                         CHashMap::New(4, IID_IMap, (IInterface**)&mUkeywords);
                     }
-                    AutoPtr<CaseInsensitiveString> key =  new CaseInsensitiveString(CoreUtils::Unbox(ukey));
-                    mUkeywords->Put((IObject*)key.Get(),
-                            CoreUtils::Box(ue->GetUnicodeLocaleType(CoreUtils::Unbox(ukey))));
-                } END_FOR_EACH();
-            }
-            else {
+                    AutoPtr<CaseInsensitiveString> key =
+                        new CaseInsensitiveString(CoreUtils::Unbox(ukey));
+                    mUkeywords->Put(
+                        (IObject*)key.Get(),
+                        CoreUtils::Box(ue->GetUnicodeLocaleType(CoreUtils::Unbox(ukey))));
+                }
+                END_FOR_EACH();
+            } else {
                 if (nullptr == mExtensions) {
                     CHashMap::New(4, IID_IMap, (IInterface**)&mExtensions);
                 }
-                AutoPtr<CaseInsensitiveChar> extKey = new CaseInsensitiveChar(CoreUtils::Unbox(key));
+                AutoPtr<CaseInsensitiveChar> extKey =
+                    new CaseInsensitiveChar(CoreUtils::Unbox(key));
                 mExtensions->Put((IObject*)extKey.Get(), CoreUtils::Box(e->GetValue()));
             }
-        } END_FOR_EACH();
+        }
+        END_FOR_EACH();
     }
     return NOERROR;
 }
@@ -587,7 +588,8 @@ AutoPtr<BaseLocale> InternalLocaleBuilder::GetBaseLocale()
                     privVarStart = itr->CurrentStart();
                     break;
                 }
-                if (LocaleUtils::CaseIgnoreMatch(itr->Current(), ILanguageTag::PRIVUSE_VARIANT_PREFIX)) {
+                if (LocaleUtils::CaseIgnoreMatch(itr->Current(),
+                                                 ILanguageTag::PRIVUSE_VARIANT_PREFIX)) {
                     sawPrefix = true;
                 }
                 itr->Next();
@@ -599,7 +601,8 @@ AutoPtr<BaseLocale> InternalLocaleBuilder::GetBaseLocale()
                 if (sb->GetLength(size), size != 0) {
                     sb->Append(BaseLocale::SEP);
                 }
-                sb->Append(privuse.Substring(privVarStart).Replace(ILanguageTag::SEP, BaseLocale::SEP));
+                sb->Append(
+                    privuse.Substring(privVarStart).Replace(ILanguageTag::SEP, BaseLocale::SEP));
                 sb->ToString(variant);
             }
         }
@@ -611,7 +614,7 @@ AutoPtr<BaseLocale> InternalLocaleBuilder::GetBaseLocale()
 AutoPtr<LocaleExtensions> InternalLocaleBuilder::GetLocaleExtensions()
 {
     if (LocaleUtils::IsEmpty(mExtensions) && LocaleUtils::IsEmpty(mUattributes) &&
-            LocaleUtils::IsEmpty(mUkeywords)) {
+        LocaleUtils::IsEmpty(mUkeywords)) {
         return nullptr;
     }
 
@@ -711,22 +714,20 @@ void InternalLocaleBuilder::SetUnicodeLocaleExtension(
                 mUkeywords->ContainsKey((IObject*)tmpKey.Get(), contained);
                 key = contained ? nullptr : tmpKey;
                 typeStart = typeEnd = -1;
-            }
-            else {
+            } else {
                 if (typeStart == -1) {
                     typeStart = itr->CurrentStart();
                 }
                 typeEnd = itr->CurrentEnd();
             }
 
-        }
-        else if (UnicodeLocaleExtension::IsKey(itr->Current())) {
+        } else if (UnicodeLocaleExtension::IsKey(itr->Current())) {
             // 1. first keyword or
             // 2. next keyword, but previous one was duplicate
             key = new CaseInsensitiveString(itr->Current());
             Boolean contained;
             if (nullptr != mUkeywords &&
-                    (mUkeywords->ContainsKey((IObject*)key.Get(), contained), contained)) {
+                (mUkeywords->ContainsKey((IObject*)key.Get(), contained), contained)) {
                 // duplicate
                 key = nullptr;
             }
@@ -751,8 +752,8 @@ void InternalLocaleBuilder::SetUnicodeLocaleExtension(
 
 //-----------------------------------------------------------------------------------------
 
-extern const CoclassID CID_CaseInsensitiveString =
-        {{0xbb82f417,0xf166,0x45df,0xb91f,{0x1a,0xbe,0xfa,0xa2,0xce,0x50}}, &CID_libcore};
+extern const CoclassID CID_CaseInsensitiveString = {
+    {0xbb82f417, 0xf166, 0x45df, 0xb91f, {0x1a, 0xbe, 0xfa, 0xa2, 0xce, 0x50}}, &CID_libcore};
 
 InternalLocaleBuilder::CaseInsensitiveString::CaseInsensitiveString(
     /* [in] */ const String& s)
@@ -778,7 +779,7 @@ ECode InternalLocaleBuilder::CaseInsensitiveString::Equals(
     }
 
     CaseInsensitiveString* other = (CaseInsensitiveString*)IObject::Probe(obj);
-    if (other == this){
+    if (other == this) {
         same = true;
         return NOERROR;
     }
@@ -795,13 +796,14 @@ ECode InternalLocaleBuilder::CaseInsensitiveString::GetCoclassID(
 
 //-----------------------------------------------------------------------------------------
 
-extern const CoclassID CID_CaseInsensitiveChar =
-        {{0x5b2d4ebd,0xef24,0x47d0,0x9235,{0xe6,0x55,0x58,0xab,0x91,0x94}}, &CID_libcore};
+extern const CoclassID CID_CaseInsensitiveChar = {
+    {0x5b2d4ebd, 0xef24, 0x47d0, 0x9235, {0xe6, 0x55, 0x58, 0xab, 0x91, 0x94}}, &CID_libcore};
 
 InternalLocaleBuilder::CaseInsensitiveChar::CaseInsensitiveChar(
     /* [in] */ const String& s)
     : CaseInsensitiveChar(s.GetChar(0))
-{}
+{
+}
 
 InternalLocaleBuilder::CaseInsensitiveChar::CaseInsensitiveChar(
     /* [in] */ Char c)
@@ -827,7 +829,7 @@ ECode InternalLocaleBuilder::CaseInsensitiveChar::Equals(
     }
 
     CaseInsensitiveChar* other = (CaseInsensitiveChar*)IObject::Probe(obj);
-    if (other == this){
+    if (other == this) {
         same = true;
         return NOERROR;
     }
@@ -842,6 +844,6 @@ ECode InternalLocaleBuilder::CaseInsensitiveChar::GetCoclassID(
     return NOERROR;
 }
 
-}
-}
-}
+}  // namespace locale
+}  // namespace util
+}  // namespace como

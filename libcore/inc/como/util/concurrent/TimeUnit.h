@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_TIMEUNIT_H__
-#define __COMO_UTIL_CONCURRENT_TIMEUNIT_H__
+#ifndef COMO_UTIL_CONCURRENT_TIMEUNIT_H_
+#define COMO_UTIL_CONCURRENT_TIMEUNIT_H_
 
 #include <comotypes.h>
 
@@ -23,15 +23,12 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class TimeUnit
-{
+class TimeUnit {
 public:
-    class NANOSECONDS
-    {
+    class NANOSECONDS {
     public:
         inline static Long ToMillis(
-            /* [in] */ Long d)
-        {
+            /* [in] */ Long d) {
             return d / (C2 / C0);
         }
     };
@@ -46,8 +43,8 @@ public:
     static constexpr Long C6 = C5 * 24LL;
 };
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_TIMEUNIT_H__
+#endif  // COMO_UTIL_CONCURRENT_TIMEUNIT_H_

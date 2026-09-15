@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_ACCESSCONTROLLER_H__
-#define __COMO_SECURITY_ACCESSCONTROLLER_H__
+#ifndef COMO_SECURITY_ACCESSCONTROLLER_H_
+#define COMO_SECURITY_ACCESSCONTROLLER_H_
 
 #include "como.security.IPrivilegedAction.h"
 
 namespace como {
 namespace security {
 
-class AccessController
-{
+class AccessController {
 public:
     static ECode DoPrivileged(
         /* [in] */ IPrivilegedAction* action,
@@ -33,7 +32,7 @@ private:
     AccessController();
 };
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_ACCESSCONTROLLER_H__
+#endif  // COMO_SECURITY_ACCESSCONTROLLER_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_UTIL_CZONEINFOWALLTIME_H__
-#define __LIBCORE_UTIL_CZONEINFOWALLTIME_H__
+#ifndef LIBCORE_UTIL_CZONEINFOWALLTIME_H_
+#define LIBCORE_UTIL_CZONEINFOWALLTIME_H_
 
 #include "libcore/util/ZoneInfo.h"
 #include "_libcore_util_CZoneInfoWallTime.h"
@@ -23,14 +23,12 @@
 namespace libcore {
 namespace util {
 
-Coclass(CZoneInfoWallTime)
-    , public ZoneInfo::WallTime
-{
+Coclass(CZoneInfoWallTime), public ZoneInfo::WallTime {
 public:
     COMO_OBJECT_DECL();
 };
 
-}
-}
+}  // namespace util
+}  // namespace libcore
 
-#endif // __LIBCORE_UTIL_CZONEINFOWALLTIME_H__
+#endif  // LIBCORE_UTIL_CZONEINFOWALLTIME_H_

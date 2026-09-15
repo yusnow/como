@@ -34,10 +34,7 @@ const AutoPtr<IFieldPosition> DontCareFieldPosition::GetInstance()
 
 ECode DontCareFieldPosition::Constructor()
 {
-    class _FormatFieldDelegate
-        : public LightRefBase
-        , public IFormatFieldDelegate
-    {
+    class _FormatFieldDelegate : public LightRefBase, public IFormatFieldDelegate {
     public:
         Integer AddRef(
             /* [in] */ HANDLE id = 0) override
@@ -56,8 +53,7 @@ ECode DontCareFieldPosition::Constructor()
         {
             if (iid == IID_IInterface) {
                 return (IInterface*)(IFormatFieldDelegate*)this;
-            }
-            else if (iid == IID_IFormatFieldDelegate) {
+            } else if (iid == IID_IFormatFieldDelegate) {
                 return (IFormatFieldDelegate*)this;
             }
             return nullptr;
@@ -112,11 +108,11 @@ ECode DontCareFieldPosition::ToString(
 {
     AutoPtr<IFormatField> attribute;
     GetFieldAttribute(attribute);
-    desc = String::Format("DontCareFieldPosition[mField=%d,mAttribute=%s,mBeginIndex=%d,mEndIndex=%d]",
-            mField, Object::ToString(attribute).string(), mBeginIndex, mEndIndex);
+    desc =
+        String::Format("DontCareFieldPosition[mField=%d,mAttribute=%s,mBeginIndex=%d,mEndIndex=%d]",
+                       mField, Object::ToString(attribute).string(), mBeginIndex, mEndIndex);
     return NOERROR;
 }
 
-}
-}
-
+}  // namespace text
+}  // namespace como

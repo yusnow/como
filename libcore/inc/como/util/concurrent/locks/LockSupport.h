@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H__
-#define __COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H__
+#ifndef COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H_
+#define COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H_
 
 #include "como.core.IThread.h"
 
@@ -26,8 +26,7 @@ namespace util {
 namespace concurrent {
 namespace locks {
 
-class LockSupport
-{
+class LockSupport {
 public:
     static ECode Unpark(
         /* [in] */ IThread* thread);
@@ -41,9 +40,9 @@ private:
         /* [in] */ IInterface* arg);
 };
 
-} // namespace locks
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace locks
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H__
+#endif  // COMO_UTIL_CONCURRENT_LOCKS_LOCKSUPPORT_H_

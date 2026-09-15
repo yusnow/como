@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LinkedHashSet_H__
-#define __COMO_UTIL_LinkedHashSet_H__
+#ifndef COMO_UTIL_LINKEDHASHSET_H_
+#define COMO_UTIL_LINKEDHASHSET_H_
 
 #include "como/util/HashSet.h"
 #include "como.util.ILinkedHashSet.h"
@@ -23,10 +23,7 @@
 namespace como {
 namespace util {
 
-class LinkedHashSet
-    : public HashSet
-    , public ILinkedHashSet
-{
+class LinkedHashSet : public HashSet, public ILinkedHashSet {
 public:
     COMO_INTERFACE_DECL();
 
@@ -43,7 +40,7 @@ public:
         /* [in] */ ICollection* c);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LinkedHashSet_H__
+#endif  // COMO_UTIL_LINKEDHASHSET_H_

@@ -22,9 +22,7 @@ using como::core::System;
 namespace como {
 namespace util {
 
-class DefaultTimeZoneGetter
-    : public TimeZoneGetter
-{
+class DefaultTimeZoneGetter : public TimeZoneGetter {
 public:
     ECode GetId(
         /* [out] */ String& name) override
@@ -60,5 +58,5 @@ ECode TimeZoneGetter::SetInstance(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

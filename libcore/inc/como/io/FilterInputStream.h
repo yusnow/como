@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_FILTERINPUTSTREAM_H__
-#define __COMO_IO_FILTERINPUTSTREAM_H__
+#ifndef COMO_IO_FILTERINPUTSTREAM_H_
+#define COMO_IO_FILTERINPUTSTREAM_H_
 
 #include "como/io/InputStream.h"
 #include <comosp.h>
@@ -32,14 +32,11 @@ namespace io {
  * class, the same shape as HeapByteBuffer. A derived object is still reachable
  * as an IInputStream through the InputStream base.
  */
-class FilterInputStream
-    : public InputStream
-{
+class FilterInputStream : public InputStream {
 public:
     inline FilterInputStream(
         /* [in] */ IInputStream* in)
-        : mIn(in)
-    {}
+        : mIn(in) {}
 
     ECode Read(
         /* [out] */ Integer& value) override;
@@ -78,7 +75,7 @@ protected:
     AutoPtr<IInputStream> mIn;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_FILTERINPUTSTREAM_H__
+#endif  // COMO_IO_FILTERINPUTSTREAM_H_

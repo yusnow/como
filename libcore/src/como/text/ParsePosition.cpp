@@ -66,8 +66,7 @@ ECode ParsePosition::Equals(
     }
 
     ParsePosition* other = (ParsePosition*)IParsePosition::Probe(obj);
-    same = mIndex == other->mIndex &&
-            mErrorIndex == other->mErrorIndex;
+    same = mIndex == other->mIndex && mErrorIndex == other->mErrorIndex;
     return NOERROR;
 }
 
@@ -81,11 +80,11 @@ ECode ParsePosition::GetHashCode(
 ECode ParsePosition::ToString(
     /* [out] */ String& desc)
 {
-    desc = String::Format("%s[mIndex=%d, mErrorIndex=%d]",
-            Object::GetCoclassName((IParsePosition*)this).string(),
-            mIndex, mErrorIndex);
+    desc =
+        String::Format("%s[mIndex=%d, mErrorIndex=%d]",
+                       Object::GetCoclassName((IParsePosition*)this).string(), mIndex, mErrorIndex);
     return NOERROR;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

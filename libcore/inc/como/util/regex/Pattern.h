@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_REGEX_PATTERN_H__
-#define __COMO_UTIL_REGEX_PATTERN_H__
+#ifndef COMO_UTIL_REGEX_PATTERN_H_
+#define COMO_UTIL_REGEX_PATTERN_H_
 
 #include "como.core.ICharSequence.h"
 #include "como.io.ISerializable.h"
@@ -31,11 +31,7 @@ namespace como {
 namespace util {
 namespace regex {
 
-class Pattern final
-    : public SyncObject
-    , public IPattern
-    , public ISerializable
-{
+class Pattern final : public SyncObject, public IPattern, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -115,13 +111,12 @@ private:
 };
 
 inline Pattern* Pattern::From(
-    /* [in] */ IPattern* p)
-{
+    /* [in] */ IPattern* p) {
     return (Pattern*)p;
 }
 
-} // namespace regex
-} // namespace util
-} // namespace como
+}  // namespace regex
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_REGEX_PATTERN_H__
+#endif  // COMO_UTIL_REGEX_PATTERN_H_

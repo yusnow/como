@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_ERA_H__
-#define __COMO_UTIL_CALENDAR_ERA_H__
+#ifndef COMO_UTIL_CALENDAR_ERA_H_
+#define COMO_UTIL_CALENDAR_ERA_H_
 
 #include "como/core/SyncObject.h"
 #include "como.util.calendar.ICalendarDate.h"
@@ -28,10 +28,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class Era
-    : public SyncObject
-    , public IEra
-{
+class Era : public SyncObject, public IEra {
 public:
     COMO_INTERFACE_DECL();
 
@@ -84,8 +81,8 @@ private:
     Integer mHash = 0;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_ERA_H__
+#endif  // COMO_UTIL_CALENDAR_ERA_H_

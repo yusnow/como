@@ -81,5 +81,5 @@ ECode FilterInputStream::IsMarkSupported(
     return mIn->IsMarkSupported(supported);
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

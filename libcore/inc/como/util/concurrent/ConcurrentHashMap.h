@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H__
-#define __COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H__
+#ifndef COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H_
+#define COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H_
 
 #include "innerdef.h"
 #include "como/core/volatile.h"
@@ -42,27 +42,20 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ConcurrentHashMap
-    : public SyncObject
-    , public IConcurrentHashMap
-    , public IConcurrentMap
-    , public IMap
-    , public ISerializable
-{
+class ConcurrentHashMap : public SyncObject,
+                          public IConcurrentHashMap,
+                          public IConcurrentMap,
+                          public IMap,
+                          public ISerializable {
 public:
-    class Node
-        : public SyncObject
-        , public IMapEntry
-    {
+    class Node : public SyncObject, public IMapEntry {
     public:
         inline Node(
             /* [in] */ Integer hash,
             /* [in] */ IInterface* key,
             /* [in] */ IInterface* val,
             /* [in] */ Node* next)
-            : mHash(hash)
-            , mKey(key)
-        {
+            : mHash(hash), mKey(key) {
             VOLATILE_SET(mVal, val);
             VOLATILE_SET(mNext, next);
         }
@@ -103,15 +96,11 @@ public:
     /**
      * A node inserted at head of bins during transfer operations.
      */
-    class ForwardingNode
-        : public Node
-    {
+    class ForwardingNode : public Node {
     public:
         inline ForwardingNode(
             /* [in] */ Array<Node*>& tab)
-            : Node(MOVED, nullptr, nullptr, nullptr)
-            , mNextTable(tab)
-        {}
+            : Node(MOVED, nullptr, nullptr, nullptr), mNextTable(tab) {}
 
         IInterface* Probe(
             /* [in] */ const InterfaceID& iid) override;
@@ -124,13 +113,9 @@ public:
         Array<Node*> mNextTable;
     };
 
-    class ReservationNode
-        : public Node
-    {
+    class ReservationNode : public Node {
     public:
-        inline ReservationNode()
-            : Node(RESERVED, nullptr, nullptr, nullptr)
-        {}
+        inline ReservationNode() : Node(RESERVED, nullptr, nullptr, nullptr) {}
 
         IInterface* Probe(
             /* [in] */ const InterfaceID& iid) override;
@@ -140,13 +125,10 @@ public:
             /* [in] */ IInterface* k) override;
     };
 
-    class CounterCell
-        : public LightRefBase
-    {
+    class CounterCell : public LightRefBase {
     public:
         inline CounterCell(
-            /* [in] */ Long x)
-        {
+            /* [in] */ Long x) {
             VOLATILE_SET(mValue, x);
         }
 
@@ -154,9 +136,7 @@ public:
         VOLATILE Long mValue;
     };
 
-    class TreeNode
-        : public Node
-    {
+    class TreeNode : public Node {
     public:
         inline TreeNode(
             /* [in] */ Integer hash,
@@ -164,9 +144,7 @@ public:
             /* [in] */ IInterface* val,
             /* [in] */ Node* next,
             /* [in] */ TreeNode* parent)
-            : Node(hash, key, val, next)
-            , mParent(parent)
-        {}
+            : Node(hash, key, val, next), mParent(parent) {}
 
         AutoPtr<Node> Find(
             /* [in] */ Integer h,
@@ -192,9 +170,7 @@ public:
      * forcing writers (who hold bin lock) to wait for readers (who do
      * not) to complete before tree restructuring operations.
      */
-    class TreeBin
-        : public Node
-    {
+    class TreeBin : public Node {
     public:
         TreeBin(
             /* [in] */ TreeNode* b);
@@ -241,8 +217,7 @@ public:
             /* [in] */ TreeNode* t);
 
         inline static TreeBin* From(
-            /* [in] */ Node* node)
-        {
+            /* [in] */ Node* node) {
             return (TreeBin*)node;
         }
 
@@ -268,9 +243,9 @@ public:
         VOLATILE AutoPtr<IThread> mWaiter;
         VOLATILE Integer mLockState;
         // values for lockState
-        static constexpr Integer WRITER = 1; // set while holding write lock
-        static constexpr Integer WAITER = 2; // set when waiting for write lock
-        static constexpr Integer READER = 4; // increment value for setting read lock
+        static constexpr Integer WRITER = 1;  // set while holding write lock
+        static constexpr Integer WAITER = 2;  // set when waiting for write lock
+        static constexpr Integer READER = 4;  // increment value for setting read lock
     };
 
     /**
@@ -278,9 +253,7 @@ public:
      * traverser that must process a region of a forwarded table before
      * proceeding with current table.
      */
-    class TableStack
-        : public LightRefBase
-    {
+    class TableStack : public LightRefBase {
     public:
         Integer mLength;
         Integer mIndex;
@@ -309,21 +282,18 @@ public:
      * across threads, iteration terminates if a bounds checks fails
      * for a table read.
      */
-    class Traverser
-        : public LightRefBase
-    {
+    class Traverser : public LightRefBase {
     public:
         inline Traverser(
             /* [in] */ Array<Node*>& tab,
             /* [in] */ Integer size,
             /* [in] */ Integer index,
             /* [in] */ Integer limit)
-            : mTab(tab)
-            , mBaseSize(size)
-            , mIndex(index)
-            , mBaseIndex(index)
-            , mBaseLimit(limit)
-        {}
+            : mTab(tab),
+              mIndex(index),
+              mBaseIndex(index),
+              mBaseLimit(limit),
+              mBaseSize(size) {}
 
         /**
          * Advances if possible, returning next valid node, or null if none.
@@ -342,18 +312,16 @@ public:
             /* [in] */ Integer n);
 
     public:
-        Array<Node*> mTab; // current table; updated if resized
-        AutoPtr<Node> mNext; // the next entry to use
-        AutoPtr<TableStack> mStack, mSpare; // to save/restore on ForwardingNodes
-        Integer mIndex; // index of bin to use next
-        Integer mBaseIndex; // current index of initial table
-        Integer mBaseLimit; // index bound for initial table
-        Integer mBaseSize; // initial table size
+        Array<Node*> mTab;                   // current table; updated if resized
+        AutoPtr<Node> mNext;                 // the next entry to use
+        AutoPtr<TableStack> mStack, mSpare;  // to save/restore on ForwardingNodes
+        Integer mIndex;                      // index of bin to use next
+        Integer mBaseIndex;                  // current index of initial table
+        Integer mBaseLimit;                  // index bound for initial table
+        Integer mBaseSize;                   // initial table size
     };
 
-    class BaseIterator
-        : public Traverser
-    {
+    class BaseIterator : public Traverser {
     public:
         inline BaseIterator(
             /* [in] */ Array<Node*>& tab,
@@ -361,9 +329,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : Traverser(tab, size, index, limit)
-            , mMap(map)
-        {
+            : Traverser(tab, size, index, limit), mMap(map) {
             Advance();
         }
 
@@ -380,11 +346,7 @@ public:
         AutoPtr<Node> mLastReturned;
     };
 
-    class KeyIterator
-        : public BaseIterator
-        , public IIterator
-        , public IEnumeration
-    {
+    class KeyIterator : public BaseIterator, public IIterator, public IEnumeration {
     public:
         inline KeyIterator(
             /* [in] */ Array<Node*>& tab,
@@ -392,8 +354,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map)
-        {}
+            : BaseIterator(tab, index, size, limit, map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -412,11 +373,7 @@ public:
             /* [out] */ Boolean& result) override;
     };
 
-    class ValueIterator
-        : public BaseIterator
-        , public IIterator
-        , public IEnumeration
-    {
+    class ValueIterator : public BaseIterator, public IIterator, public IEnumeration {
     public:
         inline ValueIterator(
             /* [in] */ Array<Node*>& tab,
@@ -424,8 +381,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map)
-        {}
+            : BaseIterator(tab, index, size, limit, map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -444,10 +400,7 @@ public:
             /* [out] */ Boolean& result) override;
     };
 
-    class EntryIterator
-        : public BaseIterator
-        , public IIterator
-    {
+    class EntryIterator : public BaseIterator, public IIterator {
     public:
         inline EntryIterator(
             /* [in] */ Array<Node*>& tab,
@@ -455,8 +408,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map)
-        {}
+            : BaseIterator(tab, index, size, limit, map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -469,19 +421,13 @@ public:
         ECode Remove() override;
     };
 
-    class MapEntry
-        : public Object
-        , public IMapEntry
-    {
+    class MapEntry : public Object, public IMapEntry {
     public:
         inline MapEntry(
             /* [in] */ IInterface* key,
             /* [in] */ IInterface* val,
             /* [in] */ ConcurrentHashMap* map)
-            : mKey(key)
-            , mVal(val)
-            , mMap(map)
-        {}
+            : mKey(key), mVal(val), mMap(map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -511,16 +457,11 @@ public:
         ConcurrentHashMap* mMap;
     };
 
-    class CollectionView
-        : public SyncObject
-        , public ICollection
-        , public ISerializable
-    {
+    class CollectionView : public SyncObject, public ICollection, public ISerializable {
     public:
         CollectionView(
             /* [in] */ ConcurrentHashMap* map)
-            : mMap(map)
-        {}
+            : mMap(map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -561,17 +502,12 @@ public:
         ConcurrentHashMap* mMap;
     };
 
-    class KeySetView
-        : public CollectionView
-        , public ISet
-    {
+    class KeySetView : public CollectionView, public ISet {
     public:
         inline KeySetView(
             /* [in] */ ConcurrentHashMap* map,
             /* [in] */ IInterface* value)
-            : CollectionView(map)
-            , mValue(value)
-        {}
+            : CollectionView(map), mValue(value) {}
 
         COMO_INTERFACE_DECL();
 
@@ -632,14 +568,11 @@ public:
         AutoPtr<IInterface> mValue;
     };
 
-    class ValuesView
-        : public CollectionView
-    {
+    class ValuesView : public CollectionView {
     public:
         inline ValuesView(
             /* [in] */ ConcurrentHashMap* map)
-            : CollectionView(map)
-        {}
+            : CollectionView(map) {}
 
         ECode Contains(
             /* [in] */ IInterface* obj,
@@ -668,15 +601,11 @@ public:
             /* [out] */ Long& hash) override;
     };
 
-    class EntrySetView
-        : public CollectionView
-        , public ISet
-    {
+    class EntrySetView : public CollectionView, public ISet {
     public:
         inline EntrySetView(
             /* [in] */ ConcurrentHashMap* map)
-            : CollectionView(map)
-        {}
+            : CollectionView(map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -948,10 +877,10 @@ public:
      */
     static constexpr Integer MIN_TREEIFY_CAPACITY = 64;
 
-    static constexpr Integer MOVED = -1; // hash for forwarding nodes
-    static constexpr Integer TREEBIN = -2; // hash for roots of trees
-    static constexpr Integer RESERVED = -3; // hash for transient reservations
-    static constexpr Integer HASH_BITS = 0x7fffffff; // usable bits of normal node hash
+    static constexpr Integer MOVED = -1;              // hash for forwarding nodes
+    static constexpr Integer TREEBIN = -2;            // hash for roots of trees
+    static constexpr Integer RESERVED = -3;           // hash for transient reservations
+    static constexpr Integer HASH_BITS = 0x7fffffff;  // usable bits of normal node hash
 
 private:
     /**
@@ -1043,25 +972,22 @@ private:
 };
 
 inline Integer ConcurrentHashMap::Spread(
-    /* [in] */ Integer h)
-{
+    /* [in] */ Integer h) {
     return (h ^ (((UInteger)h) >> 16)) & HASH_BITS;
 }
 
-inline ECode ConcurrentHashMap::Constructor()
-{
+inline ECode ConcurrentHashMap::Constructor() {
     return NOERROR;
 }
 
 inline ECode ConcurrentHashMap::Constructor(
     /* [in] */ Integer initialCapacity,
-    /* [in] */ Float loadFactor)
-{
+    /* [in] */ Float loadFactor) {
     return Constructor(initialCapacity, loadFactor, 1);
 }
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H__
+#endif  // COMO_UTIL_CONCURRENT_CONCURRENTHASHMAP_H_

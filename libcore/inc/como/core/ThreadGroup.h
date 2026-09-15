@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_THREADGROUP_H__
-#define __COMO_CORE_THREADGROUP_H__
+#ifndef COMO_CORE_THREADGROUP_H_
+#define COMO_CORE_THREADGROUP_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IThread.h"
@@ -29,10 +29,7 @@ using como::io::IPrintStream;
 namespace como {
 namespace core {
 
-class COM_PUBLIC ThreadGroup
-    : public SyncObject
-    , public IThreadGroup
-{
+class COM_PUBLIC ThreadGroup : public SyncObject, public IThreadGroup {
 public:
     static AutoPtr<IThreadGroup> GetSystemThreadGroup();
 
@@ -179,12 +176,11 @@ private:
 };
 
 inline ThreadGroup* ThreadGroup::From(
-    /* [in] */ IThreadGroup* group)
-{
+    /* [in] */ IThreadGroup* group) {
     return (ThreadGroup*)group;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_THREADGROUP_H__
+#endif  // COMO_CORE_THREADGROUP_H_

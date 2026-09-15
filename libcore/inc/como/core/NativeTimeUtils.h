@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVETIMEUTILS_H__
-#define __COMO_CORE_NATIVETIMEUTILS_H__
+#ifndef COMO_CORE_NATIVETIMEUTILS_H_
+#define COMO_CORE_NATIVETIMEUTILS_H_
 
 #include <comotypes.h>
 #include <stdint.h>
@@ -29,15 +29,13 @@ uint64_t NanoTime();
 
 // Converts the given number of nanoseconds to milliseconds.
 static constexpr inline uint64_t NsToMs(
-    /* [in] */ uint64_t ns)
-{
+    /* [in] */ uint64_t ns) {
     return ns / 1000 / 1000;
 }
 
 // Converts the given number of milliseconds to nanoseconds
 static constexpr inline uint64_t MsToNs(
-    /* [in] */ uint64_t ms)
-{
+    /* [in] */ uint64_t ms) {
     return ms * 1000 * 1000;
 }
 
@@ -54,7 +52,7 @@ void InitTimeSpec(
     /* [in] */ int32_t ns,
     /* [in] */ timespec* ts);
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVETIMEUTILS_H__
+#endif  // COMO_CORE_NATIVETIMEUTILS_H_

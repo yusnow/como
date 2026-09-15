@@ -193,13 +193,11 @@ ECode FileInputStream::Skip0(
     if ((cur = lseek64(fd, 0, SEEK_CUR)) == -1) {
         if (errno == ESPIPE) {
             return E_USE_MANUAL_SKIP_EXCEPTION;
-        }
-        else {
+        } else {
             Logger::E("FileInputStream", "Seek error");
             return E_IO_EXCEPTION;
         }
-    }
-    else if ((end = lseek64(fd, byteCount, SEEK_CUR)) == -1) {
+    } else if ((end = lseek64(fd, byteCount, SEEK_CUR)) == -1) {
         Logger::E("FileInputStream", "Seek error");
         return E_IO_EXCEPTION;
     }
@@ -310,5 +308,5 @@ ECode FileInputStream::GetChannel(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

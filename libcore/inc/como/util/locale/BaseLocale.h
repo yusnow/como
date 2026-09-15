@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_BASELOCALE_H__
-#define __COMO_UTIL_LOCALE_BASELOCALE_H__
+#ifndef COMO_UTIL_LOCALE_BASELOCALE_H_
+#define COMO_UTIL_LOCALE_BASELOCALE_H_
 
 #include "como/core/volatile.h"
 #include "como/util/locale/LocaleObjectCache.h"
@@ -29,14 +29,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class BaseLocale final
-    : public Object
-{
+class BaseLocale final : public Object {
 private:
-    class Key
-        : public Object
-        , public IComparable
-    {
+    class Key : public Object, public IComparable {
     public:
         COMO_INTERFACE_DECL();
 
@@ -49,8 +44,7 @@ private:
             /* [in] */ const String& script,
             /* [in] */ const String& region,
             /* [in] */ const String& variant)
-            : Key(language, script, region, variant, false)
-        {}
+            : Key(language, script, region, variant, false) {}
 
         Key(
             /* [in] */ const String& language,
@@ -82,9 +76,7 @@ private:
         Integer mHash;
     };
 
-    class Cache
-        : public LocaleObjectCache
-    {
+    class Cache : public LocaleObjectCache {
     public:
         AutoPtr<IInterface> NormalizeKey(
             /* [in] */ IInterface* key) override;
@@ -150,28 +142,24 @@ private:
     VOLATILE Integer mHash = 0;
 };
 
-inline String BaseLocale::GetLanguage()
-{
+inline String BaseLocale::GetLanguage() {
     return mLanguage;
 }
 
-inline String BaseLocale::GetScript()
-{
+inline String BaseLocale::GetScript() {
     return mScript;
 }
 
-inline String BaseLocale::GetRegion()
-{
+inline String BaseLocale::GetRegion() {
     return mRegion;
 }
 
-inline String BaseLocale::GetVariant()
-{
+inline String BaseLocale::GetVariant() {
     return mVariant;
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_BASELOCALE_H__
+#endif  // COMO_UTIL_LOCALE_BASELOCALE_H_

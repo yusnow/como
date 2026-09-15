@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_MESSAGEFORMAT_H__
-#define __COMO_TEXT_MESSAGEFORMAT_H__
+#ifndef COMO_TEXT_MESSAGEFORMAT_H_
+#define COMO_TEXT_MESSAGEFORMAT_H_
 
 #include "como/text/Format.h"
 #include "como.core.IStringBuffer.h"
@@ -39,15 +39,9 @@ namespace text {
 
 static AutoPtr<IMessageFormatField> CreateARGUMENT();
 
-class MessageFormat
-    : public BaseFormat
-    , public IMessageFormat
-{
+class MessageFormat : public BaseFormat, public IMessageFormat {
 public:
-    class Field
-        : public BaseFormat::Field
-        , public IMessageFormatField
-    {
+    class Field : public BaseFormat::Field, public IMessageFormatField {
     public:
         COMO_INTERFACE_DECL();
 
@@ -55,8 +49,7 @@ public:
 
     protected:
         inline ECode Constructor(
-            /* [in] */ const String& name)
-        {
+            /* [in] */ const String& name) {
             return BaseFormat::Field::Constructor(name);
         }
 
@@ -217,19 +210,19 @@ private:
     static constexpr Integer SEG_MODIFIER = 3;
 
     // Indices for type keywords
-    static constexpr Integer TYPE_NULL    = 0;
-    static constexpr Integer TYPE_NUMBER  = 1;
-    static constexpr Integer TYPE_DATE    = 2;
-    static constexpr Integer TYPE_TIME    = 3;
-    static constexpr Integer TYPE_CHOICE  = 4;
+    static constexpr Integer TYPE_NULL = 0;
+    static constexpr Integer TYPE_NUMBER = 1;
+    static constexpr Integer TYPE_DATE = 2;
+    static constexpr Integer TYPE_TIME = 3;
+    static constexpr Integer TYPE_CHOICE = 4;
 
     static Array<String> TYPE_KEYWORDS;
 
     // Indices for number modifiers
     static constexpr Integer MODIFIER_DEFAULT = 0;
     static constexpr Integer MODIFIER_CURRENCY = 1;
-    static constexpr Integer MODIFIER_PERCENT  = 2;
-    static constexpr Integer MODIFIER_INTEGER  = 3;
+    static constexpr Integer MODIFIER_PERCENT = 2;
+    static constexpr Integer MODIFIER_INTEGER = 3;
 
     static Array<String> NUMBER_MODIFIER_KEYWORDS;
 
@@ -238,7 +231,7 @@ private:
     static Array<Integer> DATE_TIME_MODIFIERS;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_MESSAGEFORMAT_H__
+#endif  // COMO_TEXT_MESSAGEFORMAT_H_

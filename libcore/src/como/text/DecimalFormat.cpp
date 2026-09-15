@@ -89,8 +89,7 @@ static AutoPtr<IConcurrentMap> CreateConcurrentHashMap()
 
 AutoPtr<IConcurrentMap> DecimalFormat::GetCachedLocaleData()
 {
-    static const AutoPtr<IConcurrentMap> sCachedLocaleData =
-            CreateConcurrentHashMap();
+    static const AutoPtr<IConcurrentMap> sCachedLocaleData = CreateConcurrentHashMap();
     return sCachedLocaleData;
 }
 
@@ -123,8 +122,8 @@ ECode DecimalFormat::Constructor()
 ECode DecimalFormat::Constructor(
     /* [in] */ const String& pattern)
 {
-    CDecimalFormatSymbols::New(CLocale::GetDefault(
-            CLocale::Category::GetFORMAT()), IID_IDecimalFormatSymbols, (IInterface**)&mSymbols);
+    CDecimalFormatSymbols::New(CLocale::GetDefault(CLocale::Category::GetFORMAT()),
+                               IID_IDecimalFormatSymbols, (IInterface**)&mSymbols);
     return Init(pattern);
 }
 
@@ -160,30 +159,23 @@ ECode DecimalFormat::Format(
     /* [in] */ IFieldPosition* pos)
 {
     Integer bitLen;
-    if (nullptr != ILong::Probe(number) ||
-        nullptr != IInteger::Probe(number) ||
-        nullptr != IShort::Probe(number) ||
-        nullptr != IByte::Probe(number) ||
-        nullptr != IAtomicInteger::Probe(number) ||
-        nullptr != IAtomicLong::Probe(number) ||
+    if (nullptr != ILong::Probe(number) || nullptr != IInteger::Probe(number) ||
+        nullptr != IShort::Probe(number) || nullptr != IByte::Probe(number) ||
+        nullptr != IAtomicInteger::Probe(number) || nullptr != IAtomicLong::Probe(number) ||
         (nullptr != IBigInteger::Probe(number) &&
-        (IBigInteger::Probe(number)->BitLength(bitLen), bitLen < 64))) {
+         (IBigInteger::Probe(number)->BitLength(bitLen), bitLen < 64))) {
         Long lv;
         INumber::Probe(number)->LongValue(lv);
         return Format(lv, toAppendTo, pos);
-    }
-    else if (nullptr != IBigDecimal::Probe(number)) {
+    } else if (nullptr != IBigDecimal::Probe(number)) {
         return Format(IBigDecimal::Probe(number), toAppendTo, pos);
-    }
-    else if (nullptr != IBigInteger::Probe(number)) {
+    } else if (nullptr != IBigInteger::Probe(number)) {
         return Format(IBigInteger::Probe(number), toAppendTo, pos);
-    }
-    else if (INumber::Probe(number)) {
+    } else if (INumber::Probe(number)) {
         Double dv;
         INumber::Probe(number)->DoubleValue(dv);
         return Format(dv, toAppendTo, pos);
-    }
-    else {
+    } else {
         Logger::E("DecimalFormat", "Cannot format given Object as a Number");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -241,8 +233,7 @@ ECode DecimalFormat::Format(
         Long lv;
         INumber::Probe(number)->LongValue(lv);
         FAIL_RETURN(ndf->FormatLong(lv, pos, &result));
-    }
-    else {
+    } else {
         FAIL_RETURN(ndf->FormatBigInteger(number, pos, &result));
     }
     toAppendTo->Append(result);
@@ -292,12 +283,10 @@ ECode DecimalFormat::Parse(
         }
         IDouble* db = IDouble::Probe(n);
         Boolean value;
-        if (nullptr != db && (db->IsInfinite(value), !value) &&
-                (db->IsNaN(value), !value)) {
+        if (nullptr != db && (db->IsInfinite(value), !value) && (db->IsNaN(value), !value)) {
             String str = Object::ToString(n);
             number = nullptr;
             return CBigDecimal::New(str, IID_INumber, (IInterface**)&number);
-
         }
         if (nullptr != IBigInteger::Probe(n)) {
             String str = Object::ToString(n);
@@ -317,7 +306,7 @@ ECode DecimalFormat::Parse(
 
     Boolean isParseIntegerOnly;
     if ((IsParseIntegerOnly(isParseIntegerOnly), isParseIntegerOnly) &&
-            Object::Equals(n, Get_NEGATIVE_ZERO_DOUBLE())) {
+        Object::Equals(n, Get_NEGATIVE_ZERO_DOUBLE())) {
         number = nullptr;
         return CLong::New(0ll, IID_INumber, (IInterface**)&number);
     }
@@ -328,8 +317,7 @@ ECode DecimalFormat::Parse(
 ECode DecimalFormat::GetDecimalFormatSymbols(
     /* [out] */ AutoPtr<IDecimalFormatSymbols>& symbols)
 {
-    symbols = (IDecimalFormatSymbols*)CoreUtils::Clone(
-            mSymbols, IID_IDecimalFormatSymbols).Get();
+    symbols = (IDecimalFormatSymbols*)CoreUtils::Clone(mSymbols, IID_IDecimalFormatSymbols).Get();
     return NOERROR;
 }
 
@@ -338,8 +326,7 @@ ECode DecimalFormat::SetDecimalFormatSymbols(
 {
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
-    mSymbols = (IDecimalFormatSymbols*)CoreUtils::Clone(
-            symbols, IID_IDecimalFormatSymbols).Get();
+    mSymbols = (IDecimalFormatSymbols*)CoreUtils::Clone(symbols, IID_IDecimalFormatSymbols).Get();
     ndf->SetDecimalFormatSymbols(mSymbols);
     return NOERROR;
 }
@@ -526,8 +513,8 @@ ECode DecimalFormat::CloneImpl(
     df->mMinimumFractionDigits = mMinimumFractionDigits;
 
     df->mRoundingMode = mRoundingMode;
-    df->mSymbols = (IDecimalFormatSymbols*)CoreUtils::Clone(
-            mSymbols, IID_IDecimalFormatSymbols).Get();
+    df->mSymbols =
+        (IDecimalFormatSymbols*)CoreUtils::Clone(mSymbols, IID_IDecimalFormatSymbols).Get();
     df->mNativeDF = reinterpret_cast<HANDLE>(ndf->Clone());
     return NOERROR;
 }
@@ -616,12 +603,14 @@ ECode DecimalFormat::SetMaximumIntegerDigits(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     mMaximumIntegerDigits = Math::Min(Math::Max(0, newValue), MAXIMUM_INTEGER_DIGITS);
-    NumberFormat::SetMinimumIntegerDigits((mMaximumIntegerDigits > DOUBLE_INTEGER_DIGITS) ?
-                DOUBLE_INTEGER_DIGITS : mMaximumIntegerDigits);
+    NumberFormat::SetMinimumIntegerDigits((mMaximumIntegerDigits > DOUBLE_INTEGER_DIGITS)
+                                              ? DOUBLE_INTEGER_DIGITS
+                                              : mMaximumIntegerDigits);
     if (mMinimumIntegerDigits > mMaximumIntegerDigits) {
         mMinimumIntegerDigits = mMaximumIntegerDigits;
-        NumberFormat::SetMinimumIntegerDigits((mMinimumIntegerDigits > DOUBLE_INTEGER_DIGITS) ?
-                DOUBLE_INTEGER_DIGITS : mMinimumIntegerDigits);
+        NumberFormat::SetMinimumIntegerDigits((mMinimumIntegerDigits > DOUBLE_INTEGER_DIGITS)
+                                                  ? DOUBLE_INTEGER_DIGITS
+                                                  : mMinimumIntegerDigits);
     }
     Integer value;
     GetMaximumIntegerDigits(value);
@@ -635,12 +624,14 @@ ECode DecimalFormat::SetMinimumIntegerDigits(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     mMinimumIntegerDigits = Math::Min(Math::Max(0, newValue), MAXIMUM_INTEGER_DIGITS);
-    NumberFormat::SetMinimumIntegerDigits((mMinimumIntegerDigits > DOUBLE_INTEGER_DIGITS) ?
-            DOUBLE_INTEGER_DIGITS : mMinimumIntegerDigits);
+    NumberFormat::SetMinimumIntegerDigits((mMinimumIntegerDigits > DOUBLE_INTEGER_DIGITS)
+                                              ? DOUBLE_INTEGER_DIGITS
+                                              : mMinimumIntegerDigits);
     if (mMinimumIntegerDigits > mMaximumIntegerDigits) {
         mMaximumIntegerDigits = mMinimumIntegerDigits;
-        NumberFormat::SetMaximumIntegerDigits((mMaximumIntegerDigits > DOUBLE_INTEGER_DIGITS) ?
-                DOUBLE_INTEGER_DIGITS : mMaximumIntegerDigits);
+        NumberFormat::SetMaximumIntegerDigits((mMaximumIntegerDigits > DOUBLE_INTEGER_DIGITS)
+                                                  ? DOUBLE_INTEGER_DIGITS
+                                                  : mMaximumIntegerDigits);
     }
     Integer value;
     GetMinimumIntegerDigits(value);
@@ -654,12 +645,14 @@ ECode DecimalFormat::SetMaximumFractionDigits(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     mMaximumFractionDigits = Math::Min(Math::Max(0, newValue), MAXIMUM_FRACTION_DIGITS);
-    NumberFormat::SetMaximumFractionDigits((mMaximumFractionDigits > DOUBLE_FRACTION_DIGITS) ?
-            DOUBLE_FRACTION_DIGITS : mMaximumFractionDigits);
+    NumberFormat::SetMaximumFractionDigits((mMaximumFractionDigits > DOUBLE_FRACTION_DIGITS)
+                                               ? DOUBLE_FRACTION_DIGITS
+                                               : mMaximumFractionDigits);
     if (mMinimumFractionDigits > mMaximumFractionDigits) {
         mMinimumFractionDigits = mMaximumFractionDigits;
-        NumberFormat::SetMinimumFractionDigits((mMinimumFractionDigits > DOUBLE_FRACTION_DIGITS) ?
-                DOUBLE_FRACTION_DIGITS : mMinimumFractionDigits);
+        NumberFormat::SetMinimumFractionDigits((mMinimumFractionDigits > DOUBLE_FRACTION_DIGITS)
+                                                   ? DOUBLE_FRACTION_DIGITS
+                                                   : mMinimumFractionDigits);
     }
     Integer value;
     GetMaximumFractionDigits(value);
@@ -674,12 +667,14 @@ ECode DecimalFormat::SetMinimumFractionDigits(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     mMinimumFractionDigits = Math::Min(Math::Max(0, newValue), MAXIMUM_FRACTION_DIGITS);
-    NumberFormat::SetMinimumFractionDigits((mMinimumFractionDigits > DOUBLE_FRACTION_DIGITS) ?
-            DOUBLE_FRACTION_DIGITS : mMinimumFractionDigits);
+    NumberFormat::SetMinimumFractionDigits((mMinimumFractionDigits > DOUBLE_FRACTION_DIGITS)
+                                               ? DOUBLE_FRACTION_DIGITS
+                                               : mMinimumFractionDigits);
     if (mMinimumFractionDigits > mMaximumFractionDigits) {
         mMaximumFractionDigits = mMinimumFractionDigits;
-        NumberFormat::SetMaximumFractionDigits((mMaximumFractionDigits > DOUBLE_FRACTION_DIGITS) ?
-                DOUBLE_FRACTION_DIGITS : mMaximumFractionDigits);
+        NumberFormat::SetMaximumFractionDigits((mMaximumFractionDigits > DOUBLE_FRACTION_DIGITS)
+                                                   ? DOUBLE_FRACTION_DIGITS
+                                                   : mMaximumFractionDigits);
     }
     Integer value;
     GetMinimumFractionDigits(value);
@@ -778,8 +773,7 @@ void DecimalFormat::AdjustForCurrencyDefaultFractionDigits()
             if (oldMinDigits == oldMaxDigits) {
                 SetMinimumFractionDigits(digits);
                 SetMaximumFractionDigits(digits);
-            }
-            else {
+            } else {
                 SetMinimumFractionDigits(Math::Min(digits, oldMinDigits));
                 SetMaximumFractionDigits(digits);
             }
@@ -787,5 +781,5 @@ void DecimalFormat::AdjustForCurrencyDefaultFractionDigits()
     }
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

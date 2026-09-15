@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H__
-#define __COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H__
+#ifndef COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H_
+#define COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H_
 
 #include "como/core/volatile.h"
 #include "como/util/AbstractQueue.h"
@@ -32,25 +32,18 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ConcurrentLinkedQueue
-    : public AbstractQueue
-    , public IConcurrentLinkedQueue
-    , public ISerializable
-{
+class ConcurrentLinkedQueue : public AbstractQueue,
+                              public IConcurrentLinkedQueue,
+                              public ISerializable {
 private:
-    class Node
-        : public Object
-    {
+    class Node : public Object {
     public:
         VOLATILE AutoPtr<IInterface> mItem;
         VOLATILE AutoPtr<Node> mNext;
         VOLATILE Boolean mIsOff = false;
     };
 
-    class Itr
-        : public LightRefBase
-        , public IIterator
-    {
+    class Itr : public LightRefBase, public IIterator {
     public:
         Itr(
             /* [in] */ ConcurrentLinkedQueue* owner);
@@ -203,8 +196,8 @@ private:
     VOLATILE AutoPtr<Node> mTail;
 };
 
-} // namespace concurrent
-} // namespace util
-} // namespace como
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H__
+#endif  // COMO_UTIL_CONCURRENT_CONCURRENTLINKEDQUEUE_H_

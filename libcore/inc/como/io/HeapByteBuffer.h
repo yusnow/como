@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_HEAPBYTEBUFFER_H__
-#define __COMO_IO_HEAPBYTEBUFFER_H__
+#ifndef COMO_IO_HEAPBYTEBUFFER_H_
+#define COMO_IO_HEAPBYTEBUFFER_H_
 
 #include "como/io/ByteBuffer.h"
 
 namespace como {
 namespace io {
 
-class HeapByteBuffer
-    : public ByteBuffer
-{
+class HeapByteBuffer : public ByteBuffer {
 public:
     ECode Constructor(
         /* [in] */ Integer cap,
@@ -331,12 +329,11 @@ private:
 };
 
 inline Integer HeapByteBuffer::Ix(
-    /* [in] */ Integer i)
-{
+    /* [in] */ Integer i) {
     return i + mOffset;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_HEAPBYTEBUFFER_H__
+#endif  // COMO_IO_HEAPBYTEBUFFER_H_

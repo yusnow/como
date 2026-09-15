@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BYTEBUFFERASLONGBUFFER_H__
-#define __COMO_IO_BYTEBUFFERASLONGBUFFER_H__
+#ifndef COMO_IO_BYTEBUFFERASLONGBUFFER_H_
+#define COMO_IO_BYTEBUFFERASLONGBUFFER_H_
 
 #include "como/io/ByteBuffer.h"
 #include "como/io/LongBuffer.h"
@@ -24,9 +24,7 @@
 namespace como {
 namespace io {
 
-class ByteBufferAsLongBuffer
-    : public LongBuffer
-{
+class ByteBufferAsLongBuffer : public LongBuffer {
 public:
     ECode Constructor(
         /* [in] */ ByteBuffer* bb,
@@ -94,12 +92,11 @@ private:
 };
 
 inline Integer ByteBufferAsLongBuffer::Ix(
-    /* [in] */ Integer i)
-{
+    /* [in] */ Integer i) {
     return (i << 3) + mOffset;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BYTEBUFFERASLONGBUFFER_H__
+#endif  // COMO_IO_BYTEBUFFERASLONGBUFFER_H_

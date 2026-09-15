@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_THREAD_H__
-#define __COMO_CORE_THREAD_H__
+#ifndef COMO_CORE_THREAD_H_
+#define COMO_CORE_THREAD_H_
 
 #include "como/core/Runnable.h"
 #include "como/core/ThreadLocal.h"
@@ -31,14 +31,10 @@ using como::io::IInterruptible;
 namespace como {
 namespace core {
 
-class COM_PUBLIC Thread
-    : public Runnable
-    , public IThread
-{
+class COM_PUBLIC Thread : public Runnable, public IThread {
 private:
     /** Park states */
-    class ParkState
-    {
+    class ParkState {
     public:
         /** park state indicating unparked */
         static constexpr Integer UNPARKED = 1;
@@ -293,12 +289,11 @@ private:
 };
 
 inline Thread* Thread::From(
-    /* [in] */ IThread* t)
-{
+    /* [in] */ IThread* t) {
     return (Thread*)t;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_THREAD_H__
+#endif  // COMO_CORE_THREAD_H_

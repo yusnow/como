@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CALENDAR_CALENDARDATE_H__
-#define __COMO_UTIL_CALENDAR_CALENDARDATE_H__
+#ifndef COMO_UTIL_CALENDAR_CALENDARDATE_H_
+#define COMO_UTIL_CALENDAR_CALENDARDATE_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.ICloneable.h"
@@ -32,11 +32,7 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class CalendarDate
-    : public SyncObject
-    , public ICalendarDate
-    , public ICloneable
-{
+class CalendarDate : public SyncObject, public ICalendarDate, public ICloneable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -219,8 +215,8 @@ private:
     Integer mHours = 0;
     Integer mMinutes = 0;
     Integer mSeconds = 0;
-    Integer mMillis = 0;         // fractional part of the second
-    Long mFraction = 0;      // time of day value in millisecond
+    Integer mMillis = 0;  // fractional part of the second
+    Long mFraction = 0;   // time of day value in millisecond
 
     Boolean mNormalized = false;
 
@@ -232,8 +228,8 @@ private:
     AutoPtr<ILocale> mLocale;
 };
 
-} // namespace calendar
-} // namespace util
-} // namespace como
+}  // namespace calendar
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CALENDAR_CALENDARDATE_H__
+#endif  // COMO_UTIL_CALENDAR_CALENDARDATE_H_

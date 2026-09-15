@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_CPACKAGE_H__
-#define __COMO_CORE_CPACKAGE_H__
+#ifndef COMO_CORE_CPACKAGE_H_
+#define COMO_CORE_CPACKAGE_H_
 
 #include "_como_core_CPackage.h"
 #include "como/core/Package.h"
@@ -27,14 +27,12 @@ namespace core {
  * The package of a type a component hands over the boundary, a Package
  * the metadata can name and CreateObject can build.
  */
-Coclass(CPackage)
-    , public Package
-{
+Coclass(CPackage), public Package {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_CPACKAGE_H__
+#endif  // COMO_CORE_CPACKAGE_H_

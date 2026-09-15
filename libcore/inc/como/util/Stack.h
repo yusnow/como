@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_STACK_H__
-#define __COMO_UTIL_STACK_H__
+#ifndef COMO_UTIL_STACK_H_
+#define COMO_UTIL_STACK_H_
 
 #include "como/util/Vector.h"
 #include "como.util.IStack.h"
@@ -31,10 +31,7 @@ namespace util {
  * extends the class Vector with five operations that allow a vector to be
  * treated as a stack.
  */
-class Stack
-    : public Vector
-    , public IStack
-{
+class Stack : public Vector, public IStack {
 public:
     COMO_INTERFACE_DECL();
 
@@ -65,7 +62,7 @@ protected:
         /* [in] */ IStack* newObj);
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_STACK_H__
+#endif  // COMO_UTIL_STACK_H_

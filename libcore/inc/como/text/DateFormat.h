@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_TEXT_DATEFORMAT_H__
-#define __COMO_TEXT_DATEFORMAT_H__
+#ifndef COMO_TEXT_DATEFORMAT_H_
+#define COMO_TEXT_DATEFORMAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como/text/AttributedCharacterIteratorAttribute.h"
@@ -49,16 +49,11 @@ using como::util::ITimeZone;
 namespace como {
 namespace text {
 
-class DateFormat
-    : public BaseFormat
-    , public IDateFormat
-{
+class DateFormat : public BaseFormat, public IDateFormat {
 public:
-    class Field
-        : public AttributedCharacterIteratorAttribute
-        , public IDateFormatField
-        , public IFormatField
-    {
+    class Field : public AttributedCharacterIteratorAttribute,
+                  public IDateFormatField,
+                  public IFormatField {
     public:
         COMO_INTERFACE_DECL();
 
@@ -246,7 +241,7 @@ protected:
     AutoPtr<INumberFormat> mNumberFormat;
 };
 
-}
-}
+}  // namespace text
+}  // namespace como
 
-#endif // __COMO_TEXT_DATEFORMAT_H__
+#endif  // COMO_TEXT_DATEFORMAT_H_

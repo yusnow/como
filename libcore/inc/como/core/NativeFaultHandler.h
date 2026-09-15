@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_CORE_NATIVEFAULTHANDLER_H__
-#define __COMO_CORE_NATIVEFAULTHANDLER_H__
+#ifndef COMO_CORE_NATIVEFAULTHANDLER_H_
+#define COMO_CORE_NATIVEFAULTHANDLER_H_
 
 #include <comotypes.h>
 #include <signal.h>
@@ -23,8 +23,7 @@
 namespace como {
 namespace core {
 
-class NativeFaultManager
-{
+class NativeFaultManager {
 public:
     NativeFaultManager();
 
@@ -37,8 +36,7 @@ private:
     Boolean mInitialized;
 };
 
-class NativeFaultHandler
-{
+class NativeFaultHandler {
 public:
     explicit NativeFaultHandler(
         /* [in] */ NativeFaultManager* manager);
@@ -56,9 +54,7 @@ protected:
     NativeFaultManager* const mManager;
 };
 
-class StackOverflowHandler
-    : public NativeFaultHandler
-{
+class StackOverflowHandler : public NativeFaultHandler {
 public:
     explicit StackOverflowHandler(
         /* [in] */ NativeFaultManager* manager);
@@ -71,7 +67,7 @@ public:
 
 extern NativeFaultManager sFaultManager;
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como
 
-#endif // __COMO_CORE_NATIVEFAULTHANDLER_H__
+#endif  // COMO_CORE_NATIVEFAULTHANDLER_H_

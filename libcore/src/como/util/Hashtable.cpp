@@ -25,16 +25,17 @@
 
 using como::core::AutoLock;
 using como::core::CStringBuilder;
-using como::core::IStringBuilder;
 using como::core::IID_ICloneable;
 using como::core::IID_IStringBuilder;
+using como::core::IStringBuilder;
 using como::core::Math;
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace util {
 
-COMO_INTERFACE_IMPL_5(Hashtable, SyncObject, IHashtable, IDictionary, IMap, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_5(Hashtable, SyncObject, IHashtable, IDictionary, IMap, ICloneable,
+                      ISerializable);
 
 ECode Hashtable::Constructor()
 {
@@ -103,8 +104,7 @@ ECode Hashtable::GetKeys(
 
     if (mCount == 0) {
         keys = Collections::GetEmptyEnumeration();
-    }
-    else {
+    } else {
         keys = new Enumerator(this, KEYS, false);
     }
 
@@ -119,10 +119,9 @@ ECode Hashtable::GetElements(
 {
     AutoLock lock(this);
 
-    if (mCount ==  0) {
+    if (mCount == 0) {
         elements = Collections::GetEmptyEnumeration();
-    }
-    else {
+    } else {
         elements = new Enumerator(this, VALUES, false);
     }
 
@@ -142,8 +141,8 @@ ECode Hashtable::Contains(
 
     AutoLock lock(this);
 
-    for (Integer i = mTable.GetLength() - 1;  i >= 0;  i--) {
-        for (HashtableEntry* e = mTable[i];  nullptr != e;  e = e->mNext) {
+    for (Integer i = mTable.GetLength() - 1; i >= 0; i--) {
+        for (HashtableEntry* e = mTable[i]; nullptr != e; e = e->mNext) {
             if (Object::Equals(e->mValue, value)) {
                 result = true;
                 return NOERROR;
@@ -169,7 +168,7 @@ ECode Hashtable::ContainsKey(
 
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
-    for (HashtableEntry* e = mTable[index];  nullptr != e;  e = e->mNext) {
+    for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             result = true;
             return NOERROR;
@@ -187,7 +186,7 @@ ECode Hashtable::Get(
 
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
-    for (HashtableEntry* e = mTable[index];  nullptr != e;  e = e->mNext) {
+    for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             value = e->mValue;
             return NOERROR;
@@ -217,7 +216,7 @@ void Hashtable::Rehash()
     mThreshold = (Integer)Math::Min(newCapacity * mLoadFactor, (Float)MAX_ARRAY_SIZE + 1);
     mTable = newMap;
 
-    for (Integer i = oldCapacity - 1;  i > 0;  i--) {
+    for (Integer i = oldCapacity - 1; i > 0; i--) {
         for (HashtableEntry* old = oldMap[i]; nullptr != old;) {
             HashtableEntry* e = old;
             old = old->mNext;
@@ -271,7 +270,7 @@ ECode Hashtable::Put(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
-    for (;  nullptr != entry;  entry = entry->mNext) {
+    for (; nullptr != entry; entry = entry->mNext) {
         if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
             if (nullptr != prevValue) {
                 *prevValue = entry->mValue;
@@ -298,13 +297,12 @@ ECode Hashtable::Remove(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     AutoPtr<HashtableEntry> e = mTable[index];
-    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
         if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
             mModCount++;
             if (nullptr != prev) {
                 prev->mNext = e->mNext;
-            }
-            else {
+            } else {
                 mTable.Set(index, e->mNext);
             }
             mCount--;
@@ -354,7 +352,7 @@ ECode Hashtable::Clear()
     AutoLock lock(this);
 
     mModCount++;
-    for (Integer index = mTable.GetLength() - 1;  index >= 0;  index--) {
+    for (Integer index = mTable.GetLength() - 1; index >= 0; index--) {
         mTable.Set(index, nullptr);
     }
     mCount = 0;
@@ -374,7 +372,7 @@ ECode Hashtable::CloneImpl(
     t->mLoadFactor = mLoadFactor;
 
     t->mTable = Array<HashtableEntry*>(mTable.GetLength());
-    for (Integer i = mTable.GetLength() - 1;  i >=0;  i--) {
+    for (Integer i = mTable.GetLength() - 1; i >= 0; i--) {
         if (nullptr != mTable[i]) {
             t->mTable.Set(i, mTable[i]->Clone());
         }
@@ -404,16 +402,16 @@ ECode Hashtable::ToString(
     entries->GetIterator(it);
 
     sb->Append('{');
-    for (Integer i = 0; ; i++) {
+    for (Integer i = 0;; i++) {
         AutoPtr<IInterface> e;
         it->Next(e);
         AutoPtr<IInterface> key, value;
         IMapEntry::Probe(e)->GetKey(key);
         IMapEntry::Probe(e)->GetValue(value);
-        sb->Append(IInterface::Equals(key, (IHashtable*)this) ?
-                                String("(this Map)") : Object::ToString(key));
-        sb->Append(Object::Equals(value, (IHashtable*)this) ?
-                                String("(this Map") : Object::ToString(value));
+        sb->Append(IInterface::Equals(key, (IHashtable*)this) ? String("(this Map)")
+                                                              : Object::ToString(key));
+        sb->Append(Object::Equals(value, (IHashtable*)this) ? String("(this Map")
+                                                            : Object::ToString(value));
 
         if (i == max) {
             sb->Append('}');
@@ -460,8 +458,7 @@ ECode Hashtable::GetValues(
 {
     VOLATILE_GET(AutoPtr<ICollection> valueColl, mValues);
     if (nullptr == valueColl) {
-        valueColl = Collections::CreateSynchronizedCollection(
-                                                new ValueCollection(this), this);
+        valueColl = Collections::CreateSynchronizedCollection(new ValueCollection(this), this);
         if (nullptr == valueColl)
             return E_OUT_OF_MEMORY_ERROR;
 
@@ -508,13 +505,11 @@ ECode Hashtable::Equals(
         if (nullptr == value) {
             AutoPtr<IInterface> v1;
             Boolean contains;
-            if ((t->Get(key, v1), nullptr != v1) ||
-                                (t->ContainsKey(key, contains), !contains)) {
+            if ((t->Get(key, v1), nullptr != v1) || (t->ContainsKey(key, contains), !contains)) {
                 result = false;
                 return NOERROR;
             }
-        }
-        else {
+        } else {
             AutoPtr<IInterface> v1;
             t->Get(key, v1);
             if (!Object::Equals(value, v1)) {
@@ -547,8 +542,8 @@ ECode Hashtable::GetHashCode(
         return NOERROR;
     }
 
-    mLoadFactor = -mLoadFactor; // Mark hashCode computation in progress
-    for (Integer i = 0;  i < mTable.GetLength();  i++) {
+    mLoadFactor = -mLoadFactor;  // Mark hashCode computation in progress
+    for (Integer i = 0; i < mTable.GetLength(); i++) {
         HashtableEntry* entry = mTable[i];
         while (nullptr != entry) {
             Long eh;
@@ -558,7 +553,7 @@ ECode Hashtable::GetHashCode(
         }
     }
 
-    mLoadFactor = -mLoadFactor; // Mark hashCode computation complete
+    mLoadFactor = -mLoadFactor;  // Mark hashCode computation complete
 
     return NOERROR;
 }
@@ -577,7 +572,7 @@ ECode Hashtable::PutIfAbsent(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
-    for (;  nullptr != entry;  entry = entry->mNext) {
+    for (; nullptr != entry; entry = entry->mNext) {
         if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
             IInterface* old = entry->mValue;
             if (nullptr == old) {
@@ -592,7 +587,8 @@ ECode Hashtable::PutIfAbsent(
     }
 
     AddEntry(hash, key, value, index);
-    if (nullptr != prevValue) *prevValue = nullptr;
+    if (nullptr != prevValue)
+        *prevValue = nullptr;
     return NOERROR;
 }
 
@@ -603,8 +599,7 @@ ECode Hashtable::KeySet::GetIterator(
 {
     if (mOwner->mCount == 0) {
         it = Collections::GetEmptyIterator();
-    }
-    else {
+    } else {
         it = new Enumerator(mOwner, KEYS, true);
     }
 
@@ -653,8 +648,7 @@ ECode Hashtable::EntrySet::GetIterator(
 {
     if (mOwner->mCount == 0) {
         it = Collections::GetEmptyIterator();
-    }
-    else {
+    } else {
         it = new Enumerator(mOwner, ENTRIES, true);
     }
 
@@ -686,7 +680,7 @@ ECode Hashtable::EntrySet::Contains(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
-    for (HashtableEntry* e = mOwner->mTable[index];  nullptr != e;  e = e->mNext) {
+    for (HashtableEntry* e = mOwner->mTable[index]; nullptr != e; e = e->mNext) {
         if (e->mHash == hash && Object::Equals(e, entry)) {
             result = true;
             return NOERROR;
@@ -714,13 +708,12 @@ ECode Hashtable::EntrySet::Remove(
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
     AutoPtr<HashtableEntry> e = mOwner->mTable[index];
-    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
         if (e->mHash == hash && Object::Equals(e, entry)) {
             mOwner->mModCount++;
             if (nullptr != prev) {
                 prev->mNext = e->mNext;
-            }
-            else {
+            } else {
                 mOwner->mTable.Set(index, e->mNext);
             }
 
@@ -753,8 +746,7 @@ ECode Hashtable::ValueCollection::GetIterator(
 {
     if (mOwner->mCount == 0) {
         it = Collections::GetEmptyIterator();
-    }
-    else {
+    } else {
         it = new Enumerator(mOwner, VALUES, true);
     }
     return NOERROR;
@@ -785,8 +777,7 @@ COMO_INTERFACE_IMPL_LIGHT_1(Hashtable::HashtableEntry, LightRefBase, IMapEntry);
 
 AutoPtr<Hashtable::HashtableEntry> Hashtable::HashtableEntry::Clone()
 {
-    return new HashtableEntry(mHash, mKey, mValue,
-                                (nullptr == mNext ? nullptr : mNext->Clone()));
+    return new HashtableEntry(mHash, mKey, mValue, (nullptr == mNext ? nullptr : mNext->Clone()));
 }
 
 ECode Hashtable::HashtableEntry::GetKey(
@@ -833,7 +824,7 @@ ECode Hashtable::HashtableEntry::Equals(
     e->GetKey(key);
     e->GetValue(value);
     result = (nullptr == mKey ? nullptr == key : Object::Equals(mKey, key)) &&
-            (nullptr == mValue ? nullptr == value : Object::Equals(mValue, value));
+             (nullptr == mValue ? nullptr == value : Object::Equals(mValue, value));
     return NOERROR;
 }
 
@@ -919,14 +910,13 @@ ECode Hashtable::Enumerator::Remove()
     Integer index = (mLastReturned->mHash & 0x7FFFFFFF) % tab.GetLength();
 
     HashtableEntry* e = tab[index];
-    for (HashtableEntry* prev = nullptr;  nullptr != e;  prev = e, e = e->mNext) {
+    for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
         if (e == mLastReturned) {
             mOwner->mModCount++;
             mExpectedModCount++;
             if (nullptr == prev) {
                 tab.Set(index, e->mNext);
-            }
-            else {
+            } else {
                 prev->mNext = e->mNext;
             }
             mOwner->mCount--;
@@ -937,5 +927,5 @@ ECode Hashtable::Enumerator::Remove()
     return E_CONCURRENT_MODIFICATION_EXCEPTION;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

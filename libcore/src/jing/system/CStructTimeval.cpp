@@ -48,5 +48,5 @@ ECode CStructTimeval::GetUsec(
     return NOERROR;
 }
 
-}
-}
+}  // namespace system
+}  // namespace jing

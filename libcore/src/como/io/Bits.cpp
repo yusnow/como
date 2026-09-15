@@ -30,20 +30,14 @@ Char Bits::GetCharL(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeChar(bb->_Get(bi + 3),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 1),
-            bb->_Get(bi));
+    return MakeChar(bb->_Get(bi + 3), bb->_Get(bi + 2), bb->_Get(bi + 1), bb->_Get(bi));
 }
 
 Char Bits::GetCharB(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeChar(bb->_Get(bi),
-            bb->_Get(bi + 1),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 3));
+    return MakeChar(bb->_Get(bi), bb->_Get(bi + 1), bb->_Get(bi + 2), bb->_Get(bi + 3));
 }
 
 Char Bits::GetChar(
@@ -53,8 +47,7 @@ Char Bits::GetChar(
 {
     if (bigEndian) {
         return GetCharB(bb, bi);
-    }
-    else {
+    } else {
         return GetCharL(bb, bi);
     }
 }
@@ -89,8 +82,7 @@ void Bits::PutChar(
 {
     if (bigEndian) {
         PutCharB(bb, bi, x);
-    }
-    else {
+    } else {
         PutCharL(bb, bi, x);
     }
 }
@@ -99,16 +91,14 @@ Short Bits::GetShortL(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeShort(bb->_Get(bi + 1),
-            bb->_Get(bi));
+    return MakeShort(bb->_Get(bi + 1), bb->_Get(bi));
 }
 
 Short Bits::GetShortB(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeShort(bb->_Get(bi),
-            bb->_Get(bi + 1));
+    return MakeShort(bb->_Get(bi), bb->_Get(bi + 1));
 }
 
 Short Bits::GetShort(
@@ -118,8 +108,7 @@ Short Bits::GetShort(
 {
     if (bigEndian) {
         return GetShortB(bb, bi);
-    }
-    else {
+    } else {
         return GetShortL(bb, bi);
     }
 }
@@ -150,8 +139,7 @@ void Bits::PutShort(
 {
     if (bigEndian) {
         PutShortB(bb, bi, x);
-    }
-    else {
+    } else {
         PutShortL(bb, bi, x);
     }
 }
@@ -160,20 +148,14 @@ Integer Bits::GetIntegerL(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeInteger(bb->_Get(bi + 3),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 1),
-            bb->_Get(bi));
+    return MakeInteger(bb->_Get(bi + 3), bb->_Get(bi + 2), bb->_Get(bi + 1), bb->_Get(bi));
 }
 
 Integer Bits::GetIntegerB(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeInteger(bb->_Get(bi),
-            bb->_Get(bi + 1),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 3));
+    return MakeInteger(bb->_Get(bi), bb->_Get(bi + 1), bb->_Get(bi + 2), bb->_Get(bi + 3));
 }
 
 Integer Bits::GetInteger(
@@ -183,8 +165,7 @@ Integer Bits::GetInteger(
 {
     if (bigEndian) {
         return GetIntegerB(bb, bi);
-    }
-    else {
+    } else {
         return GetIntegerL(bb, bi);
     }
 }
@@ -219,8 +200,7 @@ void Bits::PutInteger(
 {
     if (bigEndian) {
         PutIntegerB(bb, bi, x);
-    }
-    else {
+    } else {
         PutIntegerL(bb, bi, x);
     }
 }
@@ -229,28 +209,16 @@ Long Bits::GetLongL(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeLong(bb->_Get(bi + 7),
-            bb->_Get(bi + 6),
-            bb->_Get(bi + 5),
-            bb->_Get(bi + 4),
-            bb->_Get(bi + 3),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 1),
-            bb->_Get(bi));
+    return MakeLong(bb->_Get(bi + 7), bb->_Get(bi + 6), bb->_Get(bi + 5), bb->_Get(bi + 4),
+                    bb->_Get(bi + 3), bb->_Get(bi + 2), bb->_Get(bi + 1), bb->_Get(bi));
 }
 
 Long Bits::GetLongB(
     /* [in] */ ByteBuffer* bb,
     /* [in] */ Integer bi)
 {
-    return MakeLong(bb->_Get(bi),
-            bb->_Get(bi + 1),
-            bb->_Get(bi + 2),
-            bb->_Get(bi + 3),
-            bb->_Get(bi + 4),
-            bb->_Get(bi + 5),
-            bb->_Get(bi + 6),
-            bb->_Get(bi + 7));
+    return MakeLong(bb->_Get(bi), bb->_Get(bi + 1), bb->_Get(bi + 2), bb->_Get(bi + 3),
+                    bb->_Get(bi + 4), bb->_Get(bi + 5), bb->_Get(bi + 6), bb->_Get(bi + 7));
 }
 
 Long Bits::GetLong(
@@ -260,8 +228,7 @@ Long Bits::GetLong(
 {
     if (bigEndian) {
         return GetLongB(bb, bi);
-    }
-    else {
+    } else {
         return GetLongL(bb, bi);
     }
 }
@@ -304,8 +271,7 @@ void Bits::PutLong(
 {
     if (bigEndian) {
         PutLongB(bb, bi, x);
-    }
-    else {
+    } else {
         PutLongL(bb, bi, x);
     }
 }
@@ -331,8 +297,7 @@ Float Bits::GetFloat(
 {
     if (bigEndian) {
         return GetFloatB(bb, bi);
-    }
-    else {
+    } else {
         return GetFloatL(bb, bi);
     }
 }
@@ -361,8 +326,7 @@ void Bits::PutFloat(
 {
     if (bigEndian) {
         PutFloatB(bb, bi, x);
-    }
-    else {
+    } else {
         PutLongL(bb, bi, x);
     }
 }
@@ -388,8 +352,7 @@ Double Bits::GetDouble(
 {
     if (bigEndian) {
         return GetDoubleB(bb, bi);
-    }
-    else {
+    } else {
         return GetDoubleL(bb, bi);
     }
 }
@@ -418,8 +381,7 @@ void Bits::PutDouble(
 {
     if (bigEndian) {
         PutDoubleB(bb, bi, x);
-    }
-    else {
+    } else {
         PutDoubleL(bb, bi, x);
     }
 }
@@ -443,5 +405,5 @@ Integer Bits::PageSize()
     return sPageSize;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

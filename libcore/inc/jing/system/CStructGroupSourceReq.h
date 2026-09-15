@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H__
-#define __JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H__
+#ifndef JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H_
+#define JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H_
 
 #include "como.net.IInetAddress.h"
 #include "jing.system.IStructGroupSourceReq.h"
@@ -25,10 +25,7 @@
 namespace jing {
 namespace system {
 
-Coclass(CStructGroupSourceReq)
-    , public Object
-    , public IStructGroupSourceReq
-{
+Coclass(CStructGroupSourceReq), public Object, public IStructGroupSourceReq {
 public:
     COMO_INTERFACE_DECL();
 
@@ -54,7 +51,7 @@ private:
     AutoPtr<como::net::IInetAddress> mGsrSource;
 };
 
-} // namespace system
-} // namespace jing
+}  // namespace system
+}  // namespace jing
 
-#endif // __JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H__
+#endif  // JING_SYSTEM_CSTRUCTGROUPSOURCEREQ_H_

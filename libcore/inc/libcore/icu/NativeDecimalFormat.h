@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_ICU_NATIVEDECIMALFORMAT_H__
-#define __LIBCORE_ICU_NATIVEDECIMALFORMAT_H__
+#ifndef LIBCORE_ICU_NATIVEDECIMALFORMAT_H_
+#define LIBCORE_ICU_NATIVEDECIMALFORMAT_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.INumber.h"
@@ -41,14 +41,10 @@ using como::text::IParsePosition;
 namespace libcore {
 namespace icu {
 
-class NativeDecimalFormat
-    : public SyncObject
-{
+class NativeDecimalFormat : public SyncObject {
 public:
     // Utility to get information about field positions from native (ICU) code.
-    class FieldPositionIterator
-        : public Object
-    {
+    class FieldPositionIterator : public Object {
     public:
         static AutoPtr<FieldPositionIterator> ForFieldPosition(
             /* [in] */ IFieldPosition* fp);
@@ -74,7 +70,7 @@ public:
 
     private:
         Array<Integer> mData;
-        Integer mPos = -3; // so first call to next() leaves pos at 0
+        Integer mPos = -3;  // so first call to next() leaves pos at 0
     };
 
 public:
@@ -410,7 +406,7 @@ private:
     Boolean mParseBigDecimal = false;
 };
 
-}
-}
+}  // namespace icu
+}  // namespace libcore
 
-#endif // __LIBCORE_ICU_NATIVEDECIMALFORMAT_H__
+#endif  // LIBCORE_ICU_NATIVEDECIMALFORMAT_H_

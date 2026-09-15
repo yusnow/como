@@ -28,9 +28,7 @@ COMO_INTERFACE_IMPL_1(SocketTagger, SyncObject, ISocketTagger);
 AutoPtr<ISocketTagger> SocketTagger::GetOrSet(
     /* [in] */ ISocketTagger* tagger)
 {
-    class _SocketTagger
-        : public SocketTagger
-    {
+    class _SocketTagger : public SocketTagger {
     public:
         ECode Tag(
             /* [in] */ IFileDescriptor* socketDescriptor) override
@@ -111,5 +109,5 @@ ECode SocketTagger::Set(
     return NOERROR;
 }
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort

@@ -22,9 +22,9 @@
 
 using como::core::AutoLock;
 using como::core::CStringBuffer;
-using como::core::IStringBuffer;
 using como::core::IID_IAutoCloseable;
 using como::core::IID_IStringBuffer;
+using como::core::IStringBuffer;
 using como::core::Math;
 
 namespace como {
@@ -74,24 +74,21 @@ ECode BufferedReader::Fill()
     if (mMarkedChar <= UNMARKED) {
         // No mark in effect: fill from the beginning of the buffer.
         dst = 0;
-    }
-    else {
+    } else {
         Integer delta = mNextChar - mMarkedChar;
         if (delta >= mReadAheadLimit) {
             // Gone past the read-ahead limit: the mark is invalidated.
             mMarkedChar = INVALIDATED;
             mReadAheadLimit = 0;
             dst = 0;
-        }
-        else {
+        } else {
             if (mReadAheadLimit <= (Integer)mCb.GetLength()) {
                 // The marked characters fit in the current buffer, slide them
                 // back to the beginning and read on after them.
                 mCb.Copy(0, mCb, mMarkedChar, delta);
                 mMarkedChar = 0;
                 dst = delta;
-            }
-            else {
+            } else {
                 // The read-ahead limit needs a bigger buffer.
                 Integer nlength = (Integer)mCb.GetLength() * 2;
                 if (nlength > mReadAheadLimit) {
@@ -157,8 +154,7 @@ ECode BufferedReader::Read1(
     // If the request is large enough, hand it straight to the underlying
     // reader when the buffer is empty and no mark is in effect.
     if (mNextChar >= mNChars) {
-        if ((size >= (Integer)mCb.GetLength()) &&
-                (mMarkedChar <= UNMARKED) && !mSkipLF) {
+        if ((size >= (Integer)mCb.GetLength()) && (mMarkedChar <= UNMARKED) && !mSkipLF) {
             return mIn->Read(buffer, offset, size, number);
         }
         FAIL_RETURN(Fill());
@@ -200,11 +196,10 @@ ECode BufferedReader::Read(
     FAIL_RETURN(EnsureOpen());
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (offset > length) || (size < 0) ||
-            ((offset + size) > length) || ((offset + size) < 0)) {
+    if ((offset < 0) || (offset > length) || (size < 0) || ((offset + size) > length) ||
+        ((offset + size) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (size == 0) {
+    } else if (size == 0) {
         number = 0;
         return NOERROR;
     }
@@ -259,8 +254,7 @@ ECode BufferedReader::ReadLine(
                 String str;
                 s->ToString(str);
                 line = str.IsEmpty() ? String() : str;
-            }
-            else {
+            } else {
                 line = String();
             }
             return NOERROR;
@@ -277,7 +271,7 @@ ECode BufferedReader::ReadLine(
         mSkipLF = false;
         omitLF = false;
 
-        for (i = mNextChar;  i < mNChars;  i++) {
+        for (i = mNextChar; i < mNChars; i++) {
             c = mCb[i];
             if ((c == '\n') || (c == '\r')) {
                 eol = true;
@@ -291,8 +285,7 @@ ECode BufferedReader::ReadLine(
         if (eol) {
             if (nullptr == s) {
                 line = String(mCb, startChar, i - startChar);
-            }
-            else {
+            } else {
                 s->Append(mCb, startChar, i - startChar);
                 s->ToString(line);
             }
@@ -340,8 +333,7 @@ ECode BufferedReader::Skip(
             mNextChar += (Integer)r;
             r = 0;
             break;
-        }
-        else {
+        } else {
             r -= d;
             mNextChar = mNChars;
         }
@@ -410,8 +402,7 @@ ECode BufferedReader::Reset()
 
     if (mMarkedChar < 0) {
         Logger::E("BufferedReader",
-                (mMarkedChar == INVALIDATED) ? "Mark invalid"
-                                             : "Stream not marked");
+                  (mMarkedChar == INVALIDATED) ? "Mark invalid" : "Stream not marked");
         return E_IO_EXCEPTION;
     }
     mNextChar = mMarkedChar;
@@ -431,5 +422,5 @@ ECode BufferedReader::Close()
     return ec;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

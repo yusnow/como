@@ -71,5 +71,5 @@ ECode CInetSocketAddress::SetPort(
     return NOERROR;
 }
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como

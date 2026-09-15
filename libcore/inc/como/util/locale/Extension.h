@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_LOCALE_EXTENSION_H__
-#define __COMO_UTIL_LOCALE_EXTENSION_H__
+#ifndef COMO_UTIL_LOCALE_EXTENSION_H_
+#define COMO_UTIL_LOCALE_EXTENSION_H_
 
 #include "como.util.locale.ILanguageTag.h"
 #include <comoobj.h>
@@ -24,9 +24,7 @@ namespace como {
 namespace util {
 namespace locale {
 
-class Extension
-    : public Object
-{
+class Extension : public Object {
 public:
     Extension(
         /* [in] */ Char key);
@@ -56,41 +54,35 @@ private:
 
 inline Extension::Extension(
     /* [in] */ Char key)
-    : mKey(key)
-{}
+    : mKey(key) {}
 
 inline Extension::Extension(
     /* [in] */ Char key,
     /* [in] */ const String& value)
-    : mKey(key)
-{
+    : mKey(key) {
     SetValue(value);
 }
 
 inline void Extension::SetValue(
-    /* [in] */ const String& value)
-{
+    /* [in] */ const String& value) {
     mValue = value;
     mId = String::Format("%c%s%s", mKey, ILanguageTag::SEP.string(), mValue.string());
 }
 
-inline Char Extension::GetKey()
-{
+inline Char Extension::GetKey() {
     return mKey;
 }
 
-inline String Extension::GetValue()
-{
+inline String Extension::GetValue() {
     return mValue;
 }
 
-inline String Extension::GetID()
-{
+inline String Extension::GetID() {
     return mId;
 }
 
-} // namespace locale
-} // namespace util
-} // namespace como
+}  // namespace locale
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_LOCALE_EXTENSION_H__
+#endif  // COMO_UTIL_LOCALE_EXTENSION_H_

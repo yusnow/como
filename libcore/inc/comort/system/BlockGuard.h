@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMORT_SYSTEM_BLOCKGUARD_H__
-#define __COMORT_SYSTEM_BLOCKGUARD_H__
+#ifndef COMORT_SYSTEM_BLOCKGUARD_H_
+#define COMORT_SYSTEM_BLOCKGUARD_H_
 
 #include "como.core.IThreadLocal.h"
 #include "comort.system.IBlockGuardPolicy.h"
@@ -32,18 +32,14 @@ namespace system {
  * IBlockGuardPolicy, interface that enables to install callbacks to implement
  * its policy detection and penalty behavior in libcore}code.
  */
-class BlockGuard
-{
+class BlockGuard {
 public:
     /**
      * Per-thread interface used to implement.
      *      AutoPtr<IBlockGuardPolicy> policy;
      *      BlockGuard::GetThreadPolicy(&policy);
      */
-    class Policy
-        : public Object
-        , public IBlockGuardPolicy
-    {
+    class Policy : public Object, public IBlockGuardPolicy {
     public:
         COMO_INTERFACE_DECL();
 
@@ -75,7 +71,7 @@ private:
     BlockGuard();
 };
 
-} // namespace system
-} // namespace comort
+}  // namespace system
+}  // namespace comort
 
-#endif // __COMORT_SYSTEM_BLOCKGUARD_H__
+#endif  // COMORT_SYSTEM_BLOCKGUARD_H_

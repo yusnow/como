@@ -40,9 +40,7 @@ ExpiringCache::ExpiringCache(
     /* [in] */ Long millisUntilExpiration)
     : mMillisUntilExpiration(millisUntilExpiration)
 {
-    class _LinkedHashMap
-        : public LinkedHashMap
-    {
+    class _LinkedHashMap : public LinkedHashMap {
     public:
         ECode Clone(
             /* [in] */ const InterfaceID& iid,
@@ -92,8 +90,7 @@ ECode ExpiringCache::Put(
     if (nullptr != entry) {
         entry->SetTimestamp(System::GetCurrentTimeMillis());
         entry->SetVal(val);
-    }
-    else {
+    } else {
         entry = new Entry(System::GetCurrentTimeMillis(), val);
         if (nullptr == entry)
             return E_OUT_OF_MEMORY_ERROR;
@@ -143,7 +140,7 @@ void ExpiringCache::Cleanup()
         it->Next(obj);
         keys[i++] = CoreUtils::Unbox(ICharSequence::Probe(obj));
     }
-    for (Integer j = 0;  j < keys.GetLength();  j++) {
+    for (Integer j = 0; j < keys.GetLength(); j++) {
         GetEntryFor(keys[j]);
     }
     mQueryCount = 0;
@@ -153,5 +150,5 @@ void ExpiringCache::Cleanup()
 
 COMO_INTERFACE_IMPL_LIGHT_1(ExpiringCache::Entry, LightRefBase, IInterface);
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como

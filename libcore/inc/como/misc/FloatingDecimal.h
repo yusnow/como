@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_FLOATINGDECIMAL_H__
-#define __COMO_MISC_FLOATINGDECIMAL_H__
+#ifndef COMO_MISC_FLOATINGDECIMAL_H_
+#define COMO_MISC_FLOATINGDECIMAL_H_
 
 #include "como/misc/DoubleConsts.h"
 #include "como/misc/FloatConsts.h"
@@ -34,13 +34,10 @@ using como::util::regex::IPattern;
 namespace como {
 namespace misc {
 
-class FloatingDecimal
-{
+class FloatingDecimal {
 private:
-    class ExceptionalBinaryToASCIIBuffer
-        : public Object
-        , public IFloatingDecimalBinaryToASCIIConverter
-    {
+    class ExceptionalBinaryToASCIIBuffer : public Object,
+                                           public IFloatingDecimalBinaryToASCIIConverter {
     public:
         ExceptionalBinaryToASCIIBuffer(
             /* [in] */ const String& image,
@@ -78,10 +75,7 @@ private:
         Boolean mIsNegative;
     };
 
-    class BinaryToASCIIBuffer
-        : public Object
-        , public IFloatingDecimalBinaryToASCIIConverter
-    {
+    class BinaryToASCIIBuffer : public Object, public IFloatingDecimalBinaryToASCIIConverter {
     public:
         BinaryToASCIIBuffer();
 
@@ -117,8 +111,7 @@ private:
             /* [out] */ Boolean& exact) override;
 
         inline void SetSign(
-            /* [in] */ Boolean isNegative)
-        {
+            /* [in] */ Boolean isNegative) {
             mIsNegative = isNegative;
         }
 
@@ -183,50 +176,19 @@ private:
          *         insignificant /= 10L;
          */
         static constexpr Integer sInsignificantDigitsNumber[] = {
-            0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3,
-            4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7,
-            8, 8, 8, 9, 9, 9, 9, 10, 10, 10, 11, 11, 11,
-            12, 12, 12, 12, 13, 13, 13, 14, 14, 14,
-            15, 15, 15, 15, 16, 16, 16, 17, 17, 17,
-            18, 18, 18, 19
-        };
+            0,  0,  0,  0,  1,  1,  1,  2,  2,  2,  3,  3,  3,  3,  4,  4,  4,  5,  5,  5,  6,  6,
+            6,  6,  7,  7,  7,  8,  8,  8,  9,  9,  9,  9,  10, 10, 10, 11, 11, 11, 12, 12, 12, 12,
+            13, 13, 13, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19};
 
         // approximately ceil( log2( long5pow[i] ) )
         static constexpr Integer N_5_BITS[] = {
-            0,
-            3,
-            5,
-            7,
-            10,
-            12,
-            14,
-            17,
-            19,
-            21,
-            24,
-            26,
-            28,
-            31,
-            33,
-            35,
-            38,
-            40,
-            42,
-            45,
-            47,
-            49,
-            52,
-            54,
-            56,
-            59,
-            61,
+            0,  3,  5,  7,  10, 12, 14, 17, 19, 21, 24, 26, 28, 31,
+            33, 35, 38, 40, 42, 45, 47, 49, 52, 54, 56, 59, 61,
         };
     };
 
-    class PreparedASCIIToBinaryBuffer
-        : public Object
-        , public IFloatingDecimalASCIIToBinaryConverter
-    {
+    class PreparedASCIIToBinaryBuffer : public Object,
+                                        public IFloatingDecimalASCIIToBinaryConverter {
     public:
         PreparedASCIIToBinaryBuffer(
             /* [in] */ Double doubleVal,
@@ -245,10 +207,7 @@ private:
         Float mFloatVal;
     };
 
-    class ASCIIToBinaryBuffer
-        : public Object
-        , public IFloatingDecimalASCIIToBinaryConverter
-    {
+    class ASCIIToBinaryBuffer : public Object, public IFloatingDecimalASCIIToBinaryConverter {
     public:
         ASCIIToBinaryBuffer(
             /* [in] */ Boolean negSign,
@@ -274,25 +233,17 @@ private:
          * All the positive powers of 10 that can be
          * represented exactly in double/float.
          */
-        static constexpr Double SMALL_10_POW[] = {
-            1.0e0,
-            1.0e1, 1.0e2, 1.0e3, 1.0e4, 1.0e5,
-            1.0e6, 1.0e7, 1.0e8, 1.0e9, 1.0e10,
-            1.0e11, 1.0e12, 1.0e13, 1.0e14, 1.0e15,
-            1.0e16, 1.0e17, 1.0e18, 1.0e19, 1.0e20,
-            1.0e21, 1.0e22
-        };
+        static constexpr Double SMALL_10_POW[] = {1.0e0,  1.0e1,  1.0e2,  1.0e3,  1.0e4,  1.0e5,
+                                                  1.0e6,  1.0e7,  1.0e8,  1.0e9,  1.0e10, 1.0e11,
+                                                  1.0e12, 1.0e13, 1.0e14, 1.0e15, 1.0e16, 1.0e17,
+                                                  1.0e18, 1.0e19, 1.0e20, 1.0e21, 1.0e22};
 
-        static constexpr Float SINGLE_SMALL_10_POW[] = {
-            1.0e0f,
-            1.0e1f, 1.0e2f, 1.0e3f, 1.0e4f, 1.0e5f,
-            1.0e6f, 1.0e7f, 1.0e8f, 1.0e9f, 1.0e10f
-        };
+        static constexpr Float SINGLE_SMALL_10_POW[] = {1.0e0f, 1.0e1f, 1.0e2f, 1.0e3f,
+                                                        1.0e4f, 1.0e5f, 1.0e6f, 1.0e7f,
+                                                        1.0e8f, 1.0e9f, 1.0e10f};
 
-        static constexpr Double BIG_10_POW[] = {
-            1e16, 1e32, 1e64, 1e128, 1e256 };
-        static constexpr Double TINY_10_POW[] = {
-            1e-16, 1e-32, 1e-64, 1e-128, 1e-256 };
+        static constexpr Double BIG_10_POW[] = {1e16, 1e32, 1e64, 1e128, 1e256};
+        static constexpr Double TINY_10_POW[] = {1e-16, 1e-32, 1e-64, 1e-128, 1e-256};
 
         static const Integer MAX_SMALL_TEN;
         static const Integer SINGLE_MAX_SMALL_TEN;
@@ -381,14 +332,14 @@ public:
     // (There are more really boring constants at the end.)
     //
     static constexpr Integer EXP_SHIFT = DoubleConsts::SIGNIFICAND_WIDTH - 1;
-    static constexpr Long FRACT_HOB = (1LL << EXP_SHIFT); // assumed High-Order bit
-    static constexpr Long EXP_ONE = ((Long)DoubleConsts::EXP_BIAS) << EXP_SHIFT; // exponent of 1.0
+    static constexpr Long FRACT_HOB = (1LL << EXP_SHIFT);  // assumed High-Order bit
+    static constexpr Long EXP_ONE = ((Long)DoubleConsts::EXP_BIAS) << EXP_SHIFT;  // exponent of 1.0
     static constexpr Integer MAX_SMALL_BIN_EXP = 62;
-    static constexpr Integer MIN_SMALL_BIN_EXP = -( 63 / 3 );
+    static constexpr Integer MIN_SMALL_BIN_EXP = -(63 / 3);
     static constexpr Integer MAX_DECIMAL_DIGITS = 15;
     static constexpr Integer MAX_DECIMAL_EXPONENT = 308;
     static constexpr Integer MIN_DECIMAL_EXPONENT = -324;
-    static constexpr Integer BIG_DECIMAL_EXPONENT = 324; // i.e. abs(MIN_DECIMAL_EXPONENT)
+    static constexpr Integer BIG_DECIMAL_EXPONENT = 324;  // i.e. abs(MIN_DECIMAL_EXPONENT)
     static constexpr Integer MAX_NDIGITS = 1100;
 
     static constexpr Integer SINGLE_EXP_SHIFT = FloatConsts::SIGNIFICAND_WIDTH - 1;
@@ -408,12 +359,11 @@ private:
 };
 
 AutoPtr<IFloatingDecimalBinaryToASCIIConverter> FloatingDecimal::GetBinaryToASCIIConverter(
-    /* [in] */ Double d)
-{
+    /* [in] */ Double d) {
     return GetBinaryToASCIIConverter(d, true);
 }
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_FLOATINGDECIMAL_H__
+#endif  // COMO_MISC_FLOATINGDECIMAL_H_

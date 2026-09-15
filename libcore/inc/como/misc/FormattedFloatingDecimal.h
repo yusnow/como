@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MISC_FORMATTEDFLOATINGDECIMAL_H__
-#define __COMO_MISC_FORMATTEDFLOATINGDECIMAL_H__
+#ifndef COMO_MISC_FORMATTEDFLOATINGDECIMAL_H_
+#define COMO_MISC_FORMATTEDFLOATINGDECIMAL_H_
 
 #include "como/core/SyncObject.h"
 #include "como.core.IThreadLocal.h"
@@ -28,10 +28,7 @@ using como::core::SyncObject;
 namespace como {
 namespace misc {
 
-class FormattedFloatingDecimal
-    : public SyncObject
-    , public IFormattedFloatingDecimal
-{
+class FormattedFloatingDecimal : public SyncObject, public IFormattedFloatingDecimal {
 public:
     COMO_INTERFACE_DECL();
 
@@ -97,7 +94,7 @@ private:
     Array<Char> mExponent;
 };
 
-} // namespace misc
-} // namespace como
+}  // namespace misc
+}  // namespace como
 
-#endif // __COMO_MISC_FORMATTEDFLOATINGDECIMAL_H__
+#endif  // COMO_MISC_FORMATTEDFLOATINGDECIMAL_H_

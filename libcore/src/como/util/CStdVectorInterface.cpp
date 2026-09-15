@@ -205,5 +205,5 @@ ECode CStdVectorInterface::Reduce(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

@@ -14,16 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_MATH_LOGICAL_H__
-#define __COMO_MATH_LOGICAL_H__
+#ifndef COMO_MATH_LOGICAL_H_
+#define COMO_MATH_LOGICAL_H_
 
 #include "como/math/CBigInteger.h"
 
 namespace como {
 namespace math {
 
-class Logical
-{
+class Logical {
 public:
     static ECode Not(
         /* [in] */ BigInteger* value,
@@ -118,7 +117,7 @@ private:
     Logical();
 };
 
-}
-}
+}  // namespace math
+}  // namespace como
 
-#endif // __COMO_MATH_LOGICAL_H__
+#endif  // COMO_MATH_LOGICAL_H_

@@ -72,8 +72,7 @@ void LinkedHashMap::LinkNodeLast(
     mTail = p;
     if (nullptr == last) {
         mHead = p;
-    }
-    else {
+    } else {
         p->mBefore = last;
         last->mAfter = p;
     }
@@ -87,14 +86,12 @@ void LinkedHashMap::TransferLinks(
     LinkedHashMapEntry* a = dst->mAfter = src->mAfter;
     if (nullptr == b) {
         mHead = dst;
-    }
-    else {
+    } else {
         b->mAfter = dst;
     }
     if (nullptr == a) {
         mTail = dst;
-    }
-    else {
+    } else {
         a->mBefore = dst;
     }
 }
@@ -111,8 +108,7 @@ AutoPtr<HashMap::Node> LinkedHashMap::NewNode(
     /* [in] */ IInterface* value,
     /* [in] */ Node* next)
 {
-    AutoPtr<LinkedHashMapEntry> p = new LinkedHashMapEntry(
-                                                        hash, key, value, next);
+    AutoPtr<LinkedHashMapEntry> p = new LinkedHashMapEntry(hash, key, value, next);
     if (nullptr == p)
         return nullptr;
 
@@ -125,8 +121,7 @@ AutoPtr<HashMap::Node> LinkedHashMap::ReplacementNode(
     /* [in] */ Node* next)
 {
     LinkedHashMapEntry* q = (LinkedHashMapEntry*)p;
-    AutoPtr<LinkedHashMapEntry> t = new LinkedHashMapEntry(
-                                            q->mHash, q->mKey, q->mValue, next);
+    AutoPtr<LinkedHashMapEntry> t = new LinkedHashMapEntry(q->mHash, q->mKey, q->mValue, next);
     if (nullptr == q)
         return nullptr;
 
@@ -170,14 +165,12 @@ ECode LinkedHashMap::AfterNodeRemoval(
     p->mBefore = p->mAfter = nullptr;
     if (nullptr == b) {
         mHead = a;
-    }
-    else {
+    } else {
         b->mAfter = a;
     }
     if (nullptr == a) {
         mTail = b;
-    }
-    else {
+    } else {
         a->mBefore = b;
     }
     return NOERROR;
@@ -205,20 +198,17 @@ ECode LinkedHashMap::AfterNodeAccess(
         p->mAfter = nullptr;
         if (nullptr == b) {
             mHead = a;
-        }
-        else {
+        } else {
             b->mAfter = a;
         }
         if (nullptr != a) {
             a->mBefore = b;
-        }
-        else {
+        } else {
             last = b;
         }
         if (nullptr == last) {
             mHead = p;
-        }
-        else {
+        } else {
             p->mBefore = last;
             last->mAfter = p;
         }
@@ -232,10 +222,9 @@ ECode LinkedHashMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
-    for (LinkedHashMapEntry* e = mHead;  nullptr != e;  e = e->mAfter) {
+    for (LinkedHashMapEntry* e = mHead; nullptr != e; e = e->mAfter) {
         IInterface* v = e->mValue;
-        if (IInterface::Equals(v, value) ||
-                              (nullptr != value && Object::Equals(v, value))) {
+        if (IInterface::Equals(v, value) || (nullptr != value && Object::Equals(v, value))) {
             result = true;
             return NOERROR;
         }
@@ -369,9 +358,9 @@ ECode LinkedHashMap::LinkedKeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<Node> node = mOwner->RemoveNode(
-            Hash(obj), obj, nullptr, false, true);
-    if (nullptr != contained) *contained = nullptr != node;
+    AutoPtr<Node> node = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
+    if (nullptr != contained)
+        *contained = nullptr != node;
     return NOERROR;
 }
 
@@ -444,9 +433,9 @@ ECode LinkedHashMap::LinkedEntrySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<Node> node = mOwner->RemoveNode(
-            Hash(obj), obj, nullptr, false, true);
-    if (nullptr != contained) *contained = nullptr != node;
+    AutoPtr<Node> node = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
+    if (nullptr != contained)
+        *contained = nullptr != node;
     return NOERROR;
 }
 
@@ -526,5 +515,5 @@ ECode LinkedHashMap::LinkedEntryIterator::Next(
     return NOERROR;
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

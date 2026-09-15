@@ -49,5 +49,5 @@ STDVECTOR_BASE_IMPL(CStdVector, como::TypeKind::HANDLE)
 
 STDVECTOR_TYPE_IMPL(CStdVector, HANDLE, HANDLE)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

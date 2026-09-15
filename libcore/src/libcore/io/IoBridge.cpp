@@ -179,8 +179,7 @@ static ECode MaybeThrowAfterSendto(
         if (errnoValue == ECONNREFUSED) {
             return E_PORT_UNREACHABLE_EXCEPTION;
         }
-    }
-    else {
+    } else {
         if (errnoValue == EAGAIN) {
             // We were asked to write to a non-blocking socket, but were told
             // it would block, so report "no bytes written".
@@ -228,8 +227,8 @@ static ECode ConnectErrno(
     Long finishTimeNanos = NanoTime() + (Long)timeoutMs * 1000000LL;
     ec = os->Connect(fd, inetAddress, port);
     if (SUCCEEDED(ec)) {
-        IoUtils::SetBlocking(fd, true); // 4. set the socket back to blocking.
-        return NOERROR;                 // We connected immediately.
+        IoUtils::SetBlocking(fd, true);  // 4. set the socket back to blocking.
+        return NOERROR;                  // We connected immediately.
     }
     if (GET_LIBC_ECODE_ERRNO(ec) != EINPROGRESS) {
         return ec;
@@ -238,14 +237,13 @@ static ECode ConnectErrno(
 
     // 3. loop using poll(2).
     while (true) {
-        Integer remainingTimeoutMs =
-                (Integer)((finishTimeNanos - NanoTime()) / 1000000LL);
+        Integer remainingTimeoutMs = (Integer)((finishTimeNanos - NanoTime()) / 1000000LL);
         if (remainingTimeoutMs <= 0) {
             return E_SOCKET_TIMEOUT_EXCEPTION;
         }
         Boolean connected = false;
-        ec = IoBridge::IsConnected(fd, inetAddress, port, timeoutMs,
-                remainingTimeoutMs, &connected);
+        ec =
+            IoBridge::IsConnected(fd, inetAddress, port, timeoutMs, remainingTimeoutMs, &connected);
         if (FAILED(ec)) {
             return ec;
         }
@@ -253,7 +251,7 @@ static ECode ConnectErrno(
             break;
         }
     }
-    IoUtils::SetBlocking(fd, true); // 4. set the socket back to blocking.
+    IoUtils::SetBlocking(fd, true);  // 4. set the socket back to blocking.
     return NOERROR;
 }
 
@@ -299,11 +297,16 @@ static Integer GetGroupSourceReqOp(
     /* [in] */ Integer javaValue)
 {
     switch (javaValue) {
-        case JAVA_MCAST_JOIN_SOURCE_GROUP_:  return MCAST_JOIN_SOURCE_GROUP;
-        case JAVA_MCAST_LEAVE_SOURCE_GROUP_: return MCAST_LEAVE_SOURCE_GROUP;
-        case JAVA_MCAST_BLOCK_SOURCE_:       return MCAST_BLOCK_SOURCE;
-        case JAVA_MCAST_UNBLOCK_SOURCE_:     return MCAST_UNBLOCK_SOURCE;
-        default:                             return 0;
+        case JAVA_MCAST_JOIN_SOURCE_GROUP_:
+            return MCAST_JOIN_SOURCE_GROUP;
+        case JAVA_MCAST_LEAVE_SOURCE_GROUP_:
+            return MCAST_LEAVE_SOURCE_GROUP;
+        case JAVA_MCAST_BLOCK_SOURCE_:
+            return MCAST_BLOCK_SOURCE;
+        case JAVA_MCAST_UNBLOCK_SOURCE_:
+            return MCAST_UNBLOCK_SOURCE;
+        default:
+            return 0;
     }
 }
 
@@ -328,8 +331,7 @@ ECode IoBridge::CloseAndSignalBlockedThreads(
     fd->SetInt(-1);
 
     AutoPtr<IFileDescriptor> oldFd;
-    ECode ec = CFileDescriptor::New(intFd, IID_IFileDescriptor,
-            (IInterface**)&oldFd);
+    ECode ec = CFileDescriptor::New(intFd, IID_IFileDescriptor, (IInterface**)&oldFd);
     if (FAILED(ec)) {
         return E_IO_EXCEPTION;
     }
@@ -385,8 +387,8 @@ ECode IoBridge::Bind(
     ECode ec = Libcore::GetOs()->Bind(fd, address, port);
     if (FAILED(ec)) {
         Integer errnoValue = GET_LIBC_ECODE_ERRNO(ec);
-        if (errnoValue == EADDRINUSE || errnoValue == EADDRNOTAVAIL ||
-                errnoValue == EPERM || errnoValue == EACCES) {
+        if (errnoValue == EADDRINUSE || errnoValue == EADDRNOTAVAIL || errnoValue == EPERM ||
+            errnoValue == EACCES) {
             return E_BIND_EXCEPTION;
         }
         return E_SOCKET_EXCEPTION;
@@ -451,8 +453,7 @@ ECode IoBridge::GetLocalInetSocketAddress(
     inetSocketAddress->GetAddress(address);
     Integer port;
     inetSocketAddress->GetPort(port);
-    return CInetSocketAddress::New(address, port, IID_IInetSocketAddress,
-            (IInterface**)socket);
+    return CInetSocketAddress::New(address, port, IID_IInetSocketAddress, (IInterface**)socket);
 }
 
 ECode IoBridge::GetSocketOption(
@@ -502,8 +503,7 @@ ECode IoBridge::GetSocketOption(
             ec = os->GetsockoptInt(fd, SOL_SOCKET, SO_KEEPALIVE, &intValue);
             isBoolean = true;
             break;
-        case SO_LINGER_:
-        {
+        case SO_LINGER_: {
             AutoPtr<IStructLinger> linger;
             ec = os->GetsockoptLinger(fd, SOL_SOCKET, SO_LINGER, &linger);
             if (FAILED(ec)) {
@@ -513,8 +513,7 @@ ECode IoBridge::GetSocketOption(
             linger->IsOn(&on);
             if (on) {
                 linger->GetLinger(&intValue);
-            }
-            else {
+            } else {
                 // java.net reports a disabled linger as Boolean.FALSE rather
                 // than as a linger time of zero.
                 isBoolean = true;
@@ -535,8 +534,7 @@ ECode IoBridge::GetSocketOption(
         case SO_SNDBUF_:
             ec = os->GetsockoptInt(fd, SOL_SOCKET, SO_SNDBUF, &intValue);
             break;
-        case SO_TIMEOUT_:
-        {
+        case SO_TIMEOUT_: {
             AutoPtr<IStructTimeval> timeval;
             ec = os->GetsockoptTimeval(fd, SOL_SOCKET, SO_RCVTIMEO, &timeval);
             if (FAILED(ec)) {
@@ -553,15 +551,13 @@ ECode IoBridge::GetSocketOption(
             ec = os->GetsockoptInt(fd, IPPROTO_TCP, TCP_NODELAY, &intValue);
             isBoolean = true;
             break;
-        case SO_BINDADDR_:
-        {
+        case SO_BINDADDR_: {
             AutoPtr<ISocketAddress> localAddress;
             ec = os->Getsockname(fd, (ISocketAddress**)&localAddress);
             if (FAILED(ec) || nullptr == localAddress) {
                 return E_SOCKET_EXCEPTION;
             }
-            IInetSocketAddress* inetSocketAddress =
-                    IInetSocketAddress::Probe(localAddress);
+            IInetSocketAddress* inetSocketAddress = IInetSocketAddress::Probe(localAddress);
             if (nullptr == inetSocketAddress) {
                 return E_SOCKET_EXCEPTION;
             }
@@ -583,8 +579,7 @@ ECode IoBridge::GetSocketOption(
     if (isBoolean) {
         AutoPtr<IBoolean> boxed = CoreUtils::Box(intValue != 0);
         *socket = (IInterface*)boxed.Get();
-    }
-    else {
+    } else {
         AutoPtr<IInteger> boxed = CoreUtils::Box(intValue);
         *socket = (IInterface*)boxed.Get();
     }
@@ -604,8 +599,7 @@ ECode IoBridge::IsConnected(
     *connected = false;
 
     AutoPtr<IStructPollfd> pollFd;
-    ECode ec = CStructPollfd::New(fd, (Short)POLLOUT, 0, IID_IStructPollfd,
-            (IInterface**)&pollFd);
+    ECode ec = CStructPollfd::New(fd, (Short)POLLOUT, 0, IID_IStructPollfd, (IInterface**)&pollFd);
     if (FAILED(ec)) {
         return E_SOCKET_EXCEPTION;
     }
@@ -617,29 +611,25 @@ ECode IoBridge::IsConnected(
     ec = Libcore::GetOs()->Poll(pollFds, remainingTimeoutMs, &rc);
     if (FAILED(ec)) {
         errnoValue = GET_LIBC_ECODE_ERRNO(ec);
-    }
-    else if (rc == 0) {
-        return NOERROR; // Timeout.
-    }
-    else {
+    } else if (rc == 0) {
+        return NOERROR;  // Timeout.
+    } else {
         Integer connectError = 0;
         ec = Libcore::GetOs()->GetsockoptInt(fd, SOL_SOCKET, SO_ERROR, &connectError);
         if (FAILED(ec)) {
             errnoValue = GET_LIBC_ECODE_ERRNO(ec);
-        }
-        else if (connectError == 0) {
+        } else if (connectError == 0) {
             *connected = true;
-            return NOERROR; // Success!
-        }
-        else {
-            errnoValue = connectError; // The connect(2) failed.
+            return NOERROR;  // Success!
+        } else {
+            errnoValue = connectError;  // The connect(2) failed.
         }
     }
 
     Boolean valid;
     fd->Valid(valid);
     if (!valid) {
-        return E_SOCKET_EXCEPTION; // Socket closed.
+        return E_SOCKET_EXCEPTION;  // Socket closed.
     }
 
     if (errnoValue == ETIMEDOUT) {
@@ -680,8 +670,7 @@ ECode IoBridge::Poll(
     /* [in] */ Integer timeout)
 {
     AutoPtr<IStructPollfd> pollFd;
-    ECode ec = CStructPollfd::New(fd, (Short)events, 0, IID_IStructPollfd,
-            (IInterface**)&pollFd);
+    ECode ec = CStructPollfd::New(fd, (Short)events, 0, IID_IStructPollfd, (IInterface**)&pollFd);
     if (FAILED(ec)) {
         return E_SOCKET_EXCEPTION;
     }
@@ -748,8 +737,8 @@ ECode IoBridge::Recvfrom(
 
     AutoPtr<IInetSocketAddress> srcAddress;
     if (nullptr != packet) {
-        ECode ec = CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress,
-                (IInterface**)&srcAddress);
+        ECode ec =
+            CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress, (IInterface**)&srcAddress);
         if (FAILED(ec)) {
             *number = -1;
             return E_SOCKET_EXCEPTION;
@@ -757,8 +746,8 @@ ECode IoBridge::Recvfrom(
     }
 
     Integer result = 0;
-    ECode ec = Libcore::GetOs()->Recvfrom(fd, bytes, byteOffset, byteCount, flags,
-            srcAddress, &result);
+    ECode ec =
+        Libcore::GetOs()->Recvfrom(fd, bytes, byteOffset, byteCount, flags, srcAddress, &result);
     if (FAILED(ec)) {
         return MaybeThrowAfterRecvfrom(isRead, isConnected, ec, number);
     }
@@ -778,8 +767,8 @@ ECode IoBridge::Recvfrom(
 
     AutoPtr<IInetSocketAddress> srcAddress;
     if (nullptr != packet) {
-        ECode ec = CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress,
-                (IInterface**)&srcAddress);
+        ECode ec =
+            CInetSocketAddress::New(nullptr, 0, IID_IInetSocketAddress, (IInterface**)&srcAddress);
         if (FAILED(ec)) {
             *number = -1;
             return E_SOCKET_EXCEPTION;
@@ -813,8 +802,8 @@ ECode IoBridge::Sendto(
     }
 
     Integer result = 0;
-    ECode ec = Libcore::GetOs()->Sendto(fd, bytes, byteOffset, byteCount, flags,
-            inetAddress, port, &result);
+    ECode ec = Libcore::GetOs()->Sendto(fd, bytes, byteOffset, byteCount, flags, inetAddress, port,
+                                        &result);
     if (FAILED(ec)) {
         return MaybeThrowAfterSendto(isDatagram, ec, number);
     }
@@ -870,15 +859,12 @@ ECode IoBridge::SetSocketOption(
             //       value is used directly as the interface index.
             // Although IPv6 was cleaned up to use int, IPv4 uses an ip_mreqn
             // containing an int.
-            ec = os->SetsockoptIpMreqn(fd, IPPROTO_IP, IP_MULTICAST_IF,
-                    IntegerValueOf(value));
+            ec = os->SetsockoptIpMreqn(fd, IPPROTO_IP, IP_MULTICAST_IF, IntegerValueOf(value));
             if (SUCCEEDED(ec)) {
-                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_IF,
-                        IntegerValueOf(value));
+                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_IF, IntegerValueOf(value));
             }
             break;
-        case IP_MULTICAST_LOOP_:
-        {
+        case IP_MULTICAST_LOOP_: {
             // Although IPv6 was cleaned up to use int, IPv4 multicast loopback
             // uses a byte.
             // NOTE: setsockopt's argument value means "isEnabled", while
@@ -887,45 +873,38 @@ ECode IoBridge::SetSocketOption(
             Integer enable = BooleanValueOf(value) ? 0 : 1;
             ec = os->SetsockoptByte(fd, IPPROTO_IP, IP_MULTICAST_LOOP, enable);
             if (SUCCEEDED(ec)) {
-                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_LOOP,
-                        enable);
+                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, enable);
             }
             break;
         }
         case JAVA_IP_MULTICAST_TTL_:
             // Although IPv6 was cleaned up to use int, and IPv4 non-multicast
             // TTL uses int, IPv4 multicast TTL uses a byte.
-            ec = os->SetsockoptByte(fd, IPPROTO_IP, IP_MULTICAST_TTL,
-                    IntegerValueOf(value));
+            ec = os->SetsockoptByte(fd, IPPROTO_IP, IP_MULTICAST_TTL, IntegerValueOf(value));
             if (SUCCEEDED(ec)) {
-                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_HOPS,
-                        IntegerValueOf(value));
+                ec =
+                    os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, IntegerValueOf(value));
             }
             break;
         case JAVA_IP_TTL_:
             ec = os->SetsockoptInt(fd, IPPROTO_IP, IP_TTL, IntegerValueOf(value));
             if (SUCCEEDED(ec)) {
-                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_UNICAST_HOPS,
-                        IntegerValueOf(value));
+                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_UNICAST_HOPS, IntegerValueOf(value));
             }
             break;
         case IP_TOS_:
             ec = os->SetsockoptInt(fd, IPPROTO_IP, IP_TOS, IntegerValueOf(value));
             if (SUCCEEDED(ec)) {
-                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_TCLASS,
-                        IntegerValueOf(value));
+                ec = os->SetsockoptInt(fd, IPPROTO_IPV6, IPV6_TCLASS, IntegerValueOf(value));
             }
             break;
         case SO_BROADCAST_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_BROADCAST,
-                    BooleanValueOf(value) ? 1 : 0);
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_BROADCAST, BooleanValueOf(value) ? 1 : 0);
             break;
         case SO_KEEPALIVE_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_KEEPALIVE,
-                    BooleanValueOf(value) ? 1 : 0);
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_KEEPALIVE, BooleanValueOf(value) ? 1 : 0);
             break;
-        case SO_LINGER_:
-        {
+        case SO_LINGER_: {
             // java.net passes either a Boolean (meaning "no linger") or the
             // linger time in seconds.
             Boolean on = false;
@@ -938,31 +917,25 @@ ECode IoBridge::SetSocketOption(
                 }
             }
             AutoPtr<IStructLinger> linger;
-            ec = CStructLinger::New(on ? 1 : 0, seconds, IID_IStructLinger,
-                    (IInterface**)&linger);
+            ec = CStructLinger::New(on ? 1 : 0, seconds, IID_IStructLinger, (IInterface**)&linger);
             if (SUCCEEDED(ec)) {
                 ec = os->SetsockoptLinger(fd, SOL_SOCKET, SO_LINGER, linger);
             }
             break;
         }
         case SO_OOBINLINE_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_OOBINLINE,
-                    BooleanValueOf(value) ? 1 : 0);
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_OOBINLINE, BooleanValueOf(value) ? 1 : 0);
             break;
         case SO_RCVBUF_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_RCVBUF,
-                    IntegerValueOf(value));
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_RCVBUF, IntegerValueOf(value));
             break;
         case SO_REUSEADDR_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_REUSEADDR,
-                    BooleanValueOf(value) ? 1 : 0);
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_REUSEADDR, BooleanValueOf(value) ? 1 : 0);
             break;
         case SO_SNDBUF_:
-            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_SNDBUF,
-                    IntegerValueOf(value));
+            ec = os->SetsockoptInt(fd, SOL_SOCKET, SO_SNDBUF, IntegerValueOf(value));
             break;
-        case SO_TIMEOUT_:
-        {
+        case SO_TIMEOUT_: {
             Integer millis = IntegerValueOf(value);
             Integer seconds = millis / 1000;
             Integer subSeconds = millis - seconds * 1000;
@@ -973,20 +946,18 @@ ECode IoBridge::SetSocketOption(
                 subSeconds += 1000;
             }
             AutoPtr<IStructTimeval> timeval;
-            ec = CStructTimeval::New(seconds, (Long)subSeconds * 1000,
-                    IID_IStructTimeval, (IInterface**)&timeval);
+            ec = CStructTimeval::New(seconds, (Long)subSeconds * 1000, IID_IStructTimeval,
+                                     (IInterface**)&timeval);
             if (SUCCEEDED(ec)) {
                 ec = os->SetsockoptTimeval(fd, SOL_SOCKET, SO_RCVTIMEO, timeval);
             }
             break;
         }
         case TCP_NODELAY_:
-            ec = os->SetsockoptInt(fd, IPPROTO_TCP, TCP_NODELAY,
-                    BooleanValueOf(value) ? 1 : 0);
+            ec = os->SetsockoptInt(fd, IPPROTO_TCP, TCP_NODELAY, BooleanValueOf(value) ? 1 : 0);
             break;
         case JAVA_MCAST_JOIN_GROUP_:
-        case JAVA_MCAST_LEAVE_GROUP_:
-        {
+        case JAVA_MCAST_LEAVE_GROUP_: {
             IStructGroupReq* groupReq = IStructGroupReq::Probe(value);
             if (nullptr == groupReq) {
                 return E_SOCKET_EXCEPTION;
@@ -994,18 +965,15 @@ ECode IoBridge::SetSocketOption(
             AutoPtr<IInetAddress> group;
             groupReq->GetGrGroup(group);
             Integer level = IsInet4Address(group) ? IPPROTO_IP : IPPROTO_IPV6;
-            Integer op = (option == JAVA_MCAST_JOIN_GROUP_)
-                    ? MCAST_JOIN_GROUP : MCAST_LEAVE_GROUP;
+            Integer op = (option == JAVA_MCAST_JOIN_GROUP_) ? MCAST_JOIN_GROUP : MCAST_LEAVE_GROUP;
             ec = os->SetsockoptGroupReq(fd, level, op, groupReq);
             break;
         }
         case JAVA_MCAST_JOIN_SOURCE_GROUP_:
         case JAVA_MCAST_LEAVE_SOURCE_GROUP_:
         case JAVA_MCAST_BLOCK_SOURCE_:
-        case JAVA_MCAST_UNBLOCK_SOURCE_:
-        {
-            IStructGroupSourceReq* groupSourceReq =
-                    IStructGroupSourceReq::Probe(value);
+        case JAVA_MCAST_UNBLOCK_SOURCE_: {
+            IStructGroupSourceReq* groupSourceReq = IStructGroupSourceReq::Probe(value);
             if (nullptr == groupSourceReq) {
                 return E_SOCKET_EXCEPTION;
             }
@@ -1058,5 +1026,5 @@ ECode IoBridge::Write(
     return NOERROR;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

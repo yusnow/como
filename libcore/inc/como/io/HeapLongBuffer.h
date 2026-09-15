@@ -14,17 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_HEAPLONGBUFFER_H__
-#define __COMO_IO_HEAPLONGBUFFER_H__
+#ifndef COMO_IO_HEAPLONGBUFFER_H_
+#define COMO_IO_HEAPLONGBUFFER_H_
 
 #include "como/io/LongBuffer.h"
 
 namespace como {
 namespace io {
 
-class HeapLongBuffer
-    : public LongBuffer
-{
+class HeapLongBuffer : public LongBuffer {
 public:
     ECode Constructor(
         /* [in] */ Integer cap,
@@ -119,12 +117,11 @@ protected:
 };
 
 inline Integer HeapLongBuffer::Ix(
-    /* [in] */ Integer i)
-{
+    /* [in] */ Integer i) {
     return i + mOffset;
 }
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_HEAPLONGBUFFER_H__
+#endif  // COMO_IO_HEAPLONGBUFFER_H_

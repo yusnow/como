@@ -103,7 +103,7 @@ Array<ICharSequence*> CoreUtils::Box(
     if (seqArray.IsNull())
         return Array<ICharSequence*>::Null();
 
-    for (Long i = 0;  i < size;  i++) {
+    for (Long i = 0; i < size; i++) {
         seqArray.Set(i, Box(strArray[i]));
     }
     return seqArray;
@@ -124,7 +124,7 @@ AutoPtr<IArray> CoreUtils::Box(
     if (FAILED(CArray::New(iid, size, IID_IArray, (IInterface**)&arrObj)))
         return nullptr;
 
-    for (Long i = 0;  i < size;  i++) {
+    for (Long i = 0; i < size; i++) {
         arrObj->Set(i, objArray[i]);
     }
     return arrObj;
@@ -192,7 +192,7 @@ Array<String> CoreUtils::Unbox(
     if (strArray.IsNull())
         return Array<String>::Null();
 
-    for (Long i = 0;  i < size;  i++) {
+    for (Long i = 0; i < size; i++) {
         strArray[i] = Unbox(seqArray[i]);
     }
     return strArray;
@@ -211,7 +211,7 @@ Array<IInterface*> CoreUtils::Unbox(
     if (objArray.IsNull())
         return Array<IInterface*>::Null();
 
-    for (Long i = 0;  i < size;  i++) {
+    for (Long i = 0; i < size; i++) {
         AutoPtr<IInterface> obj;
         arrObj->Get(i, obj);
         objArray.Set(i, obj);
@@ -232,7 +232,7 @@ Array<Short> CoreUtils::ToUTF16Chars(
     if (utf16chars.IsNull())
         return Array<Short>::Null();
 
-    for (Long i = 0;  i < size;  i++) {
+    for (Long i = 0; i < size; i++) {
         // Short is the signed 16 bit carrier of an (unsigned) UTF-16 code unit,
         // so narrow explicitly by masking instead of relying on the truncation
         // of a plain assignment.
@@ -249,9 +249,9 @@ ECode CoreUtils::ToChars(
         return NOERROR;
     }
 
-    Long size = chars.GetLength() <= utf16chars.GetLength() ?
-                                    chars.GetLength() : utf16chars.GetLength();
-    for (Long i = 0;  i < size;  i++) {
+    Long size =
+        chars.GetLength() <= utf16chars.GetLength() ? chars.GetLength() : utf16chars.GetLength();
+    for (Long i = 0; i < size; i++) {
         // UTF-16 code units are unsigned. Sign extending them here would turn
         // e.g. the high surrogate 0xD83D into 0xFFFFD83D in a 32 bit Char.
         chars[i] = (Char)(unsigned short)utf16chars[i];
@@ -284,5 +284,5 @@ AutoPtr<IInterface> CoreUtils::Clone(
     return clone;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

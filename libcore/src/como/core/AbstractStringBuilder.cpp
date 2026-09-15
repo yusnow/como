@@ -171,8 +171,7 @@ Char AbstractStringBuilder::GetCharInternal(
     Char result = first_char;
     Char mask, to_ignore_mask;
     Integer num_to_read = 0;
-    for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80;
-         (first_char & mask);
+    for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80; (first_char & mask);
          num_to_read++, to_ignore_mask |= mask, mask >>= 1) {
         // 0x3F == 00111111
         result = (result << 6) + (*cur++ & 0x3F);
@@ -239,8 +238,7 @@ ECode AbstractStringBuilder::SetCharAt(
                 ptrdiff_t offset = p - mValue;
                 FAIL_RETURN(EnsureCapacityInternal(mByteCount + chByteSize - byteSize));
                 p = mValue + offset;
-            }
-            else if (chByteSize < byteSize) {
+            } else if (chByteSize < byteSize) {
                 memmove(const_cast<char*>(p) + chByteSize, p + byteSize,
                         mByteCount - (p - mValue + byteSize));
             }
@@ -315,8 +313,7 @@ ECode AbstractStringBuilder::Append(
     Integer len;
     s->GetLength(len);
     if (start < 0 || start > end || end > len) {
-        Logger::E("AbstractStringBuilder", "start %d, end %d, length %d",
-                start, end, len);
+        Logger::E("AbstractStringBuilder", "start %d, end %d, length %d", start, end, len);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     String str;
@@ -330,7 +327,7 @@ ECode AbstractStringBuilder::Append(
 {
     Integer len = str.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
-    for (Integer i = 0;  i < len;  i++) {
+    for (Integer i = 0; i < len; i++) {
         Append(str[i]);
     }
     return NOERROR;
@@ -341,12 +338,11 @@ ECode AbstractStringBuilder::Append(
     /* [in] */ Integer offset,
     /* [in] */ Integer len)
 {
-    if (offset < 0 || offset >= str.GetLength() || len < 0 ||
-        (offset + len > str.GetLength())) {
+    if (offset < 0 || offset >= str.GetLength() || len < 0 || (offset + len > str.GetLength())) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
-    for (Integer i = offset;  i < offset + len;  i++) {
+    for (Integer i = offset; i < offset + len; i++) {
         Append(str[i]);
     }
     return NOERROR;
@@ -362,8 +358,7 @@ ECode AbstractStringBuilder::Append(
         mValue[mByteCount++] = 'u';
         mValue[mByteCount++] = 'e';
         mCount += 4;
-    }
-    else {
+    } else {
         FAIL_RETURN(EnsureCapacityInternal(mByteCount + 5));
         mValue[mByteCount++] = 'f';
         mValue[mByteCount++] = 'a';
@@ -587,12 +582,12 @@ ECode AbstractStringBuilder::Insert(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (offset < 0 || len < 0 || (offset > str.GetLength() - len)) {
-        Logger::E("AbstractStringBuilder", "offset %d, len %d, str.length %d",
-                offset, len, str.GetLength());
+        Logger::E("AbstractStringBuilder", "offset %d, len %d, str.length %d", offset, len,
+                  str.GetLength());
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     Integer totalByteSize = 0;
-    for (Integer i = 0;  i < len;  i++) {
+    for (Integer i = 0; i < len; i++) {
         totalByteSize = String::GetByteSize(str[offset + i]);
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + totalByteSize));
@@ -613,7 +608,7 @@ ECode AbstractStringBuilder::Insert(
     }
 
     memmove(const_cast<char*>(p) + totalByteSize, p, mByteCount - (p - mValue));
-    for (Integer i = 0;  i < len;  i++) {
+    for (Integer i = 0; i < len; i++) {
         Char c = str[offset + i];
         byteSize = String::GetByteSize(c);
         String::WriteUTF8Bytes(const_cast<char*>(p), c, byteSize);
@@ -852,5 +847,5 @@ ECode AbstractStringBuilder::Reverse()
     return NOERROR;
 }
 
-} // namespace core
-} // namespace como
+}  // namespace core
+}  // namespace como

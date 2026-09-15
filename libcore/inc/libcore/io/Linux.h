@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_LINUX_H__
-#define __LIBCORE_IO_LINUX_H__
+#ifndef LIBCORE_IO_LINUX_H_
+#define LIBCORE_IO_LINUX_H_
 
 #include "como/core/SyncObject.h"
 #include "como.io.IByteBuffer.h"
@@ -65,10 +65,7 @@ using jing::system::IStructUtsname;
 namespace libcore {
 namespace io {
 
-class Linux
-    : public SyncObject
-    , public IOs
-{
+class Linux : public SyncObject, public IOs {
 public:
     Linux();
 
@@ -712,10 +709,9 @@ public:
         /* [out] */ Integer* result) override;
 };
 
-inline Linux::Linux()
-{}
+inline Linux::Linux() {}
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_LINUX_H__
+#endif  // LIBCORE_IO_LINUX_H_

@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CHASHSET_H__
-#define __COMO_UTIL_CHASHSET_H__
+#ifndef COMO_UTIL_CHASHSET_H_
+#define COMO_UTIL_CHASHSET_H_
 
 #include "como/util/HashSet.h"
 #include "_como_util_CHashSet.h"
@@ -23,9 +23,7 @@
 namespace como {
 namespace util {
 
-Coclass(CHashSet)
-    , public HashSet
-{
+Coclass(CHashSet), public HashSet {
 public:
     COMO_OBJECT_DECL();
 
@@ -34,7 +32,7 @@ public:
         /* [out] */ IInterface** obj) override;
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CHASHSET_H__
+#endif  // COMO_UTIL_CHASHSET_H_

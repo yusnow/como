@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CFORMATTER_H__
-#define __COMO_UTIL_CFORMATTER_H__
+#ifndef COMO_UTIL_CFORMATTER_H_
+#define COMO_UTIL_CFORMATTER_H_
 
 #include "como/util/Formatter.h"
 #include "_como_util_CFormatter.h"
@@ -23,14 +23,12 @@
 namespace como {
 namespace util {
 
-Coclass(CFormatter)
-    , public Formatter
-{
+Coclass(CFormatter), public Formatter {
 public:
     COMO_OBJECT_DECL();
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CFORMATTER_H__
+#endif  // COMO_UTIL_CFORMATTER_H_

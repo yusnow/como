@@ -40,5 +40,5 @@ ECode UUIDFactory::FromString(
     return UUID::FromString(name, uuid);
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como

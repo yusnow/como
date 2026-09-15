@@ -81,7 +81,7 @@ ECode FieldPosition::SetBeginIndex(
 ECode FieldPosition::SetEndIndex(
     /* [in] */ Integer index)
 {
-    mEndIndex= index;
+    mEndIndex = index;
     return NOERROR;
 }
 
@@ -107,14 +107,12 @@ ECode FieldPosition::Equals(
             same = false;
             return NOERROR;
         }
-    }
-    else if (!Object::Equals(mAttribute, other->mAttribute)) {
+    } else if (!Object::Equals(mAttribute, other->mAttribute)) {
         same = false;
         return NOERROR;
     }
-    same = (mBeginIndex == other->mBeginIndex) &&
-            (mEndIndex == other->mEndIndex) &&
-            (mField == other->mField);
+    same = (mBeginIndex == other->mBeginIndex) && (mEndIndex == other->mEndIndex) &&
+           (mField == other->mField);
     return NOERROR;
 }
 
@@ -129,8 +127,8 @@ ECode FieldPosition::ToString(
     /* [out] */ String& desc)
 {
     desc = String::Format("%s[mField=%d,mAttribute=%s,mBeginIndex=%d,mEndIndex=%d]",
-            Object::GetCoclassName((IFieldPosition*)this).string(), mField,
-            Object::ToString(mAttribute).string(), mBeginIndex, mEndIndex);
+                          Object::GetCoclassName((IFieldPosition*)this).string(), mField,
+                          Object::ToString(mAttribute).string(), mBeginIndex, mEndIndex);
     return NOERROR;
 }
 
@@ -188,5 +186,5 @@ ECode FieldPosition::Delegate::Formatted(
     return NOERROR;
 }
 
-}
-}
+}  // namespace text
+}  // namespace como

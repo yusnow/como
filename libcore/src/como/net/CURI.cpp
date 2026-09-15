@@ -38,7 +38,7 @@ Boolean InSet(
     if (c <= 0 || c > 127) {
         return false;
     }
-    for (const char* p = set;  *p != '\0';  p++) {
+    for (const char* p = set; *p != '\0'; p++) {
         if (c == (Char)*p) {
             return true;
         }
@@ -159,40 +159,38 @@ Boolean IsISOControl(Char c)
 
 Boolean IsSpaceChar(Char c)
 {
-    return c == 0x20 || c == 0xA0 || (c >= 0x2000 && c <= 0x200A) ||
-           c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F ||
-           c == 0x3000;
+    return c == 0x20 || c == 0xA0 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 ||
+           c == 0x202F || c == 0x205F || c == 0x3000;
 }
 
 /** The components a URI is made of. */
-struct UriParts
-{
+struct UriParts {
     /** The scheme name, unset for a relative URI. */
-    String  scheme;
+    String scheme;
 
     /** The scheme specific part. */
-    String  schemeSpecificPart;
+    String schemeSpecificPart;
 
     /** The authority, unset when it is not defined. */
-    String  authority;
+    String authority;
 
     /** The user info of a server based authority. */
-    String  userInfo;
+    String userInfo;
 
     /** The host of a server based authority. */
-    String  host;
+    String host;
 
     /** The port of a server based authority, -1 when absent. */
     Integer port = -1;
 
     /** The path. */
-    String  path;
+    String path;
 
     /** The query. */
-    String  query;
+    String query;
 
     /** The fragment. */
-    String  fragment;
+    String fragment;
 
     /** Tells whether the scheme specific part is opaque. */
     Boolean opaque = false;
@@ -210,17 +208,14 @@ struct UriParts
  * reports its failure through its own return value, so that the authority
  * can still be retried as a registry based one.
  */
-class UriParser
-{
+class UriParser {
 public:
     UriParser(
         /* [in] */ const String& spec,
         /* [in] */ UriParts& parts)
-        : mSpec(spec)
-        , mChars(spec.GetChars())
-        , mLen(spec.GetLength())
-        , mParts(parts)
-    {}
+        : mSpec(spec), mChars(spec.GetChars()), mLen(spec.GetLength()), mParts(parts)
+    {
+    }
 
     ECode Parse(
         /* [in] */ Boolean requireServerAuthority)
@@ -231,7 +226,7 @@ public:
         Integer p = Scan(0, mLen, "/?#", ":");
         if (p >= 0 && At(p, mLen, ':')) {
             if (p == 0) {
-                mStatus = E_URI_SYNTAX_EXCEPTION;         // scheme name expected
+                mStatus = E_URI_SYNTAX_EXCEPTION;  // scheme name expected
                 return mStatus;
             }
             if (!CheckChars(0, 1, IsAlpha, false)) {
@@ -248,11 +243,10 @@ public:
                 if (FAILED(mStatus)) {
                     return mStatus;
                 }
-            }
-            else {
+            } else {
                 Integer q = Scan(p, mLen, nullptr, "#");
                 if (q <= p) {
-                    mStatus = E_URI_SYNTAX_EXCEPTION;     // opaque part expected
+                    mStatus = E_URI_SYNTAX_EXCEPTION;  // opaque part expected
                     return mStatus;
                 }
                 if (!CheckChars(p, q, IsUric, true)) {
@@ -261,8 +255,7 @@ public:
                 p = q;
             }
             mParts.schemeSpecificPart = Range(ssp, p);
-        }
-        else {
+        } else {
             Integer ssp = 0;
             p = ParseHierarchical(0, mLen);
             if (FAILED(mStatus)) {
@@ -279,15 +272,14 @@ public:
             p = mLen;
         }
         if (p < mLen) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // end of URI expected
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // end of URI expected
             return mStatus;
         }
 
         // The counterpart of URI.isOpaque(): an absolute URI whose scheme
         // specific part does not start with a slash is opaque.
-        mParts.opaque = !mParts.scheme.IsNull() &&
-                (mParts.schemeSpecificPart.GetLength() == 0 ||
-                 mParts.schemeSpecificPart.GetChar(0) != '/');
+        mParts.opaque = !mParts.scheme.IsNull() && (mParts.schemeSpecificPart.GetLength() == 0 ||
+                                                    mParts.schemeSpecificPart.GetChar(0) != '/');
         return NOERROR;
     }
 
@@ -363,10 +355,10 @@ private:
         if (c == '%') {
             // Process an escape pair
             if (start + 3 <= end && IsHexDigit(mChars[start + 1]) &&
-                    IsHexDigit(mChars[start + 2])) {
+                IsHexDigit(mChars[start + 2])) {
                 return start + 3;
             }
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // malformed escape pair
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // malformed escape pair
             return -1;
         }
         if (c > 128 && !IsSpaceChar(c) && !IsISOControl(c)) {
@@ -377,11 +369,7 @@ private:
     }
 
     /** Scans the characters that match the given class. */
-    Integer ScanClass(
-        Integer start,
-        Integer end,
-        CharClass klass,
-        Boolean allowEscapes)
+    Integer ScanClass(Integer start, Integer end, CharClass klass, Boolean allowEscapes)
     {
         Integer p = start;
         while (p < end) {
@@ -406,17 +394,13 @@ private:
     }
 
     /** Checks that every character of [start, end) matches the given class. */
-    Boolean CheckChars(
-        Integer start,
-        Integer end,
-        CharClass klass,
-        Boolean allowEscapes)
+    Boolean CheckChars(Integer start, Integer end, CharClass klass, Boolean allowEscapes)
     {
         Integer p = ScanClass(start, end, klass, allowEscapes);
         if (p >= end) {
             return true;
         }
-        mStatus = E_URI_SYNTAX_EXCEPTION;                 // illegal character
+        mStatus = E_URI_SYNTAX_EXCEPTION;  // illegal character
         return false;
     }
 
@@ -442,13 +426,11 @@ private:
                 if (FAILED(mStatus)) {
                     return p;
                 }
-            }
-            else if (q < end) {
+            } else if (q < end) {
                 // DEVIATION: an empty authority is allowed when it is
                 // followed by a non empty path, query or fragment
-            }
-            else {
-                mStatus = E_URI_SYNTAX_EXCEPTION;         // authority expected
+            } else {
+                mStatus = E_URI_SYNTAX_EXCEPTION;  // authority expected
                 return p;
             }
         }
@@ -515,12 +497,11 @@ private:
             ECode ec = ParseServer(p, end, q);
             if (SUCCEEDED(ec)) {
                 if (q < end) {
-                    mStatus = E_URI_SYNTAX_EXCEPTION;     // end of authority expected
+                    mStatus = E_URI_SYNTAX_EXCEPTION;  // end of authority expected
                     return end;
                 }
                 mParts.authority = Range(p, end);
-            }
-            else {
+            } else {
                 // Undo the results of the failed parse
                 mParts.userInfo = String();
                 mParts.host = String();
@@ -542,13 +523,11 @@ private:
         if (q < end) {
             if (regChars) {
                 mParts.authority = Range(p, end);
-            }
-            else if (serverError != NOERROR) {
+            } else if (serverError != NOERROR) {
                 // It was probably a malformed IPv6 address
                 mStatus = serverError;
-            }
-            else {
-                mStatus = E_URI_SYNTAX_EXCEPTION;         // illegal character in the authority
+            } else {
+                mStatus = E_URI_SYNTAX_EXCEPTION;  // illegal character in the authority
             }
         }
         return end;
@@ -567,7 +546,7 @@ private:
                 return mStatus;
             }
             mParts.userInfo = Range(p, q);
-            p = q + 1;                          // Skip '@'
+            p = q + 1;  // Skip '@'
         }
 
         // hostname, IPv4 address, or IPv6 address
@@ -585,14 +564,13 @@ private:
                         return mStatus;
                     }
                     if (r + 1 == q) {
-                        return E_URI_SYNTAX_EXCEPTION;    // scope id expected
+                        return E_URI_SYNTAX_EXCEPTION;  // scope id expected
                     }
                     if (!CheckChars(r + 1, q, IsAlphaNum, false)) {
                         return mStatus;
                     }
                     (void)hostEnd;
-                }
-                else {
+                } else {
                     ParseIPv6Reference(p, q);
                     if (FAILED(mStatus)) {
                         return mStatus;
@@ -600,12 +578,10 @@ private:
                 }
                 mParts.host = Range(p - 1, q + 1);
                 p = q + 1;
+            } else {
+                return E_URI_SYNTAX_EXCEPTION;  // closing bracket expected
             }
-            else {
-                return E_URI_SYNTAX_EXCEPTION;        // closing bracket expected
-            }
-        }
-        else {
+        } else {
             q = ParseIPv4Address(p, end);
             if (q <= p) {
                 q = ParseHostname(p, end);
@@ -625,13 +601,13 @@ private:
                     return mStatus;
                 }
                 if (!ToInteger(p, q, mParts.port)) {
-                    return E_URI_SYNTAX_EXCEPTION;    // malformed port number
+                    return E_URI_SYNTAX_EXCEPTION;  // malformed port number
                 }
                 p = q;
             }
         }
         if (p < end) {
-            return E_URI_SYNTAX_EXCEPTION;            // port number expected
+            return E_URI_SYNTAX_EXCEPTION;  // port number expected
         }
 
         result = p;
@@ -642,7 +618,7 @@ private:
     Boolean ToInteger(Integer start, Integer end, Integer& value)
     {
         Long result = 0;
-        for (Integer i = start;  i < end;  i++) {
+        for (Integer i = start; i < end; i++) {
             Char c = mChars[i];
             if (!IsDigit(c)) {
                 return false;
@@ -664,7 +640,7 @@ private:
             return q;
         }
         Integer value = 0;
-        for (Integer i = start;  i < q;  i++) {
+        for (Integer i = start; i < q; i++) {
             value = value * 10 + (mChars[i] - '0');
             if (value > 255) {
                 return start;
@@ -680,8 +656,7 @@ private:
      * E_URI_SYNTAX_EXCEPTION when the interval holds something that looks
      * like an IPv4 address but is not a legal one.
      */
-    ECode ScanIPv4Address(
-        Integer start, Integer end, Boolean strict, Integer& result)
+    ECode ScanIPv4Address(Integer start, Integer end, Boolean strict, Integer& result)
     {
         Integer p = start;
         Integer q = start;
@@ -693,18 +668,33 @@ private:
         for (;;) {
             // Per RFC 2732: at most three digits per byte. Further
             // constraint: each element fits in a byte.
-            if ((q = ScanByte(p, m)) <= p) break;   p = q;
-            if ((q = Scan(p, m, '.')) <= p) break;  p = q;
-            if ((q = ScanByte(p, m)) <= p) break;   p = q;
-            if ((q = Scan(p, m, '.')) <= p) break;  p = q;
-            if ((q = ScanByte(p, m)) <= p) break;   p = q;
-            if ((q = Scan(p, m, '.')) <= p) break;  p = q;
-            if ((q = ScanByte(p, m)) <= p) break;   p = q;
-            if (q < m) break;
+            if ((q = ScanByte(p, m)) <= p)
+                break;
+            p = q;
+            if ((q = Scan(p, m, '.')) <= p)
+                break;
+            p = q;
+            if ((q = ScanByte(p, m)) <= p)
+                break;
+            p = q;
+            if ((q = Scan(p, m, '.')) <= p)
+                break;
+            p = q;
+            if ((q = ScanByte(p, m)) <= p)
+                break;
+            p = q;
+            if ((q = Scan(p, m, '.')) <= p)
+                break;
+            p = q;
+            if ((q = ScanByte(p, m)) <= p)
+                break;
+            p = q;
+            if (q < m)
+                break;
             result = q;
             return NOERROR;
         }
-        return E_URI_SYNTAX_EXCEPTION;                // malformed IPv4 address
+        return E_URI_SYNTAX_EXCEPTION;  // malformed IPv4 address
     }
 
     /**
@@ -732,7 +722,7 @@ private:
     {
         Integer p = -1;
         if (FAILED(ScanIPv4Address(start, end, true, p)) || p <= start) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;         // IPv4 address expected
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // IPv4 address expected
             return start;
         }
         return p;
@@ -745,7 +735,7 @@ private:
     {
         Integer p = start;
         Integer q;
-        Integer l = -1;                     // Start of the last parsed label
+        Integer l = -1;  // Start of the last parsed label
 
         do {
             // domainlabel = alphanum [ *( alphanum | "-" | "_" ) alphanum ]
@@ -762,7 +752,7 @@ private:
             q = ScanClass(p, end, IsDomainLabel, false);
             if (q > p) {
                 if (mChars[q - 1] == '-') {
-                    mStatus = E_URI_SYNTAX_EXCEPTION; // illegal character in hostname
+                    mStatus = E_URI_SYNTAX_EXCEPTION;  // illegal character in hostname
                     return p;
                 }
                 p = q;
@@ -775,17 +765,17 @@ private:
         } while (p < end);
 
         if (p < end && !At(p, end, ':')) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;     // illegal character in hostname
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // illegal character in hostname
             return p;
         }
         if (l < 0) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;     // hostname expected
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // hostname expected
             return p;
         }
         // For a fully qualified hostname, check that the rightmost label
         // starts with an alpha character
         if (l > start && !IsAlpha(mChars[l])) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;     // illegal character in hostname
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // illegal character in hostname
             return p;
         }
         mParts.host = Range(start, p);
@@ -828,13 +818,11 @@ private:
             if (At(p, end, "::")) {
                 compressedZeros = true;
                 p = ScanHexPost(p + 2, end);
-            }
-            else if (At(p, end, ':')) {
+            } else if (At(p, end, ':')) {
                 p = TakeIPv4Address(p + 1, end);
                 mIPv6ByteCount += 4;
             }
-        }
-        else if (At(p, end, "::")) {
+        } else if (At(p, end, "::")) {
             compressedZeros = true;
             p = ScanHexPost(p + 2, end);
         }
@@ -842,19 +830,19 @@ private:
             return p;
         }
         if (p < end) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // malformed IPv6 address
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // malformed IPv6 address
             return p;
         }
         if (mIPv6ByteCount > 16) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // IPv6 address too long
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // IPv6 address too long
             return p;
         }
         if (!compressedZeros && mIPv6ByteCount < 16) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // IPv6 address too short
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // IPv6 address too short
             return p;
         }
         if (compressedZeros && mIPv6ByteCount == 16) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;             // malformed IPv6 address
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // malformed IPv6 address
             return p;
         }
         return p;
@@ -881,8 +869,7 @@ private:
                 p = TakeIPv4Address(p, end);
                 mIPv6ByteCount += 4;
             }
-        }
-        else {
+        } else {
             p = TakeIPv4Address(p, end);
             mIPv6ByteCount += 4;
         }
@@ -899,11 +886,11 @@ private:
         if (q <= p) {
             return -1;
         }
-        if (At(q, end, '.')) {                  // Beginning of an IPv4 address
+        if (At(q, end, '.')) {  // Beginning of an IPv4 address
             return -1;
         }
         if (q > p + 4) {
-            mStatus = E_URI_SYNTAX_EXCEPTION;   // IPv6 hexadecimal sequence too long
+            mStatus = E_URI_SYNTAX_EXCEPTION;  // IPv6 hexadecimal sequence too long
             return p;
         }
         mIPv6ByteCount += 2;
@@ -913,15 +900,15 @@ private:
                 break;
             }
             if (At(p + 1, end, ':')) {
-                break;                          // "::"
+                break;  // "::"
             }
             p++;
             q = ScanClass(p, end, IsHexDigit, false);
             if (q <= p) {
-                mStatus = E_URI_SYNTAX_EXCEPTION; // digits for an IPv6 address expected
+                mStatus = E_URI_SYNTAX_EXCEPTION;  // digits for an IPv6 address expected
                 return p;
             }
-            if (At(q, end, '.')) {              // Beginning of an IPv4 address
+            if (At(q, end, '.')) {  // Beginning of an IPv4 address
                 p--;
                 break;
             }
@@ -937,7 +924,7 @@ private:
 
 private:
     /** The string being parsed. */
-    String  mSpec;
+    String mSpec;
 
     /** The string being parsed, as code points. */
     Array<Char> mChars;
@@ -949,7 +936,7 @@ private:
     UriParts& mParts;
 
     /** The first error the parser ran into, if any. */
-    ECode   mStatus = NOERROR;
+    ECode mStatus = NOERROR;
 
     /** Tells whether a server based authority is mandatory. */
     Boolean mRequireServerAuthority = false;
@@ -990,24 +977,18 @@ Integer AppendUtf8(
         if (b0 < 0x80) {
             out[outLen++] = (Char)b0;
             i += 1;
-        }
-        else if ((b0 & 0xE0) == 0xC0 && (b1 & 0xC0) == 0x80) {
+        } else if ((b0 & 0xE0) == 0xC0 && (b1 & 0xC0) == 0x80) {
             out[outLen++] = (Char)(((b0 & 0x1F) << 6) | (b1 & 0x3F));
             i += 2;
-        }
-        else if ((b0 & 0xF0) == 0xE0 && (b1 & 0xC0) == 0x80 &&
-                (b2 & 0xC0) == 0x80) {
-            out[outLen++] = (Char)(((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) |
-                    (b2 & 0x3F));
+        } else if ((b0 & 0xF0) == 0xE0 && (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+            out[outLen++] = (Char)(((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F));
             i += 3;
-        }
-        else if ((b0 & 0xF8) == 0xF0 && (b1 & 0xC0) == 0x80 &&
-                (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80) {
-            out[outLen++] = (Char)(((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) |
-                    ((b2 & 0x3F) << 6) | (b3 & 0x3F));
+        } else if ((b0 & 0xF8) == 0xF0 && (b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 &&
+                   (b3 & 0xC0) == 0x80) {
+            out[outLen++] = (Char)(((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) |
+                                   (b3 & 0x3F));
             i += 4;
-        }
-        else {
+        } else {
             out[outLen++] = (Char)b0;
             i += 1;
         }
@@ -1047,18 +1028,16 @@ String Decode(
         }
         // Collect the escaped octets that follow each other
         Integer byteCount = 0;
-        while (i + 2 < n && chars[i] == '%' &&
-                IsHexDigit(chars[i + 1]) && IsHexDigit(chars[i + 2])) {
-            bytes[byteCount++] = (Byte)((HexValue(chars[i + 1]) << 4) |
-                    HexValue(chars[i + 2]));
+        while (i + 2 < n && chars[i] == '%' && IsHexDigit(chars[i + 1]) &&
+               IsHexDigit(chars[i + 2])) {
+            bytes[byteCount++] = (Byte)((HexValue(chars[i + 1]) << 4) | HexValue(chars[i + 2]));
             i += 3;
         }
         if (byteCount == 0) {
             // Not an escape pair: keep the '%' as it is
             out[outLen++] = '%';
             i++;
-        }
-        else {
+        } else {
             outLen = AppendUtf8(bytes, byteCount, out, outLen);
         }
     }
@@ -1114,7 +1093,7 @@ Integer CompareStringsIgnoreCase(
     Integer sn = s.GetLength();
     Integer tn = t.GetLength();
     Integer n = sn < tn ? sn : tn;
-    for (Integer i = 0;  i < n;  i++) {
+    for (Integer i = 0; i < n; i++) {
         Integer c = ToLower(s.GetChar(i)) - ToLower(t.GetChar(i));
         if (c != 0) {
             return c;
@@ -1179,10 +1158,8 @@ Integer NeedsNormalization(
     while (p <= end) {
         // Looking at "." or ".."?
         if (path.GetChar(p) == '.' &&
-                ((p == end) ||
-                 (path.GetChar(p + 1) == '/') ||
-                 (path.GetChar(p + 1) == '.' &&
-                  ((p + 1 == end) || (path.GetChar(p + 2) == '/'))))) {
+            ((p == end) || (path.GetChar(p + 1) == '/') ||
+             (path.GetChar(p + 1) == '.' && ((p + 1 == end) || (path.GetChar(p + 2) == '/'))))) {
             normal = false;
         }
         ns++;
@@ -1276,7 +1253,7 @@ Integer JoinPath(
         p++;
     }
 
-    for (Integer i = 0;  i < ns;  i++) {
+    for (Integer i = 0; i < ns; i++) {
         Integer q = segs[i];
         if (q == -1) {
             // Ignore this segment
@@ -1292,8 +1269,7 @@ Integer JoinPath(
                 path[p] = '/';
                 p++;
             }
-        }
-        else if (p < q) {
+        } else if (p < q) {
             // Copy q down to p
             while (q <= end && path[q] != '\0') {
                 path[p] = path[q];
@@ -1325,8 +1301,8 @@ void RemoveDots(
     Integer ns = segs.GetLength();
     Integer end = path.GetLength() - 1;
 
-    for (Integer i = 0;  i < ns;  i++) {
-        Integer dots = 0;               // Number of dots found (0, 1, or 2)
+    for (Integer i = 0; i < ns; i++) {
+        Integer dots = 0;  // Number of dots found (0, 1, or 2)
 
         // Find the next occurrence of "." or ".."
         do {
@@ -1335,13 +1311,10 @@ void RemoveDots(
                 if (p == end) {
                     dots = 1;
                     break;
-                }
-                else if (path[p + 1] == '\0') {
+                } else if (path[p + 1] == '\0') {
                     dots = 1;
                     break;
-                }
-                else if (path[p + 1] == '.' &&
-                        ((p + 1 == end) || (path[p + 2] == '\0'))) {
+                } else if (path[p + 1] == '.' && ((p + 1 == end) || (path[p + 2] == '\0'))) {
                     dots = 2;
                     break;
                 }
@@ -1355,25 +1328,22 @@ void RemoveDots(
         if (dots == 1) {
             // Remove this occurrence of "."
             segs[i] = -1;
-        }
-        else {
+        } else {
             // If there is a preceding non ".." segment, remove both it and
             // this occurrence of ".."
             Integer j;
-            for (j = i - 1;  j >= 0;  j--) {
+            for (j = i - 1; j >= 0; j--) {
                 if (segs[j] != -1) {
                     break;
                 }
             }
             if (j >= 0) {
                 Integer q = segs[j];
-                if (!(path[q] == '.' && path[q + 1] == '.' &&
-                        path[q + 2] == '\0')) {
+                if (!(path[q] == '.' && path[q + 1] == '.' && path[q + 2] == '\0')) {
                     segs[i] = -1;
                     segs[j] = -1;
                 }
-            }
-            else if (removeLeading) {
+            } else if (removeLeading) {
                 segs[i] = -1;
             }
         }
@@ -1395,7 +1365,7 @@ void MaybeAddLeadingDot(
     }
 
     Integer ns = segs.GetLength();
-    Integer f = 0;                      // Index of the first segment
+    Integer f = 0;  // Index of the first segment
     while (f < ns) {
         if (segs[f] >= 0) {
             break;
@@ -1434,14 +1404,14 @@ String NormalizePath(
     /* [in] */ Boolean removeLeading)
 {
     // Does this path need normalization?
-    Integer ns = NeedsNormalization(ps);        // Number of segments
+    Integer ns = NeedsNormalization(ps);  // Number of segments
     if (ns < 0) {
         // Nope, just return it
         return ps;
     }
 
-    Array<Char> path = ps.GetChars();           // Path in char-array form
-    Array<Integer> segs(ns);                    // Segment-index array
+    Array<Char> path = ps.GetChars();  // Path in char-array form
+    Array<Integer> segs(ns);           // Segment-index array
     SplitPath(path, segs);
     RemoveDots(path, segs, removeLeading);
     MaybeAddLeadingDot(path, segs);
@@ -1467,8 +1437,7 @@ String ResolvePath(
         if (i >= 0) {
             path = base.Substring(0, i + 1);
         }
-    }
-    else {
+    } else {
         String sb;
         // 5.2 (6a)
         if (i >= 0) {
@@ -1483,7 +1452,7 @@ String ResolvePath(
     return NormalizePath(path, true);
 }
 
-} // anonymous namespace
+}  // anonymous namespace
 
 ECode CURI::Constructor(
     /* [in] */ const String& spec)
@@ -1611,16 +1580,15 @@ ECode CURI::ToString(
         if (!mSchemeSpecificPart.IsNull()) {
             sb += mSchemeSpecificPart;
         }
-    }
-    else {
+    } else {
         if (!mHost.IsNull()) {
             sb += "//";
             if (!mUserInfo.IsNull()) {
                 sb += mUserInfo;
                 sb += "@";
             }
-            Boolean needBrackets = (mHost.IndexOf(':') >= 0) &&
-                    !mHost.StartsWith("[") && !mHost.EndsWith("]");
+            Boolean needBrackets =
+                (mHost.IndexOf(':') >= 0) && !mHost.StartsWith("[") && !mHost.EndsWith("]");
             if (needBrackets) {
                 sb += "[";
             }
@@ -1632,8 +1600,7 @@ ECode CURI::ToString(
                 sb += ":";
                 sb += String::Format("%d", mPort);
             }
-        }
-        else if (!mAuthority.IsNull()) {
+        } else if (!mAuthority.IsNull()) {
             sb += "//";
             sb += mAuthority;
         }
@@ -1671,8 +1638,7 @@ ECode CURI::CompareTo(
         // This URI is opaque
         if (other->mPath.IsNull()) {
             // Both are opaque, compare their scheme specific parts
-            if ((c = CompareStrings(mSchemeSpecificPart,
-                    other->mSchemeSpecificPart)) != 0) {
+            if ((c = CompareStrings(mSchemeSpecificPart, other->mSchemeSpecificPart)) != 0) {
                 result = c;
                 return NOERROR;
             }
@@ -1681,8 +1647,7 @@ ECode CURI::CompareTo(
         }
         result = +1;
         return NOERROR;
-    }
-    else if (other->mPath.IsNull()) {
+    } else if (other->mPath.IsNull()) {
         // That URI is opaque
         result = -1;
         return NOERROR;
@@ -1703,8 +1668,7 @@ ECode CURI::CompareTo(
             result = c;
             return NOERROR;
         }
-    }
-    else {
+    } else {
         // Compare the raw authorities
         if ((c = CompareStrings(mAuthority, other->mAuthority)) != 0) {
             result = c;
@@ -1740,8 +1704,7 @@ ECode CURI::Normalize(
         return NOERROR;
     }
 
-    return MakeUri(mScheme, mAuthority, mUserInfo, mHost, mPort,
-            np, mQuery, mFragment, normalized);
+    return MakeUri(mScheme, mAuthority, mUserInfo, mHost, mPort, np, mQuery, mFragment, normalized);
 }
 
 ECode CURI::Resolve(
@@ -1759,16 +1722,15 @@ ECode CURI::Resolve(
     }
 
     // 5.2 (2): A reference to the current document, a lone fragment
-    if (child->mScheme.IsNull() && child->mAuthority.IsNull() &&
-            child->mPath.GetLength() == 0 && !child->mFragment.IsNull() &&
-            child->mQuery.IsNull()) {
+    if (child->mScheme.IsNull() && child->mAuthority.IsNull() && child->mPath.GetLength() == 0 &&
+        !child->mFragment.IsNull() && child->mQuery.IsNull()) {
         // The very same fragment leaves this URI alone
         if (!mFragment.IsNull() && child->mFragment.Equals(mFragment)) {
             resolved = (IURI*)this;
             return NOERROR;
         }
-        return MakeUri(mScheme, mAuthority, mUserInfo, mHost, mPort,
-                mPath, mQuery, child->mFragment, resolved);
+        return MakeUri(mScheme, mAuthority, mUserInfo, mHost, mPort, mPath, mQuery,
+                       child->mFragment, resolved);
     }
 
     // 5.2 (3): The child is absolute, use it as it is
@@ -1798,17 +1760,14 @@ ECode CURI::Resolve(
             // the child carries none
             path = mPath;
             query = !child->mQuery.IsNull() ? child->mQuery : mQuery;
-        }
-        else if (child->mPath.GetChar(0) == '/') {
+        } else if (child->mPath.GetChar(0) == '/') {
             // Another additional path from the RFC 3986 RI: the dots have
             // to be removed from an absolute path too
             path = NormalizePath(child->mPath, true);
-        }
-        else {
+        } else {
             path = ResolvePath(mPath, child->mPath);
         }
-    }
-    else {
+    } else {
         authority = child->mAuthority;
         userInfo = child->mUserInfo;
         host = child->mHost;
@@ -1817,8 +1776,8 @@ ECode CURI::Resolve(
     }
 
     // 5.2 (7): Assemble the result
-    return MakeUri(mScheme, authority, userInfo, host, port,
-            path, query, child->mFragment, resolved);
+    return MakeUri(mScheme, authority, userInfo, host, port, path, query, child->mFragment,
+                   resolved);
 }
 
 ECode CURI::Relativize(
@@ -1837,7 +1796,7 @@ ECode CURI::Relativize(
 
     // Both URIs have to share their scheme and authority
     if (!EqualStringsIgnoreCase(mScheme, child->mScheme) ||
-            !EqualStrings(mAuthority, child->mAuthority)) {
+        !EqualStrings(mAuthority, child->mAuthority)) {
         relative = that;
         return NOERROR;
     }
@@ -1861,8 +1820,8 @@ ECode CURI::Relativize(
     }
 
     String path = cp.Substring(bp.GetLength());
-    return MakeUri(String(), String(), String(), String(), -1,
-            path, child->mQuery, child->mFragment, relative);
+    return MakeUri(String(), String(), String(), String(), -1, path, child->mQuery,
+                   child->mFragment, relative);
 }
 
 ECode CURI::MakeUri(
@@ -1910,5 +1869,5 @@ ECode CURI::MakeUri(
     return NOERROR;
 }
 
-} // namespace net
-} // namespace como
+}  // namespace net
+}  // namespace como

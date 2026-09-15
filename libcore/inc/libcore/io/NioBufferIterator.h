@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __LIBCORE_IO_NIOBUFFERITERATOR_H__
-#define __LIBCORE_IO_NIOBUFFERITERATOR_H__
+#ifndef LIBCORE_IO_NIOBUFFERITERATOR_H_
+#define LIBCORE_IO_NIOBUFFERITERATOR_H_
 
 #include "como/core/SyncObject.h"
 #include "libcore.io.IBufferIterator.h"
@@ -26,10 +26,7 @@ using como::core::SyncObject;
 namespace libcore {
 namespace io {
 
-class NioBufferIterator
-    : public SyncObject
-    , public IBufferIterator
-{
+class NioBufferIterator : public SyncObject, public IBufferIterator {
 public:
     COMO_INTERFACE_DECL();
 
@@ -87,7 +84,7 @@ private:
     Integer mPosition = 0;
 };
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_NIOBUFFERITERATOR_H__
+#endif  // LIBCORE_IO_NIOBUFFERITERATOR_H_

@@ -20,8 +20,8 @@ namespace como {
 namespace util {
 namespace calendar {
 
-static const InterfaceID IID_ImmutableGregorianDate =
-        {{0x5501a9ff,0x1afb,0x4023,0x907e,{0xfc,0x7b,0xff,0x2b,0x86,0xed}}, &CID_libcore};
+static const InterfaceID IID_ImmutableGregorianDate = {
+    {0x5501a9ff, 0x1afb, 0x4023, 0x907e, {0xfc, 0x7b, 0xff, 0x2b, 0x86, 0xed}}, &CID_libcore};
 
 IInterface* ImmutableGregorianDate::Probe(
     /* [in] */ const InterfaceID& iid)
@@ -305,8 +305,7 @@ ECode ImmutableGregorianDate::Equals(
         same = false;
         return NOERROR;
     }
-    BaseCalendar::Date* thatDate = ((ImmutableGregorianDate*)
-            IBaseCalendarDate::Probe(obj))->mDate;
+    BaseCalendar::Date* thatDate = ((ImmutableGregorianDate*)IBaseCalendarDate::Probe(obj))->mDate;
     same = Object::Equals((IBaseCalendarDate*)mDate, (IBaseCalendarDate*)thatDate);
     return NOERROR;
 }
@@ -362,7 +361,7 @@ ECode ImmutableGregorianDate::SetZoneOffset(
 }
 
 ECode ImmutableGregorianDate::GetDaylightSaving(
-        /* [out] */ Integer& ds)
+    /* [out] */ Integer& ds)
 {
     return mDate->GetDaylightSaving(ds);
 }
@@ -385,6 +384,6 @@ ECode ImmutableGregorianDate::SetNormalizedYear(
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 
-}
-}
-}
+}  // namespace calendar
+}  // namespace util
+}  // namespace como

@@ -30,8 +30,8 @@
  * limitations under the License.
  */
 
-#ifndef __LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H__
-#define __LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H__
+#ifndef LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H_
+#define LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H_
 
 #include <comotypes.h>
 #include <pthread.h>
@@ -41,8 +41,7 @@ using namespace como;
 namespace libcore {
 namespace io {
 
-class AsynchronousCloseMonitor
-{
+class AsynchronousCloseMonitor {
 public:
     AsynchronousCloseMonitor(
         /* [in] */ Integer fd);
@@ -64,12 +63,11 @@ private:
     Boolean mSignaled;
 };
 
-inline Boolean AsynchronousCloseMonitor::WasSignaled()
-{
+inline Boolean AsynchronousCloseMonitor::WasSignaled() {
     return mSignaled;
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore
 
-#endif // __LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H__
+#endif  // LIBCORE_IO_ASYNCHRONOUSCLOSEMONITOR_H_

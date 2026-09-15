@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_SIMPLETIMEZONE_H__
-#define __COMO_UTIL_SIMPLETIMEZONE_H__
+#ifndef COMO_UTIL_SIMPLETIMEZONE_H_
+#define COMO_UTIL_SIMPLETIMEZONE_H_
 
 #include "como/util/TimeZone.h"
 #include "como.util.ISimpleTimeZone.h"
@@ -34,10 +34,7 @@ using como::util::calendar::IGregorian;
 namespace como {
 namespace util {
 
-class SimpleTimeZone
-    : public TimeZone
-    , public ISimpleTimeZone
-{
+class SimpleTimeZone : public TimeZone, public ISimpleTimeZone {
 public:
     COMO_INTERFACE_DECL();
 
@@ -331,10 +328,10 @@ private:
     Integer mEndTimeMode;
 
     /**
-     * The year in which daylight saving time is first observed.  This is an {@link GregorianCalendar#AD AD}
-     * value.  If this value is less than 1 then daylight saving time is observed
-     * for all <code>AD</code> years.
-     * <p>If <code>useDaylight</code> is false, this value is ignored.
+     * The year in which daylight saving time is first observed.  This is an {@link
+     * GregorianCalendar#AD AD} value.  If this value is less than 1 then daylight saving time is
+     * observed for all <code>AD</code> years. <p>If <code>useDaylight</code> is false, this value
+     * is ignored.
      */
     Integer mStartYear;
 
@@ -350,13 +347,14 @@ private:
      * A boolean value which is true if and only if this zone uses daylight
      * saving time.  If this value is false, several other fields are ignored.
      */
-    Boolean mUseDaylight = false; // indicate if this time zone uses DST
+    Boolean mUseDaylight = false;  // indicate if this time zone uses DST
 
     static constexpr Integer mMillisPerHour = 60 * 60 * 1000;
     static constexpr Integer mMillisPerDay = 24 * mMillisPerHour;
 
-    static constexpr Byte sStaticMonthLength[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-    static constexpr Byte sStaticLeapMonthLength[] = {31,29,31,30,31,30,31,31,30,31,30,31};
+    static constexpr Byte sStaticMonthLength[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    static constexpr Byte sStaticLeapMonthLength[] = {31, 29, 31, 30, 31, 30,
+                                                      31, 31, 30, 31, 30, 31};
 
     /**
      * Variables specifying the mode of the start rule.  Takes the following
@@ -439,14 +437,13 @@ private:
     /**
      * Constants specifying values of startMode and endMode.
      */
-    static constexpr Integer DOM_MODE = 1; // Exact day of month, "Mar 1"
-    static constexpr Integer DOW_IN_MONTH_MODE = 2; // Day of week in month, "lastSun"
-    static constexpr Integer DOW_GE_DOM_MODE = 3; // Day of week after day of month, "Sun>=15"
-    static constexpr Integer DOW_LE_DOM_MODE = 4; // Day of week before day of month, "Sun<=21"
-
+    static constexpr Integer DOM_MODE = 1;           // Exact day of month, "Mar 1"
+    static constexpr Integer DOW_IN_MONTH_MODE = 2;  // Day of week in month, "lastSun"
+    static constexpr Integer DOW_GE_DOM_MODE = 3;    // Day of week after day of month, "Sun>=15"
+    static constexpr Integer DOW_LE_DOM_MODE = 4;    // Day of week before day of month, "Sun<=21"
 };
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_SIMPLETIMEZONE_H__
+#endif  // COMO_UTIL_SIMPLETIMEZONE_H_

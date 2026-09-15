@@ -55,7 +55,7 @@ ECode StreamDecoder::ForInputStreamReader(
     ECode ec = Charset::IsSupported(csn, supported);
     if (FAILED(ec) || !supported) {
         Logger::E("StreamDecoder", "Unsupported encoding: %s",
-                csn.IsNull() ? "<null>" : csn.string());
+                  csn.IsNull() ? "<null>" : csn.string());
         return E_UNSUPPORTED_ENCODING_EXCEPTION;
     }
 
@@ -351,8 +351,7 @@ ECode StreamDecoder::ImplRead(
             Integer pos = 0;
             cbb->GetPosition(pos);
             if (pos <= off) {
-                Logger::E("StreamDecoder",
-                        "Decoder overflowed without producing a character");
+                Logger::E("StreamDecoder", "Decoder overflowed without producing a character");
                 return E_IO_EXCEPTION;
             }
             break;
@@ -454,11 +453,9 @@ ECode StreamDecoder::Read(
     Integer off = offset;
     Integer len = length;
     Integer total = (Integer)cbuf.GetLength();
-    if ((off < 0) || (off > total) || (len < 0) ||
-            ((off + len) > total) || ((off + len) < 0)) {
+    if ((off < 0) || (off > total) || (len < 0) || ((off + len) > total) || ((off + len) < 0)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-    else if (len == 0) {
+    } else if (len == 0) {
         number = 0;
         return NOERROR;
     }
@@ -525,6 +522,6 @@ ECode StreamDecoder::Close()
     return ImplClose();
 }
 
-} // namespace charset
-} // namespace io
-} // namespace como
+}  // namespace charset
+}  // namespace io
+}  // namespace como

@@ -21,14 +21,14 @@ namespace core {
 
 NativeFaultManager sFaultManager;
 
-NativeFaultManager::NativeFaultManager()
-    : mInitialized(false)
+NativeFaultManager::NativeFaultManager() : mInitialized(false)
 {
     sigaction(SIGSEGV, nullptr, &mOldaction);
 }
 
 NativeFaultManager::~NativeFaultManager()
-{}
+{
+}
 
-}
-}
+}  // namespace core
+}  // namespace como

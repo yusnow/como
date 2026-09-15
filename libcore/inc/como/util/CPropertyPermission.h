@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_UTIL_CPROPERTYPERMISSION_H__
-#define __COMO_UTIL_CPROPERTYPERMISSION_H__
+#ifndef COMO_UTIL_CPROPERTYPERMISSION_H_
+#define COMO_UTIL_CPROPERTYPERMISSION_H_
 
 #include "como/security/BasicPermission.h"
 #include "_como_util_CPropertyPermission.h"
@@ -25,9 +25,7 @@ using como::security::BasicPermission;
 namespace como {
 namespace util {
 
-Coclass(CPropertyPermission)
-    , public BasicPermission
-{
+Coclass(CPropertyPermission), public BasicPermission {
 public:
     COMO_OBJECT_DECL();
 
@@ -38,12 +36,11 @@ public:
 
 inline ECode CPropertyPermission::Constructor(
     /* [in] */ const String& name,
-    /* [in] */ const String& actioins)
-{
+    /* [in] */ const String& actioins) {
     return BasicPermission::Constructor(String(""), String(""));
 }
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
 
-#endif // __COMO_UTIL_CPROPERTYPERMISSION_H__
+#endif  // COMO_UTIL_CPROPERTYPERMISSION_H_

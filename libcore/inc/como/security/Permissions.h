@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_SECURITY_PERMISSIONS_H__
-#define __COMO_SECURITY_PERMISSIONS_H__
+#ifndef COMO_SECURITY_PERMISSIONS_H_
+#define COMO_SECURITY_PERMISSIONS_H_
 
 #include "como/security/PermissionCollection.h"
 #include "como.io.ISerializable.h"
@@ -27,10 +27,7 @@ using como::util::IEnumeration;
 namespace como {
 namespace security {
 
-class Permissions
-    : public PermissionCollection
-    , public ISerializable
-{
+class Permissions : public PermissionCollection, public ISerializable {
 public:
     COMO_INTERFACE_DECL();
 
@@ -45,7 +42,7 @@ public:
         /* [out] */ AutoPtr<IEnumeration>& elements) override;
 };
 
-} // namespace security
-} // namespace como
+}  // namespace security
+}  // namespace como
 
-#endif // __COMO_SECURITY_PERMISSIONS_H__
+#endif  // COMO_SECURITY_PERMISSIONS_H_

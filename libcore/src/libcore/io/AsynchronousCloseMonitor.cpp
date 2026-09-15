@@ -76,8 +76,8 @@ void AsynchronousCloseMonitor::Init()
     sa.sa_flags = 0;
     int rc = sigaction(BLOCKED_THREAD_SIGNAL, &sa, nullptr);
     if (rc == -1) {
-        Logger::E("AsynchronousCloseMonitor",
-            "setting blocked thread signal handler failed: %s", strerror(errno));
+        Logger::E("AsynchronousCloseMonitor", "setting blocked thread signal handler failed: %s",
+                  strerror(errno));
     }
 }
 
@@ -85,7 +85,7 @@ void AsynchronousCloseMonitor::SignalBlockedThreads(
     /* [in] */ Integer fd)
 {
     std::lock_guard<std::mutex> lock(blockedThreadListMutex);
-    for (AsynchronousCloseMonitor* it = blockedThreadList;  nullptr != it;  it = it->mNext) {
+    for (AsynchronousCloseMonitor* it = blockedThreadList; nullptr != it; it = it->mNext) {
         if (it->mFd == fd) {
             it->mSignaled = true;
             pthread_kill(it->mThread, BLOCKED_THREAD_SIGNAL);
@@ -120,11 +120,10 @@ AsynchronousCloseMonitor::~AsynchronousCloseMonitor()
     }
     if (nullptr == mPrev) {
         blockedThreadList = mNext;
-    }
-    else {
+    } else {
         mPrev->mNext = mNext;
     }
 }
 
-} // namespace io
-} // namespace libcore
+}  // namespace io
+}  // namespace libcore

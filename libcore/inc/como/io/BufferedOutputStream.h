@@ -14,8 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-#ifndef __COMO_IO_BUFFEREDOUTPUTSTREAM_H__
-#define __COMO_IO_BUFFEREDOUTPUTSTREAM_H__
+#ifndef COMO_IO_BUFFEREDOUTPUTSTREAM_H_
+#define COMO_IO_BUFFEREDOUTPUTSTREAM_H_
 
 #include "como/io/FilterOutputStream.h"
 #include "como/io/OutputStream.h"
@@ -33,10 +33,7 @@ namespace io {
  * called, or the stream is closed, so flush() is what makes the output
  * observable rather than the writes themselves.
  */
-class BufferedOutputStream
-    : public FilterOutputStream
-    , public IBufferedOutputStream
-{
+class BufferedOutputStream : public FilterOutputStream, public IBufferedOutputStream {
 public:
     COMO_INTERFACE_DECL();
 
@@ -44,9 +41,7 @@ public:
      * FilterOutputStream has no default constructor, but the COMO object
      * factory needs one to instantiate a coclass before Constructor() runs.
      */
-    inline BufferedOutputStream()
-        : FilterOutputStream(nullptr)
-    {}
+    inline BufferedOutputStream() : FilterOutputStream(nullptr) {}
 
     // `in` is a CDL keyword, so the parameter is named outputStream to keep
     // the C++ declaration and the coclass definition in step.
@@ -99,7 +94,7 @@ protected:
     Integer mCount = 0;
 };
 
-} // namespace io
-} // namespace como
+}  // namespace io
+}  // namespace como
 
-#endif // __COMO_IO_BUFFEREDOUTPUTSTREAM_H__
+#endif  // COMO_IO_BUFFEREDOUTPUTSTREAM_H_

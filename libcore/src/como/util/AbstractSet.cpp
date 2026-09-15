@@ -88,8 +88,7 @@ ECode AbstractSet::RemoveAll(
             Remove(obj, &changed);
             modified |= changed;
         }
-    }
-    else {
+    } else {
         AutoPtr<IIterator> it;
         GetIterator(it);
         Boolean hasNext;
@@ -168,5 +167,5 @@ ECode AbstractSet::ToArray(
     return AbstractCollection::ToArray(iid, objs);
 }
 
-}
-}
+}  // namespace util
+}  // namespace como

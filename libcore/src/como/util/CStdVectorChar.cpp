@@ -31,5 +31,5 @@ STDVECTOR_BASE_IMPL(CStdVectorChar, como::TypeKind::Char)
 
 STDVECTOR_TYPE_IMPL(CStdVectorChar, Char, Char)
 
-} // namespace util
-} // namespace como
+}  // namespace util
+}  // namespace como
