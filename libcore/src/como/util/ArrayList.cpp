@@ -48,9 +48,11 @@ ECode ArrayList::Constructor(
         mElementData = Array<IInterface*>(initialCapacity);
     } else if (initialCapacity == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
+    } else {
+        Logger::E("ArrayList", "Illegal Capacity: %d", initialCapacity);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    Logger::E("ArrayList", "Illegal Capacity: %d", initialCapacity);
-    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    return NOERROR;
 }
 
 ECode ArrayList::Constructor()
@@ -65,7 +67,7 @@ ECode ArrayList::Constructor(
     if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    c->ToArray(&mElementData);
+    FAIL_RETURN(c->ToArray(&mElementData));
     if (mSize = mElementData.GetLength(), mSize == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
     }

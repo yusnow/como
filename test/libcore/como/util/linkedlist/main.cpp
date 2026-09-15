@@ -16,7 +16,9 @@
 
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
+#include "como.util.CArrayList.h"
 #include "como.util.CLinkedList.h"
+#include "como.util.ICollection.h"
 #include "como.util.IList.h"
 #include "como.util.ILinkedList.h"
 #include "como/core/CoreUtils.h"
@@ -26,7 +28,9 @@
 using namespace como;
 using como::core::CoreUtils;
 using como::core::IInteger;
+using como::util::CArrayList;
 using como::util::CLinkedList;
+using como::util::ICollection;
 using como::util::IID_ILinkedList;
 using como::util::IID_IList;
 using como::util::ILinkedList;
@@ -71,6 +75,26 @@ TEST(LinkedListTest, TestEveryConstructor)
             (IInterface**)&plain));
     ASSERT_NE(nullptr, plain.Get());
     EXPECT_EQ(0, SizeOf(plain));
+
+    AutoPtr<IList> source;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&source));
+    ASSERT_NE(nullptr, source.Get());
+    for (Integer i = 0; i < 10; i++) {
+        Boolean changed;
+        EXPECT_EQ(NOERROR, source->Add(CoreUtils::Box(i), &changed));
+    }
+
+    AutoPtr<ILinkedList> copy;
+    EXPECT_EQ(NOERROR, CLinkedList::New(ICollection::Probe(source),
+            IID_ILinkedList, (IInterface**)&copy));
+    ASSERT_NE(nullptr, copy.Get());
+    EXPECT_EQ(10, SizeOf(copy));
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, copy->Get(0, obj));
+    EXPECT_EQ(0, IntOf(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, copy->Get(9, obj));
+    EXPECT_EQ(9, IntOf(obj));
 }
 
 TEST(LinkedListTest, TestAddAndGet)
@@ -242,4 +266,35 @@ TEST(LinkedListTest, TestLargeScaleElements)
         }
     }
     EXPECT_EQ(0, SizeOf(list));
+}
+TEST(LinkedListTest, TestConstructedFromACollection)
+{
+    const Integer count = 1000;
+    AutoPtr<IList> arrayList;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&arrayList));
+    ASSERT_NE(nullptr, arrayList.Get());
+    for (Integer i = 0;  i < count;  ++i) {
+        EXPECT_EQ(NOERROR, arrayList->Add(CoreUtils::Box(i)));
+    }
+
+    AutoPtr<ILinkedList> list;
+    EXPECT_EQ(NOERROR, CLinkedList::New(ICollection::Probe(arrayList),
+            IID_ILinkedList, (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(count, SizeOf(list));
+
+    // The source may go away: the list owns its own elements.
+    arrayList = nullptr;
+
+    for (Integer i = 0;  i < count;  i += 100) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        EXPECT_EQ(i, IntOf(obj));
+    }
+
+    AutoPtr<ILinkedList> copied;
+    EXPECT_EQ(NOERROR, CLinkedList::New(ICollection::Probe(list),
+            IID_ILinkedList, (IInterface**)&copied));
+    ASSERT_NE(nullptr, copied.Get());
+    EXPECT_EQ(count, SizeOf(copied));
 }

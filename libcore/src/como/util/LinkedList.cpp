@@ -296,7 +296,7 @@ ECode LinkedList::AddAll(
     FAIL_RETURN(CheckPositionIndex(index));
 
     Array<IInterface*> a;
-    c->ToArray(&a);
+    FAIL_RETURN(c->ToArray(&a));
     Integer numNew = a.GetLength();
     if (numNew == 0) {
         if (nullptr != result) {

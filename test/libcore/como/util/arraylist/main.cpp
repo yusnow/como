@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como.core.ICharSequence.h"
 #include "como/core/CoreUtils.h"
 #include "como.util.CArrayList.h"
 #include "como.util.IArrayList.h"
@@ -22,6 +23,7 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::ICharSequence;
 using como::util::CArrayList;
 using como::util::IArrayList;
 using como::util::IID_IArrayList;
@@ -37,6 +39,31 @@ TEST(ArrayListTest, ArrayListContainsTest)
     list->Add(CoreUtils::Box(String("world")));
     list->Contains(CoreUtils::Box(String("world")), contained);
     EXPECT_TRUE(contained);
+}
+
+TEST(ArrayListTest, ArrayListConstructedWithACapacityTest)
+{
+    AutoPtr<IArrayList> list;
+    EXPECT_EQ(NOERROR, CArrayList::New(10, IID_IArrayList, (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(String("hello"))));
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, list->Get(0, obj));
+    EXPECT_STREQ("hello", CoreUtils::Unbox(ICharSequence::Probe(obj)).string());
+
+    // A negative capacity is refused.
+    AutoPtr<IArrayList> refused;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            CArrayList::New(-1, IID_IArrayList, (IInterface**)&refused));
+    EXPECT_EQ(nullptr, refused.Get());
 }
 
 int main(int argc, char **argv)

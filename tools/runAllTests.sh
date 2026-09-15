@@ -125,8 +125,13 @@ if [ "${DO_BUILD}" -eq 1 ]; then
     TARGETS=$(cd "${OUT_PATH}" && make help 2>/dev/null \
               | sed -n 's/^\.\.\. //p' | awk '{print $1}' | grep '^test' | sort -u)
 
+    # The filter may match a target name, a binary name or a path below the
+    # test directory; only narrow the build down when it names targets.
     if [ -n "${FILTER}" ]; then
-        TARGETS=$(echo "${TARGETS}" | grep -E "${FILTER}" || true)
+        MATCHED=$(echo "${TARGETS}" | grep -E "${FILTER}" || true)
+        if [ -n "${MATCHED}" ]; then
+            TARGETS="${MATCHED}"
+        fi
     fi
 
     TARGET_NUM=$(echo "${TARGETS}" | grep -c . || true)
@@ -180,7 +185,7 @@ while IFS= read -r REL; do
 
     # count gtest cases
     N_OK=$(grep -oE '\[  PASSED  \] [0-9]+ test' "${LOG_FILE}" | grep -oE '[0-9]+' | head -1)
-    N_BAD=$(grep -cE '\[  FAILED  \]' "${LOG_FILE}" || true)
+    N_BAD=$(grep -cE '^\[  FAILED  \] [A-Za-z]' "${LOG_FILE}" || true)
     [ -z "${N_OK}" ] && N_OK=0
     CASES_TOTAL=$((CASES_TOTAL + N_OK))
     CASES_FAILED=$((CASES_FAILED + N_BAD))

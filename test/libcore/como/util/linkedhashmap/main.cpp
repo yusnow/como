@@ -315,3 +315,113 @@ TEST(LinkedHashMapTest, TestLargeScalePutWalkAndRemove)
         EXPECT_EQ(i * 2 + 1, met[i]) << "entry " << i << " is out of order";
     }
 }
+TEST(LinkedHashMapTest, TestRemoveLeavesNothingBehind)
+{
+    const Integer count = 10;
+    AutoPtr<ILinkedHashMap> map = NewLinkedHashMap();
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    for (Integer i = 0;  i < count;  ++i) {
+        EXPECT_EQ(NOERROR, asMap->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    AutoPtr<IInterface> prev;
+    EXPECT_EQ(NOERROR, asMap->Remove(BoxInt(3), &prev));
+    EXPECT_EQ(30, UnboxInt(prev));
+
+    Integer size;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(9, size);
+
+    Boolean contained;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(BoxInt(3), contained));
+    EXPECT_FALSE(contained);
+
+    Array<Integer> met = WalkKeys(asMap);
+    ASSERT_EQ(9, met.GetLength());
+    for (Integer k : met) {
+        EXPECT_NE(3, k);
+    }
+
+    // Taking the same key away again changes nothing.
+    prev = nullptr;
+    EXPECT_EQ(NOERROR, asMap->Remove(BoxInt(3), &prev));
+    EXPECT_EQ(nullptr, prev.Get());
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(9, size);
+
+    // Every entry goes away, and the map is left empty and reusable.
+    for (Integer i = 0;  i < count;  ++i) {
+        EXPECT_EQ(NOERROR, asMap->Remove(BoxInt(i)));
+    }
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty;
+    EXPECT_EQ(NOERROR, asMap->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    AutoPtr<IMapEntry> eldest;
+    EXPECT_EQ(NOERROR, map->GetEldest(eldest));
+    EXPECT_EQ(nullptr, eldest.Get());
+
+    met = WalkKeys(asMap);
+    EXPECT_EQ(0, met.GetLength());
+
+    EXPECT_EQ(NOERROR, asMap->Put(BoxInt(1), BoxInt(10)));
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(1, size);
+    met = WalkKeys(asMap);
+    ASSERT_EQ(1, met.GetLength());
+    EXPECT_EQ(1, met[0]);
+}
+TEST(LinkedHashMapTest, TestRemoveFromTheViewsOfTheMap)
+{
+    const Integer count = 10;
+    AutoPtr<ILinkedHashMap> map = NewLinkedHashMap();
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    for (Integer i = 0;  i < count;  ++i) {
+        EXPECT_EQ(NOERROR, asMap->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    // Taking a key away from the set of keys takes the pair away from the map.
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, asMap->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+    Boolean contained;
+    EXPECT_EQ(NOERROR, keys->Remove(BoxInt(4), &contained));
+    EXPECT_TRUE(contained);
+
+    Integer size;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(9, size);
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(BoxInt(4), contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, keys->Remove(BoxInt(4), &contained));
+    EXPECT_FALSE(contained);
+
+    // The walk of the map is in the order the pairs were put in, and the
+    // pair that was taken away is not walked over.
+    Array<Integer> met = WalkKeys(asMap);
+    ASSERT_EQ(9, met.GetLength());
+    for (Integer i = 0;  i < met.GetLength();  ++i) {
+        EXPECT_EQ(i < 4 ? i : i + 1, met[i]);
+    }
+
+    // Every key of the set of keys is taken away by the iterator of the set.
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+    Boolean hasNext;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> key;
+        EXPECT_EQ(NOERROR, it->Next(key));
+        EXPECT_EQ(NOERROR, it->Remove());
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    AutoPtr<IMapEntry> eldest;
+    EXPECT_EQ(NOERROR, map->GetEldest(eldest));
+    EXPECT_EQ(nullptr, eldest.Get());
+}
