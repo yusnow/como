@@ -45,7 +45,20 @@ namespace como {
 
 #define INITIAL_STRONG_VALUE (1<<28)
 
-#define MAX_COUNT 0xFFFFu
+/**
+ * The strong/weak counters are 32-bit signed integers, so the only invalid
+ * values are 0 (the object has been released once too often) and a negative
+ * value (the counter overflowed into the sign bit).
+ *
+ * A much smaller ceiling (0xFFFF) used to be enforced here, but it is wrong for
+ * COMO: every instance of a coclass keeps one strong reference on the singleton
+ * class object of that coclass (see the AddRef/Release pair that CDLC emits in
+ * the constructor/destructor of each generated `_Cxx` class). As a consequence
+ * the class object legitimately holds one strong reference per *live* instance,
+ * and any program with more than 65535 live instances of a single coclass was
+ * reported as "DecStrong() called on ... too many times" on every release.
+ */
+#define MAX_COUNT 0x7FFFFFFFu
 
 #define BAD_STRONG(c) \
         ((c) == 0 || ((c) & (~(MAX_COUNT | INITIAL_STRONG_VALUE))) != 0)
