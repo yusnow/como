@@ -37,7 +37,7 @@ ECode AbstractCollection::IsEmpty(
 {
     Integer size;
     GetSize(size);
-    empty = size == 0;
+    empty = (0 == size);
     return NOERROR;
 }
 

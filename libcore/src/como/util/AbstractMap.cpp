@@ -67,8 +67,7 @@ ECode AbstractMap::ContainsValue(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
-            if (IMapEntry::Probe(e)->GetValue(v),
-                    nullptr == v) {
+            if (IMapEntry::Probe(e)->GetValue(v), nullptr == v) {
                 result = true;
                 return NOERROR;
             }
@@ -80,8 +79,7 @@ ECode AbstractMap::ContainsValue(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
-            if (IMapEntry::Probe(e)->GetValue(v),
-                    Object::Equals(value, v)) {
+            if (IMapEntry::Probe(e)->GetValue(v), Object::Equals(value, v)) {
                 result = true;
                 return NOERROR;
             }
@@ -105,8 +103,7 @@ ECode AbstractMap::ContainsKey(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    nullptr == k) {
+            if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
                 result = true;
                 return NOERROR;
             }
@@ -118,8 +115,7 @@ ECode AbstractMap::ContainsKey(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    Object::Equals(key, k)) {
+            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
                 result = true;
                 return NOERROR;
             }
@@ -143,8 +139,7 @@ ECode AbstractMap::Get(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    nullptr == k) {
+            if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
                 return IMapEntry::Probe(e)->GetValue(value);
             }
         }
@@ -155,8 +150,7 @@ ECode AbstractMap::Get(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    Object::Equals(key, k)) {
+            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
                 return IMapEntry::Probe(e)->GetValue(value);
             }
         }
@@ -186,26 +180,22 @@ ECode AbstractMap::Remove(
     entries->GetIterator(it);
     if (nullptr == key) {
         Boolean hasNext;
-        while (nullptr == correctEntry &&
-                (it->HasNext(hasNext), hasNext)) {
+        while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    nullptr == k) {
+            if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
                 correctEntry = IMapEntry::Probe(e);
             }
         }
     }
     else {
         Boolean hasNext;
-        while (nullptr == correctEntry &&
-                (it->HasNext(hasNext), hasNext)) {
+        while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k),
-                    Object::Equals(key, k)) {
+            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
                 correctEntry = IMapEntry::Probe(e);
             }
         }
@@ -220,7 +210,9 @@ ECode AbstractMap::Remove(
         it->Remove();
     }
     else {
-        if (nullptr != prevValue) *prevValue = nullptr;
+        if (nullptr != prevValue) {
+            *prevValue = nullptr;
+        }
     }
     return NOERROR;
 }

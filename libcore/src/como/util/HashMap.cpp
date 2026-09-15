@@ -30,18 +30,18 @@ using como::io::IID_ISerializable;
 namespace como {
 namespace util {
 
-COMO_INTERFACE_IMPL_3(HashMap, AbstractMap, IHashMap, ICloneable, ISerializable);
+COMO_INTERFACE_IMPL_3(HashMap, AbstractMap, IHashMap, ICloneable,
+                                                            ISerializable);
 
 Integer HashMap::Hash(
     /* [in] */ IInterface* key)
 {
-    Integer h;
     if (nullptr == key) {
         return 0;
     }
-    h = Object::GetHashCode(key);
-    h = h ^ (((UInteger)h) >> 16);
-    return h;
+
+    Integer h = static_cast<Integer>(Object::GetHashCode(key));
+    return h ^ (static_cast<UInteger>(h) >> 16);
 }
 
 Integer HashMap::CompareComparables(
@@ -51,8 +51,15 @@ Integer HashMap::CompareComparables(
     if (nullptr == x || nullptr == IComparable::Probe(x)) {
         return 0;
     }
-    Integer result;
-    IComparable::Probe(k)->CompareTo(x, result);
+
+    // `k` is compared as a comparable only if it really is one.
+    IComparable* kc = IComparable::Probe(k);
+    if (nullptr == kc) {
+        return 0;
+    }
+
+    Integer result = 0;
+    kc->CompareTo(x, result);
     return result;
 }
 
@@ -60,12 +67,15 @@ Integer HashMap::TableSizeFor(
     /* [in] */ Integer cap)
 {
     Integer n = cap - 1;
-    n |= ((UInteger)n) >> 1;
-    n |= ((UInteger)n) >> 2;
-    n |= ((UInteger)n) >> 4;
-    n |= ((UInteger)n) >> 8;
-    n |= ((UInteger)n) >> 16;
-    return (n < 0) ? 1 : (n >= MAXIMUM_CAPACITY) ? MAXIMUM_CAPACITY : n + 1;
+    n |= (static_cast<UInteger>(n) >> 1);
+    n |= (static_cast<UInteger>(n) >> 2);
+    n |= (static_cast<UInteger>(n) >> 4);
+    n |= (static_cast<UInteger>(n) >> 8);
+    n |= (static_cast<UInteger>(n) >> 16);
+    if (n < 0) {
+        return 1;
+    }
+    return (n >= MAXIMUM_CAPACITY) ? MAXIMUM_CAPACITY : n + 1;
 }
 
 ECode HashMap::Constructor(
@@ -83,6 +93,7 @@ ECode HashMap::Constructor(
         Logger::E("HashMap", "Illegal load factor: %f", loadFactor);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+
     mLoadFactor = loadFactor;
     mThreshold = TableSizeFor(initialCapacity);
     return NOERROR;
@@ -116,34 +127,55 @@ void HashMap::PutMapEntries(
         return;
     }
 
-    Integer s;
+    Integer s = 0;
     m->GetSize(s);
-    if (s > 0) {
-        if (mTable.IsNull()) {
-            Float ft = ((Float)s / mLoadFactor) + 1.0f;
-            Integer t = ((ft < (Float)MAXIMUM_CAPACITY) ?
-                                                (Integer)ft : MAXIMUM_CAPACITY);
-            if (t > mThreshold) {
-                mThreshold = TableSizeFor(t);
-            }
+    if (s == 0) {
+        return;
+    }
+
+    if (mTable.IsNull()) {
+        Float ft = (static_cast<Float>(s) / mLoadFactor) + 1.0f;
+        Integer t = (ft < static_cast<Float>(MAXIMUM_CAPACITY)) ?
+                static_cast<Integer>(ft) : MAXIMUM_CAPACITY;
+        if (t > mThreshold) {
+            mThreshold = TableSizeFor(t);
         }
-        else if (s > mThreshold) {
-            Resize();
+    }
+    else if (s > mThreshold) {
+        Resize();
+    }
+
+    AutoPtr<ISet> entries;
+    m->GetEntrySet(entries);
+    if (nullptr == entries) {
+        return;
+    }
+
+    AutoPtr<IIterator> it;
+    entries->GetIterator(it);
+    if (nullptr == it) {
+        return;
+    }
+
+    while (true) {
+        Boolean hasNext = false;
+        it->HasNext(hasNext);
+        if (!hasNext) {
+            break;
         }
-        AutoPtr<ISet> entries;
-        m->GetEntrySet(entries);
-        AutoPtr<IIterator> it;
-        entries->GetIterator(it);
-        Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
-            AutoPtr<IInterface> o;
-            it->Next(o);
-            IMapEntry* e = IMapEntry::Probe(o);
-            AutoPtr<IInterface> key, value;
-            e->GetKey(key);
-            e->GetValue(value);
-            PutVal(Hash(key), key, value, false, evict);
+
+        AutoPtr<IInterface> o;
+        it->Next(o);
+        IMapEntry* e = IMapEntry::Probe(o);
+        if (nullptr == e) {
+            break;
         }
+
+        AutoPtr<IInterface> key;
+        AutoPtr<IInterface> value;
+        e->GetKey(key);
+        e->GetValue(value);
+        PutVal(Hash(key), key, value, false, evict);
     }
 }
 
@@ -157,7 +189,7 @@ ECode HashMap::GetSize(
 ECode HashMap::IsEmpty(
     /* [out] */ Boolean& result)
 {
-    result = mSize == 0;
+    result = (mSize == 0);
     return NOERROR;
 }
 
@@ -166,7 +198,7 @@ ECode HashMap::Get(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     AutoPtr<Node> e = GetNode(Hash(key), key);
-    value = nullptr == e ? nullptr : e->mValue;
+    value = (nullptr == e) ? nullptr : e->mValue;
     return NOERROR;
 }
 
@@ -174,29 +206,43 @@ AutoPtr<HashMap::Node> HashMap::GetNode(
     /* [in] */ Integer hash,
     /* [in] */ IInterface* key)
 {
-    AutoPtr<Node> first, e;
-    Integer n;
-    AutoPtr<IInterface> k;
-    if (!mTable.IsNull() && (n = mTable.GetLength()) > 0 &&
-            nullptr != (first = mTable[(n - 1) & hash])) {
-        if (first->mHash == hash && // always check first node
-                ((k = first->mKey, IInterface::Equals(k, key)) ||
-                (nullptr != key && Object::Equals(key, k)))) {
-            return first;
-        }
-        if (nullptr != (e = first->mNext)) {
-            if (TreeNode::IsTreeNode(first)) {
-                return ((TreeNode*)first.Get())->GetTreeNode(hash, key).Get();
-            }
-            do {
-                if (e->mHash == hash &&
-                    ((k = e->mKey, IInterface::Equals(k, key)) ||
-                    (nullptr != key && Object::Equals(key, k)))) {
-                    return e;
-                }
-            } while (nullptr != (e = e->mNext));
-        }
+    Array<Node*>& tab = mTable;
+    Integer n = tab.IsNull() ? 0 : tab.GetLength();
+    if (n == 0) {
+        return nullptr;
     }
+
+    AutoPtr<Node> first = tab[(n - 1) & hash];
+    if (nullptr == first) {
+        return nullptr;
+    }
+
+    // Always check the first node.
+    AutoPtr<IInterface> k = first->mKey;
+    if ((first->mHash == hash) &&
+            (IInterface::Equals(k, key) ||
+            (nullptr != key && Object::Equals(key, k)))) {
+        return first;
+    }
+
+    AutoPtr<Node> e = first->mNext;
+    if (nullptr == e) {
+        return nullptr;
+    }
+    if (TreeNode::IsTreeNode(first)) {
+        return static_cast<TreeNode*>(first.Get())->GetTreeNode(hash, key);
+    }
+
+    do {
+        k = e->mKey;
+        if ((e->mHash == hash) &&
+                (IInterface::Equals(k, key) ||
+                (nullptr != key && Object::Equals(key, k)))) {
+            return e;
+        }
+        e = e->mNext;
+    } while (nullptr != e);
+
     return nullptr;
 }
 
@@ -204,7 +250,7 @@ ECode HashMap::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
-    result = nullptr != GetNode(Hash(key), key);
+    result = (nullptr != GetNode(Hash(key), key));
     return NOERROR;
 }
 
@@ -228,40 +274,51 @@ AutoPtr<IInterface> HashMap::PutVal(
     /* [in] */ Boolean evict)
 {
     Array<Node*>& tab = mTable;
-    AutoPtr<Node> p;
-    Integer n, i;
-    if (tab.IsNull() || (n = tab.GetLength()) == 0) {
-        n = (tab = Resize()).GetLength();
+    if (tab.IsNull() || tab.GetLength() == 0) {
+        tab = Resize();
     }
-    if (nullptr == (p = tab[i = (n - 1) & hash])) {
+
+    Integer n = tab.GetLength();
+    Integer i = (n - 1) & hash;
+    AutoPtr<Node> p = tab[i];
+    if (nullptr == p) {
         tab.Set(i, NewNode(hash, key, value, nullptr));
     }
     else {
         AutoPtr<Node> e;
-        AutoPtr<IInterface> k;
-        if (p->mHash == hash && ((k = p->mKey, IInterface::Equals(k, key)) ||
+        AutoPtr<IInterface> k = p->mKey;
+        if ((p->mHash == hash) &&
+                (IInterface::Equals(k, key) ||
                 (nullptr != key && Object::Equals(key, k)))) {
             e = p;
         }
         else if (TreeNode::IsTreeNode(p)) {
-            e = ((TreeNode*)p.Get())->PutTreeVal(this, tab, hash, key, value);
+            e = static_cast<TreeNode*>(p.Get())->PutTreeVal(
+                    this, tab, hash, key, value);
         }
         else {
-            for (Integer binCount = 0; ; ++binCount) {
-                if (e = p->mNext, nullptr == e) {
+            Integer binCount = 0;
+            while (true) {
+                e = p->mNext;
+                if (nullptr == e) {
                     p->mNext = NewNode(hash, key, value, nullptr);
                     if (binCount >= TREEIFY_THRESHOLD - 1) {
                         TreeifyBin(tab, hash);
                     }
                     break;
                 }
-                if (e->mHash == hash && ((k = e->mKey, IInterface::Equals(k, key)) ||
+
+                k = e->mKey;
+                if ((e->mHash == hash) &&
+                        (IInterface::Equals(k, key) ||
                         (nullptr != key && Object::Equals(key, k)))) {
                     break;
                 }
                 p = e;
+                ++binCount;
             }
         }
+
         if (nullptr != e) {
             AutoPtr<IInterface> oldValue = e->mValue;
             if (!onlyIfAbsent || nullptr == oldValue) {
@@ -271,6 +328,7 @@ AutoPtr<IInterface> HashMap::PutVal(
             return oldValue;
         }
     }
+
     ++mModCount;
     if (++mSize > mThreshold) {
         Resize();
@@ -284,14 +342,16 @@ Array<HashMap::Node*> HashMap::Resize()
     Array<Node*> oldTab = mTable;
     Integer oldCap = oldTab.IsNull() ? 0 : oldTab.GetLength();
     Integer oldThr = mThreshold;
-    Integer newCap, newThr = 0;
+    Integer newCap = 0;
+    Integer newThr = 0;
     if (oldCap > 0) {
         if (oldCap >= MAXIMUM_CAPACITY) {
             mThreshold = IInteger::MAX_VALUE;
             return oldTab;
         }
-        else if ((newCap = oldCap << 1) < MAXIMUM_CAPACITY &&
-                oldCap >= DEFAULT_INITIAL_CAPACITY) {
+
+        newCap = oldCap << 1;
+        if (newCap < MAXIMUM_CAPACITY && oldCap >= DEFAULT_INITIAL_CAPACITY) {
             newThr = oldThr << 1;
         }
     }
@@ -300,70 +360,78 @@ Array<HashMap::Node*> HashMap::Resize()
     }
     else {
         newCap = DEFAULT_INITIAL_CAPACITY;
-        newThr = (Integer)(DEFAULT_LOAD_FACTOR * DEFAULT_INITIAL_CAPACITY);
+        newThr = static_cast<Integer>(
+                DEFAULT_LOAD_FACTOR * DEFAULT_INITIAL_CAPACITY);
     }
     if (newThr == 0) {
-        Float ft = (Float)newCap * mLoadFactor;
-        newThr = newCap < MAXIMUM_CAPACITY && ft < (Float)MAXIMUM_CAPACITY ?
-                (Integer)ft : IInteger::MAX_VALUE;
+        Float ft = static_cast<Float>(newCap) * mLoadFactor;
+        newThr = (newCap < MAXIMUM_CAPACITY &&
+                ft < static_cast<Float>(MAXIMUM_CAPACITY)) ?
+                static_cast<Integer>(ft) : IInteger::MAX_VALUE;
     }
+
     mThreshold = newThr;
     Array<Node*> newTab(newCap);
     mTable = newTab;
-    if (!oldTab.IsNull()) {
-        for (Integer j = 0;  j < oldCap;  ++j) {
-            AutoPtr<Node> e;
-            if (e = oldTab[j], nullptr != e) {
-                oldTab.Set(j, nullptr);
-                if (nullptr == e->mNext) {
-                    newTab.Set(e->mHash & (newCap - 1), e);
-                }
-                else if (TreeNode::IsTreeNode(e)) {
-                    ((TreeNode*)e.Get())->Split(this, newTab, j, oldCap);
+    if (oldTab.IsNull()) {
+        return newTab;
+    }
+
+    for (Integer j = 0;  j < oldCap;  ++j) {
+        AutoPtr<Node> e = oldTab[j];
+        if (nullptr == e) {
+            continue;
+        }
+        oldTab.Set(j, nullptr);
+
+        if (nullptr == e->mNext) {
+            newTab.Set(e->mHash & (newCap - 1), e);
+        }
+        else if (TreeNode::IsTreeNode(e)) {
+            static_cast<TreeNode*>(e.Get())->Split(this, newTab, j, oldCap);
+        }
+        else {
+            // Node::mNext is an AutoPtr<Node>, so the head/tail of the lo/hi
+            // lists must also hold a reference. Otherwise, when loTail->mNext
+            // is relinked, the node it used to point at (which is now owned
+            // by the other list) may drop to a zero refcount and be destroyed
+            // while hiHead/hiTail still reference it. Same approach as
+            // TreeNode::Split().
+            AutoPtr<Node> loHead;
+            AutoPtr<Node> loTail;
+            AutoPtr<Node> hiHead;
+            AutoPtr<Node> hiTail;
+            Node* next = nullptr;
+            do {
+                next = e->mNext;
+                if ((e->mHash & oldCap) == 0) {
+                    if (nullptr == loTail) {
+                        loHead = e;
+                    }
+                    else {
+                        loTail->mNext = e;
+                    }
+                    loTail = e;
                 }
                 else {
-                    // Node::mNext is an AutoPtr<Node>, so the head/tail of the
-                    // lo/hi lists must also hold a reference. Otherwise, when
-                    // loTail->mNext is relinked, the node it used to point at
-                    // (which is now owned by the *other* list) may drop to a
-                    // zero refcount and be destroyed while hiHead/hiTail still
-                    // reference it (use-after-free). Same approach as
-                    // TreeNode::Split().
-                    AutoPtr<Node> loHead;
-                    AutoPtr<Node> loTail;
-                    AutoPtr<Node> hiHead;
-                    AutoPtr<Node> hiTail;
-                    Node* next = nullptr;
-                    do {
-                        next = e->mNext;
-                        if ((e->mHash & oldCap) == 0) {
-                            if (nullptr == loTail) {
-                                loHead = e;
-                            }
-                            else {
-                                loTail->mNext = e;
-                            }
-                            loTail = e;
-                        }
-                        else {
-                            if (nullptr == hiTail) {
-                                hiHead = e;
-                            }
-                            else {
-                                hiTail->mNext = e;
-                            }
-                            hiTail = e;
-                        }
-                    } while (e = next, nullptr != e);
-                    if (nullptr != loTail) {
-                        loTail->mNext = nullptr;
-                        newTab.Set(j, loHead);
+                    if (nullptr == hiTail) {
+                        hiHead = e;
                     }
-                    if (nullptr != hiTail) {
-                        hiTail->mNext = nullptr;
-                        newTab.Set(j + oldCap, hiHead);
+                    else {
+                        hiTail->mNext = e;
                     }
+                    hiTail = e;
                 }
+                e = next;
+            } while (nullptr != e);
+
+            if (nullptr != loTail) {
+                loTail->mNext = nullptr;
+                newTab.Set(j, loHead);
+            }
+            if (nullptr != hiTail) {
+                hiTail->mNext = nullptr;
+                newTab.Set(j + oldCap, hiHead);
             }
         }
     }
@@ -374,28 +442,36 @@ void HashMap::TreeifyBin(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Integer hash)
 {
-    Integer n, index;
-    AutoPtr<Node> e;
-    if (tab.IsNull() || (n = tab.GetLength(), n < MIN_TREEIFY_CAPACITY)) {
+    Integer n = tab.IsNull() ? 0 : tab.GetLength();
+    if (n < MIN_TREEIFY_CAPACITY) {
         Resize();
+        return;
     }
-    else if (e = tab[index = (n - 1) & hash], nullptr != e) {
-        AutoPtr<TreeNode> hd, tl;
-        do {
-            AutoPtr<TreeNode> p = ReplacementTreeNode(e, nullptr);
-            if (nullptr == tl) {
-                hd = p;
-            }
-            else {
-                p->mPrev = tl;
-                tl->mNext = p;
-            }
-            tl = p;
-        } while (e = e->mNext, nullptr != e);
-        tab.Set(index, hd);
-        if (nullptr != hd) {
-            hd->Treeify(tab);
+
+    Integer index = (n - 1) & hash;
+    AutoPtr<Node> e = tab[index];
+    if (nullptr == e) {
+        return;
+    }
+
+    AutoPtr<TreeNode> hd;
+    AutoPtr<TreeNode> tl;
+    do {
+        AutoPtr<TreeNode> p = ReplacementTreeNode(e, nullptr);
+        if (nullptr == tl) {
+            hd = p;
         }
+        else {
+            p->mPrev = tl;
+            tl->mNext = p;
+        }
+        tl = p;
+        e = e->mNext;
+    } while (nullptr != e);
+
+    tab.Set(index, hd);
+    if (nullptr != hd) {
+        hd->Treeify(tab);
     }
 }
 
@@ -416,7 +492,7 @@ ECode HashMap::Remove(
 {
     AutoPtr<Node> e = RemoveNode(Hash(key), key, nullptr, false, true);
     if (nullptr != prevValue) {
-        *prevValue = nullptr == e ? nullptr : e->mValue;
+        *prevValue = (nullptr == e) ? nullptr : e->mValue;
         REFCOUNT_ADD(*prevValue);
     }
     return NOERROR;
@@ -430,54 +506,76 @@ AutoPtr<HashMap::Node> HashMap::RemoveNode(
     /* [in] */ Boolean movable)
 {
     Array<Node*>& tab = mTable;
-    AutoPtr<Node> p;
-    Integer n, index;
-    if (!tab.IsNull() && (n = tab.GetLength(), n > 0) &&
-            (p = tab[index = (n - 1) & hash], nullptr != p)) {
-        AutoPtr<Node> node, e;
-        AutoPtr<IInterface> k, v;
-        if (p->mHash == hash && ((k = p->mKey, IInterface::Equals(k, key)) ||
-                (nullptr != key && Object::Equals(key, k)))) {
-            node = p;
-        }
-        else if (e = p->mNext, nullptr != e) {
+    Integer n = tab.IsNull() ? 0 : tab.GetLength();
+    if (n == 0) {
+        return nullptr;
+    }
+
+    Integer index = (n - 1) & hash;
+    AutoPtr<Node> p = tab[index];
+    if (nullptr == p) {
+        return nullptr;
+    }
+
+    AutoPtr<Node> node;
+    AutoPtr<IInterface> k = p->mKey;
+    if ((p->mHash == hash) &&
+            (IInterface::Equals(k, key) ||
+            (nullptr != key && Object::Equals(key, k)))) {
+        node = p;
+    }
+    else {
+        AutoPtr<Node> e = p->mNext;
+        if (nullptr != e) {
             if (TreeNode::IsTreeNode(p)) {
-                node = ((TreeNode*)p.Get())->GetTreeNode(hash, key).Get();
+                node = static_cast<TreeNode*>(p.Get())->GetTreeNode(hash, key);
             }
             else {
                 do {
-                    if (e->mHash == hash && ((k = e->mKey, IInterface::Equals(k, key)) ||
+                    k = e->mKey;
+                    if ((e->mHash == hash) &&
+                            (IInterface::Equals(k, key) ||
                             (nullptr != key && Object::Equals(key, k)))) {
                         node = e;
                         break;
                     }
                     p = e;
-                } while (e = e->mNext, nullptr != e);
+                    e = e->mNext;
+                } while (nullptr != e);
             }
-        }
-        if (nullptr != node && (!matchValue || (v = node->mValue, IInterface::Equals(v, value)) ||
-                (nullptr != value && Object::Equals(value, v)))) {
-            if (TreeNode::IsTreeNode(node)) {
-                ((TreeNode*)node.Get())->RemoveTreeNode(this, tab, movable);
-            }
-            else if (node == p) {
-                tab.Set(index, node->mNext);
-            }
-            else {
-                p->mNext = node->mNext;
-            }
-            ++mModCount;
-            --mSize;
-            AfterNodeRemoval(node);
-            return node;
         }
     }
-    return nullptr;
+
+    if (nullptr == node) {
+        return nullptr;
+    }
+    if (matchValue) {
+        AutoPtr<IInterface> v = node->mValue;
+        if (!IInterface::Equals(v, value) &&
+                (nullptr == value || !Object::Equals(value, v))) {
+            return nullptr;
+        }
+    }
+
+    if (TreeNode::IsTreeNode(node)) {
+        static_cast<TreeNode*>(node.Get())->RemoveTreeNode(this, tab, movable);
+    }
+    else if (node == p) {
+        tab.Set(index, node->mNext);
+    }
+    else {
+        p->mNext = node->mNext;
+    }
+
+    ++mModCount;
+    --mSize;
+    AfterNodeRemoval(node);
+    return node;
 }
 
 ECode HashMap::Clear()
 {
-    mModCount++;
+    ++mModCount;
     if (!mTable.IsNull() && mSize > 0) {
         mSize = 0;
         for (Integer i = 0;  i < mTable.GetLength();  ++i) {
@@ -503,6 +601,7 @@ ECode HashMap::ContainsValue(
             }
         }
     }
+
     result = false;
     return NOERROR;
 }
@@ -513,6 +612,10 @@ ECode HashMap::GetKeySet(
     AutoPtr<ISet> ks = mKeySet;
     if (nullptr == ks) {
         ks = new KeySet(this);
+        if (nullptr == ks) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+
         mKeySet = ks;
     }
     keys = std::move(ks);
@@ -525,8 +628,9 @@ ECode HashMap::GetValues(
     AutoPtr<ICollection> vs = mValues;
     if (nullptr == vs) {
         vs = new Values(this);
-        if (nullptr == vs)
+        if (nullptr == vs) {
             return E_OUT_OF_MEMORY_ERROR;
+        }
 
         mValues = vs;
     }
@@ -539,8 +643,9 @@ ECode HashMap::GetEntrySet(
 {
     if (nullptr == mEntrySet) {
         mEntrySet = new EntrySet(this);
-        if (nullptr == mEntrySet)
+        if (nullptr == mEntrySet) {
             return E_OUT_OF_MEMORY_ERROR;
+        }
     }
     entries = mEntrySet;
     return NOERROR;
@@ -561,7 +666,7 @@ ECode HashMap::PutIfAbsent(
 ECode HashMap::CloneImpl(
     /* [in] */ IHashMap* newObj)
 {
-    HashMap* clone = (HashMap*)newObj;
+    HashMap* clone = static_cast<HashMap*>(newObj);
     clone->mLoadFactor = mLoadFactor;
     clone->Reinitialize();
     clone->PutMapEntries(this, false);
@@ -575,8 +680,10 @@ Float HashMap::GetLoadFactor()
 
 Integer HashMap::GetCapacity()
 {
-    return !mTable.IsNull() ? mTable.GetLength() :
-                    (mThreshold > 0) ? mThreshold : DEFAULT_INITIAL_CAPACITY;
+    if (!mTable.IsNull()) {
+        return mTable.GetLength();
+    }
+    return (mThreshold > 0) ? mThreshold : DEFAULT_INITIAL_CAPACITY;
 }
 
 AutoPtr<HashMap::Node> HashMap::NewNode(
@@ -701,13 +808,15 @@ ECode HashMap::Node::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (IInterface::Equals(obj, (IMapEntry*)this)) {
+    if (IInterface::Equals(obj, static_cast<IMapEntry*>(this))) {
         result = true;
         return NOERROR;
     }
-    if (nullptr != IMapEntry::Probe(obj)) {
-        IMapEntry* e = IMapEntry::Probe(obj);
-        AutoPtr<IInterface> key, value;
+
+    IMapEntry* e = IMapEntry::Probe(obj);
+    if (nullptr != e) {
+        AutoPtr<IInterface> key;
+        AutoPtr<IInterface> value;
         e->GetKey(key);
         e->GetValue(value);
         if (Object::Equals(mKey, key) && Object::Equals(mValue, value)) {
@@ -715,6 +824,7 @@ ECode HashMap::Node::Equals(
             return NOERROR;
         }
     }
+
     result = false;
     return NOERROR;
 }
@@ -737,8 +847,9 @@ ECode HashMap::KeySet::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     it = new KeyIterator(mOwner);
-    if (nullptr == it)
+    if (nullptr == it) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -754,10 +865,9 @@ ECode HashMap::KeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<HashMap::Node> e = mOwner->RemoveNode(
-            Hash(obj), obj, nullptr, false, true);
+    AutoPtr<Node> e = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
     if (nullptr != contained) {
-        *contained = nullptr != e;
+        *contained = (nullptr != e);
     }
     return NOERROR;
 }
@@ -780,8 +890,9 @@ ECode HashMap::Values::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     it = new ValueIterator(mOwner);
-    if (nullptr == it)
+    if (nullptr == it) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -811,8 +922,9 @@ ECode HashMap::EntrySet::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     it = new EntryIterator(mOwner);
-    if (nullptr == it)
+    if (nullptr == it) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -821,33 +933,40 @@ ECode HashMap::EntrySet::Contains(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (nullptr == IMapEntry::Probe(obj)) {
+    IMapEntry* e = IMapEntry::Probe(obj);
+    if (nullptr == e) {
         result = false;
         return NOERROR;
     }
-    IMapEntry* e = IMapEntry::Probe(obj);
+
     AutoPtr<IInterface> key;
     e->GetKey(key);
     AutoPtr<Node> candidate = mOwner->GetNode(Hash(key), key);
-    result = nullptr != candidate && Object::Equals((IMapEntry*)candidate, e);
-    return NOERROR;
+    if (nullptr == candidate) {
+        result = false;
+        return NOERROR;
+    }
+    return candidate->Equals(e, result);
 }
 
 ECode HashMap::EntrySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    if (nullptr != IMapEntry::Probe(obj)) {
-        IMapEntry* e = IMapEntry::Probe(obj);
-        AutoPtr<IInterface> key, value;
+    IMapEntry* e = IMapEntry::Probe(obj);
+    if (nullptr != e) {
+        AutoPtr<IInterface> key;
+        AutoPtr<IInterface> value;
         e->GetKey(key);
-        e->GetKey(value);
-        AutoPtr<Node> node = mOwner->RemoveNode(Hash(key), key, value, true, true);
+        e->GetValue(value);
+        AutoPtr<Node> node = mOwner->RemoveNode(
+                Hash(key), key, value, true, true);
         if (nullptr != contained) {
-            *contained = nullptr != node;
+            *contained = (nullptr != node);
         }
         return NOERROR;
     }
+
     if (nullptr != contained) {
         *contained = false;
     }
@@ -861,20 +980,27 @@ COMO_INTERFACE_IMPL_LIGHT_1(HashMap::HashIterator, LightRefBase, IIterator);
 HashMap::HashIterator::HashIterator(
     /* [in] */ HashMap* owner)
     : mOwner(owner)
+    , mExpectedModCount(owner->mModCount)
+    , mIndex(0)
 {
-    mExpectedModCount = mOwner->mModCount;
     Array<Node*>& t = mOwner->mTable;
-    mIndex = 0;
-    if (!t.IsNull() && mOwner->mSize > 0) {
-        do {}
-        while (mIndex < t.GetLength() && (mNext = t[mIndex++], nullptr == mNext));
+    if (t.IsNull() || mOwner->mSize == 0) {
+        return;
+    }
+
+    // Advance to the first entry.
+    while (mIndex < t.GetLength()) {
+        mNext = t[mIndex++];
+        if (nullptr != mNext) {
+            break;
+        }
     }
 }
 
 ECode HashMap::HashIterator::HasNext(
     /* [out] */ Boolean& result)
 {
-    result = nullptr != mNext;
+    result = (nullptr != mNext);
     return NOERROR;
 }
 
@@ -884,15 +1010,24 @@ ECode HashMap::HashIterator::GetNextNode(
     if (mOwner->mModCount != mExpectedModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
+
     AutoPtr<Node> e = mNext;
     if (nullptr == e) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
+
+    mCurrent = e;
+    mNext = e->mNext;
     Array<Node*>& t = mOwner->mTable;
-    if ((mCurrent = e, mNext = e->mNext, nullptr == mNext) && !t.IsNull()) {
-        do {}
-        while (mIndex < t.GetLength() && (mNext = t[mIndex++], nullptr == mNext));
+    if (nullptr == mNext && !t.IsNull()) {
+        while (mIndex < t.GetLength()) {
+            mNext = t[mIndex++];
+            if (nullptr != mNext) {
+                break;
+            }
+        }
     }
+
     e.MoveTo(node);
     return NOERROR;
 }
@@ -906,6 +1041,7 @@ ECode HashMap::HashIterator::Remove()
     if (mOwner->mModCount != mExpectedModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
+
     mCurrent = nullptr;
     AutoPtr<IInterface> key = p->mKey;
     mOwner->RemoveNode(Hash(key), key, nullptr, false, false);
@@ -957,7 +1093,7 @@ ECode HashMap::EntryIterator::Next(
 {
     AutoPtr<Node> node;
     FAIL_RETURN(GetNextNode(&node));
-    object = (IMapEntry*)node;
+    object = static_cast<IMapEntry*>(node.Get());
     return NOERROR;
 }
 
