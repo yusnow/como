@@ -164,6 +164,10 @@ ECode Hashtable::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoLock lock(this);
 
     Integer hash = Object::GetHashCode(key);
@@ -182,6 +186,10 @@ ECode Hashtable::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoLock lock(this);
 
     Integer hash = Object::GetHashCode(key);
@@ -216,14 +224,19 @@ void Hashtable::Rehash()
     mThreshold = (Integer)Math::Min(newCapacity * mLoadFactor, (Float)MAX_ARRAY_SIZE + 1);
     mTable = newMap;
 
-    for (Integer i = oldCapacity - 1; i > 0; i--) {
-        for (HashtableEntry* old = oldMap[i]; nullptr != old;) {
-            HashtableEntry* e = old;
-            old = old->mNext;
-
+    for (Integer i = oldCapacity - 1; i >= 0; i--) {
+        // The pairs of a bin are moved one at a time, and the pair that
+        // follows is held while the chain of the old bin is cut: the new
+        // chain is built as the old one is walked, so a pair that has not
+        // been moved yet is still held by the walk when its neighbour is
+        // put in the new bin.
+        AutoPtr<HashtableEntry> e = oldMap[i];
+        while (nullptr != e) {
+            AutoPtr<HashtableEntry> next = e->mNext;
             Integer index = (e->mHash & 0x7FFFFFFF) % newCapacity;
             e->mNext = newMap[index];
             newMap.Set(index, e);
+            e = next;
         }
     }
 }
@@ -260,7 +273,7 @@ ECode Hashtable::Put(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (nullptr == value) {
+    if (nullptr == key || nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -292,6 +305,10 @@ ECode Hashtable::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoLock lock(this);
 
     Integer hash = Object::GetHashCode(key);
