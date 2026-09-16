@@ -667,7 +667,7 @@ ECode Linux::Dup(
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
-    ECode ec = CFileDescriptor::New(IID_IFileDescriptor, (IInterface**)&retFd);
+    ECode ec = CFileDescriptor::New(IID_IFileDescriptor, (IInterface**)retFd);
     if (FAILED(ec)) {
         close(rc);
         return ec;
