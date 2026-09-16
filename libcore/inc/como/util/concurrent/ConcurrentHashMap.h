@@ -354,7 +354,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map) {}
+            : BaseIterator(tab, size, index, limit, map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -381,7 +381,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map) {}
+            : BaseIterator(tab, size, index, limit, map) {}
 
         COMO_INTERFACE_DECL();
 
@@ -408,7 +408,7 @@ public:
             /* [in] */ Integer index,
             /* [in] */ Integer limit,
             /* [in] */ ConcurrentHashMap* map)
-            : BaseIterator(tab, index, size, limit, map) {}
+            : BaseIterator(tab, size, index, limit, map) {}
 
         COMO_INTERFACE_DECL();
 

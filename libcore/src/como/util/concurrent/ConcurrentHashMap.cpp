@@ -225,6 +225,10 @@ ECode ConcurrentHashMap::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IInterface> v;
     Get(key, v);
     result = nullptr != v;
@@ -381,6 +385,9 @@ ECode ConcurrentHashMap::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return ReplaceNode(key, nullptr, nullptr, prevValue);
 }
 
@@ -607,7 +614,9 @@ ECode ConcurrentHashMap::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    if (IInterface::Equals(obj, (IMap*)this)) {
+    // Java: "if (o != this)".  The guard has to be inverted, otherwise the
+    // comparison body only runs for "this", and every other map compares equal.
+    if (!IInterface::Equals(obj, (IMap*)this)) {
         if (nullptr == IMap::Probe(obj)) {
             result = false;
             return NOERROR;

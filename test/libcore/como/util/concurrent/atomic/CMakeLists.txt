@@ -1,5 +1,5 @@
 #=========================================================================
-# Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+# Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,4 +17,6 @@
 set(LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_SRC_DIR ${LIBCORE_COMO_UTIL_CONCURRENT_SRC_DIR}/atomic)
 set(LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_OBJ_DIR ${LIBCORE_COMO_UTIL_CONCURRENT_OBJ_DIR}/atomic)
 
+add_subdirectory(atomicboolean)
 add_subdirectory(atomicinteger)
+add_subdirectory(atomiclong)
