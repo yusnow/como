@@ -967,6 +967,17 @@ void NativeThread::Startup()
     if (nullptr != pthread_getspecific(sPthreadKeySelf)) {
         Logger::E("NativeThread", "Newly created pthread TLS slot is not nullptr");
     }
+
+    // A thread that is asked to suspend waits on the resume condition until
+    // its suspend count drops back to zero. The condition belongs to the
+    // suspend count lock, which Locks::Init has made before the runtime
+    // starts the threads up, so it can be made here and nowhere earlier.
+    CHECK(nullptr != Locks::sThreadSuspendCountLock);
+    sResumeCond = new NativeConditionVariable(
+            String("thread resumption condition variable"), *Locks::sThreadSuspendCountLock);
+    if (nullptr == sResumeCond) {
+        Logger::E("NativeThread", "Out of memory when creating the resume condition");
+    }
 }
 
 void NativeThread::FinishStartup()

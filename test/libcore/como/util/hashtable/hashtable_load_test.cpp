@@ -1079,17 +1079,13 @@ private:
 // is given a range of keys of its own, so that what the table has to hold
 // when the threads are done is known beforehand.
 //
-// DISABLED: the synchronized calls are answered by the NativeMonitor of
-// the runtime, and a monitor that is asked for from a thread the runtime
-// did not start is held by nobody at all:
-//
-//     unlock of monitor owned by '(null)' on object of type
-//     'como::utilCHashtable' (where now the monitor appears unowned)
-//     on thread '(null)'
-//
-// The case is kept here: it is the one to run once the monitor knows the
-// thread that owns it, and until then it is not run by the suite.
-TEST(HashtableLoadTest, DISABLED_LargeScalePutFromSeveralThreads)
+// The case used to be disabled: the lock taken by the synchronized calls
+// was a trylock, so a thread that met a table held by another thread went
+// on without it and released a monitor it did not own, and a thread asked
+// to suspend while another thread inflated the lock waited on the resume
+// condition of the runtime, which was never made. Both are fixed, and the
+// case runs again.
+TEST(HashtableLoadTest, LargeScalePutFromSeveralThreads)
 {
     Timer timer("put 100000 pairs from four threads at once");
     AutoPtr<IHashtable> ht = NewHashtable();

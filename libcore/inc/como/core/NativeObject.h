@@ -102,7 +102,12 @@ inline uint32_t NativeObject::GetLockOwnerThreadId() {
 
 inline ECode NativeObject::MonitorEnter(
     /* [in] */ NativeThread* self) {
-    return NativeMonitor::MonitorEnter(self, this, /*trylock*/ true);
+    // ISynchronize::Lock is the counterpart of the java monitor: it blocks
+    // the calling thread until the lock is free, and always answers NOERROR.
+    // A trylock here would answer E_FAILED_EXCEPTION as soon as another
+    // thread holds the lock, so no synchronized block would ever be mutual
+    // exclusion, and the Unlock that follows would not own the monitor.
+    return NativeMonitor::MonitorEnter(self, this, /*trylock*/ false);
 }
 
 inline ECode NativeObject::MonitorExit(
