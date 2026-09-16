@@ -39,6 +39,12 @@ using jing::icu::text::ITimeZoneNames;
 namespace como {
 namespace text {
 
+/*
+ * A SimpleDateFormat holds the state of the date it is working on in
+ * its own fields and locks nothing: two threads that share one see
+ * each other's half written dates. Every thread needs one of its own,
+ * as it does in java.
+ */
 class SimpleDateFormat : public DateFormat, public ISimpleDateFormat {
 public:
     COMO_INTERFACE_DECL();

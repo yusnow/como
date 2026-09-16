@@ -770,6 +770,11 @@ ECode ZoneInfo::WallTime::TryOffsetAdjustments(
     /* [in] */ Integer isDstToFind,
     /* [out] */ IInteger** time)
 {
+    // Both are asked about below, and the caller only checks the one it
+    // built itself.
+    VALIDATE_NOT_NULL(targetInterval);
+    VALIDATE_NOT_NULL(zoneInfo);
+
     Array<Integer> offsetsToTry = GetOffsetsOfType(zoneInfo, transitionIndex, isDstToFind);
     for (Integer j = 0; j < offsetsToTry.GetLength(); j++) {
         Integer rawOffsetSeconds = zoneInfo->mRawOffset / 1000;

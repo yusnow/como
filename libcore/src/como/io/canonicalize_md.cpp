@@ -216,7 +216,13 @@ int canonicalize(char* original, char* resolved, int len)
         char path[PATH_MAX + 1];
 
         strncpy(path, original, sizeof(path));
-        if (path[PATH_MAX] != '\0') {
+        /* strncpy() writes no terminator of its own when the original
+           is as long as the buffer, and path[PATH_MAX] is then a byte
+           of the stack that nothing has written. It is terminated here,
+           and the length is taken from the terminated string rather
+           than from that byte. */
+        path[PATH_MAX] = '\0';
+        if (strlen(path) == PATH_MAX) {
             errno = ENAMETOOLONG;
             return -1;
         }
@@ -272,6 +278,10 @@ int canonicalize(char* original, char* resolved, int len)
             return 0;
         } else {
             /* Nothing resolved, so just return the original path */
+            if (strlen(path) >= (size_t)len) {
+                errno = ENAMETOOLONG;
+                return -1;
+            }
             strcpy(resolved, path);
             collapse(resolved);
             return 0;

@@ -67,9 +67,30 @@ ECode MemoryMappedFile::MmapRO(
         return ec;
     }
     AutoPtr<IStructStat> stat;
-    os->Fstat(fd, &stat);
+    ec = os->Fstat(fd, &stat);
+    if (FAILED(ec)) {
+        // The size of the file is not known, and a mapping of an
+        // unknown length is not a thing to make: the descriptor is
+        // closed on the way out.
+        os->Close(fd);
+        *mappedFile = nullptr;
+        return ec;
+    }
     Long size;
-    stat->GetSize(&size);
+    ec = stat->GetSize(&size);
+    if (FAILED(ec)) {
+        os->Close(fd);
+        *mappedFile = nullptr;
+        return ec;
+    }
+    if (size <= 0) {
+        // There is nothing to map: mmap() answers a failure for a
+        // length of zero, and a length that is not a length at all
+        // says the file changed under us.
+        os->Close(fd);
+        *mappedFile = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     HANDLE address;
     ec = os->Mmap(0, size, OsConstants::PROT_READ_, OsConstants::MAP_SHARED_, fd, 0, &address);
     if (SUCCEEDED(ec)) {
