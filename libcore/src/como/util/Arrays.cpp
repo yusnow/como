@@ -383,7 +383,7 @@ Boolean Arrays::Equals(
     }
 
     for (Integer i = 0; i < length; i++) {
-        if (!a[i].Equals(a2[2])) {
+        if (!a[i].Equals(a2[i])) {
             return false;
         }
     }
@@ -822,6 +822,21 @@ Integer Arrays::GetHashCode(
     for (Double element : a) {
         Long bits = Math::DoubleToLongBits(element);
         result = 31 * result + (Integer)(bits ^ (((ULong)bits) >> 32));
+    }
+
+    return result;
+}
+
+Integer Arrays::GetHashCode(
+    /* [in] */ const Array<String>& a)
+{
+    if (a.IsNull()) {
+        return 0;
+    }
+
+    Integer result = 1;
+    for (String element : a) {
+        result = 31 * result + (element.IsNull() ? 0 : element.GetHashCode());
     }
 
     return result;

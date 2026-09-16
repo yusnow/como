@@ -1509,6 +1509,9 @@ Integer SimpleDateFormat::SubParse(
                              (value < ambiguousTwoDigitYear ? 100 : 0);
                 }
                 calb->Set(field, value);
+                // Where the number ended is where the year ended; taking the
+                // one of the time before it would give back a year unread
+                pos->GetIndex(index);
                 return index;
             }
 

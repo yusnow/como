@@ -56,7 +56,9 @@ inline StringByteSink::StringByteSink() {
 inline void StringByteSink::Append(
     /* [in] */ const char* data,
     /* [in] */ int32_t n) {
-    mBuilder->Append(String(data));
+    // "data" is not ended by a null character, so the number of bytes
+    // handed over is the only thing that says where the text ends
+    mBuilder->Append(String(data, n));
 }
 
 inline void StringByteSink::Clear() {

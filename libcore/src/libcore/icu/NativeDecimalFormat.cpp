@@ -388,7 +388,7 @@ Integer NativeDecimalFormat::GetGroupingSize()
     if (!IsGroupingUsed()) {
         return 0;
     }
-    return GetAttribute(mAddress, UNUM_GROUPING_SIZE);
+    return ToDecimalFormat(mAddress)->getGroupingSize();
 }
 
 Integer NativeDecimalFormat::GetMultiplier()

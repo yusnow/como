@@ -17,6 +17,7 @@
 #include "como/core/CDouble.h"
 #include "como/core/CStringBuffer.h"
 #include "como/core/Math.h"
+#include "como/core/RealToString.h"
 #include "como/core/StringUtils.h"
 #include "como/text/ChoiceFormat.h"
 #include "como/util/Arrays.h"
@@ -31,6 +32,7 @@ using como::core::IID_INumber;
 using como::core::IID_IStringBuffer;
 using como::core::IStringBuffer;
 using como::core::Math;
+using como::core::RealToString;
 using como::core::StringUtils;
 using como::util::Arrays;
 
@@ -146,7 +148,7 @@ ECode ChoiceFormat::ToPattern(
         Double tryLess = Math::Abs(Math::IEEEremainder(less, 1.0));
 
         if (tryLessOrEqual < tryLess) {
-            result->Append(String("") + mChoiceLimits[i]);
+            result->Append(RealToString::DoubleToString(mChoiceLimits[i]));
             result->Append(U'#');
         } else {
             if (mChoiceLimits[i] == IDouble::POSITIVE_INFINITY) {
@@ -154,7 +156,7 @@ ECode ChoiceFormat::ToPattern(
             } else if (mChoiceLimits[i] == IDouble::NEGATIVE_INFINITY) {
                 result->Append(String::ValueOf(-0x221E));
             } else {
-                result->Append(less);
+                result->Append(RealToString::DoubleToString(less));
             }
             result->Append(U'<');
         }

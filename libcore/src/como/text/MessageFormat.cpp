@@ -369,6 +369,9 @@ ECode MessageFormat::Format(
     /* [out] */ IStringBuffer* result,
     /* [in] */ IFieldPosition* pos)
 {
+    if (nullptr == result) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     return Subformat(arguments, result, pos, nullptr);
 }
 
@@ -399,6 +402,9 @@ ECode MessageFormat::Format(
     Array<IInterface*> argumentsArray;
     if (nullptr != IArrayHolder::Probe(arguments)) {
         IArrayHolder::Probe(arguments)->GetArray(&argumentsArray);
+    }
+    if (nullptr == result) {
+        return E_NULL_POINTER_EXCEPTION;
     }
     return Subformat(argumentsArray, result, pos, nullptr);
 }
@@ -626,6 +632,11 @@ ECode MessageFormat::Subformat(
                     obj = nullptr;
                     CArrayHolder::New(arguments, IID_IArrayHolder, (IInterface**)&obj);
                     arg = nullptr;
+                }
+                else {
+                    // No place left in what was written out, it is the writing
+                    // itself that is taken
+                    subFormatter = nullptr;
                 }
             }
         } else if (nullptr != INumber::Probe(obj)) {

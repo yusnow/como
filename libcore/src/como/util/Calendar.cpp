@@ -158,7 +158,7 @@ ECode Calendar::GetTime(
     /* [out] */ AutoPtr<IDate>& date)
 {
     Long time;
-    GetTimeInMillis(time);
+    FAIL_RETURN(GetTimeInMillis(time));
     date = nullptr;
     return CDate::New(time, IID_IDate, (IInterface**)&date);
 }

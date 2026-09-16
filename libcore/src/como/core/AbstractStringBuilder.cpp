@@ -120,11 +120,28 @@ ECode AbstractStringBuilder::SetLength(
     if (newLength < 0) {
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
-    FAIL_RETURN(EnsureCapacityInternal(newLength - mCount + mCapacity));
+    FAIL_RETURN(EnsureCapacityInternal(mByteCount + (newLength - mCount)));
 
     if (mCount < newLength) {
         memset(mValue + mByteCount, 0, newLength - mCount);
         mByteCount += newLength - mCount;
+    }
+    else if (newLength < mCount) {
+        // Shorten: mByteCount has to be cut back to the byte offset of the
+        // character which is now one past the last one, or what is appended
+        // later would end up behind the characters thrown away.
+        Integer byteSize, i = 0;
+        const char* p = mValue;
+        const char* end = mValue + mByteCount;
+        while (i < newLength && p < end && *p) {
+            byteSize = String::UTF8SequenceLength(*p);
+            if (byteSize == 0 || p + byteSize > end) {
+                break;
+            }
+            p += byteSize;
+            i++;
+        }
+        mByteCount = p - mValue;
     }
 
     mCount = newLength;
@@ -440,7 +457,8 @@ ECode AbstractStringBuilder::Delete(
                 charStart = const_cast<char*>(p);
             }
             if (i == end - 1) {
-                charEnd = const_cast<char*>(p);
+                // One past the last character thrown away, not the start of it
+                charEnd = const_cast<char*>(p) + byteSize;
                 break;
             }
             p += byteSize;
@@ -493,7 +511,7 @@ ECode AbstractStringBuilder::Replace(
         end = mCount;
     }
 
-    Integer byteSize, i = 0, byteStart = 0, byteEnd = 0;
+    Integer byteSize, i = 0, byteStart = 0, byteEnd = mByteCount;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
     while (*p && p < pend) {
@@ -505,11 +523,15 @@ ECode AbstractStringBuilder::Replace(
             byteStart = p - mValue;
         }
         if (i == end - 1) {
-            byteEnd = p - mValue;
+            // One past the last character replaced, not the start of it
+            byteEnd = p - mValue + byteSize;
             break;
         }
         p += byteSize;
         i++;
+    }
+    if (start == mCount) {
+        byteStart = mByteCount;
     }
 
     Integer len = str.GetByteLength();
@@ -562,7 +584,8 @@ ECode AbstractStringBuilder::Substring(
             byteStart = p - mValue;
         }
         if (i == end - 1) {
-            byteEnd = p - mValue;
+            // One past the last character taken, not the start of it
+            byteEnd = p - mValue + byteSize;
             break;
         }
         p += byteSize;

@@ -154,6 +154,9 @@ public:
         /* [in] */ const Array<Double>& a);
 
     static Integer GetHashCode(
+        /* [in] */ const Array<String>& a);
+
+    static Integer GetHashCode(
         /* [in] */ const Array<IInterface*>& a);
 
     static Boolean DeepEquals(

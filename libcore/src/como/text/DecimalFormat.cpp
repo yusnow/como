@@ -150,6 +150,9 @@ ECode DecimalFormat::Init(
     NumberFormat::SetMaximumIntegerDigits(ndf->GetMaximumIntegerDigits());
     NumberFormat::SetMinimumFractionDigits(ndf->GetMinimumFractionDigits());
     NumberFormat::SetMinimumIntegerDigits(ndf->GetMinimumIntegerDigits());
+    // The digits counted above are the ones of the number format this one is
+    // built on; the ones this one answers with have to be told the same
+    UpdateFieldsFromNative();
     return NOERROR;
 }
 

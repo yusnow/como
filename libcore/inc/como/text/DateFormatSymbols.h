@@ -288,7 +288,7 @@ private:
 
     Integer mLastZoneIndex = 0;
 
-    VOLATILE Integer mCachedHashCode = 0;
+    VOLATILE Long mCachedHashCode = 0;
 };
 
 inline DateFormatSymbols* DateFormatSymbols::From(
