@@ -46,6 +46,21 @@ public:
 
     ECode Bar2(
         /* [in] */ IFoo* foo) override;
+
+    // The methods above do nothing but answer NOERROR, so a test cannot tell
+    // whether a call reached them at all. These counters, which belong to no
+    // interface, let the test see what was called and with which argument.
+    static void ResetCalls();
+
+    static Integer GetFoo1Calls();
+
+    static Integer GetFoo2Calls();
+
+    static Integer GetBar1Calls();
+
+    static Integer GetBar2Calls();
+
+    static IFooBar::IFoo* GetLastFooOfBar2();
 };
 
 } // namespace test

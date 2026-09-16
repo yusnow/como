@@ -33,6 +33,46 @@ COMO_INTERFACE_GETINTERFACEID_END(Object)
 
 COMO_OBJECT_IMPL(CFooBar);
 
+static Integer sFoo1Calls = 0;
+static Integer sFoo2Calls = 0;
+static Integer sBar1Calls = 0;
+static Integer sBar2Calls = 0;
+static IFooBar::IFoo* sLastFooOfBar2 = nullptr;
+
+void CFooBar::ResetCalls()
+{
+    sFoo1Calls = 0;
+    sFoo2Calls = 0;
+    sBar1Calls = 0;
+    sBar2Calls = 0;
+    sLastFooOfBar2 = nullptr;
+}
+
+Integer CFooBar::GetFoo1Calls()
+{
+    return sFoo1Calls;
+}
+
+Integer CFooBar::GetFoo2Calls()
+{
+    return sFoo2Calls;
+}
+
+Integer CFooBar::GetBar1Calls()
+{
+    return sBar1Calls;
+}
+
+Integer CFooBar::GetBar2Calls()
+{
+    return sBar2Calls;
+}
+
+IFooBar::IFoo* CFooBar::GetLastFooOfBar2()
+{
+    return sLastFooOfBar2;
+}
+
 ECode CFooBar::Constructor(
     /* [in] */ IFooBar::IFoo* foo)
 {
@@ -41,22 +81,27 @@ ECode CFooBar::Constructor(
 
 ECode CFooBar::Foo1()
 {
+    sFoo1Calls++;
     return NOERROR;
 }
 
 ECode CFooBar::Foo2()
 {
+    sFoo2Calls++;
     return NOERROR;
 }
 
 ECode CFooBar::Bar1()
 {
+    sBar1Calls++;
     return NOERROR;
 }
 
 ECode CFooBar::Bar2(
     /* [in] */ IFoo* foo)
 {
+    sBar2Calls++;
+    sLastFooOfBar2 = foo;
     return NOERROR;
 }
 
