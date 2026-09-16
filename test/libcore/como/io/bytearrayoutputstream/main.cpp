@@ -230,10 +230,14 @@ TEST(ByteArrayOutputStreamTest, ToStringDecodesTheCollectedBytes)
     ASSERT_TRUE(SUCCEEDED(stream->ToString(desc)));
     EXPECT_STREQ(text, desc.string());
 
-    // The overload that names a charset is not decoded yet: it goes through
-    // StringUtils, which answers E_UNSUPPORTED_OPERATION_EXCEPTION for every
-    // charset. It is left alone here so that the day it is implemented the
-    // test does not stand in the way.
+    // The overload that names a charset is not implemented yet. It goes
+    // through StringUtils::ToString, which is a stub that answers
+    // E_UNSUPPORTED_OPERATION_EXCEPTION for every charset. Routing it to
+    // Charset::Decode does not help either: Decode answers NOERROR and leaves
+    // the CharBuffer empty whenever ThreadLocalCoders has no decoder for the
+    // charset, and that is the case today, so the caller would dereference an
+    // empty CharBuffer and crash. Left as a comment, so that the day a decoder
+    // exists the test does not stand in the way.
 }
 
 TEST(ByteArrayOutputStreamTest, ResetStartsTheCollectionOver)
