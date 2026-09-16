@@ -13,6 +13,7 @@
 #   ./runAllTests.sh -t como_linux_aarch64    # build for the given target
 #   ./runAllTests.sh -f TreeMap               # only run tests matching the pattern
 #   ./runAllTests.sh -s -f util               # skip build, run util tests only
+#   ./runAllTests.sh -x rpc                   # run everything except the rpc tests
 #
 
 set -u
@@ -23,6 +24,7 @@ COMO_ROOT=$(cd "${SCRIPT_DIR}/.." && pwd)
 TARGET="como_linux_x64"
 JOBS=$(nproc 2>/dev/null || echo 4)
 FILTER=""
+EXCLUDE=""
 LOG_ROOT=""
 TIMEOUT=900
 DO_BUILD=1
@@ -39,6 +41,7 @@ Usage: $0 [options]
                  como_android_aarch64 / como_openEuler_aarch64 / como_openEuler_riscv)
   -j <jobs>     Parallel build jobs, default: number of CPUs
   -f <filter>   Only run tests whose name/path matches this regex
+  -x <regex>    Skip tests whose name/path matches this regex (e.g. rpc)
   -o <logdir>   Log directory, default: \${OUT_PATH}/test-log/<timestamp>
   -T <seconds>  Timeout per test binary, default: ${TIMEOUT}
   -s            Skip build, run existing test binaries only
@@ -49,11 +52,12 @@ Exit code: 0 all tests passed; 1 some tests failed; 2 environment/build error
 EOF
 }
 
-while getopts ":t:j:f:o:T:sqh" opt; do
+while getopts ":t:j:f:x:o:T:sqh" opt; do
     case "$opt" in
         t) TARGET="$OPTARG" ;;
         j) JOBS="$OPTARG" ;;
         f) FILTER="$OPTARG" ;;
+        x) EXCLUDE="$OPTARG" ;;
         o) LOG_ROOT="$OPTARG" ;;
         T) TIMEOUT="$OPTARG" ;;
         s) DO_BUILD=0 ;;
@@ -134,6 +138,10 @@ if [ "${DO_BUILD}" -eq 1 ]; then
         fi
     fi
 
+    if [ -n "${EXCLUDE}" ]; then
+        TARGETS=$(echo "${TARGETS}" | grep -Ev "${EXCLUDE}" || true)
+    fi
+
     TARGET_NUM=$(echo "${TARGETS}" | grep -c . || true)
     if [ "${TARGET_NUM}" -eq 0 ]; then
         echo "[ERROR] No test target matched"
@@ -172,6 +180,10 @@ while IFS= read -r REL; do
 
     if [ -n "${FILTER}" ]; then
         echo "${REL}" | grep -qE "${FILTER}" || continue
+    fi
+
+    if [ -n "${EXCLUDE}" ]; then
+        echo "${REL}" | grep -qE "${EXCLUDE}" && continue
     fi
 
     RUN=$((RUN + 1))
