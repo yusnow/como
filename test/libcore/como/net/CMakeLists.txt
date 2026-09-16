@@ -17,4 +17,6 @@
 set(LIBCORE_COMO_NET_SRC_DIR ${LIBCORE_COMO_SRC_DIR}/net)
 set(LIBCORE_COMO_NET_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/net)
 
+add_subdirectory(inetaddress)
+add_subdirectory(inetsocketaddress)
 add_subdirectory(uri)
