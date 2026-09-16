@@ -1082,7 +1082,10 @@ ECode Collections::SynchronizedList::SubList(
     /* [in] */ Integer toIndex,
     /* [out] */ AutoPtr<IList>& subList)
 {
-    AutoLock lock(this);
+    // The lock every other method of this wrapper takes: locking this
+    // object instead is locking something nobody else ever asks for,
+    // and the list is then read while another thread writes it.
+    AutoLock lock(mMutex);
 
     AutoPtr<IList> list;
     FAIL_RETURN(mList->SubList(fromIndex, toIndex, list));
@@ -1185,7 +1188,9 @@ ECode Collections::SynchronizedRandomAccessList::SubList(
     /* [in] */ Integer toIndex,
     /* [out] */ AutoPtr<IList>& subList)
 {
-    AutoLock lock(this);
+    // See SynchronizedList::SubList: the lock is the one the wrapper
+    // was made with, not this object.
+    AutoLock lock(mMutex);
 
     AutoPtr<IList> list;
     FAIL_RETURN(mList->SubList(fromIndex, toIndex, list));

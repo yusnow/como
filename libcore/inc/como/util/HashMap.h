@@ -35,6 +35,12 @@ namespace util {
 
 class TreeNode;
 
+/*
+ * A HashMap takes no lock of its own, as it does not in java: two
+ * threads that share one have to come to an arrangement of their own,
+ * and one shared without any is read while it is being written.
+ * Hashtable is the map that locks itself.
+ */
 class HashMap : public AbstractMap, public IHashMap, public ICloneable, public ISerializable {
 public:
     class Node : public Object, public IMapEntry {

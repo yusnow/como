@@ -316,9 +316,10 @@ private:
     String OutOfBoundsMsg(
         /* [in] */ Integer index);
 
-    Boolean BatchRemove(
+    ECode BatchRemove(
         /* [in] */ ICollection* c,
-        /* [in] */ Boolean complement);
+        /* [in] */ Boolean complement,
+        /* [out] */ Boolean* modified);
 
     static Array<IInterface*> GetEMPTY_ELEMENTDATA();
 

@@ -90,7 +90,11 @@ ECode AtomicInteger::WeakCompareAndSet(
     /* [in] */ Integer update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(expect, update);
+    // The weak form is the one that is allowed to fail for no reason at
+    // all, and that promises nothing about the order of the memory
+    // around it: it is what a loop that tries again is written against.
+    // CompareAndSet() is the one that never fails without a reason.
+    Boolean result = mValue.CompareExchangeWeakRelaxed(expect, update);
     if (nullptr != succeeded) {
         *succeeded = result;
     }

@@ -466,7 +466,8 @@ ECode ArrayList::RemoveAll(
     if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    Boolean ret = BatchRemove(c, false);
+    Boolean ret;
+    FAIL_RETURN(BatchRemove(c, false, &ret));
     if (nullptr != result)
         *result = ret;
     return NOERROR;
@@ -479,21 +480,33 @@ ECode ArrayList::RetainAll(
     if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    Boolean ret = BatchRemove(c, true);
+    Boolean ret;
+    FAIL_RETURN(BatchRemove(c, true, &ret));
     if (nullptr != result)
         *result = ret;
     return NOERROR;
 }
 
-Boolean ArrayList::BatchRemove(
+ECode ArrayList::BatchRemove(
     /* [in] */ ICollection* c,
-    /* [in] */ Boolean complement)
+    /* [in] */ Boolean complement,
+    /* [out] */ Boolean* modified)
 {
     Integer r = 0, w = 0;
-    Boolean modified = false;
+    Boolean changed = false;
     for (; r < mSize; r++) {
-        Boolean contained;
-        if (c->Contains(mElementData[r], contained), contained == complement) {
+        Boolean contained = false;
+        // Everything here rests on the answer of Contains(), and it
+        // used to be dropped on the floor: a comma expression leaves
+        // the element neither in nor out on any ground but the value
+        // contained happens to hold from the element before. The
+        // failure is answered instead, and the list is left as it was
+        // found.
+        ECode ec = c->Contains(mElementData[r], contained);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        if (contained == complement) {
             mElementData.Set(w++, mElementData[r]);
         }
     }
@@ -503,9 +516,12 @@ Boolean ArrayList::BatchRemove(
         }
         mModCount += mSize - w;
         mSize = w;
-        modified = true;
+        changed = true;
     }
-    return modified;
+    if (nullptr != modified) {
+        *modified = changed;
+    }
+    return NOERROR;
 }
 
 ECode ArrayList::GetListIterator(

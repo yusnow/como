@@ -120,9 +120,15 @@ AutoPtr<HashMap::Node> LinkedHashMap::ReplacementNode(
     /* [in] */ Node* p,
     /* [in] */ Node* next)
 {
+    // The node is asked about before anything is taken from it: a
+    // check that comes after q->mHash has been read is a check that
+    // never runs for the case it was written for.
+    if (nullptr == p)
+        return nullptr;
+
     LinkedHashMapEntry* q = (LinkedHashMapEntry*)p;
     AutoPtr<LinkedHashMapEntry> t = new LinkedHashMapEntry(q->mHash, q->mKey, q->mValue, next);
-    if (nullptr == q)
+    if (nullptr == t)
         return nullptr;
 
     TransferLinks(q, t);

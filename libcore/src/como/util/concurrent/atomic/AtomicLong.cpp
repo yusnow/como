@@ -90,7 +90,9 @@ ECode AtomicLong::WeakCompareAndSet(
     /* [in] */ Long update,
     /* [out] */ Boolean* succeeded)
 {
-    Boolean result = mValue.CompareExchangeStrongSequentiallyConsistent(expect, update);
+    // See AtomicInteger::WeakCompareAndSet: the weak form may fail for
+    // no reason, and orders nothing around it.
+    Boolean result = mValue.CompareExchangeWeakRelaxed(expect, update);
     if (nullptr != succeeded) {
         *succeeded = result;
     }

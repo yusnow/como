@@ -386,7 +386,11 @@ Array<HashMap::Node*> HashMap::Resize()
             AutoPtr<Node> loTail;
             AutoPtr<Node> hiHead;
             AutoPtr<Node> hiTail;
-            Node* next = nullptr;
+            // The node that follows is held by a reference of its own:
+            // as the two lists are rebuilt, the mNext of the node it
+            // was taken from is written over, and a bare pointer may
+            // be left holding a node that nothing holds any more.
+            AutoPtr<Node> next;
             do {
                 next = e->mNext;
                 if ((e->mHash & oldCap) == 0) {
