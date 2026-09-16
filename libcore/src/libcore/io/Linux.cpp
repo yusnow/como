@@ -157,53 +157,6 @@ namespace io {
     })
 
 /**
- * Used to retry networking system calls that can be interrupted with a signal. Unlike
- * TEMP_FAILURE_RETRY, this also handles the case where
- * AsynchronousCloseMonitor::signalBlockedThreads(fd) is used to signal a close() or
- * Thread.interrupt(). Other signals that result in an EINTR result are ignored and the system call
- * is retried.
- *
- * Returns the result of the system call though a Java exception will be pending if the result is
- * -1:  a SocketException if signaled via AsynchronousCloseMonitor, or ErrnoException for other
- * failures.
- */
-#define NET_FAILURE_RETRY(outEc, return_type, syscall_name, fdObj, ...)                           \
-    ({                                                                                            \
-        return_type _rc = -1;                                                                     \
-        int _syscallErrno;                                                                        \
-        do {                                                                                      \
-            bool _wasSignaled;                                                                    \
-            {                                                                                     \
-                int _fd;                                                                          \
-                AsynchronousCloseMonitor _monitor(_fd);                                           \
-                _rc = syscall_name(_fd, __VA_ARGS__);                                             \
-                _syscallErrno = errno;                                                            \
-                _wasSignaled = _monitor.WasSignaled();                                            \
-            }                                                                                     \
-            if (_wasSignaled) {                                                                   \
-                Logger::E("Linux", #syscall_name " Socket closed");                               \
-                *outEc = E_INTERRUPTED_IO_EXCEPTION;                                              \
-                _rc = -1;                                                                         \
-                break;                                                                            \
-            }                                                                                     \
-            if (_rc == -1 && _syscallErrno != EINTR) {                                            \
-                /* TODO: with a format string we could show the arguments too, like strace(1). */ \
-                *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                \
-                break;                                                                            \
-            }                                                                                     \
-        } while (_rc == -1); /* _syscallErrno == EINTR && !_wasSignaled */                        \
-        if (_rc == -1) {                                                                          \
-            /* If the syscall failed, re-set errno: throwing an exception might have modified     \
-             * it.*/                                                                              \
-            errno = _syscallErrno;                                                                \
-            *outEc = E_ERRNO_EXCEPTION | (errno & 0x000000ff);                                    \
-        } else {                                                                                  \
-            *outEc = NOERROR;                                                                     \
-        }                                                                                         \
-        _rc;                                                                                      \
-    })
-
-/**
  * Creates an InetAddress object from a native socket address.
  */
 static ECode MakeInetAddress(
@@ -395,14 +348,43 @@ ECode Linux::Accept(
     /* [in] */ ISocketAddress* peerAddress,
     /* [out] */ IFileDescriptor** retFd)
 {
-    ECode outEc;
+    VALIDATE_NOT_NULL(retFd);
+
+    // Only an InetSocketAddress carries something that accept can be asked
+    // to fill in, so any other kind of address is treated as "not asked for".
+    IInetSocketAddress* inetPeerAddress = (nullptr != peerAddress) ?
+            IInetSocketAddress::Probe(peerAddress) : nullptr;
 
     sockaddr_storage ss;
     socklen_t sl = sizeof(ss);
     memset(&ss, 0, sizeof(ss));
-    sockaddr* peer = (nullptr != peerAddress) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
-    socklen_t* peerLength = (nullptr != peerAddress) ? &sl : 0;
-    int clientFd = NET_FAILURE_RETRY(&outEc, int, accept, javaFd, peer, peerLength);
+    sockaddr* peer = (nullptr != inetPeerAddress) ? reinterpret_cast<sockaddr*>(&ss) : nullptr;
+    socklen_t* peerLength = (nullptr != inetPeerAddress) ? &sl : nullptr;
+
+    ECode outEc;
+    int clientFd = IO_FAILURE_RETRY(&outEc, int, accept, fd, peer, peerLength);
+    if (clientFd == -1) {
+        Logger::E("Linux", "accept failed, reason is: %s", strerror(errno));
+        *retFd = nullptr;
+        return outEc;
+    }
+
+    if (!FillInetSocketAddress(inetPeerAddress, ss)) {
+        Logger::E("Linux", "accept invalid peer address");
+        close(clientFd);
+        *retFd = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    ECode ec = CFileDescriptor::New(clientFd, IID_IFileDescriptor, (IInterface**)retFd);
+    if (FAILED(ec)) {
+        // The connection has already been taken out of the queue, so without
+        // a handle for it the descriptor would stay open for the life of the
+        // process.
+        close(clientFd);
+        *retFd = nullptr;
+        return ec;
+    }
     return NOERROR;
 }
 

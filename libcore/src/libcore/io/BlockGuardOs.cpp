@@ -67,7 +67,7 @@ ECode BlockGuardOs::Accept(
     FAIL_RETURN(policy->OnNetwork());
 
     AutoPtr<IFileDescriptor> acceptFd;
-    mOs->Accept(fd, peerAddress, &acceptFd);
+    FAIL_RETURN(mOs->Accept(fd, peerAddress, &acceptFd));
     if (IsInetSocket(acceptFd)) {
         return TagSocket(acceptFd, retFd);
     }
