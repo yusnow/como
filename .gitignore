@@ -6,3 +6,4 @@ prebuilt/
 .claude
 CLAUDE.md
 PPT_Layout_Analysis_Report.txt
+__pycache__/
