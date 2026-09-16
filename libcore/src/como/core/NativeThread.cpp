@@ -61,7 +61,7 @@ static const char* kThreadNameDuringStartup = "<native thread without managed pe
 
 NativeThread::NativeThread(
     /* [in] */ Boolean daemon)
-    : mTls32(daemon), mWaitMonitor(nullptr), mInterrupted(false)
+    : mTls32(daemon), mWaitMonitor(nullptr), mAltSigStack(nullptr), mInterrupted(false)
 {
     mWaitMutex = new NativeMutex(String("a thread wait mutex"));
     if (nullptr != mWaitMutex) {
@@ -84,6 +84,26 @@ NativeThread::NativeThread(
     for (uint32_t i = 0; i < kMaxSuspendBarriers; ++i) {
         mTlsPtr.mActiveSuspendBarriers[i] = nullptr;
     }
+}
+
+NativeThread::~NativeThread()
+{
+    // The alternate signal stack is disposed of by Destroy(), which runs on
+    // the thread the stack belongs to, as only that thread can switch it off.
+    // What is left here is a thread that never got that far, one that failed
+    // to attach, say, and so never ran Destroy() at all.
+    delete[] reinterpret_cast<uint8_t*>(mAltSigStack);
+    mAltSigStack = nullptr;
+
+    delete mTlsPtr.mName;
+    mTlsPtr.mName = nullptr;
+
+    // The condition variable waits on the wait mutex, so it goes away first.
+    delete mWaitCond;
+    mWaitCond = nullptr;
+
+    delete mWaitMutex;
+    mWaitMutex = nullptr;
 }
 
 void NativeThread::InitTid()
@@ -1026,6 +1046,12 @@ void NativeThread::Destroy()
         mTlsPtr.mPeer = 0;
         tPeer->Release(reinterpret_cast<HANDLE>(this));
     }
+
+    // sigaltstack() only ever changes the alternate stack of the thread that
+    // calls it, so the stack has to be switched off here, while this thread is
+    // still the one running, and not in the destructor, which may run on
+    // another thread.
+    TearDownAlternateSignalStack();
 }
 
 void NativeThread::RemoveFromThreadGroup(
@@ -1043,6 +1069,11 @@ void NativeThread::RemoveFromThreadGroup(
 void NativeThread::SetUpAlternateSignalStack()
 {
     // Bionic does this for us.
+}
+
+void NativeThread::TearDownAlternateSignalStack()
+{
+    // Nothing was allocated, so nothing is to be freed.
 }
 #elif defined(__linux__)
 static void SigAltStack(stack_t* newStack, stack_t* oldStack)
@@ -1081,10 +1112,33 @@ void NativeThread::SetUpAlternateSignalStack()
     CHECK(nullptr != ss.ss_sp);
     SigAltStack(&ss, nullptr);
 
+    // The kernel keeps no copy of the memory and answers no question about
+    // it, so this is the only record of what is to be freed.
+    mAltSigStack = ss.ss_sp;
+
     // Double-check that it worked.
     ss.ss_sp = nullptr;
     SigAltStack(nullptr, &ss);
     Logger::V("NativeThread", "Alternate signal stack is %lu at %p", ss.ss_size, ss.ss_sp);
+}
+
+void NativeThread::TearDownAlternateSignalStack()
+{
+    if (nullptr == mAltSigStack) {
+        return;
+    }
+
+    // Tell the kernel to stop handing signals on this thread a stack that is
+    // about to be freed: a signal taken after this point runs on the regular
+    // stack, which is what a thread without an alternate stack does anyway.
+    stack_t ss;
+    ss.ss_sp = nullptr;
+    ss.ss_size = 0;
+    ss.ss_flags = SS_DISABLE;
+    SigAltStack(&ss, nullptr);
+
+    delete[] reinterpret_cast<uint8_t*>(mAltSigStack);
+    mAltSigStack = nullptr;
 }
 #endif
 

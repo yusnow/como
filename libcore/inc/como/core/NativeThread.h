@@ -188,6 +188,8 @@ private:
     explicit NativeThread(
         /* [in] */ Boolean daemon);
 
+    ~NativeThread();
+
     template <typename PeerAction>
     static NativeThread* Attach(
         /* [in] */ const String& threadName,
@@ -231,6 +233,8 @@ private:
         /* [in] */ ScopedObjectAccess& soa);
 
     void SetUpAlternateSignalStack();
+
+    void TearDownAlternateSignalStack();
 
     // Initialize a thread.
     Boolean Init(
@@ -401,6 +405,12 @@ private:
     NativeConditionVariable* mWaitCond;
     // Pointer to the monitor lock we're currently waiting on or null if not waiting.
     NativeMonitor* mWaitMonitor;
+
+    // The alternate signal stack this thread handed to the kernel, which
+    // keeps no copy of it and hands out no way of asking for it back. It is
+    // freed in Destroy() for a thread that got as far as running, and in the
+    // destructor for one that did not.
+    void* mAltSigStack;
 
     // Thread "interrupted" status; stays raised until queried or thrown.
     Boolean mInterrupted;
