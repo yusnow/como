@@ -194,11 +194,8 @@ ThreadPool::ThreadPool(int threadNum)
 
     Logger::D("ThreadPool::ThreadPool", "pthread_create");
     for (int i = 0;  i < mThreadNum;  i++) {
-        pthread_attr_t threadAddr;
-        pthread_attr_init(&threadAddr);
-        pthread_attr_setdetachstate(&threadAddr, PTHREAD_CREATE_DETACHED);
-
-        pthread_t thread;
+        // The threads stay joinable: the destructor has to be able to wait for
+        // them, or they would outlive the pool and the task list it owns.
         int ret = pthread_create(&mPthreadIds[i], nullptr, ThreadPool::threadFunc, nullptr);
         if (0 != ret) {
             Logger::E("ThreadPool::ThreadPool",
@@ -231,8 +228,27 @@ ThreadPool::ThreadPool(int threadNum)
 
 ThreadPool::~ThreadPool()
 {
+    if (nullptr == mPthreadIds) {
+        // StopAll() has already joined the threads and released the array.
+        mThreadNum = 0;
+        return;
+    }
+
+    // Let a thread that is waiting for work leave its loop on its own before
+    // it is cancelled, so that it does not die holding the lock below.
+    mShutdown = true;
+    pthread_cond_broadcast(&m_pthreadCond);
+
     for (int i = 0;  i < mThreadNum;  i++) {
         pthread_cancel(mPthreadIds[i]);
+    }
+
+    for (int i = 0;  i < mThreadNum;  i++) {
+        // A cancelled thread is not gone until it has been joined. Without
+        // this it may still be running while the pool and the task list below
+        // it are destroyed, which shows up as an occasional crash when a
+        // service process exits.
+        pthread_join(mPthreadIds[i], nullptr);
 
         // The POSIX standard itself does not provide a direct way to determine
         // whether pthread_t is a legitimate thread handle.
@@ -270,6 +286,9 @@ int ThreadPool::StopAll()
 
     free(mPthreadIds);
     mPthreadIds = nullptr;
+    // mPthreadIds being nullptr is what tells the destructor that the threads
+    // have been joined already.
+    mThreadNum = 0;
 
     pthread_mutex_destroy(&m_pthreadMutex);
     pthread_cond_destroy(&m_pthreadCond);

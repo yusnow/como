@@ -27,6 +27,9 @@ FILTER=""
 EXCLUDE=""
 LOG_ROOT=""
 TIMEOUT=900
+# How long a daemon under a "service" directory is kept alive before it is
+# asked to stop, so that a regression run does not wait on it forever.
+DAEMON_RUN_FOR=5
 DO_BUILD=1
 QUIET=0
 
@@ -189,8 +192,17 @@ while IFS= read -r REL; do
     RUN=$((RUN + 1))
     LOG_FILE="${LOG_ROOT}/${NAME}.log"
 
+    # A daemon under a "service" directory (testRPCSrv and friends) waits for
+    # a client to call it, so it would run forever and eat the whole timeout.
+    # Such a binary takes "--run-for=<seconds>" and stops on its own then.
+    DAEMON_ARGS=""
+    case "${REL}" in
+        */service/*) DAEMON_ARGS="--run-for=${DAEMON_RUN_FOR}" ;;
+    esac
+
     START=$(date +%s)
-    timeout "${TIMEOUT}" "${BIN}" > "${LOG_FILE}" 2>&1
+    # shellcheck disable=SC2086  # DAEMON_ARGS is meant to expand to nothing
+    timeout "${TIMEOUT}" "${BIN}" ${DAEMON_ARGS} > "${LOG_FILE}" 2>&1
     RC=$?
     END=$(date +%s)
     COST=$((END - START))

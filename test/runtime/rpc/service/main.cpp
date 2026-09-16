@@ -56,7 +56,13 @@ int main(int argv, char** argc)
     }
     if (runForSeconds > 0) {
         sleep((unsigned int)runForSeconds);
-        return 0;
+        // Leave without running the exit handlers. Tearing the runtime down
+        // races with the dbus worker threads, which are still unwinding when
+        // the static objects they use are destroyed: a plain return ends in a
+        // segfault every few runs. The service is done at this point, so there
+        // is nothing to clean up. TODO: give the runtime an orderly shutdown
+        // and return from here instead.
+        _exit(0);
     }
 
     if (FAILED(instance->WaitForRuntimeToEnd())) {
