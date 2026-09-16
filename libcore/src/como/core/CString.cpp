@@ -55,7 +55,9 @@ ECode CString::SubSequence(
     /* [in] */ Integer end,
     /* [out] */ AutoPtr<ICharSequence>& subcsq)
 {
-    if (start < 0 || start >= end || end > mString.GetLength()) {
+    // An empty subsequence, start == end, is legal and yields an empty
+    // sequence; only start > end is out of bounds.
+    if (start < 0 || start > end || end > mString.GetLength()) {
         subcsq = nullptr;
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
