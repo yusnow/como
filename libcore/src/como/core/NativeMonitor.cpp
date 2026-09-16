@@ -80,7 +80,7 @@ Boolean NativeMonitor::Install(
 void NativeMonitor::AppendToWaitSet(
     /* [in] */ NativeThread* thread)
 {
-    CHECK(owner_ == Thread::Current());
+    CHECK(owner_ == NativeThread::Current());
     CHECK(nullptr != thread);
     CHECK(nullptr == thread->GetWaitNext());
     if (nullptr == mWaitSet) {
@@ -99,7 +99,7 @@ void NativeMonitor::AppendToWaitSet(
 void NativeMonitor::RemoveFromWaitSet(
     /* [in] */ NativeThread* thread)
 {
-    CHECK(owner_ == Thread::Current());
+    CHECK(owner_ == NativeThread::Current());
     CHECK(nullptr != thread);
     if (nullptr == mWaitSet) {
         return;
