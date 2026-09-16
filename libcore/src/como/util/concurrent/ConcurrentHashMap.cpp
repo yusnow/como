@@ -230,7 +230,10 @@ ECode ConcurrentHashMap::ContainsKey(
     }
 
     AutoPtr<IInterface> v;
-    Get(key, v);
+    // No null value is ever put in this map, so the answer of Get()
+    // tells whether the key is in it or not, and it is told why it
+    // answered nothing instead of being read as "the key is out".
+    FAIL_RETURN(Get(key, v));
     result = nullptr != v;
     return NOERROR;
 }
@@ -525,6 +528,13 @@ ECode ConcurrentHashMap::Clear()
 ECode ConcurrentHashMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
+    // The view is made once and handed out to everybody that asks for
+    // it. Without this lock two threads arriving together make one
+    // each: one of them is dropped as soon as the field is written
+    // over, and the two threads walk away with different views of one
+    // and the same map, which is published before it is finished.
+    AutoLock lock(this);
+
     if (nullptr == mKeySet) {
         mKeySet = new KeySetView(this, nullptr);
 
@@ -538,6 +548,9 @@ ECode ConcurrentHashMap::GetKeySet(
 ECode ConcurrentHashMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
+    // See GetKeySet: the view is made once, under this lock.
+    AutoLock lock(this);
+
     if (nullptr == mValues) {
         mValues = new ValuesView(this);
 
@@ -551,6 +564,9 @@ ECode ConcurrentHashMap::GetValues(
 ECode ConcurrentHashMap::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
+    // See GetKeySet: the view is made once, under this lock.
+    AutoLock lock(this);
+
     if (nullptr == mEntrySet) {
         mEntrySet = new EntrySetView(this);
 
@@ -1044,7 +1060,12 @@ Long ConcurrentHashMap::SumCount()
 {
     VOLATILE_GET(Array<CounterCell*> as, mCounterCells);
     AutoPtr<CounterCell> a;
-    Long sum = mBaseCount;
+    // mBaseCount is answered by a compare-and-swap in AddCount, and a
+    // plain read of a Long is two reads: on a 32-bit machine the half
+    // of it that is read first may come from one value and the other
+    // half from the next, which is a count no thread ever held.
+    Long sum;
+    VOLATILE_GET(sum, mBaseCount);
     if (!as.IsNull()) {
         for (Integer i = 0; i < as.GetLength(); ++i) {
             if (nullptr != (a = as[i])) {

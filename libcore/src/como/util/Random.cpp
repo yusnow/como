@@ -196,6 +196,13 @@ ECode Random::NextDouble(
 ECode Random::NextGaussian(
     /* [out] */ Double& value)
 {
+    // The value kept from the pair made last is shared state, and it is
+    // two fields wide: without this lock two threads may both find it set
+    // and hand the same value out twice, and a thread may see the flag
+    // before the value that goes with it is there. This is the lock
+    // SetSeed() takes.
+    AutoLock lock(this);
+
     // See Knuth, ACP, Section 3.4.1 Algorithm C.
     if (mHaveNextNextGaussian) {
         mHaveNextNextGaussian = false;
