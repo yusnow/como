@@ -137,10 +137,11 @@ private:
         /* [in] */ Array<Char>& convtBuf,
         /* [out] */ String* str);
 
-    String SaveConvert(
+    ECode SaveConvert(
         /* [in] */ const String& theString,
         /* [in] */ Boolean escapeSpace,
-        /* [in] */ Boolean escapeUnicode);
+        /* [in] */ Boolean escapeUnicode,
+        /* [out] */ String* out);
 
     static ECode WriteComments(
         /* [in] */ IBufferedWriter* bw,

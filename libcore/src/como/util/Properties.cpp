@@ -173,12 +173,19 @@ ECode Properties::LoadConvert(
     /* [in] */ Array<Char>& convtBuf,
     /* [out] */ String* str)
 {
+    if (off < 0 || len < 0 || off > in.GetLength() || len > in.GetLength() - off) {
+        Logger::E("Properties", "An offset of %d and a length of %d are outside of a line of %d characters", off, len, in.GetLength());
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (convtBuf.GetLength() < len) {
-        Integer newLen = len * 2;
-        if (newLen < 0) {
+        // A length over half of what an Integer holds doubles into a
+        // negative one, so the product is worked out in Long.
+        Long newLen = (Long)len * 2;
+        if (newLen > IInteger::MAX_VALUE) {
             newLen = IInteger::MAX_VALUE;
         }
-        convtBuf = Array<Char>(newLen);
+        convtBuf = Array<Char>((Integer)newLen);
         if (convtBuf.IsNull())
             return E_OUT_OF_MEMORY_ERROR;
     }
@@ -190,9 +197,20 @@ ECode Properties::LoadConvert(
     while (off < end) {
         aChar = in[off++];
         if (aChar == U'\\') {
+            // From here on the characters an escape stands for may be
+            // missing from the line, so every read is checked against
+            // the end of it before it is made.
+            if (off >= end) {
+                Logger::E("Properties", "An escape at the end of the line.");
+                return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
             aChar = in[off++];
             if (aChar == U'u') {
-                // Read the xxxx
+                // Read the xxxx: four characters that have to be there.
+                if (end - off < 4) {
+                    Logger::E("Properties", "Malformed \\uxxxx encoding.");
+                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                }
                 Integer value = 0;
                 for (Integer i = 0; i < 4; i++) {
                     aChar = in[off++];
@@ -250,27 +268,32 @@ ECode Properties::LoadConvert(
     return NOERROR;
 }
 
-#define FAIL_RETURN_NULLPTR(expr) \
-    do {                          \
-        ECode ec = expr;          \
-        if (FAILED(ec))           \
-            return nullptr;       \
+#define FAIL_RETURN_SAVECONVERT(expr) \
+    do {                              \
+        ECode ec = expr;              \
+        if (FAILED(ec))               \
+            return ec;                \
     } while (0);
 
-String Properties::SaveConvert(
+ECode Properties::SaveConvert(
     /* [in] */ const String& theString,
     /* [in] */ Boolean escapeSpace,
-    /* [in] */ Boolean escapeUnicode)
+    /* [in] */ Boolean escapeUnicode,
+    /* [out] */ String* out)
 {
     Integer len = theString.GetLength();
-    Integer bufLen = len * 2;
-    if (bufLen < 0) {
+    // Every character may come out as two, and a length over half of what
+    // an Integer holds doubles into a negative one, so the product is
+    // worked out in Long and clamped instead of overflowing.
+    Long bufLen = (Long)len * 2;
+    if (bufLen > IInteger::MAX_VALUE) {
         bufLen = IInteger::MAX_VALUE;
     }
     AutoPtr<IStringBuffer> outBuffer;
-    ECode ec = CStringBuffer::New(bufLen, IID_IStringBuffer, (IInterface**)&outBuffer);
+    ECode ec = CStringBuffer::New((Integer)bufLen, IID_IStringBuffer,
+                                  (IInterface**)&outBuffer);
     if (FAILED(ec))
-        return nullptr;
+        return ec;
 
     for (Integer x = 0; x < len; x++) {
         Char aChar = theString.GetChar(x);
@@ -278,59 +301,60 @@ String Properties::SaveConvert(
         // avoids the specials below
         if ((aChar > 61) && (aChar < 127)) {
             if (aChar == U'\\') {
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
                 continue;
             }
-            FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
+            FAIL_RETURN_SAVECONVERT(outBuffer->Append(aChar));
             continue;
         }
         switch (aChar) {
             case U' ':
                 if (x == 0 || escapeSpace) {
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
                 }
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U' '));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U' '));
                 break;
             case U'\t':
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U't'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U't'));
                 break;
             case U'\n':
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'n'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'n'));
                 break;
             case U'\r':
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'r'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'r'));
                 break;
             case U'\f':
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'f'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'f'));
                 break;
             case U'=':  // Fall through
             case U':':  // Fall through
             case U'#':  // Fall through
             case U'!':
-                FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                FAIL_RETURN_SAVECONVERT(outBuffer->Append(aChar));
                 break;
             default:
                 if (((aChar < 0x0020) || (aChar > 0x007e)) & escapeUnicode) {
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(U'\\'));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(U'u'));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 12) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 8) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex((aChar >> 4) & 0xF)));
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(ToHex(aChar & 0xF)));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'\\'));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(U'u'));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(ToHex((aChar >> 12) & 0xF)));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(ToHex((aChar >> 8) & 0xF)));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(ToHex((aChar >> 4) & 0xF)));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(ToHex(aChar & 0xF)));
                 } else {
-                    FAIL_RETURN_NULLPTR(outBuffer->Append(aChar));
+                    FAIL_RETURN_SAVECONVERT(outBuffer->Append(aChar));
                 }
         }
     }
     String str;
     outBuffer->ToString(str);
-    return str;
+    *out = str;
+    return NOERROR;
 }
 
 ECode Properties::WriteComments(
@@ -430,8 +454,10 @@ ECode Properties::Store0(
             String key = CoreUtils::Unbox(ICharSequence::Probe(ko));
             Get(ko, vo);
             String val = CoreUtils::Unbox(ICharSequence::Probe(vo));
-            key = SaveConvert(key, true, escUnicode);
-            val = SaveConvert(val, false, escUnicode);
+            // The error of a conversion is answered instead of being
+            // turned into an empty string that looks like a value.
+            FAIL_RETURN(SaveConvert(key, true, escUnicode, &key));
+            FAIL_RETURN(SaveConvert(val, false, escUnicode, &val));
             IWriter::Probe(bw)->Write(key + "=" + val);
             bw->NewLine();
         }
@@ -633,6 +659,8 @@ Properties::LineReader::LineReader(
 ECode Properties::LineReader::ReadLine(
     /* [in] */ Integer* number)
 {
+    VALIDATE_NOT_NULL(number);
+
     Integer len = 0;
     Char c = 0;
 
@@ -653,12 +681,14 @@ ECode Properties::LineReader::ReadLine(
             mInOff = 0;
             if (mInLimit <= 0) {
                 if (len == 0 || isCommentLine) {
-                    return -1;
+                    *number = -1;
+                    return NOERROR;
                 }
                 if (precedingBackslash) {
                     len--;
                 }
-                return len;
+                *number = len;
+                return NOERROR;
             }
         }
         if (nullptr != mInStream) {
@@ -729,7 +759,8 @@ ECode Properties::LineReader::ReadLine(
                     if (precedingBackslash) {
                         len--;
                     }
-                    return len;
+                    *number = len;
+                    return NOERROR;
                 }
             }
             if (precedingBackslash) {
@@ -742,7 +773,12 @@ ECode Properties::LineReader::ReadLine(
                     skipLF = true;
                 }
             } else {
-                return len;
+                // The length of the line is what the caller asked for,
+                // and it used to be answered as the ECode instead: the
+                // caller was left with whatever its own variable held,
+                // and read a line of that length out of the buffer.
+                *number = len;
+                return NOERROR;
             }
         }
     }
