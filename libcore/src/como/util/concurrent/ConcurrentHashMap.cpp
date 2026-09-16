@@ -774,7 +774,7 @@ ECode ConcurrentHashMap::GetKeySet(
 Integer ConcurrentHashMap::ResizeStamp(
     /* [in] */ Integer n)
 {
-    return Math::NumberOfLeadingZeros(0) | (1 << (RESIZE_STAMP_BITS - 1));
+    return Math::NumberOfLeadingZeros(n) | (1 << (RESIZE_STAMP_BITS - 1));
 }
 
 Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
