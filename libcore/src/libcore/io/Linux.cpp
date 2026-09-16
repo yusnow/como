@@ -52,6 +52,7 @@
 #include "como.io.IBuffer.h"
 #include "como.io.channels.IDirectBuffer.h"
 #include "como/net/CInetSocketAddress.h"
+#include "como/util/Arrays.h"
 #include "libcore/io/AsynchronousCloseMonitor.h"
 #include "libcore/io/Linux.h"
 #include "jing/system/CStructCapUserData.h"
@@ -1398,16 +1399,23 @@ ECode Linux::Getifaddrs(
                 case AF_PACKET: {
                     // Raw interface.
                     sockaddr_ll* sll = reinterpret_cast<sockaddr_ll*>(ifa->ifa_addr);
+                    // sll_halen is filled in by the kernel and is trusted
+                    // no further than the eight bytes sll_addr has room
+                    // for: a larger value reads past the structure.
+                    unsigned char halen = sll->sll_halen;
+                    if (halen > sizeof(sll->sll_addr)) {
+                        halen = sizeof(sll->sll_addr);
+                    }
                     Boolean allZero = true;
-                    for (int i = 0; i < sll->sll_halen; i++) {
+                    for (unsigned char i = 0; i < halen; i++) {
                         if (sll->sll_addr[i] != 0) {
                             allZero = false;
                             break;
                         }
                     }
                     if (!allZero) {
-                        hwaddr = Array<Byte>(sll->sll_halen);
-                        memcpy(hwaddr.GetPayload(), sll->sll_addr, sll->sll_halen);
+                        hwaddr = Array<Byte>(halen);
+                        memcpy(hwaddr.GetPayload(), sll->sll_addr, halen);
                     }
                     break;
                 }
@@ -1519,7 +1527,10 @@ ECode Linux::IoctlInetAddress(
     sockaddr_storage ss;
     memset(&ss, 0, sizeof(ss));
     memcpy(&ss, &req.ifr_addr, sizeof(req.ifr_addr));
-    return MakeInetAddress(ss, AF_INET, addr);
+    // The family is the one the interface answered with: for an IPv6
+    // interface that is AF_INET6, and reading those sixteen bytes as an
+    // IPv4 address answers an address that belongs to no interface.
+    return MakeInetAddress(ss, req.ifr_addr.sa_family, addr);
 }
 
 ECode Linux::IoctlInt(
@@ -1852,7 +1863,13 @@ ECode Linux::Open(
         return NOERROR;
     }
 
-    int nfd = TEMP_FAILURE_RETRY(open(path.string(), flags, mode));
+    // A descriptor that stays open across an exec outlives the process
+    // that opened it: it turns up in whatever that process exec'd,
+    // which neither expects it nor knows what to do with it. A caller
+    // that wants the descriptor in the child says so by dup'ing it onto
+    // the descriptor it hands over, and a dup'ed descriptor does not
+    // carry this flag.
+    int nfd = TEMP_FAILURE_RETRY(open(path.string(), flags | O_CLOEXEC, mode));
     if (nfd == -1) {
         Logger::E("Linux", "open failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1961,13 +1978,29 @@ ECode Linux::Poll(
 
     Long arrayLength = fds.GetLength();
     if (arrayLength == 0) {
-        // Poll on an empty array is a sleep.
-        usleep(timeoutMs * 1000);
+        // Poll on an empty array is a sleep. The timeout is in
+        // milliseconds and the sleep takes microseconds: the product
+        // overflows an Integer well before it overflows a Long, and a
+        // negative value handed to usleep() sleeps for a very long
+        // time, so the multiplication is done in Long and clamped.
+        Long sleepUs = (Long)timeoutMs * 1000;
+        if (sleepUs < 0) {
+            sleepUs = 0;
+        }
+        else if (sleepUs > 1000000000) {
+            sleepUs = 1000000000;
+        }
+        usleep(sleepUs);
         *result = 0;
         return NOERROR;
     }
 
     struct pollfd* pollFds = new struct pollfd[arrayLength];
+    if (nullptr == pollFds) {
+        Logger::E("Linux", "poll out of memory for the descriptors");
+        *result = -1;
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     memset(pollFds, 0, sizeof(struct pollfd) * arrayLength);
 
     Long count = 0;
@@ -1991,8 +2024,27 @@ ECode Linux::Poll(
     }
 
     AsynchronousCloseMonitor** monitors = new AsynchronousCloseMonitor*[count];
+    if (nullptr == monitors) {
+        delete[] pollFds;
+        Logger::E("Linux", "poll out of memory for the monitors");
+        *result = -1;
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Long i = 0; i < count; i++) {
         monitors[i] = new AsynchronousCloseMonitor(pollFds[i].fd);
+        if (nullptr == monitors[i]) {
+            // Nothing is left behind: the monitors made so far and the
+            // array of descriptors both go away before the error is
+            // answered.
+            while (--i >= 0) {
+                delete monitors[i];
+            }
+            delete[] monitors;
+            delete[] pollFds;
+            Logger::E("Linux", "poll out of memory for a monitor");
+            *result = -1;
+            return E_OUT_OF_MEMORY_ERROR;
+        }
     }
 
     int rc;
@@ -2000,7 +2052,7 @@ ECode Linux::Poll(
         struct timespec before;
         clock_gettime(CLOCK_MONOTONIC, &before);
 
-        rc = poll(pollFds, count, timeoutMs);
+        rc = poll(pollFds, static_cast<nfds_t>(count), timeoutMs);
         if (rc >= 0 || errno != EINTR) {
             break;
         }
@@ -2096,7 +2148,19 @@ ECode Linux::Pread(
 {
     VALIDATE_NOT_NULL(num);
 
-    ECode ec;
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *num = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *num = 0;
+        return NOERROR;
+    }
+
     *num = IO_FAILURE_RETRY(&ec, ssize_t, pread64, fd, bytes.GetPayload() + byteOffset, byteCount,
                             offset);
     return ec;
@@ -2143,7 +2207,19 @@ ECode Linux::Pwrite(
 {
     VALIDATE_NOT_NULL(num);
 
-    ECode ec;
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *num = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *num = 0;
+        return NOERROR;
+    }
+
     *num = IO_FAILURE_RETRY(&ec, ssize_t, pwrite64, fd, bytes.GetPayload() + byteOffset, byteCount,
                             offset);
     return ec;
@@ -2189,7 +2265,19 @@ ECode Linux::Read(
 {
     VALIDATE_NOT_NULL(num);
 
-    ECode ec;
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *num = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *num = 0;
+        return NOERROR;
+    }
+
     *num = IO_FAILURE_RETRY(&ec, ssize_t, read, fd, bytes.GetPayload() + byteOffset, byteCount);
     return ec;
 }
@@ -2331,10 +2419,19 @@ ECode Linux::Recvfrom(
 {
     VALIDATE_NOT_NULL(num);
 
-    if (nullptr == bytes.GetPayload()) {
-        Logger::E("Linux", "recvfrom null buffer");
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
         *num = -1;
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return ec;
+    }
+
+    if (nullptr == bytes.GetPayload()) {
+        // An empty array: there is nothing to receive into.
+        *num = 0;
+        return NOERROR;
     }
 
     sockaddr_storage ss;
@@ -2450,6 +2547,19 @@ ECode Linux::Sendto(
 {
     VALIDATE_NOT_NULL(result);
 
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *result = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *result = 0;
+        return NOERROR;
+    }
+
     sockaddr_storage ss;
     socklen_t sa_len;
     if (!InetAddressToSockaddr(inetAddress, port, &ss, &sa_len)) {
@@ -2485,6 +2595,19 @@ ECode Linux::Sendto(
     /* [out] */ Integer* result)
 {
     VALIDATE_NOT_NULL(result);
+
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *result = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *result = 0;
+        return NOERROR;
+    }
 
     sockaddr_storage ss;
     socklen_t sa_len;
@@ -3165,7 +3288,19 @@ ECode Linux::Write(
     /* [in] */ Integer byteCount,
     /* [out] */ Integer* num)
 {
-    ECode ec;
+    // The array goes to the kernel exactly as it is handed over here, so
+    // these bounds are all that stands between a caller passing a wild
+    // offset or count and an access outside of the array.
+    ECode ec = como::util::Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount);
+    if (FAILED(ec)) {
+        *num = -1;
+        return ec;
+    }
+    if (nullptr == bytes.GetPayload()) {
+        *num = 0;
+        return NOERROR;
+    }
+
     *num = IO_FAILURE_RETRY(&ec, ssize_t, write, fd, bytes.GetPayload() + byteOffset, byteCount);
     return ec;
 }
