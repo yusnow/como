@@ -427,7 +427,18 @@ void NativeMonitor::Inflate(
         Logger::V("NativeMonitor", "monitor: thread%d created monitor %p for object %p",
                   owner->GetThreadId(), m, obj);
         NativeRuntime::Current()->GetMonitorList()->Add(m);
-        CHECK(obj->GetLockWord(true).GetState() == NativeLockWord::kFatLocked);
+        // The lock word may have been deflated by another thread since
+        // Install() answered. A monitor that stays in the list while
+        // the object answers a lock word that is not fat is a monitor
+        // held for an object that no longer has one, and it is read
+        // by whoever inflates that object next. It is taken back out
+        // of the list and given back rather than left hanging.
+        if (obj->GetLockWord(true).GetState() != NativeLockWord::kFatLocked) {
+            Logger::E("NativeMonitor",
+                      "monitor %p was deflated while it was being installed", m);
+            NativeRuntime::Current()->GetMonitorList()->Remove(m);
+            NativeMonitorPool::ReleaseMonitor(self, m);
+        }
     } else {
         NativeMonitorPool::ReleaseMonitor(self, m);
     }
@@ -780,6 +791,19 @@ void NativeMonitorList::Add(
         mMonitorAddCondition.WaitHoldingLocks(self);
     }
     mList.push_front(m);
+}
+
+void NativeMonitorList::Remove(
+    /* [in] */ NativeMonitor* m)
+{
+    NativeThread* self = NativeThread::Current();
+    NativeMutex::AutoLock lock(self, mMonitorListLock);
+    for (Monitors::iterator it = mList.begin(); it != mList.end(); ++it) {
+        if (*it == m) {
+            mList.erase(it);
+            return;
+        }
+    }
 }
 
 }  // namespace core

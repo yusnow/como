@@ -233,6 +233,9 @@ public:
     void Add(
         /* [in] */ NativeMonitor* m);
 
+    void Remove(
+        /* [in] */ NativeMonitor* m);
+
 public:
     typedef std::list<NativeMonitor*, std::allocator<NativeMonitor*>> Monitors;
 

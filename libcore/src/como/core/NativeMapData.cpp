@@ -59,10 +59,17 @@ static MapEntry* ParseLine(Byte* line)
     uintptr_t end;
     uintptr_t offset;
     char permissions[5];
-    int namePos;
+    /* %n is not counted in the value sscanf() answers with, so the two
+       conversions asked for may have been made while namePos was never
+       written: the name would then be read from an offset nobody has
+       set. It starts at an offset that cannot be a name. */
+    int namePos = -1;
     if (sscanf(reinterpret_cast<char*>(line),
                "%" PRIxPTR "-%" PRIxPTR " %4s %" PRIxPTR " %*x:%*x %*d %n", &start, &end,
                permissions, &offset, &namePos) < 2) {
+        return nullptr;
+    }
+    if (namePos < 0) {
         return nullptr;
     }
 

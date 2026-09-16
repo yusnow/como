@@ -64,10 +64,10 @@ public:
     ECode Close() override;
 
 private:
-    void EnsureCapacity(
+    ECode EnsureCapacity(
         /* [in] */ Integer minCapacity);
 
-    void Grow(
+    ECode Grow(
         /* [in] */ Integer minCapacity);
 
     static Integer HugeCapacity(

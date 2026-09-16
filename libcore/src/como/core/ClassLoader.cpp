@@ -37,8 +37,19 @@ ECode ClassLoader::Constructor(
     mLoadedInterfaces = nullptr;
 
     mParent = parent;
-    FAIL_RETURN(CHashMap::New(IID_IHashMap, (IInterface**)&mLoadedCoclasses));
-    FAIL_RETURN(CHashMap::New(IID_IHashMap, (IInterface**)&mLoadedInterfaces));
+    ECode ec = CHashMap::New(IID_IHashMap, (IInterface**)&mLoadedCoclasses);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ec = CHashMap::New(IID_IHashMap, (IInterface**)&mLoadedInterfaces);
+    if (FAILED(ec)) {
+        // The loader is left with neither map rather than with one: a
+        // half built loader answers a null map to whoever asks it for
+        // the interfaces it has loaded, and that is a question no one
+        // thinks to ask twice.
+        mLoadedCoclasses = nullptr;
+        return ec;
+    }
     return NOERROR;
 }
 

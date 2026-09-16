@@ -698,11 +698,26 @@ NativeThreadState NativeThread::SetState(
     // miss passing an active suspend barrier.
     CHECK(newState != kRunnable);
     union StateAndFlags oldStateAndFlags;
+    union StateAndFlags newStateAndFlags;
 
-    oldStateAndFlags.mAsInt = mTls32.mStateAndFlags.mAsInt;
-    CHECK(oldStateAndFlags.mAsStruct.mState != kRunnable);
+    while (true) {
+        oldStateAndFlags.mAsInt = mTls32.mStateAndFlags.mAsInt;
+        CHECK(oldStateAndFlags.mAsStruct.mState != kRunnable);
 
-    mTls32.mStateAndFlags.mAsStruct.mState = newState;
+        newStateAndFlags.mAsStruct.mFlags = oldStateAndFlags.mAsStruct.mFlags;
+        newStateAndFlags.mAsStruct.mState = newState;
+
+        // The state and the flags live in one word, and the flags are
+        // changed by another thread under the suspend count lock:
+        // writing the state back on its own writes those flags over
+        // again, and the request to suspend that they carry is lost.
+        // Both halves are therefore written as one word.
+        Boolean done = mTls32.mStateAndFlags.mAsAtomicInt.CompareExchangeWeakRelease(
+            oldStateAndFlags.mAsInt, newStateAndFlags.mAsInt);
+        if (LIKELY(done)) {
+            break;
+        }
+    }
     return static_cast<NativeThreadState>(oldStateAndFlags.mAsStruct.mState);
 }
 

@@ -46,19 +46,25 @@ ECode ByteArrayOutputStream::Constructor(
     return NOERROR;
 }
 
-void ByteArrayOutputStream::EnsureCapacity(
+ECode ByteArrayOutputStream::EnsureCapacity(
     /* [in] */ Integer minCapacity)
 {
     if (minCapacity - mBuf.GetLength() > 0) {
-        Grow(minCapacity);
+        FAIL_RETURN(Grow(minCapacity));
     }
+    return NOERROR;
 }
 
-void ByteArrayOutputStream::Grow(
+ECode ByteArrayOutputStream::Grow(
     /* [in] */ Integer minCapacity)
 {
     Integer oldCapacity = mBuf.GetLength();
-    Integer newCapacity = oldCapacity << 1;
+    // oldCapacity << 1 overflows for a buffer over half of what an Integer
+    // holds, and an overflowed Integer is a negative one: what asks for
+    // more room then looks like it needs less. The growth is worked out in
+    // Long, and the copy is allowed to fail: an answer of failure keeps
+    // the buffer as it is instead of emptying it.
+    Long newCapacity = (Long)oldCapacity << 1;
     if (newCapacity - minCapacity < 0) {
         newCapacity = minCapacity;
     }
@@ -66,8 +72,9 @@ void ByteArrayOutputStream::Grow(
         newCapacity = HugeCapacity(minCapacity);
     }
     Array<Byte> newBuf;
-    Arrays::CopyOf(mBuf, newCapacity, &newBuf);
+    FAIL_RETURN(Arrays::CopyOf(mBuf, (Integer)newCapacity, &newBuf));
     mBuf = newBuf;
+    return NOERROR;
 }
 
 Integer ByteArrayOutputStream::HugeCapacity(
@@ -80,7 +87,7 @@ ECode ByteArrayOutputStream::Write(
     /* [in] */ Integer byte)
 {
     AutoLock lock(this);
-    EnsureCapacity(mCount + 1);
+    FAIL_RETURN(EnsureCapacity(mCount + 1));
     mBuf[mCount] = byte;
     mCount += 1;
     return NOERROR;
@@ -97,7 +104,7 @@ ECode ByteArrayOutputStream::Write(
     }
 
     AutoLock lock(this);
-    EnsureCapacity(mCount + size);
+    FAIL_RETURN(EnsureCapacity(mCount + size));
     mBuf.Copy(mCount, buffer, offset, size);
     mCount += size;
     return NOERROR;

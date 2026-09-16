@@ -384,6 +384,16 @@ void NativeThreadList::Unregister(
         }
         // We failed to remove the thread due to a suspend request, loop and try again.
     }
+    // Signal that a thread just detached before it is deleted: a reader
+    // of mUnregisteringCount, WaitForOtherNonDaemonThreadsToExit among
+    // them, must not be able to come between the two and find a thread
+    // that is gone already while it is still counted as one leaving.
+    {
+        NativeMutex::AutoLock lock(nullptr, *Locks::sThreadListLock);
+        --mUnregisteringCount;
+        Locks::sThreadExitCond->Broadcast(nullptr);
+    }
+
     delete self;
 
     // Release the thread ID after the thread is finished and deleted to avoid cases where we can
@@ -398,11 +408,6 @@ void NativeThreadList::Unregister(
 #else
     pthread_setspecific(NativeThread::sPthreadKeySelf, nullptr);
 #endif
-
-    // Signal that a thread just detached.
-    NativeMutex::AutoLock lock(nullptr, *Locks::sThreadListLock);
-    --mUnregisteringCount;
-    Locks::sThreadExitCond->Broadcast(nullptr);
 }
 
 uint32_t NativeThreadList::AllocThreadId(

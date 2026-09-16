@@ -72,6 +72,13 @@ ECode AbstractStringBuilder::EnsureCapacityInternal(
     if (minimumCapacity - mCapacity > 0) {
         char* oldValue = mValue;
         Integer newCapacity = NewCapacity(minimumCapacity);
+        if (newCapacity < minimumCapacity) {
+            // NewCapacity() answers no more than an array can hold, which
+            // for a minimum capacity over that is less than was asked for:
+            // a buffer of that size would be written past its end.
+            Logger::E("AbstractStringBuilder", "Out of memory.");
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         mValue = (char*)malloc(newCapacity);
         if (nullptr == mValue) {
             Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
@@ -87,15 +94,18 @@ ECode AbstractStringBuilder::EnsureCapacityInternal(
 Integer AbstractStringBuilder::NewCapacity(
     /* [in] */ Integer minCapacity)
 {
-    Integer newCapacity = (mCapacity << 1) + 2;
+    // mCapacity << 1 overflows for a capacity over half of what an Integer
+    // holds, and an overflowed Integer is a negative one: what asks for
+    // more room then looks like it needs less. The growth is worked out in
+    // Long and is then clamped to what an array can hold.
+    Long newCapacity = ((Long)mCapacity << 1) + 2;
     if (newCapacity - minCapacity < 0) {
         newCapacity = minCapacity;
     }
-    if (MAX_ARRAY_SIZE - newCapacity < 0) {
-        Logger::E("AbstractStringBuilder", "Out of memory.");
-        return MAX_ARRAY_SIZE;
+    if (newCapacity > MAX_ARRAY_SIZE) {
+        newCapacity = MAX_ARRAY_SIZE;
     }
-    return newCapacity;
+    return (Integer)newCapacity;
 }
 
 ECode AbstractStringBuilder::TrimToSize()
