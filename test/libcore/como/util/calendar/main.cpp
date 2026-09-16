@@ -17,8 +17,16 @@
 #include "como/util/calendar/CalendarSystemFactory.h"
 #include "como.core.CSystem.h"
 #include "como.core.ISystem.h"
+#include "como.util.calendar.CEra.h"
+#include "como.util.calendar.CGregorian.h"
+#include "como.util.calendar.CJulianCalendar.h"
+#include "como.util.calendar.CLocalGregorianCalendar.h"
 #include "como.util.calendar.ICalendarDate.h"
 #include "como.util.calendar.ICalendarSystem.h"
+#include "como.util.calendar.IEra.h"
+#include "como.util.calendar.IGregorian.h"
+#include "como.util.calendar.IJulianCalendar.h"
+#include "como.util.calendar.ILocalGregorianCalendar.h"
 #include "como.util.CLocale.h"
 #include "como.util.ICalendar.h"
 #include "como.util.ILocale.h"
@@ -43,9 +51,21 @@ using como::util::ILocale;
 using como::util::IMap;
 using como::util::LocaleFactory;
 using como::util::calendar::CalendarSystemFactory;
+using como::util::calendar::CEra;
+using como::util::calendar::CGregorian;
+using como::util::calendar::CJulianCalendar;
+using como::util::calendar::CLocalGregorianCalendar;
 using como::util::calendar::ICalendarDate;
 using como::util::calendar::ICalendarSystem;
+using como::util::calendar::IEra;
+using como::util::calendar::IGregorian;
 using como::util::calendar::IID_ICalendarSystem;
+using como::util::calendar::IID_IEra;
+using como::util::calendar::IID_IGregorian;
+using como::util::calendar::IID_IJulianCalendar;
+using como::util::calendar::IID_ILocalGregorianCalendar;
+using como::util::calendar::IJulianCalendar;
+using como::util::calendar::ILocalGregorianCalendar;
 
 TEST(CalendarTest, TestCGregorian)
 {
@@ -99,6 +119,572 @@ TEST(CalendarTest, TestTheNamesThatAreShownForTheMonths)
     AutoPtr<IInterface> value;
     EXPECT_EQ(NOERROR, names->Get(CoreUtils::Box(String("January")), value));
     EXPECT_NE(nullptr, value.Get());
+}
+
+namespace {
+
+// 2017-07-14T02:40:00Z. Every date below is built without a time zone (see
+// NewCalendarDate(nullptr, ...)), so the expectations hold whatever the local
+// time zone and whatever the wall clock reads when the test runs.
+const Long kMillis = 1500000000000LL;
+
+// 2017-07-01T00:00:00Z. It is far enough from a year boundary for the year
+// derived from it to be 2017 in every time zone.
+const Long kEraSince = 1498867200000LL;
+
+// 2016-12-13, i.e. before the era the local Gregorian calendar below starts
+// with.
+const Long kMillisBeforeEras = kEraSince - 200LL * 86400000LL;
+
+AutoPtr<IEra> NewEra(
+    /* [in] */ const String& name,
+    /* [in] */ const String& abbr,
+    /* [in] */ Long since,
+    /* [in] */ Boolean localTime)
+{
+    AutoPtr<IEra> era;
+    CEra::New(name, abbr, since, localTime, IID_IEra, (IInterface**)&era);
+    return era;
+}
+
+}  // namespace
+
+//-------------------------------------------------------------------------
+// CGregorian
+//-------------------------------------------------------------------------
+
+TEST(CCalendarCGregorianTest, NewAndGetNameTest)
+{
+    AutoPtr<IGregorian> gregorian;
+    EXPECT_EQ(NOERROR, CGregorian::New(IID_IGregorian, (IInterface**)&gregorian));
+    ASSERT_NE(nullptr, gregorian.Get());
+
+    ICalendarSystem* cal = ICalendarSystem::Probe(gregorian);
+    ASSERT_NE(nullptr, cal);
+
+    String name;
+    EXPECT_EQ(NOERROR, cal->GetName(name));
+    EXPECT_STREQ("gregorian", name.string());
+
+    // The Gregorian calendar itself carries no era.
+    Array<IEra*> eras;
+    EXPECT_EQ(NOERROR, cal->GetEras(&eras));
+    EXPECT_TRUE(eras.IsNull());
+
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, cal->GetEra(String("CommonEra"), era));
+    EXPECT_EQ(nullptr, era.Get());
+}
+
+TEST(CCalendarCGregorianTest, GetCalendarDateTest)
+{
+    AutoPtr<IGregorian> gregorian;
+    ASSERT_EQ(NOERROR, CGregorian::New(IID_IGregorian, (IInterface**)&gregorian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(gregorian);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, cal->NewCalendarDate(nullptr, date));
+    ASSERT_NE(nullptr, date.Get());
+    EXPECT_EQ(NOERROR, cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get()));
+
+    Integer year, month, dom, hours, minutes;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(2017, year);
+    EXPECT_EQ(NOERROR, date->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, date->GetDayOfMonth(dom));
+    EXPECT_EQ(14, dom);
+    EXPECT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(2, hours);
+    EXPECT_EQ(NOERROR, date->GetMinutes(minutes));
+    EXPECT_EQ(40, minutes);
+
+    Boolean leapYear = true;
+    EXPECT_EQ(NOERROR, date->IsLeapYear(leapYear));
+    EXPECT_FALSE(leapYear);
+
+    // Turning the date back into an instant must give the one it came from.
+    Long time = 0;
+    EXPECT_EQ(NOERROR, cal->GetTime(date, &time));
+    EXPECT_EQ(kMillis, time);
+
+    Integer monthLength, yearLength;
+    EXPECT_EQ(NOERROR, cal->GetMonthLength(date, monthLength));
+    EXPECT_EQ(31, monthLength);
+    EXPECT_EQ(NOERROR, cal->GetYearLength(date, yearLength));
+    EXPECT_EQ(365, yearLength);
+
+    Integer weekLength;
+    EXPECT_EQ(NOERROR, cal->GetWeekLength(weekLength));
+    EXPECT_EQ(7, weekLength);
+}
+
+TEST(CCalendarCGregorianTest, NormalizeAndValidateTest)
+{
+    AutoPtr<IGregorian> gregorian;
+    ASSERT_EQ(NOERROR, CGregorian::New(IID_IGregorian, (IInterface**)&gregorian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(gregorian);
+    ASSERT_NE(nullptr, cal);
+
+    // 2016 is a leap year, so its February has 29 days.
+    AutoPtr<ICalendarDate> date;
+    cal->NewCalendarDate(nullptr, date);
+    cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get());
+    EXPECT_EQ(NOERROR, date->SetDate(2016, 2, 29));
+    EXPECT_EQ(NOERROR, cal->Normalize(date));
+
+    Integer year, month, dom;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(2016, year);
+    EXPECT_EQ(NOERROR, date->GetMonth(month));
+    EXPECT_EQ(2, month);
+    EXPECT_EQ(NOERROR, date->GetDayOfMonth(dom));
+    EXPECT_EQ(29, dom);
+
+    Boolean leapYear = false;
+    EXPECT_EQ(NOERROR, date->IsLeapYear(leapYear));
+    EXPECT_TRUE(leapYear);
+
+    Integer monthLength, yearLength;
+    EXPECT_EQ(NOERROR, cal->GetMonthLength(date, monthLength));
+    EXPECT_EQ(29, monthLength);
+    EXPECT_EQ(NOERROR, cal->GetYearLength(date, yearLength));
+    EXPECT_EQ(366, yearLength);
+
+    Boolean valid = false;
+    EXPECT_EQ(NOERROR, cal->Validate(date, valid));
+    EXPECT_TRUE(valid);
+
+    // 2017 is not, so the 29th of February is out of range.
+    AutoPtr<ICalendarDate> invalid;
+    cal->NewCalendarDate(nullptr, invalid);
+    cal->GetCalendarDate(kMillis, (ICalendarDate*)invalid.Get());
+    EXPECT_EQ(NOERROR, invalid->SetDate(2017, 2, 29));
+    valid = true;
+    EXPECT_EQ(NOERROR, cal->Validate(invalid, valid));
+    EXPECT_FALSE(valid);
+
+    // Normalizing rolls the 30th of February over into the 2nd of March.
+    AutoPtr<ICalendarDate> rolled;
+    cal->NewCalendarDate(nullptr, rolled);
+    cal->GetCalendarDate(kMillis, (ICalendarDate*)rolled.Get());
+    EXPECT_EQ(NOERROR, rolled->SetDate(2017, 2, 30));
+    EXPECT_EQ(NOERROR, cal->Normalize(rolled));
+    EXPECT_EQ(NOERROR, rolled->GetMonth(month));
+    EXPECT_EQ(3, month);
+    EXPECT_EQ(NOERROR, rolled->GetDayOfMonth(dom));
+    EXPECT_EQ(2, dom);
+}
+
+TEST(CCalendarCGregorianTest, SetTimeOfDayTest)
+{
+    AutoPtr<IGregorian> gregorian;
+    ASSERT_EQ(NOERROR, CGregorian::New(IID_IGregorian, (IInterface**)&gregorian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(gregorian);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    cal->NewCalendarDate(nullptr, date);
+    cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get());
+
+    Long timeOfDay = 0;
+    EXPECT_EQ(NOERROR, date->GetTimeOfDay(timeOfDay));
+    EXPECT_EQ((2 * 60 + 40) * 60 * 1000LL, timeOfDay);
+
+    EXPECT_EQ(NOERROR, cal->SetTimeOfDay(date, 12 * 60 * 60 * 1000));
+    EXPECT_EQ(NOERROR, date->GetTimeOfDay(timeOfDay));
+    EXPECT_EQ(12 * 60 * 60 * 1000LL, timeOfDay);
+    Integer hours;
+    EXPECT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(12, hours);
+
+    EXPECT_EQ(NOERROR, cal->SetTimeOfDay(date, 0));
+    EXPECT_EQ(NOERROR, date->GetTimeOfDay(timeOfDay));
+    EXPECT_EQ(0, timeOfDay);
+}
+
+TEST(CCalendarCGregorianTest, GetNthDayOfWeekTest)
+{
+    AutoPtr<IGregorian> gregorian;
+    ASSERT_EQ(NOERROR, CGregorian::New(IID_IGregorian, (IInterface**)&gregorian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(gregorian);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    cal->NewCalendarDate(nullptr, date);
+    cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get());
+
+    // MONDAY is 2. `nth' counts the Mondays from the given date on: 1 is the
+    // first Monday on or after 2017-07-14, which is the 17th, and 2 the one
+    // after that, the 24th. A negative `nth' counts back: -1 is the last
+    // Monday on or before the date, the 10th, and -2 the one before that,
+    // the 3rd, i.e. the first Monday of that July.
+    Integer month, dom;
+    AutoPtr<ICalendarDate> first;
+    EXPECT_EQ(NOERROR, cal->GetNthDayOfWeek(1, 2, date, first));
+    EXPECT_EQ(NOERROR, first->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, first->GetDayOfMonth(dom));
+    EXPECT_EQ(17, dom);
+
+    AutoPtr<ICalendarDate> second;
+    EXPECT_EQ(NOERROR, cal->GetNthDayOfWeek(2, 2, date, second));
+    EXPECT_EQ(NOERROR, second->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, second->GetDayOfMonth(dom));
+    EXPECT_EQ(24, dom);
+
+    AutoPtr<ICalendarDate> last;
+    EXPECT_EQ(NOERROR, cal->GetNthDayOfWeek(-1, 2, date, last));
+    EXPECT_EQ(NOERROR, last->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, last->GetDayOfMonth(dom));
+    EXPECT_EQ(10, dom);
+
+    AutoPtr<ICalendarDate> firstOfMonth;
+    EXPECT_EQ(NOERROR, cal->GetNthDayOfWeek(-2, 2, date, firstOfMonth));
+    EXPECT_EQ(NOERROR, firstOfMonth->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, firstOfMonth->GetDayOfMonth(dom));
+    EXPECT_EQ(3, dom);
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, cal->GetNthDayOfWeek(1, 2, nullptr, last));
+}
+
+//-------------------------------------------------------------------------
+// CEra
+//-------------------------------------------------------------------------
+
+TEST(CCalendarCEraTest, AccessorsTest)
+{
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, CEra::New(String("TestEra"), String("T.E."), kEraSince, true,
+                                 IID_IEra, (IInterface**)&era));
+    ASSERT_NE(nullptr, era.Get());
+
+    String name, abbr;
+    EXPECT_EQ(NOERROR, era->GetName(name));
+    EXPECT_STREQ("TestEra", name.string());
+    EXPECT_EQ(NOERROR, era->GetAbbreviation(abbr));
+    EXPECT_STREQ("T.E.", abbr.string());
+
+    // No localized name is provided yet: the name and the abbreviation the
+    // era was built with come back whatever the locale is.
+    String localeName, localeAbbr;
+    EXPECT_EQ(NOERROR, era->GetDisplayName(nullptr, localeName));
+    EXPECT_STREQ("TestEra", localeName.string());
+    EXPECT_EQ(NOERROR, era->GetDiaplayAbbreviation(nullptr, localeAbbr));
+    EXPECT_STREQ("T.E.", localeAbbr.string());
+
+    Long since = 0;
+    EXPECT_EQ(NOERROR, era->GetSince(nullptr, since));
+    EXPECT_EQ(kEraSince, since);
+
+    Boolean localTime = false;
+    EXPECT_EQ(NOERROR, era->IsLocalTime(localTime));
+    EXPECT_TRUE(localTime);
+
+    // The date the era starts at is derived from `since' at construction time.
+    AutoPtr<ICalendarDate> sinceDate;
+    EXPECT_EQ(NOERROR, era->GetSinceDate(sinceDate));
+    ASSERT_NE(nullptr, sinceDate.Get());
+    Integer year;
+    EXPECT_EQ(NOERROR, sinceDate->GetYear(year));
+    EXPECT_EQ(2017, year);
+}
+
+TEST(CCalendarCEraTest, GetSinceOfAnEraThatIsNotLocalTimeTest)
+{
+    AutoPtr<IEra> era = NewEra(String("UtcEra"), String("U.E."), kEraSince, false);
+    ASSERT_NE(nullptr, era.Get());
+
+    Boolean localTime = true;
+    EXPECT_EQ(NOERROR, era->IsLocalTime(localTime));
+    EXPECT_FALSE(localTime);
+
+    // An era that does not start at local time ignores the time zone.
+    Long since = 0;
+    EXPECT_EQ(NOERROR, era->GetSince(nullptr, since));
+    EXPECT_EQ(kEraSince, since);
+}
+
+TEST(CCalendarCEraTest, EqualsAndGetHashCodeTest)
+{
+    AutoPtr<IEra> era = NewEra(String("TestEra"), String("T.E."), kEraSince, true);
+    AutoPtr<IEra> same = NewEra(String("TestEra"), String("T.E."), kEraSince, true);
+    AutoPtr<IEra> otherName = NewEra(String("OtherEra"), String("T.E."), kEraSince, true);
+    AutoPtr<IEra> otherSince = NewEra(String("TestEra"), String("T.E."), 0LL, true);
+    AutoPtr<IEra> otherLocalTime = NewEra(String("TestEra"), String("T.E."), kEraSince, false);
+    ASSERT_NE(nullptr, era.Get());
+
+    // Equals and GetHashCode are not part of IEra, they are reached through
+    // IObject, which every coclass object implements.
+    IObject* object = IObject::Probe(era);
+    ASSERT_NE(nullptr, object);
+
+    Boolean sameValue = false;
+    EXPECT_EQ(NOERROR, object->Equals(same, sameValue));
+    EXPECT_TRUE(sameValue);
+
+    EXPECT_EQ(NOERROR, object->Equals(otherName, sameValue));
+    EXPECT_FALSE(sameValue);
+    EXPECT_EQ(NOERROR, object->Equals(otherSince, sameValue));
+    EXPECT_FALSE(sameValue);
+    EXPECT_EQ(NOERROR, object->Equals(otherLocalTime, sameValue));
+    EXPECT_FALSE(sameValue);
+
+    // Anything that is not an era is not equal either.
+    EXPECT_EQ(NOERROR, object->Equals(nullptr, sameValue));
+    EXPECT_FALSE(sameValue);
+    EXPECT_EQ(NOERROR, object->Equals(CoreUtils::Box(String("TestEra")), sameValue));
+    EXPECT_FALSE(sameValue);
+
+    Long hash = 0, sameHash = 0;
+    EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, IObject::Probe(same)->GetHashCode(sameHash));
+    EXPECT_EQ(hash, sameHash);
+    EXPECT_TRUE(hash != 0);
+}
+
+//-------------------------------------------------------------------------
+// CJulianCalendar
+//-------------------------------------------------------------------------
+
+TEST(CCalendarCJulianCalendarTest, NewAndGetNameTest)
+{
+    AutoPtr<IJulianCalendar> julian;
+    EXPECT_EQ(NOERROR, CJulianCalendar::New(IID_IJulianCalendar, (IInterface**)&julian));
+    ASSERT_NE(nullptr, julian.Get());
+
+    ICalendarSystem* cal = ICalendarSystem::Probe(julian);
+    ASSERT_NE(nullptr, cal);
+
+    String name;
+    EXPECT_EQ(NOERROR, cal->GetName(name));
+    EXPECT_STREQ("julian", name.string());
+}
+
+TEST(CCalendarCJulianCalendarTest, IsLeapYearTest)
+{
+    AutoPtr<IJulianCalendar> julian;
+    ASSERT_EQ(NOERROR, CJulianCalendar::New(IID_IJulianCalendar, (IInterface**)&julian));
+
+    // Every multiple of four is a leap year in the Julian calendar, which is
+    // why 1900 is one here while it is not in the Gregorian one.
+    Boolean leapYear = false;
+    EXPECT_EQ(NOERROR, julian->IsLeapYear(1900, leapYear));
+    EXPECT_TRUE(leapYear);
+    EXPECT_EQ(NOERROR, julian->IsLeapYear(2000, leapYear));
+    EXPECT_TRUE(leapYear);
+    EXPECT_EQ(NOERROR, julian->IsLeapYear(2016, leapYear));
+    EXPECT_TRUE(leapYear);
+    EXPECT_EQ(NOERROR, julian->IsLeapYear(2017, leapYear));
+    EXPECT_FALSE(leapYear);
+}
+
+TEST(CCalendarCJulianCalendarTest, GetCalendarDateTest)
+{
+    AutoPtr<IJulianCalendar> julian;
+    ASSERT_EQ(NOERROR, CJulianCalendar::New(IID_IJulianCalendar, (IInterface**)&julian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(julian);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, cal->NewCalendarDate(nullptr, date));
+    ASSERT_NE(nullptr, date.Get());
+    EXPECT_EQ(NOERROR, cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get()));
+
+    // The Julian calendar is 13 days behind the Gregorian one in the 21st
+    // century: 2017-07-14 Gregorian is 2017-07-01 Julian.
+    Integer year, month, dom;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(2017, year);
+    EXPECT_EQ(NOERROR, date->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, date->GetDayOfMonth(dom));
+    EXPECT_EQ(1, dom);
+
+    Boolean leapYear = true;
+    EXPECT_EQ(NOERROR, date->IsLeapYear(leapYear));
+    EXPECT_FALSE(leapYear);
+
+    Long time = 0;
+    EXPECT_EQ(NOERROR, cal->GetTime(date, &time));
+    EXPECT_EQ(kMillis, time);
+}
+
+TEST(CCalendarCJulianCalendarTest, GetErasAndSetEraTest)
+{
+    AutoPtr<IJulianCalendar> julian;
+    ASSERT_EQ(NOERROR, CJulianCalendar::New(IID_IJulianCalendar, (IInterface**)&julian));
+    ICalendarSystem* cal = ICalendarSystem::Probe(julian);
+    ASSERT_NE(nullptr, cal);
+
+    Array<IEra*> eras;
+    EXPECT_EQ(NOERROR, cal->GetEras(&eras));
+    ASSERT_EQ(2, eras.GetLength());
+
+    String name, abbr;
+    EXPECT_EQ(NOERROR, eras[0]->GetName(name));
+    EXPECT_STREQ("BeforeCommonEra", name.string());
+    EXPECT_EQ(NOERROR, eras[0]->GetAbbreviation(abbr));
+    EXPECT_STREQ("B.C.E.", abbr.string());
+    Boolean localTime = true;
+    EXPECT_EQ(NOERROR, eras[0]->IsLocalTime(localTime));
+    EXPECT_FALSE(localTime);
+
+    EXPECT_EQ(NOERROR, eras[1]->GetName(name));
+    EXPECT_STREQ("CommonEra", name.string());
+    EXPECT_EQ(NOERROR, eras[1]->GetAbbreviation(abbr));
+    EXPECT_STREQ("C.E.", abbr.string());
+    EXPECT_EQ(NOERROR, eras[1]->IsLocalTime(localTime));
+    EXPECT_TRUE(localTime);
+
+    // The eras can be asked for by name as well.
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, cal->GetEra(String("CommonEra"), era));
+    EXPECT_EQ(eras[1], era.Get());
+
+    // A date of the Julian calendar accepts either of the two eras only.
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, cal->NewCalendarDate(nullptr, date));
+    EXPECT_EQ(NOERROR, date->SetEra(eras[1]));
+    AutoPtr<IEra> dateEra;
+    EXPECT_EQ(NOERROR, date->GetEra(dateEra));
+    EXPECT_EQ(eras[1], dateEra.Get());
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, date->SetEra(nullptr));
+}
+
+//-------------------------------------------------------------------------
+// CLocalGregorianCalendar
+//-------------------------------------------------------------------------
+
+static AutoPtr<ILocalGregorianCalendar> NewLocalGregorianCalendar(
+    /* [out] */ Array<IEra*>& eras,
+    /* [out] */ AutoPtr<IEra>& firstEra,
+    /* [out] */ AutoPtr<IEra>& secondEra)
+{
+    firstEra = NewEra(String("FirstEra"), String("F.E."), kEraSince, true);
+    secondEra = NewEra(String("SecondEra"), String("S.E."), kMillis + 86400000LL, false);
+    eras = Array<IEra*>(2);
+    eras.Set(0, firstEra);
+    eras.Set(1, secondEra);
+
+    AutoPtr<ILocalGregorianCalendar> calendar;
+    CLocalGregorianCalendar::New(String("test"), eras, IID_ILocalGregorianCalendar,
+                                 (IInterface**)&calendar);
+    return calendar;
+}
+
+TEST(CCalendarCLocalGregorianCalendarTest, NewAndGetNameTest)
+{
+    Array<IEra*> eras;
+    AutoPtr<IEra> firstEra, secondEra;
+    AutoPtr<ILocalGregorianCalendar> lgcal =
+        NewLocalGregorianCalendar(eras, firstEra, secondEra);
+    ASSERT_NE(nullptr, lgcal.Get());
+
+    ICalendarSystem* cal = ICalendarSystem::Probe(lgcal);
+    ASSERT_NE(nullptr, cal);
+
+    String name;
+    EXPECT_EQ(NOERROR, cal->GetName(name));
+    EXPECT_STREQ("test", name.string());
+
+    Array<IEra*> calendarEras;
+    EXPECT_EQ(NOERROR, cal->GetEras(&calendarEras));
+    ASSERT_EQ(2, calendarEras.GetLength());
+    EXPECT_EQ(firstEra.Get(), calendarEras[0]);
+    EXPECT_EQ(secondEra.Get(), calendarEras[1]);
+
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, cal->GetEra(String("SecondEra"), era));
+    EXPECT_EQ(secondEra.Get(), era.Get());
+}
+
+TEST(CCalendarCLocalGregorianCalendarTest, IsLeapYearTest)
+{
+    Array<IEra*> eras;
+    AutoPtr<IEra> firstEra, secondEra;
+    AutoPtr<ILocalGregorianCalendar> lgcal =
+        NewLocalGregorianCalendar(eras, firstEra, secondEra);
+    ASSERT_NE(nullptr, lgcal.Get());
+
+    // The Gregorian rule applies: 1900 is not a leap year, 2000 is.
+    Boolean leapYear = false;
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(1900, leapYear));
+    EXPECT_FALSE(leapYear);
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(2000, leapYear));
+    EXPECT_TRUE(leapYear);
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(2016, leapYear));
+    EXPECT_TRUE(leapYear);
+
+    // Without an era the year is taken as a Gregorian one.
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(nullptr, 2016, leapYear));
+    EXPECT_TRUE(leapYear);
+
+    // With an era the year counts from the year the era starts at: the first
+    // era starts in 2017, so its year 32 is 2048, a leap year.
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(firstEra, 32, leapYear));
+    EXPECT_TRUE(leapYear);
+    EXPECT_EQ(NOERROR, lgcal->IsLeapYear(firstEra, 1, leapYear));
+    EXPECT_FALSE(leapYear);
+}
+
+TEST(CCalendarCLocalGregorianCalendarTest, GetCalendarDateTest)
+{
+    Array<IEra*> eras;
+    AutoPtr<IEra> firstEra, secondEra;
+    AutoPtr<ILocalGregorianCalendar> lgcal =
+        NewLocalGregorianCalendar(eras, firstEra, secondEra);
+    ASSERT_NE(nullptr, lgcal.Get());
+    ICalendarSystem* cal = ICalendarSystem::Probe(lgcal);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, cal->NewCalendarDate(nullptr, date));
+    ASSERT_NE(nullptr, date.Get());
+    EXPECT_EQ(NOERROR, cal->GetCalendarDate(kMillis, (ICalendarDate*)date.Get()));
+
+    // 2017-07-14 falls into the first era, which starts in 2017, so it is the
+    // first year of that era.
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, date->GetEra(era));
+    EXPECT_EQ(firstEra.Get(), era.Get());
+
+    Integer year, month, dom;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(1, year);
+    EXPECT_EQ(NOERROR, date->GetMonth(month));
+    EXPECT_EQ(7, month);
+    EXPECT_EQ(NOERROR, date->GetDayOfMonth(dom));
+    EXPECT_EQ(14, dom);
+}
+
+TEST(CCalendarCLocalGregorianCalendarTest, GetCalendarDateBeforeAnyEraTest)
+{
+    Array<IEra*> eras;
+    AutoPtr<IEra> firstEra, secondEra;
+    AutoPtr<ILocalGregorianCalendar> lgcal =
+        NewLocalGregorianCalendar(eras, firstEra, secondEra);
+    ASSERT_NE(nullptr, lgcal.Get());
+    ICalendarSystem* cal = ICalendarSystem::Probe(lgcal);
+    ASSERT_NE(nullptr, cal);
+
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, cal->NewCalendarDate(nullptr, date));
+    EXPECT_EQ(NOERROR, cal->GetCalendarDate(kMillisBeforeEras, (ICalendarDate*)date.Get()));
+
+    // The instant is before the first era starts, so the date has no era and
+    // counts the years the Gregorian way.
+    AutoPtr<IEra> era;
+    EXPECT_EQ(NOERROR, date->GetEra(era));
+    EXPECT_EQ(nullptr, era.Get());
+
+    Integer year;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(2016, year);
 }
 
 int main(int argc, char **argv)

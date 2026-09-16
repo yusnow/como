@@ -263,7 +263,7 @@ ECode JulianCalendar::Date::SetEra(
     if (nullptr == era) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    if (era != GetEras()[0] || era != GetEras()[1]) {
+    if (era != GetEras()[0] && era != GetEras()[1]) {
         Logger::E("JulianCalendar::Date", "unknown era");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
