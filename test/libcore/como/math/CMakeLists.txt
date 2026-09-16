@@ -19,3 +19,4 @@ set(LIBCORE_COMO_MATH_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/math)
 
 add_subdirectory(bigdecimal)
 add_subdirectory(biginteger)
+add_subdirectory(mathcontext)

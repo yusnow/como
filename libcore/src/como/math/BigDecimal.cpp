@@ -2259,9 +2259,10 @@ ECode BigDecimal::DoubleValue(
         mantissa->DivideAndRemainder(powerOfTen, &quotAndRem);
 
         // To check if the fractional part >= 0.5
-        IComparable* icmp;
-        icmp = IComparable::Probe(CBigInteger::From(quotAndRem[1])->ShiftLeftOneBit());
-        icmp->CompareTo(powerOfTen, compRem);
+        // The shifted value is a new object, it must be kept by an AutoPtr.
+        AutoPtr<IBigInteger> shiftedRem = CBigInteger::From(quotAndRem[1])->ShiftLeftOneBit();
+        IComparable* icmp = IComparable::Probe(shiftedRem);
+        FAIL_RETURN(icmp->CompareTo(powerOfTen, compRem));
 
         // To add two rounded bits at end of mantissa
         quotAndRem[0]->ShiftLeft(2, bi1);
@@ -2369,12 +2370,13 @@ ECode BigDecimal::InplaceRound(
     Integer sign;
     if (integerAndFraction[1]->Signum(sign), sign != 0) {
         // To check if the discarded fraction >= 0.5
-        AutoPtr<IBigInteger> tempBI, bi1;
+        AutoPtr<IBigInteger> tempBI, shiftedBI, bi1;
         integerAndFraction[1]->Abs(tempBI);
-
-        IComparable* icmp;
-        icmp = IComparable::Probe(CBigInteger::From(tempBI)->ShiftLeftOneBit());
-        icmp->CompareTo(sizeOfFraction, compRem);
+        /* The shifted value must be kept by an AutoPtr: it is a new object and
+         * would be released at the end of the statement otherwise. */
+        shiftedBI = CBigInteger::From(tempBI)->ShiftLeftOneBit();
+        IComparable* icmp = IComparable::Probe(shiftedBI);
+        FAIL_RETURN(icmp->CompareTo(sizeOfFraction, compRem));
 
         // To look if there is a carry
         Boolean set;
