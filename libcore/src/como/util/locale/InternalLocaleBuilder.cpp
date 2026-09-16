@@ -350,7 +350,10 @@ ECode InternalLocaleBuilder::SetExtensions(
         bcpExtensions->GetSize(size);
         AutoPtr<ISet> done;
         CHashSet::New(size, IID_ISet, (IInterface**)&done);
-        FOR_EACH(ICharSequence*, bcpExtension, ICharSequence::Probe, done)
+        // The extensions of the tag are walked, and `done` only remembers the
+        // singletons that were already seen: walking `done` instead would
+        // walk a set that is still empty and set nothing at all.
+        FOR_EACH(ICharSequence*, bcpExtension, ICharSequence::Probe, bcpExtensions)
         {
             String bcpExt = CoreUtils::Unbox(bcpExtension);
             AutoPtr<CaseInsensitiveChar> key = new CaseInsensitiveChar(bcpExt);

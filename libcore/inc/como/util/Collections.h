@@ -820,17 +820,15 @@ public:
 
     static AutoPtr<IEnumeration> GetEmptyEnumeration();
 
-    static AutoPtr<ISet> GetEmptySet() { return nullptr; }
+    static AutoPtr<ISet> GetEmptySet() { return GetEMPTY_SET(); }
 
     static AutoPtr<IList> GetEmptyList();
 
-    static AutoPtr<IMap> GetEmptyMap() { return nullptr; }
+    static AutoPtr<IMap> GetEmptyMap() { return GetEMPTY_MAP(); }
 
     static AutoPtr<IMap> CreateSingletonMap(
         /* [in] */ IInterface* key,
-        /* [in] */ IInterface* value) {
-        return nullptr;
-    }
+        /* [in] */ IInterface* value);
 
     static AutoPtr<ISet> GetEMPTY_SET();
 

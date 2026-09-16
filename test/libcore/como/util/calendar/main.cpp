@@ -19,14 +19,29 @@
 #include "como.core.ISystem.h"
 #include "como.util.calendar.ICalendarDate.h"
 #include "como.util.calendar.ICalendarSystem.h"
+#include "como.util.CLocale.h"
+#include "como.util.ICalendar.h"
+#include "como.util.ILocale.h"
+#include "como.util.IMap.h"
+#include <como/core/CoreUtils.h>
 #include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <como/util/CalendarFactory.h>
+#include <como/util/LocaleFactory.h>
 
 using namespace como;
+using como::core::CoreUtils;
 using como::core::CSystem;
 using como::core::ISystem;
 using como::core::IID_ISystem;
+using como::util::CalendarFactory;
+using como::util::CLocale;
+using como::util::IID_ILocale;
+using como::util::ICalendar;
+using como::util::ILocale;
+using como::util::IMap;
+using como::util::LocaleFactory;
 using como::util::calendar::CalendarSystemFactory;
 using como::util::calendar::ICalendarDate;
 using como::util::calendar::ICalendarSystem;
@@ -51,6 +66,39 @@ TEST(CalendarTest, TestCGregorian)
     ec = gcal->GetCalendarDate(millis, (ICalendarDate*)date);
     EXPECT_TRUE(ec == NOERROR && date != nullptr);
     EXPECT_STREQ(dateStr.string(), Object::ToString(date).string());
+}
+
+TEST(CalendarTest, TestTheNamesThatAreShownForTheMonths)
+{
+    // libcore/src/como/util/locale/provider/CalendarDataUtility is the one
+    // class of libcore/src/como/util/locale that ILocale has no way into: it
+    // answers the names a calendar shows for its fields. It is reached from
+    // here instead, and ALL_STYLES is the style that sends the question of
+    // every name of a field to it.
+    AutoPtr<ILocale> us;
+    EXPECT_EQ(NOERROR, LocaleFactory::GetUS(&us));
+    ASSERT_NE(nullptr, us.Get());
+
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(us, &calendar));
+    ASSERT_NE(nullptr, calendar.Get());
+
+    // Calendar.MONTH and Calendar.ALL_STYLES.
+    const Integer month = 2;
+    const Integer allStyles = 0;
+
+    AutoPtr<IMap> names;
+    EXPECT_EQ(NOERROR, calendar->GetDisplayNames(month, allStyles, us, names));
+    ASSERT_NE(nullptr, names.Get());
+
+    // The twelve months, each of them keyed by the name it is shown with.
+    Integer size;
+    EXPECT_EQ(NOERROR, names->GetSize(size));
+    EXPECT_EQ(12, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, names->Get(CoreUtils::Box(String("January")), value));
+    EXPECT_NE(nullptr, value.Get());
 }
 
 int main(int argc, char **argv)

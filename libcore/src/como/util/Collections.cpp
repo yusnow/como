@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include "como/util/CHashMap.h"
 #include "como/util/Collections.h"
 #include "como.util.IListIterator.h"
 #include "como.util.IRandomAccess.h"
@@ -133,6 +134,22 @@ AutoPtr<IMap> Collections::GetEMPTY_MAP()
 {
     static AutoPtr<IMap> EMPTY_MAP = new EmptyMap();
     return EMPTY_MAP;
+}
+
+// A map of one entry. Java hands back an unmodifiable one; there is no
+// CreateUnmodifiableMap here yet, so what the caller gets is a plain one
+// entry map, which is a great deal more than the nothing it got before.
+AutoPtr<IMap> Collections::CreateSingletonMap(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value)
+{
+    AutoPtr<IMap> map;
+    CHashMap::New(1, IID_IMap, (IInterface**)&map);
+    if (nullptr == map) {
+        return nullptr;
+    }
+    map->Put(key, value);
+    return map;
 }
 
 AutoPtr<IComparator> Collections::ReverseOrder()
