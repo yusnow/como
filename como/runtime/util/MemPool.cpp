@@ -75,11 +75,27 @@ CMemPool::~CMemPool()
 }
 
 /**
+ * GetUnitStride
+ */
+size_t CMemPool::GetUnitStride(size_t ulUnitSize)
+{
+    return ulUnitSize + sizeof(struct _Unit);
+}
+
+/**
+ * GetBlockSize
+ */
+size_t CMemPool::GetBlockSize(size_t ulUnitNum, size_t ulUnitSize)
+{
+    return ulUnitNum * GetUnitStride(ulUnitSize);
+}
+
+/**
  * SetBuffer
  */
 bool CMemPool::SetBuffer(void *buffer, size_t ulUnitNum, size_t ulUnitSize)
 {
-    m_ulBlockSize = ulUnitNum * (ulUnitSize + sizeof(struct _Unit));
+    m_ulBlockSize = GetBlockSize(ulUnitNum, ulUnitSize);
     m_ulUnitSize = ulUnitSize;
 
     if (nullptr == buffer) {
@@ -235,39 +251,52 @@ bool CMemPool::CheckFull()
  * memPoolItems must be ordered by keyword lUnitSize.
  */
 CMemPoolSet::CMemPoolSet(MemPoolItem *memPoolItems, size_t num)
-    : g_MemPool(nullptr)
+    : m_MemPoolSet(nullptr)
+    , m_ItemNum(0)
+    , g_MemPool(nullptr)
     , m_g_lUnitNum(0)
     , m_g_lUnitSize(0)
+    , m_g_MemPoolSet(nullptr)
 {
     m_MemPoolSet = (MemPoolItem *)calloc(num, sizeof(MemPoolItem));
-    if (nullptr != m_MemPoolSet) {
-        for (size_t i = 0u;  i < num;  i++) {
-            m_MemPoolSet[i].memPool = new CMemPool(nullptr,
-                                                   memPoolItems[i].lUnitNum,
-                                                   memPoolItems[i].lUnitSize);
-            if (nullptr == m_MemPoolSet[i].memPool) {
-                for (size_t j = 0u;  j < i;  j++) {
-                    delete m_MemPoolSet[i].memPool;
-                }
-                ::free(m_MemPoolSet);
-
-                // Set m_MemPoolSet to nullptr indicates that the object was not
-                // constructed successfully.
-                m_MemPoolSet = nullptr;
-                return;
-            }
-
-            m_MemPoolSet[i].lUnitNum = memPoolItems[i].lUnitNum;
-            m_MemPoolSet[i].lUnitSize = memPoolItems[i].lUnitSize;
-        }
+    if (nullptr == m_MemPoolSet) {
+        // Set m_MemPoolSet to nullptr indicates that the object was not
+        // constructed successfully.
+        return;
     }
-    m_ItemNum = num;
+
+    for (size_t i = 0u;  i < num;  i++) {
+        m_MemPoolSet[i].memPool = new CMemPool(nullptr,
+                                               memPoolItems[i].lUnitNum,
+                                               memPoolItems[i].lUnitSize);
+        if (nullptr == m_MemPoolSet[i].memPool) {
+            for (size_t j = 0u;  j < i;  j++) {
+                delete m_MemPoolSet[j].memPool;
+            }
+            ::free(m_MemPoolSet);
+
+            // Set m_MemPoolSet to nullptr indicates that the object was not
+            // constructed successfully.
+            m_MemPoolSet = nullptr;
+            return;
+        }
+
+        m_MemPoolSet[i].lUnitNum = memPoolItems[i].lUnitNum;
+        m_MemPoolSet[i].lUnitSize = memPoolItems[i].lUnitSize;
+        m_ItemNum++;
+    }
 }
 
+/**
+ * The general purpose memory pool is created on top of the pools the items
+ * describe, so the constructor of the pools is delegated to, and not called
+ * as a statement: a statement would only build a pool that is thrown away
+ * right away, and leave the pools of this object uninitialized.
+ */
 CMemPoolSet::CMemPoolSet(MemPoolItem *memPoolItems, size_t num,
                                           size_t g_lUnitNum, size_t g_lUnitSize)
+    : CMemPoolSet(memPoolItems, num)
 {
-    (void)CMemPoolSet(memPoolItems, num);
     (void)CreateGeneralMemPool(g_lUnitNum, g_lUnitSize);
 }
 
@@ -287,14 +316,25 @@ bool CMemPoolSet::CreateGeneralMemPool(size_t lUnitNum, size_t lUnitSize)
 
     m_g_MemPoolSet = (MemPoolItem *)calloc(lUnitNum, sizeof(MemPoolItem));
     if (nullptr == m_g_MemPoolSet) {
-        ::free(g_MemPool);
+        delete g_MemPool;
+        g_MemPool = nullptr;
+        m_g_lUnitNum = 0;
+        m_g_lUnitSize = 0;
         return false;
     }
 
     for (size_t i = 0u;  i < lUnitNum;  i++) {
         m_g_MemPoolSet[i].memPool = new CMemPool();
         if (nullptr == m_g_MemPoolSet[i].memPool) {
-            ::free(g_MemPool);
+            for (size_t j = 0u;  j < i;  j++) {
+                delete m_g_MemPoolSet[j].memPool;
+            }
+            ::free(m_g_MemPoolSet);
+            m_g_MemPoolSet = nullptr;
+            delete g_MemPool;
+            g_MemPool = nullptr;
+            m_g_lUnitNum = 0;
+            m_g_lUnitSize = 0;
             return false;
         }
     }
@@ -311,6 +351,25 @@ CMemPoolSet::~CMemPoolSet()
         delete m_MemPoolSet[i].memPool;
     }
     ::free(m_MemPoolSet);
+    m_MemPoolSet = nullptr;
+    m_ItemNum = 0;
+
+    if (nullptr != m_g_MemPoolSet) {
+        for (size_t i = 0u;  i < m_g_lUnitNum;  i++) {
+            delete m_g_MemPoolSet[i].memPool;
+        }
+        ::free(m_g_MemPoolSet);
+        m_g_MemPoolSet = nullptr;
+    }
+
+    // The general purpose pool owns the memory the pools above were carved
+    // out of, so it is the one that is released last.
+    if (nullptr != g_MemPool) {
+        delete g_MemPool;
+        g_MemPool = nullptr;
+    }
+    m_g_lUnitNum = 0;
+    m_g_lUnitSize = 0;
 }
 
 /**
@@ -380,6 +439,15 @@ m_g_lUnitNum |                        |
             }
         }
 
+        // A pool of the general purpose set is carved out of a single unit of
+        // the general purpose pool, so it gets as many units as fit in it,
+        // and never more than that: the pool must not write past the unit.
+        size_t stride = CMemPool::GetUnitStride(ulElemSize);
+        if ((0u == stride) || (stride > m_g_lUnitSize)) {
+            return nullptr;
+        }
+        size_t unitNum = m_g_lUnitSize / stride;
+
         for (i = 0u;  i < m_g_lUnitNum;  i++) {
             CMemPool *tmpPool = m_g_MemPoolSet[i].memPool;
             if (0u == tmpPool->m_ulBlockSize) {
@@ -388,7 +456,9 @@ m_g_lUnitNum |                        |
                     return nullptr;
                 }
 
-                tmpPool->SetBuffer(mem, ulElemSize, m_g_lUnitSize/ulElemSize);
+                tmpPool->SetBuffer(mem, unitNum, ulElemSize);
+                m_g_MemPoolSet[i].lUnitNum = unitNum;
+                m_g_MemPoolSet[i].lUnitSize = ulElemSize;
 
                 return tmpPool->Alloc(ulSize, iTryToUseMemPool);
             }

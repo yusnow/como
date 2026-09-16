@@ -19,6 +19,8 @@
 #include <comosp.h>
 #include <ServiceManager.h>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <unistd.h>
 #include "ComoContext.h"
 
@@ -42,6 +44,20 @@ int main(int argv, char** argc)
     instance->AddService(String("rpcservice"), srv);
 
     printf("==== rpc service wait for calling ====\n");
+
+    // The service is a daemon: it waits for a client to call it. It may be
+    // told to stop after a number of seconds, which is what a test run does,
+    // because nobody is there to shut it down then.
+    int runForSeconds = 0;
+    for (int i = 1;  i < argv;  i++) {
+        if (0 == strncmp(argc[i], "--run-for=", 10)) {
+            runForSeconds = atoi(argc[i] + 10);
+        }
+    }
+    if (runForSeconds > 0) {
+        sleep((unsigned int)runForSeconds);
+        return 0;
+    }
 
     if (FAILED(instance->WaitForRuntimeToEnd())) {
         while (true) {

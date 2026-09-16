@@ -53,6 +53,21 @@ public:
     CMemPool(void *buffer, size_t ulUnitNum = 0, size_t ulUnitSize = 0);
     ~CMemPool();
 
+    /**
+     * The size one unit takes in the memory block: the memory the unit hands
+     * out plus the header of the linked list it is kept in.
+     */
+    static size_t GetUnitStride(
+        /* [in] */ size_t ulUnitSize);
+
+    /**
+     * The size of the memory block `ulUnitNum` units of `ulUnitSize` take.
+     * A buffer a caller hands over to the pool has to be of this size.
+     */
+    static size_t GetBlockSize(
+        /* [in] */ size_t ulUnitNum,
+        /* [in] */ size_t ulUnitSize);
+
     void *Alloc(size_t ulSize, TryToUseMemPool iTryToUseMemPool = MUST_USE_MEM_POOL);
     void Free(void *p);
     bool CheckExist(void *p);

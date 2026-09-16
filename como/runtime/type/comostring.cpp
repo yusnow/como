@@ -650,11 +650,25 @@ Integer String::LastIndexOf(
         return -1;
     }
 
+    Integer charIndex = fromCharIndex;
+    if (charIndex >= GetLength()) {
+        // a search that starts past the end of the text starts at its end
+        charIndex = GetLength() - 1;
+    }
+    if (charIndex < 0) {
+        return -1;
+    }
+
     Integer charByteSize;
-    Integer fromByteIndex = ToByteIndex(
-            fromCharIndex, &charByteSize);
-    Integer byteIndex = LastByteIndexOfInternal(
-                                        string, fromByteIndex + charByteSize);
+    Integer fromByteIndex = ToByteIndex(charIndex, &charByteSize);
+    if (fromByteIndex < 0) {
+        return -1;
+    }
+
+    // The text is matched backwards from `fromByteIndex`: it is the greatest
+    // index of the first byte of the text, so that the text found is the one
+    // that starts at or before `fromCharIndex`.
+    Integer byteIndex = LastByteIndexOfInternal(string, fromByteIndex);
     return ToCharIndex(byteIndex);
 }
 

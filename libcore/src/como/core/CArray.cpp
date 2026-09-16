@@ -46,7 +46,7 @@ ECode CArray::Get(
     /* [in] */ Long index,
     /* [out] */ AutoPtr<IInterface>& element)
 {
-    if (index < 0 || index > mElements.GetLength()) {
+    if (index < 0 || index >= mElements.GetLength()) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -58,7 +58,7 @@ ECode CArray::Set(
     /* [in] */ Long index,
     /* [in] */ IInterface* element)
 {
-    if (index < 0 || index > mElements.GetLength()) {
+    if (index < 0 || index >= mElements.GetLength()) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 

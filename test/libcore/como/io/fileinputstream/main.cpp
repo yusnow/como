@@ -57,21 +57,6 @@ static const char* LICENSE[] = {
     "//=========================================================================",
 };
 
-TEST(FileInputStreamTest, FileInputStreamReadTest)
-{
-    AutoPtr<IInputStream> input;
-    CFileInputStream::New(String("testfile"), IID_IInputStream, (IInterface**)&input);
-    EXPECT_TRUE(input != nullptr);
-    Integer number;
-    input->Available(number);
-    EXPECT_EQ(number, 782);
-    Array<Byte> buffer(100);
-    input->Read(buffer, 0, 75, number);
-    EXPECT_EQ(number, strlen(LICENSE[0]));
-    EXPECT_STREQ(LICENSE[0], String(buffer, 0, number).string());
-    input->Close();
-}
-
 /*
  * The tests below build the file they read from themselves, so they do not
  * depend on a fixture in the tree or on what a previous run left behind. The
@@ -354,6 +339,38 @@ TEST(FileInputStreamTest, MarkIsNotSupported)
     EXPECT_EQ((Integer)'c', value);
 
     ASSERT_TRUE(SUCCEEDED(in->Close()));
+    RemoveTempFile();
+}
+
+/**
+ * The text of a file comes back out of the stream byte for byte, and the
+ * stream knows how much of the file is left: the file is built by the test
+ * itself, so that the test does not depend on the directory it is started
+ * from.
+ */
+TEST(FileInputStreamTest, FileInputStreamReadTest)
+{
+    RemoveTempFile();
+
+    String licenseText;
+    for (Integer i = 0;  i < (Integer)(sizeof(LICENSE) / sizeof(LICENSE[0]));  i++) {
+        licenseText = licenseText + String(LICENSE[i]) + String("\n");
+    }
+    ASSERT_TRUE(SUCCEEDED(WriteTextTempFile(licenseText.string())));
+
+    AutoPtr<IInputStream> input = OpenTempFile();
+    ASSERT_TRUE(input != nullptr);
+
+    Integer number = 0;
+    ASSERT_TRUE(SUCCEEDED(input->Available(number)));
+    EXPECT_EQ(licenseText.GetByteLength(), number);
+
+    Array<Byte> buffer(100);
+    ASSERT_TRUE(SUCCEEDED(input->Read(buffer, 0, 75, number)));
+    EXPECT_EQ((Integer)strlen(LICENSE[0]), number);
+    EXPECT_STREQ(LICENSE[0], String(buffer, 0, number).string());
+
+    ASSERT_TRUE(SUCCEEDED(input->Close()));
     RemoveTempFile();
 }
 

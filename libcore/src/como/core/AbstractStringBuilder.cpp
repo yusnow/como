@@ -776,6 +776,7 @@ ECode AbstractStringBuilder::IndexOf(
     /* [in] */ Integer fromIndex,
     /* [out] */ Integer& idx)
 {
+    idx = -1;
     Integer i = 0;
     Integer byteSize;
     const char* p = mValue;
@@ -815,7 +816,7 @@ ECode AbstractStringBuilder::LastIndexOf(
     /* [in] */ Integer fromIndex,
     /* [out] */ Integer& idx)
 {
-    idx = String(mValue, mByteCount).LastIndexOf(fromIndex);
+    idx = String(mValue, mByteCount).LastIndexOf(str, fromIndex);
     return NOERROR;
 }
 

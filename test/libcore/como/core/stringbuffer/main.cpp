@@ -1,0 +1,293 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como.core.CString.h"
+#include "como.core.CStringBuffer.h"
+#include "como.core.ICharSequence.h"
+#include "como.core.IStringBuffer.h"
+#include "libcore.h"
+#include <comoapi.h>
+#include <gtest/gtest.h>
+#include <string.h>
+
+using namespace como;
+using namespace como::core;
+
+static AutoPtr<IStringBuffer> NewStringBuffer()
+{
+    AutoPtr<IStringBuffer> sb;
+    ECode ec = CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);
+    EXPECT_EQ(NOERROR, ec);
+    return sb;
+}
+
+/** The text a string buffer holds. */
+static String TextOf(
+    /* [in] */ IStringBuffer* sb)
+{
+    String str;
+    EXPECT_EQ(NOERROR, sb->ToString(str));
+    return str;
+}
+
+static Integer LengthOf(
+    /* [in] */ IStringBuffer* sb)
+{
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, sb->GetLength(length));
+    return length;
+}
+
+/**
+ * CStringBuffer is created through the factory the code generator
+ * emits for the coclass, and it starts out empty.
+ */
+TEST(StringBufferTest, TestIsRegisteredAsStringBuffer)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+
+    EXPECT_EQ(0, LengthOf(sb));
+    EXPECT_STREQ("", TextOf(sb).string());
+}
+
+/**
+ * Every constructor of the contract: the empty one, the one that
+ * reserves a capacity, and the two that start out with a text.
+ */
+TEST(StringBufferTest, TestEveryConstructor)
+{
+    AutoPtr<IStringBuffer> plain;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer,
+            (IInterface**)&plain));
+    ASSERT_NE(nullptr, plain.Get());
+    EXPECT_EQ(0, LengthOf(plain));
+
+    AutoPtr<IStringBuffer> sized;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(64, IID_IStringBuffer,
+            (IInterface**)&sized));
+    ASSERT_NE(nullptr, sized.Get());
+    EXPECT_EQ(0, LengthOf(sized));
+
+    Integer capacity = 0;
+    EXPECT_EQ(NOERROR, sized->GetCapacity(capacity));
+    EXPECT_GE(capacity, 0);
+
+    AutoPtr<IStringBuffer> fromString;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(String("como"), IID_IStringBuffer,
+            (IInterface**)&fromString));
+    ASSERT_NE(nullptr, fromString.Get());
+    EXPECT_EQ(4, LengthOf(fromString));
+    EXPECT_STREQ("como", TextOf(fromString).string());
+
+    AutoPtr<ICharSequence> csq;
+    EXPECT_EQ(NOERROR, CString::New(String("como"), IID_ICharSequence,
+            (IInterface**)&csq));
+    ASSERT_NE(nullptr, csq.Get());
+
+    AutoPtr<IStringBuffer> fromSequence;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(csq, IID_IStringBuffer,
+            (IInterface**)&fromSequence));
+    ASSERT_NE(nullptr, fromSequence.Get());
+    EXPECT_STREQ("como", TextOf(fromSequence).string());
+}
+
+/**
+ * A buffer grows as it is appended to, whatever the type of what is
+ * appended.
+ */
+TEST(StringBufferTest, TestAppend)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+
+    EXPECT_EQ(NOERROR, sb->Append(String("como")));
+    EXPECT_EQ(4, LengthOf(sb));
+
+    EXPECT_EQ(NOERROR, sb->Append(String(" is ")));
+    EXPECT_EQ(NOERROR, sb->Append((Char)'a'));
+    EXPECT_EQ(NOERROR, sb->Append((Boolean)true));
+    EXPECT_EQ(NOERROR, sb->Append((Integer)42));
+    EXPECT_EQ(NOERROR, sb->Append((Long)7LL));
+    EXPECT_EQ(16, LengthOf(sb));
+    EXPECT_STREQ("como is atrue427", TextOf(sb).string());
+
+    // the same text can be appended twice, the buffer holds both
+    EXPECT_EQ(NOERROR, sb->Append(String("-como")));
+    EXPECT_EQ(21, LengthOf(sb));
+    EXPECT_STREQ("como is atrue427-como", TextOf(sb).string());
+}
+
+/**
+ * A buffer can be changed in the middle: what is inserted pushes the
+ * rest to the right, and a deleted char closes the gap.
+ */
+TEST(StringBufferTest, TestInsertAndDeleteCharAt)
+{
+    AutoPtr<IStringBuffer> sb;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(String("como"), IID_IStringBuffer,
+            (IInterface**)&sb));
+    ASSERT_NE(nullptr, sb.Get());
+
+    EXPECT_EQ(NOERROR, sb->Insert(0, String("The ")));
+    EXPECT_STREQ("The como", TextOf(sb).string());
+
+    EXPECT_EQ(NOERROR, sb->Insert(8, (Char)'!'));
+    EXPECT_STREQ("The como!", TextOf(sb).string());
+    EXPECT_EQ(9, LengthOf(sb));
+
+    EXPECT_EQ(NOERROR, sb->DeleteCharAt(0));
+    EXPECT_STREQ("he como!", TextOf(sb).string());
+    EXPECT_EQ(8, LengthOf(sb));
+}
+
+/**
+ * The text of a buffer is readable and writable one char at a time.
+ */
+TEST(StringBufferTest, TestGetCharAtAndSetCharAt)
+{
+    AutoPtr<IStringBuffer> sb;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(String("abcdef"), IID_IStringBuffer,
+            (IInterface**)&sb));
+    ASSERT_NE(nullptr, sb.Get());
+
+    Char c = 0;
+    EXPECT_EQ(NOERROR, sb->GetCharAt(0, c));
+    EXPECT_EQ((Integer)'a', (Integer)c);
+
+    EXPECT_EQ(NOERROR, sb->GetCharAt(5, c));
+    EXPECT_EQ((Integer)'f', (Integer)c);
+
+    EXPECT_EQ(NOERROR, sb->SetCharAt(0, (Char)'x'));
+    EXPECT_STREQ("xbcdef", TextOf(sb).string());
+
+    EXPECT_EQ(NOERROR, sb->GetCharAt(0, c));
+    EXPECT_EQ((Integer)'x', (Integer)c);
+
+    // an index outside of the text is a bug of the caller
+    EXPECT_NE(NOERROR, sb->GetCharAt(-1, c));
+    EXPECT_NE(NOERROR, sb->GetCharAt(6, c));
+}
+
+/**
+ * The text of a buffer is searchable from both of its ends, and a text
+ * that is not in it is answered with -1.
+ */
+TEST(StringBufferTest, TestIndexOf)
+{
+    AutoPtr<IStringBuffer> sb;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(String("como como"),
+            IID_IStringBuffer, (IInterface**)&sb));
+    ASSERT_NE(nullptr, sb.Get());
+
+    Integer idx = -1;
+    EXPECT_EQ(NOERROR, sb->IndexOf(String("como"), idx));
+    EXPECT_EQ(0, idx);
+
+    EXPECT_EQ(NOERROR, sb->IndexOf(String("java"), idx));
+    EXPECT_EQ(-1, idx);
+
+    // a search may start at the index a client gives
+    EXPECT_EQ(NOERROR, sb->IndexOf(String("como"), 1, idx));
+    EXPECT_EQ(5, idx);
+
+    EXPECT_EQ(NOERROR, sb->IndexOf(String("como"), 5, idx));
+    EXPECT_EQ(5, idx);
+
+    EXPECT_EQ(NOERROR, sb->IndexOf(String("como"), 6, idx));
+    EXPECT_EQ(-1, idx);
+
+    // and the text is searchable from its end, too
+    EXPECT_EQ(NOERROR, sb->LastIndexOf(String("como"), idx));
+    EXPECT_EQ(5, idx);
+
+    EXPECT_EQ(NOERROR, sb->LastIndexOf(String("como"), 4, idx));
+    EXPECT_EQ(0, idx);
+
+    EXPECT_EQ(NOERROR, sb->LastIndexOf(String("java"), idx));
+    EXPECT_EQ(-1, idx);
+}
+
+/**
+ * The capacity is what the buffer has room for: a client can ask for
+ * more room, and can give the unused room back.
+ */
+TEST(StringBufferTest, TestCapacity)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+
+    Integer capacity = 0;
+    EXPECT_EQ(NOERROR, sb->GetCapacity(capacity));
+    EXPECT_GE(capacity, 16);
+
+    EXPECT_EQ(NOERROR, sb->EnsureCapacity(128));
+    EXPECT_EQ(NOERROR, sb->GetCapacity(capacity));
+    EXPECT_GE(capacity, 128);
+
+    EXPECT_EQ(NOERROR, sb->Append(String("como")));
+    EXPECT_EQ(NOERROR, sb->TrimToSize());
+    EXPECT_EQ(NOERROR, sb->GetCapacity(capacity));
+    EXPECT_GE(capacity, 4);
+    EXPECT_LE(capacity, 128);
+
+    // the text is what it was, whatever the room around it is
+    EXPECT_STREQ("como", TextOf(sb).string());
+}
+
+/**
+ * The metadata of the component must be able to describe the coclass:
+ * it is what the FFI, the ArkTS bridge and the RPC resolve a method
+ * against.
+ */
+TEST(StringBufferTest, TestMetadataDescribesTheCoclass)
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    EXPECT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuffer, nullptr,
+            metaCoclass));
+    ASSERT_NE(nullptr, metaCoclass.Get());
+
+    String name;
+    metaCoclass->GetName(name);
+    EXPECT_STREQ("CStringBuffer", name.string());
+
+    String ns;
+    metaCoclass->GetNamespace(ns);
+    EXPECT_STREQ("como::core", ns.string());
+
+    Integer interfaceNumber = 0;
+    metaCoclass->GetInterfaceNumber(interfaceNumber);
+    EXPECT_GE(interfaceNumber, 1);
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    metaCoclass->GetAllInterfaces(interfaces);
+
+    Boolean found = false;
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        String interfaceName;
+        interfaces[i]->GetName(interfaceName);
+        if (strcmp(interfaceName.string(), "IStringBuffer") == 0) {
+            found = true;
+        }
+    }
+    EXPECT_TRUE(found);
+}
+
+int main(int argc, char** argv)
+{
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}

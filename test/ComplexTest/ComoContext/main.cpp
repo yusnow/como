@@ -26,6 +26,8 @@
 #include <gtest/gtest.h>
 #include "ComoContext.h"
 
+using como::IObject;
+using como::Object;
 using como::core::ILong;
 using como::core::INumber;
 using como::math::BigIntegerFactory;
@@ -52,22 +54,38 @@ TEST(BigIntegerTest, HashCodeTest)
     EXPECT_TRUE(Object::Equals(andedBigs, toCompareBig));
 }
 */
+/**
+ * An object frees its memory with the function of the memory area the
+ * context points at, and it keeps working after it has been told to do so.
+ */
 TEST(BigIntegerTest, ValueOfTest)
 {
-/*    for (Integer i = -1024; i <= 1024; ++i) {
-        AutoPtr<IBigInteger> bi;
-        BigIntegerFactory::ValueOf(i, bi);
-*/
+    // The context is told which functions allocate and free the memory of
+    // its area, which is what creates it in the first place.
+    ASSERT_EQ(NOERROR, ComoContext::SetGctxMemFun(nullptr, nullptr));
+    ASSERT_NE(nullptr, ComoContext::gComoContext);
 
-        CBigInteger *biTest;
-        ((RefBase*)biTest)->SetFunFreeMem(ComoContext::gComoContext->freeMemInArea, 0);
+    AutoPtr<IBigInteger> bi;
+    ECode ec = BigIntegerFactory::ValueOf(3000354366789831885LL, bi);
+    ASSERT_EQ(NOERROR, ec);
+    ASSERT_NE(nullptr, bi.Get());
 
+    // RefBase is a base of the object behind the interface, and not a base of
+    // the interface itself: the object is asked for IObject first, otherwise
+    // the pointer would be adjusted by the wrong offset.
+    AutoPtr<IObject> object = IObject::Probe(bi);
+    ASSERT_NE(nullptr, object.Get());
+    ASSERT_NE(nullptr, ComoContext::gComoContext);
 
-/*        Integer iv;
-        INumber::Probe(bi)->IntegerValue(iv);
-        EXPECT_EQ(i, iv);
-    }
-*/
+    static_cast<Object*>(object.Get())->SetFunFreeMem(
+            ComoContext::gComoContext->freeMemInArea, 0);
+
+    AutoPtr<INumber> number = INumber::Probe(bi);
+    ASSERT_NE(nullptr, number.Get());
+
+    Long value = 0;
+    EXPECT_EQ(NOERROR, number->LongValue(value));
+    EXPECT_EQ(3000354366789831885LL, value);
 }
 
 int main(int argc, char **argv)

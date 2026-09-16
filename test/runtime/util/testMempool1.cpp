@@ -223,7 +223,9 @@ TEST(CMemPool, TestMemPool5)
 {
     const size_t unitNum = 10;
     const size_t unitSize = 64;
-    const size_t bufferSize = unitNum * (unitSize + 16);        // Size of buffer. 16 is size of struct _Unit.
+    // Size of buffer: every unit takes the memory it hands out plus the
+    // header of the linked list, which the pool knows the size of.
+    const size_t bufferSize = CMemPool::GetBlockSize(unitNum, unitSize);
     void *buffer = ::malloc(bufferSize);                        // Existing buffer
     void *p;
     bool b;

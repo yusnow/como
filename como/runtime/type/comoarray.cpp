@@ -22,6 +22,7 @@ Triple::Triple(
     /* [in] */ const Triple& other)
     : mData(other.mData)
     , mSize(other.mSize)
+    , mType(other.mType)
 {
     if (other.mData != nullptr) {
         SharedBuffer::GetBufferFromData(other.mData)->AddRef();
@@ -32,9 +33,11 @@ Triple::Triple(
     /* [in] */ Triple&& other)
     : mData(other.mData)
     , mSize(other.mSize)
+    , mType(other.mType)
 {
     other.mData = nullptr;
     other.mSize = 0;
+    other.mType = TypeKind::Unknown;
 }
 
 void Triple::AllocData(
@@ -74,6 +77,7 @@ Triple& Triple::operator=(
     /* [in] */ const Triple& other)
 {
     if (mData == other.mData) {
+        mType = other.mType;
         return *this;
     }
 
@@ -85,6 +89,7 @@ Triple& Triple::operator=(
     }
     mData = other.mData;
     mSize = other.mSize;
+    mType = other.mType;
     return *this;
 }
 
@@ -96,8 +101,10 @@ Triple& Triple::operator=(
     }
     mData = other.mData;
     mSize = other.mSize;
+    mType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
+    other.mType = TypeKind::Unknown;
     return *this;
 }
 

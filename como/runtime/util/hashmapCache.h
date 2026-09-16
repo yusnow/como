@@ -331,7 +331,7 @@ public:
         struct timespec currentTime;
         clock_gettime(CLOCK_MONOTONIC, &currentTime);
 
-        if ((currentTime.tv_sec - mLastCheanTime.tv_sec) < CHECK_EXPIRES_PERIOD) {
+        if ((currentTime.tv_sec - mLastCheanTime.tv_sec) < GetCleanUpPeriod()) {
             return 0;
         }
 
@@ -412,6 +412,19 @@ private:
     {
         HashFunc<Key> hashF;
         return hashF(key);
+    }
+
+    /**
+     * The data is only swept from time to time, because walking every bucket
+     * is expensive. The period is never longer than the time the data is
+     * allowed to live, though: a cache that would keep the data longer than
+     * its timeout would answer with data that has expired.
+     */
+    int GetCleanUpPeriod() const
+    {
+        return (mTimeoutBucket < (unsigned int)CHECK_EXPIRES_PERIOD)
+                ? (int)mTimeoutBucket
+                : CHECK_EXPIRES_PERIOD;
     }
 
     void Rehash()
