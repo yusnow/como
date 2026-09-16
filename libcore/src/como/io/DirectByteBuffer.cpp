@@ -220,7 +220,7 @@ ECode DirectByteBuffer::Get(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(&idx);
+    FAIL_RETURN(NextGetIndex(&idx));
     b = Get(Ix(idx));
     return NOERROR;
 }
@@ -233,9 +233,9 @@ ECode DirectByteBuffer::Get(
         Logger::E("DirectByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;
     }
-    Integer idx;
-    NextGetIndex(i, &idx);
-    b = Get(Ix(idx));
+    // The index is an absolute one, so the position stays where it is.
+    FAIL_RETURN(CheckIndex(i));
+    b = Get(Ix(i));
     return NOERROR;
 }
 
@@ -283,7 +283,7 @@ ECode DirectByteBuffer::Put(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(&idx);
+    FAIL_RETURN(NextPutIndex(&idx));
     Put(Ix(idx), b);
     return NOERROR;
 }
@@ -464,7 +464,7 @@ ECode DirectByteBuffer::PutChar(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Char), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Char), &idx));
     PutChar(Ix(idx), value);
     return NOERROR;
 }
@@ -552,7 +552,7 @@ ECode DirectByteBuffer::GetShort(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(sizeof(Short), &idx);
+    FAIL_RETURN(NextGetIndex(sizeof(Short), &idx));
     s = GetShort(Ix(idx));
     return NOERROR;
 }
@@ -614,7 +614,7 @@ ECode DirectByteBuffer::PutShort(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Short), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Short), &idx));
     PutShort(Ix(idx), value);
     return NOERROR;
 }
@@ -702,7 +702,7 @@ ECode DirectByteBuffer::GetInteger(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(sizeof(Integer), &idx);
+    FAIL_RETURN(NextGetIndex(sizeof(Integer), &idx));
     i = GetInteger(Ix(idx));
     return NOERROR;
 }
@@ -764,7 +764,7 @@ ECode DirectByteBuffer::PutInteger(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Integer), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Integer), &idx));
     PutInteger(Ix(idx), value);
     return NOERROR;
 }
@@ -850,7 +850,7 @@ ECode DirectByteBuffer::GetLong(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(sizeof(Long), &idx);
+    FAIL_RETURN(NextGetIndex(sizeof(Long), &idx));
     l = GetLong(Ix(idx));
     return NOERROR;
 }
@@ -912,7 +912,7 @@ ECode DirectByteBuffer::PutLong(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Long), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Long), &idx));
     PutLong(Ix(idx), value);
     return NOERROR;
 }
@@ -1001,7 +1001,7 @@ ECode DirectByteBuffer::GetFloat(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(sizeof(Float), &idx);
+    FAIL_RETURN(NextGetIndex(sizeof(Float), &idx));
     f = GetFloat(Ix(idx));
     return NOERROR;
 }
@@ -1064,7 +1064,7 @@ ECode DirectByteBuffer::PutFloat(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Float), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Float), &idx));
     PutFloat(Ix(idx), value);
     return NOERROR;
 }
@@ -1153,7 +1153,7 @@ ECode DirectByteBuffer::GetDouble(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     Integer idx;
-    NextGetIndex(sizeof(Double), &idx);
+    FAIL_RETURN(NextGetIndex(sizeof(Double), &idx));
     d = GetDouble(Ix(idx));
     return NOERROR;
 }
@@ -1216,7 +1216,7 @@ ECode DirectByteBuffer::PutDouble(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer idx;
-    NextPutIndex(sizeof(Double), &idx);
+    FAIL_RETURN(NextPutIndex(sizeof(Double), &idx));
     PutDouble(Ix(idx), value);
     return NOERROR;
 }

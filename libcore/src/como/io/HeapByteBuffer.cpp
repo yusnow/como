@@ -137,7 +137,7 @@ ECode HeapByteBuffer::Get(
     /* [out] */ Byte& b)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     b = mHb[Ix(index)];
     return NOERROR;
 }
@@ -265,7 +265,7 @@ ECode HeapByteBuffer::GetChar(
     /* [out] */ Char& c)
 {
     Integer index;
-    NextGetIndex(4, &index);
+    FAIL_RETURN(NextGetIndex(4, &index));
     c = Bits::GetChar(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -304,7 +304,7 @@ ECode HeapByteBuffer::PutChar(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(4, &index);
+    FAIL_RETURN(NextPutIndex(4, &index));
     Bits::PutChar(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
@@ -362,7 +362,7 @@ ECode HeapByteBuffer::GetShort(
     /* [out] */ Short& s)
 {
     Integer index;
-    NextGetIndex(2, &index);
+    FAIL_RETURN(NextGetIndex(2, &index));
     s = Bits::GetShort(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -401,7 +401,7 @@ ECode HeapByteBuffer::PutShort(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(2, &index);
+    FAIL_RETURN(NextPutIndex(2, &index));
     Bits::PutShort(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
@@ -459,7 +459,7 @@ ECode HeapByteBuffer::GetInteger(
     /* [out] */ Integer& i)
 {
     Integer index;
-    NextGetIndex(4, &index);
+    FAIL_RETURN(NextGetIndex(4, &index));
     i = Bits::GetInteger(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -498,7 +498,7 @@ ECode HeapByteBuffer::PutInteger(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(4, &index);
+    FAIL_RETURN(NextPutIndex(4, &index));
     Bits::PutInteger(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
@@ -556,7 +556,7 @@ ECode HeapByteBuffer::GetLong(
     /* [out] */ Long& l)
 {
     Integer index;
-    NextGetIndex(8, &index);
+    FAIL_RETURN(NextGetIndex(8, &index));
     l = Bits::GetLong(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -595,7 +595,7 @@ ECode HeapByteBuffer::PutLong(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(8, &index);
+    FAIL_RETURN(NextPutIndex(8, &index));
     Bits::PutLong(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
@@ -653,7 +653,7 @@ ECode HeapByteBuffer::GetFloat(
     /* [out] */ Float& f)
 {
     Integer index;
-    NextGetIndex(4, &index);
+    FAIL_RETURN(NextGetIndex(4, &index));
     f = Bits::GetFloat(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -692,7 +692,7 @@ ECode HeapByteBuffer::PutFloat(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(4, &index);
+    FAIL_RETURN(NextPutIndex(4, &index));
     Bits::PutFloat(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
@@ -750,7 +750,7 @@ ECode HeapByteBuffer::GetDouble(
     /* [out] */ Double& d)
 {
     Integer index;
-    NextGetIndex(8, &index);
+    FAIL_RETURN(NextGetIndex(8, &index));
     d = Bits::GetDouble(this, Ix(index), mBigEndian);
     return NOERROR;
 }
@@ -789,7 +789,7 @@ ECode HeapByteBuffer::PutDouble(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     Integer index;
-    NextPutIndex(8, &index);
+    FAIL_RETURN(NextPutIndex(8, &index));
     Bits::PutDouble(this, Ix(index), value, mBigEndian);
     return NOERROR;
 }
