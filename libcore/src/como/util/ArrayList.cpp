@@ -247,7 +247,7 @@ ECode ArrayList::Get(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IInterface>& obj)
 {
-    if (index > mSize) {
+    if (index >= mSize) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -261,7 +261,7 @@ ECode ArrayList::Set(
     /* [in] */ IInterface* obj,
     /* [out] */ IInterface** prevObj)
 {
-    if (index > mSize) {
+    if (index >= mSize) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -307,7 +307,7 @@ ECode ArrayList::Remove(
     /* [in] */ Integer index,
     /* [out] */ IInterface** obj)
 {
-    if (index > mSize) {
+    if (index >= mSize) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
