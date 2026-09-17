@@ -183,6 +183,17 @@ public:
         return false;
     }
 
+    /**
+     * Looks the entry up and takes a reference on it. The entry stays in the
+     * cache until every taker has handed its reference back with Remove(),
+     * which is what keeps a service several clients are holding from being
+     * taken out from under them.
+     *
+     * Callers that only want to read the value and are done with it must use
+     * Peek() instead: a lookup that takes a reference and never gives it back
+     * leaves the entry removable only after more Remove() calls than will ever
+     * come, which is another way of saying it can never be removed.
+     */
     Val Get(
         /* [in] */ const Key& key)
     {
@@ -195,6 +206,31 @@ public:
             if ((curr->mHash == hash) && (! compareF(curr->mKey, key))) {
                 clock_gettime(CLOCK_MONOTONIC, &(curr->lastAccessTime));
                 curr->mReferenceCount++;
+                return curr->mValue;
+            }
+            curr = curr->mNext;
+        }
+
+        return Val(0);
+    }
+
+    /**
+     * Reads the entry without taking a reference on it, for callers that look
+     * a value up and are done with it. The access is still recorded, so the
+     * entry is not treated as idle; it just does not count this reader as
+     * somebody the entry has to stay around for.
+     */
+    Val Peek(
+        /* [in] */ const Key& key)
+    {
+        CompareFunc<Key> compareF;
+
+        unsigned long long int hash = HashKey(key);
+        unsigned int index = hash % mBucketSize;
+        Bucket* curr = mBuckets[index];
+        while (curr != nullptr) {
+            if ((curr->mHash == hash) && (! compareF(curr->mKey, key))) {
+                clock_gettime(CLOCK_MONOTONIC, &(curr->lastAccessTime));
                 return curr->mValue;
             }
             curr = curr->mNext;
@@ -289,6 +325,9 @@ public:
         return values;
     }
 
+    /**
+     * The GetValue() of a value-matched lookup: takes a reference, see Get().
+     */
     Val GetValue(HashMapCacheCmp2PVoid fun, void* param)
     {
         for (unsigned int i = 0u;  i < mBucketSize;  i++) {
@@ -297,6 +336,26 @@ public:
                 while (curr != nullptr) {
                     if (fun(curr->mValue, param)) {
                         curr->mReferenceCount++;
+                        return curr->mValue;
+                    }
+                    curr = curr->mNext;
+                }
+            }
+        }
+        return Val(nullptr);
+    }
+
+    /**
+     * The Peek() of a value-matched lookup: reads without taking a reference,
+     * for callers that look a value up and are done with it.
+     */
+    Val PeekValue(HashMapCacheCmp2PVoid fun, void* param)
+    {
+        for (unsigned int i = 0u;  i < mBucketSize;  i++) {
+            if (mBuckets[i] != nullptr) {
+                Bucket* curr = mBuckets[i];
+                while (curr != nullptr) {
+                    if (fun(curr->mValue, param)) {
                         return curr->mValue;
                     }
                     curr = curr->mNext;

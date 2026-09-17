@@ -120,6 +120,43 @@ TEST(HashMapCache, TestRemoveByValue)
     EXPECT_EQ(cache.Get(2), value2);
 }
 
+TEST(HashMapCache, TestPeekDoesNotHoldReference)
+{
+    como::HashMapCache<Integer, String> cache;
+
+    Integer key = 1;
+    String value = "Value1";
+    cache.Put(key, value, 10);
+
+    // A caller that only reads the value is done with it at once, so looking
+    // the entry up must not keep it from being taken out afterwards.
+    EXPECT_EQ(cache.Peek(key), value);
+    EXPECT_EQ(cache.Peek(key), value);
+    EXPECT_EQ(cache.Peek(key), value);
+
+    EXPECT_EQ(cache.Remove(key), 1);
+    EXPECT_EQ(cache.ContainsKey(key), false);
+}
+
+TEST(HashMapCache, TestGetHoldsReferenceUntilHandedBack)
+{
+    como::HashMapCache<Integer, String> cache;
+
+    Integer key = 1;
+    String value = "Value1";
+    cache.Put(key, value, 10);
+
+    // Get() is for callers that hold on to the value: the entry has to outlive
+    // them, so the first Remove() only hands one reference back.
+    EXPECT_EQ(cache.Get(key), value);
+
+    EXPECT_EQ(cache.Remove(key), 1);
+    EXPECT_EQ(cache.ContainsKey(key), true);
+
+    EXPECT_EQ(cache.Remove(key), 1);
+    EXPECT_EQ(cache.ContainsKey(key), false);
+}
+
 TEST(HashMapCache, TestRehash)
 {
     como::HashMapCache<Integer, String> cache(5);

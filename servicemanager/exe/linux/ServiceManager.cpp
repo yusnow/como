@@ -162,7 +162,7 @@ ECode ServiceManager::GetService(
 
 #ifndef COMO_FUNCTION_SAFETY
     Mutex::AutoLock lock(mServicesLock);
-    *object = mServices.Get(name);
+    *object = mServices.Peek(name);
     if (nullptr == *object) {
         Logger_D("ServiceManager",
             "ServiceManager::GetService \"%s\" [E_NOT_FOUND_EXCEPTION]", name.string());
@@ -206,7 +206,7 @@ ECode ServiceManager::GetService(
     }
     else {
         Mutex::AutoLock lock(mServicesLock);
-        *object = mServices.Get(name);
+        *object = mServices.Peek(name);
         if (nullptr == *object) {
             Logger_D("ServiceManager",
                 "ServiceManager::GetService \"%s\" [E_NOT_FOUND_EXCEPTION]", name.string());

@@ -172,7 +172,7 @@ ECode FindExportObject(
 
     Mutex::AutoLock lock(registryLock);
     if (registry.ContainsKey(object)) {
-        stub = registry.Get(object);
+        stub = registry.Peek(object);
         return NOERROR;
     }
     stub = nullptr;
@@ -210,7 +210,7 @@ ECode FindExportObject(
 
     Mutex::AutoLock lock(registryLock);
 
-    stub = registry.GetValue(Cmp_PVoid, (void*)ipack);
+    stub = registry.PeekValue(Cmp_PVoid, (void*)ipack);
     if (nullptr != stub) {
         return NOERROR;
     }
@@ -315,7 +315,7 @@ ECode FindImportObject(
 
     Mutex::AutoLock lock(registryLock);
     if (registry.ContainsKey(ipack)) {
-        object = registry.Get(ipack);
+        object = registry.Peek(ipack);
         return NOERROR;
     }
     object = nullptr;
