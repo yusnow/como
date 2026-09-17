@@ -455,6 +455,17 @@ HandleMessage_Object_ReleasePeer:
                 Array<Byte> resBuffer;
                 RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
 
+                /**
+                 * The monitor has to be running for a command of it to have
+                 * anything to answer with - what it reports is written into
+                 * queues it sets up when it starts, see
+                 * RuntimeMonitor::StartMonitorOnce().
+                 */
+                if (FAILED(RuntimeMonitor::StartMonitorOnce())) {
+                    ec = E_OUT_OF_MEMORY_ERROR;
+                    goto HandleMessage_RuntimeMonitor;
+                }
+
                 worker = PickWorkerByChannelHandle(hChannel, true);
                 if ((nullptr == worker) || (zmq_msg_size(&msg) < 1)) {
                     Logger::E("threadHandleMessage",
@@ -466,11 +477,19 @@ HandleMessage_Object_ReleasePeer:
                 switch (rtmCommand->command) {
                     case RTM_CommandType::CMD_Server_Activate_InvokeMethod: {
                         CStub::From(worker->mStub)->mMonitorInvokeMethod = true;
+                        /**
+                         * The command asks for nothing back but the word that
+                         * it was carried out, so that is what has to be said:
+                         * `ec` still holds what the request before this one
+                         * left in it, which answers no question of this one.
+                         */
+                        ec = NOERROR;
                         goto HandleMessage_RuntimeMonitor;
                     }
 
                     case RTM_CommandType::CMD_Server_Deactivate_InvokeMethod: {
                         CStub::From(worker->mStub)->mMonitorInvokeMethod = false;
+                        ec = NOERROR;
                         goto HandleMessage_RuntimeMonitor;
                     }
                 }

@@ -102,6 +102,16 @@ public:
 
     ECode StartRuntimeMonitor();
 
+    /**
+     * Start the monitor the first time something asks it for something, and do
+     * nothing every time after that, see StartMonitorOnce() in RuntimeMonitor.cpp
+     * for why it is started here and not where it is set up.
+     *
+     * A command of the monitor calls this before it reads a queue: without it
+     * the queues are not there to be read.
+     */
+    static ECode StartMonitorOnce();
+
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
     static ECode RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& resBuffer);
 #endif

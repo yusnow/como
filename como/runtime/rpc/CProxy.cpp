@@ -2083,6 +2083,13 @@ ECode CProxy::MonitorRuntime(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    // The monitor has to be running for any of the commands below to have
+    // anything to answer with, see RuntimeMonitor::StartMonitorOnce().
+    ECode ecStart = RuntimeMonitor::StartMonitorOnce();
+    if (FAILED(ecStart)) {
+        return ecStart;
+    }
+
     RTM_Command *rtmCommand = (RTM_Command *)request.GetPayload();
     switch (rtmCommand->command) {
         case RTM_CommandType::CMD_Client_Activate_InvokeMethod: {
@@ -2098,7 +2105,12 @@ ECode CProxy::MonitorRuntime(
         case RTM_CommandType::CMD_Client_InvokeMethod: {
             Mutex::AutoLock lock(RuntimeMonitor::rtmInvokeMethodClientQueue_Lock);
 
-            if (lwrb_get_free(RuntimeMonitor::rtmLwRB_ClientQueue) != 0) {
+            /**
+             * Whether a record is waiting in the queue is what the queue holds
+             * (full), not whether there is room left to put one in (free), see
+             * RuntimeMonitorMsgProcessor().
+             */
+            if (lwrb_get_full(RuntimeMonitor::rtmLwRB_ClientQueue) != 0) {
                 size_t len;
                 if (lwrb_peek(RuntimeMonitor::rtmLwRB_ClientQueue, 0, &len,
                                                         sizeof(size_t)) != sizeof(size_t)) {
@@ -2121,7 +2133,7 @@ ECode CProxy::MonitorRuntime(
 
             String strBuffer = "[";
 
-            while(lwrb_get_free(RuntimeMonitor::rtmLwRB_ClientQueue) != 0) {
+            while(lwrb_get_full(RuntimeMonitor::rtmLwRB_ClientQueue) != 0) {
                 size_t len;
                 if (lwrb_peek(RuntimeMonitor::rtmLwRB_ClientQueue, 0, &len,
                                                         sizeof(size_t)) != sizeof(size_t)) {

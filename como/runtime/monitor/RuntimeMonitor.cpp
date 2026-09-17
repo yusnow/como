@@ -43,8 +43,48 @@ static CircleBuffer<char> *loggerOutputCircleBuf = nullptr;
 Mutex RuntimeMonitor::rtmInvokeMethodServerQueue_Lock;
 Mutex RuntimeMonitor::rtmInvokeMethodClientQueue_Lock;
 
-lwrb_t *RuntimeMonitor::rtmLwRB_ServerQueue;
-lwrb_t *RuntimeMonitor::rtmLwRB_ClientQueue;
+/**
+ * What the two queues are kept in. lwrb_init() asks for the struct and the room
+ * for the records separately, and only the room was ever asked for, so the
+ * struct is here. One for the calls served by this process and one for the calls
+ * it makes, shared by every stub and proxy of it, see StartMonitorOnce().
+ */
+static lwrb_t sServerQueue;
+static lwrb_t sClientQueue;
+
+lwrb_t *RuntimeMonitor::rtmLwRB_ServerQueue = &sServerQueue;
+lwrb_t *RuntimeMonitor::rtmLwRB_ClientQueue = &sClientQueue;
+
+/**
+ * The monitor writes calls into the two queues and reads them back out, and
+ * StartRuntimeMonitor() is what sets all of that up. Nothing called it, so the
+ * queues stayed empty and a command of the monitor found nothing to report how
+ * ever many calls had been made. It is started here, the first time something
+ * asks the monitor for something, and left running for the rest of the process:
+ * the queues are shared, and starting it twice would drop what is in them.
+ */
+static RuntimeMonitor sMonitor;
+static Boolean sMonitorStarted = false;
+static Mutex sMonitorStartLock;
+
+ECode RuntimeMonitor::StartMonitorOnce()
+{
+    Mutex::AutoLock lock(sMonitorStartLock);
+
+    if (sMonitorStarted) {
+        return NOERROR;
+    }
+
+    ECode ec = sMonitor.StartRuntimeMonitor();
+    if (FAILED(ec)) {
+        Logger::E("RuntimeMonitor",
+                  "StartRuntimeMonitor error, ECode: 0x%X", ec);
+        return ec;
+    }
+
+    sMonitorStarted = true;
+    return NOERROR;
+}
 
 RuntimeMonitor::RuntimeMonitor()
 {
@@ -222,7 +262,13 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
         case RTM_CommandType::CMD_Server_InvokeMethod: {
             Mutex::AutoLock lock(rtmInvokeMethodServerQueue_Lock);
 
-            if (lwrb_get_free(rtmLwRB_ServerQueue) != 0) {
+            /**
+             * What is asked is whether a record is waiting in the queue, which
+             * is what the queue holds (full), not whether there is room left to
+             * put one in (free): asked the wrong way round, an empty queue
+             * looks readable and the peek below answers E_OUT_OF_MEMORY_ERROR.
+             */
+            if (lwrb_get_full(rtmLwRB_ServerQueue) != 0) {
                 size_t len;
                 if (lwrb_peek(rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
                                                                     != sizeof(size_t)) {
@@ -246,7 +292,7 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
 
             String strBuffer = "[";
 
-            while (lwrb_get_free(rtmLwRB_ServerQueue) != 0) {
+            while (lwrb_get_full(rtmLwRB_ServerQueue) != 0) {
                 size_t len;
                 if (lwrb_peek(rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
                                                                     != sizeof(size_t)) {

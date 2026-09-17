@@ -53,10 +53,10 @@ public:
 
         m_pBuf = new T[m_nBufSize];
         if (nullptr == m_pBuf) {
-            ec = NOERROR;
+            ec = E_OUT_OF_MEMORY_ERROR;
         }
         else {
-            ec = E_OUT_OF_MEMORY_ERROR;
+            ec = NOERROR;
         }
 
         m_Lock = new Mutex(true);
