@@ -18,6 +18,7 @@
 #include <dbus/dbus.h>
 #include "ComoContext.h"
 #include "ServiceManager.h"
+#include "comorpc.h"
 #include "comolog.h"
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
 #include "CZMQUtils.h"
@@ -744,6 +745,11 @@ ECode ServiceManager::WaitForRuntimeToEnd()
     }
 
     return NOERROR;
+}
+
+ECode ServiceManager::Shutdown()
+{
+    return como::CoStopAll();
 }
 
 } // namespace jing

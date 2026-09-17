@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include <vector>
+#include <atomic>
 #include <unistd.h>
 #include <time.h>
 #include "comorpc.h"
@@ -37,6 +38,41 @@ typedef struct tagDBusConnectionContainer {
 static std::vector<DBusConnectionContainer*> conns;
 static int num_DBUS_DISPATCHER = 0;
 static struct timespec lastCheckConnExpireTime = {0,0};
+
+/**
+ * `conns` is shared by every dispatcher thread, so the lock protecting it has
+ * to live here too: a Mutex declared inside Run() would be a different object
+ * in each thread and would protect nothing.
+ */
+static Mutex sConnsLock;
+
+/**
+ * Set by ShutdownDBusService(). It is what lets a dispatcher thread
+ * leave its loop and close its connection, instead of being cancelled in the
+ * middle of a dispatch when the process goes down.
+ */
+static std::atomic<bool> sDBusShutdown(false);
+
+/**
+ * Close the connection `*it` points to, drop the reference `conns` holds on
+ * the runnable that owns it, and remove the entry from `conns`.
+ *
+ * `sConnsLock` must be held. Since erase() invalidates the iterator, the one
+ * returned here is the one to carry on with.
+ */
+static std::vector<DBusConnectionContainer*>::iterator
+CloseAndEraseConnLocked(std::vector<DBusConnectionContainer*>::iterator it)
+{
+    IInterface* intf = reinterpret_cast<IInterface*>((*it)->user_data);
+    REFCOUNT_RELEASE(intf);
+
+    DBusConnection* conn_dbus = (*it)->conn;
+    dbus_connection_close(conn_dbus);
+    dbus_connection_unref(conn_dbus);
+
+    free(*it);
+    return conns.erase(it);
+}
 
 CDBusChannel::ServiceRunnable::ServiceRunnable(
     /* [in] */ CDBusChannel* owner,
@@ -128,9 +164,8 @@ ECode CDBusChannel::ServiceRunnable::Run()
     mOwner->mCond.Signal();
 
     DBusConnectionContainer *conn_;
-    Mutex connsLock;
     {
-        Mutex::AutoLock lock(connsLock);
+        Mutex::AutoLock lock(sConnsLock);
         conn_ = (DBusConnectionContainer*)malloc(sizeof(DBusConnectionContainer));
         if (nullptr == conn_) {
             Logger::E("CDBusChannel", "malloc failed.");
@@ -149,10 +184,26 @@ ECode CDBusChannel::ServiceRunnable::Run()
         conns.push_back(conn_);
     }
 
-    if (num_DBUS_DISPATCHER < ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER) {
-        num_DBUS_DISPATCHER++;
+    // Taking the dispatcher slot has to be one step with the test: two threads
+    // that test the counter outside the lock would both take the last slot, and
+    // `conns` would then be served - and cleaned up - by more threads than it
+    // is meant to have.
+    bool dispatchConnections = false;
+    {
+        Mutex::AutoLock lock(sConnsLock);
+        if (num_DBUS_DISPATCHER < ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER) {
+            num_DBUS_DISPATCHER++;
+            dispatchConnections = true;
+        }
+    }
 
-        while (true) {
+    if (dispatchConnections) {
+
+        // The only way out of this loop is the shutdown flag: a dispatcher that
+        // is cancelled while it is dispatching leaves its connection and the
+        // reference `conns` holds on it behind, and the process then trips over
+        // them while its static objects are being destroyed.
+        while (! sDBusShutdown) {
             DBusDispatchStatus status;
             struct timespec currentTime;
             DBusConnection *conn_dbus;
@@ -160,7 +211,7 @@ ECode CDBusChannel::ServiceRunnable::Run()
             clock_gettime(CLOCK_MONOTONIC, &currentTime);
 
             {
-                Mutex::AutoLock lock(connsLock);
+                Mutex::AutoLock lock(sConnsLock);
 
                 //@ `Mechanism CHECK_FOR_FREE`
 
@@ -180,15 +231,7 @@ ECode CDBusChannel::ServiceRunnable::Run()
                            /*987654321*/(currentTime.tv_nsec - (*it)->lastAccessTime.tv_nsec) >
                                                         ComoConfig::DBUS_BUS_SESSION_EXPIRES) {
 
-                            IInterface* intf = reinterpret_cast<IInterface*>((*it)->user_data);
-                            REFCOUNT_RELEASE(intf);
-
-                            conn_dbus = (*it)->conn;
-                            dbus_connection_close(conn_dbus);
-                            dbus_connection_unref(conn_dbus);
-
-                            free(*it);
-                            conns.erase(it);
+                            it = CloseAndEraseConnLocked(it);
                         }
                         else {
                             it++;
@@ -199,7 +242,7 @@ ECode CDBusChannel::ServiceRunnable::Run()
 
             for (size_t i = 0;  i < conns.size();  i++) {
                 {
-                    Mutex::AutoLock lock(connsLock);
+                    Mutex::AutoLock lock(sConnsLock);
                     conn_dbus = conns[i]->conn;
                 }
 
@@ -245,14 +288,52 @@ ECode CDBusChannel::ServiceRunnable::Run()
             // needs to process it circularly
             usleep(20);
         }
+
+        // The loop is left only because the runtime is shutting down. Close the
+        // connection this dispatcher registered and drop the reference `conns`
+        // keeps on this runnable.
+        {
+            Mutex::AutoLock lock(sConnsLock);
+            num_DBUS_DISPATCHER--;
+            for (std::vector<DBusConnectionContainer*>::iterator it = conns.begin();
+                                                                 it != conns.end(); ) {
+                if ((*it)->user_data == static_cast<void*>(this)) {
+                    it = CloseAndEraseConnLocked(it);
+                }
+                else {
+                    it++;
+                }
+            }
+        }
     }
 
-    /* the conn should not be closed!
-    dbus_connection_close(conn);
-    dbus_connection_unref(conn);
-    */
-
     return NOERROR;
+}
+
+void ShutdownDBusService()
+{
+    sDBusShutdown = true;
+}
+
+Boolean WaitDBusServiceShutdown(
+    /* [in] */ int milliseconds)
+{
+    // The dispatchers poll, so they see the flag within one round; the wait
+    // here is for the one that is in the middle of handling a message.
+    int waited = 0;
+    while (true) {
+        {
+            Mutex::AutoLock lock(sConnsLock);
+            if (num_DBUS_DISPATCHER <= 0) {
+                return true;
+            }
+        }
+        if (waited >= milliseconds) {
+            return false;
+        }
+        usleep(10000);
+        waited += 10;
+    }
 }
 
 DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(

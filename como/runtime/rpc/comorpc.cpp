@@ -30,6 +30,7 @@
 */
 #include "dbus/CDBusChannelFactory.h"
 #include "dbus/ThreadPoolExecutor.h"
+#include "util/comolog.h"
 
 #if defined(RPC_OVER_ZeroMQ_SUPPORT)
 #include "ZeroMQ/CZMQChannelFactory.h"
@@ -159,6 +160,24 @@ ECode CoUnregisterImportObject(
 ECode CoStopAll()
 {
     // rpc/dbus
+    //
+    // The dispatcher threads loop on their own, so they have to be asked to
+    // stop before the pool below tries to join them: a dispatcher that is
+    // cancelled in the middle of a dispatch - which is what happens if the
+    // threads are simply left running until the pool is destroyed - leaves its
+    // connection and the reference the connection list keeps on it behind, and
+    // the process then races with its own static destructors on the way out.
+    ShutdownDBusService();
+    if (! WaitDBusServiceShutdown(5000)) {
+        Logger::E("CoStopAll", "not every dbus dispatcher stopped in time");
+    }
+
+    if (nullptr == ThreadPoolExecutor::threadPool) {
+        // The pool is only created on the first use of the runtime, so there
+        // may be nothing to stop.
+        return NOERROR;
+    }
+
     (void)ThreadPoolExecutor::threadPool->StopAll();
 
 #ifdef RPC_OVER_ZeroMQ_SUPPORT

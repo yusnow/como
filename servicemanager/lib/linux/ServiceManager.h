@@ -57,6 +57,15 @@ public:
 
     ECode WaitForRuntimeToEnd();
 
+    /**
+     * Stop the runtime instead of waiting for it: the dbus dispatchers leave
+     * their loops and close their connections, and the thread pool that runs
+     * them joins every worker. After this no thread of the runtime is running,
+     * so the process can go on to destroy its static objects and return from
+     * main() without racing with them.
+     */
+    ECode Shutdown();
+
 private:
     ServiceManager() {}
     ServiceManager(

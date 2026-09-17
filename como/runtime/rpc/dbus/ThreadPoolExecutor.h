@@ -113,6 +113,21 @@ public:
     int StopAll();
 };
 
+/**
+ * Stop the dbus side of the runtime: the dispatcher threads are asked to leave
+ * their loops and to close the connection each of them registered, and
+ * WaitDBusServiceShutdown() waits until they are really out.
+ *
+ * They are declared here, and not in CDBusChannel.h, because the translation
+ * unit that stops the whole runtime (comorpc.cpp) does not have the dbus
+ * headers on its include path. Both are implemented in CDBusChannel.cpp, next
+ * to the dispatcher loop they act on.
+ */
+void ShutdownDBusService();
+
+Boolean WaitDBusServiceShutdown(
+    /* [in] */ int milliseconds);
+
 } // namespace como
 
 #endif // __COMO_THREADPOOLEXECUTOR_H__
