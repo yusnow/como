@@ -98,7 +98,8 @@ ECode ServiceManager::AddService(
                                           DBUS_TYPE_BYTE, (void*)&buffer, size);
     dbus_message_iter_close_container(&args, &subArg);
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger_E("ServiceManager::AddService",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -122,6 +123,13 @@ ECode ServiceManager::AddService(
 
     if (FAILED(ec)) {
         Logger_E("ServiceManager::AddService", "Remote call failed with ec = 0x%X", ec);
+    }
+    else {
+        // Remember the name: it is the only record of what this process has put
+        // on the remote registry, and Shutdown() needs it to take the entry off
+        // again.
+        std::lock_guard<std::mutex> lock(mLocalServicesLock);
+        mLocalServices.push_back(name);
     }
 
 Exit:
@@ -321,7 +329,8 @@ ECode ServiceManager::GetService(
     str = name.string();
     dbus_message_iter_append_basic(&args, DBUS_TYPE_STRING, &str);
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger_E("ServiceManager::GetService",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -458,7 +467,8 @@ ECode ServiceManager::RemoveService(
     str = name.string();
     dbus_message_iter_append_basic(&args, DBUS_TYPE_STRING, &str);
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger_E("ServiceManager::RemoveService",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -484,6 +494,15 @@ ECode ServiceManager::RemoveService(
     if (FAILED(ec)) {
         Logger_E("ServiceManager::RemoveService",
                                        "Remote call failed with ec = 0x%X", ec);
+    }
+    else {
+        std::lock_guard<std::mutex> lock(mLocalServicesLock);
+        for (auto it = mLocalServices.begin();  it != mLocalServices.end();  it++) {
+            if (*it == name) {
+                mLocalServices.erase(it);
+                break;
+            }
+        }
     }
 
 Exit:
@@ -749,7 +768,30 @@ ECode ServiceManager::WaitForRuntimeToEnd()
 
 ECode ServiceManager::Shutdown()
 {
-    return como::CoStopAll();
+    // Take the services of this process off the remote registry while the
+    // runtime can still talk to it: CoStopAll() below closes the dbus side of
+    // the runtime, after which the registry can no longer be reached.
+    std::vector<String> names;
+    {
+        std::lock_guard<std::mutex> lock(mLocalServicesLock);
+        names.swap(mLocalServices);
+    }
+
+    ECode ec = NOERROR;
+    Logger_D("ServiceManager::Shutdown", "%zu service(s) to deregister",
+                                                                  names.size());
+    for (String& name : names) {
+        ECode ecRemove = RemoveService(name);
+        if (FAILED(ecRemove)) {
+            Logger_E("ServiceManager::Shutdown",
+                     "RemoveService \"%s\" failed with ec = 0x%X",
+                                                 name.string(), ecRemove);
+            ec = ecRemove;
+        }
+    }
+
+    ECode ecStop = como::CoStopAll();
+    return FAILED(ec) ? ec : ecStop;
 }
 
 } // namespace jing

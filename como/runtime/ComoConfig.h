@@ -71,6 +71,15 @@ public:
     static int  DBUS_CONNECTION_MAX_NUM;
     static long DBUS_BUS_CHECK_EXPIRES_PERIOD;
     static long DBUS_BUS_SESSION_EXPIRES;
+
+    /**
+     * How long a method call waits for its reply, in milliseconds. The calls
+     * used to pass -1, which asks libdbus for its own default (25 seconds, as
+     * measured) and thereby hides the timeout: nobody reading the call site can
+     * tell how long it waits, and it cannot be changed at runtime. Spelled out
+     * here it is visible and adjustable; the value is libdbus's default.
+     */
+    static int  DBUS_METHOD_CALL_TIMEOUT;
     // TPCI: Thread Pool Channel Invoke
     static Long TPCI_TASK_EXPIRES;
     // TPZA: Thread Pool ZMQ Actor

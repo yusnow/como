@@ -17,6 +17,8 @@
 #ifndef __JING_SERVICEMANAGER_H__
 #define __JING_SERVICEMANAGER_H__
 
+#include <vector>
+#include <mutex>
 #include <comoapi.h>
 #include <comosp.h>
 #include <comoref.h>
@@ -58,11 +60,12 @@ public:
     ECode WaitForRuntimeToEnd();
 
     /**
-     * Stop the runtime instead of waiting for it: the dbus dispatchers leave
-     * their loops and close their connections, and the thread pool that runs
-     * them joins every worker. After this no thread of the runtime is running,
-     * so the process can go on to destroy its static objects and return from
-     * main() without racing with them.
+     * Stop the runtime instead of waiting for it: the services this process
+     * registered are taken off the remote registry first, then the dbus
+     * dispatchers leave their loops and close their connections, and the
+     * thread pool that runs them joins every worker. After this no thread of
+     * the runtime is running, so the process can go on to destroy its static
+     * objects and return from main() without racing with them.
      */
     ECode Shutdown();
 
@@ -77,6 +80,15 @@ private:
     static constexpr const char* INTERFACE_PATH = "jing.servicemanager.IServiceManager";
 
     static AutoPtr<ServiceManager> sInstance;
+
+    /**
+     * The names this process has put on the remote registry with AddService().
+     * Shutdown() takes them off again: a service that stops without doing so
+     * leaves an entry behind that points at a connection nobody answers on any
+     * more, and a client asking for that name gets a stub it can only fail on.
+     */
+    std::vector<String> mLocalServices;
+    std::mutex mLocalServicesLock;
 };
 
 } // namespace jing

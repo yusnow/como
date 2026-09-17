@@ -790,7 +790,8 @@ do {
 
     Logger::D("CDBusChannel", "Send message.");
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel.IsPeerAlive()",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -888,7 +889,8 @@ do {
 
     Logger::D("CDBusChannel", "Send message.");
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel.IsPeerAlive()",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -1026,7 +1028,8 @@ do {
 
     Logger::D("CDBusChannel", "Send message.");
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel.GetComponentMetadata",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -1138,7 +1141,8 @@ do {
 
     Logger::D("CDBusChannel", "Send message.");
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel.Invoke",
                           "Fail to send message, error is \"%s\"", err.message);
@@ -1325,7 +1329,8 @@ do {
 
     dbus_message_iter_append_basic(&args, DBUS_TYPE_UINT64, &objectId);
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg, -1, &err);
+    reply = dbus_connection_send_with_reply_and_block(conn, msg,
+                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
     if (dbus_error_is_set(&err)) {
         Logger_E("CDBusChannel::ReleaseObject",
                           "Fail to send message, error is \"%s\"", err.message);
