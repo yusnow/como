@@ -430,9 +430,18 @@ HandleMessage_Object_Release:
                 // CZMQUtils::CzmqSendBuf in class CZMQChannel
                 ec = UnregisterExportObjectById(RPCType::Remote, hChannel);
                 if (FAILED(ec)) {
-                    Logger::E("threadHandleMessage",
-                              "ReleasePeer error, ECode: 0x%X(%s)", ec,
-                              ComoerrorHelper::GetEcErrorInfo(ec));
+                    /**
+                     * A peer registered as a service - AddService() - is not in
+                     * the export table at all, so not finding it there says
+                     * nothing about whether the peer was there: that is what
+                     * the worker above answers, and it was found. Reporting a
+                     * failure here has ReleaseStub() say the peer is gone while
+                     * it was released all the same.
+                     */
+                    Logger::D("threadHandleMessage",
+                              "ReleasePeer: no export object 0x%lX, it was a"
+                              " service, released with its worker", hChannel);
+                    ec = NOERROR;
                 }
 
 HandleMessage_Object_ReleasePeer:
