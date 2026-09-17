@@ -411,7 +411,15 @@ HandleMessage_Object_Release:
                 // means it is not a daemon, life ends here.
 
                 worker = PickWorkerByChannelHandle(hChannel, false);
-                if ((nullptr == worker) || (zmq_msg_size(&msg) < sizeof(Long))) {
+                bool peerFound = (nullptr != worker);
+                /**
+                 * The call above released the worker, so this pointer is gone
+                 * already. Drop it, nothing below may touch it: saying no here
+                 * keeps a later use from reading a worker that is no more.
+                 */
+                worker = nullptr;
+
+                if ((! peerFound) || (zmq_msg_size(&msg) < sizeof(Long))) {
                     Logger::E("threadHandleMessage",
                                                 "ReleasePeer, Bad channel value");
                     ec = ZMQ_BAD_PACKET;
@@ -896,6 +904,19 @@ TPZA_Executor::Worker *ThreadPoolZmqActor::PickWorkerByChannelHandle(
     int i;
     TPZA_Executor::Worker *w;
 
+    /**
+     * The worker is handed back after the lock is given up, which holds only
+     * as long as the list keeps a reference to it:
+     *
+     * - isDaemon: the reference the list holds stays, so the worker cannot go
+     *   away while the caller is looking at it.
+     * - ! isDaemon: the worker is released and taken out of the list before
+     *   returning. The pointer then says only that a worker was found, it must
+     *   not be dereferenced any more.
+     *
+     * Whoever takes a worker for longer than one request has to hold a
+     * reference of its own, this function does not hand one out.
+     */
     pthread_mutex_lock(&pthreadMutex);
 
     for (i = 0;  i < mWorkerList.size();  i++) {
@@ -958,6 +979,13 @@ int ThreadPoolZmqActor::StopAll()
      * down makes every call on its sockets return at once with ETERM.
      */
     (void)zmq_ctx_shutdown(CZMQUtils::CzmqGetContext());
+
+    /**
+     * The monitor thread watches a flag of its own, and nothing but this call
+     * ever sets it, so it would go on polling long after everything else is
+     * gone. Tell it to stop too.
+     */
+    CZMQUtils::CzmqShutdownMonitor();
 
     for (int i = 0;  i < mThreadNum;  i++) {
         pthread_join(pthread_id_HandleMessage[i], nullptr);

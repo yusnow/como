@@ -112,6 +112,11 @@ public:
 
     static void *CzmqSocketMonitor(const char *serverName);
 
+    /**
+     * Tells the monitor thread started by CzmqSocketMonitor() to stop.
+     */
+    static void CzmqShutdownMonitor();
+
     static void *CzmqPoll();
 
     COM_PUBLIC static int CzmqProxy(void *context, const char *tcpEndpoint,

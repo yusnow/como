@@ -39,9 +39,26 @@ static int zmq_pollitemNum = 0;
 static Mutex zmq_pollitemLock;
 
 static void *comoZmqContext = nullptr;
+
+/**
+ * The socket the monitor thread reads events from, and the flag that stops it.
+ * There is no monitor thread under COMO_FUNCTION_SAFETY_RTOS, and neither of
+ * these is used there.
+ */
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+static void *socketZMQ_PAIR = nullptr;
+static bool shutdown = false;
+#endif
+
 int CZMQUtils::ZMQ_RCV_TIMEOUT = 1000 * 60 * 60 * 24;   // 1 days
 
 #define TRY_zmq_msg_recv_MOST_TIMES     36500           // 100 years
+
+/**
+ * How long to keep trying to finish a message that was started: a socket in
+ * the middle of a multi-part message has no other way out. 1000 x 1ms.
+ */
+#define TRY_zmq_send_MOST_TIMES         1000
 
 /*
 int rc = zmq_ctx_shutdown(context);
@@ -726,6 +743,19 @@ void *CZMQUtils::CzmqSocketMonitor(const char *serverName)
     return nullptr;
 }
 
+void CZMQUtils::CzmqShutdownMonitor()
+{
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+    /**
+     * The monitor thread only looks at this flag between two endpoints, and
+     * nothing else ever set it, so it would keep going for as long as the
+     * process lives. Say the word here; whoever shuts the runtime down calls
+     * this on its way out.
+     */
+    shutdown = true;
+#endif
+}
+
 /**
  * Read one event off the monitor socket; return value and address
  * by reference, if not null, and event number by value. Returns -1
@@ -789,9 +819,6 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
 
     return event;
 }
-
-static void *socketZMQ_PAIR = nullptr;
-static bool shutdown = false;
 
 #ifndef COMO_FUNCTION_SAFETY_RTOS
 static size_t nextMonitorSocket = 0;
