@@ -52,8 +52,13 @@ ECode CZMQChannelFactory::CreateInterfacePack(
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    SetFunFreeMem(CZMQInterfacePack::MemPoolFree, 0);
-    ipack = new(buf) CZMQInterfacePack();
+    CZMQInterfacePack* ipackPtr = new(buf) CZMQInterfacePack();
+    /**
+     * The free function belongs to the pack, not to this factory: it has to be
+     * set on the object that was just created.
+     */
+    ipackPtr->SetFunFreeMem(CZMQInterfacePack::MemPoolFree, 0);
+    ipack = ipackPtr;
 #else
     ipack = new CZMQInterfacePack();
     if (nullptr == ipack) {
@@ -96,8 +101,10 @@ ECode CZMQChannelFactory::CreateChannel(
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    SetFunFreeMem(CZMQChannel::MemPoolFree, 0);
-    channel = new(buf) CZMQChannel(mType, peer);
+    CZMQChannel* channelPtr = new(buf) CZMQChannel(mType, peer);
+    // The free function belongs to the channel, not to this factory
+    channelPtr->SetFunFreeMem(CZMQChannel::MemPoolFree, 0);
+    channel = channelPtr;
 #else
     channel = new CZMQChannel(mType, peer);
     if (nullptr == channel) {
@@ -123,14 +130,21 @@ ECode CZMQChannelFactory::MarshalInterface(
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    SetFunFreeMem(CZMQInterfacePack::MemPoolFree, 0);
-    CZMQInterfacePack* pack = new(buf) CZMQInterfacePack();
+    CZMQInterfacePack* packPtr = new(buf) CZMQInterfacePack();
+    // The free function belongs to the pack, not to this factory
+    packPtr->SetFunFreeMem(CZMQInterfacePack::MemPoolFree, 0);
 #else
-    CZMQInterfacePack* pack = new CZMQInterfacePack();
-    if (nullptr == pack) {
+    CZMQInterfacePack* packPtr = new CZMQInterfacePack();
+    if (nullptr == packPtr) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 #endif
+
+    /**
+     * Take the pack in hand at once: everything below can fail, and none of
+     * those error paths may leave the pack behind.
+     */
+    AutoPtr<CZMQInterfacePack> pack = packPtr;
 
     pack->SetInterfaceID(iid);
 

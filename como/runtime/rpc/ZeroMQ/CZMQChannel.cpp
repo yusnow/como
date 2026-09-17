@@ -394,7 +394,7 @@ ECode CZMQChannel::Invoke(
     /* [in] */ IParcel* argParcel,
     /* [out] */ AutoPtr<IParcel>& resParcel)
 {
-    ECode ec;
+    ECode ec = NOERROR;
 
     /**
      * 1. Find out who asked me for Invoke and establish a socket connection with it.
@@ -483,6 +483,17 @@ ECode CZMQChannel::Invoke(
                       "Remote call failed with ec = 0x%X.", ec);
         }
     }
+    else {
+        /**
+         * Nothing came back, so there is no remote ECode to report, but the
+         * call did not succeed either: say so rather than hand back an
+         * ECode that was never set.
+         */
+        ec = ZMQ_BAD_REPLY_DATA;
+        Logger::E("CZMQChannel::Invoke",
+                  "CzmqRecvMsg error, endpoint: %s, rc: %d",
+                  mServerName.string(), rc);
+    }
 
     if ((rc < -1) || (rc > 0)) {
         // Release message
@@ -570,7 +581,11 @@ ECode CZMQChannel::MonitorRuntime(
     }
 
     HANDLE resData = reinterpret_cast<HANDLE>(request.GetPayload());
-    Long resSize = request.GetLength() + 1;
+    /**
+     * Send exactly what the caller handed in: reading one byte more would take
+     * a byte that is not part of the array, and fold it into the CRC too.
+     */
+    Long resSize = request.GetLength();
 
     Logger::D("CZMQChannel::MonitorRuntime",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
@@ -581,7 +596,7 @@ ECode CZMQChannel::MonitorRuntime(
         return E_RUNTIME_EXCEPTION;
     }
 
-    ECode ec;
+    ECode ec = NOERROR;
     HANDLE hChannel;
     zmq_msg_t msg;
     rc = CZMQUtils::CzmqRecvMsg(hChannel, ec, socket, msg, 0);
@@ -598,6 +613,7 @@ ECode CZMQChannel::MonitorRuntime(
     }
     else {
         Logger::E("CZMQChannel::MonitorRuntime", "RCZMQUtils::CzmqRecvMsg().");
+        ec = ZMQ_BAD_REPLY_DATA;
     }
 
     if ((rc < -1) || (rc > 0)) {

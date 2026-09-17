@@ -82,7 +82,7 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
     HANDLE    resData;
     Long      resSize;
     Integer   iRet;
-    TPZA_Executor::Worker *worker;
+    TPZA_Executor::Worker *worker = nullptr;
 
     (void)ComoContext::Wait_Starting_ComoRuntime();
 
@@ -92,7 +92,14 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
         return nullptr;
     }
 
-  while (true) {
+  while (! shutdown) {
+    /**
+     * The worker is picked per request. It must not carry over from the one
+     * before, or a request that finds nothing would still act on a worker that
+     * may be gone by now.
+     */
+    worker = nullptr;
+
     iRet = CZMQUtils::CzmqRecvMsg(hChannel, eventCode, socket, msg, 0);
     if (iRet > 0) {
         int option_value = -1;
@@ -103,14 +110,18 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
             Logger::E("ThreadPoolZmqActor::threadHandleMessage",
                                         "zmq_getsockopt error, errno %d %s",
                                         zmq_errno(), zmq_strerror(zmq_errno()));
+            CZMQUtils::CzmqCloseSocket(socket);
             return nullptr;
         }
 
         if ((ZMQ_SUB == option_value) && (ZmqFunCode::Method_Invoke != eventCode)) {
             zmq_msg_close(&msg);
+            /**
+             * A subscriber is not asked and does not answer: sending on a
+             * ZMQ_SUB socket only fails, so drop the request here.
+             */
             Logger::E("threadHandleMessage",
-                             "GetComponentMetadata, Bad socket type");
-            SendECode(0, socket, E_NOT_FOUND_EXCEPTION);
+                             "Bad socket type: a ZMQ_SUB socket has no reply");
             continue;
         }
 
@@ -300,6 +311,9 @@ HandleMessage_Method_Invoke:
                                                           socket, (char*)"", 1);
                 }
 
+                // The reply is on its way, the message itself is done with
+                zmq_msg_close(&msg);
+
                 // `ReleaseWorker`, This Worker is a daemon
                 worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
                 clock_gettime(CLOCK_MONOTONIC, &(worker->lastAccessTime));
@@ -324,11 +338,19 @@ HandleMessage_GetComponentMetadata:
                 #pragma pack()
                 PeerState peerState;
                 peerState.alive = true;
-                peerState.state = worker->state;
+                peerState.state = 0;
 
+                /**
+                 * The worker has to be looked up first: what is being asked
+                 * about is the state of the object this channel stands for,
+                 * and until the worker is found there is nothing to report.
+                 */
                 worker = PickWorkerByChannelHandle(hChannel, true);
                 if ((nullptr == worker) || (zmq_msg_size(&msg) < sizeof(Long))) {
                     peerState.alive = false;
+                }
+                else {
+                    peerState.state = worker->state;
                 }
 
                 (void)CZMQUtils::CzmqSendBuf(hChannel, NOERROR, socket,
@@ -455,10 +477,17 @@ HandleMessage_Object_ReleasePeer:
 
 HandleMessage_RuntimeMonitor:
                 zmq_msg_close(&msg);
-                SendECode(worker->mChannel, socket, ec);
+                /**
+                 * A request that found no worker lands here too, so worker may
+                 * well be nullptr, fall back to the channel of the request.
+                 */
+                SendECode((nullptr == worker) ? hChannel : worker->mChannel,
+                                                                  socket, ec);
 
                 // `ReleaseWorker` will NOT delete this work
-                worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                if (nullptr != worker) {
+                    worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                }
 
                 break;
             }
@@ -493,7 +522,15 @@ HandleMessage_Default:
             zmq_msg_close(&msg);
         }
 
-        SendECode(hChannel, socket, NOERROR);
+        /**
+         * Nothing usable was received, so there is no request to answer. A
+         * reply sent here would either break the alternation this socket type
+         * insists on (EFSM, and the socket is stuck for the requests that
+         * follow), or tell the client NOERROR about a call that never ran.
+         * eventCode says what went wrong, go back to waiting.
+         */
+        Logger::E("threadHandleMessage",
+                  "CzmqRecvMsg error, ECode: 0x%X", eventCode);
     }
   } // while (true)
 
@@ -759,17 +796,38 @@ ThreadPoolZmqActor::ThreadPoolZmqActor()
      * Put the thread handle in Context for determining if all threads have exited
      */
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-    ComoContext::gThreadsWorking = (pthread_t*)realloc(ComoContext::gThreadsWorking,
-                  sizeof(pthread_t*) * (ComoContext::gThreadsWorkingNum + mThreadNum + 1));
-    if (nullptr == ComoContext::gThreadsWorking) {
-        Logger::E("ThreadPool", "calloc ComoContext::gThreadsWorking error");
+    /**
+     * gThreadsWorking is grown as threads are added. Give realloc the size of
+     * an element, not of a pointer to one, and never let a failed realloc drop
+     * the pointer that is already there.
+     */
+    pthread_t *threadsWorking = (pthread_t*)realloc(ComoContext::gThreadsWorking,
+                    sizeof(pthread_t) * (ComoContext::gThreadsWorkingNum
+                                                            + mThreadNum + 1));
+    if (nullptr == threadsWorking) {
+        Logger::E("ThreadPool", "realloc ComoContext::gThreadsWorking error");
+        mThreadNum = -1;
+        return;
+    }
+    ComoContext::gThreadsWorking = threadsWorking;
+#else
+    /**
+     * When functional safety calculating, ComoContext::gThreadsWorking is an
+     * array of MAX_NUM_THREADS_WORKING, and it cannot grow: say so rather than
+     * write past its end.
+     */
+    if (ComoContext::gThreadsWorkingNum + mThreadNum + 1 > MAX_NUM_THREADS_WORKING) {
+        Logger::E("ThreadPool",
+                  "no room for %d thread(s) in gThreadsWorking, %d of %d taken",
+                  mThreadNum + 1, ComoContext::gThreadsWorkingNum,
+                  MAX_NUM_THREADS_WORKING);
         mThreadNum = -1;
         return;
     }
 #endif
     ComoContext::gThreadsWorking[ComoContext::gThreadsWorkingNum++] =
                                                              pthread_id_Manager;
-    for (size_t i = 0;  i < mThreadNum;  i++) {
+    for (int i = 0;  i < mThreadNum;  i++) {
         ComoContext::gThreadsWorking[ComoContext::gThreadsWorkingNum++] =
                                                     pthread_id_HandleMessage[i];
     }
@@ -893,6 +951,13 @@ int ThreadPoolZmqActor::StopAll()
 
     shutdown = true;
     pthread_cond_broadcast(&pthreadCond);
+
+    /**
+     * The workers are sitting in zmq_recv() with a receive timeout of a day,
+     * so the flag alone would not reach them for a day. Shutting the context
+     * down makes every call on its sockets return at once with ETERM.
+     */
+    (void)zmq_ctx_shutdown(CZMQUtils::CzmqGetContext());
 
     for (int i = 0;  i < mThreadNum;  i++) {
         pthread_join(pthread_id_HandleMessage[i], nullptr);

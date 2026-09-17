@@ -60,6 +60,20 @@ void *CZMQUtils::CzmqGetContext() {
     return comoZmqContext;
 }
 
+/**
+ * The socket type a socket was created with, or -1 if it cannot be read.
+ */
+static int SocketType(void *socket)
+{
+    int type = -1;
+    size_t typeSize = sizeof(type);
+
+    if (0 != zmq_getsockopt(socket, ZMQ_TYPE, &type, &typeSize)) {
+        return -1;
+    }
+    return type;
+}
+
 void *CZMQUtils::CzmqGetPollitemsSocket(int idSocket)
 {
     Mutex::AutoLock lock(zmq_pollitemLock);
@@ -107,11 +121,24 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
                                      zmq_sockets.find(std::string(bufEndpoint));
         if (iter != zmq_sockets.end()) {
             endpointSocket = iter->second;
+            /**
+             * The same endpoint may be asked for as a client (ZMQ_REQ) and as
+             * a service (ZMQ_REP). Handing back a socket of the other type
+             * would break the send/recv alternation those socket types insist
+             * on, so say no instead of passing the wrong socket out.
+             */
+            if (SocketType(endpointSocket->socket) !=
+                                       (ZMQ_REP != type ? ZMQ_REQ : ZMQ_REP)) {
+                Logger::E("CZMQUtils::CzmqGetSocket",
+                          "endpoint \"%s\" already has a socket of another type,"
+                          " ZMQ_REP(4)/ZMQ_REQ(3): %d", bufEndpoint, type);
+                return nullptr;
+            }
             return endpointSocket->socket;
         }
 #else
         char **p = heap_StrToX->vHashmap(bufEndpoint, true);
-        if (nullptr != p) {
+        if ((nullptr != p) && (nullptr != *p)) {
             return ((EndpointSocket*)*p)->socket;
         }
 #endif
@@ -131,7 +158,12 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
 
     if (nullptr != socket) {
 
-        zmq_setsockopt(socket, ZMQ_RCVTIMEO, &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int));
+        if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO,
+                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+            Logger::E("CZMQUtils::CzmqGetSocket",
+                      "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+        }
 
         int rc;
 
@@ -141,6 +173,7 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
                 Logger::E("CZMQUtils::CzmqGetSocket",
                           "zmq_connect error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
                           zmq_errno(), zmq_strerror(zmq_errno()));
+                (void)zmq_close(socket);
                 return nullptr;
             }
         }
@@ -150,6 +183,7 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
                 Logger::E("CZMQUtils::CzmqGetSocket",
                           "zmq_bind error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
                           zmq_errno(), zmq_strerror(zmq_errno()));
+                (void)zmq_close(socket);
                 return nullptr;
             }
         }
@@ -157,6 +191,7 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
         endpointSocket = new EndpointSocket();
         if (nullptr == endpointSocket) {
             Logger::E("CZMQUtils::CzmqGetSocket", "new EndpointSocket error");
+            (void)zmq_close(socket);
             return nullptr;
         }
 
@@ -208,11 +243,14 @@ int CZMQUtils::CzmqCloseSocketByName(const char *serverName)
         if (0 != rc) {
             Logger::E("CZMQUtils::CzmqCloseSocketByName", "errno %d, %s",
                                         zmq_errno(), zmq_strerror(zmq_errno()));
-            (void)zmq_close(endpointSocket->socket);
-            return rc;
         }
 
-        (void)zmq_close(endpointSocket->socket);
+        /**
+         * ~EndpointSocket() closes the socket; closing it here as well would
+         * close the same socket twice. The entry is dropped whether or not the
+         * disconnect worked: a socket that can no longer be disconnected is of
+         * no use to anybody, and leaving it in the map would only leak it.
+         */
         delete(endpointSocket);
 #ifndef COMO_FUNCTION_SAFETY_RTOS
         int delNum = zmq_sockets.erase(std::string(serverName));
@@ -225,7 +263,7 @@ int CZMQUtils::CzmqCloseSocketByName(const char *serverName)
             Logger::E("CZMQUtils::CzmqCloseSocketByName",
                                             "serverName should be unique name");
         }
-        return delNum;
+        return (0 == rc) ? delNum : rc;
     }
 
     return 0;
@@ -304,6 +342,11 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
         if (EAGAIN == errno) {
             int try_zmq_msg_recv = 0;
             do {
+                /**
+                 * Nothing to read yet: give the socket some time instead of
+                 * spinning on it as fast as the CPU allows.
+                 */
+                usleep(1000);
                 numberOfBytes = zmq_recv(socket, &funCodeAndCRC64,
                                                 sizeof(funCodeAndCRC64), flags);
                 if (-1 == numberOfBytes) {
@@ -325,15 +368,24 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
         }
     }
     else {
-        int more;
+        int more = 0;
         size_t more_size = sizeof(more);
         int rc = zmq_getsockopt(socket, ZMQ_RCVMORE, &more, &more_size);
+        if (0 != rc) {
+            Logger::E("CZMQUtils::CzmqRecvBuf",
+                      "zmq_getsockopt ZMQ_RCVMORE error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
+            return (-2 - zmq_errno());
+        }
         if (more) {
             numberOfBytes = zmq_recv(socket, buf, bufSize, 0);
             if (-1 == numberOfBytes) {
                 if (EAGAIN == errno) {
                     int try_zmq_msg_recv = 0;
                     do {
+                        // Nothing to read yet, do not burn the CPU on it
+                        usleep(1000);
                         numberOfBytes = zmq_recv(socket, buf, bufSize, 0);
                         if (-1 == numberOfBytes) {
                             if (EAGAIN == errno) {
@@ -353,8 +405,14 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
                     return -1;
                 }
             }
-            if (numberOfBytes >= bufSize) {
-                Logger::E("CZMQUtils::CzmqRecvBuf", "Message is bigger than the buffer");
+            /**
+             * zmq_recv() truncates a message that does not fit instead of
+             * failing, so this only catches a message that filled the buffer
+             * to the brim. A truncated one is caught by the CRC below.
+             */
+            if (static_cast<size_t>(numberOfBytes) >= bufSize) {
+                Logger::E("CZMQUtils::CzmqRecvBuf",
+                          "Message is bigger than the buffer");
                 eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
                 return (-2 - zmq_errno());
             }
@@ -398,12 +456,29 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
     int numberOfBytes;
     COMO_ZMQ_RPC_MSG_HEAD funCodeAndCRC64;
 
+    /**
+     * Initialize the message up front. Nearly every failure of this function
+     * is answered by the caller with zmq_msg_close(&msg), and a message that
+     * was never initialized cannot be closed. An empty message costs nothing.
+     */
+    if (0 != zmq_msg_init(&msg)) {
+        Logger::E("CZMQUtils::CzmqRecvMsg", "zmq_msg_init error, errno %d, %s",
+                                zmq_errno(), zmq_strerror(zmq_errno()));
+        eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
+        return -1;
+    }
+
     // Block until a message is available to be received from socket if flags != ZMQ_DONTWAIT
     numberOfBytes = zmq_recv(socket, &funCodeAndCRC64, sizeof(funCodeAndCRC64), flags);
     if (-1 == numberOfBytes) {
         if (EAGAIN == errno) {
             int try_zmq_msg_recv = 0;
             do {
+                /**
+                 * Nothing to read yet: give the socket some time instead of
+                 * spinning on it as fast as the CPU allows.
+                 */
+                usleep(1000);
                 numberOfBytes = zmq_recv(socket, &funCodeAndCRC64,
                                                 sizeof(funCodeAndCRC64), flags);
                 if (-1 == numberOfBytes) {
@@ -425,24 +500,25 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
         }
     }
     else {
-        int more;
+        int more = 0;
         size_t more_size = sizeof(more);
         int rc = zmq_getsockopt(socket, ZMQ_RCVMORE, &more, &more_size);
+        if (0 != rc) {
+            Logger::E("CZMQUtils::CzmqRecvMsg",
+                      "zmq_getsockopt ZMQ_RCVMORE error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
+            return (-2 - zmq_errno());
+        }
         if (more) {
-            int rc = zmq_msg_init(&msg);
-            if (0 != rc) {
-                Logger::E("CZMQUtils::CzmqRecvMsg", "zmq_msg_init error, errno %d, %s",
-                                        zmq_errno(), zmq_strerror(zmq_errno()));
-                eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
-                return (-2 - zmq_errno());
-            }
-
             // Block until a message is available to be received from socket
             numberOfBytes = zmq_msg_recv(&msg, socket, 0);
             if (-1 == numberOfBytes) {
                 if (EAGAIN == errno) {
                     int try_zmq_msg_recv = 0;
                     do {
+                        // Nothing to read yet, do not burn the CPU on it
+                        usleep(1000);
                         numberOfBytes = zmq_msg_recv(&msg, socket, 0);
                         if (-1 == numberOfBytes) {
                             if (EAGAIN == errno) {
@@ -474,7 +550,7 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
                         sizeof(COMO_ZMQ_RPC_MSG_HEAD));
 
             if ((crcTmp != crc64) || (funCodeAndCRC64.msgSize != numberOfBytes)) {
-                Logger::E("CZMQUtils::CzmqRecvBuf", "bad packet");
+                Logger::E("CZMQUtils::CzmqRecvMsg", "bad packet");
                 // msg has already been zmq_msg_init
                 eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
                 return (-2 - zmq_errno());
@@ -483,6 +559,11 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
             hChannel = funCodeAndCRC64.hChannel;
         }
         else {
+            /**
+             * No payload follows the head, so the caller sees 0 and does not
+             * take the message over: close the empty message here.
+             */
+            zmq_msg_close(&msg);
             numberOfBytes = 0;
         }
     }
@@ -518,7 +599,12 @@ static void *rep_socket_monitor(void *endpointSocket);
 void *CZMQUtils::CzmqSocketMonitor(const char *serverName)
 {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-    EndpointSocket *endpointSocket;
+    EndpointSocket *endpointSocket = nullptr;
+
+    if (nullptr == serverName) {
+        Logger::E("CZMQUtils::CzmqSocketMonitor", "serverName is nullptr");
+        return nullptr;
+    }
 
     {
         Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
@@ -528,6 +614,11 @@ void *CZMQUtils::CzmqSocketMonitor(const char *serverName)
         if (iter != zmq_sockets.end()) {
             endpointSocket = iter->second;
         }
+    }
+
+    if (nullptr == endpointSocket) {
+        Logger::E("CZMQUtils::CzmqSocketMonitor", "no socket for \"%s\"", serverName);
+        return nullptr;
     }
 
     pthread_t thread ;
@@ -543,6 +634,9 @@ void *CZMQUtils::CzmqSocketMonitor(const char *serverName)
     if (0 != rc) {
         return nullptr;
     }
+
+    // Nobody joins this thread, let its resources go once it is done
+    (void)pthread_detach(thread);
 #endif
     return nullptr;
 }
@@ -559,11 +653,13 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
     zmq_msg_t msg;
     zmq_msg_init(&msg);
     if (zmq_msg_recv(&msg, socket, ZMQ_DONTWAIT) == -1) {
+        zmq_msg_close(&msg);
         return -1;              // Interrupted, presumably
     }
 
     if (! zmq_msg_more(&msg)) {
         Logger::E("get_monitor_event", "bad packet 1.");
+        zmq_msg_close(&msg);
         return -1;
     }
 
@@ -571,15 +667,21 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
     uint16_t event = *(uint16_t *)(data);
     value = *(uint32_t *)(data + 2);
 
-    // Second frame in message contains event address
+    /**
+     * Second frame in message contains event address. The frame just read has
+     * to be closed before msg is initialized again, or its buffer leaks.
+     */
+    zmq_msg_close(&msg);
     zmq_msg_init(&msg);
 
     if (zmq_msg_recv(&msg, socket, ZMQ_DONTWAIT) == -1) {
+        zmq_msg_close(&msg);
         return -1;              //  Interrupted, presumably
     }
 
     if (zmq_msg_more(&msg)) {
         Logger::E("get_monitor_event", "bad packet 2.");
+        zmq_msg_close(&msg);
         return -1;
     }
 
@@ -606,6 +708,34 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
 static void *socketZMQ_PAIR = nullptr;
 static bool shutdown = false;
 
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+static size_t nextMonitorSocket = 0;
+
+/**
+ * Hands out the endpoints in turn, one per call. Call it with
+ * ComoConfig::CZMQUtils_ContextLock held; the caller takes a copy of the
+ * endpoint, so the map is not touched any more once this returns.
+ */
+static EndpointSocket *NextMonitorSocket()
+{
+    if (zmq_sockets.empty()) {
+        return nullptr;
+    }
+
+    if (nextMonitorSocket >= zmq_sockets.size()) {
+        nextMonitorSocket = 0;
+    }
+
+    std::unordered_map<std::string, EndpointSocket*>::iterator iter = zmq_sockets.begin();
+    for (size_t i = 0;  i < nextMonitorSocket;  i++) {
+        iter++;
+    }
+    nextMonitorSocket++;
+
+    return iter->second;
+}
+#endif
+
 // REP socket monitor thread
 static void *rep_socket_monitor(void *endpointSocket)
 {
@@ -619,33 +749,42 @@ static void *rep_socket_monitor(void *endpointSocket)
 
     uint32_t value;
     static char msg_data[1025];
-    size_t msg_data_size = sizeof(msg_data);
+    size_t msg_data_size;
 
-    std::unordered_map<std::string, EndpointSocket*>::iterator iter = zmq_sockets.begin();
     while (! shutdown) {
         int event;
         int rc;
-        const char *endpoint;
 
-        if (nullptr != endpointSocket) {
-            endpoint = ((EndpointSocket*)endpointSocket)->endpoint.c_str();
-        }
-        else {
-            if (iter != zmq_sockets.end()) {
-                EndpointSocket *epSocket = (EndpointSocket*)(iter->second);
-                endpoint = epSocket->endpoint.c_str();
-                iter++;
+        /**
+         * The endpoints are kept in a map that is shared with everybody
+         * creating and closing sockets, so it may not be walked without the
+         * lock, and the lock must not be held while this thread blocks on the
+         * monitor socket. Take a copy of one endpoint and work with that.
+         */
+        std::string endpoint;
+        {
+            Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
+
+            if (nullptr != endpointSocket) {
+                endpoint = ((EndpointSocket*)endpointSocket)->endpoint;
             }
             else {
-                iter = zmq_sockets.begin();
-                EndpointSocket *epSocket = (EndpointSocket*)(iter->second);
-                endpoint = epSocket->endpoint.c_str();
+                EndpointSocket *epSocket = NextMonitorSocket();
+                if (nullptr == epSocket) {
+                    Logger::E("rep_socket_monitor", "no socket to monitor");
+                    return nullptr;
+                }
+                endpoint = epSocket->endpoint;
             }
         }
 
-        rc = zmq_connect(socketZMQ_PAIR, endpoint);
+        // get_monitor_event() writes back how much it actually read
+        msg_data_size = sizeof(msg_data);
+
+        rc = zmq_connect(socketZMQ_PAIR, endpoint.c_str());
         if (0 != rc) {
-            Logger::V("ZMQ monitor", "cann't connect %s\n", endpoint);
+            Logger::V("ZMQ monitor", "cann't connect %s\n", endpoint.c_str());
+            sleep(1);
             continue;
         }
 
@@ -674,14 +813,13 @@ static void *rep_socket_monitor(void *endpointSocket)
             default:
                 if (zmq_errno() != EAGAIN) {
                     // this socket is invalid, close it
-                    CZMQUtils::CzmqCloseSocketByName(endpoint);
+                    CZMQUtils::CzmqCloseSocketByName(endpoint.c_str());
                 }
         }
 
-        rc = zmq_disconnect(socketZMQ_PAIR, endpoint);
+        rc = zmq_disconnect(socketZMQ_PAIR, endpoint.c_str());
         if (0 != rc) {
-            Logger::V("ZMQ monitor", "cann't disconnect %s\n", endpoint);
-            continue;
+            Logger::V("ZMQ monitor", "cann't disconnect %s\n", endpoint.c_str());
         }
     }
     (void)zmq_close(socketZMQ_PAIR);
@@ -691,11 +829,21 @@ static void *rep_socket_monitor(void *endpointSocket)
 
 void *CZMQUtils::CzmqPoll()
 {
+    zmq_pollitem_t *items;
+    int itemNum;
+
     {
         Mutex::AutoLock lock(zmq_pollitemLock);
         if (zmq_pollitemNum <= 0) {
             CzmqGetSockets(nullptr, nullptr);
         }
+        items = zmq_pollitems;
+        itemNum = zmq_pollitemNum;
+    }
+
+    if ((nullptr == items) || (itemNum <= 0)) {
+        Logger::E("CZMQUtils::CzmqPoll", "no socket to poll");
+        return nullptr;
     }
 
     /**
@@ -710,7 +858,14 @@ void *CZMQUtils::CzmqPoll()
      * by OR'ing a combination of the following event flags: ZMQ_POLLIN,
      * ZMQ_POLLOUT, ZMQ_POLLERR.
      */
-    zmq_poll(zmq_pollitems, zmq_pollitemNum, -1);
+    /** Poll the snapshot taken above: another CzmqGetSockets() call may
+     * replace the array while this thread waits here.
+     */
+    if (-1 == zmq_poll(items, itemNum, -1)) {
+        Logger::E("CZMQUtils::CzmqPoll", "zmq_poll error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+        return nullptr;
+    }
 
     {
         Mutex::AutoLock lock(zmq_pollitemLock);
@@ -727,15 +882,44 @@ void *CZMQUtils::CzmqPoll()
 }
 
 /**
+ * Closes the sockets an earlier CzmqGetSockets() call created, if any, and
+ * releases the array holding them. Call it with zmq_pollitemLock held.
+ */
+static void ClosePollSockets()
+{
+    for (int i = 0;  i < zmq_pollitemNum;  i++) {
+        if (nullptr != zmq_pollitems[i].socket) {
+            (void)zmq_close(zmq_pollitems[i].socket);
+            zmq_pollitems[i].socket = nullptr;
+        }
+    }
+
+    free(zmq_pollitems);
+    zmq_pollitems = nullptr;
+    zmq_pollitemNum = 0;
+}
+
+/**
  * Binding (zmq_bind or zmq_connect) multiple ports to one endpoint is
  * incorrect, so the functionality of this function needs to be redesigned.
  */
 int CZMQUtils::CzmqGetSockets(void *context, const char *endpoint)
 {
-    zmq_pollitemNum = ComoConfig::ThreadPoolZmqActor_MAX_THREAD_NUM +
+    // The sockets of an earlier call are still open, they have to go first or
+    // the array holding them is lost.
+    ClosePollSockets();
+
+    int pollitemNum = ComoConfig::ThreadPoolZmqActor_MAX_THREAD_NUM +
                                         ComoConfig::ThreadPoolZmqActor_RC_THREAD_NUM;
-    zmq_pollitems = (zmq_pollitem_t*)malloc(sizeof(zmq_pollitem_t) * zmq_pollitemNum);
-    if (nullptr == zmq_pollitems) {
+    /**
+     * calloc, so that items not filled in yet do not read back as events for
+     * some socket in case a poll happens before this returns.
+     */
+    zmq_pollitem_t *pollitems = (zmq_pollitem_t*)calloc(pollitemNum,
+                                                    sizeof(zmq_pollitem_t));
+    if (nullptr == pollitems) {
+        Logger::E("CZMQUtils::CzmqGetSockets", "calloc error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
         return -1;
     }
 
@@ -743,7 +927,7 @@ int CZMQUtils::CzmqGetSockets(void *context, const char *endpoint)
         context = CzmqGetContext();
     }
 
-    for (int i = 0;  i < zmq_pollitemNum;  i++) {
+    for (int i = 0;  i < pollitemNum;  i++) {
         // Socket to talk to dispatcher
         void *socket;
         if (i < ComoConfig::ThreadPoolZmqActor_MAX_THREAD_NUM) {
@@ -751,16 +935,50 @@ int CZMQUtils::CzmqGetSockets(void *context, const char *endpoint)
         }
         else {
             socket = zmq_socket(context, ZMQ_SUB);    // I am subscriber
+            if (nullptr != socket) {
+                /**
+                 * A ZMQ_SUB socket starts out subscribed to nothing and would
+                 * never report a message, so take everything.
+                 */
+                if (0 != zmq_setsockopt(socket, ZMQ_SUBSCRIBE, "", 0)) {
+                    Logger::E("CZMQUtils::CzmqGetSockets",
+                              "zmq_setsockopt ZMQ_SUBSCRIBE error, errno %d, %s",
+                              zmq_errno(), zmq_strerror(zmq_errno()));
+                    (void)zmq_close(socket);
+                    socket = nullptr;
+                }
+            }
         }
         if (nullptr == socket) {
+            Logger::E("CZMQUtils::CzmqGetSockets",
+                      "zmq_socket error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            for (int j = 0;  j < i;  j++) {
+                (void)zmq_close(pollitems[j].socket);
+            }
+            free(pollitems);
             return -1;
         }
 
+        int rc;
         if (nullptr == endpoint) {
-            zmq_connect(socket, ComoConfig::localhostInprocEndpoint);
+            rc = zmq_connect(socket, ComoConfig::localhostInprocEndpoint);
         }
         else {
-            zmq_connect(socket, endpoint);
+            rc = zmq_connect(socket, endpoint);
+        }
+        if (0 != rc) {
+            Logger::E("CZMQUtils::CzmqGetSockets",
+                      "zmq_connect error, endpoint: \"%s\", errno %d, %s",
+                      (nullptr == endpoint) ? ComoConfig::localhostInprocEndpoint
+                                            : endpoint,
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            (void)zmq_close(socket);
+            for (int j = 0;  j < i;  j++) {
+                (void)zmq_close(pollitems[j].socket);
+            }
+            free(pollitems);
+            return -1;
         }
 
         //
@@ -775,11 +993,14 @@ int CZMQUtils::CzmqGetSockets(void *context, const char *endpoint)
         // POLLOUT flag of the poll() system call and generally means that at
         // least one byte of data may be written to fd without blocking.
         //
-        zmq_pollitems[i].socket = socket;
-        zmq_pollitems[i].fd = 0;
-        zmq_pollitems[i].revents = 0;
-        zmq_pollitems[i].events = ZMQ_POLLIN;
+        pollitems[i].socket = socket;
+        pollitems[i].fd = 0;
+        pollitems[i].revents = 0;
+        pollitems[i].events = ZMQ_POLLIN;
     }
+
+    zmq_pollitems = pollitems;
+    zmq_pollitemNum = pollitemNum;
 
     return 0;
 }
@@ -823,11 +1044,19 @@ int CZMQUtils::CzmqProxy(void *context, const char *tcpEndpoint,
 
     // Socket to talk to clients
     void *clients = zmq_socket(context, ZMQ_ROUTER);
-    rc = zmq_bind(clients, tcpEndpoint);
+    if (nullptr == clients) {
+        Logger::E("CZMQUtils::CzmqProxy",
+                  "zmq_socket ZMQ_ROUTER error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+        return -2;
+    }
+
+    rc = zmq_bind(clients, bufEndpoint);
     if (0 != rc) {
         Logger::E("CZMQUtils::CzmqProxy",
-                  "zmq_bind error, endpoint: \"%s\", errno %d, %s", tcpEndpoint,
+                  "zmq_bind error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
                   zmq_errno(), zmq_strerror(zmq_errno()));
+        (void)zmq_close(clients);
         return -2;
     }
 
@@ -843,6 +1072,13 @@ int CZMQUtils::CzmqProxy(void *context, const char *tcpEndpoint,
      * the client that made the original request.
      */
     void *workers = zmq_socket(context, ZMQ_DEALER);
+    if (nullptr == workers) {
+        Logger::E("CZMQUtils::CzmqProxy",
+                  "zmq_socket ZMQ_DEALER error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+        (void)zmq_close(clients);
+        return -3;
+    }
 
     if (nullptr == inprocEndpoint) {
         inprocEndpoint = ComoConfig::localhostInprocEndpoint;
@@ -852,6 +1088,8 @@ int CZMQUtils::CzmqProxy(void *context, const char *tcpEndpoint,
         Logger::E("CZMQUtils::CzmqProxy",
                   "zmq_bind error, endpoint: \"%s\", errno %d, %s", inprocEndpoint,
                   zmq_errno(), zmq_strerror(zmq_errno()));
+        (void)zmq_close(clients);
+        (void)zmq_close(workers);
         return -3;
     }
 
@@ -882,7 +1120,11 @@ int CZMQUtils::CzmqProxy(void *context, const char *tcpEndpoint,
     // We never get here, but clean up anyhow
     (void)zmq_close(clients);
     (void)zmq_close(workers);
-    zmq_ctx_destroy(context);
+    /**
+     * The context is the one shared by every socket of this process, it is not
+     * this function's to destroy: doing so would pull the ground from under
+     * all of the sockets still in use.
+     */
 
     return 0;
 }
@@ -999,6 +1241,18 @@ void *CZMQUtils::CzmqGetSubSocket(void *context, const char *endpoint)
 
     void *subscriber = zmq_socket(context, ZMQ_SUB);
     if (nullptr != subscriber) {
+        /**
+         * A ZMQ_SUB socket starts out subscribed to nothing and so would never
+         * report a message, tell it to take everything.
+         */
+        if (0 != zmq_setsockopt(subscriber, ZMQ_SUBSCRIBE, "", 0)) {
+            Logger::E("CZMQUtils::CzmqGetSubSocket",
+                      "zmq_setsockopt ZMQ_SUBSCRIBE error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            (void)zmq_close(subscriber);
+            return nullptr;
+        }
+
         int rc = zmq_connect(subscriber, endpoint);
         if (0 != rc) {
             Logger::E("CZMQUtils::CzmqGetSubSocket",

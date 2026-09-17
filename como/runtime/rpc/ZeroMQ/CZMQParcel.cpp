@@ -931,6 +931,16 @@ ECode CZMQParcel::SetPayload(
     }
 
     mData = reinterpret_cast<Byte*>(payload);
+    /**
+     * How much this payload holds is not known here, and what the buffer owned
+     * before says nothing about the one now taken over. Start out empty:
+     * keeping the old size would read past the end of the new payload, and a
+     * write grows the buffer as needed.
+     */
+    mDataSize = 0;
+    mDataPos = 0;
+    mDataCapacity = 0;
+
     return NOERROR;
 }
 

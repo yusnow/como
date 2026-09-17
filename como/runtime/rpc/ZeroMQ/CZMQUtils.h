@@ -59,8 +59,14 @@ typedef struct tagCOMO_ZMQ_RPC_MSG_HEAD {
 
 class EndpointSocket {
 public:
+    EndpointSocket()
+        : socket(nullptr)
+    {}
+
     ~EndpointSocket() {
-        int rc = zmq_close(socket);
+        if (nullptr != socket) {
+            (void)zmq_close(socket);
+        }
     }
 
 public:
