@@ -123,6 +123,24 @@ public:
 private:
     friend class CZMQChannelFactory;
 
+    /**
+     * Stops holding on to the socket: the next call asks CzmqGetSocket() for
+     * one again. It is not closed, see mSocket.
+     */
+    void ForgetSocket();
+
+    /**
+     * CzmqSendBuf() on the socket of this channel, and lets go of that socket
+     * when the send failed: a socket that answered with an error may be left in
+     * the middle of a message, from which it never recovers, and CzmqSendBuf()
+     * takes it out of the cache so that the next call gets a fresh one.
+     */
+    Integer SendBuf(
+        /* [in] */ Integer eventCode,
+        /* [in] */ void *socket,
+        /* [in] */ const void *buf,
+        /* [in] */ size_t bufSize);
+
     static CMemPool *memPool;
 
     RPCType     mType;
@@ -132,6 +150,21 @@ private:
     Long        mServerObjectId;
     std::string mEndpoint;
     Boolean     mStarted;
+    /**
+     * The socket this channel talks on. It is the one cached for the endpoint
+     * (CzmqGetSocket()), shared with the other channels that talk to the same
+     * peer - connecting one per channel is not needed, the calls are known to
+     * be thread safe.
+     *
+     * It is asked for on every call and let go of again, rather than kept from
+     * an earlier one, so that a socket dropped from the cache - one stuck half
+     * way through a message - is not held on to: a call gets the socket the
+     * cache holds at that moment, and the call after a drop gets the new one.
+     * It is not closed when this channel is done with it, see ForgetSocket().
+     *
+     * A channel that needs a socket of its own, one nobody else can disturb,
+     * asks CzmqConnectSocket() instead and has to close it itself.
+     */
     void       *mSocket;
     HANDLE      mPubSocket;
 };

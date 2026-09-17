@@ -53,6 +53,39 @@ CZMQChannel::CZMQChannel(
     mEndpoint = ComoConfig::localhostInprocEndpoint;
 }
 
+void CZMQChannel::ForgetSocket()
+{
+    /**
+     * The socket comes from the cache kept per endpoint (CzmqGetSocket()), and
+     * every channel of that endpoint talks on it, so it is not this channel's
+     * to close. Forget it and the next call asks the cache again, which hands
+     * back a new socket if the one here was dropped in the meantime.
+     */
+    mSocket = nullptr;
+}
+
+Integer CZMQChannel::SendBuf(
+    /* [in] */ Integer eventCode,
+    /* [in] */ void *socket,
+    /* [in] */ const void *buf,
+    /* [in] */ size_t bufSize)
+{
+    Integer rc = CZMQUtils::CzmqSendBuf(mServerObjectId, eventCode, socket,
+                                                            buf, bufSize);
+    if (rc < 0) {
+        /**
+         * Only the channel's own socket is forgotten here. The publish socket
+         * is handed in from the outside and is not this channel's to look
+         * after.
+         */
+        if (socket == mSocket) {
+            ForgetSocket();
+        }
+    }
+
+    return rc;
+}
+
 CMemPool *CZMQChannel::memPool = new CMemPool(nullptr, ComoConfig::POOL_SIZE_Channel,
                                               sizeof(CZMQChannel));
 void *CZMQChannel::MemPoolAlloc(size_t ulSize)
@@ -83,6 +116,15 @@ ECode CZMQChannel::GetRPCType(
 ECode CZMQChannel::SetServerName(
     /* [in] */ const String& serverName)
 {
+    /**
+     * A socket connected for the name that was set before talks to the wrong
+     * peer from here on: forget it, the next call asks for the socket of the
+     * new endpoint.
+     */
+    if (mServerName != serverName) {
+        ForgetSocket();
+    }
+
     mServerName = serverName;
     return NOERROR;
 }
@@ -116,24 +158,23 @@ ECode CZMQChannel::IsPeerAlive(
      * 1. Find out who asked me for IsPeerAlive and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    /**
+     * The socket is asked for on every call rather than kept from an earlier
+     * one, see mSocket: a socket that got stuck half way through a message is
+     * dropped from the cache, and holding on to it would leave this channel
+     * talking on a socket that answers nothing but EFSM.
+     */
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::ReleasePeer",
+                  "CzmqGetSocket error, endpoint: %s", mServerName);
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::ReleasePeer",
-                      "CzmqGetSocket error, endpoint: %s", mServerName);
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
-    }
+    void *socket = mSocket;
 
     Logger::D("CZMQChannel::ReleasePeer",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                                        ZmqFunCode::Actor_IsPeerAlive, socket,
+    int rc = SendBuf(ZmqFunCode::Actor_IsPeerAlive, socket,
                                                  (void *)&lvalue, sizeof(Long));
     if (rc <= 0) {
         lvalue = rc;
@@ -188,24 +229,23 @@ ECode CZMQChannel::ReleasePeer(
      * 1. Find out who asked me for ReleasePeer and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    /**
+     * The socket is asked for on every call rather than kept from an earlier
+     * one, see mSocket: a socket that got stuck half way through a message is
+     * dropped from the cache, and holding on to it would leave this channel
+     * talking on a socket that answers nothing but EFSM.
+     */
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::ReleasePeer",
+                  "CzmqGetSocket error, endpoint: %s", mServerName);
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::ReleasePeer",
-                      "CzmqGetSocket error, endpoint: %s", mServerName);
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
-    }
+    void *socket = mSocket;
 
     Logger::D("CZMQChannel::ReleasePeer",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                                        ZmqFunCode::ReleasePeer, socket,
+    int rc = SendBuf(ZmqFunCode::ReleasePeer, socket,
                                         (void *)&mServerObjectId, sizeof(Long));
     if (rc <= 0) {
         return E_RUNTIME_EXCEPTION;
@@ -245,24 +285,17 @@ ECode CZMQChannel::ReleaseObject(
      * 1. Find out who asked me for ReleaseObject and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::ReleaseObject",
+                  "CzmqGetSocket error, endpoint: %s", mServerName);
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::ReleaseObject",
-                      "CzmqGetSocket error, endpoint: %s", mServerName);
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
-    }
+    void *socket = mSocket;
 
     Logger::D("CZMQChannel::ReleaseObject",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                                             ZmqFunCode::Object_Release, socket,
+    int rc = SendBuf(ZmqFunCode::Object_Release, socket,
                                                (void *)&objectId, sizeof(Long));
     if (rc <= 0) {
         return E_RUNTIME_EXCEPTION;
@@ -328,24 +361,17 @@ ECode CZMQChannel::GetComponentMetadata(
      * connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::GetComponentMetadata",
+                  "CzmqGetSocket error, endpoint: %s", mServerName);
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::GetComponentMetadata",
-                      "CzmqGetSocket error, endpoint: %s", mServerName);
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
-    }
+    void *socket = mSocket;
 
     Logger::D("CZMQChannel::GetComponentMetadata",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                  ZmqFunCode::GetComponentMetadata, socket, (void *)data, size);
+    int rc = SendBuf(ZmqFunCode::GetComponentMetadata, socket, (void *)data, size);
     if (rc <= 0) {
         return E_RUNTIME_EXCEPTION;
     }
@@ -400,25 +426,19 @@ ECode CZMQChannel::Invoke(
      * 1. Find out who asked me for Invoke and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    if (mServerName.IsEmpty()) {
+        Logger::E("CZMQChannel::Invoke", "serverName error");
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        if (mServerName.IsEmpty()) {
-            Logger::E("CZMQChannel::Invoke", "serverName error");
-            return E_RUNTIME_EXCEPTION;
-        }
 
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName.string(), ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::Invoke",
-                      "CzmqGetSocket error, channel endpoint: %s",
-                      mServerName.string());
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName.string(), ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::Invoke",
+                  "CzmqGetSocket error, channel endpoint: %s",
+                  mServerName.string());
+        return E_RUNTIME_EXCEPTION;
     }
+    void *socket = mSocket;
 
     Logger::D("CZMQChannel::Invoke",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
@@ -427,8 +447,7 @@ ECode CZMQChannel::Invoke(
     Long size;
     argParcel->GetData(data);
     argParcel->GetDataSize(size);
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                         ZmqFunCode::Method_Invoke, socket, (void *)data, size);
+    int rc = SendBuf(ZmqFunCode::Method_Invoke, socket, (void *)data, size);
     if (rc <= 0) {
         return E_RUNTIME_EXCEPTION;
     }
@@ -438,7 +457,7 @@ ECode CZMQChannel::Invoke(
      * computing requirements, I broadcast the request.
      */
     if (0 != mPubSocket) {
-        rc = CZMQUtils::CzmqSendBuf(mServerObjectId, ZmqFunCode::Method_Invoke,
+        rc = SendBuf(ZmqFunCode::Method_Invoke,
                                         (void *)mPubSocket, (void *)data, size);
         if (rc <= 0) {
             return E_RUNTIME_EXCEPTION;
@@ -566,19 +585,13 @@ ECode CZMQChannel::MonitorRuntime(
      * 1. Find out who asked me for ReleaseObject and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    void *socket;
-    if (nullptr != mSocket) {
-        socket = mSocket;
+    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
+    if (nullptr == mSocket) {
+        Logger::E("CZMQChannel::MonitorRuntime",
+                  "CzmqGetSocket error, endpoint: %s", mServerName);
+        return E_RUNTIME_EXCEPTION;
     }
-    else {
-        socket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-        if (nullptr == socket) {
-            Logger::E("CZMQChannel::MonitorRuntime",
-                      "CzmqGetSocket error, endpoint: %s", mServerName);
-            return E_RUNTIME_EXCEPTION;
-        }
-        mSocket = socket;
-    }
+    void *socket = mSocket;
 
     HANDLE resData = reinterpret_cast<HANDLE>(request.GetPayload());
     /**
@@ -589,8 +602,7 @@ ECode CZMQChannel::MonitorRuntime(
 
     Logger::D("CZMQChannel::MonitorRuntime",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
-    int rc = CZMQUtils::CzmqSendBuf(mServerObjectId,
-                                             ZmqFunCode::RuntimeMonitor, socket,
+    int rc = SendBuf(ZmqFunCode::RuntimeMonitor, socket,
                                                       (void *)resData, resSize);
     if (rc <= 0) {
         return E_RUNTIME_EXCEPTION;

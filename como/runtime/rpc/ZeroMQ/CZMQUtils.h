@@ -82,6 +82,19 @@ public:
 
     static void *CzmqGetSocket(void *context, const char *endpoint, int type);
 
+    /**
+     * Creates the same socket CzmqGetSocket() would, but keeps no record of it:
+     * the socket belongs to the caller, which has to close it with
+     * CzmqCloseSocket() when it is done with it.
+     *
+     * Use this one for socket types that cannot be shared. A ZMQ_REQ socket
+     * insists on send and recv taking turns, and it is not thread safe, so
+     * handing the same one to every channel that talks to an endpoint - which
+     * is what CzmqGetSocket() does - breaks as soon as two of them are used at
+     * the same time. One socket per caller has none of that.
+     */
+    static void *CzmqConnectSocket(void *context, const char *endpoint, int type);
+
     static Integer CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
                          void *socket, void *buf, size_t bufSize, int flags);
 

@@ -105,6 +105,62 @@ void *CZMQUtils::CzmqGetPollitemsSocket(int idSocket)
  * is routed to the _client_ that issued the last request. If the original
  * requester does not exist any more the reply is silently discarded.
  */
+void *CZMQUtils::CzmqConnectSocket(void *context, const char *endpoint, int type)
+{
+    char bufEndpoint[4096];
+    MiString::shrink(bufEndpoint, sizeof(bufEndpoint), endpoint);
+
+    if (nullptr == context) {
+        context = CzmqGetContext();
+    }
+
+    void *socket;
+    if (ZMQ_REP != type) {      // I am client
+        socket = zmq_socket(context, ZMQ_REQ);
+    }
+    else {                      // I am server
+        socket = zmq_socket(context, ZMQ_REP);
+    }
+    if (nullptr == socket) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_socket error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+        return nullptr;
+    }
+
+    if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO,
+                         &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+    }
+
+    int rc;
+
+    if (ZMQ_REP != type) {   // create outgoing connection from socket
+        rc = zmq_connect(socket, bufEndpoint);
+        if (0 != rc) {
+            Logger::E("CZMQUtils::CzmqConnectSocket",
+                      "zmq_connect error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            (void)zmq_close(socket);
+            return nullptr;
+        }
+    }
+    else {                   // accept incoming connections on a socket
+        rc = zmq_bind(socket, bufEndpoint);
+        if (0 != rc) {
+            Logger::E("CZMQUtils::CzmqConnectSocket",
+                      "zmq_bind error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+            (void)zmq_close(socket);
+            return nullptr;
+        }
+    }
+
+    return socket;
+}
+
 void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
 {
     EndpointSocket *endpointSocket;
@@ -144,50 +200,9 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
 #endif
     }
 
-    if (nullptr == context) {
-        context = CzmqGetContext();
-    }
-
-    void *socket;
-    if (ZMQ_REP != type) {      // I am client
-        socket = zmq_socket(context, ZMQ_REQ);
-    }
-    else {                      // I am server
-        socket = zmq_socket(context, ZMQ_REP);
-    }
+    void *socket = CzmqConnectSocket(context, bufEndpoint, type);
 
     if (nullptr != socket) {
-
-        if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO,
-                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
-            Logger::E("CZMQUtils::CzmqGetSocket",
-                      "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
-                      zmq_errno(), zmq_strerror(zmq_errno()));
-        }
-
-        int rc;
-
-        if (ZMQ_REP != type) {   // create outgoing connection from socket
-            rc = zmq_connect(socket, bufEndpoint);
-            if (0 != rc) {
-                Logger::E("CZMQUtils::CzmqGetSocket",
-                          "zmq_connect error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
-                          zmq_errno(), zmq_strerror(zmq_errno()));
-                (void)zmq_close(socket);
-                return nullptr;
-            }
-        }
-        else {                   // accept incoming connections on a socket
-            rc = zmq_bind(socket, bufEndpoint);
-            if (0 != rc) {
-                Logger::E("CZMQUtils::CzmqGetSocket",
-                          "zmq_bind error, endpoint: \"%s\", errno %d, %s", bufEndpoint,
-                          zmq_errno(), zmq_strerror(zmq_errno()));
-                (void)zmq_close(socket);
-                return nullptr;
-            }
-        }
-
         endpointSocket = new EndpointSocket();
         if (nullptr == endpointSocket) {
             Logger::E("CZMQUtils::CzmqGetSocket", "new EndpointSocket error");
@@ -278,6 +293,50 @@ int CZMQUtils::CzmqCloseSocket(void *zmqSocket)
 }
 
 /**
+ * A socket that was left in the middle of a multi-part message answers every
+ * send with EFSM for the rest of its life, and whoever holds the socket has no
+ * way of telling. Take it out of the cache under its endpoint, so that the next
+ * call gets a fresh socket instead of this stuck one.
+ *
+ * Only a socket of the cache is closed. One connected with CzmqConnectSocket()
+ * belongs to the caller that asked for it, and closing it here would leave that
+ * caller holding a socket that is gone: all that can be done for it is say what
+ * became of it.
+ *
+ * Closing a cached socket is safe with nobody holding on to one across calls,
+ * which is how the socket of an endpoint is got, see CZMQChannel.
+ */
+static void DropStuckSocket(void *socket)
+{
+    char endpoint[256];
+    size_t endpointSize = sizeof(endpoint);
+
+    if (0 != zmq_getsockopt(socket, ZMQ_LAST_ENDPOINT, endpoint, &endpointSize)) {
+        Logger::E("CZMQUtils", "cannot tell which endpoint a stuck socket is on,"
+                               " errno %d, %s", zmq_errno(),
+                               zmq_strerror(zmq_errno()));
+        return;
+    }
+
+    std::string strEndpoint(endpoint);
+    if (nullptr == CZMQUtils::CzmqFindSocket(strEndpoint)) {
+        /**
+         * Not one of the cached ones, so it was connected for a single caller,
+         * see CzmqConnectSocket(). It is that caller's to close - all that can
+         * be done here is say what became of it.
+         */
+        Logger::E("CZMQUtils", "the socket of endpoint \"%s\" is stuck in the"
+                  " middle of a message and is not a cached one: whoever holds"
+                  " it has to close it", endpoint);
+        return;
+    }
+
+    Logger::E("CZMQUtils", "drop the socket of endpoint \"%s\": it is stuck in"
+                           " the middle of a message", endpoint);
+    (void)CZMQUtils::CzmqCloseSocketByName(endpoint);
+}
+
+/**
  * Send an buffer through ZeroMQ
  */
 Integer CZMQUtils::CzmqSendBuf(HANDLE hChannel, Integer eventCode, void *socket,
@@ -305,19 +364,45 @@ Integer CZMQUtils::CzmqSendBuf(HANDLE hChannel, Integer eventCode, void *socket,
 
     numberOfBytes = zmq_send(socket, &funCodeAndCRC64, sizeof(funCodeAndCRC64),
                                                                    ZMQ_SNDMORE);
-    if (numberOfBytes != -1) {
-        numberOfBytes = zmq_send(socket, buf, bufSize, 0);
-    }
-    else {
+    if (-1 == numberOfBytes) {
+        int err = zmq_errno();
+
         Logger::E("CZMQUtils::CzmqSendBuf", "zmq_send funCodeAndCRC64, errno %d, %s",
-                                        zmq_errno(), zmq_strerror(zmq_errno()));
-        return (-2 - zmq_errno());
+                                        err, zmq_strerror(err));
+        /**
+         * EFSM here says the socket was already in the middle of a message
+         * before this call, so it is the one that has to go.
+         */
+        if (EFSM == err) {
+            DropStuckSocket(socket);
+        }
+        return (-2 - err);
     }
 
-    if (numberOfBytes == -1) {
+    /**
+     * The first frame went out with ZMQ_SNDMORE, so this socket is now in the
+     * middle of a message and takes nothing else until the second frame has
+     * gone out as well. There is no way back out of that state, so keep
+     * sending: a signal (EINTR) or a queue that was full for a moment (EAGAIN)
+     * are no reason to leave a socket stuck for good.
+     */
+    for (int tries = 0;  ;  tries++) {
+        numberOfBytes = zmq_send(socket, buf, bufSize, 0);
+        if (-1 != numberOfBytes) {
+            break;
+        }
+
+        int err = zmq_errno();
+        if (((EINTR == err) || (EAGAIN == err)) &&
+                                    (tries < TRY_zmq_send_MOST_TIMES)) {
+            usleep(1000);
+            continue;
+        }
+
         Logger::E("CZMQUtils::CzmqSendBuf", "zmq_send buffer, errno %d, %s",
-                                        zmq_errno(), zmq_strerror(zmq_errno()));
-        return (-2 - zmq_errno());
+                                        err, zmq_strerror(err));
+        DropStuckSocket(socket);
+        return (-2 - err);
     }
 
     return numberOfBytes;
