@@ -43,16 +43,23 @@ Long Mac::GetMacAddress(Long& lMacAddr)
     int success = 0;
 
     int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
-    if (sock == -1) { /* handle error*/ };
+    if (sock == -1) {
+        // handle error
+        return 1;
+    };
 
     ifc.ifc_len = sizeof(buf);
     ifc.ifc_buf = buf;
-    if (ioctl(sock, SIOCGIFCONF, &ifc) == -1) { /* handle error */ }
+    if (ioctl(sock, SIOCGIFCONF, &ifc) == -1) {
+        // handle error
+        close(sock);
+        return 2;
+    }
 
     struct ifreq* it = ifc.ifc_req;
     const struct ifreq* const end = it + (ifc.ifc_len / sizeof(struct ifreq));
 
-    for (;  it != end;  ++it) {
+    for (;  it != end;  it++) {
         strcpy(ifr.ifr_name, it->ifr_name);
         if (ioctl(sock, SIOCGIFFLAGS, &ifr) == 0) {
             if (! (ifr.ifr_flags & IFF_LOOPBACK)) {     // don't count loopback
@@ -65,7 +72,11 @@ Long Mac::GetMacAddress(Long& lMacAddr)
                 }
             }
         }
-        else { /* handle error */ }
+        else {
+            // handle error
+            close(sock);
+            return 3;
+        }
     }
 
     close(sock);
