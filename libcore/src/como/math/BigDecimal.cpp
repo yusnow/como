@@ -1646,10 +1646,15 @@ ECode BigDecimal::SetScale(
                     (unsigned long long)MathUtils::LONG_POWERS_OF_TEN[(Integer)diffScale]),
                            newScale, result);
         }
+        /**
+         * The caller may hand in the very BigDecimal it called this on as the
+         * result, so the unscaled value is read out before the result is
+         * dropped: dropping it can be the last reference to this one.
+         */
+        AutoPtr<IBigInteger> unscaled = Multiplication::MultiplyByTenPow(
+                CBigInteger::From(GetUnscaledValue()), (Integer)diffScale);
         result = nullptr;
-        return CBigDecimal::New(Multiplication::MultiplyByTenPow(
-                                    CBigInteger::From(GetUnscaledValue()), (Integer)diffScale),
-                                newScale, IID_IBigDecimal, (IInterface**)&result);
+        return CBigDecimal::New(unscaled, newScale, IID_IBigDecimal, (IInterface**)&result);
     }
     // return  [u,s] / [1,newScale]  with the appropriate scale and rounding
     if (mBitLength < 64 && -diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength()) {
