@@ -102,6 +102,10 @@ void MetadataSerializer::SerializeMetaConstant(
 {
     mc->mName = reinterpret_cast<char*>(SerializeAdjust(mc->mName));
     mc->mNamespace = reinterpret_cast<char*>(SerializeAdjust(mc->mNamespace));
+    if (-1 == mc->mTypeIndex) {
+        // no type info; nothing of the value is to be relocated
+        return;
+    }
     TypeKind kind = mComponent->mTypes[mc->mTypeIndex]->mKind;
     if ((kind == TypeKind::String) || (kind == TypeKind::Enum)) {
         mc->mValue.mStringValue = reinterpret_cast<char*>(SerializeAdjust(mc->mValue.mStringValue));
@@ -197,6 +201,10 @@ void MetadataSerializer::SerializeMetaParameter(
 {
     mp->mName = reinterpret_cast<char*>(SerializeAdjust(mp->mName));
     if (mp->mProperties & PARAMETER_VALUE_DEFAULT) {
+        if (-1 == mp->mTypeIndex) {
+            // no type info; cannot relocate the default value payload
+            return;
+        }
         MetaType* mt = mComponent->mTypes[mp->mTypeIndex];
         MetaValue* mv = reinterpret_cast<MetaValue*>(ALIGN((uintptr_t)mp + sizeof(MetaParameter)));
         SerializeMetaValue(mt, mv);

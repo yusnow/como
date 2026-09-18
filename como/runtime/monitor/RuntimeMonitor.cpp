@@ -623,11 +623,17 @@ ECode RuntimeMonitor::DumpRtmInvokeMethod(RTM_InvokeMethod *rtm_InvokeMethod,
 
     memcpy(&iid, &(rtm_InvokeMethod->interfaceID_mUuid), sizeof(UUID));
     FAIL_RETURN(klass->GetInterface(iid, intf));
-    FAIL_RETURN(klass->GetName(name));
-    FAIL_RETURN(klass->GetNamespace(ns));
+    if (nullptr == intf) {
+        return E_INTERFACE_NOT_FOUND_EXCEPTION;
+    }
+    FAIL_RETURN(intf->GetName(name));
+    FAIL_RETURN(intf->GetNamespace(ns));
     strBuffer += "\"interface\":\"" + ns + "::" + name + "\",";
 
-    intf->GetMethod(rtm_InvokeMethod->methodIndexPlus4, method);
+    FAIL_RETURN(intf->GetMethod(rtm_InvokeMethod->methodIndexPlus4, method));
+    if (nullptr == method) {
+        return E_NOT_FOUND_EXCEPTION;
+    }
     String strMethod;
     String methodSignature;
     FAIL_RETURN(method->GetName(strMethod));

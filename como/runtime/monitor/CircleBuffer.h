@@ -365,8 +365,9 @@ public:
                 m_nReadPos = (m_nWritePos >= count - leftcount) ?
                                                 count - leftcount : m_nWritePos;
 
-                // Read the data to the left of the write pointer
-                memcpy(buf, m_pBuf, m_nReadPos);
+                // Read the data to the left of the write pointer, after the
+                // part that was read out above
+                memcpy(buf + leftcount, m_pBuf, m_nReadPos);
                 m_bEmpty = (m_nReadPos == m_nWritePos);
                 assert(m_nReadPos <= m_nBufSize);
                 assert(m_nWritePos <= m_nBufSize);
@@ -468,6 +469,19 @@ public:
         ECode ec = string.Reserve(len + 1);
         if (FAILED(ec)) {
             return -1;
+        }
+
+        /**
+         * Reserve() has nothing to reserve in a String that has never been
+         * given any, and what is read out below would have nowhere to go. Give
+         * it some first, then let Reserve() have the last word about the size.
+         */
+        if (nullptr == (const char*)string) {
+            string = String("");
+            ec = string.Reserve(len + 1);
+            if (FAILED(ec)) {
+                return -1;
+            }
         }
 
         return Read((char*)(const char*)string, len);

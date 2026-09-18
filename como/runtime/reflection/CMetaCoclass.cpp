@@ -699,7 +699,7 @@ ECode CMetaCoclass::BuildAllConstants()
                 else {
                     for (Integer j = i;  j >= 0;  j--) {
                         delete mConstants[j];
-                        mConstants.Set(i, nullptr);
+                        mConstants.Set(j, nullptr);
                     }
                     return E_OUT_OF_MEMORY_ERROR;
                 }

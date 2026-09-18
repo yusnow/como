@@ -187,6 +187,9 @@ ECode CBootClassLoader::LoadComponent(
             Boolean onlyMetadata;
             mc->IsOnlyMetadata(onlyMetadata);
             if (! onlyMetadata) {
+                // it was loaded while this was dlopening it, so the handle
+                // this dlopened is one too many
+                dlclose(handle);
                 component = mc;
                 return NOERROR;
             }

@@ -72,7 +72,7 @@ bool ComoContext::started_ComoRuntime = false;
 ECode ComoContext::Start_ComoRuntime()
 {
     std::unique_lock<std::mutex> lock(mutex_ComoRuntime);
-    started_ComoRuntime = false;
+    started_ComoRuntime = true;
     cv_ComoRuntime.notify_all();
 
     return NOERROR;
@@ -81,7 +81,7 @@ ECode ComoContext::Start_ComoRuntime()
 ECode ComoContext::Stop_ComoRuntime()
 {
     std::unique_lock<std::mutex> lock(mutex_ComoRuntime);
-    started_ComoRuntime = true;
+    started_ComoRuntime = false;
     cv_ComoRuntime.notify_all();
 
     return NOERROR;
