@@ -221,7 +221,13 @@ Array<ILocale*> NumberFormat::GetAvailableLocales()
 ECode NumberFormat::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = mMaximumIntegerDigits * 37 + mMaxFractionDigits;
+    /*
+     * The hash is put together the way Java puts it together, where the
+     * multiplication wraps around: it is done unsigned, where the wraparound is
+     * defined, and carries the same bits back into Long.
+     */
+    hash = static_cast<Integer>((unsigned int)mMaximumIntegerDigits * 37u +
+                                (unsigned int)mMaxFractionDigits);
     return NOERROR;
 }
 

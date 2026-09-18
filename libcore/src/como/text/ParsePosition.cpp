@@ -73,7 +73,12 @@ ECode ParsePosition::Equals(
 ECode ParsePosition::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = (mErrorIndex << 16) | mIndex;
+    /*
+     * mErrorIndex is -1 while there is no error index, and shifting a negative
+     * value is not a value the type can hold: the bits are put together
+     * unsigned, and the result carries them back into Long.
+     */
+    hash = static_cast<Integer>(((unsigned int)mErrorIndex << 16) | (unsigned int)mIndex);
     return NOERROR;
 }
 
