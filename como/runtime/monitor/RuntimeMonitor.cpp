@@ -439,7 +439,14 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     Long sizeParcel;
     parcel->GetDataSize(sizeParcel);
 
-    size_t len = sizeof(RTM_InvokeMethod) + sizeParcel + arrCid.GetLength();
+    /**
+     * The ComponentID is written after the parcel data, and it is read back
+     * through a ComponentID*, so it has to land where one can be: the parcel
+     * data ahead of it is padded up to that alignment, and room for the padding
+     * is part of the message.
+     */
+    size_t len = sizeof(RTM_InvokeMethod) + sizeParcel + alignof(ComponentID) - 1 +
+                                                            arrCid.GetLength();
     if (len > RTM_INVOKEMETHOD_QUEUE_SIZE / 2) {
         // Too much parameter data to monitor
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -478,10 +485,22 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     parcel->GetData(parcelData);
     memcpy(pByte, (Byte*)parcelData, sizeParcel);
 
-    pByte += sizeParcel;
-    memcpy(pByte, (Byte*)arrCid.GetPayload(), arrCid.GetLength());
-    rtm_InvokeMethod->coclassID.mCid = (ComponentID*)(sizeof(RTM_InvokeMethod) +
-                                                                    sizeParcel);
+    /**
+     * The offset that is left in coclassID.mCid is turned back into a pointer by
+     * DeserializeRtmInvokeMethod(), and what is at that place is then used as a
+     * ComponentID, so the place has to be aligned for one. It is the address
+     * that is rounded up here, and not the offset, because where the message
+     * itself starts is not known to be aligned either - see the buf[] of the
+     * RTOS case above. The padding is zeroed, so that it is not heap garbage
+     * that goes into the message with it.
+     */
+    Byte *pParcelEnd = pByte + sizeParcel;
+    Byte *pCid = (Byte*)(((uintptr_t)pParcelEnd + alignof(ComponentID) - 1) &
+                                                ~((uintptr_t)alignof(ComponentID) - 1));
+    memset(pParcelEnd, 0, pCid - pParcelEnd);
+    memcpy(pCid, (Byte*)arrCid.GetPayload(), arrCid.GetLength());
+    rtm_InvokeMethod->coclassID.mCid = (ComponentID*)(pCid - (Byte*)rtm_InvokeMethod);
+    rtm_InvokeMethod->length = arrCid.GetLength() + (pCid - (Byte*)rtm_InvokeMethod);
     if (RTM_WhichQueue::InvokeMethodClientQueue == whichQueue) {
         Mutex::AutoLock lock(rtmInvokeMethodClientQueue_Lock);
 
