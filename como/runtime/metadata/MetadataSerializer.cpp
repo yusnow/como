@@ -16,6 +16,7 @@
 
 #include "MetadataSerializer.h"
 #include "comodef.h"
+#include "util/comolog.h"
 
 namespace como {
 
@@ -242,6 +243,7 @@ void MetadataSerializer::Deserialize(
 
     MetaComponent* mc = reinterpret_cast<MetaComponent*>(mBasePtr);
     mComponent = mc;
+    mMetadataSize = mc->mSize;
     mc->mName = reinterpret_cast<char*>(DeserializeAdjust(mc->mName));
     mc->mUri = reinterpret_cast<char*>(DeserializeAdjust(mc->mUri));
     mc->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mc->mStrContractBlock));
@@ -419,10 +421,30 @@ void MetadataSerializer::DeserializeMetaValue(
 void MetadataSerializer::DeserializeMetaType(
     /* [in] */ MetaType* mt)
 {
-    if (mt->mProperties & TYPE_EXTERNAL) {
-        char** externalPtr = reinterpret_cast<char**>(ALIGN((uintptr_t)mt + sizeof(como::MetaType)));
-        *externalPtr = reinterpret_cast<char*>(DeserializeAdjust(*externalPtr));
+    if (!(mt->mProperties & TYPE_EXTERNAL)) {
+        return;
     }
+
+    uintptr_t addr = ALIGN((uintptr_t)mt + sizeof(como::MetaType));
+
+    /**
+     * The name of the module the type lives in is meant to follow the MetaType
+     * (see MetaType in Component.h), and the offset that is kept there is
+     * turned into a pointer here, like every other offset in the metadata.
+     *
+     * The metadata is not always long enough for the name of the last type of a
+     * component: the MetaType can be the thing that ends the block, and the
+     * offset runs past it. The block is allocated with one pointer of slack,
+     * zeroed, so reading the offset stays inside the block, and what is read is
+     * the offset the metadata does carry - which is what it has always read as.
+     */
+    if (addr + sizeof(char*) > mBasePtr + mMetadataSize) {
+        Logger::D("MetadataSerializer", "The name of the module the type lives "
+                  "in runs past the end of the metadata.");
+    }
+
+    char** externalPtr = reinterpret_cast<char**>(addr);
+    *externalPtr = reinterpret_cast<char*>(DeserializeAdjust(*externalPtr));
 }
 
 uintptr_t MetadataSerializer::DeserializeAdjust(

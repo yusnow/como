@@ -129,13 +129,21 @@ ECode CoGetComponentMetadataFromFile(
         return E_COMPONENT_IO_EXCEPTION;
     }
 
-    void* data = malloc(mmc->mSize);
+    /**
+     * An external MetaType is followed by the name of the module the type lives
+     * in, and the metadata does not always have room for the name of the last
+     * one: the MetaType can be the thing that ends the block. Allocate one
+     * pointer more than the metadata is long and zero it, so a name that is not
+     * there reads as absent, and nobody has to read past the block to find out.
+     */
+    void* data = malloc(mmc->mSize + sizeof(char*));
     if (nullptr == data) {
         Logger::E("COMORT", "Malloc %lu size metadata failed.", mmc->mSize);
         free(component);
         return E_OUT_OF_MEMORY_ERROR;
     }
     memcpy(data, mmc, mmc->mSize);
+    memset(reinterpret_cast<char*>(data) + mmc->mSize, 0, sizeof(char*));
 
     MetadataSerializer serializer;
     serializer.Deserialize(reinterpret_cast<uintptr_t>(data));
@@ -198,13 +206,21 @@ ECode CoGetComponentMetadataFromBytes(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    void* data = malloc(mmc->mSize);
+    /**
+     * An external MetaType is followed by the name of the module the type lives
+     * in, and the metadata does not always have room for the name of the last
+     * one: the MetaType can be the thing that ends the block. Allocate one
+     * pointer more than the metadata is long and zero it, so a name that is not
+     * there reads as absent, and nobody has to read past the block to find out.
+     */
+    void* data = malloc(mmc->mSize + sizeof(char*));
     if (nullptr == data) {
         Logger::E("COMORT", "Malloc %lu size metadata failed.", mmc->mSize);
         free(component);
         return E_OUT_OF_MEMORY_ERROR;
     }
     memcpy(data, mmc, mmc->mSize);
+    memset(reinterpret_cast<char*>(data) + mmc->mSize, 0, sizeof(char*));
 
     MetadataSerializer serializer;
     serializer.Deserialize(reinterpret_cast<uintptr_t>(data));

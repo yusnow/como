@@ -466,6 +466,15 @@ public:
 
     int ReadString(String &string) {
         int len = GetLength();
+        if (len <= 0) {
+            /**
+             * There is nothing to read out, and the string keeps what it holds.
+             * Reserving room for one byte and reading nothing into it would
+             * hand the caller an empty string, in place of the one it had.
+             */
+            return 0;
+        }
+
         ECode ec = string.Reserve(len + 1);
         if (FAILED(ec)) {
             return -1;
@@ -484,7 +493,19 @@ public:
             }
         }
 
-        return Read((char*)(const char*)string, len);
+        int count = Read((char*)(const char*)string, len);
+        if (count < 0) {
+            count = 0;
+        }
+
+        /**
+         * What comes out is a run of bytes: the length is the length of the
+         * data in the buffer, not of the String that was written into it, and
+         * nothing puts a null at the end of them. Terminate, in the room that
+         * Reserve(len + 1) made for exactly that.
+         */
+        ((char*)(const char*)string)[count] = '\0';
+        return count;
     }
 
     int GetReadPos()
