@@ -296,12 +296,18 @@ private:
     static Integer sPageSize;
 };
 
+/**
+ * A Byte is signed, so the byte that goes into the highest position may be
+ * negative: the shifts below are done unsigned, where putting the bits there is
+ * defined. The result carries the same bits back into its own signed type.
+ */
 inline Char Bits::MakeChar(
     /* [in] */ Byte b3,
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
     /* [in] */ Byte b0) {
-    return (((b3) << 24) | ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
+    return static_cast<Char>(((unsigned int)(b3 & 0xff) << 24) |
+                             ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
 }
 
 inline Byte Bits::Char3(
@@ -327,7 +333,7 @@ inline Byte Bits::Char0(
 inline Short Bits::MakeShort(
     /* [in] */ Byte b1,
     /* [in] */ Byte b0) {
-    return (Short)((b1 << 8) | (b0 & 0xff));
+    return static_cast<Short>(((unsigned int)(b1 & 0xff) << 8) | ((b0 & 0xff)));
 }
 
 inline Byte Bits::Short1(
@@ -345,7 +351,8 @@ inline Integer Bits::MakeInteger(
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
     /* [in] */ Byte b0) {
-    return (((b3) << 24) | ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
+    return static_cast<Integer>(((unsigned int)(b3 & 0xff) << 24) |
+                                ((b2 & 0xff) << 16) | ((b1 & 0xff) << 8) | ((b0 & 0xff)));
 }
 
 inline Byte Bits::Integer3(
@@ -377,9 +384,14 @@ inline Long Bits::MakeLong(
     /* [in] */ Byte b2,
     /* [in] */ Byte b1,
     /* [in] */ Byte b0) {
-    return ((((Long)b7) << 56) | (((Long)b6 & 0xff) << 48) | (((Long)b5 & 0xff) << 40) |
-            (((Long)b4 & 0xff) << 32) | (((Long)b3 & 0xff) << 24) | (((Long)b2 & 0xff) << 16) |
-            (((Long)b1 & 0xff) << 8) | (((Long)b0 & 0xff)));
+    return static_cast<Long>(((unsigned long long)(b7 & 0xff) << 56) |
+            ((unsigned long long)(b6 & 0xff) << 48) |
+            ((unsigned long long)(b5 & 0xff) << 40) |
+            ((unsigned long long)(b4 & 0xff) << 32) |
+            ((unsigned long long)(b3 & 0xff) << 24) |
+            ((unsigned long long)(b2 & 0xff) << 16) |
+            ((unsigned long long)(b1 & 0xff) << 8) |
+            ((unsigned long long)(b0 & 0xff)));
 }
 
 inline Byte Bits::Long7(
