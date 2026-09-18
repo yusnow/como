@@ -810,30 +810,13 @@ ECode AbstractStringBuilder::IndexOf(
     /* [out] */ Integer& idx)
 {
     idx = -1;
-    Integer i = 0;
-    Integer byteSize;
-    const char* p = mValue;
-    const char* end = mValue + mByteCount;
-    const char* psub = nullptr;
-    while (*p && p < end) {
-        byteSize = String::UTF8SequenceLength(*p);
-        if (byteSize == 0 || p + byteSize > end) {
-            return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-        }
-        if (i >= fromIndex && nullptr == psub) {
-            psub = strstr(p, str.string());
-            if (nullptr == psub) {
-                idx = -1;
-                break;
-            }
-        }
-        if (p == psub) {
-            idx = i;
-            break;
-        }
-        p += byteSize;
-        i++;
-    }
+    /**
+     * mValue holds mByteCount bytes and is not null-terminated, so strstr()
+     * cannot be asked to search it: it reads past the end of the buffer
+     * looking for the null. Same as LastIndexOf() below, search a String
+     * made of those bytes instead.
+     */
+    idx = String(mValue, mByteCount).IndexOf(str, fromIndex);
     return NOERROR;
 }
 

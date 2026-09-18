@@ -215,14 +215,18 @@ BaseLocale::Key::Key(
     /* [in] */ const String& region)
     : mLang(language), mScrt(""), mRegn(region), mVart(""), mNormalized(true)
 {
-    Integer h = language.GetHashCode();
+    /**
+     * The hash is meant to wrap around, the way it does in Java, and wrapping
+     * a signed integer is not defined in C++: compute it unsigned.
+     */
+    unsigned int h = (unsigned int)(Integer)language.GetHashCode();
     if (!region.Equals("")) {
         Integer len = region.GetByteLength();
         for (Integer i = 0; i < len; i++) {
-            h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
+            h = 31 * h + (unsigned int)LocaleUtils::ToLower(region.string()[i]);
         }
     }
-    mHash = h;
+    mHash = (Integer)h;
 }
 
 BaseLocale::Key::Key(
@@ -232,12 +236,12 @@ BaseLocale::Key::Key(
     /* [in] */ const String& variant,
     /* [in] */ Boolean normalized)
 {
-    Integer h = 0;
+    unsigned int h = 0;
     if (!language.IsNull()) {
         mLang = language;
         Integer len = language.GetByteLength();
         for (Integer i = 0; i < len; i++) {
-            h = 31 * h + LocaleUtils::ToLower(language.string()[i]);
+            h = 31 * h + (unsigned int)LocaleUtils::ToLower(language.string()[i]);
         }
     } else {
         mLang = "";
@@ -246,7 +250,7 @@ BaseLocale::Key::Key(
         mScrt = script;
         Integer len = script.GetByteLength();
         for (Integer i = 0; i < len; i++) {
-            h = 31 * h + LocaleUtils::ToLower(script.string()[i]);
+            h = 31 * h + (unsigned int)LocaleUtils::ToLower(script.string()[i]);
         }
     } else {
         mScrt = "";
@@ -255,7 +259,7 @@ BaseLocale::Key::Key(
         mRegn = region;
         Integer len = region.GetByteLength();
         for (Integer i = 0; i < len; i++) {
-            h = 31 * h + LocaleUtils::ToLower(region.string()[i]);
+            h = 31 * h + (unsigned int)LocaleUtils::ToLower(region.string()[i]);
         }
     } else {
         mRegn = "";
@@ -264,12 +268,12 @@ BaseLocale::Key::Key(
         mVart = variant;
         Integer len = variant.GetByteLength();
         for (Integer i = 0; i < len; i++) {
-            h = 31 * h + variant.string()[i];
+            h = 31 * h + (unsigned int)variant.string()[i];
         }
     } else {
         mVart = "";
     }
-    mHash = h;
+    mHash = (Integer)h;
     mNormalized = normalized;
 }
 

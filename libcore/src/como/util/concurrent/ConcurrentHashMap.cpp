@@ -929,13 +929,19 @@ void ConcurrentHashMap::Transfer(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Array<Node*>* nextTab)
 {
+    /**
+     * The table this transfer moves the nodes into, when the caller does not
+     * hand one in. It has to outlive the if below: nextTab is made to point
+     * at it, and it is used - as nextTab - for the rest of the transfer.
+     */
+    Array<Node*> nt;
     Integer n = tab.GetLength();
     Integer stride;
     if ((stride = (GetNCPU() > 1) ? (((UInteger)n) >> 3) / GetNCPU() : n) < MIN_TRANSFER_STRIDE) {
         stride = MIN_TRANSFER_STRIDE;  // subdivide range
     }
     if (nullptr == nextTab) {
-        Array<Node*> nt(n << 1);
+        nt = Array<Node*>(n << 1);
         nextTab = &nt;
         VOLATILE_SET(mNextTable, nt);
         VOLATILE_SET(mTransferIndex, n);
