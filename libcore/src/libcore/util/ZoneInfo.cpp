@@ -351,12 +351,18 @@ Long ZoneInfo::RoundDownMillisToSeconds(
     /* [in] */ Long millis)
 {
     if (millis < 0) {
-        // If the time is less than zero then subtract 999 and then divide by 1000 rounding
-        // towards 0 as usual, e.g.
-        // -12345 -> -13344 / 1000 = -13
-        // -12000 -> -12999 / 1000 = -12
-        // -12001 -> -13000 / 1000 = -13
-        return (millis - 999) / 1000;
+        // If the time is less than zero then round the division towards 0 down
+        // by one whenever it did not come out even, e.g.
+        // -12345 -> -12 - 1 = -13
+        // -12000 -> -12
+        // -12001 -> -12 - 1 = -13
+        /*
+         * Subtracting the 999 first does the same, except for the smallest
+         * Long, where the subtraction is not a value the type can hold: the
+         * remainder tells whether the division came out even, and neither it
+         * nor the division runs off the end.
+         */
+        return millis / 1000 - (millis % 1000 != 0 ? 1 : 0);
     } else {
         return millis / 1000;
     }
@@ -366,12 +372,17 @@ Long ZoneInfo::RoundUpMillisToSeconds(
     /* [in] */ Long millis)
 {
     if (millis > 0) {
-        // If the time is greater than zero then add 999 and then divide by 1000 rounding
-        // towards 0 as usual, e.g.
-        // 12345 -> 13344 / 1000 = 13
-        // 12000 -> 12999 / 1000 = 12
-        // 12001 -> 13000 / 1000 = 13
-        return (millis + 999) / 1000;
+        // If the time is greater than zero then round the division towards 0 up
+        // by one whenever it did not come out even, e.g.
+        // 12345 -> 12 + 1 = 13
+        // 12000 -> 12
+        // 12001 -> 12 + 1 = 13
+        /*
+         * The same the other way round: adding the 999 first would run off the
+         * end for the greatest Long, where the sum is not a value the type can
+         * hold.
+         */
+        return millis / 1000 + (millis % 1000 != 0 ? 1 : 0);
     } else {
         return millis / 1000;
     }
