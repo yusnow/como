@@ -93,9 +93,13 @@ void BitLevel::ShiftLeftOneBit(
 {
     Integer carry = 0;
     for (Integer i = 0; i < srcLen; i++) {
-        Integer value = source[i];
-        result[i] = (value << 1) | carry;
-        carry = ((UInteger)value) >> 31;
+        /**
+         * The digits are packed in an Integer, which is signed: the shift is
+         * done unsigned, where the bit that falls off the top is simply gone.
+         */
+        UInteger value = (UInteger)source[i];
+        result[i] = static_cast<Integer>((value << 1) | (UInteger)carry);
+        carry = value >> 31;
     }
     if (carry != 0) {
         result[srcLen] = carry;

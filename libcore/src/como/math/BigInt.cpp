@@ -98,7 +98,12 @@ void BigInt::PutLongInt(
     if (val >= 0) {
         PutULongInt(val, false);
     } else {
-        PutULongInt(-val, true);
+        /**
+         * PutULongInt() takes the value as unsigned, so the smallest Long
+         * negates to 2^63 there, which is what gives -2^63: negating it is not
+         * a value Long can hold, so it is done unsigned.
+         */
+        PutULongInt(static_cast<Long>(-(uint64_t)val), true);
     }
 }
 
@@ -305,7 +310,12 @@ Long BigInt::LongInt()
     uint64_t word;
 
     if (BN_get_u64(a, &word)) {
-        return BN_is_negative(a) ? -((Long)word) : word;
+        /**
+         * The smallest Long is the one value whose negation is not a value the
+         * type can hold: it is negated unsigned, where the wraparound is
+         * defined, and comes back as itself.
+         */
+        return BN_is_negative(a) ? static_cast<Long>(-word) : static_cast<Long>(word);
     } else {
         // This should be unreachable if our caller checks BigInt::twosCompFitsIntoBytes(8)
         CHECK(0);

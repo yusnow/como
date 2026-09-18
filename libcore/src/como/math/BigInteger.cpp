@@ -380,7 +380,13 @@ ECode BigInteger::ValueOf(
     if (value < 0) {
         if (value != -1) {
             bi = nullptr;
-            return CBigInteger::New(-1, -value, IID_IBigInteger, (IInterface**)&bi);
+            /**
+             * The constructor takes the value as unsigned, so the smallest Long
+             * negates to 2^63 there, which is what gives -2^63: negating it is
+             * not a value Long can hold, so it is done unsigned.
+             */
+            return CBigInteger::New(-1, static_cast<Long>(-(unsigned long long)value),
+                                    IID_IBigInteger, (IInterface**)&bi);
         }
         bi = GetMINUS_ONE();
         return NOERROR;
