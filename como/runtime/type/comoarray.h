@@ -210,6 +210,7 @@ Array<T>::Array(
     }
     mData = other.mData;
     mSize = other.mSize;
+    mType = other.mType;
 }
 
 template<typename T>
@@ -218,6 +219,7 @@ Array<T>::Array(
 {
     mData = other.mData;
     mSize = other.mSize;
+    mType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
 }
@@ -228,7 +230,9 @@ Array<T>::Array(
     : Array(list.size())
 {
     mType = Type2Kind<T>::Kind();
-    if (Alloc(list.size())) {
+
+    // Array(list.size()) above has made room for the items already
+    if (nullptr != mData) {
         Long i;
         typename std::initializer_list<T>::const_iterator it;
         for (it = list.begin(), i = 0;  it != list.end();  ++it, ++i) {

@@ -385,7 +385,8 @@ ECode String::GetUTF16Chars(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    Integer byteSize, count = 0, i = 0;
+    // dstBegin is where in dst the characters are asked to go
+    Integer byteSize, count = 0, i = dstBegin;
     const char* p = mString;
     const char* end = mString + GetByteLength() + 1;
     while (('\0' != *p) && (p < end)) {
@@ -468,7 +469,8 @@ Boolean String::RegionMatches(
 
     Integer tsize, osize;
     const char* tstr = mString + ToByteIndex(toffset);
-    const char* ostr = other.string() + ToByteIndex(ooffset);
+    // the byte offset in `other` is one of its own, of this string it is not
+    const char* ostr = other.mString + other.ToByteIndex(ooffset);
     while (len-- > 0) {
         Char tc = GetCharInternal(tstr, &tsize);
         Char oc = GetCharInternal(ostr, &osize);
@@ -496,7 +498,8 @@ Boolean String::RegionMatchesIgnoreCase(
     }
     Integer tsize, osize;
     const char* tstr = mString + ToByteIndex(toffset);
-    const char* ostr = other.string() + ToByteIndex(ooffset);
+    // the byte offset in `other` is one of its own, of this string it is not
+    const char* ostr = other.mString + other.ToByteIndex(ooffset);
     while (len-- > 0) {
         Char tc = GetCharInternal(tstr, &tsize);
         Char oc = GetCharInternal(ostr, &osize);
