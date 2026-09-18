@@ -88,7 +88,11 @@ Long Random::SeedUniquifier()
     for (;;) {
         Long current;
         GetSeedUniquifier()->Get(current);
-        Long next = current * 1181783497276652981LL;
+        /*
+         * The multiplication wraps around, which is what makes the next seed:
+         * it is done unsigned, where the wraparound is defined.
+         */
+        Long next = static_cast<Long>((ULong)current * 1181783497276652981ULL);
         Boolean succeeded;
         if (GetSeedUniquifier()->CompareAndSet(current, next, &succeeded), succeeded) {
             return next;
@@ -119,7 +123,13 @@ Integer Random::Next(
     Boolean succeeded;
     do {
         mSeed->Get(oldseed);
-        nextseed = (oldseed * sMultiplier + sAddend) & sMask;
+        /*
+         * The multiplication and the addition wrap around, which is what makes
+         * the next seed: they are done unsigned, where the wraparound is
+         * defined, and the mask cuts it back down to 48 bits.
+         */
+        nextseed = static_cast<Long>(((ULong)oldseed * (ULong)sMultiplier +
+                                      (ULong)sAddend) & (ULong)sMask);
     } while (mSeed->CompareAndSet(oldseed, nextseed, &succeeded), !succeeded);
     return (Integer)(((ULong)nextseed) >> (48 - bits));
 }
