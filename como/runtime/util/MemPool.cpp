@@ -51,6 +51,7 @@ namespace como {
  */
 CMemPool::CMemPool()
     : m_pMemBlock(nullptr)
+    , shouldFreeMemBlock(false)
     , m_pAllocatedMemBlock(nullptr)
     , m_pFreeMemBlock(nullptr)
     , m_ulBlockSize(0)
@@ -58,7 +59,14 @@ CMemPool::CMemPool()
 {}
 
 CMemPool::CMemPool(void *buffer, size_t ulUnitNum, size_t ulUnitSize)
-    : m_pAllocatedMemBlock(nullptr)
+    : m_pMemBlock(nullptr)
+    /**
+     * The destructor reads shouldFreeMemBlock to know whether the block is one
+     * it has to free, and SetBuffer() does not reach the point where it sets
+     * the flag when it fails to allocate one, so it has to be set here.
+     */
+    , shouldFreeMemBlock(false)
+    , m_pAllocatedMemBlock(nullptr)
     , m_pFreeMemBlock(nullptr)
 {
     (void)SetBuffer(buffer, ulUnitNum, ulUnitSize);
