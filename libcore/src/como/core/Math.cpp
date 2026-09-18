@@ -175,13 +175,17 @@ Double Math::Min(
 Integer Math::Signum(
     /* [in] */ Integer i)
 {
-    return (i >> 31) | (((UInteger)-i) >> 31);
+    /**
+     * Negating the smallest Integer is not a value the type can hold, so the
+     * negation is done unsigned, where the wraparound is defined.
+     */
+    return (i >> 31) | (((UInteger)(-(UInteger)i)) >> 31);
 }
 
 Integer Math::Signum(
     /* [in] */ Long l)
 {
-    return static_cast<Integer>((l >> 63) | (((ULong)-l) >> 63));
+    return static_cast<Integer>((l >> 63) | (((ULong)(-(ULong)l)) >> 63));
 }
 
 Short Math::ReverseBytes(
@@ -193,15 +197,22 @@ Short Math::ReverseBytes(
 Integer Math::ReverseBytes(
     /* [in] */ Integer i)
 {
-    return ((((UInteger)i) >> 24)) | ((i >> 8) & 0xFF00) | ((i << 8) & 0xFF0000) | ((i << 24));
+    /**
+     * The shifts are done unsigned: shifting a bit into the sign of a signed
+     * type is not a value the type can hold.
+     */
+    UInteger ui = (UInteger)i;
+    return (Integer)((ui >> 24) | ((ui >> 8) & 0xFF00) |
+                     ((ui << 8) & 0xFF0000) | (ui << 24));
 }
 
 Long Math::ReverseBytes(
     /* [in] */ Long l)
 {
-    l = (l & 0x00ff00ff00ff00ffLL) << 8 | ((((ULong)l) >> 8) & 0x00ff00ff00ff00ffLL);
-    return (l << 48) | ((l & 0xffff0000LL) << 16) | ((((ULong)l) >> 16) & 0xffff0000LL) |
-           (((ULong)l) >> 48);
+    ULong ul = (ULong)l;
+    ul = (ul & 0x00ff00ff00ff00ffULL) << 8 | ((ul >> 8) & 0x00ff00ff00ff00ffULL);
+    return (Long)((ul << 48) | ((ul & 0xffff0000ULL) << 16) |
+                  ((ul >> 16) & 0xffff0000ULL) | (ul >> 48));
 }
 
 Double Math::CopySign(
@@ -418,36 +429,35 @@ Integer Math::NumberOfLeadingZeros(
         return 32;
     }
     Integer n = 1;
-    Integer i = value;
-    if (((UInteger)i) >> 16 == 0) {
+    UInteger i = (UInteger)value;
+    if (i >> 16 == 0) {
         n += 16;
         i <<= 16;
     }
-    if (((UInteger)i) >> 24 == 0) {
+    if (i >> 24 == 0) {
         n += 8;
         i <<= 8;
     }
-    if (((UInteger)i) >> 28 == 0) {
+    if (i >> 28 == 0) {
         n += 4;
         i <<= 4;
     }
-    if (((UInteger)i) >> 30 == 0) {
+    if (i >> 30 == 0) {
         n += 2;
         i <<= 2;
     }
-    n -= ((UInteger)i) >> 31;
+    n -= static_cast<Integer>(i >> 31);
     return n;
 }
 
 Integer Math::NumberOfTrailingZeros(
     /* [in] */ Integer value)
 {
-    Integer y;
     if (value == 0)
         return 32;
     Integer n = 31;
-    Integer i = value;
-    y = i << 16;
+    UInteger i = (UInteger)value;
+    UInteger y = i << 16;
     if (y != 0) {
         n = n - 16;
         i = y;
@@ -467,7 +477,7 @@ Integer Math::NumberOfTrailingZeros(
         n = n - 2;
         i = y;
     }
-    n -= ((UInteger)(i << 1)) >> 31;
+    n -= static_cast<Integer>((i << 1) >> 31);
     return n;
 }
 
@@ -489,28 +499,28 @@ Integer Math::NumberOfLeadingZeros(
         return 64;
     }
     Integer n = 1;
-    Integer x = static_cast<Integer>(((ULong)value) >> 32);
+    UInteger x = static_cast<UInteger>(((ULong)value) >> 32);
     if (x == 0) {
         n += 32;
-        x = static_cast<Integer>(value);
+        x = static_cast<UInteger>(value);
     }
-    if (static_cast<UInteger>(x) >> 16 == 0) {
+    if (x >> 16 == 0) {
         n += 16;
         x <<= 16;
     }
-    if (static_cast<UInteger>(x) >> 24 == 0) {
+    if (x >> 24 == 0) {
         n += 8;
         x <<= 8;
     }
-    if (static_cast<UInteger>(x) >> 28 == 0) {
+    if (x >> 28 == 0) {
         n += 4;
         x <<= 4;
     }
-    if (static_cast<UInteger>(x) >> 30 == 0) {
+    if (x >> 30 == 0) {
         n += 2;
         x <<= 2;
     }
-    n -= static_cast<UInteger>(x) >> 31;
+    n -= static_cast<Integer>(x >> 31);
     return n;
 }
 

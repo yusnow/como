@@ -340,12 +340,17 @@ inline Double Math::Pow(
 
 inline Integer Math::Abs(
     /* [in] */ Integer a) {
-    return (a < 0) ? -a : a;
+    /**
+     * The smallest Integer has no positive counterpart: as in Java, its
+     * absolute value stays negative. Negating it is only a value the type can
+     * hold as an unsigned one, where the wraparound is defined.
+     */
+    return (a < 0) ? static_cast<Integer>(-(unsigned int)a) : a;
 }
 
 inline Long Math::Abs(
     /* [in] */ Long a) {
-    return (a < 0) ? -a : a;
+    return (a < 0) ? static_cast<Long>(-(unsigned long long)a) : a;
 }
 
 inline Double Math::Abs(
