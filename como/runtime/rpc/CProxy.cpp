@@ -461,7 +461,10 @@ void Init_Proxy_Entry()
             PAGE_ALIGN(PROXY_ENTRY_SIZE * PROXY_ENTRY_NUMBER),
             PROT_READ | PROT_WRITE | PROT_EXEC,
             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
-    if (PROXY_ENTRY == 0) {
+    if (PROXY_ENTRY == reinterpret_cast<HANDLE>(MAP_FAILED)) {
+        // mmap() fails with MAP_FAILED, not with 0: kept at 0, the entries
+        // are just not made.
+        PROXY_ENTRY = 0;
         Logger::E("CProxy", "Mmap PROXY_ENTRY failed");
         return;
     }
@@ -1769,7 +1772,16 @@ ECode InterfaceProxy::ProxyEntry(
 
 do {
     AutoPtr<IMetaMethod> method;
-    thisObj->mTargetMetadata->GetMethod(methodIndex + 4, method);
+    ec = thisObj->mTargetMetadata->GetMethod(methodIndex + 4, method);
+    if (FAILED(ec)) {
+        // goto ProxyExit;
+        break;
+    }
+    if (nullptr == method) {
+        ec = E_NOT_FOUND_EXCEPTION;
+        // goto ProxyExit;
+        break;
+    }
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         String name, signature;

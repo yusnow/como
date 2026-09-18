@@ -182,8 +182,10 @@ ECode FindExportObject(
 
 static Boolean Cmp_PVoid(void *p1, void *p2)
 {
-    Boolean matched;
-    ((IStub*)p1)->Match((IInterfacePack*)p2, matched);
+    Boolean matched = false;
+    if (FAILED(((IStub*)p1)->Match((IInterfacePack*)p2, matched))) {
+        return false;
+    }
     return matched;
 }
 

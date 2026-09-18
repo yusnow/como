@@ -63,6 +63,12 @@ ECode CoCreateParcel(
 {
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        // the channel of this RPC type was not built in: dbus and, with
+        // RPC_OVER_ZeroMQ_SUPPORT, ZeroMQ
+        parcel = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     return factory->CreateParcel(parcel);
 }
 
@@ -72,6 +78,10 @@ ECode CoCreateInterfacePack(
 {
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        ipack = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     return factory->CreateInterfacePack(ipack);
 }
 
@@ -83,6 +93,10 @@ ECode CoCreateProxy(
 {
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        proxy = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     AutoPtr<IRPCChannel> channel;
     ECode ec = factory->CreateChannel(RPCPeer::Proxy, channel);
     if (FAILED(ec)) {
@@ -111,6 +125,10 @@ ECode CoCreateStub(
 {
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        stub = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     AutoPtr<IRPCChannel> channel;
     ECode ec = factory->CreateChannel(RPCPeer::Stub, channel);
     if (FAILED(ec)) {
@@ -132,6 +150,10 @@ ECode CoMarshalInterface(
 
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        ipack = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     return factory->MarshalInterface(object, ipack);
 }
 
@@ -147,6 +169,10 @@ ECode CoUnmarshalInterface(
 
     AutoPtr<IRPCChannelFactory> factory =
                     ((type == RPCType::Local) ? sLocalFactory : sRemoteFactory);
+    if (nullptr == factory) {
+        object = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
     return factory->UnmarshalInterface(data, object);
 }
 

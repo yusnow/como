@@ -452,7 +452,9 @@ ECode InterfaceStub::UnmarshalArguments(
                     break;
                 }
                 case TypeKind::Interface: {
-                    IInterface** intf = new IInterface*;
+                    // initialized to nullptr: it is read back - and, being
+                    // read as an AutoPtr, released - before ever being set
+                    IInterface** intf = new IInterface*(nullptr);
                     if (nullptr == intf) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "new IInterface* error");
                         return E_OUT_OF_MEMORY_ERROR;
