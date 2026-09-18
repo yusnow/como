@@ -388,22 +388,28 @@ ECode DecimalFormatSymbols::Equals(
 ECode DecimalFormatSymbols::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = mZeroDigit;
-    hash = hash * 37 + mGroupingSeparator;
-    hash = hash * 37 + mDecimalSeparator;
-    hash = hash * 37 + mPercent;
-    hash = hash * 37 + mPerMill;
-    hash = hash * 37 + mDigit;
-    hash = hash * 37 + mMinusSign;
-    hash = hash * 37 + mPatternSeparator;
-    hash = hash * 37 + mInfinity.GetHashCode();
-    hash = hash * 37 + mNaN.GetHashCode();
-    hash = hash * 37 + mCurrencySymbol.GetHashCode();
-    hash = hash * 37 + mIntlCurrencySymbol.GetHashCode();
-    hash = hash * 37 + Object::GetHashCode(mCurrency);
-    hash = hash * 37 + mMonetarySeparator;
-    hash = hash * 37 + mExponentialSeparator.GetHashCode();
-    hash = hash * 37 + Object::GetHashCode(mLocale);
+    /**
+     * The hash is built the way Java builds it, where the multiplication wraps
+     * around: it is accumulated unsigned, where the wraparound is defined, and
+     * carries the same bits back into Long.
+     */
+    unsigned long long h = (unsigned long long)mZeroDigit;
+    h = h * 37 + (unsigned long long)mGroupingSeparator;
+    h = h * 37 + (unsigned long long)mDecimalSeparator;
+    h = h * 37 + (unsigned long long)mPercent;
+    h = h * 37 + (unsigned long long)mPerMill;
+    h = h * 37 + (unsigned long long)mDigit;
+    h = h * 37 + (unsigned long long)mMinusSign;
+    h = h * 37 + (unsigned long long)mPatternSeparator;
+    h = h * 37 + (unsigned long long)mInfinity.GetHashCode();
+    h = h * 37 + (unsigned long long)mNaN.GetHashCode();
+    h = h * 37 + (unsigned long long)mCurrencySymbol.GetHashCode();
+    h = h * 37 + (unsigned long long)mIntlCurrencySymbol.GetHashCode();
+    h = h * 37 + (unsigned long long)Object::GetHashCode(mCurrency);
+    h = h * 37 + (unsigned long long)mMonetarySeparator;
+    h = h * 37 + (unsigned long long)mExponentialSeparator.GetHashCode();
+    h = h * 37 + (unsigned long long)Object::GetHashCode(mLocale);
+    hash = static_cast<Long>(h);
     return NOERROR;
 }
 

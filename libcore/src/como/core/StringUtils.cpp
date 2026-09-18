@@ -402,7 +402,11 @@ static void GetChars(
     // Fall thru to fast mode for smaller numbers
     // assert(i2 <= 65536, i2);
     for (;;) {
-        q2 = (static_cast<UInteger>(i2 * 52429)) >> (16 + 3);
+        /**
+         * The quotient is taken the way Java takes it, where the multiplication
+         * wraps around: it is done unsigned, where the wraparound is defined.
+         */
+        q2 = static_cast<Integer>(((UInteger)i2 * 52429u) >> (16 + 3));
         r = i2 - ((q2 << 3) + (q2 << 1));  // r = i2-(q2*10) ...
         buf[--charPos] = digits[r];
         i2 = q2;
@@ -422,7 +426,11 @@ static Integer StringSize(
         if (x < p) {
             return i;
         }
-        p = 10 * p;
+        /**
+         * The last power of ten the loop builds does not fit in a Long: it is
+         * built unsigned, and the loop ends without looking at it.
+         */
+        p = static_cast<Long>((unsigned long long)p * 10);
     }
     return 19;
 }

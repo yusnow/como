@@ -808,7 +808,12 @@ ECode BigDecimal::Multiply(
     /* Let be: this = [u1,s1] and multiplicand = [u2,s2] so:
      * this x multiplicand = [ s1 * s2 , s1 + s2 ] */
     if (mBitLength + multiplicandObj->mBitLength < 64) {
-        Long unscaledValue = mSmallValue * multiplicandObj->mSmallValue;
+        /**
+         * The wraparound of the product is detected just below, so the
+         * multiplication is done unsigned, where the wraparound is defined.
+         */
+        Long unscaledValue = static_cast<Long>((unsigned long long)mSmallValue *
+                (unsigned long long)multiplicandObj->mSmallValue);
         // b/19185440 Case where result should be +2^63 but unscaledValue overflowed to -2^63
         Boolean longMultiplicationOverflowed =
             (unscaledValue == ILong::MIN_VALUE) &&
@@ -1637,7 +1642,8 @@ ECode BigDecimal::SetScale(
         // return  [u * 10^(s2 - s), newScale]
         if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
             (mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[(Integer)diffScale]) < 64) {
-            return ValueOf(mSmallValue * MathUtils::LONG_POWERS_OF_TEN[(Integer)diffScale],
+            return ValueOf(static_cast<Long>((unsigned long long)mSmallValue *
+                    (unsigned long long)MathUtils::LONG_POWERS_OF_TEN[(Integer)diffScale]),
                            newScale, result);
         }
         result = nullptr;
