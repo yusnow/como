@@ -40,7 +40,13 @@ ECode Support_ListTest::RunTest()
     for (Integer counter = 0; counter < 100; counter++) {
         AutoPtr<IInterface> elem;
         mList->Get(counter, elem);
-        hashCode = 31 * hashCode + Object::GetHashCode(elem);
+        /*
+         * The hash is accumulated the way Java accumulates it, where the
+         * multiplication wraps around: it is done unsigned, where the
+         * wraparound is defined, and comes back as the Integer it wraps to.
+         */
+        hashCode = static_cast<Integer>(31u * (unsigned int)hashCode +
+                (unsigned int)(Integer)Object::GetHashCode(elem));
         AutoPtr<IInteger> intObj;
         CInteger::New(counter, IID_IInteger, (IInterface**)&intObj);
         EXPECT_TRUE(Object::Equals(elem, intObj));
