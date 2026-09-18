@@ -300,7 +300,11 @@ void RealToString::BigIntDigitGenerator(
         *R = f;
         *mplus = *mminus = 1;
         simpleShiftLeftHighPrecision(mminus, RM_SIZE, e);
-        if (f != (2 << (p - 1))) {
+        /*
+         * p is 52 for a double, and a shift by 51 is out of range for an int:
+         * the constant is built in 64 bits, where it fits.
+         */
+        if (f != (2ll << (p - 1))) {
             simpleShiftLeftHighPrecision(R, RM_SIZE, e + 1);
             *S = 2;
             /*
@@ -318,7 +322,7 @@ void RealToString::BigIntDigitGenerator(
             simpleShiftLeftHighPrecision(mplus, RM_SIZE, e + 1);
         }
     } else {
-        if (isDenormalized || (f != (2 << (p - 1)))) {
+        if (isDenormalized || (f != (2ll << (p - 1)))) {
             *R = f << 1;
             *S = 1;
             simpleShiftLeftHighPrecision(S, STemp_SIZE, 1 - e);
