@@ -90,12 +90,18 @@ String::String(
     , mCharCount(0)
 {
     if (string != nullptr) {
-        Integer len = strlen(string);
-        if ((byteSize >= 0) && (byteSize <= len)) {
-            mString = AllocFromUTF8(string, byteSize);
+        /**
+         * The bytes to take are handed over as a pointer and a count, and they
+         * need not end with a null: callers do pass buffers that are exactly
+         * byteSize bytes long. strlen() of such a buffer reads past its end,
+         * so look for the null no further than byteSize.
+         */
+        if (byteSize >= 0) {
+            const char* nul = static_cast<const char*>(memchr(string, '\0', byteSize));
+            mString = AllocFromUTF8(string, (nullptr == nul) ? byteSize : nul - string);
         }
         else {
-            mString = AllocFromUTF8(string, len);
+            mString = AllocFromUTF8(string, strlen(string));
         }
     }
 }
@@ -152,11 +158,13 @@ String::String(
     , mCharCount(0)
 {
     /**
-     * Because the data in the Array bytes has trailing zeros ('\0'), we use
-     * `< bytes.GetLength()` instead of `<=` here to exclude the space occupied
-     * by the trailing zeros.
+     * start and length describe the range of bytes to take, and the range has
+     * to lie within the array. Note that a range that reaches the end of the
+     * array - `start + length == bytes.GetLength()` - is as valid as any: a
+     * caller asking for every byte of the array used to be given an empty
+     * String instead.
      */
-    if ((start >= 0) && (length > 0) && (start + length < bytes.GetLength())) {
+    if ((start >= 0) && (length > 0) && (start + length <= bytes.GetLength())) {
         mString = AllocFromUTF8(reinterpret_cast<char*>(bytes.GetPayload()) + start, length);
     }
 }
@@ -237,16 +245,20 @@ Integer String::GetByteLength() const
 Long String::GetHashCode() const
 {
     // BKDR Hash Function
-    Long seed = 31; // 31 131 1313 13131 131313 etc..
-    Long hash = 0;
+    /**
+     * The hash is meant to wrap around, the way it does in Java, and wrapping
+     * a signed integer is not defined in C++: compute it unsigned.
+     */
+    unsigned long long seed = 31; // 31 131 1313 13131 131313 etc..
+    unsigned long long hash = 0;
 
     const char* string = mString;
     if (nullptr != string) {
         for ( ;  *string;  ++string) {
-            hash = hash * seed + (*string);
+            hash = hash * seed + (unsigned long long)(*string);
         }
     }
-    return hash;
+    return (Long)hash;
 }
 
 Char String::GetChar(

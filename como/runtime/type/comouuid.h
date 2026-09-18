@@ -34,13 +34,12 @@ inline bool operator==(
     /* [in] */ const UUID& id1,
     /* [in] */ const UUID& id2)
 {
-#ifdef __SIZEOF_INT128__
-    if (*(__int128 *)&id1 == *(__int128 *)&id2)
-        return true;
-    return false;
-#else
+    /**
+     * A UUID is built out of an int, shorts and bytes, so it is not aligned
+     * the way an __int128 has to be: reading one through an __int128 * is not
+     * defined behaviour, whatever the machine happens to make of it.
+     */
     return !memcmp(&id1, &id2, sizeof(UUID));
-#endif
 }
 
 extern const UUID UUID_ZERO;

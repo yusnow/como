@@ -84,28 +84,19 @@ inline bool operator==(
     /* [in] */ const InterfaceID& iid1,
     /* [in] */ const InterfaceID& iid2)
 {
-#ifdef __SIZEOF_INT128__
-    if (*(__int128 *)&iid1.mUuid == *(__int128 *)&iid2.mUuid) {
-        return true;
-    }
-    return false;
-#else
+    /**
+     * A UUID is built out of an int, shorts and bytes, so it is not aligned
+     * the way an __int128 has to be: reading one through an __int128 * is not
+     * defined behaviour, whatever the machine happens to make of it.
+     */
     return !memcmp(&iid1.mUuid, &iid2.mUuid, sizeof(UUID));
-#endif
 }
 
 inline bool operator!=(
     /* [in] */ const InterfaceID& iid1,
     /* [in] */ const InterfaceID& iid2)
 {
-#ifdef __SIZEOF_INT128__
-    if (*(__int128 *)&iid1.mUuid != *(__int128 *)&iid2.mUuid) {
-        return true;
-    }
-    return false;
-#else
-    return memcmp(&iid1.mUuid, &iid2.mUuid, sizeof(UUID));
-#endif
+    return 0 != memcmp(&iid1.mUuid, &iid2.mUuid, sizeof(UUID));
 }
 
 struct ComponentID
@@ -118,28 +109,14 @@ inline bool operator==(
     /* [in] */ const ComponentID& cid1,
     /* [in] */ const ComponentID& cid2)
 {
-#ifdef __SIZEOF_INT128__
-    if (*(__int128 *)&cid1.mUuid == *(__int128 *)&cid2.mUuid) {
-        return true;
-    }
-    return false;
-#else
     return !memcmp(&cid1.mUuid, &cid2.mUuid, sizeof(UUID));
-#endif
 }
 
 inline bool operator!=(
     /* [in] */ const ComponentID& cid1,
     /* [in] */ const ComponentID& cid2)
 {
-#ifdef __SIZEOF_INT128__
-    if (*(__int128 *)&cid1.mUuid != *(__int128 *)&cid2.mUuid) {
-        return true;
-    }
-    return false;
-#else
-    return memcmp(&cid1.mUuid, &cid2.mUuid, sizeof(UUID));
-#endif
+    return 0 != memcmp(&cid1.mUuid, &cid2.mUuid, sizeof(UUID));
 }
 
 } // namespace como
