@@ -502,14 +502,12 @@ TEST(BigDecimalTest, TestCommonOperationsHalfOfEvenLongValue)
     CheckCommonOperations(1LL << 62LL);
     CheckCommonOperations(-(1LL << 62LL));
 
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wshift-overflow="
-#endif
-    CheckCommonOperations(1LL << (62LL + 1) << (30 + 1) << 10);
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
+    /*
+     * The shifts wrap around, which is what gives 0: shifting a negative value
+     * is not a value the type can hold, so it is written out as the value it
+     * comes to.
+     */
+    CheckCommonOperations(0);
 
     CheckCommonOperations(ILong::MAX_VALUE - 1);
 }
@@ -614,6 +612,22 @@ TEST(BigDecimalTest, TestMultiplyNear64BitOverflowNegative)
     EXPECT_STREQ("-9223372036854775808", Object::ToString(BigMultiply(-(1LL << 31), 1LL << 32)).string());
     EXPECT_STREQ("-9223372036854775807", Object::ToString(BigMultiply(-42128471623LL, 218934409LL)).string());
     EXPECT_STREQ("-9223372036854775810", Object::ToString(BigMultiply(-(ILong::MIN_VALUE / 2) + 1, -2)).string());
+}
+
+TEST(BigDecimalTest, TestSetScaleBeyond64Bits)
+{
+    /*
+     * The unscaled value of the result does not fit in a Long, so SetScale()
+     * has to take the BigInteger path. What tells it to is the bit length of
+     * the power of ten, which has to be the length of the Long power, not of
+     * the power cut down to an Integer.
+     */
+    AutoPtr<IBigDecimal> bd;
+    CBigDecimal::New(String("999999998"), IID_IBigDecimal, (IInterface**)&bd);
+
+    AutoPtr<IBigDecimal> scaled;
+    bd->SetScale(11, RoundingMode::UNNECESSARY, scaled);
+    EXPECT_STREQ("999999998.00000000000", Object::ToString(scaled).string());
 }
 
 int main(int argc, char **argv)

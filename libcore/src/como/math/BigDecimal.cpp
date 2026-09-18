@@ -101,7 +101,12 @@ const Array<Long>& BigDecimal::GetLONG_FIVE_POW()
     return LONG_FIVE_POW;
 }
 
-typedef Integer (*BitLengthFunc)(Integer);
+/**
+ * The bit lengths are taken of the powers of ten and of five, which are Long:
+ * the function takes a Long, so that a power that does not fit in an Integer
+ * is not measured after being cut down to one.
+ */
+typedef Integer (*BitLengthFunc)(Long);
 
 static Array<Integer> CreateLONG_FIVE_POW_BIT_LENGTH(
     /* [in] */ const Array<Long>& long_five_pow,
