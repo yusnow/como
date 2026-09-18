@@ -289,12 +289,18 @@ ECode CDBusParcel::ReadCoclassID(
 ECode CDBusParcel::WriteCoclassID(
     /* [in] */ const CoclassID& value)
 {
-    CoclassID* cid = (CoclassID*)WriteInplace(sizeof(CoclassID));
-    if (nullptr == cid) {
+    void* place = WriteInplace(sizeof(CoclassID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(cid, &value, sizeof(CoclassID));
-    cid->mCid = nullptr;
+    /**
+     * What WriteInplace() hands out is room in the message, and it is not
+     * aligned for a CoclassID, so the value cannot be filled in through a
+     * CoclassID* of that room: fill one that is aligned, and copy that in.
+     */
+    CoclassID cid = value;
+    cid.mCid = nullptr;
+    memcpy(place, &cid, sizeof(CoclassID));
 
     if (nullptr == value.mCid) {
         return WriteInteger(TAG_NULL);
@@ -339,12 +345,18 @@ ECode CDBusParcel::ReadComponentID(
 ECode CDBusParcel::WriteComponentID(
     /* [in] */ const ComponentID& value)
 {
-    ComponentID* cid = (ComponentID*)WriteInplace(sizeof(ComponentID));
-    if (nullptr == cid) {
+    void* place = WriteInplace(sizeof(ComponentID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(cid, &value, sizeof(ComponentID));
-    cid->mUri = nullptr;
+    /**
+     * What WriteInplace() hands out is room in the message, and it is not
+     * aligned for a ComponentID, so the value cannot be filled in through a
+     * ComponentID* of that room: fill one that is aligned, and copy that in.
+     */
+    ComponentID cid = value;
+    cid.mUri = nullptr;
+    memcpy(place, &cid, sizeof(ComponentID));
 
     Integer size = ((nullptr == value.mUri) ? 0 : strlen(value.mUri));
     ECode ec = WriteInteger(size);
@@ -379,12 +391,18 @@ ECode CDBusParcel::ReadInterfaceID(
 ECode CDBusParcel::WriteInterfaceID(
     /* [in] */ const InterfaceID& value)
 {
-    InterfaceID *iid = (InterfaceID*)WriteInplace(sizeof(InterfaceID));
-    if (nullptr == iid) {
+    void* place = WriteInplace(sizeof(InterfaceID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(iid, &value, sizeof(InterfaceID));
-    iid->mCid = nullptr;
+    /**
+     * What WriteInplace() hands out is room in the message, and it is not
+     * aligned for an InterfaceID, so the value cannot be filled in through an
+     * InterfaceID* of that room: fill one that is aligned, and copy that in.
+     */
+    InterfaceID iid = value;
+    iid.mCid = nullptr;
+    memcpy(place, &iid, sizeof(InterfaceID));
 
     if (nullptr == value.mCid) {
         return WriteInteger(TAG_NULL);
