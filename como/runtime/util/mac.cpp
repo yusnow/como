@@ -57,13 +57,18 @@ Long Mac::GetMacAddress(Long& lMacAddr)
         if (ioctl(sock, SIOCGIFFLAGS, &ifr) == 0) {
             if (! (ifr.ifr_flags & IFF_LOOPBACK)) {     // don't count loopback
                 if (ioctl(sock, SIOCGIFHWADDR, &ifr) == 0) {
+                    // the address is 6 bytes, the rest of the Long is left clear
+                    lMacAddr = 0;
                     memcpy(&lMacAddr, ifr.ifr_hwaddr.sa_data, 6);
+                    close(sock);
                     return lMacAddr;
                 }
             }
         }
         else { /* handle error */ }
     }
+
+    close(sock);
 
     struct timespec tsTime;
     clock_gettime(CLOCK_MONOTONIC, &tsTime);

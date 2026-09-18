@@ -347,6 +347,8 @@ private:
         }
         Bucket** newBuckets = static_cast<Bucket**>(calloc(sizeof(Bucket*), mBucketSize));
         if (newBuckets == nullptr) {
+            // the buckets are still the old ones, so is the size they are indexed by
+            mBucketSize = oldBucketSize;
             return;
         }
 

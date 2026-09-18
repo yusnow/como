@@ -144,7 +144,8 @@ char **StrToX_Hashmap::hashmap(char *key, void *heap, ptrdiff_t *heaplen)
         return nullptr;                         // lookup failed
     }
 
-    ptrdiff_t total = sizeof(node) + keylen + (-keylen & (sizeof(void *) - 1));
+    // + 1: the tail '\0' of the key, strcmp() above asks the key to have one
+    ptrdiff_t total = sizeof(node) + keylen + 1 + (-(keylen + 1) & (sizeof(void *) - 1));
     if (*heaplen - (ptrdiff_t)sizeof(*map) < total) {
         return nullptr;                         // out of memory
     }
@@ -153,7 +154,7 @@ char **StrToX_Hashmap::hashmap(char *key, void *heap, ptrdiff_t *heaplen)
     memset(*n, '\0', sizeof(node));
 
     (*n)->key = (char *)*n + sizeof(node);
-    memcpy((*n)->key, key, keylen);
+    memcpy((*n)->key, key, keylen + 1);
 
     *map->tail = *n;
     map->tail = &(*n)->next;
@@ -242,6 +243,9 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
 
     *map->tail = *n;
     map->tail = &(*n)->next;
+
+    *pvalue = (*n)->key;
+    *pvalue += strlen(*pvalue) + 1;             // +1 for tail '\0'
 
     return pvalue;
 }

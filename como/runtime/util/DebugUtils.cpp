@@ -27,7 +27,7 @@ namespace como {
 
 int DebugUtils::HexDump(char *bufStr, int bufSize, void *addr, int len)
 {
-    unsigned char buff[17];
+    unsigned char buff[17] = {0};   // with len == 0 it is printed as it is
     unsigned char *pc = (unsigned char*)addr;
     int  posBuf;
     int  i;
@@ -62,7 +62,12 @@ int DebugUtils::HexDump(char *bufStr, int bufSize, void *addr, int len)
         }
 
         // Now the hex code for the specific character.
-        posBuf += sprintf(&bufStr[posBuf], " %02x", pc[i]);
+        if (posBuf + 3 < bufSize) {
+            posBuf += sprintf(&bufStr[posBuf], " %02x", pc[i]);
+        }
+        else {
+            break;
+        }
 
         // And store a printable ASCII character for later.
         if ((pc[i] < 0x20) || (pc[i] > 0x7e)) {

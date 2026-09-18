@@ -102,6 +102,7 @@ ECode ComoFunctionSafetyObject::AfterConstruction()
     (void)clock_gettime(CLOCK_MONOTONIC, &mLastModifiedTime);
     (void)pthread_mutex_lock(&funSafetyLock);
     if (objsLifeCycleExpires.cfso_push(this) < 0) {
+        pthread_mutex_unlock(&funSafetyLock);
         Logger::E("ComoFunctionSafetyObject", "Construct Object error");
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -209,6 +210,7 @@ ECode ComoFunctionSafetyObject::GetChecksum(
 //-------------------------------------------------------------------------
 
 CFSO_VECTOR::CFSO_VECTOR()
+    : _data(nullptr)
 {
     _size = 0;
     _extra = 0;
@@ -244,7 +246,7 @@ unsigned int CFSO_VECTOR::cfso_allocate()
 int CFSO_VECTOR::cfso_push(ComoFunctionSafetyObject *cfso)
 {
     if (numNullArray > 0) {
-        int index = idxNullArray[numNullArray--];
+        int index = idxNullArray[--numNullArray];
         *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) + index *
                                                     sizeof(ComoFunctionSafetyObject*)) = cfso;
         return index;
@@ -296,30 +298,31 @@ int CFSO_VECTOR::cfso_del(unsigned int index)
     }
 
     if (numNullArray >= CFSO_VECTOR_SizeNullArray) {
-        for ( ;  numNullArray >= 0;  numNullArray--) {
-            ComoFunctionSafetyObject* cfso;
+        /**
+         * The list of free slots is full. Room in it comes from giving the
+         * empty slots at the end of the array back: once they are past the
+         * end, they need no entry in that list any more.
+         */
+        while ((numNullArray > 0) && (_size > 0) &&
+                                (nullptr == cfso_get(_size - 1))) {
+            int given = (int)_size - 1;
 
-            for ( ;  _size > 0;  _size--) {
-                cfso = *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
-                                        (_size-1) * sizeof(ComoFunctionSafetyObject*));
-                if (cfso != nullptr) {
+            _size--;
+            for (int i = 0;  i < numNullArray;  i++) {
+                if (idxNullArray[i] == given) {
+                    idxNullArray[i] = idxNullArray[numNullArray - 1];
+                    numNullArray--;
                     break;
                 }
-            }
-            if (cfso != nullptr) {
-                *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
-                            idxNullArray[numNullArray-1] * sizeof(ComoFunctionSafetyObject*)) = cfso;
-            }
-            else {
-                numNullArray = 0;
-                break;
             }
         }
     }
 
-    idxNullArray[numNullArray++] = index;
     *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
                             index * sizeof(ComoFunctionSafetyObject*)) = nullptr;
+    if (numNullArray < CFSO_VECTOR_SizeNullArray) {
+        idxNullArray[numNullArray++] = index;
+    }
     return 0;
 }
 

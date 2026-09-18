@@ -77,16 +77,33 @@ IP_Relation IP_Utils::check_ip_relation(const char *ip_str)
 
     // If the IP address contains port information, like this: 127.0.0.1:8088
     // remove the port information.
+    /**
+     * An IPv6 address has colons of its own - "::1" - so a port only comes
+     * with it when the address is bracketed: "[::1]:8088". What is cut at a
+     * colon is an IPv4 "127.0.0.1:8088", the one colon in it being the mark
+     * of a port.
+     */
     char *p = strchr((char *)ip_str, ':');
-    if (nullptr != p) {
+    if ('[' == ip_str[0]) {
+        strncpy(host, ip_str + 1, sizeof(host));
+        host[sizeof(host) - 1] = '\0';
+
+        p = strchr(host, ']');
+        if (nullptr != p) {
+            *p = '\0';
+            ip_str = host;
+        }
+    }
+    else if ((nullptr != p) && (nullptr == strchr(p + 1, ':'))) {
         strncpy(host, ip_str, sizeof(host));
         host[sizeof(host) - 1] = '\0';
 
         // Prevent the IP address in ip_str from being too long, Reposition the ':'
         p = strchr(host, ':');
-
-        *p = '\0';
-        ip_str = host;
+        if (nullptr != p) {
+            *p = '\0';
+            ip_str = host;
+        }
     }
 
     if (strcmp(ip_str, "127.0.0.1") == 0 || strcmp(ip_str, "::1") == 0) {

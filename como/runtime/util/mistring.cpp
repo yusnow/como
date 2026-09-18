@@ -274,6 +274,11 @@ char *MiString::shrink(char *dst, int dstSize, const char *src)
         while (isspace(src[j])) {
             j++;
         }
+        // skipping the blanks may have run onto the end of src
+        if (src[j] == '\0') {
+            dst[i] = '\0';
+            break;
+        }
         dst[i] = src[j++];
     }
 
@@ -501,22 +506,29 @@ char *MiString::MemSetBlockOnce(char *pool, size_t poolSize, char *ss, int memSi
     while ((sp = va_arg(ap, char *)) != nullptr) {
         memSize = va_arg(ap, int);
 
+        /**
+         * `count` is where this block starts: that is where the block is
+         * written to, and it is only then that it moves on to where the next
+         * block starts.
+         */
         if (memSize <= 0) {
             memSize = strlen(sp) + 1;
-            count += memSize;
-            if (count > poolSize) {
+            if (count + memSize > poolSize) {
+                va_end(ap);
                 return nullptr;
             }
 
             (void)strZcpy((char *)(pool + count), sp, memSize);
+            count += memSize;
         }
         else {
-            count += memSize;
-            if (count > poolSize) {
+            if (count + memSize > poolSize) {
+                va_end(ap);
                 return nullptr;
             }
 
             (void)memcpy((char *)(pool + count), sp, memSize);
+            count += memSize;
         }
     }
     va_end(ap);

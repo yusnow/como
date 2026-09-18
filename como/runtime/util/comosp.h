@@ -240,7 +240,9 @@ struct CopyConstructorImpl<U, Y, true>
         /* [in] */ Y* rvalue)
     {
         lvalue->mPtr = (U*)rvalue;
-        rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        if (rvalue != nullptr) {
+            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        }
     }
 
     void operator()(
@@ -248,7 +250,9 @@ struct CopyConstructorImpl<U, Y, true>
         /* [in] */ const AutoPtr<Y>& rvalue)
     {
         lvalue->mPtr = (U*)rvalue.mPtr;
-        rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        if (rvalue.mPtr != nullptr) {
+            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        }
     }
 
     void operator()(
@@ -320,7 +324,9 @@ struct MoveAssignImpl<U, Y, true>
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
         lvalue->mPtr = (U*)rvalue;
-        rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        if (rvalue != nullptr) {
+            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        }
         return *lvalue;
     }
 
@@ -332,7 +338,9 @@ struct MoveAssignImpl<U, Y, true>
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
         lvalue->mPtr = (U*)rvalue.mPtr;
-        rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        if (rvalue.mPtr != nullptr) {
+            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        }
         return *lvalue;
     }
 
