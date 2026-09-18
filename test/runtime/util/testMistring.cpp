@@ -230,8 +230,15 @@ TEST(Mistring, memGetBlockOnce)
     char buf[4096];
     char buf_s1[32];
 
+    int  stored = 4800;
+
     strcpy(buf, "tongji");
-    *(int *)&buf[7] = 4800;
+    /**
+     * The four bytes go where MemGetBlockOnce() takes them from, which is
+     * right after the string: buf[7] is not an address an int can be stored
+     * at, so they are copied there.
+     */
+    memcpy(buf + 7, &stored, sizeof(stored));
     s = MiString::MemGetBlockOnce(buf, 4096, buf_s1, -32, (char*)&i, sizeof(int), nullptr);
     EXPECT_NE(s, nullptr);
 
