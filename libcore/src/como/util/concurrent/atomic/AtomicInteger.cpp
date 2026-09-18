@@ -101,13 +101,26 @@ ECode AtomicInteger::WeakCompareAndSet(
     return NOERROR;
 }
 
+/**
+ * The counter wraps around the way a Java int does when it runs off either end,
+ * and the value it wraps to is not a value the type can hold: the addition is
+ * done unsigned, where the wraparound is defined, and comes back as the Integer
+ * it wraps to.
+ */
+static Integer WrapAdd(
+    /* [in] */ Integer value,
+    /* [in] */ Integer delta)
+{
+    return static_cast<Integer>((unsigned int)value + (unsigned int)delta);
+}
+
 ECode AtomicInteger::GetAndIncrement(
     /* [out] */ Integer& prevValue)
 {
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, 1)));
     prevValue = v;
     return NOERROR;
 }
@@ -118,7 +131,7 @@ ECode AtomicInteger::GetAndDecrement(
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, -1)));
     prevValue = v;
     return NOERROR;
 }
@@ -130,7 +143,7 @@ ECode AtomicInteger::GetAndAdd(
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, delta)));
     prevValue = v;
     return NOERROR;
 }
@@ -141,8 +154,8 @@ ECode AtomicInteger::IncrementAndGet(
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
-    value = v + 1;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, 1)));
+    value = WrapAdd(v, 1);
     return NOERROR;
 }
 
@@ -152,8 +165,8 @@ ECode AtomicInteger::DecrementAndGet(
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
-    value = v - 1;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, -1)));
+    value = WrapAdd(v, -1);
     return NOERROR;
 }
 
@@ -164,8 +177,8 @@ ECode AtomicInteger::AddAndGet(
     Integer v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
-    value = v + delta;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, WrapAdd(v, delta)));
+    value = WrapAdd(v, delta);
     return NOERROR;
 }
 
