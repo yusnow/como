@@ -558,8 +558,9 @@ ECode AbstractMap::GetHashCode(
     /* [out] */ Long& hash)
 {
     // Same as Java Map.hashCode(): accumulate in 32-bit int, so that
-    // overflow wraps, then widen the result to Long.
-    Integer hashCode = 0;
+    // overflow wraps, then widen the result to Long. The accumulation is done
+    // unsigned, where the wraparound is defined.
+    unsigned int hashCode = 0;
     AutoPtr<ISet> entries;
     GetEntrySet(entries);
     AutoPtr<IIterator> it;
@@ -568,9 +569,9 @@ ECode AbstractMap::GetHashCode(
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        hashCode += (Integer)Object::GetHashCode(e);
+        hashCode += (unsigned int)(Integer)Object::GetHashCode(e);
     }
-    hash = hashCode;
+    hash = static_cast<Integer>(hashCode);
     return NOERROR;
 }
 

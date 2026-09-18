@@ -712,13 +712,13 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Long element : a) {
         Integer elementHash = (Integer)(element ^ (((ULong)element) >> 32));
-        result = 31 * result + elementHash;
+        result = 31u * result + (UInteger)elementHash;
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -728,12 +728,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Integer element : a) {
-        result = 31 * result + element;
+        result = 31u * result + (UInteger)element;
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -743,12 +743,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Short element : a) {
-        result = 31 * result + element;
+        result = 31u * result + (UInteger)element;
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -758,12 +758,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Char element : a) {
-        result = 31 * result + element;
+        result = 31u * result + (UInteger)element;
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -773,12 +773,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Byte element : a) {
-        result = 31 * result + element;
+        result = 31u * result + (UInteger)element;
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -788,12 +788,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Boolean element : a) {
-        result = 31 * result + (element ? 1231 : 1237);
+        result = 31u * result + (UInteger)(element ? 1231 : 1237);
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -803,12 +803,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Float element : a) {
-        result = 31 * result + Math::FloatToIntegerBits(element);
+        result = 31u * result + (UInteger)Math::FloatToIntegerBits(element);
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -818,13 +818,13 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (Double element : a) {
         Long bits = Math::DoubleToLongBits(element);
-        result = 31 * result + (Integer)(bits ^ (((ULong)bits) >> 32));
+        result = 31u * result + (UInteger)(bits ^ (((ULong)bits) >> 32));
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -834,12 +834,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (String element : a) {
-        result = 31 * result + (element.IsNull() ? 0 : element.GetHashCode());
+        result = 31u * result + (UInteger)(element.IsNull() ? 0 : element.GetHashCode());
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Integer Arrays::GetHashCode(
@@ -849,12 +849,12 @@ Integer Arrays::GetHashCode(
         return 0;
     }
 
-    Integer result = 1;
+    UInteger result = 1;
     for (IInterface* element : a) {
-        result = 31 * result + (nullptr == element ? 0 : Object::GetHashCode(element));
+        result = 31u * result + (UInteger)(nullptr == element ? 0 : Object::GetHashCode(element));
     }
 
-    return result;
+    return static_cast<Integer>(result);
 }
 
 Boolean Arrays::DeepEquals(
