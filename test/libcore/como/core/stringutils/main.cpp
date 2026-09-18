@@ -27,9 +27,13 @@ Byte ParseByte(const char* s, Integer radix = 10)
     return value;
 }
 
-const char* ByteToString(Byte b)
+/**
+ * Return the String itself: the bytes live in the String, and a pointer into
+ * a String that has been destroyed points into freed memory.
+ */
+String ByteToString(Byte b)
 {
-    return StringUtils::ToString(b).string();
+    return StringUtils::ToString(b);
 }
 
 Short ParseShort(const char* s, Integer radix = 10)
@@ -39,9 +43,9 @@ Short ParseShort(const char* s, Integer radix = 10)
     return value;
 }
 
-const char* ShortToString(Short s)
+String ShortToString(Short s)
 {
-    return StringUtils::ToString(s).string();
+    return StringUtils::ToString(s);
 }
 
 Float ParseFloat(const char* s)
@@ -51,9 +55,9 @@ Float ParseFloat(const char* s)
     return value;
 }
 
-const char* FloatToString(Float f)
+String FloatToString(Float f)
 {
-    return StringUtils::ToString(f).string();
+    return StringUtils::ToString(f);
 }
 
 Double ParseDouble(const char* s)
@@ -63,9 +67,9 @@ Double ParseDouble(const char* s)
     return value;
 }
 
-const char* DoubleToString(Double d)
+String DoubleToString(Double d)
 {
-    return StringUtils::ToString(d).string();
+    return StringUtils::ToString(d);
 }
 
 TEST(StringTest, ParseByteTest)
@@ -76,7 +80,7 @@ TEST(StringTest, ParseByteTest)
 
 TEST(StringTest, ByteToStringTest)
 {
-    EXPECT_STREQ("119", ByteToString(119));
+    EXPECT_STREQ("119", ByteToString(119).string());
 }
 
 TEST(StringTest, ParseShortTest)
@@ -87,7 +91,7 @@ TEST(StringTest, ParseShortTest)
 
 TEST(StringTest, ShortToStringTest)
 {
-    EXPECT_STREQ("12345", ShortToString(12345));
+    EXPECT_STREQ("12345", ShortToString(12345).string());
 }
 
 TEST(StringTest, ParseFloatTest)
@@ -102,7 +106,7 @@ TEST(StringTest, ParseDoubleTest)
 
 TEST(StringTest, DoubleToStringTest)
 {
-    EXPECT_STREQ("5.6789E-25", DoubleToString(0.056789e-23));
+    EXPECT_STREQ("5.6789E-25", DoubleToString(0.056789e-23).string());
 }
 
 TEST(StringTest, StringEndsWithTest)
