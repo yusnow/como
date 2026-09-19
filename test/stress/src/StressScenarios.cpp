@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "StressScenarios.h"
+#include "StressCorelib.h"
 
 #include <ServiceManager.h>
 #include <comoapi.h>
@@ -51,7 +52,7 @@ static const Long       kLocalObjectMaxAge      = 5000;
 // that every call happens to agree with.
 static const Long       kArgumentRange          = 9973;
 
-static std::string DescribeInteger(
+std::string DescribeInteger(
     /* [in] */ const char* name,
     /* [in] */ Long value)
 {
@@ -60,21 +61,47 @@ static std::string DescribeInteger(
     return std::string(buffer);
 }
 
-static void CountCall(
-    /* [in] */ WorkerContext& ctx,
-    /* [in] */ Boolean isRpc)
+const char* ChannelName(
+    /* [in] */ Channel channel)
 {
-    if (isRpc) {
-        ctx.stats->rpcCalls.fetch_add(1);
-    }
-    else {
-        ctx.stats->interfaceCalls.fetch_add(1);
+    switch (channel) {
+        case Channel::Rpc:
+            return "rpc";
+        case Channel::Reflection:
+            return "reflection";
+        case Channel::Corelib:
+            return "corelib";
+        default:
+            return "local";
     }
 }
 
-static void Fail(
+void CountCall(
     /* [in] */ WorkerContext& ctx,
-    /* [in] */ Boolean isRpc,
+    /* [in] */ Channel channel)
+{
+    switch (channel) {
+        case Channel::Rpc:
+            ctx.stats->rpcCalls.fetch_add(1);
+            break;
+
+        case Channel::Reflection:
+            ctx.stats->reflectionCalls.fetch_add(1);
+            break;
+
+        case Channel::Corelib:
+            ctx.stats->corelibCalls.fetch_add(1);
+            break;
+
+        default:
+            ctx.stats->interfaceCalls.fetch_add(1);
+            break;
+    }
+}
+
+void Fail(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
     /* [in] */ const char* scenario,
     /* [in] */ const char* component,
     /* [in] */ const char* interfaceName,
@@ -83,43 +110,55 @@ static void Fail(
     /* [in] */ const std::string& expected,
     /* [in] */ const std::string& actual)
 {
-    if (isRpc) {
-        ctx.stats->rpcFailures.fetch_add(1);
-    }
-    else {
-        ctx.stats->interfaceFailures.fetch_add(1);
+    switch (channel) {
+        case Channel::Rpc:
+            ctx.stats->rpcFailures.fetch_add(1);
+            break;
+
+        case Channel::Reflection:
+            ctx.stats->reflectionFailures.fetch_add(1);
+            break;
+
+        case Channel::Corelib:
+            ctx.stats->corelibFailures.fetch_add(1);
+            break;
+
+        default:
+            ctx.stats->interfaceFailures.fetch_add(1);
+            break;
     }
     ctx.stats->failures.fetch_add(1);
 
-    ctx.faultLog->Record(scenario, ctx.iterations, isRpc ? "rpc" : "local",
+    ctx.faultLog->Record(scenario, ctx.iterations, ChannelName(channel),
                          component, interfaceName, method, input, expected, actual);
 }
 
-static void VerifyInteger(
+void VerifyInteger(
     /* [in] */ WorkerContext& ctx,
-    /* [in] */ Boolean isRpc,
+    /* [in] */ Channel channel,
     /* [in] */ const char* scenario,
     /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
     /* [in] */ const char* method,
     /* [in] */ const std::string& input,
     /* [in] */ ECode ec,
     /* [in] */ Long expected,
     /* [in] */ Long actual)
 {
-    CountCall(ctx, isRpc);
+    CountCall(ctx, channel);
     if (FAILED(ec) || (expected != actual)) {
         char expectedText[64];
         char actualText[64];
         snprintf(expectedText, sizeof(expectedText), "NOERROR and %lld", expected);
         snprintf(actualText, sizeof(actualText), "0x%08X and %lld", ec, actual);
-        Fail(ctx, isRpc, scenario, component, kInterfaceName, method, input,
+        Fail(ctx, channel, scenario, component, interfaceName, method, input,
              expectedText, actualText);
     }
 }
 
-static void VerifyOk(
+void VerifyOk(
     /* [in] */ WorkerContext& ctx,
-    /* [in] */ Boolean isRpc,
+    /* [in] */ Channel channel,
     /* [in] */ const char* scenario,
     /* [in] */ const char* component,
     /* [in] */ const char* interfaceName,
@@ -128,17 +167,62 @@ static void VerifyOk(
     /* [in] */ ECode ec,
     /* [in] */ Boolean condition)
 {
-    CountCall(ctx, isRpc);
+    CountCall(ctx, channel);
     if (FAILED(ec) || !condition) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
                  condition ? "succeeded" : "no object");
-        Fail(ctx, isRpc, scenario, component, interfaceName, method, input,
+        Fail(ctx, channel, scenario, component, interfaceName, method, input,
              "NOERROR and an object", actualText);
     }
 }
 
-static Boolean NearlyEqual(
+void VerifyString(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ const std::string& expected,
+    /* [in] */ const std::string& actual)
+{
+    CountCall(ctx, channel);
+    if (FAILED(ec) || (expected != actual)) {
+        char actualText[128];
+        snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
+                 actual.c_str());
+        Fail(ctx, channel, scenario, component, interfaceName, method, input,
+             expected, actualText);
+    }
+}
+
+void VerifyCondition(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean condition,
+    /* [in] */ const char* what)
+{
+    CountCall(ctx, channel);
+    if (FAILED(ec) || !condition) {
+        std::string got(condition ? what : "something else");
+        char actualText[160];
+        snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
+                 got.c_str());
+        Fail(ctx, channel, scenario, component, interfaceName, method, input,
+             what, actualText);
+    }
+}
+
+Boolean NearlyEqual(
     /* [in] */ Double left,
     /* [in] */ Double right)
 {
@@ -167,14 +251,14 @@ static void LocalCreateDestroy(
     if (FAILED(ec) || (nullptr == klass)) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-        Fail(ctx, false, "LocalCreateDestroy", kComponentName, "IMetaComponent",
+        Fail(ctx, Channel::Local, "LocalCreateDestroy", kComponentName, "IMetaComponent",
              "GetCoclass", kCoclassTestObject, "the coclass", actualText);
         return;
     }
 
     AutoPtr<IInterface> object;
     ec = klass->CreateObject(IID_ITestInterface, &object);
-    VerifyOk(ctx, false, "LocalCreateDestroy", kComponentName, "IMetaCoclass",
+    VerifyOk(ctx, Channel::Local, "LocalCreateDestroy", kComponentName, "IMetaCoclass",
              "CreateObject", kCoclassTestObject, ec, nullptr != object);
     if (FAILED(ec) || (nullptr == object)) {
         return;
@@ -185,12 +269,12 @@ static void LocalCreateDestroy(
     // count was to begin with.
     Integer held = object->AddRef();
     Integer left = object->Release();
-    VerifyInteger(ctx, false, "LocalCreateDestroy", kComponentName,
-                  "AddRef/Release", "one AddRef then one Release", NOERROR,
+    VerifyInteger(ctx, Channel::Local, "LocalCreateDestroy", kComponentName,
+                  kInterfaceName, "AddRef/Release", "one AddRef then one Release", NOERROR,
                   held - 1, left);
 
     AutoPtr<ITestInterface> test = ITestInterface::Probe(object);
-    VerifyOk(ctx, false, "LocalCreateDestroy", kComponentName, kInterfaceName,
+    VerifyOk(ctx, Channel::Local, "LocalCreateDestroy", kComponentName, kInterfaceName,
              "Probe", kCoclassTestObject, NOERROR, nullptr != test);
     if (nullptr == test) {
         return;
@@ -199,12 +283,12 @@ static void LocalCreateDestroy(
     Integer arg = (Integer)(ctx.iterations % kArgumentRange);
     Integer result = 0;
     ec = test->TestMethod1(arg, result);
-    VerifyInteger(ctx, false, "LocalCreateDestroy", kComponentName, "TestMethod1",
+    VerifyInteger(ctx, Channel::Local, "LocalCreateDestroy", kComponentName, kInterfaceName, "TestMethod1",
                   DescribeInteger("arg1", arg), ec, arg + kRemoteMethodOffset, result);
 
     Integer value = 0;
     ec = test->GetValue(value);
-    VerifyInteger(ctx, false, "LocalCreateDestroy", kComponentName, "GetValue",
+    VerifyInteger(ctx, Channel::Local, "LocalCreateDestroy", kComponentName, kInterfaceName, "GetValue",
                   "none", ec, kTestObjectGetValue, value);
 
     ctx.stats->componentRelease.fetch_add(1);
@@ -229,7 +313,7 @@ static void LocalHighFrequencyCalls(
         if (FAILED(ec) || (nullptr == klass)) {
             char actualText[64];
             snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-            Fail(ctx, false, "LocalHighFrequencyCalls", kComponentName,
+            Fail(ctx, Channel::Local, "LocalHighFrequencyCalls", kComponentName,
                  "IMetaComponent", "GetCoclass", kCoclassTestObject,
                  "the coclass", actualText);
             return;
@@ -237,7 +321,7 @@ static void LocalHighFrequencyCalls(
 
         AutoPtr<IInterface> object;
         ec = klass->CreateObject(IID_ITestInterface, &object);
-        VerifyOk(ctx, false, "LocalHighFrequencyCalls", kComponentName,
+        VerifyOk(ctx, Channel::Local, "LocalHighFrequencyCalls", kComponentName,
                  "IMetaCoclass", "CreateObject", kCoclassTestObject, ec,
                  nullptr != object);
         if (FAILED(ec) || (nullptr == object)) {
@@ -246,7 +330,7 @@ static void LocalHighFrequencyCalls(
 
         ctx.localObject = ITestInterface::Probe(object);
         if (nullptr == ctx.localObject) {
-            Fail(ctx, false, "LocalHighFrequencyCalls", kComponentName,
+            Fail(ctx, Channel::Local, "LocalHighFrequencyCalls", kComponentName,
                  kInterfaceName, "Probe", kCoclassTestObject, "the interface",
                  "no interface");
             return;
@@ -260,14 +344,14 @@ static void LocalHighFrequencyCalls(
     Integer arg = (Integer)(ctx.iterations % kArgumentRange);
     Integer result = 0;
     ECode ec = ctx.localObject->TestMethod1(arg, result);
-    VerifyInteger(ctx, false, "LocalHighFrequencyCalls", kComponentName,
-                  "TestMethod1", DescribeInteger("arg1", arg), ec,
+    VerifyInteger(ctx, Channel::Local, "LocalHighFrequencyCalls", kComponentName,
+                  kInterfaceName, "TestMethod1", DescribeInteger("arg1", arg), ec,
                   arg + kRemoteMethodOffset, result);
 
     Integer value = 0;
     ec = ctx.localObject->GetValue(value);
-    VerifyInteger(ctx, false, "LocalHighFrequencyCalls", kComponentName,
-                  "GetValue", "none", ec, kTestObjectGetValue, value);
+    VerifyInteger(ctx, Channel::Local, "LocalHighFrequencyCalls", kComponentName,
+                  kInterfaceName, "GetValue", "none", ec, kTestObjectGetValue, value);
 }
 
 /**
@@ -284,14 +368,14 @@ static void InterfaceCombination(
     if (FAILED(ec) || (nullptr == klass)) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-        Fail(ctx, false, "InterfaceCombination", kComponentName, "IMetaComponent",
+        Fail(ctx, Channel::Local, "InterfaceCombination", kComponentName, "IMetaComponent",
              "GetCoclass", kCoclassTestObject, "the coclass", actualText);
         return;
     }
 
     AutoPtr<IInterface> object;
     ec = klass->CreateObject(IID_ITestInterface, &object);
-    VerifyOk(ctx, false, "InterfaceCombination", kComponentName, "IMetaCoclass",
+    VerifyOk(ctx, Channel::Local, "InterfaceCombination", kComponentName, "IMetaCoclass",
              "CreateObject", kCoclassTestObject, ec, nullptr != object);
     if (FAILED(ec) || (nullptr == object)) {
         return;
@@ -299,14 +383,14 @@ static void InterfaceCombination(
     ctx.stats->componentCreate.fetch_add(1);
 
     AutoPtr<ITestInterface> intfA = ITestInterface::Probe(object);
-    VerifyOk(ctx, false, "InterfaceCombination", kComponentName, kInterfaceName,
+    VerifyOk(ctx, Channel::Local, "InterfaceCombination", kComponentName, kInterfaceName,
              "Probe", "interface A", NOERROR, nullptr != intfA);
     if (nullptr == intfA) {
         return;
     }
 
     AutoPtr<IObject> intfB = IObject::Probe(object);
-    VerifyOk(ctx, false, "InterfaceCombination", kComponentName, "IObject",
+    VerifyOk(ctx, Channel::Local, "InterfaceCombination", kComponentName, "IObject",
              "Probe", "interface B", NOERROR, nullptr != intfB);
     if (nullptr == intfB) {
         return;
@@ -316,14 +400,14 @@ static void InterfaceCombination(
     Integer arg = (Integer)(ctx.iterations % kArgumentRange);
     Integer result = 0;
     ec = intfA->TestMethod1(arg, result);
-    VerifyInteger(ctx, false, "InterfaceCombination", kComponentName,
-                  "TestMethod1", DescribeInteger("arg1", arg), ec,
+    VerifyInteger(ctx, Channel::Local, "InterfaceCombination", kComponentName,
+                  kInterfaceName, "TestMethod1", DescribeInteger("arg1", arg), ec,
                   arg + kRemoteMethodOffset, result);
 
     Integer held = intfB->AddRef();
     Integer left = intfB->Release();
-    VerifyInteger(ctx, false, "InterfaceCombination", kComponentName,
-                  "IObject.AddRef/Release", "one AddRef then one Release", NOERROR,
+    VerifyInteger(ctx, Channel::Local, "InterfaceCombination", kComponentName,
+                  kInterfaceName, "IObject.AddRef/Release", "one AddRef then one Release", NOERROR,
                   held - 1, left);
 
     intfB = nullptr;
@@ -345,7 +429,7 @@ static void RpcCalls(
     Integer arg1 = (Integer)(ctx.iterations % kArgumentRange);
     Integer result1 = 0;
     ECode ec = ctx.service->TestMethod1(arg1, result1);
-    VerifyInteger(ctx, true, "RpcCalls", kComponentName, "TestMethod1",
+    VerifyInteger(ctx, Channel::Rpc, "RpcCalls", kComponentName, kInterfaceName, "TestMethod1",
                   DescribeInteger("arg1", arg1), ec, arg1, result1);
 
     // TestMethod2 is the one with sixteen arguments of sixteen kinds. If the
@@ -392,7 +476,7 @@ static void RpcCalls(
                                   result5, result6, result7, result8, result9,
                                   result10, result11, result12, result13,
                                   result14, result15, result16, result17);
-    CountCall(ctx, true);
+    CountCall(ctx, Channel::Rpc);
 
     Boolean echoed =
             (result2 == arg2) && (result3 == arg3) && (result4 == arg4) &&
@@ -411,7 +495,7 @@ static void RpcCalls(
         char actualText[128];
         snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
                  echoed ? "echoed" : "a value came back changed");
-        Fail(ctx, true, "RpcCalls", kComponentName, kInterfaceName, "TestMethod2",
+        Fail(ctx, Channel::Rpc, "RpcCalls", kComponentName, kInterfaceName, "TestMethod2",
              DescribeInteger("arg1", arg2), "NOERROR and every argument back",
              actualText);
     }
@@ -422,7 +506,7 @@ static void RpcCalls(
     String resultString;
     ec = ctx.service->TestMethod3(echoInteger, echoString, resultInteger,
                                   resultString);
-    CountCall(ctx, true);
+    CountCall(ctx, Channel::Rpc);
 
     Boolean echoedText = (resultInteger == echoInteger) &&
             (nullptr != resultString.string()) &&
@@ -432,7 +516,7 @@ static void RpcCalls(
         snprintf(actualText, sizeof(actualText), "0x%08X and %d / %s", ec,
                  resultInteger,
                  (nullptr == resultString.string()) ? "(null)" : resultString.string());
-        Fail(ctx, true, "RpcCalls", kComponentName, kInterfaceName, "TestMethod3",
+        Fail(ctx, Channel::Rpc, "RpcCalls", kComponentName, kInterfaceName, "TestMethod3",
              DescribeInteger("arg1", echoInteger),
              std::string("NOERROR and ") + echoString.string(),
              actualText);
@@ -453,7 +537,7 @@ static void RpcObjectLifecycle(
 
     AutoPtr<ITestInterface> remoteObject;
     ECode ec = ctx.service->TestMethod4(remoteObject);
-    VerifyOk(ctx, true, "RpcObjectLifecycle", kComponentName, "IService",
+    VerifyOk(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, "IService",
              "TestMethod4", "none", ec, nullptr != remoteObject);
     if (nullptr == remoteObject) {
         return;
@@ -463,12 +547,12 @@ static void RpcObjectLifecycle(
     // What comes back has to be a proxy: an object that stands for one held by
     // the other side, and not a local one.
     AutoPtr<IProxy> proxy = IProxy::Probe(remoteObject);
-    VerifyOk(ctx, true, "RpcObjectLifecycle", kComponentName, "IProxy", "Probe",
+    VerifyOk(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, "IProxy", "Probe",
              "the remote object", NOERROR, nullptr != proxy);
 
     Integer result = 0;
     ec = remoteObject->TestMethod1(arg, result);
-    VerifyInteger(ctx, true, "RpcObjectLifecycle", kComponentName, "TestMethod1",
+    VerifyInteger(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, kInterfaceName, "TestMethod1",
                   DescribeInteger("arg1", arg), ec, arg + kRemoteMethodOffset,
                   result);
 
@@ -476,7 +560,7 @@ static void RpcObjectLifecycle(
     if (FAILED(ec)) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-        Fail(ctx, true, "RpcObjectLifecycle", kComponentName, kInterfaceName,
+        Fail(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, kInterfaceName,
              "RpcHelpers::ReleaseRemoteObject", "the remote object", "NOERROR",
              actualText);
     }
@@ -495,14 +579,14 @@ static void RpcObjectLifecycle(
     if (FAILED(ec)) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-        Fail(ctx, true, "RpcObjectLifecycle", kComponentName, kInterfaceName,
+        Fail(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, kInterfaceName,
              "RpcHelpers::ReleaseImportObject", "the proxy", "NOERROR",
              actualText);
     }
 
     AutoPtr<ITestInterface> parcelable;
     ec = ctx.service->TestMethod5(parcelable);
-    VerifyOk(ctx, true, "RpcObjectLifecycle", kComponentName, "IService",
+    VerifyOk(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, "IService",
              "TestMethod5", "none", ec, nullptr != parcelable);
     if (nullptr == parcelable) {
         return;
@@ -511,13 +595,13 @@ static void RpcObjectLifecycle(
 
     Integer parcelableResult = 0;
     ec = parcelable->TestMethod1(arg, parcelableResult);
-    VerifyInteger(ctx, true, "RpcObjectLifecycle", kComponentName, "TestMethod1",
+    VerifyInteger(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, kInterfaceName, "TestMethod1",
                   DescribeInteger("arg1", arg), ec, arg + kParcelableMethodOffset,
                   parcelableResult);
 
     Integer parcelableValue = 0;
     ec = parcelable->GetValue(parcelableValue);
-    VerifyInteger(ctx, true, "RpcObjectLifecycle", kComponentName, "GetValue",
+    VerifyInteger(ctx, Channel::Rpc, "RpcObjectLifecycle", kComponentName, kInterfaceName, "GetValue",
                   "none", ec, kParcelableGetValue, parcelableValue);
 
     /**
@@ -527,6 +611,301 @@ static void RpcObjectLifecycle(
      */
     parcelable = nullptr;
     ctx.stats->rpcObjectRelease.fetch_add(1);
+}
+
+/**
+ * The metadata of the component: its coclasses, the interfaces of one of them,
+ * the methods of those, and what each of them says about itself. It is walked
+ * over and over because the metadata is built once and read by every thread at
+ * once after that, and because the numbers and the arrays have to agree every
+ * time and not only the first time.
+ */
+void ReflectionMetadata(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "ReflectionMetadata";
+
+    Integer coclassNumber = 0;
+    ECode ec = ctx.metaComponent->GetCoclassNumber(coclassNumber);
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaComponent", "GetCoclassNumber", "none", ec,
+                    coclassNumber > 0, "at least one coclass");
+    if (FAILED(ec) || (coclassNumber <= 0)) {
+        return;
+    }
+
+    // The array is the caller's: it is made the size the component said it
+    // has, and what is watched is that every place in it was filled.
+    Array<IMetaCoclass*> klasses(coclassNumber);
+    ec = ctx.metaComponent->GetAllCoclasses(klasses);
+    Boolean klassesFilled = true;
+    for (Integer i = 0;  i < klasses.GetLength();  i++) {
+        if (nullptr == klasses[i]) {
+            klassesFilled = false;
+        }
+    }
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaComponent", "GetAllCoclasses",
+                    DescribeInteger("coclasses", coclassNumber), ec,
+                    klassesFilled, "a coclass in every place");
+
+    AutoPtr<IMetaCoclass> klass;
+    ec = ctx.metaComponent->GetCoclass(String(kCoclassTestObject), klass);
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName,
+             "IMetaComponent", "GetCoclass", kCoclassTestObject, ec,
+             nullptr != klass);
+    if (nullptr == klass) {
+        return;
+    }
+
+    String name;
+    ec = klass->GetName(name);
+    VerifyString(ctx, Channel::Reflection, scenario, kComponentName,
+                 "IMetaCoclass", "GetName", "none", ec, "CTestObject",
+                 name.string());
+
+    String ns;
+    ec = klass->GetNamespace(ns);
+    VerifyString(ctx, Channel::Reflection, scenario, kComponentName,
+                 "IMetaCoclass", "GetNamespace", "none", ec, "como::test::rpc",
+                 ns.string());
+
+    // Found by its name and found by its ID have to be the same coclass.
+    CoclassID cid;
+    ec = klass->GetCoclassID(cid);
+    AutoPtr<IMetaCoclass> byCid;
+    if (NOERROR == ec) {
+        ec = ctx.metaComponent->GetCoclass(cid, byCid);
+    }
+    String byCidName;
+    if (nullptr != byCid) {
+        byCid->GetName(byCidName);
+    }
+    VerifyString(ctx, Channel::Reflection, scenario, kComponentName,
+                 "IMetaComponent", "GetCoclass(cid)", "none", ec, "CTestObject",
+                 byCidName.string());
+
+    Integer methodNumber = 0;
+    ec = klass->GetMethodNumber(methodNumber);
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaCoclass", "GetMethodNumber", "none", ec,
+                    methodNumber > 0, "at least one method");
+
+    Array<IMetaMethod*> methods(methodNumber);
+    ec = klass->GetAllMethods(methods);
+    Boolean methodsFilled = true;
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
+        if (nullptr == methods[i]) {
+            methodsFilled = false;
+        }
+    }
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaCoclass", "GetAllMethods",
+                    DescribeInteger("methods", methodNumber), ec,
+                    methodsFilled, "a method in every place");
+
+    // Every method knows its own name and signature, and the one that is asked
+    // for by name and signature is the one the walk found.
+    String signature;
+    Boolean found = false;
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
+        IMetaMethod* method = methods[i];
+        if (nullptr == method) {
+            continue;
+        }
+        String methodName, methodSignature;
+        ec = method->GetName(methodName);
+        VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                        "IMetaMethod", "GetName", DescribeInteger("index", i), ec,
+                        methodName.GetLength() > 0, "a name");
+        ec = method->GetSignature(methodSignature);
+        VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                        "IMetaMethod", "GetSignature", DescribeInteger("index", i),
+                        ec, methodSignature.GetLength() > 0, "a signature");
+        if (methodName.Equals("TestMethod1")) {
+            found = true;
+            signature = methodSignature;
+        }
+    }
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaCoclass", "GetAllMethods", "TestMethod1", NOERROR,
+                    found, "TestMethod1 among the methods");
+
+    AutoPtr<IMetaMethod> byName;
+    ec = klass->GetMethod(String("TestMethod1"), signature, byName);
+    String byNameName;
+    if (nullptr != byName) {
+        byName->GetName(byNameName);
+    }
+    VerifyString(ctx, Channel::Reflection, scenario, kComponentName,
+                 "IMetaCoclass", "GetMethod(name, signature)", "TestMethod1", ec,
+                 "TestMethod1", byNameName.string());
+
+    Integer intfNumber = 0;
+    ec = klass->GetInterfaceNumber(intfNumber);
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaCoclass", "GetInterfaceNumber", "none", ec,
+                    intfNumber > 0, "at least one interface");
+
+    Array<IMetaInterface*> intfs(intfNumber);
+    ec = klass->GetAllInterfaces(intfs);
+    Boolean intfsFilled = true;
+    for (Integer i = 0;  i < intfs.GetLength();  i++) {
+        if (nullptr == intfs[i]) {
+            intfsFilled = false;
+        }
+    }
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaCoclass", "GetAllInterfaces",
+                    DescribeInteger("interfaces", intfNumber), ec,
+                    intfsFilled, "an interface in every place");
+
+    AutoPtr<IMetaInterface> intf;
+    ec = klass->GetInterface(IID_ITestInterface, intf);
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName, "IMetaCoclass",
+             "GetInterface(iid)", kInterfaceName, ec, nullptr != intf);
+    if (nullptr != intf) {
+        String intfName;
+        ec = intf->GetName(intfName);
+        VerifyString(ctx, Channel::Reflection, scenario, kComponentName,
+                     "IMetaInterface", "GetName", "none", ec, kInterfaceName,
+                     intfName.string());
+
+        InterfaceID iid;
+        ec = intf->GetInterfaceID(iid);
+        VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                        "IMetaInterface", "GetInterfaceID", "none", ec,
+                        (iid == IID_ITestInterface), "the ID of ITestInterface");
+
+        Integer intfMethodNumber = 0;
+        ec = intf->GetMethodNumber(intfMethodNumber);
+        VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                        "IMetaInterface", "GetMethodNumber", "none", ec,
+                        intfMethodNumber > 0, "at least one method");
+    }
+
+    // Whatever there is of these in the component - it may well be nothing -
+    // the number and the array have to agree.
+    Integer constantNumber = 0;
+    ec = ctx.metaComponent->GetConstantNumber(constantNumber);
+    Array<IMetaConstant*> consts(constantNumber);
+    if (NOERROR == ec) {
+        ec = ctx.metaComponent->GetAllConstants(consts);
+    }
+    Boolean constsFilled = true;
+    for (Integer i = 0;  i < consts.GetLength();  i++) {
+        if (nullptr == consts[i]) {
+            constsFilled = false;
+        }
+    }
+    VerifyInteger(ctx, Channel::Reflection, scenario, kComponentName,
+                  "IMetaComponent", "GetAllConstants",
+                  DescribeInteger("constants", constantNumber), ec,
+                  constantNumber, consts.GetLength());
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaComponent", "GetAllConstants",
+                    DescribeInteger("constants", constantNumber), ec,
+                    constsFilled, "a constant in every place");
+
+    Integer enumnNumber = 0;
+    ec = ctx.metaComponent->GetEnumerationNumber(enumnNumber);
+    Array<IMetaEnumeration*> enumns(enumnNumber);
+    if (NOERROR == ec) {
+        ec = ctx.metaComponent->GetAllEnumerations(enumns);
+    }
+    Boolean enumnsFilled = true;
+    for (Integer i = 0;  i < enumns.GetLength();  i++) {
+        if (nullptr == enumns[i]) {
+            enumnsFilled = false;
+        }
+    }
+    VerifyInteger(ctx, Channel::Reflection, scenario, kComponentName,
+                  "IMetaComponent", "GetAllEnumerations",
+                  DescribeInteger("enumerations", enumnNumber), ec,
+                  enumnNumber, enumns.GetLength());
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IMetaComponent", "GetAllEnumerations",
+                    DescribeInteger("enumerations", enumnNumber), ec,
+                    enumnsFilled, "an enumeration in every place");
+}
+
+/**
+ * Calling a method the way the runtime itself does it when it has nothing but
+ * the metadata: an argument list, an input in it, a place for the output, and
+ * an Invoke. What comes back has to be what the direct call gives, and the
+ * reflection path is a different one from that.
+ */
+void ReflectionInvoke(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "ReflectionInvoke";
+
+    AutoPtr<IMetaCoclass> klass;
+    ECode ec = ctx.metaComponent->GetCoclass(String(kCoclassTestObject), klass);
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName,
+             "IMetaComponent", "GetCoclass", kCoclassTestObject, ec,
+             nullptr != klass);
+    if (nullptr == klass) {
+        return;
+    }
+
+    AutoPtr<IInterface> object;
+    ec = klass->CreateObject(IID_IInterface, &object);
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName, "IMetaCoclass",
+             "CreateObject", kCoclassTestObject, ec, nullptr != object);
+    if (nullptr == object) {
+        return;
+    }
+
+    // The method is found by walking, so that this does not depend on the
+    // signature being written down in two places.
+    Integer methodNumber = 0;
+    ec = klass->GetMethodNumber(methodNumber);
+    Array<IMetaMethod*> methods(methodNumber);
+    ec = klass->GetAllMethods(methods);
+    AutoPtr<IMetaMethod> target;
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
+        if (nullptr == methods[i]) {
+            continue;
+        }
+        String methodName;
+        methods[i]->GetName(methodName);
+        if (methodName.Equals("TestMethod1")) {
+            target = methods[i];
+            break;
+        }
+    }
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName, "IMetaCoclass",
+             "GetAllMethods", "TestMethod1", ec, nullptr != target);
+    if (nullptr == target) {
+        return;
+    }
+
+    AutoPtr<IArgumentList> args;
+    ec = target->CreateArgumentList(args);
+    VerifyOk(ctx, Channel::Reflection, scenario, kComponentName, "IMetaMethod",
+             "CreateArgumentList", "none", ec, nullptr != args);
+    if (nullptr == args) {
+        return;
+    }
+
+    Integer arg = (Integer)(ctx.iterations % kArgumentRange);
+    Integer result = 0;
+    ec = args->SetInputArgumentOfInteger(0, arg);
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IArgumentList", "SetInputArgumentOfInteger",
+                    DescribeInteger("arg1", arg), ec, true, "the argument set");
+
+    // Where the answer is to be put: the runtime writes it there itself.
+    ec = args->SetOutputArgumentOfInteger(1, reinterpret_cast<HANDLE>(&result));
+    VerifyCondition(ctx, Channel::Reflection, scenario, kComponentName,
+                    "IArgumentList", "SetOutputArgumentOfInteger", "index 1", ec,
+                    true, "the place for the answer");
+
+    ec = target->Invoke(object, args);
+    VerifyInteger(ctx, Channel::Reflection, scenario, kComponentName,
+                  "IMetaMethod", "Invoke", DescribeInteger("arg1", arg), ec,
+                  arg + kRemoteMethodOffset, result);
 }
 
 WorkerContext::WorkerContext()
@@ -541,8 +920,10 @@ WorkerContext::WorkerContext()
     , stepCount(0)
     , localReady(false)
     , rpcReady(false)
+    , reflectionReady(false)
+    , corelibReady(false)
 {
-    for (Integer i = 0;  i < 5;  i++) {
+    for (Integer i = 0;  i < 11;  i++) {
         steps[i] = 0;
     }
 }
@@ -552,6 +933,12 @@ static const Integer kStepLocalHighFrequency    = 1;
 static const Integer kStepRpcCalls              = 2;
 static const Integer kStepRpcObjectLifecycle    = 3;
 static const Integer kStepInterfaceCombination  = 4;
+static const Integer kStepReflectionMetadata    = 5;
+static const Integer kStepReflectionInvoke      = 6;
+static const Integer kStepCorelibCollections    = 7;
+static const Integer kStepCorelibConcurrent     = 8;
+static const Integer kStepCorelibNumbers        = 9;
+static const Integer kStepCorelibTextTime       = 10;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -566,23 +953,42 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepRpcCalls;
         ctx.steps[ctx.stepCount++] = kStepRpcObjectLifecycle;
     }
+    if (ctx.config->enableReflection) {
+        ctx.steps[ctx.stepCount++] = kStepReflectionMetadata;
+        ctx.steps[ctx.stepCount++] = kStepReflectionInvoke;
+    }
+    if (ctx.config->enableCorelib) {
+        ctx.steps[ctx.stepCount++] = kStepCorelibCollections;
+        ctx.steps[ctx.stepCount++] = kStepCorelibConcurrent;
+        ctx.steps[ctx.stepCount++] = kStepCorelibNumbers;
+        ctx.steps[ctx.stepCount++] = kStepCorelibTextTime;
+    }
     if (0 == ctx.stepCount) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    if (ctx.config->enableLocal) {
+    if (ctx.config->enableLocal || ctx.config->enableReflection) {
         ECode ec = CoGetComponentMetadata(CID_RPCTestUnit, nullptr,
                                           ctx.metaComponent);
         if (FAILED(ec) || (nullptr == ctx.metaComponent)) {
             char actualText[64];
             snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-            Fail(ctx, false, "PrepareWorker", kComponentName, "IMetaComponent",
-                 "CoGetComponentMetadata", kComponentName, "the metadata",
-                 actualText);
+            Fail(ctx, Channel::Reflection, "PrepareWorker", kComponentName,
+                 "IMetaComponent", "CoGetComponentMetadata", kComponentName,
+                 "the metadata", actualText);
             ctx.localReady = false;
+            ctx.reflectionReady = false;
             return ec;
         }
-        ctx.localReady = true;
+        ctx.localReady = ctx.config->enableLocal;
+        ctx.reflectionReady = ctx.config->enableReflection;
+    }
+
+    if (ctx.config->enableCorelib) {
+        // One object made and let go of here: if libcore cannot be reached
+        // there is no point in asking for it a hundred thousand times, so the
+        // whole group is left out and the run says why.
+        ctx.corelibReady = CorelibProbe(ctx);
     }
 
     if (ctx.config->enableRpc) {
@@ -606,7 +1012,7 @@ ECode PrepareWorker(
             if (NowMilliseconds() >= giveUpAt) {
                 char actualText[64];
                 snprintf(actualText, sizeof(actualText), "0x%08X", ec);
-                Fail(ctx, true, "PrepareWorker", kComponentName, "IService",
+                Fail(ctx, Channel::Rpc, "PrepareWorker", kComponentName, "IService",
                      "GetRemoteService", ctx.config->serviceName,
                      "the service", actualText);
                 ctx.rpcReady = false;
@@ -668,6 +1074,42 @@ void RunWorker(
             case kStepInterfaceCombination:
                 if (ctx.localReady) {
                     InterfaceCombination(ctx);
+                }
+                break;
+
+            case kStepReflectionMetadata:
+                if (ctx.reflectionReady) {
+                    ReflectionMetadata(ctx);
+                }
+                break;
+
+            case kStepReflectionInvoke:
+                if (ctx.reflectionReady) {
+                    ReflectionInvoke(ctx);
+                }
+                break;
+
+            case kStepCorelibCollections:
+                if (ctx.corelibReady) {
+                    CorelibCollections(ctx);
+                }
+                break;
+
+            case kStepCorelibConcurrent:
+                if (ctx.corelibReady) {
+                    CorelibConcurrent(ctx);
+                }
+                break;
+
+            case kStepCorelibNumbers:
+                if (ctx.corelibReady) {
+                    CorelibNumbers(ctx);
+                }
+                break;
+
+            case kStepCorelibTextTime:
+                if (ctx.corelibReady) {
+                    CorelibTextTime(ctx);
                 }
                 break;
 

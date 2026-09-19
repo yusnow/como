@@ -18,6 +18,7 @@
 #include "StressScenarios.h"
 
 #include <ComoConfig.h>
+#include <como/core/Thread.h>
 #include <comoapi.h>
 
 #include <stdio.h>
@@ -62,6 +63,8 @@ static void PrintUsage(
     printf("                           (default rpcserviceZMQ)\n");
     printf("  --no-local               leave out the local component scenarios\n");
     printf("  --no-rpc                 leave out the RPC scenarios\n");
+    printf("  --no-reflection          leave out the metadata scenarios\n");
+    printf("  --no-corelib             leave out the libcore scenarios\n");
     printf("  --no-concurrency         run one worker thread\n");
     printf("  --help                   print this\n");
     printf("\n");
@@ -174,6 +177,12 @@ static Integer ParseArguments(
         else if (0 == strcmp(arg, "--no-rpc")) {
             config.enableRpc = false;
         }
+        else if (0 == strcmp(arg, "--no-reflection")) {
+            config.enableReflection = false;
+        }
+        else if (0 == strcmp(arg, "--no-corelib")) {
+            config.enableCorelib = false;
+        }
         else if (0 == strcmp(arg, "--no-concurrency")) {
             config.enableConcurrency = false;
         }
@@ -183,8 +192,9 @@ static Integer ParseArguments(
         }
     }
 
-    if (!config.enableLocal && !config.enableRpc) {
-        fprintf(stderr, "[stress] nothing to run with both --no-local and --no-rpc\n");
+    if (!config.enableLocal && !config.enableRpc &&
+        !config.enableReflection && !config.enableCorelib) {
+        fprintf(stderr, "[stress] nothing to run: every scenario group was left out\n");
         return 2;
     }
     if (config.durationSeconds <= 0) {
@@ -334,6 +344,7 @@ private:
 
         printf("[stress] %02lld:%02lld:%02lld | iter %lld | create %lld release %lld "
                "| local %lld (fail %lld) | rpc %lld (fail %lld) | rpcObj %lld/%lld "
+               "| refl %lld (fail %lld) | core %lld (fail %lld) coreObj %lld/%lld "
                "| thr %d | fd %d | rss %lldKB (%+lldKB) | vm %lldKB | heap %lldKB",
                hours, minutes, seconds,
                mStats->iterations.load(),
@@ -341,6 +352,9 @@ private:
                mStats->interfaceCalls.load(), mStats->interfaceFailures.load(),
                mStats->rpcCalls.load(), mStats->rpcFailures.load(),
                mStats->rpcObjectCreate.load(), mStats->rpcObjectRelease.load(),
+               mStats->reflectionCalls.load(), mStats->reflectionFailures.load(),
+               mStats->corelibCalls.load(), mStats->corelibFailures.load(),
+               mStats->corelibObjectCreate.load(), mStats->corelibObjectRelease.load(),
                self.threadCount, self.fdCount,
                self.rssKB, self.rssKB - first.rssKB,
                self.vmSizeKB, self.heapKB);
@@ -370,6 +384,35 @@ private:
 };
 
 /**
+ * One worker of the run, and why it is a thread of the runtime and not a bare
+ * one: what it calls into is libcore as well as the components, and libcore
+ * asks the thread it is running on who it is - a synchronized collection wants
+ * the id of the thread that is holding it. A thread the runtime has not been
+ * told about has no answer to that, and asking it anyway is where a run that
+ * looked healthy for hours fell over.
+ */
+class StressWorker
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ WorkerContext* ctx)
+    {
+        mCtx = ctx;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        RunWorker(*mCtx);
+        return NOERROR;
+    }
+
+private:
+    WorkerContext*  mCtx;
+};
+
+/**
  * One pass over the workers: get hold of what they need, run them until the
  * deadline, then let go of it. The run does this twice, once for the warm up
  * that is not counted and once for the run that is.
@@ -387,12 +430,22 @@ static ECode RunPhase(
         }
     }
 
-    std::vector<std::thread> threads;
+    std::vector<AutoPtr<StressWorker>> threads;
     for (Integer i = 0;  i < workerCount;  i++) {
-        threads.push_back(std::thread(RunWorker, std::ref(workers[i])));
+        AutoPtr<StressWorker> worker = new StressWorker();
+        ECode ec = worker->Constructor(&workers[i]);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        ec = worker->Start();
+        if (FAILED(ec)) {
+            return ec;
+        }
+        threads.push_back(worker);
     }
+
     for (size_t i = 0;  i < threads.size();  i++) {
-        threads[i].join();
+        threads[i]->Join();
     }
 
     for (Integer i = 0;  i < workerCount;  i++) {
@@ -464,6 +517,8 @@ int main(
     printf("workers             %d\n", (int)config.threadCount);
     printf("local scenarios     %s\n", config.enableLocal ? "yes" : "no");
     printf("rpc scenarios       %s\n", config.enableRpc ? "yes" : "no");
+    printf("reflection          %s\n", config.enableReflection ? "yes" : "no");
+    printf("corelib             %s\n", config.enableCorelib ? "yes" : "no");
     printf("own endpoint        %s\n", config.localhostAddr.c_str());
     printf("service endpoint    %s\n", config.serviceAddr.c_str());
     printf("service manager     %s\n", config.serviceManagerAddr.c_str());
@@ -589,6 +644,18 @@ int main(
     printf("  Objects released: %lld\n", stats.rpcObjectRelease.load());
     printf("  Not released:     %lld\n",
            stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
+    printf("\n");
+    printf("Reflection:\n");
+    printf("  Calls:            %lld\n", stats.reflectionCalls.load());
+    printf("  Failures:         %lld\n", stats.reflectionFailures.load());
+    printf("\n");
+    printf("Corelib:\n");
+    printf("  Calls:            %lld\n", stats.corelibCalls.load());
+    printf("  Failures:         %lld\n", stats.corelibFailures.load());
+    printf("  Objects created:  %lld\n", stats.corelibObjectCreate.load());
+    printf("  Objects released: %lld\n", stats.corelibObjectRelease.load());
+    printf("  Not released:     %lld\n",
+           stats.corelibObjectCreate.load() - stats.corelibObjectRelease.load());
     printf("\n");
     printf("Memory (this process):\n");
     printf("  Start RSS:        %lld KB\n", trend.start.rssKB);

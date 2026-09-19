@@ -15,25 +15,35 @@ include_directories(. ./src
 set(SOURCES
     src/StressCommon.cpp
     src/StressScenarios.cpp
+    src/StressCorelib.cpp
     src/stressMain.cpp
 )
 set(GENERATED_SOURCES
     ${STRESS_OBJ_DIR}/RPCTestUnit.cpp
+    ${STRESS_OBJ_DIR}/libcore.cpp
 )
 
 IMPORT_LIBRARY(comort.so)
 IMPORT_LIBRARY(libservicemanager.so)
+IMPORT_LIBRARY(libcore.so)
 
 add_executable(stressTest ${SOURCES} ${GENERATED_SOURCES})
 
-add_dependencies(stressTest RPCTestUnit libservicemanager)
+add_dependencies(stressTest RPCTestUnit libservicemanager libcore)
 
-target_link_libraries(stressTest comort.so libservicemanager.so pthread)
+target_link_libraries(stressTest comort.so libservicemanager.so libcore.so pthread)
 
 # The client side of the component the soak test calls into, generated the same
 # way the RPC tests get theirs.
-add_custom_command(OUTPUT ${GENERATED_SOURCES}
+add_custom_command(OUTPUT ${STRESS_OBJ_DIR}/RPCTestUnit.cpp
     COMMAND "$ENV{CDLC}" -gen -mode-client -d ${STRESS_OBJ_DIR} -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+)
+
+# And the client side of libcore: the soak test is meant to cover the whole
+# runtime and not only the channel, and the collections, the text, the numbers
+# and the concurrency are in there.
+add_custom_command(OUTPUT ${STRESS_OBJ_DIR}/libcore.cpp
+    COMMAND "$ENV{CDLC}" -gen -mode-client -split -d ${STRESS_OBJ_DIR} -metadata-so "${BIN_DIR}/libcore.so"
 )
 
 COPY(stressTest ${STRESS_OBJ_DIR}/stressTest ${BIN_DIR})

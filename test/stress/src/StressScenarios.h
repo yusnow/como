@@ -31,6 +31,22 @@ namespace stress {
 using namespace como::test::rpc;
 
 /**
+ * What kind of call a check is about. The counters and the fault log are kept
+ * apart by it, so that a run can say which part of the runtime went wrong and
+ * not just that something did.
+ */
+enum class Channel
+{
+    Local,          // a component of this process, called through its interface
+    Rpc,            // the same over the channel, with the server on the other side
+    Reflection,     // the metadata of a component, and calling through it
+    Corelib         // libcore: collections, text, numbers, concurrency
+};
+
+const char* ChannelName(
+    /* [in] */ Channel channel);
+
+/**
  * Everything one worker thread works with. Each thread holds its own handle on
  * the component and its own service proxy: sharing one proxy between threads
  * would be testing whatever the proxy does under a lock, while what has to be
@@ -50,13 +66,89 @@ struct WorkerContext
     AutoPtr<IMetaComponent>     metaComponent;
     AutoPtr<IService>           service;
     AutoPtr<ITestInterface>     localObject;
-    Integer                     steps[5];
+    Integer                     steps[11];
     Integer                     stepCount;
     Boolean                     localReady;
     Boolean                     rpcReady;
+    Boolean                     reflectionReady;
+    Boolean                     corelibReady;
 
     WorkerContext();
 };
+
+std::string DescribeInteger(
+    /* [in] */ const char* name,
+    /* [in] */ Long value);
+
+Boolean NearlyEqual(
+    /* [in] */ Double left,
+    /* [in] */ Double right);
+
+void CountCall(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel);
+
+void Fail(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ const std::string& expected,
+    /* [in] */ const std::string& actual);
+
+void VerifyInteger(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Long expected,
+    /* [in] */ Long actual);
+
+void VerifyOk(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean condition);
+
+void VerifyString(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ const std::string& expected,
+    /* [in] */ const std::string& actual);
+
+/**
+ * True when a condition holds, reported the way a value is: what was asked
+ * for, what came of it, and the error code if there was one.
+ */
+void VerifyCondition(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean condition,
+    /* [in] */ const char* what);
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx);

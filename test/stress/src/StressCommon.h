@@ -46,6 +46,8 @@ struct StressConfig
     Integer     callTimeoutSeconds;
     Boolean     enableLocal;
     Boolean     enableRpc;
+    Boolean     enableReflection;
+    Boolean     enableCorelib;
     Boolean     enableConcurrency;
     std::string localhostAddr;
     std::string serviceAddr;
@@ -72,6 +74,12 @@ public:
     std::atomic<Long>       rpcFailures;
     std::atomic<Long>       rpcObjectCreate;
     std::atomic<Long>       rpcObjectRelease;
+    std::atomic<Long>       reflectionCalls;
+    std::atomic<Long>       reflectionFailures;
+    std::atomic<Long>       corelibCalls;
+    std::atomic<Long>       corelibFailures;
+    std::atomic<Long>       corelibObjectCreate;
+    std::atomic<Long>       corelibObjectRelease;
     std::atomic<Long>       failures;
     std::atomic<Long>       timeouts;
 };

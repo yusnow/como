@@ -71,6 +71,8 @@ StressConfig::StressConfig()
     , callTimeoutSeconds(30)
     , enableLocal(true)
     , enableRpc(true)
+    , enableReflection(true)
+    , enableCorelib(true)
     , enableConcurrency(true)
     , localhostAddr("tcp://127.0.0.1:9085")
     , serviceAddr("tcp://127.0.0.1:9082")
@@ -95,6 +97,12 @@ void StressStats::Reset()
     rpcFailures.store(0);
     rpcObjectCreate.store(0);
     rpcObjectRelease.store(0);
+    reflectionCalls.store(0);
+    reflectionFailures.store(0);
+    corelibCalls.store(0);
+    corelibFailures.store(0);
+    corelibObjectCreate.store(0);
+    corelibObjectRelease.store(0);
     failures.store(0);
     timeouts.store(0);
 }
@@ -221,7 +229,9 @@ static Long ReadStatusKB(
     Long value = 0;
     while (nullptr != fgets(line, sizeof(line), file)) {
         if (0 == strncmp(line, key, strlen(key))) {
-            if (1 == sscanf(line + strlen(key), "%ld", &value)) {
+            // Long is a 64 bit type of its own, and it is not long: printing
+            // it as one reads half of it on a platform where long is 32 bit.
+            if (1 == sscanf(line + strlen(key), "%lld", &value)) {
                 break;
             }
         }
