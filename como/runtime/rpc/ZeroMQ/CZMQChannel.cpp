@@ -164,6 +164,7 @@ ECode CZMQChannel::IsPeerAlive(
      * dropped from the cache, and holding on to it would leave this channel
      * talking on a socket that answers nothing but EFSM.
      */
+    ZmqTransactionLock transaction(mServerName);
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::ReleasePeer",
@@ -235,6 +236,7 @@ ECode CZMQChannel::ReleasePeer(
      * dropped from the cache, and holding on to it would leave this channel
      * talking on a socket that answers nothing but EFSM.
      */
+    ZmqTransactionLock transaction(mServerName);
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::ReleasePeer",
@@ -285,6 +287,7 @@ ECode CZMQChannel::ReleaseObject(
      * 1. Find out who asked me for ReleaseObject and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
+    ZmqTransactionLock transaction(mServerName);
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::ReleaseObject",
@@ -361,6 +364,7 @@ ECode CZMQChannel::GetComponentMetadata(
      * connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
+    ZmqTransactionLock transaction(mServerName);
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::GetComponentMetadata",
@@ -431,6 +435,7 @@ ECode CZMQChannel::Invoke(
         return E_RUNTIME_EXCEPTION;
     }
 
+    ZmqTransactionLock transaction(mServerName.string());
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName.string(), ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::Invoke",
@@ -585,6 +590,7 @@ ECode CZMQChannel::MonitorRuntime(
      * 1. Find out who asked me for ReleaseObject and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
+    ZmqTransactionLock transaction(mServerName);
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::MonitorRuntime",

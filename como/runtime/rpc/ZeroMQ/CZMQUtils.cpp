@@ -38,6 +38,77 @@ static zmq_pollitem_t *zmq_pollitems = nullptr;
 static int zmq_pollitemNum = 0;
 static Mutex zmq_pollitemLock;
 
+/**
+ * The turn of every endpoint, see ZmqTransactionLock.
+ *
+ * Entries are only ever added: an endpoint spoken to once may be spoken to
+ * again later, and a lock somebody is waiting on must not go away under him.
+ * What a process talks to is a handful of endpoints, so nothing accumulates.
+ */
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+static std::unordered_map<std::string, Mutex*> zmq_transactionLocks;
+static Mutex zmq_transactionLocksLock;
+#endif
+
+static Mutex *GetTransactionLock(const char *endpoint)
+{
+    if (nullptr == endpoint) {
+        return nullptr;
+    }
+
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+    std::string strEndpoint(endpoint);
+    Mutex::AutoLock lock(zmq_transactionLocksLock);
+
+    std::unordered_map<std::string, Mutex*>::iterator iter =
+                                        zmq_transactionLocks.find(strEndpoint);
+    if (iter != zmq_transactionLocks.end()) {
+        return iter->second;
+    }
+
+    Mutex *transactionLock = new Mutex();
+    if (nullptr == transactionLock) {
+        Logger::E("CZMQUtils::GetTransactionLock", "new Mutex error");
+        return nullptr;
+    }
+    zmq_transactionLocks.emplace(strEndpoint, transactionLock);
+
+    return transactionLock;
+#else
+    /**
+     * One turn for every endpoint: a runtime that keeps no map of its sockets
+     * has few enough of them for taking turns globally to be of no matter.
+     */
+    static Mutex transactionLock;
+    return &transactionLock;
+#endif
+}
+
+ZmqTransactionLock::ZmqTransactionLock(
+    /* [in] */ const char *endpoint)
+    : mLock(GetTransactionLock(endpoint))
+{
+    if (nullptr != mLock) {
+        mLock->Lock();
+    }
+}
+
+ZmqTransactionLock::ZmqTransactionLock(
+    /* [in] */ const std::string& endpoint)
+    : mLock(GetTransactionLock(endpoint.c_str()))
+{
+    if (nullptr != mLock) {
+        mLock->Lock();
+    }
+}
+
+ZmqTransactionLock::~ZmqTransactionLock()
+{
+    if (nullptr != mLock) {
+        mLock->Unlock();
+    }
+}
+
 static void *comoZmqContext = nullptr;
 
 /**

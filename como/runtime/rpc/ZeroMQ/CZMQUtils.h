@@ -22,6 +22,7 @@
 #include "zmq.h"
 #include "comotypes.h"
 #include "comoref.h"
+#include "mutex.h"
 
 namespace como {
 
@@ -72,6 +73,43 @@ public:
 public:
     void *socket;
     std::string endpoint;
+};
+
+/**
+ * Takes the turn of one endpoint for as long as it lives.
+ *
+ * The socket of an endpoint is a shared one: CzmqGetSocket() hands the same
+ * one to everybody who talks to that peer, be it another channel or another
+ * thread. A ZMQ_REQ socket is not thread safe, and it insists on send and
+ * recv taking turns, so two users of it must not be served at the same time:
+ * the frames of their two requests end up interleaved in one message, and a
+ * socket left in the middle of one answers every send after that with EFSM.
+ *
+ * Make one of these before asking for the socket of an endpoint, and let it
+ * go only when the reply to that request has been received: everything a
+ * request/reply exchange does to the socket belongs in between. Asking for
+ * the socket inside that window matters as well, a socket dropped by somebody
+ * else between there and the send would be one that is already closed.
+ *
+ * A request/reply exchange on a ZMQ_REQ socket has one request in flight at a
+ * time no matter who sends it, so taking turns costs no concurrency that was
+ * there to lose.
+ */
+class ZmqTransactionLock {
+public:
+    explicit ZmqTransactionLock(
+        /* [in] */ const char *endpoint);
+
+    explicit ZmqTransactionLock(
+        /* [in] */ const std::string& endpoint);
+
+    ~ZmqTransactionLock();
+
+private:
+    ZmqTransactionLock(const ZmqTransactionLock&) = delete;
+    ZmqTransactionLock& operator=(const ZmqTransactionLock&) = delete;
+
+    Mutex *mLock;
 };
 
 class COM_PUBLIC CZMQUtils {
