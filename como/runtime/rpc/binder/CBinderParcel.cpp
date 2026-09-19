@@ -279,12 +279,18 @@ ECode CBinderParcel::ReadComponentID(
 ECode CBinderParcel::WriteComponentID(
     /* [in] */ const ComponentID& value)
 {
-    ComponentID* cid = (ComponentID*)mData->writeInplace(sizeof(ComponentID));
-    if (cid == nullptr) {
+    void* place = mData->writeInplace(sizeof(ComponentID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(cid, &value, sizeof(ComponentID));
-    cid->mUri = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for a ComponentID, so the value cannot be filled in through a
+     * ComponentID* of that room: fill one that is aligned, and copy that in.
+     */
+    ComponentID cid = value;
+    cid.mUri = nullptr;
+    memcpy(place, &cid, sizeof(ComponentID));
 
     if (value.mUri != nullptr) {
         mData->writeInt32(TAG_NOT_NULL);
