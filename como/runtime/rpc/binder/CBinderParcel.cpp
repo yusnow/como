@@ -240,12 +240,18 @@ ECode CBinderParcel::ReadCoclassID(
 ECode CBinderParcel::WriteCoclassID(
     /* [in] */ const CoclassID& value)
 {
-    CoclassID* cid = (CoclassID*)mData->writeInplace(sizeof(CoclassID));
-    if (cid == nullptr) {
+    void* place = mData->writeInplace(sizeof(CoclassID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(cid, &value, sizeof(CoclassID));
-    cid->mCid = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for a CoclassID, so the value cannot be filled in through a
+     * CoclassID* of that room: fill one that is aligned, and copy that in.
+     */
+    CoclassID cid = value;
+    cid.mCid = nullptr;
+    memcpy(place, &cid, sizeof(CoclassID));
 
     if (value.mCid == nullptr) {
         mData->writeInt32(TAG_NULL);
@@ -326,12 +332,18 @@ ECode CBinderParcel::ReadInterfaceID(
 ECode CBinderParcel::WriteInterfaceID(
     /* [in] */ const InterfaceID& value)
 {
-    InterfaceID* iid = (InterfaceID*)mData->writeInplace(sizeof(InterfaceID));
-    if (iid == nullptr) {
+    void* place = mData->writeInplace(sizeof(InterfaceID));
+    if (nullptr == place) {
         return E_RUNTIME_EXCEPTION;
     }
-    memcpy(iid, &value, sizeof(InterfaceID));
-    iid->mCid = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for an InterfaceID, so the value cannot be filled in through an
+     * InterfaceID* of that room: fill one that is aligned, and copy that in.
+     */
+    InterfaceID iid = value;
+    iid.mCid = nullptr;
+    memcpy(place, &iid, sizeof(InterfaceID));
 
     if (value.mCid == nullptr) {
         mData->writeInt32(TAG_NULL);
