@@ -372,6 +372,7 @@ HandleMessage_GetComponentMetadata:
 
             case ZmqFunCode::Object_Release: {
                 Long hash;
+                Boolean offExportTable = false;
 
                 worker = PickWorkerByChannelHandle(hChannel, true);
                 if ((nullptr == worker) || (zmq_msg_size(&msg) < sizeof(Long))) {
@@ -391,10 +392,29 @@ HandleMessage_GetComponentMetadata:
                                   "Object_Release error, ECode: 0x%X(%s)", ec,
                                   ComoerrorHelper::GetEcErrorInfo(ec));
                     }
+                    else {
+                        offExportTable = true;
+                    }
                 }
 
                 // `ReleaseWorker` will NOT delete this work
-                worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                /**
+                 * What this worker stands for is off the export table, so
+                 * nobody can ask for it by name any more: its task is over,
+                 * and the place it took in the list may be taken by another
+                 * once there is no room left - the places are few, see
+                 * ComoConfig::MAX_SIZE_WorkerList, and a service that hands
+                 * out an object per call runs out of them within as many
+                 * calls.
+                 *
+                 * The worker itself stays where it is until that place is
+                 * needed, so that a channel its client is still calling on
+                 * keeps answering: what a method invoke looks for is the
+                 * worker, and a service released this way is expected to go on
+                 * working.
+                 */
+                worker->mWorkerStatus = offExportTable ? WORKER_TASK_FINISH
+                                                      : WORKER_TASK_DAEMON_RUNNING;
                 clock_gettime(CLOCK_MONOTONIC, &(worker->lastAccessTime));
 
 HandleMessage_Object_Release:
@@ -667,6 +687,18 @@ static bool LivingWorker(TPZA_Executor::Worker *worker)
 }
 
 /**
+ * Which of two workers was asked for last. Neither may be nullptr.
+ */
+static bool AskedForMoreRecently(TPZA_Executor::Worker *worker,
+                                             TPZA_Executor::Worker *than)
+{
+    if (worker->lastAccessTime.tv_sec != than->lastAccessTime.tv_sec) {
+        return worker->lastAccessTime.tv_sec > than->lastAccessTime.tv_sec;
+    }
+    return worker->lastAccessTime.tv_nsec > than->lastAccessTime.tv_nsec;
+}
+
+/**
  * ThreadPoolZmqActor::threadManager
  */
 void *ThreadPoolZmqActor::threadManager(void *threadData)
@@ -879,41 +911,78 @@ int ThreadPoolZmqActor::AddTask(
     /* [in] */ AutoPtr<TPZA_Executor::Worker> task)
 {
     int i;
-    struct timespec currentTime;
-    clock_gettime(CLOCK_MONOTONIC, &currentTime);
 
     pthread_mutex_lock(&pthreadMutex);
 
+    /**
+     * An empty place first: one whose worker was let go of already, and is
+     * nobody's to ask for any more.
+     */
     for (i = 0;  i < mWorkerList.size();  i++) {
         if (nullptr == mWorkerList[i]) {
             break;
         }
-
-        if (LivingWorker(mWorkerList[i])) {
-            continue;
-        }
-
-        if (1000000000LL * (currentTime.tv_sec - mWorkerList[i]->lastAccessTime.tv_sec) +
-           /*987654321*/(currentTime.tv_nsec - mWorkerList[i]->lastAccessTime.tv_nsec) >
-                                                        ComoConfig::TPZA_TASK_EXPIRES) {
-            break;
-        }
     }
 
-    if (i < mWorkerList.size()) {
-        if (nullptr != mWorkerList[i]) {
-            REFCOUNT_RELEASE(mWorkerList[i]);
-        }
-        mWorkerList[i] = task;
+    /**
+     * Then a place of its own, as long as there is room for one: no worker is
+     * let go of while there is room for everybody.
+     */
+    if ((i >= mWorkerList.size()) &&
+                        (mWorkerList.size() < ComoConfig::MAX_SIZE_WorkerList)) {
+        i = mWorkerList.size();
+        mWorkerList.push_back(nullptr);
     }
-    else {
-        if (i >= ComoConfig::MAX_SIZE_WorkerList) {
+
+    /**
+     * No room left. The place of a worker whose task is over is free to take:
+     * what is left of such a worker is a stub nobody can name any more - the
+     * export object it stood for has been unregistered, see
+     * ZmqFunCode::Object_Release - so waiting for it to expire as well is
+     * waiting for nothing.
+     *
+     * Waiting is what used to be done here, and TPZA_TASK_EXPIRES is 30
+     * seconds: a service that hands out an object per call had its
+     * ComoConfig::MAX_SIZE_WorkerList places filled within as many calls,
+     * after which every StartListening() failed with E_TOO_MUCH_TASK and
+     * every object it handed out came back empty - for good, the way the list
+     * is swept only every 48 hours.
+     *
+     * Of those, the one that has not been asked for for the longest time is
+     * the one to take. A service this process put up with AddService() is
+     * released the same way an object it hands out is, see
+     * ZmqFunCode::Object_Release, and is expected to go on answering: what
+     * keeps it from being picked here is that it is asked for, which is
+     * written down in lastAccessTime, while an object that was handed out and
+     * given back is not asked for again.
+     */
+    if (i >= mWorkerList.size()) {
+        i = -1;
+        for (int n = 0;  n < mWorkerList.size();  n++) {
+            if ((nullptr == mWorkerList[n]) || LivingWorker(mWorkerList[n])) {
+                continue;
+            }
+
+            if ((i < 0) || AskedForMoreRecently(mWorkerList[i], mWorkerList[n])) {
+                i = n;
+            }
+        }
+
+        if (i < 0) {
+            /**
+             * Every place is held by a worker that is still asked for, and
+             * ComoConfig::MAX_SIZE_WorkerList of them is all there is room
+             * for.
+             */
             pthread_mutex_unlock(&pthreadMutex);
             return -1;
         }
-
-        mWorkerList.push_back(task);
     }
+
+    if (nullptr != mWorkerList[i]) {
+        REFCOUNT_RELEASE(mWorkerList[i]);
+    }
+    mWorkerList[i] = task;
     REFCOUNT_ADD(task);
 
     signal_ = true;
