@@ -672,9 +672,31 @@ ECode InterfaceStub::MarshalResults(
                     IInterface** intf = reinterpret_cast<IInterface**>(addr);
                     resParcel->WriteInterface(*intf);
 
-                    //@ `REFCOUNT`
-                    // MarshalResults, OUT/IN_OUT, parameter
-                    REFCOUNT_ADD(*intf);
+                    /**
+                     * @ `REFCOUNT`
+                     * MarshalResults, OUT/IN_OUT, parameter
+                     *
+                     * The reference the answer was put together from is this
+                     * side's own, and it is handed back here: the callee left
+                     * it in the slot for the sake of marshalling - an object
+                     * it made for an [out] parameter, or the object that came
+                     * in for an [in, out] one - and the slot is freed right
+                     * below, so nothing would ever give it back.
+                     *
+                     * What has to keep the object alive afterwards already
+                     * does: an object that is not parcelable was registered
+                     * with the export table and is held by its stub by the
+                     * time WriteInterface() returns, and one that is
+                     * parcelable has had everything of it written into the
+                     * parcel and is not needed on this side any more.
+                     *
+                     * Adding a reference here instead - which is what this
+                     * used to do - leaves the object of every call that
+                     * answers with one behind for good: a service that hands
+                     * out an object per call grows by that object every call,
+                     * and nothing ever takes it away again.
+                     */
+                    REFCOUNT_RELEASE(*intf);
                     delete intf;
                     break;
                 }
@@ -854,6 +876,24 @@ ECode CStub::GetInterfaceID(
     return Object::GetInterfaceID(object, iid);
 }
 
+CStub::~CStub()
+{
+    if (mInterfaces.IsNull()) {
+        return;
+    }
+
+    for (Long i = 0;  i < mInterfaces.GetLength();  i++) {
+        /**
+         * An InterfaceStub is not reference counted, see its AddRef() and
+         * Release(), so delete is what gives it back. The array starts out
+         * zeroed, so the places CreateObject() did not get to before it gave
+         * up are nullptr and are left alone.
+         */
+        delete mInterfaces[i];
+        mInterfaces[i] = nullptr;
+    }
+}
+
 void CStub::OnLastStrongRef(
     /* [in] */ const void* id)
 {
@@ -978,12 +1018,12 @@ ECode CStub::CreateObject(
     for (Integer i = 0;  i < interfaceNumber;  i++) {
         AutoPtr<InterfaceStub> istub = new InterfaceStub();
         if (nullptr == istub) {
-            // rollback this transaction
-            for (Integer j = 0;  j < i;  j++) {
-                delete stubObj->mInterfaces[j];
-            }
-            delete stubObj;
-
+            /**
+             * Nothing to roll back by hand: the InterfaceStubs that were made
+             * so far are in stubObj->mInterfaces, which is zeroed past this
+             * point, and ~CStub() gives back whatever is in it when stubObj
+             * goes out of scope at the return below.
+             */
             return E_OUT_OF_MEMORY_ERROR;
         }
 
@@ -997,12 +1037,7 @@ ECode CStub::CreateObject(
             (void)interfaces[i]->GetName(name);
             Logger::E("CStub", "Object does not have \"%s::%s\" interface.",
                                                     ns.string(), name.string());
-            // rollback this transaction
-            for (Integer j = 0;  j < i;  j++) {
-                delete stubObj->mInterfaces[j];
-            }
-            delete stubObj;
-
+            // see above: ~CStub() gives back what was made so far
             return E_INTERFACE_NOT_FOUND_EXCEPTION;
         }
         stubObj->mInterfaces[i] = istub;

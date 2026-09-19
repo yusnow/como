@@ -86,6 +86,20 @@ public:
 
     COMO_OBJECT_DECL();
 
+    /**
+     * What a stub is made of, one InterfaceStub for every interface of the
+     * object it stands for, is asked for in CreateObject() and is nobody's to
+     * give back but its own: InterfaceStub counts no references - its AddRef()
+     * and Release() answer 1 and let go of nothing - so the array that holds
+     * them going away is not enough, and a stub that is destroyed leaves one
+     * behind for every interface unless this takes them.
+     *
+     * An object that is handed out by a remote call makes a stub of its own,
+     * so a service that hands one out per call grows by these for as long as
+     * it runs.
+     */
+    ~CStub();
+
     void OnLastStrongRef(
         /* [in] */ const void* id) override;
 
