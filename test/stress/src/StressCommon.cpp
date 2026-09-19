@@ -1,0 +1,391 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "StressCommon.h"
+
+#include <dirent.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+namespace como {
+namespace stress {
+
+// How much growth is called a leak. A soak test that ends two megabytes above
+// where it started has not said much - that is what an allocator does when it
+// settles - so the run has to have grown past a share of where it started as
+// well, and it has to have grown in most of the windows it was sampled in.
+static const Long    RSS_GROWTH_KB_MIN       = 2048;
+static const Double  RSS_GROWTH_RATIO_MIN    = 0.05;
+static const Double  INCREASING_RATIO_MIN    = 0.70;
+static const Integer THREAD_GROWTH_MIN       = 4;
+static const Integer FD_GROWTH_MIN           = 16;
+static const Long    FAULTS_PRINTED_MAX      = 20;
+
+Long NowMilliseconds()
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return (Long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+void FormatLocalTime(
+    /* [out] */ char* buffer,
+    /* [in] */ size_t size)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+
+    struct tm local;
+    localtime_r(&ts.tv_sec, &local);
+
+    size_t used = strftime(buffer, size, "%Y-%m-%d %H:%M:%S", &local);
+    if ((used > 0) && (used + 5 < size)) {
+        snprintf(buffer + used, size - used, ".%03ld", ts.tv_nsec / 1000000);
+    }
+}
+
+StressConfig::StressConfig()
+    : durationSeconds(600)
+    , maxIterations(0)
+    , warmupSeconds(5)
+    , reportIntervalSeconds(10)
+    , threadCount(4)
+    , serverPid(0)
+    , connectTimeoutSeconds(30)
+    , callTimeoutSeconds(30)
+    , enableLocal(true)
+    , enableRpc(true)
+    , enableConcurrency(true)
+    , localhostAddr("tcp://127.0.0.1:9085")
+    , serviceAddr("tcp://127.0.0.1:9082")
+    , serviceManagerAddr("tcp://127.0.0.1:9088")
+    , serviceName("rpcserviceZMQ")
+    , faultLogPath("")
+{}
+
+StressStats::StressStats()
+{
+    Reset();
+}
+
+void StressStats::Reset()
+{
+    iterations.store(0);
+    componentCreate.store(0);
+    componentRelease.store(0);
+    interfaceCalls.store(0);
+    interfaceFailures.store(0);
+    rpcCalls.store(0);
+    rpcFailures.store(0);
+    rpcObjectCreate.store(0);
+    rpcObjectRelease.store(0);
+    failures.store(0);
+    timeouts.store(0);
+}
+
+ResourceSample::ResourceSample()
+    : elapsedMs(0)
+    , rssKB(0)
+    , vmSizeKB(0)
+    , heapKB(0)
+    , threadCount(0)
+    , fdCount(0)
+{}
+
+ResourceTrend::ResourceTrend()
+    : rssGrowthKB(0)
+    , rssSlopeKBPerHour(0.0)
+    , increasingIntervals(0)
+    , totalIntervals(0)
+    , possibleMemoryLeak(false)
+    , possibleThreadLeak(false)
+    , possibleFdLeak(false)
+{}
+
+FaultLog::FaultLog(
+    /* [in] */ const std::string& path)
+    : mPath(path)
+    , mFile(nullptr)
+    , mCount(0)
+{}
+
+FaultLog::~FaultLog()
+{
+    std::lock_guard<std::mutex> lock(mLock);
+    if (nullptr != mFile) {
+        fclose(mFile);
+        mFile = nullptr;
+    }
+}
+
+Boolean FaultLog::Open()
+{
+    if (mPath.empty()) {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(mLock);
+    mFile = fopen(mPath.c_str(), "w");
+    if (nullptr == mFile) {
+        return false;
+    }
+
+    fprintf(mFile, "timestamp | thread | iteration | scenario | channel | "
+                   "component | interface | method | input | expected | actual\n");
+    fflush(mFile);
+    return true;
+}
+
+void FaultLog::Record(
+    /* [in] */ const char* scenario,
+    /* [in] */ Long iteration,
+    /* [in] */ const char* channel,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& inputSummary,
+    /* [in] */ const std::string& expected,
+    /* [in] */ const std::string& actual)
+{
+    char timestamp[32];
+    FormatLocalTime(timestamp, sizeof(timestamp));
+
+    Long count = mCount.fetch_add(1);
+
+    // The first ones are printed as well, so that a run watched in a terminal
+    // says what is going wrong without having to open the log. Later ones are
+    // counted only: a fault that repeats every iteration for a day must not
+    // scroll the counters away.
+    if (count < FAULTS_PRINTED_MAX) {
+        printf("[stress][FAULT] %s | tid=%lu | iter=%lld | %s | %s | %s.%s | "
+               "expected=%s actual=%s\n",
+               timestamp, (unsigned long)pthread_self(), iteration, scenario,
+               channel, component, method, expected.c_str(), actual.c_str());
+        fflush(stdout);
+    }
+    else if (count == FAULTS_PRINTED_MAX) {
+        printf("[stress][FAULT] ... further faults are written to %s only\n",
+               mPath.c_str());
+        fflush(stdout);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(mLock);
+        if (nullptr != mFile) {
+            fprintf(mFile, "%s | tid=%lu | iter=%lld | %s | %s | %s | %s | %s | "
+                           "%s | %s | %s\n",
+                    timestamp, (unsigned long)pthread_self(), iteration, scenario,
+                    channel, component, interfaceName, method,
+                    inputSummary.c_str(), expected.c_str(), actual.c_str());
+            fflush(mFile);
+        }
+    }
+}
+
+Long FaultLog::Count() const
+{
+    return mCount.load();
+}
+
+const std::string& FaultLog::Path() const
+{
+    return mPath;
+}
+
+static Long ReadStatusKB(
+    /* [in] */ const char* path,
+    /* [in] */ const char* key)
+{
+    FILE* file = fopen(path, "r");
+    if (nullptr == file) {
+        return 0;
+    }
+
+    char line[256];
+    Long value = 0;
+    while (nullptr != fgets(line, sizeof(line), file)) {
+        if (0 == strncmp(line, key, strlen(key))) {
+            if (1 == sscanf(line + strlen(key), "%ld", &value)) {
+                break;
+            }
+        }
+    }
+
+    fclose(file);
+    return value;
+}
+
+static Integer CountDirEntries(
+    /* [in] */ const char* path,
+    /* [in] */ Boolean subtractOwnFd)
+{
+    DIR* dir = opendir(path);
+    if (nullptr == dir) {
+        return 0;
+    }
+
+    Integer count = 0;
+    struct dirent* entry;
+    while (nullptr != (entry = readdir(dir))) {
+        if ('.' == entry->d_name[0] &&
+                ('\0' == entry->d_name[1] ||
+                 ('.' == entry->d_name[1] && '\0' == entry->d_name[2]))) {
+            continue;
+        }
+        count++;
+    }
+    closedir(dir);
+
+    // opendir() holds a descriptor of its own, and that one is in the count.
+    if (subtractOwnFd && (count > 0)) {
+        count--;
+    }
+    return count;
+}
+
+static Long ReadHeapKB()
+{
+#if defined(__GLIBC__)
+#if defined(__GLIBC_PREREQ)
+#if __GLIBC_PREREQ(2, 33)
+    struct mallinfo2 info = mallinfo2();
+    return (Long)info.uordblks / 1024;
+#else
+    struct mallinfo info = mallinfo();
+    return (Long)((unsigned long)info.uordblks) / 1024;
+#endif
+#else
+    struct mallinfo info = mallinfo();
+    return (Long)((unsigned long)info.uordblks) / 1024;
+#endif
+#else
+    return 0;
+#endif
+}
+
+Boolean ReadProcessResources(
+    /* [in] */ Integer pid,
+    /* [out] */ ResourceSample& sample)
+{
+    sample = ResourceSample();
+
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/status", (int)pid);
+    sample.rssKB = ReadStatusKB(path, "VmRSS:");
+    sample.vmSizeKB = ReadStatusKB(path, "VmSize:");
+    if ((0 == sample.rssKB) && (0 == sample.vmSizeKB)) {
+        return false;
+    }
+
+    snprintf(path, sizeof(path), "/proc/%d/task", (int)pid);
+    sample.threadCount = CountDirEntries(path, false);
+
+    snprintf(path, sizeof(path), "/proc/%d/fd", (int)pid);
+    sample.fdCount = CountDirEntries(path, true);
+
+    // What the allocator has handed out is only knowable for this process.
+    sample.heapKB = ((Integer)getpid() == pid) ? ReadHeapKB() : 0;
+
+    return true;
+}
+
+ResourceTrend AnalyzeTrend(
+    /* [in] */ const std::vector<ResourceSample>& samples)
+{
+    ResourceTrend trend;
+    if (samples.empty()) {
+        return trend;
+    }
+
+    trend.start = samples.front();
+    trend.end = samples.back();
+    trend.peak = samples.front();
+
+    for (size_t i = 0;  i < samples.size();  i++) {
+        if (samples[i].rssKB > trend.peak.rssKB) {
+            trend.peak.rssKB = samples[i].rssKB;
+        }
+        if (samples[i].vmSizeKB > trend.peak.vmSizeKB) {
+            trend.peak.vmSizeKB = samples[i].vmSizeKB;
+        }
+        if (samples[i].heapKB > trend.peak.heapKB) {
+            trend.peak.heapKB = samples[i].heapKB;
+        }
+        if (samples[i].threadCount > trend.peak.threadCount) {
+            trend.peak.threadCount = samples[i].threadCount;
+        }
+        if (samples[i].fdCount > trend.peak.fdCount) {
+            trend.peak.fdCount = samples[i].fdCount;
+        }
+    }
+
+    trend.rssGrowthKB = trend.end.rssKB - trend.start.rssKB;
+
+    // Least squares over the samples: how much an hour of this run costs. The
+    // samples are the ones taken after the warm up, which is where the runtime
+    // builds its thread pools and fills its caches.
+    size_t count = samples.size();
+    if (count >= 2) {
+        Double sumX = 0.0;
+        Double sumY = 0.0;
+        Double sumXY = 0.0;
+        Double sumXX = 0.0;
+        for (size_t i = 0;  i < count;  i++) {
+            Double x = (Double)samples[i].elapsedMs / 1000.0;   // seconds
+            Double y = (Double)samples[i].rssKB;
+            sumX += x;
+            sumY += y;
+            sumXY += x * y;
+            sumXX += x * x;
+        }
+
+        Double denominator = (Double)count * sumXX - sumX * sumX;
+        if (denominator > 0.0) {
+            Double slopeKBPerSecond =
+                    ((Double)count * sumXY - sumX * sumY) / denominator;
+            trend.rssSlopeKBPerHour = slopeKBPerSecond * 3600.0;
+        }
+
+        for (size_t i = 1;  i < count;  i++) {
+            if (samples[i].rssKB > samples[i - 1].rssKB) {
+                trend.increasingIntervals++;
+            }
+        }
+        trend.totalIntervals = (Integer)(count - 1);
+    }
+
+    Double startRss = (Double)((trend.start.rssKB > 0) ? trend.start.rssKB : 1);
+    Boolean grewEnough = (trend.rssGrowthKB > RSS_GROWTH_KB_MIN) &&
+            (((Double)trend.rssGrowthKB / startRss) > RSS_GROWTH_RATIO_MIN);
+    Boolean mostlyIncreasing = (trend.totalIntervals > 0) &&
+            (((Double)trend.increasingIntervals / (Double)trend.totalIntervals)
+                    >= INCREASING_RATIO_MIN);
+
+    trend.possibleMemoryLeak = (grewEnough && mostlyIncreasing) ? true : false;
+    trend.possibleThreadLeak =
+            ((trend.end.threadCount - trend.start.threadCount) > THREAD_GROWTH_MIN)
+                    ? true : false;
+    trend.possibleFdLeak =
+            ((trend.end.fdCount - trend.start.fdCount) > FD_GROWTH_MIN) ? true : false;
+
+    return trend;
+}
+
+} // namespace stress
+} // namespace como

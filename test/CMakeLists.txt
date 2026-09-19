@@ -25,3 +25,16 @@ add_subdirectory(entrypoint)
 add_subdirectory(support)
 add_subdirectory(libcore)
 add_subdirectory(ComplexTest)
+
+# The soak test is not one of the functional tests, and it is not built with
+# them: it is built only when COMO_WITH_STRESS_TEST is set, which is what
+# tools/runStressTest.sh does. It needs the RPC support, because half of what
+# it does is calls that go to another process.
+if("$ENV{COMO_WITH_STRESS_TEST}" STREQUAL "enable")
+    if("$ENV{COMO_WITH_RPC}" STREQUAL "rpc")
+        add_subdirectory(stress)
+    else()
+        message(WARNING "COMO_WITH_STRESS_TEST is set but COMO_WITH_RPC is not "
+                        "rpc: the soak test is left out")
+    endif()
+endif()

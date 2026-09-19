@@ -25,6 +25,8 @@ add_subdirectory(service)
 
 if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_subdirectory(clientZMQ)
+    add_subdirectory(clientZMQConcurrent)
+    add_subdirectory(clientZMQObjectLeak)
     add_subdirectory(serviceZMQ)
     add_subdirectory(testZMQ)
     add_subdirectory(clientMonitor)

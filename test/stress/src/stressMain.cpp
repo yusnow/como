@@ -1,0 +1,661 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "StressCommon.h"
+#include "StressScenarios.h"
+
+#include <ComoConfig.h>
+#include <comoapi.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <functional>
+#include <thread>
+#include <vector>
+
+namespace como {
+namespace stress {
+
+static void PrintUsage(
+    /* [in] */ const char* program)
+{
+    printf("Usage: %s [options]\n", program);
+    printf("\n");
+    printf("A soak test for COMO: the same set of calls, over and over, for as\n");
+    printf("long as it is asked to run, watching what the process holds while it\n");
+    printf("does. It is not part of the functional tests, and it is not run by\n");
+    printf("them; tools/runStressTest.sh starts it with the service it needs.\n");
+    printf("\n");
+    printf("  --duration SECONDS       how long to run, in seconds (default 600)\n");
+    printf("  --iterations N           stop after N iterations instead (default 0:\n");
+    printf("                           no limit, the clock stops the run)\n");
+    printf("  --warmup SECONDS         run this long before the baseline is taken\n");
+    printf("                           (default 5)\n");
+    printf("  --report-interval SEC    how often to print counters (default 10)\n");
+    printf("  --threads N              worker threads (default 4; 1 for no\n");
+    printf("                           concurrency at all)\n");
+    printf("  --server-pid PID         sample this process too, which is how the\n");
+    printf("                           server side of an RPC run is watched\n");
+    printf("  --connect-timeout SEC    how long to wait for the service (default 30)\n");
+    printf("  --call-timeout SEC       no progress from a worker for this long is\n");
+    printf("                           reported as a possible deadlock (default 30)\n");
+    printf("  --log PATH               where the faults are written\n");
+    printf("  --localhost ADDR         own ZeroMQ endpoint (default tcp://127.0.0.1:9085)\n");
+    printf("  --service ADDR           Service1 ZeroMQ endpoint (default tcp://127.0.0.1:9082)\n");
+    printf("  --servicemanager ADDR    ServiceManager endpoint (default tcp://127.0.0.1:9088)\n");
+    printf("  --service-name NAME      name the service is registered under\n");
+    printf("                           (default rpcserviceZMQ)\n");
+    printf("  --no-local               leave out the local component scenarios\n");
+    printf("  --no-rpc                 leave out the RPC scenarios\n");
+    printf("  --no-concurrency         run one worker thread\n");
+    printf("  --help                   print this\n");
+    printf("\n");
+    printf("Exit status: 0 the run held up, 1 it did not, 2 the arguments are no\n");
+    printf("good, 3 the service could not be reached.\n");
+}
+
+static Boolean TakeIntegerValue(
+    /* [in] */ int argc,
+    /* [in] */ char** argv,
+    /* [in] */ int& index,
+    /* [out] */ Integer& value)
+{
+    if ((index + 1) >= argc) {
+        return false;
+    }
+    value = (Integer)strtol(argv[++index], nullptr, 10);
+    return true;
+}
+
+static Boolean TakeStringValue(
+    /* [in] */ int argc,
+    /* [in] */ char** argv,
+    /* [in] */ int& index,
+    /* [out] */ std::string& value)
+{
+    if ((index + 1) >= argc) {
+        return false;
+    }
+    value = argv[++index];
+    return true;
+}
+
+// Two macros fewer would be nicer, but every option needs the same two lines
+// and writing them out sixty times is its own kind of mistake.
+#define TAKE_INTEGER(field)                                                  \
+    do {                                                                     \
+        if (!TakeIntegerValue(argc, argv, i, (field))) {                     \
+            fprintf(stderr, "[stress] %s needs a value\n", arg);             \
+            return 2;                                                        \
+        }                                                                    \
+    } while (false)
+
+#define TAKE_STRING(field)                                                   \
+    do {                                                                     \
+        if (!TakeStringValue(argc, argv, i, (field))) {                      \
+            fprintf(stderr, "[stress] %s needs a value\n", arg);             \
+            return 2;                                                        \
+        }                                                                    \
+    } while (false)
+
+/**
+ * 0 go on, 1 the usage was printed and there is nothing to run, 2 the
+ * arguments are wrong.
+ */
+static Integer ParseArguments(
+    /* [in] */ int argc,
+    /* [in] */ char** argv,
+    /* [out] */ StressConfig& config)
+{
+    for (int i = 1;  i < argc;  i++) {
+        const char* arg = argv[i];
+
+        if ((0 == strcmp(arg, "--help")) || (0 == strcmp(arg, "-h"))) {
+            PrintUsage(argv[0]);
+            return 1;
+        }
+        else if (0 == strcmp(arg, "--duration")) {
+            TAKE_INTEGER(config.durationSeconds);
+        }
+        else if (0 == strcmp(arg, "--iterations")) {
+            TAKE_INTEGER(config.maxIterations);
+        }
+        else if (0 == strcmp(arg, "--warmup")) {
+            TAKE_INTEGER(config.warmupSeconds);
+        }
+        else if (0 == strcmp(arg, "--report-interval")) {
+            TAKE_INTEGER(config.reportIntervalSeconds);
+        }
+        else if (0 == strcmp(arg, "--threads")) {
+            TAKE_INTEGER(config.threadCount);
+        }
+        else if (0 == strcmp(arg, "--server-pid")) {
+            TAKE_INTEGER(config.serverPid);
+        }
+        else if (0 == strcmp(arg, "--connect-timeout")) {
+            TAKE_INTEGER(config.connectTimeoutSeconds);
+        }
+        else if (0 == strcmp(arg, "--call-timeout")) {
+            TAKE_INTEGER(config.callTimeoutSeconds);
+        }
+        else if (0 == strcmp(arg, "--log")) {
+            TAKE_STRING(config.faultLogPath);
+        }
+        else if (0 == strcmp(arg, "--localhost")) {
+            TAKE_STRING(config.localhostAddr);
+        }
+        else if (0 == strcmp(arg, "--service")) {
+            TAKE_STRING(config.serviceAddr);
+        }
+        else if (0 == strcmp(arg, "--servicemanager")) {
+            TAKE_STRING(config.serviceManagerAddr);
+        }
+        else if (0 == strcmp(arg, "--service-name")) {
+            TAKE_STRING(config.serviceName);
+        }
+        else if (0 == strcmp(arg, "--no-local")) {
+            config.enableLocal = false;
+        }
+        else if (0 == strcmp(arg, "--no-rpc")) {
+            config.enableRpc = false;
+        }
+        else if (0 == strcmp(arg, "--no-concurrency")) {
+            config.enableConcurrency = false;
+        }
+        else {
+            fprintf(stderr, "[stress] unknown option: %s\n", arg);
+            return 2;
+        }
+    }
+
+    if (!config.enableLocal && !config.enableRpc) {
+        fprintf(stderr, "[stress] nothing to run with both --no-local and --no-rpc\n");
+        return 2;
+    }
+    if (config.durationSeconds <= 0) {
+        fprintf(stderr, "[stress] --duration has to be more than zero\n");
+        return 2;
+    }
+    if (config.threadCount < 1) {
+        config.threadCount = 1;
+    }
+    if (!config.enableConcurrency) {
+        config.threadCount = 1;
+    }
+
+    return 0;
+}
+
+/**
+ * The counters and the resources, printed while the run is going. What it is
+ * for is a run left alone for hours: the line it prints every so often is what
+ * says whether it is still healthy, and whether it is getting less so.
+ */
+class StressMonitor
+{
+public:
+    StressMonitor(
+        /* [in] */ const StressConfig* config,
+        /* [in] */ StressStats* stats,
+        /* [in] */ FaultLog* faultLog,
+        /* [in] */ std::atomic<Long>* progress,
+        /* [in] */ Integer workerCount,
+        /* [in] */ Long startMs,
+        /* [in] */ std::atomic<Boolean>* running)
+        : mConfig(config)
+        , mStats(stats)
+        , mFaultLog(faultLog)
+        , mProgress(progress)
+        , mWorkerCount(workerCount)
+        , mStartMs(startMs)
+        , mRunning(running)
+    {
+        mWarned = new Boolean[workerCount];
+        for (Integer i = 0;  i < workerCount;  i++) {
+            mWarned[i] = false;
+        }
+    }
+
+    ~StressMonitor()
+    {
+        delete[] mWarned;
+    }
+
+    void Run()
+    {
+        Long nextReportAt = mStartMs + mConfig->reportIntervalSeconds * 1000;
+
+        while (mRunning->load()) {
+            usleep(200 * 1000);
+
+            Long now = NowMilliseconds();
+            WatchProgress(now);
+
+            if (now < nextReportAt) {
+                continue;
+            }
+            nextReportAt = now + mConfig->reportIntervalSeconds * 1000;
+
+            ResourceSample self;
+            if (ReadProcessResources((Integer)getpid(), self)) {
+                self.elapsedMs = now - mStartMs;
+                mSamples.push_back(self);
+            }
+
+            if (mConfig->serverPid > 0) {
+                ResourceSample server;
+                if (ReadProcessResources(mConfig->serverPid, server)) {
+                    server.elapsedMs = self.elapsedMs;
+                    mServerSamples.push_back(server);
+                }
+            }
+
+            PrintLine(self);
+        }
+    }
+
+    const std::vector<ResourceSample>& Samples() const
+    {
+        return mSamples;
+    }
+
+    const std::vector<ResourceSample>& ServerSamples() const
+    {
+        return mServerSamples;
+    }
+
+private:
+    /**
+     * A worker that has not moved for a long time is either blocked or gone
+     * round a loop that never ends. Neither of them is something the counters
+     * will show, so it is watched for and reported here.
+     */
+    void WatchProgress(
+        /* [in] */ Long now)
+    {
+        Long limit = (Long)mConfig->callTimeoutSeconds * 1000;
+
+        for (Integer i = 0;  i < mWorkerCount;  i++) {
+            Long last = mProgress[i].load();
+            if (0 == last) {
+                continue;
+            }
+
+            if ((now - last) > limit) {
+                if (mWarned[i]) {
+                    continue;
+                }
+                mWarned[i] = true;
+
+                mStats->timeouts.fetch_add(1);
+                mStats->failures.fetch_add(1);
+
+                char detail[128];
+                snprintf(detail, sizeof(detail),
+                         "worker %d made no progress for %lld ms (now %lld, last %lld)",
+                         (int)i, now - last, now, last);
+                mFaultLog->Record("Watchdog", -1, "local+rpc", "-", "-",
+                                  "iteration progress", detail,
+                                  "progress within the call timeout", detail);
+                printf("[stress][STUCK] %s\n", detail);
+                fflush(stdout);
+            }
+            else {
+                mWarned[i] = false;
+            }
+        }
+    }
+
+    void PrintLine(
+        /* [in] */ const ResourceSample& self)
+    {
+        Long elapsedS = self.elapsedMs / 1000;
+        Long seconds = elapsedS % 60;
+        Long minutes = (elapsedS / 60) % 60;
+        Long hours = elapsedS / 3600;
+
+        const ResourceSample& first =
+                mSamples.empty() ? self : mSamples.front();
+
+        printf("[stress] %02lld:%02lld:%02lld | iter %lld | create %lld release %lld "
+               "| local %lld (fail %lld) | rpc %lld (fail %lld) | rpcObj %lld/%lld "
+               "| thr %d | fd %d | rss %lldKB (%+lldKB) | vm %lldKB | heap %lldKB",
+               hours, minutes, seconds,
+               mStats->iterations.load(),
+               mStats->componentCreate.load(), mStats->componentRelease.load(),
+               mStats->interfaceCalls.load(), mStats->interfaceFailures.load(),
+               mStats->rpcCalls.load(), mStats->rpcFailures.load(),
+               mStats->rpcObjectCreate.load(), mStats->rpcObjectRelease.load(),
+               self.threadCount, self.fdCount,
+               self.rssKB, self.rssKB - first.rssKB,
+               self.vmSizeKB, self.heapKB);
+
+        if (!mServerSamples.empty()) {
+            const ResourceSample& server = mServerSamples.back();
+            const ResourceSample& serverFirst = mServerSamples.front();
+            printf(" | server: rss %lldKB (%+lldKB) thr %d fd %d",
+                   server.rssKB, server.rssKB - serverFirst.rssKB,
+                   server.threadCount, server.fdCount);
+        }
+
+        printf("\n");
+        fflush(stdout);
+    }
+
+    const StressConfig*             mConfig;
+    StressStats*                    mStats;
+    FaultLog*                       mFaultLog;
+    std::atomic<Long>*              mProgress;
+    Integer                         mWorkerCount;
+    Long                            mStartMs;
+    std::atomic<Boolean>*           mRunning;
+    Boolean*                        mWarned;
+    std::vector<ResourceSample>     mSamples;
+    std::vector<ResourceSample>     mServerSamples;
+};
+
+/**
+ * One pass over the workers: get hold of what they need, run them until the
+ * deadline, then let go of it. The run does this twice, once for the warm up
+ * that is not counted and once for the run that is.
+ */
+static ECode RunPhase(
+    /* [in] */ WorkerContext* workers,
+    /* [in] */ Integer workerCount,
+    /* [in] */ Long deadlineMs)
+{
+    for (Integer i = 0;  i < workerCount;  i++) {
+        workers[i].deadlineMs = deadlineMs;
+        ECode ec = PrepareWorker(workers[i]);
+        if (FAILED(ec)) {
+            return ec;
+        }
+    }
+
+    std::vector<std::thread> threads;
+    for (Integer i = 0;  i < workerCount;  i++) {
+        threads.push_back(std::thread(RunWorker, std::ref(workers[i])));
+    }
+    for (size_t i = 0;  i < threads.size();  i++) {
+        threads[i].join();
+    }
+
+    for (Integer i = 0;  i < workerCount;  i++) {
+        FinishWorker(workers[i]);
+    }
+
+    return NOERROR;
+}
+
+static void PrintTrend(
+    /* [in] */ const char* who,
+    /* [in] */ const ResourceTrend& trend)
+{
+    printf("  %-24s RSS start %lld KB, end %lld KB, peak %lld KB\n",
+           who, trend.start.rssKB, trend.end.rssKB, trend.peak.rssKB);
+    printf("  %-24s growth %+lld KB (%+.1f%%), %+.1f KB/hour, grew in %d of %d windows\n",
+           "", trend.rssGrowthKB,
+           (0 == trend.start.rssKB) ? 0.0
+                : 100.0 * (Double)trend.rssGrowthKB / (Double)trend.start.rssKB,
+           trend.rssSlopeKBPerHour, trend.increasingIntervals, trend.totalIntervals);
+    printf("  %-24s threads %d -> %d (peak %d), descriptors %d -> %d (peak %d)\n",
+           "", trend.start.threadCount, trend.end.threadCount,
+           trend.peak.threadCount, trend.start.fdCount, trend.end.fdCount,
+           trend.peak.fdCount);
+}
+
+} // namespace stress
+} // namespace como
+
+int main(
+    int argc,
+    char** argv)
+{
+    using namespace como;
+    using namespace como::stress;
+
+    StressConfig config;
+    Integer parsed = ParseArguments(argc, argv, config);
+    if (1 == parsed) {
+        return 0;
+    }
+    if (2 == parsed) {
+        return 2;
+    }
+
+    if (config.faultLogPath.empty()) {
+        char path[256];
+        snprintf(path, sizeof(path), "como_stress_faults_%d.log", (int)getpid());
+        config.faultLogPath = path;
+    }
+
+    FaultLog faultLog(config.faultLogPath);
+    if (!faultLog.Open()) {
+        fprintf(stderr, "[stress] cannot write the fault log at %s\n",
+                config.faultLogPath.c_str());
+    }
+
+    ComoConfig::AddZeroMQEndpoint(std::string("localhost"), config.localhostAddr);
+    ComoConfig::AddZeroMQEndpoint(std::string("Service1"), config.serviceAddr);
+    ComoConfig::AddZeroMQEndpoint(std::string("ServiceManager"),
+                                  config.serviceManagerAddr);
+
+    printf("========== COMO Stress Test ==========\n");
+    printf("duration            %d s\n", (int)config.durationSeconds);
+    printf("iterations          %d (0 means the clock decides)\n",
+           (int)config.maxIterations);
+    printf("warm up             %d s\n", (int)config.warmupSeconds);
+    printf("report interval     %d s\n", (int)config.reportIntervalSeconds);
+    printf("workers             %d\n", (int)config.threadCount);
+    printf("local scenarios     %s\n", config.enableLocal ? "yes" : "no");
+    printf("rpc scenarios       %s\n", config.enableRpc ? "yes" : "no");
+    printf("own endpoint        %s\n", config.localhostAddr.c_str());
+    printf("service endpoint    %s\n", config.serviceAddr.c_str());
+    printf("service manager     %s\n", config.serviceManagerAddr.c_str());
+    printf("service name        %s\n", config.serviceName.c_str());
+    printf("server pid          %d\n", (int)config.serverPid);
+    printf("fault log           %s\n", faultLog.Path().c_str());
+    printf("======================================\n");
+    fflush(stdout);
+
+    StressStats stats;
+
+    Integer workerCount = config.threadCount;
+    std::atomic<Long>* progress = new std::atomic<Long>[workerCount];
+    for (Integer i = 0;  i < workerCount;  i++) {
+        progress[i].store(0);
+    }
+
+    WorkerContext* workers = new WorkerContext[workerCount];
+    for (Integer i = 0;  i < workerCount;  i++) {
+        workers[i].index = i;
+        workers[i].config = &config;
+        workers[i].stats = &stats;
+        workers[i].faultLog = &faultLog;
+        workers[i].progressMs = &progress[i];
+    }
+
+    Long startMs = NowMilliseconds();
+
+    // The warm up is not counted: it is where the thread pools are built and
+    // the allocator takes the memory it is going to keep anyway, and counting
+    // that as growth would say there is a leak in a run that is clean.
+    ECode ec = RunPhase(workers, workerCount,
+                        startMs + config.warmupSeconds * 1000);
+    if (FAILED(ec)) {
+        printf("[stress] the workers could not be started (0x%08X)\n", ec);
+        delete[] workers;
+        delete[] progress;
+        return 3;
+    }
+    stats.Reset();
+
+    ResourceSample baseline;
+    ReadProcessResources((Integer)getpid(), baseline);
+    baseline.elapsedMs = 0;
+
+    std::vector<ResourceSample> serverBaseline;
+    if (config.serverPid > 0) {
+        ResourceSample server;
+        if (ReadProcessResources(config.serverPid, server)) {
+            server.elapsedMs = 0;
+            serverBaseline.push_back(server);
+        }
+    }
+
+    std::atomic<Boolean> running(true);
+    StressMonitor monitor(&config, &stats, &faultLog, progress, workerCount,
+                          startMs, &running);
+    std::thread reporter(&StressMonitor::Run, &monitor);
+
+    Long deadlineMs = startMs +
+            ((Long)config.warmupSeconds + config.durationSeconds) * 1000;
+    RunPhase(workers, workerCount, deadlineMs);
+
+    running.store(false);
+    reporter.join();
+
+    ResourceSample finalSelf;
+    ReadProcessResources((Integer)getpid(), finalSelf);
+    finalSelf.elapsedMs = NowMilliseconds() - startMs;
+
+    delete[] workers;
+    delete[] progress;
+
+    std::vector<ResourceSample> samples = monitor.Samples();
+    if (!samples.empty()) {
+        samples[0] = baseline;
+        samples[0].elapsedMs = 0;
+    }
+    if (samples.empty()) {
+        samples.push_back(baseline);
+    }
+    samples.push_back(finalSelf);
+
+    std::vector<ResourceSample> serverSamples = monitor.ServerSamples();
+    if (!serverSamples.empty() && !serverBaseline.empty()) {
+        serverSamples[0] = serverBaseline[0];
+        serverSamples[0].elapsedMs = 0;
+    }
+
+    ResourceTrend trend = AnalyzeTrend(samples);
+    ResourceTrend serverTrend = AnalyzeTrend(serverSamples);
+
+    Long elapsedMs = finalSelf.elapsedMs;
+    Long elapsedS = elapsedMs / 1000;
+
+    Boolean suspectedLeak = trend.possibleMemoryLeak || trend.possibleThreadLeak ||
+            trend.possibleFdLeak || serverTrend.possibleMemoryLeak ||
+            serverTrend.possibleThreadLeak || serverTrend.possibleFdLeak;
+    Boolean failed = (stats.failures.load() > 0) ||
+            (stats.timeouts.load() > 0) || suspectedLeak;
+
+    printf("\n");
+    printf("========== COMO Stress Test Summary ==========\n");
+    printf("\n");
+    printf("Duration:           %lld s (asked for %d s)\n", elapsedS,
+           (int)config.durationSeconds);
+    printf("Iterations:         %lld\n", stats.iterations.load());
+    printf("\n");
+    printf("Component:\n");
+    printf("  Create:           %lld\n", stats.componentCreate.load());
+    printf("  Release:          %lld\n", stats.componentRelease.load());
+    printf("  Not released:     %lld\n",
+           stats.componentCreate.load() - stats.componentRelease.load());
+    printf("\n");
+    printf("Interface:\n");
+    printf("  Calls:            %lld\n", stats.interfaceCalls.load());
+    printf("  Failures:         %lld\n", stats.interfaceFailures.load());
+    printf("\n");
+    printf("RPC:\n");
+    printf("  Calls:            %lld\n", stats.rpcCalls.load());
+    printf("  Failures:         %lld\n", stats.rpcFailures.load());
+    printf("  Objects created:  %lld\n", stats.rpcObjectCreate.load());
+    printf("  Objects released: %lld\n", stats.rpcObjectRelease.load());
+    printf("  Not released:     %lld\n",
+           stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
+    printf("\n");
+    printf("Memory (this process):\n");
+    printf("  Start RSS:        %lld KB\n", trend.start.rssKB);
+    printf("  End RSS:          %lld KB\n", trend.end.rssKB);
+    printf("  Peak RSS:         %lld KB\n", trend.peak.rssKB);
+    printf("  Start heap:       %lld KB\n", trend.start.heapKB);
+    printf("  End heap:         %lld KB\n", trend.end.heapKB);
+    printf("\n");
+    printf("Threads:\n");
+    printf("  Start:            %d\n", trend.start.threadCount);
+    printf("  End:              %d\n", trend.end.threadCount);
+    printf("  Peak:             %d\n", trend.peak.threadCount);
+    printf("\n");
+    printf("File Descriptors:\n");
+    printf("  Start:            %d\n", trend.start.fdCount);
+    printf("  End:              %d\n", trend.end.fdCount);
+    printf("  Peak:             %d\n", trend.peak.fdCount);
+    printf("\n");
+    printf("Crashes:            0 (this process ran to the end)\n");
+    printf("Timeouts:           %lld\n", stats.timeouts.load());
+    printf("Errors:             %lld\n", stats.failures.load());
+    printf("Fault log:          %s\n", faultLog.Path().c_str());
+    printf("\n");
+    printf("Resource trend (this process):\n");
+    PrintTrend("rss", trend);
+
+    if (!serverSamples.empty()) {
+        printf("Resource trend (server pid %d):\n", (int)config.serverPid);
+        PrintTrend("rss", serverTrend);
+    }
+
+    printf("\n");
+    if (trend.possibleMemoryLeak) {
+        printf("Possible Memory Leak Detected\n");
+        printf("  RSS grew %+lld KB (%+.1f%%) over %lld s, and grew in %d of %d windows\n",
+               trend.rssGrowthKB,
+               100.0 * (Double)trend.rssGrowthKB / (Double)trend.start.rssKB,
+               elapsedS, trend.increasingIntervals, trend.totalIntervals);
+    }
+    if (serverTrend.possibleMemoryLeak) {
+        printf("Possible Memory Leak Detected (server pid %d)\n",
+               (int)config.serverPid);
+        printf("  RSS grew %+lld KB (%+.1f%%) over %lld s, and grew in %d of %d windows\n",
+               serverTrend.rssGrowthKB,
+               100.0 * (Double)serverTrend.rssGrowthKB /
+                       (Double)serverTrend.start.rssKB,
+               elapsedS, serverTrend.increasingIntervals, serverTrend.totalIntervals);
+    }
+    if (trend.possibleThreadLeak || serverTrend.possibleThreadLeak) {
+        printf("Possible Thread Leak Detected\n");
+    }
+    if (trend.possibleFdLeak || serverTrend.possibleFdLeak) {
+        printf("Possible Descriptor Leak Detected\n");
+    }
+    if ((stats.componentCreate.load() - stats.componentRelease.load()) != 0) {
+        printf("Components created and released do not match: %lld left\n",
+               stats.componentCreate.load() - stats.componentRelease.load());
+    }
+    if ((stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load()) != 0) {
+        printf("RPC objects created and released do not match: %lld left\n",
+               stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
+    }
+
+    printf("\n");
+    printf("Result:             %s\n", failed ? "FAIL" : "PASS");
+    printf("==============================================\n");
+    fflush(stdout);
+
+    return failed ? 1 : 0;
+}

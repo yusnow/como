@@ -1,0 +1,171 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#ifndef __COMO_STRESS_COMMON_H__
+#define __COMO_STRESS_COMMON_H__
+
+#include <comotypes.h>
+
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace como {
+namespace stress {
+
+/**
+ * A soak test is driven by time first: it is the same workload running for ten
+ * minutes or for a day that says whether the runtime holds up, and not the
+ * same workload running a fixed number of times. --iterations is kept because
+ * it is the quick way to reproduce something, but the clock is what stops a
+ * run by default.
+ */
+struct StressConfig
+{
+    Integer     durationSeconds;
+    Integer     maxIterations;
+    Integer     warmupSeconds;
+    Integer     reportIntervalSeconds;
+    Integer     threadCount;
+    Integer     serverPid;
+    Integer     connectTimeoutSeconds;
+    Integer     callTimeoutSeconds;
+    Boolean     enableLocal;
+    Boolean     enableRpc;
+    Boolean     enableConcurrency;
+    std::string localhostAddr;
+    std::string serviceAddr;
+    std::string serviceManagerAddr;
+    std::string serviceName;
+    std::string faultLogPath;
+
+    StressConfig();
+};
+
+class StressStats
+{
+public:
+    StressStats();
+
+    void Reset();
+
+    std::atomic<Long>       iterations;
+    std::atomic<Long>       componentCreate;
+    std::atomic<Long>       componentRelease;
+    std::atomic<Long>       interfaceCalls;
+    std::atomic<Long>       interfaceFailures;
+    std::atomic<Long>       rpcCalls;
+    std::atomic<Long>       rpcFailures;
+    std::atomic<Long>       rpcObjectCreate;
+    std::atomic<Long>       rpcObjectRelease;
+    std::atomic<Long>       failures;
+    std::atomic<Long>       timeouts;
+};
+
+/**
+ * One line per thing that went wrong, written as it happens: a soak test that
+ * runs for a day cannot keep everything in memory to report at the end, and
+ * it cannot print either, because what it prints is the counters.
+ */
+class FaultLog
+{
+public:
+    explicit FaultLog(
+        /* [in] */ const std::string& path);
+
+    ~FaultLog();
+
+    Boolean Open();
+
+    void Record(
+        /* [in] */ const char* scenario,
+        /* [in] */ Long iteration,
+        /* [in] */ const char* channel,
+        /* [in] */ const char* component,
+        /* [in] */ const char* interfaceName,
+        /* [in] */ const char* method,
+        /* [in] */ const std::string& inputSummary,
+        /* [in] */ const std::string& expected,
+        /* [in] */ const std::string& actual);
+
+    Long Count() const;
+
+    const std::string& Path() const;
+
+private:
+    std::mutex  mLock;
+    std::string mPath;
+    FILE*       mFile;
+    std::atomic<Long> mCount;
+};
+
+struct ResourceSample
+{
+    Long    elapsedMs;
+    Long    rssKB;
+    Long    vmSizeKB;
+    Long    heapKB;
+    Integer threadCount;
+    Integer fdCount;
+
+    ResourceSample();
+};
+
+/**
+ * What the whole run says about resources: where they started, how high they
+ * went, where they ended, and whether that looks like something the runtime
+ * keeps hold of.
+ */
+struct ResourceTrend
+{
+    ResourceSample  start;
+    ResourceSample  peak;
+    ResourceSample  end;
+    Long            rssGrowthKB;
+    Double          rssSlopeKBPerHour;
+    Integer         increasingIntervals;
+    Integer         totalIntervals;
+    Boolean         possibleMemoryLeak;
+    Boolean         possibleThreadLeak;
+    Boolean         possibleFdLeak;
+
+    ResourceTrend();
+};
+
+Long NowMilliseconds();
+
+void FormatLocalTime(
+    /* [out] */ char* buffer,
+    /* [in] */ size_t size);
+
+/**
+ * Read what one process is holding, itself or another one by pid: the size it
+ * occupies (RSS and virtual), what its allocator has handed out, and how many
+ * threads and file descriptors it has open. Zero is what comes back when the
+ * process is gone or the numbers could not be read, not a guess.
+ */
+Boolean ReadProcessResources(
+    /* [in] */ Integer pid,
+    /* [out] */ ResourceSample& sample);
+
+ResourceTrend AnalyzeTrend(
+    /* [in] */ const std::vector<ResourceSample>& samples);
+
+} // namespace stress
+} // namespace como
+
+#endif // __COMO_STRESS_COMMON_H__
