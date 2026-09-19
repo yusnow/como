@@ -316,19 +316,32 @@ ECode CMetaInterface::BuildBaseInterface()
 
 ECode CMetaInterface::BuildAllConstants()
 {
-    if (nullptr == mConstants[0]) {
+    /**
+     * All of the constants, or none of them: see mConstantsBuilt. Another
+     * thread may be putting them into mConstants right now, and a list that is
+     * only half filled in must not be read from.
+     */
+    if (!mConstantsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mConstantsLock);
 
-        if (nullptr == mConstants[0]) {
-            for (Integer i = 0;  i < mMetadata->mConstantNumber;  i++) {
-                AutoPtr<CMetaConstant> mcObj = new CMetaConstant(
+        if (!mConstantsBuilt.load(std::memory_order_relaxed)) {
+            /**
+             * An interface that is not built from metadata has nothing to build
+             * from here, see BuildAllMethods().
+             */
+            if (nullptr != mMetadata) {
+                for (Integer i = 0;  i < mMetadata->mConstantNumber;  i++) {
+                    AutoPtr<CMetaConstant> mcObj = new CMetaConstant(
                                    mOwner->mMetadata, mMetadata->mConstants[i]);
-                if ((nullptr == mcObj) || (nullptr == mcObj->mValue)) {
-                    return E_OUT_OF_MEMORY_ERROR;
-                }
+                    if ((nullptr == mcObj) || (nullptr == mcObj->mValue)) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
 
-                mConstants.Set(i, mcObj);
+                    mConstants.Set(i, mcObj);
+                }
             }
+
+            mConstantsBuilt.store(true, std::memory_order_release);
         }
     }
     return NOERROR;
@@ -336,13 +349,22 @@ ECode CMetaInterface::BuildAllConstants()
 
 ECode CMetaInterface::BuildAllMethods()
 {
-    if (nullptr == mMethods[0]) {
+    if (!mMethodsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mMethodsLock);
 
-        if (nullptr == mMethods[0]) {
-            if (BuildInterfaceMethod(mMetadata) < 0) {
+        if (!mMethodsBuilt.load(std::memory_order_relaxed)) {
+            /**
+             * Not every interface is built from metadata: como::IInterface is
+             * put together by hand in CMetaComponent::BuildIInterface(), and
+             * its methods are in the list already when this is called - there
+             * is no metadata to build them from, and a list that is whole is
+             * left alone.
+             */
+            if ((nullptr != mMetadata) && (BuildInterfaceMethod(mMetadata) < 0)) {
                 return E_OUT_OF_MEMORY_ERROR;
             }
+
+            mMethodsBuilt.store(true, std::memory_order_release);
         }
     }
     return NOERROR;
@@ -374,6 +396,7 @@ Integer CMetaInterface::BuildInterfaceMethod(
         if (nullptr == mmObj) {
             for (Integer j = i - 1;  j >= 0;  j--) {
                 delete mMethods[j];
+                mMethods.Set(j, nullptr);
             }
             return -1;
         }

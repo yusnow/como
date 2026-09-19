@@ -497,10 +497,10 @@ ECode CMetaCoclass::BuildAllMethods()
     Integer number;
     FAIL_RETURN(GetMethodNumber(number));
 
-    if (nullptr == mMethods[0]) {
+    if (!mMethodsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mMethodsLock);
 
-        if (nullptr == mMethods[0]) {
+        if (!mMethodsBuilt.load(std::memory_order_relaxed)) {
             Integer index = 0;
             FAIL_RETURN(BuildInterfaceMethodLocked(mOwner->mIInterface, index));
             for (Integer i = 0;  i < mMetadata->mInterfaceNumber - 1;  i++) {
@@ -571,6 +571,8 @@ ECode CMetaCoclass::BuildAllMethods()
                     }
                 }
             }
+
+            mMethodsBuilt.store(true, std::memory_order_release);
         }
     }
 
@@ -686,10 +688,10 @@ ECode CMetaCoclass::GetConstant(
 
 ECode CMetaCoclass::BuildAllConstants()
 {
-    if (nullptr == mConstants[0]) {
+    if (!mConstantsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mConstantsLock);
 
-        if (nullptr == mConstants[0]) {
+        if (!mConstantsBuilt.load(std::memory_order_relaxed)) {
             for (Integer i = 0;  i < mMetadata->mConstantNumber;  i++) {
                 AutoPtr<CMetaConstant> mcObj = new CMetaConstant(
                                    mOwner->mMetadata, mMetadata->mConstants[i]);
@@ -704,6 +706,8 @@ ECode CMetaCoclass::BuildAllConstants()
                     return E_OUT_OF_MEMORY_ERROR;
                 }
             }
+
+            mConstantsBuilt.store(true, std::memory_order_release);
         }
     }
 

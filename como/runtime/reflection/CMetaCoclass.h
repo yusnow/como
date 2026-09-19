@@ -17,6 +17,8 @@
 #ifndef __COMO_CMETACOCLASS_H__
 #define __COMO_CMETACOCLASS_H__
 
+#include <atomic>
+
 #include "metadata/Component.h"
 #include "util/comoref.h"
 #include "util/mutex.h"
@@ -159,6 +161,13 @@ public:
     Mutex           mInterfacesLock;
     Array<IMetaConstant*> mConstants;
     Mutex           mConstantsLock;
+    /**
+     * Whether mMethods and mConstants have been filled in, see
+     * CMetaInterface: they are filled in one entry at a time, so an entry
+     * cannot tell whether the list is whole.
+     */
+    std::atomic<bool> mMethodsBuilt { false };
+    std::atomic<bool> mConstantsBuilt { false };
 };
 
 } // namespace como

@@ -17,6 +17,8 @@
 #ifndef __COMO_CMETAINTERFACE_H__
 #define __COMO_CMETAINTERFACE_H__
 
+#include <atomic>
+
 #include "metadata/Component.h"
 #include "util/comoref.h"
 #include "util/mutex.h"
@@ -122,6 +124,20 @@ public:
     Mutex           mConstantsLock;
     Array<IMetaMethod*> mMethods;
     Mutex           mMethodsLock;
+    /**
+     * Whether mConstants and mMethods have been filled in.
+     *
+     * Both are given their size in the constructor and are filled in one entry
+     * at a time afterwards, so an entry cannot tell whether the list is whole:
+     * the first entry to go in says "it is" while the rest may not be there
+     * yet, and a caller that is answered from such a list is answered with
+     * nothing - a method that is asked for while another thread is still
+     * putting the list together comes back as "no such method".
+     *
+     * These are set when the whole list is in, and are what a caller looks at.
+     */
+    std::atomic<bool> mConstantsBuilt { false };
+    std::atomic<bool> mMethodsBuilt { false };
     unsigned char   mProperties;
     String          mExternalModuleName;
 };
