@@ -351,7 +351,7 @@ Array<Short> String::GetUTF16Chars(
     /* [in] */ Integer start) const
 {
     Integer utf16Count = GetUTF16Length(start);
-    if (start > utf16Count) {
+    if (start >= utf16Count) {
         return Array<Short>();
     }
 
@@ -542,7 +542,9 @@ String String::Substring(
     const char* p = mString;
     const char* end = mString + GetByteLength() + 1;
     const char* p1 = p;
-    const char* p2 = end;
+    // Where the text ends if the end index is never reached, which is what
+    // an end index past the last character means.
+    const char* p2 = mString + GetByteLength();
     while (('\0' != *p) && (p < end)) {
         byteSize = UTF8SequenceLength(*p);
         if ((0 == byteSize) || (p + byteSize >= end)) {
@@ -552,22 +554,26 @@ String String::Substring(
         if (charCount == charStart) {
             p1 = p;
         }
-        p += byteSize;
+        // The end index is where that character starts, and not where it
+        // ends: taking it after stepping over the character took one
+        // character more whenever that character was more than one byte,
+        // and left a torn one at the end when it was.
         if (charCount == charEnd) {
             p2 = p;
             break;
         }
+        p += byteSize;
         charCount++;
     }
 
-    return String(p1, (p2 - 1) - p1);
+    return String(p1, p2 - p1);
 }
 
 Integer String::IndexOf(
     /* [in] */ Char c,
     /* [in] */ Integer fromCharIndex) const
 {
-    if (fromCharIndex < 0) {
+    if (IsEmpty() || (fromCharIndex < 0)) {
         return -1;
     }
 
@@ -595,7 +601,7 @@ Integer String::IndexOf(
     /* [in] */ const char* string,
     /* [in] */ Integer fromCharIndex) const
 {
-    if ((nullptr == string) || (string[0] == '\0')) {
+    if (IsEmpty() || (nullptr == string) || (string[0] == '\0')) {
         return -1;
     }
 
@@ -690,7 +696,21 @@ Integer String::LastIndexOf(
 Boolean String::EndsWith(
     /* [in] */ const String& prefix) const
 {
-    Integer fromCharIndex = GetLength() - prefix.GetLength();
+    Integer prefixLength = prefix.GetLength();
+    if (0 == prefixLength) {
+        // Every text ends with nothing at all.
+        return true;
+    }
+
+    Integer fromCharIndex = GetLength() - prefixLength;
+    if (fromCharIndex < 0) {
+        // Longer than the text cannot be the end of it. What used to happen
+        // is that the index before the start was compared with the -1 that
+        // a search that finds nothing also gives, and the two agreed - so
+        // a text was said to end with something longer than itself whenever
+        // that something was one character longer.
+        return false;
+    }
     return IndexOf(prefix, fromCharIndex) == fromCharIndex;
 }
 
@@ -806,6 +826,13 @@ String& String::operator+=(
 
 String String::ToLowerCase() const
 {
+    // Nothing to make lower in a string that is not there: it used to read
+    // the first character of it to find out, which is what took the process
+    // down.
+    if (IsEmpty()) {
+        return *this;
+    }
+
     String lowerStr(nullptr);
     Integer byteSize;
     const char* p = mString;
@@ -832,6 +859,12 @@ String String::ToLowerCase() const
 
 String String::ToUpperCase() const
 {
+    // The same for making it upper: nothing in nothing, and not a read of
+    // an address that is not there.
+    if (IsEmpty()) {
+        return *this;
+    }
+
     String upperStr(nullptr);
     Integer byteSize;
     const char* p = mString;
@@ -884,7 +917,8 @@ String String::Replace(
     /* [in] */ const char* target,
     /* [in] */ const char* replacement) const
 {
-    if ((nullptr == target) || ('\0' == target[0]) || (nullptr == replacement)) {
+    if (IsEmpty() || (nullptr == target) || ('\0' == target[0])
+                                          || (nullptr == replacement)) {
         return *this;
     }
 
@@ -931,8 +965,11 @@ String String::Trim() const
     while (*start && isspace(*start)) {
         ++start;
     }
+    // Nothing left of it is not a string that is not there: it is a string
+    // with nothing in it. A caller that takes it and prints it, or asks how
+    // long it is, gets an answer either way.
     if (start - mString >= byteSize) {
-        return String(nullptr);
+        return String("");
     }
 
     const char* end = mString + byteSize - 1;
@@ -940,7 +977,7 @@ String String::Trim() const
         --end;
     }
     if (end < mString) {
-        return String(nullptr);
+        return String("");
     }
     return String(start, end - start + 1);
 }
@@ -959,7 +996,7 @@ String String::TrimStart() const
     }
 
     if ((start - mString) >= byteSize) {
-        return String(nullptr);
+        return String("");
     }
 
     return String(start, mString + byteSize - start);
@@ -977,7 +1014,7 @@ String String::TrimEnd() const
     }
 
     if (end < mString) {
-        return String(nullptr);
+        return String("");
     }
 
     return String(mString, end - mString + 1);
@@ -1017,7 +1054,7 @@ Integer String::ToCharIndex(
     /* [in] */ Integer byteIndex,
     /* [in] */ Integer* charByteSize) const
 {
-    if ((byteIndex < 0) || (byteIndex > GetByteLength())) {
+    if ((byteIndex < 0) || (byteIndex >= GetByteLength())) {
         return -1;
     }
 
