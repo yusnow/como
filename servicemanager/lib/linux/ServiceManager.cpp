@@ -235,6 +235,12 @@ ECode ServiceManager::AddRemoteService(
                       "Unregistered ServerName: %s", snServiceManager.string());
     }
 
+    /**
+     * Everything from here to the reply is one request/reply exchange on the
+     * socket of this endpoint, which every caller of it shares, see
+     * ZmqTransactionLock.
+     */
+    ZmqTransactionLock transaction(strServerEndpoint);
     if (found && (nullptr != iter->second->socket)) {
         socket = iter->second->socket;
     }
@@ -266,15 +272,26 @@ ECode ServiceManager::AddRemoteService(
     Integer eventCode;
     zmq_msg_t msg;
     rc = CZMQUtils::CzmqRecvMsg(hChannel, eventCode, socket, msg, 0);
-    if ((rc <= 0) || (ZmqFunCode::AnswerECode != eventCode) ||
-                                        (zmq_msg_size(&msg) != sizeof(ECode))) {
+    if (rc <= 0) {
         Logger::E("ServiceManager::AddRemoteService",
                                        "CzmqRecvMsg error, rc: %d, ECode: 0x%X",
                                        rc, eventCode);
         return E_REMOTE_EXCEPTION;
     }
 
-    return *(ECode *)zmq_msg_data(&msg);
+    if ((ZmqFunCode::AnswerECode != eventCode) ||
+                                        (zmq_msg_size(&msg) != sizeof(ECode))) {
+        Logger::E("ServiceManager::AddRemoteService",
+                                       "CzmqRecvMsg error, rc: %d, ECode: 0x%X",
+                                       rc, eventCode);
+        zmq_msg_close(&msg);
+        return E_REMOTE_EXCEPTION;
+    }
+
+    ECode ecAdd = *(ECode *)zmq_msg_data(&msg);
+    zmq_msg_close(&msg);
+
+    return ecAdd;
 }
 
 #else
@@ -560,6 +577,12 @@ ECode ServiceManager::RemoveRemoteService(
                         "Unregistered ServerName: %s", snServiceManager.string());
     }
 
+    /**
+     * Everything from here to the reply is one request/reply exchange on the
+     * socket of this endpoint, which every caller of it shares, see
+     * ZmqTransactionLock.
+     */
+    ZmqTransactionLock transaction(strServerEndpoint);
     if (found && (nullptr != iter->second->socket)) {
         socket = iter->second->socket;
     }
@@ -591,13 +614,28 @@ ECode ServiceManager::RemoveRemoteService(
     Integer eventCode;
     zmq_msg_t msg;
     rc = CZMQUtils::CzmqRecvMsg(hChannel, eventCode, socket, msg, 0);
-    if ((rc <= 0) || (ZmqFunCode::AnswerECode != eventCode) ||
+    if (rc <= 0) {
+        Logger::E("ServiceManager::RemoveRemoteService",
+                                       "CzmqRecvMsg error, rc: %d, ECode: 0x%X",
+                                       rc, eventCode);
+        return E_REMOTE_EXCEPTION;
+    }
+
+    if ((ZmqFunCode::AnswerECode != eventCode) ||
                                         (zmq_msg_size(&msg) != sizeof(ECode))) {
         Logger::E("ServiceManager::RemoveRemoteService",
                                        "CzmqRecvMsg error, rc: %d, ECode: 0x%X",
                                        rc, eventCode);
-        return *(ECode *)zmq_msg_data(&msg);
+        zmq_msg_close(&msg);
+        return E_REMOTE_EXCEPTION;
     }
+
+    /**
+     * What the reply says is not what this call answers: the service is off
+     * the registry either way once the registry has answered, which is what
+     * the caller asked for.
+     */
+    zmq_msg_close(&msg);
 
     return NOERROR;
 }
@@ -639,6 +677,12 @@ ECode ServiceManager::GetRemoteService(
                         "Unregistered ServerName: %s", snServiceManager.string());
     }
 
+    /**
+     * Everything from here to the reply is one request/reply exchange on the
+     * socket of this endpoint, which every caller of it shares, see
+     * ZmqTransactionLock.
+     */
+    ZmqTransactionLock transaction(strServerEndpoint);
     if (found && (nullptr != iter->second->socket)) {
         socket = iter->second->socket;
     }
@@ -675,6 +719,7 @@ ECode ServiceManager::GetRemoteService(
         Logger::E("ServiceManager::GetRemoteService",
                                        "CzmqRecvMsg error, rc: %d, ECode: 0x%X",
                                        rc, eventCode);
+        zmq_msg_close(&msg);
         return eventCode;
     }
 
@@ -688,10 +733,16 @@ ECode ServiceManager::GetRemoteService(
         if (FAILED(ec)) {
             Logger_E("ServiceManager::GetRemoteService",
                                     "CoCreateParcel failed with ec = 0x%X", ec);
+            zmq_msg_close(&msg);
             return ec;
         }
 
         parcel->SetData(reinterpret_cast<HANDLE>(replyData), replySize);
+        /**
+         * SetData() copies what it is given, so nothing below reads the
+         * message any more. A message that is not closed stays allocated.
+         */
+        zmq_msg_close(&msg);
 
         AutoPtr<IInterfacePack> ipack;
         ec = CoCreateInterfacePack(RPCType::Remote, ipack);
@@ -727,6 +778,7 @@ ECode ServiceManager::GetRemoteService(
     }
     else {
         Logger_E("ServiceManager::GetRemoteService", "Bad reply data");
+        zmq_msg_close(&msg);
         return ZMQ_BAD_REPLY_DATA;
     }
 
