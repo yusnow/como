@@ -67,6 +67,8 @@ Usage: $0 [options]
                 (como_linux_x64 / como_linux_aarch64 / como_linux_riscv64 /
                  como_linux_x32 / como_linux_aarch32 / como_linux_riscv32 /
                  como_android_aarch64 / como_openEuler_aarch64 / como_openEuler_riscv)
+                (como_linux_x64_asan / como_linux_x64_tsan build the same
+                 thing with a sanitizer compiled into it)
   -j <jobs>     Parallel build jobs, default: number of CPUs
   -f <filter>   Only run tests whose name/path matches this regex
   -x <regex>    Skip tests whose name/path matches this regex (e.g. rpc)
@@ -118,6 +120,15 @@ ${TARGET} >/dev/null 2>&1
 if [ -z "${OUT_PATH:-}" ] || [ ! -d "${OUT_PATH}" ]; then
     echo "[ERROR] OUT_PATH is not set or does not exist"
     exit 2
+fi
+
+# Under a sanitizer, a leak is not the same finding as an overwrite, and a
+# process that leaks a hundred blocks would hide the one write past the end
+# that matters. Leaks get their own report; here they are counted out.
+if [ -n "${COMO_SANITIZE:-}" ]; then
+    export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:log_path=/tmp/como_asan
+    export TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/como_tsan
+    export UBSAN_OPTIONS=print_stacktrace=1
 fi
 
 TEST_DIR="${OUT_PATH}/test"

@@ -6,6 +6,8 @@ cat <<EOF
 - help:                     this screen.
 - comotools:                Switch to build como tools.
 - como_linux_x64:           Switch to build como for linux x64.
+- como_linux_x64_asan:      Switch to build como for linux x64 with the address sanitizer.
+- como_linux_x64_tsan:      Switch to build como for linux x64 with the thread sanitizer.
 - como_linux_aarch64:       Switch to build como for linux aarch64.
 - como_linux_riscv64:       Switch to build como for linux riscv64.
 - como_linux_x32:           Switch to build como for linux x32.
@@ -109,6 +111,14 @@ function como_linux_common()
     export PRODUCT=como
     export PLATFORM=linux
     export BUILD=$PRODUCT.$PLATFORM.$ARCH.$VERSION
+
+    # A build with a sanitizer in it is a different build: it gets its own
+    # directory, so that switching to it and back does not rebuild the same
+    # code twice with different flags.
+    if [ -n "${COMO_SANITIZE:-}" ]; then
+        export BUILD=$BUILD.$COMO_SANITIZE
+    fi
+
     export OUT_PATH=$ROOT/out/target/$BUILD
     export BIN_PATH=$ROOT/bin/target/$BUILD
     export DATA_PATH=$ROOT/data
@@ -156,6 +166,28 @@ function como_linux_common()
 function como_linux_x64()
 {
     export ARCH=x64
+    export COMO_SANITIZE=
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The same build with a sanitizer compiled into it. -fsanitize reaches the
+# compiler through $COMO_SANITIZE: see build/como_linux.cmake. Sanitizers are
+# of no use without symbols, so these build the debug version.
+function como_linux_x64_asan()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=address
+    export VERSION=dbg
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+function como_linux_x64_tsan()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=thread
+    export VERSION=dbg
     como_linux_common
     export COMO_WITH_RPC=rpc
 }

@@ -66,3 +66,21 @@ else()
     set(CMAKE_EXE_LINKER_FLAGS
         "${COMMON_EXE_LINKER_FLAGS}" CACHE STRING "" FORCE)
 endif()
+
+# Sanitizers. $COMO_SANITIZE is "address" or "thread"; anything else, or
+# nothing at all, builds without them. Every binary gets them: a library
+# built with them and one built without them do not agree about memory.
+if("$ENV{COMO_SANITIZE}" STREQUAL "address"
+        OR "$ENV{COMO_SANITIZE}" STREQUAL "thread")
+    set(SANITIZER_C_FLAGS
+        "-fsanitize=$ENV{COMO_SANITIZE} -fno-omit-frame-pointer -g")
+    set(SANITIZER_LINK_FLAGS "-fsanitize=$ENV{COMO_SANITIZE}")
+
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${SANITIZER_C_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_CXX_FLAGS
+        "${CMAKE_CXX_FLAGS} ${SANITIZER_C_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_SHARED_LINKER_FLAGS
+        "${CMAKE_SHARED_LINKER_FLAGS} ${SANITIZER_LINK_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_EXE_LINKER_FLAGS
+        "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_LINK_FLAGS}" CACHE STRING "" FORCE)
+endif()
