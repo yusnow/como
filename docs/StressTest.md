@@ -1,0 +1,261 @@
+# COMO Soak Test (`stressTest`)
+
+> **Applies to `test/stress` and `tools/runStressTest.sh`** | Last Updated: 2026-09-19
+
+---
+
+A soak test for COMO: the same set of calls, over and over, for as long as it is
+asked to run, watching what the process holds while it does. It is not one of
+the functional tests and nothing in `runAllTests.sh` starts it, because it is
+meant to run for hours and the regression run is not.
+
+What it looks for is what a short test cannot see: a leak that is small per
+call, a channel that slowly loses its state, a worker that stops making
+progress, metadata that answers correctly the first time and not the thousandth.
+
+- Program: `test/stress/src`, target `stressTest`
+- Driver: `tools/runStressTest.sh`
+
+---
+
+## 1. Quick start
+
+```bash
+cd como
+./tools/runStressTest.sh --duration 600            # ten minutes
+./tools/runStressTest.sh --duration 3600           # an hour
+./tools/runStressTest.sh --duration 28800 -j 8     # eight hours
+./tools/runStressTest.sh --duration 60 --threads 8 # short, wide
+./tools/runStressTest.sh --duration 3600 --local-only
+```
+
+The script builds `stressTest` (and the two peers, when the RPC scenarios are
+on), brings up `servicemanager` and the RPC service, runs the program for as
+long as it is told to, stops all of it afterwards, and prints where the logs
+are. Exit status: `0` the run held up, `1` it did not, `2` it could not be run.
+
+Everything it writes — build log, the logs of both peers, the fault log, the
+counters — is left under the results directory it prints, by default
+`${OUT_PATH}/stress-<timestamp>`.
+
+## 2. Building it
+
+`stressTest` is only in the build when `COMO_WITH_STRESS_TEST=enable` is set
+while cmake configures. `runStressTest.sh` does this, and reconfigures when the
+current build was configured without it (the cache does not remember what the
+environment was). To build it by hand:
+
+```bash
+source build/envsetup.sh
+como_linux_x64
+
+export COMO_WITH_STRESS_TEST=enable
+export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable   # unless the build already has it
+
+cmake -DCMAKE_TOOLCHAIN_FILE="$PWD/build/como_linux.cmake" \
+      -DCMAKE_BUILD_TYPE=Release "$PWD"
+make -j"$(nproc)" stressTest
+make -j"$(nproc)" testRPCZmqSrvSpeed servicemanager   # the peers
+```
+
+The RPC scenarios need the ZeroMQ transport to be in the build. If it was
+switched on before, `runStressTest.sh` switches it on again when it
+reconfigures, so that a soak run does not quietly lose the support it needs.
+
+Use `./tools/runStressTest.sh -s ...` to run what is already built and skip the
+build step.
+
+## 3. Options of `tools/runStressTest.sh`
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--duration SECONDS` | 600 | how long to run |
+| `--iterations N` | 0 | stop after N iterations instead (0: the clock decides) |
+| `--warmup SECONDS` | 5 | run this long before the baseline is taken |
+| `--report-interval SEC` | 10 | how often the counters are printed |
+| `--threads N` | 4 | worker threads |
+| `--results-dir DIR` | `${OUT_PATH}/stress-<timestamp>` | where the logs go |
+| `--local-only` | | leave out the RPC scenarios |
+| `--rpc-only` | | leave out the local component scenarios |
+| `-j <jobs>` | number of CPUs | parallel build jobs |
+| `-s` | | do not build |
+| `-h` | | print the usage |
+
+The peers get their own ports, so that a run left going for a day neither
+fights with nor rides on the peers of a functional run: the service manager
+`127.0.0.1:9088` (and `9081` for its own endpoint), the service `9082` and
+`9083`, the client `9085`.
+
+## 4. Options of `stressTest`
+
+`runStressTest.sh` passes most of these; run the program directly only when
+bringing the peers up yourself.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--duration SECONDS` | 600 | how long to run |
+| `--iterations N` | 0 | stop after N iterations instead |
+| `--warmup SECONDS` | 5 | run this long before the baseline is taken |
+| `--report-interval SEC` | 10 | how often the counters are printed |
+| `--threads N` | 4 | worker threads (1, or `--no-concurrency`, for none) |
+| `--server-pid PID` | 0 | sample this process too, which is how the server side of an RPC run is watched |
+| `--connect-timeout SEC` | 30 | how long to wait for the service to appear |
+| `--call-timeout SEC` | 30 | no progress from a worker for this long is a possible deadlock |
+| `--log PATH` | `como_stress_faults_<pid>.log` | where the faults are written |
+| `--localhost ADDR` | `tcp://127.0.0.1:9085` | own ZeroMQ endpoint |
+| `--service ADDR` | `tcp://127.0.0.1:9082` | Service1 endpoint |
+| `--servicemanager ADDR` | `tcp://127.0.0.1:9088` | ServiceManager endpoint |
+| `--service-name NAME` | `rpcserviceZMQ` | name the service is registered under |
+| `--no-local` | | leave out the local component scenarios |
+| `--no-rpc` | | leave out the RPC scenarios |
+| `--no-reflection` | | leave out the metadata scenarios |
+| `--no-corelib` | | leave out the libcore scenarios |
+| `--no-concurrency` | | one worker thread |
+| `--help` | | print the usage |
+
+Exit status: `0` the run held up, `1` it did not, `2` the arguments are no good,
+`3` the service could not be reached. Leaving out every scenario group is an
+error.
+
+## 5. What it exercises
+
+Every worker thread holds its own handle on what it calls into, and each
+iteration runs one scenario, taken in turn from the groups that are switched on.
+
+**Local component** (`--no-local` leaves it out): creating and destroying a
+coclass, probing and calling it, and letting it go — one object per iteration
+that has to be gone by the end of it; then many calls through one object, with
+the object renewed now and then; then two interfaces on one object, taken and
+released in the order an application would, which is where holding a second
+interface too long, or releasing one too many, shows up.
+
+**RPC** (`--no-rpc`): the echo methods over the channel — an integer, the
+sixteen argument method, an integer with a string — where what comes back has to
+be what went in; then the objects that come back over the channel, a proxy to
+one the server holds and a parcelable one the client ends up holding, released
+the way the runtime asks for (`ReleaseRemoteObject`, `ReleaseImportObject`).
+
+**Reflection** (`--no-reflection`): the metadata of the component — its
+coclasses, the interfaces of one of them, the methods of those and what each
+says about itself — walked over and over, because it is built once and read by
+every thread at once after that; then calling through the metadata itself, the
+way the runtime does when it has nothing else to go on, and comparing with what
+the direct call gives.
+
+**libcore** (`--no-corelib`): the collections (a map, a list, a linked list, a
+set, a stack, each made, filled, read back and let go of); what several threads
+use at once (a concurrent map, a concurrent queue, an atomic integer, with the
+workers of the run as the contention); numbers (the math component, a seeded
+random, and the boxing between a value of the language and an object of the
+runtime); text, bits, properties and time (a string builder, the string itself,
+a bit set, a property table, and a date and a calendar that have to agree).
+
+Every call is checked against what it has to answer: what went in is known, and
+what comes back is compared to it. A wrong answer is a fault, and so is an error
+code where there should not be one.
+
+The workers are threads of the runtime and not bare ones, because what they call
+into is libcore as well as the components, and libcore asks the thread it is
+running on who it is.
+
+The warm up is not counted: it is where the thread pools are built and the
+allocator takes the memory it is going to keep anyway, and counting that would
+say there is a leak in a run that is clean. The counters are reset after it and
+the baseline is taken then.
+
+## 6. Reading a run
+
+While it runs, one line every report interval:
+
+```
+[stress] 00:10:00 | iter 1083780 | create 1200 release 1200
+         | local 400000 (fail 0) | rpc 300000 (fail 0) | rpcObj 60000/60000
+         | refl 200000 (fail 0) | core 400000 (fail 0) coreObj 80000/80000
+         | thr 12 | fd 40 | rss 51200KB (+512KB) | vm 300000KB | heap 9000KB
+         | server: rss 24000KB (+12KB) thr 8 fd 26
+```
+
+- `iter` — iterations of all workers together
+- `create` / `release` — local components made and let go of; they have to stay level
+- `local`, `rpc`, `refl`, `core` — calls of each group, with their failures
+- `rpcObj`, `coreObj` — objects made over the channel and in libcore, and how
+  many of them came back
+- `thr`, `fd` — threads and file descriptors of this process
+- `rss` is followed by the growth since the first sample, `vm` and `heap` by
+  their current size
+- the `server:` part is only there when `--server-pid` was given
+
+A worker that has not moved for the call timeout is reported as `[STUCK]`, with
+how long it has been and where it last was. The counters cannot show it, so it
+is watched for separately. The first twenty faults are printed as well; after
+that they are counted and written to the log only, so a fault that repeats every
+iteration for a day does not scroll the counters away.
+
+At the end, a summary: duration, iterations, the counters of each group, the
+objects that were not released, and the memory, threads and descriptors at the
+start, the end and the peak — for this process and, when it was asked for, for
+the server. Then the trend, with the growth in KB, in percent, and as KB per
+hour, and in how many of the sampling windows it grew.
+
+The run is a **FAIL** when there is any fault, any worker that stopped making
+progress, a possible leak, or objects created and released that do not match.
+Otherwise it is a **PASS**.
+
+"Possible" is the right word: the thresholds are there to catch what is worth
+looking at, not to deliver a verdict.
+
+| What | Called a leak when |
+| --- | --- |
+| memory | RSS grew by more than 2 MB **and** by more than 5%, and grew in at least 70% of the sampling windows |
+| threads | more than 4 threads more at the end than at the start |
+| descriptors | more than 16 descriptors more at the end than at the start |
+
+## 7. The fault log
+
+One line per fault, in the file given with `--log` (`faults.log` in the results
+directory):
+
+```
+timestamp | thread | iteration | scenario | channel | component | interface | method | input | expected | actual
+```
+
+`channel` says which part of the runtime it came from — `Local`, `Rpc`,
+`Reflection` or `Corelib` — so a run can say where it went wrong and not just
+that it did. `scenario` names the step (`RpcCalls`, `CorelibCollections`,
+`PrepareWorker`, `Watchdog`, ...), and `input`, `expected` and `actual` carry
+what was asked for and what came of it.
+
+## 8. The results directory
+
+| File | What is in it |
+| --- | --- |
+| `stress.log` | everything the program printed: counters, faults, the summary |
+| `faults.log` | one line per fault |
+| `servicemanager.log` | the service manager, when the RPC scenarios ran |
+| `service.log` | the RPC service, and the line where it says it is waiting for calls |
+| `build.log`, `build-peers.log`, `cmake.log` | the build, when it built anything |
+
+The script raises the core limit before the run and prints the core pattern, so
+that a crash leaves something to look at.
+
+## 9. When it will not run
+
+- **`stressTest` was not built** — the build was configured before
+  `COMO_WITH_STRESS_TEST` was set. `runStressTest.sh` reconfigures; building by
+  hand, configure again with it exported.
+- **the rpc peers are not built** — the RPC scenarios need
+  `testRPCZmqSrvSpeed` and `servicemanager`. Use `--local-only` to run without
+  them.
+- **the rpc service did not come up** — see `service.log`. The peers are given
+  fixed ports; if a service manager or a service from an earlier run is still
+  holding one of them, stop it first.
+- **the service could not be reached** (exit 3) — the program waited
+  `--connect-timeout` seconds for it. Longer, with `--connect-timeout`, or bring
+  the peer up first.
+- **the libcore scenarios are all skipped** — `CorelibProbe` makes one object
+  before the run and leaves the group out when that fails, so that a run which
+  cannot reach libcore says so once. Look for `CorelibProbe` in `faults.log`.
+
+For a short run that is only meant to smoke the thing out, `--iterations` is
+more useful than `--duration`: a run that stops after N iterations takes as long
+as those take.
