@@ -852,7 +852,10 @@ ECode AbstractStringBuilder::Reverse()
         const char* t = mValue + mByteCount;
         while (*p && p < end) {
             byteSize = String::UTF8SequenceLength(*p);
-            if (byteSize == 0 || p + byteSize >= end) {
+            // Reaching the end exactly is the last character, not past it: the
+            // last one ends where the text ends, and it was left out before,
+            // which left the first character of the text at both ends.
+            if (byteSize == 0 || p + byteSize > end) {
                 break;
             }
             t -= byteSize;

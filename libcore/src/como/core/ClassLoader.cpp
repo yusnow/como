@@ -70,6 +70,24 @@ ECode ClassLoader::LoadCoclass(
     return NOERROR;
 }
 
+ECode ClassLoader::LoadCoclass(
+    /* [in] */ const CoclassID& cid,
+    /* [out] */ AutoPtr<IMetaCoclass>& klass)
+{
+    // A coclass is asked for by its id where the caller already has an object
+    // and wants its class: making the proxy of a remote object asks that, and
+    // what it does with "this loader does not have it" is to fetch the
+    // metadata from the other side. Answering NOERROR without a coclass sent
+    // it on to use one that was never found, which is how a run that had made
+    // its first call fell over.
+    if (nullptr != mParent) {
+        return mParent->LoadCoclass(cid, klass);
+    }
+
+    klass = nullptr;
+    return E_CLASS_NOT_FOUND_EXCEPTION;
+}
+
 AutoPtr<IClassLoader> ClassLoader::CreateSystemClassLoader()
 {
     String classPath;
@@ -165,6 +183,22 @@ ECode ClassLoader::UnloadComponent(
     if (nullptr != mParent) {
         return mParent->UnloadComponent(compId);
     }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode ClassLoader::LoadMetadata(
+    /* [in] */ const Array<Byte>& metadata,
+    /* [out] */ AutoPtr<IMetaComponent>& component)
+{
+    // The bytes are the metadata of a component that a peer sent over, and
+    // turning them into a component is the boot class loader's work: whoever
+    // asks for this asks the component it gets back for a coclass at once, so
+    // answering success with nothing in it was answering with a crash.
+    if (nullptr != mParent) {
+        return mParent->LoadMetadata(metadata, component);
+    }
+
+    component = nullptr;
     return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 

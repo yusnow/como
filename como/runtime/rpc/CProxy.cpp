@@ -2226,7 +2226,10 @@ ECode CProxy::CreateObject(
      */
     AutoPtr<IMetaCoclass> mc;
     ECode ec = loader->LoadCoclass(cid, mc);
-    if (FAILED(ec)) {
+    // A loader that answers "I have it" without handing one over is treated as
+    // not having it: what is being made here is a proxy, and the metadata of a
+    // coclass nobody has is fetched from the other side below.
+    if (FAILED(ec) || (nullptr == mc)) {
         Array<Byte> metadata;
         ec = channel->GetComponentMetadata(cid, metadata);
         if (FAILED(ec)) {

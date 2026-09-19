@@ -44,9 +44,7 @@ public:
 
     ECode LoadCoclass(
         /* [in] */ const CoclassID& cid,
-        /* [out] */ AutoPtr<IMetaCoclass>& klass) override {
-        return NOERROR;
-    }
+        /* [out] */ AutoPtr<IMetaCoclass>& klass) override;
 
     ECode GetParent(
         /* [out] */ AutoPtr<IClassLoader>& parent) override;
@@ -70,9 +68,7 @@ public:
 
     ECode LoadMetadata(
         /* [in] */ const Array<Byte>& metadata,
-        /* [out] */ AutoPtr<IMetaComponent>& component) override {
-        return NOERROR;
-    }
+        /* [out] */ AutoPtr<IMetaComponent>& component) override;
 
     static AutoPtr<IInputStream> GetSystemResourceAsStream(
         /* [in] */ const String& name);
