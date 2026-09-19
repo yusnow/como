@@ -181,12 +181,18 @@ void ServiceManager::WriteCoclassID(
     /* [in] */ const CoclassID& value,
     /* [in] */ android::Parcel* dest)
 {
-    CoclassID* cid = (CoclassID*)dest->writeInplace(sizeof(CoclassID));
-    if (cid == nullptr) {
+    void* place = dest->writeInplace(sizeof(CoclassID));
+    if (nullptr == place) {
         return;
     }
-    memcpy(cid, &value, sizeof(CoclassID));
-    cid->mCid = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for a CoclassID, so the value cannot be filled in through a
+     * CoclassID* of that room: fill one that is aligned, and copy that in.
+     */
+    CoclassID cid = value;
+    cid.mCid = nullptr;
+    memcpy(place, &cid, sizeof(CoclassID));
 
     if (value.mCid == nullptr) {
         dest->writeInt32(TAG_NULL);
@@ -238,12 +244,18 @@ void ServiceManager::WriteInterfaceID(
     /* [in] */ const InterfaceID& value,
     /* [in] */ android::Parcel* dest)
 {
-    InterfaceID* iid = (InterfaceID*)dest->writeInplace(sizeof(InterfaceID));
-    if (iid == nullptr) {
+    void* place = dest->writeInplace(sizeof(InterfaceID));
+    if (nullptr == place) {
         return;
     }
-    memcpy(iid, &value, sizeof(InterfaceID));
-    iid->mCid = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for an InterfaceID, so the value cannot be filled in through an
+     * InterfaceID* of that room: fill one that is aligned, and copy that in.
+     */
+    InterfaceID iid = value;
+    iid.mCid = nullptr;
+    memcpy(place, &iid, sizeof(InterfaceID));
 
     if (value.mCid == nullptr) {
         dest->writeInt32(TAG_NULL);
@@ -258,12 +270,18 @@ void ServiceManager::WriteComponentID(
     /* [in] */ const ComponentID& value,
     /* [in] */ android::Parcel* dest)
 {
-    ComponentID* cid = (ComponentID*)dest->writeInplace(sizeof(ComponentID));
-    if (cid == nullptr) {
+    void* place = dest->writeInplace(sizeof(ComponentID));
+    if (nullptr == place) {
         return;
     }
-    memcpy(cid, &value, sizeof(ComponentID));
-    cid->mUri = nullptr;
+    /**
+     * What writeInplace() hands out is room in the message, and it is not
+     * aligned for a ComponentID, so the value cannot be filled in through a
+     * ComponentID* of that room: fill one that is aligned, and copy that in.
+     */
+    ComponentID cid = value;
+    cid.mUri = nullptr;
+    memcpy(place, &cid, sizeof(ComponentID));
 
     if (value.mUri != nullptr) {
         dest->writeInt32(TAG_NOT_NULL);
