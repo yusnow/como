@@ -25,6 +25,7 @@ add_subdirectory(entrypoint)
 add_subdirectory(support)
 add_subdirectory(libcore)
 add_subdirectory(ComplexTest)
+add_subdirectory(bug_hunting)
 
 # The soak test is not one of the functional tests, and it is not built with
 # them: it is built only when COMO_WITH_STRESS_TEST is set, which is what
