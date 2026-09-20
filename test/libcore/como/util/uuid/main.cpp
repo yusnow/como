@@ -335,6 +335,111 @@ TEST(UUIDTest, TestFieldsOfAnotherTimeBasedUUID)
     EXPECT_EQ(690568981494LL, node);
 }
 
+TEST(UUIDTest, TestFieldsOfAnUUIDThatIsNotTimeBased)
+{
+    // The time, the clock sequence and the node are only read out of an
+    // UUID that was made out of them: a name based one, or a random one,
+    // does not answer for any of them.
+    const char* cases[] = {
+        "d41d8cd9-8f00-3204-a980-0998ecf8427e",  // name based, version 3
+        "00000000-0000-4000-8000-000000000000",  // random, version 4
+    };
+
+    for (Integer i = 0;  i < 2;  i++) {
+        AutoPtr<IUUID> id = NewUUID(cases[i]);
+        ASSERT_TRUE(id != nullptr) << cases[i];
+
+        Long timestamp, node;
+        Integer sequence;
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, id->Timestamp(timestamp))
+                << cases[i];
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, id->ClockSequence(sequence))
+                << cases[i];
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, id->Node(node)) << cases[i];
+    }
+}
+
+TEST(UUIDTest, TestVersionAndVariantOfEveryKind)
+{
+    struct {
+        const char* text;
+        Integer version;
+        Integer variant;
+    } cases[] = {
+        { "00000000-0000-0000-0000-000000000000", 0, 0 },
+        { "00000000-0000-1000-8000-000000000000", 1, 2 },
+        { "00000000-0000-2000-c000-000000000000", 2, 6 },
+        { "00000000-0000-3000-e000-000000000000", 3, 7 },
+        { "00000000-0000-4000-8000-000000000000", 4, 2 },
+        { "00000000-0000-5000-a000-000000000000", 5, 2 },
+    };
+
+    for (Integer i = 0;  i < 6;  i++) {
+        AutoPtr<IUUID> id = NewUUID(cases[i].text);
+        ASSERT_TRUE(id != nullptr) << cases[i].text;
+
+        // What is read in is written out the very same way, in lowercase.
+        EXPECT_STREQ(cases[i].text, TextOf(id).string());
+
+        Integer version, variant;
+        EXPECT_EQ(NOERROR, id->Version(version));
+        EXPECT_EQ(cases[i].version, version) << cases[i].text;
+        EXPECT_EQ(NOERROR, id->Variant(variant));
+        EXPECT_EQ(cases[i].variant, variant) << cases[i].text;
+    }
+}
+
+TEST(UUIDTest, TestTheRoundTripOfTheBoundaryValues)
+{
+    const char* cases[] = {
+        "00000000-0000-0000-0000-000000000000",
+        "00000000-0000-0000-0000-000000000001",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        "80000000-0000-0000-0000-000000000000",
+        "7fffffff-ffff-ffff-ffff-ffffffffffff",
+    };
+
+    for (Integer i = 0;  i < 5;  i++) {
+        AutoPtr<IUUID> id = NewUUID(cases[i]);
+        ASSERT_TRUE(id != nullptr) << cases[i];
+        EXPECT_STREQ(cases[i], TextOf(id).string());
+
+        // The string is read into the bits, and the bits are written back
+        // out as the very same string.
+        AutoPtr<IUUID> again = NewUUID(TextOf(id).string());
+        ASSERT_TRUE(again != nullptr);
+        Boolean same;
+        EXPECT_EQ(NOERROR, id->Equals(again, same));
+        EXPECT_TRUE(same) << cases[i];
+    }
+
+    // The halves of an UUID that is nothing at all are the same, and so is
+    // the hash that is made out of them.
+    AutoPtr<IUUID> zero = NewUUID("00000000-0000-0000-0000-000000000000");
+    ASSERT_TRUE(zero != nullptr);
+    Long hash;
+    EXPECT_EQ(NOERROR, zero->GetHashCode(hash));
+    EXPECT_EQ(0LL, hash);
+}
+
+TEST(UUIDTest, TestNameUUIDFromBytesOfAnEmptyName)
+{
+    // A name of no bytes at all is a name that an UUID is made of: the
+    // digest of it is the one of nothing, and it is the same one every
+    // time it is asked for.
+    AutoPtr<IUUID> named;
+    EXPECT_EQ(NOERROR, UUIDFactory::NameUUIDFromBytes(BytesOf(""), named));
+    ASSERT_TRUE(named != nullptr);
+    EXPECT_STREQ("d41d8cd9-8f00-3204-a980-0998ecf8427e", TextOf(named).string());
+
+    AutoPtr<IUUID> again;
+    EXPECT_EQ(NOERROR, UUIDFactory::NameUUIDFromBytes(BytesOf(""), again));
+    ASSERT_TRUE(again != nullptr);
+    Boolean same;
+    EXPECT_EQ(NOERROR, named->Equals(again, same));
+    EXPECT_TRUE(same);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

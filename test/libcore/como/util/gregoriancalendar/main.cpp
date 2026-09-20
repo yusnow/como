@@ -17,9 +17,11 @@
 #include "como.core.ICloneable.h"
 #include "como.core.IComparable.h"
 #include "como.util.CGregorianCalendar.h"
+#include "como.util.CDate.h"
 #include "como.util.CLocale.h"
 #include "como.util.CSimpleTimeZone.h"
 #include "como.util.ICalendar.h"
+#include "como.util.IDate.h"
 #include "como.util.IGregorianCalendar.h"
 #include "como.util.ILocale.h"
 #include "como.util.ITimeZone.h"
@@ -28,14 +30,18 @@
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::ICloneable;
 using como::core::IComparable;
 using como::util::CGregorianCalendar;
+using como::util::CDate;
 using como::util::CLocale;
 using como::util::CSimpleTimeZone;
 using como::util::ICalendar;
 using como::util::IID_ICalendar;
 using como::util::IID_IGregorianCalendar;
+using como::util::IDate;
+using como::util::IID_IDate;
 using como::util::IGregorianCalendar;
 using como::util::IID_ILocale;
 using como::util::IID_ITimeZone;
@@ -308,4 +314,218 @@ TEST(GregorianCalendarTest, TestLargeScaleDateWalking)
     EXPECT_EQ(2025, Get(calendar, ICalendar::YEAR));
     EXPECT_EQ(ICalendar::JUNE, Get(calendar, ICalendar::MONTH));
     EXPECT_EQ(23, Get(calendar, ICalendar::DAY_OF_MONTH));
+}
+
+TEST(GregorianCalendarTest, TestIsLeapYear)
+{
+    AutoPtr<IGregorianCalendar> calendar;
+    EXPECT_EQ(NOERROR, CGregorianCalendar::New(IID_IGregorianCalendar,
+            (IInterface**)&calendar));
+    ASSERT_NE(nullptr, calendar.Get());
+
+    // A year that is divided by four is a leap year, but a year of a
+    // hundred is one only when it is divided by four hundred as well.
+    const Integer years[] = { 1900, 1996, 2000, 2024, 2026, 2100 };
+    const Boolean leap[] = { false, true, true, true, false, false };
+
+    for (Integer i = 0;  i < 6;  i++) {
+        Boolean value = !leap[i];
+        EXPECT_EQ(NOERROR, calendar->IsLeapYear(years[i], value)) << years[i];
+        EXPECT_EQ(leap[i], value) << years[i];
+    }
+}
+
+TEST(GregorianCalendarTest, TestTheChangeFromTheJulianCalendar)
+{
+    AutoPtr<IGregorianCalendar> calendar;
+    EXPECT_EQ(NOERROR, CGregorianCalendar::New(IID_IGregorianCalendar,
+            (IInterface**)&calendar));
+    ASSERT_NE(nullptr, calendar.Get());
+
+    // The Julian calendar is left behind at the fifteenth of October of
+    // 1582, which is the fourth of October of the Julian calendar: the
+    // change is answered as that very moment, counted from the beginning
+    // of 1970.
+    AutoPtr<IDate> change;
+    EXPECT_EQ(NOERROR, calendar->GetGregorianChange(change));
+    ASSERT_NE(nullptr, change.Get());
+
+    Long time;
+    EXPECT_EQ(NOERROR, change->GetTime(time));
+    EXPECT_EQ(-12219292800000LL, time);
+
+    // What is given to the calendar as the change is what it answers with.
+    AutoPtr<IDate> epoch;
+    EXPECT_EQ(NOERROR, CDate::New(0, IID_IDate, (IInterface**)&epoch));
+    EXPECT_EQ(NOERROR, calendar->SetGregorianChange(epoch));
+
+    AutoPtr<IDate> got;
+    EXPECT_EQ(NOERROR, calendar->GetGregorianChange(got));
+    ASSERT_NE(nullptr, got.Get());
+    EXPECT_EQ(NOERROR, got->GetTime(time));
+    EXPECT_EQ(0LL, time);
+}
+
+TEST(GregorianCalendarTest, TestClearAndIsSet)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::MARCH, 15));
+
+    // Every field that has been given a value is one that is known to have
+    // been set.
+    Boolean isSet;
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::YEAR, isSet));
+    EXPECT_TRUE(isSet);
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::MONTH, isSet));
+    EXPECT_TRUE(isSet);
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::DAY_OF_MONTH, isSet));
+    EXPECT_TRUE(isSet);
+
+    // What one field is cleared of is that field alone.
+    EXPECT_EQ(NOERROR, calendar->Clear(ICalendar::YEAR));
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::YEAR, isSet));
+    EXPECT_FALSE(isSet);
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::MONTH, isSet));
+    EXPECT_TRUE(isSet);
+
+    // Clearing the whole of the calendar leaves nothing set.
+    EXPECT_EQ(NOERROR, calendar->Clear());
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::MONTH, isSet));
+    EXPECT_FALSE(isSet);
+}
+
+TEST(GregorianCalendarTest, TestTheBoundsOfTheFields)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+
+    // A day of the month is one at the least, and the greatest of the
+    // least of them is that one, while the least of the greatest of them
+    // is eight and twenty: the length of the shortest month.
+    Integer value;
+    EXPECT_EQ(NOERROR, calendar->GetMinimum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(1, value);
+    EXPECT_EQ(NOERROR, calendar->GetGreatestMinimum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(1, value);
+    EXPECT_EQ(NOERROR, calendar->GetLeastMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(28, value);
+    EXPECT_EQ(NOERROR, calendar->GetMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(31, value);
+
+    // An hour of the day is nothing to three and twenty.
+    EXPECT_EQ(NOERROR, calendar->GetMinimum(ICalendar::HOUR_OF_DAY, value));
+    EXPECT_EQ(0, value);
+    EXPECT_EQ(NOERROR, calendar->GetMaximum(ICalendar::HOUR_OF_DAY, value));
+    EXPECT_EQ(23, value);
+
+    // A field that is not one of the calendar is not answered for.
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, calendar->GetMaximum(1234, value));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, calendar->GetActualMaximum(1234, value));
+}
+
+TEST(GregorianCalendarTest, TestLenientAndStrict)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+
+    // A calendar is lenient until it is told not to be.
+    Boolean lenient;
+    EXPECT_EQ(NOERROR, calendar->IsLenient(lenient));
+    EXPECT_TRUE(lenient);
+
+    EXPECT_EQ(NOERROR, calendar->SetLenient(false));
+    EXPECT_EQ(NOERROR, calendar->IsLenient(lenient));
+    EXPECT_FALSE(lenient);
+
+    // A day that is not in the month is one that a strict calendar does
+    // not read a moment out of.
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::FEBRUARY, 30));
+    Long time;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, calendar->GetTimeInMillis(time));
+
+    // The same day is one that a lenient calendar walks into the month
+    // that follows it with.
+    EXPECT_EQ(NOERROR, calendar->SetLenient(true));
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(time));
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::FEBRUARY, 30));
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(time));
+    EXPECT_EQ(ICalendar::MARCH, Get(calendar, ICalendar::MONTH));
+    EXPECT_EQ(2, Get(calendar, ICalendar::DAY_OF_MONTH));
+}
+
+TEST(GregorianCalendarTest, TestTheFieldsAreReadInTheTimeZone)
+{
+    // A zone that is one hour ahead of the one of Greenwich is one that
+    // the fields are read in.
+    AutoPtr<ITimeZone> zone;
+    EXPECT_EQ(NOERROR, CSimpleTimeZone::New(3600000, String("One"),
+            IID_ITimeZone, (IInterface**)&zone));
+
+    AutoPtr<IGregorianCalendar> calendar;
+    EXPECT_EQ(NOERROR, CGregorianCalendar::New(zone, IID_IGregorianCalendar,
+            (IInterface**)&calendar));
+    ASSERT_NE(nullptr, calendar.Get());
+
+    AutoPtr<ICalendar> asCalendar = ICalendar::Probe(calendar);
+    ASSERT_NE(nullptr, asCalendar.Get());
+
+    // The beginning of 1970 in Greenwich is one in the morning there.
+    EXPECT_EQ(NOERROR, asCalendar->SetTimeInMillis(0));
+    EXPECT_EQ(1970, Get(asCalendar, ICalendar::YEAR));
+    EXPECT_EQ(ICalendar::JANUARY, Get(asCalendar, ICalendar::MONTH));
+    EXPECT_EQ(1, Get(asCalendar, ICalendar::DAY_OF_MONTH));
+    EXPECT_EQ(1, Get(asCalendar, ICalendar::HOUR_OF_DAY));
+    EXPECT_EQ(0, Get(asCalendar, ICalendar::MINUTE));
+}
+
+TEST(GregorianCalendarTest, TestAddAndRollOfAmountsThatGoBack)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::JANUARY, 15));
+
+    // Adding a month that goes back is a month that the year goes back
+    // with.
+    EXPECT_EQ(NOERROR, calendar->Add(ICalendar::MONTH, -1));
+    EXPECT_EQ(2025, Get(calendar, ICalendar::YEAR));
+    EXPECT_EQ(ICalendar::DECEMBER, Get(calendar, ICalendar::MONTH));
+    EXPECT_EQ(15, Get(calendar, ICalendar::DAY_OF_MONTH));
+
+    // Rolling a month that goes back is one that the year does not go
+    // back with: it goes round inside the year alone.
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::JANUARY, 15));
+    EXPECT_EQ(NOERROR, calendar->Roll(ICalendar::MONTH, -1));
+    EXPECT_EQ(2026, Get(calendar, ICalendar::YEAR));
+    EXPECT_EQ(ICalendar::DECEMBER, Get(calendar, ICalendar::MONTH));
+    EXPECT_EQ(15, Get(calendar, ICalendar::DAY_OF_MONTH));
+
+    // Rolling the day of the month that goes back goes round inside the
+    // month alone.
+    EXPECT_EQ(NOERROR, calendar->Roll(ICalendar::DAY_OF_MONTH, -14));
+    EXPECT_EQ(2026, Get(calendar, ICalendar::YEAR));
+    EXPECT_EQ(ICalendar::DECEMBER, Get(calendar, ICalendar::MONTH));
+    EXPECT_EQ(1, Get(calendar, ICalendar::DAY_OF_MONTH));
+}
+
+TEST(GregorianCalendarTest, TestTheWeekThatTheYearBeginsIn)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+
+    EXPECT_EQ(NOERROR, calendar->SetFirstDayOfWeek(ICalendar::SUNDAY));
+    Integer first;
+    EXPECT_EQ(NOERROR, calendar->GetFirstDayOfWeek(first));
+    EXPECT_EQ(ICalendar::SUNDAY, first);
+
+    EXPECT_EQ(NOERROR, calendar->SetMinimalDaysInFirstWeek(1));
+    Integer minimal;
+    EXPECT_EQ(NOERROR, calendar->GetMinimalDaysInFirstWeek(minimal));
+    EXPECT_EQ(1, minimal);
+
+    // The first of January of 2026 is a Thursday, and a week of one day is
+    // enough for the week it is in to be the first week of the year.
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::JANUARY, 1));
+    EXPECT_EQ(1, Get(calendar, ICalendar::WEEK_OF_YEAR));
+
+    // Four days of the year are asked for instead, and the week of the
+    // first of January holds three of them: it is the last week of the
+    // year before it.
+    EXPECT_EQ(NOERROR, calendar->SetMinimalDaysInFirstWeek(4));
+    EXPECT_EQ(53, Get(calendar, ICalendar::WEEK_OF_YEAR));
 }

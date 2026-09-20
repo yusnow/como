@@ -197,7 +197,13 @@ private:
         ECode Remove() override;
 
     public:
-        Hashtable* mOwner;
+        /**
+         * The table that is walked through is held as long as the walking
+         * lasts: an enumeration is answered for a table that the caller may
+         * let go of while the enumeration is still being asked, and the
+         * entries of the table are the ones of its snapshot.
+         */
+        AutoPtr<Hashtable> mOwner;
         Array<HashtableEntry*> mTable;
         Integer mIndex;
         AutoPtr<HashtableEntry> mEntry;

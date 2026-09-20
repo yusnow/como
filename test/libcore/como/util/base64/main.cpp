@@ -416,6 +416,153 @@ TEST(Base64Test, WrapInputStreamRejectsIllegalInput)
     EXPECT_EQ(como::io::E_IO_EXCEPTION, wrapped->Read(value));
 }
 
+TEST(Base64Test, EmptyInput)
+{
+    Array<Byte> nothing = Bytes("");
+
+    // Nothing at all is written out as nothing at all, and read back in
+    // as nothing at all.
+    String encoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->EncodeToString(nothing, encoded)));
+    EXPECT_STREQ("", encoded.string());
+
+    Array<Byte> encodedBytes;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->Encode(nothing, encodedBytes)));
+    EXPECT_EQ(0, (Integer)encodedBytes.GetLength());
+
+    Array<Byte> decoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(String(""), decoded)));
+    EXPECT_EQ(0, (Integer)decoded.GetLength());
+
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(encodedBytes, decoded)));
+    EXPECT_EQ(0, (Integer)decoded.GetLength());
+}
+
+TEST(Base64Test, EveryByteValueRoundTrip)
+{
+    Array<Byte> data(256);
+    for (Integer i = 0;  i < 256;  i++) {
+        data[i] = (Byte)i;
+    }
+
+    String encoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->EncodeToString(data, encoded)));
+
+    // 256 bytes are 85 groups of four characters plus one group of four
+    // characters for the byte that is left over, and that group is padded.
+    EXPECT_EQ(344, (Integer)encoded.GetLength());
+    EXPECT_STREQ("==", encoded.string() + 342);
+
+    Array<Byte> decoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(encoded, decoded)));
+    ASSERT_EQ(256, (Integer)decoded.GetLength());
+    for (Integer i = 0;  i < 256;  i++) {
+        EXPECT_EQ((Integer)(Byte)i, (Integer)decoded[i]) << i;
+    }
+}
+
+TEST(Base64Test, DecodeRejectsBrokenPadding)
+{
+    AutoPtr<IBase64Decoder> decoder = Base64::GetDecoder();
+    Array<Byte> decoded;
+
+    // A single character is no group at all, a group whose padding is
+    // followed by something else is none either, and neither is one that
+    // begins with padding.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Decode(String("A"), decoded));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Decode(String("Zg=x"), decoded));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Decode(String("=AAA"), decoded));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Decode(String("Zg==="), decoded));
+
+    // The padding that belongs to a group is what the group is read with.
+    ASSERT_TRUE(SUCCEEDED(decoder->Decode(String("Zg=="), decoded)));
+    EXPECT_STREQ("f", Ascii(decoded).string());
+}
+
+TEST(Base64Test, TheAlphabetsDoNotMix)
+{
+    // '+' and '/' belong to the basic alphabet alone, '-' and '_' to the
+    // one that is safe in a URL.
+    Array<Byte> decoded;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              Base64::GetUrlDecoder()->Decode(String("+/+/"), decoded));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              Base64::GetDecoder()->Decode(String("-_-_"), decoded));
+
+    // What the one writes out is not what the other one reads back in.
+    Array<Byte> data(3);
+    data[0] = (Byte)0xfb;
+    data[1] = (Byte)0xff;
+    data[2] = (Byte)0xbf;
+
+    String basic, url;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->EncodeToString(data, basic)));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              Base64::GetUrlDecoder()->Decode(basic, decoded));
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(basic, decoded)));
+    EXPECT_EQ(3, (Integer)decoded.GetLength());
+
+    ASSERT_TRUE(SUCCEEDED(Base64::GetUrlEncoder()->EncodeToString(data, url)));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              Base64::GetDecoder()->Decode(url, decoded));
+    ASSERT_TRUE(SUCCEEDED(Base64::GetUrlDecoder()->Decode(url, decoded)));
+    EXPECT_EQ(3, (Integer)decoded.GetLength());
+}
+
+TEST(Base64Test, MimeEncoderWithALineOfItsOwn)
+{
+    Array<Byte> newline(1);
+    newline[0] = (Byte)'\n';
+
+    AutoPtr<IBase64Encoder> encoder;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetMimeEncoder(8, newline, encoder)));
+
+    String encoded;
+    ASSERT_TRUE(SUCCEEDED(encoder->EncodeToString(Bytes("foobar"), encoded)));
+
+    // Six bytes are eight characters, which is a whole line, and the line
+    // that ends the output is not given a separator.
+    EXPECT_STREQ("Zm9vYmFy", encoded.string());
+
+    // A longer input is wrapped at every eight characters.
+    ASSERT_TRUE(SUCCEEDED(encoder->EncodeToString(Bytes("foobarfoobar"), encoded)));
+    EXPECT_STREQ("Zm9vYmFy\nZm9vYmFy", encoded.string());
+
+    // A separator that holds a character of the alphabet is refused, and
+    // so is a separator that is not there at all.
+    Array<Byte> illegal(1);
+    illegal[0] = (Byte)'A';
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              Base64::GetMimeEncoder(8, illegal, encoder));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              Base64::GetMimeEncoder(8, Array<Byte>::Null(), encoder));
+
+    // A length of nothing at all is an encoder that does not wrap.
+    ASSERT_TRUE(SUCCEEDED(Base64::GetMimeEncoder(0, newline, encoder)));
+    ASSERT_TRUE(SUCCEEDED(encoder->EncodeToString(Bytes("foobarfoobar"), encoded)));
+    EXPECT_STREQ("Zm9vYmFyZm9vYmFy", encoded.string());
+}
+
+TEST(Base64Test, EncodeAndDecodeIntoAnArray)
+{
+    Array<Byte> data = Bytes("foobar");
+
+    Array<Byte> encoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetEncoder()->Encode(data, encoded)));
+    EXPECT_STREQ("Zm9vYmFy", Ascii(encoded).string());
+
+    Array<Byte> decoded;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(encoded, decoded)));
+    EXPECT_STREQ("foobar", Ascii(decoded).string());
+
+    // The flavours that answer with how much was written or read.
+    Array<Byte> target(6);
+    Integer number = -1;
+    ASSERT_TRUE(SUCCEEDED(Base64::GetDecoder()->Decode(encoded, target, number)));
+    EXPECT_EQ(6, number);
+    EXPECT_STREQ("foobar", Ascii(target).string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

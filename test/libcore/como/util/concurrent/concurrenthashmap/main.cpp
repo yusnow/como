@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include <como/core/CoreUtils.h>
+#include <como/core/Thread.h>
 #include "como.core.ICharSequence.h"
 #include "como.util.concurrent.CConcurrentHashMap.h"
 #include "como.util.concurrent.IConcurrentHashMap.h"
@@ -25,11 +26,13 @@
 #include "como.util.IMapEntry.h"
 #include "como.util.ISet.h"
 #include <comosp.h>
+#include <comoobj.h>
 #include <comotypes.h>
 #include <string>
 #include <test/gtest.h>
 
 using namespace como;
+using como::IObject;
 using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::util::ICollection;
@@ -40,6 +43,7 @@ using como::util::IMapEntry;
 using como::util::ISet;
 using como::util::concurrent::CConcurrentHashMap;
 using como::util::concurrent::IConcurrentHashMap;
+using como::core::Thread;
 using como::util::concurrent::IID_IConcurrentHashMap;
 
 TEST(CConcurrentHashMapTest, PutTest)
@@ -525,6 +529,270 @@ TEST(CConcurrentHashMapTest, BulkPutAndResizeTest)
     Boolean empty = false;
     map->IsEmpty(empty);
     EXPECT_TRUE(empty);
+}
+
+TEST(CConcurrentHashMapTest, ContainsValueAsContainsTest)
+{
+    // The value that is looked for is the one that is in the map, and the
+    // one that is not in it is not found.
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+
+    Boolean result = false;
+    EXPECT_EQ(NOERROR, map->Contains(CoreUtils::Box(String("World")), result));
+    EXPECT_TRUE(result);
+
+    EXPECT_EQ(NOERROR, map->Contains(CoreUtils::Box(String("Como")), result));
+    EXPECT_FALSE(result);
+}
+
+TEST(CConcurrentHashMapTest, RemoveWithoutTheValueThatWasThereTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+
+    // A key that is in the map is taken out of it, and one that is not in
+    // it is not.
+    EXPECT_EQ(NOERROR, map->Remove(CoreUtils::Box(String("Como"))));
+    EXPECT_EQ(NOERROR, map->Remove(CoreUtils::Box(String("Hello"))));
+
+    Integer size;
+    map->GetSize(size);
+    EXPECT_EQ(0, size);
+
+    AutoPtr<IInterface> v;
+    map->Get(CoreUtils::Box(String("Hello")), v);
+    EXPECT_TRUE(v == nullptr);
+}
+
+TEST(CConcurrentHashMapTest, ReplaceOfAKeyThatIsNotThereTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+
+    // A key that is not in the map is not one that a value is put in the
+    // place of.
+    AutoPtr<IInterface> ov;
+    EXPECT_EQ(NOERROR, map->Replace(CoreUtils::Box(String("Como")),
+            CoreUtils::Box(String("Como")), &ov));
+    EXPECT_TRUE(ov == nullptr);
+
+    Integer size;
+    map->GetSize(size);
+    EXPECT_EQ(1, size);
+
+    AutoPtr<IInterface> v;
+    map->Get(CoreUtils::Box(String("Como")), v);
+    EXPECT_TRUE(v == nullptr);
+}
+
+TEST(CConcurrentHashMapTest, PutIfAbsentKeepsWhatIsThereTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+
+    // Nothing is where the key is put for the first time, and what is
+    // there is what is answered the second time.
+    AutoPtr<IInterface> ov;
+    EXPECT_EQ(NOERROR, map->PutIfAbsent(CoreUtils::Box(String("Hello")),
+            CoreUtils::Box(String("World")), &ov));
+    EXPECT_TRUE(ov == nullptr);
+
+    EXPECT_EQ(NOERROR, map->PutIfAbsent(CoreUtils::Box(String("Hello")),
+            CoreUtils::Box(String("Como")), &ov));
+    ASSERT_TRUE(ov != nullptr);
+    EXPECT_STREQ("World", CoreUtils::Unbox(ICharSequence::Probe(ov)).string());
+
+    AutoPtr<IInterface> v;
+    map->Get(CoreUtils::Box(String("Hello")), v);
+    EXPECT_STREQ("World", CoreUtils::Unbox(ICharSequence::Probe(v)).string());
+
+    Integer size;
+    map->GetSize(size);
+    EXPECT_EQ(1, size);
+}
+
+TEST(CConcurrentHashMapTest, RemoveThroughTheKeysTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+    map->Put(CoreUtils::Box(String("Hi")), CoreUtils::Box(String("Como")));
+
+    // The keys are a set of their own, and taking a key out of them is
+    // taking the setting out of the map.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, map->GetKeySet(keys));
+    ASSERT_TRUE(keys != nullptr);
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, keys->Remove(CoreUtils::Box(String("Hi")), &changed));
+    EXPECT_TRUE(changed);
+
+    Integer size;
+    map->GetSize(size);
+    EXPECT_EQ(1, size);
+
+    Boolean hasKey = true;
+    EXPECT_EQ(NOERROR, map->ContainsKey(CoreUtils::Box(String("Hi")), hasKey));
+    EXPECT_FALSE(hasKey);
+
+    // What is left of the keys is the key that is left in the map.
+    keys->GetSize(size);
+    EXPECT_EQ(1, size);
+}
+
+TEST(CConcurrentHashMapTest, TheValueOfAnEntryIsTheOneOfTheMapTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+
+    AutoPtr<ISet> entries;
+    ASSERT_EQ(NOERROR, map->GetEntrySet(entries));
+    ASSERT_TRUE(entries != nullptr);
+
+    AutoPtr<IIterator> it;
+    entries->GetIterator(it);
+    ASSERT_TRUE(it != nullptr);
+
+    Boolean hasNext = false;
+    ASSERT_EQ(NOERROR, it->HasNext(hasNext));
+    ASSERT_TRUE(hasNext);
+
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, it->Next(obj));
+
+    AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+    ASSERT_TRUE(entry != nullptr);
+
+    // What the entry stands for is the key of the map.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("Hello", CoreUtils::Unbox(ICharSequence::Probe(key)).string());
+
+    // The value of the entry is written over, and the map answers with the
+    // one that was written over it.
+    AutoPtr<IInterface> old;
+    EXPECT_EQ(NOERROR, entry->SetValue(CoreUtils::Box(String("Como")), &old));
+    ASSERT_TRUE(old != nullptr);
+    EXPECT_STREQ("World", CoreUtils::Unbox(ICharSequence::Probe(old)).string());
+
+    AutoPtr<IInterface> v;
+    map->Get(CoreUtils::Box(String("Hello")), v);
+    EXPECT_STREQ("Como", CoreUtils::Unbox(ICharSequence::Probe(v)).string());
+}
+
+TEST(CConcurrentHashMapTest, ToStringTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+
+    AutoPtr<IObject> object = IObject::Probe(map);
+    ASSERT_TRUE(object != nullptr);
+
+    String text;
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("{}", text.string());
+
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("{Hello=World}", text.string());
+}
+
+TEST(CConcurrentHashMapTest, EqualsOfWhatIsNotAMapTest)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+    map->Put(CoreUtils::Box(String("Hello")), CoreUtils::Box(String("World")));
+
+    // Nothing that is not a map is the same as a map, and nothing at all
+    // is not one either.
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, map->Equals(nullptr, result));
+    EXPECT_FALSE(result);
+
+    EXPECT_EQ(NOERROR, map->Equals(CoreUtils::Box(String("Hello")), result));
+    EXPECT_FALSE(result);
+}
+
+TEST(CConcurrentHashMapTest, PutsFromManyThreadsAtOnceTest)
+{
+    /**
+     * Every thread puts the keys of its own, and none of them is a key of
+     * another: what is asked for is that every one of them is in the map
+     * when all of them are done.
+     */
+    class _Thread
+        : public Thread
+    {
+    public:
+        _Thread(
+            /* [in] */ IConcurrentHashMap* map,
+            /* [in] */ Integer index,
+            /* [in] */ Integer number)
+            : mMap(map)
+            , mIndex(index)
+            , mNumber(number)
+        {}
+
+        ECode Run() override
+        {
+            for (Integer i = 0;  i < mNumber;  i++) {
+                std::string key = "key" + std::to_string(mIndex) + "-" +
+                        std::to_string(i);
+                mMap->Put(CoreUtils::Box(String(key.c_str())),
+                        CoreUtils::Box(String(std::to_string(i).c_str())));
+            }
+            return NOERROR;
+        }
+
+    private:
+        IConcurrentHashMap* mMap;
+        Integer mIndex;
+        Integer mNumber;
+    };
+
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+
+    const Integer threads = 4;
+    const Integer number = 250;
+
+    AutoPtr<Thread> workers[4];
+    for (Integer i = 0;  i < threads;  i++) {
+        AutoPtr<_Thread> worker = new _Thread(map, i, number);
+        worker->Constructor();
+        EXPECT_EQ(NOERROR, worker->Start());
+        workers[i] = worker;
+    }
+
+    for (Integer i = 0;  i < threads;  i++) {
+        EXPECT_EQ(NOERROR, workers[i]->Join());
+    }
+
+    Integer size;
+    map->GetSize(size);
+    EXPECT_EQ(threads * number, size);
+
+    Long count = 0;
+    map->GetMappingCount(count);
+    EXPECT_EQ((Long)(threads * number), count);
+
+    for (Integer i = 0;  i < threads;  i++) {
+        for (Integer j = 0;  j < number;  j++) {
+            std::string key = "key" + std::to_string(i) + "-" +
+                    std::to_string(j);
+            AutoPtr<IInterface> v;
+            map->Get(CoreUtils::Box(String(key.c_str())), v);
+            ASSERT_TRUE(v != nullptr) << key;
+            EXPECT_STREQ(std::to_string(j).c_str(),
+                    CoreUtils::Unbox(ICharSequence::Probe(v)).string());
+        }
+    }
 }
 
 ECode Main(Array<String>& args)

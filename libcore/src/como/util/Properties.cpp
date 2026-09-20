@@ -21,6 +21,7 @@
 #include "como/io/CBufferedWriter.h"
 #include "como/io/COutputStreamWriter.h"
 #include "como/util/CDate.h"
+#include "como/util/CHashSet.h"
 #include "como/util/CHashtable.h"
 #include "como/util/Properties.h"
 #include "como/util/XMLUtils.h"
@@ -29,6 +30,8 @@
 #include "como.core.IString.h"
 #include "como.core.IStringBuffer.h"
 #include "como.io.IWriter.h"
+#include "como.util.ICollection.h"
+#include "como.util.ISet.h"
 #include <comolog.h>
 
 using como::core::AutoLock;
@@ -47,6 +50,9 @@ using como::io::IID_IBufferedWriter;
 using como::io::IID_IOutputStreamWriter;
 using como::io::IOutputStreamWriter;
 using como::io::IWriter;
+using como::util::CHashSet;
+using como::util::ICollection;
+using como::util::IID_ISet;
 
 namespace como {
 namespace util {
@@ -248,7 +254,11 @@ ECode Properties::LoadConvert(
                             return E_ILLEGAL_ARGUMENT_EXCEPTION;
                     }
                 }
-                out[outLen++] = (char)value;
+                // The character is the one the four digits name as a
+                // whole: cutting it down to the width of a char would
+                // lose everything above the low eight bits of it, and
+                // sign extend the ones that are left.
+                out[outLen++] = (Char)value;
             } else {
                 if (aChar == U't')
                     aChar = U'\t';
@@ -535,7 +545,20 @@ ECode Properties::StringPropertyNames(
     AutoPtr<IHashtable> h;
     FAIL_RETURN(CHashtable::New(IID_IHashtable, (IInterface**)&h));
     EnumerateStringProperties(h);
-    return h->GetKeySet(names);
+
+    AutoPtr<ISet> keySet;
+    FAIL_RETURN(h->GetKeySet(keySet));
+
+    /**
+     * The names are answered as a set of their own, and not as a view of the
+     * table they were gathered in: that table is a temporary one, and a view
+     * of it would outlive it and lean on a table that is no longer there.
+     */
+    AutoPtr<ISet> answer;
+    FAIL_RETURN(CHashSet::New(ICollection::Probe(keySet), IID_ISet,
+            (IInterface**)&answer));
+    names = std::move(answer);
+    return NOERROR;
 }
 
 ECode Properties::List(

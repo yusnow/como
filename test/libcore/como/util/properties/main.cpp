@@ -19,8 +19,13 @@
 #include "como.io.CByteArrayInputStream.h"
 #include "como.io.CByteArrayOutputStream.h"
 #include "como.io.IByteArrayOutputStream.h"
+#include "como.io.CPrintStream.h"
+#include "como.io.CStringReader.h"
 #include "como.io.IInputStream.h"
 #include "como.io.IOutputStream.h"
+#include "como.io.IPrintStream.h"
+#include "como.io.IPrintWriter.h"
+#include "como.io.IReader.h"
 #include "como.security.IPermission.h"
 #include "como.util.CProperties.h"
 #include <comoobj.h>
@@ -38,11 +43,18 @@ using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::io::CByteArrayInputStream;
 using como::io::CByteArrayOutputStream;
+using como::io::CPrintStream;
+using como::io::CStringReader;
 using como::io::IByteArrayOutputStream;
 using como::io::IID_IInputStream;
+using como::io::IID_IPrintStream;
+using como::io::IID_IReader;
 using como::io::IID_IOutputStream;
 using como::io::IInputStream;
 using como::io::IOutputStream;
+using como::io::IPrintStream;
+using como::io::IPrintWriter;
+using como::io::IReader;
 using como::security::IID_IPermission;
 using como::security::IPermission;
 using como::util::CProperties;
@@ -299,4 +311,321 @@ TEST(PropertiesTest, TestPropertyPermission)
 
     EXPECT_FALSE(Object::ToString(read).IsEmpty());
     EXPECT_FALSE(Object::ToString(both).IsEmpty());
+}
+
+/** Hands back a stream of bytes that holds what an array of bytes holds. */
+static AutoPtr<IInputStream> StreamOfBytes(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    AutoPtr<IInputStream> in;
+    EXPECT_EQ(NOERROR, CByteArrayInputStream::New(bytes, IID_IInputStream,
+            (IInterface**)&in));
+    return in;
+}
+
+/** Hands back a stream of bytes that holds what a string says, which is what
+ * a table of settings is read in from. */
+static AutoPtr<IInputStream> StreamOf(
+    /* [in] */ const String& text)
+{
+    Array<Byte> bytes(text.GetLength());
+    for (Integer i = 0;  i < text.GetLength();  ++i) {
+        bytes.Set(i, (Byte)text.GetChar(i));
+    }
+    return StreamOfBytes(bytes);
+}
+
+/** Hands back a string of the one character it is given, which is how a
+ * character that is not on the keyboard is written down. */
+static String StringOf(
+    /* [in] */ Char c)
+{
+    Array<Char> chars(1);
+    chars.Set(0, c);
+    return String(chars, 0, 1);
+}
+
+/** Hands back what a stream of bytes was given to hold, as a string. */
+static std::string TextOf(
+    /* [in] */ IOutputStream* stream)
+{
+    Array<Byte> bytes = BytesOf(stream);
+    std::string text;
+    for (Integer i = 0;  i < bytes.GetLength();  ++i) {
+        text += (char)bytes[i];
+    }
+    return text;
+}
+
+TEST(PropertiesTest, TestLoadAnswersNoErrorAtTheEndOfTheStream)
+{
+    AutoPtr<IProperties> props = NewProperties();
+
+    // A stream that has been read to its end is not a failure: what is
+    // answered for is the settings that were read out of it.
+    EXPECT_EQ(NOERROR, props->Load(StreamOf(String("one=1\ntwo = 2\nthree:3\n"))));
+
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("one"), value));
+    ExpectSameString(String("1"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("two"), value));
+    ExpectSameString(String("2"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("three"), value));
+    ExpectSameString(String("3"), value);
+
+    // Neither is a stream that holds nothing at all, nor one that holds
+    // nothing but comments.
+    EXPECT_EQ(NOERROR, NewProperties()->Load(StreamOf(String(""))));
+    EXPECT_EQ(NOERROR, NewProperties()->Load(StreamOf(String("#only a comment\n"))));
+}
+
+TEST(PropertiesTest, TestLoadOfTheEscapes)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->Load(StreamOf(String(
+            "latin=\\u00e9\n"
+            "han=\\u4e2d\n"
+            "tab=a\\tb\n"
+            "line=a\\nb\n"
+            "ret=a\\rb\n"
+            "form=a\\fb\n"
+            "backslash=a\\\\b\n"
+            "cont=a\\\n"
+            "      b\n"))));
+
+    // A \u escape stands for the character its four digits name, and the
+    // character is the one of the whole four of them and not the one the
+    // low eight bits of them happen to be.
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("latin"), value));
+    ASSERT_EQ(1, value.GetLength());
+    EXPECT_EQ((Integer)0x00E9, (Integer)value.GetChar(0));
+
+    EXPECT_EQ(NOERROR, props->GetProperty(String("han"), value));
+    ASSERT_EQ(1, value.GetLength());
+    EXPECT_EQ((Integer)0x4E2D, (Integer)value.GetChar(0));
+
+    EXPECT_EQ(NOERROR, props->GetProperty(String("tab"), value));
+    ExpectSameString(String("a\tb"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("line"), value));
+    ExpectSameString(String("a\nb"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("ret"), value));
+    ExpectSameString(String("a\rb"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("form"), value));
+    ExpectSameString(String("a\fb"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("backslash"), value));
+    ExpectSameString(String("a\\b"), value);
+
+    // A line that ends with a backslash goes on with the next one, and the
+    // whitespace at the beginning of that one is not a part of the value.
+    EXPECT_EQ(NOERROR, props->GetProperty(String("cont"), value));
+    ExpectSameString(String("ab"), value);
+}
+
+TEST(PropertiesTest, TestLoadRefusesAnEscapeThatIsCutShort)
+{
+    // The four digits of a \u escape have to be there in full, and every one
+    // of them has to be a hexadecimal digit.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              NewProperties()->Load(StreamOf(String("bad=\\u00\n"))));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              NewProperties()->Load(StreamOf(String("bad=\\uZZZZ\n"))));
+}
+
+TEST(PropertiesTest, TestStoreWritesTheCommentBeforeTheSettings)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("one"), String("1")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->Store(out, String("a table of settings")));
+
+    std::string written = TextOf(out);
+    ASSERT_FALSE(written.empty());
+
+    // What is written out begins with the comment, which the reading skips
+    // over, and every line of it is one that begins with a mark.
+    EXPECT_EQ('#', written[0]);
+    EXPECT_NE(std::string::npos, written.find("#a table of settings"));
+}
+
+TEST(PropertiesTest, TestStoreAndLoadRoundTrip)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("plain"), String("value")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("with space"), String("a b")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("equal"), String("a=b")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("colon"), String("a:b")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("hash"), String("#a")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("bang"), String("!a")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("newline"), String("a\nb")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("tab"), String("a\tb")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("latin"), StringOf((Char)0x00E9)));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("han"), StringOf((Char)0x4E2D)));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("empty"), String("")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->Store(out, String("a round trip")));
+    Array<Byte> bytes = BytesOf(out);
+    ASSERT_NE(0, bytes.GetLength());
+
+    // What was written out is read back in as the very same settings.
+    AutoPtr<IProperties> read = NewProperties();
+    EXPECT_EQ(NOERROR, read->Load(StreamOfBytes(bytes)));
+
+    const char* names[] = { "plain", "with space", "equal", "colon", "hash",
+                            "bang", "newline", "tab", "latin", "han", "empty" };
+    for (Integer i = 0;  i < 11;  ++i) {
+        String expected, actual;
+        EXPECT_EQ(NOERROR, props->GetProperty(String(names[i]), expected));
+        EXPECT_EQ(NOERROR, read->GetProperty(String(names[i]), actual));
+        EXPECT_TRUE(actual.Equals(expected)) << names[i] << ": was asked for ["
+                << expected.string() << "] but answered [" << actual.string() << "]";
+    }
+}
+
+TEST(PropertiesTest, TestPropertyNamesAnswersForTheDefaultsToo)
+{
+    AutoPtr<IProperties> defaults = NewProperties();
+    EXPECT_EQ(NOERROR, defaults->SetProperty(String("from-defaults"), String("1")));
+
+    AutoPtr<IProperties> props;
+    EXPECT_EQ(NOERROR, CProperties::New(defaults, IID_IProperties,
+            (IInterface**)&props));
+    ASSERT_NE(nullptr, props.Get());
+    EXPECT_EQ(NOERROR, props->SetProperty(String("own"), String("2")));
+
+    // The names of the settings are the ones of the table and the ones of
+    // its defaults together.
+    AutoPtr<IEnumeration> names;
+    EXPECT_EQ(NOERROR, props->PropertyNames(names));
+    ASSERT_NE(nullptr, names.Get());
+
+    Integer count = 0;
+    Boolean hasMore;
+    for (names->HasMoreElements(hasMore); hasMore; names->HasMoreElements(hasMore)) {
+        AutoPtr<IInterface> name;
+        EXPECT_EQ(NOERROR, names->NextElement(name));
+        ASSERT_NE(nullptr, name.Get());
+        count++;
+    }
+    EXPECT_EQ(2, count);
+
+    AutoPtr<ISet> stringNames;
+    EXPECT_EQ(NOERROR, props->StringPropertyNames(stringNames));
+    ASSERT_NE(nullptr, stringNames.Get());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, stringNames->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Boolean contained;
+    EXPECT_EQ(NOERROR, stringNames->Contains(
+            CoreUtils::Box(String("from-defaults")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, stringNames->Contains(
+            CoreUtils::Box(String("own")), contained));
+    EXPECT_TRUE(contained);
+}
+
+TEST(PropertiesTest, TestStringPropertyNamesAnswersOnlyForTheStrings)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("string"), String("value")));
+
+    AutoPtr<IMap> asMap = IMap::Probe(props);
+    ASSERT_NE(nullptr, asMap.Get());
+
+    // A setting whose value is not a string, and one whose key is not a
+    // string either, are not settings that are answered for as strings.
+    EXPECT_EQ(NOERROR, asMap->Put(CoreUtils::Box(String("numbered")),
+            CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, asMap->Put(CoreUtils::Box(2),
+            CoreUtils::Box(String("keyed"))));
+
+    AutoPtr<ISet> names;
+    EXPECT_EQ(NOERROR, props->StringPropertyNames(names));
+    ASSERT_NE(nullptr, names.Get());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, names->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    Boolean contained;
+    EXPECT_EQ(NOERROR, names->Contains(CoreUtils::Box(String("string")), contained));
+    EXPECT_TRUE(contained);
+
+    // What is not a string is not what a setting is answered with.
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("numbered"), value));
+    EXPECT_TRUE(value.IsEmpty());
+}
+
+TEST(PropertiesTest, TestLoadFromAReader)
+{
+    AutoPtr<IReader> reader;
+    EXPECT_EQ(NOERROR, CStringReader::New(String("one=1\ntwo = 2\n"), IID_IReader,
+            (IInterface**)&reader));
+    ASSERT_NE(nullptr, reader.Get());
+
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->Load(reader));
+
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("one"), value));
+    ExpectSameString(String("1"), value);
+    EXPECT_EQ(NOERROR, props->GetProperty(String("two"), value));
+    ExpectSameString(String("2"), value);
+}
+
+TEST(PropertiesTest, TestSaveWritesTheSettingsOut)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("one"), String("1")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+
+    // Saving is the old name of storing.
+    EXPECT_EQ(NOERROR, props->Save(out, String("saved")));
+    EXPECT_NE(std::string::npos, TextOf(out).find("one=1"));
+}
+
+TEST(PropertiesTest, TestListWritesTheSettingsOut)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("one"), String("1")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    AutoPtr<IPrintStream> printer;
+    EXPECT_EQ(NOERROR, CPrintStream::New(out, true, IID_IPrintStream,
+            (IInterface**)&printer));
+    ASSERT_NE(nullptr, printer.Get());
+
+    EXPECT_EQ(NOERROR, props->List(printer));
+
+    std::string written = TextOf(out);
+    EXPECT_NE(std::string::npos, written.find("-- listing properties --"));
+    EXPECT_NE(std::string::npos, written.find("one=1"));
+}
+
+TEST(PropertiesTest, TestNothingToReadOrWriteToIsRefused)
+{
+    AutoPtr<IProperties> props = NewProperties();
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->Load((IInputStream*)nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->Load((IReader*)nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->List((IPrintStream*)nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->List((IPrintWriter*)nullptr));
 }

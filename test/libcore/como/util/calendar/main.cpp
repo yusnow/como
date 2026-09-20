@@ -28,7 +28,9 @@
 #include "como.util.calendar.IJulianCalendar.h"
 #include "como.util.calendar.ILocalGregorianCalendar.h"
 #include "como.util.CLocale.h"
+#include "como.core.ICloneable.h"
 #include "como.util.ICalendar.h"
+#include "como.util.IDate.h"
 #include "como.util.ILocale.h"
 #include "como.util.IMap.h"
 #include <como/core/CoreUtils.h>
@@ -43,10 +45,13 @@ using como::core::CoreUtils;
 using como::core::CSystem;
 using como::core::ISystem;
 using como::core::IID_ISystem;
+using como::core::ICloneable;
 using como::util::CalendarFactory;
 using como::util::CLocale;
 using como::util::IID_ILocale;
 using como::util::ICalendar;
+using como::util::IID_ICalendar;
+using como::util::IDate;
 using como::util::ILocale;
 using como::util::IMap;
 using como::util::LocaleFactory;
@@ -685,6 +690,180 @@ TEST(CCalendarCLocalGregorianCalendarTest, GetCalendarDateBeforeAnyEraTest)
     Integer year;
     EXPECT_EQ(NOERROR, date->GetYear(year));
     EXPECT_EQ(2016, year);
+}
+
+static Integer GetField(
+    /* [in] */ ICalendar* calendar,
+    /* [in] */ Integer field)
+{
+    Integer value = 0;
+    EXPECT_EQ(NOERROR, calendar->Get(field, value));
+    return value;
+}
+
+TEST(CalendarTest, TestTheCalendarThatIsAnsweredForEveryone)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+
+    // The calendar that is answered is the Gregorian one, and it is a
+    // lenient one.
+    String type;
+    EXPECT_EQ(NOERROR, calendar->GetCalendarType(type));
+    EXPECT_STREQ("gregory", type.string());
+
+    Boolean lenient = false;
+    EXPECT_EQ(NOERROR, calendar->IsLenient(lenient));
+    EXPECT_TRUE(lenient);
+
+    // The week of it begins on a day that is one of the seven.
+    Integer first = -1;
+    EXPECT_EQ(NOERROR, calendar->GetFirstDayOfWeek(first));
+    EXPECT_TRUE(first >= ICalendar::SUNDAY && first <= ICalendar::SATURDAY);
+
+    // The moment it stands for is one that is not before itself, and not
+    // after itself either.
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, calendar->Before(calendar, result));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(NOERROR, calendar->After(calendar, result));
+    EXPECT_FALSE(result);
+}
+
+TEST(CalendarTest, TestTheFieldsThatAreSetAndReadBack)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::MARCH, 15, 12, 30, 45));
+
+    // Every field that was given a value is read back out of it, and the
+    // day of the week is read out of the date as well.
+    Integer value;
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::YEAR, value));
+    EXPECT_EQ(2026, value);
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::MONTH, value));
+    EXPECT_EQ(ICalendar::MARCH, value);
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(15, value);
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::HOUR_OF_DAY, value));
+    EXPECT_EQ(12, value);
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::MINUTE, value));
+    EXPECT_EQ(30, value);
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::SECOND, value));
+    EXPECT_EQ(45, value);
+
+    // The month of March is the third one of the year, and the day of the
+    // month is the seventy-fourth day of it.
+    EXPECT_EQ(NOERROR, calendar->Get(ICalendar::DAY_OF_YEAR, value));
+    EXPECT_EQ(74, value);
+}
+
+TEST(CalendarTest, TestTheMomentThatIsReadAndWrittenAsADate)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+    EXPECT_EQ(NOERROR, calendar->SetTimeInMillis(1465824388653LL));
+
+    AutoPtr<IDate> date;
+    EXPECT_EQ(NOERROR, calendar->GetTime(date));
+    ASSERT_TRUE(date != nullptr);
+
+    // The moment that is read out of one calendar is the one that is read
+    // back into another one.
+    AutoPtr<ICalendar> other;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&other));
+    ASSERT_TRUE(other != nullptr);
+    EXPECT_EQ(NOERROR, other->SetTime(date));
+
+    Long thisTime = -1, otherTime = -1;
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(thisTime));
+    EXPECT_EQ(NOERROR, other->GetTimeInMillis(otherTime));
+    EXPECT_EQ(1465824388653LL, otherTime);
+    EXPECT_EQ(thisTime, otherTime);
+}
+
+TEST(CalendarTest, TestTheCloneStandsForItsOwnMoment)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::JUNE, 15));
+
+    AutoPtr<ICalendar> clone;
+    EXPECT_EQ(NOERROR, ICloneable::Probe(calendar)->Clone(IID_ICalendar,
+            (IInterface**)&clone));
+    ASSERT_TRUE(clone != nullptr);
+
+    // The clone is the same moment as the one it was made of.
+    Long thisTime = -1, cloneTime = -1;
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(thisTime));
+    EXPECT_EQ(NOERROR, clone->GetTimeInMillis(cloneTime));
+    EXPECT_EQ(thisTime, cloneTime);
+
+    // It is its own calendar: what is added to it is not added to the one
+    // it was made of.
+    EXPECT_EQ(NOERROR, clone->Add(ICalendar::DAY_OF_MONTH, 1));
+    EXPECT_EQ(NOERROR, clone->GetTimeInMillis(cloneTime));
+    EXPECT_EQ(thisTime + 86400000LL, cloneTime);
+
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, clone->After(calendar, result));
+    EXPECT_TRUE(result);
+}
+
+TEST(CalendarTest, TestTheWeekOfTheYearAndTheYearOfTheWeek)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+
+    // The Gregorian calendar is one that a week date is asked of.
+    Boolean supported = false;
+    EXPECT_EQ(NOERROR, calendar->IsWeekDateSupported(supported));
+    EXPECT_TRUE(supported);
+
+    // The week begins on the Sunday, and one day of the year is enough
+    // for a week to be the first week of it.
+    EXPECT_EQ(NOERROR, calendar->SetFirstDayOfWeek(ICalendar::SUNDAY));
+    EXPECT_EQ(NOERROR, calendar->SetMinimalDaysInFirstWeek(1));
+    EXPECT_EQ(NOERROR, calendar->Set(2026, ICalendar::JANUARY, 1));
+
+    EXPECT_EQ(1, GetField(calendar, ICalendar::WEEK_OF_YEAR));
+
+    Integer weekYear = -1;
+    EXPECT_EQ(NOERROR, calendar->GetWeekYear(weekYear));
+    EXPECT_EQ(2026, weekYear);
+
+    // The year holds two and fifty weeks, or three and fifty of them.
+    Integer weeks = -1;
+    EXPECT_EQ(NOERROR, calendar->GetWeeksInWeekYear(weeks));
+    EXPECT_TRUE(weeks == 52 || weeks == 53) << weeks;
+}
+
+TEST(CalendarTest, TestTheWeekDateThatIsAskedFor)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&calendar));
+    ASSERT_TRUE(calendar != nullptr);
+
+    // A day of a week of a year is asked for, and it is read back out of
+    // the fields of the calendar.
+    EXPECT_EQ(NOERROR, calendar->SetWeekDate(2026, 10, ICalendar::THURSDAY));
+    EXPECT_EQ(2026, GetField(calendar, ICalendar::YEAR));
+    EXPECT_EQ(10, GetField(calendar, ICalendar::WEEK_OF_YEAR));
+    EXPECT_EQ(ICalendar::THURSDAY, GetField(calendar, ICalendar::DAY_OF_WEEK));
+
+    // A week that is not a week of the year is one that a calendar that is
+    // not lenient does not read a date out of.
+    EXPECT_EQ(NOERROR, calendar->SetLenient(false));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->SetWeekDate(2026, 0, ICalendar::THURSDAY));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->SetWeekDate(2026, 54, ICalendar::THURSDAY));
 }
 
 int main(int argc, char **argv)
