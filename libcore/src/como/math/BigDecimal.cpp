@@ -414,7 +414,9 @@ ECode BigDecimal::Constructor(
     if (mScale < 0) {
         mBitLength = mantissaBits == 0 ? 0 : mantissaBits - mScale;
         if (mBitLength < 64) {
-            mSmallValue = mantissa << (-mScale);
+            // The mantissa of a negative double is negative, and shifting a
+            // negative value is undefined: the shift is done unsigned.
+            mSmallValue = static_cast<Long>((ULong)mantissa << (-mScale));
         } else {
             AutoPtr<BigInt> bi = new BigInt();
             if (nullptr == bi)
@@ -721,7 +723,7 @@ ECode BigDecimal::Subtract(
                     1 <
                 64) {
             return ValueOf(
-                mSmallValue + subtrahendObj->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale],
+                mSmallValue - subtrahendObj->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale],
                 mScale, result);
         }
         AutoPtr<IBigInteger> bi1;
@@ -1434,7 +1436,7 @@ ECode BigDecimal::Pow(
         return ZeroScaledBy(newScale, value);
     } else {
         AutoPtr<IBigInteger> bi;
-        GetUnscaledValue()->Pow(n, bi);
+        FAIL_RETURN(GetUnscaledValue()->Pow(n, bi));
         Integer intScale;
         FAIL_RETURN(SafeLongToInteger(newScale, intScale));
         value = nullptr;
@@ -1469,26 +1471,26 @@ ECode BigDecimal::Pow(
         RoundingMode roundingMode;
         mc->GetRoundingMode(roundingMode);
         newPrecision = nullptr;
-        CMathContext::New(mcPrecision + elength + 1, roundingMode, IID_IMathContext,
-                          (IInterface**)&newPrecision);
+        FAIL_RETURN(CMathContext::New(mcPrecision + elength + 1, roundingMode, IID_IMathContext,
+                                      (IInterface**)&newPrecision));
     }
     // The result is calculated as if 'n' were positive
-    Round(newPrecision, accum);
+    FAIL_RETURN(Round(newPrecision, accum));
     oneBitMask = Math::HighestOneBit(m) >> 1;
 
     while (oneBitMask > 0) {
-        accum->Multiply(accum, newPrecision, accum);
+        FAIL_RETURN(accum->Multiply(accum, newPrecision, accum));
         if ((m & oneBitMask) == oneBitMask) {
-            accum->Multiply(this, newPrecision, accum);
+            FAIL_RETURN(accum->Multiply(this, newPrecision, accum));
         }
         oneBitMask >>= 1;
     }
     // If 'n' is negative, the value is divided into 'ONE'
     if (n < 0) {
-        GetONE()->Divide(accum, newPrecision, accum);
+        FAIL_RETURN(GetONE()->Divide(accum, newPrecision, accum));
     }
     // The final value is rounded to the destination precision
-    From(accum)->InplaceRound(mc);
+    FAIL_RETURN(From(accum)->InplaceRound(mc));
     value = std::move(accum);
     return NOERROR;
 }
@@ -1511,13 +1513,13 @@ ECode BigDecimal::Abs(
 {
     Integer sign;
     if (Signum(sign), sign < 0) {
-        Negate(result);
+        FAIL_RETURN(Negate(result));
     } else {
         result = nullptr;
-        CBigDecimal::New(GetUnscaledValue(), mScale, IID_IBigDecimal, (IInterface**)&result);
+        FAIL_RETURN(CBigDecimal::New(GetUnscaledValue(), mScale, IID_IBigDecimal,
+                                     (IInterface**)&result));
     }
-    From(result)->InplaceRound(mc);
-    return NOERROR;
+    return From(result)->InplaceRound(mc);
 }
 
 ECode BigDecimal::Negate(
@@ -1626,10 +1628,10 @@ ECode BigDecimal::Round(
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
     result = nullptr;
-    CBigDecimal::New(GetUnscaledValue(), mScale, IID_IBigDecimal, (IInterface**)&result);
+    FAIL_RETURN(CBigDecimal::New(GetUnscaledValue(), mScale, IID_IBigDecimal,
+                                 (IInterface**)&result));
 
-    From(result)->InplaceRound(mc);
-    return NOERROR;
+    return From(result)->InplaceRound(mc);
 }
 
 ECode BigDecimal::SetScale(
@@ -1705,29 +1707,18 @@ ECode BigDecimal::MovePoint(
         return ZeroScaledBy(Math::Max(newScale, 0LL), value);
     }
     /*
-     * When: 'n'== Integer.MIN_VALUE isn't possible to call to
-     * movePointRight(-n) since -Integer.MIN_VALUE == Integer.MIN_VALUE
+     * Moving the point changes the scale and keeps the unscaled value: a
+     * negative scale is a legal one ("1E+3" is made of exactly that), so the
+     * digits must not be multiplied by a power of ten to compensate.
      */
-    if (newScale >= 0) {
-        Integer intScale;
-        FAIL_RETURN(SafeLongToInteger(newScale, intScale));
-        if (mBitLength < 64) {
-            return ValueOf(mSmallValue, intScale, value);
-        }
-        value = nullptr;
-        return CBigDecimal::New(GetUnscaledValue(), intScale, IID_IBigDecimal,
-                                (IInterface**)&value);
-    }
-    if (-newScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
-        mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[(Integer)-newScale] < 64) {
-        return ValueOf(mSmallValue * MathUtils::LONG_POWERS_OF_TEN[(Integer)-newScale], 0, value);
-    }
     Integer intScale;
-    FAIL_RETURN(SafeLongToInteger(-newScale, intScale));
+    FAIL_RETURN(SafeLongToInteger(newScale, intScale));
+    if (mBitLength < 64) {
+        return ValueOf(mSmallValue, intScale, value);
+    }
     value = nullptr;
-    return CBigDecimal::New(
-        Multiplication::MultiplyByTenPow(CBigInteger::From(GetUnscaledValue()), intScale), 0,
-        IID_IBigDecimal, (IInterface**)&value);
+    return CBigDecimal::New(GetUnscaledValue(), intScale, IID_IBigDecimal,
+                            (IInterface**)&value);
 }
 
 ECode BigDecimal::MovePointRight(
@@ -1833,7 +1824,7 @@ ECode BigDecimal::CompareTo(
             return NOERROR;
         } else {
             AutoPtr<IBigInteger> thisUnscaled = GetUnscaledValue();
-            AutoPtr<IBigInteger> otherUnscaled = GetUnscaledValue();
+            AutoPtr<IBigInteger> otherUnscaled = otherObj->GetUnscaledValue();
             // If any of both precision is bigger, append zeros to the shorter one
             if (diffScale < 0) {
                 AutoPtr<IBigInteger> tempBI;

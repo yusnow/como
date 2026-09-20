@@ -61,8 +61,10 @@ ECode Logical::Not(
         }
         // Here a borrow -1 was generated
     }
-    // Now, the carry/borrow can be absorbed
-    resDigits[i] = value->mDigits[i] + value->mSign;
+    // Now, the carry/borrow can be absorbed: the digits are unsigned, so
+    // absorbing a borrow into 0x80000000 is a modular sum as well.
+    resDigits[i] = static_cast<Integer>((unsigned int)value->mDigits[i] +
+                                        (unsigned int)value->mSign);
     // Copying the remaining unchanged digit
     for (i++; i < value->mNumberLength; i++) {
         resDigits[i] = value->mDigits[i];
@@ -149,7 +151,7 @@ ECode Logical::AddDiffSigns(
     // Must start from max(iPos, iNeg)
     Integer i = Math::Max(iPos, iNeg);
     if (i == iNeg) {
-        resDigits[i] = -negative->mDigits[i] & positive->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(negative->mDigits[i]) & positive->mDigits[i];
         i++;
     }
     Integer limit = Math::Min(negative->mNumberLength, positive->mNumberLength);
@@ -187,11 +189,11 @@ ECode Logical::AddNegative(
     Integer i = Math::Max(iShorter, iLonger);
     Integer digit;
     if (iShorter > iLonger) {
-        digit = -shorter->mDigits[i] & ~longer->mDigits[i];
+        digit = NegateMagnitudeDigit(shorter->mDigits[i]) & ~longer->mDigits[i];
     } else if (iShorter < iLonger) {
-        digit = ~shorter->mDigits[i] & -longer->mDigits[i];
+        digit = ~shorter->mDigits[i] & NegateMagnitudeDigit(longer->mDigits[i]);
     } else {
-        digit = -shorter->mDigits[i] & -longer->mDigits[i];
+        digit = NegateMagnitudeDigit(shorter->mDigits[i]) & NegateMagnitudeDigit(longer->mDigits[i]);
     }
     if (digit == 0) {
         for (i++; i < shorter->mNumberLength &&
@@ -217,7 +219,7 @@ ECode Logical::AddNegative(
     }
     resLength = longer->mNumberLength;
     resDigits = Array<Integer>(resLength);
-    resDigits[i] = -digit;
+    resDigits[i] = NegateMagnitudeDigit(digit);
     for (i++; i < shorter->mNumberLength; i++) {
         resDigits[i] = longer->mDigits[i] | shorter->mDigits[i];
     }
@@ -353,7 +355,7 @@ ECode Logical::AddNotNegativePositive(
             }
         }
     } else {
-        digit = -negative->mDigits[i] & ~positive->mDigits[i];
+        digit = NegateMagnitudeDigit(negative->mDigits[i]) & ~positive->mDigits[i];
         if (digit == 0) {
             limit = Math::Min(positive->mNumberLength, negative->mNumberLength);
             for (i++; i < limit && (digit = ~(negative->mDigits[i] | positive->mDigits[i])) == 0;
@@ -380,7 +382,7 @@ ECode Logical::AddNotNegativePositive(
             }
         }
         resDigits = Array<Integer>(resLength);
-        resDigits[i] = -digit;
+        resDigits[i] = NegateMagnitudeDigit(digit);
         i++;
     }
 
@@ -418,7 +420,7 @@ ECode Logical::AddNotNegative(
     Integer limit;
     Integer i = iValue;
     if (iValue < iThat) {
-        resDigits[i] = -value->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(value->mDigits[i]);
         limit = Math::Min(value->mNumberLength, iThat);
         for (i++; i < limit; i++) {
             resDigits[i] = ~value->mDigits[i];
@@ -432,9 +434,9 @@ ECode Logical::AddNotNegative(
             resDigits[i] = ~value->mDigits[i] & (that->mDigits[i] - 1);
         }
     } else if (iThat < iValue) {
-        resDigits[i] = -value->mDigits[i] & that->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(value->mDigits[i]) & that->mDigits[i];
     } else {
-        resDigits[i] = -value->mDigits[i] & (that->mDigits[i] - 1);
+        resDigits[i] = NegateMagnitudeDigit(value->mDigits[i]) & (that->mDigits[i] - 1);
     }
 
     limit = Math::Min(value->mNumberLength, that->mNumberLength);
@@ -532,7 +534,8 @@ ECode Logical::OrNegative(
 
     // Looking for the first non-zero digit of the result
     if (iThat == iValue) {
-        resDigits[iValue] = -(-value->mDigits[iValue] | -that->mDigits[iValue]);
+        resDigits[iValue] = NegateMagnitudeDigit(NegateMagnitudeDigit(value->mDigits[iValue]) |
+                                                 NegateMagnitudeDigit(that->mDigits[iValue]));
         i = iValue;
     } else {
         for (i = iThat; i < iValue; i++) {
@@ -577,13 +580,13 @@ ECode Logical::OrDiffSigns(
         }
     } else if (iPos < iNeg) {
         i = iPos;
-        resDigits[i] = -positive->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(positive->mDigits[i]);
         limit = Math::Min(positive->mNumberLength, iNeg);
         for (i++; i < limit; i++) {
             resDigits[i] = ~positive->mDigits[i];
         }
         if (i != positive->mNumberLength) {
-            resDigits[i] = ~(-negative->mDigits[i] | positive->mDigits[i]);
+            resDigits[i] = ~(NegateMagnitudeDigit(negative->mDigits[i]) | positive->mDigits[i]);
         } else {
             for (; i < iNeg; i++) {
                 resDigits[i] = -1;
@@ -594,7 +597,8 @@ ECode Logical::OrDiffSigns(
     } else {  // iNeg == iPos
         // Applying two complement to negative and to result
         i = iPos;
-        resDigits[i] = -(-negative->mDigits[i] | positive->mDigits[i]);
+        resDigits[i] = NegateMagnitudeDigit(NegateMagnitudeDigit(negative->mDigits[i]) |
+                                            positive->mDigits[i]);
         i++;
     }
     limit = Math::Min(negative->mNumberLength, positive->mNumberLength);
@@ -684,9 +688,9 @@ ECode Logical::XorNegative(
     Integer limit;
 
     if (iValue == iThat) {
-        resDigits[i] = -value->mDigits[i] ^ -that->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(value->mDigits[i]) ^ NegateMagnitudeDigit(that->mDigits[i]);
     } else {
-        resDigits[i] = -that->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(that->mDigits[i]);
         limit = Math::Min(that->mNumberLength, iValue);
         for (i++; i < limit; i++) {
             resDigits[i] = ~that->mDigits[i];
@@ -699,7 +703,7 @@ ECode Logical::XorNegative(
             }
             resDigits[i] = value->mDigits[i] - 1;
         } else {
-            resDigits[i] = -value->mDigits[i] ^ ~that->mDigits[i];
+            resDigits[i] = NegateMagnitudeDigit(value->mDigits[i]) ^ ~that->mDigits[i];
         }
     }
 
@@ -753,7 +757,7 @@ ECode Logical::XorDiffSigns(
         resDigits = Array<Integer>(resLength);
         i = iPos;
         // Applying two complement to the first non-zero digit of the result
-        resDigits[i] = -positive->mDigits[i];
+        resDigits[i] = NegateMagnitudeDigit(positive->mDigits[i]);
         limit = Math::Min(positive->mNumberLength, iNeg);
         for (i++; i < limit; i++) {
             // Continue applying two complement the result
@@ -762,7 +766,7 @@ ECode Logical::XorDiffSigns(
         // When the first non-zero digit of the negative is reached, must apply
         // two complement (arithmetic negation) to it, and then operate
         if (i == iNeg) {
-            resDigits[i] = ~(positive->mDigits[i] ^ -negative->mDigits[i]);
+            resDigits[i] = ~(positive->mDigits[i] ^ NegateMagnitudeDigit(negative->mDigits[i]));
             i++;
         } else {
             // if the positive has no more elements must fill the remaining digits with
@@ -777,7 +781,7 @@ ECode Logical::XorDiffSigns(
     } else {
         // The first non-zero digit of the positive and negative are the same
         i = iNeg;
-        Integer digit = positive->mDigits[i] ^ -negative->mDigits[i];
+        Integer digit = positive->mDigits[i] ^ NegateMagnitudeDigit(negative->mDigits[i]);
         if (digit == 0) {
             limit = Math::Min(positive->mNumberLength, negative->mNumberLength);
             for (i++; i < limit && (digit = positive->mDigits[i] ^ ~negative->mDigits[i]) == 0;
@@ -804,7 +808,7 @@ ECode Logical::XorDiffSigns(
             }
         }
         resDigits = Array<Integer>(resLength);
-        resDigits[i] = -digit;
+        resDigits[i] = NegateMagnitudeDigit(digit);
         i++;
     }
 

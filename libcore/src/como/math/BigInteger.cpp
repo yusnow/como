@@ -571,14 +571,16 @@ ECode BigInteger::TestBit(
             return NOERROR;
         }
         Integer digit = mDigits[intCount];
-        n = (1 << (n & 31));  // Integer with 1 set to the needed position
+        // Integer with 1 set to the needed position: the shift is done
+        // unsigned, as bit 31 is a position like any other.
+        n = static_cast<Integer>(1u << (n & 31));
         if (sign < 0) {
             Integer firstNonZeroDigit = GetFirstNonzeroDigit();
             if (intCount < firstNonZeroDigit) {
                 set = false;
                 return NOERROR;
             } else if (firstNonZeroDigit == intCount) {
-                digit = -digit;
+                digit = NegateMagnitudeDigit(digit);
             } else {
                 digit = ~digit;
             }
@@ -592,6 +594,10 @@ ECode BigInteger::SetBit(
     /* [in] */ Integer n,
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
+    if (n < 0) {
+        Logger::E("BigInteger", "n < 0: %d", n);
+        return E_ARITHMETIC_EXCEPTION;
+    }
     PrepareRepresentation();
     Boolean set;
     if (TestBit(n, set), !set) {
@@ -606,6 +612,10 @@ ECode BigInteger::ClearBit(
     /* [in] */ Integer n,
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
+    if (n < 0) {
+        Logger::E("BigInteger", "n < 0: %d", n);
+        return E_ARITHMETIC_EXCEPTION;
+    }
     PrepareRepresentation();
     Boolean set;
     if (TestBit(n, set), set) {
@@ -713,8 +723,11 @@ ECode BigInteger::LongValue(
         return NOERROR;
     }
     PrepareRepresentation();
-    Long lv = mNumberLength > 1 ? ((Long)mDigits[1]) << 32 | (mDigits[0] & 0xFFFFFFFFLL)
-                                : mDigits[0] & 0xFFFFFFFFLL;
+    // The digits are unsigned 32 bit values: shifting a negative Long would
+    // be undefined, and the upper bits are dropped by the shift anyway.
+    Long lv = mNumberLength > 1 ?
+              ((Long)(UInteger)mDigits[1]) << 32 | (mDigits[0] & 0xFFFFFFFFLL) :
+              mDigits[0] & 0xFFFFFFFFLL;
     value = mSign * lv;
     return NOERROR;
 }
@@ -774,11 +787,13 @@ ECode BigInteger::GetHashCode(
 {
     if (mHashCode == 0) {
         PrepareRepresentation();
-        Integer h = 0;
+        UInteger h = 0;
         for (Integer i = 0; i < mNumberLength; ++i) {
-            h = h * 33 + mDigits[i];
+            // The digits are unsigned: the sum is taken modulo 2^32, as an
+            // overflow of a signed Integer would be undefined.
+            h = h * 33 + (UInteger)mDigits[i];
         }
-        mHashCode = h * mSign;
+        mHashCode = static_cast<Integer>(h * (UInteger)mSign);
     }
     hash = mHashCode;
     return NOERROR;
@@ -860,6 +875,12 @@ ECode BigInteger::DivideAndRemainder(
 {
     VALIDATE_NOT_NULL(result);
 
+    Integer divisorSign;
+    if (divisor->Signum(divisorSign), divisorSign == 0) {
+        Logger::E("BigInteger", "division by zero");
+        return E_ARITHMETIC_EXCEPTION;
+    }
+
     AutoPtr<BigInt> divisorBigInt = From(divisor)->GetBigInt();
     AutoPtr<BigInt> quotient = new BigInt();
     if (nullptr == quotient)
@@ -897,6 +918,12 @@ ECode BigInteger::Divide(
     /* [in] */ IBigInteger* divisor,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    Integer divisorSign;
+    if (divisor->Signum(divisorSign), divisorSign == 0) {
+        Logger::E("BigInteger", "division by zero");
+        return E_ARITHMETIC_EXCEPTION;
+    }
+
     AutoPtr<BigInt> quotient = new BigInt();
     if (nullptr == quotient)
         return E_OUT_OF_MEMORY_ERROR;
@@ -910,6 +937,12 @@ ECode BigInteger::Remainder(
     /* [in] */ IBigInteger* divisor,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    Integer divisorSign;
+    if (divisor->Signum(divisorSign), divisorSign == 0) {
+        Logger::E("BigInteger", "division by zero");
+        return E_ARITHMETIC_EXCEPTION;
+    }
+
     AutoPtr<BigInt> remainder = new BigInt();
     if (nullptr == remainder)
         return E_OUT_OF_MEMORY_ERROR;
@@ -989,10 +1022,17 @@ ECode BigInteger::IsProbablePrime(
 ECode BigInteger::NextProbablePrime(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
-    if (mSign < 0) {
+    /**
+     * The sign has to be asked for: mSign only says something once the
+     * representation has been prepared, and the search below never ends for a
+     * negative number.
+     */
+    Integer sign;
+    Signum(sign);
+    if (sign < 0) {
         Logger::E("BigInteger", "sign < 0");
         value = nullptr;
-        return NOERROR;
+        return E_ARITHMETIC_EXCEPTION;
     }
     return Primality::NextProbablePrime(this, value);
 }
@@ -1045,12 +1085,14 @@ ECode BigInteger::TwosComplement(
     bytesLen -= iThis << 2;
 
     if (mSign < 0) {
-        Integer digit = -temp->mDigits[digitIndex];
+        Integer digit = NegateMagnitudeDigit(temp->mDigits[digitIndex]);
         digitIndex++;
         if (digitIndex == mNumberLength) {
             bytesInInteger = highBytes;
         }
-        for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+        // The shift is done unsigned: the digit holds an unsigned 32 bit
+        // value, and only its lowest byte is kept each time.
+        for (Integer i = 0; i < bytesInInteger; i++, digit = static_cast<Integer>((UInteger)digit >> 8)) {
             bytes[--bytesLen] = (Byte)digit;
         }
         while (bytesLen > firstByteNumber) {
@@ -1059,7 +1101,7 @@ ECode BigInteger::TwosComplement(
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+            for (Integer i = 0; i < bytesInInteger; i++, digit = static_cast<Integer>((UInteger)digit >> 8)) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }
@@ -1070,7 +1112,7 @@ ECode BigInteger::TwosComplement(
             if (digitIndex == mNumberLength) {
                 bytesInInteger = highBytes;
             }
-            for (Integer i = 0; i < bytesInInteger; i++, digit >>= 8) {
+            for (Integer i = 0; i < bytesInInteger; i++, digit = static_cast<Integer>((UInteger)digit >> 8)) {
                 bytes[--bytesLen] = (Byte)digit;
             }
         }

@@ -62,7 +62,7 @@ Integer BitLevel::BitCount(
         }
     } else {
         // this digit absorbs the carry
-        bCount += Math::BitCount(-value->mDigits[i]);
+        bCount += Math::BitCount(NegateMagnitudeDigit(value->mDigits[i]));
         for (i++; i < value->mNumberLength; i++) {
             bCount += Math::BitCount(~value->mDigits[i]);
         }
@@ -83,7 +83,10 @@ Boolean BitLevel::NonZeroDroppedBits(
     for (i = 0; (i < intCount) && (digits[i] == 0); i++) {
         ;
     }
-    return ((i != intCount) || (digits[i] << (32 - bitCount) != 0));
+    // The digits are unsigned 32 bit values, and a shift by 32 is not a
+    // shift at all when bitCount is 0.
+    Integer shift = (bitCount == 0) ? 0 : 32 - bitCount;
+    return ((i != intCount) || (((UInteger)digits[i] << shift) != 0));
 }
 
 void BitLevel::ShiftLeftOneBit(
@@ -144,7 +147,8 @@ ECode BitLevel::ShiftRight(
             ;
         }
         // If the remainder is not zero, add 1 to the result
-        if ((i < intCount) || ((count > 0) && ((source->mDigits[i] << (32 - count)) != 0))) {
+        if ((i < intCount) ||
+            ((count > 0) && (((UInteger)source->mDigits[i] << (32 - count)) != 0))) {
             for (i = 0; (i < resLength) && (resDigits[i] == -1); i++) {
                 resDigits[i] = 0;
             }
@@ -177,10 +181,10 @@ Boolean BitLevel::ShiftRight(
     } else {
         Integer leftShiftCount = 32 - count;
 
-        allZero &= (source[i] << leftShiftCount) == 0;
+        allZero &= ((UInteger)source[i] << leftShiftCount) == 0;
         for (i = 0; i < resultLen - 1; i++) {
             result[i] = (((UInteger)source[i + intCount]) >> count) |
-                        (source[i + intCount + 1] << leftShiftCount);
+                        ((UInteger)source[i + intCount + 1] << leftShiftCount);
         }
         result[i] = (((UInteger)source[i + intCount]) >> count);
         i++;
@@ -202,7 +206,8 @@ ECode BitLevel::FlipBit(
     Array<Integer> resDigits(resLength);
     Integer i;
 
-    Integer bitNumber = 1 << bitN;
+    // The digits are unsigned: setting bit 31 is done unsigned as well.
+    Integer bitNumber = static_cast<Integer>(1u << bitN);
     resDigits.Copy(0, value->mDigits, 0, value->mNumberLength);
 
     if (value->mSign < 0) {
@@ -213,14 +218,19 @@ ECode BitLevel::FlipBit(
             if (intCount > firstNonZeroDigit) {
                 resDigits[intCount] ^= bitNumber;
             } else if (intCount < firstNonZeroDigit) {
-                resDigits[intCount] = -bitNumber;
+                resDigits[intCount] = NegateMagnitudeDigit(bitNumber);
                 for (i = intCount + 1; i < firstNonZeroDigit; i++) {
                     resDigits[i] = -1;
                 }
-                resDigits[i] = resDigits[i]--;
+                // The borrow of the two's complement: the first non zero
+                // digit of the magnitude loses one, modulo 2^32.
+                resDigits[firstNonZeroDigit] = static_cast<Integer>(
+                        (UInteger)resDigits[firstNonZeroDigit] - 1u);
+
             } else {
                 i = intCount;
-                resDigits[i] = -((-resDigits[intCount]) ^ bitNumber);
+                resDigits[i] = NegateMagnitudeDigit(NegateMagnitudeDigit(resDigits[intCount]) ^
+                                                     bitNumber);
                 if (resDigits[i] == 0) {
                     for (i++; resDigits[i] == -1; i++) {
                         resDigits[i] = 0;

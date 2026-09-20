@@ -30,7 +30,9 @@ Integer Division::DivideArrayByInteger(
     Long bLong = divisor & 0xffffffffLL;
 
     for (Integer i = dividendLength - 1; i >= 0; i--) {
-        Long temp = (rem << 32) | (dividend[i] & 0xffffffffLL);
+        // The remainder is an unsigned 32 bit value: it is lifted to the high
+        // half of temp without ever overflowing a signed Long.
+        Long temp = static_cast<Long>(((ULong)rem << 32) | (dividend[i] & 0xffffffffLL));
         Long quot;
         if (temp >= 0) {
             quot = (temp / bLong);

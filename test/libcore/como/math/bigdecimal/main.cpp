@@ -28,9 +28,11 @@
 #include "como.math.IMathContext.h"
 #include <comoobj.h>
 #include <comosp.h>
+#include <functional>
 #include <gtest/gtest.h>
 
 using como::Object;
+using como::core::E_ARITHMETIC_EXCEPTION;
 using como::core::IComparable;
 using como::core::IInteger;
 using como::core::ILong;
@@ -40,6 +42,7 @@ using como::math::BigDecimalFactory;
 using como::math::BigIntegerFactory;
 using como::math::CBigDecimal;
 using como::math::CMathContext;
+using como::math::IMathContext;
 using como::math::IBigDecimal;
 using como::math::IBigInteger;
 using como::math::IID_IBigDecimal;
@@ -628,6 +631,2845 @@ TEST(BigDecimalTest, TestSetScaleBeyond64Bits)
     AutoPtr<IBigDecimal> scaled;
     bd->SetScale(11, RoundingMode::UNNECESSARY, scaled);
     EXPECT_STREQ("999999998.00000000000", Object::ToString(scaled).string());
+}
+
+//=== BEGIN GENERATED BIGDECIMAL CASES ===
+struct BigDecimalCase {
+    const char* a;
+    const char* b;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+struct BigDecimalRoundCase {
+    const char* a;
+    Integer scale;
+    RoundingMode mode;
+    const char* unscaled;
+    Integer expectedScale;
+    const char* plain;
+};
+
+struct BigDecimalContextCase {
+    const char* a;
+    const char* b;
+    Integer precision;
+    RoundingMode mode;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+struct BigDecimalUnaryCase {
+    const char* a;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+struct BigDecimalScaleCase {
+    const char* a;
+    const char* b;
+    Integer scale;
+    RoundingMode mode;
+    const char* unscaled;
+    Integer expectedScale;
+    const char* plain;
+};
+
+struct BigDecimalDivideModeCase {
+    const char* a;
+    const char* b;
+    RoundingMode mode;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+struct BigDecimalSetScaleCase {
+    const char* a;
+    Integer scale;
+    const char* unscaled;
+    Integer expectedScale;
+    const char* plain;
+};
+
+struct BigDecimalMoveCase {
+    const char* a;
+    Integer n;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+struct BigDecimalPowCase {
+    const char* a;
+    Integer n;
+    const char* unscaled;
+    Integer scale;
+    const char* plain;
+};
+
+
+
+
+
+
+static AutoPtr<IBigDecimal> MakeBigDecimal(
+    /* [in] */ const char* value)
+{
+    AutoPtr<IBigDecimal> bd;
+    ECode ec = CBigDecimal::New(String(value), IID_IBigDecimal, (IInterface**)&bd);
+    EXPECT_EQ(NOERROR, ec) << "value: " << value;
+    return bd;
+}
+
+static AutoPtr<IMathContext> MakeMathContext(
+    /* [in] */ Integer precision,
+    /* [in] */ RoundingMode mode)
+{
+    AutoPtr<IMathContext> mc;
+    ECode ec = CMathContext::New(precision, mode, IID_IMathContext, (IInterface**)&mc);
+    EXPECT_EQ(NOERROR, ec);
+    return mc;
+}
+
+static void CheckBigDecimal(
+    /* [in] */ IBigDecimal* bd,
+    /* [in] */ const char* expectedUnscaled,
+    /* [in] */ Integer expectedScale,
+    /* [in] */ const char* expectedPlain,
+    /* [in] */ const String& what)
+{
+    AutoPtr<IBigInteger> unscaled;
+    bd->UnscaledValue(unscaled);
+    String gotUnscaled = Object::ToString(unscaled);
+    EXPECT_STREQ(expectedUnscaled, gotUnscaled.string()) << "unscaled value of " << what.string();
+
+    Integer gotScale = -12345;
+    bd->Scale(gotScale);
+    EXPECT_EQ(expectedScale, gotScale) << "scale of " << what.string();
+
+    String gotPlain;
+    bd->ToPlainString(gotPlain);
+    EXPECT_STREQ(expectedPlain, gotPlain.string()) << "toPlainString of " << what.string();
+}
+
+static void CheckBinary(
+    /* [in] */ const char* opName,
+    /* [in] */ const BigDecimalCase* cases,
+    /* [in] */ Integer count,
+    /* [in] */ const std::function<ECode(IBigDecimal*, IBigDecimal*, AutoPtr<IBigDecimal>&)>& op)
+{
+    for (Integer i = 0; i < count; ++i) {
+        const BigDecimalCase& c = cases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = op(a, b, r);
+        EXPECT_EQ(NOERROR, ec) << opName << "(" << c.a << ", " << c.b << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("%s(%s, %s)", opName, c.a, c.b));
+    }
+}
+
+static void CheckUnary(
+    /* [in] */ const char* opName,
+    /* [in] */ const BigDecimalUnaryCase* cases,
+    /* [in] */ Integer count,
+    /* [in] */ const std::function<ECode(IBigDecimal*, AutoPtr<IBigDecimal>&)>& op)
+{
+    for (Integer i = 0; i < count; ++i) {
+        const BigDecimalUnaryCase& c = cases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = op(a, r);
+        EXPECT_EQ(NOERROR, ec) << opName << "(" << c.a << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("%s(%s)", opName, c.a));
+    }
+}
+
+#define BIGDECIMAL_CASE_COUNT(a) (Integer)(sizeof(a) / sizeof((a)[0]))
+
+static const BigDecimalCase kAddCases[] = {
+    { "0", "-0.1", "-1", 1, "-0.1" },
+    { "0.00", "0.5", "50", 2, "0.50" },
+    { "0.00", "2.5", "250", 2, "2.50" },
+    { "0.00", "0.000001", "1", 6, "0.000001" },
+    { "1", "-0.5", "5", 1, "0.5" },
+    { "1", "100.00", "10100", 2, "101.00" },
+    { "1", "10.01", "1101", 2, "11.01" },
+    { "-1", "1.5", "5", 1, "0.5" },
+    { "-1", "2.675", "1675", 3, "1.675" },
+    { "-1", "-2", "-3", 0, "-3" },
+    { "1.0", "-1.5", "-5", 1, "-0.5" },
+    { "1.0", "-7", "-60", 1, "-6.0" },
+    { "1.0", "0.5", "15", 1, "1.5" },
+    { "-1.00", "2.5", "150", 2, "1.50" },
+    { "-1.00", "-1.05", "-205", 2, "-2.05" },
+    { "-1.00", "-0.000001", "-1000001", 6, "-1.000001" },
+    { "0.1", "-2.5", "-24", 1, "-2.4" },
+    { "0.1", "1.000", "1100", 3, "1.100" },
+    { "0.1", "-10.01", "-991", 2, "-9.91" },
+    { "-0.1", "3.14159", "304159", 5, "3.04159" },
+    { "-0.1", "10", "99", 1, "9.9" },
+    { "-0.1", "3", "29", 1, "2.9" },
+    { "0.5", "-3.14159", "-264159", 5, "-2.64159" },
+    { "0.5", "1.0", "15", 1, "1.5" },
+    { "0.5", "-0.5", "0", 1, "0.0" },
+    { "-0.5", "100", "995", 1, "99.5" },
+    { "-0.5", "-0.5", "-10", 1, "-1.0" },
+    { "-0.5", "1E+3", "9995", 1, "999.5" },
+    { "1.5", "100.00", "10150", 2, "101.50" },
+    { "1.5", "3.14159", "464159", 5, "4.64159" },
+    { "1.5", "1.05", "255", 2, "2.55" },
+    { "-1.5", "0.000001", "-1499999", 6, "-1.499999" },
+    { "-1.5", "-0.000001", "-1500001", 6, "-1.500001" },
+    { "-1.5", "10", "85", 1, "8.5" },
+    { "2.5", "-0.000001", "2499999", 6, "2.499999" },
+    { "2.5", "12345678901234567890.12345", "1234567890123456789262345", 5, "12345678901234567892.62345" },
+    { "2.5", "1.5", "40", 1, "4.0" },
+    { "-2.5", "1E+3", "9975", 1, "997.5" },
+    { "-2.5", "10.01", "751", 2, "7.51" },
+    { "-2.5", "-1E-5", "-250001", 5, "-2.50001" },
+    { "3.14159", "-1E-5", "314158", 5, "3.14158" },
+    { "3.14159", "0.000000000000000000001", "3141590000000000000001", 21, "3.141590000000000000001" },
+    { "3.14159", "-1.05", "209159", 5, "2.09159" },
+    { "-3.14159", "2.675", "-46659", 5, "-0.46659" },
+    { "-3.14159", "2", "-114159", 5, "-1.14159" },
+};
+
+static const BigDecimalCase kSubtractCases[] = {
+    { "0", "-0.1", "1", 1, "0.1" },
+    { "0.00", "0.5", "-50", 2, "-0.50" },
+    { "0.00", "2.5", "-250", 2, "-2.50" },
+    { "0.00", "0.000001", "-1", 6, "-0.000001" },
+    { "1", "-0.5", "15", 1, "1.5" },
+    { "1", "100.00", "-9900", 2, "-99.00" },
+    { "1", "10.01", "-901", 2, "-9.01" },
+    { "-1", "1.5", "-25", 1, "-2.5" },
+    { "-1", "2.675", "-3675", 3, "-3.675" },
+    { "-1", "-2", "1", 0, "1" },
+    { "1.0", "-1.5", "25", 1, "2.5" },
+    { "1.0", "-7", "80", 1, "8.0" },
+    { "1.0", "0.5", "5", 1, "0.5" },
+    { "-1.00", "2.5", "-350", 2, "-3.50" },
+    { "-1.00", "-1.05", "5", 2, "0.05" },
+    { "-1.00", "-0.000001", "-999999", 6, "-0.999999" },
+    { "0.1", "-2.5", "26", 1, "2.6" },
+    { "0.1", "1.000", "-900", 3, "-0.900" },
+    { "0.1", "-10.01", "1011", 2, "10.11" },
+    { "-0.1", "3.14159", "-324159", 5, "-3.24159" },
+    { "-0.1", "10", "-101", 1, "-10.1" },
+    { "-0.1", "3", "-31", 1, "-3.1" },
+    { "0.5", "-3.14159", "364159", 5, "3.64159" },
+    { "0.5", "1.0", "-5", 1, "-0.5" },
+    { "0.5", "-0.5", "10", 1, "1.0" },
+    { "-0.5", "100", "-1005", 1, "-100.5" },
+    { "-0.5", "-0.5", "0", 1, "0.0" },
+    { "-0.5", "1E+3", "-10005", 1, "-1000.5" },
+    { "1.5", "100.00", "-9850", 2, "-98.50" },
+    { "1.5", "3.14159", "-164159", 5, "-1.64159" },
+    { "1.5", "1.05", "45", 2, "0.45" },
+    { "-1.5", "0.000001", "-1500001", 6, "-1.500001" },
+    { "-1.5", "-0.000001", "-1499999", 6, "-1.499999" },
+    { "-1.5", "10", "-115", 1, "-11.5" },
+    { "2.5", "-0.000001", "2500001", 6, "2.500001" },
+    { "2.5", "12345678901234567890.12345", "-1234567890123456788762345", 5, "-12345678901234567887.62345" },
+    { "2.5", "1.5", "10", 1, "1.0" },
+    { "-2.5", "1E+3", "-10025", 1, "-1002.5" },
+    { "-2.5", "10.01", "-1251", 2, "-12.51" },
+    { "-2.5", "-1E-5", "-249999", 5, "-2.49999" },
+    { "3.14159", "-1E-5", "314160", 5, "3.14160" },
+    { "3.14159", "0.000000000000000000001", "3141589999999999999999", 21, "3.141589999999999999999" },
+    { "3.14159", "-1.05", "419159", 5, "4.19159" },
+    { "-3.14159", "2.675", "-581659", 5, "-5.81659" },
+    { "-3.14159", "2", "-514159", 5, "-5.14159" },
+};
+
+static const BigDecimalCase kMultiplyCases[] = {
+    { "0", "-0.1", "0", 1, "0.0" },
+    { "0.00", "0.5", "0", 3, "0.000" },
+    { "0.00", "2.5", "0", 3, "0.000" },
+    { "0.00", "0.000001", "0", 8, "0.00000000" },
+    { "1", "-0.5", "-5", 1, "-0.5" },
+    { "1", "100.00", "10000", 2, "100.00" },
+    { "1", "10.01", "1001", 2, "10.01" },
+    { "-1", "1.5", "-15", 1, "-1.5" },
+    { "-1", "2.675", "-2675", 3, "-2.675" },
+    { "-1", "-2", "2", 0, "2" },
+    { "1.0", "-1.5", "-150", 2, "-1.50" },
+    { "1.0", "-7", "-70", 1, "-7.0" },
+    { "1.0", "0.5", "50", 2, "0.50" },
+    { "-1.00", "2.5", "-2500", 3, "-2.500" },
+    { "-1.00", "-1.05", "10500", 4, "1.0500" },
+    { "-1.00", "-0.000001", "100", 8, "0.00000100" },
+    { "0.1", "-2.5", "-25", 2, "-0.25" },
+    { "0.1", "1.000", "1000", 4, "0.1000" },
+    { "0.1", "-10.01", "-1001", 3, "-1.001" },
+    { "-0.1", "3.14159", "-314159", 6, "-0.314159" },
+    { "-0.1", "10", "-10", 1, "-1.0" },
+    { "-0.1", "3", "-3", 1, "-0.3" },
+    { "0.5", "-3.14159", "-1570795", 6, "-1.570795" },
+    { "0.5", "1.0", "50", 2, "0.50" },
+    { "0.5", "-0.5", "-25", 2, "-0.25" },
+    { "-0.5", "100", "-500", 1, "-50.0" },
+    { "-0.5", "-0.5", "25", 2, "0.25" },
+    { "-0.5", "1E+3", "-5", -2, "-500" },
+    { "1.5", "100.00", "150000", 3, "150.000" },
+    { "1.5", "3.14159", "4712385", 6, "4.712385" },
+    { "1.5", "1.05", "1575", 3, "1.575" },
+    { "-1.5", "0.000001", "-15", 7, "-0.0000015" },
+    { "-1.5", "-0.000001", "15", 7, "0.0000015" },
+    { "-1.5", "10", "-150", 1, "-15.0" },
+    { "2.5", "-0.000001", "-25", 7, "-0.0000025" },
+    { "2.5", "12345678901234567890.12345", "30864197253086419725308625", 6, "30864197253086419725.308625" },
+    { "2.5", "1.5", "375", 2, "3.75" },
+    { "-2.5", "1E+3", "-25", -2, "-2500" },
+    { "-2.5", "10.01", "-25025", 3, "-25.025" },
+    { "-2.5", "-1E-5", "25", 6, "0.000025" },
+    { "3.14159", "-1E-5", "-314159", 10, "-0.0000314159" },
+    { "3.14159", "0.000000000000000000001", "314159", 26, "0.00000000000000000000314159" },
+    { "3.14159", "-1.05", "-32986695", 7, "-3.2986695" },
+    { "-3.14159", "2.675", "-840375325", 8, "-8.40375325" },
+    { "-3.14159", "2", "-628318", 5, "-6.28318" },
+};
+
+static const BigDecimalCase kRemainderCases[] = {
+    { "-1", "-2", "-1", 0, "-1" },
+    { "1.0", "-1.5", "10", 1, "1.0" },
+    { "1.0", "0.5", "0", 1, "0.0" },
+    { "-1.00", "-1.05", "-100", 2, "-1.00" },
+    { "0.1", "-2.5", "1", 1, "0.1" },
+    { "0.5", "1.0", "5", 1, "0.5" },
+    { "0.5", "-0.5", "0", 1, "0.0" },
+    { "-0.5", "-0.5", "0", 1, "0.0" },
+    { "2.5", "1.5", "10", 1, "1.0" },
+    { "3.14159", "-1E-5", "0", 5, "0.00000" },
+};
+
+static const BigDecimalScaleCase kDivideScaleCases[] = {
+    { "0", "-0.1", 0, RoundingMode::UP, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0", "-0.1", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0", "-0.1", 4, RoundingMode::UP, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::DOWN, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::CEILING, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::FLOOR, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::HALF_UP, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::HALF_DOWN, "0", 4, "0.0000" },
+    { "0", "-0.1", 4, RoundingMode::HALF_EVEN, "0", 4, "0.0000" },
+    { "0.00", "0.5", 0, RoundingMode::UP, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.00", "0.5", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.00", "0.5", 4, RoundingMode::UP, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::DOWN, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::CEILING, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::FLOOR, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::HALF_UP, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::HALF_DOWN, "0", 4, "0.0000" },
+    { "0.00", "0.5", 4, RoundingMode::HALF_EVEN, "0", 4, "0.0000" },
+    { "0.00", "2.5", 0, RoundingMode::UP, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.00", "2.5", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.00", "2.5", 4, RoundingMode::UP, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::DOWN, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::CEILING, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::FLOOR, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::HALF_UP, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::HALF_DOWN, "0", 4, "0.0000" },
+    { "0.00", "2.5", 4, RoundingMode::HALF_EVEN, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 0, RoundingMode::UP, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.00", "0.000001", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.00", "0.000001", 4, RoundingMode::UP, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::DOWN, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::CEILING, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::FLOOR, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::HALF_UP, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::HALF_DOWN, "0", 4, "0.0000" },
+    { "0.00", "0.000001", 4, RoundingMode::HALF_EVEN, "0", 4, "0.0000" },
+    { "1", "-0.5", 0, RoundingMode::UP, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::CEILING, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::HALF_UP, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::HALF_DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 0, RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "1", "-0.5", 4, RoundingMode::UP, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::DOWN, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::CEILING, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::FLOOR, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::HALF_UP, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::HALF_DOWN, "-20000", 4, "-2.0000" },
+    { "1", "-0.5", 4, RoundingMode::HALF_EVEN, "-20000", 4, "-2.0000" },
+    { "1", "100.00", 0, RoundingMode::UP, "1", 0, "1" },
+    { "1", "100.00", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "1", "100.00", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "1", "100.00", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "1", "100.00", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "1", "100.00", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "1", "100.00", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1", "100.00", 4, RoundingMode::UP, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::DOWN, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::CEILING, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::FLOOR, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::HALF_UP, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::HALF_DOWN, "100", 4, "0.0100" },
+    { "1", "100.00", 4, RoundingMode::HALF_EVEN, "100", 4, "0.0100" },
+    { "1", "10.01", 0, RoundingMode::UP, "1", 0, "1" },
+    { "1", "10.01", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "1", "10.01", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "1", "10.01", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "1", "10.01", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "1", "10.01", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "1", "10.01", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1", "10.01", 4, RoundingMode::UP, "1000", 4, "0.1000" },
+    { "1", "10.01", 4, RoundingMode::DOWN, "999", 4, "0.0999" },
+    { "1", "10.01", 4, RoundingMode::CEILING, "1000", 4, "0.1000" },
+    { "1", "10.01", 4, RoundingMode::FLOOR, "999", 4, "0.0999" },
+    { "1", "10.01", 4, RoundingMode::HALF_UP, "999", 4, "0.0999" },
+    { "1", "10.01", 4, RoundingMode::HALF_DOWN, "999", 4, "0.0999" },
+    { "1", "10.01", 4, RoundingMode::HALF_EVEN, "999", 4, "0.0999" },
+    { "-1", "1.5", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-1", "1.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "1.5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-1", "1.5", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1", "1.5", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-1", "1.5", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1", "1.5", 0, RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "-1", "1.5", 4, RoundingMode::UP, "-6667", 4, "-0.6667" },
+    { "-1", "1.5", 4, RoundingMode::DOWN, "-6666", 4, "-0.6666" },
+    { "-1", "1.5", 4, RoundingMode::CEILING, "-6666", 4, "-0.6666" },
+    { "-1", "1.5", 4, RoundingMode::FLOOR, "-6667", 4, "-0.6667" },
+    { "-1", "1.5", 4, RoundingMode::HALF_UP, "-6667", 4, "-0.6667" },
+    { "-1", "1.5", 4, RoundingMode::HALF_DOWN, "-6667", 4, "-0.6667" },
+    { "-1", "1.5", 4, RoundingMode::HALF_EVEN, "-6667", 4, "-0.6667" },
+    { "-1", "2.675", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-1", "2.675", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "2.675", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-1", "2.675", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1", "2.675", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "-1", "2.675", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-1", "2.675", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-1", "2.675", 4, RoundingMode::UP, "-3739", 4, "-0.3739" },
+    { "-1", "2.675", 4, RoundingMode::DOWN, "-3738", 4, "-0.3738" },
+    { "-1", "2.675", 4, RoundingMode::CEILING, "-3738", 4, "-0.3738" },
+    { "-1", "2.675", 4, RoundingMode::FLOOR, "-3739", 4, "-0.3739" },
+    { "-1", "2.675", 4, RoundingMode::HALF_UP, "-3738", 4, "-0.3738" },
+    { "-1", "2.675", 4, RoundingMode::HALF_DOWN, "-3738", 4, "-0.3738" },
+    { "-1", "2.675", 4, RoundingMode::HALF_EVEN, "-3738", 4, "-0.3738" },
+    { "-1", "-2", 0, RoundingMode::UP, "1", 0, "1" },
+    { "-1", "-2", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "-2", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "-1", "-2", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "-1", "-2", 0, RoundingMode::HALF_UP, "1", 0, "1" },
+    { "-1", "-2", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-1", "-2", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-1", "-2", 4, RoundingMode::UP, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::DOWN, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::CEILING, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::FLOOR, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::HALF_UP, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::HALF_DOWN, "5000", 4, "0.5000" },
+    { "-1", "-2", 4, RoundingMode::HALF_EVEN, "5000", 4, "0.5000" },
+    { "1.0", "-1.5", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "1.0", "-1.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "1.0", "-1.5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "1.0", "-1.5", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "1.0", "-1.5", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "1.0", "-1.5", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "1.0", "-1.5", 0, RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "1.0", "-1.5", 4, RoundingMode::UP, "-6667", 4, "-0.6667" },
+    { "1.0", "-1.5", 4, RoundingMode::DOWN, "-6666", 4, "-0.6666" },
+    { "1.0", "-1.5", 4, RoundingMode::CEILING, "-6666", 4, "-0.6666" },
+    { "1.0", "-1.5", 4, RoundingMode::FLOOR, "-6667", 4, "-0.6667" },
+    { "1.0", "-1.5", 4, RoundingMode::HALF_UP, "-6667", 4, "-0.6667" },
+    { "1.0", "-1.5", 4, RoundingMode::HALF_DOWN, "-6667", 4, "-0.6667" },
+    { "1.0", "-1.5", 4, RoundingMode::HALF_EVEN, "-6667", 4, "-0.6667" },
+    { "1.0", "-7", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "1.0", "-7", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "1.0", "-7", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "1.0", "-7", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "1.0", "-7", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "1.0", "-7", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "1.0", "-7", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1.0", "-7", 4, RoundingMode::UP, "-1429", 4, "-0.1429" },
+    { "1.0", "-7", 4, RoundingMode::DOWN, "-1428", 4, "-0.1428" },
+    { "1.0", "-7", 4, RoundingMode::CEILING, "-1428", 4, "-0.1428" },
+    { "1.0", "-7", 4, RoundingMode::FLOOR, "-1429", 4, "-0.1429" },
+    { "1.0", "-7", 4, RoundingMode::HALF_UP, "-1429", 4, "-0.1429" },
+    { "1.0", "-7", 4, RoundingMode::HALF_DOWN, "-1429", 4, "-0.1429" },
+    { "1.0", "-7", 4, RoundingMode::HALF_EVEN, "-1429", 4, "-0.1429" },
+};
+
+
+static const BigDecimalDivideModeCase kDivideModeCases[] = {
+    { "0", "-0.1", RoundingMode::UP, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::DOWN, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::CEILING, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::FLOOR, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0", "-0.1", RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.00", "0.5", RoundingMode::UP, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::DOWN, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::CEILING, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::FLOOR, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "0.00", "0.5", RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::UP, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::DOWN, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::CEILING, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::FLOOR, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "0.00", "2.5", RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::UP, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::DOWN, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::CEILING, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::FLOOR, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "0.00", "0.000001", RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "1", "-0.5", RoundingMode::UP, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::CEILING, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::HALF_UP, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::HALF_DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "1", "100.00", RoundingMode::UP, "1", 0, "1" },
+    { "1", "100.00", RoundingMode::DOWN, "0", 0, "0" },
+    { "1", "100.00", RoundingMode::CEILING, "1", 0, "1" },
+    { "1", "100.00", RoundingMode::FLOOR, "0", 0, "0" },
+    { "1", "100.00", RoundingMode::HALF_UP, "0", 0, "0" },
+    { "1", "100.00", RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "1", "100.00", RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1", "10.01", RoundingMode::UP, "1", 0, "1" },
+    { "1", "10.01", RoundingMode::DOWN, "0", 0, "0" },
+    { "1", "10.01", RoundingMode::CEILING, "1", 0, "1" },
+    { "1", "10.01", RoundingMode::FLOOR, "0", 0, "0" },
+    { "1", "10.01", RoundingMode::HALF_UP, "0", 0, "0" },
+    { "1", "10.01", RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "1", "10.01", RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-1", "1.5", RoundingMode::UP, "-1", 0, "-1" },
+    { "-1", "1.5", RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "1.5", RoundingMode::CEILING, "0", 0, "0" },
+    { "-1", "1.5", RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1", "1.5", RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-1", "1.5", RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1", "1.5", RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "-1", "2.675", RoundingMode::UP, "-1", 0, "-1" },
+    { "-1", "2.675", RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "2.675", RoundingMode::CEILING, "0", 0, "0" },
+    { "-1", "2.675", RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1", "2.675", RoundingMode::HALF_UP, "0", 0, "0" },
+    { "-1", "2.675", RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-1", "2.675", RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-1", "-2", RoundingMode::UP, "1", 0, "1" },
+    { "-1", "-2", RoundingMode::DOWN, "0", 0, "0" },
+    { "-1", "-2", RoundingMode::CEILING, "1", 0, "1" },
+    { "-1", "-2", RoundingMode::FLOOR, "0", 0, "0" },
+    { "-1", "-2", RoundingMode::HALF_UP, "1", 0, "1" },
+    { "-1", "-2", RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-1", "-2", RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1.0", "-1.5", RoundingMode::UP, "-7", 1, "-0.7" },
+    { "1.0", "-1.5", RoundingMode::DOWN, "-6", 1, "-0.6" },
+    { "1.0", "-1.5", RoundingMode::CEILING, "-6", 1, "-0.6" },
+    { "1.0", "-1.5", RoundingMode::FLOOR, "-7", 1, "-0.7" },
+    { "1.0", "-1.5", RoundingMode::HALF_UP, "-7", 1, "-0.7" },
+    { "1.0", "-1.5", RoundingMode::HALF_DOWN, "-7", 1, "-0.7" },
+    { "1.0", "-1.5", RoundingMode::HALF_EVEN, "-7", 1, "-0.7" },
+    { "1.0", "-7", RoundingMode::UP, "-2", 1, "-0.2" },
+    { "1.0", "-7", RoundingMode::DOWN, "-1", 1, "-0.1" },
+    { "1.0", "-7", RoundingMode::CEILING, "-1", 1, "-0.1" },
+    { "1.0", "-7", RoundingMode::FLOOR, "-2", 1, "-0.2" },
+    { "1.0", "-7", RoundingMode::HALF_UP, "-1", 1, "-0.1" },
+    { "1.0", "-7", RoundingMode::HALF_DOWN, "-1", 1, "-0.1" },
+    { "1.0", "-7", RoundingMode::HALF_EVEN, "-1", 1, "-0.1" },
+};
+
+
+static const BigDecimalContextCase kDivideContextCases[] = {
+    { "0", "-0.1", 2, RoundingMode::UP, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::DOWN, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::CEILING, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::FLOOR, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_UP, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_DOWN, "0", -1, "0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_EVEN, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::UP, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::DOWN, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::CEILING, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::FLOOR, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_UP, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_DOWN, "0", -1, "0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_EVEN, "0", -1, "0" },
+    { "0.00", "0.5", 2, RoundingMode::UP, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::UP, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::UP, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::UP, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.00", "0.000001", 2, RoundingMode::UP, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::DOWN, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::CEILING, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::FLOOR, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_UP, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_DOWN, "0", -4, "0" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_EVEN, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::UP, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::DOWN, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::CEILING, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::FLOOR, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_UP, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_DOWN, "0", -4, "0" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_EVEN, "0", -4, "0" },
+    { "1", "-0.5", 2, RoundingMode::UP, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::CEILING, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::HALF_UP, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::HALF_DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 2, RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::UP, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::CEILING, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::HALF_UP, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::HALF_DOWN, "-2", 0, "-2" },
+    { "1", "-0.5", 9, RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "1", "100.00", 2, RoundingMode::UP, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::DOWN, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::CEILING, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::FLOOR, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::HALF_UP, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::HALF_DOWN, "1", 2, "0.01" },
+    { "1", "100.00", 2, RoundingMode::HALF_EVEN, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::UP, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::DOWN, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::CEILING, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::FLOOR, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::HALF_UP, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::HALF_DOWN, "1", 2, "0.01" },
+    { "1", "100.00", 9, RoundingMode::HALF_EVEN, "1", 2, "0.01" },
+    { "1", "10.01", 2, RoundingMode::UP, "10", 2, "0.10" },
+    { "1", "10.01", 2, RoundingMode::DOWN, "99", 3, "0.099" },
+    { "1", "10.01", 2, RoundingMode::CEILING, "10", 2, "0.10" },
+    { "1", "10.01", 2, RoundingMode::FLOOR, "99", 3, "0.099" },
+    { "1", "10.01", 2, RoundingMode::HALF_UP, "10", 2, "0.10" },
+    { "1", "10.01", 2, RoundingMode::HALF_DOWN, "10", 2, "0.10" },
+    { "1", "10.01", 2, RoundingMode::HALF_EVEN, "10", 2, "0.10" },
+    { "1", "10.01", 9, RoundingMode::UP, "999001000", 10, "0.0999001000" },
+    { "1", "10.01", 9, RoundingMode::DOWN, "999000999", 10, "0.0999000999" },
+    { "1", "10.01", 9, RoundingMode::CEILING, "999001000", 10, "0.0999001000" },
+    { "1", "10.01", 9, RoundingMode::FLOOR, "999000999", 10, "0.0999000999" },
+    { "1", "10.01", 9, RoundingMode::HALF_UP, "999000999", 10, "0.0999000999" },
+    { "1", "10.01", 9, RoundingMode::HALF_DOWN, "999000999", 10, "0.0999000999" },
+    { "1", "10.01", 9, RoundingMode::HALF_EVEN, "999000999", 10, "0.0999000999" },
+    { "-1", "1.5", 2, RoundingMode::UP, "-67", 2, "-0.67" },
+    { "-1", "1.5", 2, RoundingMode::DOWN, "-66", 2, "-0.66" },
+    { "-1", "1.5", 2, RoundingMode::CEILING, "-66", 2, "-0.66" },
+    { "-1", "1.5", 2, RoundingMode::FLOOR, "-67", 2, "-0.67" },
+    { "-1", "1.5", 2, RoundingMode::HALF_UP, "-67", 2, "-0.67" },
+    { "-1", "1.5", 2, RoundingMode::HALF_DOWN, "-67", 2, "-0.67" },
+    { "-1", "1.5", 2, RoundingMode::HALF_EVEN, "-67", 2, "-0.67" },
+    { "-1", "1.5", 9, RoundingMode::UP, "-666666667", 9, "-0.666666667" },
+    { "-1", "1.5", 9, RoundingMode::DOWN, "-666666666", 9, "-0.666666666" },
+    { "-1", "1.5", 9, RoundingMode::CEILING, "-666666666", 9, "-0.666666666" },
+    { "-1", "1.5", 9, RoundingMode::FLOOR, "-666666667", 9, "-0.666666667" },
+    { "-1", "1.5", 9, RoundingMode::HALF_UP, "-666666667", 9, "-0.666666667" },
+    { "-1", "1.5", 9, RoundingMode::HALF_DOWN, "-666666667", 9, "-0.666666667" },
+    { "-1", "1.5", 9, RoundingMode::HALF_EVEN, "-666666667", 9, "-0.666666667" },
+    { "-1", "2.675", 2, RoundingMode::UP, "-38", 2, "-0.38" },
+    { "-1", "2.675", 2, RoundingMode::DOWN, "-37", 2, "-0.37" },
+    { "-1", "2.675", 2, RoundingMode::CEILING, "-37", 2, "-0.37" },
+    { "-1", "2.675", 2, RoundingMode::FLOOR, "-38", 2, "-0.38" },
+    { "-1", "2.675", 2, RoundingMode::HALF_UP, "-37", 2, "-0.37" },
+    { "-1", "2.675", 2, RoundingMode::HALF_DOWN, "-37", 2, "-0.37" },
+    { "-1", "2.675", 2, RoundingMode::HALF_EVEN, "-37", 2, "-0.37" },
+    { "-1", "2.675", 9, RoundingMode::UP, "-373831776", 9, "-0.373831776" },
+    { "-1", "2.675", 9, RoundingMode::DOWN, "-373831775", 9, "-0.373831775" },
+    { "-1", "2.675", 9, RoundingMode::CEILING, "-373831775", 9, "-0.373831775" },
+    { "-1", "2.675", 9, RoundingMode::FLOOR, "-373831776", 9, "-0.373831776" },
+    { "-1", "2.675", 9, RoundingMode::HALF_UP, "-373831776", 9, "-0.373831776" },
+    { "-1", "2.675", 9, RoundingMode::HALF_DOWN, "-373831776", 9, "-0.373831776" },
+    { "-1", "2.675", 9, RoundingMode::HALF_EVEN, "-373831776", 9, "-0.373831776" },
+    { "-1", "-2", 2, RoundingMode::UP, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "-1", "-2", 2, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::UP, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "-1", "-2", 9, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+};
+
+static const BigDecimalContextCase kAddContextCases[] = {
+    { "0", "-0.1", 2, RoundingMode::UP, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::DOWN, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::CEILING, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::FLOOR, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::HALF_UP, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::HALF_DOWN, "-1", 1, "-0.1" },
+    { "0", "-0.1", 2, RoundingMode::HALF_EVEN, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::UP, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::DOWN, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::CEILING, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::FLOOR, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::HALF_UP, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::HALF_DOWN, "-1", 1, "-0.1" },
+    { "0", "-0.1", 9, RoundingMode::HALF_EVEN, "-1", 1, "-0.1" },
+    { "0.00", "0.5", 2, RoundingMode::UP, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::DOWN, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::CEILING, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::FLOOR, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_UP, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_DOWN, "50", 2, "0.50" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_EVEN, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::UP, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::DOWN, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::CEILING, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::FLOOR, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_UP, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_DOWN, "50", 2, "0.50" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_EVEN, "50", 2, "0.50" },
+    { "0.00", "2.5", 2, RoundingMode::UP, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::DOWN, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::CEILING, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::FLOOR, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_UP, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_DOWN, "25", 1, "2.5" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_EVEN, "25", 1, "2.5" },
+    { "0.00", "2.5", 9, RoundingMode::UP, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::DOWN, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::CEILING, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::FLOOR, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_UP, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_DOWN, "250", 2, "2.50" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_EVEN, "250", 2, "2.50" },
+    { "0.00", "0.000001", 2, RoundingMode::UP, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::DOWN, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::CEILING, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::FLOOR, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_UP, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_DOWN, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_EVEN, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::UP, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::DOWN, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::CEILING, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::FLOOR, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_UP, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_DOWN, "1", 6, "0.000001" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_EVEN, "1", 6, "0.000001" },
+    { "1", "-0.5", 2, RoundingMode::UP, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::UP, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+    { "1", "100.00", 2, RoundingMode::UP, "11", -1, "110" },
+    { "1", "100.00", 2, RoundingMode::DOWN, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::CEILING, "11", -1, "110" },
+    { "1", "100.00", 2, RoundingMode::FLOOR, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_UP, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_DOWN, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_EVEN, "10", -1, "100" },
+    { "1", "100.00", 9, RoundingMode::UP, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::DOWN, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::CEILING, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::FLOOR, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_UP, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_DOWN, "10100", 2, "101.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_EVEN, "10100", 2, "101.00" },
+    { "1", "10.01", 2, RoundingMode::UP, "12", 0, "12" },
+    { "1", "10.01", 2, RoundingMode::DOWN, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::CEILING, "12", 0, "12" },
+    { "1", "10.01", 2, RoundingMode::FLOOR, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::HALF_UP, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::HALF_DOWN, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::HALF_EVEN, "11", 0, "11" },
+    { "1", "10.01", 9, RoundingMode::UP, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::DOWN, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::CEILING, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::FLOOR, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_UP, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_DOWN, "1101", 2, "11.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_EVEN, "1101", 2, "11.01" },
+    { "-1", "1.5", 2, RoundingMode::UP, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::UP, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::DOWN, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::CEILING, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::FLOOR, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_UP, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_DOWN, "5", 1, "0.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_EVEN, "5", 1, "0.5" },
+    { "-1", "2.675", 2, RoundingMode::UP, "17", 1, "1.7" },
+    { "-1", "2.675", 2, RoundingMode::DOWN, "16", 1, "1.6" },
+    { "-1", "2.675", 2, RoundingMode::CEILING, "17", 1, "1.7" },
+    { "-1", "2.675", 2, RoundingMode::FLOOR, "16", 1, "1.6" },
+    { "-1", "2.675", 2, RoundingMode::HALF_UP, "17", 1, "1.7" },
+    { "-1", "2.675", 2, RoundingMode::HALF_DOWN, "17", 1, "1.7" },
+    { "-1", "2.675", 2, RoundingMode::HALF_EVEN, "17", 1, "1.7" },
+    { "-1", "2.675", 9, RoundingMode::UP, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::DOWN, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::CEILING, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::FLOOR, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_UP, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_DOWN, "1675", 3, "1.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_EVEN, "1675", 3, "1.675" },
+    { "-1", "-2", 2, RoundingMode::UP, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::DOWN, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::CEILING, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::FLOOR, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::HALF_UP, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::HALF_DOWN, "-3", 0, "-3" },
+    { "-1", "-2", 2, RoundingMode::HALF_EVEN, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::UP, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::DOWN, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::CEILING, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::FLOOR, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::HALF_UP, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::HALF_DOWN, "-3", 0, "-3" },
+    { "-1", "-2", 9, RoundingMode::HALF_EVEN, "-3", 0, "-3" },
+};
+
+static const BigDecimalContextCase kMultiplyContextCases[] = {
+    { "0", "-0.1", 2, RoundingMode::UP, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0", "-0.1", 2, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::UP, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0", "-0.1", 9, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.00", "0.5", 2, RoundingMode::UP, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::DOWN, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::CEILING, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::FLOOR, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_UP, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_DOWN, "0", 3, "0.000" },
+    { "0.00", "0.5", 2, RoundingMode::HALF_EVEN, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::UP, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::DOWN, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::CEILING, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::FLOOR, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_UP, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_DOWN, "0", 3, "0.000" },
+    { "0.00", "0.5", 9, RoundingMode::HALF_EVEN, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::UP, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::DOWN, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::CEILING, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::FLOOR, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_UP, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_DOWN, "0", 3, "0.000" },
+    { "0.00", "2.5", 2, RoundingMode::HALF_EVEN, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::UP, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::DOWN, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::CEILING, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::FLOOR, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_UP, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_DOWN, "0", 3, "0.000" },
+    { "0.00", "2.5", 9, RoundingMode::HALF_EVEN, "0", 3, "0.000" },
+    { "0.00", "0.000001", 2, RoundingMode::UP, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::DOWN, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::CEILING, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::FLOOR, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_UP, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_DOWN, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 2, RoundingMode::HALF_EVEN, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::UP, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::DOWN, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::CEILING, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::FLOOR, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_UP, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_DOWN, "0", 8, "0.00000000" },
+    { "0.00", "0.000001", 9, RoundingMode::HALF_EVEN, "0", 8, "0.00000000" },
+    { "1", "-0.5", 2, RoundingMode::UP, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::DOWN, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::CEILING, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::FLOOR, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_UP, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_DOWN, "-5", 1, "-0.5" },
+    { "1", "-0.5", 2, RoundingMode::HALF_EVEN, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::UP, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::DOWN, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::CEILING, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::FLOOR, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_UP, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_DOWN, "-5", 1, "-0.5" },
+    { "1", "-0.5", 9, RoundingMode::HALF_EVEN, "-5", 1, "-0.5" },
+    { "1", "100.00", 2, RoundingMode::UP, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::DOWN, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::CEILING, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::FLOOR, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_UP, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_DOWN, "10", -1, "100" },
+    { "1", "100.00", 2, RoundingMode::HALF_EVEN, "10", -1, "100" },
+    { "1", "100.00", 9, RoundingMode::UP, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::DOWN, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::CEILING, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::FLOOR, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_UP, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_DOWN, "10000", 2, "100.00" },
+    { "1", "100.00", 9, RoundingMode::HALF_EVEN, "10000", 2, "100.00" },
+    { "1", "10.01", 2, RoundingMode::UP, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::DOWN, "10", 0, "10" },
+    { "1", "10.01", 2, RoundingMode::CEILING, "11", 0, "11" },
+    { "1", "10.01", 2, RoundingMode::FLOOR, "10", 0, "10" },
+    { "1", "10.01", 2, RoundingMode::HALF_UP, "10", 0, "10" },
+    { "1", "10.01", 2, RoundingMode::HALF_DOWN, "10", 0, "10" },
+    { "1", "10.01", 2, RoundingMode::HALF_EVEN, "10", 0, "10" },
+    { "1", "10.01", 9, RoundingMode::UP, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::DOWN, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::CEILING, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::FLOOR, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_UP, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_DOWN, "1001", 2, "10.01" },
+    { "1", "10.01", 9, RoundingMode::HALF_EVEN, "1001", 2, "10.01" },
+    { "-1", "1.5", 2, RoundingMode::UP, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::DOWN, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::CEILING, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::FLOOR, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_UP, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_DOWN, "-15", 1, "-1.5" },
+    { "-1", "1.5", 2, RoundingMode::HALF_EVEN, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::UP, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::DOWN, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::CEILING, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::FLOOR, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_UP, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_DOWN, "-15", 1, "-1.5" },
+    { "-1", "1.5", 9, RoundingMode::HALF_EVEN, "-15", 1, "-1.5" },
+    { "-1", "2.675", 2, RoundingMode::UP, "-27", 1, "-2.7" },
+    { "-1", "2.675", 2, RoundingMode::DOWN, "-26", 1, "-2.6" },
+    { "-1", "2.675", 2, RoundingMode::CEILING, "-26", 1, "-2.6" },
+    { "-1", "2.675", 2, RoundingMode::FLOOR, "-27", 1, "-2.7" },
+    { "-1", "2.675", 2, RoundingMode::HALF_UP, "-27", 1, "-2.7" },
+    { "-1", "2.675", 2, RoundingMode::HALF_DOWN, "-27", 1, "-2.7" },
+    { "-1", "2.675", 2, RoundingMode::HALF_EVEN, "-27", 1, "-2.7" },
+    { "-1", "2.675", 9, RoundingMode::UP, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::DOWN, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::CEILING, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::FLOOR, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_UP, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_DOWN, "-2675", 3, "-2.675" },
+    { "-1", "2.675", 9, RoundingMode::HALF_EVEN, "-2675", 3, "-2.675" },
+    { "-1", "-2", 2, RoundingMode::UP, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::DOWN, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::CEILING, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::FLOOR, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::HALF_UP, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::HALF_DOWN, "2", 0, "2" },
+    { "-1", "-2", 2, RoundingMode::HALF_EVEN, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::UP, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::DOWN, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::CEILING, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::FLOOR, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::HALF_UP, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::HALF_DOWN, "2", 0, "2" },
+    { "-1", "-2", 9, RoundingMode::HALF_EVEN, "2", 0, "2" },
+};
+
+static const BigDecimalRoundCase kSetScaleCases[] = {
+    { "0.00", 0, RoundingMode::UP, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.00", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.00", 1, RoundingMode::UP, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.00", 1, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "1.0", 0, RoundingMode::UP, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::DOWN, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::FLOOR, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::HALF_UP, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::HALF_DOWN, "1", 0, "1" },
+    { "1.0", 0, RoundingMode::HALF_EVEN, "1", 0, "1" },
+    { "-1.00", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::DOWN, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::CEILING, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1.00", 0, RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "-1.00", 1, RoundingMode::UP, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::DOWN, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::CEILING, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::FLOOR, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::HALF_UP, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::HALF_DOWN, "-10", 1, "-1.0" },
+    { "-1.00", 1, RoundingMode::HALF_EVEN, "-10", 1, "-1.0" },
+    { "0.1", 0, RoundingMode::UP, "1", 0, "1" },
+    { "0.1", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.1", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "0.1", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.1", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.1", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.1", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-0.1", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-0.1", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-0.1", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-0.1", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-0.1", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "-0.1", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-0.1", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.5", 0, RoundingMode::UP, "1", 0, "1" },
+    { "0.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.5", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "0.5", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.5", 0, RoundingMode::HALF_UP, "1", 0, "1" },
+    { "0.5", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.5", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-0.5", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-0.5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-0.5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-0.5", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-0.5", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-0.5", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-0.5", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "1.5", 0, RoundingMode::UP, "2", 0, "2" },
+    { "1.5", 0, RoundingMode::DOWN, "1", 0, "1" },
+    { "1.5", 0, RoundingMode::CEILING, "2", 0, "2" },
+    { "1.5", 0, RoundingMode::FLOOR, "1", 0, "1" },
+    { "1.5", 0, RoundingMode::HALF_UP, "2", 0, "2" },
+    { "1.5", 0, RoundingMode::HALF_DOWN, "1", 0, "1" },
+    { "1.5", 0, RoundingMode::HALF_EVEN, "2", 0, "2" },
+    { "-1.5", 0, RoundingMode::UP, "-2", 0, "-2" },
+    { "-1.5", 0, RoundingMode::DOWN, "-1", 0, "-1" },
+    { "-1.5", 0, RoundingMode::CEILING, "-1", 0, "-1" },
+    { "-1.5", 0, RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "-1.5", 0, RoundingMode::HALF_UP, "-2", 0, "-2" },
+    { "-1.5", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1.5", 0, RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "2.5", 0, RoundingMode::UP, "3", 0, "3" },
+    { "2.5", 0, RoundingMode::DOWN, "2", 0, "2" },
+    { "2.5", 0, RoundingMode::CEILING, "3", 0, "3" },
+    { "2.5", 0, RoundingMode::FLOOR, "2", 0, "2" },
+    { "2.5", 0, RoundingMode::HALF_UP, "3", 0, "3" },
+    { "2.5", 0, RoundingMode::HALF_DOWN, "2", 0, "2" },
+    { "2.5", 0, RoundingMode::HALF_EVEN, "2", 0, "2" },
+    { "-2.5", 0, RoundingMode::UP, "-3", 0, "-3" },
+    { "-2.5", 0, RoundingMode::DOWN, "-2", 0, "-2" },
+    { "-2.5", 0, RoundingMode::CEILING, "-2", 0, "-2" },
+    { "-2.5", 0, RoundingMode::FLOOR, "-3", 0, "-3" },
+    { "-2.5", 0, RoundingMode::HALF_UP, "-3", 0, "-3" },
+    { "-2.5", 0, RoundingMode::HALF_DOWN, "-2", 0, "-2" },
+    { "-2.5", 0, RoundingMode::HALF_EVEN, "-2", 0, "-2" },
+    { "3.14159", 0, RoundingMode::UP, "4", 0, "4" },
+    { "3.14159", 0, RoundingMode::DOWN, "3", 0, "3" },
+    { "3.14159", 0, RoundingMode::CEILING, "4", 0, "4" },
+    { "3.14159", 0, RoundingMode::FLOOR, "3", 0, "3" },
+    { "3.14159", 0, RoundingMode::HALF_UP, "3", 0, "3" },
+    { "3.14159", 0, RoundingMode::HALF_DOWN, "3", 0, "3" },
+    { "3.14159", 0, RoundingMode::HALF_EVEN, "3", 0, "3" },
+    { "3.14159", 1, RoundingMode::UP, "32", 1, "3.2" },
+    { "3.14159", 1, RoundingMode::DOWN, "31", 1, "3.1" },
+    { "3.14159", 1, RoundingMode::CEILING, "32", 1, "3.2" },
+    { "3.14159", 1, RoundingMode::FLOOR, "31", 1, "3.1" },
+    { "3.14159", 1, RoundingMode::HALF_UP, "31", 1, "3.1" },
+    { "3.14159", 1, RoundingMode::HALF_DOWN, "31", 1, "3.1" },
+    { "3.14159", 1, RoundingMode::HALF_EVEN, "31", 1, "3.1" },
+    { "3.14159", 2, RoundingMode::UP, "315", 2, "3.15" },
+    { "3.14159", 2, RoundingMode::DOWN, "314", 2, "3.14" },
+    { "3.14159", 2, RoundingMode::CEILING, "315", 2, "3.15" },
+    { "3.14159", 2, RoundingMode::FLOOR, "314", 2, "3.14" },
+    { "3.14159", 2, RoundingMode::HALF_UP, "314", 2, "3.14" },
+    { "3.14159", 2, RoundingMode::HALF_DOWN, "314", 2, "3.14" },
+    { "3.14159", 2, RoundingMode::HALF_EVEN, "314", 2, "3.14" },
+    { "-3.14159", 0, RoundingMode::UP, "-4", 0, "-4" },
+    { "-3.14159", 0, RoundingMode::DOWN, "-3", 0, "-3" },
+    { "-3.14159", 0, RoundingMode::CEILING, "-3", 0, "-3" },
+    { "-3.14159", 0, RoundingMode::FLOOR, "-4", 0, "-4" },
+    { "-3.14159", 0, RoundingMode::HALF_UP, "-3", 0, "-3" },
+    { "-3.14159", 0, RoundingMode::HALF_DOWN, "-3", 0, "-3" },
+    { "-3.14159", 0, RoundingMode::HALF_EVEN, "-3", 0, "-3" },
+    { "-3.14159", 1, RoundingMode::UP, "-32", 1, "-3.2" },
+    { "-3.14159", 1, RoundingMode::DOWN, "-31", 1, "-3.1" },
+    { "-3.14159", 1, RoundingMode::CEILING, "-31", 1, "-3.1" },
+    { "-3.14159", 1, RoundingMode::FLOOR, "-32", 1, "-3.2" },
+    { "-3.14159", 1, RoundingMode::HALF_UP, "-31", 1, "-3.1" },
+    { "-3.14159", 1, RoundingMode::HALF_DOWN, "-31", 1, "-3.1" },
+    { "-3.14159", 1, RoundingMode::HALF_EVEN, "-31", 1, "-3.1" },
+    { "-3.14159", 2, RoundingMode::UP, "-315", 2, "-3.15" },
+    { "-3.14159", 2, RoundingMode::DOWN, "-314", 2, "-3.14" },
+    { "-3.14159", 2, RoundingMode::CEILING, "-314", 2, "-3.14" },
+    { "-3.14159", 2, RoundingMode::FLOOR, "-315", 2, "-3.15" },
+    { "-3.14159", 2, RoundingMode::HALF_UP, "-314", 2, "-3.14" },
+    { "-3.14159", 2, RoundingMode::HALF_DOWN, "-314", 2, "-3.14" },
+    { "-3.14159", 2, RoundingMode::HALF_EVEN, "-314", 2, "-3.14" },
+    { "100.00", 0, RoundingMode::UP, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::DOWN, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::CEILING, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::FLOOR, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::HALF_UP, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::HALF_DOWN, "100", 0, "100" },
+    { "100.00", 0, RoundingMode::HALF_EVEN, "100", 0, "100" },
+    { "100.00", 1, RoundingMode::UP, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::DOWN, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::CEILING, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::FLOOR, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::HALF_UP, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::HALF_DOWN, "1000", 1, "100.0" },
+    { "100.00", 1, RoundingMode::HALF_EVEN, "1000", 1, "100.0" },
+    { "0.000001", 0, RoundingMode::UP, "1", 0, "1" },
+    { "0.000001", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.000001", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "0.000001", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.000001", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.000001", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.000001", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.000001", 1, RoundingMode::UP, "1", 1, "0.1" },
+    { "0.000001", 1, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.000001", 1, RoundingMode::CEILING, "1", 1, "0.1" },
+    { "0.000001", 1, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.000001", 1, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.000001", 1, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.000001", 1, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.000001", 2, RoundingMode::UP, "1", 2, "0.01" },
+    { "0.000001", 2, RoundingMode::DOWN, "0", 2, "0.00" },
+    { "0.000001", 2, RoundingMode::CEILING, "1", 2, "0.01" },
+    { "0.000001", 2, RoundingMode::FLOOR, "0", 2, "0.00" },
+    { "0.000001", 2, RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "0.000001", 2, RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "0.000001", 2, RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "0.000001", 5, RoundingMode::UP, "1", 5, "0.00001" },
+    { "0.000001", 5, RoundingMode::DOWN, "0", 5, "0.00000" },
+    { "0.000001", 5, RoundingMode::CEILING, "1", 5, "0.00001" },
+    { "0.000001", 5, RoundingMode::FLOOR, "0", 5, "0.00000" },
+    { "0.000001", 5, RoundingMode::HALF_UP, "0", 5, "0.00000" },
+    { "0.000001", 5, RoundingMode::HALF_DOWN, "0", 5, "0.00000" },
+    { "0.000001", 5, RoundingMode::HALF_EVEN, "0", 5, "0.00000" },
+    { "-0.000001", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-0.000001", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-0.000001", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-0.000001", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-0.000001", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "-0.000001", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-0.000001", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-0.000001", 1, RoundingMode::UP, "-1", 1, "-0.1" },
+    { "-0.000001", 1, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "-0.000001", 1, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "-0.000001", 1, RoundingMode::FLOOR, "-1", 1, "-0.1" },
+    { "-0.000001", 1, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "-0.000001", 1, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "-0.000001", 1, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "-0.000001", 2, RoundingMode::UP, "-1", 2, "-0.01" },
+    { "-0.000001", 2, RoundingMode::DOWN, "0", 2, "0.00" },
+    { "-0.000001", 2, RoundingMode::CEILING, "0", 2, "0.00" },
+    { "-0.000001", 2, RoundingMode::FLOOR, "-1", 2, "-0.01" },
+    { "-0.000001", 2, RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "-0.000001", 2, RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "-0.000001", 2, RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "-0.000001", 5, RoundingMode::UP, "-1", 5, "-0.00001" },
+    { "-0.000001", 5, RoundingMode::DOWN, "0", 5, "0.00000" },
+    { "-0.000001", 5, RoundingMode::CEILING, "0", 5, "0.00000" },
+    { "-0.000001", 5, RoundingMode::FLOOR, "-1", 5, "-0.00001" },
+    { "-0.000001", 5, RoundingMode::HALF_UP, "0", 5, "0.00000" },
+    { "-0.000001", 5, RoundingMode::HALF_DOWN, "0", 5, "0.00000" },
+    { "-0.000001", 5, RoundingMode::HALF_EVEN, "0", 5, "0.00000" },
+    { "-1E-5", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-1E-5", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "-1E-5", 0, RoundingMode::CEILING, "0", 0, "0" },
+    { "-1E-5", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1E-5", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "-1E-5", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "-1E-5", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "-1E-5", 1, RoundingMode::UP, "-1", 1, "-0.1" },
+    { "-1E-5", 1, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "-1E-5", 1, RoundingMode::CEILING, "0", 1, "0.0" },
+    { "-1E-5", 1, RoundingMode::FLOOR, "-1", 1, "-0.1" },
+    { "-1E-5", 1, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "-1E-5", 1, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "-1E-5", 1, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "-1E-5", 2, RoundingMode::UP, "-1", 2, "-0.01" },
+    { "-1E-5", 2, RoundingMode::DOWN, "0", 2, "0.00" },
+    { "-1E-5", 2, RoundingMode::CEILING, "0", 2, "0.00" },
+    { "-1E-5", 2, RoundingMode::FLOOR, "-1", 2, "-0.01" },
+    { "-1E-5", 2, RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "-1E-5", 2, RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "-1E-5", 2, RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "2.675", 0, RoundingMode::UP, "3", 0, "3" },
+    { "2.675", 0, RoundingMode::DOWN, "2", 0, "2" },
+    { "2.675", 0, RoundingMode::CEILING, "3", 0, "3" },
+    { "2.675", 0, RoundingMode::FLOOR, "2", 0, "2" },
+    { "2.675", 0, RoundingMode::HALF_UP, "3", 0, "3" },
+    { "2.675", 0, RoundingMode::HALF_DOWN, "3", 0, "3" },
+    { "2.675", 0, RoundingMode::HALF_EVEN, "3", 0, "3" },
+    { "2.675", 1, RoundingMode::UP, "27", 1, "2.7" },
+    { "2.675", 1, RoundingMode::DOWN, "26", 1, "2.6" },
+    { "2.675", 1, RoundingMode::CEILING, "27", 1, "2.7" },
+    { "2.675", 1, RoundingMode::FLOOR, "26", 1, "2.6" },
+    { "2.675", 1, RoundingMode::HALF_UP, "27", 1, "2.7" },
+    { "2.675", 1, RoundingMode::HALF_DOWN, "27", 1, "2.7" },
+    { "2.675", 1, RoundingMode::HALF_EVEN, "27", 1, "2.7" },
+    { "2.675", 2, RoundingMode::UP, "268", 2, "2.68" },
+    { "2.675", 2, RoundingMode::DOWN, "267", 2, "2.67" },
+    { "2.675", 2, RoundingMode::CEILING, "268", 2, "2.68" },
+    { "2.675", 2, RoundingMode::FLOOR, "267", 2, "2.67" },
+    { "2.675", 2, RoundingMode::HALF_UP, "268", 2, "2.68" },
+    { "2.675", 2, RoundingMode::HALF_DOWN, "267", 2, "2.67" },
+    { "2.675", 2, RoundingMode::HALF_EVEN, "268", 2, "2.68" },
+    { "-2.675", 0, RoundingMode::UP, "-3", 0, "-3" },
+    { "-2.675", 0, RoundingMode::DOWN, "-2", 0, "-2" },
+    { "-2.675", 0, RoundingMode::CEILING, "-2", 0, "-2" },
+    { "-2.675", 0, RoundingMode::FLOOR, "-3", 0, "-3" },
+    { "-2.675", 0, RoundingMode::HALF_UP, "-3", 0, "-3" },
+    { "-2.675", 0, RoundingMode::HALF_DOWN, "-3", 0, "-3" },
+    { "-2.675", 0, RoundingMode::HALF_EVEN, "-3", 0, "-3" },
+    { "-2.675", 1, RoundingMode::UP, "-27", 1, "-2.7" },
+    { "-2.675", 1, RoundingMode::DOWN, "-26", 1, "-2.6" },
+    { "-2.675", 1, RoundingMode::CEILING, "-26", 1, "-2.6" },
+    { "-2.675", 1, RoundingMode::FLOOR, "-27", 1, "-2.7" },
+    { "-2.675", 1, RoundingMode::HALF_UP, "-27", 1, "-2.7" },
+    { "-2.675", 1, RoundingMode::HALF_DOWN, "-27", 1, "-2.7" },
+    { "-2.675", 1, RoundingMode::HALF_EVEN, "-27", 1, "-2.7" },
+    { "-2.675", 2, RoundingMode::UP, "-268", 2, "-2.68" },
+    { "-2.675", 2, RoundingMode::DOWN, "-267", 2, "-2.67" },
+    { "-2.675", 2, RoundingMode::CEILING, "-267", 2, "-2.67" },
+    { "-2.675", 2, RoundingMode::FLOOR, "-268", 2, "-2.68" },
+    { "-2.675", 2, RoundingMode::HALF_UP, "-268", 2, "-2.68" },
+    { "-2.675", 2, RoundingMode::HALF_DOWN, "-267", 2, "-2.67" },
+    { "-2.675", 2, RoundingMode::HALF_EVEN, "-268", 2, "-2.68" },
+    { "12345678901234567890.12345", 0, RoundingMode::UP, "12345678901234567891", 0, "12345678901234567891" },
+    { "12345678901234567890.12345", 0, RoundingMode::DOWN, "12345678901234567890", 0, "12345678901234567890" },
+    { "12345678901234567890.12345", 0, RoundingMode::CEILING, "12345678901234567891", 0, "12345678901234567891" },
+    { "12345678901234567890.12345", 0, RoundingMode::FLOOR, "12345678901234567890", 0, "12345678901234567890" },
+    { "12345678901234567890.12345", 0, RoundingMode::HALF_UP, "12345678901234567890", 0, "12345678901234567890" },
+    { "12345678901234567890.12345", 0, RoundingMode::HALF_DOWN, "12345678901234567890", 0, "12345678901234567890" },
+    { "12345678901234567890.12345", 0, RoundingMode::HALF_EVEN, "12345678901234567890", 0, "12345678901234567890" },
+    { "12345678901234567890.12345", 1, RoundingMode::UP, "123456789012345678902", 1, "12345678901234567890.2" },
+    { "12345678901234567890.12345", 1, RoundingMode::DOWN, "123456789012345678901", 1, "12345678901234567890.1" },
+    { "12345678901234567890.12345", 1, RoundingMode::CEILING, "123456789012345678902", 1, "12345678901234567890.2" },
+    { "12345678901234567890.12345", 1, RoundingMode::FLOOR, "123456789012345678901", 1, "12345678901234567890.1" },
+    { "12345678901234567890.12345", 1, RoundingMode::HALF_UP, "123456789012345678901", 1, "12345678901234567890.1" },
+    { "12345678901234567890.12345", 1, RoundingMode::HALF_DOWN, "123456789012345678901", 1, "12345678901234567890.1" },
+    { "12345678901234567890.12345", 1, RoundingMode::HALF_EVEN, "123456789012345678901", 1, "12345678901234567890.1" },
+    { "12345678901234567890.12345", 2, RoundingMode::UP, "1234567890123456789013", 2, "12345678901234567890.13" },
+    { "12345678901234567890.12345", 2, RoundingMode::DOWN, "1234567890123456789012", 2, "12345678901234567890.12" },
+    { "12345678901234567890.12345", 2, RoundingMode::CEILING, "1234567890123456789013", 2, "12345678901234567890.13" },
+    { "12345678901234567890.12345", 2, RoundingMode::FLOOR, "1234567890123456789012", 2, "12345678901234567890.12" },
+    { "12345678901234567890.12345", 2, RoundingMode::HALF_UP, "1234567890123456789012", 2, "12345678901234567890.12" },
+    { "12345678901234567890.12345", 2, RoundingMode::HALF_DOWN, "1234567890123456789012", 2, "12345678901234567890.12" },
+    { "12345678901234567890.12345", 2, RoundingMode::HALF_EVEN, "1234567890123456789012", 2, "12345678901234567890.12" },
+    { "-99999999999999999999.99999", 0, RoundingMode::UP, "-100000000000000000000", 0, "-100000000000000000000" },
+    { "-99999999999999999999.99999", 0, RoundingMode::DOWN, "-99999999999999999999", 0, "-99999999999999999999" },
+    { "-99999999999999999999.99999", 0, RoundingMode::CEILING, "-99999999999999999999", 0, "-99999999999999999999" },
+    { "-99999999999999999999.99999", 0, RoundingMode::FLOOR, "-100000000000000000000", 0, "-100000000000000000000" },
+    { "-99999999999999999999.99999", 0, RoundingMode::HALF_UP, "-100000000000000000000", 0, "-100000000000000000000" },
+    { "-99999999999999999999.99999", 0, RoundingMode::HALF_DOWN, "-100000000000000000000", 0, "-100000000000000000000" },
+    { "-99999999999999999999.99999", 0, RoundingMode::HALF_EVEN, "-100000000000000000000", 0, "-100000000000000000000" },
+    { "-99999999999999999999.99999", 1, RoundingMode::UP, "-1000000000000000000000", 1, "-100000000000000000000.0" },
+    { "-99999999999999999999.99999", 1, RoundingMode::DOWN, "-999999999999999999999", 1, "-99999999999999999999.9" },
+    { "-99999999999999999999.99999", 1, RoundingMode::CEILING, "-999999999999999999999", 1, "-99999999999999999999.9" },
+    { "-99999999999999999999.99999", 1, RoundingMode::FLOOR, "-1000000000000000000000", 1, "-100000000000000000000.0" },
+    { "-99999999999999999999.99999", 1, RoundingMode::HALF_UP, "-1000000000000000000000", 1, "-100000000000000000000.0" },
+    { "-99999999999999999999.99999", 1, RoundingMode::HALF_DOWN, "-1000000000000000000000", 1, "-100000000000000000000.0" },
+    { "-99999999999999999999.99999", 1, RoundingMode::HALF_EVEN, "-1000000000000000000000", 1, "-100000000000000000000.0" },
+    { "-99999999999999999999.99999", 2, RoundingMode::UP, "-10000000000000000000000", 2, "-100000000000000000000.00" },
+    { "-99999999999999999999.99999", 2, RoundingMode::DOWN, "-9999999999999999999999", 2, "-99999999999999999999.99" },
+    { "-99999999999999999999.99999", 2, RoundingMode::CEILING, "-9999999999999999999999", 2, "-99999999999999999999.99" },
+    { "-99999999999999999999.99999", 2, RoundingMode::FLOOR, "-10000000000000000000000", 2, "-100000000000000000000.00" },
+    { "-99999999999999999999.99999", 2, RoundingMode::HALF_UP, "-10000000000000000000000", 2, "-100000000000000000000.00" },
+    { "-99999999999999999999.99999", 2, RoundingMode::HALF_DOWN, "-10000000000000000000000", 2, "-100000000000000000000.00" },
+    { "-99999999999999999999.99999", 2, RoundingMode::HALF_EVEN, "-10000000000000000000000", 2, "-100000000000000000000.00" },
+    { "0.333333333333", 0, RoundingMode::UP, "1", 0, "1" },
+    { "0.333333333333", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.333333333333", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "0.333333333333", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.333333333333", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.333333333333", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.333333333333", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.333333333333", 1, RoundingMode::UP, "4", 1, "0.4" },
+    { "0.333333333333", 1, RoundingMode::DOWN, "3", 1, "0.3" },
+    { "0.333333333333", 1, RoundingMode::CEILING, "4", 1, "0.4" },
+    { "0.333333333333", 1, RoundingMode::FLOOR, "3", 1, "0.3" },
+    { "0.333333333333", 1, RoundingMode::HALF_UP, "3", 1, "0.3" },
+    { "0.333333333333", 1, RoundingMode::HALF_DOWN, "3", 1, "0.3" },
+    { "0.333333333333", 1, RoundingMode::HALF_EVEN, "3", 1, "0.3" },
+    { "0.333333333333", 2, RoundingMode::UP, "34", 2, "0.34" },
+    { "0.333333333333", 2, RoundingMode::DOWN, "33", 2, "0.33" },
+    { "0.333333333333", 2, RoundingMode::CEILING, "34", 2, "0.34" },
+    { "0.333333333333", 2, RoundingMode::FLOOR, "33", 2, "0.33" },
+    { "0.333333333333", 2, RoundingMode::HALF_UP, "33", 2, "0.33" },
+    { "0.333333333333", 2, RoundingMode::HALF_DOWN, "33", 2, "0.33" },
+    { "0.333333333333", 2, RoundingMode::HALF_EVEN, "33", 2, "0.33" },
+    { "0.333333333333", 5, RoundingMode::UP, "33334", 5, "0.33334" },
+    { "0.333333333333", 5, RoundingMode::DOWN, "33333", 5, "0.33333" },
+    { "0.333333333333", 5, RoundingMode::CEILING, "33334", 5, "0.33334" },
+    { "0.333333333333", 5, RoundingMode::FLOOR, "33333", 5, "0.33333" },
+    { "0.333333333333", 5, RoundingMode::HALF_UP, "33333", 5, "0.33333" },
+    { "0.333333333333", 5, RoundingMode::HALF_DOWN, "33333", 5, "0.33333" },
+    { "0.333333333333", 5, RoundingMode::HALF_EVEN, "33333", 5, "0.33333" },
+    { "0.333333333333", 10, RoundingMode::UP, "3333333334", 10, "0.3333333334" },
+    { "0.333333333333", 10, RoundingMode::DOWN, "3333333333", 10, "0.3333333333" },
+    { "0.333333333333", 10, RoundingMode::CEILING, "3333333334", 10, "0.3333333334" },
+    { "0.333333333333", 10, RoundingMode::FLOOR, "3333333333", 10, "0.3333333333" },
+    { "0.333333333333", 10, RoundingMode::HALF_UP, "3333333333", 10, "0.3333333333" },
+    { "0.333333333333", 10, RoundingMode::HALF_DOWN, "3333333333", 10, "0.3333333333" },
+    { "0.333333333333", 10, RoundingMode::HALF_EVEN, "3333333333", 10, "0.3333333333" },
+    { "10.01", 0, RoundingMode::UP, "11", 0, "11" },
+    { "10.01", 0, RoundingMode::DOWN, "10", 0, "10" },
+    { "10.01", 0, RoundingMode::CEILING, "11", 0, "11" },
+    { "10.01", 0, RoundingMode::FLOOR, "10", 0, "10" },
+    { "10.01", 0, RoundingMode::HALF_UP, "10", 0, "10" },
+    { "10.01", 0, RoundingMode::HALF_DOWN, "10", 0, "10" },
+    { "10.01", 0, RoundingMode::HALF_EVEN, "10", 0, "10" },
+    { "10.01", 1, RoundingMode::UP, "101", 1, "10.1" },
+    { "10.01", 1, RoundingMode::DOWN, "100", 1, "10.0" },
+    { "10.01", 1, RoundingMode::CEILING, "101", 1, "10.1" },
+    { "10.01", 1, RoundingMode::FLOOR, "100", 1, "10.0" },
+    { "10.01", 1, RoundingMode::HALF_UP, "100", 1, "10.0" },
+    { "10.01", 1, RoundingMode::HALF_DOWN, "100", 1, "10.0" },
+    { "10.01", 1, RoundingMode::HALF_EVEN, "100", 1, "10.0" },
+    { "-10.01", 0, RoundingMode::UP, "-11", 0, "-11" },
+    { "-10.01", 0, RoundingMode::DOWN, "-10", 0, "-10" },
+    { "-10.01", 0, RoundingMode::CEILING, "-10", 0, "-10" },
+    { "-10.01", 0, RoundingMode::FLOOR, "-11", 0, "-11" },
+    { "-10.01", 0, RoundingMode::HALF_UP, "-10", 0, "-10" },
+    { "-10.01", 0, RoundingMode::HALF_DOWN, "-10", 0, "-10" },
+    { "-10.01", 0, RoundingMode::HALF_EVEN, "-10", 0, "-10" },
+    { "-10.01", 1, RoundingMode::UP, "-101", 1, "-10.1" },
+    { "-10.01", 1, RoundingMode::DOWN, "-100", 1, "-10.0" },
+    { "-10.01", 1, RoundingMode::CEILING, "-100", 1, "-10.0" },
+    { "-10.01", 1, RoundingMode::FLOOR, "-101", 1, "-10.1" },
+    { "-10.01", 1, RoundingMode::HALF_UP, "-100", 1, "-10.0" },
+    { "-10.01", 1, RoundingMode::HALF_DOWN, "-100", 1, "-10.0" },
+    { "-10.01", 1, RoundingMode::HALF_EVEN, "-100", 1, "-10.0" },
+    { "1.05", 0, RoundingMode::UP, "2", 0, "2" },
+    { "1.05", 0, RoundingMode::DOWN, "1", 0, "1" },
+    { "1.05", 0, RoundingMode::CEILING, "2", 0, "2" },
+    { "1.05", 0, RoundingMode::FLOOR, "1", 0, "1" },
+    { "1.05", 0, RoundingMode::HALF_UP, "1", 0, "1" },
+    { "1.05", 0, RoundingMode::HALF_DOWN, "1", 0, "1" },
+    { "1.05", 0, RoundingMode::HALF_EVEN, "1", 0, "1" },
+    { "1.05", 1, RoundingMode::UP, "11", 1, "1.1" },
+    { "1.05", 1, RoundingMode::DOWN, "10", 1, "1.0" },
+    { "1.05", 1, RoundingMode::CEILING, "11", 1, "1.1" },
+    { "1.05", 1, RoundingMode::FLOOR, "10", 1, "1.0" },
+    { "1.05", 1, RoundingMode::HALF_UP, "11", 1, "1.1" },
+    { "1.05", 1, RoundingMode::HALF_DOWN, "10", 1, "1.0" },
+    { "1.05", 1, RoundingMode::HALF_EVEN, "10", 1, "1.0" },
+    { "-1.05", 0, RoundingMode::UP, "-2", 0, "-2" },
+    { "-1.05", 0, RoundingMode::DOWN, "-1", 0, "-1" },
+    { "-1.05", 0, RoundingMode::CEILING, "-1", 0, "-1" },
+    { "-1.05", 0, RoundingMode::FLOOR, "-2", 0, "-2" },
+    { "-1.05", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-1.05", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1.05", 0, RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "-1.05", 1, RoundingMode::UP, "-11", 1, "-1.1" },
+    { "-1.05", 1, RoundingMode::DOWN, "-10", 1, "-1.0" },
+    { "-1.05", 1, RoundingMode::CEILING, "-10", 1, "-1.0" },
+    { "-1.05", 1, RoundingMode::FLOOR, "-11", 1, "-1.1" },
+    { "-1.05", 1, RoundingMode::HALF_UP, "-11", 1, "-1.1" },
+    { "-1.05", 1, RoundingMode::HALF_DOWN, "-10", 1, "-1.0" },
+    { "-1.05", 1, RoundingMode::HALF_EVEN, "-10", 1, "-1.0" },
+    { "0.000000000000000000001", 0, RoundingMode::UP, "1", 0, "1" },
+    { "0.000000000000000000001", 0, RoundingMode::DOWN, "0", 0, "0" },
+    { "0.000000000000000000001", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "0.000000000000000000001", 0, RoundingMode::FLOOR, "0", 0, "0" },
+    { "0.000000000000000000001", 0, RoundingMode::HALF_UP, "0", 0, "0" },
+    { "0.000000000000000000001", 0, RoundingMode::HALF_DOWN, "0", 0, "0" },
+    { "0.000000000000000000001", 0, RoundingMode::HALF_EVEN, "0", 0, "0" },
+    { "0.000000000000000000001", 1, RoundingMode::UP, "1", 1, "0.1" },
+    { "0.000000000000000000001", 1, RoundingMode::DOWN, "0", 1, "0.0" },
+    { "0.000000000000000000001", 1, RoundingMode::CEILING, "1", 1, "0.1" },
+    { "0.000000000000000000001", 1, RoundingMode::FLOOR, "0", 1, "0.0" },
+    { "0.000000000000000000001", 1, RoundingMode::HALF_UP, "0", 1, "0.0" },
+    { "0.000000000000000000001", 1, RoundingMode::HALF_DOWN, "0", 1, "0.0" },
+    { "0.000000000000000000001", 1, RoundingMode::HALF_EVEN, "0", 1, "0.0" },
+    { "0.000000000000000000001", 2, RoundingMode::UP, "1", 2, "0.01" },
+    { "0.000000000000000000001", 2, RoundingMode::DOWN, "0", 2, "0.00" },
+    { "0.000000000000000000001", 2, RoundingMode::CEILING, "1", 2, "0.01" },
+    { "0.000000000000000000001", 2, RoundingMode::FLOOR, "0", 2, "0.00" },
+    { "0.000000000000000000001", 2, RoundingMode::HALF_UP, "0", 2, "0.00" },
+    { "0.000000000000000000001", 2, RoundingMode::HALF_DOWN, "0", 2, "0.00" },
+    { "0.000000000000000000001", 2, RoundingMode::HALF_EVEN, "0", 2, "0.00" },
+    { "0.000000000000000000001", 5, RoundingMode::UP, "1", 5, "0.00001" },
+    { "0.000000000000000000001", 5, RoundingMode::DOWN, "0", 5, "0.00000" },
+    { "0.000000000000000000001", 5, RoundingMode::CEILING, "1", 5, "0.00001" },
+    { "0.000000000000000000001", 5, RoundingMode::FLOOR, "0", 5, "0.00000" },
+    { "0.000000000000000000001", 5, RoundingMode::HALF_UP, "0", 5, "0.00000" },
+    { "0.000000000000000000001", 5, RoundingMode::HALF_DOWN, "0", 5, "0.00000" },
+    { "0.000000000000000000001", 5, RoundingMode::HALF_EVEN, "0", 5, "0.00000" },
+    { "0.000000000000000000001", 10, RoundingMode::UP, "1", 10, "0.0000000001" },
+    { "0.000000000000000000001", 10, RoundingMode::DOWN, "0", 10, "0.0000000000" },
+    { "0.000000000000000000001", 10, RoundingMode::CEILING, "1", 10, "0.0000000001" },
+    { "0.000000000000000000001", 10, RoundingMode::FLOOR, "0", 10, "0.0000000000" },
+    { "0.000000000000000000001", 10, RoundingMode::HALF_UP, "0", 10, "0.0000000000" },
+    { "0.000000000000000000001", 10, RoundingMode::HALF_DOWN, "0", 10, "0.0000000000" },
+    { "0.000000000000000000001", 10, RoundingMode::HALF_EVEN, "0", 10, "0.0000000000" },
+    { "123.456", 0, RoundingMode::UP, "124", 0, "124" },
+    { "123.456", 0, RoundingMode::DOWN, "123", 0, "123" },
+    { "123.456", 0, RoundingMode::CEILING, "124", 0, "124" },
+    { "123.456", 0, RoundingMode::FLOOR, "123", 0, "123" },
+    { "123.456", 0, RoundingMode::HALF_UP, "123", 0, "123" },
+    { "123.456", 0, RoundingMode::HALF_DOWN, "123", 0, "123" },
+    { "123.456", 0, RoundingMode::HALF_EVEN, "123", 0, "123" },
+    { "123.456", 1, RoundingMode::UP, "1235", 1, "123.5" },
+    { "123.456", 1, RoundingMode::DOWN, "1234", 1, "123.4" },
+    { "123.456", 1, RoundingMode::CEILING, "1235", 1, "123.5" },
+    { "123.456", 1, RoundingMode::FLOOR, "1234", 1, "123.4" },
+    { "123.456", 1, RoundingMode::HALF_UP, "1235", 1, "123.5" },
+    { "123.456", 1, RoundingMode::HALF_DOWN, "1235", 1, "123.5" },
+    { "123.456", 1, RoundingMode::HALF_EVEN, "1235", 1, "123.5" },
+    { "123.456", 2, RoundingMode::UP, "12346", 2, "123.46" },
+    { "123.456", 2, RoundingMode::DOWN, "12345", 2, "123.45" },
+    { "123.456", 2, RoundingMode::CEILING, "12346", 2, "123.46" },
+    { "123.456", 2, RoundingMode::FLOOR, "12345", 2, "123.45" },
+    { "123.456", 2, RoundingMode::HALF_UP, "12346", 2, "123.46" },
+    { "123.456", 2, RoundingMode::HALF_DOWN, "12346", 2, "123.46" },
+    { "123.456", 2, RoundingMode::HALF_EVEN, "12346", 2, "123.46" },
+    { "-123.456", 0, RoundingMode::UP, "-124", 0, "-124" },
+    { "-123.456", 0, RoundingMode::DOWN, "-123", 0, "-123" },
+    { "-123.456", 0, RoundingMode::CEILING, "-123", 0, "-123" },
+    { "-123.456", 0, RoundingMode::FLOOR, "-124", 0, "-124" },
+    { "-123.456", 0, RoundingMode::HALF_UP, "-123", 0, "-123" },
+    { "-123.456", 0, RoundingMode::HALF_DOWN, "-123", 0, "-123" },
+    { "-123.456", 0, RoundingMode::HALF_EVEN, "-123", 0, "-123" },
+    { "-123.456", 1, RoundingMode::UP, "-1235", 1, "-123.5" },
+    { "-123.456", 1, RoundingMode::DOWN, "-1234", 1, "-123.4" },
+    { "-123.456", 1, RoundingMode::CEILING, "-1234", 1, "-123.4" },
+    { "-123.456", 1, RoundingMode::FLOOR, "-1235", 1, "-123.5" },
+    { "-123.456", 1, RoundingMode::HALF_UP, "-1235", 1, "-123.5" },
+    { "-123.456", 1, RoundingMode::HALF_DOWN, "-1235", 1, "-123.5" },
+    { "-123.456", 1, RoundingMode::HALF_EVEN, "-1235", 1, "-123.5" },
+    { "-123.456", 2, RoundingMode::UP, "-12346", 2, "-123.46" },
+    { "-123.456", 2, RoundingMode::DOWN, "-12345", 2, "-123.45" },
+    { "-123.456", 2, RoundingMode::CEILING, "-12345", 2, "-123.45" },
+    { "-123.456", 2, RoundingMode::FLOOR, "-12346", 2, "-123.46" },
+    { "-123.456", 2, RoundingMode::HALF_UP, "-12346", 2, "-123.46" },
+    { "-123.456", 2, RoundingMode::HALF_DOWN, "-12346", 2, "-123.46" },
+    { "-123.456", 2, RoundingMode::HALF_EVEN, "-12346", 2, "-123.46" },
+    { "1.000", 0, RoundingMode::UP, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::DOWN, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::CEILING, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::FLOOR, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::HALF_UP, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::HALF_DOWN, "1", 0, "1" },
+    { "1.000", 0, RoundingMode::HALF_EVEN, "1", 0, "1" },
+    { "1.000", 1, RoundingMode::UP, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::DOWN, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::CEILING, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::FLOOR, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::HALF_UP, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::HALF_DOWN, "10", 1, "1.0" },
+    { "1.000", 1, RoundingMode::HALF_EVEN, "10", 1, "1.0" },
+    { "1.000", 2, RoundingMode::UP, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::DOWN, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::CEILING, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::FLOOR, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::HALF_UP, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::HALF_DOWN, "100", 2, "1.00" },
+    { "1.000", 2, RoundingMode::HALF_EVEN, "100", 2, "1.00" },
+    { "-1.000", 0, RoundingMode::UP, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::DOWN, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::CEILING, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::FLOOR, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::HALF_UP, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::HALF_DOWN, "-1", 0, "-1" },
+    { "-1.000", 0, RoundingMode::HALF_EVEN, "-1", 0, "-1" },
+    { "-1.000", 1, RoundingMode::UP, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::DOWN, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::CEILING, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::FLOOR, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::HALF_UP, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::HALF_DOWN, "-10", 1, "-1.0" },
+    { "-1.000", 1, RoundingMode::HALF_EVEN, "-10", 1, "-1.0" },
+    { "-1.000", 2, RoundingMode::UP, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::DOWN, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::CEILING, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::FLOOR, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::HALF_UP, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::HALF_DOWN, "-100", 2, "-1.00" },
+    { "-1.000", 2, RoundingMode::HALF_EVEN, "-100", 2, "-1.00" },
+};
+
+static const BigDecimalSetScaleCase kSetScalePlainCases[] = {
+    { "0", 0, "0", 0, "0" },
+    { "0", 1, "0", 1, "0.0" },
+    { "0", 2, "0", 2, "0.00" },
+    { "0", 5, "0", 5, "0.00000" },
+    { "0", 10, "0", 10, "0.0000000000" },
+    { "0.00", 2, "0", 2, "0.00" },
+    { "0.00", 5, "0", 5, "0.00000" },
+    { "0.00", 10, "0", 10, "0.0000000000" },
+    { "1", 0, "1", 0, "1" },
+    { "1", 1, "10", 1, "1.0" },
+    { "1", 2, "100", 2, "1.00" },
+    { "1", 5, "100000", 5, "1.00000" },
+    { "1", 10, "10000000000", 10, "1.0000000000" },
+    { "-1", 0, "-1", 0, "-1" },
+    { "-1", 1, "-10", 1, "-1.0" },
+    { "-1", 2, "-100", 2, "-1.00" },
+    { "-1", 5, "-100000", 5, "-1.00000" },
+    { "-1", 10, "-10000000000", 10, "-1.0000000000" },
+    { "1.0", 1, "10", 1, "1.0" },
+    { "1.0", 2, "100", 2, "1.00" },
+    { "1.0", 5, "100000", 5, "1.00000" },
+    { "1.0", 10, "10000000000", 10, "1.0000000000" },
+    { "-1.00", 2, "-100", 2, "-1.00" },
+    { "-1.00", 5, "-100000", 5, "-1.00000" },
+    { "-1.00", 10, "-10000000000", 10, "-1.0000000000" },
+    { "0.1", 1, "1", 1, "0.1" },
+    { "0.1", 2, "10", 2, "0.10" },
+    { "0.1", 5, "10000", 5, "0.10000" },
+    { "0.1", 10, "1000000000", 10, "0.1000000000" },
+    { "-0.1", 1, "-1", 1, "-0.1" },
+    { "-0.1", 2, "-10", 2, "-0.10" },
+    { "-0.1", 5, "-10000", 5, "-0.10000" },
+    { "-0.1", 10, "-1000000000", 10, "-0.1000000000" },
+    { "0.5", 1, "5", 1, "0.5" },
+    { "0.5", 2, "50", 2, "0.50" },
+    { "0.5", 5, "50000", 5, "0.50000" },
+    { "0.5", 10, "5000000000", 10, "0.5000000000" },
+    { "-0.5", 1, "-5", 1, "-0.5" },
+    { "-0.5", 2, "-50", 2, "-0.50" },
+    { "-0.5", 5, "-50000", 5, "-0.50000" },
+    { "-0.5", 10, "-5000000000", 10, "-0.5000000000" },
+    { "1.5", 1, "15", 1, "1.5" },
+    { "1.5", 2, "150", 2, "1.50" },
+    { "1.5", 5, "150000", 5, "1.50000" },
+    { "1.5", 10, "15000000000", 10, "1.5000000000" },
+    { "-1.5", 1, "-15", 1, "-1.5" },
+    { "-1.5", 2, "-150", 2, "-1.50" },
+    { "-1.5", 5, "-150000", 5, "-1.50000" },
+    { "-1.5", 10, "-15000000000", 10, "-1.5000000000" },
+    { "2.5", 1, "25", 1, "2.5" },
+    { "2.5", 2, "250", 2, "2.50" },
+    { "2.5", 5, "250000", 5, "2.50000" },
+    { "2.5", 10, "25000000000", 10, "2.5000000000" },
+    { "-2.5", 1, "-25", 1, "-2.5" },
+    { "-2.5", 2, "-250", 2, "-2.50" },
+    { "-2.5", 5, "-250000", 5, "-2.50000" },
+    { "-2.5", 10, "-25000000000", 10, "-2.5000000000" },
+    { "3.14159", 5, "314159", 5, "3.14159" },
+    { "3.14159", 10, "31415900000", 10, "3.1415900000" },
+    { "-3.14159", 5, "-314159", 5, "-3.14159" },
+    { "-3.14159", 10, "-31415900000", 10, "-3.1415900000" },
+    { "100", 0, "100", 0, "100" },
+    { "100", 1, "1000", 1, "100.0" },
+    { "100", 2, "10000", 2, "100.00" },
+    { "100", 5, "10000000", 5, "100.00000" },
+    { "100", 10, "1000000000000", 10, "100.0000000000" },
+    { "100.00", 2, "10000", 2, "100.00" },
+    { "100.00", 5, "10000000", 5, "100.00000" },
+    { "100.00", 10, "1000000000000", 10, "100.0000000000" },
+    { "0.000001", 10, "10000", 10, "0.0000010000" },
+    { "-0.000001", 10, "-10000", 10, "-0.0000010000" },
+    { "1E+3", 0, "1000", 0, "1000" },
+    { "1E+3", 1, "10000", 1, "1000.0" },
+    { "1E+3", 2, "100000", 2, "1000.00" },
+    { "1E+3", 5, "100000000", 5, "1000.00000" },
+    { "1E+3", 10, "10000000000000", 10, "1000.0000000000" },
+    { "-1E-5", 5, "-1", 5, "-0.00001" },
+    { "-1E-5", 10, "-100000", 10, "-0.0000100000" },
+    { "2.675", 5, "267500", 5, "2.67500" },
+    { "2.675", 10, "26750000000", 10, "2.6750000000" },
+    { "-2.675", 5, "-267500", 5, "-2.67500" },
+    { "-2.675", 10, "-26750000000", 10, "-2.6750000000" },
+    { "12345678901234567890.12345", 5, "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "12345678901234567890.12345", 10, "123456789012345678901234500000", 10, "12345678901234567890.1234500000" },
+    { "-99999999999999999999.99999", 5, "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
+    { "-99999999999999999999.99999", 10, "-999999999999999999999999900000", 10, "-99999999999999999999.9999900000" },
+    { "7", 0, "7", 0, "7" },
+    { "7", 1, "70", 1, "7.0" },
+    { "7", 2, "700", 2, "7.00" },
+    { "7", 5, "700000", 5, "7.00000" },
+    { "7", 10, "70000000000", 10, "7.0000000000" },
+    { "-7", 0, "-7", 0, "-7" },
+    { "-7", 1, "-70", 1, "-7.0" },
+    { "-7", 2, "-700", 2, "-7.00" },
+    { "-7", 5, "-700000", 5, "-7.00000" },
+    { "-7", 10, "-70000000000", 10, "-7.0000000000" },
+    { "10.01", 2, "1001", 2, "10.01" },
+    { "10.01", 5, "1001000", 5, "10.01000" },
+    { "10.01", 10, "100100000000", 10, "10.0100000000" },
+    { "-10.01", 2, "-1001", 2, "-10.01" },
+    { "-10.01", 5, "-1001000", 5, "-10.01000" },
+    { "-10.01", 10, "-100100000000", 10, "-10.0100000000" },
+    { "1.05", 2, "105", 2, "1.05" },
+    { "1.05", 5, "105000", 5, "1.05000" },
+    { "1.05", 10, "10500000000", 10, "1.0500000000" },
+    { "-1.05", 2, "-105", 2, "-1.05" },
+    { "-1.05", 5, "-105000", 5, "-1.05000" },
+    { "-1.05", 10, "-10500000000", 10, "-1.0500000000" },
+    { "99999999999999999999999999999", 0, "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "99999999999999999999999999999", 1, "999999999999999999999999999990", 1, "99999999999999999999999999999.0" },
+    { "99999999999999999999999999999", 2, "9999999999999999999999999999900", 2, "99999999999999999999999999999.00" },
+    { "99999999999999999999999999999", 5, "9999999999999999999999999999900000", 5, "99999999999999999999999999999.00000" },
+    { "99999999999999999999999999999", 10, "999999999999999999999999999990000000000", 10, "99999999999999999999999999999.0000000000" },
+    { "123.456", 5, "12345600", 5, "123.45600" },
+    { "123.456", 10, "1234560000000", 10, "123.4560000000" },
+    { "-123.456", 5, "-12345600", 5, "-123.45600" },
+    { "-123.456", 10, "-1234560000000", 10, "-123.4560000000" },
+    { "1.000", 5, "100000", 5, "1.00000" },
+    { "1.000", 10, "10000000000", 10, "1.0000000000" },
+    { "-1.000", 5, "-100000", 5, "-1.00000" },
+    { "-1.000", 10, "-10000000000", 10, "-1.0000000000" },
+    { "2", 0, "2", 0, "2" },
+    { "2", 1, "20", 1, "2.0" },
+    { "2", 2, "200", 2, "2.00" },
+    { "2", 5, "200000", 5, "2.00000" },
+    { "2", 10, "20000000000", 10, "2.0000000000" },
+    { "-2", 0, "-2", 0, "-2" },
+    { "-2", 1, "-20", 1, "-2.0" },
+    { "-2", 2, "-200", 2, "-2.00" },
+    { "-2", 5, "-200000", 5, "-2.00000" },
+    { "-2", 10, "-20000000000", 10, "-2.0000000000" },
+    { "3", 0, "3", 0, "3" },
+    { "3", 1, "30", 1, "3.0" },
+    { "3", 2, "300", 2, "3.00" },
+    { "3", 5, "300000", 5, "3.00000" },
+    { "3", 10, "30000000000", 10, "3.0000000000" },
+    { "10", 0, "10", 0, "10" },
+    { "10", 1, "100", 1, "10.0" },
+    { "10", 2, "1000", 2, "10.00" },
+    { "10", 5, "1000000", 5, "10.00000" },
+    { "10", 10, "100000000000", 10, "10.0000000000" },
+};
+
+
+static const BigDecimalMoveCase kMovePointLeftCases[] = {
+    { "0", 0, "0", 0, "0" },
+    { "0", 1, "0", 1, "0.0" },
+    { "0", 3, "0", 3, "0.000" },
+    { "0", 9, "0", 9, "0.000000000" },
+    { "0.00", 0, "0", 2, "0.00" },
+    { "0.00", 1, "0", 3, "0.000" },
+    { "0.00", 3, "0", 5, "0.00000" },
+    { "0.00", 9, "0", 11, "0.00000000000" },
+    { "1", 0, "1", 0, "1" },
+    { "1", 1, "1", 1, "0.1" },
+    { "1", 3, "1", 3, "0.001" },
+    { "1", 9, "1", 9, "0.000000001" },
+    { "-1", 0, "-1", 0, "-1" },
+    { "-1", 1, "-1", 1, "-0.1" },
+    { "-1", 3, "-1", 3, "-0.001" },
+    { "-1", 9, "-1", 9, "-0.000000001" },
+    { "1.0", 0, "10", 1, "1.0" },
+    { "1.0", 1, "10", 2, "0.10" },
+    { "1.0", 3, "10", 4, "0.0010" },
+    { "1.0", 9, "10", 10, "0.0000000010" },
+    { "-1.00", 0, "-100", 2, "-1.00" },
+    { "-1.00", 1, "-100", 3, "-0.100" },
+    { "-1.00", 3, "-100", 5, "-0.00100" },
+    { "-1.00", 9, "-100", 11, "-0.00000000100" },
+    { "0.1", 0, "1", 1, "0.1" },
+    { "0.1", 1, "1", 2, "0.01" },
+    { "0.1", 3, "1", 4, "0.0001" },
+    { "0.1", 9, "1", 10, "0.0000000001" },
+    { "-0.1", 0, "-1", 1, "-0.1" },
+    { "-0.1", 1, "-1", 2, "-0.01" },
+    { "-0.1", 3, "-1", 4, "-0.0001" },
+    { "-0.1", 9, "-1", 10, "-0.0000000001" },
+    { "0.5", 0, "5", 1, "0.5" },
+    { "0.5", 1, "5", 2, "0.05" },
+    { "0.5", 3, "5", 4, "0.0005" },
+    { "0.5", 9, "5", 10, "0.0000000005" },
+    { "-0.5", 0, "-5", 1, "-0.5" },
+    { "-0.5", 1, "-5", 2, "-0.05" },
+    { "-0.5", 3, "-5", 4, "-0.0005" },
+    { "-0.5", 9, "-5", 10, "-0.0000000005" },
+    { "1.5", 0, "15", 1, "1.5" },
+    { "1.5", 1, "15", 2, "0.15" },
+    { "1.5", 3, "15", 4, "0.0015" },
+    { "1.5", 9, "15", 10, "0.0000000015" },
+    { "-1.5", 0, "-15", 1, "-1.5" },
+    { "-1.5", 1, "-15", 2, "-0.15" },
+    { "-1.5", 3, "-15", 4, "-0.0015" },
+    { "-1.5", 9, "-15", 10, "-0.0000000015" },
+    { "2.5", 0, "25", 1, "2.5" },
+    { "2.5", 1, "25", 2, "0.25" },
+    { "2.5", 3, "25", 4, "0.0025" },
+    { "2.5", 9, "25", 10, "0.0000000025" },
+    { "-2.5", 0, "-25", 1, "-2.5" },
+    { "-2.5", 1, "-25", 2, "-0.25" },
+    { "-2.5", 3, "-25", 4, "-0.0025" },
+    { "-2.5", 9, "-25", 10, "-0.0000000025" },
+    { "3.14159", 0, "314159", 5, "3.14159" },
+    { "3.14159", 1, "314159", 6, "0.314159" },
+    { "3.14159", 3, "314159", 8, "0.00314159" },
+    { "3.14159", 9, "314159", 14, "0.00000000314159" },
+    { "-3.14159", 0, "-314159", 5, "-3.14159" },
+    { "-3.14159", 1, "-314159", 6, "-0.314159" },
+    { "-3.14159", 3, "-314159", 8, "-0.00314159" },
+    { "-3.14159", 9, "-314159", 14, "-0.00000000314159" },
+    { "100", 0, "100", 0, "100" },
+    { "100", 1, "100", 1, "10.0" },
+    { "100", 3, "100", 3, "0.100" },
+    { "100", 9, "100", 9, "0.000000100" },
+    { "100.00", 0, "10000", 2, "100.00" },
+    { "100.00", 1, "10000", 3, "10.000" },
+    { "100.00", 3, "10000", 5, "0.10000" },
+    { "100.00", 9, "10000", 11, "0.00000010000" },
+    { "0.000001", 0, "1", 6, "0.000001" },
+    { "0.000001", 1, "1", 7, "0.0000001" },
+    { "0.000001", 3, "1", 9, "0.000000001" },
+    { "0.000001", 9, "1", 15, "0.000000000000001" },
+    { "-0.000001", 0, "-1", 6, "-0.000001" },
+    { "-0.000001", 1, "-1", 7, "-0.0000001" },
+    { "-0.000001", 3, "-1", 9, "-0.000000001" },
+    { "-0.000001", 9, "-1", 15, "-0.000000000000001" },
+    { "1E+3", 0, "1", -3, "1000" },
+    { "1E+3", 1, "1", -2, "100" },
+    { "1E+3", 3, "1", 0, "1" },
+    { "1E+3", 9, "1", 6, "0.000001" },
+    { "-1E-5", 0, "-1", 5, "-0.00001" },
+    { "-1E-5", 1, "-1", 6, "-0.000001" },
+    { "-1E-5", 3, "-1", 8, "-0.00000001" },
+    { "-1E-5", 9, "-1", 14, "-0.00000000000001" },
+    { "2.675", 0, "2675", 3, "2.675" },
+    { "2.675", 1, "2675", 4, "0.2675" },
+    { "2.675", 3, "2675", 6, "0.002675" },
+    { "2.675", 9, "2675", 12, "0.000000002675" },
+    { "-2.675", 0, "-2675", 3, "-2.675" },
+    { "-2.675", 1, "-2675", 4, "-0.2675" },
+    { "-2.675", 3, "-2675", 6, "-0.002675" },
+    { "-2.675", 9, "-2675", 12, "-0.000000002675" },
+    { "12345678901234567890.12345", 0, "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "12345678901234567890.12345", 1, "1234567890123456789012345", 6, "1234567890123456789.012345" },
+    { "12345678901234567890.12345", 3, "1234567890123456789012345", 8, "12345678901234567.89012345" },
+    { "12345678901234567890.12345", 9, "1234567890123456789012345", 14, "12345678901.23456789012345" },
+    { "-99999999999999999999.99999", 0, "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
+    { "-99999999999999999999.99999", 1, "-9999999999999999999999999", 6, "-9999999999999999999.999999" },
+    { "-99999999999999999999.99999", 3, "-9999999999999999999999999", 8, "-99999999999999999.99999999" },
+    { "-99999999999999999999.99999", 9, "-9999999999999999999999999", 14, "-99999999999.99999999999999" },
+    { "7", 0, "7", 0, "7" },
+    { "7", 1, "7", 1, "0.7" },
+    { "7", 3, "7", 3, "0.007" },
+    { "7", 9, "7", 9, "0.000000007" },
+    { "-7", 0, "-7", 0, "-7" },
+    { "-7", 1, "-7", 1, "-0.7" },
+    { "-7", 3, "-7", 3, "-0.007" },
+    { "-7", 9, "-7", 9, "-0.000000007" },
+    { "0.333333333333", 0, "333333333333", 12, "0.333333333333" },
+    { "0.333333333333", 1, "333333333333", 13, "0.0333333333333" },
+    { "0.333333333333", 3, "333333333333", 15, "0.000333333333333" },
+    { "0.333333333333", 9, "333333333333", 21, "0.000000000333333333333" },
+    { "10.01", 0, "1001", 2, "10.01" },
+    { "10.01", 1, "1001", 3, "1.001" },
+    { "10.01", 3, "1001", 5, "0.01001" },
+    { "10.01", 9, "1001", 11, "0.00000001001" },
+    { "-10.01", 0, "-1001", 2, "-10.01" },
+    { "-10.01", 1, "-1001", 3, "-1.001" },
+    { "-10.01", 3, "-1001", 5, "-0.01001" },
+    { "-10.01", 9, "-1001", 11, "-0.00000001001" },
+    { "1.05", 0, "105", 2, "1.05" },
+    { "1.05", 1, "105", 3, "0.105" },
+    { "1.05", 3, "105", 5, "0.00105" },
+    { "1.05", 9, "105", 11, "0.00000000105" },
+    { "-1.05", 0, "-105", 2, "-1.05" },
+    { "-1.05", 1, "-105", 3, "-0.105" },
+    { "-1.05", 3, "-105", 5, "-0.00105" },
+    { "-1.05", 9, "-105", 11, "-0.00000000105" },
+    { "99999999999999999999999999999", 0, "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "99999999999999999999999999999", 1, "99999999999999999999999999999", 1, "9999999999999999999999999999.9" },
+    { "99999999999999999999999999999", 3, "99999999999999999999999999999", 3, "99999999999999999999999999.999" },
+    { "99999999999999999999999999999", 9, "99999999999999999999999999999", 9, "99999999999999999999.999999999" },
+    { "0.000000000000000000001", 0, "1", 21, "0.000000000000000000001" },
+    { "0.000000000000000000001", 1, "1", 22, "0.0000000000000000000001" },
+    { "0.000000000000000000001", 3, "1", 24, "0.000000000000000000000001" },
+    { "0.000000000000000000001", 9, "1", 30, "0.000000000000000000000000000001" },
+    { "123.456", 0, "123456", 3, "123.456" },
+    { "123.456", 1, "123456", 4, "12.3456" },
+    { "123.456", 3, "123456", 6, "0.123456" },
+    { "123.456", 9, "123456", 12, "0.000000123456" },
+    { "-123.456", 0, "-123456", 3, "-123.456" },
+    { "-123.456", 1, "-123456", 4, "-12.3456" },
+    { "-123.456", 3, "-123456", 6, "-0.123456" },
+    { "-123.456", 9, "-123456", 12, "-0.000000123456" },
+    { "1.000", 0, "1000", 3, "1.000" },
+    { "1.000", 1, "1000", 4, "0.1000" },
+    { "1.000", 3, "1000", 6, "0.001000" },
+    { "1.000", 9, "1000", 12, "0.000000001000" },
+    { "-1.000", 0, "-1000", 3, "-1.000" },
+    { "-1.000", 1, "-1000", 4, "-0.1000" },
+    { "-1.000", 3, "-1000", 6, "-0.001000" },
+    { "-1.000", 9, "-1000", 12, "-0.000000001000" },
+    { "2", 0, "2", 0, "2" },
+    { "2", 1, "2", 1, "0.2" },
+    { "2", 3, "2", 3, "0.002" },
+    { "2", 9, "2", 9, "0.000000002" },
+    { "-2", 0, "-2", 0, "-2" },
+    { "-2", 1, "-2", 1, "-0.2" },
+    { "-2", 3, "-2", 3, "-0.002" },
+    { "-2", 9, "-2", 9, "-0.000000002" },
+    { "3", 0, "3", 0, "3" },
+    { "3", 1, "3", 1, "0.3" },
+    { "3", 3, "3", 3, "0.003" },
+    { "3", 9, "3", 9, "0.000000003" },
+    { "10", 0, "10", 0, "10" },
+    { "10", 1, "10", 1, "1.0" },
+    { "10", 3, "10", 3, "0.010" },
+    { "10", 9, "10", 9, "0.000000010" },
+};
+static const BigDecimalMoveCase kMovePointRightCases[] = {
+    { "0", 0, "0", 0, "0" },
+    { "0", 1, "0", 0, "0" },
+    { "0", 3, "0", 0, "0" },
+    { "0", 9, "0", 0, "0" },
+    { "0.00", 0, "0", 2, "0.00" },
+    { "0.00", 1, "0", 1, "0.0" },
+    { "0.00", 3, "0", 0, "0" },
+    { "0.00", 9, "0", 0, "0" },
+    { "1", 0, "1", 0, "1" },
+    { "1", 1, "1", -1, "10" },
+    { "1", 3, "1", -3, "1000" },
+    { "1", 9, "1", -9, "1000000000" },
+    { "-1", 0, "-1", 0, "-1" },
+    { "-1", 1, "-1", -1, "-10" },
+    { "-1", 3, "-1", -3, "-1000" },
+    { "-1", 9, "-1", -9, "-1000000000" },
+    { "1.0", 0, "10", 1, "1.0" },
+    { "1.0", 1, "10", 0, "10" },
+    { "1.0", 3, "10", -2, "1000" },
+    { "1.0", 9, "10", -8, "1000000000" },
+    { "-1.00", 0, "-100", 2, "-1.00" },
+    { "-1.00", 1, "-100", 1, "-10.0" },
+    { "-1.00", 3, "-100", -1, "-1000" },
+    { "-1.00", 9, "-100", -7, "-1000000000" },
+    { "0.1", 0, "1", 1, "0.1" },
+    { "0.1", 1, "1", 0, "1" },
+    { "0.1", 3, "1", -2, "100" },
+    { "0.1", 9, "1", -8, "100000000" },
+    { "-0.1", 0, "-1", 1, "-0.1" },
+    { "-0.1", 1, "-1", 0, "-1" },
+    { "-0.1", 3, "-1", -2, "-100" },
+    { "-0.1", 9, "-1", -8, "-100000000" },
+    { "0.5", 0, "5", 1, "0.5" },
+    { "0.5", 1, "5", 0, "5" },
+    { "0.5", 3, "5", -2, "500" },
+    { "0.5", 9, "5", -8, "500000000" },
+    { "-0.5", 0, "-5", 1, "-0.5" },
+    { "-0.5", 1, "-5", 0, "-5" },
+    { "-0.5", 3, "-5", -2, "-500" },
+    { "-0.5", 9, "-5", -8, "-500000000" },
+    { "1.5", 0, "15", 1, "1.5" },
+    { "1.5", 1, "15", 0, "15" },
+    { "1.5", 3, "15", -2, "1500" },
+    { "1.5", 9, "15", -8, "1500000000" },
+    { "-1.5", 0, "-15", 1, "-1.5" },
+    { "-1.5", 1, "-15", 0, "-15" },
+    { "-1.5", 3, "-15", -2, "-1500" },
+    { "-1.5", 9, "-15", -8, "-1500000000" },
+    { "2.5", 0, "25", 1, "2.5" },
+    { "2.5", 1, "25", 0, "25" },
+    { "2.5", 3, "25", -2, "2500" },
+    { "2.5", 9, "25", -8, "2500000000" },
+    { "-2.5", 0, "-25", 1, "-2.5" },
+    { "-2.5", 1, "-25", 0, "-25" },
+    { "-2.5", 3, "-25", -2, "-2500" },
+    { "-2.5", 9, "-25", -8, "-2500000000" },
+    { "3.14159", 0, "314159", 5, "3.14159" },
+    { "3.14159", 1, "314159", 4, "31.4159" },
+    { "3.14159", 3, "314159", 2, "3141.59" },
+    { "3.14159", 9, "314159", -4, "3141590000" },
+    { "-3.14159", 0, "-314159", 5, "-3.14159" },
+    { "-3.14159", 1, "-314159", 4, "-31.4159" },
+    { "-3.14159", 3, "-314159", 2, "-3141.59" },
+    { "-3.14159", 9, "-314159", -4, "-3141590000" },
+    { "100", 0, "100", 0, "100" },
+    { "100", 1, "100", -1, "1000" },
+    { "100", 3, "100", -3, "100000" },
+    { "100", 9, "100", -9, "100000000000" },
+    { "100.00", 0, "10000", 2, "100.00" },
+    { "100.00", 1, "10000", 1, "1000.0" },
+    { "100.00", 3, "10000", -1, "100000" },
+    { "100.00", 9, "10000", -7, "100000000000" },
+    { "0.000001", 0, "1", 6, "0.000001" },
+    { "0.000001", 1, "1", 5, "0.00001" },
+    { "0.000001", 3, "1", 3, "0.001" },
+    { "0.000001", 9, "1", -3, "1000" },
+    { "-0.000001", 0, "-1", 6, "-0.000001" },
+    { "-0.000001", 1, "-1", 5, "-0.00001" },
+    { "-0.000001", 3, "-1", 3, "-0.001" },
+    { "-0.000001", 9, "-1", -3, "-1000" },
+    { "1E+3", 0, "1", -3, "1000" },
+    { "1E+3", 1, "1", -4, "10000" },
+    { "1E+3", 3, "1", -6, "1000000" },
+    { "1E+3", 9, "1", -12, "1000000000000" },
+    { "-1E-5", 0, "-1", 5, "-0.00001" },
+    { "-1E-5", 1, "-1", 4, "-0.0001" },
+    { "-1E-5", 3, "-1", 2, "-0.01" },
+    { "-1E-5", 9, "-1", -4, "-10000" },
+    { "2.675", 0, "2675", 3, "2.675" },
+    { "2.675", 1, "2675", 2, "26.75" },
+    { "2.675", 3, "2675", 0, "2675" },
+    { "2.675", 9, "2675", -6, "2675000000" },
+    { "-2.675", 0, "-2675", 3, "-2.675" },
+    { "-2.675", 1, "-2675", 2, "-26.75" },
+    { "-2.675", 3, "-2675", 0, "-2675" },
+    { "-2.675", 9, "-2675", -6, "-2675000000" },
+    { "12345678901234567890.12345", 0, "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "12345678901234567890.12345", 1, "1234567890123456789012345", 4, "123456789012345678901.2345" },
+    { "12345678901234567890.12345", 3, "1234567890123456789012345", 2, "12345678901234567890123.45" },
+    { "12345678901234567890.12345", 9, "1234567890123456789012345", -4, "12345678901234567890123450000" },
+    { "-99999999999999999999.99999", 0, "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
+    { "-99999999999999999999.99999", 1, "-9999999999999999999999999", 4, "-999999999999999999999.9999" },
+    { "-99999999999999999999.99999", 3, "-9999999999999999999999999", 2, "-99999999999999999999999.99" },
+    { "-99999999999999999999.99999", 9, "-9999999999999999999999999", -4, "-99999999999999999999999990000" },
+    { "7", 0, "7", 0, "7" },
+    { "7", 1, "7", -1, "70" },
+    { "7", 3, "7", -3, "7000" },
+    { "7", 9, "7", -9, "7000000000" },
+    { "-7", 0, "-7", 0, "-7" },
+    { "-7", 1, "-7", -1, "-70" },
+    { "-7", 3, "-7", -3, "-7000" },
+    { "-7", 9, "-7", -9, "-7000000000" },
+    { "0.333333333333", 0, "333333333333", 12, "0.333333333333" },
+    { "0.333333333333", 1, "333333333333", 11, "3.33333333333" },
+    { "0.333333333333", 3, "333333333333", 9, "333.333333333" },
+    { "0.333333333333", 9, "333333333333", 3, "333333333.333" },
+    { "10.01", 0, "1001", 2, "10.01" },
+    { "10.01", 1, "1001", 1, "100.1" },
+    { "10.01", 3, "1001", -1, "10010" },
+    { "10.01", 9, "1001", -7, "10010000000" },
+    { "-10.01", 0, "-1001", 2, "-10.01" },
+    { "-10.01", 1, "-1001", 1, "-100.1" },
+    { "-10.01", 3, "-1001", -1, "-10010" },
+    { "-10.01", 9, "-1001", -7, "-10010000000" },
+    { "1.05", 0, "105", 2, "1.05" },
+    { "1.05", 1, "105", 1, "10.5" },
+    { "1.05", 3, "105", -1, "1050" },
+    { "1.05", 9, "105", -7, "1050000000" },
+    { "-1.05", 0, "-105", 2, "-1.05" },
+    { "-1.05", 1, "-105", 1, "-10.5" },
+    { "-1.05", 3, "-105", -1, "-1050" },
+    { "-1.05", 9, "-105", -7, "-1050000000" },
+    { "99999999999999999999999999999", 0, "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "99999999999999999999999999999", 1, "99999999999999999999999999999", -1, "999999999999999999999999999990" },
+    { "99999999999999999999999999999", 3, "99999999999999999999999999999", -3, "99999999999999999999999999999000" },
+    { "99999999999999999999999999999", 9, "99999999999999999999999999999", -9, "99999999999999999999999999999000000000" },
+    { "0.000000000000000000001", 0, "1", 21, "0.000000000000000000001" },
+    { "0.000000000000000000001", 1, "1", 20, "0.00000000000000000001" },
+    { "0.000000000000000000001", 3, "1", 18, "0.000000000000000001" },
+    { "0.000000000000000000001", 9, "1", 12, "0.000000000001" },
+    { "123.456", 0, "123456", 3, "123.456" },
+    { "123.456", 1, "123456", 2, "1234.56" },
+    { "123.456", 3, "123456", 0, "123456" },
+    { "123.456", 9, "123456", -6, "123456000000" },
+    { "-123.456", 0, "-123456", 3, "-123.456" },
+    { "-123.456", 1, "-123456", 2, "-1234.56" },
+    { "-123.456", 3, "-123456", 0, "-123456" },
+    { "-123.456", 9, "-123456", -6, "-123456000000" },
+    { "1.000", 0, "1000", 3, "1.000" },
+    { "1.000", 1, "1000", 2, "10.00" },
+    { "1.000", 3, "1000", 0, "1000" },
+    { "1.000", 9, "1000", -6, "1000000000" },
+    { "-1.000", 0, "-1000", 3, "-1.000" },
+    { "-1.000", 1, "-1000", 2, "-10.00" },
+    { "-1.000", 3, "-1000", 0, "-1000" },
+    { "-1.000", 9, "-1000", -6, "-1000000000" },
+    { "2", 0, "2", 0, "2" },
+    { "2", 1, "2", -1, "20" },
+    { "2", 3, "2", -3, "2000" },
+    { "2", 9, "2", -9, "2000000000" },
+    { "-2", 0, "-2", 0, "-2" },
+    { "-2", 1, "-2", -1, "-20" },
+    { "-2", 3, "-2", -3, "-2000" },
+    { "-2", 9, "-2", -9, "-2000000000" },
+    { "3", 0, "3", 0, "3" },
+    { "3", 1, "3", -1, "30" },
+    { "3", 3, "3", -3, "3000" },
+    { "3", 9, "3", -9, "3000000000" },
+    { "10", 0, "10", 0, "10" },
+    { "10", 1, "10", -1, "100" },
+    { "10", 3, "10", -3, "10000" },
+    { "10", 9, "10", -9, "10000000000" },
+};
+static const BigDecimalMoveCase kScaleByPowerOfTenCases[] = {
+    { "0", 0, "0", 0, "0" },
+    { "0", 1, "0", -1, "0" },
+    { "0", 3, "0", -3, "0" },
+    { "0", 9, "0", -9, "0" },
+    { "0.00", 0, "0", 2, "0.00" },
+    { "0.00", 1, "0", 1, "0.0" },
+    { "0.00", 3, "0", -1, "0" },
+    { "0.00", 9, "0", -7, "0" },
+    { "1", 0, "1", 0, "1" },
+    { "1", 1, "1", -1, "10" },
+    { "1", 3, "1", -3, "1000" },
+    { "1", 9, "1", -9, "1000000000" },
+    { "-1", 0, "-1", 0, "-1" },
+    { "-1", 1, "-1", -1, "-10" },
+    { "-1", 3, "-1", -3, "-1000" },
+    { "-1", 9, "-1", -9, "-1000000000" },
+    { "1.0", 0, "10", 1, "1.0" },
+    { "1.0", 1, "10", 0, "10" },
+    { "1.0", 3, "10", -2, "1000" },
+    { "1.0", 9, "10", -8, "1000000000" },
+    { "-1.00", 0, "-100", 2, "-1.00" },
+    { "-1.00", 1, "-100", 1, "-10.0" },
+    { "-1.00", 3, "-100", -1, "-1000" },
+    { "-1.00", 9, "-100", -7, "-1000000000" },
+    { "0.1", 0, "1", 1, "0.1" },
+    { "0.1", 1, "1", 0, "1" },
+    { "0.1", 3, "1", -2, "100" },
+    { "0.1", 9, "1", -8, "100000000" },
+    { "-0.1", 0, "-1", 1, "-0.1" },
+    { "-0.1", 1, "-1", 0, "-1" },
+    { "-0.1", 3, "-1", -2, "-100" },
+    { "-0.1", 9, "-1", -8, "-100000000" },
+    { "0.5", 0, "5", 1, "0.5" },
+    { "0.5", 1, "5", 0, "5" },
+    { "0.5", 3, "5", -2, "500" },
+    { "0.5", 9, "5", -8, "500000000" },
+    { "-0.5", 0, "-5", 1, "-0.5" },
+    { "-0.5", 1, "-5", 0, "-5" },
+    { "-0.5", 3, "-5", -2, "-500" },
+    { "-0.5", 9, "-5", -8, "-500000000" },
+    { "1.5", 0, "15", 1, "1.5" },
+    { "1.5", 1, "15", 0, "15" },
+    { "1.5", 3, "15", -2, "1500" },
+    { "1.5", 9, "15", -8, "1500000000" },
+    { "-1.5", 0, "-15", 1, "-1.5" },
+    { "-1.5", 1, "-15", 0, "-15" },
+    { "-1.5", 3, "-15", -2, "-1500" },
+    { "-1.5", 9, "-15", -8, "-1500000000" },
+    { "2.5", 0, "25", 1, "2.5" },
+    { "2.5", 1, "25", 0, "25" },
+    { "2.5", 3, "25", -2, "2500" },
+    { "2.5", 9, "25", -8, "2500000000" },
+    { "-2.5", 0, "-25", 1, "-2.5" },
+    { "-2.5", 1, "-25", 0, "-25" },
+    { "-2.5", 3, "-25", -2, "-2500" },
+    { "-2.5", 9, "-25", -8, "-2500000000" },
+    { "3.14159", 0, "314159", 5, "3.14159" },
+    { "3.14159", 1, "314159", 4, "31.4159" },
+    { "3.14159", 3, "314159", 2, "3141.59" },
+    { "3.14159", 9, "314159", -4, "3141590000" },
+    { "-3.14159", 0, "-314159", 5, "-3.14159" },
+    { "-3.14159", 1, "-314159", 4, "-31.4159" },
+    { "-3.14159", 3, "-314159", 2, "-3141.59" },
+    { "-3.14159", 9, "-314159", -4, "-3141590000" },
+    { "100", 0, "100", 0, "100" },
+    { "100", 1, "100", -1, "1000" },
+    { "100", 3, "100", -3, "100000" },
+    { "100", 9, "100", -9, "100000000000" },
+    { "100.00", 0, "10000", 2, "100.00" },
+    { "100.00", 1, "10000", 1, "1000.0" },
+    { "100.00", 3, "10000", -1, "100000" },
+    { "100.00", 9, "10000", -7, "100000000000" },
+    { "0.000001", 0, "1", 6, "0.000001" },
+    { "0.000001", 1, "1", 5, "0.00001" },
+    { "0.000001", 3, "1", 3, "0.001" },
+    { "0.000001", 9, "1", -3, "1000" },
+    { "-0.000001", 0, "-1", 6, "-0.000001" },
+    { "-0.000001", 1, "-1", 5, "-0.00001" },
+    { "-0.000001", 3, "-1", 3, "-0.001" },
+    { "-0.000001", 9, "-1", -3, "-1000" },
+    { "1E+3", 0, "1", -3, "1000" },
+    { "1E+3", 1, "1", -4, "10000" },
+    { "1E+3", 3, "1", -6, "1000000" },
+    { "1E+3", 9, "1", -12, "1000000000000" },
+    { "-1E-5", 0, "-1", 5, "-0.00001" },
+    { "-1E-5", 1, "-1", 4, "-0.0001" },
+    { "-1E-5", 3, "-1", 2, "-0.01" },
+    { "-1E-5", 9, "-1", -4, "-10000" },
+    { "2.675", 0, "2675", 3, "2.675" },
+    { "2.675", 1, "2675", 2, "26.75" },
+    { "2.675", 3, "2675", 0, "2675" },
+    { "2.675", 9, "2675", -6, "2675000000" },
+    { "-2.675", 0, "-2675", 3, "-2.675" },
+    { "-2.675", 1, "-2675", 2, "-26.75" },
+    { "-2.675", 3, "-2675", 0, "-2675" },
+    { "-2.675", 9, "-2675", -6, "-2675000000" },
+    { "12345678901234567890.12345", 0, "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "12345678901234567890.12345", 1, "1234567890123456789012345", 4, "123456789012345678901.2345" },
+    { "12345678901234567890.12345", 3, "1234567890123456789012345", 2, "12345678901234567890123.45" },
+    { "12345678901234567890.12345", 9, "1234567890123456789012345", -4, "12345678901234567890123450000" },
+    { "-99999999999999999999.99999", 0, "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
+    { "-99999999999999999999.99999", 1, "-9999999999999999999999999", 4, "-999999999999999999999.9999" },
+    { "-99999999999999999999.99999", 3, "-9999999999999999999999999", 2, "-99999999999999999999999.99" },
+    { "-99999999999999999999.99999", 9, "-9999999999999999999999999", -4, "-99999999999999999999999990000" },
+    { "7", 0, "7", 0, "7" },
+    { "7", 1, "7", -1, "70" },
+    { "7", 3, "7", -3, "7000" },
+    { "7", 9, "7", -9, "7000000000" },
+    { "-7", 0, "-7", 0, "-7" },
+    { "-7", 1, "-7", -1, "-70" },
+    { "-7", 3, "-7", -3, "-7000" },
+    { "-7", 9, "-7", -9, "-7000000000" },
+    { "0.333333333333", 0, "333333333333", 12, "0.333333333333" },
+    { "0.333333333333", 1, "333333333333", 11, "3.33333333333" },
+    { "0.333333333333", 3, "333333333333", 9, "333.333333333" },
+    { "0.333333333333", 9, "333333333333", 3, "333333333.333" },
+    { "10.01", 0, "1001", 2, "10.01" },
+    { "10.01", 1, "1001", 1, "100.1" },
+    { "10.01", 3, "1001", -1, "10010" },
+    { "10.01", 9, "1001", -7, "10010000000" },
+    { "-10.01", 0, "-1001", 2, "-10.01" },
+    { "-10.01", 1, "-1001", 1, "-100.1" },
+    { "-10.01", 3, "-1001", -1, "-10010" },
+    { "-10.01", 9, "-1001", -7, "-10010000000" },
+    { "1.05", 0, "105", 2, "1.05" },
+    { "1.05", 1, "105", 1, "10.5" },
+    { "1.05", 3, "105", -1, "1050" },
+    { "1.05", 9, "105", -7, "1050000000" },
+    { "-1.05", 0, "-105", 2, "-1.05" },
+    { "-1.05", 1, "-105", 1, "-10.5" },
+    { "-1.05", 3, "-105", -1, "-1050" },
+    { "-1.05", 9, "-105", -7, "-1050000000" },
+    { "99999999999999999999999999999", 0, "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "99999999999999999999999999999", 1, "99999999999999999999999999999", -1, "999999999999999999999999999990" },
+    { "99999999999999999999999999999", 3, "99999999999999999999999999999", -3, "99999999999999999999999999999000" },
+    { "99999999999999999999999999999", 9, "99999999999999999999999999999", -9, "99999999999999999999999999999000000000" },
+    { "0.000000000000000000001", 0, "1", 21, "0.000000000000000000001" },
+    { "0.000000000000000000001", 1, "1", 20, "0.00000000000000000001" },
+    { "0.000000000000000000001", 3, "1", 18, "0.000000000000000001" },
+    { "0.000000000000000000001", 9, "1", 12, "0.000000000001" },
+    { "123.456", 0, "123456", 3, "123.456" },
+    { "123.456", 1, "123456", 2, "1234.56" },
+    { "123.456", 3, "123456", 0, "123456" },
+    { "123.456", 9, "123456", -6, "123456000000" },
+    { "-123.456", 0, "-123456", 3, "-123.456" },
+    { "-123.456", 1, "-123456", 2, "-1234.56" },
+    { "-123.456", 3, "-123456", 0, "-123456" },
+    { "-123.456", 9, "-123456", -6, "-123456000000" },
+    { "1.000", 0, "1000", 3, "1.000" },
+    { "1.000", 1, "1000", 2, "10.00" },
+    { "1.000", 3, "1000", 0, "1000" },
+    { "1.000", 9, "1000", -6, "1000000000" },
+    { "-1.000", 0, "-1000", 3, "-1.000" },
+    { "-1.000", 1, "-1000", 2, "-10.00" },
+    { "-1.000", 3, "-1000", 0, "-1000" },
+    { "-1.000", 9, "-1000", -6, "-1000000000" },
+    { "2", 0, "2", 0, "2" },
+    { "2", 1, "2", -1, "20" },
+    { "2", 3, "2", -3, "2000" },
+    { "2", 9, "2", -9, "2000000000" },
+    { "-2", 0, "-2", 0, "-2" },
+    { "-2", 1, "-2", -1, "-20" },
+    { "-2", 3, "-2", -3, "-2000" },
+    { "-2", 9, "-2", -9, "-2000000000" },
+    { "3", 0, "3", 0, "3" },
+    { "3", 1, "3", -1, "30" },
+    { "3", 3, "3", -3, "3000" },
+    { "3", 9, "3", -9, "3000000000" },
+    { "10", 0, "10", 0, "10" },
+    { "10", 1, "10", -1, "100" },
+    { "10", 3, "10", -3, "10000" },
+    { "10", 9, "10", -9, "10000000000" },
+};
+
+
+static const BigDecimalUnaryCase kNegateCases[] = {
+    { "0", "0", 0, "0" },
+    { "0.00", "0", 2, "0.00" },
+    { "1", "-1", 0, "-1" },
+    { "-1", "1", 0, "1" },
+    { "1.0", "-10", 1, "-1.0" },
+    { "-1.00", "100", 2, "1.00" },
+    { "0.1", "-1", 1, "-0.1" },
+    { "-0.1", "1", 1, "0.1" },
+    { "0.5", "-5", 1, "-0.5" },
+    { "-0.5", "5", 1, "0.5" },
+    { "1.5", "-15", 1, "-1.5" },
+    { "-1.5", "15", 1, "1.5" },
+    { "2.5", "-25", 1, "-2.5" },
+    { "-2.5", "25", 1, "2.5" },
+    { "3.14159", "-314159", 5, "-3.14159" },
+    { "-3.14159", "314159", 5, "3.14159" },
+    { "100", "-100", 0, "-100" },
+    { "100.00", "-10000", 2, "-100.00" },
+    { "0.000001", "-1", 6, "-0.000001" },
+    { "-0.000001", "1", 6, "0.000001" },
+    { "1E+3", "-1", -3, "-1000" },
+    { "-1E-5", "1", 5, "0.00001" },
+    { "2.675", "-2675", 3, "-2.675" },
+    { "-2.675", "2675", 3, "2.675" },
+    { "12345678901234567890.12345", "-1234567890123456789012345", 5, "-12345678901234567890.12345" },
+    { "-99999999999999999999.99999", "9999999999999999999999999", 5, "99999999999999999999.99999" },
+    { "7", "-7", 0, "-7" },
+    { "-7", "7", 0, "7" },
+    { "0.333333333333", "-333333333333", 12, "-0.333333333333" },
+    { "10.01", "-1001", 2, "-10.01" },
+    { "-10.01", "1001", 2, "10.01" },
+    { "1.05", "-105", 2, "-1.05" },
+    { "-1.05", "105", 2, "1.05" },
+    { "99999999999999999999999999999", "-99999999999999999999999999999", 0, "-99999999999999999999999999999" },
+    { "0.000000000000000000001", "-1", 21, "-0.000000000000000000001" },
+    { "123.456", "-123456", 3, "-123.456" },
+    { "-123.456", "123456", 3, "123.456" },
+    { "1.000", "-1000", 3, "-1.000" },
+    { "-1.000", "1000", 3, "1.000" },
+    { "2", "-2", 0, "-2" },
+    { "-2", "2", 0, "2" },
+    { "3", "-3", 0, "-3" },
+    { "10", "-10", 0, "-10" },
+};
+
+static const BigDecimalUnaryCase kAbsCases[] = {
+    { "0", "0", 0, "0" },
+    { "0.00", "0", 2, "0.00" },
+    { "1", "1", 0, "1" },
+    { "-1", "1", 0, "1" },
+    { "1.0", "10", 1, "1.0" },
+    { "-1.00", "100", 2, "1.00" },
+    { "0.1", "1", 1, "0.1" },
+    { "-0.1", "1", 1, "0.1" },
+    { "0.5", "5", 1, "0.5" },
+    { "-0.5", "5", 1, "0.5" },
+    { "1.5", "15", 1, "1.5" },
+    { "-1.5", "15", 1, "1.5" },
+    { "2.5", "25", 1, "2.5" },
+    { "-2.5", "25", 1, "2.5" },
+    { "3.14159", "314159", 5, "3.14159" },
+    { "-3.14159", "314159", 5, "3.14159" },
+    { "100", "100", 0, "100" },
+    { "100.00", "10000", 2, "100.00" },
+    { "0.000001", "1", 6, "0.000001" },
+    { "-0.000001", "1", 6, "0.000001" },
+    { "1E+3", "1", -3, "1000" },
+    { "-1E-5", "1", 5, "0.00001" },
+    { "2.675", "2675", 3, "2.675" },
+    { "-2.675", "2675", 3, "2.675" },
+    { "12345678901234567890.12345", "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "-99999999999999999999.99999", "9999999999999999999999999", 5, "99999999999999999999.99999" },
+    { "7", "7", 0, "7" },
+    { "-7", "7", 0, "7" },
+    { "0.333333333333", "333333333333", 12, "0.333333333333" },
+    { "10.01", "1001", 2, "10.01" },
+    { "-10.01", "1001", 2, "10.01" },
+    { "1.05", "105", 2, "1.05" },
+    { "-1.05", "105", 2, "1.05" },
+    { "99999999999999999999999999999", "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "0.000000000000000000001", "1", 21, "0.000000000000000000001" },
+    { "123.456", "123456", 3, "123.456" },
+    { "-123.456", "123456", 3, "123.456" },
+    { "1.000", "1000", 3, "1.000" },
+    { "-1.000", "1000", 3, "1.000" },
+    { "2", "2", 0, "2" },
+    { "-2", "2", 0, "2" },
+    { "3", "3", 0, "3" },
+    { "10", "10", 0, "10" },
+};
+
+static const BigDecimalUnaryCase kStripTrailingZerosCases[] = {
+    { "0", "0", 0, "0" },
+    { "0.00", "0", 2, "0.00" },
+    { "1", "1", 0, "1" },
+    { "-1", "-1", 0, "-1" },
+    { "1.0", "1", 0, "1" },
+    { "-1.00", "-1", 0, "-1" },
+    { "0.1", "1", 1, "0.1" },
+    { "-0.1", "-1", 1, "-0.1" },
+    { "0.5", "5", 1, "0.5" },
+    { "-0.5", "-5", 1, "-0.5" },
+    { "1.5", "15", 1, "1.5" },
+    { "-1.5", "-15", 1, "-1.5" },
+    { "2.5", "25", 1, "2.5" },
+    { "-2.5", "-25", 1, "-2.5" },
+    { "3.14159", "314159", 5, "3.14159" },
+    { "-3.14159", "-314159", 5, "-3.14159" },
+    { "100", "1", -2, "100" },
+    { "100.00", "1", -2, "100" },
+    { "0.000001", "1", 6, "0.000001" },
+    { "-0.000001", "-1", 6, "-0.000001" },
+    { "1E+3", "1", -3, "1000" },
+    { "-1E-5", "-1", 5, "-0.00001" },
+    { "2.675", "2675", 3, "2.675" },
+    { "-2.675", "-2675", 3, "-2.675" },
+    { "12345678901234567890.12345", "1234567890123456789012345", 5, "12345678901234567890.12345" },
+    { "-99999999999999999999.99999", "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
+    { "7", "7", 0, "7" },
+    { "-7", "-7", 0, "-7" },
+    { "0.333333333333", "333333333333", 12, "0.333333333333" },
+    { "10.01", "1001", 2, "10.01" },
+    { "-10.01", "-1001", 2, "-10.01" },
+    { "1.05", "105", 2, "1.05" },
+    { "-1.05", "-105", 2, "-1.05" },
+    { "99999999999999999999999999999", "99999999999999999999999999999", 0, "99999999999999999999999999999" },
+    { "0.000000000000000000001", "1", 21, "0.000000000000000000001" },
+    { "123.456", "123456", 3, "123.456" },
+    { "-123.456", "-123456", 3, "-123.456" },
+    { "1.000", "1", 0, "1" },
+    { "-1.000", "-1", 0, "-1" },
+    { "2", "2", 0, "2" },
+    { "-2", "-2", 0, "-2" },
+    { "3", "3", 0, "3" },
+    { "10", "1", -1, "10" },
+};
+
+static const BigDecimalPowCase kPowCases[] = {
+    { "0", 0, "1", 0, "1" },
+    { "0", 1, "0", 0, "0" },
+    { "0", 2, "0", 0, "0" },
+    { "0", 3, "0", 0, "0" },
+    { "0.00", 0, "1", 0, "1" },
+    { "0.00", 1, "0", 2, "0.00" },
+    { "0.00", 2, "0", 4, "0.0000" },
+    { "0.00", 3, "0", 6, "0.000000" },
+    { "1", 0, "1", 0, "1" },
+    { "1", 1, "1", 0, "1" },
+    { "1", 2, "1", 0, "1" },
+    { "1", 3, "1", 0, "1" },
+    { "-1", 0, "1", 0, "1" },
+    { "-1", 1, "-1", 0, "-1" },
+    { "-1", 2, "1", 0, "1" },
+    { "-1", 3, "-1", 0, "-1" },
+    { "1.0", 0, "1", 0, "1" },
+    { "1.0", 1, "10", 1, "1.0" },
+    { "1.0", 2, "100", 2, "1.00" },
+    { "1.0", 3, "1000", 3, "1.000" },
+    { "-1.00", 0, "1", 0, "1" },
+    { "-1.00", 1, "-100", 2, "-1.00" },
+    { "-1.00", 2, "10000", 4, "1.0000" },
+    { "-1.00", 3, "-1000000", 6, "-1.000000" },
+    { "0.1", 0, "1", 0, "1" },
+    { "0.1", 1, "1", 1, "0.1" },
+    { "0.1", 2, "1", 2, "0.01" },
+    { "0.1", 3, "1", 3, "0.001" },
+    { "-0.1", 0, "1", 0, "1" },
+    { "-0.1", 1, "-1", 1, "-0.1" },
+    { "-0.1", 2, "1", 2, "0.01" },
+    { "-0.1", 3, "-1", 3, "-0.001" },
+    { "0.5", 0, "1", 0, "1" },
+    { "0.5", 1, "5", 1, "0.5" },
+    { "0.5", 2, "25", 2, "0.25" },
+    { "0.5", 3, "125", 3, "0.125" },
+    { "-0.5", 0, "1", 0, "1" },
+    { "-0.5", 1, "-5", 1, "-0.5" },
+    { "-0.5", 2, "25", 2, "0.25" },
+    { "-0.5", 3, "-125", 3, "-0.125" },
+    { "1.5", 0, "1", 0, "1" },
+    { "1.5", 1, "15", 1, "1.5" },
+    { "1.5", 2, "225", 2, "2.25" },
+    { "1.5", 3, "3375", 3, "3.375" },
+    { "-1.5", 0, "1", 0, "1" },
+    { "-1.5", 1, "-15", 1, "-1.5" },
+    { "-1.5", 2, "225", 2, "2.25" },
+    { "-1.5", 3, "-3375", 3, "-3.375" },
+    { "2.5", 0, "1", 0, "1" },
+    { "2.5", 1, "25", 1, "2.5" },
+    { "2.5", 2, "625", 2, "6.25" },
+    { "2.5", 3, "15625", 3, "15.625" },
+    { "-2.5", 0, "1", 0, "1" },
+    { "-2.5", 1, "-25", 1, "-2.5" },
+    { "-2.5", 2, "625", 2, "6.25" },
+    { "-2.5", 3, "-15625", 3, "-15.625" },
+    { "3.14159", 0, "1", 0, "1" },
+    { "3.14159", 1, "314159", 5, "3.14159" },
+    { "3.14159", 2, "98695877281", 10, "9.8695877281" },
+    { "3.14159", 3, "31006198110721679", 15, "31.006198110721679" },
+    { "-3.14159", 0, "1", 0, "1" },
+    { "-3.14159", 1, "-314159", 5, "-3.14159" },
+    { "-3.14159", 2, "98695877281", 10, "9.8695877281" },
+    { "-3.14159", 3, "-31006198110721679", 15, "-31.006198110721679" },
+    { "100", 0, "1", 0, "1" },
+    { "100", 1, "100", 0, "100" },
+    { "100", 2, "10000", 0, "10000" },
+    { "100", 3, "1000000", 0, "1000000" },
+    { "100.00", 0, "1", 0, "1" },
+    { "100.00", 1, "10000", 2, "100.00" },
+    { "100.00", 2, "100000000", 4, "10000.0000" },
+    { "100.00", 3, "1000000000000", 6, "1000000.000000" },
+    { "0.000001", 0, "1", 0, "1" },
+    { "0.000001", 1, "1", 6, "0.000001" },
+    { "0.000001", 2, "1", 12, "0.000000000001" },
+    { "0.000001", 3, "1", 18, "0.000000000000000001" },
+    { "-0.000001", 0, "1", 0, "1" },
+    { "-0.000001", 1, "-1", 6, "-0.000001" },
+    { "-0.000001", 2, "1", 12, "0.000000000001" },
+    { "-0.000001", 3, "-1", 18, "-0.000000000000000001" },
+};
+
+
+//=== END GENERATED BIGDECIMAL CASES ===
+
+TEST(BigDecimalTest, AddCaseTest)
+{
+    CheckBinary("add", kAddCases, BIGDECIMAL_CASE_COUNT(kAddCases),
+        [](IBigDecimal* a, IBigDecimal* b, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Add(b, r);
+        });
+}
+
+TEST(BigDecimalTest, SubtractCaseTest)
+{
+    CheckBinary("subtract", kSubtractCases, BIGDECIMAL_CASE_COUNT(kSubtractCases),
+        [](IBigDecimal* a, IBigDecimal* b, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Subtract(b, r);
+        });
+}
+
+TEST(BigDecimalTest, MultiplyCaseTest)
+{
+    CheckBinary("multiply", kMultiplyCases, BIGDECIMAL_CASE_COUNT(kMultiplyCases),
+        [](IBigDecimal* a, IBigDecimal* b, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Multiply(b, r);
+        });
+}
+
+TEST(BigDecimalTest, RemainderCaseTest)
+{
+    CheckBinary("remainder", kRemainderCases, BIGDECIMAL_CASE_COUNT(kRemainderCases),
+        [](IBigDecimal* a, IBigDecimal* b, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Remainder(b, r);
+        });
+}
+
+TEST(BigDecimalTest, DivideWithScaleCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kDivideScaleCases); ++i) {
+        const BigDecimalScaleCase& c = kDivideScaleCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Divide(b, c.scale, c.mode, r);
+        EXPECT_EQ(NOERROR, ec) << "divide(" << c.a << ", " << c.b << ", scale "
+                               << c.scale << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.expectedScale, c.plain,
+                        String::Format("divide(%s, %s, %d)", c.a, c.b, c.scale));
+    }
+}
+
+TEST(BigDecimalTest, DivideWithRoundingModeCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kDivideModeCases); ++i) {
+        const BigDecimalDivideModeCase& c = kDivideModeCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Divide(b, c.mode, r);
+        EXPECT_EQ(NOERROR, ec) << "divide(" << c.a << ", " << c.b << ", mode)";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("divide(%s, %s, rounding mode)", c.a, c.b));
+    }
+}
+
+TEST(BigDecimalTest, DivideWithMathContextCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kDivideContextCases); ++i) {
+        const BigDecimalContextCase& c = kDivideContextCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IMathContext> mc = MakeMathContext(c.precision, c.mode);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Divide(b, mc, r);
+        EXPECT_EQ(NOERROR, ec) << "divide(" << c.a << ", " << c.b << ", mc " << c.precision
+                               << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("divide(%s, %s, mc(%d))", c.a, c.b, c.precision));
+    }
+}
+
+TEST(BigDecimalTest, AddWithMathContextCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kAddContextCases); ++i) {
+        const BigDecimalContextCase& c = kAddContextCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IMathContext> mc = MakeMathContext(c.precision, c.mode);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Add(b, mc, r);
+        EXPECT_EQ(NOERROR, ec) << "add(" << c.a << ", " << c.b << ", mc)";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("add(%s, %s, mc(%d))", c.a, c.b, c.precision));
+    }
+}
+
+TEST(BigDecimalTest, MultiplyWithMathContextCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kMultiplyContextCases); ++i) {
+        const BigDecimalContextCase& c = kMultiplyContextCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(c.b);
+        AutoPtr<IMathContext> mc = MakeMathContext(c.precision, c.mode);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Multiply(b, mc, r);
+        EXPECT_EQ(NOERROR, ec) << "multiply(" << c.a << ", " << c.b << ", mc)";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("multiply(%s, %s, mc(%d))", c.a, c.b, c.precision));
+    }
+}
+
+TEST(BigDecimalTest, SetScaleWithRoundingModeCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kSetScaleCases); ++i) {
+        const BigDecimalRoundCase& c = kSetScaleCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->SetScale(c.scale, c.mode, r);
+        EXPECT_EQ(NOERROR, ec) << "setScale(" << c.a << ", " << c.scale << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.expectedScale, c.plain,
+                        String::Format("setScale(%s, %d, mode)", c.a, c.scale));
+    }
+}
+
+TEST(BigDecimalTest, SetScaleCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kSetScalePlainCases); ++i) {
+        const BigDecimalSetScaleCase& c = kSetScalePlainCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->SetScale(c.scale, r);
+        EXPECT_EQ(NOERROR, ec) << "setScale(" << c.a << ", " << c.scale << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.expectedScale, c.plain,
+                        String::Format("setScale(%s, %d)", c.a, c.scale));
+    }
+}
+
+TEST(BigDecimalTest, MovePointLeftCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kMovePointLeftCases); ++i) {
+        const BigDecimalMoveCase& c = kMovePointLeftCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->MovePointLeft(c.n, r);
+        EXPECT_EQ(NOERROR, ec) << "movePointLeft(" << c.a << ", " << c.n << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("movePointLeft(%s, %d)", c.a, c.n));
+    }
+}
+
+TEST(BigDecimalTest, MovePointRightCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kMovePointRightCases); ++i) {
+        const BigDecimalMoveCase& c = kMovePointRightCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->MovePointRight(c.n, r);
+        EXPECT_EQ(NOERROR, ec) << "movePointRight(" << c.a << ", " << c.n << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("movePointRight(%s, %d)", c.a, c.n));
+    }
+}
+
+TEST(BigDecimalTest, ScaleByPowerOfTenCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kScaleByPowerOfTenCases); ++i) {
+        const BigDecimalMoveCase& c = kScaleByPowerOfTenCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->ScaleByPowerOfTen(c.n, r);
+        EXPECT_EQ(NOERROR, ec) << "scaleByPowerOfTen(" << c.a << ", " << c.n << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("scaleByPowerOfTen(%s, %d)", c.a, c.n));
+    }
+}
+
+TEST(BigDecimalTest, NegateCaseTest)
+{
+    CheckUnary("negate", kNegateCases, BIGDECIMAL_CASE_COUNT(kNegateCases),
+        [](IBigDecimal* a, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Negate(r);
+        });
+}
+
+TEST(BigDecimalTest, AbsCaseTest)
+{
+    CheckUnary("abs", kAbsCases, BIGDECIMAL_CASE_COUNT(kAbsCases),
+        [](IBigDecimal* a, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->Abs(r);
+        });
+}
+
+TEST(BigDecimalTest, StripTrailingZerosCaseTest)
+{
+    CheckUnary("stripTrailingZeros", kStripTrailingZerosCases,
+        BIGDECIMAL_CASE_COUNT(kStripTrailingZerosCases),
+        [](IBigDecimal* a, AutoPtr<IBigDecimal>& r) -> ECode {
+            return a->StripTrailingZeros(r);
+        });
+}
+
+TEST(BigDecimalTest, PowCaseTest)
+{
+    for (Integer i = 0; i < BIGDECIMAL_CASE_COUNT(kPowCases); ++i) {
+        const BigDecimalPowCase& c = kPowCases[i];
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(c.a);
+        AutoPtr<IBigDecimal> r;
+        ECode ec = a->Pow(c.n, r);
+        EXPECT_EQ(NOERROR, ec) << "pow(" << c.a << ", " << c.n << ")";
+        if (FAILED(ec)) continue;
+        CheckBigDecimal(r, c.unscaled, c.scale, c.plain,
+                        String::Format("pow(%s, %d)", c.a, c.n));
+    }
+}
+
+TEST(BigDecimalTest, DivideByZeroTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("1.5");
+    AutoPtr<IBigDecimal> zero = MakeBigDecimal("0");
+    AutoPtr<IBigDecimal> r;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(zero, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(zero, 2, RoundingMode::HALF_UP, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(zero, RoundingMode::HALF_UP, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Remainder(zero, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->DivideToIntegralValue(zero, r));
+
+    AutoPtr<IMathContext> mc = MakeMathContext(5, RoundingMode::HALF_UP);
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(zero, mc, r));
+}
+
+TEST(BigDecimalTest, DivideNonTerminatingWithoutScaleTest)
+{
+    // One third has no end: without a scale or a rounding mode the answer is
+    // refused instead of being invented.
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("1");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("3");
+    AutoPtr<IBigDecimal> r;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(b, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Divide(b, RoundingMode::UNNECESSARY, r));
+}
+
+TEST(BigDecimalTest, SetScaleUnnecessaryTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("1.23456");
+    AutoPtr<IBigDecimal> r;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->SetScale(2, RoundingMode::UNNECESSARY, r));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->SetScale(2, r));
+
+    AutoPtr<IBigDecimal> exact;
+    EXPECT_EQ(NOERROR, a->SetScale(5, RoundingMode::UNNECESSARY, exact));
+    String str;
+    exact->ToPlainString(str);
+    EXPECT_STREQ("1.23456", str.string());
+}
+
+TEST(BigDecimalTest, DivideToIntegralValueTest)
+{
+    // The integral part of the quotient, with the scale the dividend and the
+    // divisor ask for.
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("10.0");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("2.0");
+    AutoPtr<IBigDecimal> r;
+    EXPECT_EQ(NOERROR, a->DivideToIntegralValue(b, r));
+    String str;
+    r->ToPlainString(str);
+    EXPECT_STREQ("5", str.string());
+
+    AutoPtr<IBigDecimal> c = MakeBigDecimal("1.00");
+    AutoPtr<IBigDecimal> d = MakeBigDecimal("0.1");
+    EXPECT_EQ(NOERROR, c->DivideToIntegralValue(d, r));
+    r->ToPlainString(str);
+    EXPECT_STREQ("10.0", str.string());
+
+    AutoPtr<IBigDecimal> e = MakeBigDecimal("-7.5");
+    AutoPtr<IBigDecimal> f = MakeBigDecimal("2");
+    // The integral part keeps the scale the dividend and the divisor ask for
+    EXPECT_EQ(NOERROR, e->DivideToIntegralValue(f, r));
+    r->ToPlainString(str);
+    EXPECT_STREQ("-3.0", str.string());
+}
+
+TEST(BigDecimalTest, DivideAndRemainderTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("7.5");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("2.0");
+    Array<IBigDecimal*> qr;
+    ECode ec = a->DivideAndRemainder(b, &qr);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_EQ(2, qr.GetLength());
+    String quotient, remainder;
+    qr[0]->ToPlainString(quotient);
+    qr[1]->ToPlainString(remainder);
+    EXPECT_STREQ("3", quotient.string());
+    EXPECT_STREQ("1.5", remainder.string());
+}
+
+TEST(BigDecimalTest, PrecisionAndScaleTest)
+{
+    struct {
+        const char* value;
+        Integer precision;
+        Integer scale;
+        Integer signum;
+    } cases[] = {
+        { "0", 1, 0, 0 },
+        { "0.000", 1, 3, 0 },
+        { "0.0001", 1, 4, 1 },
+        { "1", 1, 0, 1 },
+        { "-1", 1, 0, -1 },
+        { "1.00", 3, 2, 1 },
+        { "-1.00", 3, 2, -1 },
+        { "1E+3", 1, -3, 1 },
+        { "-1E-5", 1, 5, -1 },
+        { "123.456", 6, 3, 1 },
+        { "-0.000001", 1, 6, -1 },
+        { "99999999999999999999999999999", 29, 0, 1 },
+    };
+    for (Integer i = 0; i < (Integer)(sizeof(cases) / sizeof(cases[0])); ++i) {
+        AutoPtr<IBigDecimal> bd = MakeBigDecimal(cases[i].value);
+        Integer precision = -1, scale = -1, signum = -12345;
+        bd->Precision(precision);
+        bd->Scale(scale);
+        bd->Signum(signum);
+        EXPECT_EQ(cases[i].precision, precision) << "precision of " << cases[i].value;
+        EXPECT_EQ(cases[i].scale, scale) << "scale of " << cases[i].value;
+        EXPECT_EQ(cases[i].signum, signum) << "signum of " << cases[i].value;
+    }
+}
+
+TEST(BigDecimalTest, CompareToCaseTest)
+{
+    struct {
+        const char* a;
+        const char* b;
+        Integer expected;
+    } cases[] = {
+        { "0", "0", 0 },
+        { "1", "1.0", 0 },
+        { "1.0", "1.00", 0 },
+        { "1", "2", -1 },
+        { "2", "1", 1 },
+        { "-1", "1", -1 },
+        { "1", "-1", 1 },
+        { "0.1", "0.10", 0 },
+        { "1E+3", "1000", 0 },
+        { "1E+3", "1000.0", 0 },
+        { "-0.000001", "0", -1 },
+        { "0", "-0.000001", 1 },
+        { "99999999999999999999999999999", "1E+30", -1 },
+    };
+    for (Integer i = 0; i < (Integer)(sizeof(cases) / sizeof(cases[0])); ++i) {
+        AutoPtr<IBigDecimal> a = MakeBigDecimal(cases[i].a);
+        AutoPtr<IBigDecimal> b = MakeBigDecimal(cases[i].b);
+        Integer cmp = -12345;
+        ECode ec = IComparable::Probe(a)->CompareTo(b, cmp);
+        EXPECT_EQ(NOERROR, ec);
+        EXPECT_EQ(cases[i].expected, cmp) << "compareTo(" << cases[i].a << ", "
+                                          << cases[i].b << ")";
+    }
+}
+
+TEST(BigDecimalTest, MinMaxTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("2.5");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("2.50");
+    AutoPtr<IBigDecimal> r;
+    String str;
+
+    EXPECT_EQ(NOERROR, a->Min(b, r));
+    r->ToPlainString(str);
+    EXPECT_STREQ("2.5", str.string());
+
+    // The two values are equal, and the maximum of two equal values is this
+    EXPECT_EQ(NOERROR, a->Max(b, r));
+    r->ToPlainString(str);
+    EXPECT_STREQ("2.5", str.string());
+}
+
+TEST(BigDecimalTest, ToBigIntegerTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("123.456");
+    AutoPtr<IBigInteger> bi;
+    EXPECT_EQ(NOERROR, a->ToBigInteger(bi));
+    String str = Object::ToString(bi);
+    EXPECT_STREQ("123", str.string());
+
+    // Nothing is lost when the value is a whole one.
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("1E+3");
+    EXPECT_EQ(NOERROR, b->ToBigInteger(bi));
+    str = Object::ToString(bi);
+    EXPECT_STREQ("1000", str.string());
+
+    // The fractional part is refused when it cannot be dropped.
+    AutoPtr<IBigDecimal> c = MakeBigDecimal("1E-3");
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, c->ToBigIntegerExact(bi));
+}
+
+TEST(BigDecimalTest, ToBigIntegerExactTest)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("1E+3");
+    AutoPtr<IBigInteger> bi;
+    EXPECT_EQ(NOERROR, a->ToBigIntegerExact(bi));
+    String str = Object::ToString(bi);
+    EXPECT_STREQ("1000", str.string());
+
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("-2.00");
+    EXPECT_EQ(NOERROR, b->ToBigIntegerExact(bi));
+    str = Object::ToString(bi);
+    EXPECT_STREQ("-2", str.string());
 }
 
 int main(int argc, char **argv)

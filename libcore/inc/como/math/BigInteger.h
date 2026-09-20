@@ -34,6 +34,17 @@ using como::util::IRandom;
 namespace como {
 namespace math {
 
+/**
+ * The magnitude of a BigInteger is kept as an array of unsigned 32 bit digits
+ * stored in a signed Integer: negating one of them is done modulo 2^32, which
+ * a plain unary minus would leave undefined for the digit 0x80000000.
+ */
+inline Integer NegateMagnitudeDigit(
+    /* [in] */ Integer digit)
+{
+    return static_cast<Integer>(0u - static_cast<unsigned int>(digit));
+}
+
 class BigInteger : public SyncObject,
                    public IBigInteger,
                    public INumber,
@@ -317,7 +328,12 @@ private:
 
     Boolean mIsValid = false;
 
-    Integer mFirstNonzeroDigit = 0;
+    /**
+     * The index of the lowest non zero digit of the magnitude, or -2 when it
+     * has not been looked for yet: -2 is what says "not computed", 0 is a
+     * perfectly possible answer.
+     */
+    Integer mFirstNonzeroDigit = -2;
 
     Integer mHashCode = 0;
 
