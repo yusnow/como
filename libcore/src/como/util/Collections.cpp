@@ -34,17 +34,29 @@ static const InterfaceID IID_ReverseComparator2 = {
 void Collections::Reverse(
     /* [in] */ IList* list)
 {
-    Integer size;
+    // A list that is not there is nothing to turn round.
+    if (nullptr == list) {
+        return;
+    }
+
+    Integer size = 0;
     list->GetSize(size);
     if (size < REVERSE_THRESHOLD || nullptr != IRandomAccess::Probe(list)) {
-        for (Integer i = 0, mid = size >> 1, j = size - 1; i < mid; i++, j--) {
-            Swap(list, i, j);
+        for (Integer i = 0, mid = size >> 1, j = size - 1;  i < mid;  i++, j--) {
+            /**
+             * Two places are turned round, and a place that is not in the
+             * list is not one to write in: when one of the two is refused,
+             * the rest is left as it is rather than written over.
+             */
+            if (FAILED(Swap(list, i, j))) {
+                return;
+            }
         }
     } else {
         AutoPtr<IListIterator> fwd, rev;
         list->GetListIterator(fwd);
         list->GetListIterator(size, rev);
-        for (Integer i = 0, mid = size >> 1; i < mid; i++) {
+        for (Integer i = 0, mid = size >> 1;  i < mid;  i++) {
             AutoPtr<IInterface> e1, e2;
             rev->Previous(e1);
             fwd->Next(e2);
@@ -54,26 +66,45 @@ void Collections::Reverse(
     }
 }
 
-void Collections::Swap(
+ECode Collections::Swap(
     /* [in] */ IList* list,
     /* [in] */ Integer i,
     /* [in] */ Integer j)
 {
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IInterface> e1, e2;
-    list->Get(i, e1);
-    list->Set(j, e1, &e2);
-    list->Set(i, e2);
+    /**
+     * What is in one place is asked for before it is written in the other:
+     * an index that is not in the list reads nothing, and writing nothing
+     * where something was would have taken that something away.
+     */
+    FAIL_RETURN(list->Get(i, e1));
+    FAIL_RETURN(list->Set(j, e1, &e2));
+    return list->Set(i, e2);
 }
 
 AutoPtr<ISet> Collections::CreateUnmodifiableSet(
     /* [in] */ ISet* set)
 {
+    // A set that is not there is not one to wrap: what is wrapped is asked
+    // about, and asking nothing is not answered.
+    if (nullptr == set) {
+        return nullptr;
+    }
+
     return new UnmodifiableSet(set);
 }
 
 AutoPtr<IList> Collections::CreateUnmodifiableList(
     /* [in] */ IList* list)
 {
+    if (nullptr == list) {
+        return nullptr;
+    }
+
     return (nullptr != IRandomAccess::Probe(list)) ? new UnmodifiableRandomAccessList(list)
                                                    : new UnmodifiableList(list);
 }
@@ -82,6 +113,10 @@ AutoPtr<ICollection> Collections::CreateSynchronizedCollection(
     /* [in] */ ICollection* c,
     /* [in] */ ISynchronize* mutex)
 {
+    if (nullptr == c) {
+        return nullptr;
+    }
+
     return new SynchronizedCollection(c, mutex);
 }
 
@@ -89,6 +124,10 @@ AutoPtr<ISet> Collections::CreateSynchronizedSet(
     /* [in] */ ISet* s,
     /* [in] */ ISynchronize* mutex)
 {
+    if (nullptr == s) {
+        return nullptr;
+    }
+
     return new SynchronizedSet(s, mutex);
 }
 
@@ -96,6 +135,10 @@ AutoPtr<IList> Collections::CreateSynchronizedList(
     /* [in] */ IList* l,
     /* [in] */ ISynchronize* mutex)
 {
+    if (nullptr == l) {
+        return nullptr;
+    }
+
     if (nullptr != IRandomAccess::Probe(l)) {
         return new SynchronizedRandomAccessList(l, mutex);
     } else {
@@ -148,7 +191,13 @@ AutoPtr<IMap> Collections::CreateSingletonMap(
     if (nullptr == map) {
         return nullptr;
     }
-    map->Put(key, value);
+    /**
+     * What is put in is asked for afterwards. When it does not go in, the
+     * map is not handed out as if it were the map that was asked for.
+     */
+    if (FAILED(map->Put(key, value))) {
+        return nullptr;
+    }
     return map;
 }
 
@@ -1579,7 +1628,7 @@ ECode Collections::ReverseComparator::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& isEqual)
 {
-    isEqual = (IComparator*)this == IComparator::Probe(obj);
+    isEqual = ((IComparator*)this == IComparator::Probe(obj));
     return NOERROR;
 }
 

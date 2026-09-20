@@ -405,6 +405,13 @@ private:
 
     void ClearCounted();
 
+    /**
+     * Whether every character of this one is a single byte of the kind that
+     * fits in ASCII. The answer is kept in mCharCount once it is known, the
+     * way the count of characters is.
+     */
+    Boolean IsAllAscii() const;
+
     static Char GetCharInternal(
         /* [in] */ const char* cur,
         /* [in] */ Integer* byteSize);
@@ -413,6 +420,16 @@ public:
     static constexpr Char INVALID_CHAR = 0x110000;
 
 private:
+    /**
+     * mCharCount holds the number of characters and two things known about
+     * them: COUNTED, that the number is there at all, and ALL_ASCII, that
+     * every character is one byte. Both are cleared together by
+     * ClearCounted, which is what a change to the string calls.
+     */
+    static constexpr Integer COUNTED = 1 << 31;
+    static constexpr Integer ALL_ASCII = 1 << 30;
+    static constexpr Integer COUNTED_COUNT_MASK = 0x3FFFFFFF;
+
     static constexpr Integer MIN_CODE_POINT = 0x000000;
     static constexpr Integer MAX_CODE_POINT = 0x10FFFF;
     static constexpr Integer MIN_HIGH_SURROGATE = 0xD800;

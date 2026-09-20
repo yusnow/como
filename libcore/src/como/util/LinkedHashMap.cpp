@@ -49,6 +49,12 @@ ECode LinkedHashMap::Constructor()
 ECode LinkedHashMap::Constructor(
     /* [in] */ IMap* m)
 {
+    // A map that is not there is not a map to copy: it is the same answer
+    // as the one a HashMap gives for it.
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     FAIL_RETURN(HashMap::Constructor());
     mAccessOrder = false;
     PutMapEntries(m, false);

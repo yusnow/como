@@ -412,6 +412,12 @@ ECode Formatter::Format(
                 }
                 break;
             }
+            /**
+             * An argument is asked for, and there has to be one at the
+             * place it is asked for: an index that ran past the end, or one
+             * before the beginning, is not answered with whatever happens
+             * to be in the array at some other place.
+             */
             case -1: {  // relative index
                 if (last < 0 || (nullptr != args && last > args->GetLength() - 1)) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
@@ -436,7 +442,7 @@ ECode Formatter::Format(
             }
             default: {  // explicit index
                 last = index - 1;
-                if (nullptr != args && last > args->GetLength() - 1) {
+                if (last < 0 || (nullptr != args && last > args->GetLength() - 1)) {
                     return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
                 }
                 ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[last]), l);
@@ -675,10 +681,16 @@ ECode Formatter::FormatSpecifier::Constructor(
     mOwner = owner;
     Integer idx = 1;
 
-    Index(indexStr);
-    ToFlags(flagsStr);
-    Width(widthStr);
-    Precision(precisionStr);
+    /**
+     * Each part is answered as it is read: an index that will not fit, a
+     * flag that is not one, a width that is not a width. A part that was
+     * not read is not answered with what happened to be left over from
+     * before - it is refused, and the format is not formatted at all.
+     */
+    FAIL_RETURN(Index(indexStr));
+    FAIL_RETURN(ToFlags(flagsStr));
+    FAIL_RETURN(Width(widthStr));
+    FAIL_RETURN(Precision(precisionStr));
 
     if (!tTStr.IsNull()) {
         mDt = true;
@@ -707,16 +719,29 @@ ECode Formatter::FormatSpecifier::Constructor(
     return NOERROR;
 }
 
-Integer Formatter::FormatSpecifier::Index(
+ECode Formatter::FormatSpecifier::Index(
     /* [in] */ const String& s)
 {
+    mIndex = 0;
     if (!s.IsNull()) {
-        ECode ec = StringUtils::ParseInteger(s, mIndex);
-        CHECK(SUCCEEDED(ec));
-    } else {
-        mIndex = 0;
+        Integer index = 0;
+        /**
+         * A number that will not fit in what holds it is not a number to
+         * count arguments with: it is refused, rather than counted with
+         * whatever was in the counter before it was read.
+         */
+        ECode ec = StringUtils::ParseInteger(s, index);
+        if (FAILED(ec)) {
+            /**
+             * There is no argument at an index that is not one, so what is
+             * said is that the argument is missing.
+             */
+            Logger::E("Formatter", "An argument index of \"%s\" is not one.", s.string());
+            return E_MISSING_FORMAT_ARGUMENT_EXCEPTION;
+        }
+        mIndex = index;
     }
-    return mIndex;
+    return NOERROR;
 }
 
 ECode Formatter::FormatSpecifier::GetIndex(

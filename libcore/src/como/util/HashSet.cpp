@@ -42,12 +42,17 @@ ECode HashSet::Constructor()
 ECode HashSet::Constructor(
     /* [in] */ ICollection* c)
 {
-    Integer size;
+    // A collection that is not there has no size to be asked for, and
+    // nothing in it to hold.
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
     c->GetSize(size);
     FAIL_RETURN(CHashMap::New(Math::Max((Integer)(size / .75f) + 1, 16), IID_IHashMap,
                               (IInterface**)&mMap));
-    AddAll(c);
-    return NOERROR;
+    return AddAll(c);
 }
 
 ECode HashSet::Constructor(

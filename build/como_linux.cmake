@@ -67,11 +67,12 @@ else()
         "${COMMON_EXE_LINKER_FLAGS}" CACHE STRING "" FORCE)
 endif()
 
-# Sanitizers. $COMO_SANITIZE is "address" or "thread"; anything else, or
-# nothing at all, builds without them. Every binary gets them: a library
-# built with them and one built without them do not agree about memory.
-if("$ENV{COMO_SANITIZE}" STREQUAL "address"
-        OR "$ENV{COMO_SANITIZE}" STREQUAL "thread")
+# Sanitizers. $COMO_SANITIZE names the sanitizers to compile in, one of
+# "address", "thread" and "undefined", or several of them separated by commas
+# ("address,undefined"); anything else, or nothing at all, builds without them.
+# Every binary gets them: a library built with them and one built without them
+# do not agree about memory.
+if("$ENV{COMO_SANITIZE}" MATCHES "address|thread|undefined")
     set(SANITIZER_C_FLAGS
         "-fsanitize=$ENV{COMO_SANITIZE} -fno-omit-frame-pointer -g")
     set(SANITIZER_LINK_FLAGS "-fsanitize=$ENV{COMO_SANITIZE}")

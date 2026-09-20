@@ -283,10 +283,10 @@ protected:
         /* [in] */ Integer toIndex) override;
 
 private:
-    void EnsureCapacityHelper(
+    ECode EnsureCapacityHelper(
         /* [in] */ Integer minCapacity);
 
-    void Grow(
+    ECode Grow(
         /* [in] */ Integer minCapacity);
 
     static Integer HugeCapacity(

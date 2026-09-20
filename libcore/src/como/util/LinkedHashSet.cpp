@@ -45,11 +45,16 @@ ECode LinkedHashSet::Constructor()
 ECode LinkedHashSet::Constructor(
     /* [in] */ ICollection* c)
 {
-    Integer size;
+    // A collection that is not there has no size to be asked for, and
+    // nothing in it to hold.
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
     c->GetSize(size);
-    HashSet::Constructor(Math::Max(2 * size, 11), .75f, true);
-    AddAll(c);
-    return NOERROR;
+    FAIL_RETURN(HashSet::Constructor(Math::Max(2 * size, 11), .75f, true));
+    return AddAll(c);
 }
 
 }  // namespace util

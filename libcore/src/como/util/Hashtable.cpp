@@ -75,7 +75,13 @@ ECode Hashtable::Constructor(
 ECode Hashtable::Constructor(
     /* [in] */ IMap* t)
 {
-    Integer size;
+    // A map that is not there is not a map to copy: asking how big it is
+    // would be asking nothing, and what it holds would not be held here.
+    if (nullptr == t) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
     t->GetSize(size);
     FAIL_RETURN(Constructor(Math::Max(2 * size, 11), 0.75));
     return PutAll(t);
@@ -219,6 +225,15 @@ void Hashtable::Rehash()
         newCapacity = MAX_ARRAY_SIZE;
     }
     Array<HashtableEntry*> newMap = Array<HashtableEntry*>(newCapacity);
+    if (newMap.IsNull()) {
+        /**
+         * There was not enough for the wider table, so the one that is here
+         * stays: a table that cannot grow is still a table, and what is in
+         * it is still in it. Putting the narrower one in its place would
+         * have emptied it.
+         */
+        return;
+    }
 
     mModCount++;
     mThreshold = (Integer)Math::Min(newCapacity * mLoadFactor, (Float)MAX_ARRAY_SIZE + 1);
@@ -294,7 +309,9 @@ ECode Hashtable::Put(
         }
     }
 
-    AddEntry(hash, key, value, index);
+    // The pair goes in, or it does not, and what is said back is which: a
+    // key that was not put in is not in it, and the caller is told.
+    FAIL_RETURN(AddEntry(hash, key, value, index));
     if (nullptr != prevValue)
         *prevValue = nullptr;
 

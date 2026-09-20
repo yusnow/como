@@ -72,6 +72,17 @@ ECode Vector::CopyInto(
 {
     AutoLock lock(this);
 
+    /**
+     * What is copied has to have somewhere to go: an array that is too
+     * narrow for what is in it is not filled with part of it, and nothing
+     * else is written either.
+     */
+    if (anArray.GetLength() < mElementCount) {
+        Logger::E("Vector", "An array of %d for %d elements.",
+                  anArray.GetLength(), mElementCount);
+        return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     anArray.Copy(0, mElementData, 0, mElementCount);
     return NOERROR;
 }
@@ -83,7 +94,7 @@ ECode Vector::TrimToSize()
     mModCount++;
     Integer oldCapacity = mElementData.GetLength();
     if (mElementCount < oldCapacity) {
-        Arrays::CopyOf(mElementData, mElementCount, &mElementData);
+        return Arrays::CopyOf(mElementData, mElementCount, &mElementData);
     }
     return NOERROR;
 }
@@ -95,20 +106,21 @@ ECode Vector::EnsureCapacity(
 
     if (minCapacity > 0) {
         mModCount++;
-        EnsureCapacityHelper(minCapacity);
+        return EnsureCapacityHelper(minCapacity);
     }
     return NOERROR;
 }
 
-void Vector::EnsureCapacityHelper(
+ECode Vector::EnsureCapacityHelper(
     /* [in] */ Integer minCapacity)
 {
     if (minCapacity - mElementData.GetLength() > 0) {
-        Grow(minCapacity);
+        return Grow(minCapacity);
     }
+    return NOERROR;
 }
 
-void Vector::Grow(
+ECode Vector::Grow(
     /* [in] */ Integer minCapacity)
 {
     Integer oldCapacity = mElementData.GetLength();
@@ -120,7 +132,13 @@ void Vector::Grow(
     if (newCapacity - MAX_ARRAY_SIZE > 0) {
         newCapacity = HugeCapacity(minCapacity);
     }
-    Arrays::CopyOf(mElementData, newCapacity, &mElementData);
+    /**
+     * What is asked for may be more than there is to give. When it is, the
+     * table behind this vector is the one it was, and the element that was
+     * to go in it does not go in at all: it is not written over an element
+     * that is already there.
+     */
+    return Arrays::CopyOf(mElementData, newCapacity, &mElementData);
 }
 
 Integer Vector::HugeCapacity(
@@ -134,9 +152,19 @@ ECode Vector::SetSize(
 {
     AutoLock lock(this);
 
+    /**
+     * A size that is less than nothing is no size at all: taken as it is, it
+     * would leave a count of less than nothing behind, and every place that
+     * is asked for is then measured against that.
+     */
+    if (newSize < 0) {
+        Logger::E("Vector", "A size of %d is not one.", newSize);
+        return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     mModCount++;
     if (newSize > mElementCount) {
-        EnsureCapacityHelper(newSize);
+        FAIL_RETURN(EnsureCapacityHelper(newSize));
     } else {
         for (Integer i = newSize; i < mElementCount; i++) {
             mElementData.Set(i, nullptr);
@@ -335,7 +363,10 @@ ECode Vector::GetElementAt(
 {
     AutoLock lock(this);
 
-    if (index >= mElementCount) {
+    // An index before the beginning is no more in it than one past the end:
+    // the array behind this one answers the first element for either, which
+    // is not what was asked for.
+    if ((index < 0) || (index >= mElementCount)) {
         Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -374,7 +405,7 @@ ECode Vector::SetElementAt(
 {
     AutoLock lock(this);
 
-    if (index >= mElementCount) {
+    if ((index < 0) || (index >= mElementCount)) {
         Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -410,11 +441,13 @@ ECode Vector::InsertElementAt(
     AutoLock lock(this);
 
     mModCount++;
-    if (index > mElementCount) {
+    // One past the end is where an element is added; one before the beginning
+    // is not a place at all.
+    if ((index < 0) || (index > mElementCount)) {
         Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
-    EnsureCapacityHelper(mElementCount + 1);
+    FAIL_RETURN(EnsureCapacityHelper(mElementCount + 1));
     mElementData.Copy(index + 1, mElementData, index, mElementCount - index);
     mElementData.Set(index, obj);
     mElementCount++;
@@ -427,7 +460,7 @@ ECode Vector::AddElement(
     AutoLock lock(this);
 
     mModCount++;
-    EnsureCapacityHelper(mElementCount + 1);
+    FAIL_RETURN(EnsureCapacityHelper(mElementCount + 1));
     mElementData.Set(mElementCount++, e);
     return NOERROR;
 }
@@ -473,8 +506,10 @@ ECode Vector::CloneImpl(
     AutoLock lock(this);
 
     Vector* v = (Vector*)newObj;
+    Array<IInterface*> copy;
+    FAIL_RETURN(Arrays::CopyOf(mElementData, mElementCount, &copy));
     v->mElementCount = mElementCount;
-    Arrays::CopyOf(mElementData, mElementCount, &v->mElementData);
+    v->mElementData = std::move(copy);
     v->mModCount = 0;
     return NOERROR;
 }
@@ -495,7 +530,11 @@ ECode Vector::ToArray(
 
     Array<IInterface*> array(mElementCount);
     for (Integer i = 0; i < mElementCount; i++) {
-        array.Set(i, mElementData[i]->Probe(iid));
+        /**
+         * Nothing is in a place that holds nothing, and nothing in it is not
+         * asked what it is: what goes out is nothing, as what was put in was.
+         */
+        array.Set(i, nullptr != mElementData[i] ? mElementData[i]->Probe(iid) : nullptr);
     }
     *objs = std::move(array);
     return NOERROR;
@@ -513,7 +552,7 @@ ECode Vector::Get(
 {
     AutoLock lock(this);
 
-    if (index >= mElementCount) {
+    if ((index < 0) || (index >= mElementCount)) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     obj = mElementData[index];
@@ -527,7 +566,9 @@ ECode Vector::Set(
 {
     AutoLock lock(this);
 
-    if (index > mElementCount) {
+    // What is set is an element that is there: one at the end of the count is
+    // not, and neither is one before the beginning.
+    if ((index < 0) || (index >= mElementCount)) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -545,7 +586,7 @@ ECode Vector::Add(
     AutoLock lock(this);
 
     mModCount++;
-    EnsureCapacityHelper(mElementCount + 1);
+    FAIL_RETURN(EnsureCapacityHelper(mElementCount + 1));
     mElementData.Set(mElementCount++, obj);
     if (nullptr != changed) {
         *changed = true;
@@ -574,7 +615,7 @@ ECode Vector::Remove(
     AutoLock lock(this);
 
     mModCount++;
-    if (index >= mElementCount) {
+    if ((index < 0) || (index >= mElementCount)) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (nullptr != obj) {
@@ -614,9 +655,9 @@ ECode Vector::AddAll(
     AutoLock lock(this);
 
     Array<IInterface*> a;
-    c->ToArray(&a);
+    FAIL_RETURN(c->ToArray(&a));
     Integer numNew = a.GetLength();
-    EnsureCapacityHelper(mElementCount + numNew);
+    FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
     mElementData.Copy(mElementCount, a, 0, numNew);
     mElementCount += numNew;
     if (nullptr != changed) {
@@ -659,9 +700,9 @@ ECode Vector::AddAll(
     }
 
     Array<IInterface*> a;
-    c->ToArray(&a);
+    FAIL_RETURN(c->ToArray(&a));
     Integer numNew = a.GetLength();
-    EnsureCapacityHelper(mElementCount + numNew);
+    FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
 
     Integer numMoved = mElementCount - index;
     if (numMoved > 0) {

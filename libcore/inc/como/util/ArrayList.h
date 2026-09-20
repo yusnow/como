@@ -298,13 +298,13 @@ protected:
         /* [in] */ Integer size);
 
 private:
-    void EnsureCapacityInternal(
+    ECode EnsureCapacityInternal(
         /* [in] */ Integer minCapacity);
 
-    void EnsureExplicitCapacity(
+    ECode EnsureExplicitCapacity(
         /* [in] */ Integer minCapacity);
 
-    void Grow(
+    ECode Grow(
         /* [in] */ Integer minCapacity);
 
     static Integer HugeCapacity(

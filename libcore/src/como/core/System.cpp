@@ -187,17 +187,27 @@ AutoPtr<IProperties> System::SetDefaultChangeableProperties(
     ECode ec;
     Boolean contains;
 
+    /**
+     * What is asked about is the table of properties that cannot be changed,
+     * and that table is not there when the component that makes it could not
+     * be loaded - a library that is missing, or one whose metadata does not
+     * read. There is then nothing to decide against, and asking the table
+     * anyway is asking nothing at all.
+     */
+    AutoPtr<IHashtable> unchangeable = IHashtable::Probe(sUnchangeableProps);
+    if (nullptr == unchangeable) {
+        return nullptr;
+    }
+
     String tmpdirProp("como.io.tmpdir");
-    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(CoreUtils::Box(tmpdirProp), contains),
-        !contains) {
+    if (unchangeable->ContainsKey(CoreUtils::Box(tmpdirProp), contains), !contains) {
         ec = p->SetProperty(tmpdirProp, String("/tmp"));
         if (FAILED(ec))
             return nullptr;
     }
 
     String uhProp("user.home");
-    if (IHashtable::Probe(sUnchangeableProps)->ContainsKey(CoreUtils::Box(uhProp), contains),
-        !contains) {
+    if (unchangeable->ContainsKey(CoreUtils::Box(uhProp), contains), !contains) {
         ec = p->SetProperty(uhProp, String(""));
         if (FAILED(ec))
             return nullptr;
@@ -214,7 +224,11 @@ ECode System::SetUnchangeableSystemProperty(
     if (nullptr == sUnchangeableProps) {
         FAIL_RETURN(StaticInitialize());
     }
-    IHashtable::Probe(sUnchangeableProps)->Put(CoreUtils::Box(key), CoreUtils::Box(value));
+    AutoPtr<IHashtable> unchangeable = IHashtable::Probe(sUnchangeableProps);
+    if (nullptr == unchangeable) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    unchangeable->Put(CoreUtils::Box(key), CoreUtils::Box(value));
     return NOERROR;
 }
 
@@ -224,6 +238,9 @@ ECode System::AddLegacyLocaleSystemProperties()
     FAIL_RETURN(GetProperty("user.locale", "", locale));
     if (!locale.IsEmpty()) {
         AutoPtr<ILocale> l = CLocale::ForLanguageTag(locale);
+        if (nullptr == l) {
+            return NOERROR;
+        }
         String language, country, variant;
         l->GetLanguage(language);
         l->GetCountry(country);

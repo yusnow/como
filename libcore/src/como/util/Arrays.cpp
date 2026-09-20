@@ -81,7 +81,10 @@ Integer Arrays::BinarySearch0(
     Integer high = toIndex - 1;
 
     while (low <= high) {
-        Integer mid = ((UInteger)(low + high)) >> 1;
+        /* The two ends are added before they are shifted, and the sum of the two
+           widest there are does not fit in a signed one: it is added as
+           unsigned, which is what the shift right is worked out from. */
+        Integer mid = ((UInteger)low + (UInteger)high) >> 1;
         Long midVal = a[mid];
 
         if (midVal < key) {
@@ -112,7 +115,10 @@ Integer Arrays::BinarySearch0(
     Integer high = toIndex - 1;
 
     while (low <= high) {
-        Integer mid = ((UInteger)(low + high)) >> 1;
+        /* The two ends are added before they are shifted, and the sum of the two
+           widest there are does not fit in a signed one: it is added as
+           unsigned, which is what the shift right is worked out from. */
+        Integer mid = ((UInteger)low + (UInteger)high) >> 1;
         Integer cmp = a[mid].Compare(key);
 
         if (cmp < 0) {
@@ -144,7 +150,10 @@ Integer Arrays::BinarySearch0(
     Integer high = toIndex - 1;
 
     while (low <= high) {
-        Integer mid = ((UInteger)(low + high)) >> 1;
+        /* The two ends are added before they are shifted, and the sum of the two
+           widest there are does not fit in a signed one: it is added as
+           unsigned, which is what the shift right is worked out from. */
+        Integer mid = ((UInteger)low + (UInteger)high) >> 1;
         IComparable* midVal = IComparable::Probe(a[mid]);
         CHECK(nullptr != midVal);
         Integer cmp;
@@ -174,7 +183,10 @@ Integer Arrays::BinarySearch0(
     Integer high = toIndex - 1;
 
     while (low <= high) {
-        Integer mid = ((UInteger)(low + high)) >> 1;
+        /* The two ends are added before they are shifted, and the sum of the two
+           widest there are does not fit in a signed one: it is added as
+           unsigned, which is what the shift right is worked out from. */
+        Integer mid = ((UInteger)low + (UInteger)high) >> 1;
         IInterface* midVal = a[mid];
         Integer cmp;
         c->Compare(midVal, key, cmp);
@@ -636,7 +648,13 @@ ECode ArraysArrayList::ToArray(
 
     Array<IInterface*> ret(mA.GetLength());
     for (Long i = 0; i < mA.GetLength(); i++) {
-        ret.Set(0, mA[i]->Probe(iid));
+        /**
+         * An element that is not there has nothing to be asked for, and it
+         * is put back as it is. Each element is written in its own place:
+         * writing them all in the first one is writing all but one of them
+         * over.
+         */
+        ret.Set(i, (nullptr == mA[i]) ? nullptr : mA[i]->Probe(iid));
     }
     *objs = ret;
     return NOERROR;
@@ -646,6 +664,14 @@ ECode ArraysArrayList::Get(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IInterface>& obj)
 {
+    // The array behind this list is only so wide: what is asked for has to
+    // be in it, and an index that is not is refused rather than answered
+    // with the first element it holds.
+    if ((index < 0) || (index >= mA.GetLength())) {
+        Logger::E("ArraysArrayList", "Index: %d, Size: %lld", index, mA.GetLength());
+        return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     obj = mA[index];
     return NOERROR;
 }
@@ -655,6 +681,11 @@ ECode ArraysArrayList::Set(
     /* [in] */ IInterface* obj,
     /* [out] */ IInterface** prevObj)
 {
+    if ((index < 0) || (index >= mA.GetLength())) {
+        Logger::E("ArraysArrayList", "Index: %d, Size: %lld", index, mA.GetLength());
+        return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     if (nullptr != prevObj) {
         *prevObj = mA[index];
         REFCOUNT_ADD(*prevObj);

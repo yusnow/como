@@ -21,9 +21,13 @@
 #
 # What is here:
 #   core        the boundary of the text, the numbers, the bits and the uuids
+#   collections the index, the element and the walk over a collection
+#   parse       the text of a number, and the base64 of a block of bytes
 #   lifecycle   the count of references, and what several threads make of it
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
 add_subdirectory(core)
+add_subdirectory(collections)
+add_subdirectory(parse)
 add_subdirectory(lifecycle)

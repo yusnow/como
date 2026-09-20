@@ -113,6 +113,10 @@ ECode HashMap::Constructor()
 ECode HashMap::Constructor(
     /* [in] */ IMap* m)
 {
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     mLoadFactor = DEFAULT_LOAD_FACTOR;
     PutMapEntries(m, false);
     return NOERROR;
@@ -272,6 +276,14 @@ AutoPtr<IInterface> HashMap::PutVal(
     Array<Node*>& tab = mTable;
     if (tab.IsNull() || tab.GetLength() == 0) {
         tab = Resize();
+        if (tab.GetLength() == 0) {
+            /**
+             * There is no table to put it in, and the width of one is what
+             * the place in it is worked out from: with no width there is no
+             * place. Nothing is put in, and nothing is said to have been.
+             */
+            return nullptr;
+        }
     }
 
     Integer n = tab.GetLength();
@@ -359,6 +371,16 @@ Array<HashMap::Node*> HashMap::Resize()
 
     mThreshold = newThr;
     Array<Node*> newTab(newCap);
+    if (newTab.IsNull()) {
+        /**
+         * There was not enough for the wider table, so the one that is here
+         * stays, with the count it rehashes at: a table that cannot grow is
+         * still a table, and what is in it is still in it. Putting an empty
+         * one in its place would have emptied it.
+         */
+        mThreshold = oldThr;
+        return oldTab;
+    }
     mTable = newTab;
     if (oldTab.IsNull()) {
         return newTab;

@@ -268,6 +268,17 @@ Char String::GetChar(
         return INVALID_CHAR;
     }
 
+    // One byte to a character, so the character asked for is the byte at that
+    // offset. Without this the offset is walked to from the beginning, and a
+    // loop that reads every character of a long string takes time quadratic
+    // in its length: a hundred thousand digits is a minute and a half.
+    if (IsAllAscii()) {
+        if ((index >= GetByteLength()) || ('\0' == mString[index])) {
+            return INVALID_CHAR;
+        }
+        return (Char)(Byte)mString[index];
+    }
+
     Integer byteSize;
     const char* p = mString;
     const char* end = mString + GetByteLength() + 1;
@@ -1333,23 +1344,46 @@ ECode String::UnlockBuffer(
 void String::SetCharCount(
     /* [in] */ Integer charCount) const
 {
-    mCharCount = (0x7FFFFFFF & charCount);
-    mCharCount |= (1 << 31);
+    mCharCount = (COUNTED_COUNT_MASK & charCount);
+    mCharCount |= COUNTED;
 }
 
 Integer String::GetCharCount() const
 {
-    return (0x7FFFFFFF & mCharCount);
+    return (COUNTED_COUNT_MASK & mCharCount);
 }
 
 Boolean String::IsCounted() const
 {
-    return (mCharCount & (1 << 31)) != 0;
+    return (mCharCount & COUNTED) != 0;
 }
 
 void String::ClearCounted()
 {
     mCharCount = 0;
+}
+
+Boolean String::IsAllAscii() const
+{
+    if ((mCharCount & ALL_ASCII) != 0) {
+        return true;
+    }
+
+    // Whether every character of this one is a single byte is worth knowing
+    // once and remembering: with it, the character at an offset is the byte
+    // at that offset, and without it every GetChar has to walk the string
+    // from the beginning, which makes a loop over a long string quadratic.
+    const char* p = mString;
+    const char* end = mString + GetByteLength();
+    while (p < end) {
+        if (!IsASCII(*p)) {
+            return false;
+        }
+        p++;
+    }
+
+    mCharCount |= ALL_ASCII;
+    return true;
 }
 
 Char String::GetCharInternal(

@@ -116,7 +116,10 @@ function como_linux_common()
     # directory, so that switching to it and back does not rebuild the same
     # code twice with different flags.
     if [ -n "${COMO_SANITIZE:-}" ]; then
-        export BUILD=$BUILD.$COMO_SANITIZE
+        # Several sanitizers at once are written "address,undefined". A comma
+        # in the name of a directory is only asking for trouble, so it takes
+        # dashes.
+        export BUILD=$BUILD.${COMO_SANITIZE//,/-}
     fi
 
     export OUT_PATH=$ROOT/out/target/$BUILD
@@ -187,6 +190,20 @@ function como_linux_x64_tsan()
 {
     export ARCH=x64
     export COMO_SANITIZE=thread
+    export VERSION=dbg
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The address sanitizer and the undefined behaviour sanitizer in one build:
+# what is written past the end of a block, and the arithmetic and the
+# conversions the language leaves undefined. The two of them together find
+# things neither finds alone - a wraparound that decides the size of a copy,
+# for one.
+function como_linux_x64_aubsan()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=address,undefined
     export VERSION=dbg
     como_linux_common
     export COMO_WITH_RPC=rpc

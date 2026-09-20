@@ -188,7 +188,7 @@ private:
             /* [out] */ String& str) override;
 
     private:
-        Integer Index(
+        ECode Index(
             /* [in] */ const String& s);
 
         ECode ToFlags(

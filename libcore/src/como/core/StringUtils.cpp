@@ -287,7 +287,13 @@ static void GetChars(
     // Fall thru to fast mode for smaller numbers
     // assert(i <= 65536, i);
     for (;;) {
-        q = (unsigned int)(i * 52429) >> (16 + 3);
+        /**
+         * The quotient is taken the way Java takes it, where the multiplication
+         * wraps around: it is done unsigned, where the wraparound is defined.
+         * As a signed product it would overflow for anything past 40953, which
+         * is undefined behaviour.
+         */
+        q = static_cast<Integer>(((UInteger)i * 52429u) >> (16 + 3));
         r = i - ((q << 3) + (q << 1));  // r = i-(q*10) ...
         buf[--charPos] = digits[r];
         i = q;
@@ -443,6 +449,9 @@ String StringUtils::ToString(
     }
     Integer size = (i < 0) ? StringSize(-i) + 1 : StringSize(i);
     Array<Char> buf(size);
+    if (buf.IsNull()) {
+        return nullptr;
+    }
     GetChars(i, size, buf);
     return String(buf);
 }
@@ -520,8 +529,8 @@ String StringUtils::ToOctalString(
     Integer cursor = bufLen;
 
     do {
-        buf[--cursor] = digits[static_cast<Integer>(i) & 7];
-    } while ((i = (static_cast<UInteger>(i) >> 3)) != 0);
+        buf[--cursor] = digits[static_cast<Integer>(i & 7)];
+    } while ((i = (static_cast<ULong>(i) >> 3)) != 0);
 
     return String(buf + cursor, bufLen - cursor);
 }
@@ -538,9 +547,32 @@ String StringUtils::ToHexString(
     const Char* DIGITS = upperCase ? upperCaseDigits : digits;
     do {
         buf[--cursor] = DIGITS[i & 0xf];
-    } while ((i = (static_cast<UInteger>(i) >> 4)) != 0 || (bufLen - cursor < minWidth));
+    } while ((i = (static_cast<UInteger>(i) >> 4)) != 0 ||
+             ((cursor > 0) && (bufLen - cursor < minWidth)));
 
-    return String(buf + cursor, bufLen - cursor);
+    Integer size = bufLen - cursor;
+    if (size >= minWidth) {
+        return String(buf + cursor, size);
+    }
+
+    /**
+     * More width was asked for than the eight characters an int can ever
+     * need, and those eight are all the buffer has: filling the rest of the
+     * width here would write in front of it. The padding is put on the left,
+     * in an array of the width that was asked for.
+     */
+    Array<Char> padded(minWidth);
+    if (padded.IsNull()) {
+        return nullptr;
+    }
+    Integer padding = minWidth - size;
+    for (Integer j = 0;  j < padding;  j++) {
+        padded.Set(j, U'0');
+    }
+    for (Integer j = 0;  j < size;  j++) {
+        padded.Set(padding + j, (Char)buf[cursor + j]);
+    }
+    return String(padded);
 }
 
 String StringUtils::ToHexString(

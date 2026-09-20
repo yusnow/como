@@ -63,8 +63,13 @@ ECode TreeMap::Constructor(
 ECode TreeMap::Constructor(
     /* [in] */ ISortedMap* m)
 {
+    // A map that is not there has no order to take, and no pairs in it.
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     m->Comparator(mComparator);
-    Integer size;
+    Integer size = 0;
     IMap::Probe(m)->GetSize(size);
     AutoPtr<ISet> entrySet;
     IMap::Probe(m)->GetEntrySet(entrySet);

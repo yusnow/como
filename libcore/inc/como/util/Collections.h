@@ -788,7 +788,7 @@ public:
     static void Reverse(
         /* [in] */ IList* list);
 
-    static void Swap(
+    static ECode Swap(
         /* [in] */ IList* list,
         /* [in] */ Integer i,
         /* [in] */ Integer j);

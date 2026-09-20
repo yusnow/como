@@ -98,32 +98,33 @@ ECode ArrayList::EnsureCapacity(
                             : DEFAULT_CAPACITY;
 
     if (minCapacity > minExpand) {
-        EnsureExplicitCapacity(minCapacity);
+        return EnsureExplicitCapacity(minCapacity);
     }
     return NOERROR;
 }
 
-void ArrayList::EnsureCapacityInternal(
+ECode ArrayList::EnsureCapacityInternal(
     /* [in] */ Integer minCapacity)
 {
     if (mElementData.Equals(GetDEFAULTCAPACITY_EMPTY_ELEMENTDATA())) {
         minCapacity = Math::Max(DEFAULT_CAPACITY, minCapacity);
     }
 
-    EnsureExplicitCapacity(minCapacity);
+    return EnsureExplicitCapacity(minCapacity);
 }
 
-void ArrayList::EnsureExplicitCapacity(
+ECode ArrayList::EnsureExplicitCapacity(
     /* [in] */ Integer minCapacity)
 {
     mModCount++;
 
     if (minCapacity - mElementData.GetLength() > 0) {
-        Grow(minCapacity);
+        return Grow(minCapacity);
     }
+    return NOERROR;
 }
 
-void ArrayList::Grow(
+ECode ArrayList::Grow(
     /* [in] */ Integer minCapacity)
 {
     Integer oldCapacity = mElementData.GetLength();
@@ -134,7 +135,13 @@ void ArrayList::Grow(
     if (newCapacity - MAX_ARRAY_SIZE > 0) {
         newCapacity = HugeCapacity(minCapacity);
     }
-    Arrays::CopyOf(mElementData, newCapacity, &mElementData);
+    /**
+     * What is asked for may be more than there is to give. When it is, the
+     * table behind this list is the one it was, and the element that was to
+     * go in it does not go in at all: it is not written over an element that
+     * is already there.
+     */
+    return Arrays::CopyOf(mElementData, newCapacity, &mElementData);
 }
 
 Integer ArrayList::HugeCapacity(
@@ -247,7 +254,10 @@ ECode ArrayList::Get(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IInterface>& obj)
 {
-    if (index >= mSize) {
+    // An index before the beginning is no more in it than one past the end.
+    // The array behind this one answers the first element for either, which
+    // is not the one that was asked for, so it is refused here.
+    if ((index < 0) || (index >= mSize)) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -261,7 +271,7 @@ ECode ArrayList::Set(
     /* [in] */ IInterface* obj,
     /* [out] */ IInterface** prevObj)
 {
-    if (index >= mSize) {
+    if ((index < 0) || (index >= mSize)) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -278,7 +288,7 @@ ECode ArrayList::Add(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* result)
 {
-    EnsureCapacityInternal(mSize + 1);
+    FAIL_RETURN(EnsureCapacityInternal(mSize + 1));
     mElementData.Set(mSize++, obj);
     if (nullptr != result)
         *result = true;
@@ -294,7 +304,7 @@ ECode ArrayList::Add(
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    EnsureCapacityInternal(mSize + 1);
+    FAIL_RETURN(EnsureCapacityInternal(mSize + 1));
     for (Integer i = mSize; i > index; i--) {
         mElementData.Set(i, mElementData[i - 1]);
     }
@@ -307,7 +317,7 @@ ECode ArrayList::Remove(
     /* [in] */ Integer index,
     /* [out] */ IInterface** obj)
 {
-    if (index >= mSize) {
+    if ((index < 0) || (index >= mSize)) {
         Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -391,7 +401,7 @@ ECode ArrayList::AddAll(
     Array<IInterface*> a;
     c->ToArray(&a);
     Integer numNew = a.GetLength();
-    EnsureCapacityInternal(mSize + numNew);
+    FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
     mElementData.Copy(mSize, a, 0, numNew);
     mSize += numNew;
     if (nullptr != result)
@@ -415,7 +425,7 @@ ECode ArrayList::AddAll(
     Array<IInterface*> a;
     c->ToArray(&a);
     Integer numNew = a.GetLength();
-    EnsureCapacityInternal(mSize + numNew);
+    FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
 
     if (numNew > 0) {
         for (Integer i = mSize - 1; i > mSize - numNew - 1; i--) {

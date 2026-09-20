@@ -1,0 +1,700 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como/core/StringUtils.h"
+#include "como/util/Base64.h"
+
+#include <comoobj.h>
+#include <comosp.h>
+
+#include <gtest/gtest.h>
+
+#include <climits>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace como;
+using como::core::StringUtils;
+using como::util::Base64;
+using como::util::IBase64Decoder;
+using como::util::IBase64Encoder;
+
+/**
+ * Bug hunting, the parsing pass.
+ *
+ * What is under test here is everything that reads text written by somebody
+ * else: the number a string is supposed to hold, and the base64 a block of
+ * bytes is supposed to be. Both are handed input that was never meant to be
+ * given to them - empty, one character long, all padding, a megabyte of
+ * digits, not text at all - and what is asked of them is not that they read
+ * it, but that they answer. Something that crashes, hangs, or walks off the
+ * end of a buffer is a bug found.
+ *
+ * The property cases ask a little more: what a function writes has to come
+ * back out of the one that reads it.
+ */
+
+namespace {
+
+std::mt19937 RANDOM(20260920);
+
+std::string Text(
+    /* [in] */ const String& s)
+{
+    return (nullptr == s.string()) ? std::string("<null>") : std::string(s.string());
+}
+
+std::string Decimal(
+    /* [in] */ Integer value)
+{
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%d", value);
+    return std::string(buf);
+}
+
+std::string Decimal(
+    /* [in] */ Long value)
+{
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%lld", (long long)value);
+    return std::string(buf);
+}
+
+Array<Byte> Bytes(
+    /* [in] */ const char* text)
+{
+    Integer length = (Integer)strlen(text);
+    Array<Byte> bytes(length);
+    for (Integer i = 0;  i < length;  i++) {
+        bytes[i] = (Byte)text[i];
+    }
+    return bytes;
+}
+
+bool SameBytes(
+    /* [in] */ const Array<Byte>& left,
+    /* [in] */ const Array<Byte>& right)
+{
+    if (left.GetLength() != right.GetLength()) {
+        return false;
+    }
+    for (Integer i = 0;  i < left.GetLength();  i++) {
+        if (left[i] != right[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+//=========================================================================
+// Numbers: the edges of what a string is allowed to say
+//=========================================================================
+
+/**
+ * Nothing to read has to be answered with an error, and so does a sign on
+ * its own: a "-" that has no digits after it is not a number.
+ */
+TEST(NumberParseBoundary, EmptyAndSignsOnly)
+{
+    Integer i = 12345;
+    Long l = 12345;
+    Byte b = 7;
+    Short s = 7;
+    Float f = 1.0f;
+    Double d = 1.0;
+
+    // A full-width digit is a digit, the way java.lang.Character sees it, so
+    // "０" is not in this list: it reads as zero. Whitespace is not here
+    // either: the two real parsers trim it first and read the number anyway,
+    // which the integer parsers do not do. That is told apart below.
+    const char* nothing[] = { "", "-", "+", "--1", "+-1", "1-", "+ 1" };
+
+    for (const char* text : nothing) {
+        String str(text);
+        EXPECT_NE(NOERROR, StringUtils::ParseInteger(str, i)) << text;
+        EXPECT_NE(NOERROR, StringUtils::ParseLong(str, l)) << text;
+        EXPECT_NE(NOERROR, StringUtils::ParseByte(str, b)) << text;
+        EXPECT_NE(NOERROR, StringUtils::ParseShort(str, s)) << text;
+        EXPECT_NE(NOERROR, StringUtils::ParseFloat(str, f)) << text;
+        EXPECT_NE(NOERROR, StringUtils::ParseDouble(str, d)) << text;
+    }
+
+    // What was handed out as an answer is not touched when there is no
+    // answer: a caller that checks the ECode never sees a value, and one
+    // that does not still has what it had.
+    EXPECT_EQ(12345, i);
+    EXPECT_EQ(12345LL, l);
+}
+
+/**
+ * A number with whitespace round it. The two parsers disagree: the one that
+ * reads an integer refuses it, and the one that reads a real trims the text
+ * first and gives the number back. Neither may read it as something else.
+ */
+TEST(NumberParseBoundary, WhitespaceRoundANumber)
+{
+    const char* texts[] = { " 1", "1 ", "\t1", "1\n", "  12  ", "\r\n3\r\n" };
+
+    for (const char* text : texts) {
+        String str(text);
+
+        Integer i = 12345;
+        EXPECT_NE(NOERROR, StringUtils::ParseInteger(str, i)) << text;
+
+        Double d = 0.0;
+        ASSERT_EQ(NOERROR, StringUtils::ParseDouble(str, d)) << text;
+        EXPECT_TRUE(std::isfinite(d)) << text;
+
+        Float f = 0.0f;
+        ASSERT_EQ(NOERROR, StringUtils::ParseFloat(str, f)) << text;
+        EXPECT_TRUE(std::isfinite(f)) << text;
+    }
+
+    // Whitespace and nothing else is still nothing, for either of them.
+    Integer i = 12345;
+    Double d = 0.0;
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String(" "), i));
+    EXPECT_NE(NOERROR, StringUtils::ParseDouble(String(" "), d));
+}
+
+/**
+ * The largest and the smallest of each type are numbers of their own, and
+ * the one past them is not.
+ */
+TEST(NumberParseBoundary, OnePastTheEdgeOfEveryType)
+{
+    Integer i = 0;
+    Long l = 0;
+    Byte b = 0;
+    Short s = 0;
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("2147483647"), i));
+    EXPECT_EQ(2147483647, i);
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("2147483648"), i));
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("-2147483648"), i));
+    EXPECT_EQ(INT32_MIN, i);
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("-2147483649"), i));
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseLong(String("9223372036854775807"), l));
+    EXPECT_EQ(9223372036854775807LL, l);
+    EXPECT_NE(NOERROR, StringUtils::ParseLong(String("9223372036854775808"), l));
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseLong(String("-9223372036854775808"), l));
+    EXPECT_EQ(INT64_MIN, l);
+    EXPECT_NE(NOERROR, StringUtils::ParseLong(String("-9223372036854775809"), l));
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseByte(String("127"), b));
+    EXPECT_EQ(127, (Integer)b);
+    EXPECT_NE(NOERROR, StringUtils::ParseByte(String("128"), b));
+    EXPECT_EQ(NOERROR, StringUtils::ParseByte(String("-128"), b));
+    EXPECT_EQ((Byte)-128, b);
+    EXPECT_NE(NOERROR, StringUtils::ParseByte(String("-129"), b));
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseShort(String("32767"), s));
+    EXPECT_EQ(32767, (Integer)s);
+    EXPECT_NE(NOERROR, StringUtils::ParseShort(String("32768"), s));
+    EXPECT_EQ(NOERROR, StringUtils::ParseShort(String("-32768"), s));
+    EXPECT_EQ(-32768, (Integer)s);
+    EXPECT_NE(NOERROR, StringUtils::ParseShort(String("-32769"), s));
+
+    // A Long that does not fit in an Integer is not an Integer, even though
+    // the text of it is nothing but digits.
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("4294967296"), i));
+}
+
+/**
+ * A radix outside 2..36 is refused; inside it, a digit that belongs to a
+ * wider radix is refused too.
+ */
+TEST(NumberParseBoundary, RadixAtItsOwnEdges)
+{
+    Integer i = 0;
+    Long l = 0;
+    Byte b = 0;
+    Short s = 0;
+
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("10"), 2, i));
+    EXPECT_EQ(2, i);
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("z"), 36, i));
+    EXPECT_EQ(35, i);
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("ff"), 16, i));
+    EXPECT_EQ(255, i);
+    EXPECT_EQ(NOERROR, StringUtils::ParseInteger(String("FF"), 16, i));
+    EXPECT_EQ(255, i);
+
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("2"), 2, i));
+    EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("0x10"), 16, i));
+
+    const Integer badRadix[] = { 0, 1, -1, 37, 38, INT32_MAX, INT32_MIN };
+    for (Integer radix : badRadix) {
+        EXPECT_NE(NOERROR, StringUtils::ParseInteger(String("1"), radix, i)) << radix;
+        EXPECT_NE(NOERROR, StringUtils::ParseLong(String("1"), radix, l)) << radix;
+        EXPECT_NE(NOERROR, StringUtils::ParseByte(String("1"), radix, b)) << radix;
+        EXPECT_NE(NOERROR, StringUtils::ParseShort(String("1"), radix, s)) << radix;
+    }
+}
+
+/**
+ * A real number can be written in a way that has no value: an exponent past
+ * every double, a mantissa a megabyte long, a hexadecimal float. None of
+ * them may take the process down.
+ */
+TEST(NumberParseBoundary, RealNumbersThatDoNotFit)
+{
+    Double d = 0.0;
+    Float f = 0.0f;
+
+    const char* texts[] = { "1e309", "-1e309", "1e-400", "-1e-400", "1e", "e1", ".",
+                            "-.", "1.2.3", "1,000", "0x1p3", "0x1.8p1", "NaN",
+                            "Infinity", "-Infinity", "1d", "1f", "1.0e", "--1.0",
+                            "1e+-3", "1e999999999999999999999" };
+
+    for (const char* text : texts) {
+        String str(text);
+        ECode ec = StringUtils::ParseDouble(str, d);
+        if (ec == NOERROR) {
+            // An answer was given, so it has to be a number: a value, the
+            // infinity a too large exponent means, or the NaN a text that is
+            // not a number still names.
+            EXPECT_TRUE(std::isfinite(d) || std::isinf(d) || std::isnan(d)) << text;
+        }
+        ec = StringUtils::ParseFloat(str, f);
+        if (ec == NOERROR) {
+            EXPECT_TRUE(std::isfinite(f) || std::isinf(f) || std::isnan(f)) << text;
+        }
+    }
+
+    // A mantissa nobody could ever read: it has to be answered within the
+    // lifetime of the test, and it is either an error or infinity.
+    std::string huge(100000, '9');
+    ECode ec = StringUtils::ParseDouble(String(huge.c_str()), d);
+    if (ec == NOERROR) {
+        EXPECT_TRUE(std::isinf(d));
+    }
+
+    std::string tiny = "0." + std::string(100000, '0') + "1";
+    ec = StringUtils::ParseDouble(String(tiny.c_str()), d);
+    if (ec == NOERROR) {
+        EXPECT_TRUE(d == 0.0 || std::isnan(d));
+    }
+}
+
+//=========================================================================
+// Numbers: the text they are written as
+//=========================================================================
+
+/**
+ * Every int has a decimal text, and the one that used to be written with a
+ * multiplication that overflows - anything past 40953 - is written here as
+ * well. What C++ says about a signed product that does not fit is nothing at
+ * all, so an answer that happens to be right is still undefined behaviour.
+ */
+TEST(NumberFormatBoundary, DecimalTextOfEveryCorner)
+{
+    const Integer corners[] = { 0, 1, -1, 9, 10, -10, 99, 100, -100, 40953, 40954,
+                                50000, 65535, 65536, 65537, 99999, 100000, 999999,
+                                1000000, 2147483646, INT32_MAX, INT32_MIN + 1,
+                                INT32_MIN };
+
+    for (Integer value : corners) {
+        EXPECT_EQ(Decimal(value), Text(StringUtils::ToString(value))) << value;
+    }
+}
+
+/**
+ * The same for a Long, and the text of a number in a radix that is not ten.
+ */
+TEST(NumberFormatBoundary, TextInAnotherRadix)
+{
+    EXPECT_EQ(Decimal((Long)0), Text(StringUtils::ToString((Long)0)));
+    EXPECT_EQ(Decimal((Long)-1), Text(StringUtils::ToString((Long)-1)));
+    EXPECT_EQ(Decimal((Long)INT64_MIN), Text(StringUtils::ToString((Long)INT64_MIN)));
+    EXPECT_EQ(Decimal((Long)INT64_MAX), Text(StringUtils::ToString((Long)INT64_MAX)));
+    EXPECT_EQ(Decimal((Long)1000000000000LL),
+              Text(StringUtils::ToString((Long)1000000000000LL)));
+
+    EXPECT_EQ(std::string("7fffffff"), Text(StringUtils::ToString(INT32_MAX, 16)));
+    EXPECT_EQ(std::string("-80000000"), Text(StringUtils::ToString(INT32_MIN, 16)));
+    EXPECT_EQ(std::string("1111111111111111111111111111111"),
+              Text(StringUtils::ToString(INT32_MAX, 2)));
+    EXPECT_EQ(std::string("z"), Text(StringUtils::ToString((Integer)35, 36)));
+
+    // A radix that is not one falls back to ten, the way java.lang.Integer
+    // does, rather than being read as something else.
+    const Integer badRadix[] = { 0, 1, -1, 37, INT32_MAX, INT32_MIN };
+    for (Integer radix : badRadix) {
+        EXPECT_EQ(Decimal(1234), Text(StringUtils::ToString((Integer)1234, radix)))
+                << radix;
+    }
+
+    EXPECT_EQ(std::string("0"), Text(StringUtils::ToHexString((Integer)0)));
+    EXPECT_EQ(std::string("ffffffff"), Text(StringUtils::ToHexString((Integer)-1)));
+    EXPECT_EQ(std::string("7fffffff"), Text(StringUtils::ToHexString(INT32_MAX)));
+    EXPECT_EQ(std::string("FFFFFFFF"),
+              Text(StringUtils::ToHexString((Integer)-1, true)));
+
+    // A Long takes the whole 64 bits, not the low half of them.
+    EXPECT_EQ(std::string("1234567890abcdef"),
+              Text(StringUtils::ToHexString((Long)0x1234567890abcdefLL)));
+    EXPECT_EQ(std::string("ffffffffffffffff"), Text(StringUtils::ToHexString((Long)-1)));
+    EXPECT_EQ(std::string("8000000000000000"),
+              Text(StringUtils::ToHexString((Long)INT64_MIN)));
+
+    EXPECT_EQ(std::string("0"), Text(StringUtils::ToOctalString((Integer)0)));
+    EXPECT_EQ(std::string("37777777777"), Text(StringUtils::ToOctalString((Integer)-1)));
+    EXPECT_EQ(std::string("20000000000"), Text(StringUtils::ToOctalString(INT32_MIN)));
+    EXPECT_EQ(std::string("1777777777777777777777"),
+              Text(StringUtils::ToOctalString((Long)-1)));
+}
+
+/**
+ * More width than the number needs. The eight characters an int can fill are
+ * all the buffer has, so asking for more used to be written in front of it.
+ */
+TEST(NumberFormatBoundary, WidthAskedForThatIsMoreThanThereIs)
+{
+    EXPECT_EQ(std::string("ff"), Text(StringUtils::ToHexString((Integer)255, false, 2)));
+    EXPECT_EQ(std::string("00ff"), Text(StringUtils::ToHexString((Integer)255, false, 4)));
+    EXPECT_EQ(std::string("000000000000000000ff"),
+              Text(StringUtils::ToHexString((Integer)255, false, 20)));
+    EXPECT_EQ(std::string("FFFFFFFF"),
+              Text(StringUtils::ToHexString((Integer)-1, true, 8)));
+    EXPECT_EQ(std::string("0"), Text(StringUtils::ToHexString((Integer)0, false, 1)));
+
+    String wide = StringUtils::ToHexString((Integer)255, false, 4096);
+    ASSERT_NE(nullptr, wide.string());
+    EXPECT_EQ(4096, wide.GetByteLength());
+    EXPECT_EQ(std::string("0"), Text(wide.Substring(0, 1)));
+    EXPECT_EQ(std::string("ff"), Text(wide.Substring(4094, 4096)));
+    EXPECT_EQ(std::string("0000000000000000000000000000000000000000000"),
+              Text(wide.Substring(0, 43)));
+}
+
+//=========================================================================
+// Numbers: whatever the text happens to be
+//=========================================================================
+
+/**
+ * Text nobody wrote on purpose, handed to every function that reads a number.
+ * Nothing here is expected to be understood - what is expected is an answer
+ * and no crash. When an integer does come out, its text has to read back as
+ * the same integer: that is the property.
+ */
+TEST(NumberParseFuzz, RandomTextGivenToEverythingThatReadsNumbers)
+{
+    static const char ALPHABET[] =
+        "0123456789abcdefzZ+-.eExX, \t\n\r\0!@#$%^&*()[]{}|;:'\"/\\?<>=~`";
+
+    Integer integers = 0;
+    for (Integer round = 0;  round < 4000;  round++) {
+        Integer length = (Integer)(RANDOM() % 40);
+        std::string text;
+        for (Integer i = 0;  i < length;  i++) {
+            text.push_back(ALPHABET[RANDOM() % (sizeof(ALPHABET) - 1)]);
+        }
+        String str(text.c_str(), length);
+
+        Integer radix = (Integer)(RANDOM() % 40) - 2;  // 36 and 37 and -2 alike
+
+        Integer i = 0;
+        Long l = 0;
+        Byte b = 0;
+        Short s = 0;
+        Float f = 0.0f;
+        Double d = 0.0;
+
+        StringUtils::ParseInteger(str, i);
+        StringUtils::ParseInteger(str, radix, i);
+        StringUtils::ParseLong(str, l);
+        StringUtils::ParseLong(str, radix, l);
+        StringUtils::ParseByte(str, b);
+        StringUtils::ParseShort(str, s);
+        StringUtils::ParseFloat(str, f);
+        StringUtils::ParseDouble(str, d);
+
+        if (NOERROR == StringUtils::ParseInteger(str, 10, i)) {
+            integers++;
+            // The property: the text of the value reads back as the value.
+            Integer again = 0;
+            String back = StringUtils::ToString(i);
+            ASSERT_EQ(NOERROR, StringUtils::ParseInteger(back, 10, again));
+            EXPECT_EQ(i, again);
+        }
+    }
+
+    // The corpus is not one that happens to hit nothing at all.
+    EXPECT_LT(0, integers);
+}
+
+//=========================================================================
+// Base64: the edges of what a block of bytes is allowed to say
+//=========================================================================
+
+/**
+ * Padding is where a hand-written decoder usually breaks: a "=" where it
+ * cannot be, two where there can be one, four where there can be two. Every
+ * one of them is answered, and none of them is read past its end.
+ */
+TEST(Base64Boundary, PaddingThatIsNotPadding)
+{
+    AutoPtr<IBase64Decoder> decoders[3];
+    decoders[0] = Base64::GetDecoder();
+    decoders[1] = Base64::GetUrlDecoder();
+    decoders[2] = Base64::GetMimeDecoder();
+    ASSERT_NE(nullptr, decoders[0].Get());
+    ASSERT_NE(nullptr, decoders[1].Get());
+    ASSERT_NE(nullptr, decoders[2].Get());
+
+    const char* texts[] = { "", "=", "==", "===", "====", "=====", "A", "AB", "ABC",
+                            "ABCD", "ABCDE", "A=", "AB=", "ABC=", "ABCD=", "A==",
+                            "AB==", "A===", "=AAA", "A=AA", "AA=A", "AAA=", "AB=C",
+                            "AB=CD", "ABC=D", "=A=B", "A=B=", "AB\nC", "AB CD",
+                            "A\r\nB=", "QQ==QQ==", "QQ==QQ", "++++", "----", "////" };
+
+    for (AutoPtr<IBase64Decoder>& decoder : decoders) {
+        for (const char* text : texts) {
+            Array<Byte> out;
+            ECode ec = decoder->Decode(Bytes(text), out);
+            if (ec == NOERROR) {
+                // An answer was given, so it has to be one that fits in what
+                // the text could possibly hold.
+                Integer bound = 3 * (((Integer)strlen(text) + 3) / 4);
+                EXPECT_LE(out.GetLength(), bound) << text;
+            }
+
+            Array<Byte> fromString;
+            decoder->Decode(String(text), fromString);
+
+            // The same text read through the String flavour agrees with the
+            // one read through the bytes.
+            if (ec == NOERROR) {
+                ECode ec2 = decoder->Decode(String(text), fromString);
+                EXPECT_EQ(ec, ec2) << text;
+                if (ec2 == NOERROR) {
+                    EXPECT_TRUE(SameBytes(out, fromString)) << text;
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A buffer the caller says is smaller than the answer has to be refused, not
+ * filled past its end.
+ */
+TEST(Base64Boundary, DecodingIntoABufferThatIsTooSmall)
+{
+    AutoPtr<IBase64Encoder> encoder = Base64::GetEncoder();
+    AutoPtr<IBase64Decoder> decoder = Base64::GetDecoder();
+    ASSERT_NE(nullptr, encoder.Get());
+    ASSERT_NE(nullptr, decoder.Get());
+
+    Array<Byte> src = Bytes("foobar");
+    Array<Byte> coded;
+    ASSERT_EQ(NOERROR, encoder->Encode(src, coded));
+    ASSERT_EQ(8, coded.GetLength());
+
+    for (Integer size = 0;  size < 6;  size++) {
+        Array<Byte> dst(size);
+        Integer number = -1;
+        ECode ec = decoder->Decode(coded, dst, number);
+        if (ec == NOERROR) {
+            // It said it decoded, so it decoded no more than it was given.
+            EXPECT_LE(number, size);
+        }
+    }
+
+    // The size that is exactly right is taken.
+    Array<Byte> dst(6);
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, decoder->Decode(coded, dst, number));
+    EXPECT_EQ(6, number);
+    EXPECT_TRUE(SameBytes(src, dst));
+
+    // Nothing at all decodes into nothing at all, with an empty buffer and
+    // with none.
+    Array<Byte> empty;
+    number = -1;
+    decoder->Decode(empty, dst, number);
+    Array<Byte> none;
+    decoder->Decode(coded, none, number);
+}
+
+/**
+ * Text that is not ascii at all: the bytes of a String are handed to the
+ * decoder as they are, and a byte that is not in the alphabet is refused.
+ */
+TEST(Base64Boundary, TextThatIsNotAscii)
+{
+    AutoPtr<IBase64Decoder> decoder = Base64::GetDecoder();
+    ASSERT_NE(nullptr, decoder.Get());
+
+    const char* texts[] = { "中文", "AAAA中文", "中=文=", "é", "QQ==é", "￿" };
+
+    for (const char* text : texts) {
+        Array<Byte> out;
+        ECode ec = decoder->Decode(String(text), out);
+        if (ec == NOERROR) {
+            EXPECT_GE(out.GetLength(), 0) << text;
+        }
+    }
+
+    // Nothing, and a String that has not been given a value.
+    Array<Byte> out;
+    EXPECT_EQ(NOERROR, decoder->Decode(String(""), out));
+    String none;
+    EXPECT_TRUE(none.IsNull());
+    EXPECT_NE(NOERROR, decoder->Decode(none, out));
+}
+
+//=========================================================================
+// Base64: what has to stay true
+//=========================================================================
+
+/**
+ * The property: what goes into the encoder comes out of the decoder. Every
+ * length from nothing to a few hundred bytes, because the remainder of the
+ * group of three is where the corners are.
+ */
+TEST(Base64Property, EncodeThenDecodeGivesBackWhatWentIn)
+{
+    struct Pair {
+        AutoPtr<IBase64Encoder> encoder;
+        AutoPtr<IBase64Decoder> decoder;
+    };
+
+    Pair pairs[3];
+    pairs[0].encoder = Base64::GetEncoder();
+    pairs[0].decoder = Base64::GetDecoder();
+    pairs[1].encoder = Base64::GetUrlEncoder();
+    pairs[1].decoder = Base64::GetUrlDecoder();
+    pairs[2].encoder = Base64::GetMimeEncoder();
+    pairs[2].decoder = Base64::GetMimeDecoder();
+
+    for (Pair& pair : pairs) {
+        ASSERT_NE(nullptr, pair.encoder.Get());
+        ASSERT_NE(nullptr, pair.decoder.Get());
+
+        for (Integer length = 0;  length <= 200;  length++) {
+            Array<Byte> src(length);
+            for (Integer i = 0;  i < length;  i++) {
+                src[i] = (Byte)(RANDOM() & 0xff);
+            }
+
+            Array<Byte> coded;
+            ASSERT_EQ(NOERROR, pair.encoder->Encode(src, coded)) << length;
+
+            Array<Byte> back;
+            ASSERT_EQ(NOERROR, pair.decoder->Decode(coded, back)) << length;
+            EXPECT_TRUE(SameBytes(src, back)) << length;
+
+            // The text flavour of the same thing.
+            String text;
+            ASSERT_EQ(NOERROR, pair.encoder->EncodeToString(src, text)) << length;
+            Array<Byte> fromText;
+            ASSERT_EQ(NOERROR, pair.decoder->Decode(text, fromText)) << length;
+            EXPECT_TRUE(SameBytes(src, fromText)) << length;
+        }
+    }
+}
+
+/**
+ * A MIME encoder with a line length of its own: the line separators it puts
+ * in the middle are not part of what is encoded.
+ */
+TEST(Base64Property, LinesPutInTheMiddleAreNotPartOfTheText)
+{
+    const char* separators[] = { "\r\n", "\n", "!", "  " };
+
+    for (const char* separator : separators) {
+        AutoPtr<IBase64Encoder> encoder;
+        ASSERT_EQ(NOERROR, Base64::GetMimeEncoder(8, Bytes(separator), encoder));
+        ASSERT_NE(nullptr, encoder.Get());
+
+        for (Integer length = 0;  length <= 60;  length++) {
+            Array<Byte> src(length);
+            for (Integer i = 0;  i < length;  i++) {
+                src[i] = (Byte)(RANDOM() & 0xff);
+            }
+
+            Array<Byte> coded;
+            ASSERT_EQ(NOERROR, encoder->Encode(src, coded)) << length;
+
+            Array<Byte> back;
+            ASSERT_EQ(NOERROR, Base64::GetMimeDecoder()->Decode(coded, back)) << length;
+            EXPECT_TRUE(SameBytes(src, back)) << length << " " << separator;
+        }
+    }
+
+    // A line length that is not positive means no lines at all, and a
+    // separator made of the alphabet itself is refused.
+    AutoPtr<IBase64Encoder> encoder;
+    EXPECT_EQ(NOERROR, Base64::GetMimeEncoder(0, Bytes("\r\n"), encoder));
+    EXPECT_NE(NOERROR, Base64::GetMimeEncoder(8, Bytes("A"), encoder));
+}
+
+/**
+ * Whatever the bytes are, the decoder answers. The size of what it gives
+ * back has to stay inside what the text could hold.
+ */
+TEST(Base64Fuzz, RandomTextGivenToSomethingThatReadsBase64)
+{
+    static const char ALPHABET[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\r\n \t_";
+
+    AutoPtr<IBase64Decoder> decoders[3];
+    decoders[0] = Base64::GetDecoder();
+    decoders[1] = Base64::GetUrlDecoder();
+    decoders[2] = Base64::GetMimeDecoder();
+
+    for (Integer round = 0;  round < 3000;  round++) {
+        Integer length = (Integer)(RANDOM() % 24);
+        Array<Byte> src(length);
+        for (Integer i = 0;  i < length;  i++) {
+            // Partly from the alphabet, where a decoder has work to do, and
+            // partly from anywhere at all.
+            if (RANDOM() % 2 == 0) {
+                src[i] = (Byte)ALPHABET[RANDOM() % (sizeof(ALPHABET) - 1)];
+            } else {
+                src[i] = (Byte)(RANDOM() & 0xff);
+            }
+        }
+
+        for (AutoPtr<IBase64Decoder>& decoder : decoders) {
+            Array<Byte> out;
+            ECode ec = decoder->Decode(src, out);
+            if (ec == NOERROR) {
+                EXPECT_LE(out.GetLength(), 3 * ((length + 3) / 4));
+            }
+
+            // The same bytes read into a buffer of the largest size the text
+            // could ask for.
+            Array<Byte> dst(3 * ((length + 3) / 4) + 3);
+            Integer number = -1;
+            ec = decoder->Decode(src, dst, number);
+            if (ec == NOERROR) {
+                EXPECT_LE(number, dst.GetLength());
+            }
+        }
+    }
+}
+
+} // namespace

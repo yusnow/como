@@ -32,6 +32,10 @@ IMPORT_GTEST()
 add_executable(testBugHuntLifecycle
     ${SOURCES})
 target_link_libraries(testBugHuntLifecycle comort.so ${GTEST_LIBS})
+# The headers this one includes are put into ${INC_DIR} by the targets that
+# own them - comoobj.h by util - and without saying so here a build from
+# nothing can try to compile it before they are there.
+add_dependencies(testBugHuntLifecycle util libtest)
 
 COPY(testBugHuntLifecycle ${BUGHUNT_LIFECYCLE_OBJ_DIR}/testBugHuntLifecycle ${BIN_DIR})
 

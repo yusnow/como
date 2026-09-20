@@ -47,7 +47,10 @@ IMPORT_GTEST()
 add_executable(testComoContext
     ${SOURCES})
 target_link_libraries(testComoContext comort.so libcore.so ${GTEST_LIBS})
-add_dependencies(testComoContext comort libcore gtest gtest_main)
+# It reads the headers of the BigInteger contract, and those are written by
+# the cdlc run that belongs to testBigInteger: without saying so here, a
+# build from nothing can try to compile this one before they exist.
+add_dependencies(testComoContext comort libcore gtest gtest_main testBigInteger)
 
 COPY(testComoContext ${ComoContext_OBJ_DIR}/testComoContext ${BIN_DIR})
 
