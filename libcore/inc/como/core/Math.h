@@ -356,7 +356,7 @@ inline Long Math::Abs(
 inline Double Math::Abs(
     /* [in] */ Double a) {
     return LongBitsToDouble(0x7fffffffffffffffll & DoubleToRawLongBits(a));
-    // 7 6 5 4 3 2 1 0
+                            // 7 6 5 4 3 2 1 0
 }
 
 inline Integer Math::Max(
@@ -503,9 +503,11 @@ inline Long Math::Round(
     // 2^63, the smallest Double that is out of the range of a Long
     if (a >= 9223372036854775808.0) {
         return 0x7fffffffffffffffll;
+               // 7 6 5 4 3 2 1 0
     }
     if (a <= -9223372036854775808.0) {
         return 0x8000000000000000ll;
+               // 7 6 5 4 3 2 1 0
     }
     return (Long)floor(a + 0.5);
 }
@@ -518,9 +520,11 @@ inline Integer Math::Round(
     // 2^31, the smallest Float that is out of the range of an Integer
     if (a >= 2147483648.0f) {
         return 0x7fffffff;
+               // 3 2 1 0
     }
     if (a <= -2147483648.0f) {
         return (Integer)0x80000000;
+                        // 3 2 1 0
     }
     return (Integer)floor(a + 0.5);
 }
@@ -555,6 +559,7 @@ inline Integer Math::GetExponent(
      * subnormal holds 0 (0 - 127 = -127).
      */
     return ((FloatToRawIntegerBits(f) & 0x7F800000) >> 23) - 127;
+                                        // 3 2 1 0
 }
 
 inline Double Math::NextAfter(
@@ -626,7 +631,18 @@ inline Float Math::Ulp(
 
 inline Integer Math::FloorDiv(
     /* [in] */ Integer x,
-    /* [in] */ Integer y) {
+    /* [in] */ Integer y)
+{
+    /**
+     * The smallest value over -1 is the one division that is not a value
+     * the type can hold: as in Java, it answers the smallest value again,
+     * and it is answered before the division, which would not be a thing
+     * the machine answers for at all.
+     */
+    if (x == (Integer)0x80000000 && y == -1) {
+                      // 3 2 1 0
+        return x;
+    }
     Integer r = x / y;
     if ((x ^ y) < 0 && (r * y != x)) {
         r--;
@@ -636,7 +652,12 @@ inline Integer Math::FloorDiv(
 
 inline Long Math::FloorDiv(
     /* [in] */ Long x,
-    /* [in] */ Long y) {
+    /* [in] */ Long y)
+{
+    if (x == (Long)0x8000000000000000ll && y == -1) {
+                   // 7 6 5 4 3 2 1 0
+        return x;
+    }
     Long r = x / y;
     if ((x ^ y) < 0 && (r * y != x)) {
         r--;
@@ -646,13 +667,28 @@ inline Long Math::FloorDiv(
 
 inline Integer Math::FloorMod(
     /* [in] */ Integer x,
-    /* [in] */ Integer y) {
+    /* [in] */ Integer y)
+{
+    /**
+     * The one division above is the one remainder that is not a value the
+     * type can hold either: the smallest value over -1 divides evenly, and
+     * nothing of it is left over.
+     */
+    if (x == (Integer)0x80000000 && y == -1) {
+                      // 3 2 1 0
+        return 0;
+    }
     return x - FloorDiv(x, y) * y;
 }
 
 inline Long Math::FloorMod(
     /* [in] */ Long x,
-    /* [in] */ Long y) {
+    /* [in] */ Long y)
+{
+    if ((x == (Long)0x8000000000000000ll) && (y == -1)) {
+                    // 7 6 5 4 3 2 1 0
+        return 0;
+    }
     return x - FloorDiv(x, y) * y;
 }
 

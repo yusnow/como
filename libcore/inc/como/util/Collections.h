@@ -299,7 +299,15 @@ private:
         SynchronizedCollection(
             /* [in] */ ICollection* c,
             /* [in] */ ISynchronize* mutex)
-            : mC(c), mMutex(mutex) {}
+            : mC(c), mMutex(mutex)
+        {
+            // A mutex that is not there is this one: what is locked is what
+            // is wrapped, and not nothing at all, for locking nothing is not
+            // a thing that can be done.
+            if (nullptr == mMutex) {
+                mMutex = this;
+            }
+        }
 
         COMO_INTERFACE_DECL();
 

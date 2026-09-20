@@ -14,27 +14,36 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como.core.ICloneable.h"
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.ICollection.h"
+#include "como.util.IDeque.h"
+#include "como.util.IIterator.h"
 #include "como.util.IList.h"
+#include "como.util.IListIterator.h"
 #include "como.util.ILinkedList.h"
+#include "libcore.h"
 #include "como/core/CoreUtils.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::ICloneable;
 using como::core::IInteger;
 using como::util::CArrayList;
 using como::util::CLinkedList;
 using como::util::ICollection;
+using como::util::IDeque;
 using como::util::IID_ILinkedList;
 using como::util::IID_IList;
-using como::util::ILinkedList;
+using como::util::IIterator;
 using como::util::IList;
+using como::util::IListIterator;
+using como::util::ILinkedList;
 
 static AutoPtr<ILinkedList> NewLinkedList()
 {
@@ -297,4 +306,603 @@ TEST(LinkedListTest, TestConstructedFromACollection)
             IID_ILinkedList, (IInterface**)&copied));
     ASSERT_NE(nullptr, copied.Get());
     EXPECT_EQ(count, SizeOf(copied));
+}
+
+/**
+ * An element is put in a place of the list rather than at an end of it,
+ * and the whole of another collection is put in a place of it; a place
+ * that is not one of the list, and a collection that is not there at all,
+ * are refused.
+ */
+TEST(LinkedListTest, TestAnElementIsPutInAPlaceOfTheList)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+
+    list->Add(CoreUtils::Box(0));
+    list->Add(CoreUtils::Box(2));
+
+    // What is put in a place of the list pushes what is in that place and
+    // after it one place further along.
+    EXPECT_EQ(NOERROR, list->Add(1, CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, list->Add(0, CoreUtils::Box(-1)));
+    EXPECT_EQ(NOERROR, list->Add(4, CoreUtils::Box(3)));
+
+    EXPECT_EQ(5, SizeOf(list));
+    for (Integer i = 0;  i < 5;  ++i) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        EXPECT_EQ(i - 1, IntOf(obj));
+    }
+
+    // A place that is not one of the list is not one an element can be
+    // put in.
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Add(-1,
+            CoreUtils::Box(9)));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Add(6,
+            CoreUtils::Box(9)));
+
+    // The whole of another collection is put at an end of the list, and
+    // in a place in the middle of it.
+    AutoPtr<IList> source;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&source));
+    ASSERT_NE(nullptr, source.Get());
+    source->Add(CoreUtils::Box(10));
+    source->Add(CoreUtils::Box(11));
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->AddAll(ICollection::Probe(source), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(7, SizeOf(list));
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, list->Get(5, obj));
+    EXPECT_EQ(10, IntOf(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, list->Get(6, obj));
+    EXPECT_EQ(11, IntOf(obj));
+
+    EXPECT_EQ(NOERROR, list->AddAll(0, ICollection::Probe(source), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(9, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->Get(0, obj));
+    EXPECT_EQ(10, IntOf(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, list->Get(1, obj));
+    EXPECT_EQ(11, IntOf(obj));
+
+    // A collection of nothing is nothing new to the list.
+    AutoPtr<IList> none;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&none));
+    ASSERT_NE(nullptr, none.Get());
+    EXPECT_EQ(NOERROR, list->AddAll(ICollection::Probe(none), &changed));
+    EXPECT_FALSE(changed);
+    EXPECT_EQ(9, SizeOf(list));
+
+    // A collection that is not there is not one that can be put in.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, list->AddAll(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, list->AddAll(0, nullptr));
+}
+
+/**
+ * The list is walked from a place of it in either direction: the walk
+ * knows which place it is at, it puts an element in that place and it sets
+ * the element of the last place it handed back, and it takes that element
+ * out of the list.
+ */
+TEST(LinkedListTest, TestTheListIsWalkedInBothDirections)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 5;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<IListIterator> it;
+    EXPECT_EQ(NOERROR, list->GetListIterator(2, it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Integer index = -1;
+    EXPECT_EQ(NOERROR, it->GetNextIndex(index));
+    EXPECT_EQ(2, index);
+    EXPECT_EQ(NOERROR, it->GetPreviousIndex(index));
+    EXPECT_EQ(1, index);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(2, IntOf(obj));
+
+    // The walk sets the element of the place it has just handed back.
+    EXPECT_EQ(NOERROR, it->Set(CoreUtils::Box(20)));
+    EXPECT_EQ(NOERROR, list->Get(2, obj));
+    EXPECT_EQ(20, IntOf(obj));
+
+    // It goes back over the element it has just handed back, and answers
+    // for the one it was set to hold.
+    Boolean hasPrevious = false;
+    EXPECT_EQ(NOERROR, it->HasPrevious(hasPrevious));
+    EXPECT_TRUE(hasPrevious);
+    EXPECT_EQ(NOERROR, it->Previous(obj));
+    EXPECT_EQ(20, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->GetNextIndex(index));
+    EXPECT_EQ(2, index);
+
+    // It takes out the element it has just handed back, which is the one
+    // that was set, and the list is one shorter for it.
+    EXPECT_EQ(NOERROR, it->Remove());
+    EXPECT_EQ(4, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->Get(2, obj));
+    EXPECT_EQ(3, IntOf(obj));
+
+    // Taking out twice in a row is not a thing that can be done: what was
+    // handed back was taken out already.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove());
+
+    // It puts an element in the place it is at rather than at an end of
+    // the list, and the walk goes on from the element after it.
+    EXPECT_EQ(NOERROR, it->Add(CoreUtils::Box(15)));
+    EXPECT_EQ(5, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->Get(2, obj));
+    EXPECT_EQ(15, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->GetNextIndex(index));
+    EXPECT_EQ(3, index);
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(3, IntOf(obj));
+
+    // Setting an element that the walk has not handed back is not a thing
+    // that can be done either.
+    AutoPtr<IListIterator> fresh;
+    EXPECT_EQ(NOERROR, list->GetListIterator(0, fresh));
+    ASSERT_NE(nullptr, fresh.Get());
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+            fresh->Set(CoreUtils::Box(9)));
+
+    // A walk that is at an end of the list has nothing more in that
+    // direction, and asking it for the next thing is an error.
+    AutoPtr<IListIterator> atEnd;
+    EXPECT_EQ(NOERROR, list->GetListIterator(SizeOf(list), atEnd));
+    ASSERT_NE(nullptr, atEnd.Get());
+    Boolean hasNext = true;
+    EXPECT_EQ(NOERROR, atEnd->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, atEnd->Next(obj));
+
+    AutoPtr<IListIterator> atStart;
+    EXPECT_EQ(NOERROR, list->GetListIterator(0, atStart));
+    ASSERT_NE(nullptr, atStart.Get());
+    EXPECT_EQ(NOERROR, atStart->HasPrevious(hasPrevious));
+    EXPECT_FALSE(hasPrevious);
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, atStart->Previous(obj));
+
+    // A place that is not one of the list is not one a walk can stand at.
+    AutoPtr<IListIterator> refused;
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            list->GetListIterator(-1, refused));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            list->GetListIterator(SizeOf(list) + 1, refused));
+
+    // A change of the list that the walk did not make is one the walk is
+    // told about rather than walking on over it.
+    AutoPtr<IListIterator> stale;
+    EXPECT_EQ(NOERROR, list->GetListIterator(0, stale));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(99)));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stale->Next(obj));
+}
+
+/**
+ * The walk that goes from the end of the list to the start of it hands
+ * back the elements the other way round, and takes out the ones it hands
+ * back.
+ */
+TEST(LinkedListTest, TestTheWalkGoesFromTheEndToTheStart)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 5;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<IDeque> deque = IDeque::Probe(list);
+    ASSERT_NE(nullptr, deque.Get());
+
+    AutoPtr<IIterator> it;
+    deque->GetDescendingIterator(it);
+    ASSERT_NE(nullptr, it.Get());
+
+    Integer walked = 0;
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(4 - walked, IntOf(obj));
+        walked++;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(5, walked);
+
+    // What the walk hands back is taken out of the list by the walk
+    // itself, from the end of the list backwards.
+    AutoPtr<IIterator> again;
+    deque->GetDescendingIterator(again);
+    EXPECT_EQ(NOERROR, again->HasNext(hasNext));
+    ASSERT_TRUE(hasNext);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, again->Next(obj));
+    EXPECT_EQ(4, IntOf(obj));
+    EXPECT_EQ(NOERROR, again->Remove());
+    EXPECT_EQ(4, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->Get(3, obj));
+    EXPECT_EQ(3, IntOf(obj));
+}
+
+/**
+ * The walk of the list takes out what it hands back, and a walk of a list
+ * that holds nothing has nothing in it.
+ */
+TEST(LinkedListTest, TestTheWalkTakesOutWhatItHandsBack)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 5;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, list->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    Integer walked = 0;
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(walked, IntOf(obj));
+        walked++;
+        EXPECT_EQ(NOERROR, it->Remove());
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(5, walked);
+    EXPECT_EQ(0, SizeOf(list));
+
+    // A walk of a list that holds nothing has nothing in it.
+    AutoPtr<IIterator> none;
+    EXPECT_EQ(NOERROR, list->GetIterator(none));
+    EXPECT_EQ(NOERROR, none->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+}
+
+/**
+ * Nothing is an element of the list: it is put in it, it is answered for,
+ * it is sought out and it is taken out of it.
+ */
+TEST(LinkedListTest, TestNothingIsAnElementOfTheList)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->Add(nullptr, &changed));
+    EXPECT_TRUE(changed);
+    list->Add(CoreUtils::Box(1));
+    EXPECT_EQ(NOERROR, list->Add(nullptr, &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(3, SizeOf(list));
+
+    AutoPtr<IInterface> obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, list->Get(0, obj));
+    EXPECT_EQ(nullptr, obj.Get());
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, list->IndexOf(nullptr, index));
+    EXPECT_EQ(0, index);
+    EXPECT_EQ(NOERROR, list->LastIndexOf(nullptr, index));
+    EXPECT_EQ(2, index);
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, list->Contains(nullptr, contained));
+    EXPECT_TRUE(contained);
+
+    // What is taken out is the first nothing that is in the list, and
+    // then the last one of them.
+    EXPECT_EQ(NOERROR, list->Remove(nullptr, &contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(2, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(nullptr, &contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(1, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->Remove(nullptr, &contained));
+    EXPECT_FALSE(contained);
+}
+
+/**
+ * A place that is not one of the list is not one that is answered for,
+ * nor one that is set, nor one that is taken out of.
+ */
+TEST(LinkedListTest, TestAPlaceThatIsNotInTheList)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 3;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Get(-1, obj));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Get(3, obj));
+
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Remove(3));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Set(3,
+            CoreUtils::Box(9)));
+
+    // What a place held is answered for when it is set to hold something
+    // else.
+    AutoPtr<IInterface> previous;
+    EXPECT_EQ(NOERROR, list->Set(1, CoreUtils::Box(9), &previous));
+    EXPECT_EQ(1, IntOf(previous));
+    EXPECT_EQ(NOERROR, list->Get(1, obj));
+    EXPECT_EQ(9, IntOf(obj));
+    EXPECT_EQ(3, SizeOf(list));
+
+    // What is sought and not in the list is told by a place of -1.
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box(99), index));
+    EXPECT_EQ(-1, index);
+    EXPECT_EQ(NOERROR, list->LastIndexOf(CoreUtils::Box(99), index));
+    EXPECT_EQ(-1, index);
+}
+
+/**
+ * What is sought in the list is found by what it is rather than by which
+ * object it is: of two that are alike, the first one is the one that is
+ * answered for from the start of the list, and the last one is the one
+ * that is answered for from the end of it.
+ */
+TEST(LinkedListTest, TestWhatIsSoughtIsFoundFromEitherEnd)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    list->Add(CoreUtils::Box(1));
+    list->Add(CoreUtils::Box(2));
+    list->Add(CoreUtils::Box(1));
+    list->Add(CoreUtils::Box(3));
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box(1), index));
+    EXPECT_EQ(0, index);
+    EXPECT_EQ(NOERROR, list->LastIndexOf(CoreUtils::Box(1), index));
+    EXPECT_EQ(2, index);
+    EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box(3), index));
+    EXPECT_EQ(3, index);
+
+    // Taking away the first of two that are alike leaves the other one to
+    // be answered for.
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->RemoveFirstOccurrence(CoreUtils::Box(1),
+            &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box(1), index));
+    EXPECT_EQ(1, index);
+
+    EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(CoreUtils::Box(1), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box(1), index));
+    EXPECT_EQ(-1, index);
+
+    // What is not in the list at all is not taken away from it.
+    EXPECT_EQ(NOERROR, list->RemoveFirstOccurrence(CoreUtils::Box(1),
+            &changed));
+    EXPECT_FALSE(changed);
+    EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(CoreUtils::Box(1),
+            &changed));
+    EXPECT_FALSE(changed);
+}
+
+/**
+ * The list is used from both of its ends: what is put at an end of it is
+ * answered for at that end, and what is taken from an end of it is what
+ * was put at that end. An end of a list that holds nothing is answered
+ * with nothing, and taking anything from it is an error rather than
+ * nothing.
+ */
+TEST(LinkedListTest, TestTheListIsUsedFromBothOfItsEnds)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IInterface> obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, list->PeekFirst(obj));
+    EXPECT_EQ(nullptr, obj.Get());
+    obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, list->PeekLast(obj));
+    EXPECT_EQ(nullptr, obj.Get());
+    obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, list->PollFirst(obj));
+    EXPECT_EQ(nullptr, obj.Get());
+    obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, list->PollLast(obj));
+    EXPECT_EQ(nullptr, obj.Get());
+    obj = CoreUtils::Box(-1);
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->GetFirst(obj));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->GetLast(obj));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->RemoveFirst(&obj));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->RemoveLast(&obj));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->Element(obj));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, list->Pop(obj));
+
+    // What is held out at an end of the list is what is answered for at
+    // that end.
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->OfferFirst(CoreUtils::Box(2), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->OfferFirst(CoreUtils::Box(1), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->OfferLast(CoreUtils::Box(3), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(3, SizeOf(list));
+
+    EXPECT_EQ(NOERROR, list->PeekFirst(obj));
+    EXPECT_EQ(1, IntOf(obj));
+    EXPECT_EQ(NOERROR, list->PeekLast(obj));
+    EXPECT_EQ(3, IntOf(obj));
+
+    // What is taken from an end of the list is what was put at that end.
+    EXPECT_EQ(NOERROR, list->PollFirst(obj));
+    EXPECT_EQ(1, IntOf(obj));
+    EXPECT_EQ(NOERROR, list->PollLast(obj));
+    EXPECT_EQ(3, IntOf(obj));
+    EXPECT_EQ(1, SizeOf(list));
+
+    // The one that is left is both the first and the last of the list.
+    EXPECT_EQ(NOERROR, list->Element(obj));
+    EXPECT_EQ(2, IntOf(obj));
+    EXPECT_EQ(NOERROR, list->Remove(&obj));
+    EXPECT_EQ(2, IntOf(obj));
+    EXPECT_EQ(0, SizeOf(list));
+}
+
+/**
+ * The elements of the list are handed out as an array, in the order the
+ * list holds them, and they are handed out as what they are asked to be
+ * handed out as.
+ */
+TEST(LinkedListTest, TestTheListIsHandedOutAsAnArray)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 3;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<IList> asList = IList::Probe(list);
+    ASSERT_NE(nullptr, asList.Get());
+
+    Array<IInterface*> objs;
+    EXPECT_EQ(NOERROR, asList->ToArray(&objs));
+    ASSERT_EQ(3, objs.GetLength());
+    for (Integer i = 0;  i < 3;  ++i) {
+        EXPECT_EQ(i, IntOf(objs[i]));
+    }
+
+    Array<IInterface*> ints;
+    EXPECT_EQ(NOERROR, asList->ToArray(como::core::IID_IInteger, &ints));
+    ASSERT_EQ(3, ints.GetLength());
+    for (Integer i = 0;  i < 3;  ++i) {
+        EXPECT_EQ(i, IntOf(ints[i]));
+    }
+}
+
+/**
+ * The clone of the list is a list of its own: it holds what the list it
+ * was made from holds, in the same order, and what is put in one of them
+ * is not put in the other one.
+ */
+TEST(LinkedListTest, TestTheCloneIsAListOfItsOwn)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 3;  ++i) {
+        list->Add(CoreUtils::Box(i));
+    }
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(list);
+    ASSERT_NE(nullptr, cloneable.Get());
+
+    AutoPtr<IInterface> cloned;
+    EXPECT_EQ(NOERROR, cloneable->Clone(IID_ILinkedList, &cloned));
+    AutoPtr<ILinkedList> clone = ILinkedList::Probe(cloned);
+    ASSERT_NE(nullptr, clone.Get());
+    EXPECT_NE(clone.Get(), list.Get());
+    EXPECT_EQ(3, SizeOf(clone));
+
+    for (Integer i = 0;  i < 3;  ++i) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, clone->Get(i, obj));
+        EXPECT_EQ(i, IntOf(obj));
+    }
+
+    // What is put in the clone is not put in the list it was made from,
+    // nor the other way round.
+    clone->Add(CoreUtils::Box(3));
+    EXPECT_EQ(4, SizeOf(clone));
+    EXPECT_EQ(3, SizeOf(list));
+
+    list->AddFirst(CoreUtils::Box(-1));
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, clone->GetFirst(obj));
+    EXPECT_EQ(0, IntOf(obj));
+}
+
+/**
+ * Two lists of the same elements in the same order are the same list, and
+ * the hash of a list is made of the elements it holds; a thing that is not
+ * a list is not the same as one.
+ */
+TEST(LinkedListTest, TestTwoListsOfTheSameElementsAreEqual)
+{
+    AutoPtr<ILinkedList> one = NewLinkedList();
+    AutoPtr<ILinkedList> two = NewLinkedList();
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, two.Get());
+
+    // A list of nothing is the same as another list of nothing.
+    AutoPtr<IList> asOne = IList::Probe(one);
+    AutoPtr<IList> asTwo = IList::Probe(two);
+    ASSERT_NE(nullptr, asOne.Get());
+    ASSERT_NE(nullptr, asTwo.Get());
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, asOne->Equals(asTwo, same));
+    EXPECT_TRUE(same);
+
+    for (Integer i = 0;  i < 3;  ++i) {
+        one->Add(CoreUtils::Box(i));
+        two->Add(CoreUtils::Box(i));
+    }
+    EXPECT_EQ(NOERROR, asOne->Equals(asTwo, same));
+    EXPECT_TRUE(same);
+
+    Long oneHash = 0, twoHash = 0;
+    EXPECT_EQ(NOERROR, asOne->GetHashCode(oneHash));
+    EXPECT_EQ(NOERROR, asTwo->GetHashCode(twoHash));
+    EXPECT_EQ(oneHash, twoHash);
+
+    // The same elements in another order are not the same list.
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, two->Remove(0, &obj));
+    EXPECT_EQ(NOERROR, two->Add(CoreUtils::Box(0)));
+    EXPECT_EQ(NOERROR, asOne->Equals(asTwo, same));
+    EXPECT_FALSE(same);
+
+    // A thing that is not a list at all is not the same as one, and a
+    // list is the same as itself.
+    EXPECT_EQ(NOERROR, asOne->Equals(CoreUtils::Box(1), same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, asOne->Equals(asOne, same));
+    EXPECT_TRUE(same);
+}
+
+/**
+ * The list is described in words: the elements of it are named one after
+ * another in the order it holds them, and a list of no elements is named
+ * as one of none.
+ */
+TEST(LinkedListTest, TestTheListIsDescribed)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IObject> object = IObject::Probe(list);
+    ASSERT_NE(nullptr, object.Get());
+
+    String desc;
+    EXPECT_EQ(NOERROR, object->ToString(desc));
+    EXPECT_STREQ("[]", desc.string());
+
+    list->Add(CoreUtils::Box(0));
+    list->Add(CoreUtils::Box(1));
+    EXPECT_EQ(NOERROR, object->ToString(desc));
+    EXPECT_STREQ("[0, 1]", desc.string());
 }

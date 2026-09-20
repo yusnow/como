@@ -28,7 +28,11 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class FloatBuffer : public Buffer, public IFloatBuffer, public IComparable {
+class FloatBuffer
+    : public Buffer
+    , public IFloatBuffer
+    , public IComparable
+{
 public:
     COMO_INTERFACE_DECL();
 
@@ -80,6 +84,8 @@ public:
 
     ECode Put(
         /* [in] */ const Array<Float>& src) override final;
+
+    using IFloatBuffer::Put;
 
     ECode HasArray(
         /* [out] */ Boolean& result) override final;

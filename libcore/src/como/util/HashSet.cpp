@@ -108,7 +108,10 @@ ECode HashSet::Add(
     /* [out] */ Boolean* modified)
 {
     AutoPtr<IInterface> prevVal;
-    mMap->Put(obj, GetPRESENT(), &prevVal);
+    // What is put in is not put in if the table underneath does not take
+    // it: the set is told about it rather than answering as if it had been
+    // put in.
+    FAIL_RETURN(mMap->Put(obj, GetPRESENT(), &prevVal));
     if (nullptr != modified) {
         *modified = nullptr == prevVal;
     }
@@ -120,7 +123,7 @@ ECode HashSet::Remove(
     /* [out] */ Boolean* contained)
 {
     AutoPtr<IInterface> prevVal;
-    mMap->Remove(obj, &prevVal);
+    FAIL_RETURN(mMap->Remove(obj, &prevVal));
     if (nullptr != contained) {
         *contained = IInterface::Equals(prevVal, GetPRESENT());
     }

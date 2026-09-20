@@ -188,6 +188,111 @@ TEST(ShortTest, TestMetadataDescribesTheCoclass)
     EXPECT_TRUE(found);
 }
 
+/**
+ * Two boxes of the same number are the same number: they answer true
+ * to Equals and the same hash. A box of another number, and nothing
+ * at all, are not this number.
+ */
+TEST(ShortTest, TestEqualsAndHashCode)
+{
+    AutoPtr<IShort> one = NewShort((Short)12345);
+    AutoPtr<IShort> twin = NewShort((Short)12345);
+    AutoPtr<IShort> other = NewShort((Short)5432);
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, twin.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    // The equality and the hash of a boxed number are read through
+    // the contract every object answers to.
+    AutoPtr<IObject> object = IObject::Probe(one.Get());
+    AutoPtr<IObject> twinObject = IObject::Probe(twin.Get());
+    AutoPtr<IObject> otherObject = IObject::Probe(other.Get());
+    ASSERT_NE(nullptr, object.Get());
+    ASSERT_NE(nullptr, twinObject.Get());
+    ASSERT_NE(nullptr, otherObject.Get());
+
+    // It is equal to itself, and to a box of the same number.
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(one.Get(), same));
+    EXPECT_TRUE(same);
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same);
+
+    // It is not equal to a box of another number, and there is
+    // nothing to be equal to in a null argument.
+    EXPECT_EQ(NOERROR, object->Equals(other.Get(), same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, object->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+
+    // Equal values answer the same hash, and the hash of a value is
+    // the one it answers every time it is asked for.
+    Long hash = 0, twinHash = 0, otherHash = 0;
+    EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, otherObject->GetHashCode(otherHash));
+    EXPECT_NE(hash, otherHash);
+}
+
+/**
+ * A box writes out the number it holds.
+ */
+TEST(ShortTest, TestToString)
+{
+    {
+        AutoPtr<IShort> box = NewShort((Short)12345);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Short)12345;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Short)12345;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Short)12345;
+        EXPECT_STREQ("12345", str.string()) << "value: " << (Short)12345;
+    }
+
+    {
+        AutoPtr<IShort> box = NewShort((Short)-12345);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Short)-12345;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Short)-12345;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Short)-12345;
+        EXPECT_STREQ("-12345", str.string()) << "value: " << (Short)-12345;
+    }
+
+    {
+        AutoPtr<IShort> box = NewShort((Short)0);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Short)0;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Short)0;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Short)0;
+        EXPECT_STREQ("0", str.string()) << "value: " << (Short)0;
+    }
+
+    {
+        AutoPtr<IShort> box = NewShort(IShort::MIN_VALUE);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << IShort::MIN_VALUE;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << IShort::MIN_VALUE;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << IShort::MIN_VALUE;
+        EXPECT_STREQ("-32768", str.string()) << "value: " << IShort::MIN_VALUE;
+    }
+
+    {
+        AutoPtr<IShort> box = NewShort(IShort::MAX_VALUE);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << IShort::MAX_VALUE;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << IShort::MAX_VALUE;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << IShort::MAX_VALUE;
+        EXPECT_STREQ("32767", str.string()) << "value: " << IShort::MAX_VALUE;
+    }
+
+}
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

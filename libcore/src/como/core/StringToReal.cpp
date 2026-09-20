@@ -1007,11 +1007,17 @@ ECode StringToReal::ParseName(
         --length;
     }
 
-    if (length == 8 && name.Substring(i, 8).EqualsIgnoreCase("Infinity")) {
+    /**
+     * The name is what is left after the sign, and it starts at i: a
+     * Substring is taken between a start and an end, not between a start
+     * and a length, so the end has to be moved along with the start or a
+     * signed name is cut short and never recognized.
+     */
+    if (length == 8 && name.Substring(i, i + 8).EqualsIgnoreCase("Infinity")) {
         value = negative ? IFloat::NEGATIVE_INFINITY : IFloat::POSITIVE_INFINITY;
         return NOERROR;
     }
-    if (length == 3 && name.Substring(i, 3).EqualsIgnoreCase("NaN")) {
+    if (length == 3 && name.Substring(i, i + 3).EqualsIgnoreCase("NaN")) {
         value = IFloat::NaN;
         return NOERROR;
     }

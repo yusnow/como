@@ -81,6 +81,8 @@ public:
     ECode Put(
         /* [in] */ const Array<Short>& src) override final;
 
+    using IShortBuffer::Put;
+
     ECode HasArray(
         /* [out] */ Boolean& result) override final;
 

@@ -28,7 +28,11 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class DoubleBuffer : public Buffer, public IDoubleBuffer, public IComparable {
+class DoubleBuffer
+    : public Buffer
+    , public IDoubleBuffer
+    , public IComparable
+{
 public:
     COMO_INTERFACE_DECL();
 
@@ -80,6 +84,8 @@ public:
 
     ECode Put(
         /* [in] */ const Array<Double>& src) override final;
+
+    using IDoubleBuffer::Put;
 
     ECode HasArray(
         /* [out] */ Boolean& result) override final;

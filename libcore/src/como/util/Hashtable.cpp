@@ -435,7 +435,10 @@ ECode Hashtable::ToString(
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
 
-    sb->Append('{');
+    // The braces and the mark between a key and its value are characters:
+    // given as they are written here, they would be widened to the numbers
+    // they stand for and written out as those instead.
+    sb->Append((Char)'{');
     for (Integer i = 0;; i++) {
         AutoPtr<IInterface> e;
         it->Next(e);
@@ -444,11 +447,12 @@ ECode Hashtable::ToString(
         IMapEntry::Probe(e)->GetValue(value);
         sb->Append(IInterface::Equals(key, (IHashtable*)this) ? String("(this Map)")
                                                               : Object::ToString(key));
-        sb->Append(Object::Equals(value, (IHashtable*)this) ? String("(this Map")
+        sb->Append((Char)'=');
+        sb->Append(Object::Equals(value, (IHashtable*)this) ? String("(this Map)")
                                                             : Object::ToString(value));
 
         if (i == max) {
-            sb->Append('}');
+            sb->Append((Char)'}');
             return sb->ToString(str);
         }
         sb->Append(String(", "));

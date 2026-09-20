@@ -597,9 +597,15 @@ ECode Sublist::Constructor(
     /* [in] */ Integer toIndex)
 {
     Integer size;
+    /**
+     * Either end of the part that is asked for has to be a place of the
+     * list, and the beginning of it not behind its end: any of the three
+     * that is not is an index that is out of the list, which is what the
+     * contract says it is answered as.
+     */
     if (fromIndex < 0 || (list->GetSize(size), toIndex > size) || (fromIndex > toIndex)) {
         Logger::E("SubList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
     mL = list;

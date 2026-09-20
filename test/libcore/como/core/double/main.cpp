@@ -214,6 +214,121 @@ TEST(DoubleTest, TestMetadataDescribesTheCoclass)
     EXPECT_TRUE(found);
 }
 
+/**
+ * Two boxes of the same number are the same number: they answer true
+ * to Equals and the same hash. A box of another number, and nothing
+ * at all, are not this number.
+ */
+TEST(DoubleTest, TestEqualsAndHashCode)
+{
+    AutoPtr<IDouble> one = NewDouble((Double)1.5);
+    AutoPtr<IDouble> twin = NewDouble((Double)1.5);
+    AutoPtr<IDouble> other = NewDouble((Double)2.5);
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, twin.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    // The equality and the hash of a boxed number are read through
+    // the contract every object answers to.
+    AutoPtr<IObject> object = IObject::Probe(one.Get());
+    AutoPtr<IObject> twinObject = IObject::Probe(twin.Get());
+    AutoPtr<IObject> otherObject = IObject::Probe(other.Get());
+    ASSERT_NE(nullptr, object.Get());
+    ASSERT_NE(nullptr, twinObject.Get());
+    ASSERT_NE(nullptr, otherObject.Get());
+
+    // It is equal to itself, and to a box of the same number.
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(one.Get(), same));
+    EXPECT_TRUE(same);
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same);
+
+    // It is not equal to a box of another number, and there is
+    // nothing to be equal to in a null argument.
+    EXPECT_EQ(NOERROR, object->Equals(other.Get(), same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, object->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+
+    // Equal values answer the same hash, and the hash of a value is
+    // the one it answers every time it is asked for.
+    Long hash = 0, twinHash = 0, otherHash = 0;
+    EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, otherObject->GetHashCode(otherHash));
+    EXPECT_NE(hash, otherHash);
+
+    // The hash is built out of the whole value, and not out of the
+    // number it is cut down to: two of them that are the same only
+    // in the width of an Integer do not answer the same hash, and
+    // neither do two that differ only after the decimal point.
+    static const struct {
+        Double whole;
+        Double cutDown;
+    } PAIRS[] = {
+        { 4294967296.0, 0.0 },
+        { 1.5, 1.25 }
+    };
+    static const Integer PAIR_NUMBER = sizeof(PAIRS) / sizeof(PAIRS[0]);
+
+    for (Integer i = 0; i < PAIR_NUMBER; i++) {
+        AutoPtr<IDouble> whole = NewDouble(PAIRS[i].whole);
+        AutoPtr<IDouble> cutDown = NewDouble(PAIRS[i].cutDown);
+        ASSERT_NE(nullptr, whole.Get()) << "value: " << PAIRS[i].whole;
+        ASSERT_NE(nullptr, cutDown.Get()) << "value: " << PAIRS[i].whole;
+        AutoPtr<IObject> wholeObject = IObject::Probe(whole.Get());
+        AutoPtr<IObject> cutDownObject = IObject::Probe(cutDown.Get());
+        ASSERT_NE(nullptr, wholeObject.Get()) << "value: " << PAIRS[i].whole;
+        ASSERT_NE(nullptr, cutDownObject.Get()) << "value: " << PAIRS[i].whole;
+        Long wholeHash = 0, cutDownHash = 0;
+        EXPECT_EQ(NOERROR, wholeObject->GetHashCode(wholeHash))
+                << "value: " << PAIRS[i].whole;
+        EXPECT_EQ(NOERROR, cutDownObject->GetHashCode(cutDownHash))
+                << "value: " << PAIRS[i].whole;
+        EXPECT_NE(wholeHash, cutDownHash) << "value: " << PAIRS[i].whole;
+    }
+}
+
+/**
+ * A box writes out the number it holds.
+ */
+TEST(DoubleTest, TestToString)
+{
+    {
+        AutoPtr<IDouble> box = NewDouble((Double)1.5);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Double)1.5;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Double)1.5;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Double)1.5;
+        EXPECT_STREQ("1.500000", str.string()) << "value: " << (Double)1.5;
+    }
+
+    {
+        AutoPtr<IDouble> box = NewDouble((Double)-2.25);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Double)-2.25;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Double)-2.25;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Double)-2.25;
+        EXPECT_STREQ("-2.250000", str.string()) << "value: " << (Double)-2.25;
+    }
+
+    {
+        AutoPtr<IDouble> box = NewDouble((Double)0.0);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Double)0.0;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Double)0.0;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Double)0.0;
+        EXPECT_STREQ("0.000000", str.string()) << "value: " << (Double)0.0;
+    }
+
+}
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

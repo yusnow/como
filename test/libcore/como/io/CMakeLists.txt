@@ -19,6 +19,7 @@ set(LIBCORE_COMO_IO_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/io)
 
 add_subdirectory(bytearrayinputstream)
 add_subdirectory(bytearrayoutputstream)
+add_subdirectory(bytebufferviews)
 add_subdirectory(bufferedinputstream)
 add_subdirectory(bufferedoutputstream)
 add_subdirectory(bufferedwriter)

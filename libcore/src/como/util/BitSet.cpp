@@ -530,7 +530,12 @@ ECode BitSet::PreviousSetBit(
 
     Integer u = WordIndex(fromIndex);
     if (u >= mWordsInUse) {
-        return Length(index);
+        // What is sought beyond the last word of the set is the last bit
+        // that is set in it, which is the one below the length of it; a
+        // set that holds nothing has no such bit.
+        FAIL_RETURN(Length(index));
+        index--;
+        return NOERROR;
     }
 
     Long word = mWords[u] & LogicalShiftRight(WORD_MASK, -(fromIndex + 1));

@@ -331,9 +331,12 @@ ECode LinkedHashMap::CloneImpl(
     /* [in] */ ILinkedHashMap* newObj)
 {
     LinkedHashMap* clone = (LinkedHashMap*)newObj;
-    HashMap::CloneImpl(clone);
-    clone->mHead = mHead;
-    clone->mTail = mTail;
+    // The pairs of the clone are put in it by HashMap::CloneImpl, and they
+    // are linked as they go in: the head and the tail of this map are the
+    // head and the tail of its own pairs, and they are not the head and the
+    // tail of the clone. Putting them in the clone as well would leave the
+    // clone walking the pairs of this map.
+    FAIL_RETURN(HashMap::CloneImpl(clone));
     clone->mAccessOrder = mAccessOrder;
     return NOERROR;
 }
@@ -445,7 +448,20 @@ ECode LinkedHashMap::LinkedEntrySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<Node> node = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
+    // A pair is dropped with the key of it and the value of it: a pair of
+    // another value than the one the key maps to is not a pair of the map,
+    // and what is not a pair at all is dropped for neither.
+    IMapEntry* entry = IMapEntry::Probe(obj);
+    if (nullptr == entry) {
+        if (nullptr != contained)
+            *contained = false;
+        return NOERROR;
+    }
+
+    AutoPtr<IInterface> key, value;
+    FAIL_RETURN(entry->GetKey(key));
+    FAIL_RETURN(entry->GetValue(value));
+    AutoPtr<Node> node = mOwner->RemoveNode(Hash(key), key, value, true, true);
     if (nullptr != contained)
         *contained = nullptr != node;
     return NOERROR;

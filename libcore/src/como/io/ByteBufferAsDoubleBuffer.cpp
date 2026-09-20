@@ -97,7 +97,7 @@ ECode ByteBufferAsDoubleBuffer::Get(
     /* [out] */ Double& d)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     return Get(index, d);
 }
 

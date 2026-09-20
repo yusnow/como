@@ -136,14 +136,15 @@ ECode LongBuffer::Put(
     LongBuffer* srcObject = (LongBuffer*)src;
 
     Integer n, remaining;
-    srcObject->Remaining(n);
-    if (Remaining(remaining), n > remaining) {
+    FAIL_RETURN(srcObject->Remaining(n));
+    FAIL_RETURN(Remaining(remaining));
+    if (n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     for (Integer i = 0; i < n; i++) {
         Long l;
-        srcObject->Get(l);
-        Put(l);
+        FAIL_RETURN(srcObject->Get(l));
+        FAIL_RETURN(Put(l));
     }
     return NOERROR;
 }
@@ -160,7 +161,7 @@ ECode LongBuffer::Put(
     }
     Integer end = offset + length;
     for (Integer i = offset; i < end; i++) {
-        Put(src[i]);
+        FAIL_RETURN(Put(src[i]));
     }
     return NOERROR;
 }

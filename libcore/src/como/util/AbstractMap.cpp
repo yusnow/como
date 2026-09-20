@@ -634,6 +634,11 @@ ECode AbstractMap::SimpleEntry::Constructor(
 ECode AbstractMap::SimpleEntry::Constructor(
     /* [in] */ IMapEntry* entry)
 {
+    // An entry that is not there is not one that another entry can be
+    // made of.
+    if (nullptr == entry) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     entry->GetKey(mKey);
     entry->GetValue(mValue);
     return NOERROR;
@@ -714,6 +719,11 @@ ECode AbstractMap::SimpleImmutableEntry::Constructor(
 ECode AbstractMap::SimpleImmutableEntry::Constructor(
     /* [in] */ IMapEntry* entry)
 {
+    // An entry that is not there is not one that another entry can be
+    // made of.
+    if (nullptr == entry) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     entry->GetKey(mKey);
     entry->GetValue(mValue);
     return NOERROR;

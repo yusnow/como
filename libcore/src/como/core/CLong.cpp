@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CLong.h"
+#include "como/core/Math.h"
 
 using como::io::IID_ISerializable;
 
@@ -116,7 +117,14 @@ ECode CLong::Equals(
 ECode CLong::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = static_cast<Integer>(mValue);
+    /**
+     * The hash is built out of the whole value, and not out of the number
+     * the value is cut down to: the high half of it is folded into the low
+     * one, the way Long.hashCode does, so that two values that are the
+     * same only in the width of an Integer do not answer the same hash.
+     */
+    hash = static_cast<Integer>(mValue ^
+            (static_cast<unsigned long long>(mValue) >> 32));
     return NOERROR;
 }
 

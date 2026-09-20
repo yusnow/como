@@ -122,7 +122,10 @@ ECode TreeSet::Add(
     /* [out] */ Boolean* modified)
 {
     AutoPtr<IInterface> oldValue;
-    IMap::Probe(mMap)->Put(obj, GetPRESENT(), &oldValue);
+    // What is put in is not put in if it cannot be compared with what the
+    // set holds: the set is told about it rather than answering as if it
+    // had been put in.
+    FAIL_RETURN(IMap::Probe(mMap)->Put(obj, GetPRESENT(), &oldValue));
     if (nullptr != modified) {
         *modified = nullptr == oldValue;
     }
@@ -134,7 +137,10 @@ ECode TreeSet::Remove(
     /* [out] */ Boolean* contained)
 {
     AutoPtr<IInterface> oldValue;
-    IMap::Probe(mMap)->Remove(obj, &oldValue);
+    // What is taken out is not taken out if it cannot be compared with
+    // what the set holds: the set is told about it rather than answering
+    // as if it had been taken out.
+    FAIL_RETURN(IMap::Probe(mMap)->Remove(obj, &oldValue));
     if (nullptr != contained) {
         *contained = oldValue == GetPRESENT();
     }

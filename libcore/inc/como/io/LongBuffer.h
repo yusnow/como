@@ -81,6 +81,8 @@ public:
     ECode Put(
         /* [in] */ const Array<Long>& src) override final;
 
+    using ILongBuffer::Put;
+
     ECode HasArray(
         /* [out] */ Boolean& result) override final;
 

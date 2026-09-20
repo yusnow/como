@@ -106,7 +106,7 @@ ECode ByteBufferAsShortBuffer::Get(
     /* [out] */ Short& s)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     return Get(index, s);
 }
 
@@ -153,7 +153,9 @@ ECode ByteBufferAsShortBuffer::Put(
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     FAIL_RETURN(CheckIndex(index));
-    return mBB->PutIntegerUnchecked(Ix(index), s);
+    // Two bytes, which is what a Short is: written as four it would run into
+    // the place of the value next to it, and out of the buffer at the end.
+    return mBB->PutShortUnchecked(Ix(index), s);
 }
 
 ECode ByteBufferAsShortBuffer::Put(

@@ -25,7 +25,10 @@ using como::io::channels::IDirectBuffer;
 namespace como {
 namespace io {
 
-class DirectByteBuffer : public MappedByteBuffer, public IDirectBuffer {
+class DirectByteBuffer
+    : public MappedByteBuffer
+    , public IDirectBuffer
+{
 public:
     class MemoryRef : public Object {
     public:

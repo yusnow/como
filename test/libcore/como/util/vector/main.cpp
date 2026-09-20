@@ -16,20 +16,100 @@
 
 #include "test/support/Support_ListTest.h"
 #include "como.core.CInteger.h"
+#include "como.core.ICharSequence.h"
 #include "como.core.IInteger.h"
+#include "como/core/CoreUtils.h"
+#include "como.util.CArrayList.h"
 #include "como.util.CVector.h"
+#include "como.util.ICollection.h"
+#include "como.util.IEnumeration.h"
+#include "como.util.IIterator.h"
+#include "como.util.IArrayList.h"
+#include "como.util.IList.h"
+#include "como.util.IListIterator.h"
+#include "como.util.ISet.h"
 #include "como.util.IVector.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
 using namespace como;
 using como::core::CInteger;
+using como::core::CoreUtils;
+using como::core::ICharSequence;
 using como::core::IID_IInteger;
 using como::core::IInteger;
 using como::test::Support_ListTest;
+using como::util::CArrayList;
 using como::util::CVector;
+using como::util::IArrayList;
+using como::util::ICollection;
+using como::util::IEnumeration;
+using como::util::IID_IArrayList;
+using como::util::IID_ISet;
 using como::util::IID_IVector;
+using como::util::IIterator;
+using como::util::IList;
+using como::util::IListIterator;
 using como::util::IVector;
+
+static AutoPtr<IInterface> BoxInt(
+    /* [in] */ Integer value)
+{
+    return CoreUtils::Box(value);
+}
+
+static Integer UnboxInt(
+    /* [in] */ IInterface* obj)
+{
+    return CoreUtils::Unbox(IInteger::Probe(obj));
+}
+
+static AutoPtr<IVector> NewVector()
+{
+    AutoPtr<IVector> vector;
+    ECode ec = CVector::New(IID_IVector, (IInterface**)&vector);
+    EXPECT_EQ(NOERROR, ec);
+    return vector;
+}
+
+/** Fills a vector with the numbers 0 to count - 1, in that order. */
+static AutoPtr<IVector> NewVectorOfNumbers(
+    /* [in] */ Integer count)
+{
+    AutoPtr<IVector> vector = NewVector();
+    if (nullptr == vector.Get()) {
+        return vector;
+    }
+    for (Integer i = 0; i < count; i++) {
+        EXPECT_EQ(NOERROR, vector->Add(BoxInt(i)));
+    }
+    return vector;
+}
+
+/** Says whether the list holds the numbers 0 to count - 1 in that order. */
+static void ExpectNumbersInOrder(
+    /* [in] */ IList* list,
+    /* [in] */ Integer count)
+{
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(count, size);
+
+    for (Integer i = 0; i < count; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj)) << "index: " << i;
+        ASSERT_NE(nullptr, obj.Get()) << "index: " << i;
+        EXPECT_EQ(i, UnboxInt(obj)) << "index: " << i;
+    }
+}
+
+/** The same, said of the vector as the component answers it. */
+static void ExpectNumbersInOrder(
+    /* [in] */ IVector* vector,
+    /* [in] */ Integer count)
+{
+    ExpectNumbersInOrder(IList::Probe(vector), count);
+}
 
 TEST(VectorTest, TestConstructor)
 {
@@ -63,6 +143,646 @@ TEST(VectorTest, TestConstructor)
     Integer capacity;
     tv->GetCapacity(capacity);
     EXPECT_EQ(10, capacity);
+}
+
+/**
+ * The metadata of the component must be able to describe the coclass: it
+ * is what the FFI and the RPC resolve a method against. A vector is also a
+ * plain list and a plain collection, and it is empty when it is made.
+ */
+TEST(VectorTest, TestIsRegisteredAsVector)
+{
+    AutoPtr<IVector> vector = NewVector();
+    ASSERT_NE(nullptr, vector.Get());
+
+    EXPECT_NE(nullptr, IList::Probe(vector.Get()));
+    EXPECT_NE(nullptr, ICollection::Probe(vector.Get()));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, vector->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // A vector made with a stated room, and one made with a room and a
+    // step to grow by, hold that room; one made with no room stated holds
+    // ten.
+    Integer capacity = -1;
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(10, capacity);
+
+    AutoPtr<IVector> withRoom;
+    EXPECT_EQ(NOERROR, CVector::New(4, IID_IVector, (IInterface**)&withRoom));
+    ASSERT_NE(nullptr, withRoom.Get());
+    EXPECT_EQ(NOERROR, withRoom->GetCapacity(capacity));
+    EXPECT_EQ(4, capacity);
+
+    AutoPtr<IVector> withStep;
+    EXPECT_EQ(NOERROR, CVector::New(2, 3, IID_IVector,
+            (IInterface**)&withStep));
+    ASSERT_NE(nullptr, withStep.Get());
+    EXPECT_EQ(NOERROR, withStep->GetCapacity(capacity));
+    EXPECT_EQ(2, capacity);
+
+    // A vector made out of a collection holds what the collection holds.
+    AutoPtr<IArrayList> source;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&source));
+    ASSERT_NE(nullptr, source.Get());
+    EXPECT_EQ(NOERROR, source->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, source->Add(BoxInt(2)));
+
+    AutoPtr<IVector> fromCollection;
+    EXPECT_EQ(NOERROR, CVector::New(ICollection::Probe(source), IID_IVector,
+            (IInterface**)&fromCollection));
+    ASSERT_NE(nullptr, fromCollection.Get());
+    EXPECT_EQ(NOERROR, fromCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, fromCollection->Get(1, obj));
+    EXPECT_EQ(2, UnboxInt(obj));
+
+    // A room that is not one, and a collection of nothing at all, are not
+    // the making of a vector.
+    AutoPtr<IVector> refused;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            CVector::New(-1, IID_IVector, (IInterface**)&refused));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CVector::New((ICollection*)nullptr, IID_IVector,
+            (IInterface**)&refused));
+}
+
+/**
+ * What is added to the end of the list is answered for in the order it was
+ * added, and an index that is not one of the list is not answered for at
+ * all.
+ */
+TEST(VectorTest, TestWhatIsAddedIsAnsweredForInItsOrder)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, vector.Get());
+    ExpectNumbersInOrder(vector, 3);
+
+    // AddElement is the older name of the same call.
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(3)));
+    ExpectNumbersInOrder(vector, 4);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->GetElementAt(3, obj));
+    EXPECT_EQ(3, UnboxInt(obj));
+
+    // An index that is not one of the list is not answered for, and it is
+    // not put in at either.
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Get(-1, obj));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Get(4, obj));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->GetElementAt(4, obj));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Add(-1, BoxInt(9)));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Add(5, BoxInt(9)));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->InsertElementAt(BoxInt(9), 5));
+    ExpectNumbersInOrder(vector, 4);
+}
+
+/**
+ * What is put in at an index goes in in front of what is there, and what
+ * is behind it moves one place up.
+ */
+TEST(VectorTest, TestAnElementPutInAtAnIndexMovesTheRestUp)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, vector.Get());
+
+    EXPECT_EQ(NOERROR, vector->Add(1, BoxInt(100)));
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->Get(0, obj));
+    EXPECT_EQ(0, UnboxInt(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(1, obj));
+    EXPECT_EQ(100, UnboxInt(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(2, obj));
+    EXPECT_EQ(1, UnboxInt(obj));
+
+    // InsertElementAt is the older name of the same call.
+    EXPECT_EQ(NOERROR, vector->InsertElementAt(BoxInt(200), 0));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(0, obj));
+    EXPECT_EQ(200, UnboxInt(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(1, obj));
+    EXPECT_EQ(0, UnboxInt(obj));
+}
+
+/**
+ * What Set puts in takes the place of what is there, and what it takes the
+ * place of is answered to the caller.
+ */
+TEST(VectorTest, TestSetPutsAnElementInThePlaceOfAnother)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, vector.Get());
+
+    AutoPtr<IInterface> prevObj;
+    EXPECT_EQ(NOERROR, vector->Set(1, BoxInt(100), &prevObj));
+    ASSERT_NE(nullptr, prevObj.Get());
+    EXPECT_EQ(1, UnboxInt(prevObj));
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->Get(1, obj));
+    EXPECT_EQ(100, UnboxInt(obj));
+
+    // SetElementAt is the older name of the same call, and it does not
+    // answer what was there.
+    EXPECT_EQ(NOERROR, vector->SetElementAt(BoxInt(200), 2));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(2, obj));
+    EXPECT_EQ(200, UnboxInt(obj));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Set(-1, BoxInt(9)));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Set(3, BoxInt(9)));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->SetElementAt(BoxInt(9), 3));
+}
+
+/**
+ * The head and the tail of the list are answered without an index, and an
+ * empty list answers neither of them.
+ */
+TEST(VectorTest, TestTheHeadAndTheTailOfTheList)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, vector.Get());
+
+    AutoPtr<IInterface> first, last;
+    EXPECT_EQ(NOERROR, vector->GetFirstElement(first));
+    EXPECT_EQ(0, UnboxInt(first));
+    EXPECT_EQ(NOERROR, vector->GetLastElement(last));
+    EXPECT_EQ(2, UnboxInt(last));
+
+    // An empty list has neither a head nor a tail to answer.
+    AutoPtr<IVector> none = NewVector();
+    ASSERT_NE(nullptr, none.Get());
+    AutoPtr<IInterface> noFirst, noLast;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            none->GetFirstElement(noFirst));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            none->GetLastElement(noLast));
+}
+
+/**
+ * An element is found by what it is, either from the first element on or
+ * from a place a caller states, and either forwards or backwards; what is
+ * not in the list is answered as -1.
+ */
+TEST(VectorTest, TestAnElementIsFoundFromAPlaceTheCallerStates)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(4);
+    ASSERT_NE(nullptr, vector.Get());
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(0)));
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, vector->IndexOf(BoxInt(0), index));
+    EXPECT_EQ(0, index);
+    EXPECT_EQ(NOERROR, vector->LastIndexOf(BoxInt(0), index));
+    EXPECT_EQ(4, index);
+
+    // From a place the caller states: what is before it is not looked at.
+    EXPECT_EQ(NOERROR, vector->IndexOf(BoxInt(0), 1, index));
+    EXPECT_EQ(4, index);
+    EXPECT_EQ(NOERROR, vector->LastIndexOf(BoxInt(0), 3, index));
+    EXPECT_EQ(0, index);
+    EXPECT_EQ(NOERROR, vector->IndexOf(BoxInt(9), index));
+    EXPECT_EQ(-1, index);
+    EXPECT_EQ(NOERROR, vector->IndexOf(BoxInt(0), 5, index));
+    EXPECT_EQ(-1, index);
+
+    // A place before the beginning, and one past the end, are not places
+    // to look from.
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->IndexOf(BoxInt(0), -1, index));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->LastIndexOf(BoxInt(0), 5, index));
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, vector->Contains(BoxInt(2), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, vector->Contains(BoxInt(9), contained));
+    EXPECT_FALSE(contained);
+}
+
+/**
+ * An element is dropped by what it is and by the index it stands at, and
+ * every element of the list is dropped at once.
+ */
+TEST(VectorTest, TestAnElementIsDropped)
+{
+    AutoPtr<IVector> vector = NewVector();
+    ASSERT_NE(nullptr, vector.Get());
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(1)));
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(2)));
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(1)));
+
+    Boolean dropped = false;
+    EXPECT_EQ(NOERROR, vector->RemoveElement(BoxInt(1), &dropped));
+    EXPECT_TRUE(dropped);
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, vector->IndexOf(BoxInt(1), index));
+    EXPECT_EQ(1, index);
+
+    // What is not in the list is not dropped, and it is not an error.
+    EXPECT_EQ(NOERROR, vector->RemoveElement(BoxInt(9), &dropped));
+    EXPECT_FALSE(dropped);
+
+    // The element at an index is dropped, what is behind it moves down,
+    // and what was there is answered to the caller.
+    AutoPtr<IInterface> removed;
+    EXPECT_EQ(NOERROR, vector->Remove(0, &removed));
+    ASSERT_NE(nullptr, removed.Get());
+    EXPECT_EQ(2, UnboxInt(removed));
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->Get(0, obj));
+    EXPECT_EQ(1, UnboxInt(obj));
+
+    EXPECT_EQ(NOERROR, vector->RemoveElementAt(0));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // An index that is not one of the list is not dropped either.
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->Remove(0));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->RemoveElementAt(0));
+
+    // Every element of the list is dropped at once, and the older name of
+    // Clear does the same.
+    AutoPtr<IVector> filled = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, filled.Get());
+    EXPECT_EQ(NOERROR, filled->RemoveAllElements());
+    EXPECT_EQ(NOERROR, filled->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, filled->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/**
+ * What a collection holds is added to the list, from its end or from an
+ * index on, and it is what is kept or dropped by the calls that take a
+ * collection.
+ */
+TEST(VectorTest, TestWhatTheCollectionHoldsIsAddedAndDropped)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(2);
+    AutoPtr<IArrayList> more;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&more));
+    ASSERT_NE(nullptr, vector.Get());
+    ASSERT_NE(nullptr, more.Get());
+    EXPECT_EQ(NOERROR, more->Add(BoxInt(7)));
+    EXPECT_EQ(NOERROR, more->Add(BoxInt(8)));
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, vector->AddAll(ICollection::Probe(more), &changed));
+    EXPECT_TRUE(changed);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(4, size);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->Get(3, obj));
+    EXPECT_EQ(8, UnboxInt(obj));
+
+    // From an index on: what is there and behind it moves up.
+    AutoPtr<IVector> inserted = NewVectorOfNumbers(2);
+    ASSERT_NE(nullptr, inserted.Get());
+    EXPECT_EQ(NOERROR, inserted->AddAll(0, ICollection::Probe(more),
+            &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, inserted->GetSize(size));
+    EXPECT_EQ(4, size);
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, inserted->Get(0, obj));
+    EXPECT_EQ(7, UnboxInt(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, inserted->Get(1, obj));
+    EXPECT_EQ(8, UnboxInt(obj));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, inserted->Get(2, obj));
+    EXPECT_EQ(0, UnboxInt(obj));
+
+    // An index that is not one of the list is not added at.
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            inserted->AddAll(-1, ICollection::Probe(more)));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            inserted->AddAll(5, ICollection::Probe(more)));
+
+    // What the collection holds is what is dropped, and what it does not
+    // hold is what is kept.
+    EXPECT_EQ(NOERROR, vector->RemoveAll(ICollection::Probe(more), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IArrayList> keep;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&keep));
+    ASSERT_NE(nullptr, keep.Get());
+    EXPECT_EQ(NOERROR, keep->Add(BoxInt(0)));
+    EXPECT_EQ(NOERROR, vector->RetainAll(ICollection::Probe(keep), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(1, size);
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(0, obj));
+    EXPECT_EQ(0, UnboxInt(obj));
+
+    // Dropping what is not in the list changes nothing at all.
+    EXPECT_EQ(NOERROR, vector->RemoveAll(ICollection::Probe(more), &changed));
+    EXPECT_FALSE(changed);
+
+    // Every element of the collection is held, and an empty one is held as
+    // well.
+    Boolean all = false;
+    EXPECT_EQ(NOERROR, vector->ContainsAll(ICollection::Probe(keep), all));
+    EXPECT_TRUE(all);
+    AutoPtr<IArrayList> none;
+    EXPECT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&none));
+    EXPECT_EQ(NOERROR, vector->ContainsAll(ICollection::Probe(none), all));
+    EXPECT_TRUE(all);
+}
+
+/**
+ * The room behind the list is made larger as it fills, and it is what
+ * EnsureCapacity, TrimToSize and SetSize answer and change; none of them
+ * takes an element out of the list.
+ */
+TEST(VectorTest, TestTheRoomBehindTheList)
+{
+    AutoPtr<IVector> vector;
+    EXPECT_EQ(NOERROR, CVector::New(2, 3, IID_IVector, (IInterface**)&vector));
+    ASSERT_NE(nullptr, vector.Get());
+
+    Integer capacity = -1;
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(2, capacity);
+
+    // The list grows by the step it was made with, and not by doubling.
+    EXPECT_EQ(NOERROR, vector->Add(BoxInt(0)));
+    EXPECT_EQ(NOERROR, vector->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, vector->Add(BoxInt(2)));
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(5, capacity);
+    ExpectNumbersInOrder(vector, 3);
+
+    // A vector made with no step grows by doubling instead.
+    AutoPtr<IVector> doubling;
+    EXPECT_EQ(NOERROR, CVector::New(2, IID_IVector, (IInterface**)&doubling));
+    ASSERT_NE(nullptr, doubling.Get());
+    EXPECT_EQ(NOERROR, doubling->Add(BoxInt(0)));
+    EXPECT_EQ(NOERROR, doubling->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, doubling->Add(BoxInt(2)));
+    EXPECT_EQ(NOERROR, doubling->GetCapacity(capacity));
+    EXPECT_EQ(4, capacity);
+
+    // Room is made for elements that are not there yet.
+    EXPECT_EQ(NOERROR, vector->EnsureCapacity(20));
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_GE(capacity, 20);
+    ExpectNumbersInOrder(vector, 3);
+
+    // The room that is not used is given back.
+    EXPECT_EQ(NOERROR, vector->TrimToSize());
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(3, capacity);
+    ExpectNumbersInOrder(vector, 3);
+
+    // The list is made exactly as long as it is told: what is added at the
+    // end is clear, and what is at the end is dropped.
+    EXPECT_EQ(NOERROR, vector->SetSize(5));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(5, size);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, vector->Get(4, obj));
+    EXPECT_EQ(nullptr, obj.Get());
+
+    EXPECT_EQ(NOERROR, vector->SetSize(2));
+    ExpectNumbersInOrder(vector, 2);
+
+    // A size that is less than nothing is no size at all.
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->SetSize(-1));
+}
+
+/**
+ * The elements are copied into an array a caller holds, and they are
+ * answered as an array of their own.
+ */
+TEST(VectorTest, TestTheElementsAreCopiedAndAnsweredAsAnArray)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, vector.Get());
+
+    Array<IInterface*> into = Array<IInterface*>(3);
+    EXPECT_EQ(NOERROR, vector->CopyInto(into));
+    for (Integer i = 0; i < into.GetLength(); i++) {
+        EXPECT_EQ(i, UnboxInt(into[i])) << "index: " << i;
+    }
+
+    // An array that is too narrow for what is in the list is not filled
+    // with part of it.
+    Array<IInterface*> narrow = Array<IInterface*>(2);
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->CopyInto(narrow));
+
+    Array<IInterface*> objs;
+    EXPECT_EQ(NOERROR, vector->ToArray(&objs));
+    ASSERT_EQ(3, objs.GetLength());
+    EXPECT_EQ(2, UnboxInt(objs[2]));
+
+    // The elements are asked to answer the interface they are given as,
+    // and the call fails for one that can not.
+    Array<IInterface*> numbers;
+    EXPECT_EQ(NOERROR, vector->ToArray(como::core::IID_IInteger, &numbers));
+    ASSERT_EQ(3, numbers.GetLength());
+    EXPECT_EQ(1, UnboxInt(numbers[1]));
+
+    Array<IInterface*> notNumbers;
+    EXPECT_EQ(como::E_INTERFACE_NOT_FOUND_EXCEPTION,
+            vector->ToArray(como::util::IID_ISet, &notNumbers));
+}
+
+/**
+ * The elements are walked by the enumeration, by the iterator and by the
+ * list iterator, in their order, and the iterator is fail-fast: a change
+ * made behind its back is reported rather than walked into.
+ */
+TEST(VectorTest, TestTheElementsAreWalked)
+{
+    static const Integer NUMBER = 4;
+
+    AutoPtr<IVector> vector = NewVectorOfNumbers(NUMBER);
+    ASSERT_NE(nullptr, vector.Get());
+
+    // The enumeration is the older form of the walk.
+    AutoPtr<IEnumeration> elements;
+    vector->GetElements(elements);
+    ASSERT_NE(nullptr, elements.Get());
+
+    Integer counted = 0;
+    Boolean more = false;
+    EXPECT_EQ(NOERROR, elements->HasMoreElements(more));
+    while (more) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, elements->NextElement(obj));
+        ASSERT_NE(nullptr, obj.Get());
+        EXPECT_EQ(counted, UnboxInt(obj));
+        counted++;
+        EXPECT_EQ(NOERROR, elements->HasMoreElements(more));
+    }
+    EXPECT_EQ(NUMBER, counted);
+
+    // The walk is at its end: there is nothing left to answer.
+    AutoPtr<IInterface> past;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            elements->NextElement(past));
+
+    // The iterator walks the same elements in the same order.
+    AutoPtr<IIterator> it;
+    vector->GetIterator(it);
+    ASSERT_NE(nullptr, it.Get());
+
+    counted = 0;
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        ASSERT_NE(nullptr, obj.Get());
+        EXPECT_EQ(counted, UnboxInt(obj));
+        counted++;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(NUMBER, counted);
+
+    // A change made behind the back of the iterator is reported.
+    AutoPtr<IVector> other = NewVectorOfNumbers(NUMBER);
+    ASSERT_NE(nullptr, other.Get());
+    AutoPtr<IIterator> otherIt;
+    other->GetIterator(otherIt);
+    ASSERT_NE(nullptr, otherIt.Get());
+    AutoPtr<IInterface> first;
+    EXPECT_EQ(NOERROR, otherIt->Next(first));
+    EXPECT_EQ(0, UnboxInt(first));
+    EXPECT_EQ(NOERROR, other->Add(BoxInt(100)));
+    AutoPtr<IInterface> next;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            otherIt->Next(next));
+
+    // The list iterator walks both ways and tells the index it stands at.
+    AutoPtr<IListIterator> listIt;
+    vector->GetListIterator(listIt);
+    ASSERT_NE(nullptr, listIt.Get());
+
+    Integer index = -1;
+    EXPECT_EQ(NOERROR, listIt->GetNextIndex(index));
+    EXPECT_EQ(0, index);
+
+    Boolean hasPrevious = false;
+    EXPECT_EQ(NOERROR, listIt->HasPrevious(hasPrevious));
+    EXPECT_FALSE(hasPrevious);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, listIt->Next(obj));
+    EXPECT_EQ(0, UnboxInt(obj));
+    EXPECT_EQ(NOERROR, listIt->GetNextIndex(index));
+    EXPECT_EQ(1, index);
+
+    // What the iterator last answered is what Set puts an element in the
+    // place of.
+    EXPECT_EQ(NOERROR, listIt->Set(BoxInt(100)));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(0, obj));
+    EXPECT_EQ(100, UnboxInt(obj));
+
+    // Backwards: the element behind the iterator is answered.
+    EXPECT_EQ(NOERROR, listIt->HasPrevious(hasPrevious));
+    EXPECT_TRUE(hasPrevious);
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, listIt->Previous(obj));
+    EXPECT_EQ(100, UnboxInt(obj));
+    EXPECT_EQ(NOERROR, listIt->GetNextIndex(index));
+    EXPECT_EQ(0, index);
+
+    // A list iterator is made from an index on as well.
+    AutoPtr<IListIterator> atTwo;
+    vector->GetListIterator(2, atTwo);
+    ASSERT_NE(nullptr, atTwo.Get());
+    EXPECT_EQ(NOERROR, atTwo->GetNextIndex(index));
+    EXPECT_EQ(2, index);
+}
+
+/**
+ * A sublist is a view of the list and not a copy of it: what is read out
+ * of it is read out of the list, and what is put into either of the two is
+ * seen through the other.
+ */
+TEST(VectorTest, TestASubListIsAViewOfTheList)
+{
+    AutoPtr<IVector> vector = NewVectorOfNumbers(5);
+    ASSERT_NE(nullptr, vector.Get());
+
+    AutoPtr<IList> view;
+    EXPECT_EQ(NOERROR, vector->SubList(1, 4, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, view->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, view->Get(0, obj));
+    EXPECT_EQ(1, UnboxInt(obj));
+
+    // What is put into the view is seen through the list, and the other
+    // way round.
+    EXPECT_EQ(NOERROR, view->Set(0, BoxInt(100)));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(1, obj));
+    EXPECT_EQ(100, UnboxInt(obj));
+
+    EXPECT_EQ(NOERROR, vector->Set(3, BoxInt(300)));
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, view->Get(2, obj));
+    EXPECT_EQ(300, UnboxInt(obj));
+
+    // What is dropped out of the view is dropped out of the list.
+    EXPECT_EQ(NOERROR, view->Remove(0));
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(4, size);
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, vector->Get(1, obj));
+    EXPECT_EQ(2, UnboxInt(obj));
+
+    // An index that is not one of the list is not the making of a view.
+    AutoPtr<IList> noView;
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->SubList(-1, 2, noView));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            vector->SubList(3, 2, noView));
 }
 
 int main(int argc, char **argv)

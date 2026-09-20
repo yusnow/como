@@ -257,8 +257,15 @@ ECode Vector::GetElements(
             AutoLock lock(mOwner);
 
             if (mCount < mOwner->mElementCount) {
-                mCount++;
+                /**
+                 * The element the walk stands in front of is the one that
+                 * is answered, and the walk steps over it afterwards: a
+                 * step taken first answers the element behind it, which
+                 * leaves the first one of the vector out of the walk and
+                 * asks for one past the last of them at the end of it.
+                 */
                 object = mOwner->ElementData(mCount);
+                mCount++;
                 return NOERROR;
             }
             Logger::E("Vector", "Vector Enumeration");
@@ -299,6 +306,16 @@ ECode Vector::IndexOf(
     /* [out] */ Integer& index)
 {
     AutoLock lock(this);
+
+    /**
+     * A place before the beginning is not one to look from: taken as it is,
+     * the walk would ask the array behind this vector for what stands
+     * before its first entry, which is not a thing it can answer.
+     */
+    if (fromIndex < 0) {
+        Logger::E("Vector", "%d < 0", fromIndex);
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
 
     if (nullptr == obj) {
         for (Integer i = fromIndex; i < mElementCount; i++) {
@@ -530,11 +547,27 @@ ECode Vector::ToArray(
 
     Array<IInterface*> array(mElementCount);
     for (Integer i = 0; i < mElementCount; i++) {
+        IInterface* element = mElementData[i];
+        if (nullptr == element) {
+            /**
+             * Nothing is in a place that holds nothing, and nothing in it
+             * is not asked what it is: what goes out is nothing, as what
+             * was put in was.
+             */
+            array.Set(i, nullptr);
+            continue;
+        }
+        IInterface* probed = element->Probe(iid);
         /**
-         * Nothing is in a place that holds nothing, and nothing in it is not
-         * asked what it is: what goes out is nothing, as what was put in was.
+         * An element that is asked in vain is not one that goes into the
+         * array as a nothing in its place: the call fails, the way the
+         * contract says it does, so that a caller is not handed an array
+         * that holds fewer elements than the vector has.
          */
-        array.Set(i, nullptr != mElementData[i] ? mElementData[i]->Probe(iid) : nullptr);
+        if (nullptr == probed) {
+            return E_INTERFACE_NOT_FOUND_EXCEPTION;
+        }
+        array.Set(i, probed);
     }
     *objs = std::move(array);
     return NOERROR;

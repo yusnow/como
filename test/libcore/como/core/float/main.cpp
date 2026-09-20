@@ -183,6 +183,107 @@ TEST(FloatTest, TestMetadataDescribesTheCoclass)
     EXPECT_TRUE(found);
 }
 
+/**
+ * Two boxes of the same number are the same number: they answer true
+ * to Equals and the same hash. A box of another number, and nothing
+ * at all, are not this number.
+ */
+TEST(FloatTest, TestEqualsAndHashCode)
+{
+    AutoPtr<IFloat> one = NewFloat((Float)1.5);
+    AutoPtr<IFloat> twin = NewFloat((Float)1.5);
+    AutoPtr<IFloat> other = NewFloat((Float)2.5);
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, twin.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    // The equality and the hash of a boxed number are read through
+    // the contract every object answers to.
+    AutoPtr<IObject> object = IObject::Probe(one.Get());
+    AutoPtr<IObject> twinObject = IObject::Probe(twin.Get());
+    AutoPtr<IObject> otherObject = IObject::Probe(other.Get());
+    ASSERT_NE(nullptr, object.Get());
+    ASSERT_NE(nullptr, twinObject.Get());
+    ASSERT_NE(nullptr, otherObject.Get());
+
+    // It is equal to itself, and to a box of the same number.
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(one.Get(), same));
+    EXPECT_TRUE(same);
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same);
+
+    // It is not equal to a box of another number, and there is
+    // nothing to be equal to in a null argument.
+    EXPECT_EQ(NOERROR, object->Equals(other.Get(), same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, object->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+
+    // Equal values answer the same hash, and the hash of a value is
+    // the one it answers every time it is asked for.
+    Long hash = 0, twinHash = 0, otherHash = 0;
+    EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, otherObject->GetHashCode(otherHash));
+    EXPECT_NE(hash, otherHash);
+
+    // The hash is built out of the whole value, and not out of the
+    // number it is cut down to: two of them that are the same only
+    // in the width of an Integer do not answer the same hash.
+    AutoPtr<IFloat> whole = NewFloat((Float)1.5);
+    AutoPtr<IFloat> cutDown = NewFloat((Float)1.25);
+    ASSERT_NE(nullptr, whole.Get());
+    ASSERT_NE(nullptr, cutDown.Get());
+    AutoPtr<IObject> wholeObject = IObject::Probe(whole.Get());
+    AutoPtr<IObject> cutDownObject = IObject::Probe(cutDown.Get());
+    ASSERT_NE(nullptr, wholeObject.Get());
+    ASSERT_NE(nullptr, cutDownObject.Get());
+    Long wholeHash = 0, cutDownHash = 0;
+    EXPECT_EQ(NOERROR, wholeObject->GetHashCode(wholeHash));
+    EXPECT_EQ(NOERROR, cutDownObject->GetHashCode(cutDownHash));
+    EXPECT_NE(wholeHash, cutDownHash);
+}
+
+/**
+ * A box writes out the number it holds.
+ */
+TEST(FloatTest, TestToString)
+{
+    {
+        AutoPtr<IFloat> box = NewFloat((Float)1.5);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Float)1.5;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)1.5;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)1.5;
+        EXPECT_STREQ("1.500000", str.string()) << "value: " << (Float)1.5;
+    }
+
+    {
+        AutoPtr<IFloat> box = NewFloat((Float)-2.25);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Float)-2.25;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)-2.25;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)-2.25;
+        EXPECT_STREQ("-2.250000", str.string()) << "value: " << (Float)-2.25;
+    }
+
+    {
+        AutoPtr<IFloat> box = NewFloat((Float)0.0);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Float)0.0;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)0.0;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)0.0;
+        EXPECT_STREQ("0.000000", str.string()) << "value: " << (Float)0.0;
+    }
+
+}
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

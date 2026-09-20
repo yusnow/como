@@ -495,15 +495,20 @@ ECode TreeMap::CloneImpl(
     /* [in] */ ITreeMap* newObj)
 {
     TreeMap* clone = (TreeMap*)newObj;
-    clone->mKeySet = mKeySet;
-    clone->mValues = mValues;
 
+    // The clone is built out of the pairs of this map, and it is built
+    // with the comparator of this map: without the comparator, the keys
+    // that are the same to this map would not be the same to the clone.
+    clone->mComparator = mComparator;
+
+    // The keys, the values and the pairs of the clone are the views of the
+    // pairs of the clone, and they are not the views of the pairs of this
+    // map: nothing of this map is shared with the clone.
     AutoPtr<ISet> entrySet;
     GetEntrySet(entrySet);
     AutoPtr<IIterator> it;
     entrySet->GetIterator(it);
-    clone->BuildFromSorted(mSize, it, nullptr, nullptr);
-    return NOERROR;
+    return clone->BuildFromSorted(mSize, it, nullptr, nullptr);
 }
 
 ECode TreeMap::FirstEntry(

@@ -27,7 +27,9 @@ using como::util::IMap;
 namespace como {
 namespace io {
 
-class ExpiringCache : public SyncObject {
+class ExpiringCache
+    : public SyncObject
+{
 protected:
     class Entry : public LightRefBase, public IInterface {
     public:

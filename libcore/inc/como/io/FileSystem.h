@@ -27,7 +27,9 @@ namespace io {
 
 static CONS_PROI_5 void StaticInitializeFileSystem();
 
-class FileSystem : public SyncObject {
+class FileSystem
+    : public SyncObject
+{
 public:
     virtual ECode GetSeparator(
         /* [out] */ Char* separator) = 0;

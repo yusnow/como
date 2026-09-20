@@ -94,7 +94,10 @@ add_custom_target(rebuild_if_header_changes
 
 add_library(util STATIC
     ${SOURCES})
-add_dependencies(util cdl rebuild_if_header_changes)
+# comoobjapi.h comes from the component directory, and it is put into
+# ${INC_DIR} by that target: without saying so here a build from nothing can
+# try to compile this one before it is there.
+add_dependencies(util cdl rebuild_if_header_changes component)
 
 target_link_libraries(util
     $ENV{OUT_PATH}/external/EasyLogger/export_como/libEasyLogger.a

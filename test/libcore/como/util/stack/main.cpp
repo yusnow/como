@@ -14,17 +14,21 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como.core.ICloneable.h"
 #include "como/core/CoreUtils.h"
 #include "como.util.CStack.h"
+#include "como.util.IIterator.h"
 #include "como.util.IStack.h"
 #include "como.util.IVector.h"
 #include <gtest/gtest.h>
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::ICloneable;
 using como::core::IInteger;
 using como::util::CStack;
 using como::util::E_EMPTY_STACK_EXCEPTION;
+using como::util::IIterator;
 using como::util::IID_IStack;
 using como::util::IStack;
 using como::util::IVector;
@@ -139,6 +143,298 @@ TEST(StackTest, TestCloneAndClear)
     vector->GetSize(size);
     EXPECT_EQ(0, size);
     IVector::Probe(stack)->GetSize(size);
+    EXPECT_EQ(2, size);
+}
+
+/**
+ * The metadata of the component must be able to describe the coclass: it
+ * is what the FFI and the RPC resolve a method against. A stack is a
+ * vector as well, and it is empty when it is made.
+ */
+TEST(StackTest, TestIsRegisteredAsStack)
+{
+    AutoPtr<IStack> stack;
+    ECode ec = CStack::New(IID_IStack, (IInterface**)&stack);
+    EXPECT_EQ(NOERROR, ec);
+    ASSERT_TRUE(stack != nullptr);
+
+    // The stack is the vector behind it: what is put in the stack is an
+    // element of the list, from the bottom of it up.
+    AutoPtr<IVector> vector = IVector::Probe(stack);
+    ASSERT_TRUE(vector != nullptr);
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, stack->Empty(empty));
+    EXPECT_TRUE(empty);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * Nothing is an element of the stack like any other one: it is put in, it
+ * is answered by Peek and by Search, and it is popped out again.
+ */
+TEST(StackTest, TestNothingIsAnElementOfTheStack)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(nullptr, obj));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IVector::Probe(stack)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IInterface> top;
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(nullptr, top.Get());
+
+    // What is searched for is found by what it is, and nothing is found
+    // one place from the top of the stack.
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, stack->Search(nullptr, index));
+    EXPECT_EQ(1, index);
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(1), index));
+    EXPECT_EQ(2, index);
+
+    // Popping answers the nothing that was put in, and the element under
+    // it is the one at the top afterwards.
+    EXPECT_EQ(NOERROR, stack->Pop(top));
+    EXPECT_EQ(nullptr, top.Get());
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(1, CoreUtils::Unbox(IInteger::Probe(top)));
+}
+
+/**
+ * The stack is emptied, and what is put in it afterwards is answered for
+ * again; a stack that is walked is walked from its bottom up.
+ */
+TEST(StackTest, TestTheStackIsEmptiedAndWalked)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(2), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(3), obj));
+
+    // The walk of the list behind the stack runs from the bottom of it up,
+    // which is the order the elements were put in rather than the order
+    // they are popped out in.
+    AutoPtr<IVector> vector = IVector::Probe(stack);
+    ASSERT_TRUE(vector != nullptr);
+
+    AutoPtr<IIterator> it;
+    vector->GetIterator(it);
+    ASSERT_TRUE(it != nullptr);
+
+    Integer counted = 0;
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> element;
+        EXPECT_EQ(NOERROR, it->Next(element));
+        EXPECT_EQ(counted + 1, CoreUtils::Unbox(IInteger::Probe(element)));
+        counted++;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(3, counted);
+
+    // Everything is dropped, and the stack is empty again.
+    EXPECT_EQ(NOERROR, vector->Clear());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, stack->Empty(empty));
+    EXPECT_TRUE(empty);
+
+    AutoPtr<IInterface> top;
+    EXPECT_EQ(E_EMPTY_STACK_EXCEPTION, stack->Peek(top));
+
+    // What is put in afterwards is answered for, and it is found one place
+    // from the top of the stack.
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(4), obj));
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(4, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(4), index));
+    EXPECT_EQ(1, index);
+}
+
+/**
+ * What is put in the stack last is the first thing out of it, and it is
+ * the one that is looked at without being taken out.
+ */
+TEST(StackTest, TestWhatIsPutInLastComesOutFirst)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(2), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(3), obj));
+
+    // Peeking answers the element at the top of the stack without taking
+    // it out of it.
+    AutoPtr<IInterface> top;
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IVector::Probe(stack)->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    AutoPtr<IInterface> popped;
+    EXPECT_EQ(NOERROR, stack->Pop(popped));
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(popped)));
+    EXPECT_EQ(NOERROR, stack->Pop(popped));
+    EXPECT_EQ(2, CoreUtils::Unbox(IInteger::Probe(popped)));
+    EXPECT_EQ(NOERROR, stack->Pop(popped));
+    EXPECT_EQ(1, CoreUtils::Unbox(IInteger::Probe(popped)));
+
+    // A stack that everything was taken out of is empty, and there is
+    // nothing in it to be looked at nor to be taken out.
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, stack->Empty(empty));
+    EXPECT_TRUE(empty);
+    EXPECT_EQ(E_EMPTY_STACK_EXCEPTION, stack->Pop(popped));
+    EXPECT_EQ(E_EMPTY_STACK_EXCEPTION, stack->Peek(top));
+}
+
+/**
+ * What is sought in the stack is found by what it is rather than by which
+ * object it is, and of two that are alike it is the one nearest the top
+ * of the stack that is answered.
+ */
+TEST(StackTest, TestWhatIsSoughtIsFoundByWhatItIsAndFromTheTop)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(2), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+
+    // The two alike elements are both in the stack, and the place that is
+    // answered is the one of the nearer of them to the top of it.
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(1), index));
+    EXPECT_EQ(1, index);
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(2), index));
+    EXPECT_EQ(2, index);
+
+    // What is not in the stack at all is told by a place of -1.
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(9), index));
+    EXPECT_EQ(-1, index);
+
+    // Searching an empty stack is answered in the same way, and it is not
+    // an error to do.
+    EXPECT_EQ(NOERROR, IVector::Probe(stack)->Clear());
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(1), index));
+    EXPECT_EQ(-1, index);
+}
+
+/**
+ * The stack is the list behind it: an element put in the list, or dropped
+ * out of it, is one the stack answers for or does not answer for.
+ */
+TEST(StackTest, TestTheStackIsTheListBehindIt)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(2), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(3), obj));
+
+    AutoPtr<IVector> vector = IVector::Probe(stack);
+    ASSERT_TRUE(vector != nullptr);
+
+    // The list holds the elements from the bottom of the stack up, which
+    // is the order they were put in.
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, vector->Get(0, element));
+    EXPECT_EQ(1, CoreUtils::Unbox(IInteger::Probe(element)));
+    EXPECT_EQ(NOERROR, vector->Get(2, element));
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(element)));
+
+    // An element put in the place of another one is what the stack
+    // answers for at the top of it.
+    EXPECT_EQ(NOERROR, vector->SetElementAt(CoreUtils::Box(9), 2));
+    AutoPtr<IInterface> top;
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(9, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    Boolean contains = false;
+    EXPECT_EQ(NOERROR, vector->Contains(CoreUtils::Box(9), contains));
+    EXPECT_TRUE(contains);
+
+    // An element dropped out of the middle of the list is one the stack
+    // does not hold any longer, and the one above it is at the top of it.
+    EXPECT_EQ(NOERROR, vector->RemoveElementAt(1));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, vector->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(9, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, stack->Search(CoreUtils::Box(2), index));
+    EXPECT_EQ(-1, index);
+}
+
+/**
+ * The clone of a stack is a stack of its own: it holds what the stack it
+ * was made from holds, and what is put in one of them is not put in the
+ * other one.
+ */
+TEST(StackTest, TestTheCloneIsAStackOfItsOwn)
+{
+    AutoPtr<IStack> stack = NewStack();
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(1), obj));
+    EXPECT_EQ(NOERROR, stack->Push(CoreUtils::Box(2), obj));
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(stack);
+    ASSERT_TRUE(cloneable != nullptr);
+
+    AutoPtr<IInterface> cloned;
+    EXPECT_EQ(NOERROR, cloneable->Clone(IID_IStack, &cloned));
+    AutoPtr<IStack> clone = IStack::Probe(cloned);
+    ASSERT_TRUE(clone != nullptr);
+    EXPECT_NE(clone.Get(), stack.Get());
+
+    AutoPtr<IInterface> top;
+    EXPECT_EQ(NOERROR, clone->Peek(top));
+    EXPECT_EQ(2, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    // What is put in the clone is not put in the stack it was made from,
+    // nor the other way round.
+    EXPECT_EQ(NOERROR, clone->Push(CoreUtils::Box(3), obj));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IVector::Probe(clone)->GetSize(size));
+    EXPECT_EQ(3, size);
+    EXPECT_EQ(NOERROR, IVector::Probe(stack)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    EXPECT_EQ(NOERROR, clone->Peek(top));
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(top)));
+    EXPECT_EQ(NOERROR, stack->Peek(top));
+    EXPECT_EQ(2, CoreUtils::Unbox(IInteger::Probe(top)));
+
+    // And what is taken out of the clone is not taken out of it.
+    AutoPtr<IInterface> popped;
+    EXPECT_EQ(NOERROR, clone->Pop(popped));
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(popped)));
+    EXPECT_EQ(NOERROR, IVector::Probe(stack)->GetSize(size));
     EXPECT_EQ(2, size);
 }
 

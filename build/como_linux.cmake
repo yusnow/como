@@ -85,3 +85,20 @@ if("$ENV{COMO_SANITIZE}" MATCHES "address|thread|undefined")
     set(CMAKE_EXE_LINKER_FLAGS
         "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_LINK_FLAGS}" CACHE STRING "" FORCE)
 endif()
+
+# Coverage. $COMO_COVERAGE is anything at all, or nothing, and nothing builds
+# without it. Where a line is counted it is counted for every binary: a library
+# counted and one not counted do not answer the same question. The counters
+# want the code as it was written, so this one is a dbg build.
+if(NOT "$ENV{COMO_COVERAGE}" STREQUAL "")
+    set(COVERAGE_C_FLAGS "--coverage -g -O0")
+    set(COVERAGE_LINK_FLAGS "--coverage")
+
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${COVERAGE_C_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_CXX_FLAGS
+        "${CMAKE_CXX_FLAGS} ${COVERAGE_C_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_SHARED_LINKER_FLAGS
+        "${CMAKE_SHARED_LINKER_FLAGS} ${COVERAGE_LINK_FLAGS}" CACHE STRING "" FORCE)
+    set(CMAKE_EXE_LINKER_FLAGS
+        "${CMAKE_EXE_LINKER_FLAGS} ${COVERAGE_LINK_FLAGS}" CACHE STRING "" FORCE)
+endif()

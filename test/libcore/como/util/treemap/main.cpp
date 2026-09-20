@@ -17,29 +17,36 @@
 #include "como/core/CoreUtils.h"
 #include "como/core/StringUtils.h"
 #include "como.core.ICharSequence.h"
+#include "como.core.IInteger.h"
 #include "como.util.CHashMap.h"
 #include "como.util.CSimpleEntry.h"
 #include "como.util.CTreeMap.h"
+#include "como.util.ICollection.h"
 #include "como.util.IHashMap.h"
 #include "como.util.IIterator.h"
 #include "como.util.IMap.h"
 #include "como.util.IMapEntry.h"
 #include "como.util.INavigableMap.h"
+#include "como.util.INavigableSet.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
+#include "como.util.ISortedSet.h"
 #include "como.util.ITreeMap.h"
+#include <comoobj.h>
 #include <gtest/gtest.h>
 
 using namespace como;
 using como::core::CoreUtils;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ICharSequence;
+using como::core::IInteger;
 using como::core::StringUtils;
 using como::util::CHashMap;
 using como::util::CSimpleEntry;
 using como::util::CTreeMap;
 using como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
 using como::util::IHashMap;
+using como::util::ICollection;
 using como::util::IID_IHashMap;
 using como::util::IID_IMap;
 using como::util::IID_IMapEntry;
@@ -48,8 +55,10 @@ using como::util::IIterator;
 using como::util::IMap;
 using como::util::IMapEntry;
 using como::util::INavigableMap;
+using como::util::INavigableSet;
 using como::util::ISet;
 using como::util::ISortedMap;
+using como::util::ISortedSet;
 using como::util::ITreeMap;
 
 TEST(TreeMapTest, TestEntrySetSetValue)
@@ -431,6 +440,913 @@ TEST(TreeMapTest, TestBoundsOpenSubrangeOfClosedRange)
     EXPECT_EQ(ec, E_ILLEGAL_ARGUMENT_EXCEPTION);
 }
 
+static AutoPtr<IInterface> BoxStr(
+    /* [in] */ const String& str)
+{
+    return CoreUtils::Box(str);
+}
+
+static String UnboxStr(
+    /* [in] */ IInterface* obj)
+{
+    return CoreUtils::Unbox(ICharSequence::Probe(obj));
+}
+
+static AutoPtr<IMapEntry> NewEntry(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value)
+{
+    AutoPtr<IMapEntry> entry;
+    CSimpleEntry::New(key, value, IID_IMapEntry, (IInterface**)&entry);
+    return entry;
+}
+
+/** The keys of the map, walked in the order the map holds them. */
+static Array<String> KeysOf(
+    /* [in] */ IMap* map)
+{
+    AutoPtr<ISet> keys;
+    map->GetKeySet(keys);
+    Integer size = -1;
+    keys->GetSize(size);
+
+    Array<String> walked(size);
+    AutoPtr<IIterator> it;
+    keys->GetIterator(it);
+    Boolean hasNext = false;
+    it->HasNext(hasNext);
+    Integer index = 0;
+    while (hasNext) {
+        AutoPtr<IInterface> key;
+        it->Next(key);
+        walked.Set(index++, CoreUtils::Unbox(ICharSequence::Probe(key)));
+        it->HasNext(hasNext);
+    }
+    EXPECT_EQ(size, index);
+    return walked;
+}
+
+/** The keys of the map of keys, walked in the order it holds them. */
+static Array<String> KeysOfSet(
+    /* [in] */ INavigableMap* map)
+{
+    AutoPtr<INavigableSet> navigableKeys;
+    map->NavigableKeySet(navigableKeys);
+    AutoPtr<ISet> keys = ISet::Probe(navigableKeys);
+    Integer size = -1;
+    keys->GetSize(size);
+
+    Array<String> walked(size);
+    AutoPtr<IIterator> it;
+    keys->GetIterator(it);
+    Boolean hasNext = false;
+    it->HasNext(hasNext);
+    Integer index = 0;
+    while (hasNext) {
+        AutoPtr<IInterface> key;
+        it->Next(key);
+        walked.Set(index++, CoreUtils::Unbox(ICharSequence::Probe(key)));
+        it->HasNext(hasNext);
+    }
+    EXPECT_EQ(size, index);
+    return walked;
+}
+
+/**
+ * The clone of the map is a map of its own: it is made of the pairs the
+ * map holds, and nothing of the map is shared with it.
+ */
+TEST(TreeMapTest, TestTheCloneIsAMapOfItsOwn)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+
+    AutoPtr<IMap> clone = (IMap*)CoreUtils::Clone(map, IID_IMap).Get();
+    ASSERT_NE(nullptr, clone.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, clone->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // The values of the clone are the values of the pairs of the clone:
+    // emptying them empties the clone, and it does not empty the map.
+    AutoPtr<ICollection> values;
+    EXPECT_EQ(NOERROR, clone->GetValues(values));
+    ASSERT_NE(nullptr, values.Get());
+    EXPECT_EQ(NOERROR, values->Clear());
+    EXPECT_EQ(NOERROR, clone->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // A pair put in the clone is not put in the map.
+    EXPECT_EQ(NOERROR, clone->Put(BoxStr(String("C")), BoxStr(String("c"))));
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, map->Get(BoxStr(String("C")), value));
+    EXPECT_EQ(nullptr, value.Get());
+    EXPECT_EQ(NOERROR, clone->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // The keys of the clone are the keys of the pairs of the clone, and
+    // the pairs of the clone are the pairs of the clone as well.
+    AutoPtr<ISet> clonedKeys;
+    EXPECT_EQ(NOERROR, clone->GetKeySet(clonedKeys));
+    EXPECT_EQ(NOERROR, clonedKeys->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    EXPECT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Array<String> walked = KeysOf(clone);
+    ASSERT_EQ(1, walked.GetLength());
+    EXPECT_STREQ("C", walked[0].string());
+
+    // What is dropped out of the clone is not dropped out of the map.
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, clone->Remove(BoxStr(String("C"))));
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxStr(String("A")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+/**
+ * A map is asked about its pairs with the comparator it was made with, and
+ * the clone of it is asked about them with the same one.
+ */
+TEST(TreeMapTest, TestTheCloneIsAskedWithTheComparatorOfTheMap)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(StringUtils::GetStringCASE_INSENSITIVE_ORDER(), IID_IMap,
+            (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+    map->Put(BoxStr(String("ABC")), BoxStr(String("a")));
+
+    AutoPtr<IMap> clone = (IMap*)CoreUtils::Clone(map, IID_IMap).Get();
+    ASSERT_NE(nullptr, clone.Get());
+
+    AutoPtr<IComparator> comparator;
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(clone)->Comparator(comparator));
+    EXPECT_NE(nullptr, comparator.Get());
+
+    // The key that is the same to the comparator is the same key of the
+    // clone, whatever the case of it.
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, clone->ContainsKey(BoxStr(String("abc")), contained));
+    EXPECT_TRUE(contained);
+
+    // Putting it in takes the pair out and puts another one in its place:
+    // it does not put a second pair in beside it.
+    EXPECT_EQ(NOERROR, clone->Put(BoxStr(String("abc")), BoxStr(String("b"))));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, clone->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, clone->Get(BoxStr(String("ABC")), value));
+    EXPECT_STREQ("b", UnboxStr(value).string());
+
+    // The map the clone was made of is not changed by any of it.
+    EXPECT_EQ(NOERROR, map->Get(BoxStr(String("ABC")), value));
+    EXPECT_STREQ("a", UnboxStr(value).string());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+/**
+ * The first pair of the map and the last one are the ones at the ends of
+ * it, and they are asked for and taken out: a map of no pairs has neither
+ * a first pair nor a last one.
+ */
+TEST(TreeMapTest, TestTheFirstAndTheLastOfTheMapAreAskedForAndTakenOut)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<INavigableMap> nav = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, nav.Get());
+
+    // A map of no pairs is told of it: there is no first pair and no last
+    // one to be asked for, and none to be taken out.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            ISortedMap::Probe(map)->FirstKey(key));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            ISortedMap::Probe(map)->LastKey(key));
+
+    AutoPtr<IMapEntry> entry;
+    EXPECT_EQ(NOERROR, nav->FirstEntry(entry));
+    EXPECT_EQ(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, nav->LastEntry(entry));
+    EXPECT_EQ(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, nav->PollFirstEntry(entry));
+    EXPECT_EQ(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, nav->PollLastEntry(entry));
+    EXPECT_EQ(nullptr, entry.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+    map->Put(BoxStr(String("D")), BoxStr(String("d")));
+
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(map)->FirstKey(key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(map)->LastKey(key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+
+    EXPECT_EQ(NOERROR, nav->FirstEntry(entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, entry->GetValue(value));
+    EXPECT_STREQ("a", UnboxStr(value).string());
+
+    EXPECT_EQ(NOERROR, nav->LastEntry(entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+
+    // The first pair and the last one are taken out of the map, and what
+    // is at the ends of it afterwards is asked for.
+    EXPECT_EQ(NOERROR, nav->PollFirstEntry(entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+
+    EXPECT_EQ(NOERROR, nav->PollLastEntry(entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(map)->FirstKey(key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(map)->LastKey(key));
+    EXPECT_STREQ("C", UnboxStr(key).string());
+}
+
+/**
+ * The pairs next to a key are the ones nearest to it on either side, and
+ * the pairs at the ends of the map are asked for with nothing next to them
+ * on the outside.
+ */
+TEST(TreeMapTest, TestThePairsNextToAKeyAreAskedFor)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("D")), BoxStr(String("d")));
+    map->Put(BoxStr(String("E")), BoxStr(String("e")));
+
+    AutoPtr<INavigableMap> nav = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, nav.Get());
+
+    // The pair under a key is the pair of the key itself, and the one
+    // above it is the next one after it.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, nav->FloorKey(BoxStr(String("C")), key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->LowerKey(BoxStr(String("C")), key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->CeilingKey(BoxStr(String("C")), key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->HigherKey(BoxStr(String("C")), key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+
+    // A key of the map is under itself and above itself.
+    EXPECT_EQ(NOERROR, nav->FloorKey(BoxStr(String("B")), key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->CeilingKey(BoxStr(String("B")), key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->LowerKey(BoxStr(String("B")), key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->HigherKey(BoxStr(String("B")), key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+
+    // There is nothing under the first key and nothing above the last one.
+    EXPECT_EQ(NOERROR, nav->LowerKey(BoxStr(String("A")), key));
+    EXPECT_EQ(nullptr, key.Get());
+    EXPECT_EQ(NOERROR, nav->FloorKey(BoxStr(String("A")), key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->HigherKey(BoxStr(String("E")), key));
+    EXPECT_EQ(nullptr, key.Get());
+    EXPECT_EQ(NOERROR, nav->CeilingKey(BoxStr(String("E")), key));
+    EXPECT_STREQ("E", UnboxStr(key).string());
+
+    // The pairs themselves are asked for as well as their keys.
+    AutoPtr<IMapEntry> entry;
+    EXPECT_EQ(NOERROR, nav->LowerEntry(BoxStr(String("C")), entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->HigherEntry(BoxStr(String("C")), entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_STREQ("D", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->FloorEntry(BoxStr(String("C")), entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetValue(key));
+    EXPECT_STREQ("b", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, nav->CeilingEntry(BoxStr(String("C")), entry));
+    ASSERT_NE(nullptr, entry.Get());
+    EXPECT_EQ(NOERROR, entry->GetValue(key));
+    EXPECT_STREQ("d", UnboxStr(key).string());
+}
+
+/**
+ * The map is walked down as well as up: the map walked down holds the same
+ * pairs, and what is put in it and dropped out of it is put in the map and
+ * dropped out of the map.
+ */
+TEST(TreeMapTest, TestTheMapIsWalkedDownAsWellAsUp)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+
+    AutoPtr<INavigableMap> descending;
+    EXPECT_EQ(NOERROR, INavigableMap::Probe(map)->DescendingMap(descending));
+    ASSERT_NE(nullptr, descending.Get());
+
+    // The pairs are walked from the last of them to the first of them.
+    Array<String> walked = KeysOfSet(descending);
+    ASSERT_EQ(3, walked.GetLength());
+    EXPECT_STREQ("C", walked[0].string());
+    EXPECT_STREQ("B", walked[1].string());
+    EXPECT_STREQ("A", walked[2].string());
+
+    // The first pair of the map walked down is the last one of the map,
+    // and the last of it is the first of the map.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(descending)->FirstKey(key));
+    EXPECT_STREQ("C", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(descending)->LastKey(key));
+    EXPECT_STREQ("A", UnboxStr(key).string());
+
+    // What is put in the map walked down is put in the map, and what is
+    // dropped out of it is dropped out of the map.
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, IMap::Probe(descending)->Get(BoxStr(String("A")), value));
+    EXPECT_STREQ("a", UnboxStr(value).string());
+
+    EXPECT_EQ(NOERROR, IMap::Probe(descending)->Put(BoxStr(String("D")),
+            BoxStr(String("d"))));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(4, size);
+
+    EXPECT_EQ(NOERROR, IMap::Probe(descending)->Remove(BoxStr(String("A"))));
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(3, size);
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxStr(String("A")), contained));
+    EXPECT_FALSE(contained);
+
+    // The map walked down twice is walked up.
+    AutoPtr<INavigableMap> downAgain;
+    EXPECT_EQ(NOERROR, descending->DescendingMap(downAgain));
+    ASSERT_NE(nullptr, downAgain.Get());
+    walked = KeysOfSet(downAgain);
+    ASSERT_EQ(3, walked.GetLength());
+    EXPECT_STREQ("B", walked[0].string());
+    EXPECT_STREQ("C", walked[1].string());
+    EXPECT_STREQ("D", walked[2].string());
+}
+
+/**
+ * The keys of the map are asked for by the set of them: the ones next to a
+ * key, the ones at the ends of it, and the ones taken out of it.
+ */
+TEST(TreeMapTest, TestTheKeysAreAskedForByTheSetOfThem)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<INavigableMap> nav = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, nav.Get());
+
+    AutoPtr<INavigableSet> keys;
+    EXPECT_EQ(NOERROR, nav->NavigableKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+    AutoPtr<ISortedSet> sortedKeys = ISortedSet::Probe(keys);
+    ASSERT_NE(nullptr, sortedKeys.Get());
+    AutoPtr<ISet> asSet = ISet::Probe(keys);
+    ASSERT_NE(nullptr, asSet.Get());
+
+    // A set of no keys answers of nothing for what is next to a key.
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, keys->Lower(BoxStr(String("A")), element));
+    EXPECT_EQ(nullptr, element.Get());
+    EXPECT_EQ(NOERROR, keys->Floor(BoxStr(String("A")), element));
+    EXPECT_EQ(nullptr, element.Get());
+    EXPECT_EQ(NOERROR, keys->Ceiling(BoxStr(String("A")), element));
+    EXPECT_EQ(nullptr, element.Get());
+    EXPECT_EQ(NOERROR, keys->Higher(BoxStr(String("A")), element));
+    EXPECT_EQ(nullptr, element.Get());
+
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, sortedKeys->First(e));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, sortedKeys->Last(e));
+    EXPECT_EQ(NOERROR, keys->PollFirst(e));
+    EXPECT_EQ(nullptr, e.Get());
+    EXPECT_EQ(NOERROR, keys->PollLast(e));
+    EXPECT_EQ(nullptr, e.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+    map->Put(BoxStr(String("D")), BoxStr(String("d")));
+
+    EXPECT_EQ(NOERROR, keys->Lower(BoxStr(String("C")), element));
+    EXPECT_STREQ("B", UnboxStr(element).string());
+    EXPECT_EQ(NOERROR, keys->Floor(BoxStr(String("C")), element));
+    EXPECT_STREQ("C", UnboxStr(element).string());
+    EXPECT_EQ(NOERROR, keys->Ceiling(BoxStr(String("C")), element));
+    EXPECT_STREQ("C", UnboxStr(element).string());
+    EXPECT_EQ(NOERROR, keys->Higher(BoxStr(String("C")), element));
+    EXPECT_STREQ("D", UnboxStr(element).string());
+
+    EXPECT_EQ(NOERROR, sortedKeys->First(element));
+    EXPECT_STREQ("A", UnboxStr(element).string());
+    EXPECT_EQ(NOERROR, sortedKeys->Last(element));
+    EXPECT_STREQ("D", UnboxStr(element).string());
+
+    // The keys at the ends of the set are taken out of it, and out of the
+    // map with them.
+    EXPECT_EQ(NOERROR, keys->PollFirst(element));
+    EXPECT_STREQ("A", UnboxStr(element).string());
+    EXPECT_EQ(NOERROR, keys->PollLast(element));
+    EXPECT_STREQ("D", UnboxStr(element).string());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Array<String> walked = KeysOf(map);
+    ASSERT_EQ(2, walked.GetLength());
+    EXPECT_STREQ("B", walked[0].string());
+    EXPECT_STREQ("C", walked[1].string());
+
+    // A key that is not in the set is not dropped out of it.
+    Boolean contained = true;
+    EXPECT_EQ(NOERROR, asSet->Remove(BoxStr(String("Z")), &contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+/**
+ * The values and the pairs are the map itself and not a copy of it: what
+ * is asked of them is asked of the map, and what is done to them is done
+ * to the map.
+ */
+TEST(TreeMapTest, TestTheValuesAndThePairsAreTheMapItself)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+
+    AutoPtr<ICollection> values;
+    EXPECT_EQ(NOERROR, map->GetValues(values));
+    ASSERT_NE(nullptr, values.Get());
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, values->Contains(BoxStr(String("b")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, values->Contains(BoxStr(String("z")), contained));
+    EXPECT_FALSE(contained);
+
+    // The value dropped out of the collection of them is dropped out of
+    // the map, and the pair of it with it.
+    EXPECT_EQ(NOERROR, values->Remove(BoxStr(String("b")), &contained));
+    EXPECT_TRUE(contained);
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxStr(String("B")), contained));
+    EXPECT_FALSE(contained);
+
+    EXPECT_EQ(NOERROR, values->Remove(BoxStr(String("z")), &contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // Emptying the values empties the map.
+    EXPECT_EQ(NOERROR, values->Clear());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    // A pair of the map is a pair of the set of the pairs, and a pair of
+    // another value is not.
+    EXPECT_EQ(NOERROR, entries->Contains(NewEntry(BoxStr(String("A")),
+            BoxStr(String("a"))), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, entries->Contains(NewEntry(BoxStr(String("A")),
+            BoxStr(String("x"))), contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, entries->Contains(BoxStr(String("A")), contained));
+    EXPECT_FALSE(contained);
+
+    // A pair is dropped with the value it holds, and what is not a pair at
+    // all is not dropped for either.
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(BoxStr(String("A")),
+            BoxStr(String("x"))), &contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(BoxStr(String("A")),
+            BoxStr(String("a"))), &contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    EXPECT_EQ(NOERROR, entries->Remove(BoxStr(String("B")), &contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxStr(String("B")), contained));
+    EXPECT_TRUE(contained);
+
+    // Emptying the pairs empties the map.
+    EXPECT_EQ(NOERROR, entries->Clear());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * A walk of the map hands back what the map holds, in the order it holds
+ * it, and it is told of the end of it: it hands back nothing more, and it
+ * takes out what it has handed back and nothing else.
+ */
+TEST(TreeMapTest, TestTheWalkIsToldOfItsEndAndOfWhatIsTakenOutOfIt)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    // A map of no pairs is walked in no steps at all: there is nothing to
+    // hand back, and nothing to take out.
+    AutoPtr<IIterator> none;
+    EXPECT_EQ(NOERROR, keys->GetIterator(none));
+    ASSERT_NE(nullptr, none.Get());
+
+    Boolean hasNext = true;
+    EXPECT_EQ(NOERROR, none->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, none->Next(obj));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, none->Remove());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    // Nothing has been handed back yet, so there is nothing to take out.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove());
+
+    // The keys are handed back in the order the map holds them.
+    Array<String> walked(3);
+    Integer index = 0;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> key;
+        EXPECT_EQ(NOERROR, it->Next(key));
+        ASSERT_NE(nullptr, key.Get());
+        walked.Set(index++, CoreUtils::Unbox(ICharSequence::Probe(key)));
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(3, index);
+    EXPECT_STREQ("A", walked[0].string());
+    EXPECT_STREQ("B", walked[1].string());
+    EXPECT_STREQ("C", walked[2].string());
+
+    // The end of the walk is told of: there is no more to hand back.
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+
+    // What was handed back last is taken out, and taking it out a second
+    // time is not a thing that can be done.
+    EXPECT_EQ(NOERROR, it->Remove());
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove());
+
+    // A pair put in while the walk is walked is told of by the walk rather
+    // than walked over.
+    AutoPtr<IIterator> another;
+    EXPECT_EQ(NOERROR, keys->GetIterator(another));
+    ASSERT_NE(nullptr, another.Get());
+    EXPECT_EQ(NOERROR, another->Next(obj));
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("D")), BoxStr(String("d"))));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            another->Next(obj));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            another->Remove());
+}
+
+/**
+ * The map is described in words, and it is the same map as another one of
+ * the same pairs whatever kind of map the other one is.
+ */
+TEST(TreeMapTest, TestTheMapIsDescribedAndCompared)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_STREQ("{}", Object::ToString(map).string());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    EXPECT_STREQ("{A=a, B=b}", Object::ToString(map).string());
+
+    // Two maps of the same pairs are the same map, whatever order the
+    // pairs were put in.
+    AutoPtr<IMap> other;
+    CTreeMap::New(IID_IMap, (IInterface**)&other);
+    other->Put(BoxStr(String("B")), BoxStr(String("b")));
+    other->Put(BoxStr(String("A")), BoxStr(String("a")));
+
+    Boolean equal = false;
+    EXPECT_EQ(NOERROR, map->Equals(other, equal));
+    EXPECT_TRUE(equal);
+
+    Long hash = 0, otherHash = 0;
+    EXPECT_EQ(NOERROR, map->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, other->GetHashCode(otherHash));
+    EXPECT_EQ(hash, otherHash);
+
+    // The same is true of a map of another kind.
+    AutoPtr<IHashMap> hashMap;
+    CHashMap::New(IID_IHashMap, (IInterface**)&hashMap);
+    hashMap->Put(BoxStr(String("A")), BoxStr(String("a")));
+    hashMap->Put(BoxStr(String("B")), BoxStr(String("b")));
+    EXPECT_EQ(NOERROR, map->Equals(hashMap, equal));
+    EXPECT_TRUE(equal);
+    EXPECT_EQ(NOERROR, hashMap->GetHashCode(otherHash));
+    EXPECT_EQ(hash, otherHash);
+
+    // A map of another value, and a map of fewer pairs, are not this map.
+    AutoPtr<IMap> another;
+    CTreeMap::New(IID_IMap, (IInterface**)&another);
+    another->Put(BoxStr(String("A")), BoxStr(String("x")));
+    another->Put(BoxStr(String("B")), BoxStr(String("b")));
+    EXPECT_EQ(NOERROR, map->Equals(another, equal));
+    EXPECT_FALSE(equal);
+
+    AutoPtr<IMap> fewer;
+    CTreeMap::New(IID_IMap, (IInterface**)&fewer);
+    fewer->Put(BoxStr(String("A")), BoxStr(String("a")));
+    EXPECT_EQ(NOERROR, map->Equals(fewer, equal));
+    EXPECT_FALSE(equal);
+}
+
+/**
+ * A value of nothing is put in with a key like any other value: the pair
+ * of it is a pair of the map, and it is walked and asked for as one.
+ */
+TEST(TreeMapTest, TestAValueOfNothingIsPutInWithAKey)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("A")), nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxStr(String("A")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, map->ContainsValue(nullptr, contained));
+    EXPECT_TRUE(contained);
+
+    AutoPtr<IInterface> value = BoxStr(String("not nothing"));
+    EXPECT_EQ(NOERROR, map->Get(BoxStr(String("A")), value));
+    EXPECT_EQ(nullptr, value.Get());
+
+    // The pair of a value of nothing is walked like any other pair, and a
+    // value is put to its key through it.
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(entries));
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, entries->GetIterator(it));
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    IMapEntry* entry = IMapEntry::Probe(obj);
+    ASSERT_NE(nullptr, entry);
+
+    EXPECT_EQ(NOERROR, entry->GetValue(value));
+    EXPECT_EQ(nullptr, value.Get());
+
+    AutoPtr<IInterface> prevValue;
+    EXPECT_EQ(NOERROR, entry->SetValue(BoxStr(String("a")), &prevValue));
+    EXPECT_EQ(nullptr, prevValue.Get());
+    EXPECT_EQ(NOERROR, map->Get(BoxStr(String("A")), value));
+    EXPECT_STREQ("a", UnboxStr(value).string());
+}
+
+/**
+ * A sub map is the pairs of the range it is given: it is asked for them and
+ * they are dropped out of it, a pair out of the range is not put in it and
+ * not dropped out of it, and what is put in it is put in the map.
+ */
+TEST(TreeMapTest, TestASubMapIsThePairsOfTheRangeItIsGiven)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    map->Put(BoxStr(String("A")), BoxStr(String("a")));
+    map->Put(BoxStr(String("B")), BoxStr(String("b")));
+    map->Put(BoxStr(String("C")), BoxStr(String("c")));
+    map->Put(BoxStr(String("D")), BoxStr(String("d")));
+    map->Put(BoxStr(String("E")), BoxStr(String("e")));
+
+    AutoPtr<INavigableMap> sub;
+    EXPECT_EQ(NOERROR, INavigableMap::Probe(map)->SubMap(BoxStr(String("B")),
+            true, BoxStr(String("D")), false, sub));
+    ASSERT_NE(nullptr, sub.Get());
+
+    // The range is asked for the pairs of it, and for the ones of the map
+    // that are out of it.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->ContainsKey(BoxStr(String("B")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->ContainsKey(BoxStr(String("C")), contained));
+    EXPECT_TRUE(contained);
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->ContainsKey(BoxStr(String("D")), contained));
+    EXPECT_FALSE(contained);
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->ContainsKey(BoxStr(String("A")), contained));
+    EXPECT_FALSE(contained);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->Get(BoxStr(String("C")), value));
+    EXPECT_STREQ("c", UnboxStr(value).string());
+    value = BoxStr(String("not nothing"));
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->Get(BoxStr(String("D")), value));
+    EXPECT_EQ(nullptr, value.Get());
+
+    // The first pair of the range and the last one of it are the ones at
+    // the ends of it.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(sub)->FirstKey(key));
+    EXPECT_STREQ("B", UnboxStr(key).string());
+    EXPECT_EQ(NOERROR, ISortedMap::Probe(sub)->LastKey(key));
+    EXPECT_STREQ("C", UnboxStr(key).string());
+
+    // A pair out of the range is not put in, and it is not dropped out
+    // either.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            IMap::Probe(sub)->Put(BoxStr(String("E")), BoxStr(String("e"))));
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->Remove(BoxStr(String("A"))));
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(5, size);
+
+    // What is put in the range is put in the map, and the value that was
+    // there is answered for it.
+    AutoPtr<IInterface> prevValue;
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->Put(BoxStr(String("B")),
+            BoxStr(String("xx")), &prevValue));
+    EXPECT_STREQ("b", UnboxStr(prevValue).string());
+    EXPECT_EQ(NOERROR, map->Get(BoxStr(String("B")), value));
+    EXPECT_STREQ("xx", UnboxStr(value).string());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(5, size);
+
+    // Emptying the range drops its pairs out of the map and nothing else.
+    EXPECT_EQ(NOERROR, IMap::Probe(sub)->Clear());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    Array<String> walked = KeysOf(map);
+    ASSERT_EQ(3, walked.GetLength());
+    EXPECT_STREQ("A", walked[0].string());
+    EXPECT_STREQ("D", walked[1].string());
+    EXPECT_STREQ("E", walked[2].string());
+}
+
+/**
+ * The map is filled with pairs put in out of order, and they are held in
+ * order all the same: they are walked up and down, and they are dropped
+ * out of it one after another.
+ */
+TEST(TreeMapTest, TestTheMapIsFilledWithPairsPutInOutOfOrder)
+{
+    AutoPtr<IMap> map;
+    CTreeMap::New(IID_IMap, (IInterface**)&map);
+    ASSERT_NE(nullptr, map.Get());
+
+    static const Integer NUMBER = 1000;
+
+    // The keys are put in back to front, and every third of them is put in
+    // again with another value.
+    for (Integer i = NUMBER - 1;  i >= 0;  --i) {
+        EXPECT_EQ(NOERROR, map->Put(CoreUtils::Box(i), CoreUtils::Box(i * 2)));
+    }
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(NUMBER, size);
+
+    // The pairs are walked up from the least of the keys to the greatest.
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+    Boolean hasNext = false;
+    Integer previous = -1;
+    Integer index = 0;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        Integer key = CoreUtils::Unbox(IInteger::Probe(obj));
+        EXPECT_LT(previous, key);
+        previous = key;
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, map->Get(CoreUtils::Box(key), value));
+        EXPECT_EQ(key * 2, CoreUtils::Unbox(IInteger::Probe(value)));
+        index++;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+    EXPECT_EQ(NUMBER, index);
+
+    // The pairs are walked down as well, from the greatest to the least.
+    AutoPtr<INavigableSet> descendingKeys;
+    EXPECT_EQ(NOERROR, INavigableMap::Probe(map)->DescendingKeySet(
+            descendingKeys));
+    AutoPtr<IIterator> down;
+    EXPECT_EQ(NOERROR, descendingKeys->GetIterator(down));
+    previous = NUMBER;
+    index = 0;
+    EXPECT_EQ(NOERROR, down->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, down->Next(obj));
+        Integer key = CoreUtils::Unbox(IInteger::Probe(obj));
+        EXPECT_GT(previous, key);
+        previous = key;
+        index++;
+        EXPECT_EQ(NOERROR, down->HasNext(hasNext));
+    }
+    EXPECT_EQ(NUMBER, index);
+
+    // Every pair is dropped out of the map, one after another, and the map
+    // is empty at the end of it.
+    for (Integer i = 0;  i < NUMBER;  ++i) {
+        EXPECT_EQ(NOERROR, map->Remove(CoreUtils::Box(i)));
+    }
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, map->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

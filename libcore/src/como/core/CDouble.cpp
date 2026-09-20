@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CDouble.h"
+#include "como/core/Math.h"
 
 using como::io::IID_ISerializable;
 
@@ -130,7 +131,16 @@ ECode CDouble::Equals(
 ECode CDouble::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = static_cast<Integer>(mValue);
+    /**
+     * The hash is the bits of the value, the high half of them folded into
+     * the low one the way Double.hashCode does, and not the number the
+     * value is cut down to: two values that differ only after the decimal
+     * point do not answer the same hash, and one too wide for an Integer
+     * is hashed out of its bits as well.
+     */
+    Long bits = Math::DoubleToLongBits(mValue);
+    hash = static_cast<Integer>(bits ^
+            (static_cast<unsigned long long>(bits) >> 32));
     return NOERROR;
 }
 

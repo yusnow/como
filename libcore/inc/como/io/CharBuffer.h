@@ -118,6 +118,8 @@ public:
     ECode Put(
         /* [in] */ const String& src) override final;
 
+    using ICharBuffer::Put;
+
     ECode HasArray(
         /* [out] */ Boolean& result) override final;
 

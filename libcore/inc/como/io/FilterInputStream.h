@@ -32,7 +32,9 @@ namespace io {
  * class, the same shape as HeapByteBuffer. A derived object is still reachable
  * as an IInputStream through the InputStream base.
  */
-class FilterInputStream : public InputStream {
+class FilterInputStream
+    : public InputStream
+{
 public:
     inline FilterInputStream(
         /* [in] */ IInputStream* in)

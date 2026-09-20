@@ -34,7 +34,10 @@ using libcore::io::IoTracker;
 namespace como {
 namespace io {
 
-class FileInputStream : public InputStream, public IFileInputStream {
+class FileInputStream
+    : public InputStream
+    , public IFileInputStream
+{
 public:
     FileInputStream();
 

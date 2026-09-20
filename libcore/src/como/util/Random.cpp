@@ -178,7 +178,16 @@ ECode Random::NextInteger(
 ECode Random::NextLong(
     /* [out] */ Long& value)
 {
-    value = ((Long)(Next(32)) << 32) + Next(32);
+    /**
+     * The two halves are put together the way Java puts them: the high one
+     * is shifted up into place, and the low one is added with the sign it
+     * has, so that it carries out of the high one when it is negative. The
+     * arithmetic is done unsigned, where the carry is defined: shifting a
+     * negative value up is not a thing the language answers for.
+     */
+    Integer high = Next(32);
+    Integer low = Next(32);
+    value = static_cast<Long>(((ULong)(UInteger)high << 32) + (ULong)(Long)low);
     return NOERROR;
 }
 
@@ -228,7 +237,13 @@ ECode Random::NextGaussian(
             s = v1 * v1 + v2 * v2;
         } while (s >= 1 || s == 0);
         Double multiplier = StrictMath::Sqrt(-2 * StrictMath::Log(s) / s);
-        mNextNextGaussian = v2 * sMultiplier;
+        /**
+         * It is the multiplier of this very pair that the value kept for
+         * the next call is made with: the one the seed moves forward by is
+         * a number of another size altogether, and a value made with it is
+         * not one of the curve at all.
+         */
+        mNextNextGaussian = v2 * multiplier;
         mHaveNextNextGaussian = true;
         value = v1 * multiplier;
         return NOERROR;

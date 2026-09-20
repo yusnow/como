@@ -191,7 +191,13 @@ Integer Math::Signum(
 Short Math::ReverseBytes(
     /* [in] */ Short s)
 {
-    return static_cast<Short>(((s & 0xFF00) >> 8) | (s << 8));
+    /**
+     * The shifts are done unsigned: a Short is negative whenever its high
+     * byte is set, and shifting a negative value is not something the
+     * language defines.
+     */
+    UInteger us = (UInteger)(unsigned short)s;
+    return static_cast<Short>((us >> 8) | (us << 8));
 }
 
 Integer Math::ReverseBytes(

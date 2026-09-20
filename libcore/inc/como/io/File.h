@@ -36,7 +36,12 @@ using como::net::IURL;
 namespace como {
 namespace io {
 
-class File : public SyncObject, public IFile, public ISerializable, public IComparable {
+class File
+    : public SyncObject
+    , public IFile
+    , public ISerializable
+    , public IComparable
+{
 private:
     enum class PathStatus {
         UNKNOWN,

@@ -105,7 +105,7 @@ ECode ByteBufferAsIntegerBuffer::Get(
     /* [out] */ Integer& i)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     return Get(index, i);
 }
 

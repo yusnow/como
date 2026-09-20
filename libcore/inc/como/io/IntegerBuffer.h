@@ -81,6 +81,8 @@ public:
     ECode Put(
         /* [in] */ const Array<Integer>& src) override final;
 
+    using IIntegerBuffer::Put;
+
     ECode HasArray(
         /* [out] */ Boolean& result) override final;
 

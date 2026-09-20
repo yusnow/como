@@ -338,6 +338,267 @@ TEST(BitSetTest, TestEqualsHashCodeAndClone)
     set->Get(63, value); EXPECT_FALSE(value);
 }
 
+
+/**
+ * A place that is not one of the set is not one that is answered for, nor
+ * one that is set, nor one that is dropped, nor one that is turned over:
+ * the set is told about it rather than answering as if it were one.
+ */
+TEST(BitSetTest, TestAPlaceThatIsNotInTheSet)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    ASSERT_TRUE(set != nullptr);
+
+    Boolean value = true;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(-1, value));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(-1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(-1, true));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Clear(-1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(-1));
+
+    Integer index = 0;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->NextSetBit(-1, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->NextClearBit(-1, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->PreviousSetBit(-2, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            set->PreviousClearBit(-2, index));
+
+    AutoPtr<IBitSet> part;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(-1, 5, part));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(-1, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(-1, 5, true));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Clear(-1, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(-1, 5));
+
+    // A run of bits that ends before it starts is not a run at all.
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(5, 3));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(5, 3, true));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Clear(5, 3));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(5, 3));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(5, 3, part));
+}
+
+/**
+ * The set grows room for itself as bits are set in it, and the length of
+ * it is the place above the highest bit that is set: the room it has made
+ * is more than that, and it is kept when everything is dropped out of it.
+ */
+TEST(BitSetTest, TestTheSetGrowsAsBitsAreSet)
+{
+    AutoPtr<IBitSet> set = NewBitSet(64);
+    ASSERT_TRUE(set != nullptr);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size);
+
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(0, length);
+
+    Integer cardinality = -1;
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(0, cardinality);
+
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, set->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // A bit far beyond the room the set made for itself is set in it, and
+    // the set grows room for it.
+    EXPECT_EQ(NOERROR, set->Set(100));
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_GE(size, 128);
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(101, length);
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(1, cardinality);
+    EXPECT_EQ(NOERROR, set->IsEmpty(empty));
+    EXPECT_FALSE(empty);
+
+    // A bit that is not set in it is answered with a no rather than with
+    // an error, however far beyond the set it is asked for.
+    Boolean value = true;
+    EXPECT_EQ(NOERROR, set->Get(1000, value));
+    EXPECT_FALSE(value);
+    EXPECT_EQ(NOERROR, set->Get(100, value));
+    EXPECT_TRUE(value);
+
+    // Everything is dropped out of it at once, and the set is empty
+    // again, though the room it made for itself is kept.
+    EXPECT_EQ(NOERROR, set->Clear());
+    EXPECT_EQ(NOERROR, set->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(0, cardinality);
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_GE(size, 128);
+}
+
+/**
+ * What is sought beyond either end of the set is answered for: the last
+ * bit that is set, when what is sought is the one nearest the end of it,
+ * and nothing at all, when it is the one nearest the start of it.
+ */
+TEST(BitSetTest, TestWhatIsSoughtBeyondEitherEnd)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    ASSERT_TRUE(set != nullptr);
+    Integer bits[] = { 1, 3 };
+    SetBits(set, bits, 2);
+
+    // What is sought beyond the end of the set is the last bit that is
+    // set in it, and nothing is set beyond it.
+    Integer index = -2;
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(100, index));
+    EXPECT_EQ(3, index);
+    EXPECT_EQ(NOERROR, set->NextSetBit(100, index));
+    EXPECT_EQ(-1, index);
+
+    // Every bit beyond the end of the set is one that is not set: the one
+    // that is asked for is the one that is answered for.
+    EXPECT_EQ(NOERROR, set->NextClearBit(100, index));
+    EXPECT_EQ(100, index);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(100, index));
+    EXPECT_EQ(100, index);
+
+    // Seeking back from before the start of the set is answered with
+    // nothing, and it is not an error to do.
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(-1, index));
+    EXPECT_EQ(-1, index);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(-1, index));
+    EXPECT_EQ(-1, index);
+}
+
+/**
+ * The whole of the set is turned over at once: what was set in it is not,
+ * and what was not is; turning it over again is back where it started.
+ */
+TEST(BitSetTest, TestTheWholeSetIsTurnedOver)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    ASSERT_TRUE(set != nullptr);
+    set->Set(0);
+    set->Set(2);
+
+    EXPECT_EQ(NOERROR, set->Flip());
+
+    Boolean value = true;
+    EXPECT_EQ(NOERROR, set->Get(0, value));
+    EXPECT_FALSE(value);
+    EXPECT_EQ(NOERROR, set->Get(1, value));
+    EXPECT_TRUE(value);
+    EXPECT_EQ(NOERROR, set->Get(2, value));
+    EXPECT_FALSE(value);
+
+    Integer cardinality = -1;
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(62, cardinality);
+
+    // Turning it over again is back where it started.
+    EXPECT_EQ(NOERROR, set->Flip());
+    EXPECT_STREQ("{0, 2}", TextOf(set).string());
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(3, length);
+}
+
+/**
+ * A run of the set is handed out as a set of its own, and a run of it that
+ * holds no bit that is set is handed out as a set of none.
+ */
+TEST(BitSetTest, TestARunOfTheSetIsHandedOutAsASetOfItsOwn)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    ASSERT_TRUE(set != nullptr);
+    Integer bits[] = { 0, 2, 9 };
+    SetBits(set, bits, 3);
+
+    AutoPtr<IBitSet> part;
+    EXPECT_EQ(NOERROR, set->Get(0, 3, part));
+    ASSERT_TRUE(part != nullptr);
+    EXPECT_STREQ("{0, 2}", TextOf(part).string());
+
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, part->Length(length));
+    EXPECT_EQ(3, length);
+
+    // A run of no bits at all is a set of none.
+    EXPECT_EQ(NOERROR, set->Get(4, 4, part));
+    ASSERT_TRUE(part != nullptr);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, part->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // A run beyond the end of the set is a set of none too.
+    EXPECT_EQ(NOERROR, set->Get(100, 200, part));
+    ASSERT_TRUE(part != nullptr);
+    EXPECT_EQ(NOERROR, part->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // What is taken out of the run is not taken out of the set it came
+    // from.
+    EXPECT_EQ(NOERROR, set->Get(8, 10, part));
+    ASSERT_TRUE(part != nullptr);
+    EXPECT_STREQ("{1}", TextOf(part).string());
+    EXPECT_EQ(NOERROR, part->Clear(1));
+    Boolean value = true;
+    EXPECT_EQ(NOERROR, set->Get(9, value));
+    EXPECT_TRUE(value);
+}
+
+/**
+ * The set holds thousands of bits, and every one of them is answered for,
+ * walked over in order and dropped out again.
+ */
+TEST(BitSetTest, TestTheSetHoldsThousandsOfBits)
+{
+    const Integer count = 10000;
+    AutoPtr<IBitSet> set = NewBitSet();
+    ASSERT_TRUE(set != nullptr);
+
+    Integer setCount = 0;
+    for (Integer i = 0;  i < count;  i += 3) {
+        EXPECT_EQ(NOERROR, set->Set(i));
+        setCount++;
+    }
+
+    Integer cardinality = -1;
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(setCount, cardinality);
+
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(count, length);
+
+    // The walk of the set is over the bits that are set in it, one after
+    // another and in order.
+    Integer index = 0;
+    Integer walked = 0;
+    while (true) {
+        EXPECT_EQ(NOERROR, set->NextSetBit(index, index));
+        if (index < 0) {
+            break;
+        }
+        EXPECT_EQ(0, index % 3) << "a bit that was not set is walked";
+        EXPECT_GE(index, walked * 3) << "the walk is not in order";
+        walked++;
+        index++;
+    }
+    EXPECT_EQ(setCount, walked);
+
+    // Everything is dropped out of the whole of it at once, and the set
+    // is empty again.
+    EXPECT_EQ(NOERROR, set->Clear(0, count));
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(0, cardinality);
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, set->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

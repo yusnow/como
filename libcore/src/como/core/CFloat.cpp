@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CFloat.h"
+#include "como/core/Math.h"
 
 using como::io::IID_ISerializable;
 
@@ -130,7 +131,12 @@ ECode CFloat::Equals(
 ECode CFloat::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = static_cast<Integer>(mValue);
+    /**
+     * The hash is the bits of the value, the way Float.hashCode reads
+     * them, and not the number the value is cut down to: two values that
+     * differ only after the decimal point do not answer the same hash.
+     */
+    hash = Math::FloatToIntegerBits(mValue);
     return NOERROR;
 }
 

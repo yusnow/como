@@ -244,7 +244,22 @@ ECode ArrayList::ToArray(
 
     Array<IInterface*> newArray(mSize);
     for (Integer i = 0; i < mSize; i++) {
-        newArray.Set(i, nullptr != mElementData[i] ? mElementData[i]->Probe(iid) : nullptr);
+        IInterface* element = mElementData[i];
+        if (nullptr == element) {
+            newArray.Set(i, nullptr);
+            continue;
+        }
+        IInterface* probed = element->Probe(iid);
+        /**
+         * An element that is asked in vain is not one that goes into the
+         * array as a nothing in its place: the call fails, the way the
+         * contract says it does, so that a caller is not handed an array
+         * that holds fewer elements than the list has.
+         */
+        if (nullptr == probed) {
+            return E_INTERFACE_NOT_FOUND_EXCEPTION;
+        }
+        newArray.Set(i, probed);
     }
     *objs = newArray;
     return NOERROR;
@@ -428,7 +443,15 @@ ECode ArrayList::AddAll(
     FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
 
     if (numNew > 0) {
-        for (Integer i = mSize - 1; i > mSize - numNew - 1; i--) {
+        /**
+         * The elements that move are the ones from the index on, and they
+         * move up by as many places as there are elements coming in; it is
+         * not the last elements of the list that move, and an index at the
+         * very end of it does not move any of them at all. The walk runs
+         * from the last one back to the index, so that no element is
+         * written over before it has been moved itself.
+         */
+        for (Integer i = mSize + numNew - 1; i >= index + numNew; i--) {
             mElementData.Set(i, mElementData[i - numNew]);
         }
     }

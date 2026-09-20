@@ -26,7 +26,10 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class FileDescriptor : public SyncObject, public IFileDescriptor {
+class FileDescriptor
+    : public SyncObject
+    , public IFileDescriptor
+{
 public:
     COMO_INTERFACE_DECL();
 

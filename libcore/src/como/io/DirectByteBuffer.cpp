@@ -525,7 +525,7 @@ ECode DirectByteBuffer::AsCharBuffer(
     CHECK(off <= lim);
 
     Integer rem = (off <= lim ? lim - off : 0);
-    Integer size = rem >> 1;
+    Integer size = rem >> 2;   // A Char is four bytes wide, as in the buffer the library owns
     AutoPtr<IByteOrder> order;
     GetOrder(order);
 

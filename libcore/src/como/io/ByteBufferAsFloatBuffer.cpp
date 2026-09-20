@@ -97,7 +97,7 @@ ECode ByteBufferAsFloatBuffer::Get(
     /* [out] */ Float& f)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     return Get(index, f);
 }
 

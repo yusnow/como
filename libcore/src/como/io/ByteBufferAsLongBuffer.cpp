@@ -103,7 +103,7 @@ ECode ByteBufferAsLongBuffer::Get(
     /* [out] */ Long& l)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     return Get(index, l);
 }
 

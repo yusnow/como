@@ -136,14 +136,15 @@ ECode DoubleBuffer::Put(
     DoubleBuffer* srcObject = (DoubleBuffer*)src;
 
     Integer n, remaining;
-    srcObject->Remaining(n);
-    if (Remaining(remaining), n > remaining) {
+    FAIL_RETURN(srcObject->Remaining(n));
+    FAIL_RETURN(Remaining(remaining));
+    if (n > remaining) {
         return E_BUFFER_OVERFLOW_EXCEPTION;
     }
     for (Integer i = 0; i < n; i++) {
         Double d;
-        srcObject->Get(d);
-        Put(d);
+        FAIL_RETURN(srcObject->Get(d));
+        FAIL_RETURN(Put(d));
     }
     return NOERROR;
 }
@@ -161,7 +162,7 @@ ECode DoubleBuffer::Put(
     }
     Integer end = offset + length;
     for (Integer i = offset; i < end; i++) {
-        Put(src[i]);
+        FAIL_RETURN(Put(src[i]));
     }
     return NOERROR;
 }

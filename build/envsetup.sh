@@ -122,6 +122,11 @@ function como_linux_common()
         export BUILD=$BUILD.${COMO_SANITIZE//,/-}
     fi
 
+    # So is a build with the counters in it, for the same reason.
+    if [ -n "${COMO_COVERAGE:-}" ]; then
+        export BUILD=$BUILD.cov
+    fi
+
     export OUT_PATH=$ROOT/out/target/$BUILD
     export BIN_PATH=$ROOT/bin/target/$BUILD
     export DATA_PATH=$ROOT/data
@@ -204,6 +209,18 @@ function como_linux_x64_aubsan()
 {
     export ARCH=x64
     export COMO_SANITIZE=address,undefined
+    export VERSION=dbg
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The same thing with the counters of gcov compiled in. Coverage is a question
+# about the code as it is written, so no sanitizer and no optimizing go with
+# it, and the build directory says so.
+function como_linux_x64_cov()
+{
+    export ARCH=x64
+    export COMO_COVERAGE=1
     export VERSION=dbg
     como_linux_common
     export COMO_WITH_RPC=rpc

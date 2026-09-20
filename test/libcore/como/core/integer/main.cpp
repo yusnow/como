@@ -259,6 +259,111 @@ TEST(IntegerTest, TestMetadataDescribesTheCoclass)
     EXPECT_TRUE(found);
 }
 
+/**
+ * Two boxes of the same number are the same number: they answer true
+ * to Equals and the same hash. A box of another number, and nothing
+ * at all, are not this number.
+ */
+TEST(IntegerTest, TestEqualsAndHashCode)
+{
+    AutoPtr<IInteger> one = NewInteger((Integer)42);
+    AutoPtr<IInteger> twin = NewInteger((Integer)42);
+    AutoPtr<IInteger> other = NewInteger((Integer)43);
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, twin.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    // The equality and the hash of a boxed number are read through
+    // the contract every object answers to.
+    AutoPtr<IObject> object = IObject::Probe(one.Get());
+    AutoPtr<IObject> twinObject = IObject::Probe(twin.Get());
+    AutoPtr<IObject> otherObject = IObject::Probe(other.Get());
+    ASSERT_NE(nullptr, object.Get());
+    ASSERT_NE(nullptr, twinObject.Get());
+    ASSERT_NE(nullptr, otherObject.Get());
+
+    // It is equal to itself, and to a box of the same number.
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(one.Get(), same));
+    EXPECT_TRUE(same);
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same);
+
+    // It is not equal to a box of another number, and there is
+    // nothing to be equal to in a null argument.
+    EXPECT_EQ(NOERROR, object->Equals(other.Get(), same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, object->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+
+    // Equal values answer the same hash, and the hash of a value is
+    // the one it answers every time it is asked for.
+    Long hash = 0, twinHash = 0, otherHash = 0;
+    EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
+    EXPECT_EQ(hash, twinHash);
+    EXPECT_EQ(NOERROR, otherObject->GetHashCode(otherHash));
+    EXPECT_NE(hash, otherHash);
+}
+
+/**
+ * A box writes out the number it holds.
+ */
+TEST(IntegerTest, TestToString)
+{
+    {
+        AutoPtr<IInteger> box = NewInteger((Integer)42);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Integer)42;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Integer)42;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Integer)42;
+        EXPECT_STREQ("42", str.string()) << "value: " << (Integer)42;
+    }
+
+    {
+        AutoPtr<IInteger> box = NewInteger((Integer)-42);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Integer)-42;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Integer)-42;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Integer)-42;
+        EXPECT_STREQ("-42", str.string()) << "value: " << (Integer)-42;
+    }
+
+    {
+        AutoPtr<IInteger> box = NewInteger((Integer)0);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << (Integer)0;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << (Integer)0;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Integer)0;
+        EXPECT_STREQ("0", str.string()) << "value: " << (Integer)0;
+    }
+
+    {
+        AutoPtr<IInteger> box = NewInteger(IInteger::MIN_VALUE);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << IInteger::MIN_VALUE;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << IInteger::MIN_VALUE;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << IInteger::MIN_VALUE;
+        EXPECT_STREQ("-2147483648", str.string()) << "value: " << IInteger::MIN_VALUE;
+    }
+
+    {
+        AutoPtr<IInteger> box = NewInteger(IInteger::MAX_VALUE);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << IInteger::MAX_VALUE;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "value: " << IInteger::MAX_VALUE;
+        String str;
+        EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << IInteger::MAX_VALUE;
+        EXPECT_STREQ("2147483647", str.string()) << "value: " << IInteger::MAX_VALUE;
+    }
+
+}
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
