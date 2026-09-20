@@ -126,7 +126,19 @@ fi
 # process that leaks a hundred blocks would hide the one write past the end
 # that matters. Leaks get their own report; here they are counted out.
 if [ -n "${COMO_SANITIZE:-}" ]; then
-    export ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:log_path=/tmp/como_asan
+    # ODR violations are counted out on purpose: cdlc generates the same
+    # globals, soMetadataHandle among them, into every component it builds,
+    # and every one of them is exported so that it can be dlsym'ed. Under
+    # one process there are several, and the sanitizer's answer to that is
+    # to stop the process at once. That is the shape of the generated code,
+    # not a finding: see it in a build without a sanitizer instead.
+    export ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0:abort_on_error=0:log_path=/tmp/como_asan
+    # ThreadSanitizer gets as far as the start of a process and no further:
+    # the stack protection in libcore moves the stack pointer by hand and
+    # maps pages of its own, and TSan answers that with "unexpected memory
+    # mapping" and takes the process down. A run under it covers the
+    # processes that get past that, which is how the race on the thread
+    # pool's task list was found, and it is no measure of the whole set.
     export TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/como_tsan
     export UBSAN_OPTIONS=print_stacktrace=1
 fi

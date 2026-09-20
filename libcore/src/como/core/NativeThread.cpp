@@ -646,7 +646,17 @@ Boolean NativeThread::InitStackHwm()
     // Set stack_end_ to the bottom of the stack saving space of stack overflows
 
     NativeRuntime* runtime = NativeRuntime::Current();
+#if defined(__SANITIZE_THREAD__)
+    // Installing the protected region reads every page of the stack with
+    // the stack pointer moved by hand, and ThreadSanitizer reads that as a
+    // stack overflow: the process never gets as far as running a test. The
+    // overflow check is not what is being looked for here, so it stays
+    // off in a build that has the sanitizer in it.
+    Boolean implicitStackCheck = false;
+    (void)runtime;
+#else
     Boolean implicitStackCheck = !runtime->ExplicitStackOverflowChecks();
+#endif
 
     ResetDefaultStackEnd();
 

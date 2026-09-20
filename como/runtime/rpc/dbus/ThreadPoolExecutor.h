@@ -80,7 +80,12 @@ private:
 class ThreadPool : public LightRefBase
 {
 private:
-    static ArrayList<ThreadPoolExecutor::Worker*> mWorkerList;      // task list
+    // The task list is built the first time it is asked for, and not by the
+    // static initialization of the file it lives in: a thread started by
+    // the static initialization of another file asks for it, and which of
+    // the two runs first is not something the language says.
+    static ArrayList<ThreadPoolExecutor::Worker*>& GetWorkerList();
+
     static bool mShutdown;
 
 #ifdef COMO_FUNCTION_SAFETY_RTOS
