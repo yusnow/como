@@ -1083,6 +1083,12 @@ Integer String::ToCharIndex(
 String String::Format(
     /* [in] */ const char* format ...)
 {
+    // There is nothing to format with a format that is not there, and
+    // asking vsnprintf to read one takes the process with it.
+    if (nullptr == format) {
+        return String("");
+    }
+
     va_list args, args1;
 
     va_start(args, format);
@@ -1355,6 +1361,7 @@ Char String::GetCharInternal(
         return *cur;
     }
 
+    const char* start = cur;
     const char first_char = *cur++;
     Char result = first_char;
     Char mask, to_ignore_mask;
@@ -1362,6 +1369,14 @@ Char String::GetCharInternal(
     for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80U;
          (first_char & mask);
          num_to_read++, to_ignore_mask |= mask, mask >>= 1) {
+        // A sequence that runs into the terminating NUL is not a whole
+        // character: the bytes it asks for are not there. Stop at it and
+        // say how much of the sequence there really was, or the read goes
+        // past the end of the buffer that holds the text.
+        if ('\0' == *cur) {
+            *byteSize = cur - start;
+            return result;
+        }
         // 0x3F == 00111111
         result = (result << 6) + (*cur++ & 0x3F);
     }

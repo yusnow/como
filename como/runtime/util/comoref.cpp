@@ -36,6 +36,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "comolog.h"
 #include "comoref.h"
 #include "mutex.h"
@@ -1272,5 +1273,57 @@ void LightRefBase::TrackMe(
     mRetain = retain;
 }
 #endif
+
+void* RefBase::operator new(
+    /* [in] */ size_t size)
+{
+    // Objects are expected to arrive zeroed: the generated CreateObject
+    // used to call calloc for them, and what it builds relies on that.
+    return calloc(size, 1);
+}
+
+void RefBase::operator delete(
+    /* [in] */ void* addr)
+{
+    free(addr);
+}
+
+void* RefBase::operator new(
+    /* [in] */ size_t size,
+    /* [in] */ void* addr)
+{
+    return addr;
+}
+
+void RefBase::operator delete(
+    /* [in] */ void* addr,
+    /* [in] */ void* place)
+{
+}
+
+void* LightRefBase::operator new(
+    /* [in] */ size_t size)
+{
+    return calloc(size, 1);
+}
+
+void LightRefBase::operator delete(
+    /* [in] */ void* addr)
+{
+    free(addr);
+}
+
+void* LightRefBase::operator new(
+    /* [in] */ size_t size,
+    /* [in] */ void* addr)
+{
+    return addr;
+}
+
+void LightRefBase::operator delete(
+    /* [in] */ void* addr,
+    /* [in] */ void* place)
+{
+}
 
 } // namespace como

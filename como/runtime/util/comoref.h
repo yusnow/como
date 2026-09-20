@@ -110,6 +110,30 @@ public:
     inline Integer Release(
         /* [in] */ HANDLE id = 0);
 
+    // A coclass object comes from calloc: that is what cdlc writes into
+    // every CreateObject it generates. It is given back with "delete this",
+    // and a delete that goes nowhere special gives it to the C++ allocator,
+    // which never handed the block out. The two have to agree: these are
+    // what a RefBase object is allocated and freed with, and every coclass
+    // inherits them.
+    static void* operator new(
+        /* [in] */ size_t size);
+
+    static void operator delete(
+        /* [in] */ void* addr);
+
+    // Declaring the pair above hides the ones in the global scope, and
+    // among them the one that builds an object in memory somebody else
+    // already has: it has to be here too, or nothing can be constructed
+    // in place.
+    static void* operator new(
+        /* [in] */ size_t size,
+        /* [in] */ void* addr);
+
+    static void operator delete(
+        /* [in] */ void* addr,
+        /* [in] */ void* place);
+
 protected:
     RefBase();
 
@@ -220,6 +244,22 @@ public:
     Integer GetStrongCount() const;
 
     void SetFunFreeMem(FREE_MEM_FUNCTION func, Short shortPara);
+
+    // The same pair, for the objects that count their references here
+    // instead. They are created the same way and given back the same way.
+    static void* operator new(
+        /* [in] */ size_t size);
+
+    static void operator delete(
+        /* [in] */ void* addr);
+
+    static void* operator new(
+        /* [in] */ size_t size,
+        /* [in] */ void* addr);
+
+    static void operator delete(
+        /* [in] */ void* addr,
+        /* [in] */ void* place);
 
 protected:
     virtual ~LightRefBase();

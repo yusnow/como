@@ -210,8 +210,12 @@ private:
 
     ECode AppendNull();
 
+    // The text in a builder is a block of bytes with a length and no NUL
+    // at its end, so what reads a character has to be told where the
+    // bytes stop: without that it reads on into whatever follows them.
     static Char GetCharInternal(
         /* [in] */ const char* cur,
+        /* [in] */ const char* end,
         /* [in] */ Integer* byteSize);
 
     inline static Boolean IsASCII(

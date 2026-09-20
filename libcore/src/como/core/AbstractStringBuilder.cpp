@@ -169,8 +169,8 @@ ECode AbstractStringBuilder::GetCharAt(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
-        Char unicode = GetCharInternal(p, &byteSize);
+    while ((p < end) && *p) {
+        Char unicode = GetCharInternal(p, end, &byteSize);
         if (byteSize == 0 || p + byteSize > end) {
             c = String::INVALID_CHAR;
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -187,6 +187,7 @@ ECode AbstractStringBuilder::GetCharAt(
 
 Char AbstractStringBuilder::GetCharInternal(
     /* [in] */ const char* cur,
+    /* [in] */ const char* end,
     /* [in] */ Integer* byteSize)
 {
     if (IsASCII(*cur)) {
@@ -194,12 +195,20 @@ Char AbstractStringBuilder::GetCharInternal(
         return *cur;
     }
 
+    const char* start = cur;
     const char first_char = *cur++;
     Char result = first_char;
     Char mask, to_ignore_mask;
     Integer num_to_read = 0;
     for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80; (first_char & mask);
          num_to_read++, to_ignore_mask |= mask, mask >>= 1) {
+        // A sequence that runs into the end of the bytes, or into a NUL,
+        // is not a whole character: the bytes it asks for are not there.
+        // Stop at it and say how much of the sequence there really was.
+        if ((cur >= end) || ('\0' == *cur)) {
+            *byteSize = cur - start;
+            return result;
+        }
         // 0x3F == 00111111
         result = (result << 6) + (*cur++ & 0x3F);
     }
@@ -226,8 +235,8 @@ ECode AbstractStringBuilder::GetChars(
     Integer byteSize, i = 0;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
-        Char unicode = GetCharInternal(p, &byteSize);
+    while ((p < end) && *p) {
+        Char unicode = GetCharInternal(p, end, &byteSize);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -255,7 +264,7 @@ ECode AbstractStringBuilder::SetCharAt(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
+    while ((p < end) && *p) {
         byteSize = String::UTF8SequenceLength(*p);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -458,8 +467,8 @@ ECode AbstractStringBuilder::Delete(
         char* charEnd;
         const char* p = mValue;
         const char* pend = mValue + mByteCount;
-        while (*p && p < pend) {
-            Char unicode = GetCharInternal(p, &byteSize);
+        while ((p < pend) && *p) {
+            Char unicode = GetCharInternal(p, pend, &byteSize);
             if (byteSize == 0 || p + byteSize > pend) {
                 return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
             }
@@ -491,7 +500,7 @@ ECode AbstractStringBuilder::DeleteCharAt(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
+    while ((p < end) && *p) {
         byteSize = String::UTF8SequenceLength(*p);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -524,8 +533,8 @@ ECode AbstractStringBuilder::Replace(
     Integer byteSize, i = 0, byteStart = 0, byteEnd = mByteCount;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
-    while (*p && p < pend) {
-        Char unicode = GetCharInternal(p, &byteSize);
+    while ((p < pend) && *p) {
+        Char unicode = GetCharInternal(p, pend, &byteSize);
         if (byteSize == 0 || p + byteSize > pend) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -585,8 +594,8 @@ ECode AbstractStringBuilder::Substring(
     Integer byteSize, i = 0, byteStart = 0, byteEnd = 0;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
-    while (*p && p < pend) {
-        Char unicode = GetCharInternal(p, &byteSize);
+    while ((p < pend) && *p) {
+        Char unicode = GetCharInternal(p, pend, &byteSize);
         if (byteSize == 0 || p + byteSize > pend) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -628,7 +637,7 @@ ECode AbstractStringBuilder::Insert(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
+    while ((p < end) && *p) {
         byteSize = String::UTF8SequenceLength(*p);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -676,7 +685,7 @@ ECode AbstractStringBuilder::Insert(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
+    while ((p < end) && *p) {
         byteSize = String::UTF8SequenceLength(*p);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -750,7 +759,7 @@ ECode AbstractStringBuilder::Insert(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while (*p && p < end) {
+    while ((p < end) && *p) {
         byteSize = String::UTF8SequenceLength(*p);
         if (byteSize == 0 || p + byteSize > end) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -839,24 +848,29 @@ ECode AbstractStringBuilder::LastIndexOf(
 ECode AbstractStringBuilder::Reverse()
 {
     if (mByteCount > 0) {
-        char* tmpStr = (char*)malloc(mByteCount);
+        char* tmpStr = (char*)malloc(mByteCount + 1);
         if (nullptr == tmpStr) {
             Logger::E("AbstractStringBuilder", "Out of memory.");
             return E_OUT_OF_MEMORY_ERROR;
         }
         memcpy(tmpStr, mValue, mByteCount);
+        // This copy is a block of bytes and not a string: nothing puts a
+        // NUL at its end, and the loop below looks for one. Put it there,
+        // or the look reads one byte past the end of the block.
+        tmpStr[mByteCount] = '\0';
 
         Integer byteSize;
         const char* p = tmpStr;
         const char* end = tmpStr + mByteCount;
         const char* t = mValue + mByteCount;
-        while (*p && p < end) {
+        while ((p < end) && *p) {
             byteSize = String::UTF8SequenceLength(*p);
-            // Reaching the end exactly is the last character, not past it: the
-            // last one ends where the text ends, and it was left out before,
-            // which left the first character of the text at both ends.
-            if (byteSize == 0 || p + byteSize > end) {
-                break;
+            // A sequence that is cut off by the end of the text, or that
+            // is not a sequence at all, is carried over a byte at a time
+            // rather than left where it is: leaving it would leave a hole
+            // in the middle of what comes back.
+            if ((byteSize == 0) || (p + byteSize > end)) {
+                byteSize = 1;
             }
             t -= byteSize;
             memcpy(const_cast<char*>(t), p, byteSize);
