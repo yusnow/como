@@ -477,7 +477,7 @@ ECode SimpleDateFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFormatFieldDelegate* delegate)
 {
-    mCalendar->SetTime(date);
+    FAIL_RETURN(mCalendar->SetTime(date));
 
     Boolean useDateFormatSymbols = UseDateFormatSymbols();
 
@@ -693,16 +693,8 @@ ECode SimpleDateFormat::SubFormat(
                     if (GetUTC_ZONE_IDS()->Contains(CoreUtils::Box(tzID), contained), contained) {
                         zoneString = UTC;
                     } else {
-                        ITimeZoneNamesNameType nameType;
-                        if (count < 4) {
-                            nameType = daylight ? ITimeZoneNamesNameType::SHORT_DAYLIGHT
-                                                : ITimeZoneNamesNameType::SHORT_STANDARD;
-                        } else {
-                            nameType = daylight ? ITimeZoneNamesNameType::LONG_DAYLIGHT
-                                                : ITimeZoneNamesNameType::LONG_STANDARD;
-                        }
-                        CHECK(0);
-                        // String canonicalID =
+                        // No words of the place about the zone are at hand,
+                        // so the offset is written out below
                     }
                 }
                 if (!zoneString.IsNull()) {
@@ -1204,15 +1196,9 @@ Integer SimpleDateFormat::SubParseZoneStringFromICU(
     /* [in] */ Integer start,
     /* [in] */ CalendarBuilder* calb)
 {
-    // String currentTimeZoneID =
-    CHECK(0);
-
-    AutoPtr<ITimeZoneNames> tzNames = GetTimeZoneNames();
-    // AutoPtr<ITimeZoneNamesMatchInfo> bestMatch;
-    // The MetaZones associated with the current time zone are needed in two places, both of
-    // which are avoided in some cases, so they are computed lazily.
-    AutoPtr<ISet> currentTzMetaZoneIds;
-    return -1;
+    // The words of a zone are not read back yet, so nothing of the text is
+    // taken, and the caller is told where the reading stopped
+    return -start;
 }
 
 Integer SimpleDateFormat::SubParseZoneStringFromSymbols(
@@ -1884,11 +1870,6 @@ Integer SimpleDateFormat::ParseWeekday(
     return index;
 }
 
-String SimpleDateFormat::GetCalendarName()
-{
-    return Object::GetCoclassName(mCalendar);
-}
-
 Boolean SimpleDateFormat::UseDateFormatSymbols()
 {
     if (mUseDateFormatSymbols) {
@@ -1899,7 +1880,9 @@ Boolean SimpleDateFormat::UseDateFormatSymbols()
 
 Boolean SimpleDateFormat::IsGregorianCalendar()
 {
-    return GetCalendarName().Equals("como.util.CGregorianCalendar");
+    // Asked of the calendar itself, and not of the name of its coclass
+    // written out, which comes back without the namespace about it
+    return nullptr != IGregorianCalendar::Probe(mCalendar);
 }
 
 ECode SimpleDateFormat::TranslatePattern(

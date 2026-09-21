@@ -251,8 +251,6 @@ private:
         /* [in] */ Boolean standalone,
         /* [in] */ CalendarBuilder* out);
 
-    String GetCalendarName();
-
     Boolean UseDateFormatSymbols();
 
     Boolean IsGregorianCalendar();
