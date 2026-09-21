@@ -29,23 +29,36 @@
 #include "como.util.calendar.ILocalGregorianCalendar.h"
 #include "como.util.CLocale.h"
 #include "como.core.ICloneable.h"
+#include "como.core.CString.h"
+#include "como.core.ICharSequence.h"
+#include "como.core.IComparable.h"
+#include "como.core.IInteger.h"
 #include "como.util.ICalendar.h"
 #include "como.util.IDate.h"
 #include "como.util.ILocale.h"
 #include "como.util.IMap.h"
+#include "como.util.ITimeZone.h"
 #include <como/core/CoreUtils.h>
 #include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <como/util/Calendar.h>
 #include <como/util/CalendarFactory.h>
 #include <como/util/LocaleFactory.h>
+#include <como/util/TimeZone.h>
 
 using namespace como;
 using como::core::CoreUtils;
 using como::core::CSystem;
 using como::core::ISystem;
 using como::core::IID_ISystem;
+using como::core::CString;
+using como::core::ICharSequence;
 using como::core::ICloneable;
+using como::core::IComparable;
+using como::core::IID_ICharSequence;
+using como::core::IInteger;
+using como::util::Calendar;
 using como::util::CalendarFactory;
 using como::util::CLocale;
 using como::util::IID_ILocale;
@@ -54,7 +67,9 @@ using como::util::IID_ICalendar;
 using como::util::IDate;
 using como::util::ILocale;
 using como::util::IMap;
+using como::util::ITimeZone;
 using como::util::LocaleFactory;
+using como::util::TimeZone;
 using como::util::calendar::CalendarSystemFactory;
 using como::util::calendar::CEra;
 using como::util::calendar::CGregorian;
@@ -116,14 +131,21 @@ TEST(CalendarTest, TestTheNamesThatAreShownForTheMonths)
     EXPECT_EQ(NOERROR, calendar->GetDisplayNames(month, allStyles, us, names));
     ASSERT_NE(nullptr, names.Get());
 
-    // The twelve months, each of them keyed by the name it is shown with.
+    // Every month under the name that is written at length and under the one
+    // that is written shortly: twelve of each of them, and the month of May is
+    // written the same way either way, so three and twenty names in all.
     Integer size;
     EXPECT_EQ(NOERROR, names->GetSize(size));
-    EXPECT_EQ(12, size);
+    EXPECT_EQ(23, size);
 
     AutoPtr<IInterface> value;
     EXPECT_EQ(NOERROR, names->Get(CoreUtils::Box(String("January")), value));
     EXPECT_NE(nullptr, value.Get());
+    AutoPtr<IInterface> shortValue;
+    EXPECT_EQ(NOERROR, names->Get(CoreUtils::Box(String("Jan")), shortValue));
+    EXPECT_NE(nullptr, shortValue.Get());
+    EXPECT_EQ(0, CoreUtils::Unbox(IInteger::Probe(value)));
+    EXPECT_EQ(0, CoreUtils::Unbox(IInteger::Probe(shortValue)));
 }
 
 namespace {
@@ -864,6 +886,797 @@ TEST(CalendarTest, TestTheWeekDateThatIsAskedFor)
               calendar->SetWeekDate(2026, 0, ICalendar::THURSDAY));
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
               calendar->SetWeekDate(2026, 54, ICalendar::THURSDAY));
+}
+
+
+//--------------------------------------------------------------------------
+// The Calendar that every test below asks for is a Gregorian one that stands
+// in Greenwich and reads English: the answers do not wander with the zone or
+// the language of the machine that runs them.
+//--------------------------------------------------------------------------
+
+static AutoPtr<ITimeZone> ZoneOfGmt()
+{
+    AutoPtr<ITimeZone> zone;
+    TimeZone::GetTimeZone(String("GMT"), &zone);
+    return zone;
+}
+
+static AutoPtr<ILocale> LocaleOfUs()
+{
+    AutoPtr<ILocale> locale;
+    LocaleFactory::GetUS(&locale);
+    return locale;
+}
+
+static AutoPtr<ICalendar> NewCalendar()
+{
+    AutoPtr<ICalendar> calendar;
+    CalendarFactory::GetInstance(ZoneOfGmt(), LocaleOfUs(), &calendar);
+    return calendar;
+}
+
+static AutoPtr<ICalendar> NewCalendarOn(
+    /* [in] */ Integer year,
+    /* [in] */ Integer month,
+    /* [in] */ Integer dayOfMonth)
+{
+    AutoPtr<ICalendar> calendar = NewCalendar();
+    if (nullptr != calendar) {
+        calendar->Clear();
+        calendar->Set(year, month, dayOfMonth);
+    }
+    return calendar;
+}
+
+/**
+ * The bounds that are answered for every field: the least and the greatest
+ * value that the field is ever given, and the least and the greatest of the
+ * greatest and the least that a date ever answers for it.
+ */
+TEST(CalendarTest, TestTheBoundsThatAreAnsweredForTheFields)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+
+    // The bounds as the calendar of a machine answers them, which are the
+    // ones of a Gregorian calendar with the cutover of 1582.
+    static const Integer ERA_MIN = 0, ERA_MAX = 1, ERA_LEAST_MAX = 1, ERA_GREATEST_MIN = 0;
+    static const Integer YEAR_MIN = 1, YEAR_MAX = 292278994, YEAR_LEAST_MAX = 292269054;
+    static const Integer MONTH_MIN = 0, MONTH_MAX = 11, MONTH_LEAST_MAX = 11;
+    static const Integer WOY_MIN = 1, WOY_MAX = 53, WOY_LEAST_MAX = 50;
+    static const Integer WOM_MIN = 0, WOM_MAX = 6, WOM_LEAST_MAX = 3;
+    static const Integer DOM_MIN = 1, DOM_MAX = 31, DOM_LEAST_MAX = 28;
+    static const Integer DOY_MIN = 1, DOY_MAX = 366, DOY_LEAST_MAX = 355;
+    static const Integer DOW_MIN = 1, DOW_MAX = 7, DOW_LEAST_MAX = 7;
+    static const Integer DOWIM_MIN = 1, DOWIM_MAX = 6, DOWIM_LEAST_MAX = 3;
+    static const Integer AMPM_MIN = 0, AMPM_MAX = 1, AMPM_LEAST_MAX = 1;
+    static const Integer HOUR_MIN = 0, HOUR_MAX = 11, HOUR_LEAST_MAX = 11;
+    static const Integer HOD_MIN = 0, HOD_MAX = 23, HOD_LEAST_MAX = 23;
+    static const Integer ONE_HOUR = 3600000;
+    static const Integer ZONE_MIN = -13 * ONE_HOUR, ZONE_MAX = 14 * ONE_HOUR;
+    static const Integer DST_MAX = 2 * ONE_HOUR, DST_LEAST_MAX = 20 * 60000;
+
+    struct Bound {
+        Integer field, min, max, leastMax, greatestMin;
+    };
+    static const Bound bound[] = {
+        { ICalendar::ERA, ERA_MIN, ERA_MAX, ERA_LEAST_MAX, ERA_GREATEST_MIN },
+        { ICalendar::YEAR, YEAR_MIN, YEAR_MAX, YEAR_LEAST_MAX, YEAR_MIN },
+        { ICalendar::MONTH, MONTH_MIN, MONTH_MAX, MONTH_LEAST_MAX, MONTH_MIN },
+        { ICalendar::WEEK_OF_YEAR, WOY_MIN, WOY_MAX, WOY_LEAST_MAX, WOY_MIN },
+        { ICalendar::WEEK_OF_MONTH, WOM_MIN, WOM_MAX, WOM_LEAST_MAX, WOM_MIN },
+        { ICalendar::DAY_OF_MONTH, DOM_MIN, DOM_MAX, DOM_LEAST_MAX, DOM_MIN },
+        { ICalendar::DAY_OF_YEAR, DOY_MIN, DOY_MAX, DOY_LEAST_MAX, DOY_MIN },
+        { ICalendar::DAY_OF_WEEK, DOW_MIN, DOW_MAX, DOW_LEAST_MAX, DOW_MIN },
+        { ICalendar::DAY_OF_WEEK_IN_MONTH, DOWIM_MIN, DOWIM_MAX, DOWIM_LEAST_MAX, DOWIM_MIN },
+        { ICalendar::AM_PM, AMPM_MIN, AMPM_MAX, AMPM_LEAST_MAX, AMPM_MIN },
+        { ICalendar::HOUR, HOUR_MIN, HOUR_MAX, HOUR_LEAST_MAX, HOUR_MIN },
+        { ICalendar::HOUR_OF_DAY, HOD_MIN, HOD_MAX, HOD_LEAST_MAX, HOD_MIN },
+        { ICalendar::MINUTE, 0, 59, 59, 0 },
+        { ICalendar::SECOND, 0, 59, 59, 0 },
+        { ICalendar::MILLISECOND, 0, 999, 999, 0 },
+        { ICalendar::ZONE_OFFSET, ZONE_MIN, ZONE_MAX, ZONE_MAX, ZONE_MIN },
+        { ICalendar::DST_OFFSET, 0, DST_MAX, DST_LEAST_MAX, 0 },
+    };
+
+    for (Integer i = 0; i < ICalendar::FIELD_COUNT; i++) {
+        EXPECT_EQ(i, bound[i].field);
+        Integer value = -1;
+        EXPECT_EQ(NOERROR, calendar->GetMinimum(bound[i].field, value)) << i;
+        EXPECT_EQ(bound[i].min, value) << i;
+        EXPECT_EQ(NOERROR, calendar->GetMaximum(bound[i].field, value)) << i;
+        EXPECT_EQ(bound[i].max, value) << i;
+        EXPECT_EQ(NOERROR, calendar->GetLeastMaximum(bound[i].field, value)) << i;
+        EXPECT_EQ(bound[i].leastMax, value) << i;
+        EXPECT_EQ(NOERROR, calendar->GetGreatestMinimum(bound[i].field, value)) << i;
+        EXPECT_EQ(bound[i].greatestMin, value) << i;
+    }
+
+    // A field that is not a field of a calendar is not answered at all.
+    Integer value = -1;
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->GetMinimum(ICalendar::FIELD_COUNT, value));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->GetMaximum(-1, value));
+}
+
+/**
+ * The bounds that a date answers for its own fields: the month of February is
+ * twenty-nine days long in a year that is a leap one and twenty-eight in one
+ * that is not, and the year is three hundred and sixty-six days long or three
+ * hundred and sixty and five of them.
+ */
+TEST(CalendarTest, TestTheBoundsThatAreAnsweredForADate)
+{
+    // 2024 is a leap year, 2023 is not one.
+    AutoPtr<ICalendar> leap = NewCalendarOn(2024, ICalendar::FEBRUARY, 15);
+    AutoPtr<ICalendar> common = NewCalendarOn(2023, ICalendar::FEBRUARY, 15);
+    ASSERT_NE(nullptr, leap.Get());
+    ASSERT_NE(nullptr, common.Get());
+
+    Integer value = -1;
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(29, value);
+    EXPECT_EQ(NOERROR, common->GetActualMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(28, value);
+
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::DAY_OF_YEAR, value));
+    EXPECT_EQ(366, value);
+    EXPECT_EQ(NOERROR, common->GetActualMaximum(ICalendar::DAY_OF_YEAR, value));
+    EXPECT_EQ(365, value);
+
+    // February is the last month but ten of the year, and the last week of it
+    // is the fifth one.
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::MONTH, value));
+    EXPECT_EQ(ICalendar::DECEMBER, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::WEEK_OF_MONTH, value));
+    EXPECT_EQ(5, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::DAY_OF_WEEK_IN_MONTH, value));
+    EXPECT_EQ(5, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMaximum(ICalendar::WEEK_OF_YEAR, value));
+    EXPECT_EQ(52, value);
+
+    // The least of what is answered for a date is the least of the field: the
+    // first day of the month, the first week of the year, the first month.
+    EXPECT_EQ(NOERROR, leap->GetActualMinimum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(1, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMinimum(ICalendar::DAY_OF_YEAR, value));
+    EXPECT_EQ(1, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMinimum(ICalendar::WEEK_OF_MONTH, value));
+    EXPECT_EQ(0, value);
+    EXPECT_EQ(NOERROR, leap->GetActualMinimum(ICalendar::MONTH, value));
+    EXPECT_EQ(ICalendar::JANUARY, value);
+
+    // A month of thirty days and one of thirty and one of them.
+    AutoPtr<ICalendar> april = NewCalendarOn(2026, ICalendar::APRIL, 15);
+    AutoPtr<ICalendar> january = NewCalendarOn(2026, ICalendar::JANUARY, 15);
+    ASSERT_NE(nullptr, april.Get());
+    ASSERT_NE(nullptr, january.Get());
+    EXPECT_EQ(NOERROR, april->GetActualMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(30, value);
+    EXPECT_EQ(NOERROR, january->GetActualMaximum(ICalendar::DAY_OF_MONTH, value));
+    EXPECT_EQ(31, value);
+
+    // A field that is not one of a calendar is not answered for a date
+    // either.
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              leap->GetActualMaximum(ICalendar::FIELD_COUNT, value));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              leap->GetActualMinimum(-1, value));
+}
+
+/**
+ * The name that is shown for a field: the month of March is written at length
+ * and written shortly, and so are the day of the week, the era and the half
+ * of the day.
+ */
+TEST(CalendarTest, TestTheNameThatIsShownForAField)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+    // The fifteenth of March of the year of 2026 is a Sunday, and the hour
+    // that is put on it is one of the afternoon.
+    EXPECT_EQ(NOERROR, calendar->Set(ICalendar::HOUR_OF_DAY, 13));
+
+    AutoPtr<ILocale> us = LocaleOfUs();
+    ASSERT_NE(nullptr, us.Get());
+    String name;
+
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::MONTH, ICalendar::LONG, us, name));
+    EXPECT_STREQ("March", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::MONTH, ICalendar::SHORT, us, name));
+    EXPECT_STREQ("Mar", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::DAY_OF_WEEK, ICalendar::LONG, us, name));
+    EXPECT_STREQ("Sunday", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::DAY_OF_WEEK, ICalendar::SHORT, us, name));
+    EXPECT_STREQ("Sun", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::ERA, ICalendar::LONG, us, name));
+    EXPECT_STREQ("AD", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::ERA, ICalendar::SHORT, us, name));
+    EXPECT_STREQ("AD", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::AM_PM, ICalendar::LONG, us, name));
+    EXPECT_STREQ("PM", name.string());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::AM_PM, ICalendar::SHORT, us, name));
+    EXPECT_STREQ("PM", name.string());
+
+    // A field that no name is shown for is answered with nothing at all.
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::YEAR, ICalendar::SHORT, us, name));
+    EXPECT_TRUE(name.IsNull());
+    EXPECT_EQ(NOERROR, calendar->GetDisplayName(ICalendar::HOUR, ICalendar::SHORT, us, name));
+    EXPECT_TRUE(name.IsNull());
+}
+
+/**
+ * The styles and the fields that are refused: a style that is not one of the
+ * four that are written, a style of three, and a field that is not a field of
+ * a calendar are all answered with the exception of an argument that is not
+ * lawful, and a language that is nothing is answered with the exception of a
+ * pointer that is nothing.
+ */
+TEST(CalendarTest, TestTheNamesThatAreRefused)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+    AutoPtr<ILocale> us = LocaleOfUs();
+    ASSERT_NE(nullptr, us.Get());
+
+    String name;
+    // Nothing and every style at once are not styles that a name is written
+    // in; three is not one of them either, and five is past the last of them.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::MONTH, ICalendar::ALL_STYLES, us, name));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::MONTH, 0, us, name));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::MONTH, 3, us, name));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::MONTH, 5, us, name));
+
+    // A field that is not one of the fields of a calendar, and one that is
+    // before the first of them, are not answered.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::FIELD_COUNT, ICalendar::SHORT, us, name));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayName(-1, ICalendar::SHORT, us, name));
+
+    // A language that is nothing is answered with the exception of a pointer
+    // that is nothing.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              calendar->GetDisplayName(ICalendar::MONTH, ICalendar::SHORT, nullptr, name));
+
+    // The whole of the names is asked of the very same things, and is
+    // answered in the very same way.
+    AutoPtr<IMap> names;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayNames(ICalendar::MONTH, 3, us, names));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayNames(ICalendar::FIELD_COUNT, ICalendar::ALL_STYLES, us, names));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              calendar->GetDisplayNames(-1, ICalendar::ALL_STYLES, us, names));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              calendar->GetDisplayNames(ICalendar::MONTH, ICalendar::ALL_STYLES, nullptr, names));
+}
+
+/**
+ * All the names that are shown for a field: every name is answered with the
+ * number of the value that it is the name of.
+ */
+TEST(CalendarTest, TestAllTheNamesThatAreShownForAField)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+    AutoPtr<ILocale> us = LocaleOfUs();
+    ASSERT_NE(nullptr, us.Get());
+
+    // Every style of the month at once: the name that is written at length
+    // and the one that is written shortly are both answered, and both of them
+    // are answered with the number of the month that they are the name of.
+    AutoPtr<IMap> names;
+    EXPECT_EQ(NOERROR, calendar->GetDisplayNames(ICalendar::MONTH, ICalendar::ALL_STYLES,
+                                                 us, names));
+    ASSERT_NE(nullptr, names.Get());
+    AutoPtr<IInterface> v;
+    names->Get(CoreUtils::Box(String("March")), v);
+    ASSERT_NE(nullptr, v.Get());
+    EXPECT_EQ(ICalendar::MARCH, CoreUtils::Unbox(IInteger::Probe(v)));
+    v = nullptr;
+    names->Get(CoreUtils::Box(String("Mar")), v);
+    ASSERT_NE(nullptr, v.Get());
+    EXPECT_EQ(ICalendar::MARCH, CoreUtils::Unbox(IInteger::Probe(v)));
+
+    // The days of the week that are written shortly: seven of them, and the
+    // name of each of them is answered with the day that it is the name of.
+    AutoPtr<IMap> weekdays;
+    EXPECT_EQ(NOERROR, calendar->GetDisplayNames(ICalendar::DAY_OF_WEEK, ICalendar::SHORT,
+                                                 us, weekdays));
+    ASSERT_NE(nullptr, weekdays.Get());
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, weekdays->GetSize(size));
+    EXPECT_EQ(7, size);
+    static const char* const day[] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    for (Integer i = 0; i < 7; i++) {
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, weekdays->Get(CoreUtils::Box(String(day[i])), value)) << i;
+        ASSERT_NE(nullptr, value.Get()) << i;
+        EXPECT_EQ(ICalendar::SUNDAY + i, CoreUtils::Unbox(IInteger::Probe(value))) << i;
+    }
+
+    // The two halves of the day.
+    AutoPtr<IMap> halves;
+    EXPECT_EQ(NOERROR, calendar->GetDisplayNames(ICalendar::AM_PM, ICalendar::ALL_STYLES,
+                                                 us, halves));
+    ASSERT_NE(nullptr, halves.Get());
+    AutoPtr<IInterface> am, pm;
+    EXPECT_EQ(NOERROR, halves->Get(CoreUtils::Box(String("AM")), am));
+    ASSERT_NE(nullptr, am.Get());
+    EXPECT_EQ(ICalendar::AM, CoreUtils::Unbox(IInteger::Probe(am)));
+    EXPECT_EQ(NOERROR, halves->Get(CoreUtils::Box(String("PM")), pm));
+    ASSERT_NE(nullptr, pm.Get());
+    EXPECT_EQ(ICalendar::PM, CoreUtils::Unbox(IInteger::Probe(pm)));
+
+    // A field that no name is shown for is answered with nothing at all.
+    AutoPtr<IMap> none;
+    EXPECT_EQ(NOERROR, calendar->GetDisplayNames(ICalendar::YEAR, ICalendar::SHORT, us, none));
+    EXPECT_EQ(nullptr, none.Get());
+}
+
+/**
+ * The rolling of a field: it stays inside of the field that is rolled, and it
+ * is the larger fields that are left alone.
+ */
+TEST(CalendarTest, TestTheRollThatStaysInItsField)
+{
+    // The one and thirtieth of January rolled a month on is the eight and
+    // twentieth of February, for the year of 2026 is not a leap one.
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::JANUARY, 31);
+    ASSERT_NE(nullptr, calendar.Get());
+    EXPECT_EQ(NOERROR, calendar->Roll(ICalendar::MONTH, 1));
+    EXPECT_EQ(ICalendar::FEBRUARY, GetField(calendar, ICalendar::MONTH));
+    EXPECT_EQ(28, GetField(calendar, ICalendar::DAY_OF_MONTH));
+    EXPECT_EQ(2026, GetField(calendar, ICalendar::YEAR));
+
+    // The first of March rolled a day back is the one and thirtieth of March.
+    AutoPtr<ICalendar> back = NewCalendarOn(2026, ICalendar::MARCH, 1);
+    ASSERT_NE(nullptr, back.Get());
+    EXPECT_EQ(NOERROR, back->Roll(ICalendar::DAY_OF_MONTH, -1));
+    EXPECT_EQ(ICalendar::MARCH, GetField(back, ICalendar::MONTH));
+    EXPECT_EQ(31, GetField(back, ICalendar::DAY_OF_MONTH));
+
+    // Twelve months is a whole turn of the year, so the month is the one it
+    // was, and thirteen of them backwards is one month back.
+    AutoPtr<ICalendar> whole = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, whole.Get());
+    EXPECT_EQ(NOERROR, whole->Roll(ICalendar::MONTH, 12));
+    EXPECT_EQ(ICalendar::MARCH, GetField(whole, ICalendar::MONTH));
+    EXPECT_EQ(NOERROR, whole->Roll(ICalendar::MONTH, -13));
+    EXPECT_EQ(ICalendar::FEBRUARY, GetField(whole, ICalendar::MONTH));
+
+    // The one and thirtieth of January rolled eleven months on is the one and
+    // thirtieth of December: the day of the month is not the one that is
+    // changed.
+    AutoPtr<ICalendar> eleven = NewCalendarOn(2026, ICalendar::JANUARY, 31);
+    ASSERT_NE(nullptr, eleven.Get());
+    EXPECT_EQ(NOERROR, eleven->Roll(ICalendar::MONTH, 11));
+    EXPECT_EQ(ICalendar::DECEMBER, GetField(eleven, ICalendar::MONTH));
+    EXPECT_EQ(31, GetField(eleven, ICalendar::DAY_OF_MONTH));
+
+    // An hour that is rolled back stays in the half of the day that it is in.
+    AutoPtr<ICalendar> hour = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, hour.Get());
+    EXPECT_EQ(NOERROR, hour->Set(ICalendar::HOUR_OF_DAY, 10));
+    EXPECT_EQ(NOERROR, hour->Roll(ICalendar::HOUR, -1));
+    EXPECT_EQ(9, GetField(hour, ICalendar::HOUR));
+    EXPECT_EQ(ICalendar::AM, GetField(hour, ICalendar::AM_PM));
+
+    // Nothing is rolled when there is nothing to roll, and a field that is
+    // not one of the fields of a calendar is not rolled either, but it is not
+    // answered with an exception when there is nothing to roll on it.
+    AutoPtr<ICalendar> nothing = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, nothing.Get());
+    EXPECT_EQ(NOERROR, nothing->Roll(ICalendar::DAY_OF_MONTH, 0));
+    EXPECT_EQ(15, GetField(nothing, ICalendar::DAY_OF_MONTH));
+    EXPECT_EQ(NOERROR, nothing->Roll(ICalendar::FIELD_COUNT, 0));
+
+    // The offset of the zone and the one of the daylight saving are not
+    // fields that are rolled, and neither is a field that is before the
+    // first of them.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing->Roll(ICalendar::ZONE_OFFSET, 1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing->Roll(ICalendar::DST_OFFSET, 1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing->Roll(-1, 1));
+}
+
+/**
+ * A field that is cleared is one that is not set: it is answered as the
+ * moment of the epoch once the calendar is asked for it again.
+ */
+TEST(CalendarTest, TestTheFieldThatIsCleared)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+
+    Boolean set = false;
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::YEAR, set));
+    EXPECT_TRUE(set);
+    EXPECT_EQ(NOERROR, calendar->Clear(ICalendar::YEAR));
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::YEAR, set));
+    EXPECT_FALSE(set);
+    // The year that is read out of a calendar that has no year is the one of
+    // the epoch, and asking for it is what sets it again.
+    EXPECT_EQ(1970, GetField(calendar, ICalendar::YEAR));
+    EXPECT_EQ(NOERROR, calendar->IsSet(ICalendar::YEAR, set));
+    EXPECT_TRUE(set);
+
+    // A calendar that is cleared of everything is the moment of the epoch.
+    AutoPtr<ICalendar> cleared = NewCalendar();
+    ASSERT_NE(nullptr, cleared.Get());
+    cleared->Clear();
+    EXPECT_EQ(NOERROR, cleared->IsSet(ICalendar::YEAR, set));
+    EXPECT_FALSE(set);
+    EXPECT_EQ(1970, GetField(cleared, ICalendar::YEAR));
+    EXPECT_EQ(ICalendar::JANUARY, GetField(cleared, ICalendar::MONTH));
+    EXPECT_EQ(1, GetField(cleared, ICalendar::DAY_OF_MONTH));
+    EXPECT_EQ(0, GetField(cleared, ICalendar::HOUR_OF_DAY));
+    Long time = -1;
+    EXPECT_EQ(NOERROR, cleared->GetTimeInMillis(time));
+    EXPECT_EQ(0, time);
+
+    // A field that is not one of the fields of a calendar is not set, not
+    // cleared and not asked whether it is set.
+    Integer value = -1;
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->IsSet(ICalendar::FIELD_COUNT, set));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->Clear(ICalendar::FIELD_COUNT));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->Set(-1, value));
+    EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              calendar->Get(ICalendar::FIELD_COUNT, value));
+}
+
+/**
+ * One calendar is before another one, or after it, or the same moment as it,
+ * and it is the same calendar as another one when the moment, the zone, the
+ * leniency and the count of the week are the same.
+ */
+TEST(CalendarTest, TestTheMomentThatIsCompared)
+{
+    AutoPtr<ICalendar> one = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    AutoPtr<ICalendar> other = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    Integer result = -1;
+    EXPECT_EQ(NOERROR, IComparable::Probe(one.Get())->CompareTo(other, result));
+    EXPECT_EQ(0, result);
+    Boolean before = true, after = true;
+    EXPECT_EQ(NOERROR, one->Before(other, before));
+    EXPECT_FALSE(before);
+    EXPECT_EQ(NOERROR, one->After(other, after));
+    EXPECT_FALSE(after);
+
+    // One day on is one day after, and it is the other one that is before.
+    EXPECT_EQ(NOERROR, other->Add(ICalendar::DAY_OF_MONTH, 1));
+    EXPECT_EQ(NOERROR, IComparable::Probe(one.Get())->CompareTo(other, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, one->Before(other, before));
+    EXPECT_TRUE(before);
+    EXPECT_EQ(NOERROR, one->After(other, after));
+    EXPECT_FALSE(after);
+
+    // A thing that is not a calendar is neither before nor after, and it is
+    // not compared to either.
+    AutoPtr<ICharSequence> notACalendar;
+    CString::New(String("not a calendar"), IID_ICharSequence, (IInterface**)&notACalendar);
+    ASSERT_NE(nullptr, notACalendar.Get());
+    EXPECT_EQ(NOERROR, one->Before(notACalendar, before));
+    EXPECT_FALSE(before);
+    EXPECT_EQ(NOERROR, one->After(notACalendar, after));
+    EXPECT_FALSE(after);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              IComparable::Probe(one.Get())->CompareTo(notACalendar, result));
+
+    // Two calendars of the same moment are the same calendar: the same zone,
+    // the same leniency and the same count of the week are what it takes.
+    AutoPtr<ICalendar> again = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, again.Get());
+    AutoPtr<IObject> object = IObject::Probe(one.Get());
+    ASSERT_NE(nullptr, object.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(again, same));
+    EXPECT_TRUE(same);
+    Long hash = -1, againHash = -1;
+    EXPECT_EQ(NOERROR, IObject::Probe(one.Get())->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, IObject::Probe(again.Get())->GetHashCode(againHash));
+    EXPECT_EQ(againHash, hash);
+
+    // A calendar that does not take a date that is out of its range is not
+    // the same calendar as one that does.
+    EXPECT_EQ(NOERROR, again->SetLenient(false));
+    EXPECT_EQ(NOERROR, object->Equals(again, same));
+    EXPECT_FALSE(same);
+
+    // Nor is a calendar that stands in another zone.
+    AutoPtr<ITimeZone> newYork;
+    TimeZone::GetTimeZone(String("America/New_York"), &newYork);
+    ASSERT_NE(nullptr, newYork.Get());
+    AutoPtr<ICalendar> there;
+    CalendarFactory::GetInstance(newYork, LocaleOfUs(), &there);
+    ASSERT_NE(nullptr, there.Get());
+    there->Clear();
+    there->Set(2026, ICalendar::MARCH, 15);
+    EXPECT_EQ(NOERROR, object->Equals(there, same));
+    EXPECT_FALSE(same);
+}
+
+/**
+ * The zone that a calendar stands in: putting another one on it is what moves
+ * the hour that is read out of it, not the moment that it stands for.
+ */
+TEST(CalendarTest, TestTheZoneThatIsKeptAndChanged)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+    EXPECT_EQ(NOERROR, calendar->Set(ICalendar::HOUR_OF_DAY, 12));
+
+    Long time = -1;
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(time));
+    ASSERT_NE(0, time);
+
+    AutoPtr<ITimeZone> newYork;
+    TimeZone::GetTimeZone(String("America/New_York"), &newYork);
+    ASSERT_NE(nullptr, newYork.Get());
+    EXPECT_EQ(NOERROR, calendar->SetTimeZone(newYork));
+
+    // The moment is the one it was, and it is the hour that has moved: noon
+    // in Greenwich is the eighth hour of the morning in New York.
+    Long moved = -1;
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(moved));
+    EXPECT_EQ(time, moved);
+    EXPECT_EQ(8, GetField(calendar, ICalendar::HOUR_OF_DAY));
+    EXPECT_EQ(-5 * 3600000, GetField(calendar, ICalendar::ZONE_OFFSET));
+
+    // The zone that is answered is the one that was put on it.
+    AutoPtr<ITimeZone> zone;
+    EXPECT_EQ(NOERROR, calendar->GetTimeZone(zone));
+    ASSERT_NE(nullptr, zone.Get());
+    AutoPtr<IObject> object = IObject::Probe(zone.Get());
+    ASSERT_NE(nullptr, object.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(newYork, same));
+    EXPECT_TRUE(same);
+
+    // A calendar that is asked for in the zone of the machine is one that
+    // keeps a zone of its own: what is answered is not the one that every
+    // other calendar shares.
+    AutoPtr<ICalendar> shared = NewCalendar();
+    ASSERT_NE(nullptr, shared.Get());
+    AutoPtr<ITimeZone> ofShared;
+    EXPECT_EQ(NOERROR, shared->GetTimeZone(ofShared));
+    ASSERT_NE(nullptr, ofShared.Get());
+    AutoPtr<IObject> sharedObject = IObject::Probe(ofShared.Get());
+    ASSERT_NE(nullptr, sharedObject.Get());
+    EXPECT_EQ(NOERROR, sharedObject->Equals(ZoneOfGmt(), same));
+    EXPECT_TRUE(same);
+
+    // A zone that is nothing is not one that is put on a calendar, and the
+    // calendar is left with the zone that it had.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, shared->SetTimeZone(nullptr));
+    AutoPtr<ITimeZone> kept;
+    EXPECT_EQ(NOERROR, shared->GetTimeZone(kept));
+    ASSERT_NE(nullptr, kept.Get());
+    AutoPtr<IObject> keptObject = IObject::Probe(kept.Get());
+    ASSERT_NE(nullptr, keptObject.Get());
+    EXPECT_EQ(NOERROR, keptObject->Equals(ZoneOfGmt(), same));
+    EXPECT_TRUE(same);
+}
+
+/**
+ * The week that a calendar counts: the day that the week begins on and how
+ * many days of it make a week of the year are what the number of the week is
+ * counted out of.
+ */
+TEST(CalendarTest, TestTheWeekThatIsCounted)
+{
+    // The third of January of the year of 2026 is a Saturday: with the week
+    // beginning on the Sunday and a single day of it making a week, it is the
+    // first week of the year.
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::JANUARY, 3);
+    ASSERT_NE(nullptr, calendar.Get());
+    EXPECT_EQ(NOERROR, calendar->SetFirstDayOfWeek(ICalendar::SUNDAY));
+    EXPECT_EQ(NOERROR, calendar->SetMinimalDaysInFirstWeek(1));
+    EXPECT_EQ(1, GetField(calendar, ICalendar::WEEK_OF_YEAR));
+    EXPECT_EQ(2026, GetField(calendar, ICalendar::YEAR));
+
+    // Asking for the week is what sets it, so what is asked for is the week
+    // of the year that it is counted out of.
+    Integer firstDay = -1, minimalDays = -1;
+    EXPECT_EQ(NOERROR, calendar->GetFirstDayOfWeek(firstDay));
+    EXPECT_EQ(ICalendar::SUNDAY, firstDay);
+    EXPECT_EQ(NOERROR, calendar->GetMinimalDaysInFirstWeek(minimalDays));
+    EXPECT_EQ(1, minimalDays);
+
+    // The first of January of the year of 2026 is a Thursday: with the week
+    // beginning on the Monday and four days of it making a week, it is the
+    // first week of the year as well, and the year of the week is the year
+    // that it is in.
+    AutoPtr<ICalendar> thursday = NewCalendarOn(2026, ICalendar::JANUARY, 1);
+    ASSERT_NE(nullptr, thursday.Get());
+    EXPECT_EQ(NOERROR, thursday->SetFirstDayOfWeek(ICalendar::SUNDAY));
+    EXPECT_EQ(NOERROR, thursday->SetMinimalDaysInFirstWeek(1));
+    EXPECT_EQ(1, GetField(thursday, ICalendar::WEEK_OF_YEAR));
+    Integer weekYear = -1;
+    EXPECT_EQ(NOERROR, thursday->GetWeekYear(weekYear));
+    EXPECT_EQ(2026, weekYear);
+
+    // The week that is begun on the Monday with four days of it making a week
+    // is the week of the ISO: the year of 2026 is three and fifty weeks long
+    // by that count.
+    EXPECT_EQ(NOERROR, thursday->SetFirstDayOfWeek(ICalendar::MONDAY));
+    EXPECT_EQ(NOERROR, thursday->SetMinimalDaysInFirstWeek(4));
+    EXPECT_EQ(NOERROR, thursday->GetWeekYear(weekYear));
+    EXPECT_EQ(2026, weekYear);
+    Integer weeks = -1;
+    EXPECT_EQ(NOERROR, thursday->GetWeeksInWeekYear(weeks));
+    EXPECT_EQ(53, weeks);
+
+    // The first of January of the year of 2027 is a Friday: by the count of
+    // the Sunday it is the first week of that year, and by the count of the
+    // ISO it is the last week of the year before it.
+    AutoPtr<ICalendar> friday = NewCalendarOn(2027, ICalendar::JANUARY, 1);
+    ASSERT_NE(nullptr, friday.Get());
+    EXPECT_EQ(NOERROR, friday->SetFirstDayOfWeek(ICalendar::SUNDAY));
+    EXPECT_EQ(NOERROR, friday->SetMinimalDaysInFirstWeek(1));
+    EXPECT_EQ(1, GetField(friday, ICalendar::WEEK_OF_YEAR));
+    EXPECT_EQ(NOERROR, friday->GetWeekYear(weekYear));
+    EXPECT_EQ(2027, weekYear);
+
+    // It is the week of the year that is counted again once the week is begun
+    // on another day, even though the week of the year was asked for before.
+    EXPECT_EQ(NOERROR, friday->SetFirstDayOfWeek(ICalendar::MONDAY));
+    EXPECT_EQ(NOERROR, friday->SetMinimalDaysInFirstWeek(4));
+    EXPECT_EQ(NOERROR, friday->GetWeekYear(weekYear));
+    EXPECT_EQ(2026, weekYear);
+    EXPECT_EQ(53, GetField(friday, ICalendar::WEEK_OF_YEAR));
+}
+
+/**
+ * The description that a calendar gives of itself: the moment that it stands
+ * for, whether its fields are set, the zone that it stands in, and every
+ * field with the value that it holds or a mark of a question when it holds
+ * none.
+ */
+TEST(CalendarTest, TestTheDescriptionThatIsGiven)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
+    ASSERT_NE(nullptr, calendar.Get());
+
+    String desc = Object::ToString(calendar);
+    // The moment is not one that is set, for it is the fields that were put
+    // on the calendar and the moment is still to be read out of them.
+    EXPECT_TRUE(desc.StartsWith("CGregorianCalendar[time=?,areFieldsSet=false,"
+                               "areAllFieldsSet=false,lenient=true,zone=")) << desc.string();
+    EXPECT_TRUE(desc.EndsWith("]")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",firstDayOfWeek=1,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",minimalDaysInFirstWeek=1,")) << desc.string();
+
+    // The fields that were given a value are written with it, and the ones
+    // that were not are written with a mark of a question.
+    static const char* const name[] = {
+        "ERA", "YEAR", "MONTH", "WEEK_OF_YEAR", "WEEK_OF_MONTH", "DAY_OF_MONTH",
+        "DAY_OF_YEAR", "DAY_OF_WEEK", "DAY_OF_WEEK_IN_MONTH", "AM_PM", "HOUR",
+        "HOUR_OF_DAY", "MINUTE", "SECOND", "MILLISECOND", "ZONE_OFFSET", "DST_OFFSET"
+    };
+    EXPECT_NE(-1, desc.IndexOf(",ERA=?,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",YEAR=2026,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",MONTH=2,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",DAY_OF_MONTH=15,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",WEEK_OF_YEAR=?,")) << desc.string();
+    EXPECT_NE(-1, desc.IndexOf(",DST_OFFSET=?")) << desc.string();
+    for (Integer i = 0; i < ICalendar::FIELD_COUNT; i++) {
+        EXPECT_NE(-1, desc.IndexOf(String(name[i]))) << i;
+    }
+
+    // The name of a field is the name that the calendar writes for it.
+    EXPECT_STREQ("ERA", Calendar::GetFieldName(ICalendar::ERA).string());
+    EXPECT_STREQ("YEAR", Calendar::GetFieldName(ICalendar::YEAR).string());
+    EXPECT_STREQ("MONTH", Calendar::GetFieldName(ICalendar::MONTH).string());
+    EXPECT_STREQ("WEEK_OF_YEAR", Calendar::GetFieldName(ICalendar::WEEK_OF_YEAR).string());
+    EXPECT_STREQ("DAY_OF_WEEK_IN_MONTH",
+                 Calendar::GetFieldName(ICalendar::DAY_OF_WEEK_IN_MONTH).string());
+    EXPECT_STREQ("ZONE_OFFSET", Calendar::GetFieldName(ICalendar::ZONE_OFFSET).string());
+    EXPECT_STREQ("DST_OFFSET", Calendar::GetFieldName(ICalendar::DST_OFFSET).string());
+}
+
+/**
+ * The calendars that are asked for: the one of the machine, the one of a zone,
+ * the one of a language, and the one of the emperors of Japan.
+ */
+TEST(CalendarTest, TestTheCalendarsThatAreAskedFor)
+{
+    AutoPtr<ITimeZone> gmt = ZoneOfGmt();
+    AutoPtr<ILocale> us = LocaleOfUs();
+    AutoPtr<ILocale> germany;
+    LocaleFactory::GetGERMANY(&germany);
+    ASSERT_NE(nullptr, gmt.Get());
+    ASSERT_NE(nullptr, us.Get());
+    ASSERT_NE(nullptr, germany.Get());
+
+    // Every one of them is the Gregorian calendar but the last of them.
+    AutoPtr<ICalendar> ofZone, ofLocale, ofBoth;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(gmt, &ofZone));
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(germany, &ofLocale));
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(gmt, us, &ofBoth));
+    ASSERT_NE(nullptr, ofZone.Get());
+    ASSERT_NE(nullptr, ofLocale.Get());
+    ASSERT_NE(nullptr, ofBoth.Get());
+
+    String type;
+    EXPECT_EQ(NOERROR, ofZone->GetCalendarType(type));
+    EXPECT_STREQ("gregory", type.string());
+    EXPECT_EQ(NOERROR, ofBoth->GetCalendarType(type));
+    EXPECT_STREQ("gregory", type.string());
+
+    // A calendar that is asked for the zone of the machine is one that is
+    // asked for a zone that is not nothing.
+    AutoPtr<ICalendar> ofMachine;
+    EXPECT_EQ(NOERROR, CalendarFactory::GetInstance(&ofMachine));
+    ASSERT_NE(nullptr, ofMachine.Get());
+
+    // A calendar that stands in no zone at all is not one that is asked for:
+    // the moment is read out of the fields through the zone, and a zone that
+    // is nothing is answered with the exception of a pointer that is nothing
+    // and with no calendar at all, not with the crashing of the machine.
+    AutoPtr<ICalendar> ofNoZone;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              CalendarFactory::GetInstance((ITimeZone*)nullptr, us, &ofNoZone));
+    EXPECT_EQ(nullptr, ofNoZone.Get());
+
+    // The calendar of the emperors of Japan is the one that is not a Gregorian
+    // one, when the machine carries the eras that it is read out of; the eras
+    // are written in a resource, and a machine that carries none of it is
+    // answered with an error and no calendar at all, not with a crash.
+    AutoPtr<ICalendar> ofJapan;
+    ECode ofJapanEc = CalendarFactory::GetJapaneseImperialInstance(gmt, us, &ofJapan);
+    if (SUCCEEDED(ofJapanEc)) {
+        ASSERT_NE(nullptr, ofJapan.Get());
+        EXPECT_EQ(NOERROR, ofJapan->GetCalendarType(type));
+        EXPECT_STREQ("japanese", type.string());
+    } else {
+        EXPECT_EQ(nullptr, ofJapan.Get());
+    }
+
+    // The week is begun on the day that the language of the calendar begins
+    // it on: the Sunday in English, the Monday in German.
+    Integer firstDay = -1;
+    EXPECT_EQ(NOERROR, ofBoth->GetFirstDayOfWeek(firstDay));
+    EXPECT_EQ(ICalendar::SUNDAY, firstDay);
+    EXPECT_EQ(NOERROR, ofLocale->GetFirstDayOfWeek(firstDay));
+    EXPECT_EQ(ICalendar::MONDAY, firstDay);
+
+    // The zone that is asked for is the one that the calendar stands in.
+    AutoPtr<ITimeZone> zone;
+    EXPECT_EQ(NOERROR, ofZone->GetTimeZone(zone));
+    ASSERT_NE(nullptr, zone.Get());
+    String id;
+    EXPECT_EQ(NOERROR, zone->GetID(id));
+    EXPECT_STREQ("GMT", id.string());
+
+    // Every language that a calendar is asked for is answered.
+    Array<ILocale*> locales = Calendar::GetAvailableLocales();
+    EXPECT_TRUE(locales.GetLength() > 0) << locales.GetLength();
+    AutoPtr<IObject> usObject = IObject::Probe(us.Get());
+    ASSERT_NE(nullptr, usObject.Get());
+    Boolean found = false;
+    for (Integer i = 0; i < locales.GetLength(); i++) {
+        Boolean same = false;
+        EXPECT_EQ(NOERROR, usObject->Equals(locales[i], same));
+        if (same) {
+            found = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(found);
 }
 
 int main(int argc, char **argv)

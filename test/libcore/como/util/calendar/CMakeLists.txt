@@ -17,11 +17,13 @@
 project(CalendarTest CXX)
 
 set(LIBCORE_COMO_UTIL_CALENDAR_SRC_DIR ${LIBCORE_COMO_UTIL_SRC_DIR}/calendar)
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
 set(LIBCORE_COMO_UTIL_CALENDAR_OBJ_DIR ${LIBCORE_COMO_UTIL_OBJ_DIR}/calendar)
 
 include_directories(
     ./
     ${INC_DIR}
+    ${LIBCORE_DIR}/inc
     ${LIBCORE_COMO_UTIL_CALENDAR_OBJ_DIR})
 
 set(SOURCES
