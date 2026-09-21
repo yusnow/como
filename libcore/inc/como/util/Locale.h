@@ -43,7 +43,7 @@ using como::util::locale::LocaleObjectCache;
 namespace como {
 namespace util {
 
-class Locale : public SyncObject, public ILocale, public ISerializable, public ICloneable {
+class COM_PUBLIC Locale : public SyncObject, public ILocale, public ISerializable, public ICloneable {
 public:
     class Category : public LightRefBase, public ILocaleCategory {
     public:

@@ -49,7 +49,7 @@ using como::util::ITimeZone;
 namespace como {
 namespace text {
 
-class DateFormat : public BaseFormat, public IDateFormat {
+class COM_PUBLIC DateFormat : public BaseFormat, public IDateFormat {
 public:
     class Field : public AttributedCharacterIteratorAttribute,
                   public IDateFormatField,

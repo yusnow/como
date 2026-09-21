@@ -44,7 +44,10 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Collections {
+// The header of this class is handed out with the library, and a release build
+// of the library hides what is not written COM_PUBLIC: the class is written so
+// here, so that what asks for it from outside is answered in every build.
+class COM_PUBLIC Collections {
 private:
     class UnmodifiableCollection : public SyncObject, public ICollection, public ISerializable {
     public:

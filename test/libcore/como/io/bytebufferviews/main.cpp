@@ -24,7 +24,7 @@
 #include "como.io.IIntegerBuffer.h"
 #include "como.io.ILongBuffer.h"
 #include "como.io.IShortBuffer.h"
-#include <como/io/ByteBuffer.h>
+#include <como/io/ByteBufferFactory.h>
 #include <como/io/ByteOrder.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -33,7 +33,7 @@
 
 using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-using como::io::ByteBuffer;
+using como::io::ByteBufferFactory;
 using como::io::ByteOrder;
 using como::io::CDirectByteBuffer;
 using como::io::E_BUFFER_OVERFLOW_EXCEPTION;
@@ -109,7 +109,10 @@ static AutoPtr<IByteBuffer> MakeHeapBuffer(
     Integer capacity)
 {
     IByteBuffer* buffer = nullptr;
-    if (FAILED(ByteBuffer::Allocate(capacity, &buffer))) {
+    // A buffer is made with the factory that the library shows outside itself:
+    // it is the face of the class that makes one, and it is the only one of the
+    // two that is answered in a release build of the library.
+    if (FAILED(ByteBufferFactory::Allocate(capacity, &buffer))) {
         return nullptr;
     }
     return AutoPtr<IByteBuffer>(buffer);
