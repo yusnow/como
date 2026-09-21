@@ -20,11 +20,13 @@
 #include "como.core.CStringBuffer.h"
 #include "como.core.ICloneable.h"
 #include "como.core.IStringBuffer.h"
+#include "como.core.ICharSequence.h"
 #include "como.text.CAttributedString.h"
 #include "como.text.IAttributedString.h"
 #include "como.text.IAttributedCharacterIterator.h"
 #include "como.text.ICharacterIterator.h"
 #include "como.util.IMap.h"
+#include "como.util.CHashtable.h"
 #include "como.util.ISet.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -35,6 +37,9 @@ using como::core::CStringBuffer;
 using como::core::IID_ICloneable;
 using como::core::IID_IStringBuffer;
 using como::core::ICloneable;
+using como::core::IID_ICharSequence;
+using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::ICharSequence;
 using como::core::IStringBuffer;
 using como::core::SyncObject;
 using como::text::AttributedCharacterIteratorAttributeFactory;
@@ -46,6 +51,8 @@ using como::text::IID_IAttributedCharacterIterator;
 using como::text::IID_IAttributedString;
 using como::text::IID_ICharacterIterator;
 using como::util::IMap;
+using como::util::CHashtable;
+using como::util::IID_IMap;
 using como::util::ISet;
 
 class TestAttributedCharacterIterator
@@ -327,6 +334,576 @@ TEST(AttributedStringTest, TestAddAttributeWithIAttributedCharacterIteratorIInte
     CAttributedString::New(String("test"), IID_IAttributedString, (IInterface**)&as);
     ECode ec = as->AddAttribute(language, nullptr, -1, 3);
     EXPECT_TRUE(ec != NOERROR);
+}
+
+static AutoPtr<IAttributedCharacterIterator::IAttribute> AttributeOf(
+    /* [in] */ Integer index)
+{
+    AutoPtr<IAttributedCharacterIterator::IAttribute> attr;
+    switch (index) {
+        case 0:
+            AttributedCharacterIteratorAttributeFactory::GetLANGUAGE(&attr);
+            break;
+        case 1:
+            AttributedCharacterIteratorAttributeFactory::GetREADING(&attr);
+            break;
+        default:
+            AttributedCharacterIteratorAttributeFactory::GetINPUT_METHOD_SEGMENT(&attr);
+            break;
+    }
+    return attr;
+}
+
+static AutoPtr<IInterface> BoxValue(
+    /* [in] */ Integer id)
+{
+    return id == 0 ? nullptr : CoreUtils::Box(String::Format("v%d", id));
+}
+
+struct AttrRange {
+    Integer attr;
+    Integer begin;
+    Integer end;
+    Integer value;
+};
+
+struct RunCase {
+    const char* text;
+    Integer subBegin;
+    Integer subEnd;
+    Integer rangeCount;
+    AttrRange ranges[3];
+    const Integer* expected;
+    Integer keys;
+};
+
+static const Integer kRunExpect0[] = {
+    0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect1[] = {
+    0, 4, 0, 4, 1, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 1, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 1, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 0, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 0, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 0, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 0, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect2[] = {
+    0, 4, 0, 4, 0, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 0, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 0, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 0, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect3[] = {
+    0, 2, 0, 2, 0, 0, 8, 0, 0, 8, 0, 0, 2, 0, 2, 0, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 1, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 1, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 1, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 1, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 0, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 0, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect4[] = {
+    0, 2, 0, 2, 0, 0, 8, 0, 0, 8, 0, 0, 2, 0, 2, 0, 0, 8, 0, 0, 8, 0, 2, 3, 2, 3, 1, 0, 8, 0, 0, 8, 0, 3, 8, 3, 8, 0, 0, 8, 0, 0, 8, 0, 3, 8, 3, 8, 0, 0, 8, 0, 0, 8, 0, 3, 8, 3, 8, 0, 0, 8, 0, 0, 8, 0, 3, 8, 3, 8, 0, 0, 8, 0, 0, 8, 0, 3, 8, 3, 8, 0, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect5[] = {
+    0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 0, 7, 0, 7, 0, 0, 8, 0, 0, 8, 0, 7, 8, 7, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect6[] = {
+    0, 1, 0, 1, 1, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0, 1, 8, 1, 8, 0, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect7[] = {
+    0, 1, 0, 1, 0, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 1, 7, 1, 7, 1, 0, 8, 0, 0, 8, 0, 7, 8, 7, 8, 0, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect8[] = {
+    0, 4, 0, 4, 2, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 2, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 2, 0, 8, 0, 0, 8, 0, 0, 4, 0, 4, 2, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0, 4, 8, 4, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect9[] = {
+    0, 2, 0, 2, 1, 0, 8, 0, 0, 8, 0, 0, 2, 0, 2, 1, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 2, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 2, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 2, 0, 8, 0, 0, 8, 0, 2, 6, 2, 6, 2, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 1, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect10[] = {
+    0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 0, 6, 0, 6, 1, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 2, 0, 8, 0, 0, 8, 0, 6, 8, 6, 8, 2, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect11[] = {
+    0, 1, 0, 1, 1, 0, 8, 0, 0, 8, 0, 1, 2, 1, 2, 2, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0, 2, 8, 2, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect12[] = {
+    0, 3, 0, 3, 1, 0, 5, 0, 0, 8, 0, 0, 3, 0, 3, 1, 0, 5, 0, 0, 8, 0, 0, 3, 0, 3, 1, 0, 5, 0, 0, 8, 0, 3, 5, 3, 8, 0, 0, 5, 0, 0, 8, 0, 3, 5, 3, 8, 0, 0, 5, 0, 0, 8, 0, 5, 8, 3, 8, 0, 5, 8, 2, 0, 8, 0, 5, 8, 3, 8, 0, 5, 8, 2, 0, 8, 0, 5, 8, 3, 8, 0, 5, 8, 2, 0, 8, 0
+};
+
+static const Integer kRunExpect13[] = {
+    0, 2, 0, 5, 1, 0, 2, 0, 0, 8, 0, 0, 2, 0, 5, 1, 0, 2, 0, 0, 8, 0, 2, 5, 0, 5, 1, 2, 6, 2, 0, 8, 0, 2, 5, 0, 5, 1, 2, 6, 2, 0, 8, 0, 2, 5, 0, 5, 1, 2, 6, 2, 0, 8, 0, 5, 6, 5, 8, 0, 2, 6, 2, 0, 8, 0, 6, 8, 5, 8, 0, 6, 8, 0, 0, 8, 0, 6, 8, 5, 8, 0, 6, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect14[] = {
+    0, 1, 0, 1, 0, 0, 3, 0, 0, 8, 0, 1, 2, 1, 2, 1, 0, 3, 0, 0, 8, 0, 2, 3, 2, 8, 0, 0, 3, 0, 0, 8, 0, 3, 4, 2, 8, 0, 3, 4, 2, 0, 8, 0, 4, 8, 2, 8, 0, 4, 8, 0, 0, 8, 0, 4, 8, 2, 8, 0, 4, 8, 0, 0, 8, 0, 4, 8, 2, 8, 0, 4, 8, 0, 0, 8, 0, 4, 8, 2, 8, 0, 4, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect15[] = {
+    0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 2, 0, 8, 0
+};
+
+static const Integer kRunExpect16[] = {
+    0, 2, 0, 2, 0, 0, 2, 0, 0, 8, 0, 0, 2, 0, 2, 0, 0, 2, 0, 0, 8, 0, 2, 6, 2, 6, 1, 2, 6, 2, 0, 8, 0, 2, 6, 2, 6, 1, 2, 6, 2, 0, 8, 0, 2, 6, 2, 6, 1, 2, 6, 2, 0, 8, 0, 2, 6, 2, 6, 1, 2, 6, 2, 0, 8, 0, 6, 8, 6, 8, 0, 6, 8, 0, 0, 8, 0, 6, 8, 6, 8, 0, 6, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect17[] = {
+    0, 1, 0, 1, 1, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 1, 7, 1, 8, 0, 0, 7, 0, 0, 8, 0, 7, 8, 1, 8, 0, 7, 8, 2, 0, 8, 0
+};
+
+static const Integer kRunExpect18[] = {
+    0, 2, 0, 2, 1, 0, 3, 0, 0, 6, 0, 0, 2, 0, 2, 1, 0, 3, 0, 0, 6, 0, 2, 3, 2, 8, 0, 0, 3, 0, 0, 6, 0, 3, 5, 2, 8, 0, 3, 5, 2, 0, 6, 0, 3, 5, 2, 8, 0, 3, 5, 2, 0, 6, 0, 5, 6, 2, 8, 0, 5, 8, 0, 0, 6, 0, 6, 8, 2, 8, 0, 5, 8, 0, 6, 8, 3, 6, 8, 2, 8, 0, 5, 8, 0, 6, 8, 3
+};
+
+static const Integer kRunExpect19[] = {
+    0, 1, 0, 8, 1, 0, 1, 0, 0, 2, 0, 1, 2, 0, 8, 1, 1, 4, 2, 0, 2, 0, 2, 4, 0, 8, 1, 1, 4, 2, 2, 6, 3, 2, 4, 0, 8, 1, 1, 4, 2, 2, 6, 3, 4, 6, 0, 8, 1, 4, 8, 0, 2, 6, 3, 4, 6, 0, 8, 1, 4, 8, 0, 2, 6, 3, 6, 8, 0, 8, 1, 4, 8, 0, 6, 8, 0, 6, 8, 0, 8, 1, 4, 8, 0, 6, 8, 0
+};
+
+static const Integer kRunExpect20[] = {
+    0, 2, 0, 2, 0, 0, 4, 0, 0, 6, 0, 0, 2, 0, 2, 0, 0, 4, 0, 0, 6, 0, 2, 3, 2, 3, 1, 0, 4, 0, 0, 6, 0, 3, 4, 3, 8, 0, 0, 4, 0, 0, 6, 0, 4, 5, 3, 8, 0, 4, 5, 2, 0, 6, 0, 5, 6, 3, 8, 0, 5, 8, 0, 0, 6, 0, 6, 7, 3, 8, 0, 5, 8, 0, 6, 7, 3, 7, 8, 3, 8, 0, 5, 8, 0, 7, 8, 0
+};
+
+static const Integer kRunExpect21[] = {
+    2, 6, 2, 6, 1, 2, 6, 0, 2, 6, 0, 2, 6, 2, 6, 1, 2, 6, 0, 2, 6, 0, 2, 6, 2, 6, 1, 2, 6, 0, 2, 6, 0, 2, 6, 2, 6, 1, 2, 6, 0, 2, 6, 0
+};
+
+static const Integer kRunExpect22[] = {
+    2, 3, 2, 5, 1, 2, 3, 0, 2, 6, 0, 3, 5, 2, 5, 1, 3, 6, 2, 2, 6, 0, 3, 5, 2, 5, 1, 3, 6, 2, 2, 6, 0, 5, 6, 5, 6, 0, 3, 6, 2, 2, 6, 0
+};
+
+static const Integer kRunExpect23[] = {
+    2, 4, 2, 6, 0, 2, 4, 0, 2, 6, 0, 2, 4, 2, 6, 0, 2, 4, 0, 2, 6, 0, 4, 6, 2, 6, 0, 4, 6, 2, 2, 6, 0, 4, 6, 2, 6, 0, 4, 6, 2, 2, 6, 0
+};
+
+static const Integer kRunExpect24[] = {
+    0, 4, 0, 4, 1, 0, 4, 0, 0, 4, 0, 0, 4, 0, 4, 1, 0, 4, 0, 0, 4, 0, 0, 4, 0, 4, 1, 0, 4, 0, 0, 4, 0, 0, 4, 0, 4, 1, 0, 4, 0, 0, 4, 0
+};
+
+static const Integer kRunExpect25[] = {
+    0, 1, 0, 1, 0, 0, 3, 0, 0, 4, 0, 1, 3, 1, 4, 1, 0, 3, 0, 0, 4, 0, 1, 3, 1, 4, 1, 0, 3, 0, 0, 4, 0, 3, 4, 1, 4, 1, 3, 4, 2, 0, 4, 0
+};
+
+static const Integer kRunExpect26[] = {
+    0, 2, 0, 2, 1, 0, 4, 0, 0, 4, 0, 0, 2, 0, 2, 1, 0, 4, 0, 0, 4, 0, 2, 4, 2, 4, 0, 0, 4, 0, 0, 4, 0, 2, 4, 2, 4, 0, 0, 4, 0, 0, 4, 0
+};
+
+static const Integer kRunExpect27[] = {
+    4, 8, 4, 8, 1, 4, 8, 0, 4, 8, 0, 4, 8, 4, 8, 1, 4, 8, 0, 4, 8, 0, 4, 8, 4, 8, 1, 4, 8, 0, 4, 8, 0, 4, 8, 4, 8, 1, 4, 8, 0, 4, 8, 0
+};
+
+static const Integer kRunExpect28[] = {
+    4, 5, 4, 5, 1, 4, 7, 2, 4, 8, 0, 5, 7, 5, 8, 0, 4, 7, 2, 4, 8, 0, 5, 7, 5, 8, 0, 4, 7, 2, 4, 8, 0, 7, 8, 5, 8, 0, 7, 8, 0, 4, 8, 0
+};
+
+static const Integer kRunExpect29[] = {
+    4, 6, 4, 8, 0, 4, 6, 2, 4, 7, 0, 4, 6, 4, 8, 0, 4, 6, 2, 4, 7, 0, 6, 7, 4, 8, 0, 6, 8, 0, 4, 7, 0, 7, 8, 4, 8, 0, 6, 8, 0, 7, 8, 3
+};
+
+static const Integer kRunExpect30[] = {
+    
+};
+
+static const Integer kRunExpect31[] = {
+    
+};
+
+static const Integer kRunExpect32[] = {
+    
+};
+
+static const Integer kRunExpect33[] = {
+    0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0, 0, 8, 0, 8, 1, 0, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect34[] = {
+    0, 1, 0, 1, 0, 0, 3, 0, 0, 8, 0, 1, 3, 1, 5, 1, 0, 3, 0, 0, 8, 0, 1, 3, 1, 5, 1, 0, 3, 0, 0, 8, 0, 3, 5, 1, 5, 1, 3, 7, 2, 0, 8, 0, 3, 5, 1, 5, 1, 3, 7, 2, 0, 8, 0, 5, 7, 5, 8, 0, 3, 7, 2, 0, 8, 0, 5, 7, 5, 8, 0, 3, 7, 2, 0, 8, 0, 7, 8, 5, 8, 0, 7, 8, 0, 0, 8, 0
+};
+
+static const Integer kRunExpect35[] = {
+    0, 2, 0, 2, 1, 0, 4, 0, 0, 7, 0, 0, 2, 0, 2, 1, 0, 4, 0, 0, 7, 0, 2, 4, 2, 8, 0, 0, 4, 0, 0, 7, 0, 2, 4, 2, 8, 0, 0, 4, 0, 0, 7, 0, 4, 6, 2, 8, 0, 4, 6, 2, 0, 7, 0, 4, 6, 2, 8, 0, 4, 6, 2, 0, 7, 0, 6, 7, 2, 8, 0, 6, 8, 0, 0, 7, 0, 7, 8, 2, 8, 0, 6, 8, 0, 7, 8, 3
+};
+
+static const Integer kRunExpect36[] = {
+    5, 7, 5, 7, 1, 5, 7, 0, 5, 7, 0, 5, 7, 5, 7, 1, 5, 7, 0, 5, 7, 0
+};
+
+static const Integer kRunExpect37[] = {
+    5, 7, 5, 7, 0, 5, 7, 2, 5, 7, 0, 5, 7, 5, 7, 0, 5, 7, 2, 5, 7, 0
+};
+
+static const Integer kRunExpect38[] = {
+    5, 6, 5, 7, 0, 5, 6, 2, 5, 7, 0, 6, 7, 5, 7, 0, 6, 7, 0, 5, 7, 0
+};
+
+static const Integer kRunExpect39[] = {
+    0, 2, 0, 2, 1, 0, 2, 0, 0, 2, 0, 0, 2, 0, 2, 1, 0, 2, 0, 0, 2, 0
+};
+
+static const Integer kRunExpect40[] = {
+    0, 1, 0, 1, 1, 0, 1, 0, 0, 2, 0, 1, 2, 1, 2, 0, 1, 2, 2, 0, 2, 0
+};
+
+static const Integer kRunExpect41[] = {
+    0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0
+};
+
+static const Integer kRunExpect42[] = {
+    0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0
+};
+
+static const Integer kRunExpect43[] = {
+    0, 3, 0, 12, 1, 0, 3, 0, 0, 5, 0, 0, 3, 0, 12, 1, 0, 3, 0, 0, 5, 0, 0, 3, 0, 12, 1, 0, 3, 0, 0, 5, 0, 3, 5, 0, 12, 1, 3, 9, 2, 0, 5, 0, 3, 5, 0, 12, 1, 3, 9, 2, 0, 5, 0, 5, 6, 0, 12, 1, 3, 9, 2, 5, 6, 3, 6, 9, 0, 12, 1, 3, 9, 2, 6, 12, 0, 6, 9, 0, 12, 1, 3, 9, 2, 6, 12, 0, 6, 9, 0, 12, 1, 3, 9, 2, 6, 12, 0, 9, 12, 0, 12, 1, 9, 12, 0, 6, 12, 0, 9, 12, 0, 12, 1, 9, 12, 0, 6, 12, 0, 9, 12, 0, 12, 1, 9, 12, 0, 6, 12, 0
+};
+
+static const Integer kRunExpect44[] = {
+    3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0, 3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0, 3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0, 3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0, 3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0, 3, 9, 3, 9, 2, 3, 9, 0, 3, 9, 0
+};
+
+static const RunCase kRunCases[] = {
+    { "abcdefgh", -1, -1, 1, { { 0, 0, 8, 1 } }, kRunExpect0, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 0, 4, 1 } }, kRunExpect1, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 4, 8, 1 } }, kRunExpect2, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 2, 6, 1 } }, kRunExpect3, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 2, 3, 1 } }, kRunExpect4, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 7, 8, 1 } }, kRunExpect5, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 0, 1, 1 } }, kRunExpect6, 0x1 },
+    { "abcdefgh", -1, -1, 1, { { 0, 1, 7, 1 } }, kRunExpect7, 0x1 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 8, 1 }, { 0, 0, 4, 2 } }, kRunExpect8, 0x1 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 8, 1 }, { 0, 2, 6, 2 } }, kRunExpect9, 0x1 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 8, 1 }, { 0, 6, 8, 2 } }, kRunExpect10, 0x1 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 8, 1 }, { 0, 1, 2, 2 } }, kRunExpect11, 0x1 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 3, 1 }, { 1, 5, 8, 2 } }, kRunExpect12, 0x3 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 5, 1 }, { 1, 2, 6, 2 } }, kRunExpect13, 0x3 },
+    { "abcdefgh", -1, -1, 2, { { 0, 1, 2, 1 }, { 1, 3, 4, 2 } }, kRunExpect14, 0x3 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 8, 1 }, { 1, 0, 8, 2 } }, kRunExpect15, 0x3 },
+    { "abcdefgh", -1, -1, 2, { { 0, 2, 6, 1 }, { 1, 2, 6, 2 } }, kRunExpect16, 0x3 },
+    { "abcdefgh", -1, -1, 2, { { 0, 0, 1, 1 }, { 1, 7, 8, 2 } }, kRunExpect17, 0x3 },
+    { "abcdefgh", -1, -1, 3, { { 0, 0, 2, 1 }, { 1, 3, 5, 2 }, { 2, 6, 8, 3 } }, kRunExpect18, 0x7 },
+    { "abcdefgh", -1, -1, 3, { { 0, 0, 8, 1 }, { 1, 1, 4, 2 }, { 2, 2, 6, 3 } }, kRunExpect19, 0x7 },
+    { "abcdefgh", -1, -1, 3, { { 0, 2, 3, 1 }, { 1, 4, 5, 2 }, { 2, 6, 7, 3 } }, kRunExpect20, 0x7 },
+    { "abcdefgh", 2, 6, 1, { { 0, 0, 8, 1 } }, kRunExpect21, 0x1 },
+    { "abcdefgh", 2, 6, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect22, 0x3 },
+    { "abcdefgh", 2, 6, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect23, 0x2 },
+    { "abcdefgh", 0, 4, 1, { { 0, 0, 8, 1 } }, kRunExpect24, 0x1 },
+    { "abcdefgh", 0, 4, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect25, 0x3 },
+    { "abcdefgh", 0, 4, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect26, 0x1 },
+    { "abcdefgh", 4, 8, 1, { { 0, 0, 8, 1 } }, kRunExpect27, 0x1 },
+    { "abcdefgh", 4, 8, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect28, 0x3 },
+    { "abcdefgh", 4, 8, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect29, 0x6 },
+    { "abcdefgh", 3, 3, 1, { { 0, 0, 8, 1 } }, kRunExpect30, 0x1 },
+    { "abcdefgh", 3, 3, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect31, 0x0 },
+    { "abcdefgh", 3, 3, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect32, 0x0 },
+    { "abcdefgh", 0, 8, 1, { { 0, 0, 8, 1 } }, kRunExpect33, 0x1 },
+    { "abcdefgh", 0, 8, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect34, 0x3 },
+    { "abcdefgh", 0, 8, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect35, 0x7 },
+    { "abcdefgh", 5, 7, 1, { { 0, 0, 8, 1 } }, kRunExpect36, 0x1 },
+    { "abcdefgh", 5, 7, 2, { { 0, 1, 5, 1 }, { 1, 3, 7, 2 } }, kRunExpect37, 0x2 },
+    { "abcdefgh", 5, 7, 3, { { 0, 0, 2, 1 }, { 1, 4, 6, 2 }, { 2, 7, 8, 3 } }, kRunExpect38, 0x2 },
+    { "ab", -1, -1, 1, { { 0, 0, 2, 1 } }, kRunExpect39, 0x1 },
+    { "ab", -1, -1, 2, { { 0, 0, 1, 1 }, { 1, 1, 2, 2 } }, kRunExpect40, 0x3 },
+    { "a", -1, -1, 1, { { 0, 0, 1, 1 } }, kRunExpect41, 0x1 },
+    { "a", -1, -1, 0, {  }, kRunExpect42, 0x0 },
+    { "abcdefghijkl", -1, -1, 3, { { 0, 0, 12, 1 }, { 1, 3, 9, 2 }, { 2, 5, 6, 3 } }, kRunExpect43, 0x7 },
+    { "abcdefghijkl", 3, 9, 1, { { 0, 2, 10, 2 } }, kRunExpect44, 0x1 },
+};
+
+TEST(AttributedStringTest, TheRunsOfTheIteratorAreTheMaximalRanges)
+{
+    for (Integer c = 0; c < (Integer)(sizeof(kRunCases) / sizeof(kRunCases[0])); ++c) {
+        const RunCase& kase = kRunCases[c];
+        AutoPtr<IAttributedString> as;
+        EXPECT_EQ(NOERROR, CAttributedString::New(String(kase.text), IID_IAttributedString,
+                                                  (IInterface**)&as));
+        AutoPtr<IInterface> values[3];
+        for (Integer j = 0; j < kase.rangeCount; ++j) {
+            const AttrRange& r = kase.ranges[j];
+            values[j] = BoxValue(r.value);
+            EXPECT_EQ(NOERROR, as->AddAttribute(AttributeOf(r.attr), values[j], r.begin, r.end))
+                    << kase.text << " " << r.attr << " [" << r.begin << "," << r.end << ")";
+        }
+
+        AutoPtr<IAttributedCharacterIterator> it;
+        Array<IAttributedCharacterIterator::IAttribute*> attrs = {
+            AttributeOf(0), AttributeOf(1), AttributeOf(2)
+        };
+        if (kase.subBegin < 0) {
+            EXPECT_EQ(NOERROR, as->GetIterator(it));
+        } else {
+            EXPECT_EQ(NOERROR, as->GetIterator(attrs, kase.subBegin, kase.subEnd, it));
+        }
+
+        AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+        Integer beginIndex, endIndex;
+        EXPECT_EQ(NOERROR, cit->GetBeginIndex(beginIndex));
+        EXPECT_EQ(NOERROR, cit->GetEndIndex(endIndex));
+        Integer wantedBegin = kase.subBegin < 0 ? 0 : kase.subBegin;
+        Integer wantedEnd = kase.subEnd < 0 ? (Integer)strlen(kase.text) : kase.subEnd;
+        EXPECT_EQ(wantedBegin, beginIndex) << kase.text;
+        EXPECT_EQ(wantedEnd, endIndex) << kase.text;
+
+        for (Integer i = wantedBegin; i < wantedEnd; ++i) {
+            EXPECT_EQ(NOERROR, cit->SetIndex(i, nullptr)) << kase.text << " @" << i;
+            const Integer* exp = kase.expected + (i - wantedBegin) * 11;
+            Integer start, limit;
+            EXPECT_EQ(NOERROR, it->GetRunStart(start));
+            EXPECT_EQ(exp[0], start) << kase.text << " all start @" << i;
+            EXPECT_EQ(NOERROR, it->GetRunLimit(limit));
+            EXPECT_EQ(exp[1], limit) << kase.text << " all limit @" << i;
+            for (Integer a = 0; a < 3; ++a) {
+                EXPECT_EQ(NOERROR, it->GetRunStart(AttributeOf(a), start));
+                EXPECT_EQ(exp[2 + a * 3], start)
+                        << kase.text << " attr " << a << " start @" << i;
+                EXPECT_EQ(NOERROR, it->GetRunLimit(AttributeOf(a), limit));
+                EXPECT_EQ(exp[3 + a * 3], limit)
+                        << kase.text << " attr " << a << " limit @" << i;
+                AutoPtr<IInterface> value;
+                EXPECT_EQ(NOERROR, it->GetAttribute(AttributeOf(a), value));
+                if (exp[4 + a * 3] == 0) {
+                    EXPECT_TRUE(value == nullptr)
+                            << kase.text << " attr " << a << " @" << i;
+                } else {
+                    String wanted(String::Format("v%d", exp[4 + a * 3]));
+                    AutoPtr<ICharSequence> cs = ICharSequence::Probe(value);
+                    ASSERT_TRUE(cs != nullptr) << kase.text << " attr " << a << " @" << i;
+                    String got;
+                    EXPECT_EQ(NOERROR, cs->ToString(got));
+                    EXPECT_STREQ(wanted.string(), got.string())
+                            << kase.text << " attr " << a << " @" << i;
+                }
+            }
+        }
+
+        AutoPtr<ISet> keys;
+        EXPECT_EQ(NOERROR, it->GetAllAttributeKeys(keys)) << kase.text;
+        ASSERT_TRUE(keys != nullptr) << kase.text;
+        Integer keyCount;
+        EXPECT_EQ(NOERROR, keys->GetSize(keyCount)) << kase.text;
+        Integer wantedKeys = 0;
+        for (Integer a = 0; a < 3; ++a) {
+            if ((kase.keys & (1 << a)) != 0) {
+                wantedKeys++;
+                Boolean has;
+                EXPECT_EQ(NOERROR, keys->Contains(AttributeOf(a), has)) << kase.text;
+                EXPECT_TRUE(has) << kase.text << " key " << a;
+            }
+        }
+        EXPECT_EQ(wantedKeys, keyCount) << kase.text;
+    }
+}
+
+
+TEST(AttributedStringTest, AddAttributeRejectsWhatIsNotInsideTheText)
+{
+    AutoPtr<IAttributedCharacterIterator::IAttribute> language = AttributeOf(0);
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("test"), IID_IAttributedString,
+                                              (IInterface**)&as));
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, as->AddAttribute(language, BoxValue(1), -1, 2));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, as->AddAttribute(language, BoxValue(1), 0, 5));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, as->AddAttribute(language, BoxValue(1), 3, 2));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, as->AddAttribute(language, BoxValue(1), 5, 5));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, as->AddAttribute(nullptr, BoxValue(1), 0, 2));
+
+    // the whole text is legal, an empty range is a question of taste
+    EXPECT_EQ(NOERROR, as->AddAttribute(language, BoxValue(1)));
+}
+
+TEST(AttributedStringTest, AddAttributeOverTheWholeTextCoversEveryIndex)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcde"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    EXPECT_EQ(NOERROR, as->AddAttribute(AttributeOf(1), BoxValue(7)));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    for (Integer i = 0; i < 5; ++i) {
+        EXPECT_EQ(NOERROR, cit->SetIndex(i, nullptr));
+        Integer start, limit;
+        EXPECT_EQ(NOERROR, it->GetRunStart(start));
+        EXPECT_EQ(NOERROR, it->GetRunLimit(limit));
+        EXPECT_EQ(0, start) << i;
+        EXPECT_EQ(5, limit) << i;
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, it->GetAttribute(AttributeOf(1), value));
+        ASSERT_TRUE(value != nullptr) << i;
+        String got;
+        EXPECT_EQ(NOERROR, ICharSequence::Probe(value)->ToString(got));
+        EXPECT_STREQ("v7", got.string()) << i;
+    }
+}
+
+TEST(AttributedStringTest, AddAttributesPutsEveryEntryOfTheMapOnTheRange)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcdefgh"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    AutoPtr<IMap> attrs;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&attrs));
+    EXPECT_EQ(NOERROR, attrs->Put(AttributeOf(0), BoxValue(1)));
+    EXPECT_EQ(NOERROR, attrs->Put(AttributeOf(2), BoxValue(2)));
+    EXPECT_EQ(NOERROR, as->AddAttributes(attrs, 2, 6));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    for (Integer i = 0; i < 8; ++i) {
+        EXPECT_EQ(NOERROR, cit->SetIndex(i, nullptr));
+        Boolean inside = i >= 2 && i < 6;
+        for (Integer a = 0; a < 3; ++a) {
+            AutoPtr<IInterface> value;
+            EXPECT_EQ(NOERROR, it->GetAttribute(AttributeOf(a), value));
+            Boolean wanted = inside && (a != 1);
+            if (!wanted) {
+                EXPECT_TRUE(value == nullptr) << i << " " << a;
+                continue;
+            }
+            ASSERT_TRUE(value != nullptr) << i << " " << a;
+            String got;
+            EXPECT_EQ(NOERROR, ICharSequence::Probe(value)->ToString(got));
+            EXPECT_STREQ(a == 0 ? "v1" : "v2", got.string()) << i << " " << a;
+        }
+    }
+}
+
+TEST(AttributedStringTest, GetAttributesHoldsTheValuesOfTheCurrentRun)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcdefgh"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    EXPECT_EQ(NOERROR, as->AddAttribute(AttributeOf(0), BoxValue(1), 0, 4));
+    EXPECT_EQ(NOERROR, as->AddAttribute(AttributeOf(1), BoxValue(2), 2, 8));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+
+    EXPECT_EQ(NOERROR, cit->SetIndex(0, nullptr));
+    AutoPtr<IMap> attrMap;
+    EXPECT_EQ(NOERROR, it->GetAttributes(attrMap));
+    ASSERT_TRUE(attrMap != nullptr);
+    Integer size;
+    EXPECT_EQ(NOERROR, attrMap->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, attrMap->Get(AttributeOf(0), value));
+    ASSERT_TRUE(value != nullptr);
+    String got;
+    EXPECT_EQ(NOERROR, ICharSequence::Probe(value)->ToString(got));
+    EXPECT_STREQ("v1", got.string());
+    value = nullptr;
+    EXPECT_EQ(NOERROR, attrMap->Get(AttributeOf(1), value));
+    EXPECT_TRUE(value == nullptr);
+
+    EXPECT_EQ(NOERROR, cit->SetIndex(3, nullptr));
+    attrMap = nullptr;
+    EXPECT_EQ(NOERROR, it->GetAttributes(attrMap));
+    ASSERT_TRUE(attrMap != nullptr);
+    EXPECT_EQ(NOERROR, attrMap->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+TEST(AttributedStringTest, TheIteratorWalksOverItsRange)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcde"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+
+    Char ch;
+    Integer index;
+    EXPECT_EQ(NOERROR, cit->First(ch));
+    EXPECT_EQ(U'a', ch);
+    EXPECT_EQ(NOERROR, cit->GetIndex(index));
+    EXPECT_EQ(0, index);
+    EXPECT_EQ(NOERROR, cit->Next(ch));
+    EXPECT_EQ(U'b', ch);
+    EXPECT_EQ(NOERROR, cit->Last(ch));
+    EXPECT_EQ(U'e', ch);
+    EXPECT_EQ(NOERROR, cit->GetIndex(index));
+    EXPECT_EQ(4, index);
+    EXPECT_EQ(NOERROR, cit->Next(ch));
+    EXPECT_EQ(ICharacterIterator::DONE, ch);
+    EXPECT_EQ(NOERROR, cit->GetIndex(index));
+    EXPECT_EQ(5, index);
+    EXPECT_EQ(NOERROR, cit->Current(ch));
+    EXPECT_EQ(ICharacterIterator::DONE, ch);
+    EXPECT_EQ(NOERROR, cit->Previous(ch));
+    EXPECT_EQ(U'e', ch);
+    EXPECT_EQ(NOERROR, cit->First(ch));
+    EXPECT_EQ(NOERROR, cit->Previous(ch));
+    EXPECT_EQ(ICharacterIterator::DONE, ch);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, cit->SetIndex(-1, nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, cit->SetIndex(6, nullptr));
+    EXPECT_EQ(NOERROR, cit->SetIndex(3, &ch));
+    EXPECT_EQ(U'd', ch);
+    EXPECT_EQ(NOERROR, cit->GetIndex(index));
+    EXPECT_EQ(3, index);
+    EXPECT_EQ(NOERROR, cit->Current(ch));
+    EXPECT_EQ(U'd', ch);
+}
+
+TEST(AttributedStringTest, TheIteratorWalksOverASubRange)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcdefgh"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    Array<IAttributedCharacterIterator::IAttribute*> attrs = {
+        AttributeOf(0), AttributeOf(1), AttributeOf(2)
+    };
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(attrs, 2, 5, it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+
+    Integer beginIndex, endIndex;
+    EXPECT_EQ(NOERROR, cit->GetBeginIndex(beginIndex));
+    EXPECT_EQ(NOERROR, cit->GetEndIndex(endIndex));
+    EXPECT_EQ(2, beginIndex);
+    EXPECT_EQ(5, endIndex);
+
+    Char ch;
+    EXPECT_EQ(NOERROR, cit->First(ch));
+    EXPECT_EQ(U'c', ch);
+    EXPECT_EQ(NOERROR, cit->Next(ch));
+    EXPECT_EQ(U'd', ch);
+    EXPECT_EQ(NOERROR, cit->Next(ch));
+    EXPECT_EQ(U'e', ch);
+    EXPECT_EQ(NOERROR, cit->Next(ch));
+    EXPECT_EQ(ICharacterIterator::DONE, ch);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, cit->SetIndex(1, nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, cit->SetIndex(6, nullptr));
+}
+
+TEST(AttributedStringTest, AnEmptyTextHasNothingToWalkOver)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String(""), IID_IAttributedString,
+                                              (IInterface**)&as));
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+
+    Integer beginIndex, endIndex;
+    EXPECT_EQ(NOERROR, cit->GetBeginIndex(beginIndex));
+    EXPECT_EQ(NOERROR, cit->GetEndIndex(endIndex));
+    EXPECT_EQ(0, beginIndex);
+    EXPECT_EQ(0, endIndex);
+
+    Integer start, limit;
+    EXPECT_EQ(NOERROR, it->GetRunStart(start));
+    EXPECT_EQ(NOERROR, it->GetRunLimit(limit));
+    EXPECT_EQ(0, start);
+    EXPECT_EQ(0, limit);
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, it->GetAllAttributeKeys(keys));
+    ASSERT_TRUE(keys != nullptr);
+    Integer size;
+    EXPECT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(0, size);
 }
 
 int main(int argc, char **argv)

@@ -817,7 +817,10 @@ ECode AttributedString::AttributedStringIterator::Constructor(
     /* [in] */ Integer beginIndex,
     /* [in] */ Integer endIndex)
 {
-    if (beginIndex < 0 || beginIndex > endIndex || endIndex < owner->GetLength()) {
+    // The range has to sit inside the text: an end that reaches past the last
+    // character is the only one that is out, one that stops before it is a
+    // sub range, which is what this constructor is for.
+    if (beginIndex < 0 || beginIndex > endIndex || endIndex > owner->GetLength()) {
         Logger::E("AttributedString::AttributedStringIterator", "Invalid substring range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -993,20 +996,21 @@ ECode AttributedString::AttributedStringIterator::GetRunStart(
         index = mCurrentRunStart;
         return NOERROR;
     } else {
+        // The run of one attribute reaches back over the runs that hold the
+        // same value for it, and never past the beginning of the iterator.
         AutoPtr<IInterface> value;
         GetAttribute(attribute, value);
-        Integer runLimit = mCurrentRunLimit;
+        Integer runStart = mCurrentRunStart;
         Integer runIndex = mCurrentRunIndex;
-        while (runLimit < mEndIndex &&
-               ValuesMatch(value, mOwner->GetAttribute(attribute, runIndex + 1))) {
-            runIndex++;
-            runLimit =
-                runIndex < mOwner->mRunCount - 1 ? mOwner->mRunStarts[runIndex + 1] : mEndIndex;
+        while (runStart > mBeginIndex &&
+               ValuesMatch(value, mOwner->GetAttribute(attribute, runIndex - 1))) {
+            runIndex--;
+            runStart = mOwner->mRunStarts[runIndex];
         }
-        if (runLimit > mEndIndex) {
-            runLimit = mEndIndex;
+        if (runStart < mBeginIndex) {
+            runStart = mBeginIndex;
         }
-        index = runLimit;
+        index = runStart;
         return NOERROR;
     }
 }
@@ -1108,7 +1112,7 @@ ECode AttributedString::AttributedStringIterator::GetAllAttributeKeys(
 {
     if (mOwner->mRunAttributes.IsNull()) {
         keys = nullptr;
-        return CHashtable::New(IID_IMap, (IInterface**)&keys);
+        return CHashSet::New(IID_ISet, (IInterface**)&keys);
     }
     {
         AutoLock lock(mOwner);
@@ -1117,6 +1121,8 @@ ECode AttributedString::AttributedStringIterator::GetAllAttributeKeys(
         CHashSet::New(IID_ISet, (IInterface**)&keys);
         Integer i = 0;
         while (i < mOwner->mRunCount) {
+            // Every run is looked at, even the ones the iterator leaves out:
+            // skipping one must not stop the walk over the others.
             if (mOwner->mRunStarts[i] < mEndIndex &&
                 (i == mOwner->mRunCount - 1 || mOwner->mRunStarts[i + 1] > mBeginIndex)) {
                 AutoPtr<IVector> currentRunAttributes = mOwner->mRunAttributes[i];
@@ -1129,8 +1135,8 @@ ECode AttributedString::AttributedStringIterator::GetAllAttributeKeys(
                         keys->Add(value);
                     }
                 }
-                i++;
             }
+            i++;
         }
         return NOERROR;
     }
