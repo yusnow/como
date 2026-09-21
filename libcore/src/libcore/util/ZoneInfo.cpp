@@ -393,8 +393,6 @@ ECode ZoneInfo::GetOffsetsByUtcTime(
     /* [out] */ Array<Integer>& offsets,
     /* [out] */ Integer* total)
 {
-    VALIDATE_NOT_NULL(total);
-
     Integer transitionIndex;
     FindTransitionIndex(RoundDownMillisToSeconds(utcTimeInMillis), &transitionIndex);
     Integer totalOffset;
@@ -439,7 +437,11 @@ ECode ZoneInfo::GetOffsetsByUtcTime(
     offsets[0] = rawOffset;
     offsets[1] = dstOffset;
 
-    *total = totalOffset;
+    // The total is an extra that is handed out only when it is asked for.
+    // It is not what the offsets are held back for.
+    if (nullptr != total) {
+        *total = totalOffset;
+    }
     return NOERROR;
 }
 
@@ -595,7 +597,12 @@ ECode ZoneInfo::Clone(
     zone->mOffsets = mOffsets;
     zone->mIsDsts = mIsDsts;
 
-    *obj = (IZoneInfo*)zone.Get();
+    // The interface asked for is the one handed back. A ZoneInfo answers
+    // through more than one of them, and the pointer of one is not the
+    // pointer of the other: handing the IZoneInfo out where the ITimeZone
+    // was asked for leaves the caller calling past the end of a vtable
+    // that is not its own.
+    *obj = zone->Probe(iid);
     REFCOUNT_ADD(*obj);
     return NOERROR;
 }
