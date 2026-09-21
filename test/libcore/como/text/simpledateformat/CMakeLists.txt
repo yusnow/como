@@ -19,8 +19,11 @@ project(SimpleDateFormatTest CXX)
 set(LIBCORE_COMO_TEXT_SIMPLEDATEFORMAT_SRC_DIR ${LIBCORE_COMO_TEXT_SRC_DIR}/simpledateformat)
 set(LIBCORE_COMO_TEXT_SIMPLEDATEFORMAT_OBJ_DIR ${LIBCORE_COMO_TEXT_OBJ_DIR}/simpledateformat)
 
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
+
 include_directories(
     ./
+    ${LIBCORE_DIR}/inc
     ${INC_DIR}
     ${LIBCORE_COMO_TEXT_SIMPLEDATEFORMAT_OBJ_DIR})
 

@@ -35,6 +35,11 @@
 #include "como.util.IDate.h"
 #include "como.util.ILocale.h"
 #include "como.util.ITimeZone.h"
+#include "como.text.IDateFormat.h"
+#include "como.text.IDateFormatSymbols.h"
+#include "como.core.ICloneable.h"
+#include "como/text/DateFormat.h"
+#include "como/util/TimeZone.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -53,7 +58,13 @@ using como::text::IID_IDateFormatSymbols;
 using como::text::IID_IFormat;
 using como::text::IID_IParsePosition;
 using como::text::IID_ISimpleDateFormat;
+using como::text::DateFormat;
+using como::core::ICloneable;
+using como::core::IID_ICloneable;
 using como::text::IParsePosition;
+using como::util::ITimeZone;
+using como::util::TimeZone;
+using como::util::IID_ITimeZone;
 using como::text::ISimpleDateFormat;
 using como::util::CDate;
 using como::util::CGregorianCalendar;
@@ -66,7 +77,6 @@ using como::util::IID_IDate;
 using como::util::IID_ILocale;
 using como::util::IID_ITimeZone;
 using como::util::ILocale;
-using como::util::ITimeZone;
 
 /* The time of the world that is neither before nor after the one the clocks
  * are set by, and the place whose words the tests ask for. */
@@ -398,6 +408,379 @@ TEST(SimpleDateFormatTest, InterfacesAreProbeable)
     String desc;
     ASSERT_EQ(NOERROR, IObject::Probe(format)->ToString(desc));
     EXPECT_FALSE(desc.IsNull());
+}
+
+/* A format built with a place, without being handed the words of its own. */
+static AutoPtr<ISimpleDateFormat> NewSimpleDateFormatOf(
+    /* [in] */ const String& pattern,
+    /* [in] */ ILocale* locale)
+{
+    AutoPtr<ISimpleDateFormat> format;
+    EXPECT_EQ(NOERROR, CSimpleDateFormat::New(
+            pattern, locale, IID_ISimpleDateFormat, (IInterface**)&format));
+    return format;
+}
+
+static AutoPtr<ITimeZone> NewTimeZone(
+    /* [in] */ const String& id)
+{
+    AutoPtr<ITimeZone> zone;
+    EXPECT_EQ(NOERROR, TimeZone::GetTimeZone(id, &zone));
+    return zone;
+}
+
+static AutoPtr<ICalendar> NewCalendarIn(
+    /* [in] */ ITimeZone* zone)
+{
+    AutoPtr<ICalendar> calendar;
+    EXPECT_EQ(NOERROR, CGregorianCalendar::New(
+            IID_ICalendar, (IInterface**)&calendar));
+    if (nullptr == calendar) {
+        return nullptr;
+    }
+    EXPECT_EQ(NOERROR, calendar->SetTimeZone(zone));
+    return calendar;
+}
+
+/* Writes the moment the clocks are set by, by the pattern given, in the
+ * place of the calendar given. */
+static String FormattedIn(
+    /* [in] */ ISimpleDateFormat* format,
+    /* [in] */ ICalendar* calendar)
+{
+    AutoPtr<IDateFormat> dateFormat = IDateFormat::Probe(format);
+    if (nullptr == dateFormat) {
+        return String("");
+    }
+    if (NOERROR != dateFormat->SetCalendar(calendar)) {
+        return String("");
+    }
+    String text;
+    EXPECT_EQ(NOERROR, dateFormat->Format(NewDate(0), text));
+    return text;
+}
+
+/* The moment of a day of a year, in the place that keeps no offset. */
+static Long MillisOf(
+    /* [in] */ Integer year,
+    /* [in] */ Integer month,
+    /* [in] */ Integer day)
+{
+    AutoPtr<ICalendar> calendar = NewCalendarIn(NewTimeZone(String("UTC")));
+    if (nullptr == calendar) {
+        return -1;
+    }
+    calendar->Clear();
+    calendar->Set(ICalendar::YEAR, year);
+    calendar->Set(ICalendar::MONTH, month);
+    calendar->Set(ICalendar::DAY_OF_MONTH, day);
+    Long time = -1;
+    EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(time));
+    return time;
+}
+
+TEST(SimpleDateFormatTest, TheMonthIsWrittenInTheWordsOfThePlace)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    AutoPtr<ICalendar> calendar = NewUtcCalendar();
+    ASSERT_TRUE(calendar != nullptr);
+
+    struct Case {
+        const char* pattern;
+        const char* text;
+    };
+    Case cases[] = {
+        { "MMMM",      "January"           },
+        { "MMM",       "Jan"               },
+        { "EEEE",      "Thursday"          },
+        { "EEE",       "Thu"               },
+        { "MMMM EEEE", "January Thursday"  },
+        { "MMM EEE",   "Jan Thu"           },
+        { "MM/dd/yyyy", "01/01/1970"       },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormatOf(String(c.pattern), us);
+        ASSERT_TRUE(format != nullptr);
+        EXPECT_STREQ(c.text, FormattedIn(format, calendar).string()) << c.pattern;
+    }
+}
+
+TEST(SimpleDateFormatTest, TheDayInstancesWriteTheMonthInWords)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    AutoPtr<ICalendar> calendar = NewUtcCalendar();
+    AutoPtr<IDate> date = NewDate(0);
+    ASSERT_TRUE(calendar != nullptr);
+
+    struct Case {
+        Integer style;
+        const char* text;
+    };
+    Case cases[] = {
+        { IDateFormat::SHORT,  "1/1/70"                    },
+        { IDateFormat::MEDIUM, "Jan 1, 1970"               },
+        { IDateFormat::LONG,   "January 1, 1970"           },
+        { IDateFormat::FULL,   "Thursday, January 1, 1970" },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<IDateFormat> instance;
+        ASSERT_EQ(NOERROR, DateFormat::GetDateInstance(c.style, us, instance));
+        ASSERT_EQ(NOERROR, instance->SetCalendar(calendar));
+        String text;
+        ASSERT_EQ(NOERROR, instance->Format(date, text));
+        EXPECT_STREQ(c.text, text.string()) << c.style;
+    }
+}
+
+TEST(SimpleDateFormatTest, TheWordsOfThePlaceAreReadBack)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    AutoPtr<ICalendar> calendar = NewUtcCalendar();
+    ASSERT_TRUE(calendar != nullptr);
+
+    struct Case {
+        Integer style;
+        const char* text;
+    };
+    Case cases[] = {
+        { IDateFormat::MEDIUM, "Jan 1, 1970"               },
+        { IDateFormat::LONG,   "January 1, 1970"           },
+        { IDateFormat::FULL,   "Thursday, January 1, 1970" },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<IDateFormat> instance;
+        ASSERT_EQ(NOERROR, DateFormat::GetDateInstance(c.style, us, instance));
+        ASSERT_EQ(NOERROR, instance->SetCalendar(calendar));
+
+        AutoPtr<IDate> parsed;
+        ASSERT_EQ(NOERROR, instance->Parse(String(c.text), parsed));
+        ASSERT_TRUE(parsed != nullptr) << c.text;
+        Long time = -1;
+        ASSERT_EQ(NOERROR, parsed->GetTime(time));
+        EXPECT_EQ(0LL, time) << c.text;
+    }
+}
+
+TEST(SimpleDateFormatTest, TheClockAndThePlaceOfItAreWritten)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+
+    struct Case {
+        const char* pattern;
+        const char* zone;
+        const char* text;
+    };
+    Case cases[] = {
+        { "z",    "UTC",       "UTC"       },
+        { "zzzz", "UTC",       "UTC"       },
+        { "Z",    "UTC",       "+0000"     },
+        { "ZZZZ", "UTC",       "GMT+00:00" },
+        { "X",    "UTC",       "Z"         },
+        { "XXX",  "UTC",       "Z"         },
+        { "z",    "GMT+01:00", "GMT+01:00" },
+        { "zzzz", "GMT+01:00", "GMT+01:00" },
+        { "Z",    "GMT+01:00", "+0100"     },
+        { "ZZZZ", "GMT+01:00", "GMT+01:00" },
+        { "X",    "GMT+01:00", "+01"       },
+        { "XXX",  "GMT+01:00", "+01:00"    },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormatOf(String(c.pattern), us);
+        ASSERT_TRUE(format != nullptr);
+        AutoPtr<ICalendar> calendar = NewCalendarIn(NewTimeZone(String(c.zone)));
+        ASSERT_TRUE(calendar != nullptr);
+        EXPECT_STREQ(c.text, FormattedIn(format, calendar).string())
+                << c.pattern << " " << c.zone;
+    }
+}
+
+TEST(SimpleDateFormatTest, EveryLetterWritesThePartItStandsFor)
+{
+    AutoPtr<ICalendar> calendar = NewUtcCalendar();
+    ASSERT_TRUE(calendar != nullptr);
+
+    struct Case {
+        const char* pattern;
+        const char* text;
+    };
+    // The moment is the first of the first month of 1970, a Thursday, and
+    // the clock has not gone round once
+    Case cases[] = {
+        { "G",    "AD"       },
+        { "yyyy", "1970"     },
+        { "yy",   "70"       },
+        { "MMMM", "January"  },
+        { "MMM",  "Jan"      },
+        { "MM",   "01"       },
+        { "M",    "1"        },
+        { "dd",   "01"       },
+        { "d",    "1"        },
+        { "EEEE", "Thursday" },
+        { "EEE",  "Thu"      },
+        { "u",    "4"        },
+        { "HH",   "00"       },
+        { "hh",   "12"       },
+        { "kk",   "24"       },
+        { "KK",   "00"       },
+        { "mm",   "00"       },
+        { "ss",   "00"       },
+        { "SSS",  "000"      },
+        { "a",    "AM"       },
+        { "D",    "1"        },
+        { "F",    "1"        },
+        { "w",    "1"        },
+        { "W",    "1"        },
+        { "LLLL", "January"  },
+        { "LLL",  "Jan"      },
+        { "cccc", "Thursday" },
+        { "ccc",  "Thu"      },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String(c.pattern));
+        ASSERT_TRUE(format != nullptr);
+        EXPECT_STREQ(c.text, FormattedIn(format, calendar).string()) << c.pattern;
+    }
+}
+
+TEST(SimpleDateFormatTest, WhatQuotesKeepBackIsWrittenAsItStands)
+{
+    AutoPtr<ICalendar> calendar = NewUtcCalendar();
+    ASSERT_TRUE(calendar != nullptr);
+
+    struct Case {
+        const char* pattern;
+        const char* text;
+    };
+    Case cases[] = {
+        { "'Hi' yyyy", "Hi 1970" },
+        { "''",        "'"       },
+        { "'o''clock'", "o'clock" },
+        { "'M'",       "M"       },
+        { "yyyy'q'",   "1970q"   },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String(c.pattern));
+        ASSERT_TRUE(format != nullptr);
+        EXPECT_STREQ(c.text, FormattedIn(format, calendar).string()) << c.pattern;
+    }
+}
+
+TEST(SimpleDateFormatTest, TwoDigitsOfAYearAreReadAsTheYearMeant)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IDateFormat> dateFormat = IDateFormat::Probe(format);
+    ASSERT_TRUE(dateFormat != nullptr);
+    ASSERT_EQ(NOERROR, dateFormat->SetCalendar(NewUtcCalendar()));
+
+    // The year the two digits are read against is 1970, so 70 is that year,
+    // and what comes before it is read as being in the hundred years after
+    ASSERT_EQ(NOERROR, format->Set2DigitYearStart(NewDate(0)));
+
+    struct Case {
+        const char* text;
+        Integer year;
+    };
+    Case cases[] = {
+        { "70-01-01", 1970 },
+        { "71-01-01", 1971 },
+        { "69-01-01", 2069 },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<IDate> parsed;
+        ASSERT_EQ(NOERROR, dateFormat->Parse(String(c.text), parsed));
+        ASSERT_TRUE(parsed != nullptr) << c.text;
+        Long time = -1;
+        ASSERT_EQ(NOERROR, parsed->GetTime(time));
+        EXPECT_EQ(MillisOf(c.year, ICalendar::JANUARY, 1), time) << c.text;
+    }
+}
+
+TEST(SimpleDateFormatTest, AnIllegalPatternIsRefusedAndTheOldOneIsKept)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    // A letter that stands for nothing, a quote that is never closed, and
+    // an ISO zone asked for with more letters than it has a use for
+    const char* illegal[] = { "B", "yyyy-'", "XXXX", "yyyy 'q" };
+    for (const char* pattern : illegal) {
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, format->ApplyPattern(String(pattern)))
+                << pattern;
+        String kept;
+        ASSERT_EQ(NOERROR, format->ToPattern(kept));
+        EXPECT_STREQ("yyyy-MM-dd", kept.string()) << pattern;
+    }
+}
+
+TEST(SimpleDateFormatTest, TheCloneIsItsOwnFormat)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+    AutoPtr<IDateFormat> dateFormat = IDateFormat::Probe(format);
+    ASSERT_TRUE(dateFormat != nullptr);
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(format);
+    ASSERT_TRUE(cloneable != nullptr);
+    AutoPtr<ISimpleDateFormat> copy;
+    ASSERT_EQ(NOERROR, cloneable->Clone(IID_ISimpleDateFormat, (IInterface**)&copy));
+    ASSERT_TRUE(copy != nullptr);
+
+    // The one is the equal of the other, and writes what the other writes
+    AutoPtr<IObject> copyObject = IObject::Probe(copy.Get());
+    ASSERT_TRUE(copyObject != nullptr);
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, copyObject->Equals(format.Get(), same));
+    EXPECT_TRUE(same);
+
+    // What is done to the one leaves the pattern of the other alone
+    ASSERT_EQ(NOERROR, copy->ApplyPattern(String("yyyy")));
+    String originalPattern, copyPattern;
+    ASSERT_EQ(NOERROR, format->ToPattern(originalPattern));
+    ASSERT_EQ(NOERROR, copy->ToPattern(copyPattern));
+    EXPECT_STREQ("yyyy-MM-dd", originalPattern.string());
+    EXPECT_STREQ("yyyy", copyPattern.string());
+
+    ASSERT_EQ(NOERROR, copyObject->Equals(format.Get(), same));
+    EXPECT_FALSE(same);
+
+    // The words of the place are its own: what is handed over is copied, so
+    // that what is done to them afterwards leaves the format alone
+    AutoPtr<IDateFormatSymbols> symbols;
+    ASSERT_EQ(NOERROR, CDateFormatSymbols::New(
+            NewUsLocale(), IID_IDateFormatSymbols, (IInterface**)&symbols));
+    ASSERT_EQ(NOERROR, format->SetDateFormatSymbols(symbols));
+    Array<String> ampms = { String("noon"), String("night") };
+    ASSERT_EQ(NOERROR, symbols->SetAmPmStrings(ampms));
+
+    AutoPtr<ISimpleDateFormat> ampm = NewSimpleDateFormat(String("a"));
+    ASSERT_TRUE(ampm != nullptr);
+    ASSERT_EQ(NOERROR, ampm->SetDateFormatSymbols(symbols));
+    EXPECT_STREQ("noon", FormattedIn(ampm, NewUtcCalendar()).string());
+
+    AutoPtr<ISimpleDateFormat> kept = NewSimpleDateFormat(String("a"));
+    ASSERT_TRUE(kept != nullptr);
+    AutoPtr<IDateFormatSymbols> keptSymbols;
+    ASSERT_EQ(NOERROR, CDateFormatSymbols::New(
+            NewUsLocale(), IID_IDateFormatSymbols, (IInterface**)&keptSymbols));
+    ASSERT_EQ(NOERROR, kept->SetDateFormatSymbols(keptSymbols));
+    AutoPtr<ISimpleDateFormat> handover = NewSimpleDateFormat(String("a"));
+    ASSERT_TRUE(handover != nullptr);
+    ASSERT_EQ(NOERROR, handover->SetDateFormatSymbols(keptSymbols));
+    ASSERT_EQ(NOERROR, keptSymbols->SetAmPmStrings(ampms));
+    EXPECT_STREQ("AM", FormattedIn(handover, NewUtcCalendar()).string());
+}
+
+TEST(SimpleDateFormatTest, NoDateIsWrittenWhenThereIsNoDate)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IDateFormat> dateFormat = IDateFormat::Probe(format);
+    ASSERT_TRUE(dateFormat != nullptr);
+    String text;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, dateFormat->Format((IDate*)nullptr, text));
 }
 
 int main(int argc, char** argv)
