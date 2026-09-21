@@ -147,6 +147,12 @@ ECode CalendarSystem::GetCalendarProperties(
     CProperties::New(IID_IProperties, (IInterface**)&calendarProps);
     AutoPtr<IInputStream> is =
         ClassLoader::GetSystemResourceAsStream(String("calendars.properties"));
+    if (nullptr == is) {
+        // The properties of the calendars are read out of a resource that this
+        // machine does not carry: it is an error that is answered, not a
+        // stream that is closed.
+        return E_RUNTIME_EXCEPTION;
+    }
     ECode ec = calendarProps->Load(is);
     is->Close();
     if (FAILED(ec))

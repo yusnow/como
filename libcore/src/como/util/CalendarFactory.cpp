@@ -25,7 +25,12 @@ ECode CalendarFactory::GetInstance(
 {
     VALIDATE_NOT_NULL(cal);
 
-    AutoPtr<ICalendar> c = Calendar::GetInstance();
+    // The exception that is raised in the making of a calendar is answered
+    // here, and not a calendar that is nothing at all: what was handed back
+    // before was a success and a calendar that crashed the machine the moment
+    // it was asked for anything.
+    AutoPtr<ICalendar> c;
+    FAIL_RETURN(Calendar::GetInstance(c));
     c.MoveTo(cal);
     return NOERROR;
 }
@@ -36,7 +41,8 @@ ECode CalendarFactory::GetInstance(
 {
     VALIDATE_NOT_NULL(cal);
 
-    AutoPtr<ICalendar> c = Calendar::GetInstance(zone);
+    AutoPtr<ICalendar> c;
+    FAIL_RETURN(Calendar::GetInstance(zone, c));
     c.MoveTo(cal);
     return NOERROR;
 }
@@ -47,7 +53,8 @@ ECode CalendarFactory::GetInstance(
 {
     VALIDATE_NOT_NULL(cal);
 
-    AutoPtr<ICalendar> c = Calendar::GetInstance(aLocale);
+    AutoPtr<ICalendar> c;
+    FAIL_RETURN(Calendar::GetInstance(aLocale, c));
     c.MoveTo(cal);
     return NOERROR;
 }
@@ -59,7 +66,8 @@ ECode CalendarFactory::GetInstance(
 {
     VALIDATE_NOT_NULL(cal);
 
-    AutoPtr<ICalendar> c = Calendar::GetInstance(zone, aLocale);
+    AutoPtr<ICalendar> c;
+    FAIL_RETURN(Calendar::GetInstance(zone, aLocale, c));
     c.MoveTo(cal);
     return NOERROR;
 }
@@ -71,7 +79,8 @@ ECode CalendarFactory::GetJapaneseImperialInstance(
 {
     VALIDATE_NOT_NULL(cal);
 
-    AutoPtr<ICalendar> c = Calendar::GetJapaneseImperialInstance(zone, aLocale);
+    AutoPtr<ICalendar> c;
+    FAIL_RETURN(Calendar::GetJapaneseImperialInstance(zone, aLocale, c));
     c.MoveTo(cal);
     return NOERROR;
 }

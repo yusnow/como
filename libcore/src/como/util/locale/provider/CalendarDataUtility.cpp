@@ -169,19 +169,47 @@ ECode CalendarDataUtility::GetNames(
     /* [out] */ Array<String>* names)
 {
     AutoPtr<IDateFormatSymbols> symbols = GetDateFormatSymbols(id, locale);
+    // The names that are asked for are the ones of the style that is asked
+    // for. The style was thrown away before, so a short style was answered
+    // with the names that are written at length, and every style at once was
+    // answered with the long names only: the rest of the styles were taken
+    // for names that were written twice, and were skipped for that.
+    Integer baseStyle = style & ~ICalendar::STANDALONE_MASK;  // Ignore the standalone mask
     switch (field) {
         case ICalendar::MONTH:
-            return symbols->GetMonths(names);
+            if (baseStyle == ICalendar::LONG) {
+                return symbols->GetMonths(names);
+            }
+            if (baseStyle == ICalendar::SHORT) {
+                return symbols->GetShortMonths(names);
+            }
+            break;
+
+        case ICalendar::DAY_OF_WEEK:
+            if (baseStyle == ICalendar::LONG) {
+                return symbols->GetWeekdays(names);
+            }
+            if (baseStyle == ICalendar::SHORT) {
+                return symbols->GetShortWeekdays(names);
+            }
+            break;
+
         case ICalendar::ERA:
             return symbols->GetEras(names);
-        case ICalendar::DAY_OF_WEEK:
-            return symbols->GetWeekdays(names);
+
         case ICalendar::AM_PM:
             return symbols->GetAmPmStrings(names);
+
         default:
             Logger::E("CalendarDataUtility", "Unknown field: %d", field);
             return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }
+
+    // The symbols of this port carry no name that is written narrowly, so a
+    // narrow style is answered with no name at all rather than with the names
+    // that are written at length.
+    *names = Array<String>(0);
+    return NOERROR;
 }
 
 AutoPtr<IDateFormatSymbols> CalendarDataUtility::GetDateFormatSymbols(

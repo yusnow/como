@@ -104,8 +104,15 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     if (sInitialized)
         return NOERROR;
 
+    AutoPtr<ICalendarSystem> jcal = GetJcal();
+    if (nullptr == jcal) {
+        // The calendar of the emperors is read out of a resource that this
+        // machine does not carry.
+        return E_RUNTIME_EXCEPTION;
+    }
+
     Array<IEra*> es;
-    GetJcal()->GetEras(&es);
+    jcal->GetEras(&es);
     Integer length = es.GetLength() + 1;
     sEras = Array<IEra*>(length);
     sSinceFixedDates = Array<Long>(length);
@@ -178,8 +185,8 @@ ECode JapaneseImperialCalendar::Constructor(
     /* [in] */ ITimeZone* zone,
     /* [in] */ ILocale* locale)
 {
-    StaticInitialize();
-    Calendar::Constructor(zone, locale);
+    FAIL_RETURN(StaticInitialize());
+    FAIL_RETURN(Calendar::Constructor(zone, locale));
     AutoPtr<ICalendarDate> date;
     GetJcal()->NewCalendarDate(zone, date);
     mJdate = (LocalGregorianCalendar::Date*)date.Get();
@@ -192,8 +199,8 @@ ECode JapaneseImperialCalendar::Constructor(
     /* [in] */ ILocale* locale,
     /* [in] */ Boolean flag)
 {
-    StaticInitialize();
-    Calendar::Constructor(zone, locale);
+    FAIL_RETURN(StaticInitialize());
+    FAIL_RETURN(Calendar::Constructor(zone, locale));
     AutoPtr<ICalendarDate> date;
     GetJcal()->NewCalendarDate(zone, date);
     mJdate = (LocalGregorianCalendar::Date*)date.Get();
@@ -1501,7 +1508,11 @@ ECode JapaneseImperialCalendar::GetTimeZone(
 ECode JapaneseImperialCalendar::SetTimeZone(
     /* [in] */ ITimeZone* zone)
 {
-    Calendar::SetTimeZone(zone);
+    // The zone that the calendar itself refuses is not one that the date of it
+    // is given either: the answer of the calendar was thrown away before, so a
+    // zone that is nothing was said to be put on a calendar that kept the one
+    // it had.
+    FAIL_RETURN(Calendar::SetTimeZone(zone));
     mJdate->SetZone(zone);
     return NOERROR;
 }

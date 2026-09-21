@@ -93,6 +93,14 @@ ECode Calendar::Constructor(
     if (nullptr == aLocale) {
         aLocale = CLocale::GetDefault();
     }
+    // A calendar that stands in no zone at all is not one that is asked for:
+    // the moment is read out of the fields through the zone, and a zone that
+    // is nothing was taken in silence before, so every question asked of the
+    // calendar afterwards was answered by the crashing of it.
+    if (nullptr == zone) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     mFields = Array<Integer>(FIELD_COUNT);
     mIsSet = Array<Boolean>(FIELD_COUNT);
     mStamp = Array<Integer>(FIELD_COUNT);
@@ -104,45 +112,92 @@ ECode Calendar::Constructor(
 
 AutoPtr<ICalendar> Calendar::GetInstance()
 {
-    return CreateCalendar(TimeZone::GetDefault(),
-                          CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+    AutoPtr<ICalendar> cal;
+    CreateCalendar(TimeZone::GetDefault(),
+                   CLocale::GetDefault(CLocale::Category::GetFORMAT()), cal);
+    return cal;
 }
 
 AutoPtr<ICalendar> Calendar::GetInstance(
     /* [in] */ ITimeZone* zone)
 {
-    return CreateCalendar(zone, CLocale::GetDefault(CLocale::Category::GetFORMAT()));
+    AutoPtr<ICalendar> cal;
+    CreateCalendar(zone, CLocale::GetDefault(CLocale::Category::GetFORMAT()), cal);
+    return cal;
 }
 
 AutoPtr<ICalendar> Calendar::GetInstance(
     /* [in] */ ILocale* aLocale)
 {
-    return CreateCalendar(TimeZone::GetDefault(), aLocale);
+    AutoPtr<ICalendar> cal;
+    CreateCalendar(TimeZone::GetDefault(), aLocale, cal);
+    return cal;
 }
 
 AutoPtr<ICalendar> Calendar::GetInstance(
     /* [in] */ ITimeZone* zone,
     /* [in] */ ILocale* aLocale)
 {
-    return CreateCalendar(zone, aLocale);
+    AutoPtr<ICalendar> cal;
+    CreateCalendar(zone, aLocale, cal);
+    return cal;
+}
+
+ECode Calendar::GetInstance(
+    /* [out] */ AutoPtr<ICalendar>& cal)
+{
+    return CreateCalendar(TimeZone::GetDefault(),
+                          CLocale::GetDefault(CLocale::Category::GetFORMAT()), cal);
+}
+
+ECode Calendar::GetInstance(
+    /* [in] */ ITimeZone* zone,
+    /* [out] */ AutoPtr<ICalendar>& cal)
+{
+    return CreateCalendar(zone, CLocale::GetDefault(CLocale::Category::GetFORMAT()), cal);
+}
+
+ECode Calendar::GetInstance(
+    /* [in] */ ILocale* aLocale,
+    /* [out] */ AutoPtr<ICalendar>& cal)
+{
+    return CreateCalendar(TimeZone::GetDefault(), aLocale, cal);
+}
+
+ECode Calendar::GetInstance(
+    /* [in] */ ITimeZone* zone,
+    /* [in] */ ILocale* aLocale,
+    /* [out] */ AutoPtr<ICalendar>& cal)
+{
+    return CreateCalendar(zone, aLocale, cal);
 }
 
 AutoPtr<ICalendar> Calendar::GetJapaneseImperialInstance(
     /* [in] */ ITimeZone* zone,
     /* [in] */ ILocale* aLocale)
 {
-    AutoPtr<JapaneseImperialCalendar> jCal = new JapaneseImperialCalendar();
-    jCal->Constructor(zone, aLocale);
-    return (ICalendar*)jCal.Get();
+    AutoPtr<ICalendar> cal;
+    GetJapaneseImperialInstance(zone, aLocale, cal);
+    return cal;
 }
 
-AutoPtr<ICalendar> Calendar::CreateCalendar(
+ECode Calendar::GetJapaneseImperialInstance(
     /* [in] */ ITimeZone* zone,
-    /* [in] */ ILocale* aLocale)
+    /* [in] */ ILocale* aLocale,
+    /* [out] */ AutoPtr<ICalendar>& cal)
 {
-    AutoPtr<ICalendar> cal;
-    CGregorianCalendar::New(zone, aLocale, IID_ICalendar, (IInterface**)&cal);
-    return cal;
+    AutoPtr<JapaneseImperialCalendar> jCal = new JapaneseImperialCalendar();
+    FAIL_RETURN(jCal->Constructor(zone, aLocale));
+    cal = (ICalendar*)jCal.Get();
+    return NOERROR;
+}
+
+ECode Calendar::CreateCalendar(
+    /* [in] */ ITimeZone* zone,
+    /* [in] */ ILocale* aLocale,
+    /* [out] */ AutoPtr<ICalendar>& cal)
+{
+    return CGregorianCalendar::New(zone, aLocale, IID_ICalendar, (IInterface**)&cal);
 }
 
 Array<ILocale*> Calendar::GetAvailableLocales()
@@ -322,9 +377,8 @@ ECode Calendar::GetDisplayName(
     /* [in] */ ILocale* locale,
     /* [out] */ String& name)
 {
-    if (style == ALL_STYLES) {
-        style = SHORT;
-    }
+    // Every style at once is a style that a single name is not written in, so
+    // it is refused below rather than answered as the short one.
     Boolean result;
     FAIL_RETURN(CheckDisplayNameParams(field, style, SHORT, NARROW_FORMAT, locale,
                                        ERA_MASK | MONTH_MASK | DAY_OF_WEEK_MASK | AM_PM_MASK,
@@ -446,7 +500,8 @@ ECode Calendar::CheckDisplayNameParams(
     VALIDATE_NOT_NULL(result);
 
     Integer baseStyle = GetBaseStyle(style);  // Ignore the standalone mask
-    if (field < 0 || field > mFields.GetLength() || baseStyle < minStyle || baseStyle > maxStyle) {
+    // A field that is one past the last of them is not one of them either.
+    if (field < 0 || field >= mFields.GetLength() || baseStyle < minStyle || baseStyle > maxStyle) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     // 3 is not a valid base style (unlike 1, 2 and 4). Throw if used.

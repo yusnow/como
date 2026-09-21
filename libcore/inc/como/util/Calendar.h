@@ -72,6 +72,31 @@ public:
         /* [in] */ ITimeZone* zone,
         /* [in] */ ILocale* aLocale);
 
+    // The same calendars, asked for in a way that carries the exception that
+    // is raised in the making of one out of them: what is answered with a
+    // calendar that is nothing at all is what a calendar that could not be
+    // made was answered with before.
+    static ECode GetInstance(
+        /* [out] */ AutoPtr<ICalendar>& cal);
+
+    static ECode GetInstance(
+        /* [in] */ ITimeZone* zone,
+        /* [out] */ AutoPtr<ICalendar>& cal);
+
+    static ECode GetInstance(
+        /* [in] */ ILocale* aLocale,
+        /* [out] */ AutoPtr<ICalendar>& cal);
+
+    static ECode GetInstance(
+        /* [in] */ ITimeZone* zone,
+        /* [in] */ ILocale* aLocale,
+        /* [out] */ AutoPtr<ICalendar>& cal);
+
+    static ECode GetJapaneseImperialInstance(
+        /* [in] */ ITimeZone* zone,
+        /* [in] */ ILocale* aLocale,
+        /* [out] */ AutoPtr<ICalendar>& cal);
+
     static Array<ILocale*> GetAvailableLocales();
 
     ECode GetTime(
@@ -271,9 +296,10 @@ protected:
         /* [in] */ ICalendar* newObj);
 
 private:
-    static AutoPtr<ICalendar> CreateCalendar(
+    static ECode CreateCalendar(
         /* [in] */ ITimeZone* zone,
-        /* [in] */ ILocale* aLocale);
+        /* [in] */ ILocale* aLocale,
+        /* [out] */ AutoPtr<ICalendar>& cal);
 
     AutoPtr<IMap> GetDisplayNamesImpl(
         /* [in] */ Integer field,

@@ -92,7 +92,7 @@ ECode GregorianCalendar::Constructor(
     /* [in] */ ITimeZone* zone,
     /* [in] */ ILocale* locale)
 {
-    Calendar::Constructor(zone, locale);
+    FAIL_RETURN(Calendar::Constructor(zone, locale));
     AutoPtr<ICalendarDate> date;
     ICalendarSystem::Probe(GetGcal())->NewCalendarDate(date);
     mGdate = IBaseCalendarDate::Probe(date);
@@ -1408,7 +1408,11 @@ ECode GregorianCalendar::GetTimeZone(
 ECode GregorianCalendar::SetTimeZone(
     /* [in] */ ITimeZone* zone)
 {
-    Calendar::SetTimeZone(zone);
+    // The zone that the calendar itself refuses is not one that the dates of
+    // it are given either, and it is the error that is answered, not a
+    // success: the answer was thrown away before, so a zone that is nothing
+    // was said to be put on a calendar that kept the one it had.
+    FAIL_RETURN(Calendar::SetTimeZone(zone));
     // To share the zone by CalendarDates
     ICalendarDate::Probe(mGdate)->SetZone(zone);
     if (nullptr != mCdate && mCdate != mGdate) {
