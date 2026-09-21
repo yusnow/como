@@ -18,10 +18,12 @@ project(DateTest CXX)
 
 set(LIBCORE_COMO_UTIL_DATE_SRC_DIR ${LIBCORE_COMO_UTIL_SRC_DIR}/date)
 set(LIBCORE_COMO_UTIL_DATE_OBJ_DIR ${LIBCORE_COMO_UTIL_OBJ_DIR}/date)
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
 
 include_directories(
     ./
     ${INC_DIR}
+    ${LIBCORE_DIR}/inc
     ${LIBCORE_COMO_UTIL_DATE_OBJ_DIR})
 
 set(SOURCES

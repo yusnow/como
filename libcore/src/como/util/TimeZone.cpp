@@ -439,6 +439,12 @@ AutoPtr<ITimeZone> TimeZone::GetDefaultRef()
             if (FAILED(ec)) {
                 zoneName = "GMT";
             }
+            else {
+                // The zone of the machine is written with a newline about it
+                // on Linux, and a name that carries one cannot be found among
+                // the zones of the database, which quietly falls back to GMT
+                zoneName = zoneName.Trim();
+            }
         }
         TimeZone::GetTimeZone(zoneName, (ITimeZone**)&tz);
         VOLATILE_SET(sDefaultTimeZone, tz);

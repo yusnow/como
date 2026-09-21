@@ -20,6 +20,8 @@
 #include "como.core.ISystem.h"
 #include "como.util.CDate.h"
 #include "como.util.IDate.h"
+#include "como.util.ITimeZone.h"
+#include "como/util/TimeZone.h"
 #include "libcore.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -33,6 +35,8 @@ using como::core::ISystem;
 using como::util::CDate;
 using como::util::IDate;
 using como::util::IID_IDate;
+using como::util::ITimeZone;
+using como::util::TimeZone;
 
 static AutoPtr<IObject> AsObject(
     /* [in] */ IDate* date)
@@ -244,6 +248,14 @@ TEST(DateTest, TestTheFieldsAreSetOneByOne)
  */
 TEST(DateTest, TestTheTimeIsSetAndAnswered)
 {
+    // The fields of a date are read out in the zone of the machine, so the
+    // machine is stood in Greenwich for the length of this test: the answer
+    // does not wander with whichever zone this machine happens to keep.
+    AutoPtr<ITimeZone> greenwich;
+    TimeZone::GetTimeZone(String("GMT"), &greenwich);
+    ASSERT_NE(nullptr, greenwich.Get());
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(greenwich));
+
     AutoPtr<IDate> date = NewDate();
     ASSERT_NE(nullptr, date.Get());
 
@@ -282,6 +294,9 @@ TEST(DateTest, TestTheTimeIsSetAndAnswered)
     Integer hours = -1;
     EXPECT_EQ(NOERROR, changed->GetHours(hours));
     EXPECT_EQ(0, hours);
+
+    // The zone of the machine is given back again.
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
 }
 
 /**
