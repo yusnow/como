@@ -84,7 +84,6 @@ ECode RpcHelpers::ReleaseImportObject(
 {
     ECode ec;
     Long hash;
-    Long channelId;
 
     if ((nullptr == intfService) || (nullptr == obj)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -103,16 +102,17 @@ ECode RpcHelpers::ReleaseImportObject(
                 return ec;
             }
 
-            ipack->GetProxyInfo(channelId);
-
             String str = nullptr;
             ec = ipack->GetServerName(str);
-            if ((nullptr == str) || str.IsEmpty()) {
-                return como::CoUnregisterImportObject(RPCType::Local, channelId);
+            if (FAILED(ec)) {
+                return ec;
             }
-            else {
-                return como::CoUnregisterImportObject(RPCType::Remote, channelId);
-            }
+            RPCType type = ((nullptr == str) || str.IsEmpty()) ? RPCType::Local
+                                                               : RPCType::Remote;
+
+            // Taken off by the pack it was registered with, and not by the id:
+            // see CoUnregisterImportObjectByPack in comorpc.h.
+            return como::CoUnregisterImportObjectByPack(type, ipack);
         }
 
         // Release one ImportObject
@@ -127,16 +127,15 @@ ECode RpcHelpers::ReleaseImportObject(
             return ec;
         }
 
-        ipack->GetProxyInfo(channelId);
-
         String str = nullptr;
         ec = ipack->GetServerName(str);
-        if ((nullptr == str) || str.IsEmpty()) {
-            return como::CoUnregisterImportObject(RPCType::Local, channelId);
+        if (FAILED(ec)) {
+            return ec;
         }
-        else {
-            return como::CoUnregisterImportObject(RPCType::Remote, channelId);
-        }
+        RPCType type = ((nullptr == str) || str.IsEmpty()) ? RPCType::Local
+                                                           : RPCType::Remote;
+
+        return como::CoUnregisterImportObjectByPack(type, ipack);
     }
 
     // It implements the COMO class of IParcelable interface. Its method

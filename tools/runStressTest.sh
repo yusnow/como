@@ -46,6 +46,7 @@ WARMUP=5
 DO_LOCAL=1
 DO_RPC=1
 DO_BUILD=1
+EXTRA=""
 RESULTS_DIR=""
 JOBS=$(nproc 2>/dev/null || echo 4)
 
@@ -82,6 +83,9 @@ Usage: $0 [options]
   --threads N               worker threads (default ${THREADS})
   --results-dir DIR         where the logs go
                             (default \${OUT_PATH}/stress-<timestamp>)
+  --extra "ARGS"            handed to stressTest as it is, for the knobs this
+                            script does not name itself (--no-reflection,
+                            --no-corelib, --iterations, and so on)
   --local-only              leave out the RPC scenarios
   --rpc-only                leave out the local component scenarios
   -j <jobs>                 parallel build jobs (default number of CPUs)
@@ -100,6 +104,7 @@ while [ $# -gt 0 ]; do
         --report-interval)  REPORT_INTERVAL="$2"; shift 2 ;;
         --threads)          THREADS="$2"; shift 2 ;;
         --results-dir)      RESULTS_DIR="$2"; shift 2 ;;
+        --extra)            EXTRA="$2"; shift 2 ;;
         --local-only)       DO_RPC=0; shift ;;
         --rpc-only)         DO_LOCAL=0; shift ;;
         -j)                 JOBS="$2"; shift 2 ;;
@@ -208,6 +213,9 @@ STRESS_ARGS="${STRESS_ARGS} --localhost ${CLIENT_LOCALHOST}"
 STRESS_ARGS="${STRESS_ARGS} --service ${SERVICE_PEER}"
 STRESS_ARGS="${STRESS_ARGS} --servicemanager ${SM_ADDR}"
 STRESS_ARGS="${STRESS_ARGS} --service-name ${SERVICE_NAME}"
+if [ -n "${EXTRA}" ]; then
+    STRESS_ARGS="${STRESS_ARGS} ${EXTRA}"
+fi
 if [ "${ITERATIONS}" -gt 0 ]; then
     STRESS_ARGS="${STRESS_ARGS} --iterations ${ITERATIONS}"
 fi

@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 #include "ComoConfig.h"
 
+#include <malloc.h>
 #include <string>
 
 using jing::RpcHelpers;
@@ -198,7 +199,78 @@ static void PlainCallsAndMeasure(int times, Long& grown)
     grown = (after < 0) ? -1 : (after - before);
 }
 
+/**
+ * What this client itself has had handed out to it by its allocator, which is
+ * where a proxy that was never let go of shows up.
+ */
+static Long ClientAllocatedSpace()
+{
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 33)
+    struct mallinfo2 info = mallinfo2();
+    return (Long)info.uordblks;
+#elif defined(__GLIBC__)
+    struct mallinfo info = mallinfo();
+    return (Long)((unsigned long)info.uordblks);
+#else
+    return 0;
+#endif
+}
+
+/**
+ * Ask the service for a proxy again and hand it back, `times` times, answering
+ * with how much of this client's heap that cost and with the first release
+ * that was refused.
+ *
+ * Handing it back matters as much as asking for it: a lookup registers what it
+ * hands out, and the release is what takes that registration off again.
+ */
+static void ObtainServiceAgainAndMeasure(int times, Long& grown, ECode& refused)
+{
+    grown = 0;
+    refused = NOERROR;
+
+    Long before = ClientAllocatedSpace();
+
+    for (int i = 0; i < times; i++) {
+        AutoPtr<IInterface> proxy;
+        ECode ec = ServiceManager::GetInstance()->GetRemoteService(
+                                    String("ServiceManager"),
+                                    SERVICE_NAME,
+                                    proxy);
+        ASSERT_EQ(NOERROR, ec);
+        ASSERT_TRUE(proxy != nullptr);
+
+        AutoPtr<IService> service = IService::Probe(proxy);
+        ASSERT_TRUE(service != nullptr);
+
+        int answer = -1;
+        ec = service->TestMethod1(i, answer);
+        ASSERT_EQ(NOERROR, ec);
+        ASSERT_EQ(i, answer);
+
+        ec = RpcHelpers::ReleaseImportObject(service, service);
+        if (FAILED(ec) && SUCCEEDED(refused)) {
+            refused = ec;
+        }
+    }
+
+    grown = ClientAllocatedSpace() - before;
+}
+
 static const int kTimes { 20000 };
+
+/**
+ * How many times the service is asked for a proxy in the test below. Fewer
+ * than the objects above: every one of them is a lookup over the wire.
+ */
+static const int kObtainTimes { 2000 };
+
+/**
+ * What one lookup and one release may cost this client. A registration that
+ * was never taken off kept its proxy and its pack alive and cost some
+ * hundreds of bytes per lookup, so this needs no tightening to see it.
+ */
+static const Long kAllowedGrowthPerLookup { 64 };
 
 /**
  * A service that hands out an object is to be left, once the object has been
@@ -261,6 +333,37 @@ TEST(ClientZMQTest, TestRemoteObjectHandedOutIsLetGoOf)
                                     kTimes, static_cast<long long>(grown), per);
 
     EXPECT_LE(grown, kAllowedGrowthPerHandOut * kTimes);
+}
+
+/**
+ * A proxy that is asked for again and handed back is to leave nothing behind.
+ *
+ * The registration of what a lookup hands out is undone by the release, and
+ * the only answer that could be given to it used to be one nobody could make
+ * up: what it was registered under was the hash of the proxy itself, and the
+ * release asked for it by a number that was always zero for a service. So
+ * every lookup left its registration behind, holding the proxy and its pack,
+ * which is a few hundred bytes gained for every time a client asks for the
+ * service - exactly what asking for it over and over does.
+ */
+TEST(ClientZMQTest, TestServiceProxyAskedForAgainIsHandedBack)
+{
+    ASSERT_TRUE(INITED);
+
+    Long grown;
+    ECode refused;
+
+    // warm up: whatever settles in on the first lookups is not to be counted
+    ObtainServiceAgainAndMeasure(200, grown, refused);
+
+    ObtainServiceAgainAndMeasure(kObtainTimes, grown, refused);
+
+    long long per = static_cast<long long>(grown) / kObtainTimes;
+    printf("    service proxy:     %6d proxies, %8lld bytes, %lld bytes per proxy\n",
+                             kObtainTimes, static_cast<long long>(grown), per);
+
+    EXPECT_EQ(NOERROR, refused);
+    EXPECT_LE(grown, kAllowedGrowthPerLookup * kObtainTimes);
 }
 
 int main(int argc, char **argv)

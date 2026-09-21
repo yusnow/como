@@ -183,6 +183,13 @@ ECode CoUnregisterImportObject(
     return UnregisterImportObjectById(type, channel);
 }
 
+ECode CoUnregisterImportObjectByPack(
+    /* [in] */ RPCType type,
+    /* [in] */ IInterfacePack* ipack)
+{
+    return UnregisterImportObject(type, ipack);
+}
+
 ECode CoStopAll()
 {
     // rpc/dbus

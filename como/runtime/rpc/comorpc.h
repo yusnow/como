@@ -56,6 +56,18 @@ EXTERN_C COM_PUBLIC ECode CoUnregisterImportObject(
     /* [in] */ RPCType type,
     /* [in] */ Long channel);
 
+/**
+ * Takes an imported object off the registry by the pack it was registered
+ * with, which is unlike CoUnregisterImportObject in a way that matters: the
+ * pack is the only thing that identifies one registration and not another.
+ * An id that is a hash of a proxy answers for whatever proxy happens to sit
+ * at the address the hash was taken of, so asking for it to be removed by
+ * that can take somebody else's registration off instead of its own.
+ */
+EXTERN_C COM_PUBLIC ECode CoUnregisterImportObjectByPack(
+    /* [in] */ RPCType type,
+    /* [in] */ IInterfacePack* ipack);
+
 EXTERN_C COM_PUBLIC ECode CoStopAll();
 
 } // namespace como

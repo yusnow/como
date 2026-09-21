@@ -64,6 +64,15 @@ void CorelibNumbers(
 void CorelibTextTime(
     /* [in] */ WorkerContext& ctx);
 
+/**
+ * The collections that keep an order of their own: a tree map and a tree set
+ * sorted by their comparator, a linked hash map that remembers the order the
+ * entries were put in, the legacy hash table, and the synchronized vector.
+ * The order is part of the answer here, and not only what is in them.
+ */
+void CorelibOrderedCollections(
+    /* [in] */ WorkerContext& ctx);
+
 } // namespace stress
 } // namespace como
 

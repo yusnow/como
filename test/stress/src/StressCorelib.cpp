@@ -21,38 +21,61 @@
 
 #include "como.core.CMath.h"
 #include "como.core.CStringBuilder.h"
+#include "como.core.CStringBuffer.h"
 #include "como.core.ICharSequence.h"
 #include "como.core.IDouble.h"
 #include "como.core.IInteger.h"
 #include "como.core.ILong.h"
 #include "como.core.IMath.h"
 #include "como.core.IStringBuilder.h"
+#include "como.core.IStringBuffer.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CBitSet.h"
 #include "como.util.CDate.h"
 #include "como.util.CGregorianCalendar.h"
 #include "como.util.CHashMap.h"
+#include "como.util.CHashtable.h"
 #include "como.util.CHashSet.h"
+#include "como.util.CLinkedHashMap.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.CProperties.h"
 #include "como.util.CRandom.h"
 #include "como.util.CStack.h"
+#include "como.util.CStringTokenizer.h"
+#include "como.util.CTreeMap.h"
+#include "como.util.CTreeSet.h"
+#include "como.util.CVector.h"
 #include "como.util.IArrayList.h"
 #include "como.util.IBitSet.h"
 #include "como.util.ICalendar.h"
 #include "como.util.IDate.h"
+#include "como.util.IEnumeration.h"
 #include "como.util.IHashMap.h"
+#include "como.util.IHashtable.h"
 #include "como.util.IHashSet.h"
+#include "como.util.IIterator.h"
 #include "como.util.ILinkedList.h"
+#include "como.util.IMap.h"
+#include "como.util.IMapEntry.h"
+#include "como.util.INavigableMap.h"
 #include "como.util.IProperties.h"
 #include "como.util.IRandom.h"
+#include "como.util.ISet.h"
+#include "como.util.ISortedMap.h"
+#include "como.util.ISortedSet.h"
 #include "como.util.IStack.h"
+#include "como.util.IStringTokenizer.h"
+#include "como.util.IVector.h"
 #include "como.util.concurrent.CConcurrentHashMap.h"
 #include "como.util.concurrent.CConcurrentLinkedQueue.h"
 #include "como.util.concurrent.IConcurrentHashMap.h"
 #include "como.util.concurrent.IConcurrentLinkedQueue.h"
+#include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.CAtomicInteger.h"
+#include "como.util.concurrent.atomic.CAtomicLong.h"
+#include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicInteger.h"
+#include "como.util.concurrent.atomic.IAtomicLong.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -555,6 +578,107 @@ void CorelibConcurrent(
     ec = atomic->Get(ended);
     VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicInteger",
                   "Get", "after the adds", ec, seed + 10, ended);
+
+    /**
+     * The atomic flag: the claim of the flag is what a CompareAndSet that wins
+     * is, and the second claim of the same flag has to lose.
+     */
+    AutoPtr<util::concurrent::atomic::IAtomicBoolean> flag;
+    ec = util::concurrent::atomic::CAtomicBoolean::New(
+            util::concurrent::atomic::IID_IAtomicBoolean, (IInterface**)&flag);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CAtomicBoolean",
+             "New", "none", ec, nullptr != flag);
+    if (nullptr != flag) {
+        tally.Made();
+
+        Boolean held = true;
+        ec = flag->Get(held);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicBoolean", "Get", "the value it was made with", ec,
+                        !held, "false at first");
+
+        Boolean claimed = true;
+        ec = flag->CompareAndSet(false, true, &claimed);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicBoolean", "CompareAndSet", "false to true", ec,
+                        claimed, "the claim won");
+
+        Boolean again = true;
+        ec = flag->CompareAndSet(false, true, &again);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicBoolean", "CompareAndSet", "the same claim again",
+                        ec, !again, "the second claim loses");
+
+        Boolean before = false;
+        ec = flag->GetAndSet(false, before);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicBoolean", "GetAndSet", "true to false", ec,
+                        before, "true before it was taken down");
+
+        Boolean weak = true;
+        ec = flag->WeakCompareAndSet(false, true, &weak);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicBoolean", "WeakCompareAndSet", "false to true", ec,
+                        weak, "the weak claim won");
+    }
+
+    /**
+     * The atomic count of 64 bits: what the calls that add and the ones that
+     * answer and then add hand back, and the place the count ends up at.
+     */
+    AutoPtr<util::concurrent::atomic::IAtomicLong> count;
+    ec = util::concurrent::atomic::CAtomicLong::New(
+            util::concurrent::atomic::IID_IAtomicLong, (IInterface**)&count);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CAtomicLong",
+             "New", "none", ec, nullptr != count);
+    if (nullptr != count) {
+        tally.Made();
+
+        Long base = (Long)seed * 1000000000LL;
+        ec = count->Set(base);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicLong", "Set", DescribeInteger("value", base), ec,
+                        true, "the count set");
+
+        Long grown = 0;
+        ec = count->IncrementAndGet(grown);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "IncrementAndGet", "one increment", ec, base + 1, grown);
+
+        Long before = 0;
+        ec = count->GetAndIncrement(before);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "GetAndIncrement", "the count before it", ec, base + 1,
+                      before);
+
+        Long smaller = 0;
+        ec = count->DecrementAndGet(smaller);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "DecrementAndGet", "one less", ec, base + 1, smaller);
+
+        Long added = 0;
+        ec = count->AddAndGet(Long(1000000), added);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "AddAndGet", "a million more", ec, base + 1000001, added);
+
+        Long replaced = 0;
+        ec = count->GetAndSet(Long(base + 7), replaced);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "GetAndSet", "what was there before", ec, base + 1000001,
+                      replaced);
+
+        Boolean won = false;
+        ec = count->CompareAndSet(Long(base + 7), Long(base + 9), &won);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IAtomicLong", "CompareAndSet",
+                        DescribeInteger("expected", base + 7), ec, won,
+                        "the swap won");
+
+        Long endedLong = 0;
+        ec = count->Get(endedLong);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IAtomicLong",
+                      "Get", "after the swap", ec, base + 9, endedLong);
+    }
 }
 
 void CorelibNumbers(
@@ -768,6 +892,128 @@ void CorelibTextTime(
     VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName, "String", "Trim",
                  "\"  padded  \"", NOERROR, "padded", padded.Trim().string());
 
+    // The rest of the string: where a piece ends, what it holds at either end,
+    // what it is with one character traded for another, and where a piece is
+    // last found.
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
+                    "StartsWith", textWanted, NOERROR, text.StartsWith("como-"),
+                    "the text begins with como-");
+
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
+                    "EndsWith", textWanted, NOERROR,
+                    text.EndsWith(textWanted.substr(textWanted.size() - 3).c_str()),
+                    "the text ends with its own tail");
+
+    Integer lastAt = text.LastIndexOf("s");
+    // Where the last s of the text is: asked of the text it was made from and
+    // not worked out by hand, so that the shape of the key is free to change.
+    VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
+                  "LastIndexOf", "s", NOERROR, (Long)textWanted.rfind('s'),
+                  lastAt);
+
+    String traded = text.Replace('s', 'S');
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
+                    "Replace", "s for S", NOERROR,
+                    (traded.IndexOf("s") < 0) && (traded.IndexOf("S") >= 0),
+                    "every s traded for an S");
+
+    String lower = text.ToLowerCase();
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
+                    "ToLowerCase", textWanted, NOERROR,
+                    lower.IndexOf("como") == 0, "the same text in lower case");
+
+    /**
+     * The string buffer: the synchronized one, which answers what the builder
+     * answers and is safe to hand to more than one thread.
+     */
+    AutoPtr<core::IStringBuffer> buffer;
+    ec = core::CStringBuffer::New(core::IID_IStringBuffer, (IInterface**)&buffer);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CStringBuffer",
+             "New", "none", ec, nullptr != buffer);
+    if (nullptr != buffer) {
+        tally.Made();
+
+        ec = buffer->Append(String("como-"));
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IStringBuffer", "Append", "como-", ec, true, "appended");
+
+        ec = buffer->Append(Integer(seed));
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IStringBuffer", "Append", DescribeInteger("value", seed),
+                        ec, true, "appended");
+
+        ec = buffer->Append(Char('-'));
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IStringBuffer", "Append", "'-'", ec, true, "appended");
+
+        String buffered;
+        buffer->ToString(buffered);
+        VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName, "IStringBuffer",
+                     "ToString", "three appends", NOERROR,
+                     wanted + "-", buffered.string());
+
+        Integer bufferedLength = 0;
+        ec = buffer->GetLength(bufferedLength);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "IStringBuffer", "GetLength", "three appends", ec,
+                      (Long)wanted.size() + 1, bufferedLength);
+
+        ec = buffer->Reverse();
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IStringBuffer", "Reverse", "the buffered text", ec, true,
+                        "reversed");
+    }
+
+    /**
+     * The tokenizer: the parts between the marks, counted before the walk and
+     * answered one on each call, and nothing left once they have all been
+     * taken.
+     */
+    std::string joined("como,stress,");
+    joined.append(number);
+    AutoPtr<util::IStringTokenizer> tokenizer;
+    ec = util::CStringTokenizer::New(String(joined.c_str()), String(","),
+                                     util::IID_IStringTokenizer,
+                                     (IInterface**)&tokenizer);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CStringTokenizer",
+             "New", joined, ec, nullptr != tokenizer);
+    if (nullptr != tokenizer) {
+        tally.Made();
+
+        Integer parts = 0;
+        ec = tokenizer->CountTokens(parts);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "IStringTokenizer", "CountTokens", joined, ec, 3, parts);
+
+        String part;
+        ec = tokenizer->NextToken(part);
+        VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName,
+                     "IStringTokenizer", "NextToken", "the first part", ec, "como",
+                     part.string());
+
+        Boolean more = false;
+        ec = tokenizer->HasMoreTokens(more);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IStringTokenizer", "HasMoreTokens", "two parts left", ec,
+                        more, "there are more");
+
+        ec = tokenizer->NextToken(part);
+        VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName,
+                     "IStringTokenizer", "NextToken", "the second part", ec,
+                     "stress", part.string());
+
+        ec = tokenizer->NextToken(part);
+        VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName,
+                     "IStringTokenizer", "NextToken", "the last part", ec, number,
+                     part.string());
+
+        Integer left = -1;
+        ec = tokenizer->CountTokens(left);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "IStringTokenizer", "CountTokens", "every part taken", ec, 0,
+                      left);
+    }
+
     /**
      * The bit set: a bit that was set is set, one that was not is not, and
      * turning one over turns it over.
@@ -914,6 +1160,444 @@ void CorelibTextTime(
     VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ICalendar",
                   "GetTime", DescribeInteger("millis", millis), ec, millis,
                   fromCalendarMillis);
+}
+
+/**
+ * The collections that keep an order of their own: the tree map and the tree
+ * set answer their elements from the smallest to the largest however they were
+ * filled, the linked hash map answers them in the order they were put in, the
+ * hash table answers the calls of the older form, and the vector answers the
+ * older calls of a list. The order is part of what is checked here, and not
+ * only what the collection holds.
+ */
+void CorelibOrderedCollections(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "CorelibOrderedCollections";
+    Integer seed = SeedOf(ctx);
+    ObjectTally tally(ctx);
+
+    /**
+     * The tree map: filled in reverse so that a map which merely kept the
+     * order of arrival says so at once. Every value under its own key, the
+     * first and the last key without a walk, the neighbours of a key, and
+     * nothing at all for a key that is before every key there is.
+     */
+    AutoPtr<util::IMap> tree;
+    ECode ec = util::CTreeMap::New(util::IID_IMap, (IInterface**)&tree);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CTreeMap", "New",
+             "none", ec, nullptr != tree);
+    if (nullptr == tree) {
+        return;
+    }
+    tally.Made();
+
+    for (Integer i = 0;  i < kCollectionSize;  i++) {
+        tree->Put(CoreUtils::Box(Integer(kCollectionSize - 1 - i)),
+                  CoreUtils::Box(Integer(seed + kCollectionSize - 1 - i)));
+    }
+
+    Integer treeSize = 0;
+    ec = tree->GetSize(treeSize);
+    VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ITreeMap",
+                  "GetSize", DescribeInteger("entries", kCollectionSize), ec,
+                  kCollectionSize, treeSize);
+
+    Boolean everyKey = true;
+    for (Integer i = 0;  i < kCollectionSize;  i += 4) {
+        AutoPtr<IInterface> value;
+        tree->Get(CoreUtils::Box(Integer(i)), value);
+        if (seed + i != UnboxedInteger(value)) {
+            everyKey = false;
+        }
+    }
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "ITreeMap",
+                    "Get", "every fourth key", NOERROR, everyKey,
+                    "the value of every key asked for");
+
+    AutoPtr<util::ISortedMap> sorted = util::ISortedMap::Probe(tree);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedMap", "Probe",
+             "the tree map", NOERROR, nullptr != sorted);
+    if (nullptr != sorted) {
+        AutoPtr<IInterface> firstKey;
+        AutoPtr<IInterface> lastKey;
+        sorted->FirstKey(firstKey);
+        sorted->LastKey(lastKey);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedMap",
+                      "FirstKey", "filled in reverse", NOERROR, 0,
+                      UnboxedInteger(firstKey));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedMap",
+                      "LastKey", "filled in reverse", NOERROR,
+                      kCollectionSize - 1, UnboxedInteger(lastKey));
+    }
+
+    AutoPtr<util::INavigableMap> navigable = util::INavigableMap::Probe(tree);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "INavigableMap",
+             "Probe", "the tree map", NOERROR, nullptr != navigable);
+    if (nullptr != navigable) {
+        AutoPtr<IInterface> floorKey;
+        AutoPtr<IInterface> ceilingKey;
+        AutoPtr<IInterface> lowerKey;
+        AutoPtr<IInterface> higherKey;
+        navigable->FloorKey(CoreUtils::Box(Integer(9)), floorKey);
+        navigable->CeilingKey(CoreUtils::Box(Integer(9)), ceilingKey);
+        navigable->LowerKey(CoreUtils::Box(Integer(9)), lowerKey);
+        navigable->HigherKey(CoreUtils::Box(Integer(9)), higherKey);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "INavigableMap", "FloorKey", "the key 9", NOERROR, 9,
+                      UnboxedInteger(floorKey));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "INavigableMap", "CeilingKey", "the key 9", NOERROR, 9,
+                      UnboxedInteger(ceilingKey));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "INavigableMap", "LowerKey", "the key 9", NOERROR, 8,
+                      UnboxedInteger(lowerKey));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "INavigableMap", "HigherKey", "the key 9", NOERROR, 10,
+                      UnboxedInteger(higherKey));
+
+        // A key before every key there is has no floor, and one after every
+        // key has no ceiling: the handles have to be null and not the ends of
+        // the map.
+        AutoPtr<IInterface> noFloor;
+        AutoPtr<IInterface> noCeiling;
+        navigable->FloorKey(CoreUtils::Box(Integer(-5)), noFloor);
+        navigable->CeilingKey(CoreUtils::Box(Integer(kCollectionSize + 5)),
+                              noCeiling);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "INavigableMap", "FloorKey", "a key before every key",
+                        NOERROR, nullptr == noFloor, "a null handle");
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "INavigableMap", "CeilingKey", "a key after every key",
+                        NOERROR, nullptr == noCeiling, "a null handle");
+    }
+
+    // The walk: the entries from the smallest key to the largest, which is
+    // what filling in reverse was for.
+    AutoPtr<util::ISet> treeEntries;
+    ec = tree->GetEntrySet(treeEntries);
+    Boolean inOrder = true;
+    Integer walked = 0;
+    if (nullptr != treeEntries) {
+        AutoPtr<util::IIterator> it;
+        ec = treeEntries->GetIterator(it);
+        if (SUCCEEDED(ec) && (nullptr != it)) {
+            Boolean more = false;
+            while ((NOERROR == it->HasNext(more)) && more) {
+                AutoPtr<IInterface> entryObj;
+                if (NOERROR != it->Next(entryObj)) {
+                    inOrder = false;
+                    break;
+                }
+                AutoPtr<util::IMapEntry> entry = util::IMapEntry::Probe(entryObj);
+                if (nullptr == entry) {
+                    inOrder = false;
+                    break;
+                }
+                AutoPtr<IInterface> key;
+                entry->GetKey(key);
+                if (walked != UnboxedInteger(key)) {
+                    inOrder = false;
+                }
+                walked++;
+            }
+        }
+    }
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "ITreeMap",
+                    "GetEntrySet", "the walk over the entries", ec,
+                    inOrder && (walked == kCollectionSize),
+                    "every entry from the smallest key on");
+
+    ec = tree->Remove(CoreUtils::Box(Integer(7)));
+    Integer treeSizeAfter = 0;
+    if (NOERROR == ec) {
+        ec = tree->GetSize(treeSizeAfter);
+    }
+    VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ITreeMap",
+                  "Remove", DescribeInteger("key", 7), ec, kCollectionSize - 1,
+                  treeSizeAfter);
+
+    AutoPtr<IInterface> removed;
+    tree->Get(CoreUtils::Box(Integer(7)), removed);
+    VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "ITreeMap",
+                    "Get", "the key that was removed", NOERROR,
+                    nullptr == removed, "no value for a removed key");
+
+    /**
+     * The tree set: the elements from the smallest to the largest however they
+     * were added, and the ends of it without a walk.
+     */
+    AutoPtr<util::ISortedSet> treeSet;
+    ec = util::CTreeSet::New(util::IID_ISortedSet, (IInterface**)&treeSet);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CTreeSet", "New",
+             "none", ec, nullptr != treeSet);
+    if (nullptr != treeSet) {
+        tally.Made();
+
+        Boolean added = false;
+        for (Integer i = 0;  i < kCollectionSize;  i++) {
+            treeSet->Add(CoreUtils::Box(Integer(kCollectionSize - 1 - i)),
+                         &added);
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedSet",
+                        "Add", "filled in reverse", NOERROR, added,
+                        "the last element added");
+
+        AutoPtr<IInterface> smallest;
+        AutoPtr<IInterface> largest;
+        treeSet->First(smallest);
+        treeSet->Last(largest);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedSet",
+                      "First", "filled in reverse", NOERROR, 0,
+                      UnboxedInteger(smallest));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ISortedSet",
+                      "Last", "filled in reverse", NOERROR, kCollectionSize - 1,
+                      UnboxedInteger(largest));
+
+        AutoPtr<util::ISet> asSet = util::ISet::Probe(treeSet);
+        Boolean present = false;
+        Integer setSize = 0;
+        if (nullptr != asSet) {
+            asSet->Contains(CoreUtils::Box(Integer(kCollectionSize - 1)),
+                            present);
+            asSet->GetSize(setSize);
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "ISet",
+                        "Contains", "the largest element", NOERROR, present,
+                        "the element is in the set");
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "ISet",
+                      "GetSize", DescribeInteger("elements", kCollectionSize),
+                      NOERROR, kCollectionSize, setSize);
+    }
+
+    /**
+     * The linked hash map: the order the entries were put in is kept, a value
+     * put to a key that is in the map already does not move it, and a key
+     * taken out and put in again is at the end.
+     */
+    AutoPtr<util::IHashMap> linked;
+    ec = util::CLinkedHashMap::New(util::IID_IHashMap, (IInterface**)&linked);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CLinkedHashMap",
+             "New", "none", ec, nullptr != linked);
+    if (nullptr != linked) {
+        tally.Made();
+
+        const Integer given[] = { 50, 10, 90, 30, 70, 20, 80, 40, 60, 0 };
+        const Integer givenCount = (Integer)(sizeof(given) / sizeof(given[0]));
+        for (Integer i = 0;  i < givenCount;  i++) {
+            linked->Put(CoreUtils::Box(Integer(given[i])),
+                        CoreUtils::Box(Integer(seed + given[i])));
+        }
+
+        AutoPtr<IInterface> value;
+        linked->Get(CoreUtils::Box(Integer(40)), value);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName,
+                      "ILinkedHashMap", "Get", DescribeInteger("key", 40), ec,
+                      seed + 40, UnboxedInteger(value));
+
+        AutoPtr<util::ISet> linkedEntries;
+        linked->GetKeySet(linkedEntries);
+        Boolean linkedOrder = true;
+        Integer met = 0;
+        if (nullptr != linkedEntries) {
+            AutoPtr<util::IIterator> it;
+            ec = linkedEntries->GetIterator(it);
+            if (SUCCEEDED(ec) && (nullptr != it)) {
+                Boolean more = false;
+                while ((NOERROR == it->HasNext(more)) && more) {
+                    AutoPtr<IInterface> key;
+                    if ((NOERROR != it->Next(key)) ||
+                            (given[met] != UnboxedInteger(key))) {
+                        linkedOrder = false;
+                    }
+                    met++;
+                }
+            }
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "ILinkedHashMap", "GetKeySet",
+                        "the order the keys were put in", ec,
+                        linkedOrder && (met == givenCount),
+                        "the keys in the order of arrival");
+
+        // A key dropped and put in again is at the end of the order.
+        linked->Remove(CoreUtils::Box(Integer(given[0])));
+        linked->Put(CoreUtils::Box(Integer(given[0])),
+                    CoreUtils::Box(Integer(seed + given[0])));
+        AutoPtr<util::IIterator> lastIt;
+        linkedEntries = nullptr;
+        linked->GetKeySet(linkedEntries);
+        Boolean atTheEnd = false;
+        if (nullptr != linkedEntries) {
+            linkedEntries->GetIterator(lastIt);
+            if (nullptr != lastIt) {
+                AutoPtr<IInterface> key;
+                Boolean more = false;
+                while ((NOERROR == lastIt->HasNext(more)) && more) {
+                    lastIt->Next(key);
+                    atTheEnd = (given[0] == UnboxedInteger(key));
+                }
+            }
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "ILinkedHashMap", "Remove/Put", "a key put in again",
+                        NOERROR, atTheEnd, "at the end of the order");
+    }
+
+    /**
+     * The hash table: the calls of the older form, on a table that is safe to
+     * hand to more than one thread.
+     */
+    AutoPtr<util::IHashtable> table;
+    ec = util::CHashtable::New(util::IID_IHashtable, (IInterface**)&table);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CHashtable", "New",
+             "none", ec, nullptr != table);
+    if (nullptr != table) {
+        tally.Made();
+
+        for (Integer i = 0;  i < kCollectionSize;  i++) {
+            table->Put(BoxedText(KeyOf(i, seed)),
+                       CoreUtils::Box(Integer(seed + i)));
+        }
+
+        Integer tableSize = 0;
+        ec = table->GetSize(tableSize);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IHashtable",
+                      "GetSize", DescribeInteger("entries", kCollectionSize), ec,
+                      kCollectionSize, tableSize);
+
+        AutoPtr<IInterface> tableValue;
+        table->Get(BoxedText(KeyOf(kCollectionSize / 2, seed)), tableValue);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IHashtable",
+                      "Get", DescribeInteger("key", kCollectionSize / 2), NOERROR,
+                      seed + kCollectionSize / 2,
+                      UnboxedInteger(tableValue));
+
+        Boolean hasKey = false;
+        ec = table->ContainsKey(BoxedText(KeyOf(0, seed)), hasKey);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IHashtable",
+                        "ContainsKey", "the first key", ec, hasKey,
+                        "the key is there");
+
+        Boolean hasValue = false;
+        ec = table->Contains(CoreUtils::Box(Integer(seed + 3)), hasValue);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IHashtable",
+                        "Contains", DescribeInteger("value", seed + 3), ec,
+                        hasValue, "the value is mapped");
+
+        // The keys as an enumeration, the older form of the walk.
+        AutoPtr<util::IEnumeration> keys;
+        table->GetKeys(keys);
+        Boolean counted = (nullptr != keys);
+        Integer enumerated = 0;
+        if (nullptr != keys) {
+            Boolean more = false;
+            while ((NOERROR == keys->HasMoreElements(more)) && more) {
+                AutoPtr<IInterface> key;
+                keys->NextElement(key);
+                enumerated++;
+            }
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName,
+                        "IEnumeration", "HasMoreElements", "the keys of the table",
+                        NOERROR, counted && (enumerated == kCollectionSize),
+                        "one element for every key");
+    }
+
+    /**
+     * The vector: the older calls of a list, and the capacity it grows by,
+     * which a list that grows one place at a time would answer differently.
+     */
+    AutoPtr<util::IVector> vector;
+    ec = util::CVector::New(util::IID_IVector, (IInterface**)&vector);
+    VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CVector", "New",
+             "none", ec, nullptr != vector);
+    if (nullptr != vector) {
+        tally.Made();
+
+        for (Integer i = 0;  i < kCollectionSize;  i++) {
+            vector->AddElement(CoreUtils::Box(Integer(seed + i)));
+        }
+
+        Integer vectorSize = 0;
+        ec = vector->GetSize(vectorSize);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetSize", DescribeInteger("elements", kCollectionSize), ec,
+                      kCollectionSize, vectorSize);
+
+        AutoPtr<IInterface> element;
+        vector->GetElementAt(Integer(kCollectionSize / 2), element);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetElementAt", DescribeInteger("index",
+                      kCollectionSize / 2), NOERROR,
+                      seed + kCollectionSize / 2, UnboxedInteger(element));
+
+        AutoPtr<IInterface> firstElement;
+        AutoPtr<IInterface> lastElement;
+        vector->GetFirstElement(firstElement);
+        vector->GetLastElement(lastElement);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetFirstElement", "the head", NOERROR, seed,
+                      UnboxedInteger(firstElement));
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetLastElement", "the tail", NOERROR,
+                      seed + kCollectionSize - 1, UnboxedInteger(lastElement));
+
+        Integer at = -1;
+        ec = vector->IndexOf(CoreUtils::Box(Integer(seed + 1)), at);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "IndexOf", DescribeInteger("value", seed + 1), ec, 1, at);
+
+        ec = vector->InsertElementAt(CoreUtils::Box(Integer(seed + 1000)),
+                                     Integer(0));
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                        "InsertElementAt", "at the head", ec, true,
+                        "the element inserted");
+
+        AutoPtr<IInterface> inserted;
+        vector->GetFirstElement(inserted);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetFirstElement", "after the insertion", NOERROR,
+                      seed + 1000, UnboxedInteger(inserted));
+
+        ec = vector->SetElementAt(CoreUtils::Box(Integer(seed + 2000)),
+                                  Integer(0));
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                        "SetElementAt", "the head", ec, true, "the element set");
+
+        ec = vector->RemoveElementAt(Integer(0));
+        Integer vectorSizeAfter = 0;
+        if (NOERROR == ec) {
+            ec = vector->GetSize(vectorSizeAfter);
+        }
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "RemoveElementAt", "the head", ec, kCollectionSize,
+                      vectorSizeAfter);
+
+        // The room it holds: at least as much as it needs, and exactly as
+        // much once it has been trimmed.
+        Integer capacity = 0;
+        ec = vector->GetCapacity(capacity);
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                        "GetCapacity", "after growing", ec,
+                        capacity >= vectorSizeAfter, "room for the elements");
+
+        ec = vector->EnsureCapacity(Integer(kCollectionSize * 4));
+        Integer ensured = 0;
+        if (NOERROR == ec) {
+            ec = vector->GetCapacity(ensured);
+        }
+        VerifyCondition(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                        "EnsureCapacity", "four times the size", ec,
+                        ensured >= kCollectionSize * 4, "the room was made");
+
+        vector->TrimToSize();
+        Integer trimmed = 0;
+        ec = vector->GetCapacity(trimmed);
+        VerifyInteger(ctx, Channel::Corelib, scenario, kLibcoreName, "IVector",
+                      "GetCapacity", "after the trim", ec, kCollectionSize,
+                      trimmed);
+    }
 }
 
 } // namespace stress

@@ -97,6 +97,7 @@ void StressStats::Reset()
     rpcFailures.store(0);
     rpcObjectCreate.store(0);
     rpcObjectRelease.store(0);
+    rpcServiceRecycle.store(0);
     reflectionCalls.store(0);
     reflectionFailures.store(0);
     corelibCalls.store(0);

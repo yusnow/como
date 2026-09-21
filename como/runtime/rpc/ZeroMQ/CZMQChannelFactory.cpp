@@ -285,6 +285,15 @@ ECode CZMQChannelFactory::UnmarshalInterface(
         if (0 == channelId) {
         // Service itself, there is no ProxyInfo at this time
             obj->GetHashCode(channelId);
+            /**
+             * What it is registered under has to be answerable afterwards:
+             * ReleaseImportObject asks the pack, and the hash it is keyed by
+             * here is nothing anyone can rebuild later on. So the pack is
+             * told the id it was registered under, and a caller that asks for
+             * the service again and again gets its registrations undone
+             * instead of leaving one behind for every lookup.
+             */
+            ipack->SetProxyInfo(channelId);
         }
 
         ec = RegisterImportObject(mType, ipack, obj, channelId);

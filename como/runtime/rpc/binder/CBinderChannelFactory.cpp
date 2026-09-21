@@ -233,6 +233,12 @@ ECode CBinderChannelFactory::UnmarshalInterface(
         if (0 == channelId) {
         // Service itself, there is no ProxyInfo at this time
             obj->GetHashCode(channelId);
+            /**
+             * What it is registered under has to be answerable afterwards, see
+             * CZMQChannelFactory::UnmarshalInterface: ReleaseImportObject asks
+             * the pack, which cannot rebuild the hash otherwise.
+             */
+            ipack->SetProxyInfo(channelId);
         }
 
         ec = RegisterImportObject(mType, ipack, obj, channelId);

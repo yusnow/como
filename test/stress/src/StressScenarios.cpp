@@ -19,6 +19,7 @@
 
 #include <ServiceManager.h>
 #include <comoapi.h>
+#include <comoobj.h>
 #include <rpcHelpers.h>
 
 #include <stdio.h>
@@ -418,6 +419,174 @@ static void InterfaceCombination(
 }
 
 /**
+ * The side of an object that is not one of its own methods: its name, its hash,
+ * whether it is itself and not another one, and what a weak reference does when
+ * the object is still there and when it is gone. The last one is the interesting
+ * one for a soak test, because a weak reference that quietly keeps the object
+ * alive is an object leak with good manners.
+ */
+static void LocalObjectIdentity(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "LocalObjectIdentity";
+
+    AutoPtr<IMetaCoclass> klass;
+    ECode ec = ctx.metaComponent->GetCoclass(String(kCoclassTestObject), klass);
+    if (FAILED(ec) || (nullptr == klass)) {
+        char actualText[64];
+        snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+        Fail(ctx, Channel::Local, scenario, kComponentName, "IMetaComponent",
+             "GetCoclass", kCoclassTestObject, "the coclass", actualText);
+        return;
+    }
+
+    AutoPtr<IInterface> objectA;
+    ec = klass->CreateObject(IID_ITestInterface, &objectA);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IMetaCoclass",
+             "CreateObject", "object A", ec, nullptr != objectA);
+    if (nullptr == objectA) {
+        return;
+    }
+    ctx.stats->componentCreate.fetch_add(1);
+
+    AutoPtr<IInterface> objectB;
+    ec = klass->CreateObject(IID_ITestInterface, &objectB);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IMetaCoclass",
+             "CreateObject", "object B", ec, nullptr != objectB);
+    if (nullptr == objectB) {
+        return;
+    }
+    ctx.stats->componentCreate.fetch_add(1);
+
+    // A coclass that is not in the component must not be handed out: the
+    // runtime says it found nothing by answering with an empty handle, and
+    // what is checked here is that it never makes one up out of what happens
+    // to be lying around.
+    AutoPtr<IMetaCoclass> missing;
+    ec = ctx.metaComponent->GetCoclass(String("como::test::rpc::CNoSuchCoclass"),
+                                       missing);
+    if (nullptr != missing) {
+        char actualText[64];
+        snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+        Fail(ctx, Channel::Local, scenario, kComponentName, "IMetaComponent",
+             "GetCoclass", "como::test::rpc::CNoSuchCoclass", "no coclass",
+             actualText);
+        missing = nullptr;
+    }
+    else {
+        ctx.stats->interfaceCalls.fetch_add(1);
+    }
+
+    // A method that is not there is answered the same way.
+    AutoPtr<IMetaMethod> noMethod;
+    ec = klass->GetMethod(String("NoSuchMethod"), String(""), noMethod);
+    if (nullptr != noMethod) {
+        char actualText[64];
+        snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+        Fail(ctx, Channel::Local, scenario, kComponentName, "IMetaCoclass",
+             "GetMethod", "NoSuchMethod", "no method", actualText);
+        noMethod = nullptr;
+    }
+    else {
+        ctx.stats->interfaceCalls.fetch_add(1);
+    }
+
+    AutoPtr<IObject> identity = IObject::Probe(objectA);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IObject", "Probe",
+             "object A", NOERROR, nullptr != identity);
+    if (nullptr == identity) {
+        return;
+    }
+
+    // The name of what it is: asked of the runtime and not of the object, and
+    // bare, without the namespace the coclass was written in.
+    String name = Object::GetCoclassName(objectA);
+    VerifyString(ctx, Channel::Local, scenario, kComponentName, "Object",
+                 "GetCoclassName", "none", NOERROR, "CTestObject", name.string());
+
+    Long hashOne = 0;
+    Long hashTwo = 1;
+    ec = identity->GetHashCode(hashOne);
+    VerifyCondition(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                    "GetHashCode", "first call", ec, true, "an answer");
+    ec = identity->GetHashCode(hashTwo);
+    VerifyInteger(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                  "GetHashCode", "second call", ec, hashOne, hashTwo);
+
+    Long crc64 = 0;
+    ec = identity->GetCRC64(crc64);
+    VerifyCondition(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                    "GetCRC64", "none", ec, crc64 != 0, "a crc64");
+
+    String desc;
+    ec = identity->ToString(desc);
+    VerifyCondition(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                    "ToString", "none", ec, desc.GetLength() > 0, "a description");
+
+    Boolean same = true;
+    ec = identity->Equals(objectA, same);
+    VerifyCondition(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                    "Equals", "the same object", ec, same, "equal to itself");
+    ec = identity->Equals(objectB, same);
+    VerifyCondition(ctx, Channel::Local, scenario, kComponentName, "IObject",
+                    "Equals", "another object", ec, !same,
+                    "not equal to another one");
+
+    AutoPtr<IWeakReference> weak = Object::GetWeakReference(objectA);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName,
+             "IWeakReferenceSource", "GetWeakReference", "object A", NOERROR,
+             nullptr != weak);
+    if (nullptr != weak) {
+        AutoPtr<IInterface> resolved;
+        ec = weak->Resolve(IID_ITestInterface, &resolved);
+        VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IWeakReference",
+                 "Resolve", kInterfaceName, ec, nullptr != resolved);
+        if (nullptr != resolved) {
+            AutoPtr<ITestInterface> test = ITestInterface::Probe(resolved);
+            Integer arg = (Integer)(ctx.iterations % kArgumentRange);
+            Integer result = 0;
+            ec = test->TestMethod1(arg, result);
+            VerifyInteger(ctx, Channel::Local, scenario, kComponentName,
+                          kInterfaceName, "TestMethod1", DescribeInteger("arg1", arg),
+                          ec, arg + kRemoteMethodOffset, result);
+        }
+
+        // An interface the object does not have must not be handed out of a
+        // weak reference either.
+        AutoPtr<IInterface> notThere;
+        ec = weak->Resolve(IID_IService, &notThere);
+        if (nullptr != notThere) {
+            Fail(ctx, Channel::Local, scenario, kComponentName, "IWeakReference",
+                 "Resolve", kInterfaceName, "no object for IService", "an object");
+            notThere = nullptr;
+        }
+        else {
+            ctx.stats->interfaceCalls.fetch_add(1);
+        }
+
+        // The object is let go of here, with only the weak reference left. What
+        // it resolves to afterwards has to be nothing: an object that survives
+        // its last strong reference is held by something it never met.
+        resolved = nullptr;
+        identity = nullptr;
+        objectA = nullptr;
+        AutoPtr<IInterface> gone;
+        ec = weak->Resolve(IID_ITestInterface, &gone);
+        if (nullptr != gone) {
+            Fail(ctx, Channel::Local, scenario, kComponentName, "IWeakReference",
+                 "Resolve", "after the last reference", "no object", "an object");
+            gone = nullptr;
+        }
+        else {
+            ctx.stats->interfaceCalls.fetch_add(1);
+        }
+    }
+
+    objectB = nullptr;
+    ctx.stats->componentRelease.fetch_add(2);
+}
+
+/**
  * The echo methods over RPC: one integer, then the sixteen argument method,
  * then an integer with a string. What comes back has to be what went in, every
  * time, and the point of watching it for hours is that a channel which is
@@ -611,6 +780,54 @@ static void RpcObjectLifecycle(
      */
     parcelable = nullptr;
     ctx.stats->rpcObjectRelease.fetch_add(1);
+}
+
+/**
+ * The proxy this worker has been calling through is let go of and the service
+ * asked for again, every time this step comes round. Each of those walks the
+ * lookup, the proxy creation and the proxy teardown paths of the channel, which
+ * is what a client that comes and goes does to the runtime: the new proxy is
+ * taken hold of before the old one is dropped, so that a failed lookup leaves
+ * the worker with what it had.
+ */
+static void RpcServiceRecycle(
+    /* [in] */ WorkerContext& ctx)
+{
+    AutoPtr<IInterface> intfService;
+    ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
+            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            intfService);
+    AutoPtr<IService> service;
+    if (SUCCEEDED(ec) && (nullptr != intfService)) {
+        service = IService::Probe(intfService);
+    }
+    VerifyOk(ctx, Channel::Rpc, "RpcServiceRecycle", "ServiceManager", "IService",
+             "GetRemoteService", ctx.config->serviceName, ec,
+             nullptr != service);
+    if (nullptr == service) {
+        return;
+    }
+
+    Integer arg = (Integer)(ctx.iterations % kArgumentRange);
+    Integer result = 0;
+    ec = service->TestMethod1(arg, result);
+    VerifyInteger(ctx, Channel::Rpc, "RpcServiceRecycle", kComponentName,
+                  kInterfaceName, "TestMethod1", DescribeInteger("arg1", arg), ec,
+                  arg, result);
+
+    // The proxy this worker had is let go of the way the runtime asks for, and
+    // only then is the new one put in its place: replacing it first would leave
+    // the old registration behind if the release refused. An answer other than
+    // NOERROR here says the old import was not taken off the registry, which is
+    // a leak of the channel for every lookup and therefore worth a fault.
+    if (nullptr != ctx.service) {
+        ec = jing::RpcHelpers::ReleaseImportObject(ctx.service, ctx.service);
+        VerifyCondition(ctx, Channel::Rpc, "RpcServiceRecycle", kComponentName,
+                        "RpcHelpers", "ReleaseImportObject", "the proxy it had",
+                        ec, NOERROR == ec, "the registration undone");
+    }
+    ctx.service = service;
+    ctx.stats->rpcServiceRecycle.fetch_add(1);
 }
 
 /**
@@ -923,7 +1140,7 @@ WorkerContext::WorkerContext()
     , reflectionReady(false)
     , corelibReady(false)
 {
-    for (Integer i = 0;  i < 11;  i++) {
+    for (Integer i = 0;  i < 16;  i++) {
         steps[i] = 0;
     }
 }
@@ -939,6 +1156,9 @@ static const Integer kStepCorelibCollections    = 7;
 static const Integer kStepCorelibConcurrent     = 8;
 static const Integer kStepCorelibNumbers        = 9;
 static const Integer kStepCorelibTextTime       = 10;
+static const Integer kStepLocalObjectIdentity   = 11;
+static const Integer kStepRpcServiceRecycle     = 12;
+static const Integer kStepCorelibOrdered        = 13;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -948,10 +1168,12 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepLocalCreateDestroy;
         ctx.steps[ctx.stepCount++] = kStepLocalHighFrequency;
         ctx.steps[ctx.stepCount++] = kStepInterfaceCombination;
+        ctx.steps[ctx.stepCount++] = kStepLocalObjectIdentity;
     }
     if (ctx.config->enableRpc) {
         ctx.steps[ctx.stepCount++] = kStepRpcCalls;
         ctx.steps[ctx.stepCount++] = kStepRpcObjectLifecycle;
+        ctx.steps[ctx.stepCount++] = kStepRpcServiceRecycle;
     }
     if (ctx.config->enableReflection) {
         ctx.steps[ctx.stepCount++] = kStepReflectionMetadata;
@@ -962,6 +1184,7 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepCorelibConcurrent;
         ctx.steps[ctx.stepCount++] = kStepCorelibNumbers;
         ctx.steps[ctx.stepCount++] = kStepCorelibTextTime;
+        ctx.steps[ctx.stepCount++] = kStepCorelibOrdered;
     }
     if (0 == ctx.stepCount) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1110,6 +1333,24 @@ void RunWorker(
             case kStepCorelibTextTime:
                 if (ctx.corelibReady) {
                     CorelibTextTime(ctx);
+                }
+                break;
+
+            case kStepLocalObjectIdentity:
+                if (ctx.localReady) {
+                    LocalObjectIdentity(ctx);
+                }
+                break;
+
+            case kStepRpcServiceRecycle:
+                if (ctx.rpcReady) {
+                    RpcServiceRecycle(ctx);
+                }
+                break;
+
+            case kStepCorelibOrdered:
+                if (ctx.corelibReady) {
+                    CorelibOrderedCollections(ctx);
                 }
                 break;
 

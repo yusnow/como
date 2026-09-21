@@ -74,6 +74,7 @@ public:
     std::atomic<Long>       rpcFailures;
     std::atomic<Long>       rpcObjectCreate;
     std::atomic<Long>       rpcObjectRelease;
+    std::atomic<Long>       rpcServiceRecycle;
     std::atomic<Long>       reflectionCalls;
     std::atomic<Long>       reflectionFailures;
     std::atomic<Long>       corelibCalls;

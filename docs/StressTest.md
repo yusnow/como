@@ -127,13 +127,21 @@ coclass, probing and calling it, and letting it go — one object per iteration
 that has to be gone by the end of it; then many calls through one object, with
 the object renewed now and then; then two interfaces on one object, taken and
 released in the order an application would, which is where holding a second
-interface too long, or releasing one too many, shows up.
+interface too long, or releasing one too many, shows up; then the side of an
+object that is not one of its own methods — its name, its hash, its crc, whether
+it is itself and not another one, and what a weak reference resolves to while
+the object is there and after it is gone, along with the metadata lookups that
+have to fail (a coclass that is not in the component, a method that is not on
+one that is).
 
 **RPC** (`--no-rpc`): the echo methods over the channel — an integer, the
 sixteen argument method, an integer with a string — where what comes back has to
 be what went in; then the objects that come back over the channel, a proxy to
 one the server holds and a parcelable one the client ends up holding, released
-the way the runtime asks for (`ReleaseRemoteObject`, `ReleaseImportObject`).
+the way the runtime asks for (`ReleaseRemoteObject`, `ReleaseImportObject`);
+then the proxy itself, dropped and asked for again every time the step comes
+round, which walks the service lookup, the proxy creation and the proxy teardown
+of the channel over and over.
 
 **Reflection** (`--no-reflection`): the metadata of the component — its
 coclasses, the interfaces of one of them, the methods of those and what each
@@ -144,11 +152,18 @@ the direct call gives.
 
 **libcore** (`--no-corelib`): the collections (a map, a list, a linked list, a
 set, a stack, each made, filled, read back and let go of); what several threads
-use at once (a concurrent map, a concurrent queue, an atomic integer, with the
-workers of the run as the contention); numbers (the math component, a seeded
-random, and the boxing between a value of the language and an object of the
-runtime); text, bits, properties and time (a string builder, the string itself,
-a bit set, a property table, and a date and a calendar that have to agree).
+use at once (a concurrent map, a concurrent queue, an atomic integer, an atomic
+flag and an atomic count of 64 bits, with the workers of the run as the
+contention); numbers (the math component, a seeded random, and the boxing
+between a value of the language and an object of the runtime); text, bits,
+properties and time (a string builder, the string itself, the synchronized
+string buffer, the string tokenizer, a bit set, a property table, and a date and
+a calendar that have to agree); and the collections that keep an order of their
+own (a tree map and a tree set, filled in reverse and answered from the smallest
+on, with the first, the last, the floor and the ceiling of a key, and nothing at
+all for a key that is before every key there is; a linked hash map that answers
+in the order the entries were put in; the hash table with the calls of the older
+form; and the vector with the older calls of a list and the room it grows by).
 
 Every call is checked against what it has to answer: what went in is known, and
 what comes back is compared to it. A wrong answer is a fault, and so is an error
@@ -170,7 +185,7 @@ While it runs, one line every report interval:
 ```
 [stress] 00:10:00 | iter 1083780 | create 1200 release 1200
          | local 400000 (fail 0) | rpc 300000 (fail 0) | rpcObj 60000/60000
-         | refl 200000 (fail 0) | core 400000 (fail 0) coreObj 80000/80000
+         | svcRecycle 60000 | refl 200000 (fail 0) | core 400000 (fail 0) coreObj 80000/80000
          | thr 12 | fd 40 | rss 51200KB (+512KB) | vm 300000KB | heap 9000KB
          | server: rss 24000KB (+12KB) thr 8 fd 26
 ```
@@ -180,6 +195,7 @@ While it runs, one line every report interval:
 - `local`, `rpc`, `refl`, `core` — calls of each group, with their failures
 - `rpcObj`, `coreObj` — objects made over the channel and in libcore, and how
   many of them came back
+- `svcRecycle` — service proxies dropped and looked up again
 - `thr`, `fd` — threads and file descriptors of this process
 - `rss` is followed by the growth since the first sample, `vm` and `heap` by
   their current size

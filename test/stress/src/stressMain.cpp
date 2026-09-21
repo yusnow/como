@@ -344,7 +344,8 @@ private:
 
         printf("[stress] %02lld:%02lld:%02lld | iter %lld | create %lld release %lld "
                "| local %lld (fail %lld) | rpc %lld (fail %lld) | rpcObj %lld/%lld "
-               "| refl %lld (fail %lld) | core %lld (fail %lld) coreObj %lld/%lld "
+               "| svcRecycle %lld | refl %lld (fail %lld) | core %lld (fail %lld) "
+               "coreObj %lld/%lld "
                "| thr %d | fd %d | rss %lldKB (%+lldKB) | vm %lldKB | heap %lldKB",
                hours, minutes, seconds,
                mStats->iterations.load(),
@@ -352,6 +353,7 @@ private:
                mStats->interfaceCalls.load(), mStats->interfaceFailures.load(),
                mStats->rpcCalls.load(), mStats->rpcFailures.load(),
                mStats->rpcObjectCreate.load(), mStats->rpcObjectRelease.load(),
+               mStats->rpcServiceRecycle.load(),
                mStats->reflectionCalls.load(), mStats->reflectionFailures.load(),
                mStats->corelibCalls.load(), mStats->corelibFailures.load(),
                mStats->corelibObjectCreate.load(), mStats->corelibObjectRelease.load(),
@@ -644,6 +646,7 @@ int main(
     printf("  Objects released: %lld\n", stats.rpcObjectRelease.load());
     printf("  Not released:     %lld\n",
            stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
+    printf("  Service recycled:%lld\n", stats.rpcServiceRecycle.load());
     printf("\n");
     printf("Reflection:\n");
     printf("  Calls:            %lld\n", stats.reflectionCalls.load());
