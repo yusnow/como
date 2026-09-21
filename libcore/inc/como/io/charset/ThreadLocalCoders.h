@@ -24,7 +24,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class ThreadLocalCoders {
+class COM_PUBLIC ThreadLocalCoders {
 public:
     static AutoPtr<ICharsetDecoder> DecoderFor(
         /* [in] */ IInterface* name) {

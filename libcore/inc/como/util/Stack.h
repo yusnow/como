@@ -31,7 +31,10 @@ namespace util {
  * extends the class Vector with five operations that allow a vector to be
  * treated as a stack.
  */
-class Stack : public Vector, public IStack {
+class COM_PUBLIC Stack
+    : public Vector
+    , public IStack
+{
 public:
     COMO_INTERFACE_DECL();
 

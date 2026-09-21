@@ -26,7 +26,11 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-class StackTraceElement : public SyncObject, public IStackTraceElement, public ISerializable {
+class COM_PUBLIC StackTraceElement
+    : public SyncObject
+    , public IStackTraceElement
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

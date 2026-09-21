@@ -32,7 +32,10 @@ namespace core {
  * handle a client asks the constants and the queries of a mask of
  * modifiers from.
  */
-class Modifier : public SyncObject, public IModifier {
+class COM_PUBLIC Modifier
+    : public SyncObject
+    , public IModifier
+{
 public:
     COMO_INTERFACE_DECL();
 

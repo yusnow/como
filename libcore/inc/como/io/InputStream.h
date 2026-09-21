@@ -28,10 +28,12 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class COM_PUBLIC InputStream : public SyncObject,
-                               public IInputStream,
-                               public ICloseable,
-                               public IAutoCloseable {
+class COM_PUBLIC InputStream
+    : public SyncObject
+    , public IInputStream
+    , public ICloseable
+    , public IAutoCloseable
+{
 public:
     COMO_INTERFACE_DECL();
 

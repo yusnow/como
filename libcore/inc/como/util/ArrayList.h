@@ -32,15 +32,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class ArrayList : public AbstractList,
-                  public IArrayList,
-                  public IRandomAccess,
-                  public ICloneable,
-                  public ISerializable
-
+class COM_PUBLIC ArrayList
+    : public AbstractList
+    , public IArrayList
+    , public IRandomAccess
+    , public ICloneable
+    , public ISerializable
 {
 private:
-    class Itr : public LightRefBase, public IIterator {
+    class Itr
+        : public LightRefBase
+        , public IIterator
+    {
     public:
         Itr(
             /* [in] */ ArrayList* owner)
@@ -64,7 +67,10 @@ private:
         Integer mExpectedModCount;
     };
 
-    class ListItr : public Itr, public IListIterator {
+    class ListItr
+        : public Itr
+        , public IListIterator
+    {
     public:
         ListItr(
             /* [in] */ ArrayList* owner,
@@ -102,7 +108,10 @@ private:
         ECode Remove() override;
     };
 
-    class Sublist : public AbstractList, public IRandomAccess {
+    class Sublist
+        : public AbstractList
+        , public IRandomAccess
+    {
     public:
         COMO_INTERFACE_DECL();
 

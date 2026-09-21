@@ -36,12 +36,18 @@ using libcore::io::IBufferIterator;
 namespace libcore {
 namespace util {
 
-class ZoneInfo final : public TimeZone, public IZoneInfo {
+class COM_PUBLIC ZoneInfo final
+    : public TimeZone
+    , public IZoneInfo
+{
 private:
     class OffsetInterval;
 
 public:
-    class WallTime : public SyncObject, public IZoneInfoWallTime {
+    class WallTime
+        : public SyncObject
+        , public IZoneInfoWallTime
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -156,7 +162,9 @@ public:
     };
 
 private:
-    class OffsetInterval : public Object {
+    class OffsetInterval
+        : public Object
+    {
     public:
         static ECode Create(
             /* [in] */ ZoneInfo* timeZone,

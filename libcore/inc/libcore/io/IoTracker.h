@@ -24,7 +24,9 @@ using como::core::SyncObject;
 namespace libcore {
 namespace io {
 
-class IoTracker final : public SyncObject {
+class IoTracker final
+    : public SyncObject
+{
 public:
     enum class Mode { READ, WRITE };
 

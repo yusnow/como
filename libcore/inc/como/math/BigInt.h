@@ -22,7 +22,9 @@
 namespace como {
 namespace math {
 
-class BigInt : public Object {
+class BigInt
+    : public Object
+{
 public:
     ~BigInt();
 

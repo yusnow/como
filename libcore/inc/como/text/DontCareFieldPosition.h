@@ -24,7 +24,9 @@ namespace text {
 
 static const AutoPtr<IFieldPosition> CreateDontCareFieldPosition();
 
-class DontCareFieldPosition : public FieldPosition {
+class DontCareFieldPosition
+    : public FieldPosition
+{
 public:
     static const AutoPtr<IFieldPosition> GetInstance();
 

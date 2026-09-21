@@ -23,7 +23,10 @@
 namespace como {
 namespace util {
 
-class LinkedHashSet : public HashSet, public ILinkedHashSet {
+class COM_PUBLIC LinkedHashSet
+    : public HashSet
+    , public ILinkedHashSet
+{
 public:
     COMO_INTERFACE_DECL();
 

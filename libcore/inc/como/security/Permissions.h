@@ -27,7 +27,10 @@ using como::util::IEnumeration;
 namespace como {
 namespace security {
 
-class Permissions : public PermissionCollection, public ISerializable {
+class COM_PUBLIC Permissions
+    : public PermissionCollection
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

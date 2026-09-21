@@ -25,7 +25,9 @@ using como::io::ISerializable;
 namespace como {
 namespace security {
 
-class BasicPermission : public Permission {
+class BasicPermission
+    : public Permission
+{
 public:
     ECode Constructor(
         /* [in] */ const String& name);

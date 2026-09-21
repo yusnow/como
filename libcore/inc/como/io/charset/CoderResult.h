@@ -30,9 +30,14 @@ namespace charset {
 
 static AutoPtr<ICoderResult> CreateCoderResult(Integer, Integer);
 
-class CoderResult : public SyncObject, public ICoderResult {
+class COM_PUBLIC CoderResult
+    : public SyncObject
+    , public ICoderResult
+{
 private:
-    class Cache : public SyncObject {
+    class Cache
+        : public SyncObject
+    {
     public:
         AutoPtr<ICoderResult> Get(
             /* [in] */ Integer len);

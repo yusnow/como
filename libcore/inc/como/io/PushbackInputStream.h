@@ -35,7 +35,10 @@ namespace io {
  * As in Java, this stream does not support mark and reset: Mark() does
  * nothing and Reset() reports E_IO_EXCEPTION.
  */
-class PushbackInputStream : public FilterInputStream, public IPushbackInputStream {
+class COM_PUBLIC PushbackInputStream
+    : public FilterInputStream
+    , public IPushbackInputStream
+{
 public:
     COMO_INTERFACE_DECL();
 

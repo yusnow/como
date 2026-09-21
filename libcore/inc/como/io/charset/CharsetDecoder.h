@@ -32,7 +32,10 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetDecoder : public SyncObject, public ICharsetDecoder {
+class COM_PUBLIC CharsetDecoder
+    : public SyncObject
+    , public ICharsetDecoder
+{
 public:
     COMO_INTERFACE_DECL();
 

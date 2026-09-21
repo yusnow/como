@@ -25,11 +25,10 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-// The two orders are named nowhere else: the header of this class is handed out
-// with the library, and a release build of the library hides what is not
-// written COM_PUBLIC, so what asks for an order from outside is answered with
-// nothing at all in that build unless the class is written so here.
-class COM_PUBLIC ByteOrder : public SyncObject, public IByteOrder {
+class COM_PUBLIC ByteOrder
+    : public SyncObject
+    , public IByteOrder
+{
 public:
     COMO_INTERFACE_DECL();
 

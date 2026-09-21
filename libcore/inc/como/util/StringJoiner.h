@@ -37,7 +37,10 @@ namespace util {
  * delimiter and optionally starting with a supplied prefix and ending with a
  * supplied suffix.
  */
-class StringJoiner : public SyncObject, public IStringJoiner {
+class COM_PUBLIC StringJoiner
+    : public SyncObject
+    , public IStringJoiner
+{
 public:
     COMO_INTERFACE_DECL();
 

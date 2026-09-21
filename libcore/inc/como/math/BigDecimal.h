@@ -33,11 +33,13 @@ using como::io::ISerializable;
 namespace como {
 namespace math {
 
-class BigDecimal : public SyncObject,
-                   public IBigDecimal,
-                   public INumber,
-                   public IComparable,
-                   public ISerializable {
+class COM_PUBLIC BigDecimal
+    : public SyncObject
+    , public IBigDecimal
+    , public INumber
+    , public IComparable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

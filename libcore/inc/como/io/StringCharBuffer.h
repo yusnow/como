@@ -22,7 +22,9 @@
 namespace como {
 namespace io {
 
-class StringCharBuffer : public CharBuffer {
+class StringCharBuffer
+    : public CharBuffer
+{
 public:
     ECode Constructor(
         /* [in] */ ICharSequence* s,

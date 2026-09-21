@@ -38,7 +38,10 @@ namespace charset {
  * It is used by java.io.InputStreamReader the same way StreamEncoder is used
  * by java.io.OutputStreamWriter.
  */
-class StreamDecoder : public Reader, public IStreamDecoder {
+class COM_PUBLIC StreamDecoder
+    : public Reader
+    , public IStreamDecoder
+{
 public:
     COMO_INTERFACE_DECL();
 

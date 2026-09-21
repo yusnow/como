@@ -34,14 +34,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class LinkedList : public AbstractSequentialList,
-                   public ILinkedList,
-                   public IDeque,
-                   public IQueue,
-                   public ICloneable,
-                   public ISerializable {
+class COM_PUBLIC LinkedList
+    : public AbstractSequentialList
+    , public ILinkedList
+    , public IDeque
+    , public IQueue
+    , public ICloneable
+    , public ISerializable
+{
 private:
-    class Node : public SyncObject {
+    class Node
+        : public SyncObject
+    {
     public:
         Node(
             /* [in] */ Node* prev,
@@ -55,7 +59,11 @@ private:
         Node* mPrev = nullptr;
     };
 
-    class ListItr : public SyncObject, public IListIterator, public IIterator {
+    class ListItr
+        : public SyncObject
+        , public IListIterator
+        , public IIterator
+    {
     public:
         ListItr(
             /* [in] */ LinkedList* owner,
@@ -99,7 +107,10 @@ private:
         AutoPtr<LinkedList> mOwner;
     };
 
-    class DescendingIterator : public SyncObject, public IIterator {
+    class DescendingIterator
+        : public SyncObject
+        , public IIterator
+    {
     public:
         DescendingIterator(
             /* [in] */ LinkedList* owner);

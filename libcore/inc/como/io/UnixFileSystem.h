@@ -23,7 +23,9 @@
 namespace como {
 namespace io {
 
-class UnixFileSystem : public FileSystem {
+class UnixFileSystem
+    : public FileSystem
+{
 public:
     UnixFileSystem();
 

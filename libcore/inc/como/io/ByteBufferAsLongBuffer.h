@@ -24,7 +24,9 @@
 namespace como {
 namespace io {
 
-class ByteBufferAsLongBuffer : public LongBuffer {
+class ByteBufferAsLongBuffer
+    : public LongBuffer
+{
 public:
     ECode Constructor(
         /* [in] */ ByteBuffer* bb,

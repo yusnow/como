@@ -24,7 +24,9 @@ using como::security::BasicPermission;
 namespace como {
 namespace core {
 
-class RuntimePermission : public BasicPermission {
+class COM_PUBLIC RuntimePermission
+    : public BasicPermission
+{
 public:
     ECode Constructor(
         /* [in] */ const String& name);

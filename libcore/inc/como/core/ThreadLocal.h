@@ -30,11 +30,18 @@ using como::util::concurrent::atomic::IAtomicInteger;
 namespace como {
 namespace core {
 
-class ThreadLocal : public SyncObject, public IThreadLocal {
+class COM_PUBLIC ThreadLocal
+    : public SyncObject
+    , public IThreadLocal
+{
 protected:
-    class ThreadLocalMap : public Object {
+    class ThreadLocalMap
+        : public Object
+    {
     public:
-        class Entry : public LightRefBase {
+        class Entry
+            : public LightRefBase
+        {
         public:
             Entry(
                 /* [in] */ ThreadLocal* k,

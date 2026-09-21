@@ -31,7 +31,9 @@ namespace icu {
 
 class TimeZoneNames {
 public:
-    class ZoneStringsCache : public BasicLruCache {
+    class ZoneStringsCache
+        : public BasicLruCache
+    {
     public:
         inline ECode Constructor() { return BasicLruCache::Constructor(5); }
 

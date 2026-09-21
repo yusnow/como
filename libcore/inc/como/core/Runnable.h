@@ -23,7 +23,10 @@
 namespace como {
 namespace core {
 
-class COM_PUBLIC Runnable : public SyncObject, public IRunnable {
+class COM_PUBLIC Runnable
+    : public SyncObject
+    , public IRunnable
+{
 public:
     COMO_INTERFACE_DECL();
 };

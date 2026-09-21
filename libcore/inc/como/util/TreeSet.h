@@ -32,12 +32,14 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class TreeSet : public AbstractSet,
-                public ITreeSet,
-                public INavigableSet,
-                public ISortedSet,
-                public ICloneable,
-                public ISerializable {
+class COM_PUBLIC TreeSet
+    : public AbstractSet
+    , public ITreeSet
+    , public INavigableSet
+    , public ISortedSet
+    , public ICloneable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

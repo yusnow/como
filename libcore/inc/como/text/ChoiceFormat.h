@@ -24,7 +24,10 @@
 namespace como {
 namespace text {
 
-class ChoiceFormat : public NumberFormat, public IChoiceFormat {
+class COM_PUBLIC ChoiceFormat
+    : public NumberFormat
+    , public IChoiceFormat
+{
 public:
     COMO_INTERFACE_DECL();
 

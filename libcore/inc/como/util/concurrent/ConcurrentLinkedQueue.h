@@ -32,18 +32,25 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ConcurrentLinkedQueue : public AbstractQueue,
-                              public IConcurrentLinkedQueue,
-                              public ISerializable {
+class COM_PUBLIC ConcurrentLinkedQueue
+    : public AbstractQueue
+    , public IConcurrentLinkedQueue
+    , public ISerializable
+{
 private:
-    class Node : public Object {
+    class Node
+        : public Object
+    {
     public:
         VOLATILE AutoPtr<IInterface> mItem;
         VOLATILE AutoPtr<Node> mNext;
         VOLATILE Boolean mIsOff = false;
     };
 
-    class Itr : public LightRefBase, public IIterator {
+    class Itr
+        : public LightRefBase
+        , public IIterator
+    {
     public:
         Itr(
             /* [in] */ ConcurrentLinkedQueue* owner);

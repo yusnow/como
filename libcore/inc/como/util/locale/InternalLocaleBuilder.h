@@ -31,9 +31,13 @@ namespace como {
 namespace util {
 namespace locale {
 
-class InternalLocaleBuilder : public SyncObject {
+class InternalLocaleBuilder
+    : public SyncObject
+{
 public:
-    class CaseInsensitiveString : public Object {
+    class CaseInsensitiveString
+        : public Object
+    {
     public:
         CaseInsensitiveString(
             /* [in] */ const String& s);
@@ -55,7 +59,9 @@ public:
         String mLowerStr;
     };
 
-    class CaseInsensitiveChar : public Object {
+    class CaseInsensitiveChar
+        : public Object
+    {
     public:
         CaseInsensitiveChar(
             /* [in] */ const String& s);

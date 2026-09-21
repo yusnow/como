@@ -36,7 +36,12 @@ namespace security {
  * list (such as "read, write") specifies which actions are granted for the
  * specified file (or for files in the specified directory).
  */
-class Permission : public SyncObject, public IPermission, public IGuard, public ISerializable {
+class COM_PUBLIC Permission
+    : public SyncObject
+    , public IPermission
+    , public IGuard
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -23,7 +23,7 @@
 namespace como {
 namespace core {
 
-class Math {
+class COM_PUBLIC Math {
 public:
     static Double Log(
         /* [in] */ Double a);
@@ -45,14 +45,14 @@ public:
         /* [in] */ Double a,
         /* [in] */ Double b);
 
-    COM_PUBLIC static Double Random();
+    static Double Random();
 
-    COM_PUBLIC static void SetRandomSeedInternal(
+    static void SetRandomSeedInternal(
         /* [in] */ Long seed);
 
-    COM_PUBLIC static Integer RandomIntInternal();
+    static Integer RandomIntInternal();
 
-    COM_PUBLIC static Long RandomLongInternal();
+    static Long RandomLongInternal();
 
     static Integer Abs(
         /* [in] */ Integer a);
@@ -71,11 +71,11 @@ public:
         /* [in] */ Long a,
         /* [in] */ Long b);
 
-    COM_PUBLIC static Float Max(
+    static Float Max(
         /* [in] */ Float a,
         /* [in] */ Float b);
 
-    COM_PUBLIC static Double Max(
+    static Double Max(
         /* [in] */ Double a,
         /* [in] */ Double b);
 
@@ -87,37 +87,37 @@ public:
         /* [in] */ Long a,
         /* [in] */ Long b);
 
-    COM_PUBLIC static Float Min(
+    static Float Min(
         /* [in] */ Float a,
         /* [in] */ Float b);
 
-    COM_PUBLIC static Double Min(
+    static Double Min(
         /* [in] */ Double a,
         /* [in] */ Double b);
 
-    COM_PUBLIC static Integer Signum(
+    static Integer Signum(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static Integer Signum(
+    static Integer Signum(
         /* [in] */ Long l);
 
-    COM_PUBLIC static Short ReverseBytes(
+    static Short ReverseBytes(
         /* [in] */ Short s);
 
-    COM_PUBLIC static Integer ReverseBytes(
+    static Integer ReverseBytes(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static Long ReverseBytes(
+    static Long ReverseBytes(
         /* [in] */ Long l);
 
-    COM_PUBLIC static Double CopySign(
+    static Double CopySign(
         /* [in] */ Double magnitude,
         /* [in] */ Double sign);
 
-    COM_PUBLIC static Integer GetExponent(
+    static Integer GetExponent(
         /* [in] */ Double d);
 
-    COM_PUBLIC static Double Scalb(
+    static Double Scalb(
         /* [in] */ Double d,
         /* [in] */ Integer scaleFactor);
 
@@ -127,46 +127,46 @@ public:
     static Boolean IsNaN(
         /* [in] */ Double v);
 
-    COM_PUBLIC static Boolean IsInfinite(
+    static Boolean IsInfinite(
         /* [in] */ Double v);
 
-    COM_PUBLIC static Boolean IsFinite(
+    static Boolean IsFinite(
         /* [in] */ Double d);
 
-    COM_PUBLIC static Integer FloatToIntegerBits(
+    static Integer FloatToIntegerBits(
         /* [in] */ Float value);
 
-    COM_PUBLIC static Integer FloatToRawIntegerBits(
+    static Integer FloatToRawIntegerBits(
         /* [in] */ Float value);
 
-    COM_PUBLIC static Float IntegerBitsToFloat(
+    static Float IntegerBitsToFloat(
         /* [in] */ Integer value);
 
-    COM_PUBLIC static Long DoubleToLongBits(
+    static Long DoubleToLongBits(
         /* [in] */ Double value);
 
-    COM_PUBLIC static Long DoubleToRawLongBits(
+    static Long DoubleToRawLongBits(
         /* [in] */ Double value);
 
-    COM_PUBLIC static Double LongBitsToDouble(
+    static Double LongBitsToDouble(
         /* [in] */ Long value);
 
-    COM_PUBLIC static Integer HighestOneBit(
+    static Integer HighestOneBit(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static Integer NumberOfLeadingZeros(
+    static Integer NumberOfLeadingZeros(
         /* [in] */ Integer value);
 
-    COM_PUBLIC static Integer NumberOfTrailingZeros(
+    static Integer NumberOfTrailingZeros(
         /* [in] */ Integer value);
 
-    COM_PUBLIC static Integer BitCount(
+    static Integer BitCount(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static Integer NumberOfLeadingZeros(
+    static Integer NumberOfLeadingZeros(
         /* [in] */ Long value);
 
-    COM_PUBLIC static Integer Compare(
+    static Integer Compare(
         /* [in] */ Double d1,
         /* [in] */ Double d2);
 
@@ -299,7 +299,7 @@ private:
     static Double GetsTwoToTheDoubleScaleDown();
 
 public:
-    COM_PUBLIC static const Long LONG_POWERS_OF_TEN[];
+    static const Long LONG_POWERS_OF_TEN[];
 
 private:
     static Long sNegativeZeroFloatBits;

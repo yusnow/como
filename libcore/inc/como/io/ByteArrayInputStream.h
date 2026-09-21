@@ -34,7 +34,10 @@ namespace io {
  * As in Java, closing a ByteArrayInputStream has no effect: the stream stays
  * readable afterwards, so Close() deliberately does not drop the array.
  */
-class ByteArrayInputStream : public InputStream, public IByteArrayInputStream {
+class COM_PUBLIC ByteArrayInputStream
+    : public InputStream
+    , public IByteArrayInputStream
+{
 public:
     COMO_INTERFACE_DECL();
 

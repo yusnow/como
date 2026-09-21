@@ -31,7 +31,10 @@ namespace io {
  * the read-ahead limit demands it, the same way the Android implementation
  * does.
  */
-class BufferedReader : public Reader, public IBufferedReader {
+class COM_PUBLIC BufferedReader
+    : public Reader
+    , public IBufferedReader
+{
 public:
     COMO_INTERFACE_DECL();
 

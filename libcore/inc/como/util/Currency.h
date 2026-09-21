@@ -32,7 +32,11 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace util {
 
-class Currency : public SyncObject, public ICurrency, public ISerializable {
+class COM_PUBLIC Currency
+    : public SyncObject
+    , public ICurrency
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

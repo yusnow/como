@@ -32,7 +32,9 @@ namespace locale {
 extern const CoclassID CID_UnicodeLocaleExtension;
 
 COCLASS_ID(94c64925 - 5b95 - 400c - ac19 - 4d2568340a47)
-class UnicodeLocaleExtension : public Extension {
+class UnicodeLocaleExtension
+    : public Extension
+{
 public:
     UnicodeLocaleExtension(
         /* [in] */ ISortedSet* attributes,

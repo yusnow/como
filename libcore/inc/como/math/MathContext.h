@@ -27,7 +27,11 @@ using como::io::ISerializable;
 namespace como {
 namespace math {
 
-class MathContext : public SyncObject, public IMathContext, public ISerializable {
+class COM_PUBLIC MathContext
+    : public SyncObject
+    , public IMathContext
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

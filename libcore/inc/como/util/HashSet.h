@@ -32,7 +32,12 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class HashSet : public AbstractSet, public IHashSet, public ICloneable, public ISerializable {
+class COM_PUBLIC HashSet
+    : public AbstractSet
+    , public IHashSet
+    , public ICloneable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

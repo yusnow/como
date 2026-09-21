@@ -37,7 +37,10 @@ interface ITreeNode : public IInterface {
     }
 };
 
-class TreeNode : public LinkedHashMap::LinkedHashMapEntry, public ITreeNode {
+class COM_PUBLIC TreeNode
+    : public LinkedHashMap::LinkedHashMapEntry
+    , public ITreeNode
+{
 public:
     TreeNode(
         /* [in] */ Integer hash,

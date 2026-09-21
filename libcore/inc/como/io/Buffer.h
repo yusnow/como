@@ -25,7 +25,10 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class Buffer : public SyncObject, public IBuffer {
+class COM_PUBLIC Buffer
+    : public SyncObject
+    , public IBuffer
+{
 public:
     COMO_INTERFACE_DECL();
 

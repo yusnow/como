@@ -28,7 +28,10 @@ using como::util::IHashMap;
 namespace como {
 namespace core {
 
-class COM_PUBLIC ClassLoader : public SyncObject, public IClassLoader {
+class COM_PUBLIC ClassLoader
+    : public SyncObject
+    , public IClassLoader
+{
 private:
     class SystemClassLoader {
     public:

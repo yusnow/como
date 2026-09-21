@@ -38,11 +38,13 @@ using como::util::calendar::IBaseCalendarDate;
 namespace como {
 namespace util {
 
-class Date : public SyncObject,
-             public IDate,
-             public ICloneable,
-             public IComparable,
-             public ISerializable {
+class COM_PUBLIC Date
+    : public SyncObject
+    , public IDate
+    , public ICloneable
+    , public IComparable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

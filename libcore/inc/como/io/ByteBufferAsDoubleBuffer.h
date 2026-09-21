@@ -24,7 +24,9 @@
 namespace como {
 namespace io {
 
-class ByteBufferAsDoubleBuffer : public DoubleBuffer {
+class ByteBufferAsDoubleBuffer
+    : public DoubleBuffer
+{
 public:
     ECode Constructor(
         /* [in] */ ByteBuffer* bb,

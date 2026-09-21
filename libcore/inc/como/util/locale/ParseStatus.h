@@ -24,7 +24,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class ParseStatus : public LightRefBase {
+class ParseStatus
+    : public LightRefBase
+{
 public:
     ParseStatus();
 

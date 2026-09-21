@@ -89,7 +89,9 @@ inline NativeThread* ScopedObjectAccessAlreadyRunnable::Self() const {
 //
 // For annotalysis the subclass ScopedObjectAccess (below) makes it explicit that a shared of
 // the mutator_lock_ will be acquired on construction.
-class ScopedObjectAccessUnchecked : public ScopedObjectAccessAlreadyRunnable {
+class ScopedObjectAccessUnchecked
+    : public ScopedObjectAccessAlreadyRunnable
+{
 public:
     explicit ScopedObjectAccessUnchecked(
         /* [in] */ NativeThread* self);
@@ -109,7 +111,9 @@ inline ScopedObjectAccessUnchecked::ScopedObjectAccessUnchecked(
 inline ScopedObjectAccessUnchecked::~ScopedObjectAccessUnchecked() {}
 
 // Annotalysis helping variant of the above.
-class ScopedObjectAccess : public ScopedObjectAccessUnchecked {
+class ScopedObjectAccess
+    : public ScopedObjectAccessUnchecked
+{
 public:
     explicit ScopedObjectAccess(
         /* [in] */ NativeThread* self);

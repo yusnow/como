@@ -38,9 +38,15 @@ using como::util::ILocale;
 namespace como {
 namespace text {
 
-class COM_PUBLIC NumberFormat : public BaseFormat, public INumberFormat {
+class COM_PUBLIC NumberFormat
+    : public BaseFormat
+    , public INumberFormat
+{
 public:
-    class Field : public BaseFormat::Field, public INumberFormatField {
+    class Field
+        : public BaseFormat::Field
+        , public INumberFormatField
+    {
     public:
         COMO_INTERFACE_DECL();
 

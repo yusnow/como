@@ -23,7 +23,10 @@
 namespace como {
 namespace util {
 
-class AbstractSet : public AbstractCollection, public ISet {
+class COM_PUBLIC AbstractSet
+    : public AbstractCollection
+    , public ISet
+{
 public:
     COMO_INTERFACE_DECL();
 

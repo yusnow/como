@@ -26,7 +26,9 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class AbstractCalendar : public CalendarSystem {
+class AbstractCalendar
+    : public CalendarSystem
+{
 public:
     ECode GetEra(
         /* [in] */ const String& eraName,

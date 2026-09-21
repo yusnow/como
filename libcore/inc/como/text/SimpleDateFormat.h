@@ -45,7 +45,10 @@ namespace text {
  * each other's half written dates. Every thread needs one of its own,
  * as it does in java.
  */
-class SimpleDateFormat : public DateFormat, public ISimpleDateFormat {
+class COM_PUBLIC SimpleDateFormat
+    : public DateFormat
+    , public ISimpleDateFormat
+{
 public:
     COMO_INTERFACE_DECL();
 

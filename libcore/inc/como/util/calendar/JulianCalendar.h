@@ -24,9 +24,14 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class JulianCalendar : public BaseCalendar, public IJulianCalendar {
+class COM_PUBLIC JulianCalendar
+    : public BaseCalendar
+    , public IJulianCalendar
+{
 protected:
-    class Date : public BaseCalendar::Date {
+    class Date
+        : public BaseCalendar::Date
+    {
     public:
         ECode Constructor();
 

@@ -26,7 +26,11 @@
 namespace como {
 namespace core {
 
-class AbstractStringBuilder : public SyncObject, public IAppendable, public ICharSequence {
+class COM_PUBLIC AbstractStringBuilder
+    : public SyncObject
+    , public IAppendable
+    , public ICharSequence
+{
 public:
     COMO_INTERFACE_DECL();
 

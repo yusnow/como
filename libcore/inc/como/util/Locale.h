@@ -43,9 +43,17 @@ using como::util::locale::LocaleObjectCache;
 namespace como {
 namespace util {
 
-class COM_PUBLIC Locale : public SyncObject, public ILocale, public ISerializable, public ICloneable {
+class COM_PUBLIC Locale
+    : public SyncObject
+    , public ILocale
+    , public ISerializable
+    , public ICloneable
+{
 public:
-    class Category : public LightRefBase, public ILocaleCategory {
+    class Category
+        : public LightRefBase
+        , public ILocaleCategory
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -82,7 +90,10 @@ public:
         String mVariantKey;
     };
 
-    class Builder : public Object, public ILocaleBuilder {
+    class Builder
+        : public Object
+        , public ILocaleBuilder
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -132,13 +143,17 @@ public:
     };
 
 private:
-    class Cache : public LocaleObjectCache {
+    class Cache
+        : public LocaleObjectCache
+    {
     protected:
         AutoPtr<IInterface> CreateObject(
             /* [in] */ IInterface* key) override;
     };
 
-    class LocaleKey : public Object {
+    class LocaleKey
+        : public Object
+    {
     public:
         LocaleKey(
             /* [in] */ BaseLocale* baseLocale,

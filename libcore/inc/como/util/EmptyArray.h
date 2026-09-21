@@ -22,11 +22,11 @@
 namespace como {
 namespace util {
 
-class EmptyArray {
+class COM_PUBLIC EmptyArray {
 public:
-    COM_PUBLIC static const Array<Byte> BYTE;
-    COM_PUBLIC static const Array<Char> CHAR;
-    COM_PUBLIC static const Array<String> STRING;
+    static const Array<Byte> BYTE;
+    static const Array<Char> CHAR;
+    static const Array<String> STRING;
 };
 
 }  // namespace util

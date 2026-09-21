@@ -23,7 +23,7 @@
 namespace como {
 namespace core {
 
-class RealToString {
+class COM_PUBLIC RealToString {
 public:
     static String FloatToString(
         /* [in] */ Float f);

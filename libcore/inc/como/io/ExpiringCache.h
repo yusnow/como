@@ -31,7 +31,10 @@ class ExpiringCache
     : public SyncObject
 {
 protected:
-    class Entry : public LightRefBase, public IInterface {
+    class Entry
+        : public LightRefBase
+        , public IInterface
+    {
     public:
         inline Entry(
             /* [in] */ Long timestamp,

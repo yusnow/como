@@ -34,7 +34,10 @@ using como::util::calendar::LocalGregorianCalendar;
 namespace como {
 namespace util {
 
-class JapaneseImperialCalendar : public Calendar, public IJapaneseImperialCalendar {
+class COM_PUBLIC JapaneseImperialCalendar
+    : public Calendar
+    , public IJapaneseImperialCalendar
+{
 public:
     COMO_INTERFACE_DECL();
 

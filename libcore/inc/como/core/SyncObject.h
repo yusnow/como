@@ -23,7 +23,10 @@
 namespace como {
 namespace core {
 
-class COM_PUBLIC SyncObject : public Object, public ISynchronize {
+class COM_PUBLIC SyncObject
+    : public Object
+    , public ISynchronize
+{
 public:
     COMO_INTERFACE_DECL();
 

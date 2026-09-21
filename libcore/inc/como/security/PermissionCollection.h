@@ -25,7 +25,10 @@ using como::core::SyncObject;
 namespace como {
 namespace security {
 
-class PermissionCollection : public SyncObject, public IPermissionCollection {
+class COM_PUBLIC PermissionCollection
+    : public SyncObject
+    , public IPermissionCollection
+{
 public:
     COMO_INTERFACE_DECL();
 

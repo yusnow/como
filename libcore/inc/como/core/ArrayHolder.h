@@ -23,7 +23,10 @@
 namespace como {
 namespace core {
 
-class ArrayHolder : public Object, public IArrayHolder {
+class COM_PUBLIC ArrayHolder
+    : public Object
+    , public IArrayHolder
+{
 public:
     ~ArrayHolder();
 

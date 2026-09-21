@@ -27,7 +27,10 @@ using como::core::IStringBuffer;
 namespace como {
 namespace io {
 
-class StringWriter : public Writer, public IStringWriter {
+class COM_PUBLIC StringWriter
+    : public Writer
+    , public IStringWriter
+{
 public:
     COMO_INTERFACE_DECL();
 

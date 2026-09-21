@@ -26,7 +26,9 @@ namespace core {
 
 class Character final {
 public:
-    class Subset : public LightRefBase {
+    class Subset
+        : public LightRefBase
+    {
     protected:
         Subset(
             /* [in] */ const String& name)
@@ -36,7 +38,9 @@ public:
         String mName;
     };
 
-    class UnicodeBlock : public Subset {
+    class UnicodeBlock
+        : public Subset
+    {
     public:
         static AutoPtr<UnicodeBlock> Of(
             /* [in] */ Char c);
@@ -822,39 +826,39 @@ public:
     static Boolean IsIdentifierIgnorable(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Char ToLowerCase(
+    static Char ToLowerCase(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Char ToUpperCase(
+    static Char ToUpperCase(
         /* [in] */ Char c);
 
     static Char ToTitleCase(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Integer Digit(
+    static Integer Digit(
         /* [in] */ Char c,
         /* [in] */ Integer radix);
 
-    COM_PUBLIC static Integer GetNumericValue(
+    static Integer GetNumericValue(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsSpaceChar(
+    static Boolean IsSpaceChar(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsWhitespace(
+    static Boolean IsWhitespace(
         /* [in] */ Char c);
 
     static Boolean IsISOControl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Integer GetType(
+    static Integer GetType(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Char ForDigit(
+    static Char ForDigit(
         /* [in] */ Integer digit,
         /* [in] */ Integer radix);
 
-    COM_PUBLIC static Byte GetDirectionality(
+    static Byte GetDirectionality(
         /* [in] */ Char c);
 
     static Boolean IsMirrored(
@@ -864,7 +868,7 @@ public:
         /* [in] */ Char x,
         /* [in] */ Char y);
 
-    COM_PUBLIC static String GetName(
+    static String GetName(
         /* [in] */ Char c);
 
 private:
@@ -872,40 +876,40 @@ private:
     Character(const Character&);
     Character& operator=(const Character&);
 
-    COM_PUBLIC static Boolean IsLowerCaseImpl(
+    static Boolean IsLowerCaseImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsUpperCaseImpl(
+    static Boolean IsUpperCaseImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsTitleCaseImpl(
+    static Boolean IsTitleCaseImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsDigitImpl(
+    static Boolean IsDigitImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsDefinedImpl(
+    static Boolean IsDefinedImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsLetterImpl(
+    static Boolean IsLetterImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsLetterOrDigitImpl(
+    static Boolean IsLetterOrDigitImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsAlphabeticImpl(
+    static Boolean IsAlphabeticImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsIdeographicImpl(
+    static Boolean IsIdeographicImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsUnicodeIdentifierStartImpl(
+    static Boolean IsUnicodeIdentifierStartImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsUnicodeIdentifierPartImpl(
+    static Boolean IsUnicodeIdentifierPartImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Boolean IsIdentifierIgnorableImpl(
+    static Boolean IsIdentifierIgnorableImpl(
         /* [in] */ Char c);
 
     static Char ToLowerCaseImpl(
@@ -914,7 +918,7 @@ private:
     static Char ToUpperCaseImpl(
         /* [in] */ Char c);
 
-    COM_PUBLIC static Char ToTitleCaseImpl(
+    static Char ToTitleCaseImpl(
         /* [in] */ Char c);
 
     static Integer DigitImpl(

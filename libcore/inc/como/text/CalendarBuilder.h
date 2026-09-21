@@ -26,7 +26,9 @@ using como::util::ICalendar;
 namespace como {
 namespace text {
 
-class CalendarBuilder : public SyncObject {
+class CalendarBuilder
+    : public SyncObject
+{
 public:
     CalendarBuilder();
 

@@ -29,7 +29,11 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-class AbstractCollection : public SyncObject, public ICollection, public IIterable {
+class COM_PUBLIC AbstractCollection
+    : public SyncObject
+    , public ICollection
+    , public IIterable
+{
 public:
     COMO_INTERFACE_DECL();
 

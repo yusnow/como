@@ -42,7 +42,10 @@ namespace core {
  * the name of that type, the answer java.lang.reflect has no member to
  * ask for.
  */
-class Member : public SyncObject, public IAccessibleObject {
+class COM_PUBLIC Member
+    : public SyncObject
+    , public IAccessibleObject
+{
 public:
     COMO_INTERFACE_DECL();
 

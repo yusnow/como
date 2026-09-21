@@ -29,13 +29,13 @@ namespace charset {
  * They are immutable process-wide singletons and ICharsetDecoder compares them
  * by identity, so every getter keeps returning the very same object.
  */
-class CodingErrorAction {
+class COM_PUBLIC CodingErrorAction {
 public:
-    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetIGNORE();
+    static AutoPtr<ICodingErrorAction> GetIGNORE();
 
-    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetREPLACE();
+    static AutoPtr<ICodingErrorAction> GetREPLACE();
 
-    COM_PUBLIC static AutoPtr<ICodingErrorAction> GetREPORT();
+    static AutoPtr<ICodingErrorAction> GetREPORT();
 };
 
 }  // namespace charset

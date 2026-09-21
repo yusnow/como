@@ -29,7 +29,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LocaleExtensions : public SyncObject {
+class LocaleExtensions
+    : public SyncObject
+{
 public:
     IInterface* Probe(
         /* [in] */ const InterfaceID& iid) override;

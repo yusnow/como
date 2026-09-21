@@ -30,7 +30,10 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LanguageTag : public SyncObject, public ILanguageTag {
+class COM_PUBLIC LanguageTag
+    : public SyncObject
+    , public ILanguageTag
+{
 public:
     COMO_INTERFACE_DECL();
 

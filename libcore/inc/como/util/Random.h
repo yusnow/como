@@ -30,7 +30,11 @@ using como::util::concurrent::atomic::IAtomicLong;
 namespace como {
 namespace util {
 
-class Random : public SyncObject, public IRandom, public ISerializable {
+class COM_PUBLIC Random
+    : public SyncObject
+    , public IRandom
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

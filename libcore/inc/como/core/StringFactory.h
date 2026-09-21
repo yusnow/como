@@ -24,7 +24,7 @@ using como::io::charset::ICharset;
 namespace como {
 namespace core {
 
-class StringFactory {
+class COM_PUBLIC StringFactory {
 public:
     static ECode NewStringFromBytes(
         /* [in] */ const Array<Byte>& data,

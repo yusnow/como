@@ -26,9 +26,15 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class BaseCalendar : public AbstractCalendar, public IBaseCalendar {
+class COM_PUBLIC BaseCalendar
+    : public AbstractCalendar
+    , public IBaseCalendar
+{
 public:
-    class Date : public CalendarDate, public IBaseCalendarDate {
+    class Date
+        : public CalendarDate
+        , public IBaseCalendarDate
+    {
     public:
         COMO_INTERFACE_DECL();
 

@@ -35,12 +35,14 @@ using como::core::SyncObject;
 namespace como {
 namespace io {
 
-class Writer : public SyncObject,
-               public IWriter,
-               public IAppendable,
-               public ICloseable,
-               public IFlushable,
-               public IAutoCloseable {
+class COM_PUBLIC Writer
+    : public SyncObject
+    , public IWriter
+    , public IAppendable
+    , public ICloseable
+    , public IFlushable
+    , public IAutoCloseable
+{
 protected:
     virtual ~Writer();
 

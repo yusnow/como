@@ -34,7 +34,11 @@ namespace io {
  * counter in step; the bytes themselves take the same path through the
  * underlying stream as FilterOutputStream would have used.
  */
-class DataOutputStream : public FilterOutputStream, public IDataOutputStream, public IDataOutput {
+class COM_PUBLIC DataOutputStream
+    : public FilterOutputStream
+    , public IDataOutputStream
+    , public IDataOutput
+{
 public:
     COMO_INTERFACE_DECL();
 

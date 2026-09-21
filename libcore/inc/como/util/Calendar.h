@@ -42,11 +42,13 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace util {
 
-class COM_PUBLIC Calendar : public SyncObject,
-                 public ICalendar,
-                 public ISerializable,
-                 public ICloneable,
-                 public IComparable {
+class COM_PUBLIC Calendar
+    : public SyncObject
+    , public ICalendar
+    , public ISerializable
+    , public ICloneable
+    , public IComparable
+{
 public:
     COMO_INTERFACE_DECL();
 

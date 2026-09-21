@@ -28,7 +28,10 @@ namespace jing {
 namespace icu {
 namespace text {
 
-class TimeZoneNames : public SyncObject, public ITimeZoneNames {
+class COM_PUBLIC TimeZoneNames
+    : public SyncObject
+    , public ITimeZoneNames
+{
 public:
     static AutoPtr<ITimeZoneNames> GetInstance(
         /* [in] */ ILocale* locale) {

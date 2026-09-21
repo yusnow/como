@@ -34,7 +34,10 @@ using como::io::charset::StreamEncoder;
 namespace como {
 namespace io {
 
-class OutputStreamWriter : public Writer, public IOutputStreamWriter {
+class COM_PUBLIC OutputStreamWriter
+    : public Writer
+    , public IOutputStreamWriter
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -31,9 +31,14 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class LocalGregorianCalendar : public BaseCalendar, public ILocalGregorianCalendar {
+class COM_PUBLIC LocalGregorianCalendar
+    : public BaseCalendar
+    , public ILocalGregorianCalendar
+{
 protected:
-    class Date : public BaseCalendar::Date {
+    class Date
+        : public BaseCalendar::Date
+    {
     public:
         ECode Constructor();
 

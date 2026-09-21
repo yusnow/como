@@ -43,12 +43,12 @@ public:
         /* [in] */ Integer n,
         /* [in] */ Integer d);
 
-    COM_PUBLIC static Integer FloorDivide(
+    static Integer FloorDivide(
         /* [in] */ Integer n,
         /* [in] */ Integer d,
         /* [out] */ Array<Integer>& r);
 
-    COM_PUBLIC static Integer FloorDivide(
+    static Integer FloorDivide(
         /* [in] */ Long n,
         /* [in] */ Integer d,
         /* [out] */ Array<Integer>& r);
@@ -69,12 +69,12 @@ public:
         /* [in] */ Long x,
         /* [in] */ Long y);
 
-    COM_PUBLIC static ECode Sprintf0d(
+    static ECode Sprintf0d(
         /* [in] */ IStringBuilder* sb,
         /* [in] */ Integer value,
         /* [in] */ Integer width);
 
-    COM_PUBLIC static ECode Sprintf0d(
+    static ECode Sprintf0d(
         /* [in] */ IStringBuffer* sb,
         /* [in] */ Integer value,
         /* [in] */ Integer width);

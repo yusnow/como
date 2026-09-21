@@ -33,7 +33,10 @@ namespace io {
  * called, or the stream is closed, so flush() is what makes the output
  * observable rather than the writes themselves.
  */
-class BufferedOutputStream : public FilterOutputStream, public IBufferedOutputStream {
+class COM_PUBLIC BufferedOutputStream
+    : public FilterOutputStream
+    , public IBufferedOutputStream
+{
 public:
     COMO_INTERFACE_DECL();
 

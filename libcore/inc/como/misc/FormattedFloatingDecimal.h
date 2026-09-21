@@ -28,7 +28,10 @@ using como::core::SyncObject;
 namespace como {
 namespace misc {
 
-class FormattedFloatingDecimal : public SyncObject, public IFormattedFloatingDecimal {
+class COM_PUBLIC FormattedFloatingDecimal
+    : public SyncObject
+    , public IFormattedFloatingDecimal
+{
 public:
     COMO_INTERFACE_DECL();
 

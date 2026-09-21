@@ -37,10 +37,12 @@ using libcore::icu::ILocaleData;
 namespace como {
 namespace text {
 
-class DateFormatSymbols : public SyncObject,
-                          public IDateFormatSymbols,
-                          public ISerializable,
-                          public ICloneable {
+class COM_PUBLIC DateFormatSymbols
+    : public SyncObject
+    , public IDateFormatSymbols
+    , public ISerializable
+    , public ICloneable
+{
 public:
     COMO_INTERFACE_DECL();
 

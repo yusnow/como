@@ -34,9 +34,16 @@ namespace como {
 namespace util {
 namespace regex {
 
-class Matcher final : public SyncObject, public IMatcher, public IMatchResult {
+class COM_PUBLIC Matcher final
+    : public SyncObject
+    , public IMatcher
+    , public IMatchResult
+{
 private:
-    class OffsetBasedMatchResult : public LightRefBase, public IMatchResult {
+    class OffsetBasedMatchResult
+        : public LightRefBase
+        , public IMatchResult
+    {
     public:
         OffsetBasedMatchResult(
             /* [in] */ const String& input,

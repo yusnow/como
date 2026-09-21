@@ -32,10 +32,12 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-class AtomicInteger : public SyncObject,
-                      public IAtomicInteger,
-                      public INumber,
-                      public ISerializable {
+class COM_PUBLIC AtomicInteger
+    : public SyncObject
+    , public IAtomicInteger
+    , public INumber
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

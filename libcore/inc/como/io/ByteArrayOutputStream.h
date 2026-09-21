@@ -26,7 +26,10 @@ using como::core::IInteger;
 namespace como {
 namespace io {
 
-class ByteArrayOutputStream : public OutputStream, public IByteArrayOutputStream {
+class COM_PUBLIC ByteArrayOutputStream
+    : public OutputStream
+    , public IByteArrayOutputStream
+{
 public:
     COMO_INTERFACE_DECL();
 

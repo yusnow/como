@@ -36,7 +36,7 @@ using como::net::IURL;
 namespace como {
 namespace io {
 
-class File
+class COM_PUBLIC File
     : public SyncObject
     , public IFile
     , public ISerializable

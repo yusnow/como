@@ -22,7 +22,9 @@
 namespace como {
 namespace io {
 
-class HeapByteBuffer : public ByteBuffer {
+class HeapByteBuffer
+    : public ByteBuffer
+{
 public:
     ECode Constructor(
         /* [in] */ Integer cap,

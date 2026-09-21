@@ -39,7 +39,10 @@ public:
      *      AutoPtr<IBlockGuardPolicy> policy;
      *      BlockGuard::GetThreadPolicy(&policy);
      */
-    class Policy : public Object, public IBlockGuardPolicy {
+    class Policy
+        : public Object
+        , public IBlockGuardPolicy
+    {
     public:
         COMO_INTERFACE_DECL();
 

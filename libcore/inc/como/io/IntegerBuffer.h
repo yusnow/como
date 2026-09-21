@@ -28,7 +28,11 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class IntegerBuffer : public Buffer, public IIntegerBuffer, public IComparable {
+class COM_PUBLIC IntegerBuffer
+    : public Buffer
+    , public IIntegerBuffer
+    , public IComparable
+{
 public:
     COMO_INTERFACE_DECL();
 

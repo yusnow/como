@@ -31,7 +31,9 @@ namespace io {
 
 class IoUtils final {
 private:
-    class FileReader : public Object {
+    class FileReader
+        : public Object
+    {
     public:
         ECode Constructor(
             /* [in] */ const String& absolutePath);

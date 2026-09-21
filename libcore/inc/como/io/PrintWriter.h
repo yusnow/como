@@ -33,7 +33,10 @@ using como::util::ILocale;
 namespace como {
 namespace io {
 
-class PrintWriter : public Writer, public IPrintWriter {
+class COM_PUBLIC PrintWriter
+    : public Writer
+    , public IPrintWriter
+{
 public:
     COMO_INTERFACE_DECL();
 

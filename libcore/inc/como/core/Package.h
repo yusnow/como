@@ -33,7 +33,10 @@ namespace core {
  * package answers with a null string and a false result the way a Java
  * package without a manifest does.
  */
-class Package : public SyncObject, public IPackage {
+class COM_PUBLIC Package
+    : public SyncObject
+    , public IPackage
+{
 public:
     COMO_INTERFACE_DECL();
 

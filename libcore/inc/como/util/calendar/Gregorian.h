@@ -25,9 +25,14 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class Gregorian : public BaseCalendar, public IGregorian {
+class COM_PUBLIC Gregorian
+    : public BaseCalendar
+    , public IGregorian
+{
 protected:
-    class Date : public BaseCalendar::Date {
+    class Date
+        : public BaseCalendar::Date
+    {
     public:
         ECode Constructor();
 

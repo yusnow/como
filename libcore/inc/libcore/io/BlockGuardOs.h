@@ -22,7 +22,9 @@
 namespace libcore {
 namespace io {
 
-class BlockGuardOs : public ForwardingOs {
+class BlockGuardOs
+    : public ForwardingOs
+{
 public:
     BlockGuardOs(
         /* [in] */ IOs* os);

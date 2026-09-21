@@ -29,7 +29,10 @@ using como::io::IPrintStream;
 namespace como {
 namespace core {
 
-class COM_PUBLIC ThreadGroup : public SyncObject, public IThreadGroup {
+class COM_PUBLIC ThreadGroup
+    : public SyncObject
+    , public IThreadGroup
+{
 public:
     static AutoPtr<IThreadGroup> GetSystemThreadGroup();
 

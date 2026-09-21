@@ -37,7 +37,10 @@ namespace util {
  * IObservable interface causes all of its observers to be notified of the
  * change.
  */
-class COM_PUBLIC Observable : public SyncObject, public IObservable {
+class COM_PUBLIC Observable
+    : public SyncObject
+    , public IObservable
+{
 public:
     COMO_INTERFACE_DECL();
 

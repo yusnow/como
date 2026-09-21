@@ -39,9 +39,15 @@ namespace text {
 
 static AutoPtr<IMessageFormatField> CreateARGUMENT();
 
-class MessageFormat : public BaseFormat, public IMessageFormat {
+class COM_PUBLIC MessageFormat
+    : public BaseFormat
+    , public IMessageFormat
+{
 public:
-    class Field : public BaseFormat::Field, public IMessageFormatField {
+    class Field
+        : public BaseFormat::Field
+        , public IMessageFormatField
+    {
     public:
         COMO_INTERFACE_DECL();
 

@@ -33,7 +33,10 @@ namespace core {
  * CreateObject of the metadata is the creation a COMO client makes with
  * CClass::New.
  */
-class Constructor : public Member, public IConstructor {
+class COM_PUBLIC Constructor
+    : public Member
+    , public IConstructor
+{
 public:
     COMO_INTERFACE_DECL();
 

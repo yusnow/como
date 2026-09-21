@@ -36,7 +36,10 @@ namespace io {
  * allows, and the mark is dropped once more than readLimit bytes have been
  * consumed since it was taken.
  */
-class BufferedInputStream : public FilterInputStream, public IBufferedInputStream {
+class COM_PUBLIC BufferedInputStream
+    : public FilterInputStream
+    , public IBufferedInputStream
+{
 public:
     COMO_INTERFACE_DECL();
 

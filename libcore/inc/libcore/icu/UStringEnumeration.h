@@ -27,7 +27,9 @@ namespace icu {
  * A wrapper to make a UEnumeration into a StringEnumeration.  The
  * wrapper adopts the UEnumeration is wraps.
  */
-class UStringEnumeration : public U_ICU_NAMESPACE::StringEnumeration {
+class UStringEnumeration
+    : public U_ICU_NAMESPACE::StringEnumeration
+{
 public:
     /**
      * Constructor.  This constructor adopts its UEnumeration

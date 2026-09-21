@@ -37,7 +37,11 @@ namespace util {
  * ToString() therefore only depend on the highest bit that has ever been set,
  * and never on the capacity the bit set currently has.
  */
-class BitSet : public SyncObject, public IBitSet, public ICloneable {
+class COM_PUBLIC BitSet
+    : public SyncObject
+    , public IBitSet
+    , public ICloneable
+{
 public:
     COMO_INTERFACE_DECL();
 

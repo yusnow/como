@@ -34,7 +34,10 @@ namespace core {
  * carries a result hands it over an out parameter, so GetReturnType
  * answers with a null class for every method of a CDL interface.
  */
-class Method : public Member, public IMethod {
+class COM_PUBLIC Method
+    : public Member
+    , public IMethod
+{
 public:
     COMO_INTERFACE_DECL();
 

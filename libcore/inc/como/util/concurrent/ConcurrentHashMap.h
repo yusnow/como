@@ -42,13 +42,18 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ConcurrentHashMap : public SyncObject,
-                          public IConcurrentHashMap,
-                          public IConcurrentMap,
-                          public IMap,
-                          public ISerializable {
+class COM_PUBLIC ConcurrentHashMap
+    : public SyncObject
+    , public IConcurrentHashMap
+    , public IConcurrentMap
+    , public IMap
+    , public ISerializable
+{
 public:
-    class Node : public SyncObject, public IMapEntry {
+    class Node
+        : public SyncObject
+        , public IMapEntry
+    {
     public:
         inline Node(
             /* [in] */ Integer hash,
@@ -96,7 +101,9 @@ public:
     /**
      * A node inserted at head of bins during transfer operations.
      */
-    class ForwardingNode : public Node {
+    class ForwardingNode
+        : public Node
+    {
     public:
         inline ForwardingNode(
             /* [in] */ Array<Node*>& tab)
@@ -113,7 +120,9 @@ public:
         Array<Node*> mNextTable;
     };
 
-    class ReservationNode : public Node {
+    class ReservationNode
+        : public Node
+    {
     public:
         inline ReservationNode() : Node(RESERVED, nullptr, nullptr, nullptr) {}
 
@@ -125,7 +134,9 @@ public:
             /* [in] */ IInterface* k) override;
     };
 
-    class CounterCell : public LightRefBase {
+    class CounterCell
+        : public LightRefBase
+    {
     public:
         inline CounterCell(
             /* [in] */ Long x) {
@@ -136,7 +147,9 @@ public:
         VOLATILE Long mValue;
     };
 
-    class TreeNode : public Node {
+    class TreeNode
+        : public Node
+    {
     public:
         inline TreeNode(
             /* [in] */ Integer hash,
@@ -170,7 +183,9 @@ public:
      * forcing writers (who hold bin lock) to wait for readers (who do
      * not) to complete before tree restructuring operations.
      */
-    class TreeBin : public Node {
+    class TreeBin
+        : public Node
+    {
     public:
         TreeBin(
             /* [in] */ TreeNode* b);
@@ -253,7 +268,9 @@ public:
      * traverser that must process a region of a forwarded table before
      * proceeding with current table.
      */
-    class TableStack : public LightRefBase {
+    class TableStack
+        : public LightRefBase
+    {
     public:
         Integer mLength;
         Integer mIndex;
@@ -282,7 +299,9 @@ public:
      * across threads, iteration terminates if a bounds checks fails
      * for a table read.
      */
-    class Traverser : public LightRefBase {
+    class Traverser
+        : public LightRefBase
+    {
     public:
         inline Traverser(
             /* [in] */ Array<Node*>& tab,
@@ -321,7 +340,9 @@ public:
         Integer mBaseSize;                   // initial table size
     };
 
-    class BaseIterator : public Traverser {
+    class BaseIterator
+        : public Traverser
+    {
     public:
         inline BaseIterator(
             /* [in] */ Array<Node*>& tab,
@@ -346,7 +367,11 @@ public:
         AutoPtr<Node> mLastReturned;
     };
 
-    class KeyIterator : public BaseIterator, public IIterator, public IEnumeration {
+    class KeyIterator
+        : public BaseIterator
+        , public IIterator
+        , public IEnumeration
+    {
     public:
         inline KeyIterator(
             /* [in] */ Array<Node*>& tab,
@@ -373,7 +398,11 @@ public:
             /* [out] */ Boolean& result) override;
     };
 
-    class ValueIterator : public BaseIterator, public IIterator, public IEnumeration {
+    class ValueIterator
+        : public BaseIterator
+        , public IIterator
+        , public IEnumeration
+    {
     public:
         inline ValueIterator(
             /* [in] */ Array<Node*>& tab,
@@ -400,7 +429,10 @@ public:
             /* [out] */ Boolean& result) override;
     };
 
-    class EntryIterator : public BaseIterator, public IIterator {
+    class EntryIterator
+        : public BaseIterator
+        , public IIterator
+    {
     public:
         inline EntryIterator(
             /* [in] */ Array<Node*>& tab,
@@ -421,7 +453,10 @@ public:
         ECode Remove() override;
     };
 
-    class MapEntry : public Object, public IMapEntry {
+    class MapEntry
+        : public Object
+        , public IMapEntry
+    {
     public:
         inline MapEntry(
             /* [in] */ IInterface* key,
@@ -457,7 +492,11 @@ public:
         ConcurrentHashMap* mMap;
     };
 
-    class CollectionView : public SyncObject, public ICollection, public ISerializable {
+    class CollectionView
+        : public SyncObject
+        , public ICollection
+        , public ISerializable
+    {
     public:
         CollectionView(
             /* [in] */ ConcurrentHashMap* map)
@@ -502,7 +541,10 @@ public:
         ConcurrentHashMap* mMap;
     };
 
-    class KeySetView : public CollectionView, public ISet {
+    class KeySetView
+        : public CollectionView
+        , public ISet
+    {
     public:
         inline KeySetView(
             /* [in] */ ConcurrentHashMap* map,
@@ -568,7 +610,9 @@ public:
         AutoPtr<IInterface> mValue;
     };
 
-    class ValuesView : public CollectionView {
+    class ValuesView
+        : public CollectionView
+    {
     public:
         inline ValuesView(
             /* [in] */ ConcurrentHashMap* map)
@@ -601,7 +645,10 @@ public:
             /* [out] */ Long& hash) override;
     };
 
-    class EntrySetView : public CollectionView, public ISet {
+    class EntrySetView
+        : public CollectionView
+        , public ISet
+    {
     public:
         inline EntrySetView(
             /* [in] */ ConcurrentHashMap* map)

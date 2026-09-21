@@ -66,7 +66,10 @@ using jing::system::IStructUtsname;
 namespace libcore {
 namespace io {
 
-class ForwardingOs : public SyncObject, public IOs {
+class COM_PUBLIC ForwardingOs
+    : public SyncObject
+    , public IOs
+{
 public:
     ForwardingOs(
         /* [in] */ IOs* os);

@@ -28,7 +28,10 @@ using como::util::Random;
 namespace como {
 namespace security {
 
-class SecureRandom : public Random, public ISecureRandom {
+class COM_PUBLIC SecureRandom
+    : public Random
+    , public ISecureRandom
+{
 public:
     COMO_INTERFACE_DECL();
 

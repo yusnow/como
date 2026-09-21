@@ -36,7 +36,9 @@ static CONS_PROI_4 void StaticInitializeSystem();
 
 class COM_PUBLIC System {
 protected:
-    class PropertiesWithNonOverrideableDefaults : public Properties {
+    class PropertiesWithNonOverrideableDefaults
+        : public Properties
+    {
     public:
         ECode Constructor(
             /* [in] */ IProperties* defaults);

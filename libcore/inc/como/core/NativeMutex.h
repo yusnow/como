@@ -81,7 +81,9 @@ protected:
     const String mName;
 };
 
-class NativeMutex : public BaseMutex {
+class NativeMutex
+    : public BaseMutex
+{
 public:
     class AutoLock {
     public:
@@ -204,7 +206,9 @@ NativeMutex::AutoLock::~AutoLock() {
 // Exclusive | Block         | Free            | Block            | error
 // Shared(n) | Block         | error           | SharedLock(n+1)* | Shared(n-1) or Free
 // * for large values of n the SharedLock may block.
-class NativeReaderWriterMutex : public BaseMutex {
+class NativeReaderWriterMutex
+    : public BaseMutex
+{
 public:
     explicit NativeReaderWriterMutex(
         /* [in] */ const String& name,
@@ -249,7 +253,9 @@ inline void NativeReaderWriterMutex::AssertNotHeld(
 // *) The most important consequence of this behaviour is that all threads must be in one of the
 // suspended states before exclusive ownership of the mutator mutex is sought.
 //
-class NativeMutatorMutex : public NativeReaderWriterMutex {
+class NativeMutatorMutex
+    : public NativeReaderWriterMutex
+{
 public:
     explicit NativeMutatorMutex(
         /* [in] */ const String& name,

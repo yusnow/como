@@ -26,7 +26,10 @@ using como::core::SyncObject;
 namespace libcore {
 namespace io {
 
-class NioBufferIterator : public SyncObject, public IBufferIterator {
+class COM_PUBLIC NioBufferIterator
+    : public SyncObject
+    , public IBufferIterator
+{
 public:
     COMO_INTERFACE_DECL();
 

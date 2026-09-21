@@ -31,9 +31,16 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class AbstractMap : public SyncObject, public IMap {
+class COM_PUBLIC AbstractMap
+    : public SyncObject
+    , public IMap
+{
 public:
-    class SimpleEntry : public Object, public IMapEntry, public ISerializable {
+    class SimpleEntry
+        : public Object
+        , public IMapEntry
+        , public ISerializable
+    {
     public:
         COMO_INTERFACE_DECL()
 
@@ -69,7 +76,11 @@ public:
         AutoPtr<IInterface> mValue;
     };
 
-    class SimpleImmutableEntry : public Object, public IMapEntry, public ISerializable {
+    class SimpleImmutableEntry
+        : public Object
+        , public IMapEntry
+        , public ISerializable
+    {
     public:
         COMO_INTERFACE_DECL()
 

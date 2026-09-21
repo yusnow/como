@@ -22,7 +22,10 @@
 namespace como {
 namespace text {
 
-class StringArrayWrapper : public LightRefBase, public IInterface {
+class COM_PUBLIC StringArrayWrapper
+    : public LightRefBase
+    , public IInterface
+{
 public:
     StringArrayWrapper(
         /* [in] */ const Array<String>& values)

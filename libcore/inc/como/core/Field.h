@@ -31,7 +31,10 @@ namespace core {
  * its modifiers are PUBLIC|STATIC|FINAL, and the value is reported
  * through the type it was declared with.
  */
-class Field : public Member, public IField {
+class COM_PUBLIC Field
+    : public Member
+    , public IField
+{
 public:
     COMO_INTERFACE_DECL();
 

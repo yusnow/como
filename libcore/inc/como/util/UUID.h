@@ -40,7 +40,12 @@ namespace util {
  * time_low, time_mid, version and time_hi, and the least significant long
  * consists of the unsigned fields variant, clock_seq and node.
  */
-class UUID : public SyncObject, public IUUID, public IComparable, public ICloneable {
+class COM_PUBLIC UUID
+    : public SyncObject
+    , public IUUID
+    , public IComparable
+    , public ICloneable
+{
 public:
     COMO_INTERFACE_DECL();
 
@@ -101,21 +106,21 @@ public:
      * The counterpart of UUID.randomUUID(): a type 4 (pseudo randomly
      * generated) UUID.
      */
-    COM_PUBLIC static ECode RandomUUID(
+    static ECode RandomUUID(
         /* [out] */ AutoPtr<IUUID>& uuid);
 
     /**
      * The counterpart of UUID.nameUUIDFromBytes(): a type 3 (name based) UUID
      * computed from the MD5 digest of the given byte array.
      */
-    COM_PUBLIC static ECode NameUUIDFromBytes(
+    static ECode NameUUIDFromBytes(
         /* [in] */ const Array<Byte>& name,
         /* [out] */ AutoPtr<IUUID>& uuid);
 
     /**
      * The counterpart of UUID.fromString().
      */
-    COM_PUBLIC static ECode FromString(
+    static ECode FromString(
         /* [in] */ const String& name,
         /* [out] */ AutoPtr<IUUID>& uuid);
 

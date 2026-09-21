@@ -29,9 +29,14 @@ namespace como {
 namespace util {
 namespace locale {
 
-class BaseLocale final : public Object {
+class BaseLocale final
+    : public Object
+{
 private:
-    class Key : public Object, public IComparable {
+    class Key
+        : public Object
+        , public IComparable
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -76,7 +81,9 @@ private:
         Integer mHash;
     };
 
-    class Cache : public LocaleObjectCache {
+    class Cache
+        : public LocaleObjectCache
+    {
     public:
         AutoPtr<IInterface> NormalizeKey(
             /* [in] */ IInterface* key) override;

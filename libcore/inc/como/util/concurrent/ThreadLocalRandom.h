@@ -29,7 +29,10 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-class ThreadLocalRandom : public Random, public IThreadLocalRandom {
+class COM_PUBLIC ThreadLocalRandom
+    : public Random
+    , public IThreadLocalRandom
+{
 public:
     COMO_INTERFACE_DECL();
 

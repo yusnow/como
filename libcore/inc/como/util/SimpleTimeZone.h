@@ -34,7 +34,10 @@ using como::util::calendar::IGregorian;
 namespace como {
 namespace util {
 
-class SimpleTimeZone : public TimeZone, public ISimpleTimeZone {
+class COM_PUBLIC SimpleTimeZone
+    : public TimeZone
+    , public ISimpleTimeZone
+{
 public:
     COMO_INTERFACE_DECL();
 

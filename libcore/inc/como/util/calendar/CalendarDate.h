@@ -32,7 +32,11 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class CalendarDate : public SyncObject, public ICalendarDate, public ICloneable {
+class COM_PUBLIC CalendarDate
+    : public SyncObject
+    , public ICalendarDate
+    , public ICloneable
+{
 public:
     COMO_INTERFACE_DECL();
 

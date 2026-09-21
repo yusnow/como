@@ -35,7 +35,12 @@ using como::util::regex::IPattern;
 namespace como {
 namespace util {
 
-class COM_PUBLIC TimeZone : public SyncObject, public ITimeZone, public ISerializable, public ICloneable {
+class COM_PUBLIC TimeZone
+    : public SyncObject
+    , public ITimeZone
+    , public ISerializable
+    , public ICloneable
+{
 public:
     COMO_INTERFACE_DECL();
 

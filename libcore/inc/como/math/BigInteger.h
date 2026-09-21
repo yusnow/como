@@ -45,11 +45,13 @@ inline Integer NegateMagnitudeDigit(
     return static_cast<Integer>(0u - static_cast<unsigned int>(digit));
 }
 
-class BigInteger : public SyncObject,
-                   public IBigInteger,
-                   public INumber,
-                   public IComparable,
-                   public ISerializable {
+class COM_PUBLIC BigInteger
+    : public SyncObject
+    , public IBigInteger
+    , public INumber
+    , public IComparable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

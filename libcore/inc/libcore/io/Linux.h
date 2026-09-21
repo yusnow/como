@@ -65,7 +65,10 @@ using jing::system::IStructUtsname;
 namespace libcore {
 namespace io {
 
-class Linux : public SyncObject, public IOs {
+class COM_PUBLIC Linux
+    : public SyncObject
+    , public IOs
+{
 public:
     Linux();
 

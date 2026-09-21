@@ -41,9 +41,17 @@ class TreeNode;
  * and one shared without any is read while it is being written.
  * Hashtable is the map that locks itself.
  */
-class HashMap : public AbstractMap, public IHashMap, public ICloneable, public ISerializable {
+class COM_PUBLIC HashMap
+    : public AbstractMap
+    , public IHashMap
+    , public ICloneable
+    , public ISerializable
+{
 public:
-    class Node : public Object, public IMapEntry {
+    class Node
+        : public Object
+        , public IMapEntry
+    {
     public:
         Node(
             /* [in] */ Integer hash,
@@ -84,7 +92,9 @@ public:
         AutoPtr<Node> mNext;
     };
 
-    class KeySet : public AbstractSet {
+    class KeySet
+        : public AbstractSet
+    {
     public:
         KeySet(
             /* [in] */ HashMap* owner)
@@ -110,7 +120,9 @@ public:
         HashMap* mOwner;
     };
 
-    class Values : public AbstractCollection {
+    class Values
+        : public AbstractCollection
+    {
     public:
         Values(
             /* [in] */ HashMap* owner)
@@ -132,7 +144,9 @@ public:
         HashMap* mOwner;
     };
 
-    class EntrySet : public AbstractSet {
+    class EntrySet
+        : public AbstractSet
+    {
     public:
         EntrySet(
             /* [in] */ HashMap* owner)
@@ -158,7 +172,10 @@ public:
         HashMap* mOwner;
     };
 
-    class HashIterator : public LightRefBase, public IIterator {
+    class HashIterator
+        : public LightRefBase
+        , public IIterator
+    {
     public:
         HashIterator(
             /* [in] */ HashMap* owner);
@@ -181,7 +198,9 @@ public:
         Integer mIndex;
     };
 
-    class KeyIterator : public HashIterator {
+    class KeyIterator
+        : public HashIterator
+    {
     public:
         KeyIterator(
             /* [in] */ HashMap* owner);
@@ -190,7 +209,9 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class ValueIterator : public HashIterator {
+    class ValueIterator
+        : public HashIterator
+    {
     public:
         ValueIterator(
             /* [in] */ HashMap* owner);
@@ -199,7 +220,9 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class EntryIterator : public HashIterator {
+    class EntryIterator
+        : public HashIterator
+    {
     public:
         EntryIterator(
             /* [in] */ HashMap* owner);

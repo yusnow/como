@@ -36,7 +36,11 @@ namespace io {
  * The deprecated readLine() of the original is deliberately left out; it is
  * not part of IDataInput either.
  */
-class DataInputStream : public FilterInputStream, public IDataInputStream, public IDataInput {
+class COM_PUBLIC DataInputStream
+    : public FilterInputStream
+    , public IDataInputStream
+    , public IDataInput
+{
 public:
     COMO_INTERFACE_DECL();
 

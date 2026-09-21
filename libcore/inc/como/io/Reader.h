@@ -36,7 +36,12 @@ namespace io {
  * Read(Array<Char>, Integer, Integer, Integer) and Close(); everything else
  * is expressed in terms of them.
  */
-class Reader : public SyncObject, public IReader, public ICloseable, public IAutoCloseable {
+class COM_PUBLIC Reader
+    : public SyncObject
+    , public IReader
+    , public ICloseable
+    , public IAutoCloseable
+{
 protected:
     virtual ~Reader();
 

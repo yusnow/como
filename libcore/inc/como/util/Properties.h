@@ -39,9 +39,14 @@ using como::io::IWriter;
 namespace como {
 namespace util {
 
-class Properties : public Hashtable, public IProperties {
+class COM_PUBLIC Properties
+    : public Hashtable
+    , public IProperties
+{
 private:
-    class LineReader : public LightRefBase {
+    class LineReader
+        : public LightRefBase
+    {
     public:
         LineReader(
             /* [in] */ IInputStream* inStream);

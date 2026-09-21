@@ -28,7 +28,9 @@ namespace io {
  * source is a string. Closing the reader clears the string, which is what
  * ensureOpen() then reports as "Stream closed".
  */
-class StringReader : public Reader {
+class StringReader
+    : public Reader
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -47,7 +47,10 @@ namespace util {
  */
 class COM_PUBLIC Base64 {
 public:
-    class Encoder : public LightRefBase, public IBase64Encoder {
+    class Encoder
+        : public LightRefBase
+        , public IBase64Encoder
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -95,7 +98,10 @@ public:
         Boolean mDoPadding;
     };
 
-    class Decoder : public LightRefBase, public IBase64Decoder {
+    class Decoder
+        : public LightRefBase
+        , public IBase64Decoder
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -161,7 +167,9 @@ public:
      * The class is public only because COMO cannot express a private nested
      * class; treat it as an implementation detail.
      */
-    class EncOutputStream : public io::FilterOutputStream {
+    class EncOutputStream
+        : public io::FilterOutputStream
+    {
     public:
         inline EncOutputStream(
             /* [in] */ io::IOutputStream* os,
@@ -221,7 +229,9 @@ public:
      * The class is public only because COMO cannot express a private nested
      * class; treat it as an implementation detail.
      */
-    class DecInputStream : public io::InputStream {
+    class DecInputStream
+        : public io::InputStream
+    {
     public:
         inline DecInputStream(
             /* [in] */ io::IInputStream* is,

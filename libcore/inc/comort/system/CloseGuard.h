@@ -34,9 +34,15 @@ namespace system {
  * CloseGuard is a mechanism for flagging implicit finalizer cleanup of resources
  * that should have been cleaned up by explicit close methods.
  */
-class CloseGuard : public SyncObject, public ICloseGuard {
+class COM_PUBLIC CloseGuard
+    : public SyncObject
+    , public ICloseGuard
+{
 private:
-    class DefaultReporter : public SyncObject, public ICloseGuardReporter {
+    class DefaultReporter
+        : public SyncObject
+        , public ICloseGuardReporter
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -45,7 +51,10 @@ private:
             /* [in] */ IStackTrace* allocationSite) override;
     };
 
-    class DefaultTracker : public SyncObject, public ICloseGuardTracker {
+    class DefaultTracker
+        : public SyncObject
+        , public ICloseGuardTracker
+    {
     public:
         COMO_INTERFACE_DECL();
 

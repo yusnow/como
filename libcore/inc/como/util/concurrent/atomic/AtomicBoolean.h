@@ -30,7 +30,11 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
-class AtomicBoolean : public SyncObject, public IAtomicBoolean, public ISerializable {
+class COM_PUBLIC AtomicBoolean
+    : public SyncObject
+    , public IAtomicBoolean
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

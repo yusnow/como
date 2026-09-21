@@ -24,7 +24,9 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class ImmutableGregorianDate : public BaseCalendar::Date {
+class ImmutableGregorianDate
+    : public BaseCalendar::Date
+{
 public:
     IInterface* Probe(
         /* [in] */ const InterfaceID& iid) override;

@@ -40,7 +40,10 @@ namespace charset {
  * It is used by java.io.OutputStreamWriter the same way StreamDecoder is used
  * by java.io.InputStreamReader.
  */
-class StreamEncoder : public Writer, public IStreamEncoder {
+class COM_PUBLIC StreamEncoder
+    : public Writer
+    , public IStreamEncoder
+{
 public:
     COMO_INTERFACE_DECL();
 

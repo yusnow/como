@@ -27,7 +27,10 @@ using como::util::IList;
 namespace como {
 namespace core {
 
-class Runtime : public SyncObject, public IRuntime {
+class COM_PUBLIC Runtime
+    : public SyncObject
+    , public IRuntime
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -51,13 +51,17 @@ using como::math::IBigInteger;
 namespace como {
 namespace util {
 
-class Formatter : public SyncObject,
-                  public IFormatter,
-                  public ICloseable,
-                  public IFlushable,
-                  public IAutoCloseable {
+class COM_PUBLIC Formatter
+    : public SyncObject
+    , public IFormatter
+    , public ICloseable
+    , public IFlushable
+    , public IAutoCloseable
+{
 private:
-    class Flags : public LightRefBase {
+    class Flags
+        : public LightRefBase
+    {
     public:
         static AutoPtr<Flags> GetNONE();
         static AutoPtr<Flags> GetLEFT_JUSTIFY();
@@ -134,7 +138,10 @@ private:
             /* [out] */ String& str) = 0;
     };
 
-    class FixedString : public LightRefBase, public IFormatString {
+    class FixedString
+        : public LightRefBase
+        , public IFormatString
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -158,7 +165,10 @@ private:
         String mS;
     };
 
-    class FormatSpecifier : public LightRefBase, public IFormatString {
+    class FormatSpecifier
+        : public LightRefBase
+        , public IFormatString
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -375,7 +385,9 @@ private:
         Char mC = 0;
     };
 
-    class FormatSpecifierParser : public LightRefBase {
+    class FormatSpecifierParser
+        : public LightRefBase
+    {
     public:
         ECode Constructor(
             /* [in] */ Formatter* owner,

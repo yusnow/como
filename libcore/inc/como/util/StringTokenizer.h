@@ -26,7 +26,11 @@ using como::core::SyncObject;
 namespace como {
 namespace util {
 
-class StringTokenizer : public SyncObject, public IStringTokenizer, public IEnumeration {
+class COM_PUBLIC StringTokenizer
+    : public SyncObject
+    , public IStringTokenizer
+    , public IEnumeration
+{
 public:
     COMO_INTERFACE_DECL();
 

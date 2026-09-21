@@ -33,7 +33,10 @@ using libcore::icu::ILocaleData;
 namespace libcore {
 namespace icu {
 
-class LocaleData : public SyncObject, public ILocaleData {
+class COM_PUBLIC LocaleData
+    : public SyncObject
+    , public ILocaleData
+{
 public:
     COMO_INTERFACE_DECL();
 

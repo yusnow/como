@@ -41,14 +41,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class TreeMap : public AbstractMap,
-                public ITreeMap,
-                public INavigableMap,
-                public ISortedMap,
-                public ICloneable,
-                public ISerializable {
+class COM_PUBLIC TreeMap
+    : public AbstractMap
+    , public ITreeMap
+    , public INavigableMap
+    , public ISortedMap
+    , public ICloneable
+    , public ISerializable
+{
 private:
-    class Values : public AbstractCollection {
+    class Values
+        : public AbstractCollection
+    {
     public:
         Values(
             /* [in] */ TreeMap* owner)
@@ -74,7 +78,9 @@ private:
         TreeMap* mOwner;
     };
 
-    class EntrySet : public AbstractSet {
+    class EntrySet
+        : public AbstractSet
+    {
     public:
         EntrySet(
             /* [in] */ TreeMap* owner)
@@ -100,7 +106,11 @@ private:
         TreeMap* mOwner;
     };
 
-    class KeySet : public AbstractSet, public INavigableSet, public ISortedSet {
+    class KeySet
+        : public AbstractSet
+        , public INavigableSet
+        , public ISortedSet
+    {
     public:
         KeySet(
             /* [in] */ INavigableMap* map,
@@ -207,7 +217,10 @@ private:
 
     class TreeMapEntry;
 
-    class PrivateEntryIterator : public Object, public IIterator {
+    class PrivateEntryIterator
+        : public Object
+        , public IIterator
+    {
     public:
         PrivateEntryIterator(
             /* [in] */ TreeMapEntry* first,
@@ -234,7 +247,9 @@ private:
         AutoPtr<TreeMap> mOwner;
     };
 
-    class EntryIterator : public PrivateEntryIterator {
+    class EntryIterator
+        : public PrivateEntryIterator
+    {
     public:
         EntryIterator(
             /* [in] */ TreeMapEntry* first,
@@ -245,7 +260,9 @@ private:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class ValueIterator : public PrivateEntryIterator {
+    class ValueIterator
+        : public PrivateEntryIterator
+    {
     public:
         ValueIterator(
             /* [in] */ TreeMapEntry* first,
@@ -256,7 +273,9 @@ private:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class KeyIterator : public PrivateEntryIterator {
+    class KeyIterator
+        : public PrivateEntryIterator
+    {
     public:
         KeyIterator(
             /* [in] */ TreeMapEntry* first,
@@ -267,7 +286,9 @@ private:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class DescendingKeyIterator : public PrivateEntryIterator {
+    class DescendingKeyIterator
+        : public PrivateEntryIterator
+    {
     public:
         DescendingKeyIterator(
             /* [in] */ TreeMapEntry* first,
@@ -280,12 +301,16 @@ private:
         ECode Remove() override;
     };
 
-    class NavigableSubMap : public AbstractMap,
-                            public INavigableMap,
-                            public ISortedMap,
-                            public ISerializable {
+    class NavigableSubMap
+        : public AbstractMap
+        , public INavigableMap
+        , public ISortedMap
+        , public ISerializable
+    {
     protected:
-        class EntrySetView : public AbstractSet {
+        class EntrySetView
+            : public AbstractSet
+        {
         public:
             EntrySetView(
                 /* [in] */ NavigableSubMap* owner)
@@ -313,7 +338,10 @@ private:
             Integer mSizeModCount = 0;
         };
 
-        class SubMapIterator : public Object, public IIterator {
+        class SubMapIterator
+            : public Object
+            , public IIterator
+        {
         public:
             SubMapIterator(
                 /* [in] */ TreeMapEntry* first,
@@ -345,7 +373,9 @@ private:
             AutoPtr<NavigableSubMap> mOwner;
         };
 
-        class SubMapEntryIterator : public SubMapIterator {
+        class SubMapEntryIterator
+            : public SubMapIterator
+        {
         public:
             SubMapEntryIterator(
                 /* [in] */ TreeMapEntry* first,
@@ -359,7 +389,9 @@ private:
             ECode Remove() override;
         };
 
-        class DescendingSubMapEntryIterator : public SubMapIterator {
+        class DescendingSubMapEntryIterator
+            : public SubMapIterator
+        {
         public:
             DescendingSubMapEntryIterator(
                 /* [in] */ TreeMapEntry* first,
@@ -373,7 +405,9 @@ private:
             ECode Remove() override;
         };
 
-        class SubMapKeyIterator : public SubMapIterator {
+        class SubMapKeyIterator
+            : public SubMapIterator
+        {
         public:
             SubMapKeyIterator(
                 /* [in] */ TreeMapEntry* first,
@@ -387,7 +421,9 @@ private:
             ECode Remove() override;
         };
 
-        class DescendingSubMapKeyIterator : public SubMapIterator {
+        class DescendingSubMapKeyIterator
+            : public SubMapIterator
+        {
         public:
             DescendingSubMapKeyIterator(
                 /* [in] */ TreeMapEntry* first,
@@ -598,9 +634,13 @@ private:
         Boolean mHoldRef;
     };
 
-    class AscendingSubMap final : public NavigableSubMap {
+    class AscendingSubMap final
+        : public NavigableSubMap
+    {
     public:
-        class AscendingEntrySetView : public EntrySetView {
+        class AscendingEntrySetView
+            : public EntrySetView
+        {
         public:
             AscendingEntrySetView(
                 /* [in] */ NavigableSubMap* owner)
@@ -668,9 +708,13 @@ private:
             /* [in] */ IInterface* key) override;
     };
 
-    class DescendingSubMap : public NavigableSubMap {
+    class DescendingSubMap
+        : public NavigableSubMap
+    {
     public:
-        class DescendingEntrySetView : public EntrySetView {
+        class DescendingEntrySetView
+            : public EntrySetView
+        {
         public:
             DescendingEntrySetView(
                 /* [in] */ NavigableSubMap* owner)
@@ -741,7 +785,11 @@ private:
         AutoPtr<IComparator> mReverseComparator;
     };
 
-    class SubMapInternal : public AbstractMap, public ISortedMap, public ISerializable {
+    class SubMapInternal
+        : public AbstractMap
+        , public ISortedMap
+        , public ISerializable
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -771,7 +819,10 @@ private:
             /* [out] */ AutoPtr<IComparator>& comparator) override;
     };
 
-    class TreeMapEntry : public SyncObject, public IMapEntry {
+    class TreeMapEntry
+        : public SyncObject
+        , public IMapEntry
+    {
     public:
         TreeMapEntry(
             /* [in] */ IInterface* key,

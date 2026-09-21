@@ -28,7 +28,10 @@ namespace como {
 namespace util {
 namespace calendar {
 
-class Era : public SyncObject, public IEra {
+class COM_PUBLIC Era
+    : public SyncObject
+    , public IEra
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -24,7 +24,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class Extension : public Object {
+class Extension
+    : public Object
+{
 public:
     Extension(
         /* [in] */ Char key);

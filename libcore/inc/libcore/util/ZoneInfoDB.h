@@ -34,9 +34,14 @@ using libcore::io::IMemoryMappedFile;
 namespace libcore {
 namespace util {
 
-class ZoneInfoDB : public IZoneInfoDB {
+class COM_PUBLIC ZoneInfoDB
+    : public IZoneInfoDB
+{
 public:
-    class TzData : public SyncObject, public IZoneInfoDBTzData {
+    class TzData
+        : public SyncObject
+        , public IZoneInfoDBTzData
+    {
     public:
         virtual ~TzData();
 

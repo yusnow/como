@@ -30,7 +30,10 @@ using como::util::IArrayList;
 namespace como {
 namespace text {
 
-class CharacterIteratorFieldDelegate : public SyncObject, public IFormatFieldDelegate {
+class COM_PUBLIC CharacterIteratorFieldDelegate
+    : public SyncObject
+    , public IFormatFieldDelegate
+{
 public:
     CharacterIteratorFieldDelegate();
 

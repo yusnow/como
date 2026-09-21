@@ -35,7 +35,10 @@ namespace io {
  * an IInputStream into characters. All the real work is delegated to
  * charset::StreamDecoder, which drives an ICharsetDecoder.
  */
-class InputStreamReader : public Reader, public IInputStreamReader {
+class COM_PUBLIC InputStreamReader
+    : public Reader
+    , public IInputStreamReader
+{
 protected:
     virtual ~InputStreamReader();
 

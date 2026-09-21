@@ -25,7 +25,10 @@ using como::core::SyncObject;
 namespace como {
 namespace text {
 
-class ParsePosition : public SyncObject, public IParsePosition {
+class COM_PUBLIC ParsePosition
+    : public SyncObject
+    , public IParsePosition
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -39,12 +39,17 @@ using como::util::IVector;
 namespace como {
 namespace text {
 
-class AttributedString : public SyncObject, public IAttributedString {
+class COM_PUBLIC AttributedString
+    : public SyncObject
+    , public IAttributedString
+{
 private:
-    class AttributedStringIterator : public SyncObject,
-                                     public IAttributedCharacterIterator,
-                                     public ICharacterIterator,
-                                     public ICloneable {
+    class AttributedStringIterator
+        : public SyncObject
+        , public IAttributedCharacterIterator
+        , public ICharacterIterator
+        , public ICloneable
+    {
     public:
         COMO_INTERFACE_DECL();
 
@@ -148,7 +153,9 @@ private:
         AutoPtr<AttributedString> mOwner;
     };
 
-    class AttributeMap : public AbstractMap {
+    class AttributeMap
+        : public AbstractMap
+    {
     public:
         AttributeMap(
             /* [in] */ AttributedString* owner,

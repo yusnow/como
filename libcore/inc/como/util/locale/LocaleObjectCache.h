@@ -31,9 +31,14 @@ namespace como {
 namespace util {
 namespace locale {
 
-class LocaleObjectCache : public Object {
+class LocaleObjectCache
+    : public Object
+{
 private:
-    class CacheEntry : public LightRefBase, public IObjectObserver {
+    class CacheEntry
+        : public LightRefBase
+        , public IObjectObserver
+    {
     public:
         CacheEntry(
             /* [in] */ IInterface* key,

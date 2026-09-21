@@ -50,7 +50,11 @@ namespace como {
 namespace io {
 namespace charset {
 
-class Charset : public SyncObject, public ICharset, public IComparable {
+class COM_PUBLIC Charset
+    : public SyncObject
+    , public ICharset
+    , public IComparable
+{
 public:
     COMO_INTERFACE_DECL();
 

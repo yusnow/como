@@ -24,7 +24,7 @@ namespace como {
 namespace io {
 namespace charset {
 
-class StandardCharsets {
+class COM_PUBLIC StandardCharsets {
 public:
     static AutoPtr<ICharset> GetUTF_8();
 };

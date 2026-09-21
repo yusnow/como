@@ -22,7 +22,7 @@
 namespace como {
 namespace core {
 
-class StringToReal {
+class COM_PUBLIC StringToReal {
 private:
     class StringExponentPair {
     public:

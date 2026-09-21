@@ -28,7 +28,11 @@ using libcore::io::IMemoryMappedFile;
 namespace libcore {
 namespace io {
 
-class MemoryMappedFile : public SyncObject, public IMemoryMappedFile, public IAutoCloseable {
+class COM_PUBLIC MemoryMappedFile
+    : public SyncObject
+    , public IMemoryMappedFile
+    , public IAutoCloseable
+{
 public:
     COMO_INTERFACE_DECL();
 

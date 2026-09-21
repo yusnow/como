@@ -52,7 +52,11 @@ namespace io {
  * a failure is remembered and only surfaces through CheckError, which is what
  * makes a PrintStream usable for System.out.
  */
-class PrintStream : public FilterOutputStream, public IPrintStream, public IAppendable {
+class COM_PUBLIC PrintStream
+    : public FilterOutputStream
+    , public IPrintStream
+    , public IAppendable
+{
 public:
     COMO_INTERFACE_DECL();
 

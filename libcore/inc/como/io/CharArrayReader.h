@@ -28,7 +28,9 @@ namespace io {
  * source is a char array. The array is shared, not copied, exactly as Java
  * does, and closing the reader drops the reference.
  */
-class CharArrayReader : public Reader {
+class CharArrayReader
+    : public Reader
+{
 public:
     COMO_INTERFACE_DECL();
 

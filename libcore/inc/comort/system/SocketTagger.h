@@ -33,7 +33,10 @@ namespace system {
 /**
  * Callbacks for socket assignment and reassignment.
  */
-class SocketTagger : public SyncObject, public ISocketTagger {
+class COM_PUBLIC SocketTagger
+    : public SyncObject
+    , public ISocketTagger
+{
 public:
     COMO_INTERFACE_DECL();
 

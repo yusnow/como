@@ -36,8 +36,10 @@ namespace misc {
 
 class FloatingDecimal {
 private:
-    class ExceptionalBinaryToASCIIBuffer : public Object,
-                                           public IFloatingDecimalBinaryToASCIIConverter {
+    class ExceptionalBinaryToASCIIBuffer
+        : public Object
+        , public IFloatingDecimalBinaryToASCIIConverter
+    {
     public:
         ExceptionalBinaryToASCIIBuffer(
             /* [in] */ const String& image,
@@ -75,7 +77,10 @@ private:
         Boolean mIsNegative;
     };
 
-    class BinaryToASCIIBuffer : public Object, public IFloatingDecimalBinaryToASCIIConverter {
+    class BinaryToASCIIBuffer
+        : public Object
+        , public IFloatingDecimalBinaryToASCIIConverter
+    {
     public:
         BinaryToASCIIBuffer();
 
@@ -187,8 +192,10 @@ private:
         };
     };
 
-    class PreparedASCIIToBinaryBuffer : public Object,
-                                        public IFloatingDecimalASCIIToBinaryConverter {
+    class PreparedASCIIToBinaryBuffer
+        : public Object
+        , public IFloatingDecimalASCIIToBinaryConverter
+    {
     public:
         PreparedASCIIToBinaryBuffer(
             /* [in] */ Double doubleVal,
@@ -207,7 +214,10 @@ private:
         Float mFloatVal;
     };
 
-    class ASCIIToBinaryBuffer : public Object, public IFloatingDecimalASCIIToBinaryConverter {
+    class ASCIIToBinaryBuffer
+        : public Object
+        , public IFloatingDecimalASCIIToBinaryConverter
+    {
     public:
         ASCIIToBinaryBuffer(
             /* [in] */ Boolean negSign,

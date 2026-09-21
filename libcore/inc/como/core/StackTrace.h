@@ -34,9 +34,15 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-class StackTrace : public SyncObject, public IStackTrace, public ISerializable {
+class COM_PUBLIC StackTrace
+    : public SyncObject
+    , public IStackTrace
+    , public ISerializable
+{
 private:
-    class PrintStreamOrWriter : public LightRefBase {
+    class PrintStreamOrWriter
+        : public LightRefBase
+    {
     public:
         virtual AutoPtr<ISynchronize> Lock() = 0;
 
@@ -44,7 +50,9 @@ private:
             /* [in] */ IInterface* o) = 0;
     };
 
-    class WrappedPrintStream : public PrintStreamOrWriter {
+    class WrappedPrintStream
+        : public PrintStreamOrWriter
+    {
     public:
         WrappedPrintStream(
             /* [in] */ IPrintStream* printStream)
@@ -61,7 +69,9 @@ private:
         AutoPtr<IPrintStream> mPrintStream;
     };
 
-    class WrappedPrintWriter : public PrintStreamOrWriter {
+    class WrappedPrintWriter
+        : public PrintStreamOrWriter
+    {
     public:
         WrappedPrintWriter(
             /* [in] */ IPrintWriter* printWriter)

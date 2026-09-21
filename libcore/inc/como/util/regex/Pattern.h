@@ -31,7 +31,11 @@ namespace como {
 namespace util {
 namespace regex {
 
-class Pattern final : public SyncObject, public IPattern, public ISerializable {
+class COM_PUBLIC Pattern final
+    : public SyncObject
+    , public IPattern
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

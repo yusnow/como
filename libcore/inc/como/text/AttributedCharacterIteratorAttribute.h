@@ -27,8 +27,10 @@ using como::util::IMap;
 namespace como {
 namespace text {
 
-class AttributedCharacterIteratorAttribute : public SyncObject,
-                                             public IAttributedCharacterIterator::IAttribute {
+class COM_PUBLIC AttributedCharacterIteratorAttribute
+    : public SyncObject
+    , public IAttributedCharacterIterator::IAttribute
+{
 public:
     COMO_INTERFACE_DECL();
 

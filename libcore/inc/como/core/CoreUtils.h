@@ -27,70 +27,70 @@
 namespace como {
 namespace core {
 
-class CoreUtils {
+class COM_PUBLIC CoreUtils {
 public:
-    COM_PUBLIC static AutoPtr<IChar> Box(
+    static AutoPtr<IChar> Box(
         /* [in] */ Char c);
 
-    COM_PUBLIC static AutoPtr<IBoolean> Box(
+    static AutoPtr<IBoolean> Box(
         /* [in] */ Boolean b);
 
-    COM_PUBLIC static AutoPtr<IInteger> Box(
+    static AutoPtr<IInteger> Box(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static AutoPtr<ILong> Box(
+    static AutoPtr<ILong> Box(
         /* [in] */ Long l);
 
-    COM_PUBLIC static AutoPtr<IDouble> Box(
+    static AutoPtr<IDouble> Box(
         /* [in] */ Double d);
 
-    COM_PUBLIC static AutoPtr<ICharSequence> Box(
+    static AutoPtr<ICharSequence> Box(
         /* [in] */ const char* str);
 
-    COM_PUBLIC static AutoPtr<ICharSequence> Box(
+    static AutoPtr<ICharSequence> Box(
         /* [in] */ const String& str);
 
-    COM_PUBLIC static Array<ICharSequence*> Box(
+    static Array<ICharSequence*> Box(
         /* [in] */ const Array<String>& strArray);
 
-    COM_PUBLIC static AutoPtr<IArray> Box(
+    static AutoPtr<IArray> Box(
         /* [in] */ const Array<IInterface*>& objArray);
 
-    COM_PUBLIC static Char Unbox(
+    static Char Unbox(
         /* [in] */ IChar* ch);
 
-    COM_PUBLIC static Boolean Unbox(
+    static Boolean Unbox(
         /* [in] */ IBoolean* bo);
 
-    COM_PUBLIC static Integer Unbox(
+    static Integer Unbox(
         /* [in] */ IInteger* io);
 
-    COM_PUBLIC static Long Unbox(
+    static Long Unbox(
         /* [in] */ ILong* lo);
 
-    COM_PUBLIC static Double Unbox(
+    static Double Unbox(
         /* [in] */ IDouble* dobj);
 
-    COM_PUBLIC static String Unbox(
+    static String Unbox(
         /* [in] */ ICharSequence* seq);
 
-    COM_PUBLIC static Array<String> Unbox(
+    static Array<String> Unbox(
         /* [in] */ const Array<ICharSequence*>& seqArray);
 
-    COM_PUBLIC static Array<IInterface*> Unbox(
+    static Array<IInterface*> Unbox(
         /* [in] */ IArray* arrObj);
 
-    COM_PUBLIC static Array<Short> ToUTF16Chars(
+    static Array<Short> ToUTF16Chars(
         /* [in] */ const Array<Char>& chars);
 
-    COM_PUBLIC static ECode ToChars(
+    static ECode ToChars(
         /* [in] */ const Array<Short>& utf16chars,
         /* [out] */ Array<Char>& chars);
 
-    COM_PUBLIC static Boolean GetBoolean(
+    static Boolean GetBoolean(
         /* [in] */ const String& name);
 
-    COM_PUBLIC static AutoPtr<IInterface> Clone(
+    static AutoPtr<IInterface> Clone(
         /* [in] */ IInterface* obj,
         /* [in] */ const InterfaceID& iid);
 };

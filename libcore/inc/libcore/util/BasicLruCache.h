@@ -27,7 +27,10 @@ using como::util::IMap;
 namespace libcore {
 namespace util {
 
-class BasicLruCache : public SyncObject, public IBasicLruCache {
+class COM_PUBLIC BasicLruCache
+    : public SyncObject
+    , public IBasicLruCache
+{
 public:
     COMO_INTERFACE_DECL();
 

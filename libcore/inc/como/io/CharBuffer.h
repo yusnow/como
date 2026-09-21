@@ -34,12 +34,14 @@ using como::core::IReadable;
 namespace como {
 namespace io {
 
-class CharBuffer : public Buffer,
-                   public ICharBuffer,
-                   public IComparable,
-                   public IAppendable,
-                   public ICharSequence,
-                   public IReadable {
+class COM_PUBLIC CharBuffer
+    : public Buffer
+    , public ICharBuffer
+    , public IComparable
+    , public IAppendable
+    , public ICharSequence
+    , public IReadable
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -23,7 +23,10 @@
 namespace como {
 namespace util {
 
-class AbstractQueue : public AbstractCollection, public IQueue {
+class COM_PUBLIC AbstractQueue
+    : public AbstractCollection
+    , public IQueue
+{
 public:
     COMO_INTERFACE_DECL();
 

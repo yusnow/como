@@ -24,7 +24,10 @@
 namespace como {
 namespace io {
 
-class MappedByteBuffer : public ByteBuffer, public IMappedByteBuffer {
+class COM_PUBLIC MappedByteBuffer
+    : public ByteBuffer
+    , public IMappedByteBuffer
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -33,13 +33,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Vector : public AbstractList,
-               public IVector,
-               public IRandomAccess,
-               public ICloneable,
-               public ISerializable {
+class COM_PUBLIC Vector
+    : public AbstractList
+    , public IVector
+    , public IRandomAccess
+    , public ICloneable
+    , public ISerializable
+{
 protected:
-    class Itr : public SyncObject, public IIterator {
+    class Itr
+        : public SyncObject
+        , public IIterator
+    {
     public:
         Itr(
             /* [in] */ Vector* owner);
@@ -66,7 +71,10 @@ protected:
         AutoPtr<Vector> mOwner;
     };
 
-    class ListItr : public Itr, public IListIterator {
+    class ListItr
+        : public Itr
+        , public IListIterator
+    {
     public:
         ListItr(
             /* [in] */ Vector* owner,

@@ -46,7 +46,10 @@ namespace action {
  * </pre>
  *
  */
-class GetPropertyAction : public SyncObject, public IPrivilegedAction {
+class COM_PUBLIC GetPropertyAction
+    : public SyncObject
+    , public IPrivilegedAction
+{
 public:
     COMO_INTERFACE_DECL();
 

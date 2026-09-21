@@ -54,7 +54,9 @@ protected:
     NativeFaultManager* const mManager;
 };
 
-class StackOverflowHandler : public NativeFaultHandler {
+class StackOverflowHandler
+    : public NativeFaultHandler
+{
 public:
     explicit StackOverflowHandler(
         /* [in] */ NativeFaultManager* manager);

@@ -26,9 +26,15 @@
 namespace como {
 namespace util {
 
-class AbstractList : public AbstractCollection, public IList {
+class COM_PUBLIC AbstractList
+    : public AbstractCollection
+    , public IList
+{
 private:
-    class Itr : public LightRefBase, public IIterator {
+    class Itr
+        : public LightRefBase
+        , public IIterator
+    {
     public:
         Itr(
             /* [in] */ AbstractList* owner)
@@ -70,7 +76,10 @@ private:
         Integer mExpectedModCount;
     };
 
-    class ListItr : public Itr, public IListIterator {
+    class ListItr
+        : public Itr
+        , public IListIterator
+    {
     public:
         ListItr(
             /* [in] */ AbstractList* owner,

@@ -29,7 +29,10 @@ namespace misc {
 
 static Array<IFDBigInteger*> CreatePOW_5_CACHE(Integer max_five_pow, const Integer[], Integer);
 
-class FDBigInteger : public SyncObject, public IFDBigInteger {
+class COM_PUBLIC FDBigInteger
+    : public SyncObject
+    , public IFDBigInteger
+{
 public:
     COMO_INTERFACE_DECL();
 

@@ -24,7 +24,10 @@
 namespace como {
 namespace io {
 
-class BufferedWriter : public Writer, public IBufferedWriter {
+class COM_PUBLIC BufferedWriter
+    : public Writer
+    , public IBufferedWriter
+{
 public:
     COMO_INTERFACE_DECL();
 

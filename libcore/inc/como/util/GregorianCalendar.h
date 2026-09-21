@@ -39,7 +39,10 @@ using como::util::calendar::IJulianCalendar;
 namespace como {
 namespace util {
 
-class GregorianCalendar : public Calendar, public IGregorianCalendar {
+class COM_PUBLIC GregorianCalendar
+    : public Calendar
+    , public IGregorianCalendar
+{
 public:
     COMO_INTERFACE_DECL();
 

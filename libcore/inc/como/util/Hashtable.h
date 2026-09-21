@@ -40,14 +40,18 @@ using como::io::ISerializable;
 namespace como {
 namespace util {
 
-class Hashtable : public SyncObject,
-                  public IHashtable,
-                  public IDictionary,
-                  public IMap,
-                  public ICloneable,
-                  public ISerializable {
+class COM_PUBLIC Hashtable
+    : public SyncObject
+    , public IHashtable
+    , public IDictionary
+    , public IMap
+    , public ICloneable
+    , public ISerializable
+{
 private:
-    class KeySet : public AbstractSet {
+    class KeySet
+        : public AbstractSet
+    {
     public:
         KeySet(
             /* [in] */ Hashtable* owner)
@@ -73,7 +77,9 @@ private:
         Hashtable* mOwner;
     };
 
-    class EntrySet : public AbstractSet {
+    class EntrySet
+        : public AbstractSet
+    {
     public:
         EntrySet(
             /* [in] */ Hashtable* owner)
@@ -103,7 +109,9 @@ private:
         Hashtable* mOwner;
     };
 
-    class ValueCollection : public AbstractCollection {
+    class ValueCollection
+        : public AbstractCollection
+    {
     public:
         ValueCollection(
             /* [in] */ Hashtable* owner)
@@ -125,7 +133,10 @@ private:
         Hashtable* mOwner;
     };
 
-    class HashtableEntry : public LightRefBase, public IMapEntry {
+    class HashtableEntry
+        : public LightRefBase
+        , public IMapEntry
+    {
     public:
         HashtableEntry(
             /* [in] */ Integer hash,
@@ -167,7 +178,11 @@ private:
         friend class Hashtable;
     };
 
-    class Enumerator : public LightRefBase, public IEnumeration, public IIterator {
+    class Enumerator
+        : public LightRefBase
+        , public IEnumeration
+        , public IIterator
+    {
     public:
         Enumerator(
             /* [in] */ Hashtable* owner,

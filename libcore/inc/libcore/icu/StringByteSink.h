@@ -28,7 +28,9 @@ using como::core::IStringBuilder;
 namespace libcore {
 namespace icu {
 
-class StringByteSink : public U_ICU_NAMESPACE::ByteSink {
+class StringByteSink
+    : public U_ICU_NAMESPACE::ByteSink
+{
 public:
     StringByteSink();
 

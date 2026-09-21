@@ -30,7 +30,9 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetEncoderICU : public CharsetEncoder {
+class COM_PUBLIC CharsetEncoderICU
+    : public CharsetEncoder
+{
 public:
     ~CharsetEncoderICU();
 

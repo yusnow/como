@@ -28,7 +28,7 @@ using como::core::IComparable;
 namespace como {
 namespace io {
 
-class FloatBuffer
+class COM_PUBLIC FloatBuffer
     : public Buffer
     , public IFloatBuffer
     , public IComparable

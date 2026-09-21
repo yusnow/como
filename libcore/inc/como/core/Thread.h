@@ -31,7 +31,10 @@ using como::io::IInterruptible;
 namespace como {
 namespace core {
 
-class COM_PUBLIC Thread : public Runnable, public IThread {
+class COM_PUBLIC Thread
+    : public Runnable
+    , public IThread
+{
 private:
     /** Park states */
     class ParkState {

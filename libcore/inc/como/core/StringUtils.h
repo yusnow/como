@@ -27,111 +27,111 @@ using como::util::ILocale;
 namespace como {
 namespace core {
 
-class StringUtils {
+class COM_PUBLIC StringUtils {
 public:
-    COM_PUBLIC static ECode ParseByte(
+    static ECode ParseByte(
         /* [in] */ const String& s,
         /* [out] */ Byte& value);
 
-    COM_PUBLIC static ECode ParseByte(
+    static ECode ParseByte(
         /* [in] */ const String& s,
         /* [in] */ Integer radix,
         /* [out] */ Byte& value);
 
-    COM_PUBLIC static ECode ParseShort(
+    static ECode ParseShort(
         /* [in] */ const String& s,
         /* [out] */ Short& value);
 
-    COM_PUBLIC static ECode ParseShort(
+    static ECode ParseShort(
         /* [in] */ const String& s,
         /* [in] */ Integer radix,
         /* [out] */ Short& value);
 
-    COM_PUBLIC static ECode ParseInteger(
+    static ECode ParseInteger(
         /* [in] */ const String& s,
         /* [out] */ Integer& value);
 
-    COM_PUBLIC static ECode ParseInteger(
+    static ECode ParseInteger(
         /* [in] */ const String& s,
         /* [in] */ Integer radix,
         /* [out] */ Integer& value);
 
-    COM_PUBLIC static ECode ParseLong(
+    static ECode ParseLong(
         /* [in] */ const String& s,
         /* [out] */ Long& value);
 
-    COM_PUBLIC static ECode ParseLong(
+    static ECode ParseLong(
         /* [in] */ const String& s,
         /* [in] */ Integer radix,
         /* [out] */ Long& value);
 
-    COM_PUBLIC static ECode ParseFloat(
+    static ECode ParseFloat(
         /* [in] */ const String& s,
         /* [out] */ Float& value);
 
-    COM_PUBLIC static ECode ParseDouble(
+    static ECode ParseDouble(
         /* [in] */ const String& s,
         /* [out] */ Double& value);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Boolean b);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Byte b);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Short b);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Integer i,
         /* [in] */ Integer radix);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Long i);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Long i,
         /* [in] */ Integer radix);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Float f);
 
-    COM_PUBLIC static String ToString(
+    static String ToString(
         /* [in] */ Double d);
 
-    COM_PUBLIC static String ToOctalString(
+    static String ToOctalString(
         /* [in] */ Integer i);
 
-    COM_PUBLIC static String ToOctalString(
+    static String ToOctalString(
         /* [in] */ Long i);
 
-    COM_PUBLIC static String ToHexString(
+    static String ToHexString(
         /* [in] */ Integer i,
         /* [in] */ Boolean upperCase = false,
         /* [in] */ Integer minWidth = 0);
 
-    COM_PUBLIC static String ToHexString(
+    static String ToHexString(
         /* [in] */ Long i,
         /* [in] */ Boolean upperCase = false);
 
-    COM_PUBLIC static String ToHexString(
+    static String ToHexString(
         /* [in] */ Double d);
 
-    COM_PUBLIC static ECode ToString(
+    static ECode ToString(
         /* [in] */ const String& str,
         /* [in] */ const String& charsetName,
         /* [out] */ String& decodedStr);
 
-    COM_PUBLIC static ECode ReplaceFirst(
+    static ECode ReplaceFirst(
         /* [in] */ const String& input,
         /* [in] */ const String& regex,
         /* [in] */ const String& replacement,
         /* [out] */ String& result);
 
-    COM_PUBLIC static ECode ReplaceAll(
+    static ECode ReplaceAll(
         /* [in] */ const String& input,
         /* [in] */ const String& regex,
         /* [in] */ const String& replacement,
@@ -141,21 +141,21 @@ public:
         /* [in] */ const String& input,
         /* [in] */ const String& regex);
 
-    COM_PUBLIC static Array<String> Split(
+    static Array<String> Split(
         /* [in] */ const String& input,
         /* [in] */ const String& regex,
         /* [in] */ Integer limit);
 
-    COM_PUBLIC static String Format(
+    static String Format(
         /* [in] */ const String& format,
         /* [in] */ const Array<IInterface*>* args);
 
-    COM_PUBLIC static String Format(
+    static String Format(
         /* [in] */ ILocale* l,
         /* [in] */ const String& format,
         /* [in] */ const Array<IInterface*>* args);
 
-    COM_PUBLIC static AutoPtr<IComparator> GetStringCASE_INSENSITIVE_ORDER();
+    static AutoPtr<IComparator> GetStringCASE_INSENSITIVE_ORDER();
 
 private:
     StringUtils();

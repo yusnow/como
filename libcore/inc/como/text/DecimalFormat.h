@@ -35,7 +35,10 @@ using como::util::concurrent::IConcurrentMap;
 namespace como {
 namespace text {
 
-class DecimalFormat : public NumberFormat, public IDecimalFormat {
+class COM_PUBLIC DecimalFormat
+    : public NumberFormat
+    , public IDecimalFormat
+{
 public:
     ~DecimalFormat();
 

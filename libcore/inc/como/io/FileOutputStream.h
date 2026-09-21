@@ -36,7 +36,7 @@ using libcore::io::IoTracker;
 namespace como {
 namespace io {
 
-class FileOutputStream
+class COM_PUBLIC FileOutputStream
     : public OutputStream
     , public IFileOutputStream
 {

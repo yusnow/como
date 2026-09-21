@@ -25,7 +25,9 @@ namespace como {
 namespace io {
 namespace charset {
 
-class CharsetICU : public Charset {
+class COM_PUBLIC CharsetICU
+    : public Charset
+{
 public:
     ECode Constructor(
         /* [in] */ const String& canonicalName,

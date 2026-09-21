@@ -41,10 +41,14 @@ using como::text::IParsePosition;
 namespace libcore {
 namespace icu {
 
-class NativeDecimalFormat : public SyncObject {
+class NativeDecimalFormat
+    : public SyncObject
+{
 public:
     // Utility to get information about field positions from native (ICU) code.
-    class FieldPositionIterator : public Object {
+    class FieldPositionIterator
+        : public Object
+    {
     public:
         static AutoPtr<FieldPositionIterator> ForFieldPosition(
             /* [in] */ IFieldPosition* fp);

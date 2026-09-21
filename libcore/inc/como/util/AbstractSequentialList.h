@@ -22,7 +22,9 @@
 namespace como {
 namespace util {
 
-class AbstractSequentialList : public AbstractList {
+class AbstractSequentialList
+    : public AbstractList
+{
 protected:
     ECode Constructor();
 

@@ -24,7 +24,9 @@ namespace como {
 namespace util {
 namespace locale {
 
-class StringTokenIterator : public LightRefBase {
+class StringTokenIterator
+    : public LightRefBase
+{
 public:
     ECode Constructor(
         /* [in] */ const String& text,

@@ -31,9 +31,17 @@ using como::io::ISerializable;
 namespace como {
 namespace text {
 
-class BaseFormat : public SyncObject, public IFormat, public ISerializable, public ICloneable {
+class COM_PUBLIC BaseFormat
+    : public SyncObject
+    , public IFormat
+    , public ISerializable
+    , public ICloneable
+{
 public:
-    class Field : public AttributedCharacterIteratorAttribute, public IFormatField {
+    class Field
+        : public AttributedCharacterIteratorAttribute
+        , public IFormatField
+    {
     protected:
         COMO_INTERFACE_DECL();
 

@@ -29,9 +29,15 @@ using como::core::SyncObject;
 namespace como {
 namespace text {
 
-class FieldPosition : public SyncObject, public IFieldPosition {
+class COM_PUBLIC FieldPosition
+    : public SyncObject
+    , public IFieldPosition
+{
 private:
-    class Delegate : public SyncObject, public IFormatFieldDelegate {
+    class Delegate
+        : public SyncObject
+        , public IFormatFieldDelegate
+    {
     public:
         Delegate(
             /* [in] */ FieldPosition* owner)

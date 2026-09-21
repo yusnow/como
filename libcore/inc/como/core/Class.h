@@ -37,7 +37,10 @@ namespace core {
  * The class is the base of CClass, the coclass the metadata declares, so
  * every constructor of the CDL declaration is answered here.
  */
-class Class : public SyncObject, public IClass {
+class COM_PUBLIC Class
+    : public SyncObject
+    , public IClass
+{
 public:
     COMO_INTERFACE_DECL();
 

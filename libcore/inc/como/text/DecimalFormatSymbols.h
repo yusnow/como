@@ -35,10 +35,12 @@ using como::util::concurrent::IConcurrentHashMap;
 namespace como {
 namespace text {
 
-class DecimalFormatSymbols : public SyncObject,
-                             public IDecimalFormatSymbols,
-                             public ICloneable,
-                             public ISerializable {
+class COM_PUBLIC DecimalFormatSymbols
+    : public SyncObject
+    , public IDecimalFormatSymbols
+    , public ICloneable
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 

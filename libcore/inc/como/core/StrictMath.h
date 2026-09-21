@@ -22,7 +22,7 @@
 namespace como {
 namespace core {
 
-class StrictMath {
+class COM_PUBLIC StrictMath {
 public:
     static Double Log(
         /* [in] */ Double a);

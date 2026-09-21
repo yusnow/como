@@ -24,9 +24,14 @@
 namespace como {
 namespace util {
 
-class LinkedHashMap : public HashMap, public ILinkedHashMap {
+class COM_PUBLIC LinkedHashMap
+    : public HashMap
+    , public ILinkedHashMap
+{
 public:
-    class LinkedHashMapEntry : public HashMap::Node {
+    class LinkedHashMapEntry
+        : public HashMap::Node
+    {
     public:
         LinkedHashMapEntry(
             /* [in] */ Integer hash,
@@ -40,7 +45,9 @@ public:
         LinkedHashMapEntry* mAfter = nullptr;
     };
 
-    class LinkedKeySet : public AbstractSet {
+    class LinkedKeySet
+        : public AbstractSet
+    {
     public:
         inline LinkedKeySet(
             /* [in] */ LinkedHashMap* owner)
@@ -66,7 +73,9 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedValues : public AbstractCollection {
+    class LinkedValues
+        : public AbstractCollection
+    {
     public:
         inline LinkedValues(
             /* [in] */ LinkedHashMap* owner)
@@ -88,7 +97,9 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedEntrySet : public AbstractSet {
+    class LinkedEntrySet
+        : public AbstractSet
+    {
     public:
         inline LinkedEntrySet(
             /* [in] */ LinkedHashMap* owner)
@@ -114,7 +125,10 @@ public:
         LinkedHashMap* mOwner;
     };
 
-    class LinkedHashIterator : public LightRefBase, public IIterator {
+    class LinkedHashIterator
+        : public LightRefBase
+        , public IIterator
+    {
     public:
         inline LinkedHashIterator(
             /* [in] */ LinkedHashMap* owner)
@@ -138,7 +152,9 @@ public:
         Integer mExpectedModCount;
     };
 
-    class LinkedKeyIterator : public LinkedHashIterator {
+    class LinkedKeyIterator
+        : public LinkedHashIterator
+    {
     public:
         inline LinkedKeyIterator(
             /* [in] */ LinkedHashMap* owner)
@@ -148,7 +164,9 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class LinkedValueIterator : public LinkedHashIterator {
+    class LinkedValueIterator
+        : public LinkedHashIterator
+    {
     public:
         inline LinkedValueIterator(
             /* [in] */ LinkedHashMap* owner)
@@ -158,7 +176,9 @@ public:
             /* [out] */ AutoPtr<IInterface>& object) override;
     };
 
-    class LinkedEntryIterator : public LinkedHashIterator {
+    class LinkedEntryIterator
+        : public LinkedHashIterator
+    {
     public:
         inline LinkedEntryIterator(
             /* [in] */ LinkedHashMap* owner)

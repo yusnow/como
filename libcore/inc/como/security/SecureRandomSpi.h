@@ -27,7 +27,11 @@ using como::io::ISerializable;
 namespace como {
 namespace security {
 
-class SecureRandomSpi : public SyncObject, public ISecureRandomSpi, public ISerializable {
+class COM_PUBLIC SecureRandomSpi
+    : public SyncObject
+    , public ISecureRandomSpi
+    , public ISerializable
+{
 public:
     COMO_INTERFACE_DECL();
 
