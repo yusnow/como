@@ -19,9 +19,12 @@ project(MessageFormatTest CXX)
 set(LIBCORE_COMO_TEXT_MESSAGEFORMAT_SRC_DIR ${LIBCORE_COMO_TEXT_SRC_DIR}/messageformat)
 set(LIBCORE_COMO_TEXT_MESSAGEFORMAT_OBJ_DIR ${LIBCORE_COMO_TEXT_OBJ_DIR}/messageformat)
 
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
+
 include_directories(
     ./
     ${INC_DIR}
+    ${LIBCORE_DIR}/inc
     ${LIBCORE_COMO_TEXT_MESSAGEFORMAT_OBJ_DIR})
 
 set(SOURCES

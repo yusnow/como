@@ -32,6 +32,14 @@
 #include "como.text.IParsePosition.h"
 #include "como.util.CLocale.h"
 #include "como.util.ILocale.h"
+#include "como.text.CChoiceFormat.h"
+#include "como.core.ILong.h"
+#include "como.text.IDateFormat.h"
+#include "como.text.INumberFormat.h"
+#include "como.util.CDate.h"
+#include "como.util.IDate.h"
+#include "como/text/DateFormat.h"
+#include "como/text/NumberFormat.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -49,6 +57,14 @@ using como::text::IChoiceFormat;
 using como::text::IFormat;
 using como::text::IID_IChoiceFormat;
 using como::text::IID_IFormat;
+using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::text::DateFormat;
+using como::text::IDateFormat;
+using como::text::INumberFormat;
+using como::text::NumberFormat;
+using como::util::CDate;
+using como::util::IDate;
+using como::util::IID_IDate;
 using como::text::IID_IMessageFormat;
 using como::text::IID_IParsePosition;
 using como::text::IMessageFormat;
@@ -271,6 +287,299 @@ TEST(MessageFormatTest, InterfacesAreProbeable)
     String desc;
     ASSERT_EQ(NOERROR, IObject::Probe(format)->ToString(desc));
     EXPECT_FALSE(desc.IsNull());
+}
+
+/* The time of the world that is neither before nor after the one the clocks
+ * are set by, and the place whose words the tests ask for. */
+static AutoPtr<IDate> NewEpochDate()
+{
+    AutoPtr<IDate> date;
+    EXPECT_EQ(NOERROR, CDate::New(
+            0LL, IID_IDate, (IInterface**)&date));
+    return date;
+}
+
+static AutoPtr<ILocale> NewUsLocale()
+{
+    AutoPtr<ILocale> locale;
+    EXPECT_EQ(NOERROR, CLocale::New(
+            String("en"), String("US"), IID_ILocale, (IInterface**)&locale));
+    return locale;
+}
+
+/* What one of the ready-made ways of writing a day makes of the time above,
+ * in the place above. */
+static String WrittenAsADay(
+    /* [in] */ Integer style,
+    /* [in] */ ILocale* locale,
+    /* [in] */ IDate* date)
+{
+    AutoPtr<IDateFormat> format;
+    EXPECT_EQ(NOERROR, DateFormat::GetDateInstance(style, locale, format));
+    if (nullptr == format) {
+        return String("");
+    }
+    String text;
+    EXPECT_EQ(NOERROR, format->Format(date, text));
+    return text;
+}
+
+/* What one of the ready-made ways of writing a clock makes of the time above,
+ * in the place above. */
+static String WrittenAsAClock(
+    /* [in] */ Integer style,
+    /* [in] */ ILocale* locale,
+    /* [in] */ IDate* date)
+{
+    AutoPtr<IDateFormat> format;
+    EXPECT_EQ(NOERROR, DateFormat::GetTimeInstance(style, locale, format));
+    if (nullptr == format) {
+        return String("");
+    }
+    String text;
+    EXPECT_EQ(NOERROR, format->Format(date, text));
+    return text;
+}
+
+/* What one of the ready-made ways of writing a number makes of the amount,
+ * in the place above. */
+static String WrittenAsANumber(
+    /* [in] */ Integer kind,
+    /* [in] */ ILocale* locale,
+    /* [in] */ Long amount)
+{
+    AutoPtr<INumberFormat> format;
+    switch (kind) {
+        case 0:
+            EXPECT_EQ(NOERROR, NumberFormat::GetInstance(locale, format));
+            break;
+        case 1:
+            EXPECT_EQ(NOERROR, NumberFormat::GetIntegerInstance(locale, format));
+            break;
+        case 2:
+            EXPECT_EQ(NOERROR, NumberFormat::GetPercentInstance(locale, format));
+            break;
+        default:
+            EXPECT_EQ(NOERROR, NumberFormat::GetCurrencyInstance(locale, format));
+            break;
+    }
+    if (nullptr == format) {
+        return String("");
+    }
+    String text;
+    EXPECT_EQ(NOERROR, format->Format(amount, text));
+    return text;
+}
+
+/* Writes the things into the places the pattern keeps for them, and hands
+ * back what was written. */
+static String FormattedMessage(
+    /* [in] */ IMessageFormat* format,
+    /* [in] */ const Array<IInterface*>& arguments)
+{
+    AutoPtr<IStringBuffer> buffer = NewStringBuffer();
+    if (nullptr == buffer) {
+        return String("");
+    }
+    if (NOERROR != format->Format(arguments, buffer, nullptr)) {
+        return String("");
+    }
+    String message;
+    EXPECT_EQ(NOERROR, buffer->ToString(message));
+    return message;
+}
+
+TEST(MessageFormatTest, TheDayAndTheClockAreEachWrittenByItsOwnWay)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    AutoPtr<IDate> date = NewEpochDate();
+    ASSERT_TRUE(us != nullptr);
+    ASSERT_TRUE(date != nullptr);
+
+    Array<IInterface*> arguments = { date };
+
+    struct KindCase {
+        const char* pattern;
+        Integer style;
+    };
+
+    // A place that asks for a day is written by the way of writing a day
+    KindCase days[] = {
+        { "{0,date}",        IDateFormat::DEFAULT },
+        { "{0,date,short}",  IDateFormat::SHORT   },
+        { "{0,date,medium}", IDateFormat::MEDIUM  },
+        { "{0,date,long}",   IDateFormat::LONG    },
+        { "{0,date,full}",   IDateFormat::FULL    },
+    };
+    for (const KindCase& c : days) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(
+                String(c.pattern), us, IID_IMessageFormat, (IInterface**)&format));
+        String wanted = WrittenAsADay(c.style, us, date);
+        ASSERT_FALSE(wanted.IsEmpty()) << c.pattern;
+        EXPECT_STREQ(wanted.string(), FormattedMessage(format, arguments).string())
+                << c.pattern;
+    }
+
+    // A place that asks for a clock is written by the way of writing a clock
+    KindCase clocks[] = {
+        { "{0,time}",        IDateFormat::DEFAULT },
+        { "{0,time,short}",  IDateFormat::SHORT   },
+        { "{0,time,medium}", IDateFormat::MEDIUM  },
+        { "{0,time,long}",   IDateFormat::LONG    },
+        { "{0,time,full}",   IDateFormat::FULL    },
+    };
+    for (const KindCase& c : clocks) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(
+                String(c.pattern), us, IID_IMessageFormat, (IInterface**)&format));
+        String wanted = WrittenAsAClock(c.style, us, date);
+        ASSERT_FALSE(wanted.IsEmpty()) << c.pattern;
+        EXPECT_STREQ(wanted.string(), FormattedMessage(format, arguments).string())
+                << c.pattern;
+
+        // The one thing that is surely not asked for here is the day
+        String notWanted = WrittenAsADay(c.style, us, date);
+        if (!notWanted.Equals(wanted)) {
+            EXPECT_STRNE(notWanted.string(), FormattedMessage(format, arguments).string())
+                    << c.pattern;
+        }
+    }
+}
+
+TEST(MessageFormatTest, EveryPlaceIsGivenTheWayOfWritingMeantForIt)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("{0} and {1} and {2}"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IChoiceFormat> first, second, third;
+    ASSERT_EQ(NOERROR, CChoiceFormat::New(
+            String("0#nothing|1#one"), IID_IChoiceFormat, (IInterface**)&first));
+    ASSERT_EQ(NOERROR, CChoiceFormat::New(
+            String("0#nothing|1#two"), IID_IChoiceFormat, (IInterface**)&second));
+    ASSERT_EQ(NOERROR, CChoiceFormat::New(
+            String("0#nothing|1#three"), IID_IChoiceFormat, (IInterface**)&third));
+
+    // The way of writing is handed over place by place, and every one of them
+    // is to keep the one meant for it, the last as well as the first
+    Array<IFormat*> byArgument = {
+        IFormat::Probe(first), IFormat::Probe(second), IFormat::Probe(third)
+    };
+    EXPECT_EQ(NOERROR, format->SetFormatsByArgumentIndex(byArgument));
+
+    Array<IFormat*> stored;
+    ASSERT_EQ(NOERROR, format->GetFormats(&stored));
+    ASSERT_EQ(3, stored.GetLength());
+    EXPECT_TRUE(stored[0] == byArgument[0]);
+    EXPECT_TRUE(stored[1] == byArgument[1]);
+    EXPECT_TRUE(stored[2] == byArgument[2]);
+
+    // And each place is written out by the one it was given
+    Array<IInterface*> arguments = {
+        CoreUtils::Box((Integer)1),
+        CoreUtils::Box((Integer)1),
+        CoreUtils::Box((Integer)1)
+    };
+    EXPECT_STREQ("one and two and three", FormattedMessage(format, arguments).string());
+
+    // A place that is not in the pattern at all is refused
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              format->SetFormat(3, IFormat::Probe(first)));
+}
+
+TEST(MessageFormatTest, TheWayOfWritingAnAmountComesBackOutOfThePattern)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("The sum is {0,number,#.##}"));
+    ASSERT_TRUE(format != nullptr);
+
+    String pattern;
+    ASSERT_EQ(NOERROR, format->ToPattern(pattern));
+
+    // The way of writing the amount comes back out whole, not as one letter
+    // of it
+    EXPECT_TRUE(pattern.IndexOf(String(",number,")) > 0) << pattern.string();
+    EXPECT_TRUE(pattern.GetLength() > String("The sum is {0,number,}").GetLength())
+            << pattern.string();
+
+    // What is handed back out is to be read back in, and to write the amount
+    // out in the same way
+    AutoPtr<IMessageFormat> again = NewMessageFormat(pattern);
+    ASSERT_TRUE(again != nullptr);
+
+    Array<IInterface*> arguments = { CoreUtils::Box((Double)1234.5678) };
+    EXPECT_STREQ("The sum is 1234.57", FormattedMessage(again, arguments).string());
+}
+
+TEST(MessageFormatTest, TheChoiceComesBackOutOfThePattern)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(
+            String("There are {0,choice,0#no files|1#one file}"));
+    ASSERT_TRUE(format != nullptr);
+
+    String pattern;
+    ASSERT_EQ(NOERROR, format->ToPattern(pattern));
+
+    // What is handed back out is to be read back in, and to pick the same
+    // words for the amount
+    AutoPtr<IMessageFormat> again = NewMessageFormat(pattern);
+    ASSERT_TRUE(again != nullptr);
+
+    Array<IInterface*> arguments = { CoreUtils::Box((Integer)1) };
+    EXPECT_STREQ("There are one file", FormattedMessage(again, arguments).string());
+}
+
+TEST(MessageFormatTest, WhatQuotesKeepBackIsWrittenAsItStands)
+{
+    // A brace that quotes keep back is not a place for a thing to go
+    AutoPtr<IMessageFormat> quoted = NewMessageFormat(String("'{0}'"));
+    ASSERT_TRUE(quoted != nullptr);
+
+    Array<IInterface*> arguments = { CoreUtils::Box(String("three")) };
+    EXPECT_STREQ("{0}", FormattedMessage(quoted, arguments).string());
+
+    // And it comes back out of the pattern, kept back by quotes the way a
+    // brace is kept back: the one that opens a place, not the one that closes
+    // it
+    String pattern;
+    ASSERT_EQ(NOERROR, quoted->ToPattern(pattern));
+    EXPECT_STREQ("'{'0}", pattern.string());
+
+    // What comes back out is read back in as the text that was written out
+    AutoPtr<IMessageFormat> again = NewMessageFormat(pattern);
+    ASSERT_TRUE(again != nullptr);
+    EXPECT_STREQ("{0}", FormattedMessage(again, arguments).string());
+
+    // Two quotes stand for the one that is written out
+    AutoPtr<IMessageFormat> doubled = NewMessageFormat(String("''"));
+    ASSERT_TRUE(doubled != nullptr);
+    EXPECT_STREQ("'", FormattedMessage(doubled, Array<IInterface*>()).string());
+
+    String doubledPattern;
+    ASSERT_EQ(NOERROR, doubled->ToPattern(doubledPattern));
+    EXPECT_STREQ("''", doubledPattern.string());
+}
+
+TEST(MessageFormatTest, TheAmountIsWrittenTheWayItsKindIsWritten)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    Long amount = 1234567;
+
+    const char* patterns[] = {
+        "{0,number}", "{0,number,integer}", "{0,number,percent}", "{0,number,currency}"
+    };
+    for (Integer kind = 0; kind < 4; ++kind) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(
+                String(patterns[kind]), us, IID_IMessageFormat, (IInterface**)&format));
+
+        Array<IInterface*> arguments = { CoreUtils::Box(amount) };
+        String wanted = WrittenAsANumber(kind, us, amount);
+        ASSERT_FALSE(wanted.IsEmpty()) << patterns[kind];
+        EXPECT_STREQ(wanted.string(), FormattedMessage(format, arguments).string())
+                << patterns[kind];
+    }
 }
 
 int main(int argc, char** argv)

@@ -237,11 +237,11 @@ ECode MessageFormat::ToPattern(
                             if (nullptr != IDecimalFormat::Probe(fmt)) {
                                 IDecimalFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",number,"));
-                                result->Append(*pattern);
+                                result->Append(pattern);
                             } else if (nullptr != IChoiceFormat::Probe(fmt)) {
                                 IChoiceFormat::Probe(fmt)->ToPattern(pattern);
                                 result->Append(String(",choice,"));
-                                result->Append(*pattern);
+                                result->Append(pattern);
                             } else {
                                 // UNKNOWN
                             }
@@ -289,7 +289,7 @@ ECode MessageFormat::ToPattern(
 ECode MessageFormat::SetFormatsByArgumentIndex(
     /* [in] */ const Array<IFormat*>& newFormats)
 {
-    for (Integer i = 0; i < mMaxOffset; i++) {
+    for (Integer i = 0; i <= mMaxOffset; i++) {
         Integer j = mArgumentNumbers[i];
         if (j < newFormats.GetLength()) {
             mFormats.Set(i, newFormats[j]);
@@ -851,7 +851,7 @@ ECode MessageFormat::MakeFormat(
                         newFormat = std::move(df);
                     } else {
                         AutoPtr<IDateFormat> df;
-                        DateFormat::GetDateInstance(DATE_TIME_MODIFIERS[mod], mLocale, df);
+                        DateFormat::GetTimeInstance(DATE_TIME_MODIFIERS[mod], mLocale, df);
                         newFormat = std::move(df);
                     }
                 } else {
