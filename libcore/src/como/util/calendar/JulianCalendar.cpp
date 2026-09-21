@@ -76,8 +76,11 @@ ECode JulianCalendar::GetCalendarDate(
     /* [in] */ ITimeZone* zone,
     /* [out] */ AutoPtr<ICalendarDate>& date)
 {
+    // The date is the one of the zone that was asked for. The overload
+    // that takes the date by hand would throw the zone away and make a
+    // fresh date in the zone of the machine instead.
     NewCalendarDate(zone, date);
-    return GetCalendarDate(millis, date);
+    return GetCalendarDate(millis, (ICalendarDate*)date);
 }
 
 ECode JulianCalendar::NewCalendarDate(
