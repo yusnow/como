@@ -24,3 +24,11 @@ set(LIBMETADATA_SOURCES
 
 add_library(metadata STATIC
     ${LIBMETADATA_SOURCES})
+
+# The host tools are linked against this library on its own: they get neither
+# the runtime util library, where the Logger lives, nor EasyLogger, which util
+# is built on. The logs are compiled out there (Logger_D expands to nothing),
+# and are kept everywhere the Logger is available.
+if($ENV{PRODUCT} STREQUAL comotools)
+    target_compile_definitions(metadata PRIVATE DISABLE_LOGGER)
+endif()

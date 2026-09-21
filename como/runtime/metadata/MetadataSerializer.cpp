@@ -439,7 +439,7 @@ void MetadataSerializer::DeserializeMetaType(
      * the offset the metadata does carry - which is what it has always read as.
      */
     if (addr + sizeof(char*) > mBasePtr + mMetadataSize) {
-        Logger::D("MetadataSerializer", "The name of the module the type lives "
+        Logger_D("MetadataSerializer", "The name of the module the type lives "
                   "in runs past the end of the metadata.");
     }
 
