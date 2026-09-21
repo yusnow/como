@@ -28,11 +28,13 @@ Integer Division::DivideArrayByInteger(
 {
     Long rem = 0;
     Long bLong = divisor & 0xffffffffLL;
+                           // 3 2 1 0
 
     for (Integer i = dividendLength - 1; i >= 0; i--) {
         // The remainder is an unsigned 32 bit value: it is lifted to the high
         // half of temp without ever overflowing a signed Long.
         Long temp = static_cast<Long>(((ULong)rem << 32) | (dividend[i] & 0xffffffffLL));
+                                                                          // 3 2 1 0
         Long quot;
         if (temp >= 0) {
             quot = (temp / bLong);
@@ -64,6 +66,7 @@ Integer Division::DivideArrayByInteger(
             }
         }
         quotient[i] = static_cast<Integer>(quot & 0xffffffffLL);
+                                                  // 3 2 1 0
     }
     return (Integer)rem;
 }

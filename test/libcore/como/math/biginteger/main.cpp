@@ -246,7 +246,7 @@ static void CheckUnary(
     /* [in] */ Integer count,
     /* [in] */ const std::function<ECode(IBigInteger*, AutoPtr<IBigInteger>&)>& op)
 {
-    for (Integer i = 0; i < count; ++i) {
+    for (Integer i = 0;  i < count;  i++) {
         const BigIntegerUnaryCase& c = cases[i];
         AutoPtr<IBigInteger> a = MakeBigInteger(c.a);
         AutoPtr<IBigInteger> r;
@@ -266,7 +266,7 @@ static void CheckBinary(
     /* [in] */ Integer count,
     /* [in] */ const std::function<ECode(IBigInteger*, IBigInteger*, AutoPtr<IBigInteger>&)>& op)
 {
-    for (Integer i = 0; i < count; ++i) {
+    for (Integer i = 0;  i < count;  i++) {
         const BigIntegerBinCase& c = cases[i];
         AutoPtr<IBigInteger> a = MakeBigInteger(c.a);
         AutoPtr<IBigInteger> b = MakeBigInteger(c.b);
@@ -287,7 +287,7 @@ static void CheckIntUnary(
     /* [in] */ Integer count,
     /* [in] */ const std::function<ECode(IBigInteger*, Integer&)>& op)
 {
-    for (Integer i = 0; i < count; ++i) {
+    for (Integer i = 0;  i < count;  i++) {
         const BigIntegerIntCase& c = cases[i];
         AutoPtr<IBigInteger> a = MakeBigInteger(c.a);
         Integer got = -12345;
@@ -303,7 +303,7 @@ static void CheckShift(
     /* [in] */ Integer count,
     /* [in] */ const std::function<ECode(IBigInteger*, Integer, AutoPtr<IBigInteger>&)>& op)
 {
-    for (Integer i = 0; i < count; ++i) {
+    for (Integer i = 0;  i < count;  i++) {
         const BigIntegerShiftCase& c = cases[i];
         AutoPtr<IBigInteger> a = MakeBigInteger(c.a);
         AutoPtr<IBigInteger> r;
