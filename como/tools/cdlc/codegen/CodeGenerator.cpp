@@ -587,9 +587,12 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassObject(
                 mk->mName, mi->mName);
         builder.Append("\n");
     }
+    // A class object does not hold a reference on the component: it lives as
+    // long as the component does (see Get%sClassObject()). What keeps the
+    // component from being unloaded are the live objects it created, which
+    // count on the component in _%s::_%s() and _%s::~_%s().
     builder.AppendFormat("%sClassObject::%sClassObject()\n"
                          "{\n"
-                         "    AddComponentRefCount();\n"
                          "}\n", mk->mName, mk->mName);
     builder.Append("\n");
     builder.AppendFormat("%sClassObject::~%sClassObject()\n", mk->mName, mk->mName);
@@ -598,7 +601,6 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassObject(
     builder.Append(Properties::INDENT).Append("lock.Lock();\n");
     builder.Append(Properties::INDENT).AppendFormat("s%sClassObject = nullptr;\n", mk->mName);
     builder.Append(Properties::INDENT).Append("lock.Unlock();\n");
-    builder.Append(Properties::INDENT).Append("ReleaseComponentRefCount();\n");
     builder.Append("}\n");
     builder.Append("\n");
     if ((! isIClassObject) && (! hasConstructorWithArguments)) {
@@ -726,16 +728,18 @@ builder.Append(
     builder.Append("{\n");
     builder.Append(Properties::INDENT).AppendFormat("Spinlock& lock = Get%sClassObjectLock();\n", mk->mName);
     builder.Append("\n");
-    builder.Append("AGAIN:\n");
     builder.Append(Properties::INDENT).Append("lock.Lock();\n");
     builder.Append(Properties::INDENT).AppendFormat("if (s%sClassObject == nullptr) {\n", mk->mName);
     builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat(
             "s%sClassObject = new %sClassObject();\n", mk->mName, mk->mName);
-    builder.Append(Properties::INDENT).Append("}\n");
-    builder.Append(Properties::INDENT).AppendFormat("else if (s%sClassObject->GetStrongCount() == 0) {\n",
-            mk->mName);
-    builder.Append(Properties::INDENT + Properties::INDENT).Append("lock.Unlock();\n");
-    builder.Append(Properties::INDENT + Properties::INDENT).Append("goto AGAIN;\n");
+    // The cache owns a reference on the class object, and never gives it back:
+    // the class object of a coclass is created on demand and then lives as long
+    // as the component does. Were it destroyed as soon as its strong count hits
+    // 0, a thread reaching it through s%sClassObject could still AddRef() it in
+    // that very moment, and would then hand out an object that is being
+    // deleted by the thread which dropped the last reference.
+    builder.Append(Properties::INDENT + Properties::INDENT).AppendFormat(
+            "s%sClassObject->AddRef();\n", mk->mName);
     builder.Append(Properties::INDENT).Append("}\n");
     builder.Append(Properties::INDENT).AppendFormat("classObject = (IClassObject*)s%sClassObject;\n",
             mk->mName);
@@ -754,12 +758,16 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassMethods(
 
     builder.AppendFormat("_%s::_%s()\n", mk->mName, mk->mName);
     builder.Append("{\n");
-    builder.Append(Properties::INDENT).AppendFormat("s%sClassObject->AddRef();\n", mk->mName);
+    // A live object keeps the component from being unloaded: soCanUnload()
+    // looks at the strong count of the component object, which is what
+    // AddComponentRefCount() counts on. The class object this object was
+    // created by needs no reference: it lives as long as the component does.
+    builder.Append(Properties::INDENT).Append("AddComponentRefCount();\n");
     builder.Append("}\n");
     builder.Append("\n");
     builder.AppendFormat("_%s::~_%s()\n", mk->mName, mk->mName);
     builder.Append("{\n");
-    builder.Append(Properties::INDENT).AppendFormat("s%sClassObject->Release();\n", mk->mName);
+    builder.Append(Properties::INDENT).Append("ReleaseComponentRefCount();\n");
     builder.Append("}\n");
     builder.Append("\n");
     como::MetaInterface* mi = mComponent->mInterfaces[
