@@ -521,7 +521,14 @@ int main(
     // is looking for. What the runtime has to say about itself here is said
     // through the counters, so only errors are left on. --verbose brings the
     // rest back for a run whose purpose is to be read rather than to last.
-    Logger::SetLevel(config.verbose ? Logger::DEBUG : Logger::ERROR);
+    // STRESS_LOG_VERBOSE=1 asks for one level below that, VERBOSE, which is
+    // what the runtime says about waiting: who asked whom to suspend, who it is
+    // still waiting for, who passed a barrier. A run that has come to a stop
+    // with one thread going round a loop is asked about with this.
+    const char* wantVerbose = getenv("STRESS_LOG_VERBOSE");
+    Logger::SetLevel((nullptr != wantVerbose) && (0 != wantVerbose[0])
+            ? Logger::VERBOSE
+            : (config.verbose ? Logger::DEBUG : Logger::ERROR));
 
     FaultLog faultLog(config.faultLogPath);
     if (!faultLog.Open()) {

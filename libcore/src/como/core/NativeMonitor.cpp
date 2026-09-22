@@ -144,6 +144,44 @@ ECode NativeMonitor::TryLock(
     return TryLockLocked(self);
 }
 
+/*
+ * Set COMO_LOCK_TRACE to have every thread that settles down to wait for a
+ * monitor say who it is waiting for. It changes nothing about the wait itself.
+ */
+static Boolean TraceMonitorWaits()
+{
+    return nullptr != getenv("COMO_LOCK_TRACE");
+}
+
+/*
+ * How long a waiter sleeps before it looks again at who owns the monitor, and
+ * how long it waits before it asks whether the thread it is waiting for is
+ * still one of the living.
+ */
+static const int64_t kMonitorWaitSliceMs = 250;
+static const uint64_t kOrphanCheckAfterMs = 3000;
+
+/*
+ * Is there still a thread by this id in the thread list? A thread that went
+ * away holding a monitor never hands it back, and every thread that comes to
+ * this monitor afterwards waits for the rest of the processs life: that is a
+ * process that stops, with nothing in a log to say why.
+ */
+static Boolean ThreadStillKnown(
+    /* [in] */ uint32_t threadId)
+{
+    NativeRuntime* runtime = NativeRuntime::Current();
+    if (nullptr == runtime) {
+        return true;
+    }
+    NativeThreadList* threadList = runtime->GetThreadList();
+    if (nullptr == threadList) {
+        return true;
+    }
+    NativeMutex::AutoLock lock(NativeThread::Current(), *Locks::sThreadListLock);
+    return nullptr != threadList->FindThreadByThreadId(threadId);
+}
+
 ECode NativeMonitor::Lock(
     /* [in] */ NativeThread* self)
 {
@@ -160,13 +198,92 @@ ECode NativeMonitor::Lock(
         self->SetMonitorEnterObject(GetObject());
         {
             self->TransitionFromRunnableToSuspended(kBlocked);
-            {
-                // Reacquire monitor_lock_ without mutator_lock_ for Wait.
-                NativeMutex::AutoLock lock2(self, mMonitorLock);
-                if (nullptr != mOwner) {            // Did the owner_ give the lock up?
-                    mMonitorContenders.Wait(self);  // Still contended so wait.
+            mMonitorLock.Lock(self);  // Reacquire monitor_lock_ to Wait.
+            if (nullptr != mOwner) {            // Did the owner_ give the lock up?
+                /*
+                 * COMO_LOCK_TRACE says every time a thread settles down to wait
+                 * for a monitor: who waits, who it waits for, and on what.
+                 */
+                if (TraceMonitorWaits()) {
+                    Logger::E("NativeMonitor",
+                            "waiting: waiter tid %d for monitor owned by tid %d"
+                            " state %d, lock count %" PRId32 ", waiters %zu,"
+                            " object %p",
+                            self->GetTid(), mOwner->GetTid(),
+                            static_cast<int>(mOwner->GetState()), mLockCount,
+                            mNumWaiters, GetObject());
+                }
+
+                /*
+                 * Waiting a slice at a time, not all at once.
+                 *
+                 * Two things can keep a waiter here with nobody coming for it.
+                 * A wake-up can go missing, and when these are the contenders
+                 * of a monitor, nothing else ever comes along to nudge the
+                 * sleeper. Or the thread that owned the monitor can have gone
+                 * away without handing it back, which no amount of waiting will
+                 * mend. So: look again now and then, and when the wait has been
+                 * long enough to be suspicious, ask the thread list whether the
+                 * owner is still among the living. If it is not, take the
+                 * monitor, say so loudly, and let everybody in. Either way the
+                 * process keeps going, and the log tells why it had to wait.
+                 */
+                uint64_t waitedMs = 0;
+                uint64_t reportedMs = 0;
+                while (nullptr != mOwner) {
+                    Boolean timedOut = mMonitorContenders.TimedWait(self,
+                            kMonitorWaitSliceMs, 0);
+                    waitedMs += kMonitorWaitSliceMs;
+                    if (nullptr == mOwner) {
+                        if (timedOut) {
+                            /*
+                             * Nobody said anything: the monitor was free all
+                             * along and only looking again found it out. This
+                             * is the missing wake-up a process used to be lost
+                             * to - the wait would have gone on for as long as
+                             * the process lived.
+                             */
+                            Logger::E("NativeMonitor",
+                                    "monitor %p was free when tid %d looked again"
+                                    " after waiting %" PRIu64 " ms: its wake-up"
+                                    " never came (object %p)",
+                                    this, self->GetTid(), waitedMs, GetObject());
+                        }
+                        break;
+                    }
+                    if (waitedMs < kOrphanCheckAfterMs) {
+                        continue;
+                    }
+                    waitedMs = 0;
+
+                    NativeThread* owner = mOwner;
+                    uint32_t ownerThreadId = owner->GetThreadId();
+                    mMonitorLock.Unlock(self);
+                    Boolean ownerIsKnown = ThreadStillKnown(ownerThreadId);
+                    mMonitorLock.Lock(self);
+
+                    if ((nullptr != mOwner) &&
+                            (mOwner->GetThreadId() == ownerThreadId) &&
+                            !ownerIsKnown) {
+                        Logger::E("NativeMonitor",
+                                "monitor %p was left locked by thread %u, which is"
+                                " gone: taking the monitor over from it"
+                                " (object %p, waiters %zu)",
+                                this, ownerThreadId, GetObject(), mNumWaiters);
+                        mOwner = nullptr;
+                        mLockCount = 0;
+                        mMonitorContenders.Signal(self);
+                        break;
+                    }
+                    reportedMs += kOrphanCheckAfterMs;
+                    Logger::E("NativeMonitor",
+                            "waited %" PRIu64 " ms for %p, held by thread %u in"
+                            " state %d (waiters %zu)",
+                            reportedMs, GetObject(), ownerThreadId,
+                            static_cast<int>(owner->GetState()), mNumWaiters);
                 }
             }
+            mMonitorLock.Unlock(self);
             self->TransitionFromSuspendedToRunnable();
         }
         self->SetMonitorEnterObject(nullptr);
