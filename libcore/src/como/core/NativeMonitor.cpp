@@ -127,9 +127,11 @@ Boolean NativeMonitor::TryLockLocked(
     if (nullptr == mOwner) {
         mOwner = self;
         CHECK(mLockCount == 0);
-    } else if (mOwner == self) {
+    }
+    else if (mOwner == self) {
         mLockCount++;
-    } else {
+    }
+    else {
         return false;
     }
     return true;
@@ -152,7 +154,7 @@ ECode NativeMonitor::Lock(
         }
         // Do this before releasing the lock so that we don't get deflated.
         size_t numWaiters = mNumWaiters;
-        ++mNumWaiters;
+        mNumWaiters++;
 
         mMonitorLock.Unlock(self);  // Let go of locks in order.
         self->SetMonitorEnterObject(GetObject());
@@ -206,19 +208,19 @@ ECode NativeMonitor::FailedUnlock(
         }
         // Get short descriptions of the threads involved.
         currentOwnerString = ThreadToString(currentOwner);
-        expectedOwnerString =
-            nullptr != expectedOwner ? ThreadToString(expectedOwner) : String("unnamed");
-        foundOwnerString = nullptr != foundOwner ? ThreadToString(foundOwner) : String("unnamed");
+        expectedOwnerString = ((nullptr != expectedOwner) ? ThreadToString(expectedOwner) : String("unnamed"));
+        foundOwnerString = ((nullptr != foundOwner) ? ThreadToString(foundOwner) : String("unnamed"));
     }
 
-    if (currentOwnerThreadId == 0) {
-        if (foundOwnerThreadId == 0) {
+    if (0 == currentOwnerThreadId) {
+        if (0 == foundOwnerThreadId) {
             Logger::E("NativeMonitor",
                       "unlock of unowned monitor on object of type '%s'"
                       " on thread '%s'",
                       NativeObject::PrettyTypeOf(obj).string(), expectedOwnerString.string());
             return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-        } else {
+        }
+        else {
             // Race: the original read found an owner but now there is none
             Logger::E("NativeMonitor",
                       "unlock of monitor owned by '%s' on object of type '%s'"
@@ -227,7 +229,8 @@ ECode NativeMonitor::FailedUnlock(
                       expectedOwnerString.string());
             return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
         }
-    } else {
+    }
+    else {
         if (foundOwnerThreadId == 0) {
             // Race: originally there was no owner, there is now
             Logger::E("NativeMonitor",
@@ -236,7 +239,8 @@ ECode NativeMonitor::FailedUnlock(
                       currentOwnerString.string(), NativeObject::PrettyTypeOf(obj).string(),
                       expectedOwnerString.string());
             return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-        } else {
+        }
+        else {
             if (foundOwnerThreadId != currentOwnerThreadId) {
                 // Race: originally found and current owner have changed
                 Logger::E("NativeMonitor",
@@ -245,7 +249,8 @@ ECode NativeMonitor::FailedUnlock(
                           foundOwnerString.string(), currentOwnerString.string(),
                           NativeObject::PrettyTypeOf(obj).string(), expectedOwnerString.string());
                 return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-            } else {
+            }
+            else {
                 Logger::E("NativeMonitor",
                           "unlock of monitor owned by '%s' on object of type '%s'"
                           " on thread '%s",
@@ -274,8 +279,9 @@ ECode NativeMonitor::Unlock(
                 mOwner = nullptr;
                 // Wake a contender.
                 mMonitorContenders.Signal(self);
-            } else {
-                --mLockCount;
+            }
+            else {
+                mLockCount--;
             }
             return NOERROR;
         }
@@ -327,7 +333,7 @@ ECode NativeMonitor::Wait(
      * not order sensitive as we hold the pthread mutex.
      */
     AppendToWaitSet(self);
-    ++mNumWaiters;
+    mNumWaiters++;
     Integer prevLockCount = mLockCount;
     mLockCount = 0;
     mOwner = nullptr;
@@ -350,11 +356,13 @@ ECode NativeMonitor::Wait(
         // Handle the case where the thread was interrupted before we called wait().
         if (self->IsInterruptedLocked()) {
             wasInterrupted = true;
-        } else {
+        }
+        else {
             // Wait for a notification or a timeout to occur.
             if (why == kWaiting) {
                 self->GetWaitConditionVariable()->Wait(self);
-            } else {
+            }
+            else {
                 CHECK(why == kTimedWaiting || why == kSleeping);
                 self->GetWaitConditionVariable()->TimedWait(self, ms, ns);
             }
@@ -465,8 +473,8 @@ void NativeMonitor::InflateThinLocked(
         if (nullptr != owner) {
             // We succeeded in suspending the thread, check the lock's status didn't change.
             lockWord = obj->GetLockWord(true);
-            if (lockWord.GetState() == NativeLockWord::kThinLocked &&
-                lockWord.ThinLockOwner() == ownerThreadId) {
+            if ((lockWord.GetState() == NativeLockWord::kThinLocked) &&
+                                                (lockWord.ThinLockOwner() == ownerThreadId)) {
                 // Go ahead and inflate the lock.
                 Inflate(self, owner, obj);
             }
@@ -506,8 +514,7 @@ ECode NativeMonitor::MonitorEnter(
                     // We own the lock, increase the recursion count.
                     uint32_t newCount = lockWord.ThinLockCount() + 1;
                     if (LIKELY(newCount <= NativeLockWord::kThinLockMaxCount)) {
-                        NativeLockWord thinLocked(
-                            NativeLockWord::FromThinLockId(threadId, newCount));
+                        NativeLockWord thinLocked(NativeLockWord::FromThinLockId(threadId, newCount));
                         // Only this thread pays attention to the count. Thus there is no need for
                         // stronger than relaxed memory ordering.
                         obj->SetLockWord(thinLocked, false /* volatile */);
@@ -516,14 +523,14 @@ ECode NativeMonitor::MonitorEnter(
                         // We'd overflow the recursion count, so inflate the monitor.
                         InflateThinLocked(self, obj, lockWord);
                     }
-                } else {
+                }
+                else {
                     if (trylock) {
                         return E_FAILED_EXCEPTION;
                     }
                     // Contention.
                     contentionCount++;
-                    if (contentionCount <=
-                        NativeRuntime::Current()->GetMaxSpinsBeforeThinLockInflation()) {
+                    if (contentionCount <= NativeRuntime::Current()->GetMaxSpinsBeforeThinLockInflation()) {
                         // TODO: Consider switching the thread state to kBlocked when we are
                         // yielding. Use sched_yield instead of NanoSleep since NanoSleep can wait
                         // much longer than the parameter you pass in. This can cause thread
@@ -533,7 +540,8 @@ ECode NativeMonitor::MonitorEnter(
                         // at least microseconds. If the owner is running, I would expect the median
                         // lock hold time to be hundreds of nanoseconds or less.
                         sched_yield();
-                    } else {
+                    }
+                    else {
                         contentionCount = 0;
                         // No ordering required for initial lockword read. Install rereads it
                         // anyway.
@@ -549,7 +557,8 @@ ECode NativeMonitor::MonitorEnter(
                 NativeMonitor* mon = lockWord.FatLockMonitor();
                 if (trylock) {
                     return mon->TryLock(self);
-                } else {
+                }
+                else {
                     return mon->Lock(self);  // Success!
                 }
             }
@@ -578,13 +587,15 @@ ECode NativeMonitor::MonitorExit(
                 uint32_t ownerThreadId = lockWord.ThinLockOwner();
                 if (ownerThreadId != threadId) {
                     return FailedUnlock(obj, threadId, ownerThreadId, nullptr);
-                } else {
+                }
+                else {
                     // We own the lock, decrease the recursion count.
                     NativeLockWord newLw = NativeLockWord::Default();
                     if (lockWord.ThinLockCount() != 0) {
                         uint32_t newCount = lockWord.ThinLockCount() - 1;
                         newLw = NativeLockWord::FromThinLockId(threadId, newCount);
-                    } else {
+                    }
+                    else {
                         newLw = NativeLockWord::FromDefault();
                     }
                     // TODO: This really only needs memory_order_release, but we currently have
@@ -671,7 +682,8 @@ ECode NativeMonitor::Wait(
                 if (ownerThreadId != threadId) {
                     Logger::E("NativeMonitor", "object not locked by thread before wait()");
                     return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-                } else {
+                }
+                else {
                     // We own the lock, inflate to enqueue ourself on the Monitor. May fail
                     // spuriously so re-load.
                     Inflate(self, self, obj);
@@ -709,7 +721,8 @@ ECode NativeMonitor::DoNotify(
             if (ownerThreadId != threadId) {
                 Logger::E("NativeLockWord", "object not locked by thread before Notify()");
                 return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-            } else {
+            }
+            else {
                 // We own the lock but there's no Monitor and therefore no waiters.
                 return NOERROR;
             }
@@ -718,7 +731,8 @@ ECode NativeMonitor::DoNotify(
             NativeMonitor* mon = lockWord.FatLockMonitor();
             if (notifyAll) {
                 return mon->NotifyAll(self);
-            } else {
+            }
+            else {
                 return mon->Notify(self);
             }
         }
@@ -755,7 +769,8 @@ uint32_t NativeMonitor::GetOwnerThreadId()
     NativeThread* owner = mOwner;
     if (nullptr != owner) {
         return owner->GetThreadId();
-    } else {
+    }
+    else {
         return NativeThreadList::kInvalidThreadId;
     }
 }
@@ -798,7 +813,7 @@ void NativeMonitorList::Remove(
 {
     NativeThread* self = NativeThread::Current();
     NativeMutex::AutoLock lock(self, mMonitorListLock);
-    for (Monitors::iterator it = mList.begin(); it != mList.end(); ++it) {
+    for (Monitors::iterator it = mList.begin();  it != mList.end();  it++) {
         if (*it == m) {
             mList.erase(it);
             return;

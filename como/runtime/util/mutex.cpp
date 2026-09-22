@@ -116,7 +116,8 @@ void Mutex::Lock()
                     // EAGAIN and EINTR both indicate a spurious failure, try again from the beginning.
                     // We don't use TEMP_FAILURE_RETRY so we can intentionally retry to acquire the lock.
                     if ((errno != EAGAIN) && (errno != EINTR)) {
-                        Logger::E("Mutex", "futex wait failed");
+                        Logger::E("Mutex", "futex wait failed: errno %d, state %d",
+                                errno, curState);
                     }
                 }
                 mNumContenders--;
@@ -144,14 +145,21 @@ void Mutex::Unlock()
                 done =  mState.compare_exchange_weak(curState, desired, std::memory_order_seq_cst);
                 if (LIKELY(done)) {
                     if (UNLIKELY(mNumContenders.load(std::memory_order_relaxed) > 0)) {
-                        if (futex((int32_t*)&mState, FUTEX_WAKE, 1, nullptr, nullptr, 0) != 0) {
-                            if ((errno != EAGAIN) && (errno != EINTR)) {
-                                Logger::E("Mutex", "futex wake failed: errno %d, state %d,"
-                                        " contenders %d, mutex %p",
-                                        errno, curState,
-                                        mNumContenders.load(std::memory_order_relaxed),
-                                        &mState);
-                            }
+                        // FUTEX_WAKE answers with how many waiters it woke, and
+                        // with -1 when it failed - it is not FUTEX_WAIT, whose
+                        // answer is 0 when it went well. A wake that woke
+                        // somebody was read here as a failure for as long as the
+                        // two were told apart by `!= 0', so every contended
+                        // unlock in the process was reported as an error, and
+                        // the more threads the process churned through, the more
+                        // errors it reported.
+                        int numWoken = futex((int32_t*)&mState, FUTEX_WAKE, 1, nullptr, nullptr, 0);
+                        if (numWoken == -1) {
+                            Logger::E("Mutex", "futex wake failed: errno %d, state %d,"
+                                    " contenders %d, mutex %p",
+                                    errno, curState,
+                                    mNumContenders.load(std::memory_order_relaxed),
+                                    static_cast<void*>(&mState));
                         }
                     }
                 }
@@ -179,7 +187,7 @@ void Condition::Wait()
         // EAGAIN == EWOULDBLK, so we let the caller try again.
         // EINTR implies a signal was sent to this thread.
         if ((errno != EINTR) && (errno != EAGAIN)) {
-            Logger::E("Condition", "futex wait failed");
+            Logger::E("Condition", "futex wait failed: errno %d", errno);
         }
     }
     mGuard.Lock();
@@ -213,7 +221,7 @@ bool Condition::TimedWait(
             // A signal or ConditionVariable::Signal/Broadcast has come in.
         }
         else {
-            Logger::E("Condition", "timed futex wait failed");
+            Logger::E("Condition", "timed futex wait failed: errno %d", errno);
         }
     }
     mGuard.Lock();
@@ -252,7 +260,7 @@ void Condition::SignalAll()
                        (int32_t*)&mGuard.mState, curSequence) != -1;
             if (!done) {
                 if ((errno != EAGAIN) && (errno != EINTR)) {
-                    Logger::E("Condition", "futex cmp requeue failed");
+                    Logger::E("Condition", "futex cmp requeue failed: errno %d", errno);
                 }
             }
         } while (!done);

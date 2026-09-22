@@ -176,8 +176,11 @@ mkdir -p "${RESULTS_DIR}" || exit 2
 case "${TARGET}" in
     ""|rls|release|cov) ;;
     *)
-        export ASAN_OPTIONS="detect_leaks=1:detect_odr_violation=0:abort_on_error=0:halt_on_error=0:log_path=${RESULTS_DIR}/asan"
-        export TSAN_OPTIONS="halt_on_error=0:log_path=${RESULTS_DIR}/tsan"
+        # Whatever you set before running this is kept: a quarantine of your own
+        # choosing, say, is how you tell memory the sanitizer is still holding
+        # apart from memory the process has lost.
+        export ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=1:detect_odr_violation=0:abort_on_error=0:halt_on_error=0:log_path=${RESULTS_DIR}/asan"
+        export TSAN_OPTIONS="${TSAN_OPTIONS:+$TSAN_OPTIONS:}halt_on_error=0:log_path=${RESULTS_DIR}/tsan"
         echo "  sanitizer       leaks reported by ASan into ${RESULTS_DIR}/asan*"
         ;;
 esac

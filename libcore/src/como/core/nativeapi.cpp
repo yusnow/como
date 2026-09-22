@@ -53,18 +53,20 @@ void SetThreadName(
     int hasAt = 0;
     int hasDot = 0;
     const char* s = threadName;
-    while (*s) {
-        if (*s == '.') {
+    while (*s != '\0') {
+        if ('.' == *s) {
             hasDot = 1;
-        } else if (*s == '@') {
+        }
+        else if ('@' == *s) {
             hasAt = 1;
         }
         s++;
     }
     int len = s - threadName;
-    if (len < 15 || hasAt || !hasDot) {
+    if ((len < 15) || hasAt || (! hasDot)) {
         s = threadName;
-    } else {
+    }
+    else {
         s = threadName + len - 15;
     }
     // pthread_setname_np fails rather than truncating long strings.
@@ -120,8 +122,7 @@ void DestroyNativeObject(
     if (lockWord.GetState() == NativeLockWord::kFatLocked) {
         NativeThread* self = NativeThread::Current();
         NativeRuntime* runtime = NativeRuntime::Current();
-        if ((nullptr != self) && (nullptr != runtime) &&
-                !runtime->IsShuttingDown(self)) {
+        if ((nullptr != self) && (nullptr != runtime) && (! runtime->IsShuttingDown(self))) {
             NativeMonitor* monitor = lockWord.FatLockMonitor();
             runtime->GetMonitorList()->Remove(monitor);
             NativeMonitorPool::ReleaseMonitor(self, monitor);
@@ -185,13 +186,17 @@ Boolean MaybeCauseIcuException(
     const char* exceptionClass = "java/lang/RuntimeException";
     if (error == U_ILLEGAL_ARGUMENT_ERROR) {
         Logger::E("IcuException", "E_ILLEGAL_ARGUMENT_EXCEPTION");
-    } else if (error == U_INDEX_OUTOFBOUNDS_ERROR || error == U_BUFFER_OVERFLOW_ERROR) {
+    }
+    else if ((error == U_INDEX_OUTOFBOUNDS_ERROR) || (error == U_BUFFER_OVERFLOW_ERROR)) {
         Logger::E("IcuException", "E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION");
-    } else if (error == U_UNSUPPORTED_ERROR) {
+    }
+    else if (error == U_UNSUPPORTED_ERROR) {
         Logger::E("IcuException", "E_UNSUPPORTED_OPERATION_EXCEPTION");
-    } else if (error == U_FORMAT_INEXACT_ERROR) {
+    }
+    else if (error == U_FORMAT_INEXACT_ERROR) {
         Logger::E("IcuException", "E_ARITHMETIC_EXCEPTION");
-    } else {
+    }
+    else {
         Logger::E("IcuException", "E_RUNTIME_EXCEPTION");
     }
     return true;
