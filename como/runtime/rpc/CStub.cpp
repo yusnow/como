@@ -628,6 +628,7 @@ ECode InterfaceStub::MarshalResults(
                 case TypeKind::Array: {
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
+                    //In UnmarshalArguments, both the IN and IN-OUT parameters are data obtained via new.
                     FreeArraySlot(t);
                     delete t;
                     break;
@@ -742,6 +743,8 @@ ECode InterfaceStub::MarshalResults(
                     }
 
                     /**
+                     * In UnmarshalArguments, both the IN and IN-OUT parameters
+                     * are data obtained via new.
                      * The buffer the callee wrote the answer into goes back
                      * before the Triple that was asked for it does: what is
                      * being freed here is the slot, and the elements are the
