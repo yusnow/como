@@ -48,6 +48,7 @@ DO_RPC=1
 DO_BUILD=1
 DO_VERBOSE=0
 EXTRA=""
+TARGET=""
 RESULTS_DIR=""
 JOBS=$(nproc 2>/dev/null || echo 4)
 
@@ -95,6 +96,9 @@ Usage: $0 [options]
   --extra "ARGS"            handed to stressTest as it is, for the knobs this
                             script does not name itself (--no-reflection,
                             --no-corelib, --iterations, and so on)
+  --target NAME             which build to soak: rls (the default), aubsan,
+                            asan-only, tsan, cov - same names as the target
+                            functions in build/envsetup.sh
   --verbose                 keep the debug logs of the runtime and the peers
   --local-only              leave out the RPC scenarios
   --rpc-only                leave out the local component scenarios
@@ -115,6 +119,7 @@ while [ $# -gt 0 ]; do
         --threads)          THREADS="$2"; shift 2 ;;
         --results-dir)      RESULTS_DIR="$2"; shift 2 ;;
         --extra)            EXTRA="$2"; shift 2 ;;
+        --target)           TARGET="$2"; shift 2 ;;
         --verbose)          DO_VERBOSE=1; shift ;;
         --local-only)       DO_RPC=0; shift ;;
         --rpc-only)         DO_LOCAL=0; shift ;;
@@ -133,7 +138,26 @@ cd "${COMO_ROOT}" || exit 2
 
 # shellcheck disable=SC1091
 source build/envsetup.sh >/dev/null 2>&1
-como_linux_x64 >/dev/null 2>&1
+# Which build to soak. The release one by default, because that is what ships,
+# and the sanitizer ones by name, because a leak this sees is worth having the
+# allocation stack of: `--target aubsan` runs the same scenarios under
+# AddressSanitizer and LeakSanitizer and reports where what leaked was made.
+case "${TARGET}" in
+    rls|release|"")            como_linux_x64 >/dev/null 2>&1 ;;
+    aubsan|asan)               como_linux_x64_aubsan >/dev/null 2>&1 ;;
+    asan-only)                 como_linux_x64_asan >/dev/null 2>&1 ;;
+    tsan)                      como_linux_x64_tsan >/dev/null 2>&1 ;;
+    cov)                       como_linux_x64_cov >/dev/null 2>&1 ;;
+    *)
+        echo "$0: no such target: ${TARGET}" >&2
+        exit 2
+        ;;
+esac
+
+if [ -z "${OUT_PATH}" ]; then
+    echo "$0: ${TARGET} did not set the build directory" >&2
+    exit 2
+fi
 
 export COMO_WITH_STRESS_TEST=enable
 
@@ -141,6 +165,22 @@ if [ -z "${RESULTS_DIR}" ]; then
     RESULTS_DIR="${OUT_PATH}/stress-$(date +%Y%m%d-%H%M%S)"
 fi
 mkdir -p "${RESULTS_DIR}" || exit 2
+
+# A sanitizer build stops a process dead over a global it meets twice, and cdlc
+# writes the same globals into every component it generates, soMetadataHandle
+# among them, so the answer here is the one tools/runAllTests.sh already gives:
+# the check is off, because it is the shape of the generated code and not a
+# finding. Leaks are wanted here and not there - they are what all these
+# minutes are spent looking for - so the leak check stays on, and what the
+# sanitizer says about them goes into the run's own directory.
+case "${TARGET}" in
+    ""|rls|release|cov) ;;
+    *)
+        export ASAN_OPTIONS="detect_leaks=1:detect_odr_violation=0:abort_on_error=0:halt_on_error=0:log_path=${RESULTS_DIR}/asan"
+        export TSAN_OPTIONS="halt_on_error=0:log_path=${RESULTS_DIR}/tsan"
+        echo "  sanitizer       leaks reported by ASan into ${RESULTS_DIR}/asan*"
+        ;;
+esac
 
 SM_PID=""
 SRV_PID=""
@@ -159,6 +199,7 @@ port_open() {
 }
 
 echo "COMO soak test"
+echo "  target          ${TARGET:-rls}"
 echo "  duration        ${DURATION} s"
 echo "  threads         ${THREADS}"
 echo "  results         ${RESULTS_DIR}"
@@ -318,10 +359,99 @@ if [ "${DO_RPC}" -eq 1 ]; then
     STRESS_ARGS="${STRESS_ARGS} --server-pid ${SRV_PID}"
 fi
 
+# What the two peers are holding, watched from outside the client.
+#
+# The client samples the service itself, but it is the client that is being
+# asked about here, and a record of the peers that does not depend on it staying
+# healthy is worth keeping - it is what says whether the service grew while the
+# client says it did not. The service manager is sampled for the same reason and
+# then some: nothing else in the run looks at it at all, and it is up for the
+# whole run holding the registrations of everybody else.
+PEER_WATCH_LOG="${RESULTS_DIR}/peer_watch.log"
+PEER_WATCH_INTERVAL=30
+PEER_WATCH_PID=""
+
+watch_one_peer() {
+    local name pid elapsed
+    name=$1
+    pid=$2
+    elapsed=$3
+    [ -z "${pid}" ] && return 0
+
+    if kill -0 "${pid}" 2>/dev/null; then
+        local rss threads descriptors
+        rss=$(grep VmRSS "/proc/${pid}/status" 2>/dev/null | tr -dc '0-9')
+        threads=$(grep Threads "/proc/${pid}/status" 2>/dev/null | tr -dc '0-9')
+        descriptors=$(ls "/proc/${pid}/fd" 2>/dev/null | wc -l)
+        printf '%-9s %-16s %-8s %-10s %-8s %s\n' \
+               "${elapsed}s" "${name}" "${pid}" "${rss:-0}" "${threads:-0}" \
+               "${descriptors:-0}" >> "${PEER_WATCH_LOG}"
+        return 0
+    fi
+
+    # Said once, and the peer is dropped from what is watched after that: a line
+    # every thirty seconds for the rest of the run would bury everything else in
+    # it, and one is enough to know that it went.
+    printf '%-9s %-16s %-8s %-10s %-8s %s\n' \
+           "${elapsed}s" "${name}" "${pid}" 0 0 0 >> "${PEER_WATCH_LOG}"
+    echo "  [CRASH] ${name} (pid ${pid}) went away while the run was going"
+    case "${name}" in
+        service)        SRV_PID="" ;;
+        servicemanager) SM_PID=""  ;;
+    esac
+    return 0
+}
+
+start_peer_watch() {
+    printf '%-9s %-16s %-8s %-10s %-8s %s\n' \
+           elapsed process pid rssKB threads descriptors > "${PEER_WATCH_LOG}"
+
+    local start elapsed
+    start=${SECONDS}
+    while : ; do
+        elapsed=$((SECONDS - start))
+        watch_one_peer service "${SRV_PID}" "${elapsed}"
+        watch_one_peer servicemanager "${SM_PID}" "${elapsed}"
+        sleep ${PEER_WATCH_INTERVAL}
+    done
+}
+
+# What is printed afterwards is the whole file squeezed into one line per peer:
+# thirty samples an hour is enough to see a trend and too many to read one by
+# one.
+summarise_peer_watch() {
+    [ -f "${PEER_WATCH_LOG}" ] || return 0
+
+    echo ""
+    echo "Peers, watched from outside the client (${PEER_WATCH_LOG}):"
+    awk '
+        $2 == "service" || $2 == "servicemanager" {
+            n = $2
+            if (count[n] == 0) { firstRss[n] = $4; firstThr[n] = $5; firstFd[n] = $6 }
+            lastRss[n] = $4; lastThr[n] = $5; lastFd[n] = $6
+            if ($4 + 0 > peakRss[n]) { peakRss[n] = $4 + 0 }
+            if ($5 + 0 > peakThr[n]) { peakThr[n] = $5 + 0 }
+            if ($6 + 0 > peakFd[n])  { peakFd[n]  = $6 + 0 }
+            count[n]++
+        }
+        END {
+            for (n in count) {
+                printf "  %-16s rss %s -> %s KB (peak %s)  threads %s -> %s (peak %s)  fds %s -> %s (peak %s)  %d samples\n", \
+                    n, firstRss[n], lastRss[n], peakRss[n], \
+                    firstThr[n], lastThr[n], peakThr[n], \
+                    firstFd[n], lastFd[n], peakFd[n], count[n]
+            }
+        }
+    ' "${PEER_WATCH_LOG}"
+}
+
 # A crash is worth keeping: whatever the core pattern is where this runs, it is
 # the closest thing to the state the process was in when it went.
 ulimit -c unlimited 2>/dev/null
 CORE_PATTERN=$(cat /proc/sys/kernel/core_pattern 2>/dev/null)
+
+start_peer_watch >/dev/null 2>&1 &
+PEER_WATCH_PID=$!
 
 echo "  running stressTest ..."
 echo ""
@@ -337,6 +467,11 @@ if [ "${STATUS}" -gt 128 ]; then
     SIGNAL=$((STATUS - 128))
     echo "  [CRASH] stressTest died on signal ${SIGNAL}"
     echo "  core pattern: ${CORE_PATTERN}"
+fi
+
+if [ -n "${PEER_WATCH_PID}" ]; then
+    stop_bg "${PEER_WATCH_PID}"
+    summarise_peer_watch
 fi
 
 if [ "${DO_RPC}" -eq 1 ] && [ -n "${SRV_PID}" ]; then

@@ -1316,6 +1316,8 @@ static const Integer kStepRuntimeObjectApi      = 16;
 static const Integer kStepNegativePaths         = 17;
 static const Integer kStepThreadLifecycle       = 18;
 static const Integer kStepSharedObjectRace      = 19;
+static const Integer kStepRpcSharedProxy        = 20;
+static const Integer kStepRpcThreadChurn        = 21;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -1331,6 +1333,8 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepRpcCalls;
         ctx.steps[ctx.stepCount++] = kStepRpcObjectLifecycle;
         ctx.steps[ctx.stepCount++] = kStepRpcServiceRecycle;
+        ctx.steps[ctx.stepCount++] = kStepRpcSharedProxy;
+        ctx.steps[ctx.stepCount++] = kStepRpcThreadChurn;
     }
     if (ctx.config->enableRichTypes) {
         if (ctx.config->enableLocal) {
@@ -1357,6 +1361,17 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepThreadLifecycle;
         ctx.steps[ctx.stepCount++] = kStepSharedObjectRace;
     }
+    // TEMPORARY, for narrowing a leak down: STRESS_STEP=<n> leaves one step in
+    // the list, so a run is made of that one thing and nothing else.
+    {
+        const char* only = getenv("STRESS_STEP");
+        if ((nullptr != only) && (0 != only[0])) {
+            fprintf(stderr, "[stress] only step %s\n", only);
+            ctx.steps[0] = atoi(only);
+            ctx.stepCount = 1;
+        }
+    }
+
     if (0 == ctx.stepCount) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -1557,6 +1572,18 @@ void RunWorker(
 
             case kStepSharedObjectRace:
                 SharedObjectRace(ctx);
+                break;
+
+            case kStepRpcSharedProxy:
+                if (ctx.rpcReady) {
+                    RpcSharedProxy(ctx);
+                }
+                break;
+
+            case kStepRpcThreadChurn:
+                if (ctx.rpcReady) {
+                    RpcThreadChurn(ctx);
+                }
                 break;
 
             default:

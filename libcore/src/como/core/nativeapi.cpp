@@ -16,7 +16,10 @@
 
 #include <cerrno>
 #include "como/core/nativeapi.h"
+#include "como/core/NativeMonitor.h"
+#include "como/core/NativeMonitorPool.h"
 #include "como/core/NativeObject.h"
+#include "como/core/NativeRuntime.h"
 #include "como/core/NativeThread.h"
 #include <comolog.h>
 
@@ -97,9 +100,35 @@ void DestroyNativeObject(
     /* [in] */ HANDLE handle)
 {
     NativeObject* obj = reinterpret_cast<NativeObject*>(handle);
-    if (nullptr != obj) {
-        delete obj;
+    if (nullptr == obj) {
+        return;
     }
+
+    // A monitor is inflated for an object the first time something waits on it,
+    // and it is the monitor list that holds it from then on, until it is given
+    // back. Nothing gave it back: the list is emptied when the runtime shuts
+    // down and never before, so an object that was waited on and then went away
+    // left its monitor behind, and so did the next one and the next one after
+    // that - a monitor, with a lock and a condition variable of its own, kept
+    // for as long as the process runs, for every object that ever waited.
+    //
+    // It is given back here, where the object goes away. Whatever waited on it
+    // held it while it waited, so an object that is being destroyed is an object
+    // nothing is waiting on; a thread that is not attached, or a runtime that is
+    // on its way out, is left to the shutdown that empties the list anyway.
+    NativeLockWord lockWord = obj->GetLockWord(false);
+    if (lockWord.GetState() == NativeLockWord::kFatLocked) {
+        NativeThread* self = NativeThread::Current();
+        NativeRuntime* runtime = NativeRuntime::Current();
+        if ((nullptr != self) && (nullptr != runtime) &&
+                !runtime->IsShuttingDown(self)) {
+            NativeMonitor* monitor = lockWord.FatLockMonitor();
+            runtime->GetMonitorList()->Remove(monitor);
+            NativeMonitorPool::ReleaseMonitor(self, monitor);
+        }
+    }
+
+    delete obj;
 }
 
 ECode NativeObjectLock(

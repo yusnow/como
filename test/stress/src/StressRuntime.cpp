@@ -16,10 +16,12 @@
 
 #include "StressRuntime.h"
 
+#include <ServiceManager.h>
 #include <como/core/Thread.h>
 #include <comoapi.h>
 #include <comoreflapi.h>
 #include <comosp.h>
+#include <rpcHelpers.h>
 
 #include <mutex>
 #include <stdio.h>
@@ -31,6 +33,10 @@ namespace stress {
 // What CTestObject answers with, and how it is named where the fault log names
 // it.
 static const Long           kTestObjectGetValue = 12;
+// What TestMethod1 answers with when it is asked of an object the other side
+// holds: the argument plus this. It is the same three here as it is in the
+// scenarios that call it through a proxy of their own.
+static const Long           kRemoteMethodAnswer = 3;
 static const char* const    kComponentName      = "RPCTestUnit";
 static const char* const    kInterfaceName      = "ITestInterface";
 static const char* const    kCoclassTestObject  = "como::test::rpc::CTestObject";
@@ -363,12 +369,20 @@ private:
     Integer         mSeed;
 };
 
+// How many times this has been asked to make threads, counted here rather than
+// read off the run. A gate read off the iteration count is a gate this scenario
+// used to have, and it never opened: the step is taken every twenty-second call
+// and asks for threads on every sixty-fourth, and a number that is both cannot
+// be found, so a whole run went by - twenty-two minutes of it - with no thread
+// made here at all, saying nothing about what a thread going away leaves behind.
+static std::atomic<Long> gLifecycleRuns(0);
+
 void ThreadLifecycle(
     /* [in] */ WorkerContext& ctx)
 {
     // Not every time round: a thread is not a cheap thing to make, and what
     // would be measured then is the making of them and not the runtime.
-    if ((ctx.iterations % 64) != 0) {
+    if ((gLifecycleRuns.fetch_add(1) % 64) != 0) {
         return;
     }
 
@@ -401,6 +415,355 @@ void ThreadLifecycle(
         }
         ECode ec = threads[i]->Join();
         VerifyCondition(ctx, Channel::Runtime, "ThreadLifecycle", kComponentName,
+                        "Thread", "Join", DescribeInteger("thread", i), ec, true,
+                        "the thread joined");
+        if (NOERROR == ec) {
+            ctx.stats->threadJoin.fetch_add(1);
+        }
+        threads[i] = nullptr;
+    }
+}
+
+/**
+ * The same contention, but over the channel rather than over an object of this
+ * process: one proxy to the service, made once, called by every worker at the
+ * same time as the others.
+ *
+ * Every other scenario calls through a service its own worker made and its own
+ * worker alone uses, which never asks anything of the proxy that more than one
+ * thread is holding: the reference count it keeps, the answer it is waiting
+ * for, the objects it hands out and takes back. Whether those survive being
+ * asked for by several threads at once is another question, and it is asked
+ * here - on the local object above it is the count alone that is contended
+ * over, and here it is the count and the channel both.
+ */
+static std::mutex   gSharedServiceLock;
+static IService*    gSharedService = nullptr;
+
+/**
+ * The sizes a call over the channel is asked to carry. A parcel that has to
+ * grow past what it was given room for is a different path from one that did
+ * not have to, and it is not the one the other scenarios take: theirs are chosen
+ * small so that the time goes into the calls and not into the copying.
+ */
+static const Long   kShareBigSize      = 1024;
+static const Long   kShareBigTextSize  = 4096;
+
+// Which call this is, of the ones made through the proxy everybody shares. It
+// is counted here and not read off the run, for the reason the thread scenarios
+// count their own: whether a call with this number in it is ever made would
+// otherwise depend on how many scenarios there are and on which number this one
+// is, and some of the branches would go for a whole run without being taken.
+static std::atomic<Long> gShareRuns(0);
+
+static IService* AcquireSharedService(
+    /* [in] */ WorkerContext& ctx)
+{
+    std::lock_guard<std::mutex> lock(gSharedServiceLock);
+    if (nullptr != gSharedService) {
+        return gSharedService;
+    }
+
+    AutoPtr<IInterface> intfService;
+    ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
+            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            intfService);
+    if (FAILED(ec) || (nullptr == intfService)) {
+        char actualText[64];
+        snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+        Fail(ctx, Channel::Rpc, "RpcSharedProxy", kComponentName, "IService",
+             "GetRemoteService", ctx.config->serviceName, "the service",
+             actualText);
+        return nullptr;
+    }
+
+    AutoPtr<IService> service = IService::Probe(intfService);
+    if (nullptr == service) {
+        Fail(ctx, Channel::Rpc, "RpcSharedProxy", kComponentName, "IService",
+             "Probe", ctx.config->serviceName, "the interface", "no interface");
+        return nullptr;
+    }
+
+    // The reference this cache keeps: it is what makes the proxy outlast the
+    // comings and goings of the workers, and it is given back in
+    // ReleaseSharedService and nowhere else.
+    service->AddRef();
+    gSharedService = service;
+    return gSharedService;
+}
+
+void RpcSharedProxy(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "RpcSharedProxy";
+
+    IService* shared = AcquireSharedService(ctx);
+    if (nullptr == shared) {
+        return;
+    }
+
+    Integer held = shared->AddRef();
+    VerifyCondition(ctx, Channel::Rpc, scenario, kComponentName, "IService",
+                    "AddRef", "the proxy every worker holds", NOERROR, held >= 2,
+                    "a count of two or more");
+
+    Integer arg = (Integer)(ctx.iterations % 9973);
+    Long share = gShareRuns.fetch_add(1);
+
+    // One method this time round and another the next: what is wanted is every
+    // one of them called through a proxy somebody else is calling through at
+    // the same moment, and not one of them called more often than the others.
+    switch (share % 4) {
+        case 0: {
+            Integer result = 0;
+            ECode ec = shared->TestMethod1(arg, result);
+            VerifyInteger(ctx, Channel::Rpc, scenario, kComponentName, "IService",
+                          "TestMethod1", DescribeInteger("arg1", arg), ec, arg,
+                          result);
+            break;
+        }
+
+        case 1: {
+            // Every so often a string too long for the parcel to have been
+            // given room for when it was made.
+            Long letters = ((share % 64) == 1) ? kShareBigTextSize : 32;
+            String text = String("como");
+            for (Long i = 0;  i < letters;  i++) {
+                text += String::Format("%d", (Integer)(i % 10));
+            }
+            Integer resultInteger = 0;
+            String resultString;
+            ECode ec = shared->TestMethod3(arg, text, resultInteger,
+                                           resultString);
+            Boolean echoed = SUCCEEDED(ec) && (resultInteger == arg) &&
+                    (nullptr != resultString.string()) &&
+                    (0 == strcmp(text.string(), resultString.string()));
+            VerifyCondition(ctx, Channel::Rpc, scenario, kComponentName,
+                            "IService", "TestMethod3",
+                            DescribeInteger("letters", letters), ec, echoed,
+                            "the number and the string back unchanged");
+            break;
+        }
+
+        case 2: {
+            // An object made on the other side and called through the proxy the
+            // other workers are using at this moment.
+            AutoPtr<ITestInterface> remoteObject;
+            ECode ec = shared->TestMethod4(remoteObject);
+            VerifyOk(ctx, Channel::Rpc, scenario, kComponentName, "IService",
+                     "TestMethod4", "none", ec, nullptr != remoteObject);
+            if (nullptr == remoteObject) {
+                break;
+            }
+            ctx.stats->rpcObjectCreate.fetch_add(1);
+
+            Integer result = 0;
+            ec = remoteObject->TestMethod1(arg, result);
+            VerifyInteger(ctx, Channel::Rpc, scenario, kComponentName,
+                          kInterfaceName, "TestMethod1",
+                          DescribeInteger("arg1", arg), ec,
+                          arg + kRemoteMethodAnswer, result);
+
+            ec = jing::RpcHelpers::ReleaseRemoteObject(shared, remoteObject);
+            if (SUCCEEDED(ec)) {
+                ctx.stats->rpcObjectRelease.fetch_add(1);
+            }
+            if (FAILED(ec)) {
+                char actualText[64];
+                snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+                Fail(ctx, Channel::Rpc, scenario, kComponentName, kInterfaceName,
+                     "RpcHelpers::ReleaseRemoteObject", "the remote object",
+                     "NOERROR", actualText);
+            }
+            ec = jing::RpcHelpers::ReleaseImportObject(shared, remoteObject);
+            if (FAILED(ec)) {
+                char actualText[64];
+                snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+                Fail(ctx, Channel::Rpc, scenario, kComponentName, kInterfaceName,
+                     "RpcHelpers::ReleaseImportObject", "the proxy", "NOERROR",
+                     actualText);
+            }
+            break;
+        }
+
+        default: {
+            Long size = ((share % 32) == 3)
+                    ? kShareBigSize
+                    : (share % 16) + 1;
+            Array<Integer> input(size);
+            for (Long i = 0;  i < size;  i++) {
+                input[i] = (Integer)(arg + i);
+            }
+            Array<Integer> output(size);
+            ECode ec = shared->TestMethod6(input, &output);
+            Boolean reversed = (output.GetLength() == size);
+            for (Long i = 0;  reversed && (i < size);  i++) {
+                if (output[i] != input[size - i - 1]) {
+                    reversed = false;
+                }
+            }
+            VerifyCondition(ctx, Channel::Rpc, scenario, kComponentName,
+                            "IService", "TestMethod6",
+                            DescribeInteger("elements", size), ec, reversed,
+                            "the array back the other way round");
+            break;
+        }
+    }
+
+    Integer left = shared->Release();
+    VerifyCondition(ctx, Channel::Rpc, scenario, kComponentName, "IService",
+                    "Release", "one of many", NOERROR, left >= 1,
+                    "a count of at least one");
+}
+
+/**
+ * Let go of the proxy RpcSharedProxy shares, once the run is over, and for the
+ * same reason the shared local object is let go of here rather than at the end
+ * of the process: so that what the runtime does while a proxy goes away is
+ * still watched by something.
+ */
+void ReleaseSharedService()
+{
+    std::lock_guard<std::mutex> lock(gSharedServiceLock);
+    if (nullptr != gSharedService) {
+        gSharedService->Release();
+        gSharedService = nullptr;
+    }
+}
+
+/**
+ * A thread that speaks to the service and is gone again, bringing up a channel
+ * of its own to do it. That is not what the other scenarios do: they call
+ * through a proxy made before they started and kept after they end, so what the
+ * runtime keeps for a thread that is going away - a proxy, a socket, a table
+ * entry - is never made in the first place. Whether the runtime lets go of it
+ * when the thread is joined is what a thread like this one is for.
+ */
+class ShortLivedRpcThread
+    : public core::Thread
+{
+public:
+    /**
+     * The service is shared rather than made here, because what this thread is
+     * for is a channel of its own and not a service lookup of its own. It is
+     * held by a reference of its own, taken here and given back when the thread
+     * goes away, so that the proxy is there for the whole thread and not for
+     * part of it.
+     */
+    ECode Constructor(
+        /* [in] */ WorkerContext* ctx,
+        /* [in] */ IService* shared,
+        /* [in] */ Integer seed)
+    {
+        if ((nullptr == ctx) || (nullptr == shared)) {
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        mCtx = ctx;
+        mService = shared;
+        mSeed = seed;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        AutoPtr<ITestInterface> object;
+        ECode ec = mService->TestMethod4(object);
+        VerifyOk(*mCtx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                 "IService", "TestMethod4", "none", ec, nullptr != object);
+        if (nullptr == object) {
+            return ec;
+        }
+
+        AutoPtr<ITestInterface> test = ITestInterface::Probe(object);
+        if (nullptr == test) {
+            Fail(*mCtx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                 kInterfaceName, "Probe", "the remote object", "the interface",
+                 "no interface");
+            return como::core::E_ILLEGAL_STATE_EXCEPTION;
+        }
+
+        Integer arg = mSeed % 9973;
+        Integer result = 0;
+        ec = test->TestMethod1(arg, result);
+        VerifyInteger(*mCtx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                      kInterfaceName, "TestMethod1",
+                      DescribeInteger("arg1", arg), ec,
+                      arg + kRemoteMethodAnswer, result);
+
+        ec = jing::RpcHelpers::ReleaseRemoteObject(mService, test);
+        if (FAILED(ec)) {
+            char actualText[64];
+            snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+            Fail(*mCtx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                 kInterfaceName, "RpcHelpers::ReleaseRemoteObject",
+                 "the remote object", "NOERROR", actualText);
+        }
+        ec = jing::RpcHelpers::ReleaseImportObject(mService, test);
+        if (FAILED(ec)) {
+            char actualText[64];
+            snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+            Fail(*mCtx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                 kInterfaceName, "RpcHelpers::ReleaseImportObject",
+                 "the proxy", "NOERROR", actualText);
+        }
+        return NOERROR;
+    }
+
+private:
+    WorkerContext*      mCtx;
+    AutoPtr<IService>   mService;
+    Integer             mSeed;
+};
+
+/**
+ * The same short-lived threads over the channel. Not given its own gate by
+ * accident: it is the going away of the thread that is being asked about, so it
+ * is made to happen often enough to be seen and rarely enough not to become the
+ * run.
+ */
+static std::atomic<Long> gChurnRuns(0);
+
+void RpcThreadChurn(
+    /* [in] */ WorkerContext& ctx)
+{
+    if ((gChurnRuns.fetch_add(1) % 128) != 0) {
+        return;
+    }
+
+    IService* shared = AcquireSharedService(ctx);
+    if (nullptr == shared) {
+        return;
+    }
+
+    const Integer kBatch = 2;
+    AutoPtr<ShortLivedRpcThread> threads[kBatch];
+
+    for (Integer i = 0;  i < kBatch;  i++) {
+        AutoPtr<ShortLivedRpcThread> thread = new ShortLivedRpcThread();
+        ECode ec = thread->Constructor(&ctx, shared, (Integer)(ctx.iterations + i));
+        if (FAILED(ec)) {
+            VerifyCondition(ctx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                            "Thread", "Constructor", "none", ec, false,
+                            "a thread ready to be started");
+            return;
+        }
+
+        ec = thread->Start();
+        VerifyCondition(ctx, Channel::Rpc, "RpcThreadChurn", kComponentName,
+                        "Thread", "Start", "none", ec, true, "the thread started");
+        if (FAILED(ec)) {
+            return;
+        }
+        ctx.stats->threadCreate.fetch_add(1);
+        threads[i] = thread;
+    }
+
+    for (Integer i = 0;  i < kBatch;  i++) {
+        if (nullptr == threads[i]) {
+            continue;
+        }
+        ECode ec = threads[i]->Join();
+        VerifyCondition(ctx, Channel::Rpc, "RpcThreadChurn", kComponentName,
                         "Thread", "Join", DescribeInteger("thread", i), ec, true,
                         "the thread joined");
         if (NOERROR == ec) {

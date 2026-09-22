@@ -617,6 +617,12 @@ int main(
     // is around to see.
     ReleaseSharedObject();
 
+    // The proxy the workers called through at the same time is let go of here
+    // with the runtime still up, for the same reason: what the channel does when
+    // the last reference to a proxy goes away is something this program wants to
+    // still be watching.
+    ReleaseSharedService();
+
     running.store(false);
     reporter.join();
 

@@ -62,6 +62,25 @@ void ThreadLifecycle(
     /* [in] */ WorkerContext& ctx);
 
 /**
+ * One proxy to the service, made once and called by every worker at the same
+ * time as the others: the reference count of a proxy, the answer it is waiting
+ * for, the objects it hands out and takes back, all asked for by several
+ * threads at once, which nothing else in this program asks about.
+ */
+void RpcSharedProxy(
+    /* [in] */ WorkerContext& ctx);
+
+/**
+ * Threads that speak to the service and are gone again, each of them holding a
+ * reference to whatever stands for the other end of the channel. What is looked
+ * for is what the runtime keeps after a thread like that is joined: a proxy it
+ * made for it, a socket nobody closed, an entry nobody took back out of the
+ * table.
+ */
+void RpcThreadChurn(
+    /* [in] */ WorkerContext& ctx);
+
+/**
  * Let go of the object the SharedObjectRace scenario shares, once the run is
  * over. It is held on purpose for the whole run, and it is let go of here
  * rather than by a destructor at the end of the process: what the runtime does
@@ -69,6 +88,13 @@ void ThreadLifecycle(
  * still be there to see.
  */
 void ReleaseSharedObject();
+
+/**
+ * Let go of the proxy the RpcSharedProxy scenario shares, once the run is over,
+ * for the same reason the shared local object is let go of here rather than at
+ * the end of the process.
+ */
+void ReleaseSharedService();
 
 } // namespace stress
 } // namespace como

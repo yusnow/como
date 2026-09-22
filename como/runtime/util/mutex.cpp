@@ -146,7 +146,11 @@ void Mutex::Unlock()
                     if (UNLIKELY(mNumContenders.load(std::memory_order_relaxed) > 0)) {
                         if (futex((int32_t*)&mState, FUTEX_WAKE, 1, nullptr, nullptr, 0) != 0) {
                             if ((errno != EAGAIN) && (errno != EINTR)) {
-                                Logger::E("Mutex", "futex wake failed");
+                                Logger::E("Mutex", "futex wake failed: errno %d, state %d,"
+                                        " contenders %d, mutex %p",
+                                        errno, curState,
+                                        mNumContenders.load(std::memory_order_relaxed),
+                                        &mState);
                             }
                         }
                     }
