@@ -15,11 +15,13 @@
 //=========================================================================
 
 #include "StressCommon.h"
+#include "StressRuntime.h"
 #include "StressScenarios.h"
 
 #include <ComoConfig.h>
 #include <como/core/Thread.h>
 #include <comoapi.h>
+#include <comolog.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,6 +68,9 @@ static void PrintUsage(
     printf("  --no-reflection          leave out the metadata scenarios\n");
     printf("  --no-corelib             leave out the libcore scenarios\n");
     printf("  --no-concurrency         run one worker thread\n");
+    printf("  --no-rich-types          leave out array, struct and enum arguments\n");
+    printf("  --no-runtime-api         leave out the runtime object API scenarios\n");
+    printf("  --verbose                keep the debug logs of the runtime\n");
     printf("  --help                   print this\n");
     printf("\n");
     printf("Exit status: 0 the run held up, 1 it did not, 2 the arguments are no\n");
@@ -185,6 +190,15 @@ static Integer ParseArguments(
         }
         else if (0 == strcmp(arg, "--no-concurrency")) {
             config.enableConcurrency = false;
+        }
+        else if (0 == strcmp(arg, "--no-rich-types")) {
+            config.enableRichTypes = false;
+        }
+        else if (0 == strcmp(arg, "--no-runtime-api")) {
+            config.enableRuntimeApi = false;
+        }
+        else if (0 == strcmp(arg, "--verbose")) {
+            config.verbose = true;
         }
         else {
             fprintf(stderr, "[stress] unknown option: %s\n", arg);
@@ -346,7 +360,8 @@ private:
                "| local %lld (fail %lld) | rpc %lld (fail %lld) | rpcObj %lld/%lld "
                "| svcRecycle %lld | refl %lld (fail %lld) | core %lld (fail %lld) "
                "coreObj %lld/%lld "
-               "| thr %d | fd %d | rss %lldKB (%+lldKB) | vm %lldKB | heap %lldKB",
+               "| rt %lld (fail %lld) | thr %d | fd %d | rss %lldKB (%+lldKB) "
+               "| vm %lldKB | heap %lldKB",
                hours, minutes, seconds,
                mStats->iterations.load(),
                mStats->componentCreate.load(), mStats->componentRelease.load(),
@@ -357,6 +372,7 @@ private:
                mStats->reflectionCalls.load(), mStats->reflectionFailures.load(),
                mStats->corelibCalls.load(), mStats->corelibFailures.load(),
                mStats->corelibObjectCreate.load(), mStats->corelibObjectRelease.load(),
+               mStats->runtimeCalls.load(), mStats->runtimeFailures.load(),
                self.threadCount, self.fdCount,
                self.rssKB, self.rssKB - first.rssKB,
                self.vmSizeKB, self.heapKB);
@@ -499,6 +515,14 @@ int main(
         config.faultLogPath = path;
     }
 
+    // The runtime logs DEBUG for every proxy lookup, every parcel and every
+    // dispatcher loop by default, which is what thirty thousand iterations a
+    // second writes: gigabytes in minutes, and none of it is what this program
+    // is looking for. What the runtime has to say about itself here is said
+    // through the counters, so only errors are left on. --verbose brings the
+    // rest back for a run whose purpose is to be read rather than to last.
+    Logger::SetLevel(config.verbose ? Logger::DEBUG : Logger::ERROR);
+
     FaultLog faultLog(config.faultLogPath);
     if (!faultLog.Open()) {
         fprintf(stderr, "[stress] cannot write the fault log at %s\n",
@@ -521,6 +545,9 @@ int main(
     printf("rpc scenarios       %s\n", config.enableRpc ? "yes" : "no");
     printf("reflection          %s\n", config.enableReflection ? "yes" : "no");
     printf("corelib             %s\n", config.enableCorelib ? "yes" : "no");
+    printf("rich types          %s\n", config.enableRichTypes ? "yes" : "no");
+    printf("runtime api         %s\n", config.enableRuntimeApi ? "yes" : "no");
+    printf("runtime logs        %s\n", config.verbose ? "on" : "errors only");
     printf("own endpoint        %s\n", config.localhostAddr.c_str());
     printf("service endpoint    %s\n", config.serviceAddr.c_str());
     printf("service manager     %s\n", config.serviceManagerAddr.c_str());
@@ -583,6 +610,12 @@ int main(
     Long deadlineMs = startMs +
             ((Long)config.warmupSeconds + config.durationSeconds) * 1000;
     RunPhase(workers, workerCount, deadlineMs);
+
+    // The object every worker contended over is let go of here, while the
+    // runtime is still up and able to say what it thinks of that: an object
+    // let go of after the runtime is gone is an object whose going away nobody
+    // is around to see.
+    ReleaseSharedObject();
 
     running.store(false);
     reporter.join();
@@ -660,6 +693,14 @@ int main(
     printf("  Not released:     %lld\n",
            stats.corelibObjectCreate.load() - stats.corelibObjectRelease.load());
     printf("\n");
+    printf("Runtime:\n");
+    printf("  Calls:            %lld\n", stats.runtimeCalls.load());
+    printf("  Failures:         %lld\n", stats.runtimeFailures.load());
+    printf("  Threads made:     %lld\n", stats.threadCreate.load());
+    printf("  Threads joined:   %lld\n", stats.threadJoin.load());
+    printf("  Not joined:       %lld\n",
+           stats.threadCreate.load() - stats.threadJoin.load());
+    printf("\n");
     printf("Memory (this process):\n");
     printf("  Start RSS:        %lld KB\n", trend.start.rssKB);
     printf("  End RSS:          %lld KB\n", trend.end.rssKB);
@@ -720,6 +761,10 @@ int main(
     if ((stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load()) != 0) {
         printf("RPC objects created and released do not match: %lld left\n",
                stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
+    }
+    if ((stats.threadCreate.load() - stats.threadJoin.load()) != 0) {
+        printf("Runtime threads made and joined do not match: %lld not joined\n",
+               stats.threadCreate.load() - stats.threadJoin.load());
     }
 
     printf("\n");

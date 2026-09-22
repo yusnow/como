@@ -16,6 +16,7 @@
 
 #include "StressScenarios.h"
 #include "StressCorelib.h"
+#include "StressRuntime.h"
 
 #include <ServiceManager.h>
 #include <comoapi.h>
@@ -35,6 +36,7 @@ namespace stress {
 // each other.
 static const char* const kComponentName     = "RPCTestUnit";
 static const char* const kCoclassTestObject = "como::test::rpc::CTestObject";
+static const char* const kCoclassService    = "como::test::rpc::CService";
 static const char* const kInterfaceName     = "ITestInterface";
 
 // What CTestObject and CParcelableTestObject answer with.
@@ -72,6 +74,8 @@ const char* ChannelName(
             return "reflection";
         case Channel::Corelib:
             return "corelib";
+        case Channel::Runtime:
+            return "runtime";
         default:
             return "local";
     }
@@ -92,6 +96,10 @@ void CountCall(
 
         case Channel::Corelib:
             ctx.stats->corelibCalls.fetch_add(1);
+            break;
+
+        case Channel::Runtime:
+            ctx.stats->runtimeCalls.fetch_add(1);
             break;
 
         default:
@@ -122,6 +130,10 @@ void Fail(
 
         case Channel::Corelib:
             ctx.stats->corelibFailures.fetch_add(1);
+            break;
+
+        case Channel::Runtime:
+            ctx.stats->runtimeFailures.fetch_add(1);
             break;
 
         default:
@@ -218,6 +230,28 @@ void VerifyCondition(
         char actualText[160];
         snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
                  got.c_str());
+        Fail(ctx, channel, scenario, component, interfaceName, method, input,
+             what, actualText);
+    }
+}
+
+void VerifyFailure(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean condition,
+    /* [in] */ const char* what)
+{
+    CountCall(ctx, channel);
+    if (!FAILED(ec) || !condition) {
+        char actualText[160];
+        snprintf(actualText, sizeof(actualText), "0x%08X and %s", ec,
+                 condition ? what : "something else");
         Fail(ctx, channel, scenario, component, interfaceName, method, input,
              what, actualText);
     }
@@ -692,6 +726,123 @@ static void RpcCalls(
     }
 }
 
+// What the methods that carry more than a scalar are called with: an array
+// whose length changes from call to call, and an enumeration.
+//
+// A Triple is not one of them: the proxy marshals one as the element of an
+// array and not as an argument of its own, so a call over the channel is
+// refused before it is sent, which is a thing that is true of the channel and
+// not of the service.
+static const Long kRichTypeArrayMax     = 8;
+static const char* const kRichTypeNames[] = { "Zero", "One", "Two", "Three" };
+
+/**
+ * The methods that carry an array, an enumeration and an array of strings,
+ * called the same way locally and over the channel. What makes them worth a
+ * scenario of their own is what they make the runtime do: every call marshals
+ * a buffer nobody owns but the caller, allocates one on the other end, and has
+ * to let go of both. The scalar methods cannot show a leak there, because
+ * there is nothing to allocate.
+ */
+static void RichTypeCalls(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ IService* service)
+{
+    Integer arg = (Integer)(ctx.iterations % kArgumentRange);
+
+    // An array of integers, handed back the other way round: every place in it
+    // is checked, because an array that comes back with the right length and
+    // the wrong contents is what a lost element looks like.
+    Long size = (ctx.iterations % kRichTypeArrayMax) + 1;
+    Array<Integer> input(size);
+    for (Long i = 0;  i < size;  i++) {
+        input[i] = (Integer)(arg + i);
+    }
+    Array<Integer> output(size);
+    ECode ec = service->TestMethod6(input, &output);
+    Boolean reversed = (output.GetLength() == size);
+    for (Long i = 0;  reversed && (i < size);  i++) {
+        if (output[i] != input[size - i - 1]) {
+            reversed = false;
+        }
+    }
+    VerifyCondition(ctx, channel, scenario, kComponentName, "IService", "TestMethod6",
+                    DescribeInteger("elements", size), ec, reversed,
+                    "the array back the other way round");
+
+    // An enumeration: what comes back has to be the ordinal and the name of
+    // the one that went in.
+    Integer ordinal = (Integer)(ctx.iterations % 4);
+    Integer result = -1;
+    String name;
+    ec = service->TestMethod7((StressEnum)ordinal, result, name);
+    Boolean answered = (result == ordinal) && (nullptr != name.string()) &&
+            (0 == strcmp(kRichTypeNames[ordinal], name.string()));
+    VerifyCondition(ctx, channel, scenario, kComponentName, "IService", "TestMethod7",
+                    DescribeInteger("ordinal", ordinal), ec, answered,
+                    "the ordinal and the name of the value");
+
+    // An array of strings: the number of them and the last one.
+    Array<String> texts(2);
+    texts[0] = String("como");
+    texts[1] = String::Format("stress-%d", arg);
+    Integer count = 0;
+    String last;
+    ec = service->TestMethod9(texts, count, last);
+    Boolean answeredTexts = (count == 2) && (nullptr != last.string()) &&
+            (0 == strcmp(texts[1].string(), last.string()));
+    VerifyCondition(ctx, channel, scenario, kComponentName, "IService", "TestMethod9",
+                    DescribeInteger("strings", 2), ec, answeredTexts,
+                    "the number of strings and the last one");
+}
+
+/**
+ * The same four methods on an object of this process. It is what the RPC case
+ * is read against: an answer that is right here and wrong there is a channel
+ * that is losing something, and not a service that is.
+ */
+static void LocalRichTypes(
+    /* [in] */ WorkerContext& ctx)
+{
+    const char* scenario = "LocalRichTypes";
+
+    AutoPtr<IMetaCoclass> klass;
+    ECode ec = ctx.metaComponent->GetCoclass(String(kCoclassService), klass);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IMetaComponent",
+             "GetCoclass", kCoclassService, ec, nullptr != klass);
+    if (nullptr == klass) {
+        return;
+    }
+
+    AutoPtr<IInterface> object;
+    ec = klass->CreateObject(IID_IService, &object);
+    VerifyOk(ctx, Channel::Local, scenario, kComponentName, "IMetaCoclass",
+             "CreateObject", kCoclassService, ec, nullptr != object);
+    if (nullptr == object) {
+        return;
+    }
+    ctx.stats->componentCreate.fetch_add(1);
+
+    AutoPtr<IService> service = IService::Probe(object);
+    if (nullptr == service) {
+        Fail(ctx, Channel::Local, scenario, kComponentName, "IService", "Probe",
+             kCoclassService, "the interface", "no interface");
+        return;
+    }
+
+    RichTypeCalls(ctx, Channel::Local, scenario, service);
+
+    ctx.stats->componentRelease.fetch_add(1);
+}
+
+static void RpcRichTypes(
+    /* [in] */ WorkerContext& ctx)
+{
+    RichTypeCalls(ctx, Channel::Rpc, "RpcRichTypes", ctx.service);
+}
+
 /**
  * Objects that come back over RPC: a proxy to one the server holds, and a
  * parcelable one the client ends up holding. The proxy has to be let go of in
@@ -1140,7 +1291,7 @@ WorkerContext::WorkerContext()
     , reflectionReady(false)
     , corelibReady(false)
 {
-    for (Integer i = 0;  i < 16;  i++) {
+    for (Integer i = 0;  i < (Integer)(sizeof(steps) / sizeof(steps[0]));  i++) {
         steps[i] = 0;
     }
 }
@@ -1159,6 +1310,12 @@ static const Integer kStepCorelibTextTime       = 10;
 static const Integer kStepLocalObjectIdentity   = 11;
 static const Integer kStepRpcServiceRecycle     = 12;
 static const Integer kStepCorelibOrdered        = 13;
+static const Integer kStepLocalRichTypes        = 14;
+static const Integer kStepRpcRichTypes          = 15;
+static const Integer kStepRuntimeObjectApi      = 16;
+static const Integer kStepNegativePaths         = 17;
+static const Integer kStepThreadLifecycle       = 18;
+static const Integer kStepSharedObjectRace      = 19;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -1175,6 +1332,14 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepRpcObjectLifecycle;
         ctx.steps[ctx.stepCount++] = kStepRpcServiceRecycle;
     }
+    if (ctx.config->enableRichTypes) {
+        if (ctx.config->enableLocal) {
+            ctx.steps[ctx.stepCount++] = kStepLocalRichTypes;
+        }
+        if (ctx.config->enableRpc) {
+            ctx.steps[ctx.stepCount++] = kStepRpcRichTypes;
+        }
+    }
     if (ctx.config->enableReflection) {
         ctx.steps[ctx.stepCount++] = kStepReflectionMetadata;
         ctx.steps[ctx.stepCount++] = kStepReflectionInvoke;
@@ -1185,6 +1350,12 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepCorelibNumbers;
         ctx.steps[ctx.stepCount++] = kStepCorelibTextTime;
         ctx.steps[ctx.stepCount++] = kStepCorelibOrdered;
+    }
+    if (ctx.config->enableRuntimeApi) {
+        ctx.steps[ctx.stepCount++] = kStepRuntimeObjectApi;
+        ctx.steps[ctx.stepCount++] = kStepNegativePaths;
+        ctx.steps[ctx.stepCount++] = kStepThreadLifecycle;
+        ctx.steps[ctx.stepCount++] = kStepSharedObjectRace;
     }
     if (0 == ctx.stepCount) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1352,6 +1523,40 @@ void RunWorker(
                 if (ctx.corelibReady) {
                     CorelibOrderedCollections(ctx);
                 }
+                break;
+
+            case kStepLocalRichTypes:
+                if (ctx.localReady) {
+                    LocalRichTypes(ctx);
+                }
+                break;
+
+            case kStepRpcRichTypes:
+                if (ctx.rpcReady) {
+                    RpcRichTypes(ctx);
+                }
+                break;
+
+            case kStepRuntimeObjectApi:
+                if (ctx.localReady) {
+                    RuntimeObjectApi(ctx);
+                }
+                break;
+
+            case kStepNegativePaths:
+                if (ctx.localReady) {
+                    NegativePaths(ctx);
+                }
+                break;
+
+            case kStepThreadLifecycle:
+                if (ctx.localReady) {
+                    ThreadLifecycle(ctx);
+                }
+                break;
+
+            case kStepSharedObjectRace:
+                SharedObjectRace(ctx);
                 break;
 
             default:

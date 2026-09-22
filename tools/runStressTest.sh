@@ -46,9 +46,18 @@ WARMUP=5
 DO_LOCAL=1
 DO_RPC=1
 DO_BUILD=1
+DO_VERBOSE=0
 EXTRA=""
 RESULTS_DIR=""
 JOBS=$(nproc 2>/dev/null || echo 4)
+
+# The service manager logs a line for every message it dispatches, which is
+# megabytes a minute for as long as the run lasts, and there is no switch to
+# turn it down from the outside. Its log is cut back to size while the run is
+# going, and the newest part of it is what is kept afterwards: it is what a run
+# that went wrong is looked for in.
+SM_LOG_MAX_MB=64
+SM_LOG_KEPT_MB=16
 
 # The peers are given their own ports, so that a soak test left running for a
 # day neither fights with nor rides on the peers of a functional run.
@@ -86,6 +95,7 @@ Usage: $0 [options]
   --extra "ARGS"            handed to stressTest as it is, for the knobs this
                             script does not name itself (--no-reflection,
                             --no-corelib, --iterations, and so on)
+  --verbose                 keep the debug logs of the runtime and the peers
   --local-only              leave out the RPC scenarios
   --rpc-only                leave out the local component scenarios
   -j <jobs>                 parallel build jobs (default number of CPUs)
@@ -105,6 +115,7 @@ while [ $# -gt 0 ]; do
         --threads)          THREADS="$2"; shift 2 ;;
         --results-dir)      RESULTS_DIR="$2"; shift 2 ;;
         --extra)            EXTRA="$2"; shift 2 ;;
+        --verbose)          DO_VERBOSE=1; shift ;;
         --local-only)       DO_RPC=0; shift ;;
         --rpc-only)         DO_LOCAL=0; shift ;;
         -j)                 JOBS="$2"; shift 2 ;;
@@ -222,6 +233,9 @@ fi
 if [ "${DO_LOCAL}" -eq 0 ]; then
     STRESS_ARGS="${STRESS_ARGS} --no-local"
 fi
+if [ "${DO_VERBOSE}" -eq 1 ]; then
+    STRESS_ARGS="${STRESS_ARGS} --verbose"
+fi
 if [ "${DO_RPC}" -eq 0 ]; then
     STRESS_ARGS="${STRESS_ARGS} --no-rpc"
 fi
@@ -256,10 +270,31 @@ if [ "${DO_RPC}" -eq 1 ]; then
     fi
     echo "  servicemanager is up (pid ${SM_PID})"
 
+    # Cutting the file back while it is being written leaves a hole where the
+    # old part was, which is what keeps the disk out of it; only the newest
+    # part is worth keeping anyway.
+    if [ "${DO_VERBOSE}" -eq 0 ]; then
+        ( while kill -0 "${SM_PID}" 2>/dev/null; do
+              sleep 30
+              if [ -f "${RESULTS_DIR}/servicemanager.log" ] &&
+                 [ "$(stat -c %s "${RESULTS_DIR}/servicemanager.log" 2>/dev/null || echo 0)" \
+                   -gt $((SM_LOG_MAX_MB * 1024 * 1024)) ]; then
+                  : > "${RESULTS_DIR}/servicemanager.log"
+              fi
+          done ) >/dev/null 2>&1 &
+    fi
+
     echo "  starting the rpc service ..."
     cd "${OUT_PATH}" || exit 2
-    "${SRV_BIN}" "${SERVICE_LOCALHOST_HOSTPORT}" "${SERVICE_PEER_HOSTPORT}" \
-        "${SM_HOSTPORT}" > "${RESULTS_DIR}/service.log" 2>&1 &
+    # --quiet: the service logs a line per call, and a soak run makes hundreds
+    # of thousands of calls a second.
+    if [ "${DO_VERBOSE}" -eq 0 ]; then
+        "${SRV_BIN}" "${SERVICE_LOCALHOST_HOSTPORT}" "${SERVICE_PEER_HOSTPORT}" \
+            "${SM_HOSTPORT}" --quiet > "${RESULTS_DIR}/service.log" 2>&1 &
+    else
+        "${SRV_BIN}" "${SERVICE_LOCALHOST_HOSTPORT}" "${SERVICE_PEER_HOSTPORT}" \
+            "${SM_HOSTPORT}" > "${RESULTS_DIR}/service.log" 2>&1 &
+    fi
     SRV_PID=$!
 
     deadline=$((SECONDS + SERVICE_WAIT))
@@ -315,7 +350,20 @@ fi
 stop_bg "${SRV_PID}"
 stop_bg "${SM_PID}"
 
+# The part of the service manager log that survived the trimming is the newest
+# part, and the hole left behind by it is nothing but zero bytes.
+if [ "${DO_VERBOSE}" -eq 0 ] && [ -f "${RESULTS_DIR}/servicemanager.log" ]; then
+    tail -c $((SM_LOG_KEPT_MB * 1024 * 1024)) "${RESULTS_DIR}/servicemanager.log" \
+        | tr '\000' '\n' > "${RESULTS_DIR}/servicemanager.log.trimmed" 2>/dev/null
+    if [ -s "${RESULTS_DIR}/servicemanager.log.trimmed" ]; then
+        mv "${RESULTS_DIR}/servicemanager.log.trimmed" "${RESULTS_DIR}/servicemanager.log"
+    else
+        rm -f "${RESULTS_DIR}/servicemanager.log.trimmed"
+    fi
+fi
+
 echo "  results         ${RESULTS_DIR}"
+echo "  results size    $(du -sh "${RESULTS_DIR}" 2>/dev/null | cut -f1)"
 case "${STATUS}" in
     0) echo "  result          PASS"; exit 0 ;;
     1) echo "  result          FAIL"; exit 1 ;;

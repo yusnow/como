@@ -49,6 +49,9 @@ struct StressConfig
     Boolean     enableReflection;
     Boolean     enableCorelib;
     Boolean     enableConcurrency;
+    Boolean     enableRichTypes;
+    Boolean     enableRuntimeApi;
+    Boolean     verbose;
     std::string localhostAddr;
     std::string serviceAddr;
     std::string serviceManagerAddr;
@@ -81,6 +84,10 @@ public:
     std::atomic<Long>       corelibFailures;
     std::atomic<Long>       corelibObjectCreate;
     std::atomic<Long>       corelibObjectRelease;
+    std::atomic<Long>       runtimeCalls;
+    std::atomic<Long>       runtimeFailures;
+    std::atomic<Long>       threadCreate;
+    std::atomic<Long>       threadJoin;
     std::atomic<Long>       failures;
     std::atomic<Long>       timeouts;
 };

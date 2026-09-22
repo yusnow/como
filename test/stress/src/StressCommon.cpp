@@ -74,6 +74,9 @@ StressConfig::StressConfig()
     , enableReflection(true)
     , enableCorelib(true)
     , enableConcurrency(true)
+    , enableRichTypes(true)
+    , enableRuntimeApi(true)
+    , verbose(false)
     , localhostAddr("tcp://127.0.0.1:9085")
     , serviceAddr("tcp://127.0.0.1:9082")
     , serviceManagerAddr("tcp://127.0.0.1:9088")
@@ -104,6 +107,10 @@ void StressStats::Reset()
     corelibFailures.store(0);
     corelibObjectCreate.store(0);
     corelibObjectRelease.store(0);
+    runtimeCalls.store(0);
+    runtimeFailures.store(0);
+    threadCreate.store(0);
+    threadJoin.store(0);
     failures.store(0);
     timeouts.store(0);
 }

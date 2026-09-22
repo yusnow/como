@@ -40,7 +40,10 @@ enum class Channel
     Local,          // a component of this process, called through its interface
     Rpc,            // the same over the channel, with the server on the other side
     Reflection,     // the metadata of a component, and calling through it
-    Corelib         // libcore: collections, text, numbers, concurrency
+    Corelib,        // libcore: collections, text, numbers, concurrency
+    Runtime         // the runtime itself: how an object is found and made, and
+                    // what it answers with when it is asked for something it
+                    // does not have
 };
 
 const char* ChannelName(
@@ -66,7 +69,7 @@ struct WorkerContext
     AutoPtr<IMetaComponent>     metaComponent;
     AutoPtr<IService>           service;
     AutoPtr<ITestInterface>     localObject;
-    Integer                     steps[16];
+    Integer                     steps[32];
     Integer                     stepCount;
     Boolean                     localReady;
     Boolean                     rpcReady;
@@ -139,6 +142,24 @@ void VerifyString(
  * for, what came of it, and the error code if there was one.
  */
 void VerifyCondition(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Channel channel,
+    /* [in] */ const char* scenario,
+    /* [in] */ const char* component,
+    /* [in] */ const char* interfaceName,
+    /* [in] */ const char* method,
+    /* [in] */ const std::string& input,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean condition,
+    /* [in] */ const char* what);
+
+/**
+ * The other side of the coin: a call that is supposed to be refused. An
+ * interface an object does not have, a coclass that is not in the component, a
+ * value the service will not take - the runtime has to say no, and it has to
+ * say no by failing rather than by answering with something it made up.
+ */
+void VerifyFailure(
     /* [in] */ WorkerContext& ctx,
     /* [in] */ Channel channel,
     /* [in] */ const char* scenario,

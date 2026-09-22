@@ -247,11 +247,14 @@ ECode InterfaceStub::UnmarshalArguments(
                 case TypeKind::InterfaceID:
                 case TypeKind::HANDLE:
                 case TypeKind::Triple:
-                default:
+                default: {
+                    AutoPtr<IMetaType> type;
+                    (void)param->GetType(type);
                     Logger::E("InterfaceStub::UnmarshalArguments",
                                     "Invalid [in] type(%s), param index: %d.\n",
                                     TypeKindHelper::GetTypeName(kind), i);
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                }
             }
         }
         else if ((ioAttr == IOAttribute::IN_OUT) || (ioAttr == IOAttribute::OUT)) {
@@ -473,10 +476,13 @@ ECode InterfaceStub::UnmarshalArguments(
                 case TypeKind::InterfaceID:
                 case TypeKind::HANDLE:
                 case TypeKind::Triple:
-                default:
+                default: {
+                    AutoPtr<IMetaType> type;
+                    (void)param->GetType(type);
                     Logger::E("CStub",
                         "Invalid [in, out] or [out] type(%d), param index: %d.\n", kind, i);
                     return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                }
             }
         }
         else if (ioAttr == IOAttribute::OUT_CALLEE) {
@@ -523,6 +529,54 @@ ECode InterfaceStub::UnmarshalArguments(
     return NOERROR;
 }
 
+/**
+ * Let go of an array that travelled in a Triple slot.
+ *
+ * What an array holds is known at runtime and not from the slot: the slot is
+ * a Triple, and a Triple knows how to give back the buffer and nothing about
+ * what is in it. An array whose elements hold something of their own - an
+ * array of strings, where every element has a buffer of its own - leaves
+ * every one of those behind if only the buffer is given back, which is what a
+ * service handed such an array on every call grows by, one element at a time.
+ */
+static void FreeArraySlot(
+    /* [in] */ Triple* t)
+{
+    if (nullptr == t) {
+        return;
+    }
+
+    switch (t->mType) {
+        case TypeKind::String: {
+            // Every element is a String and has a buffer of its own: they are
+            // let go of one by one before the array's own buffer is. An array
+            // looked at as an Array<String> here would take a second
+            // reference to the buffer and, not being its only owner, would
+            // leave the elements standing.
+            String* elements = static_cast<String*>(t->mData);
+            if (nullptr != elements) {
+                for (Long i = 0;  i < t->mSize;  i++) {
+                    elements[i] = String();
+                }
+            }
+            t->FreeData();
+            break;
+        }
+        default:
+            t->FreeData();
+            break;
+    }
+}
+
+/**
+ * Write the answer, and give back what the call was put together from.
+ *
+ * It is also called, with no parcel, for a call that is not answered: what
+ * UnmarshalArguments made for the call is the stub's own and this is the only
+ * place that knows how to let go of each of the things it may have made, so a
+ * call the component refuses comes here as well and leaves with its arguments
+ * given back and nothing written.
+ */
 ECode InterfaceStub::MarshalResults(
     /* [in] */ IMetaMethod* method,
     /* [in] */ IArgumentList* argList,
@@ -544,14 +598,12 @@ ECode InterfaceStub::MarshalResults(
     for (Integer i = 0;  i < N;  i++) {
         IMetaParameter* param = cMethod->mParameters[i];
 
-        AutoPtr<IMetaType> type;
         TypeKind kind;
         IOAttribute ioAttr;
 
         // just an assignment, needn't to check the return value
         param->GetIOAttribute(ioAttr);
-        param->GetType(type);
-        type->GetTypeKind(kind);
+        param->GetTypeKind(kind);
 
         if (ioAttr == IOAttribute::IN) {
             switch (kind) {
@@ -576,7 +628,7 @@ ECode InterfaceStub::MarshalResults(
                 case TypeKind::Array: {
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
-                    t->FreeData();
+                    FreeArraySlot(t);
                     delete t;
                     break;
                 }
@@ -605,72 +657,108 @@ ECode InterfaceStub::MarshalResults(
             switch (kind) {
                 case TypeKind::Char: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteChar(*(reinterpret_cast<Char*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteChar(*(reinterpret_cast<Char*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Byte: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteByte(*(reinterpret_cast<Byte*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteByte(*(reinterpret_cast<Byte*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Short: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteShort(*(reinterpret_cast<Short*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteShort(*(reinterpret_cast<Short*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Integer: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteInteger(*(reinterpret_cast<Integer*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteInteger(*(reinterpret_cast<Integer*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Long: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteLong(*(reinterpret_cast<Long*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteLong(*(reinterpret_cast<Long*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Float: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteFloat(*(reinterpret_cast<Float*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteFloat(*(reinterpret_cast<Float*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Double: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteDouble(*(reinterpret_cast<Double*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteDouble(*(reinterpret_cast<Double*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Boolean: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteBoolean(*(reinterpret_cast<Boolean*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteBoolean(*(reinterpret_cast<Boolean*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::String: {
                     argList->GetArgumentAddress(i, addr);
                     String* value = reinterpret_cast<String*>(addr);
-                    resParcel->WriteString(*value);
+                    if (nullptr != resParcel) {
+                        resParcel->WriteString(*value);
+                    }
                     delete value;
                     break;
                 }
                 case TypeKind::ECode: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteECode(*(reinterpret_cast<ECode*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteECode(*(reinterpret_cast<ECode*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Enum: {
                     argList->GetArgumentAddress(i, addr);
-                    resParcel->WriteEnumeration(*(reinterpret_cast<Integer*>(addr)));
+                    if (nullptr != resParcel) {
+                        resParcel->WriteEnumeration(*(reinterpret_cast<Integer*>(addr)));
+                    }
                     break;
                 }
                 case TypeKind::Array: {
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
-                    resParcel->WriteArray(*t);
+                    if (nullptr != resParcel) {
+                        resParcel->WriteArray(*t);
+                    }
+
+                    /**
+                     * The buffer the callee wrote the answer into goes back
+                     * before the Triple that was asked for it does: what is
+                     * being freed here is the slot, and the elements are the
+                     * callee's own work, so letting the slot go without them
+                     * is what left a buffer behind on every call that answers
+                     * with an array. The [in] case above has always done both.
+                     */
+                    FreeArraySlot(t);
                     delete t;
                     break;
                 }
                 case TypeKind::Interface: {
                     argList->GetArgumentAddress(i, addr);
                     IInterface** intf = reinterpret_cast<IInterface**>(addr);
-                    resParcel->WriteInterface(*intf);
+                    if (nullptr != resParcel) {
+                        resParcel->WriteInterface(*intf);
+                    }
 
                     /**
                      * @ `REFCOUNT`
@@ -717,7 +805,10 @@ ECode InterfaceStub::MarshalResults(
                 case TypeKind::Array: {
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
-                    resParcel->WriteArray(*t);
+                    if (nullptr != resParcel) {
+                        resParcel->WriteArray(*t);
+                    }
+                    FreeArraySlot(t);
                     delete t;
                     break;
                 }
@@ -784,6 +875,17 @@ ECode InterfaceStub::Invoke(
     ec = UnmarshalArguments(mm, argParcel, argList);
     if (FAILED(ec)) {
         Logger::E("CStub", "Invoke UnmarshalArguments failed with ec is 0x%X.", ec);
+
+        // What it had read out of the parcel before it failed is given back the
+        // same way. What it had not got to is still nothing: the slots of the
+        // list start out empty and stay empty until something is put in them.
+        if (nullptr != argList) {
+            AutoPtr<IParcel> noParcel;
+            ECode freed = MarshalResults(mm, argList, noParcel);
+            if (FAILED(freed)) {
+                Logger::E("CStub", "Invoke free the arguments failed with ec is 0x%X.", freed);
+            }
+        }
         return ec;
     }
 
@@ -827,6 +929,24 @@ ECode InterfaceStub::Invoke(
         }
     }
     else {
+        /**
+         * A call the component refuses still owns what was read out of the
+         * parcel for it, and MarshalResults is what gives that back - so it is
+         * asked to do that here too, with no parcel for it to write into: it
+         * frees the arguments and writes nothing.
+         *
+         * Only letting go of the list, which is what this used to do, left
+         * every argument of every refused call behind. A peer that asks for
+         * something the service does not do - a wrong ordinal, a name that is
+         * not there - is then enough to make the service grow without end,
+         * which is a way for one caller that is answered with a failure to
+         * take the service away from all of them.
+         */
+        AutoPtr<IParcel> noParcel;
+        ec = MarshalResults(mm, argList, noParcel);
+        if (FAILED(ec)) {
+            Logger::E("CStub", "Invoke free the arguments failed with ec is 0x%X.", ec);
+        }
         argList = nullptr;
         resParcel = nullptr;
     }
