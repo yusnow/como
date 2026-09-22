@@ -32,6 +32,14 @@ interface ITestInterface
         [out] Integer& value);
 }
 
+enum StressEnum
+{
+    Zero,
+    One,
+    Two,
+    Three
+}
+
 [
     uuid(afa187cf-8193-4786-8de7-b576c0bdb162),
     version(0.1.0)
@@ -87,6 +95,29 @@ interface IService
 
     TestMethod5(
         [out] ITestInterface&& obj);
+
+    /**
+     * What a soak run needs beyond the scalar arguments above: every call
+     * marshals a buffer that has to be allocated and freed on both ends, which
+     * is where a channel that leaks is seen.
+     *
+     * A Triple is not among them on purpose: the proxy marshals one as the
+     * element of an array and not as an argument of its own, so a call over
+     * the channel is refused before it is sent.
+     */
+    TestMethod6(
+        [in] Array<Integer> arg1,
+        [out] Array<Integer>* result1);
+
+    TestMethod7(
+        [in] StressEnum arg1,
+        [out] Integer& result1,
+        [out] String& result2);
+
+    TestMethod9(
+        [in] Array<String> arg1,
+        [out] Integer& result1,
+        [out] String& result2);
 }
 
 [

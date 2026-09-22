@@ -56,6 +56,18 @@ ECode CoAcquireClassFactory(
     /* [in] */ IClassLoader* loader,
     /* [out] */ AutoPtr<IClassObject>& object)
 {
+    /**
+     * A CoclassID says which component the coclass lives in as well as which
+     * coclass it is, and the one that says neither (CoclassID::Null) carries
+     * no component at all: asking for it here used to dereference nothing and
+     * take the process with it. What there is to load is what a coclass that
+     * is not in any component has, which is nothing.
+     */
+    if (nullptr == cid.mCid) {
+        object = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (nullptr == loader) {
         loader = CBootClassLoader::GetSystemClassLoader();
     }
@@ -93,6 +105,12 @@ ECode CoSetSystemClassLoader(
 
 /**
  * Find coclass in the components already cached by LoadComponent().
+ *
+ * The lookup is by the name the component knows the coclass by, and not by a
+ * uuid made out of it: CityHash128 of the name is the uuid of a coclass the
+ * .cdl gave no uuid of its own, so a coclass that carries one was never found
+ * this way - every CoClassForName on it answered "no such coclass", however
+ * plainly the name was in the component.
  */
 ECode CoClassForName(
     /* [in] */ String& namespaceAndName,
@@ -103,13 +121,7 @@ ECode CoClassForName(
         loader = CBootClassLoader::GetSystemClassLoader();
     }
 
-    CoclassID cid;
-
-    // LoadCoclass will not attempt to call LoadComponent, so let
-    // cid.mCid (componentID) be nullptr.
-    cid = CoclassIDfromName(namespaceAndName, nullptr);
-
-    return loader->LoadCoclass(cid, mc);
+    return loader->LoadCoclass(namespaceAndName, mc);
 }
 
 ECode CoSetRuntimeID(Short iRuntimeID)

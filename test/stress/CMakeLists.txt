@@ -15,6 +15,7 @@ include_directories(. ./src
 set(SOURCES
     src/StressCommon.cpp
     src/StressScenarios.cpp
+    src/StressRuntime.cpp
     src/StressCorelib.cpp
     src/stressMain.cpp
 )
@@ -37,6 +38,7 @@ target_link_libraries(stressTest comort.so libservicemanager.so libcore.so pthre
 # way the RPC tests get theirs.
 add_custom_command(OUTPUT ${STRESS_OBJ_DIR}/RPCTestUnit.cpp
     COMMAND "$ENV{CDLC}" -gen -mode-client -d ${STRESS_OBJ_DIR} -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS "${BIN_DIR}/RPCTestUnit.so"
 )
 
 # And the client side of libcore: the soak test is meant to cover the whole

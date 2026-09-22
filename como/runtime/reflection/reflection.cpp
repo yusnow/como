@@ -241,6 +241,17 @@ ECode CoGetCoclassMetadata(
     /* [in] */ IClassLoader* loader,
     /* [out] */ AutoPtr<IMetaCoclass>& mc)
 {
+    /**
+     * The metadata of a coclass lives in the metadata of its component, so a
+     * CoclassID that names no component (CoclassID::Null) names no metadata
+     * either. Saying so is better than reading through the component that is
+     * not there, which is what this used to do.
+     */
+    if (nullptr == cid.mCid) {
+        mc = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (nullptr == loader) {
         loader = CBootClassLoader::GetSystemClassLoader();
     }

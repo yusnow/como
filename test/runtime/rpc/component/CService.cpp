@@ -115,6 +115,50 @@ ECode CService::TestMethod5(
     return CParcelableTestObject::New(IID_ITestInterface, (IInterface**)&obj);
 }
 
+ECode CService::TestMethod6(
+    /* [in] */ const Array<Integer>& arg1,
+    /* [out] */ Array<Integer>* result1)
+{
+    if (nullptr == result1) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    Long size = arg1.GetLength();
+    result1->Alloc(size);
+    for (Long i = 0;  i < size;  i++) {
+        (*result1)[i] = arg1[size - i - 1];
+    }
+    return NOERROR;
+}
+
+ECode CService::TestMethod7(
+    /* [in] */ StressEnum arg1,
+    /* [out] */ Integer& result1,
+    /* [out] */ String& result2)
+{
+    static const char* NAMES[] = { "Zero", "One", "Two", "Three" };
+
+    Integer value = (Integer)arg1;
+    if ((value < 0) || (value >= (Integer)(sizeof(NAMES) / sizeof(NAMES[0])))) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    result1 = value;
+    result2 = NAMES[value];
+    return NOERROR;
+}
+
+ECode CService::TestMethod9(
+    /* [in] */ const Array<String>& arg1,
+    /* [out] */ Integer& result1,
+    /* [out] */ String& result2)
+{
+    Long size = arg1.GetLength();
+    result1 = (Integer)size;
+    result2 = (size > 0) ? arg1[size - 1] : String("");
+    return NOERROR;
+}
+
 }
 }
 }

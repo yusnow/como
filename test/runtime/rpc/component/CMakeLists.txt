@@ -47,6 +47,9 @@ add_library(RPCTestUnit
 target_link_libraries(RPCTestUnit comort.so)
 add_dependencies(RPCTestUnit comort)
 
+# Without DEPENDS, the generated sources are only made once: a change to a
+# .cdl then leaves every client and the component itself on the interface it
+# described before the change.
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -56,7 +59,10 @@ add_custom_command(
         -mode-component
         -d ${COMPONENT_OBJ_DIR}
         -i ${COMPONENT_SRC_DIR}
-        -c "${COMPONENT_SRC_DIR}/RPCTestUnit.cdl")
+        -c "${COMPONENT_SRC_DIR}/RPCTestUnit.cdl"
+    DEPENDS
+        "${COMPONENT_SRC_DIR}/RPCTestUnit.cdl"
+        "${COMPONENT_SRC_DIR}/Service.cdl")
 
 COPY(RPCTestUnit ${COMPONENT_OBJ_DIR}/RPCTestUnit.so ${BIN_DIR})
 

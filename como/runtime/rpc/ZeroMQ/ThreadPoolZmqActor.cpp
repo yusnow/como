@@ -207,8 +207,22 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
 
                 ec = worker->mStub->Invoke(argParcel, resParcel);
 
-                // Even if worker->mStub->Invoke fails, the following two
-                // behaviors of taking the return value of Invoke work normally.
+                /**
+                 * A call that did not go through answers with a reason and
+                 * lets go of the parcel it was given, so nothing is left to
+                 * take a result out of, see InterfaceStub::Invoke(). The
+                 * reason is what goes back to the caller and it goes back on
+                 * its own: reaching into a parcel that is not there took the
+                 * whole process with it, and one call that cannot be carried
+                 * out is not a reason for the other peers to lose their
+                 * service.
+                 */
+                if (nullptr == resParcel) {
+                    resData = reinterpret_cast<HANDLE>((char*)"");
+                    resSize = 1;
+                    goto HandleMessage_Method_Invoke;
+                }
+
                 resParcel->GetData(resData);
                 resParcel->GetDataSize(resSize);
 

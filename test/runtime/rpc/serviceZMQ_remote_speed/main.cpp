@@ -22,6 +22,7 @@
 #include <unistd.h>
 #include <string>
 #include "ComoConfig.h"
+#include "comolog.h"
 #include "comorpc.h"
 #include "CZMQUtils.h"
 
@@ -32,23 +33,39 @@ using jing::ServiceManager;
 
 int main(int argc, char** argv)
 {
+    // One line of debug a call is gigabytes an hour, and a soak run keeps the
+    // service up for hours. --quiet asks for errors and nothing else; the
+    // default is what it has always been, so no other caller sees a change.
+    //
+    // The endpoints are the positional arguments, so an option coming before
+    // them must not be taken for one.
+    std::string positional[3];
+    Integer given = 0;
+    for (int i = 1;  i < argc;  i++) {
+        if (0 == strncmp(argv[i], "--quiet", 7)) {
+            Logger::SetLevel(Logger::ERROR);
+            continue;
+        }
+        if (given >= 3) {
+            printf("parameters error\n");
+            return -1;
+        }
+        positional[given++] = argv[i];
+    }
+
     std::string localhost_addr = "tcp://127.0.0.1:8083";
     std::string service_addr = "tcp://127.0.0.1:8082";
     std::string ServiceManager_addr = "tcp://127.0.0.1:8088";
     AutoPtr<IService> srv;
 
-    if(argc >= 2) {
-        localhost_addr = "tcp://" + std::string(argv[1]);
+    if (given >= 1) {
+        localhost_addr = "tcp://" + positional[0];
     }
-    if(argc >= 3) {
-        service_addr = "tcp://" + std::string(argv[2]);
+    if (given >= 2) {
+        service_addr = "tcp://" + positional[1];
     }
-    if(argc == 4) {
-        ServiceManager_addr = "tcp://" + std::string(argv[3]);
-    }
-    if(argc > 4) {
-        printf("parameters error\n");
-        return -1;
+    if (given >= 3) {
+        ServiceManager_addr = "tcp://" + positional[2];
     }
 
     printf("the address of localhost: %s,\n"

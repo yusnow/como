@@ -87,6 +87,20 @@ public:
 
     ECode TestMethod5(
         /* [out] */ AutoPtr<ITestInterface>& obj) override;
+
+    ECode TestMethod6(
+        /* [in] */ const Array<Integer>& arg1,
+        /* [out] */ Array<Integer>* result1) override;
+
+    ECode TestMethod7(
+        /* [in] */ StressEnum arg1,
+        /* [out] */ Integer& result1,
+        /* [out] */ String& result2) override;
+
+    ECode TestMethod9(
+        /* [in] */ const Array<String>& arg1,
+        /* [out] */ Integer& result1,
+        /* [out] */ String& result2) override;
 };
 
 } // namespace rpc
