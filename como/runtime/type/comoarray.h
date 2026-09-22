@@ -155,15 +155,21 @@ public:
 /**
  * Request memory, regardless of whether the original mData is already pointing
  * to memory.
+ *
+ * What it was pointing at is let go of first, the way every assignment does:
+ * the buffer is replaced here and nothing else is going to release the one
+ * that is left behind, so an array asked for a second buffer kept both, and
+ * an array of elements that own something - strings, for one - lost the
+ * elements along with the buffer.
  */
 template<typename T>
 Boolean Array<T>::Alloc(
     /* [in] */ Long size)
 {
+    Clear();
+
     if ((size < 0) || (size >= INT64_MAX)) {
         Logger::E("Array", "Invalid array size %lld", size);
-        mData = nullptr;
-        mSize = 0;
         return false;
     }
 
@@ -196,6 +202,11 @@ Array<T>::Array(
     /* [in] */ Long size)
 {
     mType = Type2Kind<T>::Kind();
+
+    // Alloc lets go of what the array holds before it takes the new buffer,
+    // so there has to be something there for it to let go of.
+    mData = nullptr;
+    mSize = 0;
 
     // In case of an error, function Alloc has already printed log
     (void)Alloc(size);

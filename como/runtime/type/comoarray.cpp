@@ -43,6 +43,20 @@ Triple::Triple(
 void Triple::AllocData(
     /* [in] */ Long dataSize)
 {
+    /**
+     * What is there already is let go of first. A buffer read out of a parcel
+     * lands in a Triple that is often holding one of its own - an [out] array
+     * the caller prepared, for one - and this overwrites ->mData, so the
+     * buffer that was there is nobody's to release afterwards.
+     *
+     * ->mSize is left alone: the number of elements is what the caller has
+     * already written into it, and this is told only how much memory to get.
+     */
+    if (nullptr != mData) {
+        SharedBuffer::GetBufferFromData(mData)->Release();
+        mData = nullptr;
+    }
+
     SharedBuffer* buf = SharedBuffer::Alloc(dataSize);
     if (nullptr == buf) {
         Logger::E("Triple", "Malloc data which size is %lld failed.", dataSize);
