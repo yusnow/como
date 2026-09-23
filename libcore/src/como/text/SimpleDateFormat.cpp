@@ -465,6 +465,9 @@ ECode SimpleDateFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    if (toAppendTo == nullptr || pos == nullptr) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     pos->SetBeginIndex(0);
     pos->SetEndIndex(0);
     AutoPtr<IFormatFieldDelegate> delegate;
@@ -935,6 +938,8 @@ ECode SimpleDateFormat::Parse(
     /* [in] */ IParsePosition* pos,
     /* [out] */ AutoPtr<IDate>& date)
 {
+    VALIDATE_NOT_NULL(pos);
+
     // Make sure the timezone associated with this dateformat instance (set via
     // {@code setTimeZone} isn't change as a side-effect of parsing a date.
     AutoPtr<ITimeZone> tz;
@@ -1969,6 +1974,9 @@ ECode SimpleDateFormat::ApplyLocalizedPattern(
 ECode SimpleDateFormat::SetDateFormatSymbols(
     /* [in] */ IDateFormatSymbols* newFormatSymbols)
 {
+    if (newFormatSymbols == nullptr) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     mFormatData =
         (IDateFormatSymbols*)CoreUtils::Clone(newFormatSymbols, IID_IDateFormatSymbols).Get();
     mUseDateFormatSymbols = true;

@@ -33,6 +33,7 @@ NativeMonitor::NativeMonitor(
     /* [in] */ MonitorId id)
     : mMonitorLock(String("a monitor lock"), kMonitorLock),
       mMonitorContenders(String("monitor contenders"), mMonitorLock),
+      mNumWaiters(0),
       mOwner(owner),
       mLockCount(0),
       mObj(obj),
@@ -64,8 +65,11 @@ Boolean NativeMonitor::Install(
             return false;
         }
         case NativeLockWord::kUnlocked: {
-            Logger::E("NativeMonitor", "Inflating unlocked lock word");
-            break;
+            // The thin-lock owner may have released the object after the
+            // contender decided to inflate it.  Do not publish a fat lock
+            // whose recorded owner no longer owns the object; the caller
+            // will re-read the lock word and retry.
+            return false;
         }
         default: {
             Logger::E("NativeMonitor", "Invalid monitor state %d", lw.GetState());

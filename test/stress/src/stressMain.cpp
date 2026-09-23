@@ -610,8 +610,9 @@ int main(
     // dispatcher loop by default, which is what thirty thousand iterations a
     // second writes: gigabytes in minutes, and none of it is what this program
     // is looking for. What the runtime has to say about itself here is said
-    // through the counters, so only errors are left on. --verbose brings the
-    // rest back for a run whose purpose is to be read rather than to last.
+    // through the counters, so only warnings and errors are left on.
+    // --verbose brings the rest back for a run whose purpose is to be read
+    // rather than to last.
     // STRESS_LOG_VERBOSE=1 asks for one level below that, VERBOSE, which is
     // what the runtime says about waiting: who asked whom to suspend, who it is
     // still waiting for, who passed a barrier. A run that has come to a stop
@@ -619,7 +620,7 @@ int main(
     const char* wantVerbose = getenv("STRESS_LOG_VERBOSE");
     Logger::SetLevel((nullptr != wantVerbose) && (0 != wantVerbose[0])
             ? Logger::VERBOSE
-            : (config.verbose ? Logger::DEBUG : Logger::ERROR));
+            : (config.verbose ? Logger::DEBUG : Logger::WARNING));
 
     FaultLog faultLog(config.faultLogPath);
     if (!faultLog.Open()) {

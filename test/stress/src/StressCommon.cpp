@@ -40,7 +40,11 @@ static const Long    FAULTS_PRINTED_MAX      = 20;
 Long NowMilliseconds()
 {
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
+    // Durations, deadlines and the watchdog must not use wall-clock time.
+    // CLOCK_REALTIME can jump when the host resumes or synchronizes its clock,
+    // which makes every healthy worker look stuck at once. CLOCK_MONOTONIC is
+    // unaffected by wall-clock adjustments.
+    clock_gettime(CLOCK_MONOTONIC, &ts);
     return (Long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 

@@ -19,7 +19,10 @@
 // time goes where. The tests keep to one time of the world and one place, so
 // that what is written is known beforehand.
 #include "como.core.ICloneable.h"
+#include "como.core.CStringBuffer.h"
+#include "como.core.IStringBuffer.h"
 #include "como.text.CDateFormatSymbols.h"
+#include "como.text.CFieldPosition.h"
 #include "como.text.CParsePosition.h"
 #include "como.text.CSimpleDateFormat.h"
 #include "como.text.IDateFormat.h"
@@ -46,16 +49,22 @@
 using namespace como;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ICloneable;
+using como::core::CStringBuffer;
+using como::core::IStringBuffer;
+using como::core::IID_IStringBuffer;
 using como::core::IID_ICloneable;
 using como::text::CDateFormatSymbols;
+using como::text::CFieldPosition;
 using como::text::CParsePosition;
 using como::text::CSimpleDateFormat;
 using como::text::IDateFormat;
 using como::text::IDateFormatSymbols;
 using como::text::IFormat;
+using como::text::IFieldPosition;
 using como::text::IID_IDateFormat;
 using como::text::IID_IDateFormatSymbols;
 using como::text::IID_IFormat;
+using como::text::IID_IFieldPosition;
 using como::text::IID_IParsePosition;
 using como::text::IID_ISimpleDateFormat;
 using como::text::DateFormat;
@@ -236,6 +245,17 @@ TEST(SimpleDateFormatTest, ParseReadsTheTimeBack)
     EXPECT_NE(0, time);
 }
 
+TEST(SimpleDateFormatTest, ParseRejectsAMissingPosition)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IDate> date;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            IDateFormat::Probe(format)->Parse(
+                    String("1970-01-01"), nullptr, date));
+}
+
 TEST(SimpleDateFormatTest, ReadingMayBeAskedToBeStrict)
 {
     AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
@@ -323,6 +343,15 @@ TEST(SimpleDateFormatTest, TheWordsOfThePlaceCanBeAskedForAndGiven)
     String text;
     ASSERT_EQ(NOERROR, dateFormat->Format(date, text));
     EXPECT_STREQ("First", text.string());
+}
+
+TEST(SimpleDateFormatTest, SetDateFormatSymbolsRejectsNull)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            format->SetDateFormatSymbols(nullptr));
 }
 
 TEST(SimpleDateFormatTest, TheCalendarAndTheTimeOfTheWorldCanBeAskedFor)
@@ -781,6 +810,26 @@ TEST(SimpleDateFormatTest, NoDateIsWrittenWhenThereIsNoDate)
     ASSERT_TRUE(dateFormat != nullptr);
     String text;
     EXPECT_EQ(E_NULL_POINTER_EXCEPTION, dateFormat->Format((IDate*)nullptr, text));
+}
+
+TEST(SimpleDateFormatTest, FormatRejectsAMissingFieldPosition)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    AutoPtr<IDateFormat> dateFormat = IDateFormat::Probe(format);
+    AutoPtr<IDate> date = NewDate(0);
+    ASSERT_TRUE(dateFormat != nullptr && date != nullptr);
+
+    AutoPtr<IStringBuffer> buffer;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(
+            IID_IStringBuffer, (IInterface**)&buffer));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            dateFormat->Format(date, buffer, nullptr));
+
+    AutoPtr<IFieldPosition> position;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(
+            0, IID_IFieldPosition, (IInterface**)&position));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            dateFormat->Format(date, nullptr, position));
 }
 
 int main(int argc, char** argv)
