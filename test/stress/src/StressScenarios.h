@@ -69,7 +69,7 @@ struct WorkerContext
     AutoPtr<IMetaComponent>     metaComponent;
     AutoPtr<IService>           service;
     AutoPtr<ITestInterface>     localObject;
-    Integer                     steps[32];
+    Integer                     steps[64];
     Integer                     stepCount;
     Boolean                     localReady;
     Boolean                     rpcReady;

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "StressScenarios.h"
+#include "StressConcurrency.h"
 #include "StressCorelib.h"
 #include "StressRandom.h"
 #include "StressRuntime.h"
@@ -864,6 +865,7 @@ static void RpcObjectLifecycle(
         return;
     }
     ctx.stats->rpcObjectCreate.fetch_add(1);
+    NoteProxyMade(*ctx.stats);
 
     // What comes back has to be a proxy: an object that stands for one held by
     // the other side, and not a local one.
@@ -887,6 +889,7 @@ static void RpcObjectLifecycle(
     }
     else {
         ctx.stats->rpcObjectRelease.fetch_add(1);
+        NoteProxyGone(*ctx.stats);
     }
 
     /**
@@ -913,6 +916,7 @@ static void RpcObjectLifecycle(
         return;
     }
     ctx.stats->rpcObjectCreate.fetch_add(1);
+    ctx.stats->rpcParcelableCreate.fetch_add(1);
 
     Integer parcelableResult = 0;
     ec = parcelable->TestMethod1(arg, parcelableResult);
@@ -932,6 +936,7 @@ static void RpcObjectLifecycle(
      */
     parcelable = nullptr;
     ctx.stats->rpcObjectRelease.fetch_add(1);
+    ctx.stats->rpcParcelableRelease.fetch_add(1);
 }
 
 /**
@@ -1319,6 +1324,10 @@ static const Integer kStepThreadLifecycle       = 18;
 static const Integer kStepSharedObjectRace      = 19;
 static const Integer kStepRpcSharedProxy        = 20;
 static const Integer kStepRpcThreadChurn        = 21;
+static const Integer kStepConcurrentCreateDestroy = 22;
+static const Integer kStepConcurrentProbeRelease  = 23;
+static const Integer kStepConcurrentReflection    = 24;
+static const Integer kStepRpcConcurrentChurn      = 25;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -1361,6 +1370,40 @@ ECode PrepareWorker(
         ctx.steps[ctx.stepCount++] = kStepNegativePaths;
         ctx.steps[ctx.stepCount++] = kStepThreadLifecycle;
         ctx.steps[ctx.stepCount++] = kStepSharedObjectRace;
+    }
+    /**
+     * The bursts: several threads doing the same thing to something they share.
+     * They are gated on their own group rather than on the runtime one, because
+     * what they ask of the runtime is not what the runtime scenarios ask, and
+     * a run that wants the one without the other can say so.
+     */
+    if (ctx.config->enableConcurrency) {
+        /**
+         * How much of the round the bursts get: the same four steps, put in
+         * once for every level above the first. A round is walked step by step,
+         * so this is what asks for more of the run to happen from several
+         * threads at once, the way --concurrency asks for it of the draw in a
+         * randomized run.
+         */
+        Integer rounds = ctx.config->concurrencyLevel;
+        if (rounds < 1) {
+            rounds = 1;
+        }
+        if (rounds > 4) {
+            rounds = 4;
+        }
+        for (Integer round = 0;  round < rounds;  round++) {
+            if (ctx.config->enableLocal) {
+                ctx.steps[ctx.stepCount++] = kStepConcurrentCreateDestroy;
+                ctx.steps[ctx.stepCount++] = kStepConcurrentProbeRelease;
+            }
+            if (ctx.config->enableReflection) {
+                ctx.steps[ctx.stepCount++] = kStepConcurrentReflection;
+            }
+            if (ctx.config->enableRpc) {
+                ctx.steps[ctx.stepCount++] = kStepRpcConcurrentChurn;
+            }
+        }
     }
     // TEMPORARY, for narrowing a leak down: STRESS_STEP=<n> leaves one step in
     // the list, so a run is made of that one thing and nothing else.
@@ -1596,6 +1639,30 @@ void RunWorker(
                 }
                 break;
 
+            case kStepConcurrentCreateDestroy:
+                if (ctx.localReady) {
+                    ConcurrentCreateDestroy(ctx);
+                }
+                break;
+
+            case kStepConcurrentProbeRelease:
+                if (ctx.localReady) {
+                    ConcurrentProbeRelease(ctx);
+                }
+                break;
+
+            case kStepConcurrentReflection:
+                if (ctx.reflectionReady) {
+                    ConcurrentReflectionInvoke(ctx);
+                }
+                break;
+
+            case kStepRpcConcurrentChurn:
+                if (ctx.rpcReady) {
+                    RpcConcurrentChurn(ctx);
+                }
+                break;
+
             default:
                 break;
         }
@@ -1612,7 +1679,24 @@ void FinishWorker(
         ctx.stats->componentRelease.fetch_add(1);
     }
 
-    ctx.service = nullptr;
+    // The connection this worker took at the beginning is given back here, the
+    // way RpcServiceRecycle gives one back in the middle of a run: the proxy is
+    // taken off the registry before the handle to it is dropped, so that the
+    // counts of what the channel was holding can be read at the end.
+    if (nullptr != ctx.service) {
+        AutoPtr<IService> service = ctx.service;
+        ECode ec = jing::RpcHelpers::ReleaseImportObject(service, service);
+        if (FAILED(ec)) {
+            char actualText[64];
+            snprintf(actualText, sizeof(actualText), "0x%08X", ec);
+            Fail(ctx, Channel::Rpc, "FinishWorker", kComponentName, "RpcHelpers",
+                 "ReleaseImportObject", "the connection", "NOERROR", actualText);
+        }
+        else {
+            NoteConnectionGone(*ctx.stats);
+        }
+        ctx.service = nullptr;
+    }
     ctx.metaComponent = nullptr;
 }
 

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "StressRandom.h"
+#include "StressConcurrency.h"
 #include "StressCorelib.h"
 #include "StressRuntime.h"
 
@@ -311,6 +312,10 @@ enum class Op
     SharedRace,
     RpcSharedProxy,
     RpcThreadChurn,
+    ConcurrentCreate,
+    ConcurrentProbe,
+    ConcurrentReflection,
+    RpcConcurrentChurn,
     Count
 };
 
@@ -338,7 +343,11 @@ static const char* const kOpNames[] = {
     "THREAD_CHURN",
     "SHARED_RACE",
     "RPC_SHARED_PROXY",
-    "RPC_THREAD_CHURN"
+    "RPC_THREAD_CHURN",
+    "CONCURRENT_CREATE",
+    "CONCURRENT_PROBE",
+    "CONCURRENT_REFLECTION",
+    "RPC_CONCURRENT_CHURN"
 };
 
 /**
@@ -351,15 +360,18 @@ static const char* const kOpNames[] = {
 static const Integer kOpWeights[3][kOpCount] = {
     // Low
     {
-        6, 2, 3, 2, 1,  4, 3, 3, 2,  8, 8, 3,  6, 1, 1,  4, 2, 2,  0, 1, 0, 0
+        6, 2, 3, 2, 1,  4, 3, 3, 2,  8, 8, 3,  6, 1, 1,  4, 2, 2,  0, 1, 0, 0,
+        0, 1, 0, 0
     },
     // Medium
     {
-        8, 3, 4, 4, 2,  5, 4, 4, 3, 10,10, 4,  7, 2, 2,  5, 3, 3,  1, 2, 1, 1
+        8, 3, 4, 4, 2,  5, 4, 4, 3, 10,10, 4,  7, 2, 2,  5, 3, 3,  1, 2, 1, 1,
+        1, 1, 1, 1
     },
     // High
     {
-       10, 4, 5, 6, 3,  6, 5, 5, 4, 12,12, 6,  8, 3, 4,  6, 4, 4,  2, 3, 2, 2
+       10, 4, 5, 6, 3,  6, 5, 5, 4, 12,12, 6,  8, 3, 4,  6, 4, 4,  2, 3, 2, 2,
+        2, 2, 2, 3
     }
 };
 
@@ -1377,6 +1389,42 @@ Boolean OpReuseScenario(
             return true;
         }
 
+        case Op::ConcurrentCreate: {
+            if (!ctx.localReady || !ctx.config->enableConcurrency) {
+                return false;
+            }
+            Detail(state, "a burst of threads making objects of one coclass");
+            ConcurrentCreateDestroy(ctx);
+            return true;
+        }
+
+        case Op::ConcurrentProbe: {
+            if (!ctx.localReady || !ctx.config->enableConcurrency) {
+                return false;
+            }
+            Detail(state, "a burst of threads taking and giving back references");
+            ConcurrentProbeRelease(ctx);
+            return true;
+        }
+
+        case Op::ConcurrentReflection: {
+            if (!ctx.reflectionReady || !ctx.config->enableConcurrency) {
+                return false;
+            }
+            Detail(state, "a burst of threads invoking one method of the metadata");
+            ConcurrentReflectionInvoke(ctx);
+            return true;
+        }
+
+        case Op::RpcConcurrentChurn: {
+            if (!ctx.rpcReady || !ctx.config->enableConcurrency) {
+                return false;
+            }
+            Detail(state, "a burst of threads each taking a connection and giving it back");
+            RpcConcurrentChurn(ctx);
+            return true;
+        }
+
         default:
             return false;
     }
@@ -1409,6 +1457,33 @@ void ComputeWeights(
 
     for (Integer i = 0;  i < kOpCount;  i++) {
         weights[i] = kOpWeights[intensity][i];
+    }
+
+    /**
+     * How much of the run is asked to happen from several threads at once.
+     * Level 1 is what a run has always been, and every level above it doubles
+     * the share of the operations that contend: at level 4 a burst is drawn
+     * eight times as often, which is a run whose threads are falling over each
+     * other rather than one that merely has several. Level 0 takes them out of
+     * the draw altogether, which is the run to compare against when one of them
+     * is what failed.
+     */
+    {
+        static const Integer kConcurrencyOps[] = {
+            (Integer)Op::ThreadChurn,
+            (Integer)Op::SharedRace,
+            (Integer)Op::RpcSharedProxy,
+            (Integer)Op::RpcThreadChurn,
+            (Integer)Op::ConcurrentCreate,
+            (Integer)Op::ConcurrentProbe,
+            (Integer)Op::ConcurrentReflection,
+            (Integer)Op::RpcConcurrentChurn
+        };
+        Integer level = (nullptr != config) ? config->concurrencyLevel : 1;
+        Integer factor = (level > 1) ? (1 << (level - 1)) : 1;
+        for (size_t i = 0;  i < sizeof(kConcurrencyOps) / sizeof(kConcurrencyOps[0]);  i++) {
+            weights[kConcurrencyOps[i]] = (level <= 0) ? 0 : (weights[kConcurrencyOps[i]] * factor);
+        }
     }
 
     if (!ctx.localReady || !haveSlots) {

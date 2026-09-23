@@ -82,6 +82,7 @@ StressConfig::StressConfig()
     , enableRuntimeApi(true)
     , enableRandom(false)
     , verbose(false)
+    , concurrencyLevel(1)
     , randomSeed(0)
     , randomIntensity(1)
     , randomMaxObjects(24)
@@ -119,6 +120,7 @@ void StressStats::Reset()
     runtimeFailures.store(0);
     threadCreate.store(0);
     threadJoin.store(0);
+    concurrencyOps.store(0);
     failures.store(0);
     timeouts.store(0);
     randomOperations.store(0);

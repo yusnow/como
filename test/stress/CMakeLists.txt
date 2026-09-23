@@ -14,6 +14,7 @@ include_directories(. ./src
 
 set(SOURCES
     src/StressCommon.cpp
+    src/StressConcurrency.cpp
     src/StressRandom.cpp
     src/StressScenarios.cpp
     src/StressRuntime.cpp

@@ -556,6 +556,7 @@ void RpcSharedProxy(
                 break;
             }
             ctx.stats->rpcObjectCreate.fetch_add(1);
+            NoteProxyMade(*ctx.stats);
 
             Integer result = 0;
             ec = remoteObject->TestMethod1(arg, result);
@@ -567,6 +568,7 @@ void RpcSharedProxy(
             ec = jing::RpcHelpers::ReleaseRemoteObject(shared, remoteObject);
             if (SUCCEEDED(ec)) {
                 ctx.stats->rpcObjectRelease.fetch_add(1);
+                NoteProxyGone(*ctx.stats);
             }
             if (FAILED(ec)) {
                 char actualText[64];

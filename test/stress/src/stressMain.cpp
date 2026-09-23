@@ -69,6 +69,10 @@ static void PrintUsage(
     printf("  --no-reflection          leave out the metadata scenarios\n");
     printf("  --no-corelib             leave out the libcore scenarios\n");
     printf("  --no-concurrency         run one worker thread\n");
+    printf("  --concurrency LEVEL      how much of the run happens from several\n");
+    printf("                           threads at once: 0 none, 1 what a run has\n");
+    printf("                           always had (the default), 2 to 4 twice to\n");
+    printf("                           eight times as much of it\n");
     printf("  --no-rich-types          leave out array, struct and enum arguments\n");
     printf("  --no-runtime-api         leave out the runtime object API scenarios\n");
     printf("  --verbose                keep the debug logs of the runtime\n");
@@ -230,6 +234,15 @@ static Integer ParseArguments(
         }
         else if (0 == strcmp(arg, "--no-concurrency")) {
             config.enableConcurrency = false;
+        }
+        else if (0 == strcmp(arg, "--concurrency")) {
+            TAKE_INTEGER(config.concurrencyLevel);
+            if (config.concurrencyLevel < 0) {
+                config.concurrencyLevel = 0;
+            }
+            if (config.concurrencyLevel > 4) {
+                config.concurrencyLevel = 4;
+            }
         }
         else if (0 == strcmp(arg, "--no-rich-types")) {
             config.enableRichTypes = false;
@@ -858,6 +871,14 @@ int main(
     printf("  Threads joined:   %lld\n", stats.threadJoin.load());
     printf("  Not joined:       %lld\n",
            stats.threadCreate.load() - stats.threadJoin.load());
+    printf("\n");
+    printf("Concurrency:\n");
+    printf("  Bursts:           %lld\n", stats.concurrencyOps.load());
+    printf("  Threads made:     %lld\n", stats.threadCreate.load());
+    printf("  Threads joined:   %lld\n", stats.threadJoin.load());
+    printf("  Not joined:       %lld\n",
+           stats.threadCreate.load() - stats.threadJoin.load());
+    printf("  Level:            %d\n", config.concurrencyLevel);
     printf("\n");
     printf("Memory (this process):\n");
     printf("  Start RSS:        %lld KB\n", trend.start.rssKB);

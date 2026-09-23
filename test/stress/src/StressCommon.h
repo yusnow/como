@@ -53,6 +53,11 @@ struct StressConfig
     Boolean     enableRuntimeApi;
     Boolean     enableRandom;
     Boolean     verbose;
+    // How much of a run is asked to happen from several threads at once, as a
+    // level: 0 none of it, 1 what a run has always had, and above that the
+    // bursts that contend over the component, the object, the metadata and the
+    // channel get a larger and larger share of the draw.
+    Integer     concurrencyLevel;
     // What the randomized driver answers to: the seed everything draws from
     // (0: draw one and say which it was), how hard it pushes, and how many
     // objects one worker may be holding at once.
@@ -109,6 +114,10 @@ public:
     std::atomic<Long>       runtimeFailures;
     std::atomic<Long>       threadCreate;
     std::atomic<Long>       threadJoin;
+    // How many times a burst was asked for: several threads doing the same
+    // thing to something they share, which is the part of a run that says
+    // whether the runtime keeps them apart.
+    std::atomic<Long>       concurrencyOps;
     std::atomic<Long>       failures;
     std::atomic<Long>       timeouts;
     // What only the randomized driver counts: how many operations it asked

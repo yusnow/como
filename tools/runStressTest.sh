@@ -52,6 +52,10 @@ DO_VERBOSE=0
 DO_RANDOM=0
 SEED=0
 INTENSITY="medium"
+# How much of the run happens from several threads at once. One is what a run
+# has always been; four is a run whose threads are falling over each other.
+CONCURRENCY="1"
+THREADS_SET=0
 MAX_OBJECTS=24
 EXTRA=""
 TARGET=""
@@ -118,6 +122,13 @@ Usage: $0 [options]
                             that produced it; giving it back here asks for the
                             same sequence again
   --intensity LEVEL         low, medium or high (default ${INTENSITY})
+  --concurrency LEVEL       how much of the run is asked to happen from several
+                           threads at once: 0 none of it, 1 what a run has
+                           always had (the default), 2 to 4 twice to eight
+                           times as much of it. Above 1 the workers are raised
+                           to 8 unless --threads says otherwise, because a burst
+                           of threads in a run of one worker contends with itself
+                           and not with the run
   --max-objects N           objects one worker may hold at once (default ${MAX_OBJECTS})
 
   -j <jobs>                 parallel build jobs (default number of CPUs)
@@ -134,7 +145,7 @@ while [ $# -gt 0 ]; do
         --iterations)       ITERATIONS="$2"; shift 2 ;;
         --warmup)           WARMUP="$2"; shift 2 ;;
         --report-interval)  REPORT_INTERVAL="$2"; shift 2 ;;
-        --threads)          THREADS="$2"; shift 2 ;;
+        --threads)          THREADS="$2"; THREADS_SET=1; shift 2 ;;
         --results-dir)      RESULTS_DIR="$2"; shift 2 ;;
         --extra)            EXTRA="$2"; shift 2 ;;
         --target)           TARGET="$2"; shift 2 ;;
@@ -145,6 +156,7 @@ while [ $# -gt 0 ]; do
         --seed)             SEED="$2"; DO_RANDOM=1; shift 2 ;;
         --intensity)        INTENSITY="$2"; DO_RANDOM=1; shift 2 ;;
         --max-objects)      MAX_OBJECTS="$2"; DO_RANDOM=1; shift 2 ;;
+        --concurrency)      CONCURRENCY="$2"; shift 2 ;;
         -j)                 JOBS="$2"; shift 2 ;;
         -s)                 DO_BUILD=0; shift ;;
         -h|--help)          usage; exit 0 ;;
@@ -155,6 +167,15 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
+
+# A burst of threads is only contention if there is more than one worker to
+# contend with: with one worker the threads of a burst have the runtime to
+# themselves and the run says nothing about what several threads do to it at
+# once. So asking for more concurrency raises the workers too, unless --threads
+# was given, in which case that is what was asked for.
+if [ "${CONCURRENCY}" -gt 1 ] && [ "${THREADS_SET}" = "0" ] && [ "${THREADS}" -lt 8 ]; then
+    THREADS=8
+fi
 
 cd "${COMO_ROOT}" || exit 2
 
@@ -282,6 +303,7 @@ SRV_BIN="${BIN_PATH}/testRPCZmqSrvSpeed"
 STRESS_ARGS="--duration ${DURATION}"
 STRESS_ARGS="${STRESS_ARGS} --warmup ${WARMUP}"
 STRESS_ARGS="${STRESS_ARGS} --threads ${THREADS}"
+STRESS_ARGS="${STRESS_ARGS} --concurrency ${CONCURRENCY}"
 STRESS_ARGS="${STRESS_ARGS} --report-interval ${REPORT_INTERVAL}"
 STRESS_ARGS="${STRESS_ARGS} --connect-timeout 30"
 STRESS_ARGS="${STRESS_ARGS} --call-timeout 60"
