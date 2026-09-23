@@ -29,6 +29,8 @@
 #   ./runStressTest.sh --duration 28800 -j 8   # eight hours
 #   ./runStressTest.sh --duration 60 --threads 8
 #   ./runStressTest.sh --duration 3600 --local-only
+#   ./runStressTest.sh --duration 28800 --random --intensity high --threads 8
+#   ./runStressTest.sh --duration 600 --random --seed 183729182   # ask a failure for again
 #
 # Everything it writes - the build log, the logs of the two peers, the fault
 # log and the counters - is left under the results directory it prints.
@@ -47,6 +49,10 @@ DO_LOCAL=1
 DO_RPC=1
 DO_BUILD=1
 DO_VERBOSE=0
+DO_RANDOM=0
+SEED=0
+INTENSITY="medium"
+MAX_OBJECTS=24
 EXTRA=""
 TARGET=""
 RESULTS_DIR=""
@@ -102,6 +108,18 @@ Usage: $0 [options]
   --verbose                 keep the debug logs of the runtime and the peers
   --local-only              leave out the RPC scenarios
   --rpc-only                leave out the local component scenarios
+
+  --random                  drive the run at random instead of walking the
+                            rounds of scenarios: what is called, in which
+                            order, over which channel and with what is drawn
+                            from a seed rather than written down
+  --seed N                  draw everything from this seed (default: one is
+                            drawn and printed). A failure comes with the seed
+                            that produced it; giving it back here asks for the
+                            same sequence again
+  --intensity LEVEL         low, medium or high (default ${INTENSITY})
+  --max-objects N           objects one worker may hold at once (default ${MAX_OBJECTS})
+
   -j <jobs>                 parallel build jobs (default number of CPUs)
   -s                        do not build, run what is already built
   -h                        show this help
@@ -123,6 +141,10 @@ while [ $# -gt 0 ]; do
         --verbose)          DO_VERBOSE=1; shift ;;
         --local-only)       DO_RPC=0; shift ;;
         --rpc-only)         DO_LOCAL=0; shift ;;
+        --random)           DO_RANDOM=1; shift ;;
+        --seed)             SEED="$2"; DO_RANDOM=1; shift 2 ;;
+        --intensity)        INTENSITY="$2"; DO_RANDOM=1; shift 2 ;;
+        --max-objects)      MAX_OBJECTS="$2"; DO_RANDOM=1; shift 2 ;;
         -j)                 JOBS="$2"; shift 2 ;;
         -s)                 DO_BUILD=0; shift ;;
         -h|--help)          usage; exit 0 ;;
@@ -268,6 +290,12 @@ STRESS_ARGS="${STRESS_ARGS} --localhost ${CLIENT_LOCALHOST}"
 STRESS_ARGS="${STRESS_ARGS} --service ${SERVICE_PEER}"
 STRESS_ARGS="${STRESS_ARGS} --servicemanager ${SM_ADDR}"
 STRESS_ARGS="${STRESS_ARGS} --service-name ${SERVICE_NAME}"
+if [ "${DO_RANDOM}" = "1" ]; then
+    STRESS_ARGS="${STRESS_ARGS} --random --intensity ${INTENSITY} --max-objects ${MAX_OBJECTS}"
+    # Zero means "draw one and say which it was": --seed 0 is therefore how a
+    # run asks to be shaped by the clock rather than left note-less.
+    [ "${SEED}" != "0" ] && STRESS_ARGS="${STRESS_ARGS} --seed ${SEED}"
+fi
 if [ -n "${EXTRA}" ]; then
     STRESS_ARGS="${STRESS_ARGS} ${EXTRA}"
 fi

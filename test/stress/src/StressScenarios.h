@@ -174,6 +174,17 @@ void VerifyFailure(
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx);
 
+/**
+ * The metadata of a component, and calling through it. Both belong to the
+ * scenarios, and both are declared here because the randomized driver asks for
+ * them now too: neither is improved by being written out a second time there.
+ */
+void ReflectionMetadata(
+    /* [in] */ WorkerContext& ctx);
+
+void ReflectionInvoke(
+    /* [in] */ WorkerContext& ctx);
+
 void RunWorker(
     /* [in] */ WorkerContext& ctx);
 

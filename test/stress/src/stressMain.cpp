@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "StressCommon.h"
+#include "StressRandom.h"
 #include "StressRuntime.h"
 #include "StressScenarios.h"
 
@@ -71,6 +72,19 @@ static void PrintUsage(
     printf("  --no-rich-types          leave out array, struct and enum arguments\n");
     printf("  --no-runtime-api         leave out the runtime object API scenarios\n");
     printf("  --verbose                keep the debug logs of the runtime\n");
+    printf("\n");
+    printf("  --random                 drive the run at random instead of walking the\n");
+    printf("                           rounds of scenarios: what is called, in which\n");
+    printf("                           order, over which channel and with what is drawn\n");
+    printf("                           from a seed rather than written down\n");
+    printf("  --seed N                 draw everything from this seed (default: one is\n");
+    printf("                           drawn and printed). A failure comes with the seed\n");
+    printf("                           that produced it, and giving it back here asks\n");
+    printf("                           for the same sequence again\n");
+    printf("  --intensity LEVEL        how hard the randomized run pushes: low, medium\n");
+    printf("                           or high (default medium)\n");
+    printf("  --max-objects N          how many objects one worker may hold at once in a\n");
+    printf("                           randomized run (default 24)\n");
     printf("  --help                   print this\n");
     printf("\n");
     printf("Exit status: 0 the run held up, 1 it did not, 2 the arguments are no\n");
@@ -87,6 +101,22 @@ static Boolean TakeIntegerValue(
         return false;
     }
     value = (Integer)strtol(argv[++index], nullptr, 10);
+    return true;
+}
+
+// A seed does not fit in an Integer, and it is not worth limiting to one: it is
+// whatever number the run is asked to draw from, and a large one is no worse
+// than a small one.
+static Boolean TakeLongValue(
+    /* [in] */ int argc,
+    /* [in] */ char** argv,
+    /* [in] */ int& index,
+    /* [out] */ Long& value)
+{
+    if ((index + 1) >= argc) {
+        return false;
+    }
+    value = (Long)strtoll(argv[++index], nullptr, 10);
     return true;
 }
 
@@ -113,6 +143,14 @@ static Boolean TakeStringValue(
         }                                                                    \
     } while (false)
 
+#define TAKE_LONG(field)                                                     \
+    do {                                                                     \
+        if (!TakeLongValue(argc, argv, i, (field))) {                        \
+            fprintf(stderr, "[stress] %s needs a value\n", arg);             \
+            return 2;                                                        \
+        }                                                                    \
+    } while (false)
+
 #define TAKE_STRING(field)                                                   \
     do {                                                                     \
         if (!TakeStringValue(argc, argv, i, (field))) {                      \
@@ -130,6 +168,8 @@ static Integer ParseArguments(
     /* [in] */ char** argv,
     /* [out] */ StressConfig& config)
 {
+    std::string level;
+
     for (int i = 1;  i < argc;  i++) {
         const char* arg = argv[i];
 
@@ -197,6 +237,31 @@ static Integer ParseArguments(
         else if (0 == strcmp(arg, "--no-runtime-api")) {
             config.enableRuntimeApi = false;
         }
+        else if (0 == strcmp(arg, "--random")) {
+            config.enableRandom = true;
+        }
+        else if (0 == strcmp(arg, "--seed")) {
+            TAKE_LONG(config.randomSeed);
+        }
+        else if (0 == strcmp(arg, "--intensity")) {
+            TAKE_STRING(level);
+            if (0 == strcmp(level.c_str(), "low")) {
+                config.randomIntensity = (Integer)Intensity::Low;
+            }
+            else if (0 == strcmp(level.c_str(), "medium")) {
+                config.randomIntensity = (Integer)Intensity::Medium;
+            }
+            else if (0 == strcmp(level.c_str(), "high")) {
+                config.randomIntensity = (Integer)Intensity::High;
+            }
+            else {
+                fprintf(stderr, "[stress] --intensity wants low, medium or high\n");
+                return 2;
+            }
+        }
+        else if (0 == strcmp(arg, "--max-objects")) {
+            TAKE_INTEGER(config.randomMaxObjects);
+        }
         else if (0 == strcmp(arg, "--verbose")) {
             config.verbose = true;
         }
@@ -217,6 +282,16 @@ static Integer ParseArguments(
     }
     if (config.threadCount < 1) {
         config.threadCount = 1;
+    }
+    if (config.enableRandom) {
+        if (config.randomMaxObjects < 1) {
+            config.randomMaxObjects = 1;
+        }
+        if (config.randomMaxObjects > 64) {
+            // The slots of the model are a fixed array, and objects beyond them
+            // would be objects this test was not watching.
+            config.randomMaxObjects = 64;
+        }
     }
     if (!config.enableConcurrency) {
         config.threadCount = 1;
@@ -377,6 +452,17 @@ private:
                self.rssKB, self.rssKB - first.rssKB,
                self.vmSizeKB, self.heapKB);
 
+        // A randomized run is judged on what it drew and on whether the model
+        // still agrees with the runtime, so those are in the line too: a run
+        // whose counters stop moving is a run that has stopped.
+        if (mConfig->enableRandom) {
+            printf(" | ops %lld | proxy %lld/%lld conn %lld held %lld | refErr %lld",
+                   mStats->randomOperations.load(),
+                   mStats->rpcProxyCreate.load(), mStats->rpcProxyRelease.load(),
+                   mStats->rpcConnections.load(), mStats->rpcLiveConnections.load(),
+                   mStats->referenceErrors.load());
+        }
+
         if (!mServerSamples.empty()) {
             const ResourceSample& server = mServerSamples.back();
             const ResourceSample& serverFirst = mServerSamples.front();
@@ -490,6 +576,11 @@ static void PrintTrend(
            trend.peak.fdCount);
 }
 
+// How many of the operations a failing worker remembers are printed with the
+// summary. The seed says how to get the same draws again; these say where along
+// them the run went wrong.
+static const Integer kFailureHistoryLines = 24;
+
 } // namespace stress
 } // namespace como
 
@@ -541,6 +632,12 @@ int main(
     ComoConfig::AddZeroMQEndpoint(std::string("ServiceManager"),
                                   config.serviceManagerAddr);
 
+    // The seed is decided before anything else runs, because it is the one
+    // thing a failure has to come with: without it the same sequence can never
+    // be asked for again, and a random failure nobody can see twice is not one
+    // anybody can fix.
+    Long seed = ChooseSeed(config);
+
     printf("========== COMO Stress Test ==========\n");
     printf("duration            %d s\n", (int)config.durationSeconds);
     printf("iterations          %d (0 means the clock decides)\n",
@@ -555,6 +652,19 @@ int main(
     printf("rich types          %s\n", config.enableRichTypes ? "yes" : "no");
     printf("runtime api         %s\n", config.enableRuntimeApi ? "yes" : "no");
     printf("runtime logs        %s\n", config.verbose ? "on" : "errors only");
+    if (config.enableRandom) {
+        printf("driver              randomized\n");
+        printf("random seed         %lld\n", seed);
+        printf("intensity           %s\n",
+               ((Integer)Intensity::Low == config.randomIntensity) ? "low" :
+               ((Integer)Intensity::High == config.randomIntensity) ? "high" : "medium");
+        printf("objects per worker  %d\n", (int)config.randomMaxObjects);
+    }
+    else {
+        printf("driver              the rounds of scenarios\n");
+        printf("random seed         %lld (nothing is drawn from it without --random)\n",
+               seed);
+    }
     printf("own endpoint        %s\n", config.localhostAddr.c_str());
     printf("service endpoint    %s\n", config.serviceAddr.c_str());
     printf("service manager     %s\n", config.serviceManagerAddr.c_str());
@@ -674,6 +784,16 @@ int main(
     printf("Duration:           %lld s (asked for %d s)\n", elapsedS,
            (int)config.durationSeconds);
     printf("Iterations:         %lld\n", stats.iterations.load());
+    printf("Random Seed:        %lld\n", config.randomSeed);
+    if (config.enableRandom) {
+        printf("Operations:         %lld (%lld were not legal when they came up)\n",
+               stats.randomOperations.load(), stats.randomSkipped.load());
+        printf("Reference errors:   %lld\n", stats.referenceErrors.load());
+        printf("State errors:       %lld\n", stats.stateErrors.load());
+        printf("Live objects:       peak %lld per one iteration of the model\n",
+               stats.peakLiveObjects.load());
+        printf("Churn bursts:       %lld\n", stats.bursts.load());
+    }
     printf("\n");
     printf("Component:\n");
     printf("  Create:           %lld\n", stats.componentCreate.load());
@@ -693,6 +813,30 @@ int main(
     printf("  Not released:     %lld\n",
            stats.rpcObjectCreate.load() - stats.rpcObjectRelease.load());
     printf("  Service recycled:%lld\n", stats.rpcServiceRecycle.load());
+    printf("\n");
+    // What the RPC side was holding while the run was going on, which is the
+    // part of it this process cannot see for itself: the runtime counts none of
+    // these, so a run says what it can - a stub is born and dies with the proxy
+    // it belongs to, and what is left of either at the end is the answer.
+    printf("RPC Resources:\n");
+    printf("  Connections:       %lld taken, %lld let go of, %lld still held\n",
+           stats.rpcConnections.load(),
+           stats.rpcConnections.load() - stats.rpcLiveConnections.load(),
+           stats.rpcLiveConnections.load());
+    printf("  Peak Connections:  %lld\n", stats.rpcPeakConnections.load());
+    printf("  Proxy:             %lld made, %lld let go of, %lld left\n",
+           stats.rpcProxyCreate.load(), stats.rpcProxyRelease.load(),
+           stats.rpcProxyCreate.load() - stats.rpcProxyRelease.load());
+    printf("  Peak Proxy:        %lld\n", stats.rpcPeakProxies.load());
+    printf("  Stub:              %lld made by the server, %lld let go of\n",
+           stats.rpcProxyCreate.load(), stats.rpcProxyRelease.load());
+    printf("  Parcelable:        %lld made, %lld let go of\n",
+           stats.rpcParcelableCreate.load(), stats.rpcParcelableRelease.load());
+    printf("  Others:            %lld made by the reused scenarios\n",
+           stats.rpcObjectCreate.load() - stats.rpcProxyCreate.load() -
+           stats.rpcParcelableCreate.load());
+    printf("  (the server's own threads, descriptors and memory are below, under the\n");
+    printf("   resource trend: that is where a stub left behind would show itself)\n");
     printf("\n");
     printf("Reflection:\n");
     printf("  Calls:            %lld\n", stats.reflectionCalls.load());
@@ -732,9 +876,20 @@ int main(
     printf("  Peak:             %d\n", trend.peak.fdCount);
     printf("\n");
     printf("Crashes:            0 (this process ran to the end)\n");
-    printf("Timeouts:           %lld\n", stats.timeouts.load());
+    printf("Timeouts:           %lld (workers that stopped moving)\n",
+           stats.timeouts.load());
     printf("Errors:             %lld\n", stats.failures.load());
     printf("Fault log:          %s\n", faultLog.Path().c_str());
+    printf("\n");
+    printf("What you cannot ask a run for twice without the seed:\n");
+    if (config.enableRandom) {
+        printf("  %s --duration %d --threads %d --seed %lld\n",
+               argv[0], (int)config.durationSeconds, (int)config.threadCount,
+               config.randomSeed);
+    }
+    else {
+        printf("  (nothing was drawn: this run walked the rounds of scenarios)\n");
+    }
     printf("\n");
     printf("Resource trend (this process):\n");
     PrintTrend("rss", trend);
@@ -779,6 +934,42 @@ int main(
         printf("Runtime threads made and joined do not match: %lld not joined\n",
                stats.threadCreate.load() - stats.threadJoin.load());
     }
+
+    printf("\n");
+    // Where in this particular sequence to look. Without it a failure is a
+    // report and not a reproduction: the same seed gives the same draws again,
+    // and this is the operation along them that was being done when the run
+    // first went wrong.
+    {
+        const RandomFailure& failure = LastFailure();
+        printf("Random reproduction:\n");
+        if (!failure.recorded) {
+            printf("  nothing failed that belonged to a drawn operation\n");
+        }
+        else {
+            printf("  seed:             %lld\n", failure.seed);
+            printf("  operation:        %lld (%s), worker %d\n",
+                   failure.opNumber, failure.operation, (int)failure.workerIndex);
+            printf("  what it was doing: %s\n", failure.detail);
+            printf("  the %d operations before it:\n", kFailureHistoryLines);
+            const char* line = failure.history;
+            for (Integer printed = 0;
+                    (nullptr != line) && (0 != line[0]) &&
+                    (printed < kFailureHistoryLines);
+                    printed++) {
+                printf("    %s\n", line);
+                const char* next = strchr(line, '\n');
+                line = (nullptr == next) ? nullptr : next + 1;
+            }
+        }
+    }
+
+    printf("\n");
+    printf("Possible memory leak:    %s\n", (trend.possibleMemoryLeak ||
+            serverTrend.possibleMemoryLeak) ? "YES" : "NO");
+    printf("Possible resource leak:  %s\n", (trend.possibleThreadLeak ||
+            trend.possibleFdLeak || serverTrend.possibleThreadLeak ||
+            serverTrend.possibleFdLeak) ? "YES" : "NO");
 
     printf("\n");
     printf("Result:             %s\n", failed ? "FAIL" : "PASS");

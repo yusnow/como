@@ -16,6 +16,7 @@
 
 #include "StressScenarios.h"
 #include "StressCorelib.h"
+#include "StressRandom.h"
 #include "StressRuntime.h"
 
 #include <ServiceManager.h>
@@ -1372,7 +1373,7 @@ ECode PrepareWorker(
         }
     }
 
-    if (0 == ctx.stepCount) {
+    if (!ctx.config->enableRandom && (0 == ctx.stepCount)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -1416,6 +1417,7 @@ ECode PrepareWorker(
             }
             if (nullptr != ctx.service) {
                 ctx.rpcReady = true;
+                NoteConnectionMade(*ctx.stats);
                 break;
             }
             if (NowMilliseconds() >= giveUpAt) {
@@ -1437,6 +1439,14 @@ ECode PrepareWorker(
 void RunWorker(
     /* [in] */ WorkerContext& ctx)
 {
+    // What the workers are given by PrepareWorker is the readiness of the four
+    // groups, and that is all the randomized driver needs too: it decides for
+    // itself what to do next, so it does not walk the round of steps.
+    if (ctx.config->enableRandom) {
+        RunRandomWorker(ctx);
+        return;
+    }
+
     if (0 == ctx.stepCount) {
         return;
     }

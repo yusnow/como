@@ -51,7 +51,14 @@ struct StressConfig
     Boolean     enableConcurrency;
     Boolean     enableRichTypes;
     Boolean     enableRuntimeApi;
+    Boolean     enableRandom;
     Boolean     verbose;
+    // What the randomized driver answers to: the seed everything draws from
+    // (0: draw one and say which it was), how hard it pushes, and how many
+    // objects one worker may be holding at once.
+    Long        randomSeed;
+    Integer     randomIntensity;
+    Integer     randomMaxObjects;
     std::string localhostAddr;
     std::string serviceAddr;
     std::string serviceManagerAddr;
@@ -78,6 +85,20 @@ public:
     std::atomic<Long>       rpcObjectCreate;
     std::atomic<Long>       rpcObjectRelease;
     std::atomic<Long>       rpcServiceRecycle;
+    // What the RPC side is holding, counted the way a run can see it: a
+    // connection is a handle on the service one worker took, a proxy is an
+    // object it was given to call through, and what the server holds for that
+    // proxy is its stub. A parcelable object is named apart from those two
+    // because it never has a stub behind it.
+    std::atomic<Long>       rpcProxyCreate;
+    std::atomic<Long>       rpcProxyRelease;
+    std::atomic<Long>       rpcParcelableCreate;
+    std::atomic<Long>       rpcParcelableRelease;
+    std::atomic<Long>       rpcLiveProxies;
+    std::atomic<Long>       rpcPeakProxies;
+    std::atomic<Long>       rpcConnections;
+    std::atomic<Long>       rpcLiveConnections;
+    std::atomic<Long>       rpcPeakConnections;
     std::atomic<Long>       reflectionCalls;
     std::atomic<Long>       reflectionFailures;
     std::atomic<Long>       corelibCalls;
@@ -90,7 +111,34 @@ public:
     std::atomic<Long>       threadJoin;
     std::atomic<Long>       failures;
     std::atomic<Long>       timeouts;
+    // What only the randomized driver counts: how many operations it asked
+    // for, how many of those the model said no to, how many objects were alive
+    // at the busiest moment, and the two kinds of answer that are not failures
+    // of a call but failures of what the call implies.
+    std::atomic<Long>       randomOperations;
+    std::atomic<Long>       randomSkipped;
+    std::atomic<Long>       referenceErrors;
+    std::atomic<Long>       stateErrors;
+    std::atomic<Long>       bursts;
+    std::atomic<Long>       peakLiveObjects;
 };
+
+/**
+ * The four things the RPC side of a run can be holding, counted together
+ * because a proxy and the connection it came over are made in one place and let
+ * go of in another, and a run is judged on whether the two agree at the end.
+ */
+void NoteConnectionMade(
+    /* [in] */ StressStats& stats);
+
+void NoteConnectionGone(
+    /* [in] */ StressStats& stats);
+
+void NoteProxyMade(
+    /* [in] */ StressStats& stats);
+
+void NoteProxyGone(
+    /* [in] */ StressStats& stats);
 
 /**
  * One line per thing that went wrong, written as it happens: a soak test that

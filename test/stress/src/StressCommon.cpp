@@ -76,7 +76,11 @@ StressConfig::StressConfig()
     , enableConcurrency(true)
     , enableRichTypes(true)
     , enableRuntimeApi(true)
+    , enableRandom(false)
     , verbose(false)
+    , randomSeed(0)
+    , randomIntensity(1)
+    , randomMaxObjects(24)
     , localhostAddr("tcp://127.0.0.1:9085")
     , serviceAddr("tcp://127.0.0.1:9082")
     , serviceManagerAddr("tcp://127.0.0.1:9088")
@@ -113,6 +117,66 @@ void StressStats::Reset()
     threadJoin.store(0);
     failures.store(0);
     timeouts.store(0);
+    randomOperations.store(0);
+    randomSkipped.store(0);
+    referenceErrors.store(0);
+    stateErrors.store(0);
+    bursts.store(0);
+    peakLiveObjects.store(0);
+    rpcProxyCreate.store(0);
+    rpcProxyRelease.store(0);
+    rpcParcelableCreate.store(0);
+    rpcParcelableRelease.store(0);
+    rpcLiveProxies.store(0);
+    rpcPeakProxies.store(0);
+    rpcConnections.store(0);
+    rpcLiveConnections.store(0);
+    rpcPeakConnections.store(0);
+}
+
+// What follows keeps the highest number it has seen next to the number that is
+// there now: a leak on this side of a call is not a count that is wrong once,
+// it is a count that keeps being higher than it was.
+static void KeepTheHighest(
+    /* [in] */ std::atomic<Long>& live,
+    /* [in] */ std::atomic<Long>& peak)
+{
+    Long now = live.load();
+    Long highest = peak.load();
+    while (now > highest) {
+        if (peak.compare_exchange_weak(highest, now)) {
+            break;
+        }
+    }
+}
+
+void NoteConnectionMade(
+    /* [in] */ StressStats& stats)
+{
+    stats.rpcConnections.fetch_add(1);
+    stats.rpcLiveConnections.fetch_add(1);
+    KeepTheHighest(stats.rpcLiveConnections, stats.rpcPeakConnections);
+}
+
+void NoteConnectionGone(
+    /* [in] */ StressStats& stats)
+{
+    stats.rpcLiveConnections.fetch_sub(1);
+}
+
+void NoteProxyMade(
+    /* [in] */ StressStats& stats)
+{
+    stats.rpcProxyCreate.fetch_add(1);
+    stats.rpcLiveProxies.fetch_add(1);
+    KeepTheHighest(stats.rpcLiveProxies, stats.rpcPeakProxies);
+}
+
+void NoteProxyGone(
+    /* [in] */ StressStats& stats)
+{
+    stats.rpcProxyRelease.fetch_add(1);
+    stats.rpcLiveProxies.fetch_sub(1);
 }
 
 ResourceSample::ResourceSample()
