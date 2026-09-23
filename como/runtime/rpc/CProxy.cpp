@@ -1639,7 +1639,7 @@ Double InterfaceProxy::GetDoubleValue(
 #endif
 }
 
-ECode InterfaceProxy::ProxyEntry(
+__attribute__((no_sanitize_address)) ECode InterfaceProxy::ProxyEntry(
     /* [in] */ HANDLE args)
 {
     // collect registers information should be done at the beginning of function

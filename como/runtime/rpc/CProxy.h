@@ -259,8 +259,25 @@ public:
         /* [in] */ IInterface* object,
         /* [out] */ InterfaceID& iid);
 
+    /**
+     * Reads the caller's argument registers - rdx, rcx, xmm0, ... - out of the
+     * registers themselves, with GET_REG(), rather than out of parameters, since
+     * the caller is a stub written in assembly by __entry() and nobody has told
+     * the compiler what it left where.
+     *
+     * What those registers hold at that point is nobody's promise: everything
+     * that runs in between is free to use them. The address sanitizer is what
+     * made that visible: to poison the local variables it either asks
+     * __asan_stack_malloc_4 for a fake frame - which goes through
+     * pthread_getspecific and comes back with rcx rewritten - or, with the fake
+     * frames turned off, loads the frame with `mov -0x308(%rbp),%rcx` eighteen
+     * instructions into this function, before the first statement of the body.
+     * Either way the [out, callee] parameter that was in rcx arrives as
+     * something like 0xffffffff73e, and writing the reply there ends in
+     * CZMQParcel::ReadAligned<int>. So no address sanitizer in here.
+     */
     static ECode ProxyEntry(
-        /* [in] */ HANDLE args);
+        /* [in] */ HANDLE args) __attribute__((no_sanitize_address));
 
 private:
     ECode MarshalArguments(
