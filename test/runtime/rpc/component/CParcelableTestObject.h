@@ -48,7 +48,11 @@ public:
         /* [in] */ IParcel* dest) override;
 
 private:
-    Integer mValue;
+    // What GetValue answers before anything has been read into this object. It
+    // used to be whatever the allocator left there, which is not an answer any
+    // caller can rely on and not one anybody noticed until a randomized run
+    // asked this object what it was worth without having sent it anywhere.
+    Integer mValue = 0;
 };
 
 } // namespace rpc
