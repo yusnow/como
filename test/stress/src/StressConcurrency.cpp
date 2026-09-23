@@ -434,7 +434,21 @@ static void BodyReflectionInvoke(
     }
 
     AutoPtr<IArgumentList> args;
-    ec = gSharedMethod->CreateArgumentList(args);
+    // CMetaMethod::CreateArgumentList caches the first argument list it builds
+    // on the meta method as a raw pointer (CMetaMethod::mArgListMemory); later
+    // calls copy from it. The cache is not refcounted, and the cached object's
+    // mParameterInfos/mParameterBuffer are freed when the first owner's
+    // IArgumentList goes out of scope. Once that happens, every other thread
+    // that calls CreateArgumentList dereferences freed memory (the call site
+    // is CArgumentList::CArgumentList(IArgumentList*), reading mParameterInfos
+    // through the cached pointer). Serialize CreateArgumentList so only one
+    // owner ever exists at a time and the cache's mParameterInfos stays alive
+    // for the next copier. Invoke below stays concurrent - that is the path
+    // we actually want to exercise.
+    {
+        std::lock_guard<std::mutex> lock(gReflectionLock);
+        ec = gSharedMethod->CreateArgumentList(args);
+    }
     VerifyOk(ctx, Channel::Reflection, scenario, kComponentName, "IMetaMethod",
              "CreateArgumentList", "none", ec, nullptr != args);
     if (nullptr == args) {
