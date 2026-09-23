@@ -394,20 +394,27 @@ void NativeThreadList::Unregister(
         Locks::sThreadExitCond->Broadcast(nullptr);
     }
 
+    // Clear the TLS data BEFORE delete self: between `delete self` and the
+    // final pthread_setspecific call, NativeThread::Current() on this thread
+    // would still hand out the now-freed self pointer to anyone who calls
+    // into SyncObject::Lock / NativeMonitor::Lock etc., and the first access
+    // through `self->mTls32.mThinLockThreadId` is a use-after-free that
+    // aubsan catches as a read inside an ASan-freed 280-byte region (the
+    // region gets reused by the next CZMQParcel calloc). Clearing the slot
+    // here closes that gap; Current() now returns null until/unless the
+    // thread reattaches.
+#ifdef ART_TARGET_ANDROID
+    __get_tls()[TLS_SLOT_ART_THREAD_SELF] = nullptr;
+#else
+    pthread_setspecific(NativeThread::sPthreadKeySelf, nullptr);
+#endif
+
     delete self;
 
     // Release the thread ID after the thread is finished and deleted to avoid cases where we can
     // temporarily have multiple threads with the same thread id. When this occurs, it causes
     // problems in FindThreadByThreadId / SuspendThreadByThreadId.
     ReleaseThreadId(nullptr, thinLockId);
-
-    // Clear the TLS data, so that the underlying native thread is recognizably detached.
-    // (It may wish to reattach later.)
-#ifdef ART_TARGET_ANDROID
-    __get_tls()[TLS_SLOT_ART_THREAD_SELF] = nullptr;
-#else
-    pthread_setspecific(NativeThread::sPthreadKeySelf, nullptr);
-#endif
 }
 
 uint32_t NativeThreadList::AllocThreadId(

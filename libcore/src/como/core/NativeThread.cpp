@@ -443,10 +443,29 @@ NativeThread* NativeThread::Current()
 {
     if (!sIsStarted) {
         return nullptr;
-    } else {
-        void* thread = pthread_getspecific(NativeThread::sPthreadKeySelf);
-        return reinterpret_cast<NativeThread*>(thread);
     }
+    void* thread = pthread_getspecific(NativeThread::sPthreadKeySelf);
+    if (nullptr == thread) {
+        return nullptr;
+    }
+    NativeThread* nt = reinterpret_cast<NativeThread*>(thread);
+    // Cross-check the TLS value against the calling pthread. A mismatch
+    // means the pthread struct the kernel handed us had a non-null TLS
+    // slot for sPthreadKeySelf that belongs to a different (and now freed)
+    // NativeThread - the high-churn path can recycle the cached stack
+    // before pthread_setspecific has had a chance to clear the slot, and
+    // without this guard any access (mTls32.mThinLockThreadId in
+    // NativeMonitor::Lock, mPeer / mOPeer in GetPeerThread and friends)
+    // turns into a use-after-free. Clear the slot and report no thread;
+    // callers that require a current thread (SyncObject::Lock ->
+    // NativeObjectLock -> MonitorEnter) will hit the existing nullptr check
+    // and turn the UAF into a clean CHECK abort instead.
+    pthread_t me = pthread_self();
+    if (nt->mTlsPtr.mPthreadSelf != me) {
+        pthread_setspecific(NativeThread::sPthreadKeySelf, nullptr);
+        return nullptr;
+    }
+    return nt;
 }
 
 template <typename PeerAction>
