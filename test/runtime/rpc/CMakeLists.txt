@@ -22,6 +22,9 @@ set(RPC_OBJ_DIR ${RUNTIME_OBJ_DIR}/rpc)
 add_subdirectory(component)
 add_subdirectory(client)
 add_subdirectory(service)
+# Not a channel test: the objects of the component, made and called in this
+# process. It needs no service and no ZeroMQ, so it runs everywhere.
+add_subdirectory(localObject)
 
 if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_subdirectory(clientZMQ)
