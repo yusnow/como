@@ -79,7 +79,7 @@ TEST(FormatterTest, TestNumberLocalization)
     arabicStr = StringUtils::Format(arabic, String("12 %.3e 34"), &args);
     arabicChars = {
         U'1', U'2', U' ',
-        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, 0x0627, 0x0633, U'+', 0x0660, 0x0660,
+        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, 0x0623, 0x0633, U'+', 0x0660, 0x0660,
         U' ', U'3', U'4'
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
@@ -151,13 +151,13 @@ TEST(FormatterTest, TestInternationalizedExponent)
 
     String arabicStr = StringUtils::Format(arabic, String("%.0E"), &args);
     Array<Char> arabicChars{
-        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, 0x0623, 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 
     arabicStr = StringUtils::Format(arabic, String("%.0e"), &args);
     arabicChars = {
-        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, 0x0623, 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 

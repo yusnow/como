@@ -33,17 +33,19 @@ using jing::ServiceManager;
 
 int main(int argc, char** argv)
 {
-    // One line of debug a call is gigabytes an hour, and a soak run keeps the
-    // service up for hours. --quiet asks for errors and nothing else; the
-    // default is what it has always been, so no other caller sees a change.
+    // This peer is also used by the long-running soak test: per-call DEBUG
+    // messages grow without bound and can exhaust the host filesystem, so the
+    // default is warnings and errors only. --quiet asks for errors and nothing
+    // else.
     //
     // The endpoints are the positional arguments, so an option coming before
     // them must not be taken for one.
+    como::Logger::SetLevel(como::Logger::WARNING);
     std::string positional[3];
     Integer given = 0;
     for (int i = 1;  i < argc;  i++) {
         if (0 == strncmp(argv[i], "--quiet", 7)) {
-            Logger::SetLevel(Logger::ERROR);
+            como::Logger::SetLevel(como::Logger::ERROR);
             continue;
         }
         if (given >= 3) {

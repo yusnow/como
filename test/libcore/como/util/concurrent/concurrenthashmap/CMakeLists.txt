@@ -40,7 +40,7 @@ add_executable(testConcurrentHashMap
     ${SOURCES}
     ${GENERATED_SOURCES})
 target_link_libraries(testConcurrentHashMap libentry.a libtest.a comort.so libcore.so ${GTEST_LIBS})
-add_dependencies(testConcurrentHashMap libtest)
+add_dependencies(testConcurrentHashMap libentry libtest)
 
 add_custom_command(
     OUTPUT

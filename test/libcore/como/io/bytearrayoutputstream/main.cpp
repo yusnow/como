@@ -167,6 +167,8 @@ TEST(ByteArrayOutputStreamTest, WriteRejectsAWindowOutsideTheArray)
     EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, out->Write(bytes, 5, 0));
     EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, out->Write(bytes, 0, -1));
     EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, out->Write(bytes, 2, 3));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            out->Write(bytes, 1, 0x7fffffff));
     EXPECT_EQ(0, SizeOf(stream));
 }
 

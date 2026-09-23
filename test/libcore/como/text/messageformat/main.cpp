@@ -125,6 +125,34 @@ TEST(MessageFormatTest, ApplyPatternRefusesWhatItCannotRead)
     EXPECT_STREQ("On {1} there are {0} files", pattern.string());
 }
 
+TEST(MessageFormatTest, ApplyPatternRejectsAnUnclosedNestedPlaceholder)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    // The outer placeholder closes neither its nested placeholder nor itself.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            format->ApplyPattern(String("{0,choice,0#{1")));
+}
+
+TEST(MessageFormatTest, RejectedPatternDoesNotCorruptTheWorkingPattern)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            format->ApplyPattern(String("On {0} there are {1,unknown}")));
+
+    Array<IInterface*> arguments = { CoreUtils::Box(String("3")) };
+    AutoPtr<IStringBuffer> buffer = NewStringBuffer();
+    ASSERT_TRUE(buffer != nullptr);
+    ASSERT_EQ(NOERROR, format->Format(arguments, buffer, nullptr));
+
+    String message;
+    ASSERT_EQ(NOERROR, buffer->ToString(message));
+    EXPECT_STREQ("There are 3 files", message.string());
+}
+
 TEST(MessageFormatTest, FormatWritesTheThingsIntoTheirPlaces)
 {
     AutoPtr<IMessageFormat> format = NewMessageFormat(
@@ -229,6 +257,52 @@ TEST(MessageFormatTest, ThePlaceCanBeGivenAWayOfWritingOfItsOwn)
     EXPECT_STREQ("There are many files on disk", message.string());
 }
 
+TEST(MessageFormatTest, SetFormatRejectsAnIndexOutsideThePattern)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            format->SetFormat(-1, nullptr));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            format->SetFormat(1, nullptr));
+}
+
+TEST(MessageFormatTest, ParseRejectsAMissingPosition)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    Array<IInterface*> results;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            format->Parse(String("There are 3 files"), nullptr, &results));
+}
+
+TEST(MessageFormatTest, ParseObjectPropagatesAMissingPositionError)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            IFormat::Probe(format)->ParseObject(
+                    String("There are 3 files"), nullptr, result));
+}
+
+TEST(MessageFormatTest, ParseObjectReturnsNullWhenTheTextDoesNotMatch)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IParsePosition> position;
+    ASSERT_EQ(NOERROR, CParsePosition::New(
+            0, IID_IParsePosition, (IInterface**)&position));
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, IFormat::Probe(format)->ParseObject(
+            String("not a matching message"), position, result));
+    EXPECT_TRUE(result == nullptr);
+}
+
 TEST(MessageFormatTest, ThePlaceOfTheTextCanBeStated)
 {
     AutoPtr<IMessageFormat> format = NewMessageFormat(String("There are {0} files"));
@@ -272,6 +346,31 @@ TEST(MessageFormatTest, EqualsComparesThePattern)
     ASSERT_EQ(NOERROR, IObject::Probe(format)->GetHashCode(hash));
     ASSERT_EQ(NOERROR, IObject::Probe(samePattern)->GetHashCode(sameHash));
     EXPECT_EQ(hash, sameHash);
+}
+
+TEST(MessageFormatTest, CloneKeepsThePatternAndLocale)
+{
+    AutoPtr<ILocale> locale;
+    ASSERT_EQ(NOERROR, CLocale::New(
+            String("en"), String("US"), IID_ILocale, (IInterface**)&locale));
+    ASSERT_TRUE(locale != nullptr);
+
+    AutoPtr<IMessageFormat> format;
+    ASSERT_EQ(NOERROR, CMessageFormat::New(
+            String("There are {0,number,integer} files"), locale,
+            IID_IMessageFormat, (IInterface**)&format));
+
+    AutoPtr<IMessageFormat> copy = IMessageFormat::Probe(
+            CoreUtils::Clone(format, IID_IMessageFormat));
+    ASSERT_TRUE(copy != nullptr);
+
+    String pattern;
+    ASSERT_EQ(NOERROR, copy->ToPattern(pattern));
+    EXPECT_STREQ("There are {0,number,integer} files", pattern.string());
+
+    AutoPtr<ILocale> copiedLocale;
+    ASSERT_EQ(NOERROR, copy->GetLocale(copiedLocale));
+    EXPECT_TRUE(locale.Get() == copiedLocale.Get());
 }
 
 TEST(MessageFormatTest, InterfacesAreProbeable)

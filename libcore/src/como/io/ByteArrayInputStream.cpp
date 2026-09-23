@@ -57,7 +57,7 @@ ECode ByteArrayInputStream::Constructor(
 
     mBuf = buffer;
     mPos = offset;
-    mCount = Math::Min(offset + length, (Integer)buffer.GetLength());
+    mCount = offset + Math::Min(length, (Integer)buffer.GetLength() - offset);
     mMark = offset;
     return NOERROR;
 }

@@ -105,6 +105,19 @@ ECode MessageFormat::GetLocale(
 ECode MessageFormat::ApplyPattern(
     /* [in] */ const String& pattern)
 {
+    String oldPattern = mPattern;
+    Integer oldMaxOffset = mMaxOffset;
+    Array<IFormat*> oldFormats = mFormats.Clone();
+    Array<Integer> oldOffsets = mOffsets.Clone();
+    Array<Integer> oldArgumentNumbers = mArgumentNumbers.Clone();
+    auto restoreOldState = [&]() {
+        mPattern = oldPattern;
+        mMaxOffset = oldMaxOffset;
+        mFormats = oldFormats;
+        mOffsets = oldOffsets;
+        mArgumentNumbers = oldArgumentNumbers;
+    };
+
     Array<IStringBuilder*> segments(4);
 
     AutoPtr<IStringBuilder> sb;
@@ -162,7 +175,11 @@ ECode MessageFormat::ApplyPattern(
                     case '}':
                         if (braceStack == 0) {
                             part = SEG_RAW;
-                            FAIL_RETURN(MakeFormat(i, formatNumber, segments));
+                            ECode ec = MakeFormat(i, formatNumber, segments);
+                            if (FAILED(ec)) {
+                                restoreOldState();
+                                return ec;
+                            }
                             formatNumber++;
                             segments.Set(SEG_INDEX, nullptr);
                             segments.Set(SEG_TYPE, nullptr);
@@ -190,8 +207,8 @@ ECode MessageFormat::ApplyPattern(
             }
         }
     }
-    if (braceStack == 0 && part != 0) {
-        mMaxOffset = -1;
+    if (part != SEG_RAW) {
+        restoreOldState();
         Logger::E("MessageFormat", "Unmatched braces in the pattern.");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -327,7 +344,7 @@ ECode MessageFormat::SetFormat(
     /* [in] */ Integer formatElementIndex,
     /* [in] */ IFormat* newFormat)
 {
-    if (formatElementIndex > mMaxOffset) {
+    if (formatElementIndex < 0 || formatElementIndex > mMaxOffset) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     mFormats.Set(formatElementIndex, newFormat);
@@ -439,6 +456,7 @@ ECode MessageFormat::Parse(
     /* [out, callee] */ Array<IInterface*>* result)
 {
     VALIDATE_NOT_NULL(result);
+    VALIDATE_NOT_NULL(pos);
 
     if (source.IsNull()) {
         *result = {};
@@ -548,10 +566,12 @@ ECode MessageFormat::ParseObject(
     /* [out] */ AutoPtr<IInterface>& result)
 {
     Array<IInterface*> resultArray;
-    Parse(source, pos, &resultArray);
+    FAIL_RETURN(Parse(source, pos, &resultArray));
     result = nullptr;
-    CArrayHolder::New(resultArray, IID_IArrayHolder, &result);
-    return NOERROR;
+    if (resultArray.IsNull()) {
+        return NOERROR;
+    }
+    return CArrayHolder::New(resultArray, IID_IArrayHolder, &result);
 }
 
 ECode MessageFormat::CloneImpl(
@@ -559,6 +579,9 @@ ECode MessageFormat::CloneImpl(
 {
     MessageFormat* other = (MessageFormat*)newObj;
 
+    other->mLocale = mLocale;
+    other->mPattern = mPattern;
+    other->mMaxOffset = mMaxOffset;
     other->mFormats = mFormats.Clone();
     for (Integer i = 0; i < mFormats.GetLength(); ++i) {
         if (nullptr != mFormats[i]) {

@@ -98,8 +98,9 @@ ECode ByteArrayOutputStream::Write(
     /* [in] */ Integer offset,
     /* [in] */ Integer size)
 {
-    if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-        ((offset + size) - buffer.GetLength() > 0)) {
+    Integer length = buffer.GetLength();
+    if ((offset < 0) || (offset > length) || (size < 0) ||
+        (size > length - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 

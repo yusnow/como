@@ -40,7 +40,7 @@ add_executable(testConcurrentLinkedQueue
     ${SOURCES}
     ${GENERATED_SOURCES})
 target_link_libraries(testConcurrentLinkedQueue libentry.a libtest.a comort.so libcore.so ${GTEST_LIBS})
-add_dependencies(testConcurrentLinkedQueue libtest)
+add_dependencies(testConcurrentLinkedQueue libentry libtest)
 
 add_custom_command(
     OUTPUT

@@ -193,6 +193,20 @@ TEST(ByteArrayInputStreamTest, ConstructorLengthIsClamped)
     EXPECT_EQ(2, available);
 }
 
+TEST(ByteArrayInputStreamTest, ConstructorLengthCannotOverflowTheEndPosition)
+{
+    Array<Byte> bytes = MakeRange();
+    ASSERT_FALSE(bytes.IsNull());
+
+    AutoPtr<IInputStream> in;
+    ASSERT_TRUE(SUCCEEDED(CByteArrayInputStream::New(
+            bytes, 8, 0x7fffffff, IID_IInputStream, (IInterface**)&in)));
+
+    Integer available = 0;
+    ASSERT_TRUE(SUCCEEDED(in->Available(available)));
+    EXPECT_EQ(2, available);
+}
+
 TEST(ByteArrayInputStreamTest, AvailableAndSkip)
 {
     Array<Byte> bytes = MakeBytes();

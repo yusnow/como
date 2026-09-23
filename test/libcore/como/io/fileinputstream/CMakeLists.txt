@@ -40,7 +40,7 @@ add_executable(testFileInputStream
     ${SOURCES}
     ${GENERATED_SOURCES})
 target_link_libraries(testFileInputStream libentry.a libtest.a comort.so libcore.so ${GTEST_LIBS})
-add_dependencies(testFileInputStream libtest)
+add_dependencies(testFileInputStream libentry libtest)
 
 add_custom_command(
     OUTPUT
