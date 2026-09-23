@@ -106,6 +106,15 @@ set_params:
     beqz    a7, set_integral_param
     j       set_float_point_param
 
+# The last parameter is followed by nobody. get_next_param advances to the
+# next ParameterInfo and reads its mSize before set_params can notice that
+# the count has run out, and paramInfos is calloc'ed with exactly one entry
+# per parameter - see CArgumentList::Init() - so the read that follows the
+# last parameter is four bytes past the end of that array on every call:
+# harmless while the bytes there are mapped, a SEGV when they are not.
+next_param:
+    beqz    t2, call_func           # paramNum == 0 ? nobody is left
+
 get_next_param:
     addi    t4, t4, 20
     lw      a7, 0(t4)
@@ -150,7 +159,7 @@ set_reg_a1_w:
 set_reg_a1_end:
     li      t5, 2
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a2:
     lw      a7, 0(t4)
@@ -165,7 +174,7 @@ set_reg_a2_w:
 set_reg_a2_end:
     li      t5, 3
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a3:
     lw      a7, 0(t4)
@@ -180,7 +189,7 @@ set_reg_a3_w:
 set_reg_a3_end:
     li      t5, 4
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a4:
     lw      a7, 0(t4)
@@ -195,7 +204,7 @@ set_reg_a4_w:
 set_reg_a4_end:
     li      t5, 5
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a5:
     lw      a7, 0(t4)
@@ -210,7 +219,7 @@ set_reg_a5_w:
 set_reg_a5_end:
     li      t5, 6
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a6:
     lw      a7, 0(t4)
@@ -225,7 +234,7 @@ set_reg_a6_w:
 set_reg_a6_end:
     li      t5, 7
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_a7:
     lw      a7, 0(t4)
@@ -240,7 +249,7 @@ set_reg_a7_w:
 set_reg_a7_end:
     li      t5, 8
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_float_point_param:
     li      a7, 0
@@ -274,7 +283,7 @@ set_reg_fa0_s:
 set_reg_fa0_end:
     li      t6, 1
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa1:
     lw      a7, 0(t4)
@@ -289,7 +298,7 @@ set_reg_fa1_s:
 set_reg_fa1_end:
     li      t6, 2
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa2:
     lw      a7, 0(t4)
@@ -304,7 +313,7 @@ set_reg_fa2_s:
 set_reg_fa2_end:
     li      t6, 3
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa3:
     lw      a7, 0(t4)
@@ -319,7 +328,7 @@ set_reg_fa3_s:
 set_reg_fa3_end:
     li      t6, 4
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa4:
     lw      a7, 0(t4)
@@ -334,7 +343,7 @@ set_reg_fa4_s:
 set_reg_fa4_end:
     li      t6, 5
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa5:
     lw      a7, 0(t4)
@@ -349,7 +358,7 @@ set_reg_fa5_s:
 set_reg_fa5_end:
     li      t6, 6
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa6:
     lw      a7, 0(t4)
@@ -364,7 +373,7 @@ set_reg_fa6_s:
 set_reg_fa6_end:
     li      t6, 7
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 set_reg_fa7:
     lw      a7, 0(t4)
@@ -379,7 +388,7 @@ set_reg_fa7_s:
 set_reg_fa7_end:
     li      t6, 8
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 save_param_to_stack:
     lw      a7, 0(t4)
@@ -395,7 +404,7 @@ stack_no_adjust:
     addi    t1, t1, 8
     addi    s1, s1, 8
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 stack_four_bytes:
     lw      a7, 0(t1)
@@ -403,7 +412,7 @@ stack_four_bytes:
     addi    t1, t1, 4
     addi    s1, s1, 4
     addi    t2, t2, -1
-    j       get_next_param
+    j       next_param
 
 call_func:
     jalr    t0

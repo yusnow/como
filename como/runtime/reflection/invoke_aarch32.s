@@ -38,6 +38,18 @@ invoke:
     mov     fp, sp
     b       main
 
+/**
+ * The last parameter is followed by nobody. get_next_param advances to the
+ * next ParameterInfo and reads its mSize before set_params can notice that
+ * the count has run out, and paramInfos is calloc'ed with exactly one entry
+ * per parameter - see CArgumentList::Init() - so the read that follows the
+ * last parameter is four bytes past the end of that array on every call:
+ * harmless while the bytes there are mapped, a SEGV when they are not.
+ */
+next_param:
+    cmp     w12, #0                      // paramNum == 0 ? nobody is left
+    beq     call_func
+
 get_next_param:
     add     x14, x14, #20               // jump to next paramInfos, sizeof(struct ParameterInfo) is #20
     ldr     w15, [x14]
@@ -118,7 +130,7 @@ set_reg_x1_end:
     mov     x15, #2
     str     x15, [fp, #-8]              // next integral paramNum = 2
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x2:
     ldr     w9, [x14]
@@ -134,7 +146,7 @@ set_reg_x2_end:
     mov     x15, #3
     str     x15, [fp, #-8]              // next integral paramNum = 3
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x3:
     ldr     w9, [x14]
@@ -150,7 +162,7 @@ set_reg_x3_end:
     mov     x15, #4
     str     x15, [fp, #-8]              // next integral paramNum = 4
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x4:
     ldr     w9, [x14]
@@ -166,7 +178,7 @@ set_reg_x4_end:
     mov     x15, #5
     str     x15, [fp, #-8]              // next integral paramNum = 5
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x5:
     ldr     w9, [x14]
@@ -182,7 +194,7 @@ set_reg_x5_end:
     mov     x15, #6
     str     x15, [fp, #-8]              // next integral paramNum = 6
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x6:
     ldr     w9, [x14]
@@ -198,7 +210,7 @@ set_reg_x6_end:
     mov     x15, #7
     str     x15, [fp, #-8]              // next integral paramNum = 7
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_x7:
     ldr     w9, [x14]
@@ -214,7 +226,7 @@ set_reg_x7_end:
     mov     x15, #8
     str     x15, [fp, #-8]              // next integral paramNum = 8
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_float_point_param:
     ldr     x15, [fp, #-16]             // next floating point paramNum
@@ -250,7 +262,7 @@ set_reg_d0_end:
     mov     x15, #1
     str     x15, [fp, #-16]             // next floating point paramNum = 1
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d1:
     ldr     w9, [x14]
@@ -266,7 +278,7 @@ set_reg_d1_end:
     mov     x15, #2
     str     x15, [fp, #-16]             // next floating point paramNum = 2
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d2:
     ldr     w9, [x14]
@@ -282,7 +294,7 @@ set_reg_d2_end:
     mov     x15, #3
     str     x15, [fp, #-16]             // next floating point paramNum = 3
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d3:
     ldr     w9, [x14]
@@ -298,7 +310,7 @@ set_reg_d3_end:
     mov     x15, #4
     str     x15, [fp, #-16]             // next floating point paramNum = 4
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d4:
     ldr     w9, [x14]
@@ -314,7 +326,7 @@ set_reg_d4_end:
     mov     x15, #5
     str     x15, [fp, #-16]             // next floating point paramNum = 5
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d5:
     ldr     w9, [x14]
@@ -330,7 +342,7 @@ set_reg_d5_end:
     mov     x15, #6
     str     x15, [fp, #-16]             // next floating point paramNum = 6
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d6:
     ldr     w9, [x14]
@@ -346,7 +358,7 @@ set_reg_d6_end:
     mov     x15, #7
     str     x15, [fp, #-16]             // next floating point paramNum = 7
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 set_reg_d7:
     ldr     w9, [x14]
@@ -362,7 +374,7 @@ set_reg_d7_end:
     mov     x15, #8
     str     x15, [fp, #-16]             // next floating point paramNum = 8
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 save_param_to_stack:
     ldr     w9, [x14]
@@ -379,14 +391,14 @@ not_adjust_x8:
     add     x11, x11, #8
     add     x8, x8, #8
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 four_bytes:
     ldr     w15, [x11]
     str     w15, [x8]
     add     x11, x11, #4
     add     x8, x8, #4
     sub     w12, w12, #1
-    b       get_next_param
+    b       next_param
 
 call_func:
     adr     lr, return_from_func

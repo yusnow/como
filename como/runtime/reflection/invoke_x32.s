@@ -99,12 +99,24 @@ save_param_to_stack:
     addl    $8, %edi;               // next stack element
     addl    $4, %eax;               // next params
     subl    $1, %ebx;               // paramNum -= 1
-    jmp     get_next_param;
+    jmp     next_param;
 stack_eight_bytes:
     addl    $8, %edi;               // next stack element
     addl    $8, %eax;               // next params
     subl    $1, %ebx;               // paramNum -= 1
-    jmp     get_next_param;
+    jmp     next_param;
+
+/**
+ * The last parameter is followed by nobody. get_next_param advances to the
+ * next ParameterInfo and reads its mSize before set_params can notice that
+ * the count has run out, and paramInfos is calloc'ed with exactly one entry
+ * per parameter - see CArgumentList::Init() - so the read that follows the
+ * last parameter is four bytes past the end of that array on every call:
+ * harmless while the bytes there are mapped, a SEGV when they are not.
+ */
+next_param:
+    testl   %ebx, %ebx;             // paramNum == 0 ? nobody is left
+    jz      call_func;
 
 get_next_param:
     addl    $20, %esi;              // jump to next paramInfos, sizeof(struct ParameterInfo) is #20
