@@ -387,13 +387,9 @@ ECode NativeMonitor::Unlock(
     /* [in] */ NativeThread* self)
 {
     CHECK(nullptr != self);
-    uint32_t ownerThreadId = 0;
     {
         NativeMutex::AutoLock lock(self, mMonitorLock);
         NativeThread* owner = mOwner;
-        if (nullptr != owner) {
-            ownerThreadId = owner->GetThreadId();
-        }
         if (owner == self) {
             // We own the monitor, so nobody else can be in here.
             if (mLockCount == 0) {
@@ -406,9 +402,15 @@ ECode NativeMonitor::Unlock(
             }
             return NOERROR;
         }
+        // owner != self: gather diagnostics for FailedUnlock. owner may be a
+        // dangling pointer here if a thread that owned the monitor died
+        // without releasing it (which can happen e.g. when the thread exit
+        // path itself crashed); the dereference is gated on owner !=
+        // nullptr, and in the common happy path the dereference is skipped
+        // entirely.
+        uint32_t ownerThreadId = (nullptr != owner) ? owner->GetThreadId() : 0;
+        return FailedUnlock(GetObject(), self->GetThreadId(), ownerThreadId, this);
     }
-    // We don't own this, so we're not allowed to unlock it.
-    return FailedUnlock(GetObject(), self->GetThreadId(), ownerThreadId, this);
 }
 
 ECode NativeMonitor::Wait(

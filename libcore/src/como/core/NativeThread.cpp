@@ -555,7 +555,18 @@ ECode NativeThread::CreatePeer(
     FAIL_RETURN(CThread::New(reinterpret_cast<HANDLE>(this), IID_IThread, (IInterface**)&peer));
     {
         ScopedObjectAccess soa(this);
-        mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(Thread::From(peer)->mNativeObject);
+        // CreateNativeThread (the path for threads created via Thread::Start)
+        // sets both mTlsPtr.mPeer (the raw Thread*) and mTlsPtr.mOPeer (the
+        // peer peer's NativeObject). GetPeerThread / Destroy /
+        // RemoveFromThreadGroup now read the pointer from mPeer rather than
+        // walking through mOPeer->mCcmObject (that walk treated the address
+        // of mLock as Thread*, so every field was read at the wrong offset),
+        // so CreatePeer has to keep mPeer in sync as well -- otherwise the
+        // main thread's GetCurrentThread would return null and Init2 would
+        // dereference it.
+        Thread* tPeer = Thread::From(peer);
+        mTlsPtr.mPeer = reinterpret_cast<HANDLE>(tPeer);
+        mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(tPeer->mNativeObject);
     }
     FAIL_RETURN(Thread::From(peer)->Constructor(threadGroup, name, threadPriority, threadIsDaemon));
     threadGroup->Add(peer);
@@ -580,7 +591,18 @@ void NativeThread::SetThreadName(
 
 Thread* NativeThread::GetPeerThread() const
 {
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(GetPeer()->mCcmObject);
+    // mTlsPtr.mPeer is the raw Thread* peer pointer, kept from CreateNativeThread
+    // until Destroy clears it. Going through mTlsPtr.mOPeer->mCcmObject would
+    // return the address of mLock (a sub-object of Thread), and casting that
+    // back to Thread* would offset every field access by offsetof(Thread,
+    // mLock), which is several dozen bytes past offset 0 -- enough that
+    // tPeer->mGroup, tPeer->mNative and tPeer->mLock all resolved to the
+    // wrong memory. mOPeer is still the validity flag (cleared first in
+    // Destroy), so we keep it as the null-check and read the pointer itself
+    // from mPeer.
+    CHECK(nullptr != mTlsPtr.mOPeer);
+    Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
+    CHECK(nullptr != tPeer);
     return tPeer;
 }
 
@@ -689,7 +711,9 @@ String NativeThread::GetThreadName()
     if (nullptr == mTlsPtr.mOPeer) {
         return String();
     }
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
+    // See the long comment in GetPeerThread() for why the Thread peer has
+    // to be read from mTlsPtr.mPeer rather than via mOPeer->mCcmObject.
+    Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
     return tPeer->mName;
 }
 
@@ -1045,7 +1069,13 @@ void NativeThread::Destroy()
         // We may need to call user-supplied managed code, do this before final clean-up.
         RemoveFromThreadGroup(soa);
 
-        Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
+        // See the long comment in GetPeerThread() for why mTlsPtr.mPeer is
+        // the right pointer to the Thread peer here. The old code cast
+        // &Thread::mLock back to Thread*, which offset every field access
+        // by offsetof(Thread, mLock); that wrote 0 into a slot several
+        // dozen bytes past mNative (heap-buffer-overflow under ASan, silent
+        // corruption in release) and locked the wrong SyncObject.
+        Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
         tPeer->mNative = 0;
         NativeRuntime* runtime = NativeRuntime::Current();
         if (nullptr != runtime) {
@@ -1082,7 +1112,14 @@ void NativeThread::Destroy()
 void NativeThread::RemoveFromThreadGroup(
     /* [in] */ ScopedObjectAccess& soa)
 {
-    Thread* tPeer = (Thread*)reinterpret_cast<SyncObject*>(mTlsPtr.mOPeer->mCcmObject);
+    // See the long comment in GetPeerThread() for why mTlsPtr.mPeer is
+    // the right pointer to the Thread peer here. Reading tPeer->mGroup
+    // through the mOPeer/mCcmObject path returned whatever garbage sat
+    // sizeof(Thread::mLock) bytes into the real Thread, and passing that
+    // wrong tPeer to ThreadGroup::ThreadTerminated corrupted the group's
+    // tracking list -- which is what eventually caused a peer to be
+    // missing or freed while another thread still held a reference to it.
+    Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
     IThreadGroup* group = tPeer->mGroup;
     if (nullptr != group) {
         ScopedThreadStateChange tsc(soa.Self(), kNative);
