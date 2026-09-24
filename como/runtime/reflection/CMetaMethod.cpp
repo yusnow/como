@@ -42,6 +42,7 @@ CMetaMethod::CMetaMethod()
     , mHotCode(0)
     , mArgListMemory(nullptr)
     , mReturnType(nullptr)
+    , mArgListMemoryLock()
 {}
 
 CMetaMethod::CMetaMethod(
@@ -61,6 +62,7 @@ CMetaMethod::CMetaMethod(
     , mMethodAddr(0)
     , mHotCode(0)
     , mArgListMemory(nullptr)
+    , mArgListMemoryLock()
 {
 #ifdef NOT_REFLECTION_TYPE_EXTERNAL
     // there is no metadata in this component for external method
@@ -211,31 +213,52 @@ ECode CMetaMethod::CreateArgumentList(
     FAIL_RETURN(BuildAllParameters());
 
     // `SMALL_PARAM_BUFFER`
-    void* addr;
-    addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
+    // The first-call branch (mArgListMemory == nullptr) is serialized by
+    // mArgListMemoryLock: without it, two threads can both observe the cache
+    // as empty, both enter the construction path and both publish their own
+    // copy through mArgListMemory = cArgList. The AutoPtr assignment
+    // Releases the prior value, and a thread that was still in the middle
+    // of its own Invoke() on the now-freed argument list then dereferences
+    // its mParameterInfos in SetOutputArgumentOfInteger() -- the UAF that
+    // aubsan catches in concurrent reflection-invoke scenarios. Subsequent
+    // calls (the hot path) copy off the cached AutoPtr under the lock and
+    // run the calloc + placement-new step without it, so concurrent Invoke()
+    // calls do not serialize on each other.
+    AutoPtr<IArgumentList> cached;
+    {
+        Mutex::AutoLock lock(mArgListMemoryLock);
+        cached = mArgListMemory;
+        if (nullptr == cached) {
+            void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
+            if (nullptr == addr) {
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+
+            CArgumentList* cArgList = new(addr) CArgumentList(mParameters, mHasOutArguments);
+            // In-place construction, cArgList won't be nullptr
+            if (nullptr == cArgList->GetParameterBuffer()) {
+                cArgList->~CArgumentList();
+                free(addr);
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+            cached = cArgList;
+            mArgListMemory = cArgList;
+        }
+    }
+
+    void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
     if (nullptr == addr) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    if (nullptr == mArgListMemory) {
-        CArgumentList *cArgList = new(addr) CArgumentList(mParameters, mHasOutArguments);
-        // In-place construction, cArgList won't be nullptr
-        if (nullptr == cArgList->GetParameterBuffer()) {
-            free(addr);
-            return E_OUT_OF_MEMORY_ERROR;
-        }
-        argList = (IArgumentList*)cArgList;
-        mArgListMemory = cArgList;
+    CArgumentList* cArgList = new(addr) CArgumentList(cached);
+    // In-place construction, cArgList won't be nullptr
+    if (nullptr == cArgList->GetParameterBuffer()) {
+        cArgList->~CArgumentList();
+        free(addr);
+        return E_OUT_OF_MEMORY_ERROR;
     }
-    else {
-        CArgumentList *cArgList = new(addr) CArgumentList(mArgListMemory);
-        // In-place construction, cArgList won't be nullptr
-        if (nullptr == cArgList->GetParameterBuffer()) {
-            free(addr);
-            return E_OUT_OF_MEMORY_ERROR;
-        }
-        argList = (IArgumentList*)cArgList;
-    }
+    argList = cArgList;
 
     return NOERROR;
 }

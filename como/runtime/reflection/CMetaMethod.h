@@ -123,6 +123,19 @@ public:
     HANDLE          mVobj;
 
     AutoPtr<IArgumentList>  mArgListMemory;
+
+    // Serializes the first-call initialization path of CreateArgumentList().
+    // Without this lock two threads can both observe mArgListMemory == nullptr,
+    // both enter the construction branch and both publish their own copy. The
+    // loser of that race Releases the winner's argument list through the
+    // mArgListMemory AutoPtr assignment, and a thread that was still in the
+    // middle of its own Invoke() on the now-freed argument list dereferences
+    // its mParameterInfos in SetOutputArgumentOfInteger() -- the UAF that
+    // aubsan caught in body reflection-invoke scenarios. Subsequent calls
+    // (the common hot path) only read mArgListMemory under this lock to
+    // publish-once-then-publish-alive semantics, then copy off it without the
+    // lock so concurrent Invoke() calls do not serialize on each other.
+    Mutex           mArgListMemoryLock;
 };
 
 CMetaMethod *CMetaMethod::From(IMetaMethod* method)

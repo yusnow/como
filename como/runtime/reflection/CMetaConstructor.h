@@ -125,6 +125,10 @@ public:
     Mutex           mParametersLock;
 
     AutoPtr<IArgumentList>  mArgListMemory;
+
+    // See CMetaMethod::mArgListMemoryLock for the rationale. Same race,
+    // same fix.
+    Mutex           mArgListMemoryLock;
 };
 
 CMetaConstructor* CMetaConstructor::From(IMetaConstructor* constr)

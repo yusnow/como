@@ -121,7 +121,14 @@ static void *socketZMQ_PAIR = nullptr;
 static bool shutdown = false;
 #endif
 
-int CZMQUtils::ZMQ_RCV_TIMEOUT = 1000 * 60 * 60 * 24;   // 1 days
+// ZMQ receive timeout, in milliseconds. The previous value (one day)
+// combined with the TRY_zmq_msg_recv_MOST_TIMES loop of 36500 retries meant
+// a single stuck channel could hang the service thread for ~36 days before
+// the loop gave up, and during that whole window the per-thread REP socket
+// stopped processing new requests -- which is what produced the 3.2M
+// "0x00000000 and no object" RPC backlog failures in the 8-hour soak test.
+// Bound it to a value the runtime can recover from instead.
+int CZMQUtils::ZMQ_RCV_TIMEOUT = 5 * 1000;   // 5 seconds
 
 #define TRY_zmq_msg_recv_MOST_TIMES     36500           // 100 years
 
@@ -220,6 +227,36 @@ void *CZMQUtils::CzmqConnectSocket(void *context, const char *endpoint, int type
                          &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
         Logger::E("CZMQUtils::CzmqConnectSocket",
                   "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+    }
+
+    // Bound the per-call send timeout the same way ZMQ_RCV_TIMEOUT bounds the
+    // receive side. Without SNDTIMEO, zmq_send() can block for the duration
+    // of the whole HWM drain (until a peer reads), which under high churn
+    // piles up backlog in CzmqSendBuf's retry loop and eventually drops the
+    // socket -- the failure mode the 8-hour soak test sees.
+    if (0 != zmq_setsockopt(socket, ZMQ_SNDTIMEO,
+                         &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_setsockopt ZMQ_SNDTIMEO error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+    }
+
+    // Default ZMQ high-water mark is 1000 messages. Under a burst of
+    // concurrent RPCs that ends up filling the per-socket send/recv queue and
+    // triggering EAGAIN, which combined with the previous receive timeout
+    // turned "channel busy" into "channel stuck forever". Raise the HWM on
+    // both sides so the queues can absorb realistic bursts while the slower
+    // side drains.
+    int hwm = 10000;
+    if (0 != zmq_setsockopt(socket, ZMQ_SNDHWM, &hwm, sizeof(hwm))) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_setsockopt ZMQ_SNDHWM error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+    }
+    if (0 != zmq_setsockopt(socket, ZMQ_RCVHWM, &hwm, sizeof(hwm))) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_setsockopt ZMQ_RCVHWM error, errno %d, %s",
                   zmq_errno(), zmq_strerror(zmq_errno()));
     }
 
@@ -1343,6 +1380,35 @@ void *CZMQUtils::CzmqGetRepSocket(void *context, const char *endpoint)
                       zmq_errno(), zmq_strerror(zmq_errno()));
             (void)zmq_close(worker);
             return nullptr;
+        }
+
+        // The worker-side REP socket never goes through CzmqConnectSocket(),
+        // so apply the same timeout / HWM bounds here that CzmqConnectSocket()
+        // applies to the client-side REQ socket. Without these the worker
+        // can block indefinitely on send/recv and accumulate a backlog that
+        // eventually drops every new request.
+        if (0 != zmq_setsockopt(worker, ZMQ_RCVTIMEO,
+                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+            Logger::E("CZMQUtils::CzmqGetRepSocket",
+                      "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+        }
+        if (0 != zmq_setsockopt(worker, ZMQ_SNDTIMEO,
+                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+            Logger::E("CZMQUtils::CzmqGetRepSocket",
+                      "zmq_setsockopt ZMQ_SNDTIMEO error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+        }
+        int hwm = 10000;
+        if (0 != zmq_setsockopt(worker, ZMQ_RCVHWM, &hwm, sizeof(hwm))) {
+            Logger::E("CZMQUtils::CzmqGetRepSocket",
+                      "zmq_setsockopt ZMQ_RCVHWM error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
+        }
+        if (0 != zmq_setsockopt(worker, ZMQ_SNDHWM, &hwm, sizeof(hwm))) {
+            Logger::E("CZMQUtils::CzmqGetRepSocket",
+                      "zmq_setsockopt ZMQ_SNDHWM error, errno %d, %s",
+                      zmq_errno(), zmq_strerror(zmq_errno()));
         }
 
         return worker;

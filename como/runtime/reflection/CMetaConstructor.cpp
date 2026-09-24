@@ -49,6 +49,7 @@ CMetaConstructor::CMetaConstructor(
     , mParameters(mm->mParameterNumber)
     , mOpaque(0)
     , mArgListMemory(nullptr)
+    , mArgListMemoryLock()
 {
 #ifdef COMO_FUNCTION_SAFETY_RTOS
     /**
@@ -166,24 +167,32 @@ ECode CMetaConstructor::CreateArgumentList(
 {
     FAIL_RETURN(BuildAllParameters());
 
-    if (nullptr == mArgListMemory) {
-        CArgumentList* args = new CArgumentList(mParameters);
-        if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
-            return E_OUT_OF_MEMORY_ERROR;
+    // Serialized first-call initialization. See CMetaMethod::CreateArgumentList
+    // for the matching fix and the UAF it prevents: two threads observing
+    // mArgListMemory == nullptr simultaneously would both publish their own
+    // copy through mArgListMemory = argList, the AutoPtr assignment would
+    // Release the prior value, and a thread still in Invoke() on the
+    // now-freed argument list would dereference its freed mParameterInfos.
+    AutoPtr<IArgumentList> cached;
+    {
+        Mutex::AutoLock lock(mArgListMemoryLock);
+        cached = mArgListMemory;
+        if (nullptr == cached) {
+            CArgumentList* args = new CArgumentList(mParameters);
+            if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+            cached = args;
+            mArgListMemory = args;
         }
-
-        argList = args;
-        mArgListMemory = argList;   // hold it with AutoPtr
-    }
-    else {
-        CArgumentList* args = new CArgumentList(mArgListMemory);
-        if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
-            return E_OUT_OF_MEMORY_ERROR;
-        }
-
-        argList = args;
     }
 
+    CArgumentList* args = new CArgumentList(cached);
+    if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    argList = args;
     return NOERROR;
 }
 
