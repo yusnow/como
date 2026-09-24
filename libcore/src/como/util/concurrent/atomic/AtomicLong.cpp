@@ -99,13 +99,15 @@ ECode AtomicLong::WeakCompareAndSet(
     return NOERROR;
 }
 
+// Long arithmetic wraps around, as it does in java.util.concurrent.atomic:
+// it is done unsigned so that the result stays a value the type can hold.
 ECode AtomicLong::GetAndIncrement(
     /* [out] */ Long& prevValue)
 {
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v + 1)));
     prevValue = v;
     return NOERROR;
 }
@@ -116,7 +118,7 @@ ECode AtomicLong::GetAndDecrement(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v - 1)));
     prevValue = v;
     return NOERROR;
 }
@@ -128,7 +130,7 @@ ECode AtomicLong::GetAndAdd(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v + (unsigned long long)delta)));
     prevValue = v;
     return NOERROR;
 }
@@ -139,8 +141,8 @@ ECode AtomicLong::IncrementAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + 1));
-    value = v + 1;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v + 1)));
+    value = (Long)((unsigned long long)v + 1);
     return NOERROR;
 }
 
@@ -150,8 +152,8 @@ ECode AtomicLong::DecrementAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v - 1));
-    value = v - 1;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v - 1)));
+    value = (Long)((unsigned long long)v - 1);
     return NOERROR;
 }
 
@@ -162,8 +164,8 @@ ECode AtomicLong::AddAndGet(
     Long v;
     do {
         v = mValue.LoadSequentiallyConsistent();
-    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, v + delta));
-    value = v + delta;
+    } while (!mValue.CompareExchangeStrongSequentiallyConsistent(v, (Long)((unsigned long long)v + (unsigned long long)delta)));
+    value = (Long)((unsigned long long)v + (unsigned long long)delta);
     return NOERROR;
 }
 

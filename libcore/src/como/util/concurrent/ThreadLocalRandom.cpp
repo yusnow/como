@@ -487,9 +487,13 @@ Integer ThreadLocalRandom::GetProbe()
 Integer ThreadLocalRandom::AdvanceProbe(
     /* [in] */ Integer probe)
 {
-    probe ^= probe << 13;  // xorshift
-    probe ^= ((UInteger)probe) >> 17;
-    probe ^= probe << 5;
+    // xorshift, done unsigned: shifting a negative value is not a value the
+    // type can hold.
+    UInteger up = (UInteger)probe;
+    up ^= up << 13;
+    up ^= up >> 17;
+    up ^= up << 5;
+    probe = (Integer)up;
     AutoPtr<IThread> t;
     CThread::GetCurrentThread(&t);
     PUT_INT(CThread::From(t), mThreadLocalRandomProbe, probe);
