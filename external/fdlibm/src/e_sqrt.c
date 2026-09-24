@@ -185,7 +185,9 @@ static	double	one	= 1.0, tiny=1.0e-300;
 	ix0 = (q>>1)+0x3fe00000;
 	ix1 =  q1>>1;
 	if ((q&1)==1) ix1 |= sign;
-	ix0 += (m <<20);
+	/* m is negative for a small result: the shift is done unsigned, as a
+	 * negative value shifted left is not a value the type can hold. */
+	ix0 += (int)((unsigned int)m << 20);
 	__HI(z) = ix0;
 	__LO(z) = ix1;
 	return z;
