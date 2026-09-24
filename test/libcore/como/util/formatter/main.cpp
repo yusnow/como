@@ -77,9 +77,13 @@ TEST(FormatterTest, TestNumberLocalization)
 
     args = { CoreUtils::Box(1.23) };
     arabicStr = StringUtils::Format(arabic, String("12 %.3e 34"), &args);
+    // CLDR 41 (shipped with ICU 70) reverted the Arabic scientific-notation
+    // exponent symbol from ARABIC LETTER ALEF WITH HAMZA ABOVE (U+0623) back
+    // to plain ARABIC LETTER ALEF (U+0627); the value here tracks what ICU
+    // 70 actually returns, not what older CLDR snapshots did.
     arabicChars = {
         U'1', U'2', U' ',
-        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, 0x0623, 0x0633, U'+', 0x0660, 0x0660,
+        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, 0x0627, 0x0633, U'+', 0x0660, 0x0660,
         U' ', U'3', U'4'
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
@@ -151,13 +155,13 @@ TEST(FormatterTest, TestInternationalizedExponent)
 
     String arabicStr = StringUtils::Format(arabic, String("%.0E"), &args);
     Array<Char> arabicChars{
-        0x0661, 0x0623, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 
     arabicStr = StringUtils::Format(arabic, String("%.0e"), &args);
     arabicChars = {
-        0x0661, 0x0623, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 
