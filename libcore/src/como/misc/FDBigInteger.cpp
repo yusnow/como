@@ -610,13 +610,15 @@ void FDBigInteger::Mult(
 {
     for (Integer i = 0; i < s1Len; i++) {
         Long v = s1[i] & LONG_MASK;
-        Long p = 0;
+        ULong p = 0;
         for (Integer j = 0; j < s2Len; j++) {
-            p += (dst[i + j] & LONG_MASK) + v * (s2[j] & LONG_MASK);
-            dst[i + j] = p;
-            p = ((ULong)p) >> 32;
+            // The product of two 32-bit words does not fit in a signed Long,
+            // so the accumulation is done modulo 2^64 in unsigned arithmetic.
+            p += (ULong)(dst[i + j] & LONG_MASK) + (ULong)v * (ULong)(s2[j] & LONG_MASK);
+            dst[i + j] = (Integer)p;
+            p >>= 32;
         }
-        dst[i + s2Len] = p;
+        dst[i + s2Len] = (Integer)p;
     }
 }
 
