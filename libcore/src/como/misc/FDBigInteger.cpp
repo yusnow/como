@@ -236,9 +236,11 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
 
                 return fdValue;
             } else {
-                Array<Integer> data{v0 << bitcount,
-                                    (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
-                                    (v2 << bitcount) | (Integer)(((UInteger)v1) >> (32 - bitcount)),
+                Array<Integer> data{(Integer)(((UInteger)v0) << bitcount),
+                                    (Integer)(((UInteger)v1) << bitcount) |
+                                        (Integer)(((UInteger)v0) >> (32 - bitcount)),
+                                    (Integer)(((UInteger)v2) << bitcount) |
+                                        (Integer)(((UInteger)v1) >> (32 - bitcount)),
                                     (Integer)(((UInteger)v2) >> (32 - bitcount))};
                 if (data.IsNull())
                     return nullptr;
@@ -284,14 +286,15 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfMulPow52(
 
             return fdValue;
         } else {
-            Array<Integer> data{v0 << bitcount,
-                                (v1 << bitcount) | (Integer)(((UInteger)v0) >> (32 - bitcount)),
+            Array<Integer> data{(Integer)(((UInteger)v0) << bitcount),
+                                (Integer)(((UInteger)v1) << bitcount) |
+                                    (Integer)(((UInteger)v0) >> (32 - bitcount)),
                                 (Integer)(((UInteger)v1) >> (32 - bitcount))};
             if (data.IsNull())
                 return nullptr;
 
             AutoPtr<IFDBigInteger> fdValue;
-            CFDBigInteger::New(data, wordcount, IID_IFDBigInteger, (IInterface**)&fdValue);
+            ec = CFDBigInteger::New(data, wordcount, IID_IFDBigInteger, (IInterface**)&fdValue);
             if (FAILED(ec))
                 return nullptr;
 
@@ -362,12 +365,12 @@ void FDBigInteger::LeftShift(
     /* [in] */ Integer prev)
 {
     for (; idx > 0; idx--) {
-        Integer v = (prev << bitcount);
+        Integer v = (Integer)(((UInteger)prev) << bitcount);
         prev = src[idx - 1];
         v |= ((UInteger)prev) >> anticount;
         result[idx] = v;
     }
-    Integer v = prev << bitcount;
+    Integer v = (Integer)(((UInteger)prev) << bitcount);
     result[0] = v;
 }
 
@@ -413,13 +416,13 @@ ECode FDBigInteger::LeftShift(
     } else {
         if (bitcount != 0) {
             Integer anticount = 32 - bitcount;
-            if ((mData[0] << bitcount) == 0) {
+            if ((Integer)(((UInteger)mData[0]) << bitcount) == 0) {
                 Integer idx = 0;
                 Integer prev = mData[idx];
                 for (; idx < mNWords - 1; idx++) {
                     Integer v = ((UInteger)prev) >> anticount;
                     prev = mData[idx + 1];
-                    v |= (prev << bitcount);
+                    v |= (Integer)(((UInteger)prev) << bitcount);
                     mData[idx] = v;
                 }
                 Integer v = ((UInteger)prev) >> anticount;
@@ -1177,7 +1180,7 @@ ECode FDBigInteger::ToHexString(
         FAIL_RETURN(sb->Append(subStr));
     }
     for (Integer i = mOffset; i > 0; i--) {
-        FAIL_RETURN(sb->Append("00000000"));
+        FAIL_RETURN(sb->Append(String("00000000")));
     }
     return sb->ToString(str);
 }
