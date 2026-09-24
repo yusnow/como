@@ -88,10 +88,24 @@ void *RpcOverZeroMQ::threadFunc(void *threadData)
             ec = HandleMessage(hChannel, eventCode, socket, msg);
         }
         else {
+            // The receive itself failed. EAGAIN is a benign timeout; everything
+            // else (EFSM, ETERM, ...) is a socket-state error that sleep(60)
+            // will not recover from -- the recv would just keep failing once
+            // a minute forever. Back off briefly and loop so that whatever
+            // produced the bad state has a chance to clear, instead of
+            // starving every ZMQ service that tries to register or look up
+            // through this socket in the meantime.
+            const int zmqErrno = (rc < -2) ? -(rc + 2) : 0;
             Logger::E("RpcOverZeroMQ::threadFunc",
-                                       "CZMQUtils::CzmqRecvMsg failed: %d", rc);
-            usleep(1000000 * 60);
-                 // 654321
+                      "CZMQUtils::CzmqRecvMsg failed: %d, errno=%d (%s)",
+                      rc, zmqErrno,
+                      (zmqErrno != 0) ? zmq_strerror(zmqErrno) : "n/a");
+            if (zmqErrno == EAGAIN) {
+                continue;
+            }
+            usleep(1000 * 100);
+                 // 100 ms; retry quickly so that a transient socket state
+                 // error does not turn into a 6-minute wait per failure
         }
 
         // In the service program, the complete recv() and send() must appear in
