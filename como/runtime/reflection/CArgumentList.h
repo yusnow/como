@@ -20,6 +20,7 @@
 #include "metadata/Component.h"
 #include "reflection/reflection.h"
 #include "util/comoref.h"
+#include <util/mutex.h>
 
 namespace como {
 
@@ -326,6 +327,7 @@ public:
     inline Long* GetOutParamBuffer(int iOutParam);
 
     Integer mHotCode;
+    Mutex   mArgumentListLock;
 
 private:
     int Init(
@@ -348,7 +350,7 @@ private:
 private:
     Integer mParameterNumber;
     ParameterInfo* mParameterInfos = nullptr;
-    Byte* mParameterBuffer = nullptr;
+    Byte*   mParameterBuffer = nullptr;
     Integer mParameterBufferSize;
 
     Integer mHasOutArguments;
@@ -356,7 +358,7 @@ private:
     // `SMALL_PARAM_BUFFER`
     // The [out] parameter whose size is less than Long is directly stored in
     // this area.
-    Long mOutParameterBuffer[0];
+    Long    mOutParameterBuffer[0];
 };
 
 Integer CArgumentList::GetParameterNumber()

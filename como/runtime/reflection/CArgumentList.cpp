@@ -58,6 +58,8 @@ CArgumentList::CArgumentList(
     /* [in] */ IArgumentList* argList)
     : mHotCode(0)
 {
+    Mutex::AutoLock lock(From(argList)->mArgumentListLock);
+
     mParameterNumber = From(argList)->mParameterNumber;
     mHasOutArguments = From(argList)->mHasOutArguments;
     mParameterBufferSize = Init_FromMemory(From(argList));
@@ -70,6 +72,8 @@ CArgumentList::CArgumentList(
 
 CArgumentList::~CArgumentList()
 {
+    Mutex::AutoLock lock(mArgumentListLock);
+
     if (mParameterInfos != nullptr) {
         free(mParameterInfos);
     }
