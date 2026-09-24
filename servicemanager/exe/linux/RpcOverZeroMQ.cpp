@@ -103,9 +103,34 @@ void *RpcOverZeroMQ::threadFunc(void *threadData)
             if (zmqErrno == EAGAIN) {
                 continue;
             }
-            usleep(1000 * 100);
-                 // 100 ms; retry quickly so that a transient socket state
-                 // error does not turn into a 6-minute wait per failure
+            if (zmqErrno == EFSM) {
+                // The REP socket has dropped into a state (mid-request,
+                // mid-reply, etc.) from which the only recovery is to close
+                // and rebuild it. CzmqCloseSocketByName drops the cached
+                // entry on the same endpoint so a follow-up CzmqGetSocket
+                // creates a fresh REP socket bound on the same endpoint.
+                // Note: CzmqCloseSocketByName also calls zmq_disconnect()
+                // on the cached entry, which fails on a REP socket (bind,
+                // not connect) but the entry is deleted regardless, so
+                // its return value cannot be used as the success check.
+                std::string strep = ComoConfig::GetZeroMQEndpoint("ServiceManager");
+                Logger::E("RpcOverZeroMQ::threadFunc",
+                          "REP socket entered EFSM, recreating on %s",
+                          strep.c_str());
+                (void)CZMQUtils::CzmqCloseSocketByName(strep.c_str());
+                void *newSocket = CZMQUtils::CzmqGetSocket(nullptr,
+                                                  strep.c_str(), ZMQ_REP);
+                if (nullptr == newSocket) {
+                    Logger::E("RpcOverZeroMQ::threadFunc",
+                              "Failed to recreate REP socket on %s,"
+                              " exiting thread", strep.c_str());
+                    return reinterpret_cast<void*>(E_ZMQ_FUN_CODE_ERROR);
+                }
+                socket = newSocket;
+                Logger::D("RpcOverZeroMQ::threadFunc",
+                          "REP socket recreated on %s", strep.c_str());
+            }
+            usleep(1000 * 100);         // 100 ms; retry quickly
         }
 
         // In the service program, the complete recv() and send() must appear in
