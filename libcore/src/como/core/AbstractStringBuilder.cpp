@@ -200,7 +200,10 @@ Char AbstractStringBuilder::GetCharInternal(
     Char result = first_char;
     Char mask, to_ignore_mask;
     Integer num_to_read = 0;
-    for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80; (first_char & mask);
+    // A legal UTF-8 sequence is at most 4 bytes long: stopping at 4 keeps the
+    // shift below in range even for a lead byte such as 0xFF.
+    for (num_to_read = 1, mask = 0x40, to_ignore_mask = 0xFFFFFF80;
+         (first_char & mask) && (num_to_read < 4);
          num_to_read++, to_ignore_mask |= mask, mask >>= 1) {
         // A sequence that runs into the end of the bytes, or into a NUL,
         // is not a whole character: the bytes it asks for are not there.
