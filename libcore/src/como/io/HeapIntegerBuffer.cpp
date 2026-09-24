@@ -55,6 +55,7 @@ ECode HeapIntegerBuffer::Constructor(
     /* [in] */ Integer len,
     /* [in] */ Boolean isReadOnly)
 {
+    FAIL_RETURN(CheckBounds(off, len, buf.GetLength()));
     FAIL_RETURN(IntegerBuffer::Constructor(-1, off, off + len, buf.GetLength(), buf, 0));
     mIsReadOnly = isReadOnly;
     return NOERROR;
@@ -139,7 +140,7 @@ ECode HeapIntegerBuffer::Get(
     /* [out] */ Integer& i)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     i = mHb[Ix(index)];
     return NOERROR;
 }
@@ -158,7 +159,7 @@ ECode HeapIntegerBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
+    FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
     if (length > remaining) {

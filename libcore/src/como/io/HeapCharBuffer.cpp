@@ -60,6 +60,7 @@ ECode HeapCharBuffer::Constructor(
     /* [in] */ Integer len,
     /* [in] */ Boolean isReadOnly)
 {
+    FAIL_RETURN(CheckBounds(off, len, buf.GetLength()));
     FAIL_RETURN(CharBuffer::Constructor(-1, off, off + len, buf.GetLength(), buf, 0));
     mIsReadOnly = isReadOnly;
     return NOERROR;
@@ -132,7 +133,7 @@ ECode HeapCharBuffer::Get(
     /* [out] */ Char& c)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     c = mHb[Ix(index)];
     return NOERROR;
 }

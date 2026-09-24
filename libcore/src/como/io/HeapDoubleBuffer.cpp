@@ -69,6 +69,7 @@ ECode HeapDoubleBuffer::Constructor(
     /* [in] */ Integer len,
     /* [in] */ Boolean isReadOnly)
 {
+    FAIL_RETURN(CheckBounds(off, len, buf.GetLength()));
     FAIL_RETURN(DoubleBuffer::Constructor(-1, off, off + len, buf.GetLength(), buf, 0));
     mIsReadOnly = isReadOnly;
     return NOERROR;
@@ -142,7 +143,7 @@ ECode HeapDoubleBuffer::Get(
     /* [out] */ Double& d)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     d = mHb[Ix(index)];
     return NOERROR;
 }
@@ -161,7 +162,7 @@ ECode HeapDoubleBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
+    FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
     if (length > remaining) {

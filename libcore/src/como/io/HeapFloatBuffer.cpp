@@ -58,6 +58,7 @@ ECode HeapFloatBuffer::Constructor(
     /* [in] */ Integer len,
     /* [in] */ Boolean isReadOnly)
 {
+    FAIL_RETURN(CheckBounds(off, len, buf.GetLength()));
     FAIL_RETURN(FloatBuffer::Constructor(-1, off, off + len, buf.GetLength(), buf, 0));
     mIsReadOnly = isReadOnly;
     return NOERROR;
@@ -142,7 +143,7 @@ ECode HeapFloatBuffer::Get(
     /* [out] */ Float& f)
 {
     Integer index;
-    NextGetIndex(&index);
+    FAIL_RETURN(NextGetIndex(&index));
     f = mHb[Ix(index)];
     return NOERROR;
 }
@@ -161,7 +162,7 @@ ECode HeapFloatBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
+    FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
     if (length > remaining) {
