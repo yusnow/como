@@ -598,9 +598,19 @@ HandleMessage_Default:
          * insists on (EFSM, and the socket is stuck for the requests that
          * follow), or tell the client NOERROR about a call that never ran.
          * eventCode says what went wrong, go back to waiting.
+         *
+         * An idle endpoint reports EAGAIN once per ZMQ_RCV_TIMEOUT, which is
+         * the normal state of a service that is not being called: saying so
+         * at error level writes a line every few seconds forever.
          */
-        Logger::E("threadHandleMessage",
-                  "CzmqRecvMsg error, ECode: 0x%X", eventCode);
+        if (MAKE_COMORT_ECODE(0x1, EAGAIN) == eventCode) {
+            Logger::D("threadHandleMessage",
+                      "CzmqRecvMsg timed out, ECode: 0x%X", eventCode);
+        }
+        else {
+            Logger::E("threadHandleMessage",
+                      "CzmqRecvMsg error, ECode: 0x%X", eventCode);
+        }
     }
   } // while (true)
 

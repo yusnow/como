@@ -121,16 +121,26 @@ static void *socketZMQ_PAIR = nullptr;
 static bool shutdown = false;
 #endif
 
-// ZMQ receive timeout, in milliseconds. The previous value (one day)
-// combined with the TRY_zmq_msg_recv_MOST_TIMES loop of 36500 retries meant
-// a single stuck channel could hang the service thread for ~36 days before
-// the loop gave up, and during that whole window the per-thread REP socket
-// stopped processing new requests -- which is what produced the 3.2M
-// "0x00000000 and no object" RPC backlog failures in the 8-hour soak test.
-// Bound it to a value the runtime can recover from instead.
+// ZMQ receive timeout, in milliseconds. The previous value (one day) meant a
+// single stuck channel could hang the service thread for a whole day, and
+// during that window the per-thread REP socket stopped processing new
+// requests -- which is what produced the 3.2M "0x00000000 and no object" RPC
+// backlog failures in the 8-hour soak test. Bound it to a value the runtime
+// can recover from instead.
+//
+// Note that this is also how long one zmq_recv() call waits: retrying an
+// EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms. That is why
+// the receive paths below do not retry a frame that has not been started.
 int CZMQUtils::ZMQ_RCV_TIMEOUT = 5 * 1000;   // 5 seconds
 
-#define TRY_zmq_msg_recv_MOST_TIMES     36500           // 100 years
+/**
+ * How many ZMQ_RCV_TIMEOUT windows to wait for the frame that completes a
+ * message whose head has already been read. Once a head is in, the socket is
+ * in the middle of a message and there is no way out but to keep reading, so
+ * this one does retry -- but it counts receive windows, not rounds, because
+ * every round blocks for a whole window when the peer has stalled.
+ */
+#define TRY_zmq_msg_recv_MIDMSG_TIMES   12              // 12 x ZMQ_RCV_TIMEOUT
 
 /**
  * How long to keep trying to finish a message that was started: a socket in
@@ -549,33 +559,20 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
     // Block until a message is available to be received from socket if flags != ZMQ_DONTWAIT
     numberOfBytes = zmq_recv(socket, &funCodeAndCRC64, sizeof(funCodeAndCRC64), flags);
     if (-1 == numberOfBytes) {
-        if (EAGAIN == errno) {
-            int try_zmq_msg_recv = 0;
-            do {
-                /**
-                 * Nothing to read yet: give the socket some time instead of
-                 * spinning on it as fast as the CPU allows.
-                 */
-                usleep(1000);
-                numberOfBytes = zmq_recv(socket, &funCodeAndCRC64,
-                                                sizeof(funCodeAndCRC64), flags);
-                if (-1 == numberOfBytes) {
-                    if (EAGAIN == errno) {
-                        try_zmq_msg_recv++;
-                    }
-                    else {
-                        break;
-                    }
-                }
-            } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MOST_TIMES);
-        }
-
-        if (-1 == numberOfBytes) {
+        /**
+         * No retry loop here on purpose: zmq_recv() has already waited
+         * ZMQ_RCV_TIMEOUT for a frame and no message has been started, so
+         * the caller may simply call again. Retrying inside blocks for one
+         * more ZMQ_RCV_TIMEOUT per round, which with the 36500-round cap
+         * parked the thread for ~50 hours after the first idle timeout --
+         * that is what stopped the service answering requests.
+         */
+        if (EAGAIN != zmq_errno()) {
             Logger::E("CZMQUtils::CzmqRecvBuf", "zmq_recv funCodeAndCRC64, errno %d, %s",
                                             zmq_errno(), zmq_strerror(zmq_errno()));
-            eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
-            return (-2 - zmq_errno());
         }
+        eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
+        return (-2 - zmq_errno());
     }
     else {
         int more = 0;
@@ -605,7 +602,12 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
                                 break;
                             }
                         }
-                    } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MOST_TIMES);
+                        else {
+                            // A frame has been read: stop, see the note in
+                            // the retry loop of the head above.
+                            break;
+                        }
+                    } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MIDMSG_TIMES);
                 }
 
                 if (-1 == numberOfBytes) {
@@ -681,33 +683,20 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
     // Block until a message is available to be received from socket if flags != ZMQ_DONTWAIT
     numberOfBytes = zmq_recv(socket, &funCodeAndCRC64, sizeof(funCodeAndCRC64), flags);
     if (-1 == numberOfBytes) {
-        if (EAGAIN == errno) {
-            int try_zmq_msg_recv = 0;
-            do {
-                /**
-                 * Nothing to read yet: give the socket some time instead of
-                 * spinning on it as fast as the CPU allows.
-                 */
-                usleep(1000);
-                numberOfBytes = zmq_recv(socket, &funCodeAndCRC64,
-                                                sizeof(funCodeAndCRC64), flags);
-                if (-1 == numberOfBytes) {
-                    if (EAGAIN == errno) {
-                        try_zmq_msg_recv++;
-                    }
-                    else {
-                        break;
-                    }
-                }
-            } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MOST_TIMES);
-        }
-
-        if (-1 == numberOfBytes) {
+        /**
+         * No retry loop here on purpose: zmq_recv() has already waited
+         * ZMQ_RCV_TIMEOUT for a frame and no message has been started, so
+         * the caller may simply call again. Retrying inside blocks for one
+         * more ZMQ_RCV_TIMEOUT per round, which with the 36500-round cap
+         * parked the thread for ~50 hours after the first idle timeout --
+         * that is what stopped the service answering requests.
+         */
+        if (EAGAIN != zmq_errno()) {
             Logger::E("CZMQUtils::CzmqRecvMsg", "zmq_recv error, %d, %s",
                                             zmq_errno(), zmq_strerror(zmq_errno()));
-            eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
-            return (-2 - zmq_errno());
         }
+        eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
+        return (-2 - zmq_errno());
     }
     else {
         int more = 0;
@@ -738,7 +727,12 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
                                 break;
                             }
                         }
-                    } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MOST_TIMES);
+                        else {
+                            // A frame has been read: stop, see the note in
+                            // the retry loop of the head above.
+                            break;
+                        }
+                    } while (try_zmq_msg_recv < TRY_zmq_msg_recv_MIDMSG_TIMES);
                 }
 
                 if (-1 == numberOfBytes) {

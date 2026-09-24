@@ -96,13 +96,19 @@ void *RpcOverZeroMQ::threadFunc(void *threadData)
             // starving every ZMQ service that tries to register or look up
             // through this socket in the meantime.
             const int zmqErrno = (rc < -2) ? -(rc + 2) : 0;
+            if (zmqErrno == EAGAIN) {
+                /**
+                 * Nothing was offered on the endpoint within ZMQ_RCV_TIMEOUT.
+                 * That is the normal state of an idle service, not a fault,
+                 * so go round again without saying anything: an error line
+                 * here would be written once per timeout forever.
+                 */
+                continue;
+            }
             Logger::E("RpcOverZeroMQ::threadFunc",
                       "CZMQUtils::CzmqRecvMsg failed: %d, errno=%d (%s)",
                       rc, zmqErrno,
                       (zmqErrno != 0) ? zmq_strerror(zmqErrno) : "n/a");
-            if (zmqErrno == EAGAIN) {
-                continue;
-            }
             if (zmqErrno == EFSM) {
                 // The REP socket has dropped into a state (mid-request,
                 // mid-reply, etc.) from which the only recovery is to close
