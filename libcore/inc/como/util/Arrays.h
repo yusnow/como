@@ -23,7 +23,7 @@
 namespace como {
 namespace util {
 
-class Arrays {
+class COM_PUBLIC Arrays {
 public:
     static ECode CheckOffsetAndCount(
         /* [in] */ Integer arrayLength,
