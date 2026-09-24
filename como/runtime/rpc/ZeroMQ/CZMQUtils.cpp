@@ -121,16 +121,13 @@ static void *socketZMQ_PAIR = nullptr;
 static bool shutdown = false;
 #endif
 
-// ZMQ receive timeout, in milliseconds. The previous value (one day) meant a
+// ZMQ receive timeout, in milliseconds. A value one day means a
 // single stuck channel could hang the service thread for a whole day, and
 // during that window the per-thread REP socket stopped processing new
-// requests -- which is what produced the 3.2M "0x00000000 and no object" RPC
-// backlog failures in the 8-hour soak test. Bound it to a value the runtime
-// can recover from instead.
+// requests
 //
 // Note that this is also how long one zmq_recv() call waits: retrying an
-// EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms. That is why
-// the receive paths below do not retry a frame that has not been started.
+// EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms.
 int CZMQUtils::ZMQ_RCV_TIMEOUT = 5 * 1000;   // 5 seconds
 
 /**
