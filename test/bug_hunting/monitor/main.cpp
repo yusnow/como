@@ -1405,6 +1405,110 @@ TEST(MonitorDump, ARecordThatSaysItsParcelIsLongerThanItHolds)
               << shown.string();
 }
 
+/**
+ * A record of a call made at `microseconds`, put together the way
+ * WriteRtmInvokeMethod() puts one together and read back afterwards. What is
+ * named in it - the component, the coclass, the interface - is named after real
+ * ones out of libcore.so, so that everything DumpRtmInvokeMethod() asks about
+ * first is answered, and what there is left to look at is what it makes of the
+ * time.
+ */
+ECode DumpRecordMadeAt(
+    /* [in] */ IMetaComponent* component,
+    /* [in] */ MethodOfItsComponent& asked,
+    /* [in] */ Long microseconds,
+    /* [out] */ String& shown)
+{
+    ComponentID cid;
+    FAIL_RETURN(component->GetComponentID(cid));
+    CoclassID clsId;
+    FAIL_RETURN(asked.klass->GetCoclassID(clsId));
+    InterfaceID iid;
+    FAIL_RETURN(asked.intf->GetInterfaceID(iid));
+
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, &cid, record, offset);
+    if (record.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
+    rtm->coclassID.mUuid = clsId.mUuid;
+    rtm->interfaceID_mUuid = iid.mUuid;
+    rtm->time = microseconds;
+    if (nullptr == RuntimeMonitor::DeserializeRtmInvokeMethod(rtm,
+                                                            record.GetLength())) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return RuntimeMonitor::DumpRtmInvokeMethod(rtm, shown);
+}
+
+/**
+ * Nineteen characters is what such a date takes, and twenty bytes was all it was
+ * ever given: none too many for it, and a year with more figures in it than four
+ * is one strftime does not put there. Nor does it put any part of one there, nor
+ * say so - it answers 0 and touches not a byte. What is read out afterwards is
+ * what this stack was holding, and however much of what stands behind it as
+ * well, until a zero byte happens along.
+ *
+ * Eight thousand years either way is all it takes, and a time that came in with
+ * the record is not asked whether it is nearer than that.
+ */
+TEST(MonitorDump, ATimeTooFarOffToBeWrittenInTwentyBytes)
+{
+    const Long MICROSECONDS[] = { 1000000000000000000LL,
+                                  -1000000000000000000LL,
+                                  9000000000000000000LL };
+    const char* YEARS[] = { "33658-", "-29719-", "287168-" };
+
+    AutoPtr<IMetaComponent> component = ComponentOfLibcore();
+    ASSERT_TRUE(component != nullptr);
+
+    MethodOfItsComponent asked;
+    ASSERT_EQ(NOERROR, MethodAskedOfItsComponent(component, asked));
+
+    const size_t NUMBER = sizeof(MICROSECONDS) / sizeof(MICROSECONDS[0]);
+
+    for (size_t i = 0;  i < NUMBER;  i++) {
+        String shown;
+        ASSERT_EQ(NOERROR, DumpRecordMadeAt(component, asked,
+                                                MICROSECONDS[i], shown))
+                  << "a call made at " << MICROSECONDS[i]
+                  << " was not shown at all";
+
+        EXPECT_TRUE(shown.Contains(String("\"time\":\"") + YEARS[i]))
+                  << "a call made at " << MICROSECONDS[i] << " was shown as made"
+                  << " at whatever this stack was holding, and not at what is"
+                  << " written in the record: " << shown.string();
+    }
+}
+
+/**
+ * And a time that does fit is still said as a date: twenty bytes held a year of
+ * four figures exactly, and not one figure beside it.
+ */
+TEST(MonitorDump, ATimeThatDoesFitInTwentyBytes)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfLibcore();
+    ASSERT_TRUE(component != nullptr);
+
+    MethodOfItsComponent asked;
+    ASSERT_EQ(NOERROR, MethodAskedOfItsComponent(component, asked));
+
+    // 2024-10-27 04:33:20 GMT, whatever calendar it is asked about in
+    String shown;
+    ASSERT_EQ(NOERROR, DumpRecordMadeAt(component, asked, 1730000000000000LL,
+                                                                        shown));
+
+    EXPECT_TRUE(shown.Contains("\"time\":\"2024-"))
+              << "a date that fits was not said as a date: " << shown.string();
+    EXPECT_TRUE(shown.Contains(".000 "))
+              << "what stands behind the seconds is not what came in with the"
+              << " record: " << shown.string();
+}
+
 #endif
 
 int main(
