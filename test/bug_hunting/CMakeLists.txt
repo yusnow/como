@@ -34,6 +34,7 @@
 #   rpc         a call made over RPC, and the service that answers taken away
 #   nio         a buffer of bytes, its views, and the indexes given to them
 #   rpcproto    the bytes of a request, and what the stub makes of them
+#   monitor     what the runtime monitor shows a call was made with
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -51,3 +52,4 @@ add_subdirectory(reflect)
 add_subdirectory(rpc)
 add_subdirectory(nio)
 add_subdirectory(rpcproto)
+add_subdirectory(monitor)
