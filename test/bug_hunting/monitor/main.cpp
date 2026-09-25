@@ -738,6 +738,167 @@ TEST(MonitorMarshal, AParcelThatHoldsTheWholeCall)
     }
 }
 
+/**
+ * A record of a call, put together the way WriteRtmInvokeMethod() puts one
+ * together: the header, then the parcel data, and behind it - with whatever
+ * padding it takes for a ComponentID to be read out of that place - the
+ * ComponentID of the coclass and the uri it names. What stands in
+ * coclassID.mCid is how far into the record the ComponentID is, which is what
+ * is written, and what DeserializeRtmInvokeMethod() turns back into a pointer.
+ */
+void BuildRecord(
+    /* [in] */ size_t parcelSize,
+    /* [in] */ const char* uri,
+    /* [out] */ Array<Byte>& record,
+    /* [out] */ size_t& offsetOfCid)
+{
+    ComponentID cid;
+    memset(&cid, 0, sizeof(ComponentID));
+
+    offsetOfCid = sizeof(RTM_InvokeMethod) + parcelSize;
+    offsetOfCid = (offsetOfCid + alignof(ComponentID) - 1) &
+                                            ~(alignof(ComponentID) - 1);
+
+    size_t len = offsetOfCid + sizeof(ComponentID) + strlen(uri) + 1;
+    record = Array<Byte>(len);
+    Byte* p = record.GetPayload();
+    if (nullptr == p) {
+        return;
+    }
+    memset(p, 0, len);
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)p;
+    rtm->length = len;
+    rtm->coclassID.mCid = (ComponentID*)offsetOfCid;
+    memcpy(p + offsetOfCid, &cid, sizeof(ComponentID));
+    strcpy((char*)(p + offsetOfCid + sizeof(ComponentID)), uri);
+}
+
+/**
+ * A record that is whole: the ComponentID is in it, and the uri it names ends
+ * in it. What is asked of the deserializing is answered with the record, and
+ * with a ComponentID that lies inside it.
+ */
+TEST(MonitorRecord, ARecordThatWasWrittenComesBackRead)
+{
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, "http://como.component", record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
+    RTM_InvokeMethod* read = RuntimeMonitor::DeserializeRtmInvokeMethod(rtm,
+                                                            record.GetLength());
+    ASSERT_NE(nullptr, read);
+    EXPECT_EQ((HANDLE)rtm + offset, (HANDLE)read->coclassID.mCid);
+    EXPECT_STREQ("http://como.component", read->coclassID.mCid->mUri);
+}
+
+/**
+ * A record that ends in the middle of the ComponentID. The mUri of it is not
+ * read out of the record, it is written into it - eight bytes at offset 16 of
+ * it - and those eight bytes are not in a record that stops at eight.
+ *
+ * What is asked of the deserializing is to say so, and to write nothing: not
+ * into the bytes it was given, and not past them.
+ */
+TEST(MonitorRecord, AComponentIDThatDoesNotFitInTheRecord)
+{
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, "http://como.component", record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    size_t cutShort = offset + 8;
+    Array<Byte> bytes(cutShort);
+    ASSERT_FALSE(bytes.IsNull());
+    Byte* p = bytes.GetPayload();
+    memcpy(p, record.GetPayload(), cutShort);
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)p;
+    rtm->length = cutShort;
+
+    EXPECT_EQ(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(rtm, cutShort));
+}
+
+/**
+ * And how long the record is is what the record says, not what was handed over:
+ * fewer bytes than it claims were given, and a ComponentID inside them is not a
+ * ComponentID in the bytes there are.
+ */
+TEST(MonitorRecord, ARecordThatClaimsMoreThanWasHandedOver)
+{
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, "http://como.component", record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    size_t room = sizeof(RTM_InvokeMethod) + 32;
+    Array<Byte> bytes(room);
+    ASSERT_FALSE(bytes.IsNull());
+    Byte* p = bytes.GetPayload();
+    memset(p, 0x5A, room);
+    // the header is all that was handed over
+    memcpy(p, record.GetPayload(), sizeof(RTM_InvokeMethod));
+
+    EXPECT_EQ(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(
+                                (RTM_InvokeMethod*)p, sizeof(RTM_InvokeMethod)));
+
+    for (size_t i = sizeof(RTM_InvokeMethod);  i < room;  i++) {
+        EXPECT_EQ((Byte)0x5A, p[i])
+                  << "written into the bytes that were not handed over, at "
+                  << i;
+    }
+}
+
+/**
+ * Where the ComponentID is said to be is a number that came in with the record,
+ * and it may point into the header itself: turning that into a pointer writes
+ * the mUri of it over the header, which is not what a record holds there.
+ */
+TEST(MonitorRecord, AComponentIDThatLiesInsideTheHeader)
+{
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, "http://como.component", record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
+    rtm->coclassID.mCid = (ComponentID*)16;    // 16: inside the header
+    rtm->uuid64 = 0x1234;
+
+    EXPECT_EQ(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(rtm,
+                                                            record.GetLength()));
+    EXPECT_EQ(0x1234, rtm->uuid64)
+              << "the header was written over: " << rtm->uuid64;
+}
+
+/**
+ * What the ComponentID names is read as a string afterwards, and a string that
+ * does not end inside the record is not one that is in it: the uri of this one
+ * is cut off before its end.
+ */
+TEST(MonitorRecord, AUriThatDoesNotEndInsideTheRecord)
+{
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, "http://como.component", record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    // the ComponentID is whole, and the uri behind it is not: two bytes of it,
+    // and no end
+    size_t cutShort = offset + sizeof(ComponentID) + 2;
+    Array<Byte> bytes(cutShort);
+    ASSERT_FALSE(bytes.IsNull());
+    Byte* p = bytes.GetPayload();
+    memcpy(p, record.GetPayload(), cutShort);
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)p;
+    rtm->length = cutShort;
+
+    EXPECT_EQ(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(rtm, cutShort));
+}
+
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
 
 namespace {
