@@ -31,6 +31,7 @@
 #   soak        the same things over and over, for --duration seconds
 #   parcel      the block of bytes a call is carried in, read back or refused
 #   reflect     a method called through reflection, and what it is called with
+#   rpc         a call made over RPC, and the service that answers taken away
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -45,3 +46,4 @@ add_subdirectory(concurrency)
 add_subdirectory(soak)
 add_subdirectory(parcel)
 add_subdirectory(reflect)
+add_subdirectory(rpc)

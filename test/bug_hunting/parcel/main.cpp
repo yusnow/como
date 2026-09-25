@@ -147,6 +147,29 @@ void ExpectWithinData(
     EXPECT_TRUE(pos <= size);
 }
 
+/**
+ * Which kinds were asked for and which were made: a kind that is not built
+ * into a build is not asked about by the tests below, and a build in which
+ * no kind is built in is a build in which nothing below was tested at
+ * all. What was tested is said here, so that a silent skip is not taken
+ * for a pass.
+ */
+TEST(ParcelKind, WhichKindsWereAskedAbout)
+{
+    Integer made = 0;
+
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> parcel;
+        if (MakeParcel(type, parcel)) {
+            made++;
+        }
+    }
+
+    printf("kinds asked for: %lld, kinds made: %lld\n",
+                    (long long)(sizeof(KINDS) / sizeof(KINDS[0])), (long long)made);
+    EXPECT_GT(made, 0);
+}
+
 } // namespace
 
 TEST(ParcelProperty, WhatIsWrittenComesBackAsItWas)
