@@ -27,6 +27,50 @@
 
 namespace como {
 
+/**
+ * The two tables of components this loader keeps are tables of pointers to
+ * components the loader itself has: as long as a component is in one of
+ * them, it is a component that is there, whether or not whoever asked for it
+ * still holds the reference handed out. Without a reference of its own, the
+ * entry is left pointing at a component that has been let go of, and asking
+ * for it again - to unload it, for one - reads one that is no longer there.
+ */
+template<typename K>
+static void HoldComponent(
+    /* [in] */ HashMap<K, IMetaComponent*>& map,
+    /* [in] */ const K& key,
+    /* [in] */ IMetaComponent* component)
+{
+    if (nullptr == component) {
+        return;
+    }
+
+    IMetaComponent* held = map.Get(key);
+    if (held == component) {
+        return;
+    }
+
+    component->AddRef();
+    map.Put(key, component);
+
+    if (nullptr != held) {
+        held->Release();
+    }
+}
+
+template<typename K>
+static void ReleaseComponent(
+    /* [in] */ HashMap<K, IMetaComponent*>& map,
+    /* [in] */ const K& key)
+{
+    IMetaComponent* held = map.Get(key);
+    map.Remove(key);
+
+    if (nullptr != held) {
+        held->Release();
+    }
+}
+
 const CoclassID CID_CBootClassLoader =
         {{0x861efebf,0x54c8,0x4939,0xa2ab,{0x4b,0xac,0xf2,0xca,0xfa,0x1e}}, &CID_COMORuntime};
 
@@ -136,7 +180,7 @@ ECode CBootClassLoader::LoadComponent(
         Mutex::AutoLock lock(mComponentsLock);
         IMetaComponent* mc = mComponents.Get(compId.mUuid);
         if (nullptr == mc) {
-            mComponents.Put(compId.mUuid, component);
+            HoldComponent(mComponents, compId.mUuid, component);
             CacheComponentPath(compId.mUuid, path, component);
         }
         else {
@@ -217,7 +261,7 @@ ECode CBootClassLoader::LoadComponent(
         Mutex::AutoLock lock(mComponentsLock);
         IMetaComponent* mc = mComponents.Get(compId.mUuid);
         if (nullptr == mc) {
-            mComponents.Put(compId.mUuid, component);
+            HoldComponent(mComponents, compId.mUuid, component);
             CacheComponentPath(compId.mUuid, compPath, component);
         }
         else {
@@ -426,7 +470,14 @@ ECode CBootClassLoader::UnloadComponent(
     /* [in] */ const ComponentID& compId)
 {
     Mutex::AutoLock lock(mComponentsLock);
-    CMetaComponent* mcObj = static_cast<CMetaComponent*>(mComponents.Get(compId.mUuid));
+    /**
+     * What is asked to be unloaded is held while it is let go of: taking it
+     * out of the tables lets go of what the loader held, and it is asked
+     * about after that - whether it can be let go of, and where its library
+     * is - so it has to still be there to be asked.
+     */
+    AutoPtr<IMetaComponent> held = mComponents.Get(compId.mUuid);
+    CMetaComponent* mcObj = static_cast<CMetaComponent*>(held.Get());
     if (nullptr == mcObj) {
         return E_COMPONENT_NOT_FOUND_EXCEPTION;
     }
@@ -435,7 +486,7 @@ ECode CBootClassLoader::UnloadComponent(
     if (canUnload) {
         int ret = dlclose(mcObj->mComponent->mSoHandle);
         if (0 == ret) {
-            mComponents.Remove(compId.mUuid);
+            ReleaseComponent(mComponents, compId.mUuid);
 
             // Remove the entry in mComponentPaths with the same key that was
             // used at Put time. The key is the disk path (the argument of
@@ -444,7 +495,7 @@ ECode CBootClassLoader::UnloadComponent(
             // which records the mapping from uuid to the registered key.
             String pathKey = mComponentPathKeys.Get(compId.mUuid);
             if (!pathKey.IsNull()) {
-                mComponentPaths.Remove(pathKey);
+                ReleaseComponent(mComponentPaths, pathKey);
                 mComponentPathKeys.Remove(compId.mUuid);
             }
 
@@ -467,10 +518,10 @@ void CBootClassLoader::CacheComponentPath(
     // used by the latest Put, and UnloadComponent can remove it precisely.
     String oldPath = mComponentPathKeys.Get(uuid);
     if ((! oldPath.IsNull()) && (! oldPath.Equals(path))) {
-        mComponentPaths.Remove(oldPath);
+        ReleaseComponent(mComponentPaths, oldPath);
     }
 
-    mComponentPaths.Put(path, component);
+    HoldComponent(mComponentPaths, path, component);
     mComponentPathKeys.Put(uuid, path);
 }
 
@@ -509,7 +560,7 @@ ECode CBootClassLoader::LoadMetadata(
 
     {
         Mutex::AutoLock lock(mComponentsLock);
-        mComponents.Put(compId.mUuid, component);
+        HoldComponent(mComponents, compId.mUuid, component);
     }
 
     return NOERROR;
