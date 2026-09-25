@@ -22,6 +22,9 @@
 // a length in it that is past its end is not followed, and a position in it
 // that is not in it is not read from.
 
+#include <comoobj.h>
+#include <comoobjapi.h>
+#include <comoreflapi.h>
 #include <comorpc.h>
 #include <comointfs.h>
 #include <comosp.h>
@@ -1267,6 +1270,107 @@ TEST(ParcelLeak, WhatIsReadOutIsLetGoOf)
         // A parcel read out of twenty thousand times is not twenty thousand
         // components bigger than it was.
         EXPECT_TRUE(after - before < 4096);
+    }
+}
+
+/**
+ * An object reference says what coclass it is, what interface it is, and
+ * whether it is one that crosses a parcel whole: all of it comes off the
+ * parcel, and the last of it decides what is done with the object when it has
+ * been read out of these bytes, whoever wrote them.
+ *
+ * Nothing here asks the object whether it is one that crosses a parcel whole:
+ * that is read out of the parcel, and believes it, and asks the object for the
+ * IParcelable it would need - which, for an object that is not one, is a
+ * nothing whose ReadFromParcel is called all the same.
+ */
+TEST(ParcelBoundary, AnObjectReferenceThatSaysItIsParcelable)
+{
+    // A coclass is made out of the component it lives in, so there has to be
+    // one loaded that instances can be made of.
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(
+                            String("IDfromName_FooBar_demo.so"), component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(klassNumber));
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(klasses));
+
+    // Whichever coclass it is: what is being asked about here is what the
+    // reference says, not what the coclass happens to be.
+    CoclassID cid;
+    InterfaceID iid;
+    for (Integer i = 0;  i < klasses.GetLength();  i++) {
+        if (nullptr == klasses[i]) {
+            continue;
+        }
+        if (FAILED(klasses[i]->GetCoclassID(cid))) {
+            continue;
+        }
+        Integer intfNumber = 0;
+        if (FAILED(klasses[i]->GetInterfaceNumber(intfNumber)) ||
+                                                        (intfNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaInterface*> intfs(intfNumber);
+        if (FAILED(klasses[i]->GetAllInterfaces(intfs)) ||
+                                                (nullptr == intfs[0])) {
+            continue;
+        }
+        if (SUCCEEDED(intfs[0]->GetInterfaceID(iid))) {
+            break;
+        }
+    }
+
+    // Before any parcel is read: it is a coclass an instance can be made of,
+    // so a reference to it is one that can be read back whole.
+    AutoPtr<IInterface> made;
+    ASSERT_EQ(NOERROR, CoCreateObjectInstance(cid, iid, loader,
+                                              (IInterface**)&made))
+              << "the coclass of the test component made no instance";
+
+    for (RPCType type : KINDS) {
+        for (Boolean crosses : { true, false }) {
+            AutoPtr<IParcel> parcel;
+            if (! MakeParcel(type, parcel)) {
+                continue;
+            }
+
+            EXPECT_EQ(NOERROR, parcel->WriteInteger(1));    // there is one
+            if (type == RPCType::Local) {                   // a local pack
+                EXPECT_EQ(NOERROR, parcel->WriteString(     // reads its name
+                                            String("como.server")));
+            }
+            EXPECT_EQ(NOERROR, parcel->WriteCoclassID(cid));
+            EXPECT_EQ(NOERROR, parcel->WriteInterfaceID(iid));
+            EXPECT_EQ(NOERROR, parcel->WriteBoolean(crosses));
+            EXPECT_EQ(NOERROR, parcel->WriteLong(0x2B2B));
+            if (type != RPCType::Local) {
+                EXPECT_EQ(NOERROR, parcel->WriteString(
+                                            String("127.0.0.1:9000")));
+            }
+            Rewind(parcel);
+
+            /**
+             * A reference is either handed over or refused: it is not handed
+             * over as an object that has not been read, and it is not left
+             * half of one either.
+             */
+            AutoPtr<IInterface> object;
+            ECode ec = parcel->ReadInterface(object);
+            EXPECT_TRUE(FAILED(ec) || (nullptr != object))
+                      << "a reference read out of these bytes came back as"
+                      << (nullptr == object ? " nothing at all"
+                                            : " an object read whole")
+                      << ", which is an answer neither drawn from the bytes"
+                      << " nor refused: crosses whole - " << crosses;
+            ExpectWithinData(parcel);
+        }
     }
 }
 
