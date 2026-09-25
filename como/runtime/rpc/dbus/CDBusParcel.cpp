@@ -542,6 +542,27 @@ ECode CDBusParcel::ReadArray(
                                         : NOERROR);
     }
 
+    /**
+     * How many elements follow is said by whoever wrote them, and whoever that
+     * was did not write this parcel: its bytes may be anybody's. One element
+     * takes at the least a byte, so a number of them bigger than the bytes
+     * that are left is a number no parcel could have held, however it was
+     * written - nothing else can have come out of it.
+     *
+     * And such numbers are how a multiplication comes out wrong: what a count
+     * of elements takes, times how many there are, is what is handed over to
+     * be allocated, and a length big enough wraps that around what a number
+     * can say. One kind of length comes back as a handful of bytes and hands
+     * over an array claiming more than it was given room for; another comes
+     * back negative and asks for memory there is not.
+     */
+    if (size > mDataSize - mDataPos) {
+        t->mData = nullptr;
+        t->mSize = 0;
+        t->mType = kind;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     switch (kind) {
         case TypeKind::Char: {
             t->mSize = size;

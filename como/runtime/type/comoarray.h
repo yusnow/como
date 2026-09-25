@@ -168,7 +168,16 @@ Boolean Array<T>::Alloc(
 {
     Clear();
 
-    if ((size < 0) || (size >= INT64_MAX)) {
+    /**
+     * Room for this many is room for this many times what one takes, and that
+     * has to be a number that can be said before it can be asked for: some
+     * counts take more bytes than a number can say, and those come round the
+     * other side and ask for a handful - the array then says it holds more
+     * than it was ever given room for, and everything that believes that count
+     * is writing outside it. So a count whose room cannot be said is refused,
+     * rather than handed over with room for less than it claims.
+     */
+    if ((size < 0) || (size > (Long)(INT64_MAX / sizeof(T)))) {
         Logger::E("Array", "Invalid array size %lld", size);
         return false;
     }
