@@ -709,13 +709,42 @@ ECode RuntimeMonitor::DumpRtmInvokeMethod(RTM_InvokeMethod *rtm_InvokeMethod,
     int milli = curTime.tv_usec / 1000;
 
     // format examlpe: "2021-11-30 12:34:56"
-    char ymdhms[20];
+    char ymdhms[32];
     // The +hhmm or -hhmm numeric timezone
     char timezone[8];
     struct tm nowTime;
-    localtime_r(&curTime.tv_sec, &nowTime);
-    strftime(ymdhms, sizeof(ymdhms), "%Y-%m-%d %H:%M:%S", &nowTime);
-    strftime(timezone, sizeof(timezone), "%z", &nowTime);
+    /**
+     * Nineteen characters such a date takes, and twenty bytes was all it was
+     * ever given: none too many for it, and a year with more figures in it - one
+     * further than eight thousand years either side of this one - is one that
+     * strftime does not put there. Nor does it put any part of one there, nor
+     * say so: it answers 0 and leaves the buffer exactly as this stack left it.
+     * And what stood there was then read out as a string, and went on being read
+     * while there was no zero byte in it - which is not necessarily inside it.
+     *
+     * Six figures is the most a year can ask for in any time this record can
+     * hold, so there is room for that plus the nineteen characters around it. And
+     * both answers are asked: localtime_r answers nullptr (and writes nothing
+     * into nowTime) when there is no calendar in the number it was given, and
+     * strftime answers 0 when what it made does not fit. Nothing below reads a
+     * buffer nobody wrote.
+     */
+    Boolean timeShown = false;
+    if (nullptr != localtime_r(&curTime.tv_sec, &nowTime)) {
+        timeShown = (0 != strftime(ymdhms, sizeof(ymdhms), "%Y-%m-%d %H:%M:%S",
+                                                                    &nowTime)) &&
+                    (0 != strftime(timezone, sizeof(timezone), "%z", &nowTime));
+    }
+    if (! timeShown) {
+        /**
+         * No date was made of it - there is no calendar in the number, or what it
+         * asks for does not fit - so the number itself is said, which is in the
+         * record either way. What is not said is what this stack was holding.
+         */
+        snprintf(ymdhms, sizeof(ymdhms), "%lld",
+                                        (long long)rtm_InvokeMethod->time);
+        timezone[0] = '\0';
+    }
     snprintf(buf, sizeof(buf), "\"time\":\"%s.%03d %s\",", ymdhms, milli, timezone);
     strBuffer += buf;
 
