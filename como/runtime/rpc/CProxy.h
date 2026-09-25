@@ -275,9 +275,17 @@ public:
      * Either way the [out, callee] parameter that was in rcx arrives as
      * something like 0xffffffff73e, and writing the reply there ends in
      * CZMQParcel::ReadAligned<int>. So no address sanitizer in here.
+     *
+     * The thread sanitizer does the same thing for the same reason, and with
+     * less subtlety: it calls __tsan_func_entry() before the first statement
+     * of the body, and a call is free to rewrite every caller-saved register.
+     * With the caller's out parameters rewritten before GET_REG() has read
+     * them, the reply of every single call is written to a wild address. So
+     * no thread sanitizer in here either.
      */
     static ECode ProxyEntry(
-        /* [in] */ HANDLE args) __attribute__((no_sanitize_address));
+        /* [in] */ HANDLE args)
+        __attribute__((no_sanitize_address, no_sanitize("thread")));
 
 private:
     ECode MarshalArguments(

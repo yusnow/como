@@ -927,6 +927,22 @@ ECode InterfaceProxy::MarshalArguments(
     return NOERROR;
 }
 
+// The results of a call are written where the caller said to write them, and
+// where that is comes out of a register: out of whatever the caller's stub
+// left there, which is nothing anybody has promised is a place at all. A
+// reply is not read into a place until the place has been looked at.
+static ECode CheckResultAddress(
+    /* [in] */ HANDLE addr,
+    /* [in] */ Integer index)
+{
+    if (0 == addr) {
+        Logger::E("CProxy", "There is nowhere to write the result of param"
+                                                    " index: %d", index);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    return NOERROR;
+}
+
 ECode InterfaceProxy::UnmarshalResults(
     /* [in] */ Registers& regs,
     /* [in] */ IMetaMethod* method,
@@ -942,8 +958,32 @@ ECode InterfaceProxy::UnmarshalResults(
             return NOERROR;
         }
     }
-    else
+    else {
         return NOERROR;
+    }
+
+    // What is read out of the reply is written where the caller said to
+    // write it, so a reply that does not carry the results of this call -
+    // one that never came back, one that is short, one that belongs to
+    // another call - is turned away before any of it is written: reading it
+    // anyway fills the caller's out arguments with zeroes, and a call that
+    // answered nothing reads back as a call that answered and succeeded.
+    {
+        Integer magicParcel = 0;
+
+        resParcel->SetDataPosition(0);
+        ECode magicEc = resParcel->ReadInteger(magicParcel);
+
+        if (FAILED(magicEc)) {
+            Logger::E("CProxy", "There is no reply to read the results out of.");
+            return E_REMOTE_EXCEPTION;
+        }
+        if (magicParcel != RPC_MAGIC_NUMBER) {
+            Logger::E("CProxy", "Bad result packet: Magic Number: 0x%x",
+                                                                magicParcel);
+            return E_REMOTE_EXCEPTION;
+        }
+    }
 
     // `8 * 2` corresponds to the two statements in CStub.cpp
     // The data in parcel is 8-byte aligned
@@ -1006,90 +1046,103 @@ ECode InterfaceProxy::UnmarshalResults(
                 case TypeKind::Char: {
                     Char* addr = reinterpret_cast<Char*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadChar(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadChar(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Byte: {
                     Byte* addr = reinterpret_cast<Byte*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadByte(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadByte(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Short: {
                     Short* addr = reinterpret_cast<Short*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadShort(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadShort(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Integer: {
                     Integer* addr = reinterpret_cast<Integer*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadInteger(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadInteger(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Long: {
                     Long* addr = reinterpret_cast<Long*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadLong(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadLong(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Float: {
                     Float* addr = reinterpret_cast<Float*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadFloat(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadFloat(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Double: {
                     Double* addr = reinterpret_cast<Double*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadDouble(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadDouble(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Boolean: {
                     Boolean* addr = reinterpret_cast<Boolean*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadBoolean(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadBoolean(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::String: {
                     String* addr = reinterpret_cast<String*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadString(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadString(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::ECode: {
                     ECode* addr = reinterpret_cast<ECode*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadECode(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadECode(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Enum: {
                     Integer* addr = reinterpret_cast<Integer*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadEnumeration(*addr);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(addr), i));
+                    FAIL_RETURN(resParcel->ReadEnumeration(*addr));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Array: {
                     HANDLE addr = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
-                    resParcel->ReadArray(reinterpret_cast<Triple*>(addr));
+                    FAIL_RETURN(CheckResultAddress(addr, i));
+                    FAIL_RETURN(resParcel->ReadArray(reinterpret_cast<Triple*>(addr)));
                     intParamIndex++;
                     break;
                 }
                 case TypeKind::Interface: {
                     AutoPtr<IInterface>* intf = reinterpret_cast<AutoPtr<IInterface>*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    resParcel->ReadInterface(*intf);
+                    FAIL_RETURN(CheckResultAddress(reinterpret_cast<HANDLE>(intf), i));
+                    FAIL_RETURN(resParcel->ReadInterface(*intf));
                     intParamIndex++;
                     break;
                 }
@@ -1107,7 +1160,8 @@ ECode InterfaceProxy::UnmarshalResults(
             switch (kind) {
                 case TypeKind::Array: {
                     HANDLE addr = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
-                    resParcel->ReadArray(reinterpret_cast<Triple*>(addr));
+                    FAIL_RETURN(CheckResultAddress(addr, i));
+                    FAIL_RETURN(resParcel->ReadArray(reinterpret_cast<Triple*>(addr)));
                     intParamIndex++;
                     break;
                 }
@@ -1639,7 +1693,7 @@ Double InterfaceProxy::GetDoubleValue(
 #endif
 }
 
-__attribute__((no_sanitize_address)) ECode InterfaceProxy::ProxyEntry(
+__attribute__((no_sanitize_address, no_sanitize("thread"))) ECode InterfaceProxy::ProxyEntry(
     /* [in] */ HANDLE args)
 {
     // collect registers information should be done at the beginning of function
