@@ -22,7 +22,15 @@ set(BUGHUNT_MONITOR_OBJ_DIR ${BUGHUNT_OBJ_DIR}/monitor)
 include_directories(
     ./
     ${INC_DIR}
-    ${BUGHUNT_MONITOR_OBJ_DIR})
+    ${BUGHUNT_MONITOR_OBJ_DIR}
+    ${EXTERNAL_DIR}/libzmq/include
+    ${EXTERNAL_DIR}/circularbuffer
+    ${EXTERNAL_DIR}/inih
+    ${EXTERNAL_DIR}/lwrb)
+
+if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
+    add_definitions(-DRPC_OVER_ZeroMQ_SUPPORT)
+endif()
 
 set(SOURCES
     main.cpp)

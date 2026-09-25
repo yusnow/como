@@ -4,8 +4,14 @@
 #include <comorpc.h>
 #include <comointfs.h>
 #include <MarshalUtils.h>
+#include <RuntimeMonitor.h>
 #include <gtest/gtest.h>
 
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+#include <zmq.h>
+#endif
+
+#include <cstring>
 #include <vector>
 
 using namespace como;
@@ -367,6 +373,177 @@ TEST(MonitorMarshal, AnArrayOfElementsWithASizeComesBackShown)
               << "no method of libcore.so takes an array of sized elements,"
               << " so none was asked to be shown";
 }
+
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+
+namespace {
+
+/** A command of the monitor is a message: only these bytes, and not one more. */
+class MonitorMessage
+{
+public:
+    explicit MonitorMessage(
+        /* [in] */ size_t size)
+    {
+        if (zmq_msg_init_size(&mMessage, size) != 0) {
+            mThere = false;
+            return;
+        }
+        mThere = true;
+        mSize = size;
+
+        /** Nothing in it ends anything until it is made to, which is what a
+         * message off a socket is like too: whoever wrote it says how far it
+         * goes, and no further. */
+        if (size > 0) {
+            memset(zmq_msg_data(&mMessage), 0x41, size);
+        }
+    }
+
+    ~MonitorMessage()
+    {
+        if (mThere) {
+            zmq_msg_close(&mMessage);
+        }
+    }
+
+    Boolean IsWritten()
+    {
+        return mThere;
+    }
+
+    zmq_msg_t& TheMessage()
+    {
+        return mMessage;
+    }
+
+    /** Twelve bytes of this are what stands in front of what it says. */
+    void SayCommandIs(
+        /* [in] */ RTM_CommandType command)
+    {
+        if (mSize < sizeof(RTM_Command)) {
+            return;
+        }
+        RTM_Command* said = reinterpret_cast<RTM_Command*>(
+                                                    zmq_msg_data(&mMessage));
+        said->length = (Long)mSize;
+        said->command = command;
+        said->param = 0;
+    }
+
+    /** Text that is asked for by name, ending inside this message. */
+    void SayTextIs(
+        /* [in] */ const char* text)
+    {
+        size_t len = strlen(text) + 1;
+        if (mSize < sizeof(RTM_Command) + len) {
+            return;
+        }
+        memcpy(reinterpret_cast<Byte*>(zmq_msg_data(&mMessage)) +
+                                                sizeof(RTM_Command), text, len);
+    }
+
+private:
+    zmq_msg_t mMessage;
+    size_t mSize = 0;
+    Boolean mThere = false;
+};
+
+} // namespace
+
+/**
+ * A command of the monitor says what it wants in twelve bytes: what it wants
+ * stands in front of what else there is in the message, and there is nothing
+ * to say about either of them unless those twelve are there. A message that
+ * does not hold them is a message nobody wrote, and it is read here as one
+ * that did anyway - the bytes behind it are what the command is then taken to
+ * be.
+ */
+TEST(MonitorCommand, AMessageTooShortToBeACommand)
+{
+    // Twelve bytes is not much, but it is a twelfth part of nothing at all.
+    const size_t SIZES[] = { 0, 1, 2, 4, 8, 9, 10, 11 };
+
+    for (size_t size : SIZES) {
+        MonitorMessage message(size);
+        ASSERT_TRUE(message.IsWritten()) << "no message of " << size
+                                         << " byte(s) could be made";
+        message.SayCommandIs(RTM_CommandType::CMD_BY_STRING);
+
+        Array<Byte> answered;
+        ECode ec = RuntimeMonitor::RuntimeMonitorMsgProcessor(
+                                                message.TheMessage(), answered);
+
+        /** What is not a command is not obeyed, and it is not answered either:
+         * nothing in it says what it wanted. */
+        EXPECT_TRUE(FAILED(ec))
+                  << "a message of " << size << " byte(s) was taken as a"
+                  << " command of the monitor, ECode: 0x" << std::hex << ec;
+        if (FAILED(ec)) {
+            continue;
+        }
+        EXPECT_TRUE(nullptr == answered.GetPayload())
+                  << "a message of " << size << " byte(s) was answered out of"
+                  << " bytes behind it";
+    }
+}
+
+/**
+ * And a message that does hold those twelve, and no more than them: what a
+ * command says is text standing behind them, and text ends at a zero byte of
+ * its own. Where those bytes run out before it does, looking for the end of it
+ * goes out of the message and keeps going, and what comes back is whatever was
+ * standing there in the heap beside it - said back to whoever asked, however
+ * far from themselves it was.
+ */
+TEST(MonitorCommand, ACommandWhoseTextEndsOutsideTheMessage)
+{
+    const size_t SIZES[] = { 0, 1, 4, 8 };
+
+    for (size_t more : SIZES) {
+        MonitorMessage message(sizeof(RTM_Command) + more);
+        ASSERT_TRUE(message.IsWritten()) << "no message could be made";
+        message.SayCommandIs(RTM_CommandType::CMD_BY_STRING);
+
+        Array<Byte> answered;
+        ECode ec = RuntimeMonitor::RuntimeMonitorMsgProcessor(
+                                                message.TheMessage(), answered);
+
+        EXPECT_TRUE(FAILED(ec))
+                  << "a command asking by name ended outside its own message"
+                  << " and was answered all the same, ECode: 0x"
+                  << std::hex << ec;
+    }
+}
+
+/**
+ * And a command that is whole: twelve bytes in front, the text behind them
+ * ending within the message, nothing else asked of anyone. Such a one is
+ * answered, which is the whole point of asking it.
+ */
+TEST(MonitorCommand, ACommandThatIsWhole)
+{
+    const char* TEXT = "Hello = world\n";
+
+    MonitorMessage message(sizeof(RTM_Command) + strlen(TEXT) + 1);
+    ASSERT_TRUE(message.IsWritten()) << "no message could be made";
+    message.SayCommandIs(RTM_CommandType::CMD_BY_STRING);
+    message.SayTextIs(TEXT);
+
+    Array<Byte> answered;
+    ECode ec = RuntimeMonitor::RuntimeMonitorMsgProcessor(
+                                                message.TheMessage(), answered);
+
+    EXPECT_EQ(NOERROR, ec)
+              << "a command that was answered by nothing at all, ECode: 0x"
+              << std::hex << ec;
+    EXPECT_TRUE(nullptr != answered.GetPayload())
+              << "a command that was obeyed and answered with nothing";
+    EXPECT_LT(0, answered.GetLength())
+              << "a command obeyed without a word said back";
+}
+
+#endif
 
 int main(
     /* [in] */ int argc,
