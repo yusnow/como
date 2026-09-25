@@ -96,6 +96,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadChar(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadChar error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfChar(i, value);
@@ -106,6 +107,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadByte(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadByte error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfByte(i, value);
@@ -116,6 +118,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadShort(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadShort error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfShort(i, value);
@@ -126,6 +129,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadInteger(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadInteger error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfInteger(i, value);
@@ -136,6 +140,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadLong(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadLong error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfLong(i, value);
@@ -146,6 +151,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadFloat(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadFloat error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfFloat(i, value);
@@ -156,6 +162,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadDouble(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadDouble error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfDouble(i, value);
@@ -166,6 +173,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadBoolean(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadBoolean error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfBoolean(i, value);
@@ -181,6 +189,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadString(*value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadString error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfString(i, *value);
@@ -191,6 +200,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadECode(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadECode error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfECode(i, value);
@@ -201,6 +211,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadEnumeration(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadEnumeration error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfEnumeration(i, value);
@@ -216,6 +227,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadArray(t);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadArray error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfArray(i, *t);
@@ -226,6 +238,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadInterface(value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadInterface error");
+                        return ec;
                     }
 
                     argList->SetInputArgumentOfInterface(i, value);
@@ -274,7 +287,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadChar(*value);
+                        ECode ecInOut = argParcel->ReadChar(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadChar error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfChar(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -290,7 +308,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadByte(*value);
+                        ECode ecInOut = argParcel->ReadByte(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadByte error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfByte(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -306,7 +329,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadShort(*value);
+                        ECode ecInOut = argParcel->ReadShort(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadShort error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfShort(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -322,7 +350,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadInteger(*value);
+                        ECode ecInOut = argParcel->ReadInteger(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadInteger error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfInteger(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -338,7 +371,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadLong(*value);
+                        ECode ecInOut = argParcel->ReadLong(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadLong error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfLong(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -354,7 +392,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadFloat(*value);
+                        ECode ecInOut = argParcel->ReadFloat(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadFloat error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfFloat(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -370,7 +413,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadDouble(*value);
+                        ECode ecInOut = argParcel->ReadDouble(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadDouble error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfDouble(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -386,7 +434,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadBoolean(*value);
+                        ECode ecInOut = argParcel->ReadBoolean(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadBoolean error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfBoolean(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -399,7 +452,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadString(*value);
+                        ECode ecInOut = argParcel->ReadString(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadString error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfString(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -415,7 +473,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadECode(*value);
+                        ECode ecInOut = argParcel->ReadECode(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadECode error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfECode(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -431,7 +494,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     }
 
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadEnumeration(*value);
+                        ECode ecInOut = argParcel->ReadEnumeration(*value);
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadEnumeration error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfEnumeration(i, reinterpret_cast<HANDLE>(value));
                     break;
@@ -449,6 +517,7 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadArray(t);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadArray error");
+                        return ec;
                     }
 
                     argList->SetOutputArgumentOfArray(i, reinterpret_cast<HANDLE>(t));
@@ -466,7 +535,12 @@ ECode InterfaceStub::UnmarshalArguments(
                     //@ `REFCOUNT`
                     // UnmarshalArguments, OUT/IN_OUT, parameter
                     if (ioAttr == IOAttribute::IN_OUT) {
-                        argParcel->ReadInterface(*reinterpret_cast<AutoPtr<IInterface>*>(intf));
+                        ECode ecInOut = argParcel->ReadInterface(*reinterpret_cast<AutoPtr<IInterface>*>(intf));
+                        if (FAILED(ecInOut)) {
+                            Logger::E("InterfaceStub::UnmarshalArguments",
+                                            "argParcel->ReadInterface error");
+                            return ecInOut;
+                        }
                     }
                     argList->SetOutputArgumentOfInterface(i, reinterpret_cast<HANDLE>(intf));
                     break;
@@ -848,7 +922,19 @@ ECode InterfaceStub::Invoke(
     /* [out] */ AutoPtr<IParcel>& resParcel)
 {
     Integer methodIndex, methodNumber;
-    argParcel->ReadInteger(methodIndex);
+    /**
+     * What is read is the place of the method in the interface. Read it
+     * failed, and the number it was read into is then whatever was in it
+     * before - which is not a place, and is not an answer to give either.
+     */
+    {
+        ECode readEc = argParcel->ReadInteger(methodIndex);
+        if (FAILED(readEc)) {
+            Logger::E("CStub", "MethodIndex could not be read out of the"
+                                                        " parcel.");
+            return readEc;
+        }
+    }
     mTargetMetadata->GetMethodNumber(methodNumber);
     if ((methodIndex < 0) || (methodIndex >= methodNumber)) {
         Logger::E("CStub", "MethodIndex %d is invalid.", methodIndex);
@@ -863,7 +949,13 @@ ECode InterfaceStub::Invoke(
     }
 
     Long uuid64;
-    argParcel->ReadLong(uuid64);
+    {
+        ECode readEc = argParcel->ReadLong(uuid64);
+        if (FAILED(readEc)) {
+            Logger::E("CStub", "The clock could not be read out of the parcel.");
+            return readEc;
+        }
+    }
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         String strBuffer1;
@@ -1035,14 +1127,28 @@ ECode CStub::Invoke(
     /* [out] */ AutoPtr<IParcel>& resParcel)
 {
     Integer magic;
-    argParcel->ReadInteger(magic);
+    {
+        ECode readEc = argParcel->ReadInteger(magic);
+        if (FAILED(readEc)) {
+            Logger::E("CStub", "Magic number could not be read out of the"
+                                                        " parcel.");
+            return readEc;
+        }
+    }
     if (magic != RPC_MAGIC_NUMBER) {
         Logger::E("CStub", "Magic number 0x%X is invalid.", magic);
         return E_RUNTIME_EXCEPTION;
     }
 
     Integer interfaceIndex;
-    argParcel->ReadInteger(interfaceIndex);
+    {
+        ECode readEc = argParcel->ReadInteger(interfaceIndex);
+        if (FAILED(readEc)) {
+            Logger::E("CStub", "InterfaceIndex could not be read out of the"
+                                                        " parcel.");
+            return readEc;
+        }
+    }
     if ((interfaceIndex < 0) || (interfaceIndex >= mInterfaces.GetLength())) {
         Logger::E("CStub", "InterfaceIndex %d is invalid.", interfaceIndex);
         return E_RUNTIME_EXCEPTION;
