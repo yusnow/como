@@ -76,6 +76,16 @@ typedef struct tagRTM_InvokeMethod {
     Integer         methodIndexPlus4;
     RTM_ParamTransDirection in_out:8;
     Byte            reserved[3];
+    /**
+     * How much of the record is the parcel of the call, counted from parcel[].
+     *
+     * It is written because it is not the rest of the record minus what is known
+     * about the rest of the record: the ComponentID stands behind the parcel
+     * data, with padding in front of it so that it lands where one can be read
+     * (see WriteRtmInvokeMethod()), and those bytes of padding are bytes the
+     * parcel of the call never had.
+     */
+    Long            sizeOfParcel;
     Byte            parcel[0];          // from here, Byte *parcel;
 } RTM_InvokeMethod;
 

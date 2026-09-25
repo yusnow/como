@@ -512,12 +512,20 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     }
 #endif
 
+    /**
+     * Every byte of the record is said here before anything is put in it: a
+     * field nobody writes (reserved[]) is not asked to go out over DBus with
+     * whatever the heap happened to be holding.
+     */
+    memset(rtm_InvokeMethod, 0, len);
+
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     // The time from January 1, 1970. Unit: microseconds
     rtm_InvokeMethod->time = ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
                                        // 654321
     rtm_InvokeMethod->length = len;
+    rtm_InvokeMethod->sizeOfParcel = sizeParcel;
     rtm_InvokeMethod->uuid64 = uuid64;
     rtm_InvokeMethod->serverObjectId = serverObjectId;
     rtm_InvokeMethod->coclassID = clsId;
@@ -746,11 +754,34 @@ ECode RuntimeMonitor::DumpRtmInvokeMethod(RTM_InvokeMethod *rtm_InvokeMethod,
     AutoPtr<IParcel> parcel;
     FAIL_RETURN(CoCreateParcel(RPCType::Remote, parcel));
 
-    Long len = rtm_InvokeMethod->length -
-                          (sizeof(RTM_InvokeMethod) + sizeof(ComponentID) + 1) -
-                          strlen(rtm_InvokeMethod->coclassID.mCid->mUri);
+    /**
+     * How much parcel data the record carries is written in the record, and it
+     * is what is handed over: it is not whatever stands between the header and
+     * the ComponentID, because before the ComponentID there is padding, put
+     * there so that it lands where one can be read - and those bytes belong to
+     * no call. There are at most seven of them, and seven bytes are exactly
+     * what a parcel that stopped a little too early is short of: handed over
+     * along with the parcel, they answer for it, and a call that was made with
+     * four bytes less than it should have been shows its last argument as a
+     * zero instead of as what it is - nothing that was asked with.
+     *
+     * What this used to be is `length - sizeof(RTM_InvokeMethod) -
+     * sizeof(ComponentID) - 1 - strlen(uri)`: the arithmetic of a record with no
+     * padding in it, asked of a record that has some.
+     */
+    Long sizeParcel = rtm_InvokeMethod->sizeOfParcel;
+    /**
+     * The parcel data runs up to the ComponentID behind it, and no further: what
+     * stands there was put inside the record by DeserializeRtmInvokeMethod(), so
+     * a size that runs past it is a size this record was not given.
+     */
+    if ((sizeParcel < 0) ||
+                (sizeParcel > (Long)((Byte*)rtm_InvokeMethod->coclassID.mCid -
+                                        (Byte*)rtm_InvokeMethod->parcel))) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
-    parcel->SetData((HANDLE)rtm_InvokeMethod->parcel, len);
+    FAIL_RETURN(parcel->SetData((HANDLE)rtm_InvokeMethod->parcel, sizeParcel));
 
     if (rtm_InvokeMethod->in_out == RTM_ParamTransDirection::CALL_METHOD) {
         FAIL_RETURN(MarshalUtils::UnMarshalArguments(method, parcel, strArgBuffer));
