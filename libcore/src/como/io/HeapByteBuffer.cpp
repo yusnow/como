@@ -156,7 +156,14 @@ ECode HeapByteBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    FAIL_RETURN(CheckBounds(mOffset, length, dst.GetLength()));
+    /**
+     * What is checked is the place in the array the bytes are read into: the
+     * one the caller asked for, not the one this buffer starts at in the
+     * array it is made over. Checking the second instead of the first leaves
+     * an offset that is not in the array unchecked, and the copy then writes
+     * on one side or the other of what it was given.
+     */
+    FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
     if (length > remaining) {

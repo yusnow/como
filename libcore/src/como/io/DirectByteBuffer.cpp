@@ -351,7 +351,16 @@ ECode DirectByteBuffer::Compact()
     Integer rem = (pos <= lim ? lim - pos : 0);
     Integer remaining;
     Remaining(remaining);
-    mHb.Copy(mOffset, mHb, mPosition + mOffset, remaining);
+    /**
+     * What is left moves to the front of the block itself: there is no array
+     * behind this buffer to copy out of, there is only the memory it is made
+     * over, and a copy asked of an array that is not there copies nothing at
+     * all - which leaves what was already read in front of what has not
+     * been, and calls that compacted.
+     */
+    ::memmove(reinterpret_cast<void*>(mAddress),
+              reinterpret_cast<void*>(mAddress + pos),
+              (0 < remaining) ? (size_t)remaining : 0);
     SetPosition(rem);
     Integer cap;
     GetCapacity(cap);

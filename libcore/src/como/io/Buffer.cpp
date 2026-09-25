@@ -240,7 +240,21 @@ ECode Buffer::CheckBounds(
     /* [in] */ Integer len,
     /* [in] */ Integer size)
 {
-    if ((off | len | (off + len) | (size - (off + len))) < 0) {
+    /**
+     * Whether off, len and off + len are all within [0, size] is asked of
+     * each of them on its own: the sum of the first two is worked out in a
+     * Long, because a run that long is not one an Integer can say the end
+     * of, and a sum asked of an Integer in which it does not fit is not an
+     * answer at all - it is undefined behaviour, which is how a length of
+     * one past the longest one there is came to be taken as one that fits.
+     */
+    if ((off < 0) || (len < 0) || (size < 0)) {
+        Logger::E("Buffer", "off=%d, len=%d out of bounds (size=%d)", off, len, size);
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    Long end = (Long)off + (Long)len;
+    if (end > (Long)size) {
         Logger::E("Buffer", "off=%d, len=%d out of bounds (size=%d)", off, len, size);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
