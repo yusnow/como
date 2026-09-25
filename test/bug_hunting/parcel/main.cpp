@@ -554,6 +554,120 @@ TEST(ParcelBoundary, StringsAtTheirEdges)
     }
 }
 
+/**
+ * A text whose end is not there: a length, then that many bytes of text,
+ * then not the byte that ends a text - for behind the text stand the bytes
+ * of whatever else was put in the parcel, and there is no saying where one
+ * of those ends it either, or whether any does.
+ *
+ * What a parcel writes itself does have that byte, which is why this asks
+ * for a text nobody wrote: bytes put in by hand, the way bytes come in off
+ * the wire. What is read out of them is the bytes the length asked for, or
+ * nothing at all - never what happens to stand behind them.
+ */
+TEST(ParcelBoundary, ATextWhoseEndIsNotThere)
+{
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> parcel;
+        if (! MakeParcel(type, parcel)) {
+            continue;
+        }
+
+        const Integer LENGTH = 4;
+        const char* TEXT = "ABCD";
+
+        // [length][that many bytes of text][bytes behind it, none of them
+        // ending anything]
+        std::vector<Byte> bytes;
+        for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+            bytes.push_back((Byte)(((unsigned)LENGTH >> (i * 8)) & 0xFF));
+        }
+        for (Integer i = 0; i < LENGTH; i++) {
+            bytes.push_back((Byte)TEXT[i]);
+        }
+        for (Integer i = 0; i < 16; i++) {
+            bytes.push_back((Byte)0xFF);
+        }
+
+        ASSERT_EQ(NOERROR, parcel->SetData(
+                        reinterpret_cast<HANDLE>(bytes.data()),
+                        (Long)bytes.size()));
+
+        String text;
+        ECode ec = parcel->ReadString(text);
+
+        if (SUCCEEDED(ec)) {
+            EXPECT_EQ(LENGTH, text.GetByteLength())
+                      << "what was read out of the parcel is what stands"
+                      << " behind the text, not what its length asked for";
+            if (text.GetByteLength() == LENGTH) {
+                EXPECT_EQ(0, memcmp(TEXT, text.string(), LENGTH));
+            }
+        }
+        else {
+            EXPECT_TRUE(text.IsNull())
+                      << "a text that could not be read out of the parcel is"
+                      << " handed over as one that was";
+        }
+        ExpectWithinData(parcel);
+    }
+}
+
+/**
+ * The same for what a component is called: an uri is read out of the parcel
+ * and carried in the id - it is asked how long it is later on, from another
+ * parcel or another call entirely. So the byte that ends it has to be there
+ * too, or what asks later is answered past the end of what was given to it.
+ */
+TEST(ParcelBoundary, AnUriWhoseEndIsNotThere)
+{
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> parcel;
+        if (! MakeParcel(type, parcel)) {
+            continue;
+        }
+
+        const Integer LENGTH = 4;
+        const char* URI = "como";
+
+        // [a component id][length of uri][the uri, with nothing ending it]
+        std::vector<Byte> bytes(sizeof(ComponentID), (Byte)0x00);
+        for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+            bytes.push_back((Byte)(((unsigned)LENGTH >> (i * 8)) & 0xFF));
+        }
+        for (Integer i = 0; i < LENGTH; i++) {
+            bytes.push_back((Byte)URI[i]);
+        }
+        bytes.push_back((Byte)0xFF);
+        for (Integer i = 0; i < 32; i++) {
+            bytes.push_back((Byte)0xFF);
+        }
+
+        ASSERT_EQ(NOERROR, parcel->SetData(
+                        reinterpret_cast<HANDLE>(bytes.data()),
+                        (Long)bytes.size()));
+
+        ComponentID cid = ComponentIdOf(0, nullptr);
+        ECode ec = parcel->ReadComponentID(cid);
+
+        if (SUCCEEDED(ec)) {
+            if (nullptr != cid.mUri) {
+            EXPECT_EQ('\0', (char)cid.mUri[LENGTH])
+                      << "an uri was kept that nothing ends, and what is"
+                      << " asked how long it is later is answered past"
+                      << " the end of what was given to it";
+            EXPECT_EQ(0, memcmp(URI, cid.mUri, LENGTH));
+            }
+        }
+        else {
+            EXPECT_TRUE(nullptr == cid.mUri)
+                      << "an id that could not be read out of the parcel is"
+                      << " handed over as one that was";
+        }
+        ExpectWithinData(parcel);
+    }
+}
+
 TEST(ParcelBoundary, APositionThatIsNotInTheData)
 {
     for (RPCType type : KINDS) {
