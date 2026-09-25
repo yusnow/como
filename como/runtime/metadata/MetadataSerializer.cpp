@@ -206,6 +206,17 @@ void MetadataSerializer::SerializeMetaParameter(
             // no type info; cannot relocate the default value payload
             return;
         }
+        // The index is into the types of the component: one that is past the
+        // end of them is not a type that can be asked about.
+        if ((mp->mTypeIndex < 0) || (mp->mTypeIndex >= mComponent->mTypeNumber)) {
+            if (mValid) {
+                Logger::E("MetadataSerializer",
+                          "Metadata names a type %d that is not one of the %d there are.",
+                          mp->mTypeIndex, mComponent->mTypeNumber);
+                mValid = false;
+            }
+            return;
+        }
         MetaType* mt = mComponent->mTypes[mp->mTypeIndex];
         MetaValue* mv = reinterpret_cast<MetaValue*>(ALIGN((uintptr_t)mp + sizeof(MetaParameter)));
         SerializeMetaValue(mt, mv);
@@ -240,193 +251,432 @@ void MetadataSerializer::Deserialize(
     /* [in] */ uintptr_t basePtr)
 {
     mBasePtr = basePtr;
-
     MetaComponent* mc = reinterpret_cast<MetaComponent*>(mBasePtr);
     mComponent = mc;
     mMetadataSize = mc->mSize;
     mc->mName = reinterpret_cast<char*>(DeserializeAdjust(mc->mName));
     mc->mUri = reinterpret_cast<char*>(DeserializeAdjust(mc->mUri));
     mc->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mc->mStrContractBlock));
-
-    mc->mTypes = reinterpret_cast<MetaType**>(DeserializeAdjust(mc->mTypes));
+    mc->mTypes = reinterpret_cast<MetaType**>(DeserializeAdjust(mc->mTypes, ArrayBytes(mc->mTypeNumber, sizeof(MetaType*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mTypeNumber > 0) && (nullptr == mc->mTypes)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mTypeNumber;  i++) {
-        mc->mTypes[i] = reinterpret_cast<MetaType*>(DeserializeAdjust(mc->mTypes[i]));
+        mc->mTypes[i] = reinterpret_cast<MetaType*>(DeserializeAdjust(mc->mTypes[i], sizeof(MetaType)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mTypes[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaType(mc->mTypes[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
-    mc->mGlobalNamespace = reinterpret_cast<MetaNamespace*>(DeserializeAdjust(mc->mGlobalNamespace));
+    mc->mGlobalNamespace = reinterpret_cast<MetaNamespace*>(DeserializeAdjust(mc->mGlobalNamespace, sizeof(MetaNamespace)));
+    if (! mValid) {
+        return;
+    }
     DeserializeMetaNamespace(mc->mGlobalNamespace);
-
-    mc->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mc->mConstants));
+    if (! mValid) {
+        return;
+    }
+    mc->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mc->mConstants, ArrayBytes(mc->mConstantNumber, sizeof(MetaConstant*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mConstantNumber > 0) && (nullptr == mc->mConstants)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mConstantNumber;  i++) {
-        mc->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mc->mConstants[i]));
+        mc->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mc->mConstants[i], sizeof(MetaConstant)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mConstants[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaConstant(mc->mConstants[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
-    mc->mCoclasses = reinterpret_cast<MetaCoclass**>(DeserializeAdjust(mc->mCoclasses));
+    mc->mCoclasses = reinterpret_cast<MetaCoclass**>(DeserializeAdjust(mc->mCoclasses, ArrayBytes(mc->mCoclassNumber, sizeof(MetaCoclass*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mCoclassNumber > 0) && (nullptr == mc->mCoclasses)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mCoclassNumber;  i++) {
-        mc->mCoclasses[i] = reinterpret_cast<MetaCoclass*>(DeserializeAdjust(mc->mCoclasses[i]));
+        mc->mCoclasses[i] = reinterpret_cast<MetaCoclass*>(DeserializeAdjust(mc->mCoclasses[i], sizeof(MetaCoclass)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mCoclasses[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaCoclass(mc->mCoclasses[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
-    mc->mEnumerations = reinterpret_cast<MetaEnumeration**>(DeserializeAdjust(mc->mEnumerations));
+    mc->mEnumerations = reinterpret_cast<MetaEnumeration**>(DeserializeAdjust(mc->mEnumerations, ArrayBytes(mc->mEnumerationNumber, sizeof(MetaEnumeration*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mEnumerationNumber > 0) && (nullptr == mc->mEnumerations)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mEnumerationNumber;  i++) {
-        mc->mEnumerations[i] = reinterpret_cast<MetaEnumeration*>(DeserializeAdjust(mc->mEnumerations[i]));
+        mc->mEnumerations[i] = reinterpret_cast<MetaEnumeration*>(DeserializeAdjust(mc->mEnumerations[i], sizeof(MetaEnumeration)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mEnumerations[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaEnumeration(mc->mEnumerations[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
-    mc->mInterfaces = reinterpret_cast<MetaInterface**>(DeserializeAdjust(mc->mInterfaces));
+    mc->mInterfaces = reinterpret_cast<MetaInterface**>(DeserializeAdjust(mc->mInterfaces, ArrayBytes(mc->mInterfaceNumber, sizeof(MetaInterface*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mInterfaceNumber > 0) && (nullptr == mc->mInterfaces)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
-        mc->mInterfaces[i] = reinterpret_cast<MetaInterface*>(DeserializeAdjust(mc->mInterfaces[i]));
+        mc->mInterfaces[i] = reinterpret_cast<MetaInterface*>(DeserializeAdjust(mc->mInterfaces[i], sizeof(MetaInterface)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mInterfaces[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaInterface(mc->mInterfaces[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
     mc->mStringPool = reinterpret_cast<char*>(DeserializeAdjust(mc->mStringPool));
 }
-
 void MetadataSerializer::DeserializeMetaNamespace(
     /* [in] */ MetaNamespace* mn)
 {
-    mn->mName = reinterpret_cast<char*>(DeserializeAdjust(mn->mName));
-
-    mn->mNamespaces = reinterpret_cast<MetaNamespace**>(DeserializeAdjust(mn->mNamespaces));
-    for (int i = 0;  i < mn->mNamespaceNumber;  i++) {
-        mn->mNamespaces[i] = reinterpret_cast<MetaNamespace*>(DeserializeAdjust(mn->mNamespaces[i]));
-        DeserializeMetaNamespace(mn->mNamespaces[i]);
+    if (! mValid) {
+        return;
     }
+    if (nullptr == mn) return;
 
+    mn->mName = reinterpret_cast<char*>(DeserializeAdjust(mn->mName));
+    mn->mNamespaces = reinterpret_cast<MetaNamespace**>(DeserializeAdjust(mn->mNamespaces, ArrayBytes(mn->mNamespaceNumber, sizeof(MetaNamespace*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mn->mNamespaceNumber > 0) && (nullptr == mn->mNamespaces)) {
+        mValid = false;
+        return;
+    }
+    for (int i = 0;  i < mn->mNamespaceNumber;  i++) {
+        mn->mNamespaces[i] = reinterpret_cast<MetaNamespace*>(DeserializeAdjust(mn->mNamespaces[i], sizeof(MetaNamespace)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mn->mNamespaces[i]) {
+            mValid = false;
+            return;
+        }
+        DeserializeMetaNamespace(mn->mNamespaces[i]);
+        if (! mValid) {
+            return;
+        }
+    }
     mn->mConstantIndexes = reinterpret_cast<int*>(DeserializeAdjust(mn->mConstantIndexes));
     mn->mCoclassIndexes = reinterpret_cast<int*>(DeserializeAdjust(mn->mCoclassIndexes));
     mn->mEnumerationIndexes = reinterpret_cast<int*>(DeserializeAdjust(mn->mEnumerationIndexes));
     mn->mInterfaceIndexes = reinterpret_cast<int*>(DeserializeAdjust(mn->mInterfaceIndexes));
 }
-
 void MetadataSerializer::DeserializeMetaConstant(
     /* [in] */ MetaConstant* mc)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mc) return;
+
     mc->mName = reinterpret_cast<char*>(DeserializeAdjust(mc->mName));
     mc->mNamespace = reinterpret_cast<char*>(DeserializeAdjust(mc->mNamespace));
     if (mc->mTypeIndex != -1) {
+        // The index is into the types of the component: one that is past the
+        // end of them is not a type that can be asked about.
+        if ((mc->mTypeIndex < 0) || (mc->mTypeIndex >= mComponent->mTypeNumber)) {
+            if (mValid) {
+                Logger::E("MetadataSerializer",
+                          "Metadata names a type %d that is not one of the %d there are.",
+                          mc->mTypeIndex, mComponent->mTypeNumber);
+                mValid = false;
+            }
+            return;
+        }
         TypeKind kind = mComponent->mTypes[mc->mTypeIndex]->mKind;
         if ((kind == TypeKind::String) || (kind == TypeKind::Enum)) {
             mc->mValue.mStringValue = reinterpret_cast<char*>(DeserializeAdjust(mc->mValue.mStringValue));
         }
     }
 }
-
 void MetadataSerializer::DeserializeMetaCoclass(
     /* [in] */ MetaCoclass* mc)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mc) return;
+
     mc->mName = reinterpret_cast<char*>(DeserializeAdjust(mc->mName));
     mc->mNamespace = reinterpret_cast<char*>(DeserializeAdjust(mc->mNamespace));
     mc->mFuncSafetySetting = reinterpret_cast<char*>(DeserializeAdjust(mc->mFuncSafetySetting));
     mc->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mc->mStrContractBlock));
     mc->mInterfaceIndexes = reinterpret_cast<int*>(DeserializeAdjust(mc->mInterfaceIndexes));
-
-    mc->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mc->mConstants));
+    mc->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mc->mConstants, ArrayBytes(mc->mConstantNumber, sizeof(MetaConstant*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mc->mConstantNumber > 0) && (nullptr == mc->mConstants)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mc->mConstantNumber;  i++) {
-        mc->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mc->mConstants[i]));
+        mc->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mc->mConstants[i], sizeof(MetaConstant)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mc->mConstants[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaConstant(mc->mConstants[i]);
+        if (! mValid) {
+            return;
+        }
     }
 }
-
 void MetadataSerializer::DeserializeMetaEnumeration(
     /* [in] */ MetaEnumeration* me)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == me) return;
+
     me->mName = reinterpret_cast<char*>(DeserializeAdjust(me->mName));
     me->mNamespace = reinterpret_cast<char*>(DeserializeAdjust(me->mNamespace));
-
-    me->mEnumerators = reinterpret_cast<MetaEnumerator**>(DeserializeAdjust(me->mEnumerators));
-    for (int i = 0;  i < me->mEnumeratorNumber;  i++) {
-        me->mEnumerators[i] = reinterpret_cast<MetaEnumerator*>(DeserializeAdjust(me->mEnumerators[i]));
-        DeserializeMetaEnumerator(me->mEnumerators[i]);
+    me->mEnumerators = reinterpret_cast<MetaEnumerator**>(DeserializeAdjust(me->mEnumerators, ArrayBytes(me->mEnumeratorNumber, sizeof(MetaEnumerator*))));
+    if (! mValid) {
+        return;
     }
-
+    if ((me->mEnumeratorNumber > 0) && (nullptr == me->mEnumerators)) {
+        mValid = false;
+        return;
+    }
+    for (int i = 0;  i < me->mEnumeratorNumber;  i++) {
+        me->mEnumerators[i] = reinterpret_cast<MetaEnumerator*>(DeserializeAdjust(me->mEnumerators[i], sizeof(MetaEnumerator)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == me->mEnumerators[i]) {
+            mValid = false;
+            return;
+        }
+        DeserializeMetaEnumerator(me->mEnumerators[i]);
+        if (! mValid) {
+            return;
+        }
+    }
     if (me->mProperties & TYPE_EXTERNAL) {
         char** externalPtr = reinterpret_cast<char**>(ALIGN((uintptr_t)me + sizeof(como::MetaEnumeration)));
         *externalPtr = reinterpret_cast<char*>(DeserializeAdjust(*externalPtr));
     }
 }
-
 void MetadataSerializer::DeserializeMetaEnumerator(
     /* [in] */ MetaEnumerator* mr)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mr) return;
+
     mr->mName = reinterpret_cast<char*>(DeserializeAdjust(mr->mName));
 }
-
 void MetadataSerializer::DeserializeMetaInterface(
     /* [in] */ MetaInterface* mi)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mi) return;
+
     mi->mName = reinterpret_cast<char*>(DeserializeAdjust(mi->mName));
     mi->mNamespace = reinterpret_cast<char*>(DeserializeAdjust(mi->mNamespace));
     mi->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mi->mStrContractBlock));
     mi->mNestedInterfaceIndexes = reinterpret_cast<int*>(DeserializeAdjust(mi->mNestedInterfaceIndexes));
-
-    mi->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mi->mConstants));
+    mi->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mi->mConstants, ArrayBytes(mi->mConstantNumber, sizeof(MetaConstant*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mi->mConstantNumber > 0) && (nullptr == mi->mConstants)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mi->mConstantNumber;  i++) {
-        mi->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mi->mConstants[i]));
+        mi->mConstants[i] = reinterpret_cast<MetaConstant*>(DeserializeAdjust(mi->mConstants[i], sizeof(MetaConstant)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mi->mConstants[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaConstant(mi->mConstants[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
-    mi->mMethods = reinterpret_cast<MetaMethod**>(DeserializeAdjust(mi->mMethods));
+    mi->mMethods = reinterpret_cast<MetaMethod**>(DeserializeAdjust(mi->mMethods, ArrayBytes(mi->mMethodNumber, sizeof(MetaMethod*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mi->mMethodNumber > 0) && (nullptr == mi->mMethods)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mi->mMethodNumber;  i++) {
-        mi->mMethods[i] = reinterpret_cast<MetaMethod*>(DeserializeAdjust(mi->mMethods[i]));
+        mi->mMethods[i] = reinterpret_cast<MetaMethod*>(DeserializeAdjust(mi->mMethods[i], sizeof(MetaMethod)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mi->mMethods[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaMethod(mi->mMethods[i]);
+        if (! mValid) {
+            return;
+        }
     }
-
     if (mi->mProperties & TYPE_EXTERNAL) {
         char** externalPtr = reinterpret_cast<char**>(ALIGN((uintptr_t)mi + sizeof(como::MetaInterface)));
         *externalPtr = reinterpret_cast<char*>(DeserializeAdjust(*externalPtr));
     }
 }
-
 void MetadataSerializer::DeserializeMetaMethod(
     /* [in] */ MetaMethod* mm)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mm) return;
+
     mm->mName = reinterpret_cast<char*>(DeserializeAdjust(mm->mName));
     mm->mSignature = reinterpret_cast<char*>(DeserializeAdjust(mm->mSignature));
     mm->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mm->mStrContractBlock));
-
-    mm->mParameters = reinterpret_cast<MetaParameter**>(DeserializeAdjust(mm->mParameters));
+    mm->mParameters = reinterpret_cast<MetaParameter**>(DeserializeAdjust(mm->mParameters, ArrayBytes(mm->mParameterNumber, sizeof(MetaParameter*))));
+    if (! mValid) {
+        return;
+    }
+    if ((mm->mParameterNumber > 0) && (nullptr == mm->mParameters)) {
+        mValid = false;
+        return;
+    }
     for (int i = 0;  i < mm->mParameterNumber;  i++) {
-        mm->mParameters[i] = reinterpret_cast<MetaParameter*>(DeserializeAdjust(mm->mParameters[i]));
+        mm->mParameters[i] = reinterpret_cast<MetaParameter*>(DeserializeAdjust(mm->mParameters[i], sizeof(MetaParameter)));
+        if (! mValid) {
+            return;
+        }
+        if (nullptr == mm->mParameters[i]) {
+            mValid = false;
+            return;
+        }
         DeserializeMetaParameter(mm->mParameters[i]);
+        if (! mValid) {
+            return;
+        }
     }
 }
-
 void MetadataSerializer::DeserializeMetaParameter(
     /* [in] */ MetaParameter* mp)
 {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mp) return;
+
     mp->mName = reinterpret_cast<char*>(DeserializeAdjust(mp->mName));
     if (mp->mProperties & PARAMETER_VALUE_DEFAULT) {
         if (-1 == mp->mTypeIndex) {
             // no type info; cannot relocate the default value payload
             return;
         }
+        // The index is into the types of the component: one that is past the
+        // end of them is not a type that can be asked about.
+        if ((mp->mTypeIndex < 0) || (mp->mTypeIndex >= mComponent->mTypeNumber)) {
+            if (mValid) {
+                Logger::E("MetadataSerializer",
+                          "Metadata names a type %d that is not one of the %d there are.",
+                          mp->mTypeIndex, mComponent->mTypeNumber);
+                mValid = false;
+            }
+            return;
+        }
         MetaType* mt = mComponent->mTypes[mp->mTypeIndex];
         MetaValue* mv = reinterpret_cast<MetaValue*>(ALIGN((uintptr_t)mp + sizeof(MetaParameter)));
         DeserializeMetaValue(mt, mv);
+        if (! mValid) {
+            return;
+        }
     }
 }
-
 void MetadataSerializer::DeserializeMetaValue(
     /* [in] */ MetaType* mt,
     /* [in] */ MetaValue* mv)
 {
+    if (! mValid) {
+        return;
+    }
     if ((mt->mKind == TypeKind::String) || (mt->mKind == TypeKind::Enum)) {
         mv->mStringValue = reinterpret_cast<char*>(DeserializeAdjust(mv->mStringValue));
     }
 }
-
 void MetadataSerializer::DeserializeMetaType(
     /* [in] */ MetaType* mt)
 {
-    if (!(mt->mProperties & TYPE_EXTERNAL)) {
+    if (! mValid) {
+        return;
+    }
+    if (nullptr == mt) {
         return;
     }
 
+    if (! (mt->mProperties & TYPE_EXTERNAL)) {
+        return;
+    }
     uintptr_t addr = ALIGN((uintptr_t)mt + sizeof(como::MetaType));
-
     /**
      * The name of the module the type lives in is meant to follow the MetaType
      * (see MetaType in Component.h), and the offset that is kept there is
@@ -442,15 +692,50 @@ void MetadataSerializer::DeserializeMetaType(
         Logger_D("MetadataSerializer", "The name of the module the type lives "
                   "in runs past the end of the metadata.");
     }
-
     char** externalPtr = reinterpret_cast<char**>(addr);
     *externalPtr = reinterpret_cast<char*>(DeserializeAdjust(*externalPtr));
 }
-
 uintptr_t MetadataSerializer::DeserializeAdjust(
     /* [in] */ void* addr)
 {
-    return (addr != nullptr) ? (reinterpret_cast<ptrdiff_t>(addr) + mBasePtr) : 0;
+    return DeserializeAdjust(addr, 1);
 }
-
+uintptr_t MetadataSerializer::DeserializeAdjust(
+    /* [in] */ void* addr,
+    /* [in] */ size_t size)
+{
+    if (addr == nullptr) {
+        return 0;
+    }
+    // One pointer more than the metadata is long is handed out for it, and
+    // zeroed: the name of the module an external type lives in can run past
+    // the end of the block, and reading it has to stay inside what was
+    // allocated for it.
+    size_t room = mMetadataSize + sizeof(char*);
+    ptrdiff_t off = reinterpret_cast<ptrdiff_t>(addr);
+    if ((off < 0) || ((size_t)off > room) || (size > room - (size_t)off)) {
+        if (mValid) {
+            Logger::E("MetadataSerializer",
+                      "Metadata is not the size it says: an offset of %td, %zu bytes of it, "
+                      "is past the %zu bytes there are.", off, size, mMetadataSize);
+            mValid = false;
+        }
+        return 0;
+    }
+    return static_cast<uintptr_t>(off) + mBasePtr;
+}
+size_t MetadataSerializer::ArrayBytes(
+    /* [in] */ int count,
+    /* [in] */ size_t element)
+{
+    if (count < 0) {
+        mValid = false;
+        return 0;
+    }
+    return (size_t)count * element;
+}
+bool MetadataSerializer::IsValid() const
+{
+    return mValid;
+}
 } // namespace como

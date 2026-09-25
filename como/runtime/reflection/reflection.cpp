@@ -147,6 +147,15 @@ ECode CoGetComponentMetadataFromFile(
 
     MetadataSerializer serializer;
     serializer.Deserialize(reinterpret_cast<uintptr_t>(data));
+    if (! serializer.IsValid()) {
+        // What the metadata says about itself does not agree with how long it
+        // is: offsets in it run past the end, and following them would read
+        // past the block. It is not metadata that can be read.
+        Logger::E("COMORT", "Metadata does not agree with its own size.");
+        free(component);
+        free(data);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     mc = new CMetaComponent(loader, component, (MetaComponent*)data);
     if ((nullptr == mc) || (nullptr == CMetaComponent::From(mc)->mIInterface)) {
@@ -224,6 +233,15 @@ ECode CoGetComponentMetadataFromBytes(
 
     MetadataSerializer serializer;
     serializer.Deserialize(reinterpret_cast<uintptr_t>(data));
+    if (! serializer.IsValid()) {
+        // What the metadata says about itself does not agree with how long it
+        // is: offsets in it run past the end, and following them would read
+        // past the block. It is not metadata that can be read.
+        Logger::E("COMORT", "Metadata does not agree with its own size.");
+        free(component);
+        free(data);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     mc = new CMetaComponent(loader, component, (MetaComponent*)data);
     if ((nullptr == mc) || (nullptr == CMetaComponent::From(mc)->mIInterface)) {

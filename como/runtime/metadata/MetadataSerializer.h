@@ -36,6 +36,10 @@ public:
     void Deserialize(
         /* [in] */ uintptr_t basePtr);
 
+    // Whether what was deserialized stayed inside the metadata: false when an
+    // offset in it, or a count in it, is past the end.
+    bool IsValid() const;
+
     inline uintptr_t GetSerializedMetadata();
 
     inline size_t GetSize();
@@ -109,10 +113,25 @@ private:
     uintptr_t DeserializeAdjust(
         /* [in] */ void* addr);
 
+    // The same, but also asking that what the offset points at, `size` bytes
+    // of it, is inside the metadata: metadata that has been changed, or that
+    // is not metadata at all, carries offsets that run past the end, and
+    // turning one of those into a pointer reads past the block.
+    uintptr_t DeserializeAdjust(
+        /* [in] */ void* addr,
+        /* [in] */ size_t size);
+
+    // How much room an array of `count` elements takes; a count that cannot
+    // be, for the metadata as long as it is, marks the metadata as not one.
+    size_t ArrayBytes(
+        /* [in] */ int count,
+        /* [in] */ size_t element);
+
 private:
     MetaComponent* mComponent = nullptr;
     uintptr_t mBasePtr = 0;
     size_t mMetadataSize = 0;
+    bool mValid = true;
 };
 
 uintptr_t MetadataSerializer::GetSerializedMetadata()

@@ -70,6 +70,15 @@ ECode CBootClassLoader::LoadComponent(
     /* [in] */ const String& path,
     /* [out] */ AutoPtr<IMetaComponent>& component)
 {
+    // A path that is empty is not a path. Dlopen is handed the main program
+    // for it, and a component is made of whatever answers to the name of a
+    // component there, which is not what was asked for.
+    if (path.IsEmpty()) {
+        Logger::E(TAG, "String, The path of the component is empty.");
+        component = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     {
         Mutex::AutoLock lock(mComponentsLock);
         IMetaComponent* mc = mComponentPaths.Get(path);
