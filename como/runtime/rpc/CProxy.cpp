@@ -2213,9 +2213,20 @@ ECode CProxy::MonitorRuntime(
                         return E_OUT_OF_MEMORY_ERROR;
                     }
                 }
+                else {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
 
-                RuntimeMonitor::DeserializeRtmInvokeMethod(
-                                reinterpret_cast<como::RTM_InvokeMethod*>(buffer.GetPayload()));
+                /**
+                 * A record that holds no ComponentID to be read is not one to be
+                 * dumped: the queue has given it up, and the record after it is
+                 * what is asked about.
+                 */
+                if (nullptr == RuntimeMonitor::DeserializeRtmInvokeMethod(
+                                reinterpret_cast<como::RTM_InvokeMethod*>(buffer.GetPayload()),
+                                                                                    len)) {
+                    continue;
+                }
 
                 String str;
                 ECode ec = RuntimeMonitor::DumpRtmInvokeMethod(

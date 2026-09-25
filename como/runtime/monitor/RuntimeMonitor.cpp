@@ -346,8 +346,16 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
                     return E_OUT_OF_MEMORY_ERROR;
                 }
 
-                DeserializeRtmInvokeMethod(reinterpret_cast<como::RTM_InvokeMethod*>(
-                                                                    buffer.GetPayload()));
+                /**
+                 * A record that holds no ComponentID to be read is not one to
+                 * be dumped: the queue has given it up, and the record after it
+                 * is what is asked about.
+                 */
+                if (nullptr == DeserializeRtmInvokeMethod(
+                            reinterpret_cast<RTM_InvokeMethod*>(buffer.GetPayload()),
+                                                                            len)) {
+                    continue;
+                }
 
                 String str;
                 ECode ec = DumpRtmInvokeMethod(reinterpret_cast<como::RTM_InvokeMethod*>(
@@ -622,14 +630,52 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     return NOERROR;
 }
 
+/**
+ * See the note on the declaration in RuntimeMonitor.h for what this is asked
+ * of, and for why the size of the bytes is handed to it.
+ *
+ * Two numbers come in with the record and both are used to be trusted: where
+ * the ComponentID is, and how long the record is. The mUri of it is written
+ * through below, which is eight bytes at offset 16 of it - so it is not enough
+ * that the ComponentID starts inside the record, it has to end inside it too.
+ * And what it names is read as a string afterwards (see DumpRtmInvokeMethod()),
+ * so the string has to end inside the record as well.
+ */
 RTM_InvokeMethod* RuntimeMonitor::DeserializeRtmInvokeMethod(
-                                             RTM_InvokeMethod *rtm_InvokeMethod)
+                                             RTM_InvokeMethod *rtm_InvokeMethod,
+                                             size_t bufferSize)
 {
-    if ((HANDLE)rtm_InvokeMethod->coclassID.mCid < (HANDLE)rtm_InvokeMethod->length) {
-        HANDLE hp = (HANDLE)rtm_InvokeMethod + (HANDLE)rtm_InvokeMethod->coclassID.mCid;
-        rtm_InvokeMethod->coclassID.mCid = (ComponentID*)hp;
-        *(HANDLE*)&(rtm_InvokeMethod->coclassID.mCid->mUri) = hp + sizeof(ComponentID);
+    if (nullptr == rtm_InvokeMethod) {
+        return nullptr;
     }
+
+    Long length = rtm_InvokeMethod->length;
+    if ((length <= (Long)sizeof(RTM_InvokeMethod)) ||
+                                            ((size_t)length > bufferSize)) {
+        return nullptr;
+    }
+
+    /**
+     * The ComponentID is put behind the parcel data by WriteRtmInvokeMethod(),
+     * so it never lies inside the header; an offset that says otherwise is not
+     * one that was written, and turning it into a pointer would write over the
+     * header itself.
+     */
+    HANDLE offset = (HANDLE)rtm_InvokeMethod->coclassID.mCid;
+    if ((offset < (HANDLE)sizeof(RTM_InvokeMethod)) ||
+                        (offset > (HANDLE)length - sizeof(ComponentID))) {
+        return nullptr;
+    }
+
+    HANDLE hp = (HANDLE)rtm_InvokeMethod + offset;
+    Byte *uri = (Byte*)(hp + sizeof(ComponentID));
+    if (nullptr == memchr(uri, '\0',
+                    (HANDLE)length - offset - sizeof(ComponentID))) {
+        return nullptr;
+    }
+
+    rtm_InvokeMethod->coclassID.mCid = (ComponentID*)hp;
+    *(HANDLE*)&(rtm_InvokeMethod->coclassID.mCid->mUri) = (HANDLE)uri;
     return rtm_InvokeMethod;
 }
 

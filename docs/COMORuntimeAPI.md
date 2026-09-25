@@ -1205,7 +1205,8 @@ public:
                                        RTM_WhichQueue whichQueue);
 
     static RTM_InvokeMethod* DeserializeRtmInvokeMethod(
-        RTM_InvokeMethod* rtm_InvokeMethod);
+        RTM_InvokeMethod* rtm_InvokeMethod,
+        size_t bufferSize);
 
     static ECode DumpRtmInvokeMethod(RTM_InvokeMethod* rtm_InvokeMethod,
                                       String& strBuffer);

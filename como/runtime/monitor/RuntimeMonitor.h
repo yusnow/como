@@ -129,8 +129,23 @@ public:
                                       Integer methodIndexPlus4, IParcel *parcel,
                                       RTM_WhichQueue whichQueue);
 
+    /**
+     * A record of a call holds the ComponentID of its coclass behind the parcel
+     * data, as an offset from the beginning of the record, and what is asked of
+     * this one is to turn that offset back into the pointer it was before it was
+     * written.
+     *
+     * How many bytes there are to turn an offset into a pointer in is not
+     * something the record can be asked: both the offset and the length are
+     * numbers that came in with it, and a record is not always the record it
+     * says it is. The size is told by whoever holds the bytes.
+     *
+     * A record that cannot be read is answered with nullptr, and is not one to
+     * be dumped: what it holds is not a ComponentID, whatever it says.
+     */
     static RTM_InvokeMethod* DeserializeRtmInvokeMethod(
-                                            RTM_InvokeMethod *rtm_InvokeMethod);
+                                            RTM_InvokeMethod *rtm_InvokeMethod,
+                                            size_t bufferSize);
 
     static ECode DumpRtmInvokeMethod(RTM_InvokeMethod *rtm_InvokeMethod,
                                                              String& strBuffer);

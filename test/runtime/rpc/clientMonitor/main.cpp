@@ -142,7 +142,13 @@ typedef struct tagRTM_InvokeMethod {
     if (nullptr == rtmInvokeMethod)
         return;
 
-    RuntimeMonitor::DeserializeRtmInvokeMethod(rtmInvokeMethod);
+    RTM_InvokeMethod* rtmDeserialized = RuntimeMonitor::DeserializeRtmInvokeMethod(
+                                        rtmInvokeMethod, response.GetLength());
+    EXPECT_NE(nullptr, rtmDeserialized);
+
+    // what is asked about below is the ComponentID the record was read into
+    if (nullptr == rtmDeserialized)
+        return;
 
     String str = DumpUUID(rtmInvokeMethod->coclassID.mUuid);
     printf("    TestCMD_Server_InvokeMethod: RTM_InvokeMethod coclassID_mUuid: %s\n", str.string());
@@ -181,7 +187,13 @@ TEST(ClientMonitor, TestCMD_Client_InvokeMethod)
     if (nullptr == rtmInvokeMethod)
         return;
 
-    RuntimeMonitor::DeserializeRtmInvokeMethod(rtmInvokeMethod);
+    RTM_InvokeMethod* rtmDeserialized = RuntimeMonitor::DeserializeRtmInvokeMethod(
+                                        rtmInvokeMethod, response.GetLength());
+    EXPECT_NE(nullptr, rtmDeserialized);
+
+    // what is asked about below is the ComponentID the record was read into
+    if (nullptr == rtmDeserialized)
+        return;
 
     String str = DumpUUID(rtmInvokeMethod->coclassID.mUuid);
     printf("    TestCMD_Client_InvokeMethod, RTM_InvokeMethod coclassID_mUuid: %s\n", str.string());
