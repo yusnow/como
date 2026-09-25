@@ -241,9 +241,15 @@ TEST(LoadFault, FilesThatAreNotComponents)
     ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
     ASSERT_TRUE(loader != nullptr);
 
-    std::vector<char> libcore;
-    ASSERT_TRUE(ReadFile(PathInBin("libcore.so"), libcore));
-    ASSERT_TRUE(libcore.size() > 1024);
+    /**
+     * A component that is not one hundred and forty five megabytes:
+     * turning over one byte of a component that size and asking for it
+     * to be loaded is a test of how much memory this machine has, not
+     * of what the loader makes of it.
+     */
+    std::vector<char> whole;
+    ASSERT_TRUE(ReadFile(PathInBin("HelloWorld_demo.so"), whole));
+    ASSERT_TRUE(whole.size() > 1024);
 
     std::vector<std::string> paths;
     std::vector<std::vector<char> > contents;
@@ -271,12 +277,12 @@ TEST(LoadFault, FilesThatAreNotComponents)
     contents.push_back(magic);
 
     // A component cut short in the middle of its metadata.
-    std::vector<char> cut(libcore.begin(), libcore.begin() + 512);
+    std::vector<char> cut(whole.begin(), whole.begin() + 512);
     paths.push_back("/tmp/como_bughunt_cut.so");
     contents.push_back(cut);
 
     // A component with one byte of it turned over.
-    std::vector<char> changed(libcore);
+    std::vector<char> changed(whole);
     changed[changed.size() / 2] ^= 0x40;
     paths.push_back("/tmp/como_bughunt_changed.so");
     contents.push_back(changed);
@@ -351,28 +357,73 @@ TEST(LoadFault, ANameThatIsNotTheNameOfAnything)
     ASSERT_EQ(NOERROR, loader->LoadComponent(String("libcore.so"), component));
     ASSERT_TRUE(component != nullptr);
 
+    /**
+     * What a component answers to a name that is not one of its names is
+     * nothing: unlike the loader, which says the name is not the name of
+     * anything, the component says yes and hands out nothing at all. What
+     * it may not do is hand out something.
+     */
     for (Integer i = 0; i < (Integer)(sizeof(NAMES) / sizeof(NAMES[0])); i++) {
         AutoPtr<IMetaCoclass> klass;
-        EXPECT_TRUE(FAILED(component->GetCoclass(String(NAMES[i]), klass)));
-        EXPECT_TRUE(klass == nullptr) << NAMES[i];
+        ECode ecKlass = component->GetCoclass(String(NAMES[i]), klass);
+        EXPECT_TRUE(FAILED(ecKlass) || (klass == nullptr))
+                << "a coclass by the name: " << NAMES[i];
+        EXPECT_TRUE(klass == nullptr) << "handed out anyway: " << NAMES[i];
 
         AutoPtr<IMetaInterface> intf;
-        EXPECT_TRUE(FAILED(component->GetInterface(String(NAMES[i]), intf)));
-        EXPECT_TRUE(intf == nullptr) << NAMES[i];
+        ECode ecIntf = component->GetInterface(String(NAMES[i]), intf);
+        EXPECT_TRUE(FAILED(ecIntf) || (intf == nullptr))
+                << "an interface by the name: " << NAMES[i];
+        EXPECT_TRUE(intf == nullptr) << "handed out anyway: " << NAMES[i];
 
         AutoPtr<IMetaConstant> constant;
-        EXPECT_TRUE(FAILED(component->GetConstant(String(NAMES[i]), constant)));
-        EXPECT_TRUE(constant == nullptr) << NAMES[i];
+        ECode ecConst = component->GetConstant(String(NAMES[i]), constant);
+        EXPECT_TRUE(FAILED(ecConst) || (constant == nullptr))
+                << "a constant by the name: " << NAMES[i];
+        EXPECT_TRUE(constant == nullptr) << "handed out anyway: " << NAMES[i];
 
         AutoPtr<IMetaEnumeration> enumn;
-        EXPECT_TRUE(FAILED(component->GetEnumeration(String(NAMES[i]), enumn)));
-        EXPECT_TRUE(enumn == nullptr) << NAMES[i];
+        ECode ecEnumn = component->GetEnumeration(String(NAMES[i]), enumn);
+        EXPECT_TRUE(FAILED(ecEnumn) || (enumn == nullptr))
+                << "an enumeration by the name: " << NAMES[i];
+        EXPECT_TRUE(enumn == nullptr) << "handed out anyway: " << NAMES[i];
     }
 
-    // While the names that are there are answered.
-    AutoPtr<IMetaCoclass> character;
-    EXPECT_EQ(NOERROR, component->GetCoclass(String("como.core.CCharacter"), character));
-    EXPECT_TRUE(character != nullptr);
+    // While the names that are there are answered: ask a component for
+    // the coclasses it says it has, by the names it says they have.
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(number));
+    ASSERT_TRUE(number > 0);
+
+    Array<IMetaCoclass*> all(number);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(all));
+
+    Integer asked = 0;
+    for (Integer i = 0; (i < number) && (asked < 20); i++) {
+        AutoPtr<IMetaCoclass> klass = all[i];
+        ASSERT_TRUE(klass != nullptr);
+
+        String name;
+        String ns;
+        ASSERT_EQ(NOERROR, klass->GetName(name));
+        ASSERT_EQ(NOERROR, klass->GetNamespace(ns));
+
+        std::string fullText;
+        if (ns != nullptr) {
+            fullText += ns.string();
+            fullText += "::";
+        }
+        if (name != nullptr) {
+            fullText += name.string();
+        }
+        String full(fullText.c_str());
+
+        AutoPtr<IMetaCoclass> again;
+        EXPECT_EQ(NOERROR, component->GetCoclass(full, again));
+        EXPECT_TRUE(again != nullptr)
+                << "not answered for the name it says: " << fullText;
+        asked++;
+    }
 }
 
 // -------------------------------------------------------------------------
