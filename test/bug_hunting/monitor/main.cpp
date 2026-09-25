@@ -88,6 +88,172 @@ struct ArrayAsked
     String paramName;
 };
 
+/** Every method of a component, held by it and asked about here. */
+ECode MethodsOfComponent(
+    /* [in] */ IMetaComponent* component,
+    /* [out] */ std::vector<IMetaMethod*>& methods)
+{
+    Integer klassNumber = 0;
+    ECode ec = component->GetCoclassNumber(klassNumber);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ec = component->GetAllCoclasses(klasses);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    for (Integer i = 0;  i < klasses.GetLength();  i++) {
+        if (nullptr == klasses[i]) {
+            continue;
+        }
+        Integer intfNumber = 0;
+        if (FAILED(klasses[i]->GetInterfaceNumber(intfNumber)) ||
+                                                        (intfNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaInterface*> intfs(intfNumber);
+        if (FAILED(klasses[i]->GetAllInterfaces(intfs))) {
+            continue;
+        }
+
+        for (Integer j = 0;  j < intfs.GetLength();  j++) {
+            if (nullptr == intfs[j]) {
+                continue;
+            }
+            Integer methodNumber = 0;
+            if (FAILED(intfs[j]->GetMethodNumber(methodNumber)) ||
+                                                        (methodNumber <= 0)) {
+                continue;
+            }
+            Array<IMetaMethod*> someMethods(methodNumber);
+            if (FAILED(intfs[j]->GetAllMethods(someMethods))) {
+                continue;
+            }
+            for (Integer k = 0;  k < someMethods.GetLength();  k++) {
+                if (nullptr != someMethods[k]) {
+                    methods.push_back(someMethods[k]);
+                }
+            }
+        }
+    }
+    return NOERROR;
+}
+
+struct Parameter
+{
+    String name;
+    TypeKind kind = TypeKind::Unknown;
+    IOAttribute ioAttr = IOAttribute::IN;
+};
+
+ECode ParametersOfMethod(
+    /* [in] */ IMetaMethod* method,
+    /* [out] */ std::vector<Parameter>& params)
+{
+    Integer paramNumber = 0;
+    ECode ec = method->GetParameterNumber(paramNumber);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    for (Integer i = 0;  i < paramNumber;  i++) {
+        AutoPtr<IMetaParameter> param;
+        if (FAILED(method->GetParameter(i, param))) {
+            continue;
+        }
+        AutoPtr<IMetaType> type;
+        Parameter asked;
+        if (FAILED(param->GetName(asked.name)) ||
+                FAILED(param->GetType(type)) ||
+                        FAILED(type->GetTypeKind(asked.kind)) ||
+                                FAILED(param->GetIOAttribute(asked.ioAttr))) {
+            continue;
+        }
+        params.push_back(asked);
+    }
+    return NOERROR;
+}
+
+/**
+ * Whether a value of this kind is one that can be put into a parcel here, and
+ * so asked what comes back of it: an array, an interface and the rest of them
+ * take more arranging than a value of their own.
+ */
+Boolean ValueOfKindCanBeWritten(
+    /* [in] */ TypeKind kind)
+{
+    switch (kind) {
+        case TypeKind::Char:
+        case TypeKind::Byte:
+        case TypeKind::Short:
+        case TypeKind::Integer:
+        case TypeKind::Long:
+        case TypeKind::Float:
+        case TypeKind::Double:
+        case TypeKind::Boolean:
+        case TypeKind::String:
+        case TypeKind::ECode:
+        case TypeKind::Enum:
+            return true;
+        default:
+            return false;
+    }
+}
+
+ECode WriteValueOfKind(
+    /* [in] */ IParcel* parcel,
+    /* [in] */ TypeKind kind)
+{
+    switch (kind) {
+        case TypeKind::Char:
+            return parcel->WriteChar((Char)'A');
+        case TypeKind::Byte:
+            return parcel->WriteByte((Byte)65);
+        case TypeKind::Short:
+            return parcel->WriteShort((Short)65);
+        case TypeKind::Integer:
+            return parcel->WriteInteger((Integer)65);
+        case TypeKind::Long:
+            return parcel->WriteLong((Long)65);
+        case TypeKind::Float:
+            return parcel->WriteFloat((Float)65);
+        case TypeKind::Double:
+            return parcel->WriteDouble((Double)65);
+        case TypeKind::Boolean:
+            return parcel->WriteBoolean((Boolean)true);
+        case TypeKind::String:
+            return parcel->WriteString(String("Sixty five"));
+        case TypeKind::ECode:
+            return parcel->WriteECode((ECode)NOERROR);
+        case TypeKind::Enum:
+            return parcel->WriteEnumeration((Integer)65);
+        default:
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+}
+
+/** What a parcel of a call holds in front of the arguments: three of these and
+ * one of those, eight bytes apiece (see CProxy::MarshalArguments). */
+ECode WriteInFrontOfArguments(
+    /* [in] */ IParcel* parcel)
+{
+    ECode ec = parcel->WriteInteger(0);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ec = parcel->WriteInteger(1);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ec = parcel->WriteInteger(4);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    return parcel->WriteLong(2);
+}
+
 } // namespace
 
 /**
@@ -372,6 +538,204 @@ TEST(MonitorMarshal, AnArrayOfElementsWithASizeComesBackShown)
     EXPECT_LT(0, shownCount)
               << "no method of libcore.so takes an array of sized elements,"
               << " so none was asked to be shown";
+}
+
+/**
+ * What is shown of a call is what the parcel of it holds, and a parcel may hold
+ * less than the call was made with: it is cut short, or it was never written to
+ * the end. What is asked of such a one is still asked - and the answer used to
+ * be made up out of whatever the stack was holding where the value should have
+ * been put, which is a value nobody asked with, shown as if they had.
+ *
+ * Missing is what it is said to be now, and the rest is shown all the same.
+ */
+TEST(MonitorMarshal, AParcelThatHoldsLessThanTheCallWasMadeWith)
+{
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(String("libcore.so"), component));
+    ASSERT_TRUE(component != nullptr);
+
+    std::vector<IMetaMethod*> methods;
+    ASSERT_EQ(NOERROR, MethodsOfComponent(component, methods));
+
+    /** Two arguments going into a call, the first of them one that can be put
+     * in a parcel here: one to be there, and one not to be. */
+    IMetaMethod* found = nullptr;
+    String oneThatIsThere, oneThatIsNot;
+    TypeKind kindThatIsThere = TypeKind::Unknown;
+
+    for (IMetaMethod* method : methods) {
+        std::vector<Parameter> params;
+        if (FAILED(ParametersOfMethod(method, params))) {
+            continue;
+        }
+        std::vector<Parameter> asked;
+        for (const Parameter& param : params) {
+            if ((param.ioAttr == IOAttribute::IN) ||
+                                        (param.ioAttr == IOAttribute::IN_OUT)) {
+                asked.push_back(param);
+            }
+        }
+        if ((asked.size() < 2) || ! ValueOfKindCanBeWritten(asked[0].kind)) {
+            continue;
+        }
+        found = method;
+        oneThatIsThere = asked[0].name;
+        kindThatIsThere = asked[0].kind;
+        oneThatIsNot = asked[1].name;
+        break;
+    }
+
+    ASSERT_TRUE(found != nullptr)
+              << "no method of libcore.so takes two arguments of which the"
+              << " first can be written here, so nothing is being asked";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, parcel));
+    ASSERT_TRUE(parcel != nullptr);
+    ASSERT_EQ(NOERROR, WriteInFrontOfArguments(parcel));
+    // one value, and after it nothing at all
+    ASSERT_EQ(NOERROR, WriteValueOfKind(parcel, kindThatIsThere));
+
+    String shown;
+    EXPECT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(found, parcel, shown));
+
+    EXPECT_TRUE(shown.Contains(String("\"") + oneThatIsThere + "\":"))
+              << shown.string();
+    EXPECT_FALSE(shown.Contains(String("\"") + oneThatIsThere + "\":null"))
+              << "what was in the parcel was shown as missing: " << shown.string();
+    EXPECT_TRUE(shown.Contains(String("\"") + oneThatIsNot + "\":null"))
+              << "what was not in the parcel was shown as something: "
+              << shown.string();
+}
+
+/**
+ * And the answer side of a call, where a parcel holds no answer at all: two
+ * statements in front of it and nothing behind them. Every value asked of it is
+ * a value it does not have.
+ */
+TEST(MonitorMarshal, AParcelThatHoldsNoAnswerAtAll)
+{
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(String("libcore.so"), component));
+    ASSERT_TRUE(component != nullptr);
+
+    std::vector<IMetaMethod*> methods;
+    ASSERT_EQ(NOERROR, MethodsOfComponent(component, methods));
+
+    IMetaMethod* found = nullptr;
+    String handedBack;
+
+    for (IMetaMethod* method : methods) {
+        std::vector<Parameter> params;
+        if (FAILED(ParametersOfMethod(method, params))) {
+            continue;
+        }
+        for (const Parameter& param : params) {
+            if ((param.ioAttr == IOAttribute::OUT) ||
+                                        (param.ioAttr == IOAttribute::IN_OUT)) {
+                found = method;
+                handedBack = param.name;
+                break;
+            }
+        }
+        if (nullptr != found) {
+            break;
+        }
+    }
+
+    ASSERT_TRUE(found != nullptr)
+              << "no method of libcore.so hands a value back, so nothing is"
+              << " being asked";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, parcel));
+    ASSERT_TRUE(parcel != nullptr);
+    ASSERT_EQ(NOERROR, parcel->WriteInteger(0));
+    ASSERT_EQ(NOERROR, parcel->WriteLong(2));
+
+    String shown;
+    EXPECT_EQ(NOERROR, MarshalUtils::UnUnmarshalResults(found, parcel, shown));
+
+    EXPECT_TRUE(shown.Contains(String("\"") + handedBack + "\":null"))
+              << "a parcel that answered nothing was shown as having answered: "
+              << shown.string();
+}
+
+/**
+ * And a parcel that does hold the whole of a call: everything asked of it is
+ * there, and so nothing of it is said to be missing - which is what the two
+ * above would have got wrong had they been made too strict.
+ */
+TEST(MonitorMarshal, AParcelThatHoldsTheWholeCall)
+{
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(String("libcore.so"), component));
+    ASSERT_TRUE(component != nullptr);
+
+    std::vector<IMetaMethod*> methods;
+    ASSERT_EQ(NOERROR, MethodsOfComponent(component, methods));
+
+    IMetaMethod* found = nullptr;
+    std::vector<Parameter> asked;
+
+    for (IMetaMethod* method : methods) {
+        std::vector<Parameter> params;
+        if (FAILED(ParametersOfMethod(method, params))) {
+            continue;
+        }
+        std::vector<Parameter> ins;
+        Boolean allOfThem = true;
+        for (const Parameter& param : params) {
+            if ((param.ioAttr == IOAttribute::IN) ||
+                                        (param.ioAttr == IOAttribute::IN_OUT)) {
+                if (! ValueOfKindCanBeWritten(param.kind)) {
+                    allOfThem = false;
+                    break;
+                }
+                ins.push_back(param);
+            }
+        }
+        if (allOfThem && (ins.size() >= 1) && (ins.size() <= 3)) {
+            found = method;
+            asked = ins;
+            break;
+        }
+    }
+
+    ASSERT_TRUE(found != nullptr)
+              << "no method of libcore.so takes arguments that can all be"
+              << " written here, so nothing is being asked";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, parcel));
+    ASSERT_TRUE(parcel != nullptr);
+    ASSERT_EQ(NOERROR, WriteInFrontOfArguments(parcel));
+    for (const Parameter& param : asked) {
+        ASSERT_EQ(NOERROR, WriteValueOfKind(parcel, param.kind))
+                  << param.name.string();
+    }
+
+    String shown;
+    EXPECT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(found, parcel, shown));
+
+    for (const Parameter& param : asked) {
+        EXPECT_FALSE(shown.Contains(String("\"") + param.name + "\":null"))
+                  << param.name.string() << " was in the parcel and was shown"
+                  << " as missing: " << shown.string();
+    }
 }
 
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
