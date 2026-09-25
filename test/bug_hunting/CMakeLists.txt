@@ -24,6 +24,11 @@
 #   collections the index, the element and the walk over a collection
 #   parse       the text of a number, and the base64 of a block of bytes
 #   lifecycle   the count of references, and what several threads make of it
+#   uuid        the text a UUID is read from, whatever that text happens to be
+#   metadata    the metadata of a component: changed, made up, or not there
+#   load        a component got from a path, a file, a name, or let go of
+#   concurrency what several threads ask of the runtime at the same time
+#   soak        the same things over and over, for --duration seconds
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -31,3 +36,8 @@ add_subdirectory(core)
 add_subdirectory(collections)
 add_subdirectory(parse)
 add_subdirectory(lifecycle)
+add_subdirectory(uuid)
+add_subdirectory(metadata)
+add_subdirectory(load)
+add_subdirectory(concurrency)
+add_subdirectory(soak)
