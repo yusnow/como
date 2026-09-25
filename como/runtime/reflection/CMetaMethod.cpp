@@ -354,6 +354,11 @@ ECode CMetaMethod::InvokeImpl(
      * writing the address of its object where another is about to use the
      * address of its own sends the second call to the first object. The
      * object and the address are kept by the call that asked for them.
+     *
+     * In COMO, only the situation of virtual functions that must be implemented
+     * for interfaces related to a coclass is specified. If a certain coclass
+     * also inherits from other C++ classes, they are the same coclass, but not
+     *  the same C++ class.
      */
     HANDLE vobjHandle = reinterpret_cast<HANDLE>(vobj);
     reinterpret_cast<HANDLE*>(params)[0] = vobjHandle;
