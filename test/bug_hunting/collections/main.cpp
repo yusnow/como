@@ -1103,6 +1103,42 @@ TEST(ArraysBoundary, AWidthThatIsNotAWidth)
 }
 
 /**
+ * A count that no array could be given room for: room for this many is this
+ * many times what one takes, and for some counts that comes round the other
+ * side and asks for less than they need - a handful of bytes, or none at all.
+ * Whatever is handed over has to hold what it says it holds, or it is not
+ * handed over.
+ */
+TEST(ArraysBoundary, ACountThatIsNotACount)
+{
+    const Long COUNTS[] = {
+        INT64_MAX, (1LL << 62), (1LL << 62) + 2, (1LL << 61), (1LL << 61) + 1,
+        (Long)INT32_MAX + 1LL
+    };
+
+    for (Long count : COUNTS) {
+        Array<Long> longs(count);
+        if (0 == longs.GetLength()) {
+            continue;
+        }
+        ASSERT_NE(nullptr, longs.mData);
+        size_t held = SharedBuffer::GetSizeFromData(longs.mData);
+        EXPECT_GE(held / sizeof(Long), (size_t)longs.GetLength())
+                  << "an array asked for " << (long long)count
+                  << " elements came back holding " << held << " byte(s) and"
+                  << " saying it holds " << (long long)longs.GetLength();
+    }
+
+    // And a count there is room for is one that comes back at that count.
+    Array<Long> four = Array<Long>(4);
+    ASSERT_EQ(4, four.GetLength());
+    ASSERT_NE(nullptr, four.mData);
+    EXPECT_LE(4ul, SharedBuffer::GetSizeFromData(four.mData) / sizeof(Long));
+    four.Set(3, 7LL);
+    EXPECT_EQ(7LL, four[3]);
+}
+
+/**
  * Two places turned round. What is in one goes into the other, and a place
  * that is not in the list is not one to write in: when it is asked for, what
  * is already in the list is still in it, and nothing is written over it.

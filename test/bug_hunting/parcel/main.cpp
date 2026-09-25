@@ -668,6 +668,184 @@ TEST(ParcelBoundary, AnUriWhoseEndIsNotThere)
     }
 }
 
+/**
+ * An array whose length is not a length: what stands in front of it says how
+ * many elements there are, and the parcel has to hold that many elements'
+ * worth of bytes before it can hand the array over. For some lengths there is
+ * no holding them - how many bytes they take wraps around to something small,
+ * or to nothing at all - and what comes back then is an array that claims more
+ * than it was given room for, and that is consumed as if it held it.
+ *
+ * So: what an array claims has to be behind it, whatever length is asked for.
+ */
+TEST(ParcelBoundary, AnArrayWhoseLengthIsNotALength)
+{
+    struct Element {
+        const char* name;
+        Integer kind;
+        size_t size;
+    };
+    const Element ELEMENTS[] = {
+        { "Long",     (Integer)TypeKind::Long,     sizeof(Long) },
+        { "Double",   (Integer)TypeKind::Double,   sizeof(Double) },
+        { "Integer",  (Integer)TypeKind::Integer,  sizeof(Integer) },
+        { "Char",     (Integer)TypeKind::Char,     sizeof(Char) },
+        { "Short",    (Integer)TypeKind::Short,    sizeof(Short) },
+        { "Boolean",  (Integer)TypeKind::Boolean,  sizeof(Boolean) },
+        { "String",   (Integer)TypeKind::String,   sizeof(String) },
+    };
+
+    // Lengths nobody can hold: what they take wraps around, both to nothing
+    // and to something small.
+    const Long LENGTHS[] = {
+        LLONG_MAX, (1LL << 62), (1LL << 62) + 2, (1LL << 61), (1LL << 61) + 1
+    };
+
+    for (RPCType type : KINDS) {
+        for (const Element& element : ELEMENTS) {
+            for (Long length : LENGTHS) {
+                AutoPtr<IParcel> parcel;
+                if (! MakeParcel(type, parcel)) {
+                    continue;
+                }
+
+                // [the kind of element][a Long starts eight bytes in][the
+                // length][plenty of bytes behind it, to be going on with]
+                std::vector<Byte> bytes;
+                for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+                    bytes.push_back((Byte)(((unsigned)element.kind >> (i * 8)) & 0xFF));
+                }
+                for (Integer i = 0; i < 4; i++) {
+                    bytes.push_back((Byte)0x00);
+                }
+                for (Integer i = 0; i < (Integer)sizeof(Long); i++) {
+                    bytes.push_back((Byte)(((unsigned long long)length >> (i * 8)) & 0xFF));
+                }
+                for (Integer i = 0; i < 64; i++) {
+                    bytes.push_back((Byte)0x41);
+                }
+
+                ASSERT_EQ(NOERROR, parcel->SetData(
+                                reinterpret_cast<HANDLE>(bytes.data()),
+                                (Long)bytes.size()));
+
+                Triple array;
+                ECode ec = parcel->ReadArray(&array);
+
+                if (FAILED(ec)) {
+                    continue;
+                }
+                if (nullptr == array.mData) {
+                    EXPECT_EQ(0, array.mSize)
+                              << element.name << ": an array of " << (long long)length
+                              << " elements came back holding nothing at all,"
+                              << " and saying it holds " << (long long)array.mSize;
+                    continue;
+                }
+
+                size_t held = SharedBuffer::GetSizeFromData(array.mData);
+                EXPECT_GE(held / element.size, (size_t)array.mSize)
+                          << element.name << ": an array that came back as "
+                          << (long long)length << " elements claims "
+                          << (long long)array.mSize << " and holds " << held
+                          << " byte(s), which is "
+                          << held / element.size << " of them";
+                ExpectWithinData(parcel);
+            }
+        }
+    }
+}
+
+/**
+ * And an array whose length is a length: what the length says is there, so it
+ * comes back - at that length, whatever it was that had to be read to say so.
+ */
+TEST(ParcelBoundary, AnArrayOfTheRightLengthComesBack)
+{
+    struct Element {
+        const char* name;
+        Integer kind;
+        size_t size;
+    };
+    const Element ELEMENTS[] = {
+        { "Long",     (Integer)TypeKind::Long,     sizeof(Long) },
+        { "Integer",  (Integer)TypeKind::Integer,  sizeof(Integer) },
+        { "Char",     (Integer)TypeKind::Char,     sizeof(Char) },
+        { "Byte",     (Integer)TypeKind::Byte,     sizeof(Byte) },
+        { "Short",    (Integer)TypeKind::Short,    sizeof(Short) },
+        { "Float",    (Integer)TypeKind::Float,    sizeof(Float) },
+        { "Double",   (Integer)TypeKind::Double,   sizeof(Double) },
+        { "Boolean",  (Integer)TypeKind::Boolean,  sizeof(Boolean) },
+        { "String",   (Integer)TypeKind::String,   sizeof(String) },
+    };
+
+    const Long LENGTH = 4;
+
+    for (RPCType type : KINDS) {
+        for (const Element& element : ELEMENTS) {
+            AutoPtr<IParcel> parcel;
+            if (! MakeParcel(type, parcel)) {
+                continue;
+            }
+
+            std::vector<Byte> bytes;
+            for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+                bytes.push_back((Byte)(((unsigned)element.kind >> (i * 8)) & 0xFF));
+            }
+            for (Integer i = 0; i < 4; i++) {
+                bytes.push_back((Byte)0x00);
+            }
+            for (Integer i = 0; i < (Integer)sizeof(Long); i++) {
+                bytes.push_back((Byte)(((unsigned long long)LENGTH >> (i * 8)) & 0xFF));
+            }
+
+            if (element.kind == (Integer)TypeKind::String) {
+                // Each string: [length][that many bytes][the byte that ends
+                // it][a Long starts eight bytes in].
+                for (Long i = 0; i < LENGTH; i++) {
+                    const char* text = "como";
+                    for (Integer j = 0; j < (Integer)sizeof(Integer); j++) {
+                        bytes.push_back((Byte)(((unsigned)4 >> (j * 8)) & 0xFF));
+                    }
+                    for (Integer j = 0; j < 4; j++) {
+                        bytes.push_back((Byte)text[j]);
+                    }
+                    bytes.push_back((Byte)0x00);
+                    while ((bytes.size() % 8) != 0) {
+                        bytes.push_back((Byte)0x00);
+                    }
+                }
+            }
+            else {
+                for (Long i = 0; i < LENGTH; i++) {
+                    for (size_t j = 0; j < element.size; j++) {
+                        bytes.push_back((Byte)0x5A);
+                    }
+                }
+            }
+
+            ASSERT_EQ(NOERROR, parcel->SetData(
+                            reinterpret_cast<HANDLE>(bytes.data()),
+                            (Long)bytes.size()));
+
+            Triple array;
+            EXPECT_EQ(NOERROR, parcel->ReadArray(&array))
+                      << element.name << ": an array " << (long long)LENGTH
+                      << " long, with all of it behind the length, did not"
+                      << " come back";
+            if (0 == array.mSize) {
+                continue;
+            }
+            EXPECT_EQ(LENGTH, array.mSize) << element.name;
+            if (nullptr != array.mData) {
+                size_t held = SharedBuffer::GetSizeFromData(array.mData);
+                EXPECT_GE(held / element.size, (size_t)LENGTH) << element.name;
+            }
+            ExpectWithinData(parcel);
+        }
+    }
+}
+
 TEST(ParcelBoundary, APositionThatIsNotInTheData)
 {
     for (RPCType type : KINDS) {
