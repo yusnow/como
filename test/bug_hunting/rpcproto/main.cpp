@@ -1,0 +1,496 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+// Bug hunting on the protocol of a call: the bytes of a request, and what
+// the stub does with them. A request is made here by hand - the magic
+// number, the place of the interface in the stub, the place of the method
+// in it, and whatever is put behind them as its arguments - and it is
+// handed to the stub the way the channel hands over what came in over the
+// wire.
+//
+// What is asked of the stub is what a caller can do to it: bytes that are
+// not a request at all, a request that names an interface or a method that
+// is not there, and above all a request whose header is whole but whose
+// arguments are not - none of them, one byte of them, bytes that are not
+// what the method is written to take.
+//
+// A stub that is given a request it cannot answer says so with its ECode.
+// What it never does is call the method anyway and hand it what happens to
+// be lying in the variables it did not read into.
+
+#include "como.util.CStringTokenizer.h"
+#include "como.util.IStringTokenizer.h"
+#include <comoapi.h>
+#include <comorpc.h>
+#include <comosp.h>
+#include <gtest/gtest.h>
+
+#include <climits>
+#include <cstdio>
+#include <cstring>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace como;
+using como::util::CStringTokenizer;
+using como::util::IID_IStringTokenizer;
+using como::util::IStringTokenizer;
+
+namespace {
+
+// What a request is made of: the magic number, the place of the interface
+// in the stub, the place of the method in it, a clock, and then whatever
+// the arguments come to.
+std::vector<Byte> MakeRequest(
+    /* [in] */ Integer interfaceIndex,
+    /* [in] */ Integer methodIndex,
+    /* [in] */ const std::vector<Byte>& args)
+{
+    std::vector<Byte> request;
+
+    auto putInteger = [&](Integer value) {
+        for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+            request.push_back((Byte)((value >> (i * 8)) & 0xFF));
+        }
+    };
+
+    putInteger(RPC_MAGIC_NUMBER);
+    putInteger(interfaceIndex);
+    putInteger(methodIndex);
+
+    /**
+     * A Long is asked for on an 8-byte boundary, and what has been written
+     * so far is three Integers - twelve bytes, which is four short of one:
+     * the clock of a request does not start where the last Integer ended,
+     * it starts at the next boundary, and the bytes in between are padding
+     * that nobody reads.
+     */
+    while ((request.size() % 8) != 0) {
+        request.push_back((Byte)0x00);
+    }
+
+    for (Integer i = 0; i < (Integer)sizeof(Long); i++) {
+        request.push_back((Byte)0x5A);
+    }
+
+    request.insert(request.end(), args.begin(), args.end());
+    return request;
+}
+
+// What the stub makes of a request, and what it answers with.
+ECode Ask(
+    /* [in] */ IStub* stub,
+    /* [in] */ const std::vector<Byte>& request,
+    /* [out] */ AutoPtr<IParcel>& resParcel)
+{
+    AutoPtr<IParcel> argParcel;
+    if (FAILED(CoCreateParcel(RPCType::Local, argParcel))) {
+        return E_RUNTIME_EXCEPTION;
+    }
+    if (nullptr == argParcel) {
+        return E_RUNTIME_EXCEPTION;
+    }
+
+    if (request.size() > 0) {
+        ECode ec = argParcel->SetData(
+                reinterpret_cast<HANDLE>(
+                        const_cast<Byte*>(request.data())),
+                (Long)request.size());
+        if (FAILED(ec)) {
+            return ec;
+        }
+    }
+
+    /**
+     * The parcel the results are written into is made here, the way the
+     * channel makes it before it hands a request over: what the stub is
+     * given is a place to write the answer into, and what it does with a
+     * request that is not one is decided before it writes anything there.
+     */
+    if (FAILED(CoCreateParcel(RPCType::Local, resParcel))) {
+        return E_RUNTIME_EXCEPTION;
+    }
+
+    return stub->Invoke(argParcel, resParcel);
+}
+
+// What a method of an object is, as the stub numbers it: the place of the
+// interface in the list the stub makes from the coclass, and the place of
+// the method in that interface. Both are counted here the way they are
+// counted there, so what is asked for here is what is asked for there.
+struct MethodRef
+{
+    Integer interfaceIndex = 0;
+    Integer methodIndex = 0;
+    String  name;
+    Integer inArguments = 0;
+    Boolean hasInString = false;
+};
+
+std::vector<MethodRef> ListMethods(
+    /* [in] */ IInterface* object)
+{
+    std::vector<MethodRef> methods;
+
+    AutoPtr<IObject> obj = IObject::Probe(object);
+    if (nullptr == obj) {
+        return methods;
+    }
+
+    AutoPtr<IMetaCoclass> klass;
+    if (FAILED(obj->GetCoclass(klass)) || (nullptr == klass)) {
+        return methods;
+    }
+
+    Integer interfaceNumber = 0;
+    if (FAILED(klass->GetInterfaceNumber(interfaceNumber)) ||
+                                                (interfaceNumber <= 0)) {
+        return methods;
+    }
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    if (interfaces.IsNull()) {
+        return methods;
+    }
+    if (FAILED(klass->GetAllInterfaces(interfaces))) {
+        return methods;
+    }
+
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        IMetaInterface* mintf = interfaces[i];
+        if (nullptr == mintf) {
+            continue;
+        }
+
+        Integer methodNumber = 0;
+        if (FAILED(mintf->GetMethodNumber(methodNumber))) {
+            continue;
+        }
+
+        for (Integer m = 0; m < methodNumber; m++) {
+            AutoPtr<IMetaMethod> mm;
+            if (FAILED(mintf->GetMethod(m, mm)) || (nullptr == mm)) {
+                continue;
+            }
+
+            MethodRef ref;
+            ref.interfaceIndex = i;
+            ref.methodIndex = m;
+            (void)mm->GetName(ref.name);
+
+            Integer paramNumber = 0;
+            if (SUCCEEDED(mm->GetParameterNumber(paramNumber)) &&
+                                                    (paramNumber > 0)) {
+                Array<IMetaParameter*> params(paramNumber);
+                if (!params.IsNull() &&
+                        SUCCEEDED(mm->GetAllParameters(params))) {
+                    for (Integer p = 0; p < paramNumber; p++) {
+                        if (nullptr == params[p]) {
+                            continue;
+                        }
+                        IOAttribute ioAttr;
+                        TypeKind kind;
+                        if (FAILED(params[p]->GetIOAttribute(ioAttr))) {
+                            continue;
+                        }
+                        (void)params[p]->GetTypeKind(kind);
+                        if (ioAttr == IOAttribute::IN) {
+                            ref.inArguments++;
+                            if (kind == TypeKind::String) {
+                                ref.hasInString = true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            methods.push_back(ref);
+        }
+    }
+
+    return methods;
+}
+
+// The object every request in here is made for: one that has a method that
+// takes a String, and one that takes nothing at all.
+AutoPtr<IInterface> MakeObject()
+{
+    AutoPtr<IStringTokenizer> tokenizer;
+    if (FAILED(CStringTokenizer::New(String("a b c"), String(" "), false,
+                            IID_IStringTokenizer, (IInterface**)&tokenizer))) {
+        return nullptr;
+    }
+    return tokenizer;
+}
+
+Boolean IsWhole(
+    /* [in] */ IStub* stub,
+    /* [in] */ const MethodRef& method)
+{
+    AutoPtr<IParcel> res;
+    return SUCCEEDED(Ask(stub, MakeRequest(method.interfaceIndex,
+                                           method.methodIndex, {}), res));
+}
+
+//-------------------------------------------------------------------------
+
+/**
+ * The header of a request is whole and the arguments are not there: a
+ * method that is written to take an argument is not called without one.
+ *
+ * What was asked for is the whole of the method's parameters, and what is
+ * behind the header is nothing at all - or one byte of it, which is not
+ * enough for any of them either.
+ */
+TEST(RPCProto, AnArgumentThatIsNotSent)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty()) << "the object has no methods to call";
+
+    Integer asked = 0;
+    for (const MethodRef& method : methods) {
+        if (method.inArguments <= 0) {
+            continue;
+        }
+        asked++;
+
+        for (Integer argBytes : { (Integer)0, (Integer)1, (Integer)2 }) {
+            std::vector<Byte> args(argBytes, (Byte)0x00);
+            AutoPtr<IParcel> res;
+            ECode ec = Ask(stub, MakeRequest(method.interfaceIndex,
+                                             method.methodIndex, args), res);
+
+            EXPECT_TRUE(FAILED(ec))
+                      << "\"" << method.name.string() << "\" is written to"
+                      << " take " << (long long)method.inArguments
+                      << " argument(s), and was called with " << (long long)argBytes
+                      << " byte(s) of them";
+        }
+    }
+
+    EXPECT_LT(0, asked) << "no method of the object takes an argument";
+}
+
+/**
+ * Bytes that are not a request at all: they are turned away, and they are
+ * turned away before anything is asked of the object.
+ */
+TEST(RPCProto, BytesThatAreNotARequest)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    // Nothing at all, and a byte or two of nothing.
+    for (Integer size : { (Integer)0, (Integer)1, (Integer)3, (Integer)7 }) {
+        AutoPtr<IParcel> res;
+        std::vector<Byte> bytes(size, (Byte)0x00);
+        EXPECT_TRUE(FAILED(Ask(stub, bytes, res)))
+                  << (long long)size << " byte(s) were taken as a request";
+    }
+
+    // A magic number that is not the one, and everything else whole.
+    std::vector<Byte> bad = MakeRequest(0, 4, {});
+    ASSERT_GE((Integer)bad.size(), (Integer)sizeof(Integer));
+    for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+        bad[i] = (Byte)0x00;
+    }
+    AutoPtr<IParcel> res;
+    EXPECT_TRUE(FAILED(Ask(stub, bad, res)))
+              << "a request with the wrong magic number was taken";
+
+    // Random bytes, of every length up to a few hundred.
+    std::mt19937 random(20260925);
+    for (Integer round = 0; round < 200; round++) {
+        Integer size = (Integer)(random() % 200);
+        std::vector<Byte> bytes(size);
+        for (Integer i = 0; i < size; i++) {
+            bytes[i] = (Byte)(random() & 0xFF);
+        }
+
+        AutoPtr<IParcel> res2;
+        ECode ec = Ask(stub, bytes, res2);
+
+        // What is asked for is the magic number: bytes that do not carry it
+        // are not a request, however many of them there are.
+        Boolean carriesMagic = false;
+        if (size >= (Integer)sizeof(Integer)) {
+            Integer magic = 0;
+            for (Integer i = 0; i < (Integer)sizeof(Integer); i++) {
+                magic |= ((Integer)(bytes[i] & 0xFF)) << (i * 8);
+            }
+            carriesMagic = (magic == RPC_MAGIC_NUMBER);
+        }
+        if (!carriesMagic) {
+            EXPECT_TRUE(FAILED(ec)) << "round " << (long long)round
+                                    << ": " << (long long)size
+                                    << " random byte(s) were taken";
+        }
+    }
+}
+
+/**
+ * An interface or a method that is not there: the stub says so, and it says
+ * so without asking the object anything.
+ */
+TEST(RPCProto, AnIndexThatIsNotInTheStub)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    const MethodRef& method = methods[0];
+
+    const Integer INTERFACES[] = { -1, INT_MIN, INT_MAX, 1000, 100000 };
+    for (Integer i : INTERFACES) {
+        AutoPtr<IParcel> res;
+        EXPECT_TRUE(FAILED(Ask(stub, MakeRequest(i, method.methodIndex, {}), res)))
+                  << "interface index " << (long long)i << " was taken";
+    }
+
+    const Integer METHODS[] = { -1, INT_MIN, INT_MAX, 1000, 100000 };
+    for (Integer m : METHODS) {
+        AutoPtr<IParcel> res;
+        EXPECT_TRUE(FAILED(Ask(stub, MakeRequest(method.interfaceIndex, m, {}), res)))
+                  << "method index " << (long long)m << " was taken";
+    }
+}
+
+/**
+ * Arguments that are bytes no method was written to take: whatever is made
+ * of them, the object is not left in a state it cannot be called in again.
+ */
+TEST(RPCProto, ArgumentsThatAreNotWhatTheMethodTakes)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    std::mt19937 random(20260926);
+
+    for (const MethodRef& method : methods) {
+        for (Integer round = 0; round < 20; round++) {
+            Integer size = (Integer)(random() % 64);
+            std::vector<Byte> args(size);
+            for (Integer i = 0; i < size; i++) {
+                args[i] = (Byte)(random() & 0xFF);
+            }
+
+            AutoPtr<IParcel> res;
+            (void)Ask(stub, MakeRequest(method.interfaceIndex,
+                                        method.methodIndex, args), res);
+        }
+    }
+
+    // Whatever the object was asked for in between, a method that takes
+    // nothing and does not move the object along is still answered. What
+    // does move it along - the next token out of it - is left out of this:
+    // a call that was answered takes its token, and asking for one that is
+    // not there any more is the object answering for itself, not a stub
+    // that was left unable to answer.
+    for (const MethodRef& method : methods) {
+        if (method.inArguments > 0) {
+            continue;
+        }
+        String name = method.name;
+        if (!name.StartsWith("Count") && !name.StartsWith("Get") &&
+            !name.StartsWith("Has") && !name.StartsWith("Is")) {
+            continue;
+        }
+        EXPECT_TRUE(IsWhole(stub, method))
+                  << "\"" << name.string() << "\" stopped being"
+                  << " answered after the bytes it was given";
+    }
+}
+
+/**
+ * The same request asked twice comes back the same way, and a request that
+ * is not one in between does not change what a request that is one is
+ * answered with.
+ */
+TEST(RPCProto, WhatIsAskedTwiceComesBackTheSame)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    // A method that takes nothing: a whole request for it is only its header.
+    MethodRef whole;
+    Boolean found = false;
+    for (const MethodRef& method : methods) {
+        if (0 == method.inArguments) {
+            whole = method;
+            found = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(found) << "no method of the object takes nothing";
+
+    std::vector<Byte> request = MakeRequest(whole.interfaceIndex,
+                                            whole.methodIndex, {});
+
+    AutoPtr<IParcel> first, second;
+    ECode ecFirst = Ask(stub, request, first);
+    ECode ecSecond = Ask(stub, request, second);
+    EXPECT_EQ(ecFirst, ecSecond);
+
+    // Bytes that are not a request, and then the whole request again.
+    for (Integer round = 0; round < 50; round++) {
+        std::vector<Byte> junk(round, (Byte)0xFF);
+        AutoPtr<IParcel> junkRes;
+        (void)Ask(stub, junk, junkRes);
+    }
+
+    AutoPtr<IParcel> after;
+    ECode ecAfter = Ask(stub, request, after);
+    EXPECT_EQ(ecFirst, ecAfter) << "a whole request was answered differently"
+                                << " after the bytes that were not one";
+
+    // And the object still answers it the same way it did at first.
+    AutoPtr<IParcel> again;
+    EXPECT_EQ(ecFirst, Ask(stub, request, again));
+}
+
+}  // namespace

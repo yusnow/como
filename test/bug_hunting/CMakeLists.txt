@@ -33,6 +33,7 @@
 #   reflect     a method called through reflection, and what it is called with
 #   rpc         a call made over RPC, and the service that answers taken away
 #   nio         a buffer of bytes, its views, and the indexes given to them
+#   rpcproto    the bytes of a request, and what the stub makes of them
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -49,3 +50,4 @@ add_subdirectory(parcel)
 add_subdirectory(reflect)
 add_subdirectory(rpc)
 add_subdirectory(nio)
+add_subdirectory(rpcproto)
