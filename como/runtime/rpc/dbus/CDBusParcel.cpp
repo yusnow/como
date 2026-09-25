@@ -934,7 +934,22 @@ ECode CDBusParcel::ReadInterface(
         Boolean parcelable;
         ipack->IsParcelable(parcelable);
         if (parcelable) {
-            IParcelable::Probe(value)->ReadFromParcel(this);
+            /**
+             * Whether it crosses a parcel whole is what the bytes say it is,
+             * and whether it can is not asked of them: the object that came
+             * back is asked here for the IParcelable it has to have to be read
+             * out of them, and one that has none gives nothing. Nothing is
+             * left half-read behind either - what follows it in the parcel is
+             * nobody's to read as its insides - so the reference is refused
+             * rather than handed over as one that was read.
+             */
+            IParcelable* whole = IParcelable::Probe(value);
+            if (nullptr == whole) {
+                Logger::E("CDBusParcel::ReadInterface",
+                          "The interface does not implement IParcelable.");
+                return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
+            whole->ReadFromParcel(this);
         }
     }
     else {
