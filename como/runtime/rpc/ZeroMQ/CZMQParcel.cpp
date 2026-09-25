@@ -254,7 +254,23 @@ ECode CZMQParcel::ReadString(
         return E_RUNTIME_EXCEPTION;
     }
 
-    value = str;
+    /**
+     * What ends the text stands behind it, and it is written there by whoever
+     * wrote it: it is not looked for behind whatever else the parcel holds,
+     * because nothing there ends this text either and there is no saying
+     * where looking would stop - the text would come back as long as the
+     * bytes behind it are not zero, which is another argument's bytes, or
+     * bytes past the end of everything the parcel was given.
+     *
+     * A length says how much text there is, so the text is taken as that many
+     * bytes: not as everything up to a zero byte that may never come.
+     */
+    if (str[size] != '\0') {
+        value = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    value = String(str, size);
     return NOERROR;
 }
 
@@ -374,6 +390,17 @@ ECode CZMQParcel::ReadComponentID(
     const char *uri = (const char *)ReadInplace(bytes);
     if (nullptr == uri) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    /**
+     * The byte that ends the uri is copied along with it, because the copy is
+     * asked how long it is later - from another parcel, another size on, and
+     * an uri that was written without one ends nothing: asking how long it is
+     * would be answered past the end of memory handed out for it.
+     */
+    if (uri[size] != '\0') {
+        value.mUri = nullptr;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     value.mUri = (const char *)malloc(bytes);
