@@ -130,6 +130,17 @@ static String& TripleHexDump(Triple& triple, String& strBuffer, int elemSize)
 #define MakeParamString(str)    ("\"" + paramName + "\":" + str)
 
 /**
+ * What is shown of a call is what the parcel of it holds, and nothing else: a
+ * value that is not in the parcel is not one that was asked with, and it is
+ * shown as `null` here rather than as whatever a place on the stack happened to
+ * be holding - which is what a read nobody asked the answer of leaves behind.
+ * A display that goes on showing the rest is worth more than one that gives up
+ * on the whole call because a byte of it was missing, so a read that failed is
+ * not the end of it: it is `null`, and the next value is asked for.
+ */
+#define SHOWN_WHAT_WAS_NOT_THERE    MakeParamString("null")
+
+/**
  * 1. refer to InterfaceProxy::MarshalArguments in CProxy.cpp
  * 2. After UnMarshalArguments(), the argParcel->GetDataPosition is NOT 0
  * 3. The output data conforms to JSON specification
@@ -153,27 +164,30 @@ ECode MarshalUtils::UnMarshalArguments(
     (void)method->GetName(methodName);
     strBuffer += ("{\"" + methodName + "\":{");
 
-    Integer N;
-    method->GetParameterNumber(N);
+    Integer N = 0;
+    FAIL_RETURN(method->GetParameterNumber(N));
     for (Integer i = 0;  i < N;  i++) {
         AutoPtr<IMetaParameter> param;
         FAIL_RETURN(method->GetParameter(i, param));
 
         String paramName;
         AutoPtr<IMetaType> type;
-        TypeKind kind;
+        TypeKind kind = TypeKind::Unknown;
         IOAttribute ioAttr;
 
         (void)param->GetName(paramName);
         (void)param->GetType(type);
         (void)param->GetIOAttribute(ioAttr);
-        (void)type->GetTypeKind(kind);
+        FAIL_RETURN(type->GetTypeKind(kind));
 
         if ((ioAttr == IOAttribute::IN) || (ioAttr == IOAttribute::IN_OUT))  {
             switch (kind) {
                 case TypeKind::Char: {
-                    Char value;
-                    argParcel->ReadChar(value);
+                    Char value = 0;
+                    if (FAILED(argParcel->ReadChar(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if ('"' != value) {
                         strBuffer += MakeParamString(String::Format("\"%c\"", value));
                     }
@@ -183,8 +197,11 @@ ECode MarshalUtils::UnMarshalArguments(
                     break;
                 }
                 case TypeKind::Byte: {
-                    Byte value;
-                    argParcel->ReadByte(value);
+                    Byte value = 0;
+                    if (FAILED(argParcel->ReadByte(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if ('"' != value)
                         strBuffer += MakeParamString(String::Format("\"%c\"", value));
                     else
@@ -192,38 +209,56 @@ ECode MarshalUtils::UnMarshalArguments(
                     break;
                 }
                 case TypeKind::Short: {
-                    Short value;
-                    argParcel->ReadShort(value);
+                    Short value = 0;
+                    if (FAILED(argParcel->ReadShort(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
                 case TypeKind::Integer: {
-                    Integer value;
-                    argParcel->ReadInteger(value);
+                    Integer value = 0;
+                    if (FAILED(argParcel->ReadInteger(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
                 case TypeKind::Long: {
-                    Long value;
-                    argParcel->ReadLong(value);
+                    Long value = 0;
+                    if (FAILED(argParcel->ReadLong(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%lld", value));
                     break;
                 }
                 case TypeKind::Float: {
-                    Float value;
-                    argParcel->ReadFloat(value);
+                    Float value = 0;
+                    if (FAILED(argParcel->ReadFloat(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%f", value));
                     break;
                 }
                 case TypeKind::Double: {
-                    Double value;
-                    argParcel->ReadDouble(value);
+                    Double value = 0;
+                    if (FAILED(argParcel->ReadDouble(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%f", value));
                     break;
                 }
                 case TypeKind::Boolean: {
-                    Boolean value;
-                    argParcel->ReadBoolean(value);
+                    Boolean value = 0;
+                    if (FAILED(argParcel->ReadBoolean(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if (value) {
                         strBuffer += MakeParamString("true");
                     }
@@ -233,21 +268,30 @@ ECode MarshalUtils::UnMarshalArguments(
                     break;
                 }
                 case TypeKind::String: {
-                    String value;
-                    argParcel->ReadString(value);
+                    String value = 0;
+                    if (FAILED(argParcel->ReadString(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String("\"") +
                                     value.Replace("\"", "\\\"") + String("\""));
                     break;
                 }
                 case TypeKind::ECode: {
-                    ECode value;
-                    argParcel->ReadECode(value);
+                    ECode value = 0;
+                    if (FAILED(argParcel->ReadECode(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("0x%X", value));
                     break;
                 }
                 case TypeKind::Enum: {
-                    Integer value;
-                    argParcel->ReadEnumeration(value);
+                    Integer value = 0;
+                    if (FAILED(argParcel->ReadEnumeration(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
@@ -262,7 +306,10 @@ ECode MarshalUtils::UnMarshalArguments(
                     }
 
                     Triple value;
-                    argParcel->ReadArray(&value);
+                    if (FAILED(argParcel->ReadArray(&value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     String strTemp;
                     strBuffer += MakeParamString(TripleHexDump(value, strTemp,
                                                      TypeKindSizeOf(elemKind)));
@@ -270,7 +317,17 @@ ECode MarshalUtils::UnMarshalArguments(
                 }
                 case TypeKind::Interface: {
                     AutoPtr<IInterface> value;
-                    argParcel->ReadInterface(value);
+                    if (FAILED(argParcel->ReadInterface(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
+                    /**
+                     * What crossed the parcel is a reference, and
+                     * what there is to show of one is that there
+                     * was one: it is not left out, for want of it
+                     * the rest is not the JSON it says it is.
+                     */
+                    strBuffer += MakeParamString("\"object\"");
                     break;
                 }
                 case TypeKind::CoclassID:
@@ -317,27 +374,30 @@ ECode MarshalUtils::UnUnmarshalResults(
     (void)method->GetName(methodName);
     strBuffer += ("{\"" + methodName + "\":{");
 
-    Integer N;
-    method->GetParameterNumber(N);
+    Integer N = 0;
+    FAIL_RETURN(method->GetParameterNumber(N));
     for (Integer i = 0;  i < N;  i++) {
         AutoPtr<IMetaParameter> param;
         FAIL_RETURN(method->GetParameter(i, param));
 
         String paramName;
         AutoPtr<IMetaType> type;
-        TypeKind kind;
+        TypeKind kind = TypeKind::Unknown;
         IOAttribute ioAttr;
 
         (void)param->GetName(paramName);
         (void)param->GetType(type);
         (void)param->GetIOAttribute(ioAttr);
-        (void)type->GetTypeKind(kind);
+        FAIL_RETURN(type->GetTypeKind(kind));
 
         if ((ioAttr == IOAttribute::OUT) || (ioAttr == IOAttribute::IN_OUT)) {
             switch (kind) {
                 case TypeKind::Char: {
-                    Char value;
-                    resParcel->ReadChar(value);
+                    Char value = 0;
+                    if (FAILED(resParcel->ReadChar(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if ('"' != value) {
                         strBuffer += MakeParamString(String::Format("\"%c\"", value));
                     }
@@ -347,8 +407,11 @@ ECode MarshalUtils::UnUnmarshalResults(
                     break;
                 }
                 case TypeKind::Byte: {
-                    Byte value;
-                    resParcel->ReadByte(value);
+                    Byte value = 0;
+                    if (FAILED(resParcel->ReadByte(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if ('"' != value) {
                         strBuffer += MakeParamString(String::Format("\"%c\"", value));
                     }
@@ -358,38 +421,56 @@ ECode MarshalUtils::UnUnmarshalResults(
                     break;
                 }
                 case TypeKind::Short: {
-                    Short value;
-                    resParcel->ReadShort(value);
+                    Short value = 0;
+                    if (FAILED(resParcel->ReadShort(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
                 case TypeKind::Integer: {
-                    Integer value;
-                    resParcel->ReadInteger(value);
+                    Integer value = 0;
+                    if (FAILED(resParcel->ReadInteger(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
                 case TypeKind::Long: {
-                    Long value;
-                    resParcel->ReadLong(value);
+                    Long value = 0;
+                    if (FAILED(resParcel->ReadLong(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%lld", value));
                     break;
                 }
                 case TypeKind::Float: {
-                    Float value;
-                    resParcel->ReadFloat(value);
+                    Float value = 0;
+                    if (FAILED(resParcel->ReadFloat(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%f", value));
                     break;
                 }
                 case TypeKind::Double: {
-                    Double value;
-                    resParcel->ReadDouble(value);
+                    Double value = 0;
+                    if (FAILED(resParcel->ReadDouble(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%f", value));
                     break;
                 }
                 case TypeKind::Boolean: {
-                    Boolean value;
-                    resParcel->ReadBoolean(value);
+                    Boolean value = 0;
+                    if (FAILED(resParcel->ReadBoolean(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     if (value) {
                         strBuffer += MakeParamString("true");
                     }
@@ -399,21 +480,30 @@ ECode MarshalUtils::UnUnmarshalResults(
                     break;
                 }
                 case TypeKind::String: {
-                    String value;
-                    resParcel->ReadString(value);
+                    String value = 0;
+                    if (FAILED(resParcel->ReadString(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String("\"") +
                                      value.Replace("\"", "\\\"") + String("\""));
                     break;
                 }
                 case TypeKind::ECode: {
-                    ECode value;
-                    resParcel->ReadECode(value);
+                    ECode value = 0;
+                    if (FAILED(resParcel->ReadECode(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("0x%X", value));
                     break;
                 }
                 case TypeKind::Enum: {
-                    Integer value;
-                    resParcel->ReadEnumeration(value);
+                    Integer value = 0;
+                    if (FAILED(resParcel->ReadEnumeration(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     strBuffer += MakeParamString(String::Format("%d", value));
                     break;
                 }
@@ -428,7 +518,10 @@ ECode MarshalUtils::UnUnmarshalResults(
                     }
 
                     Triple value;
-                    resParcel->ReadArray(&value);
+                    if (FAILED(resParcel->ReadArray(&value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     String strTemp;
                     strBuffer += MakeParamString(TripleHexDump(value, strTemp,
                                                      TypeKindSizeOf(elemKind)));
@@ -436,7 +529,17 @@ ECode MarshalUtils::UnUnmarshalResults(
                 }
                 case TypeKind::Interface: {
                     AutoPtr<IInterface> value;
-                    resParcel->ReadInterface(value);
+                    if (FAILED(resParcel->ReadInterface(value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
+                    /**
+                     * What crossed the parcel is a reference, and
+                     * what there is to show of one is that there
+                     * was one: it is not left out, for want of it
+                     * the rest is not the JSON it says it is.
+                     */
+                    strBuffer += MakeParamString("\"object\"");
                     break;
                 }
                 case TypeKind::CoclassID:
@@ -461,7 +564,10 @@ ECode MarshalUtils::UnUnmarshalResults(
                     }
 
                     Triple value;
-                    resParcel->ReadArray(&value);
+                    if (FAILED(resParcel->ReadArray(&value))) {
+                        strBuffer += SHOWN_WHAT_WAS_NOT_THERE;
+                        break;
+                    }
                     String strTemp;
                     strBuffer += MakeParamString(TripleHexDump(value, strTemp,
                                                      TypeKindSizeOf(elemKind)));
