@@ -168,6 +168,12 @@ public:
      */
     std::atomic<bool> mMethodsBuilt { false };
     std::atomic<bool> mConstantsBuilt { false };
+    // Published after the last of the array is written, and asked before
+    // any of it is read: the arrays themselves are filled in by whichever
+    // thread gets there first, and seeing a half of one is seeing an
+    // interface that is not there yet.
+    std::atomic<bool> mInterfacesBuilt { false };
+    std::atomic<bool> mConstructorsBuilt { false };
 };
 
 } // namespace como

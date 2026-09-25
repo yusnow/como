@@ -23,14 +23,21 @@ COMO_INTERFACE_IMPL_1(ClassObject, Object, IClassObject);
 ECode ClassObject::AttachMetadata(
     /* [in] */ IMetaComponent* component)
 {
-    mComponent = component;
+    /**
+     * A class object is one per coclass and is asked for by every thread
+     * that creates an object of it, so the component is handed to it as
+     * many times as there are threads, and always the same one. It is
+     * published, and read back, as one word: what reads it is the code of
+     * the objects it makes, which is not written here.
+     */
+    mComponent.store(component, std::memory_order_release);
     return NOERROR;
 }
 
 ECode ClassObject::GetMetadata(
     /* [out] */ AutoPtr<IMetaComponent>& component)
 {
-    component = mComponent;
+    component = mComponent.load(std::memory_order_acquire);
     return NOERROR;
 }
 

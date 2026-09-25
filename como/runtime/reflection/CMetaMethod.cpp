@@ -349,15 +349,22 @@ ECode CMetaMethod::InvokeImpl(
     if (nullptr == vobj) {
         return E_RUNTIME_EXCEPTION;
     }
-    mVobj = reinterpret_cast<HANDLE>(vobj);
-    reinterpret_cast<HANDLE*>(params)[0] = mVobj;
-    mMethodAddr = vobj->mVtab->mMethods[mIndex];
+    /**
+     * An address belongs to the call that asked for it, not to the method:
+     * a method is shared by every object it is called on, and one thread
+     * writing the address of its object where another is about to use the
+     * address of its own sends the second call to the first object. The
+     * object and the address are kept by the call that asked for them.
+     */
+    HANDLE vobjHandle = reinterpret_cast<HANDLE>(vobj);
+    reinterpret_cast<HANDLE*>(params)[0] = vobjHandle;
+    HANDLE methodAddr = vobj->mVtab->mMethods[mIndex];
 
     if (nullptr == invokeImpl) {
-        return invoke(mMethodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+        return invoke(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
     }
 
-    return invokeImpl(mMethodAddr, params, paramNum + 1, stackParamNum, paramInfos);
+    return invokeImpl(methodAddr, params, paramNum + 1, stackParamNum, paramInfos);
 }
 
 ECode CMetaMethod::Invoke(

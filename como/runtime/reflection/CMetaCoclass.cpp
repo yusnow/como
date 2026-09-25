@@ -449,10 +449,12 @@ ECode CMetaCoclass::CreateObject(
 
 ECode CMetaCoclass::BuildAllConstructors()
 {
-    if (nullptr == mConstructors[0]) {
+    // As with the interfaces: the array is not the place to ask whether it
+    // has been filled in.
+    if (! mConstructorsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mConstructorsLock);
 
-        if (nullptr == mConstructors[0]) {
+        if (! mConstructorsBuilt.load(std::memory_order_relaxed)) {
             MetaInterface* mi = mOwner->mMetadata->mInterfaces[
                  mMetadata->mInterfaceIndexes[mMetadata->mInterfaceNumber - 1]];
             for (Integer i = 0;  i < mi->mMethodNumber;  i++) {
@@ -465,6 +467,8 @@ ECode CMetaCoclass::BuildAllConstructors()
 
                 mConstructors.Set(i, mcObj);
             }
+
+            mConstructorsBuilt.store(true, std::memory_order_release);
         }
     }
 
@@ -473,10 +477,14 @@ ECode CMetaCoclass::BuildAllConstructors()
 
 ECode CMetaCoclass::BuildAllInterfaces()
 {
-    if (nullptr == mInterfaces[0]) {
+    // Whether it is already built is asked of a flag that is published
+    // after the last of it is written: asking it of mInterfaces[0] is
+    // asking the array itself, which another thread may be in the middle
+    // of filling in.
+    if (! mInterfacesBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mInterfacesLock);
 
-        if (nullptr == mInterfaces[0]) {
+        if (! mInterfacesBuilt.load(std::memory_order_relaxed)) {
             for (Integer i = 0;  i < mMetadata->mInterfaceNumber - 1;  i++) {
                 Integer intfIndex = mMetadata->mInterfaceIndexes[i];
                 AutoPtr<IMetaInterface> miObj = mOwner->BuildInterface(intfIndex);
@@ -486,6 +494,8 @@ ECode CMetaCoclass::BuildAllInterfaces()
 
                 mInterfaces.Set(i, miObj);
             }
+
+            mInterfacesBuilt.store(true, std::memory_order_release);
         }
     }
 

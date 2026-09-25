@@ -19,6 +19,8 @@
 
 #include "comoobj.h"
 
+#include <atomic>
+
 namespace como {
 
 class COM_PUBLIC ClassObject
@@ -35,7 +37,13 @@ public:
         /* [out] */ AutoPtr<IMetaComponent>& component) override;
 
 protected:
-    IMetaComponent* mComponent = nullptr;
+    /**
+     * Read by the objects of every coclass as they are created, and written
+     * by every thread that asks for one: an atomic, so that the generated
+     * code which reads it - and which is not written here - reads a value
+     * that was finished being written.
+     */
+    std::atomic<IMetaComponent*> mComponent { nullptr };
 };
 
 } // namespace como
