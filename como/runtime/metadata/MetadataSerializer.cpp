@@ -383,7 +383,9 @@ void MetadataSerializer::DeserializeMetaNamespace(
     if (! mValid) {
         return;
     }
-    if (nullptr == mn) return;
+    if (nullptr == mn) {
+        return;
+    }
 
     mn->mName = reinterpret_cast<char*>(DeserializeAdjust(mn->mName));
     mn->mNamespaces = reinterpret_cast<MetaNamespace**>(DeserializeAdjust(mn->mNamespaces, ArrayBytes(mn->mNamespaceNumber, sizeof(MetaNamespace*))));
@@ -520,7 +522,9 @@ void MetadataSerializer::DeserializeMetaEnumerator(
     if (! mValid) {
         return;
     }
-    if (nullptr == mr) return;
+    if (nullptr == mr) {
+        return;
+    }
 
     mr->mName = reinterpret_cast<char*>(DeserializeAdjust(mr->mName));
 }
@@ -625,7 +629,9 @@ void MetadataSerializer::DeserializeMetaParameter(
     if (! mValid) {
         return;
     }
-    if (nullptr == mp) return;
+    if (nullptr == mp) {
+        return;
+    }
 
     mp->mName = reinterpret_cast<char*>(DeserializeAdjust(mp->mName));
     if (mp->mProperties & PARAMETER_VALUE_DEFAULT) {

@@ -830,6 +830,14 @@ ECode CBinderParcel::SetData(
         return NOERROR;
     }
 
+    /**
+     * Bytes are asked for and none are handed over: there is nothing to copy
+     * them from, and copying them from nowhere reads from nowhere at all.
+     */
+    if (data == 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     mData->setData(reinterpret_cast<uint8_t*>(data), size);
     return NOERROR;
 }

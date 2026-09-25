@@ -244,7 +244,12 @@ ECode CZMQParcel::ReadString(
         return NOERROR;
     }
 
-    const char* str = (const char*)ReadInplace(size + 1);
+    /**
+     * One more than a length as long as an Integer can say is not a length an
+     * Integer can say: it is asked for in a Long, so that what is read is the
+     * text and the byte that ends it.
+     */
+    const char* str = (const char*)ReadInplace((Long)size + 1);
     if (nullptr == str) {
         return E_RUNTIME_EXCEPTION;
     }
@@ -274,19 +279,39 @@ ECode CZMQParcel::ReadCoclassID(
     if (FAILED(ec)) {
         return ec;
     }
+    /**
+     * In the place of the component are eight bytes out of the
+     * parcel, which are not a pointer to anything here: it is read
+     * out of the parcel in its turn, and until it is, there is
+     * none.
+     */
+    value.mCid = nullptr;
 
     Integer tag;
-    ReadInteger(tag);
+    ec = ReadInteger(tag);
+    if (FAILED(ec)) {
+        return ec;
+    }
     if (tag == TAG_NULL) {
         return NOERROR;
     }
 
-    ComponentID* cid = (ComponentID*)malloc(sizeof(ComponentID));
+    /**
+     * What the component is, is read into it: what is not read into it is
+     * nothing, and a component whose uri is whatever the memory it was
+     * made of happened to hold is not one that can be let go of.
+     */
+    ComponentID* cid = (ComponentID*)calloc(1, sizeof(ComponentID));
     if (nullptr == cid) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     value.mCid = cid;
-    return ReadComponentID(*cid);
+    ec = ReadComponentID(*cid);
+    if (FAILED(ec)) {
+        ReleaseCoclassID(value);
+        return ec;
+    }
+    return NOERROR;
 }
 
 ECode CZMQParcel::WriteCoclassID(
@@ -323,9 +348,19 @@ ECode CZMQParcel::ReadComponentID(
     if (FAILED(ec)) {
         return ec;
     }
+    /**
+     * Only the uuid was read: in the place of the uri are eight
+     * bytes out of the parcel, which are not a pointer to anything
+     * here. The uri comes out of the parcel as text, and until it
+     * does there is none.
+     */
+    value.mUri = nullptr;
 
     Integer size;
-    ReadInteger(size);
+    ec = ReadInteger(size);
+    if (FAILED(ec)) {
+        return ec;
+    }
     if (0 == size) {
         return NOERROR;
     }
@@ -334,14 +369,16 @@ ECode CZMQParcel::ReadComponentID(
         return E_RUNTIME_EXCEPTION;
     }
 
-    const char *uri = (const char *)ReadInplace(size + 1);
+    const Long bytes = (Long)size + 1;
+
+    const char *uri = (const char *)ReadInplace(bytes);
     if (nullptr == uri) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    value.mUri = (const char *)malloc(size + 1);
+    value.mUri = (const char *)malloc(bytes);
     if (nullptr != value.mUri) {
-        memcpy(const_cast<char*>(value.mUri), uri, size + 1);
+        memcpy(const_cast<char*>(value.mUri), uri, bytes);
     }
     return NOERROR;
 }
@@ -377,19 +414,34 @@ ECode CZMQParcel::ReadInterfaceID(
     if (FAILED(ec)) {
         return ec;
     }
+    /**
+     * In the place of the component are eight bytes out of the
+     * parcel, which are not a pointer to anything here: it is read
+     * out of the parcel in its turn, and until it is, there is
+     * none.
+     */
+    value.mCid = nullptr;
 
     Integer tag;
-    ReadInteger(tag);
+    ec = ReadInteger(tag);
+    if (FAILED(ec)) {
+        return ec;
+    }
     if (tag == TAG_NULL) {
         return NOERROR;
     }
 
-    ComponentID *cid = (ComponentID*)malloc(sizeof(ComponentID));
+    ComponentID *cid = (ComponentID*)calloc(1, sizeof(ComponentID));
     if (nullptr == cid) {
         return E_OUT_OF_MEMORY_ERROR;
     }
     value.mCid = cid;
-    return ReadComponentID(*cid);
+    ec = ReadComponentID(*cid);
+    if (FAILED(ec)) {
+        ReleaseInterfaceID(value);
+        return ec;
+    }
+    return NOERROR;
 }
 
 ECode CZMQParcel::WriteInterfaceID(
@@ -808,7 +860,10 @@ ECode CZMQParcel::ReadInterface(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     Integer tag;
-    ReadInteger(tag);
+    ec = ReadInteger(tag);
+    if (FAILED(ec)) {
+        return ec;
+    }
     if (tag == TAG_NOT_NULL) {
         AutoPtr<IInterfacePack> ipack;
         ECode ec = CoCreateInterfacePack(RPCType::Remote, ipack);
@@ -894,6 +949,14 @@ ECode CZMQParcel::SetData(
         return NOERROR;
     }
 
+    /**
+     * Bytes are asked for and none are handed over: there is nothing to copy
+     * them from, and copying them from nowhere reads from nowhere at all.
+     */
+    if (data == 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     ECode ec = RestartWrite(size);
     if (SUCCEEDED(ec)) {
         memcpy(mData, reinterpret_cast<Byte*>(data), size);
@@ -970,8 +1033,15 @@ ECode CZMQParcel::Read(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    if ((mDataPos + ALIGN4(len)) >= mDataPos &&
-                  (mDataPos + ALIGN4(len)) <= mDataSize && len <= ALIGN4(len)) {
+    /**
+     * How much there is left to read is asked, not where the end of the read
+     * would fall: a place to read from that is past the end of what is held
+     * is not a place anything can be read from, and adding the length to it
+     * would ask how far past the end of a Long that is.
+     */
+    if ((mDataPos >= 0) && (mDataPos <= mDataSize) &&
+                  ((unsigned long long)(mDataSize - mDataPos) >= ALIGN4(len)) &&
+                  (len <= ALIGN4(len))) {
         memcpy(outData, mData + mDataPos, len);
         mDataPos += ALIGN4(len);
         return NOERROR;
@@ -986,8 +1056,9 @@ const void* CZMQParcel::ReadInplace(
         return nullptr;
     }
 
-    if ((mDataPos + ALIGN4(len)) >= mDataPos &&
-                  (mDataPos + ALIGN4(len)) <= mDataSize && len <= ALIGN4(len)) {
+    if ((mDataPos >= 0) && (mDataPos <= mDataSize) &&
+                  ((unsigned long long)(mDataSize - mDataPos) >= ALIGN4(len)) &&
+                  (len <= ALIGN4(len))) {
         const void* data = mData + mDataPos;
         mDataPos += ALIGN4(len);
         return data;
@@ -1037,19 +1108,14 @@ void* CZMQParcel::WriteInplace(
     Byte* const data = mData + mDataPos;
 
     /**
-     * Set the memory used for alignment to 0U.
+     * Set the memory used for alignment to 0U, a byte at a time:
+     * the room handed out is not aligned for a uint32_t any more than
+     * it is for anything else.
      */
     if (padded != len) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-        static const uint32_t mask[4] = {
-            0x00000000U, 0xffffff00U, 0xffff0000U, 0xff000000U
-        };
-#elif __BYTE_ORDER == __LITTLE_ENDIAN
-        static const uint32_t mask[4] = {
-            0x00000000U, 0x00ffffffU, 0x0000ffffU, 0x000000ffU
-        };
-#endif
-        *reinterpret_cast<uint32_t*>(data + padded - 4) &= mask[padded - len];
+        for (Long i = len; i < padded; i++) {
+            data[i] = 0;
+        }
     }
 
     ec = FinishWrite(padded);
@@ -1081,8 +1147,15 @@ ECode CZMQParcel::GrowData(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    Long newSize = ((mDataSize + len) * 3) / 2;
-    return (newSize <= mDataSize) ?
+    /**
+     * Room is asked for from where the parcel is, and where the
+     * parcel is may have been put past the end of what it holds:
+     * how much it holds says nothing about how far the writing
+     * has to reach.
+     */
+    Long from = (mDataPos > mDataSize) ? mDataPos : mDataSize;
+    Long newSize = ((from + len) * 3) / 2;
+    return (newSize <= from) ?
                                 E_OUT_OF_MEMORY_ERROR : ContinueWrite(newSize);
 }
 
@@ -1189,10 +1262,11 @@ ECode CZMQParcel::ReadAligned(
         mDataPos = ALIGN8(mDataPos);
     }
 
-    if ((mDataPos + sizeof(T)) <= mDataSize) {
+    if ((mDataPos >= 0) && (mDataPos <= mDataSize) &&
+                  ((unsigned long long)(mDataSize - mDataPos) >= sizeof(T))) {
         const void* data = mData + mDataPos;
         mDataPos += sizeof(T);
-        *value = *reinterpret_cast<const T*>(data);
+        memcpy(value, data, sizeof(T));
         return NOERROR;
     }
     else {
@@ -1217,7 +1291,16 @@ ECode CZMQParcel::WriteAligned(
         }
     }
 
-    *reinterpret_cast<T*>(mData + mDataPos) = value;
+    if (mDataPos > oldDataPos) {
+        memset(mData + oldDataPos, 0, mDataPos - oldDataPos);
+    }
+    /**
+     * What the parcel hands out is room aligned for four
+     * bytes, and a T can ask for eight: the value is put in
+     * as bytes, not through a T* of room that is not
+     * aligned for one.
+     */
+    memcpy(mData + mDataPos, &value, sizeof(value));
     return FinishWrite(sizeof(value));
 }
 
