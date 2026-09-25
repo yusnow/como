@@ -66,7 +66,23 @@ static int TypeKindSizeOf(TypeKind typeKind)
 */
 static String& TripleHexDump(Triple& triple, String& strBuffer, int elemSize)
 {
-    const int perLine = abs(16 / elemSize);
+    /**
+     * What one element takes up is asked of the kind of element it is, and some
+     * kinds have no size to give: nothing of theirs is counted out below in
+     * units of a size, and a line of them is sixteen bytes worth - sixteen
+     * divided by how much one takes. Divided by nothing at all, which is a trap
+     * the whole process dies of, however ordinary the call was that was being
+     * shown. An element with no size, and one too wide for a line to hold one
+     * of, is counted out just the same: one at a time, or else a byte at a
+     * time.
+     */
+    int perLine = 16;
+    if (0 != elemSize) {
+        perLine = abs(16 / elemSize);
+    }
+    if (perLine <= 0) {
+        perLine = 1;
+    }
 
     strBuffer.Reserve(triple.mSize * 4);
     strBuffer = "[\"\n";

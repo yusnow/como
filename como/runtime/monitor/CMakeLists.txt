@@ -63,10 +63,12 @@ add_dependencies(RuntimeMonitor cdl component)
 
 COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/RuntimeMonitor.h ${INC_DIR})
 COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/CpuCoreUtils.h ${INC_DIR})
+COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/MarshalUtils.h ${INC_DIR})
 
 set(DEPLOY_HEADERS
     ${MONITOR_SRC_DIR}/RuntimeMonitor.h
     ${MONITOR_SRC_DIR}/CpuCoreUtils.h
+    ${MONITOR_SRC_DIR}/MarshalUtils.h
     DbusUtils.h
 )
 
