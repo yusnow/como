@@ -38,7 +38,6 @@ CMetaMethod::CMetaMethod()
     , mIndex(0)
     , mHasOutArguments(0)
     , mOpaque(0)
-    , mMethodAddr(0)
     , mHotCode(0)
     , mArgListMemory(nullptr)
     , mReturnType(nullptr)
@@ -59,7 +58,6 @@ CMetaMethod::CMetaMethod(
     , mParameters(mMetadata->mParameterNumber)
     , mHasOutArguments(0)
     , mOpaque(0)
-    , mMethodAddr(0)
     , mHotCode(0)
     , mArgListMemory(nullptr)
     , mArgListMemoryLock()
@@ -342,9 +340,10 @@ ECode CMetaMethod::InvokeImpl(
     // Resolve the target vtable from the ACTUAL caller every time.
     // CMetaMethod instances are shared at the interface level across every
     // coclass that implements the interface (and thus across all instances of
-    // those classes), so caching thisObject/mMethodAddr on the first call
-    // would route every later invocation - of any instance, of any class
-    // behind the same interface - to that first object's vtable entry.
+    // those classes), so caching thisObject/the address taken from it on the
+    // first call would route every later invocation - of any instance, of
+    // any class behind the same interface - to that first object's vtable
+    // entry.
     VObject* vobj = reinterpret_cast<VObject*>(thisObject->Probe(mOwner->mIid));
     if (nullptr == vobj) {
         return E_RUNTIME_EXCEPTION;

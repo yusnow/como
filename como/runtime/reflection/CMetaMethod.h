@@ -119,7 +119,6 @@ public:
     Integer         mHasOutArguments;
     AutoPtr<IMetaType> mReturnType;
 
-    HANDLE          mMethodAddr;
     HANDLE          mVobj;
 
     AutoPtr<IArgumentList>  mArgListMemory;
