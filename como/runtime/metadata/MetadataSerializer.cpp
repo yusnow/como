@@ -210,7 +210,7 @@ void MetadataSerializer::SerializeMetaParameter(
         // end of them is not a type that can be asked about.
         if ((mp->mTypeIndex < 0) || (mp->mTypeIndex >= mComponent->mTypeNumber)) {
             if (mValid) {
-                Logger::E("MetadataSerializer",
+                Logger_E("MetadataSerializer",
                           "Metadata names a type %d that is not one of the %d there are.",
                           mp->mTypeIndex, mComponent->mTypeNumber);
                 mValid = false;
@@ -430,7 +430,7 @@ void MetadataSerializer::DeserializeMetaConstant(
         // end of them is not a type that can be asked about.
         if ((mc->mTypeIndex < 0) || (mc->mTypeIndex >= mComponent->mTypeNumber)) {
             if (mValid) {
-                Logger::E("MetadataSerializer",
+                Logger_E("MetadataSerializer",
                           "Metadata names a type %d that is not one of the %d there are.",
                           mc->mTypeIndex, mComponent->mTypeNumber);
                 mValid = false;
@@ -643,7 +643,7 @@ void MetadataSerializer::DeserializeMetaParameter(
         // end of them is not a type that can be asked about.
         if ((mp->mTypeIndex < 0) || (mp->mTypeIndex >= mComponent->mTypeNumber)) {
             if (mValid) {
-                Logger::E("MetadataSerializer",
+                Logger_E("MetadataSerializer",
                           "Metadata names a type %d that is not one of the %d there are.",
                           mp->mTypeIndex, mComponent->mTypeNumber);
                 mValid = false;
@@ -721,7 +721,7 @@ uintptr_t MetadataSerializer::DeserializeAdjust(
     ptrdiff_t off = reinterpret_cast<ptrdiff_t>(addr);
     if ((off < 0) || ((size_t)off > room) || (size > room - (size_t)off)) {
         if (mValid) {
-            Logger::E("MetadataSerializer",
+            Logger_E("MetadataSerializer",
                       "Metadata is not the size it says: an offset of %td, %zu bytes of it, "
                       "is past the %zu bytes there are.", off, size, mMetadataSize);
             mValid = false;

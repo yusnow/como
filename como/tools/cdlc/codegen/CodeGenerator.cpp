@@ -166,8 +166,18 @@ void CodeGenerator::ComponentModeEmitter::EmitConstantsAndTypes()
 
     builder.Append(EmitConstantsAndTypeDeclarationsRecursively(mc->mGlobalNamespace));
 
-    builder.Append("extern void AddComponentRefCount();\n");
-    builder.Append("extern void ReleaseComponentRefCount();\n");
+    /**
+     * Every component brings its own of these two, and every one of them is
+     * about its own component object: they are not for anyone else to link
+     * to. Left visible, the first component loaded is the one whose counting
+     * every later component gets - the loader would then be told a component
+     * can be let go of while an object of it is still held, and the object
+     * would be left standing on a library that is no longer there.
+     */
+    builder.Append("extern __attribute__((visibility(\"hidden\"))) "
+                                        "void AddComponentRefCount();\n");
+    builder.Append("extern __attribute__((visibility(\"hidden\"))) "
+                                        "void ReleaseComponentRefCount();\n");
     builder.Append("\n");
     builder.AppendFormat("#endif // %s\n", defMacro.string());
 
@@ -1003,7 +1013,7 @@ String CodeGenerator::ComponentModeEmitter::EmitComponentObject()
     builder.Append(Properties::INDENT).Append("return sComponentObject.GetStrongCount() == 1;\n");
     builder.Append("}\n");
     builder.Append("\n");
-    builder.Append("void AddComponentRefCount()\n");
+    builder.Append("__attribute__((visibility(\"hidden\"))) void AddComponentRefCount()\n");
     builder.Append("{\n");
     builder.Append(Properties::INDENT).Append("sComponentObject.AddRef();\n");
     builder.Append("}\n");
@@ -1014,7 +1024,7 @@ String CodeGenerator::ComponentModeEmitter::EmitComponentObject()
     builder.Append("#pragma GCC diagnostic ignored \"-Wfree-nonheap-object\"\n");
     builder.Append("#endif\n");
 
-    builder.Append("void ReleaseComponentRefCount()\n");
+    builder.Append("__attribute__((visibility(\"hidden\"))) void ReleaseComponentRefCount()\n");
     builder.Append("{\n");
     builder.Append(Properties::INDENT).Append("if (sComponentObject.GetStrongCount() > 1)\n");
     builder.Append(Properties::INDENT).Append(Properties::INDENT).Append("sComponentObject.Release();\n");
