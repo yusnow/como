@@ -280,6 +280,19 @@ ECode CMetaMethod::InvokeImpl(
 
     CArgumentList* args = (CArgumentList*)argList;
 
+    /**
+     * A method is called with the arguments its own argument list makes.
+     * Called with the list of another method it reads arguments that were
+     * never made: a place past the end of the list, which is neither the
+     * object, nor the number, nor the text the method asks for. What is
+     * called with the arguments of another method is not called at all.
+     */
+    if (nullptr != mMetadata) {
+        if (args->GetParameterNumber() != mMetadata->mParameterNumber) {
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+    }
+
     Byte* params = args->GetParameterBuffer();
     Integer paramNum = args->GetParameterNumber();
     ParameterInfo* paramInfos = args->GetParameterInfos();
@@ -356,6 +369,14 @@ ECode CMetaMethod::Invoke(
     GetName(methodName);
     Logger::V("CMetaMethod::Invoke", "%s", (const char*)methodName);
 #endif
+
+    // The way of calling that does not say what it thinks of what it was
+    // given says the same thing as the two that do: a method with nothing
+    // to call it on, or nothing to call it with, is not called - asking
+    // one of them is not the same as asking the object it is asked of.
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     return InvokeImpl(thisObject, argList, nullptr);
 }
