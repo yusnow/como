@@ -237,10 +237,40 @@ static int handler(void* user, const char* section, const char* name, const char
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
 ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& resBuffer)
 {
+    /**
+     * A command comes in a message, and how far it goes is not asked for before
+     * it is read: twelve bytes of it say what is wanted, and what was read out
+     * of a message that does not hold them is whatever stood beside that
+     * message in the heap - which then asks whatever that happened to say. A
+     * message shorter than the header is not a command anybody wrote.
+     */
+    size_t size = zmq_msg_size(&msg);
+    if (size < sizeof(RTM_Command)) {
+        Logger::E("RuntimeMonitor", "Too short to be a command: %zu byte(s)",
+                                                                        size);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
     switch (rtmCommand->command) {
         case RTM_CommandType::CMD_BY_STRING: {
             String string;
+
+            /**
+             * What is asked for by this command is text standing behind the
+             * header, and text ends at a zero byte of its own: asked where the
+             * message has run out, it is looked for past the end of it, in
+             * whatever memory stands there, and said back to whoever asked -
+             * however far from themselves that happened to be. So the text has
+             * to end inside this message, or there is no text here at all.
+             */
+            size_t sizeText = size - sizeof(RTM_Command);
+            if (nullptr == memchr(rtmCommand->parcel, '\0', sizeText)) {
+                Logger::E("RuntimeMonitor",
+                          "The text of the command does not end in the"
+                          " message: %zu byte(s)", sizeText);
+                return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
 
             // parse monitor commands
             if (ini_parse_string((const char*)rtmCommand->parcel, handler, &string) < 0) {
@@ -250,8 +280,15 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
             Integer len = string.GetByteLength() + 1;
             resBuffer = Array<Byte>(len);
             if (! resBuffer.IsNull()) {
+                /** Nothing said back is not the same as a place to copy it
+                 * from: there is no text behind a String that holds none, and
+                 * nothing is what memcpy is given then unless it is said so. */
+                const char* whatWasSaid = (const char*)string;
+                if (nullptr == whatWasSaid) {
+                    whatWasSaid = "";
+                }
                 // resBuffer.Copy works very slowly
-                memcpy(resBuffer.GetPayload(), (const char*)string, len);
+                memcpy(resBuffer.GetPayload(), whatWasSaid, len);
             }
             else {
                 return E_OUT_OF_MEMORY_ERROR;

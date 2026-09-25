@@ -490,6 +490,19 @@ HandleMessage_Object_ReleasePeer:
                 RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
 
                 /**
+                 * Twelve bytes of a message say what a command asks for, and
+                 * what is read as those twelve out of a message that does not
+                 * hold them is whatever stood beside it in the heap. Whether
+                 * the monitor is to be started, or stopped, is asked of that.
+                 */
+                if (zmq_msg_size(&msg) < sizeof(RTM_Command)) {
+                    Logger::E("threadHandleMessage",
+                                           "RuntimeMonitor, Too short a command");
+                    ec = ZMQ_BAD_PACKET;
+                    goto HandleMessage_RuntimeMonitor;
+                }
+
+                /**
                  * The monitor has to be running for a command of it to have
                  * anything to answer with - what it reports is written into
                  * queues it sets up when it starts, see
@@ -501,7 +514,7 @@ HandleMessage_Object_ReleasePeer:
                 }
 
                 worker = PickWorkerByChannelHandle(hChannel, true);
-                if ((nullptr == worker) || (zmq_msg_size(&msg) < 1)) {
+                if (nullptr == worker) {
                     Logger::E("threadHandleMessage",
                                            "RuntimeMonitor, Bad channel value");
                     ec = ZMQ_BAD_PACKET;
