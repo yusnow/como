@@ -860,7 +860,7 @@ ECode CZMQParcel::ReadInterface(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     Integer tag;
-    ec = ReadInteger(tag);
+    ECode ec = ReadInteger(tag);
     if (FAILED(ec)) {
         return ec;
     }
