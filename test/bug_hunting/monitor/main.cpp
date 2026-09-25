@@ -747,15 +747,22 @@ TEST(MonitorMarshal, AParcelThatHoldsTheWholeCall)
  * is written, and what DeserializeRtmInvokeMethod() turns back into a pointer.
  */
 void BuildRecord(
-    /* [in] */ size_t parcelSize,
-    /* [in] */ const char* uri,
+    /* [in] */ size_t sizeOfParcel,
+    /* [in] */ const ComponentID* cid,
     /* [out] */ Array<Byte>& record,
     /* [out] */ size_t& offsetOfCid)
 {
-    ComponentID cid;
-    memset(&cid, 0, sizeof(ComponentID));
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    if (nullptr != cid) {
+        memcpy(&cidWritten, cid, sizeof(ComponentID));
+    }
+    const char* uri = cidWritten.mUri;
+    if (nullptr == uri) {
+        uri = "";
+    }
 
-    offsetOfCid = sizeof(RTM_InvokeMethod) + parcelSize;
+    offsetOfCid = sizeof(RTM_InvokeMethod) + sizeOfParcel;
     offsetOfCid = (offsetOfCid + alignof(ComponentID) - 1) &
                                             ~(alignof(ComponentID) - 1);
 
@@ -769,8 +776,9 @@ void BuildRecord(
 
     RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)p;
     rtm->length = len;
+    rtm->sizeOfParcel = sizeOfParcel;
     rtm->coclassID.mCid = (ComponentID*)offsetOfCid;
-    memcpy(p + offsetOfCid, &cid, sizeof(ComponentID));
+    memcpy(p + offsetOfCid, &cidWritten, sizeof(ComponentID));
     strcpy((char*)(p + offsetOfCid + sizeof(ComponentID)), uri);
 }
 
@@ -781,9 +789,13 @@ void BuildRecord(
  */
 TEST(MonitorRecord, ARecordThatWasWrittenComesBackRead)
 {
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    cidWritten.mUri = "http://como.component";
+
     Array<Byte> record;
     size_t offset = 0;
-    BuildRecord(0, "http://como.component", record, offset);
+    BuildRecord(0, &cidWritten, record, offset);
     ASSERT_FALSE(record.IsNull());
 
     RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
@@ -804,9 +816,13 @@ TEST(MonitorRecord, ARecordThatWasWrittenComesBackRead)
  */
 TEST(MonitorRecord, AComponentIDThatDoesNotFitInTheRecord)
 {
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    cidWritten.mUri = "http://como.component";
+
     Array<Byte> record;
     size_t offset = 0;
-    BuildRecord(0, "http://como.component", record, offset);
+    BuildRecord(0, &cidWritten, record, offset);
     ASSERT_FALSE(record.IsNull());
 
     size_t cutShort = offset + 8;
@@ -828,9 +844,13 @@ TEST(MonitorRecord, AComponentIDThatDoesNotFitInTheRecord)
  */
 TEST(MonitorRecord, ARecordThatClaimsMoreThanWasHandedOver)
 {
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    cidWritten.mUri = "http://como.component";
+
     Array<Byte> record;
     size_t offset = 0;
-    BuildRecord(0, "http://como.component", record, offset);
+    BuildRecord(0, &cidWritten, record, offset);
     ASSERT_FALSE(record.IsNull());
 
     size_t room = sizeof(RTM_InvokeMethod) + 32;
@@ -858,9 +878,13 @@ TEST(MonitorRecord, ARecordThatClaimsMoreThanWasHandedOver)
  */
 TEST(MonitorRecord, AComponentIDThatLiesInsideTheHeader)
 {
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    cidWritten.mUri = "http://como.component";
+
     Array<Byte> record;
     size_t offset = 0;
-    BuildRecord(0, "http://como.component", record, offset);
+    BuildRecord(0, &cidWritten, record, offset);
     ASSERT_FALSE(record.IsNull());
 
     RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
@@ -880,9 +904,13 @@ TEST(MonitorRecord, AComponentIDThatLiesInsideTheHeader)
  */
 TEST(MonitorRecord, AUriThatDoesNotEndInsideTheRecord)
 {
+    ComponentID cidWritten;
+    memset(&cidWritten, 0, sizeof(ComponentID));
+    cidWritten.mUri = "http://como.component";
+
     Array<Byte> record;
     size_t offset = 0;
-    BuildRecord(0, "http://como.component", record, offset);
+    BuildRecord(0, &cidWritten, record, offset);
     ASSERT_FALSE(record.IsNull());
 
     // the ComponentID is whole, and the uri behind it is not: two bytes of it,
@@ -1066,6 +1094,315 @@ TEST(MonitorCommand, ACommandThatIsWhole)
               << "a command that was obeyed and answered with nothing";
     EXPECT_LT(0, answered.GetLength())
               << "a command obeyed without a word said back";
+}
+
+/**
+ * A method of a component, and what it takes for the monitor to ask about it:
+ * the coclass it belongs to and the interface it is declared in make up the
+ * CoclassID and the InterfaceID of the record, and the index is the number the
+ * record hands straight to GetMethod() - see DumpRtmInvokeMethod().
+ *
+ * What is looked for is a method taking two arguments into the call, of which
+ * the first can be put into a parcel here and the second takes eight bytes to be
+ * read back out of one: a parcel that stopped four bytes too early then holds
+ * the second of them neither wholly nor not at all.
+ */
+struct MethodOfItsComponent
+{
+    AutoPtr<IMetaCoclass> klass;
+    AutoPtr<IMetaInterface> intf;
+    AutoPtr<IMetaMethod> method;
+    Integer index = 0;
+    Parameter asked[2];
+};
+
+ECode MethodAskedOfItsComponent(
+    /* [in] */ IMetaComponent* component,
+    /* [out] */ MethodOfItsComponent& found)
+{
+    Integer klassNumber = 0;
+    FAIL_RETURN(component->GetCoclassNumber(klassNumber));
+    Array<IMetaCoclass*> klasses(klassNumber);
+    FAIL_RETURN(component->GetAllCoclasses(klasses));
+
+    for (Integer i = 0;  i < klasses.GetLength();  i++) {
+        if (nullptr == klasses[i]) {
+            continue;
+        }
+        Integer intfNumber = 0;
+        if (FAILED(klasses[i]->GetInterfaceNumber(intfNumber)) ||
+                                                        (intfNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaInterface*> intfs(intfNumber);
+        if (FAILED(klasses[i]->GetAllInterfaces(intfs))) {
+            continue;
+        }
+
+        for (Integer j = 0;  j < intfs.GetLength();  j++) {
+            if (nullptr == intfs[j]) {
+                continue;
+            }
+            Integer methodNumber = 0;
+            if (FAILED(intfs[j]->GetMethodNumber(methodNumber)) ||
+                                                        (methodNumber <= 0)) {
+                continue;
+            }
+            Array<IMetaMethod*> methods(methodNumber);
+            if (FAILED(intfs[j]->GetAllMethods(methods))) {
+                continue;
+            }
+
+            for (Integer k = 0;  k < methods.GetLength();  k++) {
+                if (nullptr == methods[k]) {
+                    continue;
+                }
+                std::vector<Parameter> params;
+                if (FAILED(ParametersOfMethod(methods[k], params))) {
+                    continue;
+                }
+                std::vector<Parameter> asked;
+                for (const Parameter& param : params) {
+                    if ((param.ioAttr == IOAttribute::IN) ||
+                                        (param.ioAttr == IOAttribute::IN_OUT)) {
+                        asked.push_back(param);
+                    }
+                }
+                if (asked.size() < 2) {
+                    continue;
+                }
+                /**
+                 * Of the first nothing is asked here but that its shape is known,
+                 * so that what precedes the second in the parcel can be counted
+                 * out; the second is what eight bytes are needed for.
+                 */
+                if ((asked[0].kind == TypeKind::String) ||
+                                    ! ValueOfKindCanBeWritten(asked[0].kind)) {
+                    continue;
+                }
+                if ((asked[1].kind != TypeKind::Long) &&
+                                        (asked[1].kind != TypeKind::Double)) {
+                    continue;
+                }
+
+                found.klass = klasses[i];
+                found.intf = intfs[j];
+                found.method = methods[k];
+                found.index = k;
+                found.asked[0] = asked[0];
+                found.asked[1] = asked[1];
+                return NOERROR;
+            }
+        }
+    }
+    return E_NOT_FOUND_EXCEPTION;
+}
+
+/**
+ * The record the monitor writes of a call, asked about afterwards exactly the
+ * way anyone asks about it: written into the queue of the calls this process
+ * serves, and read back out through the command of the monitor that shows them.
+ * What comes back is the text the monitor makes of the record, and every byte of
+ * it went through the door everybody else comes in by.
+ */
+ECode WriteAndDumpRecord(
+    /* [in] */ MethodOfItsComponent& asked,
+    /* [in] */ IParcel* parcel,
+    /* [out] */ String& shown)
+{
+    CoclassID clsId;
+    FAIL_RETURN(asked.klass->GetCoclassID(clsId));
+    InterfaceID iid;
+    FAIL_RETURN(asked.intf->GetInterfaceID(iid));
+
+    FAIL_RETURN(RuntimeMonitor::StartMonitorOnce());
+    FAIL_RETURN(RuntimeMonitor::WriteRtmInvokeMethod(1, 2, clsId, iid,
+                        RTM_ParamTransDirection::CALL_METHOD, asked.index,
+                        parcel, RTM_WhichQueue::InvokeMethodServerQueue));
+
+    MonitorMessage question(sizeof(RTM_Command));
+    if (! question.IsWritten()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    question.SayCommandIs(RTM_CommandType::CMD_Server_Dump_InvokeMethod);
+
+    Array<Byte> answered;
+    FAIL_RETURN(RuntimeMonitor::RuntimeMonitorMsgProcessor(
+                                        question.TheMessage(), answered));
+    if (nullptr == answered.GetPayload()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    shown = String((const char*)answered.GetPayload());
+    return NOERROR;
+}
+
+/**
+ * A parcel that stopped in the middle of an argument - thirty-six bytes, which
+ * is four short of holding it, and thirty-six is not a multiple of eight, so
+ * WriteRtmInvokeMethod() has to put four bytes in front of the ComponentID that
+ * goes in behind them. Four bytes no call ever made.
+ */
+ECode WriteAShortenedParcel(
+    /* [in] */ MethodOfItsComponent& asked,
+    /* [out] */ AutoPtr<IParcel>& parcel)
+{
+    constexpr size_t SIZE_SHORTENED = 36;
+
+    AutoPtr<IParcel> whole;
+    if (FAILED(CoCreateParcel(RPCType::Local, whole)) || (nullptr == whole)) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    ECode ec = WriteInFrontOfArguments(whole);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ec = WriteValueOfKind(whole, asked.asked[0].kind);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    Long dataSize = 0;
+    HANDLE data = 0;
+    FAIL_RETURN(whole->GetDataSize(dataSize));
+    FAIL_RETURN(whole->GetData(data));
+
+    Array<Byte> bytes(SIZE_SHORTENED);
+    Byte* p = bytes.GetPayload();
+    if (nullptr == p) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    memset(p, 0x41, SIZE_SHORTENED);
+    memcpy(p, (Byte*)data, (dataSize < (Long)SIZE_SHORTENED) ? dataSize :
+                                                    (Long)SIZE_SHORTENED);
+
+    AutoPtr<IParcel> shortened;
+    if (FAILED(CoCreateParcel(RPCType::Local, shortened)) ||
+                                                    (nullptr == shortened)) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    FAIL_RETURN(shortened->SetData((HANDLE)p, SIZE_SHORTENED));
+
+    parcel = shortened;
+    return NOERROR;
+}
+
+AutoPtr<IMetaComponent> ComponentOfLibcore()
+{
+    AutoPtr<IClassLoader> loader;
+    if (FAILED(CoGetBootClassLoader(loader)) || (nullptr == loader)) {
+        return nullptr;
+    }
+    AutoPtr<IMetaComponent> component;
+    if (FAILED(loader->LoadComponent(String("libcore.so"), component))) {
+        return nullptr;
+    }
+    return component;
+}
+
+/**
+ * A call whose parcel stopped four bytes too early is a call whose padding
+ * answers for those four bytes: handed over along with the parcel, they give
+ * back a value nobody asked with, and what was made with less than it should
+ * have been is shown as made with a zero.
+ *
+ * What is asked of the record is what its parcel holds, and no more than it.
+ */
+TEST(MonitorDump, AParcelThatStoppedAFewBytesTooEarly)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfLibcore();
+    ASSERT_TRUE(component != nullptr);
+
+    MethodOfItsComponent asked;
+    ASSERT_EQ(NOERROR, MethodAskedOfItsComponent(component, asked))
+              << "no method of libcore.so takes two arguments into the call of"
+              << " which the second is read back out of eight bytes, so"
+              << " nothing is being asked";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, WriteAShortenedParcel(asked, parcel));
+
+    String shown;
+    ASSERT_EQ(NOERROR, WriteAndDumpRecord(asked, parcel, shown));
+
+    EXPECT_TRUE(shown.Contains(String("\"") + asked.asked[0].name + "\":"))
+              << shown.string();
+    EXPECT_FALSE(shown.Contains(String("\"") + asked.asked[0].name + "\":null"))
+              << "what was in the parcel was shown as missing: " << shown.string();
+    EXPECT_TRUE(shown.Contains(String("\"") + asked.asked[1].name + "\":null"))
+              << "what was not wholly in the parcel was shown as something: "
+              << shown.string();
+}
+
+/**
+ * And a parcel that holds the whole call is handed over whole: how much of the
+ * record is parcel data is not the record minus what is known about the rest of
+ * it, it is written in the record.
+ */
+TEST(MonitorDump, ARecordThatHoldsTheWholeParcel)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfLibcore();
+    ASSERT_TRUE(component != nullptr);
+
+    MethodOfItsComponent asked;
+    ASSERT_EQ(NOERROR, MethodAskedOfItsComponent(component, asked));
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, parcel));
+    ASSERT_TRUE(parcel != nullptr);
+    ASSERT_EQ(NOERROR, WriteInFrontOfArguments(parcel));
+    ASSERT_EQ(NOERROR, WriteValueOfKind(parcel, asked.asked[0].kind));
+    ASSERT_EQ(NOERROR, WriteValueOfKind(parcel, asked.asked[1].kind));
+
+    String shown;
+    ASSERT_EQ(NOERROR, WriteAndDumpRecord(asked, parcel, shown));
+
+    EXPECT_FALSE(shown.Contains(String("\"") + asked.asked[0].name + "\":null"))
+              << "what was in the parcel was shown as missing: " << shown.string();
+    EXPECT_FALSE(shown.Contains(String("\"") + asked.asked[1].name + "\":null"))
+              << "what was in the parcel was shown as missing: " << shown.string();
+}
+
+/**
+ * How much parcel data there is is written in the record, and it is written to
+ * be had: a size that is not in the record is not believed, and what it names is
+ * not handed over.
+ */
+TEST(MonitorDump, ARecordThatSaysItsParcelIsLongerThanItHolds)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfLibcore();
+    ASSERT_TRUE(component != nullptr);
+
+    MethodOfItsComponent asked;
+    ASSERT_EQ(NOERROR, MethodAskedOfItsComponent(component, asked));
+
+    /** The component and the coclass are named for the record the way a call
+     * names them, so that what DumpRtmInvokeMethod() asks about first - the
+     * metadata of the coclass - is answered before the parcel is looked at. */
+    ComponentID cid;
+    ASSERT_EQ(NOERROR, component->GetComponentID(cid));
+    CoclassID clsId;
+    ASSERT_EQ(NOERROR, asked.klass->GetCoclassID(clsId));
+    InterfaceID iid;
+    ASSERT_EQ(NOERROR, asked.intf->GetInterfaceID(iid));
+
+    Array<Byte> record;
+    size_t offset = 0;
+    BuildRecord(0, &cid, record, offset);
+    ASSERT_FALSE(record.IsNull());
+
+    RTM_InvokeMethod* rtm = (RTM_InvokeMethod*)record.GetPayload();
+    rtm->coclassID.mUuid = clsId.mUuid;
+    rtm->interfaceID_mUuid = iid.mUuid;
+    ASSERT_NE(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(rtm,
+                                                            record.GetLength()));
+
+    // the whole record is parcel data, it says, ComponentID and all
+    rtm->sizeOfParcel = record.GetLength();
+
+    String shown;
+    EXPECT_TRUE(FAILED(RuntimeMonitor::DumpRtmInvokeMethod(rtm, shown)))
+              << "a record whose parcel runs past what it holds was shown: "
+              << shown.string();
 }
 
 #endif
