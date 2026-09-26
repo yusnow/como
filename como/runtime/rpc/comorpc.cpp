@@ -205,22 +205,28 @@ ECode CoStopAll()
         Logger::E("CoStopAll", "not every dbus dispatcher stopped in time");
     }
 
-    if (nullptr == ThreadPoolExecutor::threadPool) {
-        // The pool is only created on the first use of the runtime, so there
-        // may be nothing to stop.
-        return NOERROR;
+    /**
+     * A pool comes into being only the first time somebody asks the runtime for
+     * it, so each of them is asked separately. They used to be behind one test
+     * of the dbus pool alone: a process with no dbus pool was told NOERROR and
+     * had nothing stopped, though every thread of the others was still running
+     * - and a process with no ZeroMQ pool was dereferencing a null pointer
+     * instead.
+     */
+    if (nullptr != ThreadPoolExecutor::threadPool) {
+        (void)ThreadPoolExecutor::threadPool->StopAll();
     }
 
-    (void)ThreadPoolExecutor::threadPool->StopAll();
-
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
-    // rpc/ZeroMQ
-    TPZA_Executor::threadPool->StopAll();
+    if (nullptr != TPZA_Executor::threadPool) {
+        (void)TPZA_Executor::threadPool->StopAll();
+    }
 #endif
 
 #ifdef COMO_FUNCTION_SAFETY
-    // ThreadPoolChannelInvoke
-    TPCI_Executor::threadPool->StopAll();
+    if (nullptr != TPCI_Executor::threadPool) {
+        (void)TPCI_Executor::threadPool->StopAll();
+    }
 #endif
 
     return NOERROR;
