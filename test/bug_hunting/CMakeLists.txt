@@ -36,6 +36,7 @@
 #   rpcproto    the bytes of a request, and what the stub makes of them
 #   monitor     what the runtime monitor shows a call was made with
 #   util        what the runtime hands to a shell, and what it asks of /proc
+#   zeromq      a request over the wire that is shorter than what it speaks of
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -55,3 +56,9 @@ add_subdirectory(nio)
 add_subdirectory(rpcproto)
 add_subdirectory(monitor)
 add_subdirectory(util)
+
+# Nothing here speaks ZeroMQ unless the transport was built with it, see
+# test/runtime/rpc/CMakeLists.txt.
+if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
+    add_subdirectory(zeromq)
+endif()
