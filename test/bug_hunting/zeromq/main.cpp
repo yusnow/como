@@ -241,6 +241,39 @@ bool AskWholePeerIsAlive(
 }
 
 /**
+ * Asked with `size` bytes of our own choosing, for any of the things a channel
+ * asks its peer: one frame the way every peer writes one, only what is inside
+ * it - and how much - is ours. Says whether it answered, and what it said.
+ */
+bool Ask(
+    /* [in] */ void* socket,
+    /* [in] */ Long objectId,
+    /* [in] */ Integer whatIsAsked,
+    /* [in] */ const char* payload,
+    /* [in] */ size_t size,
+    /* [out] */ ECode& answered)
+{
+    Integer sent = CZMQUtils::CzmqSendBuf(objectId, whatIsAsked, socket,
+                                                (const void *)payload, size);
+    if (sent <= 0) {
+        return false;
+    }
+
+    zmq_msg_t msg;
+    HANDLE hChannel;
+    Integer ec;
+    Integer got = CZMQUtils::CzmqRecvMsg(hChannel, ec, socket, msg, 0);
+    if (got <= 0) {
+        return false;
+    }
+
+    answered = (ECode)ec;
+    zmq_msg_close(&msg);
+
+    return true;
+}
+
+/**
  * Where the identifier came from: a request of eight bytes whose every byte is
  * this one, so that a byte of it anywhere in what comes back was either sent
  * by this request or was reckoned out of nothing anybody sent.
@@ -323,4 +356,89 @@ TEST(ZeroMQFraming, FiveBytesWhereTheRequestSpeaksOfEight)
     EXPECT_EQ(REMEMBERED, answered.state)
               << "what came back was reckoned out of the five bytes nobody was"
               << " asked to remember";
+}
+
+/**
+ * Asked about a component with three bytes, where what such a request brings is
+ * a whole CoclassID - a uuid of sixteen bytes and the component behind it.
+ *
+ * A request that short is not one anybody wrote, and it is answered with the
+ * word that it asked for nothing anybody can answer. It does not go on to look
+ * for a component: what stands in `cid` after a read that failed is nothing at
+ * all, and following the pointer there is following whatever happened to be
+ * lying in that bit of the thread's stack.
+ *
+ * And afterwards the service is still there: one request thrown away is one
+ * request, not the end of the ones coming after it.
+ */
+TEST(ZeroMQFraming, AComponentAskedAboutWithThreeBytes)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId));
+
+    PeerState answered;
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    ASSERT_TRUE(answered.alive);
+
+    const char three[3] = {0x01, 0x02, 0x03};
+    ECode said = NOERROR;
+    ASSERT_TRUE(Ask(socket, objectId, ZmqFunCode::GetComponentMetadata, three,
+                                                    sizeof(three), said))
+                    << "nothing came back of three bytes nobody asked about";
+    EXPECT_TRUE(FAILED(said)) << "three bytes were answered as though they were"
+                              << " a component";
+
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    EXPECT_TRUE(answered.alive) << "the service went down with that request";
+}
+
+/**
+ * Asked about a component with a request that is whole, and says there is no
+ * component to it.
+ *
+ * What a CoclassID carries is the uuid of a coclass and, behind it, the
+ * component that coclass belongs to; whether there is one is written down as a
+ * tag, and a parcel reading such a thing comes back with nothing behind it when
+ * the tag says so. Asked with that - a request anybody's own would write - what
+ * is to be answered is that nothing was asked after: there is no component here
+ * to look for.
+ */
+TEST(ZeroMQFraming, AComponentAskedAboutWithNoComponentToIt)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId));
+
+    PeerState answered;
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    ASSERT_TRUE(answered.alive);
+
+    /**
+     * Written the way the channel writes it: a parcel, and into it a CoclassID
+     * whose uuid nobody need have heard of, with no component behind it.
+     */
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Remote, parcel));
+
+    CoclassID cid;
+    memset(&cid, 0, sizeof(cid));
+    cid.mCid = nullptr;
+    ASSERT_EQ(NOERROR, parcel->WriteCoclassID(cid));
+
+    HANDLE written = 0;
+    Long writtenSize = 0;
+    ASSERT_EQ(NOERROR, parcel->GetData(written));
+    ASSERT_EQ(NOERROR, parcel->GetDataSize(writtenSize));
+    ASSERT_TRUE(writtenSize > 0);
+
+    ECode said = NOERROR;
+    ASSERT_TRUE(Ask(socket, objectId, ZmqFunCode::GetComponentMetadata,
+                       (const char *)written, writtenSize, said))
+                          << "nothing came back of a request with no component";
+    EXPECT_TRUE(FAILED(said)) << "a request that says there is no component was"
+                              << " answered as though it named one";
+
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    EXPECT_TRUE(answered.alive) << "the service went down with that request";
 }
