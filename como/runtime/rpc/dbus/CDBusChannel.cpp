@@ -123,10 +123,17 @@ CDBusChannel::ServiceRunnable::ServiceRunnable(
 
 ECode CDBusChannel::ServiceRunnable::Run()
 {
-    if (conns.size() >= ComoConfig::DBUS_CONNECTION_MAX_NUM) {
-        Logger::E("CDBusChannel::ServiceRunnable::Run",
+    // Read under the lock for the same reason the dispatcher loop counts under
+    // it: another dispatcher may be putting an entry into `conns` right now,
+    // and a vector asked for size while somebody push_back's it answers with
+    // whatever it happens to hold.
+    {
+        Mutex::AutoLock lock(sConnsLock);
+        if (conns.size() >= ComoConfig::DBUS_CONNECTION_MAX_NUM) {
+            Logger::E("CDBusChannel::ServiceRunnable::Run",
                                                  "Too many D-Bus connections.");
-        return E_TOO_MANY_CONNECTION_EXCEPTION;
+            return E_TOO_MANY_CONNECTION_EXCEPTION;
+        }
     }
 
     DBusError err;
@@ -265,18 +272,41 @@ ECode CDBusChannel::ServiceRunnable::Run()
                 }
             }
 
-            for (size_t i = 0;  i < conns.size();  i++) {
+            /**
+             * How far to count belongs to the lock.
+             *
+             * `conns.size()` is asked about the same list that i is used to
+             * index, and between two rounds another dispatcher may take entries
+             * out of it - the size asked for outside the lock, then used down
+             * here as if the list had not changed, is an index past the end.
+             * So the count is made inside the lock, and so is taking the entry
+             * itself out of the list: once this round has its own pointer it no
+             * longer needs the list, and nothing below reads `conns` again.
+             *
+             * The lock is let go before any dispatching starts - what a message
+             * handler does may bring a component up, and nothing else should
+             * have to wait for that. That is also why every dispatcher may
+             * dispatch every connection here without them queueing up on each
+             * other.
+             */
+            for (size_t i = 0; ; i++) {
+                DBusConnectionContainer* container;
                 {
                     Mutex::AutoLock lock(sConnsLock);
-                    conn_dbus = conns[i]->conn;
+                    if (i >= conns.size()) {
+                        break;
+                    }
+                    container = conns[i];
                 }
+
+                conn_dbus = container->conn;
 
                 do {
                     // dbus_connection_read_write_dispatch() return TRUE if the
                     // disconnect message has not been processed
                     if (! dbus_connection_read_write_dispatch(conn_dbus, 0)) {
                         // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
-                        conns[i]->lastAccessTime.tv_sec = 0;
+                        container->lastAccessTime.tv_sec = 0;
                         connsNeedCheck = true;
                     }
 
@@ -287,7 +317,7 @@ ECode CDBusChannel::ServiceRunnable::Run()
                     // queue, or we have raw bytes buffered up that need to be parsed. When these bytes
                     // are parsed, they may not add up to an entire message. Thus, it's possible to see
                     // a status of DBUS_DISPATCH_DATA_REMAINS but not have a message yet.
-                        clock_gettime(CLOCK_MONOTONIC, &(conns[i]->lastAccessTime));
+                        clock_gettime(CLOCK_MONOTONIC, &(container->lastAccessTime));
                     }
                     else {
                         break;
@@ -296,7 +326,7 @@ ECode CDBusChannel::ServiceRunnable::Run()
 
                 if (mRequestToQuit) {
                     // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
-                    conns[i]->lastAccessTime.tv_sec = 0;
+                    container->lastAccessTime.tv_sec = 0;
                     connsNeedCheck = true;
                 }
 
