@@ -43,6 +43,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
 #include <string>
 
 using namespace como;
@@ -575,4 +576,72 @@ TEST(ZeroMQFraming, EveryFunctionCodeIsAnswered)
             }
         }
     }
+}
+
+/**
+ * How many threads this very process is running.
+ *
+ * The runtime keeps no count anybody can ask for, so it is asked of procfs:
+ * what matters below is only whether a thread is still there.
+ */
+int CountOwnThreads()
+{
+    DIR* tasks = opendir("/proc/self/task");
+    if (nullptr == tasks) {
+        return -1;
+    }
+
+    int n = 0;
+    struct dirent* task;
+    while (nullptr != (task = readdir(tasks))) {
+        if (('.' == task->d_name[0]) &&
+                            (('\0' == task->d_name[1]) || ('.' == task->d_name[1]))) {
+            continue;    // "." and ".."
+        }
+        n++;
+    }
+
+    closedir(tasks);
+    return n;
+}
+
+/**
+ * Everything is told to stop: what is owed is that they really stopped.
+ *
+ * The pools below the runtime run threads of their own that loop until they are
+ * told otherwise, so CoStopAll() is the way down - and what it promises is that
+ * nothing of it is left running afterwards. A thread that is left running does
+ * not just outlive what it worked for: it goes on walking objects the process
+ * is taking apart on its way out, which is how a process of this runtime once
+ * went down with a SIGSEGV while the main thread was busy destroying statics
+ * (static teardown, cores in /var/lib/apport/coredump).
+ *
+ * This case is last: CoStopAll() stops the whole process once and for all, and
+ * every case above needs exactly what it stops.
+ */
+TEST(ZeroMQFraming, EveryThreadIsStoppedWhenEverythingIsToldToStop)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId));
+
+    PeerState answered;
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    ASSERT_TRUE(answered.alive) << "the service has to be up here: the ZeroMQ"
+                                << " side of the runtime is what is told to stop";
+
+    int before = CountOwnThreads();
+    ASSERT_GT(before, 1) << "a process with no thread count tells nothing";
+
+    ECode ec = CoStopAll();
+    EXPECT_EQ(NOERROR, ec);
+
+    int after = CountOwnThreads();
+    printf("threads before %d, after %d\n", before, after);
+    fflush(stdout);
+
+    EXPECT_GT(after, 0) << "everything stopped, itself included";
+    EXPECT_LT(after, before) << "nothing stopped when everything was told to:"
+                             << " " << before << " threads before, " << after
+                             << " after";
 }
