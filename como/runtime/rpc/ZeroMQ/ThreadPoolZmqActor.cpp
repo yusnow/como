@@ -360,24 +360,41 @@ HandleMessage_GetComponentMetadata:
                  * and until the worker is found there is nothing to report.
                  */
                 worker = PickWorkerByChannelHandle(hChannel, true);
-                if ((nullptr == worker) || (zmq_msg_size(&msg) < sizeof(Long))) {
+                if (nullptr == worker) {
                     peerState.alive = false;
                 }
                 else {
-                    peerState.state = worker->state;
+                    /**
+                     * It was asked for and it answered, whatever came of it:
+                     * the worker was asked about, and that is what keeps it
+                     * here.
+                     */
+                    worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                    clock_gettime(CLOCK_MONOTONIC, &(worker->lastAccessTime));
+
+                    if (zmq_msg_size(&msg) < sizeof(Long)) {
+                        /**
+                         * Whether the peer is there is answered out of nothing
+                         * this request carries, and there is no identifier in
+                         * it to remember: eight bytes were read out of five,
+                         * which read past them into whatever stands beside the
+                         * message - and what was read was written down as this
+                         * peer's identifier and handed back with the answer to
+                         * the request after it.
+                         */
+                        peerState.alive = false;
+                    }
+                    else {
+                        peerState.state = worker->state;
+
+                        // Remember the Identifier (a Long type data) passed in
+                        // the client request
+                        worker->state = *(Long*)zmq_msg_data(&msg);
+                    }
                 }
 
                 (void)CZMQUtils::CzmqSendBuf(hChannel, NOERROR, socket,
                                    (const void *)&peerState, sizeof(peerState));
-
-                if (nullptr != worker) {
-                    // Remember the Identifier (a Long type data) passed in the
-                    // client request
-                    worker->state = *(Long*)zmq_msg_data(&msg);
-
-                    worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
-                    clock_gettime(CLOCK_MONOTONIC, &(worker->lastAccessTime));
-                }
 
                 zmq_msg_close(&msg);
 
