@@ -35,6 +35,7 @@
 #   nio         a buffer of bytes, its views, and the indexes given to them
 #   rpcproto    the bytes of a request, and what the stub makes of them
 #   monitor     what the runtime monitor shows a call was made with
+#   util        what the runtime hands to a shell, and what it asks of /proc
 
 set(BUGHUNT_OBJ_DIR ${TEST_OBJ_DIR}/bug_hunting)
 
@@ -53,3 +54,4 @@ add_subdirectory(rpc)
 add_subdirectory(nio)
 add_subdirectory(rpcproto)
 add_subdirectory(monitor)
+add_subdirectory(util)
