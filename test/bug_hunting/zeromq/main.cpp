@@ -86,6 +86,32 @@ void *RunTheProxy(void *arg)
 }
 
 /**
+ * A socket of our own onto the endpoint.
+ *
+ * It is asked for by name because a caller that asked and was answered nothing
+ * cannot ask again on that socket: what the service is still doing afterwards
+ * has to be asked on another one.
+ */
+bool ConnectASocket(
+    /* [out] */ void*& socket)
+{
+    socket = CZMQUtils::CzmqConnectSocket(nullptr, ENDPOINT, ZMQ_REQ);
+    if (nullptr == socket) {
+        return false;
+    }
+
+    /**
+     * Wait for nothing ever: an endpoint nobody answers would leave every
+     * request below hanging long after it stopped being interesting.
+     */
+    int waitMs = 2000;
+    (void)zmq_setsockopt(socket, ZMQ_RCVTIMEO, &waitMs, sizeof(waitMs));
+    (void)zmq_setsockopt(socket, ZMQ_SNDTIMEO, &waitMs, sizeof(waitMs));
+
+    return true;
+}
+
+/**
  * Put up a service of our own in this very process: which endpoint it answers
  * on, an object, and the stub that stands for it.
  *
@@ -144,19 +170,10 @@ bool PutAServerHere(
     // Nobody joins it: it answers requests until this process is done
     (void)pthread_detach(proxy);
 
-    socket = CZMQUtils::CzmqConnectSocket(nullptr, ENDPOINT, ZMQ_REQ);
-    if (nullptr == socket) {
+    if (! ConnectASocket(socket)) {
         Logger::E("PutAServerHere", "no socket to %s", ENDPOINT);
         return false;
     }
-
-    /**
-     * Wait for nothing ever: an endpoint nobody answers would leave every
-     * request below hanging long after it stopped being interesting.
-     */
-    int waitMs = 2000;
-    (void)zmq_setsockopt(socket, ZMQ_RCVTIMEO, &waitMs, sizeof(waitMs));
-    (void)zmq_setsockopt(socket, ZMQ_SNDTIMEO, &waitMs, sizeof(waitMs));
 
     return true;
 }
@@ -441,4 +458,121 @@ TEST(ZeroMQFraming, AComponentAskedAboutWithNoComponentToIt)
 
     ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
     EXPECT_TRUE(answered.alive) << "the service went down with that request";
+}
+
+/**
+ * A call asked of the service that the service cannot carry out.
+ *
+ * What comes of such a call is an answer all the same. The socket a service
+ * answers on is one that has to answer before it may be asked again: one
+ * request left unanswered and every request after it comes back EFSM -
+ * "Operation cannot be accomplished in current state" - for as long as the
+ * service lives, for every peer that was calling on it, while the peer that
+ * asked sits waiting for an answer that is not coming.
+ *
+ * What there is to say when there is nothing to say is one byte, the way every
+ * other answer to a call that did not go through says so.
+ */
+TEST(ZeroMQFraming, ACallThatCannotBeCarriedOutIsAnswered)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId));
+
+    PeerState answered;
+    ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED, answered));
+    ASSERT_TRUE(answered.alive);
+
+    /**
+     * A head the size a caller writes one - three Integers and a Long, see the
+     * request a proxy builds - whose magic number is nobody's.
+     */
+    char asked[24];
+    memset(asked, 0xA5, sizeof(asked));
+
+    ECode said = NOERROR;
+    ASSERT_TRUE(Ask(socket, objectId, ZmqFunCode::Method_Invoke, asked,
+                                                    sizeof(asked), said))
+                    << "nothing came back of a call nobody could carry out";
+    EXPECT_TRUE(FAILED(said)) << "a call that did not go through was answered"
+                              << " as though it had";
+
+    /**
+     * Asked on another socket: this one asked and was answered nothing, and
+     * such a socket does not ask again.
+     */
+    void* again = nullptr;
+    ASSERT_TRUE(ConnectASocket(again));
+    ASSERT_TRUE(AskWholePeerIsAlive(again, objectId, REMEMBERED, answered));
+    EXPECT_TRUE(answered.alive) << "one call that could not be carried out was"
+                                << " the end of every call after it";
+}
+
+/**
+ * Every function code, asked with every length: what the service owes is an
+ * answer.
+ *
+ * A service that answers nothing is not one anybody can call: the socket it
+ * answers on has to answer before it may be asked again, so one request left
+ * behind unanswered is the end of every request after it - for every peer, for
+ * as long as the service lives - and the peer that asked is left waiting for an
+ * answer that is not coming.
+ *
+ * So it is asked here with all of them, one at a time, the lengths a caller
+ * might send and some it would not: whether a request is one it can carry out
+ * is not what decides whether it is answered.
+ *
+ * ReleasePeer is not among them: it is the request that ends a peer, and the
+ * object asked about here is the one every case above asks after.
+ */
+TEST(ZeroMQFraming, EveryFunctionCodeIsAnswered)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId));
+
+    const Integer codes[] = {ZmqFunCode::GetComponentMetadata,
+                             ZmqFunCode::Method_Invoke,
+                             ZmqFunCode::Actor_IsPeerAlive,
+                             ZmqFunCode::Object_Release,
+                             ZmqFunCode::AddService,
+                             ZmqFunCode::GetService,
+                             ZmqFunCode::RemoveService,
+                             ZmqFunCode::RuntimeMonitor,
+                             ZmqFunCode::AnswerECode,
+                             0xDEAD};
+
+    const size_t sizes[] = {1, 3, 8, 24, 64};
+
+    char asked[64];
+    memset(asked, 0xA5, sizeof(asked));
+
+    for (Integer code : codes) {
+        for (size_t size : sizes) {
+            if (nullptr == socket) {
+                ASSERT_TRUE(ConnectASocket(socket));
+            }
+
+            PeerState answered;
+            ASSERT_TRUE(AskWholePeerIsAlive(socket, objectId, REMEMBERED,
+                                                                  answered))
+                    << "the service stopped answering after code 0x" << std::hex
+                    << code << " with " << std::dec << size << " bytes";
+
+            ECode said = NOERROR;
+            bool itAnswered = Ask(socket, objectId, code, asked, size, said);
+            EXPECT_TRUE(itAnswered) << "nothing came back of code 0x" << std::hex
+                                    << code << " with " << std::dec << size
+                                    << " bytes";
+
+            /**
+             * A request the service did not answer leaves this socket unable to
+             * ask again, so the requests after it are asked on another one.
+             */
+            if (! itAnswered) {
+                zmq_close(socket);
+                socket = nullptr;
+            }
+        }
+    }
 }
