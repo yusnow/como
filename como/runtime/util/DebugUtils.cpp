@@ -128,8 +128,17 @@ static void ParseLine(char *line, LinuxMemInfo *memInfo)
     char key[32];
     long value;
 
-    // read a "key: value kB" style line
-    sscanf(line, "%31s %ld", key, &value);
+    /**
+     * Two things may be written here, and whether they were is what sscanf
+     * answers with. On a line with nothing to say there is no key and there is
+     * no value, and they were then looked at as though there were: strlen()
+     * went looking through a place nobody had put a zero byte in, and
+     * key[strlen(key) - 1] wrote wherever the length it found said - which with
+     * a length of none is short of the key rather than in it.
+     */
+    if (2 != sscanf(line, "%31s %ld", key, &value)) {
+        return;
+    }
 
     // remove ':'
     key[strlen(key) - 1] = '\0';
@@ -162,10 +171,18 @@ static void ParseLine(char *line, LinuxMemInfo *memInfo)
  */
 void DebugUtils::GetMemoryInfo(LinuxMemInfo& memInfo)
 {
+    /**
+     * Every figure in it is one the file has a line for, and those it has none
+     * for it does not write - so a caller whose own was not already filled in
+     * read them as whatever it happened to have there, or, worse, as what the
+     * last file read left in them. None is what they stand for before this file
+     * is read, whatever it then has to say.
+     */
+    memset(&memInfo, 0, sizeof(memInfo));
+
     FILE* file = fopen("/proc/meminfo", "r");
 
     if (nullptr == file) {
-        memInfo.memTotal = 0;
         return;
     }
 
@@ -217,11 +234,32 @@ float DebugUtils::GetDiskUsage(const char *disk)
 {
     struct statvfs diskData;
 
-    statvfs(disk, &diskData);
+    /**
+     * What it was asked to write, statvfs writes only when it has an answer
+     * about the disk: failing on one there is no such file for, it answers -1
+     * and leaves the struct exactly as this stack left it. Which is what was
+     * then divided by, nobody having asked.
+     *
+     * Measured: asked about "/" and then asked about a disk that is not there,
+     * what came back was not answered differently - the second asking found the
+     * figures the first had left behind it in that place, and reckoned a share
+     * out of them (root's 0.823847, both times).
+     *
+     * So the answer is asked, and a disk there is nothing to say about is said
+     * the way the failure next door is said.
+     */
+    if (0 != statvfs(disk, &diskData)) {
+        return -1.0f;
+    }
 
     long total = diskData.f_blocks;
     long free = diskData.f_bfree;
     long diff = total - free;
+
+    if (0 == total) {
+        /** Share of nothing is not something this can be asked to say. */
+        return -1.0f;
+    }
 
     return static_cast<float>(diff) / total;
 }

@@ -16,10 +16,17 @@
 
 #include <pthread.h>
 #include <sched.h>
+#include <comodef.h>
 
 namespace como {
 
-class CpuCoreUtils {
+/**
+ * What the runtime has to say about the machine, the processes on it, and where
+ * the time went. Marked COM_PUBLIC because it is asked about from outside this
+ * library - which is what anything passed a process name by a caller amounts
+ * to.
+ */
+class COM_PUBLIC CpuCoreUtils {
 public:
     static int SetThreadAffinity(pthread_t thread, int iCore);
     static int SetProcessAffinity(pid_t pid, int iCore);

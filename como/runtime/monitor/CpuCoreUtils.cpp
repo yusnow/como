@@ -252,19 +252,67 @@ unsigned int CpuCoreUtils::GetProcVirtualmem(unsigned int pid)
     return vmsize;
 }
 
+/**
+ * Whether this is the name of a program, and nothing else: letters, figures,
+ * and the few that come between them.
+ *
+ * What the line below is handed to is a shell, and a shell does as it is asked:
+ * a ';', a '|', a '$', a quote or a backtick behind a name is not part of a
+ * name, it is a command of its own. Nor is any of them anything anybody needs
+ * in order to ask after a program.
+ */
+static bool IsNameOfProgram(const char* name)
+{
+    if ((nullptr == name) || ('\0' == name[0])) {
+        return false;
+    }
+
+    for (size_t i = 0;  '\0' != name[i];  i++) {
+        const char c = name[i];
+
+        if (! ((('a' <= c) && (c <= 'z')) || (('A' <= c) && (c <= 'Z')) ||
+               (('0' <= c) && (c <= '9')) ||
+               ('.' == c) || ('_' == c) || ('-' == c) || ('+' == c))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 // Get Process ID by process_name
 int CpuCoreUtils::GetPidByNameAndUser(const char* process_name, const char* user)
 {
+    /**
+     * Two things about the line built here are not to be guessed at.
+     *
+     * One, it is handed to popen(), which is to say to a shell. A name of a
+     * program is asked after by that name, and whatever else is in it is not
+     * asked for here: it is not run.
+     *
+     * Two, how many characters it wanted was never asked of sprintf(), which was
+     * told nothing about the size of what it was writing into; there were 512
+     * bytes of this stack behind it. What is asked now is how many it needed,
+     * and a line that does not fit in what there is is not run either.
+     */
+    if (! IsNameOfProgram(process_name)) {
+        return 0;
+    }
+
     if (nullptr == user) {
         user = getlogin();
     }
+    if ((nullptr != user) && (! IsNameOfProgram(user))) {
+        return 0;
+    }
 
     char buff[512];
-    if (nullptr != user) {
-        sprintf(buff, "pgrep %s -u %s", process_name, user);
-    }
-    else {
-        sprintf(buff, "pgrep %s", process_name);
+    int made = (nullptr == user) ?
+                        snprintf(buff, sizeof(buff), "pgrep %s", process_name) :
+                        snprintf(buff, sizeof(buff), "pgrep %s -u %s",
+                                                            process_name, user);
+    if ((made < 0) || (made >= (int)sizeof(buff))) {
+        return 0;
     }
 
     FILE *pstr = popen(buff, "r");
