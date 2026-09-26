@@ -381,12 +381,28 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
 #endif
 
         argParcel->SetData(reinterpret_cast<HANDLE>(data), size);
+
+        /**
+         * What a CoclassID carries is the uuid of a coclass and, behind it, the
+         * component that coclass belongs to - and there need not be one:
+         * whether there is is written down as a tag, and a request anybody's
+         * own writes says TAG_NULL when there is not, which is read back as
+         * nothing behind the uuid. What comes out of a read that failed is not
+         * anything anybody put there at all.
+         */
         CoclassID cid;
-        argParcel->ReadCoclassID(cid);
-        AutoPtr<IMetaComponent> mc;
-        CoGetComponentMetadata(*cid.mCid, nullptr, mc);
+        ECode ec = argParcel->ReadCoclassID(cid);
         Array<Byte> metadata;
-        ECode ec = mc->GetSerializedMetadata(metadata);
+        if (SUCCEEDED(ec) && (nullptr == cid.mCid)) {
+            ec = E_NOT_FOUND_EXCEPTION;
+        }
+        if (SUCCEEDED(ec)) {
+            AutoPtr<IMetaComponent> mc;
+            ec = CoGetComponentMetadata(*cid.mCid, nullptr, mc);
+            if (SUCCEEDED(ec)) {
+                ec = mc->GetSerializedMetadata(metadata);
+            }
+        }
         ReleaseCoclassID(cid);
 
         DBusMessage* reply = dbus_message_new_method_return(msg);

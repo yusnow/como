@@ -125,12 +125,26 @@ android::status_t CBinderChannel::ServiceRunnable::onTransact(
             AutoPtr<IParcel> argParcel = new CBinderParcel(
                     const_cast<android::Parcel*>(&data), false);
 
+            /**
+             * What a CoclassID carries is the uuid of a coclass and, behind it,
+             * the component that coclass belongs to - and there need not be
+             * one: whether there is is written down as a tag, read back as
+             * nothing behind the uuid when it says TAG_NULL. What comes out of a
+             * read that failed is not anything anybody put there at all.
+             */
             CoclassID cid;
-            argParcel->ReadCoclassID(cid);
-            AutoPtr<IMetaComponent> mc;
-            CoGetComponentMetadata(*cid.mCid, nullptr, mc);
+            ECode ec = argParcel->ReadCoclassID(cid);
             Array<Byte> metadata;
-            ECode ec = mc->GetSerializedMetadata(metadata);
+            if (SUCCEEDED(ec) && (nullptr == cid.mCid)) {
+                ec = E_NOT_FOUND_EXCEPTION;
+            }
+            if (SUCCEEDED(ec)) {
+                AutoPtr<IMetaComponent> mc;
+                ec = CoGetComponentMetadata(*cid.mCid, nullptr, mc);
+                if (SUCCEEDED(ec)) {
+                    ec = mc->GetSerializedMetadata(metadata);
+                }
+            }
             ReleaseCoclassID(cid);
 
             reply->writeInt32(ec);

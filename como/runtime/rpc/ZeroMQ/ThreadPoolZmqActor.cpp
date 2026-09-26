@@ -303,7 +303,39 @@ HandleMessage_Method_Invoke:
                 }
 
                 CoclassID cid;
-                argParcel->ReadCoclassID(cid);
+                ec = argParcel->ReadCoclassID(cid);
+                if (FAILED(ec)) {
+                    /**
+                     * Asked about a component, and what came did not bring a
+                     * whole CoclassID: there is nothing here to look for, and
+                     * what `cid` holds now is whatever stood in this bit of the
+                     * thread's stack - following `*cid.mCid` out of it follows
+                     * no pointer anybody put there.
+                     */
+                    Logger::E("threadHandleMessage",
+                              "GetComponentMetadata, ReadCoclassID error,"
+                                                        " ECode: 0x%X(%s)", ec,
+                              ComoerrorHelper::GetEcErrorInfo(ec));
+                    goto HandleMessage_GetComponentMetadata;
+                }
+
+                /**
+                 * What a CoclassID carries is the uuid of a coclass and, behind
+                 * it, the component that coclass belongs to - and there need
+                 * not be one: whether there is is written down as a tag, and a
+                 * request anybody's own writes says TAG_NULL when there is not,
+                 * which is read back as nothing behind the uuid. Asking after
+                 * `*cid.mCid` then is asking after a component no request
+                 * named.
+                 */
+                if (nullptr == cid.mCid) {
+                    Logger::E("threadHandleMessage",
+                              "GetComponentMetadata, no component to coclass"
+                                                     " 0x%X", cid.mUuid.mData1);
+                    ec = E_NOT_FOUND_EXCEPTION;
+                    goto HandleMessage_GetComponentMetadata;
+                }
+
                 ec = CoGetComponentMetadata(*cid.mCid, nullptr, mc);
                 if (FAILED(ec)) {
                     Logger::E("threadHandleMessage",
