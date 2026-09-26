@@ -226,6 +226,26 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
                 resParcel->GetData(resData);
                 resParcel->GetDataSize(resSize);
 
+                /**
+                 * A call that did not go through has nothing to hand back, and
+                 * a parcel nothing was written to holds no bytes at all - but
+                 * what is owed here is an answer, not a parcel: this is the
+                 * socket that has to answer before it may be asked again, and
+                 * nothing sent of a request that came in leaves it answering
+                 * "Operation cannot be accomplished in current state" (EFSM) to
+                 * every request after it, for as long as this service lives -
+                 * for every peer calling on it, while the peer that asked waits
+                 * for an answer that is not coming.
+                 *
+                 * Nothing to say is one byte, the way every other answer to a
+                 * call that did not go through says so: no bytes is a length
+                 * CzmqSendBuf() does not send.
+                 */
+                if ((0 == resSize) || (0 == resData)) {
+                    resData = reinterpret_cast<HANDLE>((char*)"");
+                    resSize = 1;
+                }
+
 HandleMessage_Method_Invoke:
                 zmq_msg_close(&msg);
                 if (ZMQ_SUB != option_value) {
