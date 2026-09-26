@@ -35,7 +35,32 @@ typedef struct tagDBusConnectionContainer {
     struct timespec lastAccessTime;
 } DBusConnectionContainer;
 
-static std::vector<DBusConnectionContainer*> conns;
+/**
+ * The connections being served. Nobody lets this table go.
+ *
+ * A dispatcher thread walks it for as long as the process lives, and a
+ * dispatcher is asked to stop by nobody except CoStopAll() - ShutdownDBusService()
+ * plus WaitDBusServiceShutdown(), which is what it calls. A process that never
+ * asks therefore reaches its own static destructors with these threads still
+ * running, and the main thread destroys this very vector while one of them is
+ * reading it: AddressSanitizer answers here with heap-use-after-free, a 128-byte
+ * region freed by thread T0 and read from ServiceRunnable::Run below.
+ *
+ * So this one is handed out of anybody's hands on purpose, and stays until the
+ * process is gone. What it costs is these bytes never coming back; the lock and
+ * the entries are all still answered for, and a vector nobody destroys is a
+ * vector every dispatcher can go on reading. Nothing else here is touched: what
+ * a thread may do to this list is the lock's business, and the lock is unchanged.
+ *
+ * Initialising a reference from a pointer like this keeps every line below
+ * reading as it always did, and within one file the static initialisations run
+ * in the order they are written, so what `conns` is made of exists before `conns`
+ * itself is made.
+ */
+static std::vector<DBusConnectionContainer*>* sConnsKept =
+                            new std::vector<DBusConnectionContainer*>();
+static std::vector<DBusConnectionContainer*>& conns = *sConnsKept;
+
 static int num_DBUS_DISPATCHER = 0;
 static struct timespec lastCheckConnExpireTime = {0,0};
 
