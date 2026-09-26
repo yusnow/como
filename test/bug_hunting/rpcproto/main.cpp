@@ -246,6 +246,136 @@ Boolean IsWhole(
                                            method.methodIndex, {}), res));
 }
 
+// The arguments a method is written to take, written out the way whoever is
+// asking it writes them - each one by the call the proxy itself makes for its
+// kind - so that what comes out is a request the stub takes as a whole one.
+//
+// A request made this way reaches places a request of random bytes does not:
+// random ones are turned away at the first length they are asked for, while
+// one that is whole is read to the end of what it carries, past every length
+// into the argument itself.
+Boolean WriteGoodArguments(
+    /* [in] */ IInterface* object,
+    /* [in] */ const MethodRef& method,
+    /* [in] */ IParcel* parcel)
+{
+    AutoPtr<IObject> obj = IObject::Probe(object);
+    if (nullptr == obj) {
+        return false;
+    }
+
+    AutoPtr<IMetaCoclass> klass;
+    if (FAILED(obj->GetCoclass(klass)) || (nullptr == klass)) {
+        return false;
+    }
+
+    Integer interfaceNumber = 0;
+    if (FAILED(klass->GetInterfaceNumber(interfaceNumber)) ||
+                                            (interfaceNumber <= 0)) {
+        return false;
+    }
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    if (interfaces.IsNull() || FAILED(klass->GetAllInterfaces(interfaces))) {
+        return false;
+    }
+    if (method.interfaceIndex >= interfaceNumber) {
+        return false;
+    }
+
+    IMetaInterface* mintf = interfaces[method.interfaceIndex];
+    if (nullptr == mintf) {
+        return false;
+    }
+
+    AutoPtr<IMetaMethod> mm;
+    if (FAILED(mintf->GetMethod(method.methodIndex, mm)) || (nullptr == mm)) {
+        return false;
+    }
+
+    Integer paramNumber = 0;
+    if (FAILED(mm->GetParameterNumber(paramNumber)) || (paramNumber <= 0)) {
+        return false;
+    }
+
+    Array<IMetaParameter*> params(paramNumber);
+    if (params.IsNull() || FAILED(mm->GetAllParameters(params))) {
+        return false;
+    }
+
+    /**
+     * A method is left out when one of its arguments is of a kind this was not
+     * written to write: a request with that one missing is not a whole request,
+     * which is what the case below wants to change bytes of.
+     */
+    Boolean everyOneWritten = true;
+
+    for (Integer p = 0;  p < paramNumber;  p++) {
+        IMetaParameter* param = params[p];
+        if (nullptr == param) {
+            continue;
+        }
+
+        IOAttribute ioAttr;
+        if (FAILED(param->GetIOAttribute(ioAttr)) ||
+                                    (ioAttr != IOAttribute::IN)) {
+            continue;    // what comes back is written by the object, not here
+        }
+
+        TypeKind kind;
+        if (FAILED(param->GetTypeKind(kind))) {
+            continue;
+        }
+
+        switch (kind) {
+            case TypeKind::Char:
+                (void)parcel->WriteChar('q');
+                break;
+            case TypeKind::Byte:
+                (void)parcel->WriteByte(1);
+                break;
+            case TypeKind::Short:
+                (void)parcel->WriteShort(1);
+                break;
+            case TypeKind::Integer:
+                /** Zero rather than something else: an index of nothing is
+                 *  what most of these arguments are, and an object asked for
+                 *  the interface or the item numbered zero answers. */
+                (void)parcel->WriteInteger(0);
+                break;
+            case TypeKind::Long:
+                (void)parcel->WriteLong(1);
+                break;
+            case TypeKind::Float:
+                (void)parcel->WriteFloat(1.0f);
+                break;
+            case TypeKind::Double:
+                (void)parcel->WriteDouble(1.0);
+                break;
+            case TypeKind::Boolean:
+                (void)parcel->WriteBoolean(true);
+                break;
+            case TypeKind::String:
+                (void)parcel->WriteString(String("a string that is asked for"));
+                break;
+            case TypeKind::ECode:
+                (void)parcel->WriteECode(NOERROR);
+                break;
+            case TypeKind::Enum:
+                (void)parcel->WriteEnumeration(1);
+                break;
+            case TypeKind::Interface:
+                (void)parcel->WriteInterface(nullptr);
+                break;
+            default:
+                everyOneWritten = false;
+                break;    // an argument nobody was asked for is written no way
+        }
+    }
+
+    return everyOneWritten;
+}
+
 //-------------------------------------------------------------------------
 
 /**
@@ -494,3 +624,127 @@ TEST(RPCProto, WhatIsAskedTwiceComesBackTheSame)
 }
 
 }  // namespace
+
+/**
+ * A request that is whole, with bytes of it changed: whatever a method is
+ * given, it is given as something the stub read out of a parcel, and it is
+ * not asked for anything that is not there.
+ *
+ * This is the case the two above it do not reach. Random bytes are turned
+ * away at once - the first length asked for is not one any parcel could have
+ * held - so a whole request is made first, the way whoever calls the object
+ * makes it, and it is that request whose bytes are changed: one of them, a
+ * handful of them, or everything behind the header cut off at some place or
+ * other. Those are requests the stub reads to the end of what they carry, and
+ * where a length that is not one is left unanswered it is read as far as it
+ * goes.
+ */
+TEST(RPCProto, AWholeRequestWithBytesOfItChanged)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    std::mt19937 random(20260927);
+
+    /**
+     * Only the header is left alone: changing it changes which method is
+     * being asked for, and that is another case's business.
+     */
+    const size_t HEADER = 24;
+
+    /** How many of these methods were asked with the arguments they take: a
+     *  request none of them was written to take would change bytes nobody
+     *  reads. */
+    Integer takenWhole = 0;
+
+    for (const MethodRef& method : methods) {
+        if (method.inArguments == 0) {
+            continue;    // a request with no arguments to it has nothing here
+        }
+
+        AutoPtr<IParcel> writer;
+        ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+        if (! WriteGoodArguments(object, method, writer)) {
+            continue;    // an argument this cannot write out is another sort
+        }
+
+        HANDLE argsData = 0;
+        Long argsSize = 0;
+        ASSERT_EQ(NOERROR, writer->GetData(argsData));
+        ASSERT_EQ(NOERROR, writer->GetDataSize(argsSize));
+        ASSERT_GT(argsSize, 0) << method.name.string();
+
+        std::vector<Byte> args(reinterpret_cast<Byte*>(argsData),
+                    reinterpret_cast<Byte*>(argsData) + (size_t)argsSize);
+
+        const std::vector<Byte> whole = MakeRequest(method.interfaceIndex,
+                                                    method.methodIndex, args);
+        ASSERT_GT(whole.size(), HEADER);
+
+        /**
+         * Whatever this method answers for these arguments - an answer it is
+         * allowed to refuse them - it answers the same thing when it is asked
+         * the same thing twice. Some of them do refuse: an index that is asked
+         * for an interface that is not there is one of the arguments here, and
+         * refusing an index of that sort is the method answering for itself.
+         */
+        AutoPtr<IParcel> once;
+        AutoPtr<IParcel> twice;
+        ECode first = Ask(stub, whole, once);
+        ECode second = Ask(stub, whole, twice);
+        EXPECT_EQ(first, second) << "\"" << method.name.string() << "\" was"
+                    << " asked the whole request twice and answered 0x"
+                    << std::hex << (long long)first << " then 0x"
+                    << (long long)second << std::dec;
+        if (SUCCEEDED(first)) {
+            takenWhole++;
+        }
+
+        for (Integer round = 0;  round < 40;  round++) {
+            std::vector<Byte> request = whole;
+
+            if ((random() % 2) == 0) {
+                Integer howMany = 1 + (Integer)(random() % 4);
+                for (Integer i = 0;  i < howMany;  i++) {
+                    size_t at = HEADER +
+                            (size_t)(random() % (request.size() - HEADER));
+                    request[at] = (Byte)(random() & 0xFF);
+                }
+            }
+            else {
+                /** A request that stops short somewhere behind the header. */
+                request.resize(HEADER +
+                        (size_t)(random() % (request.size() - HEADER + 1)));
+            }
+
+            AutoPtr<IParcel> answer;
+            (void)Ask(stub, request, answer);
+        }
+    }
+
+    EXPECT_GT(takenWhole, 0) << "no method was asked with the arguments it"
+                             << " takes: there was nothing here to change the"
+                             << " bytes of";
+
+    /** And the object still answers a request that is whole. */
+    for (const MethodRef& method : methods) {
+        if (method.inArguments > 0) {
+            continue;
+        }
+        String name = method.name;
+        if (!name.StartsWith("Count") && !name.StartsWith("Get") &&
+            !name.StartsWith("Has") && !name.StartsWith("Is")) {
+            continue;
+        }
+        EXPECT_TRUE(IsWhole(stub, method))
+                  << "the request for \"" << name.string() << " stopped"
+                  << " being answered after the requests that were changed";
+    }
+}
