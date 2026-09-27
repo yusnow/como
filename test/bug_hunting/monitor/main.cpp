@@ -1511,6 +1511,307 @@ TEST(MonitorDump, ATimeThatDoesFitInTwentyBytes)
 
 #endif
 
+/**
+ * What is shown of an array has to be the array: all of it, and nothing past
+ * it. `mSize` is how many elements the array holds and not how many bytes, and
+ * what stands in it is the kind it says it holds - which is the kind that came
+ * over the parcel, and is not always the kind the method declares.
+ */
+namespace {
+
+/**
+ * A method that takes one array and nothing else: the first thing in the
+ * parcel is then the array, and what is asked about below is what the monitor
+ * makes of it.
+ */
+Boolean FindMethodTaking(
+    /* [in] */ TypeKind elementKind,
+    /* [out] */ AutoPtr<IMetaMethod>& method,
+    /* [out] */ String& methodName)
+{
+    AutoPtr<IClassLoader> loader;
+    if (FAILED(CoGetBootClassLoader(loader)) || (nullptr == loader)) {
+        return false;
+    }
+
+    AutoPtr<IMetaComponent> component;
+    if (FAILED(loader->LoadComponent(String("libcore.so"), component)) ||
+                                                    (nullptr == component)) {
+        return false;
+    }
+
+    Integer klassNumber = 0;
+    if (FAILED(component->GetCoclassNumber(klassNumber)) ||
+                                                        (klassNumber <= 0)) {
+        return false;
+    }
+    Array<IMetaCoclass*> klasses(klassNumber);
+    if (FAILED(component->GetAllCoclasses(klasses))) {
+        return false;
+    }
+
+    for (Integer i = 0;  i < klasses.GetLength();  i++) {
+        if (nullptr == klasses[i]) {
+            continue;
+        }
+        Integer intfNumber = 0;
+        if (FAILED(klasses[i]->GetInterfaceNumber(intfNumber)) ||
+                                                        (intfNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaInterface*> intfs(intfNumber);
+        if (FAILED(klasses[i]->GetAllInterfaces(intfs))) {
+            continue;
+        }
+
+        for (Integer j = 0;  j < intfs.GetLength();  j++) {
+            if (nullptr == intfs[j]) {
+                continue;
+            }
+            Integer methodNumber = 0;
+            if (FAILED(intfs[j]->GetMethodNumber(methodNumber)) ||
+                                                        (methodNumber <= 0)) {
+                continue;
+            }
+            Array<IMetaMethod*> methods(methodNumber);
+            if (FAILED(intfs[j]->GetAllMethods(methods))) {
+                continue;
+            }
+
+            for (Integer k = 0;  k < methods.GetLength();  k++) {
+                if (nullptr == methods[k]) {
+                    continue;
+                }
+                Integer paramNumber = 0;
+                if (FAILED(methods[k]->GetParameterNumber(paramNumber)) ||
+                                                        (paramNumber < 1)) {
+                    continue;
+                }
+                AutoPtr<IMetaParameter> param;
+                if (FAILED(methods[k]->GetParameter(0, param))) {
+                    continue;
+                }
+                AutoPtr<IMetaType> type;
+                TypeKind kind = TypeKind::Unknown;
+                IOAttribute ioAttr;
+                if (FAILED(param->GetType(type)) ||
+                        FAILED(type->GetTypeKind(kind)) ||
+                        FAILED(param->GetIOAttribute(ioAttr))) {
+                    continue;
+                }
+                if ((kind != TypeKind::Array) ||
+                                            (ioAttr != IOAttribute::IN)) {
+                    continue;
+                }
+                TypeKind found = TypeKind::Unknown;
+                if (FAILED(ElementKindOfArray(type, found))) {
+                    continue;
+                }
+                if (found != elementKind) {
+                    continue;
+                }
+
+                method = methods[k];
+                (void)methods[k]->GetName(methodName);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * An array written into a parcel the way the parcel itself writes one, and the
+ * parcel asked to start over from the beginning of it.
+ */
+ECode ParcelHoldingOneArray(
+    /* [in] */ TypeKind kind,
+    /* [in] */ Long elementNumber,
+    /* [out] */ AutoPtr<IParcel>& parcel)
+{
+    if (FAILED(CoCreateParcel(RPCType::Local, parcel)) ||
+                                                    (nullptr == parcel)) {
+        return E_RUNTIME_EXCEPTION;
+    }
+
+    /**
+     * What a parcel of a call holds in front of the arguments: three Integers
+     * and a Long, eight bytes apiece, and it is past those that UnMarshalArguments
+     * starts asking.
+     */
+    ECode ec = parcel->WriteInteger(0);
+    if (SUCCEEDED(ec)) {
+        ec = parcel->WriteInteger(1);
+    }
+    if (SUCCEEDED(ec)) {
+        ec = parcel->WriteInteger(4);
+    }
+    if (SUCCEEDED(ec)) {
+        ec = parcel->WriteLong(2);
+    }
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    /**
+     * Doubles are written as Doubles - one does not show 1.0 by filling eight
+     * bytes with something - and everything else is filled with the same byte,
+     * which is then the byte that comes back.
+     */
+    if (TypeKind::Double == kind) {
+        Array<Double> doubles = Array<Double>::Allocate(elementNumber);
+        for (Long i = 0;  i < elementNumber;  i++) {
+            doubles[i] = (Double)i + 1.0;
+        }
+        return parcel->WriteArray(doubles);
+    }
+
+    Triple array;
+    array.mType = kind;
+    array.mSize = elementNumber;
+    array.AllocData(elementNumber * sizeof(Long));    // room for the widest
+    if (nullptr == array.mData) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    memset(array.mData, 0x41, array.mSize * sizeof(Long));
+
+    ECode ec2 = parcel->WriteArray(array);
+    array.FreeData();
+    if (FAILED(ec2)) {
+        return ec2;
+    }
+    return parcel->SetDataPosition(0);
+}
+
+/**
+ * How many times `what` stands in `shown`: an element of eight bytes all of
+ * them 0x41 is shown as sixteen of them, so counting them is counting the
+ * elements that came to be shown.
+ */
+Integer TimesStandingIn(
+    /* [in] */ const String& shown,
+    /* [in] */ const char* what)
+{
+    if (shown.IsEmpty()) {
+        return 0;
+    }
+
+    Integer times = 0;
+    const char* at = shown.string();
+    while (nullptr != (at = strstr(at, what))) {
+        times++;
+        at += strlen(what);
+    }
+    return times;
+}
+
+} // namespace
+
+/**
+ * An array whose elements are eight bytes wide, written into the parcel the
+ * way the parcel itself writes one: `mSize` of them, and `mSize` of them is not
+ * `mSize` bytes. A walk that goes by bytes up to `mSize` stops after one.
+ */
+TEST(MonitorMarshal, AnArrayOfDoublesComesBackShownWhole)
+{
+    AutoPtr<IMetaMethod> method;
+    String methodName;
+    ASSERT_TRUE(FindMethodTaking(TypeKind::Double, method, methodName))
+              << "no method of libcore.so takes an array of Doubles first, so"
+              << " none was asked to be shown";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, ParcelHoldingOneArray(TypeKind::Double, 3, parcel));
+
+    String shown;
+    ASSERT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(method, parcel, shown))
+              << methodName;
+
+    EXPECT_EQ(3, TimesStandingIn(shown, ".00"))
+              << "three Doubles were handed over and this is what was shown of"
+              << " them: " << shown.string();
+}
+
+/**
+ * An array of Chars: one byte to an element, and here the walk that goes by
+ * bytes up to `mSize` is right - which is what makes it the one to ask about
+ * alongside the others, so that a walk that was changed is not one that was
+ * changed into something that shows less than it did.
+ */
+TEST(MonitorMarshal, AnArrayOfCharsComesBackShownWhole)
+{
+    AutoPtr<IMetaMethod> method;
+    String methodName;
+    ASSERT_TRUE(FindMethodTaking(TypeKind::Char, method, methodName))
+              << "no method of libcore.so takes an array of Chars first, so"
+              << " none was asked to be shown";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, ParcelHoldingOneArray(TypeKind::Char, 5, parcel));
+
+    String shown;
+    ASSERT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(method, parcel, shown))
+              << methodName;
+
+    EXPECT_EQ(5, TimesStandingIn(shown, "41"))
+              << "five Chars were handed over and this is what was shown of"
+              << " them: " << shown.string();
+}
+
+/**
+ * And what stands in an array is what was written into it, which is the kind
+ * the array says and not the kind the method declares: whoever wrote the parcel
+ * is not asked to agree with the metadata. Four Integers where the method
+ * declares Doubles, and the walk that goes eight bytes at a time up to four
+ * stops after the first of them - three quarters of what was handed over is
+ * never shown.
+ */
+TEST(MonitorMarshal, AnArrayThatCameOverAsNarrowerElementsThanItWasDeclared)
+{
+    AutoPtr<IMetaMethod> method;
+    String methodName;
+    ASSERT_TRUE(FindMethodTaking(TypeKind::Double, method, methodName))
+              << "no method of libcore.so takes an array of Doubles first, so"
+              << " none was asked to be shown";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, ParcelHoldingOneArray(TypeKind::Integer, 4, parcel));
+
+    String shown;
+    ASSERT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(method, parcel, shown))
+              << methodName;
+
+    EXPECT_EQ(4, TimesStandingIn(shown, "41414141"))
+              << "four Integers were handed over and this is what was shown of"
+              << " them: " << shown.string();
+}
+
+/**
+ * One Integer where the method declares Doubles: four bytes came over, and
+ * eight are asked of them. Those four are not alone in the world - nothing
+ * beyond them was ever handed over, and a walk that goes past what came over
+ * reads bytes that are somebody else's.
+ */
+TEST(MonitorMarshal, AnArrayOfOneElementDeclaredAsSomethingWider)
+{
+    AutoPtr<IMetaMethod> method;
+    String methodName;
+    ASSERT_TRUE(FindMethodTaking(TypeKind::Double, method, methodName))
+              << "no method of libcore.so takes an array of Doubles first, so"
+              << " none was asked to be shown";
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, ParcelHoldingOneArray(TypeKind::Integer, 1, parcel));
+
+    String shown;
+    ASSERT_EQ(NOERROR, MarshalUtils::UnMarshalArguments(method, parcel, shown))
+              << methodName;
+
+    EXPECT_EQ(1, TimesStandingIn(shown, "41414141"))
+              << "one Integer was handed over and this is what was shown of"
+              << " it: " << shown.string();
+}
+
 int main(
     /* [in] */ int argc,
     /* [in] */ char** argv)

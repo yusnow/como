@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include <stdlib.h>
+#include <string.h>
 #include "util/comolog.h"
 #include "reflection/reflHelpers.h"
 #include "MarshalUtils.h"
@@ -67,62 +68,113 @@ static int TypeKindSizeOf(TypeKind typeKind)
 static String& TripleHexDump(Triple& triple, String& strBuffer, int elemSize)
 {
     /**
-     * What one element takes up is asked of the kind of element it is, and some
-     * kinds have no size to give: nothing of theirs is counted out below in
-     * units of a size, and a line of them is sixteen bytes worth - sixteen
-     * divided by how much one takes. Divided by nothing at all, which is a trap
-     * the whole process dies of, however ordinary the call was that was being
-     * shown. An element with no size, and one too wide for a line to hold one
-     * of, is counted out just the same: one at a time, or else a byte at a
-     * time.
+     * `mSize` is how many elements the array holds, not how many bytes: what
+     * was put into it is `mSize` of them, one `sizeof(kind)` each, and the kind
+     * is the one the array says it holds - which is the kind that crossed the
+     * parcel, and is not necessarily the kind the method declares. A byte
+     * offset walked up to `mSize` therefore stops after a fraction of them - an
+     * eighth of an array of Longs, a quarter of one of Integers - and where the
+     * two kinds disagree it walks off the end of what was copied in, and reads
+     * bytes nobody ever handed over: how many bytes the array has is `mSize`
+     * of the kind it is, and the walk goes by the kind it was declared with.
+     *
+     * So the walk is counted in bytes, up to `mSize` of the kind the array
+     * itself says, and one element is asked for with memcpy: the bytes of an
+     * array are bytes, and neither the alignment nor the type of a Short, an
+     * Integer or a Long is a thing they can be asked to have.
      */
-    int perLine = 16;
-    if (0 != elemSize) {
-        perLine = abs(16 / elemSize);
+    int unit = TypeKindSizeOf(triple.mType);
+    if (0 == unit) {
+        /**
+         * A kind with no size to give - a String, a nested array - is counted
+         * out a byte at a time, the way it always was.
+         */
+        unit = 1;
     }
+
+    Long bytes = (triple.mSize > 0) ? (triple.mSize * unit) : 0;
+
+    /**
+     * A line of them is sixteen bytes worth - sixteen divided by how much one
+     * takes. An element too wide for a line to hold one of is counted out just
+     * the same: one at a time.
+     */
+    int perLine = 16 / unit;
     if (perLine <= 0) {
         perLine = 1;
     }
 
-    strBuffer.Reserve(triple.mSize * 4);
+    strBuffer.Reserve(bytes * 4);
     strBuffer = "[\"\n";
 
     const unsigned char *pc = (const unsigned char *)triple.mData;
-    for (int i = 0;  i < triple.mSize;) {
+    for (Long i = 0;  i + unit <= bytes;  i += unit) {
         if ((i % perLine) == 0) {
             if (i != 0) {
                 strBuffer += String("\n");
             }
         }
 
-        switch (elemSize) {
-            case 2:
-                strBuffer += String::Format(" %04X", *(Short*)&pc[i]);
-                i += sizeof(Short);
+        switch (triple.mType) {
+            case TypeKind::Short: {
+                Short value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %04X", value);
                 break;
-            case 4:
-                strBuffer += String::Format(" %08lX", *(Integer*)&pc[i]);
-                i += sizeof(Integer);
+            }
+            case TypeKind::Integer:
+            case TypeKind::Enum: {
+                Integer value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %08lX", value);
                 break;
-            case 8:
-                strBuffer += String::Format(" %016llX", *(Long*)&pc[i]);
-                i += sizeof(Long);
+            }
+            case TypeKind::Long: {
+                Long value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %016llX", value);
                 break;
-            case -4:
-                strBuffer += String::Format(" %10.2f", *(Float*)&pc[i]);
-                i += sizeof(Float);
+            }
+            case TypeKind::Float: {
+                Float value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %10.2f", value);
                 break;
-            case -8:
-                strBuffer += String::Format(" %16.2lf", *(Double*)&pc[i]);
-                i += sizeof(Double);
+            }
+            case TypeKind::Double: {
+                Double value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %16.2lf", value);
                 break;
+            }
+            case TypeKind::ECode: {
+                ECode value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %08X", value);
+                break;
+            }
+            case TypeKind::HANDLE: {
+                HANDLE value;
+                memcpy(&value, &pc[i], sizeof(value));
+                strBuffer += String::Format(" %016llX", (Long)value);
+                break;
+            }
             default:
+                /**
+                 * A Byte, a Char, a Boolean - one byte each - and every kind
+                 * that has no size to give.
+                 */
                 strBuffer += String::Format(" %02X", pc[i]);
-                i += sizeof(Byte);
         }
     }
 
     strBuffer += String("\n\"]\n");
+
+    /**
+     * `elemSize` was the size the method declares, and it is the kind the array
+     * says that was counted out: it is not asked of again.
+     */
+    (void)elemSize;
 
     return strBuffer;
 }
