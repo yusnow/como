@@ -833,8 +833,18 @@ void *ThreadPoolZmqActor::threadManager(void *threadData)
         CalWaitTime(curTime, 1000 * 60 * 5);    // 60*5 seconds
         while ((! signal_) && (! shutdown)) {
             // The work of cleaning up the mWorkerList later may
-            // also need to be done regularly
-            pthread_cond_timedwait(&pthreadCond, &pthreadMutex, &curTime);
+            // also need to be done regularly - and that is what this wait
+            // running out is for, so it is a reason to go and do it, not a
+            // reason to wait again. Waiting again on the same deadline that
+            // has just run out would return at once, forever, and the list
+            // would never be looked at.
+            //
+            // The deadline is an absolute moment, so it is computed once,
+            // above: a wake that is not that moment being reached goes back
+            // to waiting for the very same moment.
+            if (0 != pthread_cond_timedwait(&pthreadCond, &pthreadMutex, &curTime)) {
+                break;
+            }
         }
         signal_ = false;
 
@@ -1003,6 +1013,23 @@ ThreadPoolZmqActor::ThreadPoolZmqActor()
         return;
     }
 #endif
+
+    /**
+     * Every clock reading in this file is CLOCK_MONOTONIC, and so is the
+     * deadline `CalWaitTime` computes for the manager's wait. But a cond that
+     * is only statically initialized counts against CLOCK_REALTIME, and a
+     * MONOTONIC deadline read on that clock is always in the past: the wait
+     * then answers ETIMEDOUT at once, every time, and the manager spins in
+     * place of waiting for the five minutes it asked for. Measured, 2 s asked
+     * for: 0.000 s waited. So the clock of the cond is set here, before any
+     * thread can wait on it.
+     */
+    pthread_condattr_t condAttr;
+    if (0 == pthread_condattr_init(&condAttr)) {
+        pthread_condattr_setclock(&condAttr, CLOCK_MONOTONIC);
+        pthread_cond_init(&pthreadCond, &condAttr);
+        pthread_condattr_destroy(&condAttr);
+    }
 
     pthread_attr_t threadAddr;
     pthread_attr_init(&threadAddr);
