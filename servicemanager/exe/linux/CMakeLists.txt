@@ -72,9 +72,16 @@ if("$ENV{RedundantComputing_SUPPORT_Enable}" STREQUAL "enable")
     )
     set(PhxpaxosSrc "")
 
-    # <command-line>: warning: "COMO_FUNCTION_SAFETY" redefined
-    #set(Phxpaxos_DEFINITIONS -DCOMO_FUNCTION_SAFETY)
-    set(Phxpaxos_DEFINITIONS "")
+    # Whether the registry of services is kept in a paxos group instead of in
+    # memory is the business of this support, and it is what the
+    # RedundantComputing_SUPPORT blocks in ServiceManager.cpp ask. It used to
+    # be COMO_FUNCTION_SAFETY - which is the timeout of a call, and has
+    # nothing to say about where the registry of services is - and that macro
+    # is defined for the whole build, which is where the redefinition warning
+    # that got this line commented out came from. With the two of them apart,
+    # a build with the timeouts in it no longer has to link the paxos
+    # libraries to build servicemanager at all.
+    set(Phxpaxos_DEFINITIONS -DRedundantComputing_SUPPORT)
 else()
     set(PhxpaxosLib "")
     set(PhxpaxosSrc "")

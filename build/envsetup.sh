@@ -127,6 +127,12 @@ function como_linux_common()
         export BUILD=$BUILD.cov
     fi
 
+    # So is a build with the function safety code in it - the timeouts of
+    # COMO_FUNCTION_SAFETY - for the same reason.
+    if [ -n "${COMO_FUNCTION_SAFETY:-}" ]; then
+        export BUILD=$BUILD.fs
+    fi
+
     export OUT_PATH=$ROOT/out/target/$BUILD
     export BIN_PATH=$ROOT/bin/target/$BUILD
     export DATA_PATH=$ROOT/data
@@ -210,6 +216,20 @@ function como_linux_x64_aubsan()
     export ARCH=x64
     export COMO_SANITIZE=address,undefined
     export VERSION=dbg
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The address and undefined behaviour sanitizers, and the function safety code
+# - the timeouts of COMO_FUNCTION_SAFETY - compiled in. That code is in a
+# build of its own because it is not in a build without it: `ThreadPoolChannelInvoke`
+# is not even compiled, see como/runtime/rpc/CMakeLists.txt.
+function como_linux_x64_aubsan_fs()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=address,undefined
+    export VERSION=dbg
+    export COMO_FUNCTION_SAFETY=enable
     como_linux_common
     export COMO_WITH_RPC=rpc
 }

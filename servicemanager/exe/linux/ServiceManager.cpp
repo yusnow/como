@@ -18,7 +18,7 @@
 #include "mistring.h"
 #include "ServiceManager.h"
 
-#ifdef COMO_FUNCTION_SAFETY
+#ifdef RedundantComputing_SUPPORT
 #include "ComoPhxUtils.h"
 #endif
 
@@ -39,7 +39,7 @@ ECode ServiceManager::AddService(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-#ifndef COMO_FUNCTION_SAFETY
+#ifndef RedundantComputing_SUPPORT
     InterfacePack *ipack = new InterfacePack();
     if (nullptr == ipack) {
         return E_OUT_OF_MEMORY_ERROR;
@@ -80,7 +80,7 @@ ECode ServiceManager::AddService(
         char buf[8192];
         char *s1, *s2, *s3, *s4, *s5, *s6, *s;
 
-        s = MiString::memNewBlockOnce(buf, &poolSize,
+        s = MiString::MemNewBlockOnce(buf, &poolSize,
                                       &s1, object.mServerName.GetLength(),
                                       &s2, object.mDBusName.GetLength(),
                                       &s3, sizeof(object.mCid),
@@ -160,7 +160,7 @@ ECode ServiceManager::GetService(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-#ifndef COMO_FUNCTION_SAFETY
+#ifndef RedundantComputing_SUPPORT
     Mutex::AutoLock lock(mServicesLock);
     *object = mServices.Peek(name);
     if (nullptr == *object) {
@@ -171,7 +171,15 @@ ECode ServiceManager::GetService(
 #else
     if ((nullptr != options) && (! options->GetPaxosServer().IsNull())) {
         std::string value;
-        if (como::ComoPhxUtils::GetStateData(std::string(name), value).empty()) {
+        uint64_t llInstanceID = 0;
+        /**
+         * The answer of the lookup is the `value` it filled in, and not what
+         * `GetStateData` returns: that one is `std::string(nullptr)` when the
+         * key is not in the store, which is not a string anybody may ask
+         * whether it is empty.
+         */
+        como::ComoPhxUtils::GetStateData(std::string(name), value, llInstanceID);
+        if (value.empty()) {
             Logger_D("ServiceManager",
                 "ServiceManager::GetService \"%s\" [E_NOT_FOUND_EXCEPTION]", name.string());
             return E_NOT_FOUND_EXCEPTION;
@@ -192,7 +200,7 @@ ECode ServiceManager::GetService(
         memSize = 4096;
         (*(Int64 *)&memSize).i32.i32_high = 1;   // a value not 0
 
-        s = MiString::memGetBlockOnce((char *)value.c_str(), value.length(),
+        s = MiString::MemGetBlockOnce((char *)value.c_str(), value.length(),
                                       buf1, memSize,
                                       buf2, memSize,
                                       ipack->mCid, sizeof(ipack->mCid),
@@ -231,7 +239,7 @@ ECode ServiceManager::RemoveService(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-#ifdef COMO_FUNCTION_SAFETY
+#ifdef RedundantComputing_SUPPORT
     if ((nullptr != options) && (! options->GetPaxosServer().IsNull())) {
         if (! como::ComoPhxUtils::DelStateData(std::string(name))) {
             return E_NOT_FOUND_EXCEPTION;

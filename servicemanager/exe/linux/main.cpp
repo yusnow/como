@@ -24,7 +24,7 @@
 #include "RpcOverZeroMQ.h"
 #endif
 
-#ifdef COMO_FUNCTION_SAFETY
+#ifdef RedundantComputing_SUPPORT
 #include "ComoPhxUtils.h"
 #endif
 
@@ -32,8 +32,8 @@ using como::Logger;
 using jing::ServiceManager;
 
 jing::ServiceManagerOptions *ServiceManager::options = nullptr;
-#ifdef COMO_FUNCTION_SAFETY
-como::PhxEchoServer *ServiceManager::oEchoServer = nullptr;
+#ifdef RedundantComputing_SUPPORT
+como::PhxFscpServer *ServiceManager::oEchoServer = nullptr;
 #endif
 
 int main(int argc, char** argv)
@@ -59,7 +59,7 @@ int main(int argc, char** argv)
         return 0;
     }
 
-#ifdef COMO_FUNCTION_SAFETY
+#ifdef RedundantComputing_SUPPORT
     if ((nullptr != ServiceManager::options) &&
                        (! ServiceManager::options->GetPaxosServer().IsNull())) {
         int num = 2;
@@ -73,8 +73,8 @@ int main(int argc, char** argv)
             return 2;
         }
 
-        NodeInfo oMyNode;
-        NodeInfoList vecNodeInfoList;
+        como::NodeInfo oMyNode;
+        como::NodeInfoList vecNodeInfoList;
 
         if (como::ComoPhxUtils::RunPaxos(word[0], oMyNode, word[1],
                           vecNodeInfoList, &ServiceManager::oEchoServer) != 0) {

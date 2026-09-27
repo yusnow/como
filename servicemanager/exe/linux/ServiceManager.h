@@ -25,7 +25,14 @@
 #include <dbus/dbus.h>
 #include "ServiceManagerOptions.h"
 
-#ifdef COMO_FUNCTION_SAFETY
+/**
+ * Whether the registry of services is kept in memory or in a paxos group is
+ * the business of the redundant computing support, not of `COMO_FUNCTION_SAFETY`
+ * (which is the timeout of a call, see `ThreadPoolChannelInvoke`). They used to
+ * share one macro, so a build with the timeouts in it could not be linked
+ * without the paxos libraries being linked in as well.
+ */
+#ifdef RedundantComputing_SUPPORT
 #include "ComoPhxUtils.h"
 #endif
 
@@ -91,8 +98,8 @@ public:
     Mutex mServicesLock;
 
     static ServiceManagerOptions *options;
-#ifdef COMO_FUNCTION_SAFETY
-    static como::PhxEchoServer *oEchoServer;
+#ifdef RedundantComputing_SUPPORT
+    static como::PhxFscpServer *oEchoServer;
 #endif
 };
 
