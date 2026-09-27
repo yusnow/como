@@ -24,6 +24,26 @@
 namespace como {
 
 /**
+ * What an element of nothing looks like.
+ *
+ * An index that is not one of the array's has nothing to point at, and an array
+ * that holds nothing has no first element either - pointing at its first
+ * element was what this used to answer such an ask with, and the pointer it
+ * then walked through is the one an empty array keeps: nothing at all. So what
+ * comes back is a stand-in of its own instead, which a caller that went past
+ * the end can read or write without walking into the air, and which no array
+ * ever hands out as one of its own elements. One per kind of element, and one
+ * per thread, so that two threads asking out of bounds are not writing into
+ * each other.
+ */
+template<typename T>
+T& Nowhere()
+{
+    static thread_local T nowhere = T();
+    return nowhere;
+}
+
+/**
  * 1. After `arr = new Array<?>()`, object is constructed, test whether the
  * construction is successful by whether arr->IsNull() is true or false.
  *
@@ -668,12 +688,15 @@ T& Array<T>::operator[](
 {
     T* array = static_cast<T*>(mData);
 
-    // TODO, fix bug
-    // Can not throw exceptions, how to inform the caller parameter error
-    if ((index < 0) || (index >= mSize)) {
+    /**
+     * An index that is not one of this array's - one too small, one too big,
+     * or one asked of an array that holds nothing at all, whose first element
+     * is no element and stands nowhere.
+     */
+    if ((nullptr == array) || (index < 0) || (index >= mSize)) {
         Logger::E("Array<T>::operator[]",
                   "E_ILLEGAL_ARGUMENT_EXCEPTION, index: %ld", index);
-        return array[0];
+        return Nowhere<T>();
     }
 
     return array[index];
@@ -685,12 +708,10 @@ const T& Array<T>::operator[](
 {
     T* array = static_cast<T*>(mData);
 
-    // TODO, fix bug
-    // Can not throw exceptions, how to inform the caller parameter error
-    if ((index < 0) || (index >= mSize)) {
+    if ((nullptr == array) || (index < 0) || (index >= mSize)) {
         Logger::E("Array<T>::operator[]",
                   "E_ILLEGAL_ARGUMENT_EXCEPTION, index: %ld", index);
-        return array[0];
+        return Nowhere<T>();
     }
 
     return array[index];

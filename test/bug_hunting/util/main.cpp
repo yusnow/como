@@ -1,9 +1,20 @@
 #include <CpuCoreUtils.h>
 #include <gtest/gtest.h>
+#include <comosp.h>
+#include <comoobj.h>
+#include <comoobjapi.h>
+#include <comoreflapi.h>
+#include <comouuid.h>
+// after the types it is built out of: hashmap.h asks for Array and String and
+// does not bring them with it
+#include <hashmap.h>
 
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <unistd.h>
+
+using namespace como;
 
 namespace {
 
@@ -140,4 +151,569 @@ TEST(RuntimeUtils, AProcessNameThatIsAName)
     }
     EXPECT_STREQ(name, itsComm)
               << "what answered was no program of the name asked after";
+}
+
+//=========================================================================
+// HashMap: the table the runtime keeps its metadata in - a component by its
+// name and by its UUID, a coclass, an interface, a constant - and a name is
+// asked of it on every call made through a proxy. It had no test of its own.
+//=========================================================================
+
+/**
+ * A map with nothing in it: what is asked of one is asked of nothing, and the
+ * answer has to be the one that says so, and not a pointer into whatever a
+ * bucket happened to be holding.
+ */
+TEST(RuntimeHashMap, AnEmptyMapAnswersLikeOneThatHasNothingInIt)
+{
+    HashMap<Integer, Integer> map;
+
+    EXPECT_EQ(0u, map.GetDataNumber());
+    EXPECT_FALSE(map.ContainsKey(0));
+    EXPECT_FALSE(map.ContainsKey(1));
+    EXPECT_FALSE(map.ContainsKey(-1));
+    EXPECT_EQ(0, map.Get(0)) << "a key that was never put came back a value";
+    EXPECT_EQ(0, map.Remove(0)) << "a key that was never put was removed";
+
+    Array<Integer> values = map.GetValues();
+    EXPECT_TRUE(values.IsNull() || (0 == values.GetLength()));
+
+    map.Clear();    // clearing what is empty already
+    EXPECT_EQ(0u, map.GetDataNumber());
+}
+
+TEST(RuntimeHashMap, WhatWasPutComesBackAndIsContained)
+{
+    HashMap<Integer, Integer> map;
+
+    for (Integer i = 1;  i <= 64;  i++) {
+        ASSERT_EQ(0, map.Put(i, i * 10));
+    }
+
+    EXPECT_EQ(64u, map.GetDataNumber());
+    for (Integer i = 1;  i <= 64;  i++) {
+        EXPECT_TRUE(map.ContainsKey(i)) << i;
+        EXPECT_EQ(i * 10, map.Get(i)) << i;
+    }
+
+    EXPECT_FALSE(map.ContainsKey(65));
+    EXPECT_EQ(0, map.Get(65));
+}
+
+/**
+ * A key put twice is one key: the map holds what was last put under it, and
+ * what it holds is one thing and not two.
+ */
+TEST(RuntimeHashMap, AKeyPutAgainIsTheSameKeyWithTheLastValueUnderIt)
+{
+    HashMap<Integer, Integer> map;
+
+    ASSERT_EQ(0, map.Put(7, 700));
+    ASSERT_EQ(0, map.Put(7, 701));
+    ASSERT_EQ(0, map.Put(7, 702));
+
+    EXPECT_EQ(1u, map.GetDataNumber());
+    EXPECT_EQ(702, map.Get(7));
+}
+
+/**
+ * A chain: keys whose hash lands them all in one and the same bucket. 1265 is
+ * 5 * 11 * 23, so every multiple of it lands in bucket 0 of a table of five,
+ * of eleven and of twenty-three buckets - and the table is grown out of the
+ * first of those into the second while these are being put, which is the walk
+ * along a chain that was built in one table and asked for in another.
+ */
+TEST(RuntimeHashMap, AChainOfKeysThatAllLandInTheSameBucket)
+{
+    const Integer CHAIN[4] = { 0, 1265, 2530, 3795 };
+
+    HashMap<Integer, Integer> map(3);    // five buckets, and a chain in one
+
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_EQ(0, map.Put(CHAIN[i], 100 + i));
+    }
+    EXPECT_EQ(4u, map.GetDataNumber());
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_TRUE(map.ContainsKey(CHAIN[i])) << CHAIN[i];
+        ASSERT_EQ(100 + i, map.Get(CHAIN[i])) << CHAIN[i];
+    }
+
+    // the one in the middle: it is not the head of the chain, so it is taken
+    // out by the one standing before it
+    EXPECT_EQ(1, map.Remove(CHAIN[1]));
+    EXPECT_EQ(3u, map.GetDataNumber());
+    EXPECT_FALSE(map.ContainsKey(CHAIN[1]));
+    EXPECT_EQ(100 + 0, map.Get(CHAIN[0]));
+    EXPECT_EQ(100 + 2, map.Get(CHAIN[2]));
+    EXPECT_EQ(100 + 3, map.Get(CHAIN[3]));
+
+    // the last of them, and then the head
+    EXPECT_EQ(1, map.Remove(CHAIN[3]));
+    EXPECT_EQ(1, map.Remove(CHAIN[0]));
+    EXPECT_EQ(1u, map.GetDataNumber());
+    EXPECT_EQ(100 + 2, map.Get(CHAIN[2]));
+
+    // and a chain that was gone through is still one that can be added to
+    ASSERT_EQ(0, map.Put(CHAIN[0], 999));
+    EXPECT_EQ(999, map.Get(CHAIN[0]));
+    EXPECT_EQ(100 + 2, map.Get(CHAIN[2]));
+    EXPECT_EQ(2u, map.GetDataNumber());
+}
+
+/**
+ * Growing: a table is made bigger whenever what it holds comes up to its
+ * threshold, and everything that was in it has to be in it afterwards - a
+ * rehash that lost part of what it held would lose a coclass out of the
+ * component it is asked for in by name.
+ */
+TEST(RuntimeHashMap, GrowingKeepsEverythingThatWasPut)
+{
+    const Integer N = 100000;
+
+    HashMap<Integer, Integer> map;
+
+    for (Integer i = 0;  i < N;  i++) {
+        ASSERT_EQ(0, map.Put(i, i + 1)) << i;
+    }
+    EXPECT_EQ((unsigned int)N, map.GetDataNumber());
+
+    for (Integer i = 0;  i < N;  i++) {
+        ASSERT_EQ(i + 1, map.Get(i)) << i;
+    }
+
+    // half of it out again: what is left is still every one of what is left
+    for (Integer i = 0;  i < N;  i += 2) {
+        ASSERT_EQ(1, map.Remove(i)) << i;
+    }
+    EXPECT_EQ((unsigned int)(N / 2), map.GetDataNumber());
+    for (Integer i = 0;  i < N;  i++) {
+        if ((i % 2) == 0) {
+            EXPECT_FALSE(map.ContainsKey(i)) << i;
+        }
+        else {
+            ASSERT_EQ(i + 1, map.Get(i)) << i;
+        }
+    }
+}
+
+/**
+ * The size a map is asked to be: none at all, one, and more than the biggest
+ * table the primes give - 6151 buckets is the most they say, and asking for
+ * more than that is asking for a table grown out of one of them.
+ */
+TEST(RuntimeHashMap, TheSizeAMapIsAskedToBe)
+{
+    const unsigned int sizes[8] = { 0u, 1u, 2u, 5u, 50u, 6150u, 6151u, 100000u };
+
+    for (Integer s = 0;  s < 8;  s++) {
+        unsigned int size = sizes[s];
+        HashMap<Integer, Integer> map(size);
+
+        for (Integer i = 0;  i < 200;  i++) {
+            ASSERT_EQ(0, map.Put(i, i + 1)) << "size " << size << ", key " << i;
+        }
+        EXPECT_EQ(200u, map.GetDataNumber()) << "size " << size;
+        for (Integer i = 0;  i < 200;  i++) {
+            ASSERT_EQ(i + 1, map.Get(i)) << "size " << size << ", key " << i;
+        }
+    }
+}
+
+TEST(RuntimeHashMap, EverythingThatWasPutComesBackOutOfGetValues)
+{
+    HashMap<Integer, Integer> map;
+
+    for (Integer i = 0;  i < 300;  i++) {
+        ASSERT_EQ(0, map.Put(i, i + 1));
+    }
+
+    Array<Integer> values = map.GetValues();
+    ASSERT_FALSE(values.IsNull());
+    ASSERT_EQ(300, values.GetLength());
+
+    Long sum = 0;
+    for (Integer i = 0;  i < values.GetLength();  i++) {
+        sum += values[i];
+    }
+    // 1 + 2 + ... + 300
+    EXPECT_EQ((Long)300 * 301 / 2, sum)
+              << "what came back out of GetValues is not what was put in";
+}
+
+/**
+ * A value found by a question of its own, and a walk that comes to every one
+ * of them: what a table is for, besides being asked for one name at a time.
+ */
+TEST(RuntimeHashMap, AValueFoundByOneOfItsOwnAndAWalkOverAllOfThem)
+{
+    /**
+     * The values the runtime itself keeps in one of these are components: what
+     * is put under a name is a counted reference, and it is the table that
+     * counts it - the same thing the boot class loader asks of the tables it
+     * keeps its loaded components in.
+     */
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+
+    AutoPtr<IMetaComponent> libcore;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(String("libcore.so"), libcore));
+    ASSERT_TRUE(libcore != nullptr);
+
+    HashMap<String, IMetaComponent*> map;
+    ASSERT_EQ(0, map.Put(String("libcore.so"), libcore));
+    ASSERT_EQ(0, map.Put(String("como.demo.nothing"), nullptr));
+    EXPECT_EQ(2u, map.GetDataNumber());
+
+    IMetaComponent* wanted = libcore;
+    EXPECT_EQ(wanted, map.GetValue([](void* value, void* param) -> Boolean {
+                        return static_cast<IMetaComponent*>(value) ==
+                                        *static_cast<IMetaComponent**>(param);
+                    }, &wanted))
+              << "the component that was put was not the one that came back"
+              << " out of GetValue";
+
+    IMetaComponent* nobody = reinterpret_cast<IMetaComponent*>(0x1);
+    EXPECT_EQ(nullptr, map.GetValue([](void* value, void* param) -> Boolean {
+                        return static_cast<IMetaComponent*>(value) ==
+                                        *static_cast<IMetaComponent**>(param);
+                    }, &nobody))
+              << "a component that was never put came back out of GetValue";
+
+    String walked;
+    map.GetValues(walked, [](String& str, String& key, IMetaComponent*& value) {
+                        str += String::Format("%s=%s;", key.string(),
+                                        (nullptr == value) ? "none" : "here");
+                    });
+
+    Integer seen = 0;
+    const char* p = walked.string();
+    for ( ;  (nullptr != p) && ('\0' != *p);  ++p) {
+        if ('=' == *p) {
+            seen++;
+        }
+    }
+    EXPECT_EQ(2, seen) << "walking the map did not come to every one of the"
+                       << " two: " << walked.string();
+}
+
+TEST(RuntimeHashMap, ClearingLeavesAMapThatIsStillAMap)
+{
+    HashMap<Integer, Integer> map;
+
+    for (Integer i = 0;  i < 100;  i++) {
+        ASSERT_EQ(0, map.Put(i, i + 1));
+    }
+    map.Clear();
+
+    EXPECT_EQ(0u, map.GetDataNumber());
+    EXPECT_FALSE(map.ContainsKey(1));
+    EXPECT_EQ(0, map.Get(1));
+    EXPECT_EQ(0, map.Remove(1));
+
+    ASSERT_EQ(0, map.Put(1, 42));
+    EXPECT_EQ(42, map.Get(1));
+    EXPECT_EQ(1u, map.GetDataNumber());
+}
+
+/**
+ * The keys the runtime itself uses are names: the empty one, one letter, a
+ * long one, one in UTF-8, and two that differ only at the far end.
+ */
+TEST(RuntimeHashMap, NamesAsKeys)
+{
+    HashMap<String, Integer> map;
+
+    ASSERT_EQ(0, map.Put(String(""), 1));
+    ASSERT_EQ(0, map.Put(String("a"), 2));
+    ASSERT_EQ(0, map.Put(String("como::util::CMetaComponent"), 3));
+    ASSERT_EQ(0, map.Put(String("\xE4\xBD\xA0\xE5\xA5\xBD"), 4));    // 你好
+    ASSERT_EQ(0, map.Put(String("como::util::CMetaComponen"), 5));
+    ASSERT_EQ(0, map.Put(String("como::util::CMetaComponents"), 6));
+
+    EXPECT_EQ(6u, map.GetDataNumber());
+    EXPECT_EQ(1, map.Get(String("")));
+    EXPECT_EQ(2, map.Get(String("a")));
+    EXPECT_EQ(3, map.Get(String("como::util::CMetaComponent")));
+    EXPECT_EQ(4, map.Get(String("\xE4\xBD\xA0\xE5\xA5\xBD")));
+    EXPECT_EQ(5, map.Get(String("como::util::CMetaComponen")));
+    EXPECT_EQ(6, map.Get(String("como::util::CMetaComponents")));
+    EXPECT_FALSE(map.ContainsKey(String("como::util::CMetaComponenX")));
+
+    char longName[4097];
+    memset(longName, 'Z', sizeof(longName) - 1);
+    longName[sizeof(longName) - 1] = '\0';
+    String longOne(longName);
+    ASSERT_EQ(0, map.Put(longOne, 7));
+    EXPECT_EQ(7, map.Get(longOne));
+    EXPECT_EQ(7u, map.GetDataNumber());
+
+    EXPECT_EQ(1, map.Remove(String("")));
+    EXPECT_FALSE(map.ContainsKey(String("")));
+    EXPECT_EQ(6u, map.GetDataNumber());
+}
+
+//=========================================================================
+// The hash of a UUID: what a table of components, coclasses, interfaces and
+// class objects is indexed by.
+//=========================================================================
+
+/**
+ * A UUID is built out of an int, shorts and bytes, so it is aligned on 4, and
+ * the eight bytes it is hashed by stand eight bytes into it. Where a UUID does
+ * not begin on an eight byte boundary - and nothing says it has to - asking
+ * for those eight as a Long is asking for a long out of a misaligned address,
+ * which is a thing C++ gives no answer for.
+ */
+TEST(RuntimeUuid, TheHashOfAUuidWhereverTheUuidStands)
+{
+    /**
+     * Two buffers, and not one buffer with the second UUID standing four bytes
+     * into it: what stands in the first is what is asked about after the second
+     * was filled, and a second that overlaps the first is a first that is no
+     * longer the one that was filled.
+     */
+    alignas(16) unsigned char buf[64];
+    alignas(16) unsigned char fourIn[64];
+    memset(buf, 0, sizeof(buf));
+    memset(fourIn, 0, sizeof(fourIn));
+
+    UUID* aligned = new (buf) UUID;
+    UUID* notEightAligned = new (fourIn + 4) UUID;
+
+    ASSERT_EQ(0u, (unsigned long)((const char*)aligned - (const char*)buf) % 16);
+    ASSERT_NE(0u, (unsigned long)(((const char*)notEightAligned -
+                                        (const char*)fourIn) + 8) % 8)
+              << "this is about a UUID that is not eight-aligned, and it was"
+              << " handed one that is";
+
+    unsigned char bytes[sizeof(UUID)];
+    for (size_t i = 0;  i < sizeof(bytes);  i++) {
+        bytes[i] = (unsigned char)(0xA5 + i);
+    }
+    memcpy(aligned, bytes, sizeof(bytes));
+    memcpy(notEightAligned, bytes, sizeof(bytes));
+
+    Long want;
+    memcpy(&want, bytes + 8, sizeof(want));    // mData4 and mData5
+
+    EXPECT_EQ(want, HashUUID(*aligned));
+    EXPECT_EQ(want, HashUUID(*notEightAligned))
+              << "one and the same UUID, standing somewhere else, hashed"
+              << " differently";
+    EXPECT_EQ(HashUUID(*aligned), HashUUID(*notEightAligned));
+}
+
+/**
+ * What a UUID is hashed by is the eight bytes at its end: two that are alike
+ * in those and different in the eight before them hash alike, and land in one
+ * bucket - a whole table of them is one chain. Whatever one thinks of that, a
+ * table of such UUIDs still has to tell every one of them apart.
+ */
+TEST(RuntimeUuid, AUuidsThatHashAlikeAreStillToldApart)
+{
+    HashMap<UUID, Integer> map;
+
+    UUID base = { 0x00000000, 0x0000, 0x0000, 0x0000,
+                                        { 1, 2, 3, 4, 5, 6 } };
+
+    const Integer N = 200;
+    for (Integer i = 0;  i < N;  i++) {
+        UUID id = base;
+        id.mData1 = (unsigned int)i;    // the eight bytes no hash looks at
+        ASSERT_EQ(0, map.Put(id, i + 1)) << i;
+    }
+    EXPECT_EQ((unsigned int)N, map.GetDataNumber());
+
+    for (Integer i = 0;  i < N;  i++) {
+        UUID id = base;
+        id.mData1 = (unsigned int)i;
+        ASSERT_TRUE(map.ContainsKey(id)) << i;
+        ASSERT_EQ(i + 1, map.Get(id)) << i;
+    }
+
+    UUID never = base;
+    never.mData1 = N;
+    EXPECT_FALSE(map.ContainsKey(never));
+
+    UUID other = base;
+    other.mData5[5] = 7;
+    EXPECT_FALSE(map.ContainsKey(other));
+}
+
+/**
+ * An id built out of a name: sixteen bytes of a hash are put into the sixteen
+ * bytes of a UUID, and a UUID being aligned on 4, putting them there as a
+ * uint128 - which asks for 16 - was a store to a misaligned address. What is
+ * asked of it here is what it has to be whatever the alignment: one name is
+ * one id, every time, in all sixteen of its bytes.
+ */
+TEST(RuntimeUuid, AnIdMadeFromANameIsTheSameIdEveryTime)
+{
+    CoclassID first = CoclassIDfromName(String("como::test::Alpha"), nullptr);
+    CoclassID second = CoclassIDfromName(String("como::test::Alpha"), nullptr);
+    CoclassID other = CoclassIDfromName(String("como::test::Beta"), nullptr);
+
+    EXPECT_EQ(0, memcmp(&first.mUuid, &second.mUuid, sizeof(UUID)))
+              << "one name came out as two ids: what was put into the UUID is"
+              << " not all sixteen bytes of it";
+    EXPECT_NE(0, memcmp(&first.mUuid, &other.mUuid, sizeof(UUID)))
+              << "two names came out as one id";
+
+    UUID zero = { 0x00000000, 0x0000, 0x0000, 0x0000,
+                                { 0, 0, 0, 0, 0, 0 } };
+    EXPECT_NE(0, memcmp(&first.mUuid, &zero, sizeof(UUID)));
+
+    InterfaceID iid = InterfaceIDfromName(String("como::test::IAlpha"),
+                                                                nullptr);
+    EXPECT_NE(0, memcmp(&iid.mUuid, &zero, sizeof(UUID)));
+
+    ComponentID mid = ComponentIDfromName(String("como::test::alpha"), "uri");
+    EXPECT_NE(0, memcmp(&mid.mUuid, &zero, sizeof(UUID)));
+    EXPECT_STREQ("uri", mid.mUri);
+}
+
+//=========================================================================
+// Array: what an element that is asked for and is not there comes back as.
+// Asking out of bounds used to be answered by pointing at the first element,
+// and an array that holds nothing has no first element and nowhere for it to
+// stand - so whoever finds their way there walks into the air.
+//=========================================================================
+
+/**
+ * An array that holds nothing at all: a Null one, and one asked for room for
+ * nothing. Every one of these asks is out of bounds, and none of them may take
+ * the process with it.
+ */
+TEST(RuntimeArray, AnElementAskedOfAnArrayThatHoldsNothing)
+{
+    Array<Integer> nothing = Array<Integer>::Null();
+    Array<Integer> askedForNothing(0);
+
+    ASSERT_TRUE(nothing.IsNull());
+    EXPECT_EQ(0, askedForNothing.GetLength());
+
+    /**
+     * Reading what is not there: what comes back may not be anything of the
+     * array's - an array that holds nothing has nothing of its own to hand
+     * over, and pointing into it is what used to end the process.
+     */
+    EXPECT_EQ(&Nowhere<Integer>(), &nothing[0]);
+    EXPECT_EQ(&Nowhere<Integer>(), &nothing[-1]);
+    EXPECT_EQ(&Nowhere<Integer>(), &nothing[1024]);
+    EXPECT_EQ(&Nowhere<Integer>(), &askedForNothing[0]);
+    EXPECT_EQ(&Nowhere<Integer>(), &askedForNothing[-1]);
+
+    const Array<Integer>& readOnly = nothing;
+    EXPECT_EQ(&Nowhere<Integer>(), &readOnly[0]);
+    EXPECT_EQ(&Nowhere<Integer>(), &readOnly[-1]);
+
+    /**
+     * Writing one: nobody asked for the value, and nothing of the array's is
+     * what it may be written into.
+     */
+    nothing[0] = 42;
+    nothing[-1] = 42;
+    askedForNothing[0] = 42;
+    askedForNothing[7] = 42;
+
+    EXPECT_TRUE(nothing.IsNull()) << "writing out of bounds gave an array that"
+                                  << " holds nothing something to hold";
+    EXPECT_EQ(0, askedForNothing.GetLength());
+    EXPECT_EQ(&Nowhere<Integer>(), &nothing[0]);
+}
+
+/**
+ * An array that holds something, asked for elements that are not among the ones
+ * it holds - past the last by one, by a long way, or from the wrong side.
+ */
+TEST(RuntimeArray, AnElementAskedPastTheEndOfAnArray)
+{
+    Array<Integer> some(8);
+    for (Integer i = 0;  i < 8;  i++) {
+        some[i] = i + 1;
+    }
+
+    EXPECT_EQ(1, some[0]);
+    EXPECT_EQ(8, some[7]);
+
+    /**
+     * An element past the last is none of the array's: what it comes back as
+     * stands outside what the array holds, and handing back its first element
+     * instead - which is what this used to do - is handing back one of them.
+     */
+    EXPECT_EQ(&Nowhere<Integer>(), &some[8]) << "the element past the last one";
+    EXPECT_NE(some.begin(), &some[8]);
+    EXPECT_EQ(&Nowhere<Integer>(), &some[-1]) << "the element before the first";
+    EXPECT_NE(some.begin(), &some[-1]);
+    EXPECT_EQ(&Nowhere<Integer>(), &some[INT32_MAX]);
+    EXPECT_EQ(&Nowhere<Integer>(), &some[INT32_MIN]);
+
+    const Array<Integer>& readOnly = some;
+    EXPECT_EQ(&Nowhere<Integer>(), &readOnly[8]);
+    EXPECT_EQ(&Nowhere<Integer>(), &readOnly[-1]);
+
+    // and what it holds is still what was put into it
+    EXPECT_EQ(1, some[0]);
+    EXPECT_EQ(8, some[7]);
+    EXPECT_EQ(8, some.GetLength());
+
+    /**
+     * Writing past the end: nothing asks for the value, and it may not reach
+     * into what stands behind the last element.
+     */
+    some[8] = 99;
+    some[-1] = 99;
+    EXPECT_EQ(8, some.GetLength());
+    EXPECT_EQ(8, some[7]) << "writing past the end wrote into an element that"
+                          << " is one of the array's";
+}
+
+/**
+ * The same asked of an array whose elements are things of their own - a text
+ * has more to it than an integer does, and what comes back has to be a text
+ * that can be read and let go of.
+ */
+TEST(RuntimeArray, AnElementAskedPastTheEndOfAnArrayOfStrings)
+{
+    Array<String> nothing = Array<String>::Null();
+    EXPECT_EQ(&Nowhere<String>(), &nothing[0]);
+    EXPECT_EQ(&Nowhere<String>(), &nothing[-3]);
+
+    Array<String> names(2);
+    names[0] = String("one");
+    names[1] = String("two");
+    EXPECT_STREQ("one", names[0].string());
+    EXPECT_STREQ("two", names[1].string());
+
+    EXPECT_EQ(&Nowhere<String>(), &names[2]);
+    EXPECT_EQ(&Nowhere<String>(), &names[-1]);
+    EXPECT_TRUE(nothing.IsNull());
+    EXPECT_STREQ("one", names[0].string());
+}
+
+TEST(RuntimeArray, AnArrayThatHoldsNothingIsStillAnArray)
+{
+    Array<Integer> nothing = Array<Integer>::Null();
+
+    Integer seen = 0;
+    for (Integer value : nothing) {
+        seen += value;
+    }
+    EXPECT_EQ(0, seen);
+    EXPECT_TRUE(nothing.begin() == nothing.end());
+
+    nothing.Clear();
+    EXPECT_TRUE(nothing.IsNull());
+
+    Array<Integer> copy = nothing;
+    EXPECT_TRUE(copy.IsNull());
+
+    Array<Integer> askedForNothing(0);
+    EXPECT_EQ(0, askedForNothing.GetLength());
+    Integer none = 0;
+    for (Integer value : askedForNothing) {
+        none += value;
+    }
+    EXPECT_EQ(0, none);
 }
