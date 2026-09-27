@@ -45,8 +45,21 @@ Long HashUUID(
      *     unsigned short      mData4;      2 bytes
      *     unsigned char       mData5[6];   6 bytes
      * };
+     *
+     * Those eight used to be read by pointing a Long* at mData4, and a UUID is
+     * not aligned the way a Long has to be: it is built out of an int, shorts
+     * and bytes, so its alignment is 4, and mData4 stands eight bytes into it -
+     * which is eight-aligned only where the UUID itself happens to begin on an
+     * eight byte boundary. Where it does not, that read asks for a long out of
+     * a misaligned address, and it asks as well for an unsigned short and six
+     * unsigned chars to be a Long, which is not a thing any of them is.
+     *
+     * memcpy asks for the eight bytes and for nothing else, and comes out with
+     * the same eight, in the order they stand in.
      */
-    return *(Long *)&(key.mData4);
+    Long hash;
+    memcpy(&hash, &key.mData4, sizeof(hash));
+    return hash;
 
 // old algorithm
 #if 0

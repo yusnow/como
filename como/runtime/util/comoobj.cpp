@@ -433,12 +433,18 @@ void Object::PrintRefs(const char* objInfo) const
 ComponentID ComponentIDfromName(String name, const char* uri)
 {
     ComponentID mid;
-#ifdef __SIZEOF_INT128__
-    *(uint128 *)&mid.mUuid.mData1 = CityHash128(name, name.GetByteLength());
-#else
+    /**
+     * The sixteen bytes of the hash are the sixteen bytes of the UUID, and they
+     * used to be put there by pointing a uint128* at mData1 - a UUID being
+     * built out of an int, shorts and bytes, and so aligned on 4, while a
+     * uint128 asks for 16. Where the one does not begin where the other has to,
+     * that is a store to a misaligned address, and a store to an int, three
+     * shorts and six chars as if they were a uint128, which they are not:
+     * memcpy asks for the bytes and for nothing else, and copies them just the
+     * same.
+     */
     uint128 i128 = CityHash128(name, name.GetByteLength());
-    memcpy((Byte*)&mid.mUuid.mData1, (Byte*)&i128, sizeof(uint128));
-#endif
+    memcpy(&mid.mUuid.mData1, &i128, sizeof(i128));
     mid.mUri = uri;
     return mid;
 }
@@ -446,12 +452,8 @@ ComponentID ComponentIDfromName(String name, const char* uri)
 CoclassID CoclassIDfromName(String namespaceAndName, const ComponentID* componentID)
 {
     CoclassID cid;
-#ifdef __SIZEOF_INT128__
-    *(uint128 *)&cid.mUuid.mData1 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-#else
     uint128 i128 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-    memcpy((Byte*)&cid.mUuid.mData1, (Byte*)&i128, sizeof(uint128));
-#endif
+    memcpy(&cid.mUuid.mData1, &i128, sizeof(i128));
     cid.mCid = componentID;
     return cid;
 }
@@ -459,12 +461,8 @@ CoclassID CoclassIDfromName(String namespaceAndName, const ComponentID* componen
 InterfaceID InterfaceIDfromName(String namespaceAndName, const ComponentID* componentID)
 {
     InterfaceID iid;
-#ifdef __SIZEOF_INT128__
-    *(uint128 *)&iid.mUuid.mData1 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-#else
     uint128 i128 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-    memcpy((Byte*)&iid.mUuid.mData1, (Byte*)&i128, sizeof(uint128));
-#endif
+    memcpy(&iid.mUuid.mData1, &i128, sizeof(i128));
     iid.mCid = componentID;
     return iid;
 }
@@ -472,12 +470,8 @@ InterfaceID InterfaceIDfromName(String namespaceAndName, const ComponentID* comp
 InterfaceID InterfaceIDfromNameWithMemArea(String namespaceAndName, Short iMemArea)
 {
     InterfaceID iid;
-#ifdef __SIZEOF_INT128__
-    *(uint128 *)&iid.mUuid.mData1 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-#else
     uint128 i128 = CityHash128(namespaceAndName, namespaceAndName.GetByteLength());
-    memcpy((Byte*)&iid.mUuid.mData1, (Byte*)&i128, sizeof(uint128));
-#endif
+    memcpy(&iid.mUuid.mData1, &i128, sizeof(i128));
 
     if ((iMemArea < 0) || (iMemArea > 4096)) {
         iid.mCid = nullptr;
