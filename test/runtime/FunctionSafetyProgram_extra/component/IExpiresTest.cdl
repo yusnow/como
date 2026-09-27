@@ -24,6 +24,15 @@ namespace expires {
 ]
 interface IExpiresTest
 {
+    /**
+     * How long a call on this interface is given to come back, in
+     * microseconds. It is what a proxy reads to know whether to hand the call
+     * to the pool that answers it by a deadline - see `CProxy` and
+     * `ThreadPoolChannelInvoke` - and it is what `Add_Wait` and `Sub_Wait`
+     * are here to be measured against.
+     */
+    const Long timeout = 100000;    // 100 ms
+
     Add(
         [in] Integer arg1,
         [in] Integer arg2,

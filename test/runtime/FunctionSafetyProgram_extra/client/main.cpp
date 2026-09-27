@@ -20,6 +20,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <gtest/gtest.h>
+#include <time.h>
+#include <unistd.h>
 #include <ComoContext.h>
 #include "ExpiresTestUnit.h"
 #include "como.test.expires.IExpiresTest.h"
@@ -110,6 +112,65 @@ TEST(TestFunctionSafetyProgram, testExpires2)
     EXPECT_EQ(result, 10);
     icfso->IsValid(isvalid);
     EXPECT_EQ(isvalid, CFSO_ExpireTime);
+}
+
+/**
+ * What a call that was given a deadline answers with when the deadline ran out
+ * before the peer did - `FUNCTION_SAFETY_CALL_TIMEOUT`, see
+ * ThreadPoolChannelInvoke.h. It is written here with the macro the runtime
+ * writes it with, that header being one a component is not given.
+ */
+constexpr ECode kCallTimeout = MAKE_COMORT_ECODE(1, 0x1);
+
+/**
+ * A call that takes longer than the timeout the interface declares.
+ *
+ * `IExpiresTest` declares `timeout = 100000` - 100 ms - and `Add_Wait` is
+ * asked to take 300 ms. What is looked for is that the call comes back at the
+ * deadline and not when the peer gets around to answering: a proxy that
+ * declared a timeout and then waited for the peer anyway has not declared one.
+ */
+TEST(TestFunctionSafetyProgram, TimeoutOfACallThatTakesLongerThanDeclared)
+{
+    Integer result = 0;
+    struct timespec before, after;
+
+    clock_gettime(CLOCK_MONOTONIC, &before);
+    ECode ec = ExpiresTest->Add_Wait(10, 20, 300000000, result);   // 300 ms
+    clock_gettime(CLOCK_MONOTONIC, &after);
+
+    Long ms = 1000LL * (after.tv_sec - before.tv_sec) +
+                       (after.tv_nsec - before.tv_nsec) / 1000000;
+
+    EXPECT_EQ(ec, kCallTimeout) << "a call that came back after " << ms
+                                << " ms was not answered with a timeout, "
+                                   "though the interface gives one 100 ms";
+    EXPECT_GT(250, ms) << "the call waited for the peer instead of for the "
+                          "deadline it declared";
+
+    /**
+     * The call is still being made - what the deadline cuts short is the
+     * waiting for it, not the making of it - and this process is about to
+     * leave. Give it the rest of its 300 ms rather than going while a
+     * channel of it is in the middle of a call.
+     */
+    usleep(400000);
+}
+
+/**
+ * A call that comes back within the timeout the interface declares.
+ *
+ * The other half of the one above: handing calls to a pool that answers them
+ * by a deadline is of no use if a call that is answered in time is reported as
+ * one that was not.
+ */
+TEST(TestFunctionSafetyProgram, ACallThatComesBackInTimeIsNotATimeout)
+{
+    Integer result = 0;
+
+    ECode ec = ExpiresTest->Add_Wait(10, 20, 1000, result);         // 1 us
+    EXPECT_EQ(ec, NOERROR);
+    EXPECT_EQ(result, 30);
 }
 
 static void *area_malloc(Short iMemArea, size_t size)

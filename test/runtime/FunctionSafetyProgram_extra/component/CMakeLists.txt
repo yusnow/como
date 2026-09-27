@@ -51,7 +51,10 @@ add_custom_command(
         -split
         -d ${COMPONENT_OBJ_DIR}
         -i "${COMPONENT_SRC_DIR}"
-        -c "${COMPONENT_SRC_DIR}/ExpiresTestUnit.cdl")
+        -c "${COMPONENT_SRC_DIR}/ExpiresTestUnit.cdl"
+    DEPENDS
+        "${COMPONENT_SRC_DIR}/ExpiresTestUnit.cdl"
+        "${COMPONENT_SRC_DIR}/IExpiresTest.cdl")
 
 COPY(ExpiresTestUnit ${COMPONENT_OBJ_DIR}/ExpiresTestUnit.so ${BIN_DIR})
 
