@@ -73,6 +73,12 @@ TPCI_Executor::Worker::Worker(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod>
     clock_gettime(CLOCK_MONOTONIC, &mCreateTime);
 }
 
+TPCI_Executor::Worker::~Worker()
+{
+    pthread_cond_destroy(&mCond);
+    pthread_mutex_destroy(&mMutex);
+}
+
 ECode TPCI_Executor::Worker::Invoke()
 {
     return mChannel->Invoke(mMethod, mInParcel, mOutParcel);
@@ -81,12 +87,12 @@ ECode TPCI_Executor::Worker::Invoke()
 //-------------------------------------------------------------------------
 
 AutoPtr<TPCI_Executor> TPCI_Executor::sInstance = nullptr;
-Mutex TPCI_Executor::sInstanceLock;
+pthread_mutex_t TPCI_Executor::sInstanceLock = PTHREAD_MUTEX_INITIALIZER;
 AutoPtr<ThreadPoolChannelInvoke> TPCI_Executor::threadPool = nullptr;
 
 AutoPtr<TPCI_Executor> TPCI_Executor::GetInstance()
 {
-    Mutex::AutoLock lock(sInstanceLock);
+    pthread_mutex_lock(&sInstanceLock);
     if (nullptr == sInstance) {
         sInstance = new TPCI_Executor();
         if (nullptr != sInstance) {
@@ -95,13 +101,21 @@ AutoPtr<TPCI_Executor> TPCI_Executor::GetInstance()
         }
 
         if (nullptr == threadPool) {
-            delete sInstance;
+            /**
+             * Letting go of the instance is what takes it away - it was given
+             * a reference of its own when it was put here, and deleting it out
+             * from under the pointer that holds it would leave every caller
+             * after this one looking at a TPCI_Executor that is gone.
+             */
+            sInstance = nullptr;
+            pthread_mutex_unlock(&sInstanceLock);
             return nullptr;
         }
 
         ComoerrorHelper::RegisterEcErrors(g_ecErrors,
                                         sizeof(g_ecErrors)/sizeof(ComoEcError));
     }
+    pthread_mutex_unlock(&sInstanceLock);
     return sInstance;
 }
 
@@ -116,9 +130,14 @@ int TPCI_Executor::RunTask(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod> me
     return threadPool->AddTask(w);
 }
 
-int TPCI_Executor::CleanTask(int pos)
+AutoPtr<TPCI_Executor::Worker> TPCI_Executor::GetWorker(int pos)
 {
-    return threadPool->CleanTask(pos);
+    return threadPool->GetWorker(pos);
+}
+
+int TPCI_Executor::CleanTask(int pos, Worker* task)
+{
+    return threadPool->CleanTask(pos, task);
 }
 
 int ThreadPoolChannelInvoke::LookingForReadyWorker()
@@ -129,7 +148,7 @@ int ThreadPoolChannelInvoke::LookingForReadyWorker()
          * `AddTask` takes one for - and not a task of its own. Answering one
          * as work hands the thread a Worker that is not there.
          */
-        if (nullptr == mWorkerList[i]) {
+        if (nullptr == mWorkerList[i].Get()) {
             continue;
         }
         if (TPCI_WORKER_TASK_READY == mWorkerList[i]->mWorkerStatus) {
@@ -171,14 +190,14 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
         }
 
         /**
-         * The slot owns the Worker: `AddTask` puts it there and `CleanTask`
-         * takes it away, and both delete it. So it is taken here as a bare
-         * pointer - held in an `AutoPtr` it was freed the moment this
-         * iteration ended, while the slot went on holding the address: the
-         * next look for work read a Worker that had been freed, and
-         * `CleanTask` then freed it a second time.
+         * A reference of this thread's own on the Worker it is about to run.
+         * The slot is the owner, but it gives a slot away again - `AddTask`
+         * to the next task, `CleanTask` to nobody - and it may well do that
+         * while this thread is in the middle of `Invoke()`: with only the
+         * slot's reference to keep it, the Worker would go while this thread
+         * was still writing the answer into it.
          */
-        TPCI_Executor::Worker* w = mWorkerList[i];
+        AutoPtr<TPCI_Executor::Worker> w = mWorkerList[i];
         w->mWorkerStatus = TPCI_WORKER_TASK_RUNNING;
 
         pthread_mutex_unlock(&m_pthreadMutex);
@@ -209,7 +228,7 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
 //
 
 bool ThreadPoolChannelInvoke::shutdown = false;
-std::vector<TPCI_Executor::Worker*> ThreadPoolChannelInvoke::mWorkerList;   // task list
+std::vector<AutoPtr<TPCI_Executor::Worker>> ThreadPoolChannelInvoke::mWorkerList;   // task list
 
 pthread_mutex_t ThreadPoolChannelInvoke::m_pthreadMutex = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t ThreadPoolChannelInvoke::m_pthreadCond = PTHREAD_COND_INITIALIZER;
@@ -262,7 +281,7 @@ int ThreadPoolChannelInvoke::AddTask(TPCI_Executor::Worker *task)
     pthread_mutex_lock(&m_pthreadMutex);
 
     for (i = 0;  i < mWorkerList.size();  i++) {
-        if (nullptr == mWorkerList[i]) {
+        if (nullptr == mWorkerList[i].Get()) {
             break;
         }
 
@@ -281,10 +300,13 @@ int ThreadPoolChannelInvoke::AddTask(TPCI_Executor::Worker *task)
             break;
         }
     }
+    /**
+     * Letting go of the Worker that was in the slot - if there was one - is
+     * all that putting this one there takes. It used to be `delete`d here,
+     * which freed a Worker that another thread was still running, or that the
+     * caller of it was still waiting for.
+     */
     if (i < mWorkerList.size()) {
-        if (nullptr != mWorkerList[i]) {
-            delete mWorkerList[i];
-        }
         mWorkerList[i] = task;
     }
     else {
@@ -297,15 +319,41 @@ int ThreadPoolChannelInvoke::AddTask(TPCI_Executor::Worker *task)
     return i;
 }
 
-int ThreadPoolChannelInvoke::CleanTask(int pos)
+AutoPtr<TPCI_Executor::Worker> ThreadPoolChannelInvoke::GetWorker(int pos)
+{
+    AutoPtr<TPCI_Executor::Worker> worker;
+
+    pthread_mutex_lock(&m_pthreadMutex);
+    if ((pos >= 0) && (pos < mWorkerList.size())) {
+        worker = mWorkerList[pos];
+    }
+    pthread_mutex_unlock(&m_pthreadMutex);
+
+    return worker;
+}
+
+int ThreadPoolChannelInvoke::CleanTask(int pos, TPCI_Executor::Worker *task)
 {
     if ((pos < 0) || (pos >= mWorkerList.size())) {
         return -1;
     }
 
     pthread_mutex_lock(&m_pthreadMutex);
-    delete mWorkerList[pos];
-    mWorkerList[pos] = nullptr;
+    /**
+     * What is taken out of the slot is the Worker this was asked for, and
+     * only that one. A slot is given away again as soon as it is free - to
+     * the next task that `AddTask` has no room for - so by the time a caller
+     * comes back with the position it was given, another task may be sitting
+     * in it. Taking that one out drops a task on the floor whose caller is
+     * waiting for it, which is not what was asked for here.
+     *
+     * Nothing is freed: the slot lets go of its reference, and the Worker
+     * goes when the last of them does - which may well be after this, a
+     * thread still being in the middle of running it.
+     */
+    if (task == mWorkerList[pos].Get()) {
+        mWorkerList[pos] = nullptr;
+    }
     pthread_mutex_unlock(&m_pthreadMutex);
 
     return pos;
@@ -341,10 +389,7 @@ int ThreadPoolChannelInvoke::StopAll()
      * need to be destructed to clean up the environment.
      */
     for (int i = 0;  i < mWorkerList.size();  i++) {
-        if (nullptr != mWorkerList[i]) {
-            delete mWorkerList[i];
-            mWorkerList[i] = nullptr;
-        }
+        mWorkerList[i] = nullptr;
     }
 
     pthread_mutex_destroy(&m_pthreadMutex);
@@ -355,7 +400,11 @@ int ThreadPoolChannelInvoke::StopAll()
 
 int ThreadPoolChannelInvoke::GetTaskListSize()
 {
-    return mWorkerList.size();
+    pthread_mutex_lock(&m_pthreadMutex);
+    int size = mWorkerList.size();
+    pthread_mutex_unlock(&m_pthreadMutex);
+
+    return size;
 }
 
 } // namespace como

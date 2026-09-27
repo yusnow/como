@@ -1900,37 +1900,18 @@ do {
                                          RTM_WhichQueue::InvokeMethodClientQueue);
     }
 
-    if (! thisObj->mOwner->mServerName.IsEmpty()) {
-        // remote process call
-        ec = thisObj->mOwner->mChannel->Invoke(method, inParcel, outParcel);
-        if (SUCCEEDED(ec)) {
-            if (thisObj->mOwner->mMonitorInvokeMethod) {
-                Integer magicParcel;
-                Long uuid64Parcel;
-
-                outParcel->ReadInteger(magicParcel);
-                outParcel->ReadLong(uuid64Parcel);
-                outParcel->SetDataPosition(0);
-
-                if ((magicParcel != RPC_MAGIC_NUMBER) || (uuid64Parcel != uuid64)) {
-                    Logger::E("CProxy", "Bad result packet: Magic Number: 0x%x, ID: %lld",
-                                                                magicParcel, uuid64Parcel);
-                }
-
-                RuntimeMonitor::WriteRtmInvokeMethod(uuid64,
-                                    thisObj->mOwner->mServerObjectId,
-                                    thisObj->mOwner->mCid, thisObj->mIid,
-                                    RTM_ParamTransDirection::RETURN_FROM_METHOD,
-                                    methodIndex + 4, outParcel,
-                                    RTM_WhichQueue::InvokeMethodClientQueue);
-            }
-
-            ec = thisObj->UnmarshalResults(regs, method, outParcel);
-        }
-        // goto ProxyExit;
-        break;
-    }
-
+    /**
+     * There used to be a branch here that made the call itself and left the
+     * function whenever the peer was in another process - which is every
+     * service this proxy got from the service manager - and it stood above
+     * the timeout below. So the timeout an interface declared never applied
+     * to the calls it is declared for: a peer in another process is the one
+     * that can be slow, and the answer of a local call is not what anybody
+     * declares a timeout against.
+     *
+     * The monitor and the unmarshalling of the answer are done once, below,
+     * for the call however it was made.
+     */
 #ifndef COMO_FUNCTION_SAFETY
     ec = thisObj->mOwner->mChannel->Invoke(method, inParcel, outParcel);
     if (FAILED(ec)) {
@@ -1980,7 +1961,21 @@ do {
          * once, above: waking on anything else goes back to waiting for that
          * very same moment.
          */
-        TPCI_Executor::Worker* worker = ThreadPoolChannelInvoke::mWorkerList[pos];
+        /**
+         * A reference of this call's own on the Worker, asked for from the
+         * pool - which reads its slot holding the mutex - and not taken out
+         * of the slot behind its back: the slot gives a place away again as
+         * soon as it is free, so this may well not be the Worker that was put
+         * there a moment ago, and this call waits for the one it was given
+         * and nothing else.
+         */
+        AutoPtr<TPCI_Executor::Worker> worker =
+                                TPCI_Executor::GetInstance()->GetWorker(pos);
+        if (nullptr == worker) {
+            ec = FUNCTION_SAFETY_CALL_OUT_OF_MEMORY;
+            // goto ProxyExit;
+            break;
+        }
         int ret = 0;
 
         pthread_mutex_lock(&worker->mMutex);
@@ -1991,9 +1986,31 @@ do {
             }
         }
         ec = (ETIMEDOUT == ret) ? FUNCTION_SAFETY_CALL_TIMEOUT : worker->ec;
+
+        /**
+         * The answer was written into the parcel of the Worker, not into this
+         * one: the task was given the parcels by value, and the channel filled
+         * the copy the Worker holds. So the answer has to be handed back here,
+         * which is what makes a call that came back in time one that was
+         * answered - without it such a call goes on to unmarshal nothing at
+         * all, which is not a thing the answer of a call can be asked of.
+         */
+        outParcel = worker->mOutParcel;
         pthread_mutex_unlock(&worker->mMutex);
 
-        TPCI_Executor::GetInstance()->CleanTask(pos);
+        if (SUCCEEDED(ec) && (nullptr == outParcel)) {
+            ec = E_REMOTE_EXCEPTION;
+            // goto ProxyExit;
+            break;
+        }
+
+        /**
+         * The slot is given back, and the Worker this call was given is the
+         * one that is taken out of it - a slot may hold another task by now.
+         * A Worker that is still being run is not freed by this: this call
+         * and the thread running it each hold a reference of their own.
+         */
+        TPCI_Executor::GetInstance()->CleanTask(pos, worker);
 
         if (FAILED(ec)) {
             // goto ProxyExit;

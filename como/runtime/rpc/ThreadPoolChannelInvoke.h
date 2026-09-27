@@ -48,6 +48,14 @@ public:
         Worker(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod> method,
                          AutoPtr<IParcel> inParcel, AutoPtr<IParcel> outParcel);
 
+        /**
+         * The mutex and the cond are made in the constructor, so they are
+         * unmade here. There is a place for this only because the Worker is
+         * now held by reference - see `ThreadPoolChannelInvoke::mWorkerList` -
+         * which is what says when the last of them has let go.
+         */
+        ~Worker();
+
         ECode Invoke();
 
     public:
@@ -70,16 +78,39 @@ public:
     int RunTask(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod> method,
                          AutoPtr<IParcel> inParcel, AutoPtr<IParcel> outParcel);
 
-    int CleanTask(int posWorkerList);
+    /**
+     * A reference of the caller's own on the Worker it was given, so that the
+     * taking of the slot back - `CleanTask`, or `AddTask` giving the slot to
+     * somebody else - cannot pull it away while the caller waits for it.
+     */
+    AutoPtr<Worker> GetWorker(int posWorkerList);
+
+    int CleanTask(int posWorkerList, Worker* task);
 
 private:
-    static Mutex sInstanceLock;
+    /**
+     * A plain pthread mutex, and not the `Mutex` of the runtime: this file is
+     * compiled into the test that exercises the pool, and that test is linked
+     * against the runtime rather than being part of it - the `Mutex` of the
+     * runtime is not one a build with hidden visibility lets anybody outside
+     * the library call.
+     */
+    static pthread_mutex_t sInstanceLock;
 };
 
 class ThreadPoolChannelInvoke : public LightRefBase
 {
 public:
-    static std::vector<TPCI_Executor::Worker*> mWorkerList;     // task list
+    /**
+     * The slots. A slot holds a reference of the Worker that is in it, and
+     * that reference is what makes it the owner: `AddTask` puts one there and
+     * `CleanTask` takes one out, and neither of them frees anything - the
+     * Worker goes when the last reference to it does, whether that is the
+     * slot, the thread that is running it, or the caller that is waiting for
+     * it. It used to be a bare pointer every one of those three could `delete`,
+     * which is how a Worker that was still being run came to be freed.
+     */
+    static std::vector<AutoPtr<TPCI_Executor::Worker>> mWorkerList;     // task list
 
 private:
     int         mThreadNum;         // Maximum number of threads
@@ -95,8 +126,9 @@ protected:
 
 public:
     ThreadPoolChannelInvoke(int threadNum = 10);
+    static AutoPtr<TPCI_Executor::Worker> GetWorker(int posWorkerList);
     static int AddTask(TPCI_Executor::Worker *task);
-    static int CleanTask(int posWorkerList);
+    static int CleanTask(int posWorkerList, TPCI_Executor::Worker *task);
     int StopAll();
     int GetTaskListSize();
 };
