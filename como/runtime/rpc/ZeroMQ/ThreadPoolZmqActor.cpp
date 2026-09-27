@@ -703,9 +703,18 @@ HandleMessage_Default:
 
 //-------------------------------------------------------------------------
 
-AutoPtr<TPZA_Executor> TPZA_Executor::sInstance = nullptr;
+TPZA_Executor* TPZA_Executor::sInstance = nullptr;
 Mutex TPZA_Executor::sInstanceLock;
-AutoPtr<ThreadPoolZmqActor> TPZA_Executor::threadPool = nullptr;
+
+/**
+ * Zero before anything runs, see the note where it is declared: it is left
+ * alone by every initialization, so that the pool built before main() - which
+ * is what a caller in another translation unit asking early gets - is the one
+ * everybody keeps asking for. Holding it here rather than in an AutoPtr also
+ * keeps the pool out of the destructors: its threads are waited for by
+ * sStopTheThreads below, and a pool taken apart under them is no good either.
+ */
+ThreadPoolZmqActor* TPZA_Executor::threadPool = nullptr;
 HANDLE_MESSAGE_FUNCTION TPZA_Executor::defaultHandleMessage = nullptr;
 
 /**
@@ -717,20 +726,23 @@ AutoPtr<TPZA_Executor> TPZA_Executor::GetInstance()
 
     if (nullptr == sInstance) {
         sInstance = new TPZA_Executor();
+        REFCOUNT_ADD(sInstance);
+
         if (nullptr != sInstance) {
             threadPool = new ThreadPoolZmqActor();
+            REFCOUNT_ADD(threadPool);
         }
 
         if (nullptr == threadPool) {
-            delete sInstance;
+            REFCOUNT_RELEASE(sInstance);
             sInstance = nullptr;
             return nullptr;
         }
 
         // Actually ThreadPoolZmqActor() is not constructed successfully
         if (threadPool->mThreadNum < 0) {
-            delete sInstance;
-            delete threadPool;
+            REFCOUNT_RELEASE(sInstance);
+            REFCOUNT_RELEASE(threadPool);
             sInstance = nullptr;
             threadPool = nullptr;
             return nullptr;
@@ -873,6 +885,58 @@ void *ThreadPoolZmqActor::threadManager(void *threadData)
 
 bool ThreadPoolZmqActor::shutdown = false;
 std::vector<TPZA_Executor::Worker*> ThreadPoolZmqActor::mWorkerList;   // task list
+
+/**
+ * Defined here, right after the list, and so destroyed right before it.
+ *
+ * What the threads are, so that they can be waited for at a time when asking
+ * the object is no longer safe: the object itself is held by a static pointer
+ * of another translation unit, and may well be gone by then.
+ */
+static int        sExitThreadNum = 0;
+static pthread_t* sExitHandleMessage = nullptr;
+static pthread_t  sExitManager = 0;
+
+ThreadPoolZmqActor::StopTheThreadsWhenTheProcessLeaves
+                              ThreadPoolZmqActor::sStopTheThreads;
+
+ThreadPoolZmqActor::StopTheThreadsWhenTheProcessLeaves::~
+                                        StopTheThreadsWhenTheProcessLeaves()
+{
+    /**
+     * No pool was ever built in this process: there is no thread to wait for,
+     * and asking for the context now would be the first thing to make one.
+     */
+    if (0 == sExitManager) {
+        return;
+    }
+
+    /**
+     * StopAll() has been here already and has waited for these threads
+     * itself: waiting for them twice asks for nothing.
+     */
+    if (shutdown) {
+        return;
+    }
+
+    shutdown = true;
+    pthread_cond_broadcast(&pthreadCond);
+
+    /**
+     * The workers sit in zmq_recv() with a receive timeout of a day, so the
+     * flag alone would not reach them for a day.
+     */
+    (void)zmq_ctx_shutdown(CZMQUtils::CzmqGetContext());
+    CZMQUtils::CzmqShutdownMonitor();
+
+    if (nullptr != sExitHandleMessage) {
+        for (int i = 0;  i < sExitThreadNum;  i++) {
+            pthread_join(sExitHandleMessage[i], nullptr);
+        }
+    }
+    pthread_join(sExitManager, nullptr);
+}
+
 bool ThreadPoolZmqActor::signal_;
 
 pthread_mutex_t ThreadPoolZmqActor::pthreadMutex = PTHREAD_MUTEX_INITIALIZER;
@@ -1008,6 +1072,10 @@ ThreadPoolZmqActor::ThreadPoolZmqActor()
 
     signal_ = false;
     mWorkerList.reserve(ComoConfig::MAX_SIZE_WorkerList);
+
+    sExitThreadNum = mThreadNum;
+    sExitHandleMessage = pthread_id_HandleMessage;
+    sExitManager = pthread_id_Manager;
 }
 
 /**

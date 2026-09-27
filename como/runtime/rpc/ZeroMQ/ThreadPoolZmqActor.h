@@ -84,10 +84,27 @@ public:
     int SetDefaultHandleMessage(HANDLE_MESSAGE_FUNCTION func);
 
     static HANDLE_MESSAGE_FUNCTION defaultHandleMessage;
-    static AutoPtr<ThreadPoolZmqActor> threadPool;
+
+    /**
+     * Plain pointers, and zero without being told so.
+     *
+     * What these two are held in used to be an AutoPtr, and an AutoPtr is built
+     * by a constructor: the initialization of these very statics therefore ran
+     * as part of this translation unit's turn - which, for a caller that asked
+     * for the pool before main() (the Remote factory is a global object of
+     * another translation unit and does exactly that), came AFTER the pool had
+     * already been built, and put the pointer back to nothing. The pool built
+     * before main() was then nobody's: no pointer to it anywhere, its threads
+     * running for good and walking the list below, which nobody could tell
+     * them to stop doing - and a second pool was built for everybody else.
+     *
+     * A pointer to nothing is put in place before anything runs, and nothing
+     * ever writes over it: what is built first is what everybody gets.
+     */
+    static ThreadPoolZmqActor* threadPool;
 
 private:
-    static AutoPtr<TPZA_Executor> sInstance;
+    static TPZA_Executor* sInstance;
     static Mutex sInstanceLock;
 };
 
@@ -133,6 +150,24 @@ public:
     int         mThreadNum;         // most thread number
 
 private:
+    /**
+     * Nothing tells the threads of this pool to stop but StopAll(), and a
+     * process that never calls it leaves them running while the process takes
+     * itself apart - the manager goes on walking mWorkerList after the list is
+     * gone.
+     *
+     * This is built and destroyed as part of this translation unit, and it is
+     * defined just after mWorkerList, so that it is destroyed just before it:
+     * the threads are waited for while there is still a list for them to walk.
+     * An exit handler registered with atexit() is no good here - those run
+     * after the library's own destructors have already been through, which is
+     * where the list is taken apart.
+     */
+    struct StopTheThreadsWhenTheProcessLeaves {
+        ~StopTheThreadsWhenTheProcessLeaves();
+    };
+    static StopTheThreadsWhenTheProcessLeaves sStopTheThreads;
+
     static bool shutdown;
     pthread_t   pthread_id_Manager;
 #ifdef COMO_FUNCTION_SAFETY_RTOS
