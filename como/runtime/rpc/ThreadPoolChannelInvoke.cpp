@@ -51,6 +51,25 @@ TPCI_Executor::Worker::Worker(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod>
     , ec(NOERROR)
 {
     pthread_mutex_init(&mMutex, NULL);
+
+    /**
+     * The deadline of the one who waits for this Worker - `CProxy`, when the
+     * interface declares a "timeout" constant - is measured on
+     * CLOCK_MONOTONIC, like every other clock reading here. But a cond that
+     * is only statically initialized counts against CLOCK_REALTIME, and a
+     * MONOTONIC deadline read on that clock is always in the past: the wait
+     * answers ETIMEDOUT at once, and the call is reported as having timed out
+     * however quickly it was in fact answered. Measured, 2 s asked for:
+     * 0.000 s waited. So the clock of the cond is set here, before anyone
+     * can wait on it.
+     */
+    pthread_condattr_t condAttr;
+    if (0 == pthread_condattr_init(&condAttr)) {
+        pthread_condattr_setclock(&condAttr, CLOCK_MONOTONIC);
+        pthread_cond_init(&mCond, &condAttr);
+        pthread_condattr_destroy(&condAttr);
+    }
+
     clock_gettime(CLOCK_MONOTONIC, &mCreateTime);
 }
 
@@ -153,8 +172,18 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
         // finish this Worker. such as: CDBusChannel::Invoke()
         w->ec = w->Invoke();
 
+        /**
+         * The answer is published under the mutex of the Worker, `ec` first
+         * and then the status, and the signal is sent while it is still held:
+         * whoever waits for this Worker wakes on the status and reads `ec`
+         * the moment it does, and a signal sent without holding the mutex can
+         * land between that waiter testing the status and it starting to
+         * wait - and is then lost.
+         */
+        pthread_mutex_lock(&w->mMutex);
         w->mWorkerStatus = TPCI_WORKER_TASK_FINISH;
         pthread_cond_signal(&(w->mCond));
+        pthread_mutex_unlock(&w->mMutex);
     }
 
     return reinterpret_cast<void*>(NOERROR);

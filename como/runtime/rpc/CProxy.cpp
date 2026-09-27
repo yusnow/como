@@ -1964,16 +1964,34 @@ do {
             // goto ProxyExit;
             break;
         }
-        int ret = pthread_cond_timedwait(
-                            &(ThreadPoolChannelInvoke::mWorkerList[pos]->mCond),
-                            &(ThreadPoolChannelInvoke::mWorkerList[pos]->mMutex),
-                            &curTime);
-        if (ret != ETIMEDOUT /*110, time out*/) {
-            ec = ThreadPoolChannelInvoke::mWorkerList[pos]->ec;
+        /**
+         * Waited for with the mutex of the Worker held - the way
+         * pthread_cond_timedwait requires - and on a condition, which is
+         * `TPCI_WORKER_TASK_FINISH`, rather than on the wake alone:
+         *
+         * The Worker may well have answered before this thread got as far as
+         * waiting, and a wait that is not on a condition loses that answer
+         * and then runs out, which is reported as the timeout of a call that
+         * was in fact answered. `pthread_cond_timedwait` is also allowed to
+         * return without having been signalled at all, and the wake alone
+         * cannot be told apart from that.
+         *
+         * The deadline `curTime` is an absolute moment, so it is computed
+         * once, above: waking on anything else goes back to waiting for that
+         * very same moment.
+         */
+        TPCI_Executor::Worker* worker = ThreadPoolChannelInvoke::mWorkerList[pos];
+        int ret = 0;
+
+        pthread_mutex_lock(&worker->mMutex);
+        while (TPCI_WORKER_TASK_FINISH != worker->mWorkerStatus) {
+            ret = pthread_cond_timedwait(&worker->mCond, &worker->mMutex, &curTime);
+            if (ETIMEDOUT == ret /*110, time out*/) {
+                break;
+            }
         }
-        else {
-            ec = FUNCTION_SAFETY_CALL_TIMEOUT;
-        }
+        ec = (ETIMEDOUT == ret) ? FUNCTION_SAFETY_CALL_TIMEOUT : worker->ec;
+        pthread_mutex_unlock(&worker->mMutex);
 
         TPCI_Executor::GetInstance()->CleanTask(pos);
 
