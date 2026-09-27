@@ -28,6 +28,7 @@
 #   metadata    the metadata of a component: changed, made up, or not there
 #   load        a component got from a path, a file, a name, or let go of
 #   concurrency what several threads ask of the runtime at the same time
+#   invokepool the pool a call is handed to when a timeout is declared for it
 #   soak        the same things over and over, for --duration seconds
 #   parcel      the block of bytes a call is carried in, read back or refused
 #   reflect     a method called through reflection, and what it is called with
@@ -48,6 +49,7 @@ add_subdirectory(uuid)
 add_subdirectory(metadata)
 add_subdirectory(load)
 add_subdirectory(concurrency)
+add_subdirectory(invokepool)
 add_subdirectory(soak)
 add_subdirectory(parcel)
 add_subdirectory(reflect)

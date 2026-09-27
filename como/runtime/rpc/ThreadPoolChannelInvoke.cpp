@@ -83,7 +83,6 @@ ECode TPCI_Executor::Worker::Invoke()
 AutoPtr<TPCI_Executor> TPCI_Executor::sInstance = nullptr;
 Mutex TPCI_Executor::sInstanceLock;
 AutoPtr<ThreadPoolChannelInvoke> TPCI_Executor::threadPool = nullptr;
-bool ThreadPoolChannelInvoke::signal_;
 
 AutoPtr<TPCI_Executor> TPCI_Executor::GetInstance()
 {
@@ -125,8 +124,13 @@ int TPCI_Executor::CleanTask(int pos)
 int ThreadPoolChannelInvoke::LookingForReadyWorker()
 {
     for (int i = 0;  i < mWorkerList.size();  i++) {
+        /**
+         * An empty slot is room to put the next task in - that is what
+         * `AddTask` takes one for - and not a task of its own. Answering one
+         * as work hands the thread a Worker that is not there.
+         */
         if (nullptr == mWorkerList[i]) {
-            return i;
+            continue;
         }
         if (TPCI_WORKER_TASK_READY == mWorkerList[i]->mWorkerStatus) {
             return i;
@@ -142,19 +146,22 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
     while (true) {
         pthread_mutex_lock(&m_pthreadMutex);
 
+        /**
+         * Waited for on a condition - `LookingForReadyWorker()` finding
+         * something to do - and not on a flag that was raised when a task
+         * arrived. A flag is raised once but is taken down only by a thread
+         * on its way to waiting, so one that arrived while every thread was
+         * busy stays standing after the work it spoke of has been taken: the
+         * next time there is nothing to do, the flag answers for work that is
+         * not there, and the pool concludes that it has lost a task and
+         * switches itself off - for good, `shutdown` never being taken down
+         * again. The condition is asked again under the mutex, so a task that
+         * arrives between the asking and the waiting is not missed either.
+         */
         i = LookingForReadyWorker();
-        if (i < 0) {
-            while ((! signal_) && (! shutdown)) {
-                pthread_cond_wait(&m_pthreadCond, &m_pthreadMutex);
-            }
-            signal_ = false;
-
+        while ((i < 0) && (! shutdown)) {
+            pthread_cond_wait(&m_pthreadCond, &m_pthreadMutex);
             i = LookingForReadyWorker();
-            if (i < 0) {
-                // When signal_ is true, this shouldn't happen
-                Logger::E("ThreadPoolChannelInvoke", "LookingForReadyWorker error");
-                shutdown = true;
-            }
         }
 
         if (shutdown) {
@@ -163,7 +170,15 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
             return nullptr;
         }
 
-        AutoPtr<TPCI_Executor::Worker> w = mWorkerList[i];
+        /**
+         * The slot owns the Worker: `AddTask` puts it there and `CleanTask`
+         * takes it away, and both delete it. So it is taken here as a bare
+         * pointer - held in an `AutoPtr` it was freed the moment this
+         * iteration ended, while the slot went on holding the address: the
+         * next look for work read a Worker that had been freed, and
+         * `CleanTask` then freed it a second time.
+         */
+        TPCI_Executor::Worker* w = mWorkerList[i];
         w->mWorkerStatus = TPCI_WORKER_TASK_RUNNING;
 
         pthread_mutex_unlock(&m_pthreadMutex);
@@ -233,8 +248,6 @@ ThreadPoolChannelInvoke::ThreadPoolChannelInvoke(int threadNum)
             break;
         }
     }
-
-    signal_ = false;
 }
 
 /*
@@ -278,7 +291,6 @@ int ThreadPoolChannelInvoke::AddTask(TPCI_Executor::Worker *task)
         mWorkerList.push_back(task);
     }
 
-    signal_ = true;
     pthread_mutex_unlock(&m_pthreadMutex);
     pthread_cond_signal(&m_pthreadCond);
 
@@ -305,8 +317,17 @@ int ThreadPoolChannelInvoke::StopAll()
         return -1;
     }
 
+    /**
+     * `shutdown` is read by a thread that holds the mutex, so it is written
+     * holding it as well, and the broadcast is sent while it is still held:
+     * sent afterwards it can land between that thread asking whether there is
+     * work and it starting to wait, and then there is nobody left to wake it
+     * and the join below waits for a thread that is gone.
+     */
+    pthread_mutex_lock(&m_pthreadMutex);
     shutdown = true;
     pthread_cond_broadcast(&m_pthreadCond);
+    pthread_mutex_unlock(&m_pthreadMutex);
 
     for (int i = 0;  i < mThreadNum;  i++) {
         pthread_join(mPthreadIds[i], nullptr);

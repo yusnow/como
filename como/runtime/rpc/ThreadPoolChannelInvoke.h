@@ -86,7 +86,6 @@ private:
     pthread_t  *mPthreadIds;
 
     static bool shutdown;
-    static bool signal_;
     static pthread_mutex_t m_pthreadMutex;
     static pthread_cond_t m_pthreadCond;
 
