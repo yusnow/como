@@ -40,6 +40,7 @@ CMetaMethod::CMetaMethod()
     , mOpaque(0)
     , mHotCode(0)
     , mArgListMemory(nullptr)
+    , mArgListMemoryPublished(nullptr)
     , mReturnType(nullptr)
     , mArgListMemoryLock()
 {}
@@ -54,12 +55,16 @@ CMetaMethod::CMetaMethod(
     , mIndex(index)
     , mName(mm->mName)
     , mSignature(mm->mSignature)
+    // Written once about every call somebody tells about: what its name and
+    // its signature are. Same answer every time, so here it is, once.
+    , mMethodInfo(String(mm->mName) + "(" + String(mm->mSignature) + ")")
     , mStrContractBlock(mm->mStrContractBlock)
     , mParameters(mMetadata->mParameterNumber)
     , mHasOutArguments(0)
     , mOpaque(0)
     , mHotCode(0)
     , mArgListMemory(nullptr)
+    , mArgListMemoryPublished(nullptr)
     , mArgListMemoryLock()
 {
 #ifdef NOT_REFLECTION_TYPE_EXTERNAL
@@ -222,11 +227,20 @@ ECode CMetaMethod::CreateArgumentList(
     // calls (the hot path) copy off the cached AutoPtr under the lock and
     // run the calloc + placement-new step without it, so concurrent Invoke()
     // calls do not serialize on each other.
-    AutoPtr<IArgumentList> cached;
-    {
+    /**
+     * Reading what the model is needs no asking of anybody: it is published
+     * once, and from then on it does not move for as long as this method is
+     * here. Only the making of it needs to be kept in one line, because two
+     * threads that both found the place empty would both publish a model of
+     * their own, and the second publishing lets go of the model the first
+     * hands are still reading parameters out of.
+     */
+    IArgumentList* model = mArgListMemoryPublished.load(std::memory_order_acquire);
+    if (nullptr == model) {
         Mutex::AutoLock lock(mArgListMemoryLock);
-        cached = mArgListMemory;
-        if (nullptr == cached) {
+
+        model = mArgListMemoryPublished.load(std::memory_order_relaxed);
+        if (nullptr == model) {
             void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
             if (nullptr == addr) {
                 return E_OUT_OF_MEMORY_ERROR;
@@ -239,10 +253,15 @@ ECode CMetaMethod::CreateArgumentList(
                 free(addr);
                 return E_OUT_OF_MEMORY_ERROR;
             }
-            cached = cArgList;
             mArgListMemory = cArgList;
+            mArgListMemoryPublished.store(cArgList, std::memory_order_release);
+            model = cArgList;
         }
     }
+
+    // Held while this list is copied out of it, so nobody hands this one over
+    // to anybody else in the middle of reading it.
+    AutoPtr<IArgumentList> cached = model;
 
     void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
     if (nullptr == addr) {

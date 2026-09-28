@@ -20,9 +20,29 @@
 #include "metadata/Component.h"
 #include "reflection/reflection.h"
 #include "util/comoref.h"
+#include <atomic>
 #include <util/mutex.h>
 
 namespace como {
+
+/**
+ * What every list of one method knows about the method's parameters, and
+ * knows alike: how many there are, where each stands in the buffer, what it
+ * is, and which way it goes.
+ *
+ * It is answered for once, by the metadata, when the first list of the
+ * method is made, and everything after that points back at the same answer
+ * - copying it into each of them is copying what has not moved and cannot be
+ * written to. It counts how many are pointing at it and goes away when the
+ * last of them does, which need not be when the component does: a component
+ * can be unloaded while a caller is still holding a list it made.
+ */
+struct SharedParameterInfos
+{
+    std::atomic<Integer> mNumberOfHolders;
+    Integer              mNumber;
+    ParameterInfo        mInfos[0];
+};
 
 class CArgumentList
     : public LightRefBase
@@ -39,6 +59,27 @@ public:
         /* [in] */ const Array<IMetaParameter*>& parameters,
         /* [in] */ Integer hasOutArguments);
 
+    /**
+     * A list made from the one the method keeps.
+     *
+     * What every list of a method has in common is what every one of them
+     * reads and none of them writes: how many parameters there are, where
+     * each one stands in the buffer, what kind it is, and which way it goes.
+     * That is asked of the metadata when the first list is made, and never
+     * again - giving every list made afterwards its own copy of it asks the
+     * allocator for a block, copies into it the same bytes everybody else
+     * already has, and frees it when the call is over, all for an answer
+     * that has not moved since the method was built. So a list made here
+     * points at the one answer there is, and keeps of its own only what is
+     * really its own: the buffer this caller's arguments are written into.
+     *
+     * A list made for a call belongs to that call and to nobody else - it is
+     * made by it, filled by it, asked by it, and let go of by it - so no two
+     * threads are ever in the same list at once and nothing here is held
+     * against another list. It used to be: this constructor read the list it
+     * was given through that list's own lock, and one model shared by every
+     * caller of the method made every one of them wait behind the others.
+     */
     CArgumentList(
         /* [in] */ IArgumentList* argList);
 
@@ -336,6 +377,17 @@ private:
     int Init_FromMemory(
         /* [in] */ CArgumentList* argsMemory);
 
+    /**
+     * Whether what this list points at for the parameters is this list's own
+     * to let go of. It is not: what it points at is the answer the metadata
+     * gave once for this method, shared by every list of the method and
+     * counted for itself, so that it outlives whoever is still pointing at
+     * it - a component can be unloaded while a caller is still holding the
+     * list it made, and this is what stands between that list and a read of
+     * what went away.
+     */
+    struct SharedParameterInfos* mParameterInfos = nullptr;
+
     void InitParameterInfo(
         /* [in, out] */ Integer& bufferPos,
         /* [in] */ IMetaParameter* parameter,
@@ -349,7 +401,6 @@ private:
 
 private:
     Integer mParameterNumber;
-    ParameterInfo* mParameterInfos = nullptr;
     Byte*   mParameterBuffer = nullptr;
     Integer mParameterBufferSize;
 
@@ -368,7 +419,7 @@ Integer CArgumentList::GetParameterNumber()
 
 ParameterInfo* CArgumentList::GetParameterInfos()
 {
-    return mParameterInfos;
+    return (nullptr == mParameterInfos) ? nullptr : mParameterInfos->mInfos;
 }
 
 Byte* CArgumentList::GetParameterBuffer()

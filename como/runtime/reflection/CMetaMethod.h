@@ -93,9 +93,23 @@ public:
     ECode GetOpaque(
         /* [out] */ HANDLE &opaque) override;
 
+    /**
+     * What this method is called when somebody tells about a call, put
+     * together once already: the same answer every time, and asked for by
+     * everybody who says anything about having made one.
+     */
+    inline const String& GetMethodInfo();
+
     inline static CMetaMethod *From(IMetaMethod *method);
 
-    Integer mHotCode;
+    /**
+     * What a method is called when somebody tells about a call: its name, its
+     * signature in brackets, nothing else. It is put together here, once,
+     * when the method is made - it is the same every time after that, and a
+     * stub that takes a million calls used to put it together a million
+     * times.
+     */
+    String mMethodInfo;
 
 private:
     ECode BuildAllParameters();
@@ -121,7 +135,19 @@ public:
 
     HANDLE          mVobj;
 
+    Integer mHotCode;
+
     AutoPtr<IArgumentList>  mArgListMemory;
+
+    /**
+     * The same list, for reading without asking anybody: published once, and
+     * after that it does not move for as long as this method is here. Taking
+     * the model used to mean taking mArgListMemoryLock, which meant that
+     * every caller of a method stood in one line behind all the other callers
+     * of that method, waiting their turn to be told something nobody was
+     * going to change.
+     */
+    std::atomic<IArgumentList*> mArgListMemoryPublished;
 
     // Serializes the first-call initialization path of CreateArgumentList().
     // Without this lock two threads can both observe mArgListMemory == nullptr,
@@ -136,6 +162,11 @@ public:
     // lock so concurrent Invoke() calls do not serialize on each other.
     Mutex           mArgListMemoryLock;
 };
+
+const String& CMetaMethod::GetMethodInfo()
+{
+    return mMethodInfo;
+}
 
 CMetaMethod *CMetaMethod::From(IMetaMethod* method)
 {
