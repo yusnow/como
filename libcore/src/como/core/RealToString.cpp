@@ -19,14 +19,16 @@
 #include "como/core/RealToString.h"
 #include "como/core/StringUtils.h"
 #include "como/core/cbigint.h"
+
+#include <cstdio>
 #include <comosp.h>
 
 namespace como {
 namespace core {
 
-Integer RealToString::sFirstK = 0;
-Integer RealToString::sDigits[64];
-Integer RealToString::sDigitCount = 0;
+thread_local Integer RealToString::sFirstK = 0;
+thread_local Integer RealToString::sDigits[64];
+thread_local Integer RealToString::sDigitCount = 0;
 
 String RealToString::ResultOrSideEffect(
     /* [in] */ IStringBuilder* sb,
@@ -166,26 +168,122 @@ String RealToString::ConvertDouble(
         pow = e - p;
     }
 
+    Boolean viaBigInt = false;
     sFirstK = sDigitCount = 0;
     if ((-59 < pow && pow < 6) || (pow == -59 && !mantissaIsZero)) {
         LongDigitGenerator(f, pow, e == 0, mantissaIsZero, numBits);
     } else {
         BigIntDigitGenerator(f, pow, e == 0, numBits);
+        viaBigInt = true;
     }
+
+    auto render = [&](IStringBuilder* into) {
+        if (inputNumber >= 1e7 || inputNumber <= -1e7 ||
+                            (inputNumber > -1e-3 && inputNumber < 1e-3)) {
+            FreeFormatExponential(into, positive);
+        } else {
+            FreeFormat(into, positive);
+        }
+    };
+
+    String s;
     AutoPtr<IStringBuilder> dst = sb;
     if (nullptr == dst) {
         CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&dst);
     }
-    if (inputNumber >= 1e7 || inputNumber <= -1e7 || (inputNumber > -1e-3 && inputNumber < 1e-3)) {
-        FreeFormatExponential(dst, positive);
-    } else {
-        FreeFormat(dst, positive);
+
+    if (!viaBigInt) {
+        render(dst);
+        if (nullptr == sb) {
+            dst->ToString(s);
+        }
+        return s;
     }
-    String s;
-    if (nullptr == sb) {
-        dst->ToString(s);
+
+    /**
+     * The big-integer generator now and then stops one digit early, and the
+     * digits it hands back then name the neighbouring double rather than this
+     * one - so what it made is read back before it is handed out, and only used
+     * when it does describe the number it was asked about.
+     */
+    AutoPtr<IStringBuilder> trial;
+    CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&trial);
+    render(trial);
+    String trialStr;
+    trial->ToString(trialStr);
+
+    Double readBack = 0.0;
+    if (NOERROR == StringUtils::ParseDouble(trialStr, readBack)) {
+        if (Math::DoubleToLongBits(readBack) == inputNumberBits) {
+            dst->Append(trialStr);
+            if (nullptr == sb) {
+                dst->ToString(s);
+            }
+            return s;
+        }
+    }
+
+    FallbackTo17Digits(inputNumber);
+    AutoPtr<IStringBuilder> corrected;
+    CStringBuilder::New(26, IID_IStringBuilder, (IInterface**)&corrected);
+    FreeFormatExponential(corrected, positive);
+    corrected->ToString(s);
+    if (nullptr != sb) {
+        sb->Append(s);
+        return String();
     }
     return s;
+}
+
+void RealToString::FallbackTo17Digits(
+    /* [in] */ Double inputNumber)
+{
+    /**
+     * Seventeen significant digits is what it takes to name any double
+     * exactly, so this printing always round-trips. It comes out shaped
+     * d.dddddE+XX, which is the shape FreeFormatExponential writes, so the
+     * digits are given to that one rather than printed here: however a number
+     * arrives at its string, this class writes it one way.
+     */
+    char repr[64];
+    std::snprintf(repr, sizeof(repr), "%.17e", inputNumber);
+
+    sDigitCount = 0;
+    sFirstK = 0;
+
+    const char* p = repr;
+    if (('-' == *p) || ('+' == *p)) {
+        p++;
+    }
+    while (('\0' != *p) && ('.' != *p) && ('e' != *p) && ('E' != *p)) {
+        sDigits[sDigitCount++] = *p - '0';
+        p++;
+    }
+    if ('.' == *p) {
+        p++;
+    }
+    while (('\0' != *p) && ('e' != *p) && ('E' != *p)) {
+        sDigits[sDigitCount++] = *p - '0';
+        p++;
+    }
+    if (('e' == *p) || ('E' == *p)) {
+        p++;
+        Boolean negativeExponent = ('-' == *p);
+        if (('-' == *p) || ('+' == *p)) {
+            p++;
+        }
+        Integer exponent = 0;
+        while (('\0' != *p) && (*p >= '0') && (*p <= '9')) {
+            exponent = exponent * 10 + (*p - '0');
+            p++;
+        }
+        /**
+         * The point always stands right after the first digit there, so that
+         * digit is the one carrying this power of ten - the firstK of the
+         * generator whose place this takes.
+         */
+        sFirstK = negativeExponent ? -exponent : exponent;
+    }
 }
 
 void RealToString::FreeFormatExponential(

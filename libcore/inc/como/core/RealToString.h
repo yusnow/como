@@ -52,6 +52,9 @@ private:
         /* [in] */ IStringBuilder* sb,
         /* [in] */ Boolean positive);
 
+    static void FallbackTo17Digits(
+        /* [in] */ Double inputNumber);
+
     static void BigIntDigitGenerator(
         /* [in] */ Long f,
         /* [in] */ Integer e,
@@ -80,17 +83,17 @@ private:
     static constexpr Long DOUBLE_EXPONENT_MASK = 0x7ff0000000000000ll;
     static constexpr Long DOUBLE_MANTISSA_MASK = 0x000fffffffffffffll;
 
-    static Integer sFirstK;
+    static thread_local Integer sFirstK;
 
     /**
      * An array of decimal digits, filled by longDigitGenerator or bigIntDigitGenerator.
      */
-    static Integer sDigits[64];
+    static thread_local Integer sDigits[64];
 
     /**
      * Number of valid entries in 'digits'.
      */
-    static Integer sDigitCount;
+    static thread_local Integer sDigitCount;
 };
 
 }  // namespace core
