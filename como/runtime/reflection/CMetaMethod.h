@@ -118,7 +118,14 @@ public:
      * is the point of it, and putting it on the list instead is asking every
      * caller the same three questions for the rest of time.
      */
-    Integer mHotCode;
+    /**
+     * Threads ask this of the method at the same time (every thread that takes
+     * a request for this method writes the same answer at the end of it), so
+     * it is asked and told atomically. Relaxed is all it wants: the answer is
+     * the same no matter whose write went last, and one thread that is told
+     * "cold" one moment too long only asks the three questions once more.
+     */
+    std::atomic<Integer> mHotCode;
 
     /**
      * What a method is called when somebody tells about a call: its name, its

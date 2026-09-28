@@ -73,7 +73,8 @@ ECode InterfaceStub::UnmarshalArguments(
      * whether the method has been through a whole invocation before, which is
      * the method's own hotness, read here and carried by this list for itself.
      */
-    cArglist->mHotCode = CMetaMethod::From(method)->mHotCode;
+    cArglist->mHotCode = CMetaMethod::From(method)->mHotCode
+                                          .load(std::memory_order_relaxed);
 
     CMetaMethod* cMethod = CMetaMethod::From(method);
     Integer N = cMethod->mParameters.GetLength();
@@ -994,7 +995,7 @@ ECode InterfaceStub::Invoke(
      * Nothing of that has gone wrong, so from here this method is hot: see
      * CMetaMethod::mHotCode.
      */
-    CMetaMethod::From(mm)->mHotCode = 1;
+    CMetaMethod::From(mm)->mHotCode.store(1, std::memory_order_relaxed);
 
     // RuntimeMonitor
     if (mOwner->mMonitorInvokeMethod) {
