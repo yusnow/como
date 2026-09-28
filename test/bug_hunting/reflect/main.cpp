@@ -24,10 +24,13 @@
 
 #include "como.core.CInteger.h"
 #include "como.core.IInteger.h"
+#include "como.core.CStringBuilder.h"
+#include "como.core.IStringBuilder.h"
 #include <comoobj.h>
 #include <comosp.h>
 #include <comoreflapi.h>
 #include <comoobjapi.h>
+#include <comorpc.h>
 #include <gtest/gtest.h>
 #include <dirent.h>
 #include <limits.h>
@@ -42,6 +45,10 @@ using como::core::CInteger;
 using como::core::CID_CInteger;
 using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::core::CStringBuilder;
+using como::core::IStringBuilder;
+using como::core::IID_IStringBuilder;
+using como::core::CID_CStringBuilder;
 
 namespace {
 
@@ -505,6 +512,507 @@ TEST(ReflectConcurrent, OneMethodAskedByManyThreads)
 
     EXPECT_EQ(0, failed.load());
     EXPECT_EQ(0, wrong.load());
+}
+
+/**
+ * What one method makes for two callers at once: two argument lists of the
+ * same method, standing side by side, each holding what its own caller put
+ * into it. A list that answered for the list of another caller would be a
+ * list whose parameters somebody else set, whatever else it keeps of its
+ * own.
+ *
+ * What each of them answers is not guessed at here - it is asked of the same
+ * method without reflection, and that is what the list has to answer too.
+ */
+TEST(ReflectHot, TwoArgumentListsOfOneMethodStandApart)
+{
+    Box left;
+    Box right;
+    ASSERT_TRUE(MakeBox(left, 11));
+    ASSERT_TRUE(MakeBox(right, 22));
+
+    AutoPtr<IArgumentList> leftArgs;
+    AutoPtr<IArgumentList> rightArgs;
+    ASSERT_EQ(NOERROR, left.compareTo->CreateArgumentList(leftArgs));
+    ASSERT_EQ(NOERROR, right.compareTo->CreateArgumentList(rightArgs));
+
+    ASSERT_EQ(NOERROR, leftArgs->SetInputArgumentOfInterface(0, right.object));
+    ASSERT_EQ(NOERROR, rightArgs->SetInputArgumentOfInterface(0, left.object));
+
+    Integer leftResult = 0;
+    Integer rightResult = 0;
+    ASSERT_EQ(NOERROR, leftArgs->SetOutputArgumentOfInteger(
+                                1, reinterpret_cast<HANDLE>(&leftResult)));
+    ASSERT_EQ(NOERROR, rightArgs->SetOutputArgumentOfInteger(
+                                1, reinterpret_cast<HANDLE>(&rightResult)));
+
+    ASSERT_EQ(NOERROR, left.compareTo->Invoke(left.object, leftArgs));
+    ASSERT_EQ(NOERROR, right.compareTo->Invoke(right.object, rightArgs));
+
+    Integer saidByItself = 0;
+    ASSERT_EQ(NOERROR, IInteger::Probe(left.object)->CompareTo(
+                                    right.object, saidByItself));
+    EXPECT_EQ(saidByItself, leftResult)
+              << "a list that was filled for another answered for this one";
+
+    Integer saidByTheOther = 0;
+    ASSERT_EQ(NOERROR, IInteger::Probe(right.object)->CompareTo(
+                                    left.object, saidByTheOther));
+    EXPECT_EQ(saidByTheOther, rightResult)
+              << "a list that was filled for another answered for this one";
+}
+
+/**
+ * One method is the method of every object of its kind, and it stays itself
+ * between them: what each object answers through it is what that object
+ * answers, not what the object that was asked before it answered.
+ */
+TEST(ReflectHot, OneMethodAskedThroughManyObjects)
+{
+    const int OBJECTS = 4;
+    std::vector<Box> boxes(OBJECTS);
+    for (int i = 0; i < OBJECTS; i++) {
+        ASSERT_TRUE(MakeBox(boxes[i], (i + 1) * 100));
+    }
+
+    AutoPtr<IMetaMethod> getValue = boxes[0].getValue;
+
+    for (int round = 0; round < 200; round++) {
+        for (int i = 0; i < OBJECTS; i++) {
+            AutoPtr<IArgumentList> args;
+            ASSERT_EQ(NOERROR, getValue->CreateArgumentList(args));
+
+            Integer value = -1;
+            ASSERT_EQ(NOERROR, args->SetOutputArgumentOfInteger(
+                                    0, reinterpret_cast<HANDLE>(&value)));
+            ASSERT_EQ(NOERROR, getValue->Invoke(boxes[i].object, args));
+            ASSERT_EQ(boxes[i].value, value)
+                      << "object " << i << " answered through round "
+                      << round;
+        }
+    }
+}
+
+/**
+ * Many threads at once, each asking its own object through the one method
+ * they share. What the method keeps is kept for all of them at once, so a
+ * thread is never holding a thing another thread lets go of - and each one
+ * gets the answer that belongs to its own object.
+ */
+TEST(ReflectConcurrent, ManyThreadsAskingTheirOwnObjects)
+{
+    const int THREADS = 8;
+    const Integer ROUNDS = 300;
+
+    std::vector<Box> boxes(THREADS);
+    for (int t = 0; t < THREADS; t++) {
+        ASSERT_TRUE(MakeBox(boxes[t], (t + 1) * 1000));
+    }
+
+    AutoPtr<IMetaMethod> getValue = boxes[0].getValue;
+
+    std::atomic<int> wrong(0);
+    std::atomic<int> failed(0);
+    std::vector<std::thread> threads;
+
+    for (int t = 0; t < THREADS; t++) {
+        threads.push_back(std::thread([&boxes, getValue, ROUNDS, t,
+                                                &wrong, &failed]() {
+            for (Integer i = 0; i < ROUNDS; i++) {
+                AutoPtr<IArgumentList> args;
+                if (FAILED(getValue->CreateArgumentList(args)) ||
+                                                  (nullptr == args)) {
+                    failed++;
+                    continue;
+                }
+
+                Integer value = -1;
+                if (FAILED(args->SetOutputArgumentOfInteger(
+                                    0, reinterpret_cast<HANDLE>(&value)))) {
+                    failed++;
+                    continue;
+                }
+
+                if (FAILED(getValue->Invoke(boxes[t].object, args))) {
+                    failed++;
+                    continue;
+                }
+
+                if (boxes[t].value != value) {
+                    wrong++;
+                }
+            }
+        }));
+    }
+
+    for (size_t i = 0; i < threads.size(); i++) {
+        threads[i].join();
+    }
+
+    EXPECT_EQ(0, failed.load());
+    EXPECT_EQ(0, wrong.load());
+}
+
+//-------------------------------------------------------------------------
+
+/**
+ * Where a method sits in the numbers a request names it by: which of the
+ * interfaces of the coclass, and which method in that interface. Both are
+ * counted the way the stub counts them, which is the way the coclass lists
+ * them.
+ */
+bool WhereDoesMethodSit(
+    /* [in] */ IMetaCoclass* klass,
+    /* [in] */ const char* name,
+    /* [out] */ Integer& interfaceIndex,
+    /* [out] */ Integer& methodIndex)
+{
+    interfaceIndex = -1;
+    methodIndex = -1;
+    if (nullptr == klass) {
+        return false;
+    }
+
+    Integer interfaceNumber = 0;
+    if (FAILED(klass->GetInterfaceNumber(interfaceNumber)) ||
+                                                (interfaceNumber <= 0)) {
+        return false;
+    }
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    if (FAILED(klass->GetAllInterfaces(interfaces))) {
+        return false;
+    }
+
+    for (Integer i = 0; i < interfaces.GetLength(); i++) {
+        if (nullptr == interfaces[i]) {
+            continue;
+        }
+        Integer methodNumber = 0;
+        if (FAILED(interfaces[i]->GetMethodNumber(methodNumber)) ||
+                                                (methodNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaMethod*> methods(methodNumber);
+        if (FAILED(interfaces[i]->GetAllMethods(methods))) {
+            continue;
+        }
+        for (Integer m = 0; m < methods.GetLength(); m++) {
+            if (nullptr == methods[m]) {
+                continue;
+            }
+            String methodName;
+            if (FAILED(methods[m]->GetName(methodName))) {
+                continue;
+            }
+            if (methodName.Equals(name)) {
+                interfaceIndex = i;
+                methodIndex = m;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * The header a request carries in front of its arguments: where it is going,
+ * what it is asking for, and a clock. Nothing follows it here, because the
+ * method asked for takes no argument.
+ */
+std::vector<Byte> RequestOf(
+    /* [in] */ Integer interfaceIndex,
+    /* [in] */ Integer methodIndex)
+{
+    std::vector<Byte> request;
+    auto putInteger = [&](Integer value) {
+        for (size_t i = 0; i < sizeof(Integer); i++) {
+            request.push_back((Byte)((value >> (i * 8)) & 0xFF));
+        }
+    };
+
+    putInteger(RPC_MAGIC_NUMBER);
+    putInteger(interfaceIndex);
+    putInteger(methodIndex);
+
+    // A Long is asked for on an 8-byte boundary, and three Integers is
+    // twelve bytes: four short of one.
+    while ((request.size() % 8) != 0) {
+        request.push_back(0x00);
+    }
+    for (size_t i = 0; i < sizeof(Long); i++) {
+        request.push_back(0x5A);
+    }
+    return request;
+}
+
+/**
+ * A call made over RPC, and then the same method asked by somebody who has
+ * nothing to do with that call.
+ *
+ * What an argument is allowed to be is decided for the caller who handed it
+ * in, and for nobody else: the next caller did not agree to anything, and a
+ * kind nobody asked about is still a kind nobody asked about. Which of them
+ * asked first has no business deciding what the other is told.
+ */
+TEST(ReflectHot, WhatACallOverRPCLeavesBehindForTheNextCaller)
+{
+    Box box;
+    ASSERT_TRUE(MakeBox(box, 7));
+
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CInteger, nullptr, klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    Integer interfaceIndex = -1;
+    Integer methodIndex = -1;
+    ASSERT_TRUE(WhereDoesMethodSit(klass, "GetValue", interfaceIndex,
+                                                       methodIndex))
+              << "GetValue is not among the methods of CInteger";
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(box.object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<Byte> request = RequestOf(interfaceIndex, methodIndex);
+    AutoPtr<IParcel> argParcel;
+    AutoPtr<IParcel> resParcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, argParcel));
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, resParcel));
+    ASSERT_EQ(NOERROR, argParcel->SetData(
+                            reinterpret_cast<HANDLE>(request.data()),
+                            (Long)request.size()));
+    ASSERT_EQ(NOERROR, stub->Invoke(argParcel, resParcel))
+              << "the call did not get through, and nothing below says"
+              << " anything about who checks what afterwards";
+
+    /**
+     * And now the method is asked by a caller of its own, with an argument
+     * of a kind it does not take, and with an argument it does not have.
+     */
+    AutoPtr<IArgumentList> args;
+    ASSERT_EQ(NOERROR, box.getValue->CreateArgumentList(args));
+
+    Long wrongKind = 0;
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, args->SetInputArgumentOfLong(0,
+                                                    wrongKind))
+              << "the kind of an argument it does not take was accepted of"
+              << " a caller who has nothing to do with the call above";
+
+    Integer value = -1;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, args->SetOutputArgumentOfInteger(
+                                    5, reinterpret_cast<HANDLE>(&value)))
+              << "an argument it does not have was accepted of a caller who"
+              << " has nothing to do with the call above";
+
+    Integer theWrongWayRound = 0;
+    EXPECT_EQ(E_IOATTRIBUTE_MISMATCH_EXCEPTION,
+                    args->SetInputArgumentOfInteger(0, theWrongWayRound))
+              << "an argument put in where one comes out was accepted of a"
+              << " caller who has nothing to do with the call above";
+}
+
+/**
+ * A request that carries an argument of its own, and is answered by it.
+ *
+ * Most of what a stub is asked for takes nothing at all, and a test that only
+ * ever asks for those never finds out whether what was carried actually
+ * arrived. This one carries an Integer, appends it to a builder, and asks the
+ * builder what it holds: the answer has to be the number that was sent.
+ */
+TEST(ReflectHot, ARequestThatCarriesItsOwnArgumentIsAnsweredByIt)
+{
+    AutoPtr<IInterface> object;
+    {
+        IInterface* made = nullptr;
+        ASSERT_EQ(NOERROR, CStringBuilder::New(IID_IStringBuilder, &made));
+        object = made;
+        ASSERT_TRUE(object != nullptr);
+    }
+    AutoPtr<IStringBuilder> builder = IStringBuilder::Probe(object);
+    ASSERT_TRUE(builder != nullptr);
+
+    /**
+     * "Append" is the name of six methods on this coclass, and which of them
+     * a request names depends on which one is counted - so this one is looked
+     * for by what it takes, not only by what it is called.
+     */
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuilder, nullptr,
+                                                                klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, klass->GetInterfaceNumber(interfaceNumber));
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, klass->GetAllInterfaces(interfaces));
+
+    Integer interfaceIndex = -1;
+    Integer methodIndex = -1;
+    for (Integer i = 0; i < interfaces.GetLength(); i++) {
+        if (nullptr == interfaces[i]) {
+            continue;
+        }
+        Integer methodNumber = 0;
+        if (FAILED(interfaces[i]->GetMethodNumber(methodNumber)) ||
+                                                (methodNumber <= 0)) {
+            continue;
+        }
+        Array<IMetaMethod*> methods(methodNumber);
+        if (FAILED(interfaces[i]->GetAllMethods(methods))) {
+            continue;
+        }
+        for (Integer m = 0; m < methods.GetLength(); m++) {
+            if (nullptr == methods[m]) {
+                continue;
+            }
+            String name;
+            if (FAILED(methods[m]->GetName(name)) || (! name.Equals("Append"))) {
+                continue;
+            }
+            Integer parameterNumber = 0;
+            (void)methods[m]->GetParameterNumber(parameterNumber);
+            if (1 != parameterNumber) {
+                continue;
+            }
+            Array<IMetaParameter*> params(parameterNumber);
+            if (FAILED(methods[m]->GetAllParameters(params)) ||
+                                        (nullptr == params[0])) {
+                continue;
+            }
+            AutoPtr<IMetaType> type;
+            if (FAILED(params[0]->GetType(type)) || (nullptr == type)) {
+                continue;
+            }
+            TypeKind kind;
+            if (FAILED(type->GetTypeKind(kind)) || (kind != TypeKind::Integer)) {
+                continue;
+            }
+            IOAttribute attr;
+            if (FAILED(params[0]->GetIOAttribute(attr)) ||
+                                            (attr != IOAttribute::IN)) {
+                continue;
+            }
+            interfaceIndex = i;
+            methodIndex = m;
+            break;
+        }
+        if (methodIndex >= 0) {
+            break;
+        }
+    }
+
+    if (methodIndex < 0) {
+        // Nothing to carry an Integer on: say so instead of saying "passed".
+        FAIL() << "Append(Integer) is not among the methods of CStringBuilder";
+    }
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<Byte> request = RequestOf(interfaceIndex, methodIndex);
+    const Integer CARRIED = 12345;
+    for (size_t i = 0; i < sizeof(Integer); i++) {
+        request.push_back((Byte)((CARRIED >> (i * 8)) & 0xFF));
+    }
+
+    AutoPtr<IParcel> argParcel;
+    AutoPtr<IParcel> resParcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, argParcel));
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, resParcel));
+    ASSERT_EQ(NOERROR, argParcel->SetData(
+                            reinterpret_cast<HANDLE>(request.data()),
+                            (Long)request.size()));
+    ASSERT_EQ(NOERROR, stub->Invoke(argParcel, resParcel))
+              << "the request carried an argument and was not taken";
+
+    String contents;
+    ASSERT_EQ(NOERROR, builder->ToString(contents));
+    EXPECT_TRUE(contents.Equals("12345"))
+              << "the builder holds \"" << contents.string()
+              << "\" after being asked to append " << (long long)CARRIED;
+}
+
+/**
+ * Every place a request can name, named in turn: each of the interfaces of
+ * the coclass, then one past the last of them, then a thousand. Each of these
+ * asks for method 0, which may or may not be a method that interface has -
+ * what is being asked here is only whether the request is answered, and not
+ * answered by reading nothing at all.
+ */
+TEST(ReflectFault, ARequestNamingEachOfTheInterfacesInTurn)
+{
+    Box box;
+    ASSERT_TRUE(MakeBox(box, 7));
+
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CInteger, nullptr, klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, klass->GetInterfaceNumber(interfaceNumber));
+    ASSERT_TRUE(interfaceNumber > 0);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(box.object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    AutoPtr<IParcel> argParcel;
+    AutoPtr<IParcel> resParcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, argParcel));
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, resParcel));
+
+    /**
+     * A request naming an interface this object has has to be answered by
+     * that interface - not answered by reading a place that holds nothing.
+     * Each interface is asked for by number, and asked for a method that
+     * takes nothing, because this request carries nothing.
+     */
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, klass->GetAllInterfaces(interfaces));
+
+    for (Integer i = 0; i < interfaces.GetLength(); i++) {
+        Integer noArguments = -1;
+        if (nullptr != interfaces[i]) {
+            Integer methodNumber = 0;
+            (void)interfaces[i]->GetMethodNumber(methodNumber);
+            Array<IMetaMethod*> methods(methodNumber);
+            if (SUCCEEDED(interfaces[i]->GetAllMethods(methods))) {
+                for (Integer m = 0; m < methods.GetLength(); m++) {
+                    if (nullptr == methods[m]) {
+                        continue;
+                    }
+                    Integer parameterNumber = 1;
+                    (void)methods[m]->GetParameterNumber(parameterNumber);
+                    if (0 == parameterNumber) {
+                        noArguments = m;
+                        break;
+                    }
+                }
+            }
+        }
+        if (noArguments < 0) {
+            continue;   // nothing on this interface to ask without arguments
+        }
+
+        std::vector<Byte> request = RequestOf(i, noArguments);
+        ASSERT_EQ(NOERROR, argParcel->SetData(
+                                reinterpret_cast<HANDLE>(request.data()),
+                                (Long)request.size()));
+
+        ECode ec = stub->Invoke(argParcel, resParcel);
+        EXPECT_EQ(NOERROR, ec) << "interface index " << (long long)i
+                    << ", method " << (long long)noArguments
+                    << ": ec 0x" << std::hex << (int)ec;
+    }
+
+    Integer farAway = 1000;
+    std::vector<Byte> request = RequestOf(farAway, 0);
+    ASSERT_EQ(NOERROR, argParcel->SetData(
+                            reinterpret_cast<HANDLE>(request.data()),
+                            (Long)request.size()));
+    EXPECT_TRUE(FAILED(stub->Invoke(argParcel, resParcel)))
+              << "an interface index nobody has was answered";
 }
 
 } // namespace
