@@ -72,6 +72,16 @@ private:
     IMetaInterface *mTargetMetadata;
     IInterface     *mObject;
     CStub          *mOwner;
+
+    /**
+     * What this stub's object answers about itself: which coclass it is an
+     * object of. Asked for once here, when the stub is made, because it is
+     * told about every call this stub makes and it never changes - and
+     * because asking the coclass for its name and its namespace and putting
+     * the two back together, before every one of those calls, costs more
+     * than most of what the rest of a call costs.
+     */
+    String          mTargetInfo;
 };
 
 extern const CoclassID CID_CStub;

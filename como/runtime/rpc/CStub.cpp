@@ -64,7 +64,20 @@ ECode InterfaceStub::UnmarshalArguments(
 
     Integer iOutParam = 0;
     CArgumentList* cArglist = CArgumentList::From(argList);
-    cArglist->mHotCode = CMetaMethod::From(method)->mHotCode;
+    /**
+     * What a parcel carries is taken out of it one parameter at a time, in the
+     * order the metadata says, each under the kind the metadata says it is -
+     * so asking each of them again what it is asks the same question twice.
+     * This list carries the answer, for itself, for this one request.
+     *
+     * It used to be written onto the method instead, and every later request
+     * read it back off the method. But the method is one object shared by
+     * every caller it ever has, written to by whichever thread took that
+     * request, read by the others, with nothing anywhere keeping those in
+     * step - and what it said about the parameters of one request is not
+     * something the next request knows how to answer for.
+     */
+    cArglist->mHotCode = 1;
 
     CMetaMethod* cMethod = CMetaMethod::From(method);
     Integer N = cMethod->mParameters.GetLength();
@@ -958,12 +971,9 @@ ECode InterfaceStub::Invoke(
     }
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
-        String strBuffer1;
-        String strBuffer2;
-        reflHelpers::mmGetMethodInfo(mm, strBuffer1);
-        reflHelpers::intfGetObjectInfo(mObject, strBuffer2);
         Logger::D("CStub", "Object of %s Invoke Method: %s",
-                                      strBuffer2.string(), strBuffer1.string());
+                              mTargetInfo.string(),
+                              CMetaMethod::From(mm)->GetMethodInfo().string());
     }
 
     AutoPtr<IArgumentList> argList;
@@ -984,7 +994,11 @@ ECode InterfaceStub::Invoke(
         return ec;
     }
 
-    CMetaMethod::From(mm)->mHotCode = 1;
+    /**
+     * Nothing is written onto the method here. Whether an argument has to be
+     * asked what it is belongs to the arguments, and to the request they
+     * came with - see UnmarshalArguments.
+     */
 
     // RuntimeMonitor
     if (mOwner->mMonitorInvokeMethod) {
@@ -1260,6 +1274,25 @@ ECode CStub::CreateObject(
         istub->mTargetMetadata = interfaces[i];
         istub->mTargetMetadata->GetInterfaceID(istub->mIid);
         istub->mObject = object->Probe(istub->mIid);
+
+        /**
+         * And here, once, what the object says about itself. It used to be
+         * said again - eight or nine allocations' worth of it - before every
+         * single call this stub ever took.
+         */
+        {
+            String ns;
+            String name;
+            AutoPtr<IMetaCoclass> klass;
+            AutoPtr<IObject> obj = IObject::Probe(istub->mObject);
+            if ((nullptr != obj) && SUCCEEDED(obj->GetCoclass(klass)) &&
+                                                  (nullptr != klass) &&
+                    SUCCEEDED(klass->GetNamespace(ns)) &&
+                                        SUCCEEDED(klass->GetName(name))) {
+                istub->mTargetInfo = ns + "::" + name;
+            }
+        }
+
         if (nullptr == istub->mObject) {
             String name, ns;
             (void)interfaces[i]->GetNamespace(ns);

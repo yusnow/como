@@ -135,8 +135,6 @@ public:
 
     HANDLE          mVobj;
 
-    Integer mHotCode;
-
     AutoPtr<IArgumentList>  mArgListMemory;
 
     /**
