@@ -64,20 +64,16 @@ ECode InterfaceStub::UnmarshalArguments(
 
     Integer iOutParam = 0;
     CArgumentList* cArglist = CArgumentList::From(argList);
+
     /**
-     * What a parcel carries is taken out of it one parameter at a time, in the
-     * order the metadata says, each under the kind the metadata says it is -
-     * so asking each of them again what it is asks the same question twice.
-     * This list carries the answer, for itself, for this one request.
-     *
-     * It used to be written onto the method instead, and every later request
-     * read it back off the method. But the method is one object shared by
-     * every caller it ever has, written to by whichever thread took that
-     * request, read by the others, with nothing anywhere keeping those in
-     * step - and what it said about the parameters of one request is not
-     * something the next request knows how to answer for.
+     * Every argument this list is about to be given is one this method's own
+     * metadata describes, and it will be asked for in the order and under the
+     * kinds the metadata gives - so whether this list has to ask each of them
+     * again what it is depends on nothing about this request. It depends on
+     * whether the method has been through a whole invocation before, which is
+     * the method's own hotness, read here and carried by this list for itself.
      */
-    cArglist->mHotCode = 1;
+    cArglist->mHotCode = CMetaMethod::From(method)->mHotCode;
 
     CMetaMethod* cMethod = CMetaMethod::From(method);
     Integer N = cMethod->mParameters.GetLength();
@@ -995,10 +991,10 @@ ECode InterfaceStub::Invoke(
     }
 
     /**
-     * Nothing is written onto the method here. Whether an argument has to be
-     * asked what it is belongs to the arguments, and to the request they
-     * came with - see UnmarshalArguments.
+     * Nothing of that has gone wrong, so from here this method is hot: see
+     * CMetaMethod::mHotCode.
      */
+    CMetaMethod::From(mm)->mHotCode = 1;
 
     // RuntimeMonitor
     if (mOwner->mMonitorInvokeMethod) {

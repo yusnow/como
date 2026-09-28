@@ -746,13 +746,24 @@ std::vector<Byte> RequestOf(
 }
 
 /**
- * A call made over RPC, and then the same method asked by somebody who has
- * nothing to do with that call.
+ * A call made over RPC - which leaves this method hot - and then the same
+ * method asked by somebody who has nothing to do with that call.
  *
- * What an argument is allowed to be is decided for the caller who handed it
- * in, and for nobody else: the next caller did not agree to anything, and a
- * kind nobody asked about is still a kind nobody asked about. Which of them
- * asked first has no business deciding what the other is told.
+ * Hotness belongs to the method: once the method has been through a whole
+ * invocation, the three things it asks of an argument (the index being one it
+ * has, the kind being the one that slot holds, input or output being allowed
+ * there at all) have been asked and answered from metadata that does not move,
+ * so the stub stops asking them again. That is the whole point of it, and it
+ * is safe because the stub is the one who knows the answers already: it takes
+ * every argument out of the parcel under the index and the kind the metadata
+ * gave.
+ *
+ * What it does NOT license is handing that hotness to somebody else. The list
+ * a caller makes for itself out of CreateArgumentList starts cold and asks all
+ * three; only the list the stub fills in for a request is told otherwise. So
+ * the caller below is still answered by refusals, and it has to stay that way -
+ * if hotness ever reached lists that nobody filled in, every one of the three
+ * below stops being a refusal and starts being an out-of-bounds read.
  */
 TEST(ReflectHot, WhatACallOverRPCLeavesBehindForTheNextCaller)
 {

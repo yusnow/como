@@ -103,6 +103,24 @@ public:
     inline static CMetaMethod *From(IMetaMethod *method);
 
     /**
+     * Whether this method has been successfully invoked even once.
+     *
+     * Three questions are asked of an argument every time it is taken out of a
+     * list or put into one: is the index one this method has, is it of the
+     * kind this slot holds, and does it allow being read or written at all.
+     * Every one of the three is answered from this method's own metadata,
+     * which does not move for as long as the method is here - so once the
+     * method has been through one whole invocation and nothing went wrong,
+     * asking them again only asks the same thing again. A list made for this
+     * method is told so (see CStub::UnmarshalArguments) and stops asking.
+     *
+     * It belongs to the method, not to any one request or any one list: that
+     * is the point of it, and putting it on the list instead is asking every
+     * caller the same three questions for the rest of time.
+     */
+    Integer mHotCode;
+
+    /**
      * What a method is called when somebody tells about a call: its name, its
      * signature in brackets, nothing else. It is put together here, once,
      * when the method is made - it is the same every time after that, and a
