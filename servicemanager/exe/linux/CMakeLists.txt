@@ -59,6 +59,10 @@ include_directories(
     ${RPC_ZeroMQ_INC}
     ${EXTERNAL_DIR}/phxpaxos/export_como
     ${EXTERNAL_DIR}/phxpaxos/include
+    # sm.h includes <ComoPhxFscp.h>, which is one of its own neighbours under
+    # angle brackets: the directory itself has to be searched for that one to
+    # be found, and the ZeroMQ side below already lists it for the same reason.
+    ${EXTERNAL_DIR}/phxpaxos/include/phxpaxos
     ${EXTERNAL_DIR}/phxpaxos/third_party/leveldb/include
 )
 
