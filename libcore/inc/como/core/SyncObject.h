@@ -32,6 +32,15 @@ public:
 
     SyncObject();
 
+    /**
+     * A SyncObject owns exactly one native object. Letting the compiler copy
+     * it would hand the same native handle to two instances, and the second
+     * destructor would then free an already freed native object.
+     */
+    SyncObject(const SyncObject&) = delete;
+
+    SyncObject& operator=(const SyncObject&) = delete;
+
     virtual ~SyncObject();
 
     ECode Lock() override;
