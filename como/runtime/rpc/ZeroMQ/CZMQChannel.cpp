@@ -16,6 +16,7 @@
 
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include <unistd.h>
 #include <time.h>
 #include "zmq.h"
@@ -419,6 +420,69 @@ ECode CZMQChannel::GetComponentMetadata(
     return ec;
 }
 
+/**
+ * One REQ socket per endpoint, per thread - see CZMQChannel::Invoke for why it
+ * is not one socket per endpoint for everybody.
+ *
+ * A thread that leaves takes its sockets with it: they are not the runtime's to
+ * keep, and a process that makes threads for its work would otherwise leave one
+ * connection behind per thread it ever had.
+ */
+class PerThreadRequestSockets
+{
+public:
+    static PerThreadRequestSockets& Here()
+    {
+        static thread_local PerThreadRequestSockets sockets;
+        return sockets;
+    }
+
+    ~PerThreadRequestSockets()
+    {
+        for (std::unordered_map<std::string, void*>::iterator it = mSockets.begin();
+                                                    it != mSockets.end(); ++it) {
+            if (nullptr != it->second) {
+                CZMQUtils::CzmqCloseSocket(it->second);
+            }
+        }
+    }
+
+    void* Take(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, void*>::iterator found =
+                                                    mSockets.find(endpoint);
+        if (found != mSockets.end()) {
+            return found->second;
+        }
+        void *socket = CZMQUtils::CzmqConnectSocket(nullptr, endpoint.c_str(),
+                                                                    ZMQ_REQ);
+        /**
+         * Remembered even when the connect failed, so that a peer nobody can
+         * reach is not asked about again for the rest of this thread - the
+         * same refusal is what it will get.
+         */
+        mSockets.emplace(endpoint, socket);
+        return socket;
+    }
+
+    void Drop(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, void*>::iterator found =
+                                                    mSockets.find(endpoint);
+        if (found != mSockets.end()) {
+            if (nullptr != found->second) {
+                CZMQUtils::CzmqCloseSocket(found->second);
+            }
+            mSockets.erase(found);
+        }
+    }
+
+private:
+    std::unordered_map<std::string, void*> mSockets;
+};
+
 ECode CZMQChannel::Invoke(
     /* [in] */ IMetaMethod* method,
     /* [in] */ IParcel* argParcel,
@@ -435,15 +499,27 @@ ECode CZMQChannel::Invoke(
         return E_RUNTIME_EXCEPTION;
     }
 
-    ZmqTransactionLock transaction(mServerName.string());
-    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName.string(), ZMQ_REQ);
-    if (nullptr == mSocket) {
+    /**
+     * A socket of this thread's own, one per endpoint it speaks to.
+     *
+     * Used to be one socket per endpoint for the whole runtime (CZMQUtils::
+     * CzmqGetSocket keeps such a cache), and because a ZMQ_REQ socket takes
+     * turns strictly - a receive for every send, in that order - every caller
+     * had to wait its turn for it, which they did by taking a mutex per
+     * endpoint around this whole function. What that queue was really saying
+     * was "somebody else is using the socket", which is not a reason this
+     * request cannot go out now: two REQ sockets of their own speak to one
+     * peer perfectly well, each keeping its own turn, and the peer answers
+     * each of them to whoever asked. Nothing but this caller ever reads this
+     * socket, so nothing has to be waited for.
+     */
+    void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
+    if (nullptr == socket) {
         Logger::E("CZMQChannel::Invoke",
-                  "CzmqGetSocket error, channel endpoint: %s",
+                  "ZMQ_REQ socket error, channel endpoint: %s",
                   mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
-    void *socket = mSocket;
 
     Logger::D("CZMQChannel::Invoke",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
@@ -454,6 +530,7 @@ ECode CZMQChannel::Invoke(
     argParcel->GetDataSize(size);
     int rc = SendBuf(ZmqFunCode::Method_Invoke, socket, (void *)data, size);
     if (rc <= 0) {
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -512,8 +589,14 @@ ECode CZMQChannel::Invoke(
          * Nothing came back, so there is no remote ECode to report, but the
          * call did not succeed either: say so rather than hand back an
          * ECode that was never set.
+         *
+         * The socket is given up too: it may be expecting a reply that will
+         * never come, and a REQ socket kept in that state answers nothing but
+         * EFSM to whoever asks next, so a new one is made for the next call
+         * instead of this one being waited out.
          */
         ec = ZMQ_BAD_REPLY_DATA;
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         Logger::E("CZMQChannel::Invoke",
                   "CzmqRecvMsg error, endpoint: %s, rc: %d",
                   mServerName.string(), rc);
