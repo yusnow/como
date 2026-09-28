@@ -38,11 +38,13 @@ else()
     set(ZeroMQ_INC_DIR )
 endif()
 
-if("$ENV{COMO_FUNCTION_SAFETY}" STREQUAL "enable")
-    set(ThreadPoolChannelInvoke ThreadPoolChannelInvoke.cpp)
-else()
-    set(ThreadPoolChannelInvoke)
-endif()
+# The executor a call is waited on with when that call has a deadline. It
+# used to be made only when COMO_FUNCTION_SAFETY was asked for, which left
+# the other builds making every cross-process call with nothing to stop it
+# waiting - a peer in another process is the one that can be slow, and there
+# is no such thing as a cross-process call this executor is not worth having
+# for.
+set(ThreadPoolChannelInvoke ThreadPoolChannelInvoke.cpp)
 
 include_directories(
     ./

@@ -128,7 +128,7 @@ static bool shutdown = false;
 //
 // Note that this is also how long one zmq_recv() call waits: retrying an
 // EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms.
-int CZMQUtils::ZMQ_RCV_TIMEOUT = 5 * 1000;   // 5 seconds
+int CZMQUtils::ZMQ_RCV_TIMEOUT = ComoConfig::ZMQ_RCV_TIMEOUT_MS;
 
 /**
  * How many ZMQ_RCV_TIMEOUT windows to wait for the frame that completes a

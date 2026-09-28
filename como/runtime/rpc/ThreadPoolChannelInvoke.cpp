@@ -29,7 +29,7 @@
 namespace como {
 
 static ComoEcError g_ecErrors[] = {
-    {FUNCTION_SAFETY_CALL_TIMEOUT, "FUNCTION_SAFETY_CALL_TIMEOUT"},                                 // (0, 0x01)
+    {CALL_TIMEOUT, "CALL_TIMEOUT"},                                 // (0, 0x01)
     {FUNCTION_SAFETY_CALL_OUT_OF_MEMORY, "FUNCTION_SAFETY_CALL_OUT_OF_MEMORY"},
 #if defined(RPC_OVER_ZeroMQ_SUPPORT)
     {E_ZMQ_FUN_CODE_ERROR, "E_ZMQ_FUN_CODE_ERROR"},

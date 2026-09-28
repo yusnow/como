@@ -48,6 +48,8 @@
 #include "registry.h"
 #include "RuntimeMonitor.h"
 #include "mac.h"
+#include "ComoConfig.h"
+#include "ThreadPoolChannelInvoke.h"
 
 namespace como {
 
@@ -1912,28 +1914,34 @@ do {
      * The monitor and the unmarshalling of the answer are done once, below,
      * for the call however it was made.
      */
-#ifndef COMO_FUNCTION_SAFETY
-    ec = thisObj->mOwner->mChannel->Invoke(method, inParcel, outParcel);
-    if (FAILED(ec)) {
-        // goto ProxyExit;
-        break;
-    }
-#else
-    if (0 == thisObj->mTimeout) {
-        ec = thisObj->mOwner->mChannel->Invoke(method, inParcel, outParcel);
-        if (FAILED(ec)) {
-            // goto ProxyExit;
-            break;
-        }
-    }
-    else {
+    /**
+     * Every call is given a deadline, whatever process the peer is in.
+     *
+     * There used to be a branch here that made the call itself and left the
+     * function whenever the peer was in another process - which is every
+     * service this proxy got from the service manager - and it stood above
+     * the deadline below. So the timeout an interface declared never applied
+     * to the calls it is declared for: a peer in another process is the one
+     * that can be slow, and the answer of a local call is not what anybody
+     * declares a timeout against.
+     *
+     * Having no deadline at all is not an option either: what is on the
+     * other side of this call may be wedged rather than dead, and nothing
+     * here can tell the two apart in time to do anything about it. What the
+     * interface declared is used when it declared something, and what it did
+     * not declare is answered for by ComoConfig.
+     */
+    {
+        Long timeout = (0 != thisObj->mTimeout) ? thisObj->mTimeout
+                                               : ComoConfig::CALL_TIMEOUT_DEFAULT_USEC;
+
         struct timespec curTime;
         clock_gettime(CLOCK_MONOTONIC, &curTime);
 
         // the unit of mTimeout is microsecond [Millisecond, microsecond, nanosecond]
-        Long nsec = curTime.tv_nsec + (thisObj->mTimeout % 1000000) * 1000;
+        Long nsec = curTime.tv_nsec + (timeout % 1000000) * 1000;
                                                           //123456     123
-        curTime.tv_sec = curTime.tv_sec + nsec / 1000000000L + thisObj->mTimeout / 1000000;
+        curTime.tv_sec = curTime.tv_sec + nsec / 1000000000L + timeout / 1000000;
                                                 //123456789                       //123456
         curTime.tv_nsec = nsec % 1000000000L;
                                 //123456789
@@ -1985,7 +1993,7 @@ do {
                 break;
             }
         }
-        ec = (ETIMEDOUT == ret) ? FUNCTION_SAFETY_CALL_TIMEOUT : worker->ec;
+        ec = (ETIMEDOUT == ret) ? CALL_TIMEOUT : worker->ec;
 
         /**
          * The answer was written into the parcel of the Worker, not into this
@@ -2017,7 +2025,6 @@ do {
             break;
         }
     }
-#endif
 
     if (thisObj->mOwner->mMonitorInvokeMethod) {
         Integer magicParcel;

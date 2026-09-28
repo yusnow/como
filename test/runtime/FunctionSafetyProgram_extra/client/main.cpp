@@ -116,7 +116,7 @@ TEST(TestFunctionSafetyProgram, testExpires2)
 
 /**
  * What a call that was given a deadline answers with when the deadline ran out
- * before the peer did - `FUNCTION_SAFETY_CALL_TIMEOUT`, see
+ * before the peer did - `CALL_TIMEOUT`, see
  * ThreadPoolChannelInvoke.h. It is written here with the macro the runtime
  * writes it with, that header being one a component is not given.
  */

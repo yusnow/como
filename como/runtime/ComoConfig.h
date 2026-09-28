@@ -85,6 +85,23 @@ public:
     // TPZA: Thread Pool ZMQ Actor
     static Long TPZA_TASK_EXPIRES;
 
+    /**
+     * What a call that declares no deadline of its own is given. An
+     * interface may say how long a call of it is worth waiting for - its
+     * `timeout` in the cdl - and when it says nothing, this is what its
+     * calls are given. In microseconds, which is the unit the timeout an
+     * interface declares is in.
+     */
+    static Long CALL_TIMEOUT_DEFAULT_USEC;
+
+    /**
+     * How long one zmq receive waits before it gives up with EAGAIN, and so
+     * the window a worker that has nothing to answer wakes up in: receiving
+     * is retried down in the transport, so this is also what one retry costs
+     * a call whose peer has stopped answering. In milliseconds.
+     */
+    static int ZMQ_RCV_TIMEOUT_MS;
+
     static char *localhostTcpEndpoint;
     static char *localhostInprocEndpoint;
 

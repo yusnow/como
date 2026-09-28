@@ -401,6 +401,104 @@ void WaitForTheCallToComeBack(
     printf("the call that was being made came back %lld ms after %s\n", ms, what);
 }
 
+// A service that is still there but answers nothing at all: it is stopped,
+// not taken away, which is what a service that has gone wrong looks like to
+// the other side. Requests go out to it, and nothing comes back for them.
+bool FreezeService()
+{
+    if (0 == gService) {
+        return false;
+    }
+    return (0 == kill(gService, SIGSTOP));
+}
+
+bool ThawService()
+{
+    if (0 == gService) {
+        return false;
+    }
+    return (0 == kill(gService, SIGCONT));
+}
+
+long long DurationInMs(
+    /* [in] */ const std::chrono::steady_clock::time_point& since);
+
+// What came of a call: whether it came back at all, what it answered, and
+// how long the asking took. The call goes on a thread of its own and is
+// waited for by watching a flag, because a future that is given up on goes
+// on waiting, in its own destructor, for the thread it was handed - which is
+// to say that giving up on a future does not give up on the wait.
+struct CallOutcome
+{
+    Boolean cameBack = false;
+    ECode   ec = NOERROR;
+    Integer tookMs = 0;
+};
+
+CallOutcome CallWithALimit(
+    /* [in] */ int seconds,
+    /* [in] */ IService* alreadyAsked = nullptr)
+{
+    CallOutcome outcome;
+
+    std::atomic<bool> finished(false);
+    std::atomic<int> answered((int)NOERROR);
+
+    std::thread calling([&]() {
+        AutoPtr<IService> askedHere;
+        IService* service = alreadyAsked;
+
+        if (nullptr == service) {
+            askedHere = AskForService();
+            service = askedHere;
+        }
+
+        if (nullptr == service) {
+            answered.store((int)E_REMOTE_EXCEPTION);
+        }
+        else {
+            Integer result = -1;
+            answered.store((int)service->TestMethod1(9, result));
+        }
+        finished.store(true);
+    });
+
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    bool back = false;
+
+    while (DurationInMs(began) < (long long)seconds * 1000) {
+        if (finished.load()) {
+            back = true;
+            break;
+        }
+        usleep(10 * 1000);
+    }
+
+    outcome.tookMs = (Integer)DurationInMs(began);
+
+    if (back) {
+        outcome.cameBack = true;
+        outcome.ec = (ECode)answered.load();
+        calling.join();
+    }
+    else {
+        // Nothing can wait for it: it is what is being told about here.
+        outcome.cameBack = false;
+        calling.detach();
+    }
+
+    return outcome;
+}
+
+// How long ago a moment was, which is asked for while something is waited
+// for and again when the waiting is over.
+long long DurationInMs(
+    /* [in] */ const std::chrono::steady_clock::time_point& since)
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - since).count();
+}
+
 /**
  * A service killed in the middle of being called. The call it was in the
  * middle of, and the ones that come after it, are answered - by the
@@ -669,6 +767,163 @@ TEST(RPCSoak, TakenAwayAndBroughtBackFiveTimes)
 
     EXPECT_EQ(filesBefore, CountOfOpenFiles());
     EXPECT_EQ(threadsBefore, CountOfThreads());
+}
+
+/**
+ * A service is taken away at three different points: before a proxy has been
+ * asked for, with a proxy that was handed out while it was up still held,
+ * and while a call made on that proxy is still out. Three ways of finding
+ * out that what is being talked to is gone, and not one of them may be
+ * answered by a wait that does not end.
+ */
+TEST(RPCFault, AServiceTakenAwayAtThreePoints)
+{
+    // The first point: nothing has been asked of it yet.
+    ASSERT_TRUE(EnsureService()) << "no \"rpcservice\" could be brought up";
+    ASSERT_TRUE(KillService()) << "there was no service to take away";
+
+    CallOutcome beforeAsking = CallWithALimit(CALL_SECONDS);
+    printf("1) gone before a proxy was asked for: back=%d 0x%x %lld ms\n",
+           (int)beforeAsking.cameBack, (unsigned)beforeAsking.ec,
+           (long long)beforeAsking.tookMs);
+    EXPECT_TRUE(beforeAsking.cameBack)
+              << "a call did not come back within " << CALL_SECONDS << "s";
+
+    // The second point: a proxy was handed out while it was up, and it is
+    // taken away with that proxy still held.
+    ASSERT_TRUE(EnsureService());
+    AutoPtr<IService> held = AskForService();
+    ASSERT_TRUE(nullptr != held) << "no proxy was handed out";
+
+    ASSERT_TRUE(KillService());
+    CallOutcome proxyHeld = CallWithALimit(CALL_SECONDS, held);
+    printf("2) gone with a proxy still held: back=%d 0x%x %lld ms\n",
+           (int)proxyHeld.cameBack, (unsigned)proxyHeld.ec,
+           (long long)proxyHeld.tookMs);
+    EXPECT_TRUE(proxyHeld.cameBack)
+              << "a call on a proxy whose service is gone did not come back "
+              << "within " << CALL_SECONDS << "s";
+    if (proxyHeld.cameBack) {
+        EXPECT_TRUE(FAILED(proxyHeld.ec))
+                  << "a proxy whose service is gone answered 0x"
+                  << std::hex << (unsigned)proxyHeld.ec
+                  << ": a call that cannot be made has to say so";
+    }
+
+    // The third point: the call is out and unanswered, and the service is
+    // taken away from under it. It is stopped first, so that what is asked
+    // about is a call that is still with the service when the service dies,
+    // rather than one that had the good fortune to finish before it did.
+    ASSERT_TRUE(EnsureService());
+    AutoPtr<IService> beforeTheCall = AskForService();
+    ASSERT_TRUE(nullptr != beforeTheCall) << "no proxy was handed out";
+    ASSERT_TRUE(FreezeService()) << "the service could not be stopped answering";
+
+    std::atomic<bool> finished(false);
+    std::atomic<int> answered((int)NOERROR);
+    std::thread flier([&]() {
+        Integer result = -1;
+        answered.store((int)beforeTheCall->TestMethod1(9, result));
+        finished.store(true);
+    });
+
+    usleep(1000 * 1000);
+    EXPECT_FALSE(finished.load()) << "a call came back from a service that was "
+                                  << "stopped before it could answer anything";
+    ASSERT_TRUE(KillService()) << "there was no service to take away";
+
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    bool back = false;
+    while (DurationInMs(began) < (long long)CALL_SECONDS * 1000) {
+        if (finished.load()) {
+            back = true;
+            break;
+        }
+        usleep(10 * 1000);
+    }
+
+    if (back) {
+        flier.join();
+        printf("3) gone while the call was out: back 0x%x after %lld ms\n",
+               (unsigned)answered.load(), DurationInMs(began));
+    }
+    else {
+        ADD_FAILURE() << "a call that was out when its service was taken "
+                      << "away did not come back within " << CALL_SECONDS << "s";
+        flier.detach();
+    }
+}
+
+// What the environment says a number should be, when it has an opinion about
+// it at all: a test that can be asked to wait longer without being made
+// again is a test that can answer "does it come back at all?".
+int EnvInt(
+    /* [in] */ const char* name,
+    /* [in] */ int fallback)
+{
+    const char* value = getenv(name);
+    if (nullptr == value) {
+        return fallback;
+    }
+
+    int parsed = 0;
+    if (1 != sscanf(value, "%d", &parsed)) {
+        return fallback;
+    }
+    return (parsed > 0) ? parsed : fallback;
+}
+
+/**
+ * A service that answers nothing at all. What is asked of it is not that it
+ * answers: it is that every asking comes to an end within the time it was
+ * given, and that afterwards it can still be served at all - which it cannot
+ * be if every call that never came back kept hold of the worker it was given.
+ */
+TEST(RPCTimeout, AServiceThatAnswersNothingKeepsNoWorkers)
+{
+    ASSERT_TRUE(EnsureService()) << "no \"rpcservice\" could be brought up";
+    ASSERT_TRUE(FreezeService()) << "the service could not be stopped answering";
+
+    Integer threadsBefore = CountOfThreads();
+
+    // More of them than the pool is likely to have workers, so that a worker
+    // which is not given back is felt and not merely counted.
+    // How long each asking is given, and how many askings there are: both
+    // are taken from the environment when it has an opinion, so that the
+    // question "does it come back at all, given longer?" can be asked of a
+    // build that has already been made.
+    const int LIMIT_SECONDS = EnvInt("BUGHUNT_TIMEOUT_SECONDS", 10);
+    const int ROUNDS = EnvInt("BUGHUNT_TIMEOUT_ROUNDS", 8);
+    int stuck = 0;
+
+    for (int round = 0; round < ROUNDS; round++) {
+        CallOutcome asked = CallWithALimit(LIMIT_SECONDS);
+        printf("   round %d: back=%d 0x%x %lld ms\n", round,
+               (int)asked.cameBack, (unsigned)asked.ec, (long long)asked.tookMs);
+        if (! asked.cameBack) {
+            stuck++;
+        }
+    }
+
+    EXPECT_EQ(0, stuck) << stuck << " of " << ROUNDS << " calls to a service "
+                        << "that answers nothing never came back within "
+                        << LIMIT_SECONDS << "s each";
+
+    // Let it answer again. This is the one that a drained pool fails: a
+    // service that is well again is of no use if nothing is left to call it.
+    ASSERT_TRUE(ThawService());
+
+    CallOutcome after = CallWithALimit(CALL_SECONDS);
+    printf("   after it answers again: back=%d 0x%x %lld ms\n",
+           (int)after.cameBack, (unsigned)after.ec, (long long)after.tookMs);
+    EXPECT_TRUE(after.cameBack) << "a call was still not answered "
+                                << CALL_SECONDS << "s after the service woke up";
+
+    Integer threadsAfter = CountOfThreads();
+    printf("   threads: %lld before, %lld after %d rounds\n",
+           (long long)threadsBefore, (long long)threadsAfter, ROUNDS);
+    EXPECT_LE(threadsAfter, threadsBefore + stuck + 2)
+              << "workers were kept by calls that did not come back";
 }
 
 class RpcEnvironment

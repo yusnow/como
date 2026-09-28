@@ -64,13 +64,15 @@ int ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER = 1;
 
 // The period of detecting whether the object is overdue
 int  ComoConfig::DBUS_CONNECTION_MAX_NUM        = 20;
-long ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD  = 300;   // unit second
+long ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD  = 300;                  // unit second
 long ComoConfig::DBUS_BUS_SESSION_EXPIRES       = 1000000000LL * 60 * 60 * 48;
 // 25000 is what libdbus itself waits when a call passes -1 for the timeout
-int  ComoConfig::DBUS_METHOD_CALL_TIMEOUT       = 25000;   // unit millisecond
-Long ComoConfig::TPCI_TASK_EXPIRES              = 1000000000LL * 30; // ns, 30s
-Long ComoConfig::TPZA_TASK_EXPIRES              = 1000000000LL * 30; // ns, 30s
-                                                 /*987654321*/
+int  ComoConfig::DBUS_METHOD_CALL_TIMEOUT       = 25000;                // unit millisecond
+Long ComoConfig::TPCI_TASK_EXPIRES              = 1000000000LL * 30;    // ns, 30s
+Long ComoConfig::TPZA_TASK_EXPIRES              = 1000000000LL * 30;    // ns, 30s
+                                                // 987654321
+Long ComoConfig::CALL_TIMEOUT_DEFAULT_USEC      = 1000000LL * 5;        // us, 5s
+int  ComoConfig::ZMQ_RCV_TIMEOUT_MS             = 5 * 1000;             // ms, 5s
 
 int ComoConfig::ThreadPoolChannelInvoke_MAX_THREAD_NUM = 2;
 CpuInvokeDsa ComoConfig::cpuInvokeDsa[MAX_DSA_IN_ONE_SYSTEM] = {nullptr};
