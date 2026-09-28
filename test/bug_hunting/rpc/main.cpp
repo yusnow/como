@@ -926,6 +926,71 @@ TEST(RPCTimeout, AServiceThatAnswersNothingKeepsNoWorkers)
               << "workers were kept by calls that did not come back";
 }
 
+/**
+ * Several callers at once, each with a proxy of its own - which is what a
+ * service that is shared between callers looks like, and what the service
+ * manager hands out. What is asked of it is only this: every call comes back
+ * with an answer, and how many of them come back in a second is counted.
+ *
+ * The caller puts a proxy of its own on each thread because the answer socket
+ * is not one that several threads may use at the same time; see clientZMQConcurrent.
+ */
+TEST(RPCConcurrency, SeveralCallersAtOnceGetTheirCallsMade)
+{
+    const int crowd = EnvInt("RPC_CONCURRENCY", 8);
+    const int rounds = EnvInt("RPC_ROUNDS_PER_CALLER", 200);
+
+    ASSERT_TRUE(EnsureService()) << "no \"rpcservice\" could be brought up";
+
+    // Called once before anything is counted: the first call of a process
+    // brings up channels, name lookups and a good part of the runtime with it,
+    // and that is not what is being asked about here.
+    {
+        AutoPtr<IService> warming = AskForService();
+        ASSERT_TRUE(nullptr != warming) << "no proxy was handed out";
+        Integer result = -1;
+        warming->TestMethod1(9, result);
+    }
+
+    std::atomic<int> answered(0);
+    std::atomic<int> failed(0);
+
+    std::vector<std::thread> callers;
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+
+    for (int i = 0;  i < crowd;  i++) {
+        callers.emplace_back([&]() {
+            AutoPtr<IService> mine = AskForService();
+            if (nullptr == mine) {
+                failed.fetch_add(rounds);
+                return;
+            }
+            for (int n = 0;  n < rounds;  n++) {
+                Integer result = -1;
+                if (FAILED(mine->TestMethod1(9, result))) {
+                    failed.fetch_add(1);
+                }
+                else {
+                    answered.fetch_add(1);
+                }
+            }
+        });
+    }
+
+    for (std::thread& caller : callers) {
+        caller.join();
+    }
+
+    long long tookMs = DurationInMs(began);
+    long long perSecond = (tookMs > 0) ? (answered.load() * 1000LL) / tookMs : 0;
+
+    printf("   callers=%d each=%d answered=%d failed=%d in %lldms -> %lld calls/s\\n",
+           crowd, rounds, answered.load(), failed.load(), tookMs, perSecond);
+
+    EXPECT_EQ(0, failed.load()) << failed.load() << " of " << (crowd * rounds)
+                                << " calls did not get an answer";
+}
+
 class RpcEnvironment
     : public ::testing::Environment
 {
