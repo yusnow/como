@@ -24,6 +24,11 @@
 #include "RPCTestUnit.h"
 #include <comoapi.h>
 #include <comosp.h>
+#if __has_include("ComoConfig.h")
+#include "ComoConfig.h"
+#else
+#include "como/runtime/ComoConfig.h"
+#endif
 #include <ServiceManager.h>
 #include <rpcHelpers.h>
 #include <gtest/gtest.h>
@@ -998,6 +1003,106 @@ TEST(RPCConcurrency, SeveralCallersAtOnceGetTheirCallsMade)
 
     EXPECT_EQ(0, failed.load()) << failed.load() << " of " << (crowd * rounds)
                                 << " calls did not get an answer";
+}
+
+/**
+ * A call that is given up on does not take the answer with it: the service
+ * goes on serving it either way, and answers when it is ready, whether or not
+ * anybody is still waiting - a service is not told that its caller has gone.
+ * So there is always a late answer coming for a call that timed out, and this
+ * is what is asked about it:
+ *
+ *   Does it get read by the next call, whose answer it is not? The socket is
+ *   per caller thread, each keeping its own turn (see CZMQChannel::Invoke), so
+ *   the answer of the abandoned call is nobody's to read but the call that was
+ *   abandoned - but only while that one is still waiting to read it. Past its
+ *   own receive deadline the abandoned call stops waiting with the answer
+ *   still outstanding, and then whose turn it is becomes the question.
+ *
+ * Both are covered below, the difference being whether the service answers
+ * inside the abandoned call's waiting or after it: the receive deadline is
+ * ComoConfig::ZMQ_RCV_TIMEOUT_MS, five seconds by default, so a service that
+ * takes two seconds answers inside it and one that takes nine answers outside.
+ *
+ * What a late answer that goes to the next caller looks like is unmistakable:
+ * TestMethod10 answers with how long it slept, so the next call - which asked
+ * for seven - answers 2000 or 9000 when it was given somebody else's parcel.
+ */
+TEST(RPCTimeout, ALateAnswerDoesNotAnswerTheNextCall)
+{
+    ASSERT_TRUE(EnsureService()) << "no \"rpcservice\" could be brought up";
+    AutoPtr<IService> service = AskForService();
+    ASSERT_TRUE(nullptr != service) << "no proxy was handed out";
+
+    // Short enough that giving up happens well before the service answers,
+    // and put back the way it was afterwards: the calls below have to be the
+    // ones that are given up on, which is not something to leave behind.
+    const Long deadlineItWas = ComoConfig::CALL_TIMEOUT_DEFAULT_USEC;
+
+    Integer threadsBefore = CountOfThreads();
+
+    const int SLEEPS_MS[] = { 2000, 9000 };
+    const char* WHEN[] = { "while the abandoned call is still waiting",
+                           "after the abandoned call has stopped waiting" };
+
+    for (int round = 0; round < 3; round++) {
+        for (int i = 0; i < 2; i++) {
+            ComoConfig::CALL_TIMEOUT_DEFAULT_USEC = 300 * 1000;
+            Integer slowAnswered = -1;
+            ECode slowEc = service->TestMethod10(SLEEPS_MS[i], slowAnswered);
+
+            // Right behind it, on this thread, which is what is asked about:
+            // the very next call, whose answer nobody doubts until it turns
+            // out to be somebody else's.
+            // Not whether the next call is answered at once - the service
+            // serves one caller at a time and may still be busy with what
+            // was abandoned - but whether, once it is served, it gets its
+            // OWN answer. Generous again here: waiting for the service is
+            // not what is being measured.
+            ComoConfig::CALL_TIMEOUT_DEFAULT_USEC = deadlineItWas;
+
+            Integer nextAnswered = -1;
+            ECode nextEc = (ECode)-1;
+            std::chrono::steady_clock::time_point gaveUp =
+                                        std::chrono::steady_clock::now();
+            int attempts = 0;
+            long long healedMs = -1;
+
+            for (; attempts < 30; attempts++) {
+                nextAnswered = -1;
+                nextEc = service->TestMethod1(7, nextAnswered);
+                if (SUCCEEDED(nextEc)) {
+                    healedMs = DurationInMs(gaveUp);
+                    break;
+                }
+            }
+
+            printf("   round %d, answered %s: given-up 0x%x, next 0x%x/%lld after %d attempts, %lldms\n",
+                   round, WHEN[i], (unsigned)slowEc, (unsigned)nextEc, (long long)nextAnswered, attempts, healedMs);
+
+            EXPECT_TRUE(FAILED(slowEc))
+                      << "a service taking " << SLEEPS_MS[i] << "ms was waited "
+                      << "for past the 300ms deadline given up at";
+            EXPECT_EQ(NOERROR, nextEc)
+                      << "the call behind one that timed out did not get an "
+                      << "answer of its own";
+            EXPECT_EQ(7, nextAnswered)
+                      << "the call behind one that timed out was answered with "
+                      << nextAnswered << " - what the abandoned call left "
+                      << "behind, and not the 7 it asked for";
+        }
+    }
+
+    // A call that was given up on goes on being a thread until it is done
+    // being served. Whether they are given back is what this is about: thirty
+    // or so of them unaccounted for is not a number that stays.
+    Integer threadsAfter = CountOfThreads();
+    printf("   threads: %lld before, %lld after\\n",
+           (long long)threadsBefore, (long long)threadsAfter);
+    EXPECT_LE(threadsAfter, threadsBefore + 4)
+              << "threads were kept by calls that had been given up on";
+
+    ComoConfig::CALL_TIMEOUT_DEFAULT_USEC = deadlineItWas;
 }
 
 class RpcEnvironment
