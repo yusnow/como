@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include <unistd.h>
 #include "CService.h"
 #include "CTestObject.h"
 #include "CParcelableTestObject.h"
@@ -156,6 +157,17 @@ ECode CService::TestMethod9(
     Long size = arg1.GetLength();
     result1 = (Integer)size;
     result2 = (size > 0) ? arg1[size - 1] : String("");
+    return NOERROR;
+}
+
+ECode CService::TestMethod10(
+    /* [in] */ Integer arg1,
+    /* [out] */ Integer& result1)
+{
+    if ((arg1 > 0) && (arg1 <= 60 * 1000)) {
+        usleep((useconds_t)arg1 * 1000);
+    }
+    result1 = arg1;
     return NOERROR;
 }
 

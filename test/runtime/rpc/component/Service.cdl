@@ -118,6 +118,20 @@ interface IService
         [in] Array<String> arg1,
         [out] Integer& result1,
         [out] String& result2);
+
+    /**
+     * Keeps the worker serving this call to itself for the given number of
+     * milliseconds, and answers with that number.
+     *
+     * Every other method here answers as soon as it is asked, so none of them
+     * can say anything about what a service whose answer takes a while does
+     * to a thread pool: a call that is answered at once holds nothing. This
+     * one is how the question is asked - what a real service looks like when
+     * it waits on something of its own, another service or a database.
+     */
+    TestMethod10(
+        [in] Integer arg1,
+        [out] Integer& result1);
 }
 
 [

@@ -940,6 +940,13 @@ TEST(RPCConcurrency, SeveralCallersAtOnceGetTheirCallsMade)
     const int crowd = EnvInt("RPC_CONCURRENCY", 8);
     const int rounds = EnvInt("RPC_ROUNDS_PER_CALLER", 200);
 
+    // How long every call keeps hold of the worker that serves it, in
+    // milliseconds: 0 asks as fast as an answer can come back, which is the
+    // way it is when nothing is waited for. Anything above that is what a
+    // service waiting on something of its own looks like, and it is the only
+    // case in which there is anything for a thread pool to carry.
+    const int sleepsMs = EnvInt("RPC_SLEEP_MS", 0);
+
     ASSERT_TRUE(EnsureService()) << "no \"rpcservice\" could be brought up";
 
     // Called once before anything is counted: the first call of a process
@@ -967,7 +974,9 @@ TEST(RPCConcurrency, SeveralCallersAtOnceGetTheirCallsMade)
             }
             for (int n = 0;  n < rounds;  n++) {
                 Integer result = -1;
-                if (FAILED(mine->TestMethod1(9, result))) {
+                ECode ec = (0 == sleepsMs) ? mine->TestMethod1(9, result)
+                                           : mine->TestMethod10(sleepsMs, result);
+                if (FAILED(ec)) {
                     failed.fetch_add(1);
                 }
                 else {
@@ -984,8 +993,8 @@ TEST(RPCConcurrency, SeveralCallersAtOnceGetTheirCallsMade)
     long long tookMs = DurationInMs(began);
     long long perSecond = (tookMs > 0) ? (answered.load() * 1000LL) / tookMs : 0;
 
-    printf("   callers=%d each=%d answered=%d failed=%d in %lldms -> %lld calls/s\\n",
-           crowd, rounds, answered.load(), failed.load(), tookMs, perSecond);
+    printf("   callers=%d each=%d sleep=%dms answered=%d failed=%d in %lldms -> %lld calls/s\n",
+           crowd, rounds, sleepsMs, answered.load(), failed.load(), tookMs, perSecond);
 
     EXPECT_EQ(0, failed.load()) << failed.load() << " of " << (crowd * rounds)
                                 << " calls did not get an answer";

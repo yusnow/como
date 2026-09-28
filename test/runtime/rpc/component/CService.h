@@ -101,6 +101,10 @@ public:
         /* [in] */ const Array<String>& arg1,
         /* [out] */ Integer& result1,
         /* [out] */ String& result2) override;
+
+    ECode TestMethod10(
+        /* [in] */ Integer arg1,
+        /* [out] */ Integer& result1) override;
 };
 
 } // namespace rpc
