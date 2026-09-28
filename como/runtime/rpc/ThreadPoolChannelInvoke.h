@@ -27,16 +27,19 @@
 
 namespace como {
 
-constexpr ECode CALL_TIMEOUT = MAKE_COMORT_ECODE(1, 0x1);
+constexpr ECode RPC_CALL_TIMEOUT = MAKE_COMORT_ECODE(1, 0x1);
+constexpr ECode RPC_CALL_OUT_OF_MEMORY = MAKE_COMORT_ECODE(1, 0x2);
 
 /**
- * What the one above used to be called, from the time when only a build with
- * the function safety code in it gave a call any deadline at all. Kept so
- * that code written against the old name still builds; the name it carries
- * now says what it is, which is not a matter of how the build was made.
+ * The names these two went by before, kept here so that code written against
+ * any of them still builds. The names they carry now say whose they are,
+ * which is what the old ones did not.
  */
-constexpr ECode FUNCTION_SAFETY_CALL_TIMEOUT = CALL_TIMEOUT;
-constexpr ECode FUNCTION_SAFETY_CALL_OUT_OF_MEMORY = MAKE_COMORT_ECODE(1, 0x2);
+constexpr ECode CALL_TIMEOUT = RPC_CALL_TIMEOUT;
+
+constexpr ECode FUNCTION_SAFETY_CALL_TIMEOUT = RPC_CALL_TIMEOUT;
+
+constexpr ECode FUNCTION_SAFETY_CALL_OUT_OF_MEMORY = RPC_CALL_OUT_OF_MEMORY;
 
 class ThreadPoolChannelInvoke;
 enum TPCI_WORKER_STATUS {

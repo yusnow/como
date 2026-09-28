@@ -29,8 +29,8 @@
 namespace como {
 
 static ComoEcError g_ecErrors[] = {
-    {CALL_TIMEOUT, "CALL_TIMEOUT"},                                 // (0, 0x01)
-    {FUNCTION_SAFETY_CALL_OUT_OF_MEMORY, "FUNCTION_SAFETY_CALL_OUT_OF_MEMORY"},
+    {RPC_CALL_TIMEOUT, "RPC_CALL_TIMEOUT"},                                 // (0, 0x01)
+    {RPC_CALL_OUT_OF_MEMORY, "RPC_CALL_OUT_OF_MEMORY"},
 #if defined(RPC_OVER_ZeroMQ_SUPPORT)
     {E_ZMQ_FUN_CODE_ERROR, "E_ZMQ_FUN_CODE_ERROR"},
     {ZMQ_BAD_REPLY_DATA, "ZMQ_BAD_REPLY_DATA"},

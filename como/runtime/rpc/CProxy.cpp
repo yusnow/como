@@ -1949,7 +1949,7 @@ do {
         int pos = TPCI_Executor::GetInstance()->RunTask(thisObj->mOwner->mChannel,
                                                      method, inParcel, outParcel);
         if (pos < 0) {
-            ec = FUNCTION_SAFETY_CALL_OUT_OF_MEMORY;
+            ec = RPC_CALL_OUT_OF_MEMORY;
             // goto ProxyExit;
             break;
         }
@@ -1980,7 +1980,7 @@ do {
         AutoPtr<TPCI_Executor::Worker> worker =
                                 TPCI_Executor::GetInstance()->GetWorker(pos);
         if (nullptr == worker) {
-            ec = FUNCTION_SAFETY_CALL_OUT_OF_MEMORY;
+            ec = RPC_CALL_OUT_OF_MEMORY;
             // goto ProxyExit;
             break;
         }
@@ -1993,7 +1993,7 @@ do {
                 break;
             }
         }
-        ec = (ETIMEDOUT == ret) ? CALL_TIMEOUT : worker->ec;
+        ec = (ETIMEDOUT == ret) ? RPC_CALL_TIMEOUT : worker->ec;
 
         /**
          * The answer was written into the parcel of the Worker, not into this
