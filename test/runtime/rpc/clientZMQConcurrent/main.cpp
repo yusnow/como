@@ -224,6 +224,78 @@ TEST(ClientZmqConcurrentTest, ConcurrentGetRemoteService)
     EXPECT_EQ(0, failures);
 }
 
+/**
+ * Each caller its own service, all of them asking at the same time.
+ *
+ * This is the case a server actually faces: many callers, every one with a
+ * service it resolved for itself and a channel of its own, and every one of
+ * them has to be answered with its own number rather than somebody else's.
+ * These calls used to go out one after another, because a channel borrowed the
+ * one socket the runtime keeps for that endpoint and held a lock on the
+ * endpoint for the whole round trip. They go out together now, which is worth
+ * checking for the one thing that going together can do wrong: a reply
+ * reaching a caller who never asked for it.
+ */
+TEST(ClientZmqConcurrentTest, ConcurrentCallersEachWithItsOwnService)
+{
+    std::vector<ThreadResult> results(kThreads);
+    std::vector<std::thread> threads;
+
+    for (int i = 0;  i < kThreads;  i++) {
+        ThreadResult& result = results[i];
+        threads.emplace_back([&result, i]() {
+            AutoPtr<IInterface> resolved;
+            ECode ec = ServiceManager::GetInstance()->GetRemoteService(
+                                            String("ServiceManager"),
+                                            String("rpcserviceZMQ"), resolved);
+            if (NOERROR != ec) {
+                result.failures++;
+                result.stage = 0;
+                result.ec = ec;
+                return;
+            }
+
+            AutoPtr<IService> mine = IService::Probe(resolved);
+            if (nullptr == mine) {
+                result.failures++;
+                result.stage = 0;
+                return;
+            }
+
+            /**
+             * A number belonging to this thread, a million apart from the next
+             * thread's, so that an answer meant for somebody else is not a
+             * number this thread could ever have asked for and cannot be taken
+             * for its own.
+             */
+            for (int n = 0;  n < kIterations;  n++) {
+                CallAndCheck(mine, (i + 1) * 1000000 + n, result);
+            }
+        });
+    }
+
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+
+    int calls = 0;
+    int failures = 0;
+    for (ThreadResult& result : results) {
+        calls += result.calls;
+        failures += result.failures;
+        if (0 != result.failures) {
+            printf("    thread failed %d of %d, last at call %d, ECode 0x%X\n",
+                                                        result.failures.load(),
+                                                        result.calls.load(),
+                                                        result.stage.load(),
+                                                        result.ec.load());
+        }
+    }
+
+    EXPECT_EQ(kThreads * kIterations, calls);
+    EXPECT_EQ(0, failures);
+}
+
 int main(int argc, char **argv)
 {
     std::string ret = ComoConfig::AddZeroMQEndpoint(std::string("localhost"),
