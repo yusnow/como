@@ -9,12 +9,19 @@
 // does not bring them with it
 #include <hashmap.h>
 
+#include <como/core/Math.h>
+#include <como/core/RealToString.h>
+#include <como/core/StringUtils.h>
+#include <atomic>
+#include <thread>
+#include <vector>
 #include <cstdio>
 #include <cstring>
 #include <new>
 #include <unistd.h>
 
 using namespace como;
+using namespace como::core;
 
 namespace {
 
@@ -716,4 +723,71 @@ TEST(RuntimeArray, AnArrayThatHoldsNothingIsStillAnArray)
         none += value;
     }
     EXPECT_EQ(0, none);
+}
+
+/**
+ * Printing a double and reading it again must give the double it was printed
+ * from: that is what every caller of DoubleToString is asking for, whether it
+ * is a log line or a number handed to another process. The big-integer
+ * generator behind the large and the very small used to stop one digit early
+ * now and then, so the string it handed out named the neighbouring double.
+ * These are four numbers caught doing exactly that.
+ */
+TEST(RuntimeRealToString, ReadingBackWhatWasPrintedGivesTheSameDouble)
+{
+    /** The bits are written unsigned: half of them do not fit in a Long. */
+    const unsigned long long kBits[] = {
+        0xc3971e2662b6956bULL, 0xc3cefaab825db5fdULL,
+        0x439590382b948485ULL, 0x4394bfba7cfef467ULL
+    };
+
+    for (unsigned long long bits : kBits) {
+        Double d = Math::LongBitsToDouble((Long)bits);
+        String printed = RealToString::DoubleToString(d);
+        Double readBack = 0.0;
+        ASSERT_EQ(NOERROR, StringUtils::ParseDouble(printed, readBack)) << printed.string();
+        EXPECT_EQ((Long)bits, Math::DoubleToLongBits(readBack)) << printed.string();
+    }
+}
+
+/**
+ * The digits the generator makes along the way used to be kept for everybody:
+ * eight threads printing eight different numbers each got whichever digits
+ * another one happened to have put there last, which is most of the answers
+ * wrong - a number printed by these is read by whoever asked for it, so they
+ * have to belong to the caller making it.
+ */
+TEST(RuntimeRealToString, ThreadsPrintingAtTheSameTimeEachPrintTheirOwnNumber)
+{
+    const int kThreads = 8;
+    std::vector<Double> numbers;
+    std::vector<String> expected;
+    for (int i = 0;  i < kThreads;  i++) {
+        /** Half of them take the slow (big-integer) path, half the fast one. */
+        numbers.push_back((0 == i % 2) ? 0.1 * (i + 1) + 1e-17 * (i + 1)
+                                       : 1234567890123456.0 + i);
+        expected.push_back(RealToString::DoubleToString(numbers[i]));
+    }
+
+    std::atomic<int> wrong { 0 };
+    std::vector<std::thread> threads;
+    const int kRounds = 20000;
+    for (int i = 0;  i < kThreads;  i++) {
+        threads.emplace_back([&expected, &numbers, &wrong, i]() {
+            for (int n = 0;  n < kRounds;  n++) {
+                String printed = RealToString::DoubleToString(numbers[i]);
+                if (0 != strcmp(printed.string(), expected[i].string())) {
+                    if (wrong.fetch_add(1) < 3) {
+                        printf("    thread %d printed \"%s\" where \"%s\" was asked for\n",
+                                                i, printed.string(), expected[i].string());
+                    }
+                }
+            }
+        });
+    }
+    for (std::thread& thread : threads) {
+        thread.join();
+    }
+
+    EXPECT_EQ(0, wrong.load()) << "out of " << kThreads * kRounds << " printings";
 }

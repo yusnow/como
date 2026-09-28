@@ -24,6 +24,8 @@ set(BUGHUNT_UTIL_OBJ_DIR ${BUGHUNT_OBJ_DIR}/util)
 include_directories(
     ./
     ${INC_DIR}
+    ${PROJECT_DIR}/libcore/inc
+    ${OBJ_DIR}/system/entrypoint
     ${BUGHUNT_UTIL_OBJ_DIR})
 
 set(SOURCES
