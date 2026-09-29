@@ -357,6 +357,17 @@ bool EnsureService()
         return false;
     }
 
+    /**
+     * Whether two callers share one service is what tells where a call
+     * waits. Sharing asks that the service the service manager already has
+     * be taken rather than one of this caller's own being brought up - which
+     * is what happens unless this is asked for, and whose answers are the
+     * ones no log of the service accounts for.
+     */
+    if (nullptr != getenv("BUGHUNT_USE_UP_SERVICE")) {
+        return WaitForWorkingService(60);
+    }
+
     if (! StartService()) {
         return false;
     }
