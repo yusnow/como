@@ -330,6 +330,17 @@ private:
     IMetaInterface* mTargetMetadata;
     CProxy*         mOwner;
     Long            mTimeout;
+
+    /**
+     * The methods of the interface this proxy stands for: how many there are,
+     * and what each one is. Asked for once when the proxy is made, for the
+     * same reason it is asked for once on the other side -
+     * InterfaceStub::mMethods: a call comes in here with the place of the
+     * method in the interface, and asking the metadata what that place is
+     * was done on every single call.
+     */
+    Integer             mMethodNumber;
+    Array<IMetaMethod*> mMethods;
 };
 
 extern const CoclassID CID_CProxy;

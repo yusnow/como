@@ -1827,12 +1827,24 @@ __attribute__((no_sanitize_address, no_sanitize("thread"))) ECode InterfaceProxy
     }
 
 do {
-    AutoPtr<IMetaMethod> method;
-    ec = thisObj->mTargetMetadata->GetMethod(methodIndex + 4, method);
-    if (FAILED(ec)) {
+    /**
+     * The place of the method in the interface, four further along than the
+     * number the caller was given: four methods every interface starts with
+     * come before the ones of the interface itself. What is at that place was
+     * asked of the metadata when this proxy was made - see
+     * InterfaceProxy::mMethods - and asking again on every call asked the
+     * same thing over and over: two virtual calls into the interface's
+     * metadata, a look at whether its list of methods is whole yet, and two
+     * writes to the method's own reference count.
+     */
+    Integer methodPlace = methodIndex + 4;
+    if ((methodPlace < 0) || (methodPlace >= thisObj->mMethodNumber)) {
+        ec = E_NOT_FOUND_EXCEPTION;
         // goto ProxyExit;
         break;
     }
+
+    IMetaMethod* method = thisObj->mMethods[methodPlace];
     if (nullptr == method) {
         ec = E_NOT_FOUND_EXCEPTION;
         // goto ProxyExit;
@@ -2467,6 +2479,35 @@ ECode CProxy::CreateObject(
         iproxy->mOwner = proxyObj;
         iproxy->mTargetMetadata = interfaces[i];
         iproxy->mTargetMetadata->GetInterfaceID(iproxy->mIid);
+
+        /**
+         * And here, once, the methods of this interface. See
+         * InterfaceProxy::mMethods: a call names one by its place in the
+         * interface, and the metadata was asked what that place is on every
+         * call.
+         */
+        {
+            ec = interfaces[i]->GetMethodNumber(iproxy->mMethodNumber);
+            if (FAILED(ec)) {
+                Logger::E("CProxy", "GetMethodNumber failed with ec is 0x%X", ec);
+                return ec;
+            }
+
+            Array<IMetaMethod*> methods(iproxy->mMethodNumber);
+            if (methods.IsNull()) {
+                Logger::E("CProxy", "Array<IMetaMethod*> is NULL");
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+
+            ec = interfaces[i]->GetAllMethods(methods);
+            if (FAILED(ec)) {
+                Logger::E("CProxy", "GetAllMethods failed with ec is 0x%X", ec);
+                return ec;
+            }
+
+            iproxy->mMethods = methods;
+        }
+
         iproxy->mVtable = sProxyVtable;
         iproxy->mProxyEntry = reinterpret_cast<HANDLE>(&InterfaceProxy::ProxyEntry);
         proxyObj->mInterfaces[i] = iproxy;

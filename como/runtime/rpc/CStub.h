@@ -82,6 +82,23 @@ private:
      * than most of what the rest of a call costs.
      */
     String          mTargetInfo;
+
+    /**
+     * The methods of the interface this stub stands for: how many there are,
+     * and what each one is. Asked for once here, when the stub is made,
+     * because what a method is does not change and every call used to ask the
+     * metadata again for the one it was about - two virtual calls into the
+     * interface's metadata, a look at whether its list of methods is whole
+     * yet, and two writes to the method's own reference count, on every
+     * single request this stub ever took.
+     *
+     * What is kept is what the metadata keeps: a pointer to each method, and
+     * nothing of its own. The stub holds no count on them, which is what it
+     * already does with the interface itself (mTargetMetadata) - the two are
+     * given out by the same hand and are taken back by it.
+     */
+    Integer             mMethodNumber;
+    Array<IMetaMethod*> mMethods;
 };
 
 extern const CoclassID CID_CStub;

@@ -930,7 +930,7 @@ ECode InterfaceStub::Invoke(
     /* [in] */ IParcel* argParcel,
     /* [out] */ AutoPtr<IParcel>& resParcel)
 {
-    Integer methodIndex, methodNumber;
+    Integer methodIndex;
     /**
      * What is read is the place of the method in the interface. Read it
      * failed, and the number it was read into is then whatever was in it
@@ -944,18 +944,22 @@ ECode InterfaceStub::Invoke(
             return readEc;
         }
     }
-    mTargetMetadata->GetMethodNumber(methodNumber);
-    if ((methodIndex < 0) || (methodIndex >= methodNumber)) {
+    /**
+     * How many methods there are, and what each one is, were asked of the
+     * metadata when this stub was made: neither has changed since, and a
+     * request is not the place to ask about either again.
+     */
+    if ((methodIndex < 0) || (methodIndex >= mMethodNumber)) {
         Logger::E("CStub", "MethodIndex %d is invalid.", methodIndex);
         return E_RUNTIME_EXCEPTION;
     }
 
-    AutoPtr<IMetaMethod> mm;
-    ECode ec = mTargetMetadata->GetMethod(methodIndex, mm);
-    if (FAILED(ec)) {
-        Logger::E("CStub", "Invoke GetMethod failed with ec is 0x%X.", ec);
-        return ec;
+    IMetaMethod* mm = mMethods[methodIndex];
+    if (nullptr == mm) {
+        Logger::E("CStub", "MethodIndex %d has no method behind it.", methodIndex);
+        return E_RUNTIME_EXCEPTION;
     }
+    ECode ec = NOERROR;
 
     Long uuid64;
     {
@@ -1298,6 +1302,35 @@ ECode CStub::CreateObject(
             // see above: ~CStub() gives back what was made so far
             return E_INTERFACE_NOT_FOUND_EXCEPTION;
         }
+
+        /**
+         * And here, once, the methods of this interface. A request names one
+         * by its place in the interface, and asking the metadata what that
+         * place is was done on every request - see InterfaceStub::mMethods.
+         */
+        {
+            ec = interfaces[i]->GetMethodNumber(istub->mMethodNumber);
+            if (FAILED(ec)) {
+                Logger::E("CStub", "GetMethodNumber failed with ec is 0x%X", ec);
+                // see above: ~CStub() gives back what was made so far
+                return ec;
+            }
+
+            Array<IMetaMethod*> methods(istub->mMethodNumber);
+            if (methods.IsNull()) {
+                Logger::E("CStub", "Array<IMetaMethod*> is NULL");
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+
+            ec = interfaces[i]->GetAllMethods(methods);
+            if (FAILED(ec)) {
+                Logger::E("CStub", "GetAllMethods failed with ec is 0x%X", ec);
+                return ec;
+            }
+
+            istub->mMethods = methods;
+        }
+
         stubObj->mInterfaces[i] = istub;
 
         {
