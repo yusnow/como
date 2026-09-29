@@ -480,6 +480,67 @@ TEST(MetaDataRegression, AnEmptyPathIsNotThePathOfAComponent)
     EXPECT_TRUE(component == nullptr);
 }
 
+/**
+ * A method is asked for by "namespace::coclass.method", and the namespace is
+ * all of the text before the dot - a piece of it is not the namespace.
+ *
+ * Regression: the text before the dot was taken with Substring(0, pos - 1),
+ * which is one character short of it while the end index of Substring is
+ * where the piece stops. Every such question was answered with "there is no
+ * method of that name", which is the answer for a name that is not there and
+ * not for one that is.
+ */
+TEST(MetaDataRegression, AMethodIsFoundByTheWholeNameInFrontOfTheDot)
+{
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CCharacter, nullptr, klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    // The name in front of the dot is the namespace and the name of the
+    // interface the method belongs to, and not those of the coclass.
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, klass->GetInterfaceNumber(intfNumber));
+    ASSERT_GT(intfNumber, 0);
+
+    Array<IMetaInterface*> intfs(intfNumber);
+    ASSERT_EQ(NOERROR, klass->GetAllInterfaces(intfs));
+    ASSERT_TRUE(intfs[0] != nullptr);
+
+    String ns, name;
+    ASSERT_EQ(NOERROR, intfs[0]->GetNamespace(ns));
+    ASSERT_EQ(NOERROR, intfs[0]->GetName(name));
+    ASSERT_FALSE(ns.IsEmpty());
+
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, intfs[0]->GetMethodNumber(number));
+    ASSERT_GT(number, 0);
+
+    Array<IMetaMethod*> methods(number);
+    ASSERT_EQ(NOERROR, intfs[0]->GetAllMethods(methods));
+    ASSERT_TRUE(methods[0] != nullptr);
+
+    String methodName, signature;
+    ASSERT_EQ(NOERROR, methods[0]->GetName(methodName));
+    ASSERT_EQ(NOERROR, methods[0]->GetSignature(signature));
+
+    AutoPtr<IMetaMethod> found;
+    String fullName = ns + "::" + name + "." + methodName;
+    EXPECT_EQ(NOERROR, klass->GetMethod(fullName, signature, found));
+    ASSERT_TRUE(found != nullptr) << fullName.string();
+
+    String nameOfFound;
+    EXPECT_EQ(NOERROR, found->GetName(nameOfFound));
+    EXPECT_STREQ(methodName.string(), nameOfFound.string());
+
+    // A namespace that is one character short of it is a namespace that is
+    // not there, and the answer for it is no method, quietly.
+    AutoPtr<IMetaMethod> notFound;
+    String shortName = ns.Substring(0, ns.GetLength() - 1) + "::" + name +
+                                                        "." + methodName;
+    EXPECT_EQ(NOERROR, klass->GetMethod(shortName, signature, notFound));
+    EXPECT_TRUE(notFound == nullptr) << shortName.string();
+}
+
 int main(
     /* [in] */ int argc,
     /* [in] */ char** argv)

@@ -71,6 +71,46 @@ TEST(FileTest, TestGetParentKeepsTheParentDirectory)
     EXPECT_STREQ("b", name.string());
 }
 
+// The parent of a path is the text in front of the last separator, and a
+// path that has no separator after its prefix has no parent at all. These
+// are the four shapes the answer depends on: the root itself, a name right
+// under the root, a relative name, and a name two levels down.
+TEST(FileTest, TheParentAndTheNameOfEveryShapeOfPath)
+{
+    struct {
+        const char* path;
+        const char* parent;   // nullptr: there is no parent
+        const char* name;
+    } paths[] = {
+        { "/",        nullptr, ""      },
+        { "/a",       "/",     "a"     },
+        { "/tmp/a",   "/tmp",  "a"     },
+        { "/tmp/a/b", "/tmp/a","b"     },
+        { "a",        nullptr, "a"     },
+        { "a/b",      "a",     "b"     },
+    };
+
+    for (const auto& p : paths) {
+        AutoPtr<IFile> f;
+        ASSERT_EQ(NOERROR, CFile::New(String(p.path), IID_IFile, (IInterface**)&f));
+        ASSERT_TRUE(f != nullptr) << p.path;
+
+        String parent;
+        ASSERT_EQ(NOERROR, f->GetParent(parent)) << p.path;
+        if (nullptr == p.parent) {
+            EXPECT_TRUE(parent.IsNull()) << p.path;
+        } else {
+            ASSERT_FALSE(parent.IsNull()) << p.path;
+            EXPECT_STREQ(p.parent, parent.string()) << p.path;
+        }
+
+        String name;
+        ASSERT_EQ(NOERROR, f->GetName(name)) << p.path;
+        ASSERT_FALSE(name.IsNull()) << p.path;
+        EXPECT_STREQ(p.name, name.string()) << p.path;
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -80,16 +80,39 @@ TEST(StringBoundary, SubstringWholeAndEmpty)
 {
     String text("abcde");
 
-    // The end index is a character that is taken, and not the one that is
-    // where the piece stops: (2, 2) is the one character "c" and (2, 4) is
-    // three. An end index past the last character stops at the last one,
-    // which is what the 5 in (0, 5) does to text of five characters.
+    // The end index is where the piece stops, and the character there is not
+    // taken: (2, 4) is the two characters "cd", and (2, 2) is none at all.
+    // An end index past the last character stops the piece at the end of the
+    // text, which is what the 5 in (0, 5) does to text of five characters.
     EXPECT_STREQ("abcde", text.Substring(0, 5).string());
     EXPECT_STREQ("abcde", text.Substring(0).string());
     EXPECT_STREQ("", text.Substring(5).string());
     EXPECT_STREQ("", text.Substring(5, 5).string());
-    EXPECT_STREQ("c", text.Substring(2, 2).string());
-    EXPECT_STREQ("cde", text.Substring(2, 4).string());
+    EXPECT_STREQ("", text.Substring(2, 2).string());
+    EXPECT_STREQ("cd", text.Substring(2, 4).string());
+}
+
+// What the end index means is what every caller in libcore relies on: it is
+// the index the caller already has - the separator it looked for - and the
+// piece is everything in front of it. Java's substring reads the same way,
+// and most of libcore is written as a translation of it.
+TEST(StringBoundary, SubstringUpToAnIndexOfStopsBeforeThatCharacter)
+{
+    String path("como/util/ArrayList.cpp");
+    Integer slash = path.IndexOf(U'/');
+
+    ASSERT_EQ(4, slash);
+    EXPECT_STREQ("como", path.Substring(0, slash).string());
+    EXPECT_STREQ("util/ArrayList.cpp", path.Substring(slash + 1).string());
+
+    String last = path.Substring(path.LastIndexOf(U'/') + 1);
+    EXPECT_STREQ("ArrayList.cpp", last.string());
+
+    // A piece that goes up to the dot keeps the dot out of it, and the
+    // number of characters in it is the difference of the two indexes.
+    Integer dot = path.LastIndexOf(U'.');
+    ASSERT_EQ(19, dot);
+    EXPECT_STREQ("ArrayList", path.Substring(path.LastIndexOf(U'/') + 1, dot).string());
 }
 
 TEST(StringBoundary, SubstringPastTheEnd)
@@ -104,7 +127,7 @@ TEST(StringBoundary, SubstringPastTheEnd)
     EXPECT_TRUE(wayPast.IsEmpty() || (nullptr != wayPast.string()));
 
     // An end index past the last character is not a character that is there,
-    // and asking for it stops the piece at the last character.
+    // and asking for it stops the piece at the end of the text.
     String clamped = text.Substring(2, 9);
     EXPECT_STREQ("c", clamped.string());
 
@@ -120,10 +143,10 @@ TEST(StringBoundary, SubstringMultibyte)
     String text("a中文b");
 
     EXPECT_EQ(4, text.GetLength());
-    EXPECT_STREQ("a中", text.Substring(0, 1).string());
-    EXPECT_STREQ("中", text.Substring(1, 1).string());
-    EXPECT_STREQ("中文", text.Substring(1, 2).string());
-    EXPECT_STREQ("中文b", text.Substring(1, 3).string());
+    EXPECT_STREQ("a", text.Substring(0, 1).string());
+    EXPECT_STREQ("", text.Substring(1, 1).string());
+    EXPECT_STREQ("中", text.Substring(1, 2).string());
+    EXPECT_STREQ("中文", text.Substring(1, 3).string());
     EXPECT_STREQ("文b", text.Substring(2, 4).string());
     EXPECT_STREQ("b", text.Substring(3).string());
     EXPECT_STREQ("a中文b", text.Substring(0, 4).string());
@@ -135,11 +158,12 @@ TEST(StringBoundary, SubstringMultibyte)
             String piece = text.Substring(start, finish);
             ASSERT_TRUE(nullptr != piece.string()) << start << " " << finish;
 
-            // Both ends are characters of the piece: an end index past the
-            // last character stops at the last one, and a start that is at
-            // the end of the text is no characters at all.
-            const Integer last = (finish < len) ? finish : (len - 1);
-            const Integer want = (start >= len) ? 0 : (last - start + 1);
+            // The piece is the characters from start up to finish, and not
+            // the character at finish: an end index past the last character
+            // stops at the end of the text, and a start that is at the end
+            // of the text is no characters at all.
+            const Integer stop = (finish < len) ? finish : len;
+            const Integer want = (start >= len) ? 0 : (stop - start);
             EXPECT_EQ(want, piece.GetLength()) << start << " " << finish;
         }
     }
