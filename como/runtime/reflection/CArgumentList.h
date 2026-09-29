@@ -41,6 +41,21 @@ struct SharedParameterInfos
 {
     std::atomic<Integer> mNumberOfHolders;
     Integer              mNumber;
+
+    /**
+     * How many of the parameters go to an integer register and how many to a
+     * floating-point one. Both are counted where the parameters are read -
+     * they are one more question about the same answer, and the one asking it
+     * is the call itself: every call of the method went over its parameters
+     * once more, counting, to learn how much stack its arguments need, which
+     * is a number every call of the method gets alike. The object itself,
+     * which is one more integer argument the callee is given, is not counted
+     * here: it belongs to no method's parameters, it is added by whoever
+     * lays the call out (see CMetaMethod::InvokeImpl).
+     */
+    Integer              mIntegerParameterNumber;
+    Integer              mFloatingPointParameterNumber;
+
     ParameterInfo        mInfos[0];
 };
 
@@ -397,6 +412,19 @@ private:
 
     inline ParameterInfo* GetParameterInfos();
 
+    /**
+     * How many of this method's parameters go to an integer register, and how
+     * many to a floating-point one: the two numbers a call needs to know how
+     * much room its arguments take on the stack. Counted once, with the
+     * parameters, by whoever asked the metadata for them; zero for a method
+     * that has no parameters at all, which is what counting none of them
+     * comes to. The object the method is called on is not among them - it
+     * is added by the call that lays itself out.
+     */
+    inline Integer GetIntegerParameterNumber();
+
+    inline Integer GetFloatingPointParameterNumber();
+
     inline Byte* GetParameterBuffer();
 
 private:
@@ -420,6 +448,17 @@ Integer CArgumentList::GetParameterNumber()
 ParameterInfo* CArgumentList::GetParameterInfos()
 {
     return (nullptr == mParameterInfos) ? nullptr : mParameterInfos->mInfos;
+}
+
+Integer CArgumentList::GetIntegerParameterNumber()
+{
+    return (nullptr == mParameterInfos) ? 0 : mParameterInfos->mIntegerParameterNumber;
+}
+
+Integer CArgumentList::GetFloatingPointParameterNumber()
+{
+    return (nullptr == mParameterInfos) ? 0
+                                        : mParameterInfos->mFloatingPointParameterNumber;
 }
 
 Byte* CArgumentList::GetParameterBuffer()

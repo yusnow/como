@@ -216,15 +216,13 @@ ECode CMetaConstructor::InvokeImpl(
     Byte* params = args->GetParameterBuffer();
     Integer paramNum = args->GetParameterNumber();
     ParameterInfo* paramInfos = args->GetParameterInfos();
-    Integer intParamNum = 1, fpParamNum = 0;
-    for (Integer i = 0;  i < paramNum;  i++) {
-        if (paramInfos[i].mNumberType == NUMBER_TYPE_INTEGER) {
-            intParamNum++;
-        }
-        else {
-            fpParamNum++;
-        }
-    }
+
+    /**
+     * Counted with the parameters, once - see CMetaMethod::InvokeImpl. One is
+     * added for the class object the constructor is called on.
+     */
+    Integer intParamNum = args->GetIntegerParameterNumber() + 1;
+    Integer fpParamNum = args->GetFloatingPointParameterNumber();
 #if defined(__aarch64__)
 
 #if defined(ARM_FP_SUPPORT)

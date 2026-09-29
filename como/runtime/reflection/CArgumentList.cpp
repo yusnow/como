@@ -1750,9 +1750,24 @@ int CArgumentList::Init(
         }
         mParameterInfos->mNumberOfHolders.store(1, std::memory_order_relaxed);
         mParameterInfos->mNumber = mParameterNumber;
+        mParameterInfos->mIntegerParameterNumber = 0;
+        mParameterInfos->mFloatingPointParameterNumber = 0;
 
         for (Integer i = 0;  i < mParameterNumber;  i++) {
             InitParameterInfo(bufferPos, parameters[i], mParameterInfos->mInfos[i]);
+
+            /**
+             * Counted here, where the parameter is read, and not again by
+             * every call: what goes to an integer register and what goes to
+             * a floating-point one is asked of the metadata, which is asked
+             * once, and every list of the method points at this answer.
+             */
+            if (mParameterInfos->mInfos[i].mNumberType == NUMBER_TYPE_INTEGER) {
+                mParameterInfos->mIntegerParameterNumber++;
+            }
+            else {
+                mParameterInfos->mFloatingPointParameterNumber++;
+            }
         }
     }
 

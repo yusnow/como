@@ -313,16 +313,18 @@ ECode CMetaMethod::InvokeImpl(
     Byte* params = args->GetParameterBuffer();
     Integer paramNum = args->GetParameterNumber();
     ParameterInfo* paramInfos = args->GetParameterInfos();
-    Integer intParamNum = 1;
-    Integer fpParamNum = 0;
-    for (Integer i = 0;  i < paramNum;  i++) {
-        if (paramInfos[i].mNumberType == NUMBER_TYPE_INTEGER) {
-            intParamNum++;
-        }
-        else {
-            fpParamNum++;
-        }
-    }
+
+    /**
+     * How the arguments are laid out: how many go into an integer register
+     * and how many into a floating-point one. Both are counted where the
+     * parameters themselves are read, which is once, and are the same for
+     * every call of this method - every call used to go over its own copy of
+     * the list once more only to count them again. One is added for the
+     * object the method is called on: it is an argument like any other as
+     * far as the layout is concerned, and an integer one.
+     */
+    Integer intParamNum = args->GetIntegerParameterNumber() + 1;
+    Integer fpParamNum = args->GetFloatingPointParameterNumber();
 #if defined(__aarch64__)
 
 #if defined(ARM_FP_SUPPORT)
