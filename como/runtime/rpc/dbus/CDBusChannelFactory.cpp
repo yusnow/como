@@ -34,8 +34,8 @@ CDBusChannelFactory::CDBusChannelFactory(
     /* [in] */ RPCType type)
     : mType(type)
 {
-    // initial the ThreadPool environment, to avoid the delay of first RPC call
-    ThreadPoolExecutor::GetInstance();
+    // The pool a dispatcher runs on comes into being when one is needed, and
+    // there is no pool for the whole runtime to warm up any more.
 }
 
 ECode CDBusChannelFactory::CreateInterfacePack(

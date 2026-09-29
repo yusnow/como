@@ -51,30 +51,24 @@ public:
         virtual ECode Run() = 0;
     };
 
+    /**
+     * A task together with what is needed to run it on a thread of a pool.
+     *
+     * There is no executor here to own it: pools are not one for the whole
+     * runtime any more, and a task is given to the pool that is to answer it.
+     */
     class Worker : public LightRefBase
     {
     public:
         Worker(
-            /* [in] */ Runnable* task,
-            /* [in] */ ThreadPoolExecutor* owner);
+            /* [in] */ Runnable* task);
 
         ECode Run();
 
         AutoPtr<Runnable>   mTask;
-        ThreadPoolExecutor *mOwner;
         Mutex               mLock;
         ECode               mEc;
     };
-
-    static AutoPtr<ThreadPoolExecutor> GetInstance();
-    static AutoPtr<ThreadPool> threadPool;
-
-    int RunTask(
-        /* [in] */ Runnable* task);
-
-private:
-    static AutoPtr<ThreadPoolExecutor> sInstance;
-    static Mutex sInstanceLock;
 };
 
 class ThreadPool : public LightRefBase
@@ -149,6 +143,14 @@ void ShutdownDBusService();
 
 Boolean WaitDBusServiceShutdown(
     /* [in] */ int milliseconds);
+
+/**
+ * Stop the pools the dbus side of the runtime runs on: the dispatchers' and
+ * the one that answers the invokes. Both are declared here for the reason the
+ * two above are, and both are implemented in CDBusChannel.cpp, next to the
+ * pool each of them stops.
+ */
+void StopDBusPools();
 
 } // namespace como
 

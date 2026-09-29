@@ -56,10 +56,6 @@ std::string ComoConfig::GetZeroMQEndpoint(std::string serverName)
     return nullptr;
 }
 
-// REM in ThreadPoolExecutor::Worker::Run():
-// The number ComoConfig::ThreadPool_MAX_THREAD_NUM must be greater than the
-// number ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER
-int ComoConfig::ThreadPool_MAX_THREAD_NUM = 2;
 int ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER = 1;
 // How many invokes one service answers at one time: a pool's tasks are
 // answered by the threads of that pool alone, so this is all of them.

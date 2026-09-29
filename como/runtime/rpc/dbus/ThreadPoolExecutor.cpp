@@ -45,18 +45,12 @@ namespace como {
 //-------------------------------------------------------------------------
 
 ThreadPoolExecutor::Worker::Worker(
-    /* [in] */ Runnable* task,
-    /* [in] */ ThreadPoolExecutor* owner)
+    /* [in] */ Runnable* task)
     : mTask(task)
-    , mOwner(owner)
 {}
 
 ECode ThreadPoolExecutor::Worker::Run()
 {
-    // This run will not return, but wait in the processing mechanism of the message queue
-    // CDBusChannel::ServiceRunnable::Run()
-    // The number ComoConfig::ThreadPool_MAX_THREAD_NUM must be greater than the
-    // number ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER
     mEc = mTask->Run();
 
     /**
@@ -70,51 +64,6 @@ ECode ThreadPoolExecutor::Worker::Run()
 }
 
 //-------------------------------------------------------------------------
-
-AutoPtr<ThreadPoolExecutor> ThreadPoolExecutor::sInstance = nullptr;
-Mutex ThreadPoolExecutor::sInstanceLock;
-AutoPtr<ThreadPool> ThreadPoolExecutor::threadPool = nullptr;
-
-AutoPtr<ThreadPoolExecutor> ThreadPoolExecutor::GetInstance()
-{
-    Mutex::AutoLock lock(sInstanceLock);
-    if (nullptr == sInstance) {
-        sInstance = new ThreadPoolExecutor();
-        if (nullptr != sInstance) {
-            threadPool = new ThreadPool(ComoConfig::ThreadPool_MAX_THREAD_NUM);
-        }
-
-        if (nullptr == threadPool) {
-            delete sInstance;
-            sInstance = nullptr;
-            return nullptr;
-        }
-        if (threadPool->mThreadNum <= 0) {
-            delete sInstance;
-            delete threadPool;
-            sInstance = nullptr;
-            threadPool = nullptr;
-            return nullptr;
-        }
-    }
-    return sInstance;
-}
-
-int ThreadPoolExecutor::RunTask(
-    /* [in] */ Runnable* task)
-{
-    /**
-     * Although the argument `task` is bare pointer, but the object `worker`
-     * stores `task` in a smart pointer (AutoPtr): attribute mTask of the
-     * object `worker`.
-     */
-    AutoPtr<Worker> worker = new Worker(task, this);
-    if (nullptr == worker) {
-        return -1;
-    }
-
-    return threadPool->AddTask(worker);
-}
 
 /**
  * `ThreadPoolExecutor::Worker` w implements the Runnable interface, it is a task,

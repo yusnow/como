@@ -41,7 +41,14 @@ private:
             /* [in] */ CDBusChannel* owner,
             /* [in] */ IStub* target);
 
-        ECode Run();
+        /**
+         * Make the connection this stub is answered on, on the thread that
+         * calls this. Run() below is only the reading of the connections, and
+         * is run on a thread of its own: see StartListening().
+         */
+        ECode Listen();
+
+        ECode Run() override;
 
     private:
         static DBusHandlerResult HandleMessage(
@@ -82,6 +89,14 @@ private:
         AutoPtr<CDBusChannel> mOwner;
         AutoPtr<IStub>        mTarget;
         Boolean               mRequestToQuit;
+
+        /**
+         * Set by the dispatcher while it reads: a connection it found dead is
+         * to be looked for again - see `Mechanism CHECK_FOR_FREE`. It is a
+         * member because the connection is made by Listen() and the reading
+         * is Run(), and the two are not on one thread.
+         */
+        Boolean               mConnsNeedCheck;
 
         /**
          * The `Invoke`s taken off this connection and not answered yet.

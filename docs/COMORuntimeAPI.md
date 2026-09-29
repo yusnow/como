@@ -769,7 +769,6 @@ public:
     static std::string GetZeroMQEndpoint(std::string serverName);
 
     // Thread pool configuration
-    static int ThreadPool_MAX_THREAD_NUM;
     static int ThreadPool_MAX_DBUS_DISPATCHER;
     static int ThreadPoolChannelInvoke_MAX_THREAD_NUM;
     static int ThreadPoolZmqActor_MAX_THREAD_NUM;

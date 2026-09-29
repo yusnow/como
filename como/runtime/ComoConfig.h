@@ -63,9 +63,12 @@ public:
     static std::string GetZeroMQEndpoint(std::string serverName);
 
     // REM in ThreadPoolExecutor::Worker::Run():
-    // The number ComoConfig::ThreadPool_MAX_THREAD_NUM must be greater than the
-    // number ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER
-    static int ThreadPool_MAX_THREAD_NUM;
+    /**
+     * The threads that read the connections of this process, and so how many
+     * of them are read at one time. One reads every connection the process
+     * has, so this is not one per component published: the components of one
+     * process are read by the same few threads whatever their number.
+     */
     static int ThreadPool_MAX_DBUS_DISPATCHER;
 
     /**

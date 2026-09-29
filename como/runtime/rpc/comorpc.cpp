@@ -213,9 +213,7 @@ ECode CoStopAll()
      * - and a process with no ZeroMQ pool was dereferencing a null pointer
      * instead.
      */
-    if (nullptr != ThreadPoolExecutor::threadPool) {
-        (void)ThreadPoolExecutor::threadPool->StopAll();
-    }
+    StopDBusPools();
 
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
     if (nullptr != TPZA_Executor::threadPool) {

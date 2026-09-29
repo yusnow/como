@@ -106,6 +106,7 @@ CDBusChannel::ServiceRunnable::ServiceRunnable(
     : mOwner(owner)
     , mTarget(target)
     , mRequestToQuit(false)
+    , mConnsNeedCheck(false)
     , mInvokesInFlight(0)
 {}
 
@@ -235,7 +236,17 @@ static void ReleaseBusConnection(
     dbus_error_free(&err);
 
 
-ECode CDBusChannel::ServiceRunnable::Run()
+/**
+ * The connection this stub is answered on, made on the thread that publishes
+ * it - see StartListening().
+ *
+ * It used to be made by Run(), on a thread of the pool the dispatchers run
+ * on. A dispatcher's loop is how this process reads every connection it has
+ * and it does not return, so a pool whose threads have been given away to
+ * dispatchers has none left to make the next connection with, and publishing
+ * then waits for a connection that is never made.
+ */
+ECode CDBusChannel::ServiceRunnable::Listen()
 {
     // Read under the lock for the same reason the dispatcher loop counts under
     // it: another dispatcher may be putting an entry into `conns` right now,
@@ -251,7 +262,6 @@ ECode CDBusChannel::ServiceRunnable::Run()
     }
 
     DBusError err;
-    bool connsNeedCheck = false;
 
     dbus_error_init(&err);
 
@@ -330,148 +340,147 @@ ECode CDBusChannel::ServiceRunnable::Run()
         conns.push_back(conn_);
     }
 
-    // Taking the dispatcher slot has to be one step with the test: two threads
-    // that test the counter outside the lock would both take the last slot, and
-    // `conns` would then be served - and cleaned up - by more threads than it
-    // is meant to have.
-    bool dispatchConnections = false;
-    {
-        Mutex::AutoLock lock(sConnsLock);
-        if (num_DBUS_DISPATCHER < ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER) {
-            num_DBUS_DISPATCHER++;
-            dispatchConnections = true;
-        }
-    }
+    return NOERROR;
+}
 
-    if (dispatchConnections) {
+ECode CDBusChannel::ServiceRunnable::Run()
+{
+    /**
+     * Only a runnable that was given one of the dispatcher slots is put on
+     * the pool - see StartListening() - so this is the reading of the
+     * connections, and nothing else.
+     *
+     * `conns` is every connection of the process and not the one this
+     * runnable made: one dispatcher reads them all, which is why a process
+     * needs no more than ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER of them
+     * however many stubs it publishes.
+     */
+    // The only way out of this loop is the shutdown flag: a dispatcher that
+    // is cancelled while it is dispatching leaves its connection and the
+    // reference `conns` holds on it behind, and the process then trips over
+    // them while its static objects are being destroyed.
+    while (! sDBusShutdown) {
+        DBusDispatchStatus status;
+        struct timespec currentTime;
+        DBusConnection *conn_dbus;
 
-        // The only way out of this loop is the shutdown flag: a dispatcher that
-        // is cancelled while it is dispatching leaves its connection and the
-        // reference `conns` holds on it behind, and the process then trips over
-        // them while its static objects are being destroyed.
-        while (! sDBusShutdown) {
-            DBusDispatchStatus status;
-            struct timespec currentTime;
-            DBusConnection *conn_dbus;
+        clock_gettime(CLOCK_MONOTONIC, &currentTime);
 
-            clock_gettime(CLOCK_MONOTONIC, &currentTime);
-
-            {
-                Mutex::AutoLock lock(sConnsLock);
-
-                //@ `Mechanism CHECK_FOR_FREE`
-
-                // check for free time out connection
-                // ns accuracy is not required
-                if (conns.size() > ComoConfig::DBUS_CONNECTION_MAX_NUM ||
-                         connsNeedCheck ||
-                         (currentTime.tv_sec - lastCheckConnExpireTime.tv_sec) >
-                                    ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD) {
-                    clock_gettime(CLOCK_MONOTONIC, &lastCheckConnExpireTime);
-
-                    // The reason why we iterate over conns here is because we want to release the
-                    // member of conns in the loop
-                    for (std::vector<DBusConnectionContainer*>::iterator it = conns.begin();
-                                                                         it != conns.end(); ) {
-                        if (1000000000L * (currentTime.tv_sec - (*it)->lastAccessTime.tv_sec) +
-                           /*987654321*/(currentTime.tv_nsec - (*it)->lastAccessTime.tv_nsec) >
-                                                        ComoConfig::DBUS_BUS_SESSION_EXPIRES) {
-
-                            it = CloseAndEraseConnLocked(it);
-                        }
-                        else {
-                            it++;
-                        }
-                    }
-                }
-            }
-
-            /**
-             * How far to count belongs to the lock.
-             *
-             * `conns.size()` is asked about the same list that i is used to
-             * index, and between two rounds another dispatcher may take entries
-             * out of it - the size asked for outside the lock, then used down
-             * here as if the list had not changed, is an index past the end.
-             * So the count is made inside the lock, and so is taking the entry
-             * itself out of the list: once this round has its own pointer it no
-             * longer needs the list, and nothing below reads `conns` again.
-             *
-             * The lock is let go before any dispatching starts - what a message
-             * handler does may bring a component up, and nothing else should
-             * have to wait for that. That is also why every dispatcher may
-             * dispatch every connection here without them queueing up on each
-             * other.
-             */
-            for (size_t i = 0; ; i++) {
-                DBusConnectionContainer* container;
-                {
-                    Mutex::AutoLock lock(sConnsLock);
-                    if (i >= conns.size()) {
-                        break;
-                    }
-                    container = conns[i];
-                }
-
-                conn_dbus = container->conn;
-
-                do {
-                    // dbus_connection_read_write_dispatch() return TRUE if the
-                    // disconnect message has not been processed
-                    if (! dbus_connection_read_write_dispatch(conn_dbus, 0)) {
-                        // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
-                        container->lastAccessTime.tv_sec = 0;
-                        connsNeedCheck = true;
-                    }
-
-                    status = dbus_connection_get_dispatch_status(conn_dbus);
-                    if (DBUS_DISPATCH_DATA_REMAINS == status) {
-                    // DBUS_DISPATCH_DATA_REMAINS indicates that the message queue may contain messages.
-                    // Note, DBUS_DISPATCH_DATA_REMAINS really means that either we have messages in the
-                    // queue, or we have raw bytes buffered up that need to be parsed. When these bytes
-                    // are parsed, they may not add up to an entire message. Thus, it's possible to see
-                    // a status of DBUS_DISPATCH_DATA_REMAINS but not have a message yet.
-                        clock_gettime(CLOCK_MONOTONIC, &(container->lastAccessTime));
-                    }
-                    else {
-                        break;
-                    }
-                } while (! mRequestToQuit);
-
-                if (mRequestToQuit) {
-                    // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
-                    container->lastAccessTime.tv_sec = 0;
-                    connsNeedCheck = true;
-                }
-
-                if (status == DBUS_DISPATCH_NEED_MEMORY) {
-                // DBUS_DISPATCH_NEED_MEMORY indicates that there could be data,
-                // but we can't know for sure without more memory.
-                    Logger::E("CDBusChannel", "DBus dispatching needs more memory.");
-                    break;
-                }
-            }
-
-            // usleep - suspend execution for microsecond intervals
-            // Even if there is no external request, dbus_connection_read_write_dispatch
-            // needs to process it circularly
-            usleep(20);
-        }
-
-        // The loop is left only because the runtime is shutting down. Close the
-        // connection this dispatcher registered and drop the reference `conns`
-        // keeps on this runnable.
         {
             Mutex::AutoLock lock(sConnsLock);
-            num_DBUS_DISPATCHER--;
-            for (std::vector<DBusConnectionContainer*>::iterator it = conns.begin();
-                                                                 it != conns.end(); ) {
-                if ((*it)->user_data == static_cast<void*>(this)) {
-                    it = CloseAndEraseConnLocked(it);
+
+            //@ `Mechanism CHECK_FOR_FREE`
+
+            // check for free time out connection
+            // ns accuracy is not required
+            if (conns.size() > ComoConfig::DBUS_CONNECTION_MAX_NUM ||
+                     mConnsNeedCheck ||
+                     (currentTime.tv_sec - lastCheckConnExpireTime.tv_sec) >
+                                ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD) {
+                clock_gettime(CLOCK_MONOTONIC, &lastCheckConnExpireTime);
+
+                // The reason why we iterate over conns here is because we want to release the
+                // member of conns in the loop
+                for (std::vector<DBusConnectionContainer*>::iterator it = conns.begin();
+                                                                     it != conns.end(); ) {
+                    if (1000000000L * (currentTime.tv_sec - (*it)->lastAccessTime.tv_sec) +
+                       /*987654321*/(currentTime.tv_nsec - (*it)->lastAccessTime.tv_nsec) >
+                                                    ComoConfig::DBUS_BUS_SESSION_EXPIRES) {
+
+                        it = CloseAndEraseConnLocked(it);
+                    }
+                    else {
+                        it++;
+                    }
+                }
+            }
+        }
+
+        /**
+         * How far to count belongs to the lock.
+         *
+         * `conns.size()` is asked about the same list that i is used to
+         * index, and between two rounds another dispatcher may take entries
+         * out of it - the size asked for outside the lock, then used down
+         * here as if the list had not changed, is an index past the end.
+         * So the count is made inside the lock, and so is taking the entry
+         * itself out of the list: once this round has its own pointer it no
+         * longer needs the list, and nothing below reads `conns` again.
+         *
+         * The lock is let go before any dispatching starts - what a message
+         * handler does may bring a component up, and nothing else should
+         * have to wait for that. That is also why every dispatcher may
+         * dispatch every connection here without them queueing up on each
+         * other.
+         */
+        for (size_t i = 0; ; i++) {
+            DBusConnectionContainer* container;
+            {
+                Mutex::AutoLock lock(sConnsLock);
+                if (i >= conns.size()) {
+                    break;
+                }
+                container = conns[i];
+            }
+
+            conn_dbus = container->conn;
+
+            do {
+                // dbus_connection_read_write_dispatch() return TRUE if the
+                // disconnect message has not been processed
+                if (! dbus_connection_read_write_dispatch(conn_dbus, 0)) {
+                    // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
+                    container->lastAccessTime.tv_sec = 0;
+                    mConnsNeedCheck = true;
+                }
+
+                status = dbus_connection_get_dispatch_status(conn_dbus);
+                if (DBUS_DISPATCH_DATA_REMAINS == status) {
+                // DBUS_DISPATCH_DATA_REMAINS indicates that the message queue may contain messages.
+                // Note, DBUS_DISPATCH_DATA_REMAINS really means that either we have messages in the
+                // queue, or we have raw bytes buffered up that need to be parsed. When these bytes
+                // are parsed, they may not add up to an entire message. Thus, it's possible to see
+                // a status of DBUS_DISPATCH_DATA_REMAINS but not have a message yet.
+                    clock_gettime(CLOCK_MONOTONIC, &(container->lastAccessTime));
                 }
                 else {
-                    it++;
+                    break;
                 }
+            } while (! mRequestToQuit);
+
+            if (mRequestToQuit) {
+                // `Mechanism CHECK_FOR_FREE` will release the DBusConnection
+                container->lastAccessTime.tv_sec = 0;
+                mConnsNeedCheck = true;
+            }
+
+            if (status == DBUS_DISPATCH_NEED_MEMORY) {
+            // DBUS_DISPATCH_NEED_MEMORY indicates that there could be data,
+            // but we can't know for sure without more memory.
+                Logger::E("CDBusChannel", "DBus dispatching needs more memory.");
+                break;
+            }
+        }
+
+        // usleep - suspend execution for microsecond intervals
+        // Even if there is no external request, dbus_connection_read_write_dispatch
+        // needs to process it circularly
+        usleep(20);
+    }
+
+    // The loop is left only because the runtime is shutting down. Close the
+    // connection this dispatcher registered and drop the reference `conns`
+    // keeps on this runnable.
+    {
+        Mutex::AutoLock lock(sConnsLock);
+        num_DBUS_DISPATCHER--;
+        for (std::vector<DBusConnectionContainer*>::iterator it = conns.begin();
+                                                             it != conns.end(); ) {
+            if ((*it)->user_data == static_cast<void*>(this)) {
+                it = CloseAndEraseConnLocked(it);
+            }
+            else {
+                it++;
             }
         }
     }
@@ -506,6 +515,36 @@ Boolean WaitDBusServiceShutdown(
 }
 
 /**
+ * The pool the dispatchers run on.
+ *
+ * It is not the pool every other task of the runtime was put on, and there is
+ * no such pool any more: a dispatcher's Run() is the loop that reads every
+ * connection of this process and does not return, so a thread given to one is
+ * given away for as long as the process lives, and a pool that has given all
+ * of its threads away that way has nothing left to run anything else with -
+ * which is how publishing one component too many used to hang. A pool of its
+ * own is what keeps that to the dispatchers: nothing but a dispatcher is ever
+ * put on it, so it is never asked for more threads than it has, and how many
+ * components a process publishes has nothing to do with any thread number.
+ *
+ * How many there are is what ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER says,
+ * and it is the whole of the answer: one of them reads every connection.
+ */
+static ThreadPool* sDispatcherPool = nullptr;
+
+static ThreadPool* DispatcherPool()
+{
+    if (nullptr == sDispatcherPool) {
+        sDispatcherPool = new ThreadPool(ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER);
+        if ((nullptr != sDispatcherPool) && (sDispatcherPool->mThreadNum <= 0)) {
+            delete sDispatcherPool;
+            sDispatcherPool = nullptr;
+        }
+    }
+    return sDispatcherPool;
+}
+
+/**
  * The threads that answer the `Invoke`s the dispatchers hand over.
  *
  * A dispatcher is not one of them: its Run() is the loop that reads the
@@ -516,13 +555,35 @@ Boolean WaitDBusServiceShutdown(
  * is then how many invokes are answered at one time, which is the whole of
  * what a service can do about a caller that is waiting.
  */
+static ThreadPool* sStubInvokePool = nullptr;
+
 static ThreadPool* StubInvokePool()
 {
-    static ThreadPool* pool = new ThreadPool(ComoConfig::ThreadPool_MAX_STUB_INVOKE);
-    if ((nullptr == pool) || (pool->mThreadNum <= 0)) {
-        return nullptr;
+    if (nullptr == sStubInvokePool) {
+        sStubInvokePool = new ThreadPool(ComoConfig::ThreadPool_MAX_STUB_INVOKE);
+        if ((nullptr != sStubInvokePool) && (sStubInvokePool->mThreadNum <= 0)) {
+            delete sStubInvokePool;
+            sStubInvokePool = nullptr;
+        }
     }
-    return pool;
+    return sStubInvokePool;
+}
+
+void StopDBusPools()
+{
+    /**
+     * The dispatchers are asked to leave their loops first - see
+     * ShutdownDBusService() - and CoStopAll() waits until they have. What is
+     * left is the threads themselves: they are joined here, so that no thread
+     * of the runtime is still running while the static objects below are
+     * destroyed.
+     */
+    if (nullptr != sDispatcherPool) {
+        (void)sDispatcherPool->StopAll();
+    }
+    if (nullptr != sStubInvokePool) {
+        (void)sStubInvokePool->StopAll();
+    }
 }
 
 static void SendInvokeReply(
@@ -799,12 +860,11 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
                                                        argParcel, resParcel);
         if (nullptr != task) {
             ThreadPool* pool = StubInvokePool();
-            AutoPtr<ThreadPoolExecutor> executor = ThreadPoolExecutor::GetInstance();
 
             thisRunnable->mInvokesInFlight.fetch_add(1);
-            if ((nullptr != pool) && (nullptr != executor)) {
+            if (nullptr != pool) {
                 AutoPtr<ThreadPoolExecutor::Worker> worker =
-                                    new ThreadPoolExecutor::Worker(task, executor);
+                                    new ThreadPoolExecutor::Worker(task);
                 if ((nullptr != worker) && (0 == pool->AddTask(worker))) {
                     return DBUS_HANDLER_RESULT_HANDLED;
                 }
@@ -1538,50 +1598,83 @@ do {
 ECode CDBusChannel::StartListening(
     /* [in] */ IStub* stub)
 {
-    int ret = 0;
+    if (mPeer != RPCPeer::Stub) {
+        return NOERROR;
+    }
 
-    if (mPeer == RPCPeer::Stub) {
-        /**
-         * Although the argument `stub` is bare pointer, but the object `runable`
-         * stores `stub` in a smart pointer (AutoPtr): attribute mTarget of the
-         * object `stub`.
-         */
-        AutoPtr<ThreadPoolExecutor::Runnable> runable = new ServiceRunnable(this, stub);
-        if (nullptr == runable) {
-            Logger::E("CDBusChannel::StartListening", "new ServiceRunnable error");
-            return E_OUT_OF_MEMORY_ERROR;
-        }
+    /**
+     * Although the argument `stub` is bare pointer, but the object `runable`
+     * stores `stub` in a smart pointer (AutoPtr): attribute mTarget of the
+     * object `stub`.
+     */
+    AutoPtr<ThreadPoolExecutor::Runnable> runable = new ServiceRunnable(this, stub);
+    if (nullptr == runable) {
+        Logger::E("CDBusChannel::StartListening", "new ServiceRunnable error");
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
-        AutoPtr<ThreadPoolExecutor> instance = ThreadPoolExecutor::GetInstance();
-        if (nullptr == instance) {
-            Logger::E("CDBusChannel::StartListening", "GetInstance error");
-            delete runable;
-            runable = nullptr;  // To prevent AutoPtr variable `runable` from
-                                // having side effects, assign the value nullptr
-                                // to it.
-            return E_OUT_OF_MEMORY_ERROR;
-        }
+    /**
+     * The connection is made here, on this thread, and not on a pool's.
+     *
+     * It used to be made by the runnable on the pool the dispatchers ran on,
+     * and that pool is given away: a dispatcher's Run() is the loop that reads
+     * every connection of this process and does not return, so a pool with
+     * every thread of it given to a dispatcher has none left to make the next
+     * connection with - and publishing then waits for a connection that is
+     * never made. Nothing here needs a thread of its own but the reading.
+     */
+    ECode ec = static_cast<ServiceRunnable*>(runable.Get())->Listen();
+    if (FAILED(ec)) {
+        Logger::E("CDBusChannel::StartListening", "Listen failed with ec is 0x%X", ec);
+        return ec;
+    }
 
-        /**
-         * Although the argument to RunTask is bare pointer (variable Runnable* task),
-         * but it (variable instance->) remembers the task through a smart pointer
-         * (AutoPtr) before returning back.
-         */
-        ret = instance->RunTask(runable);
-        if (ret < 0) {
-            Logger::E("CDBusChannel::StartListening", "RunTask error");
-            delete runable;
-            runable = nullptr;
-            return E_OUT_OF_MEMORY_ERROR;
+    /**
+     * Whether this process wants one more thread to read its connections with.
+     *
+     * What is counted is dispatchers and not stubs: one dispatcher reads every
+     * connection of the process, the ones this stub made included, so a
+     * process that publishes a dozen of them still asks for one. Taking the
+     * slot has to be one step with the test: two threads that test the counter
+     * outside the lock would both take the last slot, and `conns` would then
+     * be served - and cleaned up - by more threads than it is meant to have.
+     */
+    bool dispatchConnections = false;
+    {
+        Mutex::AutoLock lock(sConnsLock);
+        if (num_DBUS_DISPATCHER < ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER) {
+            num_DBUS_DISPATCHER++;
+            dispatchConnections = true;
         }
     }
 
-    if (0 == ret) {
-        Mutex::AutoLock lock(mLock);
-        while (! mStarted) {
-            mCond.Wait();
-        }
+    if (! dispatchConnections) {
+        // Somebody is reading already, and reads this connection too. The
+        // entry `conns` holds keeps what this one needs alive.
+        return NOERROR;
     }
+
+    ThreadPool* pool = DispatcherPool();
+    if (nullptr == pool) {
+        Mutex::AutoLock lock(sConnsLock);
+        num_DBUS_DISPATCHER--;
+        Logger::E("CDBusChannel::StartListening", "No pool to dispatch with.");
+        return E_RUNTIME_EXCEPTION;
+    }
+
+    /**
+     * Although the argument to the Worker is bare pointer, but it remembers
+     * the task through a smart pointer (AutoPtr) before returning back.
+     */
+    AutoPtr<ThreadPoolExecutor::Worker> worker =
+                                new ThreadPoolExecutor::Worker(runable);
+    if ((nullptr == worker) || (0 != pool->AddTask(worker))) {
+        Mutex::AutoLock lock(sConnsLock);
+        num_DBUS_DISPATCHER--;
+        Logger::E("CDBusChannel::StartListening", "Give the dispatcher to the pool failed.");
+        return E_RUNTIME_EXCEPTION;
+    }
+
     return NOERROR;
 }
 
