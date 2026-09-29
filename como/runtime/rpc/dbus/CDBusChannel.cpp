@@ -105,6 +105,7 @@ CDBusChannel::ServiceRunnable::ServiceRunnable(
     : mOwner(owner)
     , mTarget(target)
     , mRequestToQuit(false)
+    , mInvokesInFlight(0)
 {}
 
 #define EXIT_dbus_connection_send_with_reply(msg,reply,conn,err)    \
@@ -391,12 +392,136 @@ Boolean WaitDBusServiceShutdown(
     }
 }
 
+/**
+ * The threads that answer the `Invoke`s the dispatchers hand over.
+ *
+ * A dispatcher is not one of them: its Run() is the loop that reads the
+ * connection and it does not return, so the pool the dispatchers were
+ * started on keeps a thread for each of them for as long as the process
+ * lives. These are the ones that are left to answer with, and they are
+ * given a pool of their own for the same reason.
+ */
+static ThreadPool* StubInvokePool()
+{
+    static ThreadPool* pool = new ThreadPool(ComoConfig::ThreadPool_MAX_STUB_INVOKE);
+    if ((nullptr == pool) || (pool->mThreadNum <= 0)) {
+        return nullptr;
+    }
+    return pool;
+}
+
+static void SendInvokeReply(
+    /* [in] */ DBusConnection* conn,
+    /* [in] */ DBusMessage* msg,
+    /* [in] */ ECode ec,
+    /* [in] */ IParcel* resParcel)
+{
+    DBusMessageIter args;
+    DBusMessageIter subArg;
+    HANDLE resData;
+    Long resSize;
+
+    DBusMessage* reply = dbus_message_new_method_return(msg);
+    if (nullptr == reply) {
+        dbus_connection_flush(conn);
+        return;
+    }
+
+    dbus_message_iter_init_append(reply, &args);
+    dbus_message_iter_append_basic(&args, DBUS_TYPE_INT32, &ec);
+
+    dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY,
+                                     DBUS_TYPE_BYTE_AS_STRING, &subArg);
+    resParcel->GetData(resData);
+    resParcel->GetDataSize(resSize);
+    dbus_message_iter_append_fixed_array(&subArg, DBUS_TYPE_BYTE,
+                                                     &resData, resSize);
+    dbus_message_iter_close_container(&args, &subArg);
+
+    dbus_uint32_t serial = 0;
+    if (! dbus_connection_send(conn, reply, &serial)) {
+        Logger::E("CDBusChannel", "Send reply message failed.");
+    }
+    dbus_connection_flush(conn);
+    dbus_message_unref(reply);
+}
+
+CDBusChannel::ServiceRunnable::InvokeTask::InvokeTask(
+    /* [in] */ ServiceRunnable* runnable,
+    /* [in] */ DBusConnection* conn,
+    /* [in] */ DBusMessage* msg,
+    /* [in] */ IParcel* argParcel,
+    /* [in] */ IParcel* resParcel)
+    : mRunnable(runnable)
+    , mConn(dbus_connection_ref(conn))
+    , mMsg(dbus_message_ref(msg))
+    , mArgParcel(argParcel)
+    , mResParcel(resParcel)
+{}
+
+CDBusChannel::ServiceRunnable::InvokeTask::~InvokeTask()
+{
+    // What is given back here is what an invoke that was never run - nobody
+    // was left to run it - still owes the connection and the message.
+    if (nullptr != mMsg) {
+        dbus_message_unref(mMsg);
+        mMsg = nullptr;
+    }
+    if (nullptr != mConn) {
+        dbus_connection_unref(mConn);
+        mConn = nullptr;
+    }
+}
+
+ECode CDBusChannel::ServiceRunnable::InvokeTask::Run()
+{
+    ECode ec = mRunnable->mTarget->Invoke(mArgParcel, mResParcel);
+
+    SendInvokeReply(mConn, mMsg, ec, mResParcel);
+
+    // The answer is on its way, so this one is no longer one that a `Release`
+    // has to wait for.
+    dbus_message_unref(mMsg);
+    mMsg = nullptr;
+    dbus_connection_unref(mConn);
+    mConn = nullptr;
+
+    mRunnable->mInvokesInFlight.fetch_sub(1);
+
+    return NOERROR;
+}
+
 DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
     /* [in] */ DBusConnection* conn,
     /* [in] */ DBusMessage* msg,
     /* [in] */ void* arg)
 {
     CDBusChannel::ServiceRunnable* thisRunnable = static_cast<CDBusChannel::ServiceRunnable*>(arg);
+
+    /**
+     * What lets an object go waits for the calls that came before it.
+     *
+     * The `Invoke`s themselves are not made to keep the order they came in:
+     * a caller that is waiting for one to come back has no second one of its
+     * own on the way, and callers that are not waiting for each other have
+     * no order between them to keep. An object is different - a call that is
+     * still in it when it is let go of is a call in something that is gone -
+     * and so `Release` and `ReleaseObject` are answered only after every
+     * `Invoke` taken off this connection before them has been answered.
+     */
+    if (dbus_message_is_method_call(msg, STUB_INTERFACE_PATH, "Release") ||
+        dbus_message_is_method_call(msg, STUB_INTERFACE_PATH, "ReleaseObject")) {
+        int waited = 0;
+        while (0 != thisRunnable->mInvokesInFlight.load()) {
+            usleep(1000);
+            waited++;
+            if (waited > ComoConfig::DBUS_METHOD_CALL_TIMEOUT) {
+                Logger::E("CDBusChannel", "An invoke is still unanswered, and"
+                                          " the object is let go of anyway.");
+                break;
+            }
+        }
+    }
 
     if (dbus_message_is_method_call(msg, STUB_INTERFACE_PATH, "GetComponentMetadata")) {
         Logger::D("CDBusChannel", "Handle GetComponentMetadata message");
@@ -550,33 +675,31 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
         }
 #endif
 
-        ECode ec = thisRunnable->mTarget->Invoke(argParcel, resParcel);
+        /**
+         * Handed over, so that the dispatcher goes back to the connection:
+         * what is left to do with this call is entirely the object's, and
+         * the connection is read while the object is busy with it.
+         */
+        AutoPtr<InvokeTask> task = new InvokeTask(thisRunnable, conn, msg,
+                                                       argParcel, resParcel);
+        if (nullptr != task) {
+            ThreadPool* pool = StubInvokePool();
+            AutoPtr<ThreadPoolExecutor> executor = ThreadPoolExecutor::GetInstance();
 
-        DBusMessage* reply = dbus_message_new_method_return(msg);
-        if (nullptr != reply) {
-            dbus_message_iter_init_append(reply, &args);
-            dbus_message_iter_append_basic(&args, DBUS_TYPE_INT32, &ec);
-
-            HANDLE resData;
-            Long resSize;
-            dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY,
-                                             DBUS_TYPE_BYTE_AS_STRING, &subArg);
-            resParcel->GetData(resData);
-            resParcel->GetDataSize(resSize);
-            dbus_message_iter_append_fixed_array(&subArg, DBUS_TYPE_BYTE,
-                                                             &resData, resSize);
-            dbus_message_iter_close_container(&args, &subArg);
-
-            dbus_uint32_t serial = 0;
-            if (! dbus_connection_send(conn, reply, &serial)) {
-                Logger::E("CDBusChannel", "Send reply message failed.");
+            thisRunnable->mInvokesInFlight.fetch_add(1);
+            if ((nullptr != pool) && (nullptr != executor)) {
+                AutoPtr<ThreadPoolExecutor::Worker> worker =
+                                    new ThreadPoolExecutor::Worker(task, executor);
+                if ((nullptr != worker) && (0 == pool->AddTask(worker))) {
+                    return DBUS_HANDLER_RESULT_HANDLED;
+                }
             }
-            dbus_connection_flush(conn);
-            dbus_message_unref(reply);
+            thisRunnable->mInvokesInFlight.fetch_sub(1);
         }
-        else {
-            dbus_connection_flush(conn);
-        }
+
+        // Nobody to answer it but the dispatcher itself, then.
+        ECode ec = thisRunnable->mTarget->Invoke(argParcel, resParcel);
+        SendInvokeReply(conn, msg, ec, resParcel);
     }
     else if (dbus_message_is_method_call(msg, STUB_INTERFACE_PATH, "IsPeerAlive")) {
         Logger::D("CDBusChannel", "Handle IsPeerAlive message.");

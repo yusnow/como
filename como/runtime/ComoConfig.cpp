@@ -61,6 +61,7 @@ std::string ComoConfig::GetZeroMQEndpoint(std::string serverName)
 // number ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER
 int ComoConfig::ThreadPool_MAX_THREAD_NUM = 2;
 int ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER = 1;
+int ComoConfig::ThreadPool_MAX_STUB_INVOKE = 4;
 
 // The period of detecting whether the object is overdue
 int  ComoConfig::DBUS_CONNECTION_MAX_NUM        = 20;

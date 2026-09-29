@@ -17,6 +17,7 @@
 #ifndef __COMO_CDBUSCHANNEL_H__
 #define __COMO_CDBUSCHANNEL_H__
 
+#include <atomic>
 #include <dbus/dbus.h>
 #include "CProxy.h"
 #include "CStub.h"
@@ -49,9 +50,47 @@ private:
             /* [in] */ void* arg);
 
     private:
+        /**
+         * An `Invoke` the dispatcher has taken off the connection, to be
+         * answered away from the dispatcher: the object is what takes the
+         * time an `Invoke` is answered in, and the dispatcher is not to be
+         * kept from reading the connection by it.
+         */
+        class InvokeTask : public ThreadPoolExecutor::Runnable
+        {
+        public:
+            InvokeTask(
+                /* [in] */ ServiceRunnable* runnable,
+                /* [in] */ DBusConnection* conn,
+                /* [in] */ DBusMessage* msg,
+                /* [in] */ IParcel* argParcel,
+                /* [in] */ IParcel* resParcel);
+
+            ~InvokeTask();
+
+            ECode Run() override;
+
+        private:
+            AutoPtr<ServiceRunnable> mRunnable;
+            DBusConnection*          mConn;
+            DBusMessage*             mMsg;
+            AutoPtr<IParcel>         mArgParcel;
+            AutoPtr<IParcel>         mResParcel;
+        };
+
+    private:
         AutoPtr<CDBusChannel> mOwner;
         AutoPtr<IStub>        mTarget;
         Boolean               mRequestToQuit;
+
+        /**
+         * The `Invoke`s taken off this connection and not answered yet.
+         *
+         * What lets an object go - `Release`, `ReleaseObject` - waits for
+         * this to come to nothing before it does, so that an object is not
+         * let go of while a call is still in it.
+         */
+        std::atomic<int>      mInvokesInFlight;
     };
 
 public:

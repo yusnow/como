@@ -140,6 +140,13 @@ void *ThreadPool::threadFunc(void *threadData)
         Long i = GetWorkerList().GetSize() - 1;
         AutoPtr<ThreadPoolExecutor::Worker> w = GetWorkerList().Get(i);
         GetWorkerList().Remove(i);
+
+        /**
+         * The entry is out of the list, and the reference the list had on it
+         * comes with it - see AddTask(). That one is this thread's now, and
+         * is not one on top of the reference `w` is already holding.
+         */
+        w->Release();
 #ifdef __DEBUG__
         {
             pid_t pid;
@@ -271,8 +278,18 @@ int ThreadPool::AddTask(ThreadPoolExecutor::Worker *task)
     pthread_mutex_lock(&m_pthreadMutex);
 
     if (! GetWorkerList().Add(task)) {
+        pthread_mutex_unlock(&m_pthreadMutex);
         return -1;
     }
+
+    /**
+     * The list is what holds a task that is waiting: the thread that runs it
+     * takes the entry out of the list before it runs it, and nothing else
+     * has a reference of its own on it. Without this one a task that was
+     * given to the pool while every thread was busy - which is what a task
+     * is given to a pool for - was gone before anybody ran it.
+     */
+    task->AddRef();
 
     pthread_mutex_unlock(&m_pthreadMutex);
     pthread_cond_signal(&m_pthreadCond);

@@ -68,6 +68,15 @@ public:
     static int ThreadPool_MAX_THREAD_NUM;
     static int ThreadPool_MAX_DBUS_DISPATCHER;
 
+    /**
+     * The threads that answer the invokes a dbus dispatcher hands over.
+     *
+     * They are not taken from the pool the dispatchers run on: a dispatcher's
+     * Run() is the loop that reads the connection and does not return, so a
+     * thread given to one is given away for as long as the process lives.
+     */
+    static int ThreadPool_MAX_STUB_INVOKE;
+
     static int  DBUS_CONNECTION_MAX_NUM;
     static long DBUS_BUS_CHECK_EXPIRES_PERIOD;
     static long DBUS_BUS_SESSION_EXPIRES;
