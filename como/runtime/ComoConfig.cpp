@@ -65,6 +65,7 @@ int ComoConfig::ThreadPool_MAX_STUB_INVOKE = 8;
 
 // The period of detecting whether the object is overdue
 int  ComoConfig::DBUS_CONNECTION_MAX_NUM        = 20;
+int  ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM = 10;
 long ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD  = 300;                  // unit second
 long ComoConfig::DBUS_BUS_SESSION_EXPIRES       = 1000000000LL * 60 * 60 * 48;
 // 25000 is what libdbus itself waits when a call passes -1 for the timeout

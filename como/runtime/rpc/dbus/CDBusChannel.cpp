@@ -135,9 +135,9 @@ CDBusChannel::ServiceRunnable::ServiceRunnable(
  * They are not one for the whole process, though: a call that waits for its
  * answer - which is what `dbus_connection_send_with_reply_and_block()` does -
  * holds the connection it went out on while it waits, so a process with one
- * connection answers its calls one at a time however many threads ask. There
- * are as many of them as there are calls that can be out at once, which is
- * the number of threads that make them.
+ * connection answers its calls one at a time however many threads ask. How
+ * many there are is what ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM says -
+ * as many as the calls that can be out at once.
  */
 static std::vector<DBusConnection*> sBusConns;      // sBusConnsLock
 static std::vector<DBusConnection*> sBusConnsOut;   // the ones a call holds now
@@ -163,12 +163,10 @@ static DBusConnection* AcquireBusConnection(
         }
 
         /**
-         * Every one of them is out, and there may be one more to make: as
-         * many as there are calls that can be out at once, which is the
-         * number of threads that make them.
+         * Every one of them is out, and there may be one more to make.
          */
         if (sBusConns.size() <
-                (size_t)ComoConfig::ThreadPoolChannelInvoke_MAX_THREAD_NUM) {
+                (size_t)ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM) {
             DBusConnection* conn = dbus_bus_get_private(DBUS_BUS_SESSION, err);
             if (dbus_error_is_set(err)) {
                 if (nullptr != conn) {

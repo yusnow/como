@@ -82,6 +82,21 @@ public:
     static long DBUS_BUS_SESSION_EXPIRES;
 
     /**
+     * How many connections to the bus this process keeps to make its calls
+     * on, and so how many calls it can have out at one time.
+     *
+     * It is not the number of threads that make the calls on a proxy. Those
+     * threads make every call of that kind, and they are most of the calls a
+     * process makes, but asking whether a peer is still there, letting one
+     * go, and asking for the metadata of a component are made by whatever
+     * thread asks - a zmq actor asks for metadata - and a call that is not
+     * made by one of those threads waits for a connection just the same. It
+     * wants to be at least ThreadPoolChannelInvoke_MAX_THREAD_NUM, and a
+     * little over it.
+     */
+    static int  DBUS_CLIENT_CONNECTION_MAX_NUM;
+
+    /**
      * How long a method call waits for its reply, in milliseconds. The calls
      * used to pass -1, which asks libdbus for its own default (25 seconds, as
      * measured) and thereby hides the timeout: nobody reading the call site can
