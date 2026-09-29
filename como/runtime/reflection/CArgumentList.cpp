@@ -21,6 +21,13 @@
 namespace como {
 
 /**
+ * See ArgumentListModelPool: what a thread was given the last time it asked a
+ * pool for a model, and which pool it asked. One of these per thread, and a
+ * thread that never asks never has one.
+ */
+thread_local ArgumentListModelPool::LastAsked ArgumentListModelPool::sLastAsked = { nullptr, nullptr };
+
+/**
  * Two hands on one answer: a list that points at the parameters adds itself
  * to the count kept with them, and a list that is going away takes itself
  * off it. The one that takes the last hand off lets go of them. They count

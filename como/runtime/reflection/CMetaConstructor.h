@@ -18,9 +18,11 @@
 #define __COMO_CMETACONSTRUCTOR_H__
 
 #include "metadata/Component.h"
+#include "reflection/CArgumentList.h"
 #include "util/comoref.h"
 #include "util/mutex.h"
 #include "ComoConfig.h"
+#include <atomic>
 
 namespace como {
 
@@ -124,11 +126,12 @@ public:
     Array<IMetaParameter*> mParameters;
     Mutex           mParametersLock;
 
-    AutoPtr<IArgumentList>  mArgListMemory;
-
-    // See CMetaMethod::mArgListMemoryLock for the rationale. Same race,
-    // same fix.
-    Mutex           mArgListMemoryLock;
+    /**
+     * What every list of this constructor is made out of. See
+     * CMetaMethod::mArgListModels, which is this same pool on a path that is
+     * asked far more often.
+     */
+    ArgumentListModelPool mArgListModels;
 };
 
 CMetaConstructor* CMetaConstructor::From(IMetaConstructor* constr)

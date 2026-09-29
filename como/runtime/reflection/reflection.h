@@ -1,3 +1,6 @@
+#ifndef __COMO_REFLECTION_H__
+#define __COMO_REFLECTION_H__
+
 //=========================================================================
 // Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
 //
@@ -34,3 +37,5 @@ struct ParameterInfo
 } __attribute__ ((aligned(4)));
 
 } // namespace como
+
+#endif // __COMO_REFLECTION_H__

@@ -48,8 +48,7 @@ CMetaConstructor::CMetaConstructor(
     , mIsDefault(mcObj->mMetadata->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)
     , mParameters(mm->mParameterNumber)
     , mOpaque(0)
-    , mArgListMemory(nullptr)
-    , mArgListMemoryLock()
+    , mArgListModels()
 {
 #ifdef COMO_FUNCTION_SAFETY_RTOS
     /**
@@ -167,28 +166,42 @@ ECode CMetaConstructor::CreateArgumentList(
 {
     FAIL_RETURN(BuildAllParameters());
 
-    // Serialized first-call initialization. See CMetaMethod::CreateArgumentList
-    // for the matching fix and the UAF it prevents: two threads observing
-    // mArgListMemory == nullptr simultaneously would both publish their own
-    // copy through mArgListMemory = argList, the AutoPtr assignment would
-    // Release the prior value, and a thread still in Invoke() on the
-    // now-freed argument list would dereference its freed mParameterInfos.
-    AutoPtr<IArgumentList> cached;
-    {
-        Mutex::AutoLock lock(mArgListMemoryLock);
-        cached = mArgListMemory;
-        if (nullptr == cached) {
-            CArgumentList* args = new CArgumentList(mParameters);
-            if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
-                return E_OUT_OF_MEMORY_ERROR;
-            }
-            cached = args;
-            mArgListMemory = args;
+    /**
+     * A model taken out of the pool, and given back when this is done with it.
+     * See CMetaMethod::CreateArgumentList, which is this same pool on a path
+     * that is asked far more often.
+     */
+    ArgumentListModelPool::Slot* slot = mArgListModels.TakeOut();
+    if (nullptr == slot) {
+        CArgumentList* model = new CArgumentList(mParameters);
+        if (nullptr == model) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+        /**
+         * A list whose arguments have nowhere to stand is no list: what it was
+         * made for is the buffer, and the constructor says so by leaving it
+         * empty. It is let go of here and not left for the caller, which would
+         * be told of the failure and nothing else.
+         */
+        if (nullptr == model->GetParameterBuffer()) {
+            delete model;
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+
+        slot = mArgListModels.Add(model);
+        if (nullptr == slot) {
+            delete model;
+            return E_OUT_OF_MEMORY_ERROR;
         }
     }
+    ArgumentListModelPool::Holder model(&mArgListModels, slot);
 
-    CArgumentList* args = new CArgumentList(cached);
-    if ((nullptr == args) || (nullptr == args->GetParameterBuffer())) {
+    CArgumentList* args = new CArgumentList(model.Get());
+    if (nullptr == args) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    if (nullptr == args->GetParameterBuffer()) {
+        delete args;
         return E_OUT_OF_MEMORY_ERROR;
     }
 

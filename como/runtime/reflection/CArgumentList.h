@@ -21,6 +21,8 @@
 #include "reflection/reflection.h"
 #include "util/comoref.h"
 #include <atomic>
+#include <new>
+#include <stdlib.h>
 #include <util/mutex.h>
 
 namespace como {
@@ -477,6 +479,218 @@ Long *CArgumentList::GetOutParamBuffer(int iOutParam)
 CArgumentList* CArgumentList::From(IArgumentList* argList)
 {
     return static_cast<CArgumentList*>(argList);
+}
+
+/**
+ * The models a method or a constructor makes its lists out of, and who is
+ * holding one.
+ *
+ * A model is a CArgumentList like any other one: it has a buffer, and it can
+ * be written to - it is not made to be in two hands at once. What a list is
+ * made out of it is what every list of the method has alike: where every
+ * parameter stands and how much room the arguments need. None of that is
+ * written by anybody, but asking a list that can be written to to promise not
+ * to be written to is asking it to be something it is not, and every caller
+ * of the method is asking it of the same list at the same time.
+ *
+ * So a model is taken out of here and given back: while one caller holds it,
+ * no other is given that one. What is asked of it is nothing it cannot do
+ * alone, and nothing is held against anybody - a caller that finds every
+ * model out makes one of its own and leaves it here on the way out, so the
+ * pool ends up with as many as there have been callers at once and stops
+ * growing there. Nobody waits for a model.
+ */
+class ArgumentListModelPool
+{
+public:
+    /**
+     * One model, and whether somebody is holding it.
+     *
+     * The two are kept off each other's cache line: this flag is written by
+     * whoever takes the model out and by whoever gives it back, so two slots
+     * sharing a line would have two callers taking the line from each other
+     * every time either of them borrows - which is what borrowing is for
+     * getting away from.
+     */
+    struct Slot
+    {
+        AutoPtr<IArgumentList> mModel;
+        std::atomic<Boolean>   mTaken;
+        Slot*                  mNext;
+
+        Slot()
+            : mModel(nullptr)
+            , mTaken(false)
+            , mNext(nullptr)
+        {}
+    };
+
+    ~ArgumentListModelPool();
+
+    /**
+     * Take a model out: nobody else will be given this one until it is given
+     * back. Null when every model there is is already out in somebody's hands
+     * - the caller then makes one of its own and puts it here with Add().
+     */
+    Slot* TakeOut();
+
+    /**
+     * Put a model of this caller's own in here and hold it, taken out, for as
+     * long as this caller needs it. Null if there is no room for one more.
+     */
+    Slot* Add(
+        /* [in] */ IArgumentList* model);
+
+    void GiveBack(
+        /* [in] */ Slot* slot);
+
+    inline IArgumentList* GetModel(
+        /* [in] */ Slot* slot);
+
+    /**
+     * A model that is given back when this goes out of scope, which is when
+     * the list has been made out of it. Whoever takes a model out takes it
+     * for one thing, and one thing only happens between the two.
+     */
+    class Holder
+    {
+    public:
+        inline Holder(
+            /* [in] */ ArgumentListModelPool* pool,
+            /* [in] */ Slot* slot)
+            : mPool(pool)
+            , mSlot(slot)
+        {}
+
+        inline ~Holder()
+        {
+            if (nullptr != mSlot) {
+                mPool->GiveBack(mSlot);
+            }
+        }
+
+        inline IArgumentList* Get()
+        {
+            return mPool->GetModel(mSlot);
+        }
+
+    private:
+        ArgumentListModelPool* mPool;
+        Slot*                  mSlot;
+    };
+
+private:
+    inline static Slot* MakeSlot(
+        /* [in] */ IArgumentList* model);
+
+    /**
+     * What this thread was given the last time it asked, and by whom, kept as
+     * one thing because asking where a thread keeps its own things is not
+     * free and this is asked on every call. A model that was given back is
+     * free again, and the callers of a method are the same handful of threads
+     * for as long as they run, so the first slot looked at is the one taken
+     * nearly every time. Whom it was asked of is remembered with it because a
+     * pool can go away while a thread that asked something of it is still
+     * here - a component is unloaded, another one comes, and the answer that
+     * thread is holding points into what went.
+     */
+    struct LastAsked
+    {
+        ArgumentListModelPool* mPool;
+        Slot*                  mSlot;
+    };
+    static thread_local LastAsked sLastAsked;
+
+    std::atomic<Slot*> mSlots{nullptr};
+};
+
+inline ArgumentListModelPool::Slot* ArgumentListModelPool::TakeOut()
+{
+    LastAsked& last = sLastAsked;
+
+    if ((last.mPool == this) && (nullptr != last.mSlot)) {
+        if (!last.mSlot->mTaken.exchange(true, std::memory_order_acquire)) {
+            return last.mSlot;
+        }
+    }
+
+    Slot* slot = mSlots.load(std::memory_order_acquire);
+    while (nullptr != slot) {
+        if (!slot->mTaken.exchange(true, std::memory_order_acquire)) {
+            last.mPool = this;
+            last.mSlot = slot;
+            return slot;
+        }
+        slot = slot->mNext;
+    }
+
+    return nullptr;
+}
+
+inline ArgumentListModelPool::Slot* ArgumentListModelPool::Add(
+    /* [in] */ IArgumentList* model)
+{
+    Slot* slot = MakeSlot(model);
+    if (nullptr == slot) {
+        return nullptr;
+    }
+
+    /**
+     * Taken out as it is put in: this caller is the one that made it and it
+     * is holding it.
+     */
+    slot->mTaken.store(true, std::memory_order_relaxed);
+
+    Slot* head = mSlots.load(std::memory_order_relaxed);
+    do {
+        slot->mNext = head;
+    } while (!mSlots.compare_exchange_weak(head, slot,
+                                           std::memory_order_release,
+                                           std::memory_order_relaxed));
+
+    sLastAsked.mPool = this;
+    sLastAsked.mSlot = slot;
+
+    return slot;
+}
+
+inline void ArgumentListModelPool::GiveBack(
+    /* [in] */ Slot* slot)
+{
+    slot->mTaken.store(false, std::memory_order_release);
+}
+
+inline IArgumentList* ArgumentListModelPool::GetModel(
+    /* [in] */ Slot* slot)
+{
+    return (nullptr == slot) ? nullptr : slot->mModel;
+}
+
+inline ArgumentListModelPool::Slot* ArgumentListModelPool::MakeSlot(
+    /* [in] */ IArgumentList* model)
+{
+    const size_t alignment = 64;
+
+    void* addr = nullptr;
+    if (0 != posix_memalign(&addr, alignment, sizeof(Slot))) {
+        return nullptr;
+    }
+
+    Slot* slot = new(addr) Slot();
+    slot->mModel = model;
+
+    return slot;
+}
+
+inline ArgumentListModelPool::~ArgumentListModelPool()
+{
+    Slot* slot = mSlots.load(std::memory_order_relaxed);
+    while (nullptr != slot) {
+        Slot* next = slot->mNext;
+        slot->~Slot();
+        free(slot);
+        slot = next;
+    }
 }
 
 } // namespace como

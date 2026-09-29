@@ -19,6 +19,7 @@
 
 #include "comotypes.h"
 #include "metadata/Component.h"
+#include "reflection/CArgumentList.h"
 #include "util/comoref.h"
 #include "util/mutex.h"
 #include "ComoConfig.h"
@@ -153,30 +154,17 @@ public:
 
     HANDLE          mVobj;
 
-    AutoPtr<IArgumentList>  mArgListMemory;
-
     /**
-     * The same list, for reading without asking anybody: published once, and
-     * after that it does not move for as long as this method is here. Taking
-     * the model used to mean taking mArgListMemoryLock, which meant that
-     * every caller of a method stood in one line behind all the other callers
-     * of that method, waiting their turn to be told something nobody was
-     * going to change.
+     * What every list of this method is made out of.
+     *
+     * One model shared by every caller at once asked a list that can be
+     * written to not to be written to, and asked every caller to add itself
+     * to that one list's count and take itself off it again - two writes to
+     * the same word, by every caller, on every call. A model here is taken
+     * out and given back instead: it is in one pair of hands or in none, and
+     * what it is made out of is asked of nobody. See ArgumentListModelPool.
      */
-    std::atomic<IArgumentList*> mArgListMemoryPublished;
-
-    // Serializes the first-call initialization path of CreateArgumentList().
-    // Without this lock two threads can both observe mArgListMemory == nullptr,
-    // both enter the construction branch and both publish their own copy. The
-    // loser of that race Releases the winner's argument list through the
-    // mArgListMemory AutoPtr assignment, and a thread that was still in the
-    // middle of its own Invoke() on the now-freed argument list dereferences
-    // its mParameterInfos in SetOutputArgumentOfInteger() -- the UAF that
-    // aubsan caught in body reflection-invoke scenarios. Subsequent calls
-    // (the common hot path) only read mArgListMemory under this lock to
-    // publish-once-then-publish-alive semantics, then copy off it without the
-    // lock so concurrent Invoke() calls do not serialize on each other.
-    Mutex           mArgListMemoryLock;
+    ArgumentListModelPool mArgListModels;
 };
 
 const String& CMetaMethod::GetMethodInfo()

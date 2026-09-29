@@ -39,10 +39,8 @@ CMetaMethod::CMetaMethod()
     , mHasOutArguments(0)
     , mOpaque(0)
     , mHotCode(0)
-    , mArgListMemory(nullptr)
-    , mArgListMemoryPublished(nullptr)
+    , mArgListModels()
     , mReturnType(nullptr)
-    , mArgListMemoryLock()
 {}
 
 CMetaMethod::CMetaMethod(
@@ -63,9 +61,7 @@ CMetaMethod::CMetaMethod(
     , mHasOutArguments(0)
     , mOpaque(0)
     , mHotCode(0)
-    , mArgListMemory(nullptr)
-    , mArgListMemoryPublished(nullptr)
-    , mArgListMemoryLock()
+    , mArgListModels()
 {
 #ifdef NOT_REFLECTION_TYPE_EXTERNAL
     // there is no metadata in this component for external method
@@ -216,59 +212,49 @@ ECode CMetaMethod::CreateArgumentList(
     FAIL_RETURN(BuildAllParameters());
 
     // `SMALL_PARAM_BUFFER`
-    // The first-call branch (mArgListMemory == nullptr) is serialized by
-    // mArgListMemoryLock: without it, two threads can both observe the cache
-    // as empty, both enter the construction path and both publish their own
-    // copy through mArgListMemory = cArgList. The AutoPtr assignment
-    // Releases the prior value, and a thread that was still in the middle
-    // of its own Invoke() on the now-freed argument list then dereferences
-    // its mParameterInfos in SetOutputArgumentOfInteger() -- the UAF that
-    // aubsan catches in concurrent reflection-invoke scenarios. Subsequent
-    // calls (the hot path) copy off the cached AutoPtr under the lock and
-    // run the calloc + placement-new step without it, so concurrent Invoke()
-    // calls do not serialize on each other.
     /**
-     * Reading what the model is needs no asking of anybody: it is published
-     * once, and from then on it does not move for as long as this method is
-     * here. Only the making of it needs to be kept in one line, because two
-     * threads that both found the place empty would both publish a model of
-     * their own, and the second publishing lets go of the model the first
-     * hands are still reading parameters out of.
+     * A model to make the list out of, taken out of the pool: nobody else is
+     * given this one until it is given back, so nothing is asked of a list
+     * that can be written to but is not made to be in two hands at once, and
+     * no two callers of this method write to the same word to say that they
+     * are here. See ArgumentListModelPool.
      */
-    IArgumentList* model = mArgListMemoryPublished.load(std::memory_order_acquire);
-    if (nullptr == model) {
-        Mutex::AutoLock lock(mArgListMemoryLock);
+    ArgumentListModelPool::Slot* slot = mArgListModels.TakeOut();
+    if (nullptr == slot) {
+        /**
+         * Every model there is is in somebody's hands: there are as many
+         * callers here at once as that. This one makes a model of its own and
+         * leaves it in the pool, taken out, on the way in, so that the pool
+         * comes to hold as many as ever came at once and stops there.
+         */
+        void* modelAddr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
+        if (nullptr == modelAddr) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
 
-        model = mArgListMemoryPublished.load(std::memory_order_relaxed);
-        if (nullptr == model) {
-            void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
-            if (nullptr == addr) {
-                return E_OUT_OF_MEMORY_ERROR;
-            }
+        CArgumentList* model = new(modelAddr) CArgumentList(mParameters, mHasOutArguments);
+        // In-place construction, model won't be nullptr
+        if (nullptr == model->GetParameterBuffer()) {
+            model->~CArgumentList();
+            free(modelAddr);
+            return E_OUT_OF_MEMORY_ERROR;
+        }
 
-            CArgumentList* cArgList = new(addr) CArgumentList(mParameters, mHasOutArguments);
-            // In-place construction, cArgList won't be nullptr
-            if (nullptr == cArgList->GetParameterBuffer()) {
-                cArgList->~CArgumentList();
-                free(addr);
-                return E_OUT_OF_MEMORY_ERROR;
-            }
-            mArgListMemory = cArgList;
-            mArgListMemoryPublished.store(cArgList, std::memory_order_release);
-            model = cArgList;
+        slot = mArgListModels.Add(model);
+        if (nullptr == slot) {
+            model->~CArgumentList();
+            free(modelAddr);
+            return E_OUT_OF_MEMORY_ERROR;
         }
     }
-
-    // Held while this list is copied out of it, so nobody hands this one over
-    // to anybody else in the middle of reading it.
-    AutoPtr<IArgumentList> cached = model;
+    ArgumentListModelPool::Holder model(&mArgListModels, slot);
 
     void* addr = calloc(sizeof(CArgumentList) + sizeof(Long) * mHasOutArguments, 1);
     if (nullptr == addr) {
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    CArgumentList* cArgList = new(addr) CArgumentList(cached);
+    CArgumentList* cArgList = new(addr) CArgumentList(model.Get());
     // In-place construction, cArgList won't be nullptr
     if (nullptr == cArgList->GetParameterBuffer()) {
         cArgList->~CArgumentList();
