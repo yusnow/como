@@ -874,9 +874,13 @@ void CorelibTextTime(
                   "GetLength", textWanted, NOERROR, (Long)textWanted.size(),
                   text.GetLength());
 
+    // The end index is a character that is taken, so (0, 4) is the first
+    // five characters and not the first four.
+    std::string headWanted = textWanted.substr(0, 5);
     String head = text.Substring(0, 4);
     VerifyString(ctx, Channel::Corelib, scenario, kLibcoreName, "String",
-                 "Substring", textWanted, NOERROR, "como", head.string());
+                 "Substring", textWanted, NOERROR, headWanted.c_str(),
+                 head.string());
 
     Integer at = text.IndexOf("stress");
     std::string::size_type expectedAt = textWanted.find("stress");

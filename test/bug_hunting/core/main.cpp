@@ -80,11 +80,16 @@ TEST(StringBoundary, SubstringWholeAndEmpty)
 {
     String text("abcde");
 
+    // The end index is a character that is taken, and not the one that is
+    // where the piece stops: (2, 2) is the one character "c" and (2, 4) is
+    // three. An end index past the last character stops at the last one,
+    // which is what the 5 in (0, 5) does to text of five characters.
     EXPECT_STREQ("abcde", text.Substring(0, 5).string());
     EXPECT_STREQ("abcde", text.Substring(0).string());
     EXPECT_STREQ("", text.Substring(5).string());
     EXPECT_STREQ("", text.Substring(5, 5).string());
-    EXPECT_STREQ("cd", text.Substring(2, 4).string());
+    EXPECT_STREQ("c", text.Substring(2, 2).string());
+    EXPECT_STREQ("cde", text.Substring(2, 4).string());
 }
 
 TEST(StringBoundary, SubstringPastTheEnd)
@@ -98,6 +103,11 @@ TEST(StringBoundary, SubstringPastTheEnd)
     String wayPast = text.Substring(10, 12);
     EXPECT_TRUE(wayPast.IsEmpty() || (nullptr != wayPast.string()));
 
+    // An end index past the last character is not a character that is there,
+    // and asking for it stops the piece at the last character.
+    String clamped = text.Substring(2, 9);
+    EXPECT_STREQ("c", clamped.string());
+
     String reversed = text.Substring(2, 1);
     EXPECT_TRUE(reversed.IsEmpty() || (nullptr != reversed.string()));
 }
@@ -110,20 +120,27 @@ TEST(StringBoundary, SubstringMultibyte)
     String text("a中文b");
 
     EXPECT_EQ(4, text.GetLength());
-    EXPECT_STREQ("a", text.Substring(0, 1).string());
-    EXPECT_STREQ("中", text.Substring(1, 2).string());
-    EXPECT_STREQ("中文", text.Substring(1, 3).string());
+    EXPECT_STREQ("a中", text.Substring(0, 1).string());
+    EXPECT_STREQ("中", text.Substring(1, 1).string());
+    EXPECT_STREQ("中文", text.Substring(1, 2).string());
+    EXPECT_STREQ("中文b", text.Substring(1, 3).string());
     EXPECT_STREQ("文b", text.Substring(2, 4).string());
     EXPECT_STREQ("b", text.Substring(3).string());
     EXPECT_STREQ("a中文b", text.Substring(0, 4).string());
 
     // Every piece of it has to be text that is whole.
-    for (Integer start = 0;  start <= 4;  start++) {
-        for (Integer finish = start;  finish <= 4;  finish++) {
+    const Integer len = text.GetLength();
+    for (Integer start = 0;  start <= len;  start++) {
+        for (Integer finish = start;  finish <= len;  finish++) {
             String piece = text.Substring(start, finish);
             ASSERT_TRUE(nullptr != piece.string()) << start << " " << finish;
-            EXPECT_EQ(finish - start, piece.GetLength())
-                    << start << " " << finish;
+
+            // Both ends are characters of the piece: an end index past the
+            // last character stops at the last one, and a start that is at
+            // the end of the text is no characters at all.
+            const Integer last = (finish < len) ? finish : (len - 1);
+            const Integer want = (start >= len) ? 0 : (last - start + 1);
+            EXPECT_EQ(want, piece.GetLength()) << start << " " << finish;
         }
     }
 }

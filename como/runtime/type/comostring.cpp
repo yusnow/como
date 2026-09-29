@@ -565,12 +565,13 @@ String String::Substring(
         if (charCount == charStart) {
             p1 = p;
         }
-        // The end index is where that character starts, and not where it
-        // ends: taking it after stepping over the character took one
-        // character more whenever that character was more than one byte,
-        // and left a torn one at the end when it was.
+        // The end index is the character that is still part of what is
+        // taken: the piece ends where that character ends, and not where
+        // it starts. Taking it at its start left that character out, and
+        // took one byte of a character of more than one byte when it was
+        // taken a byte past it.
         if (charCount == charEnd) {
-            p2 = p;
+            p2 = p + byteSize;
             break;
         }
         p += byteSize;

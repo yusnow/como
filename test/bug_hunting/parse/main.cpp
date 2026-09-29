@@ -382,9 +382,9 @@ TEST(NumberFormatBoundary, WidthAskedForThatIsMoreThanThereIs)
     String wide = StringUtils::ToHexString((Integer)255, false, 4096);
     ASSERT_NE(nullptr, wide.string());
     EXPECT_EQ(4096, wide.GetByteLength());
-    EXPECT_EQ(std::string("0"), Text(wide.Substring(0, 1)));
+    EXPECT_EQ(std::string("00"), Text(wide.Substring(0, 1)));
     EXPECT_EQ(std::string("ff"), Text(wide.Substring(4094, 4096)));
-    EXPECT_EQ(std::string("0000000000000000000000000000000000000000000"),
+    EXPECT_EQ(std::string("00000000000000000000000000000000000000000000"),
               Text(wide.Substring(0, 43)));
 }
 

@@ -671,7 +671,7 @@ void CBootClassLoader::InitComponentPath()
     if (! cpath.IsEmpty()) {
         Integer index = cpath.IndexOf(":");
         while (index != -1) {
-            mComponentPath.Add(cpath.Substring(0, index));
+            mComponentPath.Add(cpath.Substring(0, index - 1));
             cpath = cpath.Substring(index + 1);
             index = cpath.IndexOf(":");
         }

@@ -567,7 +567,7 @@ void ICU::ParseLangScriptRegionAndVariants(
         // Language and country ("ja_JP") OR
         // Language and script ("en_Latn") OR
         // Language and variant ("en_POSIX").
-        outputArray[IDX_LANGUAGE] = string.Substring(0, first);
+        outputArray[IDX_LANGUAGE] = string.Substring(0, first - 1);
         String secondString = string.Substring(first + 1);
 
         if (secondString.GetLength() == 4) {
@@ -587,8 +587,8 @@ void ICU::ParseLangScriptRegionAndVariants(
         // Language and script and variant ("en_Latn_POSIX") OR
         // Language and script and region ("en_Latn_US"). OR
         // Language and variant with multiple subtags ("en_POSIX_XISOP")
-        outputArray[IDX_LANGUAGE] = string.Substring(0, first);
-        String secondString = string.Substring(first + 1, second);
+        outputArray[IDX_LANGUAGE] = string.Substring(0, first - 1);
+        String secondString = string.Substring(first + 1, second - 1);
         String thirdString = string.Substring(second + 1);
 
         if (secondString.GetLength() == 4) {
@@ -617,11 +617,11 @@ void ICU::ParseLangScriptRegionAndVariants(
         // ("en_Latn_US_POSIX") OR
         // Language, region and variant with 2 or more subtags
         // (en_US_POSIX_VARIANT).
-        outputArray[IDX_LANGUAGE] = string.Substring(0, first);
-        String secondString = string.Substring(first + 1, second);
+        outputArray[IDX_LANGUAGE] = string.Substring(0, first - 1);
+        String secondString = string.Substring(first + 1, second - 1);
         if (secondString.GetLength() == 4) {
             outputArray[IDX_SCRIPT] = secondString;
-            outputArray[IDX_REGION] = string.Substring(second + 1, third);
+            outputArray[IDX_REGION] = string.Substring(second + 1, third - 1);
             outputArray[IDX_VARIANT] = string.Substring(third + 1);
         } else {
             outputArray[IDX_REGION] = secondString;
