@@ -41,6 +41,11 @@
  * Remote rows need a service to answer them: they are run when BENCH_RPC
  * is set, and left out - and said to be left out - when it is not.
  *
+ * The wide row asks for one of the components of the RPC tests, so what
+ * this program is started with has to let the runtime find them: LIB_PATH
+ * with the directory holding RPCTestUnit.so in it, next to libcore.so,
+ * or no CService is made and the row is left out.
+ *
  * What is timed is written on stderr; the services and this program's own
  * logging go to stdout.
  */
@@ -76,6 +81,9 @@ using como::core::CInteger;
 using como::core::CID_CInteger;
 using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::test::rpc::CService;
+using como::test::rpc::CID_CService;
+using como::test::rpc::IID_IService;
 using como::test::rpc::IService;
 
 //-------------------------------------------------------------------------
@@ -268,6 +276,17 @@ struct Target
     Integer             methodIndex = 0;
     AutoPtr<IStub>      stub;
 
+    /**
+     * The widest call there is among the components of this program:
+     * TestMethod2 of IService, sixteen arguments in and sixteen out. It is
+     * here because the method above cannot answer for it: a method of one
+     * argument says nothing about what a call costs that has a list to lay
+     * out, and laying the arguments out is the one thing in the middle of a
+     * call that grows with the number of them.
+     */
+    AutoPtr<IInterface>  wideObject;
+    AutoPtr<IMetaMethod> wideMethod;
+
     bool SetUp()
     {
         if (FAILED(CInteger::New(7, IID_IInteger,
@@ -340,7 +359,71 @@ struct Target
             return false;
         }
 
+        SetUpWide();
+
         return true;
+    }
+
+    /**
+     * Left unset when the wide call is not to be had - it is one more thing
+     * this program needs of the runtime, and a bench that cannot make it can
+     * still answer every other question it is asked.
+     */
+    void SetUpWide()
+    {
+        if (FAILED(CService::New(IID_IService,
+                        reinterpret_cast<IInterface**>(&wideObject))) ||
+                                                (nullptr == wideObject)) {
+            fprintf(stderr, "no CService could be made\n");
+            return;
+        }
+
+        AutoPtr<IMetaCoclass> klass;
+        if (FAILED(CoGetCoclassMetadata(CID_CService, nullptr, klass)) ||
+                                                        (nullptr == klass)) {
+            fprintf(stderr, "no metadata for CService\n");
+            return;
+        }
+
+        Integer interfaceNumber = 0;
+        if (FAILED(klass->GetInterfaceNumber(interfaceNumber)) ||
+                                                (interfaceNumber <= 0)) {
+            return;
+        }
+
+        Array<IMetaInterface*> interfaces(interfaceNumber);
+        if (FAILED(klass->GetAllInterfaces(interfaces))) {
+            return;
+        }
+
+        for (Integer i = 0;  i < interfaceNumber;  i++) {
+            if (nullptr == interfaces[i]) {
+                continue;
+            }
+            Integer methodNumber = 0;
+            if (FAILED(interfaces[i]->GetMethodNumber(methodNumber))) {
+                continue;
+            }
+            for (Integer m = 0;  m < methodNumber;  m++) {
+                AutoPtr<IMetaMethod> mm;
+                if (FAILED(interfaces[i]->GetMethod(m, mm)) || (nullptr == mm)) {
+                    continue;
+                }
+                String name;
+                (void)mm->GetName(name);
+                if (name.Equals("TestMethod2")) {
+                    wideMethod = mm;
+                    break;
+                }
+            }
+            if (nullptr != wideMethod) {
+                break;
+            }
+        }
+
+        if (nullptr == wideMethod) {
+            fprintf(stderr, "no \"TestMethod2\" in the metadata of CService\n");
+        }
     }
 };
 
@@ -455,6 +538,93 @@ int main(int argc, char** argv)
         (void)target.method->Invoke(target.object, reused);
         sink += value;
     }));
+
+    /**
+     * The same question put to a method that has a list worth laying out:
+     * thirty-two arguments, sixteen of them floating point. What the three
+     * rows above cost is the same whatever the method's parameters are -
+     * they are made of one argument - and this is the row that moves when
+     * something in the middle of a call is done once per argument.
+     */
+    struct WideOut
+    {
+        Integer r1;  Long    r2;  Boolean r3;  Char  r4;  Short r5;
+        Double  r6;  Float   r7;  Integer r8;  Float r9;  Double r10;
+        Double  r11; Float   r12; Float   r13; Double r14; Double r15;
+        Float   r16;
+    } wide;
+
+    AutoPtr<IArgumentList> wideList;
+    if (nullptr != target.wideMethod) {
+        if (FAILED(target.wideMethod->CreateArgumentList(wideList)) ||
+                                                    (nullptr == wideList)) {
+            fprintf(stderr, "   (no argument list could be made for"
+                            " TestMethod2)\n");
+        }
+        else {
+            /**
+             * The arguments are put in once and not timed: what is asked
+             * here is what the call made with them costs, and the sixteen
+             * in are the same every time. What they are is what
+             * Service.cdl declares them to be, in its order.
+             */
+            (void)wideList->SetInputArgumentOfInteger(0, 1);
+            (void)wideList->SetInputArgumentOfLong(1, 2);
+            (void)wideList->SetInputArgumentOfBoolean(2, true);
+            (void)wideList->SetInputArgumentOfChar(3, 'c');
+            (void)wideList->SetInputArgumentOfShort(4, 5);
+            (void)wideList->SetInputArgumentOfDouble(5, 6.0);
+            (void)wideList->SetInputArgumentOfFloat(6, 7.0f);
+            (void)wideList->SetInputArgumentOfInteger(7, 8);
+            (void)wideList->SetInputArgumentOfFloat(8, 9.0f);
+            (void)wideList->SetInputArgumentOfDouble(9, 10.0);
+            (void)wideList->SetInputArgumentOfDouble(10, 11.0);
+            (void)wideList->SetInputArgumentOfFloat(11, 12.0f);
+            (void)wideList->SetInputArgumentOfFloat(12, 13.0f);
+            (void)wideList->SetInputArgumentOfDouble(13, 14.0);
+            (void)wideList->SetInputArgumentOfDouble(14, 15.0);
+            (void)wideList->SetInputArgumentOfFloat(15, 16.0f);
+
+            (void)wideList->SetOutputArgumentOfInteger(16,
+                                        reinterpret_cast<HANDLE>(&wide.r1));
+            (void)wideList->SetOutputArgumentOfLong(17,
+                                        reinterpret_cast<HANDLE>(&wide.r2));
+            (void)wideList->SetOutputArgumentOfBoolean(18,
+                                        reinterpret_cast<HANDLE>(&wide.r3));
+            (void)wideList->SetOutputArgumentOfChar(19,
+                                        reinterpret_cast<HANDLE>(&wide.r4));
+            (void)wideList->SetOutputArgumentOfShort(20,
+                                        reinterpret_cast<HANDLE>(&wide.r5));
+            (void)wideList->SetOutputArgumentOfDouble(21,
+                                        reinterpret_cast<HANDLE>(&wide.r6));
+            (void)wideList->SetOutputArgumentOfFloat(22,
+                                        reinterpret_cast<HANDLE>(&wide.r7));
+            (void)wideList->SetOutputArgumentOfInteger(23,
+                                        reinterpret_cast<HANDLE>(&wide.r8));
+            (void)wideList->SetOutputArgumentOfFloat(24,
+                                        reinterpret_cast<HANDLE>(&wide.r9));
+            (void)wideList->SetOutputArgumentOfDouble(25,
+                                        reinterpret_cast<HANDLE>(&wide.r10));
+            (void)wideList->SetOutputArgumentOfDouble(26,
+                                        reinterpret_cast<HANDLE>(&wide.r11));
+            (void)wideList->SetOutputArgumentOfFloat(27,
+                                        reinterpret_cast<HANDLE>(&wide.r12));
+            (void)wideList->SetOutputArgumentOfFloat(28,
+                                        reinterpret_cast<HANDLE>(&wide.r13));
+            (void)wideList->SetOutputArgumentOfDouble(29,
+                                        reinterpret_cast<HANDLE>(&wide.r14));
+            (void)wideList->SetOutputArgumentOfDouble(30,
+                                        reinterpret_cast<HANDLE>(&wide.r15));
+            (void)wideList->SetOutputArgumentOfFloat(31,
+                                        reinterpret_cast<HANDLE>(&wide.r16));
+
+            rows.push_back(Measure("reflection, 32 arguments", iterations,
+                                                                [&](int) {
+                (void)target.wideMethod->Invoke(target.wideObject, wideList);
+                sink += wide.r1;
+            }));
+        }
+    }
 
     std::vector<Byte> request = MakeRequest(target.interfaceIndex,
                                             target.methodIndex);
