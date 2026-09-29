@@ -61,7 +61,7 @@ std::string ComoConfig::GetZeroMQEndpoint(std::string serverName)
 // number ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER
 int ComoConfig::ThreadPool_MAX_THREAD_NUM = 2;
 int ComoConfig::ThreadPool_MAX_DBUS_DISPATCHER = 1;
-int ComoConfig::ThreadPool_MAX_STUB_INVOKE = 4;
+int ComoConfig::ThreadPool_MAX_STUB_INVOKE = 8;
 
 // The period of detecting whether the object is overdue
 int  ComoConfig::DBUS_CONNECTION_MAX_NUM        = 20;
@@ -75,7 +75,7 @@ Long ComoConfig::TPZA_TASK_EXPIRES              = 1000000000LL * 30;    // ns, 3
 Long ComoConfig::CALL_TIMEOUT_DEFAULT_USEC      = 1000000LL * 5;        // us, 5s
 int  ComoConfig::ZMQ_RCV_TIMEOUT_MS             = 5 * 1000;             // ms, 5s
 
-int ComoConfig::ThreadPoolChannelInvoke_MAX_THREAD_NUM = 2;
+int ComoConfig::ThreadPoolChannelInvoke_MAX_THREAD_NUM = 8;
 CpuInvokeDsa ComoConfig::cpuInvokeDsa[MAX_DSA_IN_ONE_SYSTEM] = {nullptr};
 
 int ComoConfig::ThreadPoolZmqActor_MAX_THREAD_NUM = 1;

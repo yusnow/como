@@ -114,6 +114,15 @@ public:
     static char *localhostTcpEndpoint;
     static char *localhostInprocEndpoint;
 
+    /**
+     * How many calls a process can have on the way at one time.
+     *
+     * A call made through a proxy is not made by the thread that asked for
+     * it: it is given to one of these threads - which is what lets it be
+     * given a deadline - and the thread that asked waits for it. What is
+     * asked for more than this is waited for, and a wait longer than the
+     * deadline is a call that fails.
+     */
     static int ThreadPoolChannelInvoke_MAX_THREAD_NUM;
     static int Logger_sLevel;
 
