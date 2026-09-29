@@ -221,13 +221,39 @@ ECode CoStopAll()
     }
 #endif
 
-#ifdef COMO_FUNCTION_SAFETY
+    /**
+     * The pool a call is handed to, asked for by every call of every process
+     * that made one - not by the calls of a safety build alone, which is what
+     * the `#ifdef` around this used to say. Left out of it, its threads are
+     * still running when CoStopAll() has answered: they are waiting on a
+     * condition nobody signals any more, and the process goes on into its own
+     * static destructors with eight of them in it.
+     */
     if (nullptr != TPCI_Executor::threadPool) {
         (void)TPCI_Executor::threadPool->StopAll();
     }
-#endif
 
     return NOERROR;
+}
+
+//-------------------------------------------------------------------------
+
+static thread_local Integer sThreadCallTimeoutMs = -1;
+
+Integer GetThreadCallTimeoutMs()
+{
+    return sThreadCallTimeoutMs;
+}
+
+CallTimeout::CallTimeout(Integer timeoutMs)
+    : mSaved(sThreadCallTimeoutMs)
+{
+    sThreadCallTimeoutMs = timeoutMs;
+}
+
+CallTimeout::~CallTimeout()
+{
+    sThreadCallTimeoutMs = mSaved;
 }
 
 } // namespace como

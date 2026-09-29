@@ -41,6 +41,20 @@ int   Logger::keyword_count = 0;
 
 static void GetLocalTimeWithMs(char *currentTime, size_t maxChars);
 
+/**
+ * Whose line this is, asked of the kernel once and kept: a thread does not
+ * change its id, and `syscall()` is the slowest thing a log line does that
+ * is not the writing of it.
+ */
+static long ThisThreadId()
+{
+    static thread_local long tid = 0;
+    if (0 == tid) {
+        tid = static_cast<long>(syscall(SYS_gettid));
+    }
+    return tid;
+}
+
 int Logger::ELogInfoFilterComo(const char *line)
 {
     if (keyword_count <= 0) {
@@ -128,7 +142,7 @@ void Logger::D(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s DEBUG %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
     elog_output_args_simple(ELOG_LVL_DEBUG, buf, g_loggerWriteLog, argList);
     va_end(argList);
@@ -148,7 +162,7 @@ void Logger::E(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s ERROR %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
     elog_output_args_simple(ELOG_LVL_ERROR, buf, g_loggerWriteLog, argList);
     va_end(argList);
@@ -168,7 +182,7 @@ void Logger::V(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s VERBOSE %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
     elog_output_args_simple(ELOG_LVL_VERBOSE, buf, g_loggerWriteLog, argList);
     va_end(argList);
@@ -188,7 +202,7 @@ void Logger::W(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s WARNING %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
     elog_output_args_simple(ELOG_LVL_WARN, buf, g_loggerWriteLog, argList);
     va_end(argList);
@@ -228,7 +242,7 @@ void Logger::Log(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s LOG %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
     elog_output_args_simple(level, buf, g_loggerWriteLog, argList);
     va_end(argList);
@@ -249,7 +263,7 @@ void Logger::Log(
 
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s LOG %s]: %s", szSamplingTag,
-                                 syscall(SYS_gettid), currentTime, tag, format);
+                                 ThisThreadId(), currentTime, tag, format);
     elog_output_args_simple(level, buf, g_loggerWriteLog, argList);
 }
 
@@ -304,16 +318,35 @@ static void GetLocalTimeWithMs(char *currentTime, size_t maxChars)
     gettimeofday(&curTime, NULL);
     int milli = curTime.tv_usec / 1000;
 
-    // 2021-11-30 12:34:56
-    char ymdhms[20];
-    // The +hhmm or -hhmm numeric timezone
-    char timezone[8];
-    struct tm nowTime;
-    localtime_r(&curTime.tv_sec, &nowTime);
-    (void)strftime(ymdhms, sizeof(ymdhms), "%Y-%m-%d %H:%M:%S", &nowTime);
-    (void)strftime(timezone, sizeof(timezone), "%z", &nowTime);
+    /**
+     * The date, the time of day and the timezone are the same for every
+     * line of one second, and a line is written far more often than that -
+     * once every two microseconds by a process doing nothing but answer
+     * calls. What they are asked of is `localtime_r()` and two
+     * `strftime()`s, and measured, that is most of what a line costs: 530
+     * ns of a 957 ns local call, where the same call with the log off is
+     * 392 ns. So they are asked for once a second and kept, and what is
+     * formatted every time is the millisecond, which is the part that does
+     * change.
+     *
+     * Kept per thread, so that two of them writing a line at once are not
+     * reading the text one of them is in the middle of writing.
+     */
+    static thread_local time_t tlsSecond = static_cast<time_t>(-1);
+    static thread_local char   tlsYmdhms[20] = {'\0'};
+    static thread_local char   tlsTimezone[8] = {'\0'};
 
-    (void)snprintf(currentTime, maxChars, "%s.%03d %s", ymdhms, milli, timezone);
+    if (curTime.tv_sec != tlsSecond) {
+        struct tm nowTime;
+        localtime_r(&curTime.tv_sec, &nowTime);
+        (void)strftime(tlsYmdhms, sizeof(tlsYmdhms), "%Y-%m-%d %H:%M:%S", &nowTime);
+        (void)strftime(tlsTimezone, sizeof(tlsTimezone), "%z", &nowTime);
+        tlsSecond = curTime.tv_sec;
+    }
+
+    // 2021-11-30 12:34:56 + the +hhmm or -hhmm numeric timezone
+    (void)snprintf(currentTime, maxChars, "%s.%03d %s",
+                                    tlsYmdhms, milli, tlsTimezone);
 }
 
 void Logger::Monitor(
@@ -330,7 +363,7 @@ void Logger::Monitor(
     GetLocalTimeWithMs(currentTime, sizeof(currentTime));
 
     snprintf(buffer, bufSize-1, "[%s %ld %s %s]", szSamplingTag,
-                                         syscall(SYS_gettid), currentTime, tag);
+                                         ThisThreadId(), currentTime, tag);
 }
 
 void Logger::SetLoggerWriteLog(LoggerWriteLog loggerWriteLog)

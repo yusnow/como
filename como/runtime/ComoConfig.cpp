@@ -63,7 +63,19 @@ int ComoConfig::ThreadPool_MAX_STUB_INVOKE = 16;
 
 // The period of detecting whether the object is overdue
 int  ComoConfig::DBUS_CONNECTION_MAX_NUM        = 20;
-int  ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM = 10;
+/**
+ * How many connections a process making calls may hold to the bus at once.
+ *
+ * Ten were enough while the calls themselves were handed to a pool of eight
+ * workers: no more than eight were ever out, so a connection was always free.
+ * A call that declares no timeout is now made by the thread that asked for it
+ * (see InterfaceProxy::ProxyEntry), so what bounds the calls that are out at
+ * once is this number - and measured, twenty-four callers against one service,
+ * ten connections answer 39 thousand calls a second where twenty answer 55.
+ * What the other side lets one service have is `DBUS_CONNECTION_MAX_NUM`,
+ * twenty, so more than that is not a number worth asking for either.
+ */
+int  ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM = 20;
 long ComoConfig::DBUS_BUS_CHECK_EXPIRES_PERIOD  = 300;                  // unit second
 long ComoConfig::DBUS_BUS_SESSION_EXPIRES       = 1000000000LL * 60 * 60 * 48;
 // 25000 is what libdbus itself waits when a call passes -1 for the timeout

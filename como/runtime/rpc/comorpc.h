@@ -70,6 +70,41 @@ EXTERN_C COM_PUBLIC ECode CoUnregisterImportObjectByPack(
 
 EXTERN_C COM_PUBLIC ECode CoStopAll();
 
+/**
+ * The deadline of the call this thread is making now, in milliseconds: what
+ * a channel that can be asked to give up on its own is asked to give up
+ * after, so that a call made on the thread that asked for it is bounded in
+ * the very same way a call handed to a worker of the pool is.
+ *
+ * -1 is "nothing was asked for", and every channel then keeps the timeout it
+ * has of its own. Set for one call and taken back afterwards - see
+ * `CallTimeout` below, which is what sets it.
+ */
+COM_PUBLIC Integer GetThreadCallTimeoutMs();
+
+/**
+ * A deadline of the caller's, held for as long as one call is being made and
+ * taken back when it is over, whatever way the call ended.
+ *
+ * What it is for: a call whose interface declares no timeout is made by the
+ * thread that asked for it (see InterfaceProxy::ProxyEntry), because handing
+ * it to a worker of the pool costs a wait for a thread to be given it and
+ * another to be told the answer is there - two of them for every call, paid
+ * by calls that need neither. The worker was what bounded the call: it is
+ * waited for until the deadline, and then left to finish on its own. A call
+ * made on the caller's own thread has nobody to be waited for, so the
+ * deadline is asked of the transport instead, and this is how it gets there.
+ */
+class COM_PUBLIC CallTimeout
+{
+public:
+    explicit CallTimeout(Integer timeoutMs);
+    ~CallTimeout();
+
+private:
+    Integer mSaved;
+};
+
 } // namespace como
 
 #endif // __COMO_COMORPC_H__

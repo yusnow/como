@@ -1510,8 +1510,20 @@ do {
 
     Logger::D("CDBusChannel", "Send message.");
 
-    reply = dbus_connection_send_with_reply_and_block(conn, msg,
-                                    ComoConfig::DBUS_METHOD_CALL_TIMEOUT, &err);
+    /**
+     * How long this call may take: what the caller asked for, when it asked
+     * for something (see `CallTimeout`), and what D-Bus answers for when it
+     * did not. A caller that asked for a shorter wait than the transport's
+     * own gets the shorter one, so a call made on the caller's own thread is
+     * bounded by the same moment a worker's would have been.
+     */
+    int timeoutMs = ComoConfig::DBUS_METHOD_CALL_TIMEOUT;
+    Integer asked = GetThreadCallTimeoutMs();
+    if ((asked >= 0) && (asked < timeoutMs)) {
+        timeoutMs = (asked > 0) ? asked : 1;
+    }
+
+    reply = dbus_connection_send_with_reply_and_block(conn, msg, timeoutMs, &err);
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel.Invoke",
                           "Fail to send message, error is \"%s\"", err.message);
