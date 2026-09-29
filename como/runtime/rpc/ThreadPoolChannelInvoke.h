@@ -141,6 +141,19 @@ public:
     static int AddTask(TPCI_Executor::Worker *task);
     static int CleanTask(int posWorkerList, TPCI_Executor::Worker *task);
     int StopAll();
+
+    /**
+     * Stop the threads of the pool and wait for them, without touching
+     * anything of the object that started them.
+     *
+     * This is what the process needs when it leaves without having been asked
+     * to stop: see StopTheThreadsWhenTheProcessLeaves in
+     * ThreadPoolChannelInvoke.cpp. StopAll() is a member and it frees what the
+     * object owns - its copy of the thread ids, the mutex and the cond - and
+     * none of that is safe to reach from a static destructor, least of all
+     * from one that may run after the object is gone.
+     */
+    static int StopThreadsHeldByThisProcess();
     int GetTaskListSize();
 };
 

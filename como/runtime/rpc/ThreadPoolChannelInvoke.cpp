@@ -230,6 +230,36 @@ void *ThreadPoolChannelInvoke::threadFunc(void *threadData)
 bool ThreadPoolChannelInvoke::shutdown = false;
 std::vector<AutoPtr<TPCI_Executor::Worker>> ThreadPoolChannelInvoke::mWorkerList;   // task list
 
+/**
+ * The ids of the threads the pool is running, in this translation unit as well
+ * as in the object that started them - see the constructor.
+ */
+static std::vector<pthread_t> sThreadIds;
+
+/**
+ * What stops the threads when the process leaves without having asked the pool
+ * to stop.
+ *
+ * `mWorkerList` is one of this translation unit's statics, so it is destroyed
+ * when the library is unloaded, and a thread of the pool is still waiting on
+ * `m_pthreadCond` while that happens unless something stops it: the list is
+ * walked by the thread that is given work out of it, and every Worker in it is
+ * let go of as it is destroyed - under a thread that is holding one, or is
+ * about to be given one. Crashing the process on its way out is what that
+ * looks like.
+ *
+ * Defined after `mWorkerList` and after `sThreadIds`, and that is what makes
+ * it work: within one translation unit the statics are destroyed in the
+ * reverse order of their definitions, so this is destroyed before the list it
+ * has to empty and before the ids it has to wait for. An `atexit` handler is
+ * no good here - the handlers all run before the library's own destructors.
+ */
+static struct StopTheThreadsWhenTheProcessLeaves {
+    ~StopTheThreadsWhenTheProcessLeaves() {
+        (void)ThreadPoolChannelInvoke::StopThreadsHeldByThisProcess();
+    }
+} sStopTheThreads;
+
 pthread_mutex_t ThreadPoolChannelInvoke::m_pthreadMutex = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t ThreadPoolChannelInvoke::m_pthreadCond = PTHREAD_COND_INITIALIZER;
 
@@ -266,6 +296,14 @@ ThreadPoolChannelInvoke::ThreadPoolChannelInvoke(int threadNum)
             mThreadNum = i;
             break;
         }
+
+        /**
+         * Written down here as well, for the moment the process leaves without
+         * having been asked to stop: by then the object - and the memory its
+         * own copy of the ids lives in - may be gone, and waiting for a thread
+         * through a copy that is gone waits for nothing.
+         */
+        sThreadIds.push_back(mPthreadIds[i]);
     }
 }
 
@@ -394,6 +432,50 @@ int ThreadPoolChannelInvoke::StopAll()
 
     pthread_mutex_destroy(&m_pthreadMutex);
     pthread_cond_destroy(&m_pthreadCond);
+
+    return 0;
+}
+
+int ThreadPoolChannelInvoke::StopThreadsHeldByThisProcess()
+{
+    /**
+     * StopAll() has been here already: it raised the same flag, waited for
+     * these same threads and let go of what it owns. Joining a thread twice is
+     * not a thing to do, so there is nothing left to do.
+     */
+    if (shutdown) {
+        return 0;
+    }
+
+    /**
+     * The flag is read by a thread that holds the mutex, so it is written
+     * holding it, and the broadcast is sent while it is still held: sent
+     * afterwards it can land between that thread asking whether there is work
+     * and it starting to wait, and then there is nobody left to wake it and
+     * the join below waits for a thread that will not come back.
+     */
+    pthread_mutex_lock(&m_pthreadMutex);
+    shutdown = true;
+    pthread_cond_broadcast(&m_pthreadCond);
+    pthread_mutex_unlock(&m_pthreadMutex);
+
+    for (pthread_t id : sThreadIds) {
+        pthread_join(id, nullptr);
+    }
+    sThreadIds.clear();
+
+    /**
+     * Nothing of the object is touched: the mutex and the cond are left as they
+     * are for the process to take with it, and the slots are emptied because
+     * the list they are in is about to be destroyed - a Worker let go of here
+     * is one no thread is waiting for any more, every one of them having been
+     * waited for above.
+     */
+    pthread_mutex_lock(&m_pthreadMutex);
+    for (int i = 0;  i < mWorkerList.size();  i++) {
+        mWorkerList[i] = nullptr;
+    }
+    pthread_mutex_unlock(&m_pthreadMutex);
 
     return 0;
 }
