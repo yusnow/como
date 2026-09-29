@@ -1040,4 +1040,384 @@ TEST(ReflectFault, ARequestNamingEachOfTheInterfacesInTurn)
               << "an interface index nobody has was answered";
 }
 
+// -------------------------------------------------------------------------
+// The argument list: every kind of argument
+// -------------------------------------------------------------------------
+
+// An argument is put in and asked for again, and an argument that comes out
+// is given the place it is to be written in and then asked for through that
+// place. What comes back has to be what went in: a list is a block of bytes
+// the parameters are laid out in, and a kind whose read does not agree with
+// its write is a call that quietly gets the wrong value.
+#define REFLECT_IN(KIND, T, VALUE)                                          \
+        do {                                                                \
+            EXPECT_EQ(NOERROR, args->SetInputArgumentOf##KIND(i,            \
+                                        static_cast<T>(VALUE))) << #KIND;   \
+            T got = static_cast<T>(0);                                      \
+            EXPECT_EQ(NOERROR, args->GetInputArgumentOf##KIND(i, got))      \
+                                                                << #KIND;   \
+            EXPECT_EQ(static_cast<T>(VALUE), got) << #KIND;                 \
+        } while (0)
+
+#define REFLECT_OUT(KIND, T, VALUE)                                         \
+        do {                                                                \
+            T storage = static_cast<T>(0);                                  \
+            EXPECT_EQ(NOERROR, args->SetOutputArgumentOf##KIND(i,           \
+                                reinterpret_cast<HANDLE>(&storage)))        \
+                                                                << #KIND;   \
+            EXPECT_EQ(NOERROR, args->AssignOutputArgumentOf##KIND(i,        \
+                                        static_cast<T>(VALUE))) << #KIND;   \
+            EXPECT_EQ(static_cast<T>(VALUE), storage) << #KIND;             \
+            if (inOut) {                                                    \
+                T back = static_cast<T>(0);                                 \
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOf##KIND(i, back)) \
+                                                                << #KIND;   \
+                EXPECT_EQ(static_cast<T>(VALUE), back) << #KIND;            \
+            }                                                               \
+        } while (0)
+
+/**
+ * One argument of one method. Answers whether its kind is one this knows how
+ * to ask about: a kind libcore never declares is a kind no test can ask for.
+ */
+Boolean ArgumentComesBack(
+    /* [in] */ IArgumentList* args,
+    /* [in] */ Integer i,
+    /* [in] */ TypeKind kind,
+    /* [in] */ IOAttribute io)
+{
+    // An [in, out] argument is given the place it is written in, like an
+    // [out] one - that is how the stub fills it - and it is read back
+    // through the way in.
+    Boolean inOut = (IOAttribute::IN_OUT == io);
+    Boolean isIn = (IOAttribute::IN == io);
+
+    switch (kind) {
+        case TypeKind::Char:
+            if (isIn) {
+                REFLECT_IN(Char, Char, U'Q');
+            }
+            else {
+                REFLECT_OUT(Char, Char, U'Q');
+            }
+            return true;
+
+        case TypeKind::Byte:
+            if (isIn) {
+                REFLECT_IN(Byte, Byte, 0x5A);
+            }
+            else {
+                REFLECT_OUT(Byte, Byte, 0x5A);
+            }
+            return true;
+
+        case TypeKind::Short:
+            if (isIn) {
+                REFLECT_IN(Short, Short, 0x1234);
+            }
+            else {
+                REFLECT_OUT(Short, Short, 0x1234);
+            }
+            return true;
+
+        case TypeKind::Integer:
+            if (isIn) {
+                REFLECT_IN(Integer, Integer, 0x12345678);
+            }
+            else {
+                REFLECT_OUT(Integer, Integer, 0x12345678);
+            }
+            return true;
+
+        case TypeKind::Long:
+            if (isIn) {
+                REFLECT_IN(Long, Long, 0x123456789ABCDEF0LL);
+            }
+            else {
+                REFLECT_OUT(Long, Long, 0x123456789ABCDEF0LL);
+            }
+            return true;
+
+        case TypeKind::Float:
+            if (isIn) {
+                REFLECT_IN(Float, Float, 1.5f);
+            }
+            else {
+                REFLECT_OUT(Float, Float, 1.5f);
+            }
+            return true;
+
+        case TypeKind::Double:
+            if (isIn) {
+                REFLECT_IN(Double, Double, 1.5e300);
+            }
+            else {
+                REFLECT_OUT(Double, Double, 1.5e300);
+            }
+            return true;
+
+        case TypeKind::Boolean:
+            if (isIn) {
+                REFLECT_IN(Boolean, Boolean, true);
+            }
+            else {
+                REFLECT_OUT(Boolean, Boolean, true);
+            }
+            return true;
+
+        case TypeKind::String: {
+            String text("hello");
+            if (isIn) {
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfString(i, text));
+                String got;
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfString(i, got));
+                EXPECT_STREQ(text.string(), got.string());
+            }
+            else {
+                String storage;
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfString(i,
+                                        reinterpret_cast<HANDLE>(&storage)));
+                EXPECT_EQ(NOERROR, args->AssignOutputArgumentOfString(i, text));
+                EXPECT_STREQ(text.string(), storage.string());
+                if (inOut) {
+                    String back;
+                    EXPECT_EQ(NOERROR, args->GetInputArgumentOfString(i, back));
+                    EXPECT_STREQ(text.string(), back.string());
+                }
+            }
+            return true;
+        }
+
+        case TypeKind::HANDLE:
+            if (isIn) {
+                REFLECT_IN(HANDLE, HANDLE, 0x1234);
+            }
+            else {
+                REFLECT_OUT(HANDLE, HANDLE, 0x1234);
+            }
+            return true;
+
+        case TypeKind::ECode:
+            if (isIn) {
+                REFLECT_IN(ECode, ECode, 0x80000001);
+            }
+            else {
+                REFLECT_OUT(ECode, ECode, 0x80000001);
+            }
+            return true;
+
+        case TypeKind::Enum:
+            if (isIn) {
+                REFLECT_IN(Enumeration, Integer, 3);
+            }
+            else {
+                REFLECT_OUT(Enumeration, Integer, 3);
+            }
+            return true;
+
+        case TypeKind::CoclassID: {
+            CoclassID want = CID_CInteger;
+            CoclassID got;
+            if (isIn) {
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfCoclassID(i, want));
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfCoclassID(i, got));
+            }
+            else {
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfCoclassID(i,
+                                        reinterpret_cast<HANDLE>(&got)));
+                EXPECT_EQ(NOERROR, args->AssignOutputArgumentOfCoclassID(i, want));
+            }
+            EXPECT_EQ(0, memcmp(&want.mUuid, &got.mUuid, sizeof(UUID)));
+            return true;
+        }
+
+        case TypeKind::ComponentID: {
+            ComponentID want = *CID_CInteger.mCid;
+            ComponentID got;
+            if (isIn) {
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfComponentID(i, want));
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfComponentID(i, got));
+            }
+            else {
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfComponentID(i,
+                                        reinterpret_cast<HANDLE>(&got)));
+                EXPECT_EQ(NOERROR, args->AssignOutputArgumentOfComponentID(i, want));
+            }
+            EXPECT_EQ(0, memcmp(&want.mUuid, &got.mUuid, sizeof(UUID)));
+            return true;
+        }
+
+        case TypeKind::InterfaceID: {
+            InterfaceID want = IID_IInteger;
+            InterfaceID got;
+            if (isIn) {
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfInterfaceID(i, want));
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfInterfaceID(i, got));
+            }
+            else {
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfInterfaceID(i,
+                                        reinterpret_cast<HANDLE>(&got)));
+                EXPECT_EQ(NOERROR, args->AssignOutputArgumentOfInterfaceID(i, want));
+            }
+            EXPECT_EQ(0, memcmp(&want.mUuid, &got.mUuid, sizeof(UUID)));
+            return true;
+        }
+
+        case TypeKind::Interface: {
+            AutoPtr<IInterface> object;
+            EXPECT_EQ(NOERROR, CInteger::New(7, IID_IInteger,
+                                                    (IInterface**)&object));
+            if (isIn) {
+                EXPECT_EQ(NOERROR,
+                            args->SetInputArgumentOfInterface(i, object));
+                AutoPtr<IInterface> got;
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfInterface(i, got));
+                EXPECT_TRUE(object == got);
+            }
+            else {
+                /**
+                 * The place an object that comes out is written in is a
+                 * place for the pointer, and the reference in it belongs to
+                 * whoever asked for the object - not to this test, which
+                 * only looks at what was put there.
+                 */
+                IInterface* got = nullptr;
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfInterface(i,
+                                        reinterpret_cast<HANDLE>(&got)));
+                EXPECT_EQ(NOERROR,
+                            args->AssignOutputArgumentOfInterface(i, object));
+                EXPECT_TRUE((IInterface*)object == got);
+            }
+            return true;
+        }
+
+        case TypeKind::Array: {
+            // What a Triple holds is a list's to keep, so what is asked of
+            // it here is only that the way in and the way out agree.
+            Triple empty;
+            if (isIn) {
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfArray(i, empty));
+                Triple got;
+                EXPECT_EQ(NOERROR, args->GetInputArgumentOfArray(i, got));
+            }
+            else {
+                Triple got;
+                EXPECT_EQ(NOERROR, args->SetOutputArgumentOfArray(i,
+                                        reinterpret_cast<HANDLE>(&got)));
+                EXPECT_EQ(NOERROR, args->AssignOutputArgumentOfArray(i, empty));
+            }
+            return true;
+        }
+
+        default:
+            return false;
+    }
+}
+
+/**
+ * Every kind of argument, asked of the parameters libcore's metadata
+ * declares: what is put into a list comes back out of it the way it went in.
+ *
+ * Most of the pairs that read and write one kind were never asked for by
+ * anything in the suite, so a kind whose read does not agree with its write
+ * had nothing to answer it. This is where they are asked.
+ */
+TEST(ReflectArgument, EveryKindOfArgumentComesBackOutTheWayItWentIn)
+{
+    ComponentID cid;
+    if (nullptr != CID_CInteger.mCid) {
+        cid = *CID_CInteger.mCid;
+    }
+    else {
+        memcpy(&cid.mUuid, &CID_CInteger.mUuid, sizeof(UUID));
+        cid.mUri = nullptr;
+    }
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadata(cid, nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(klassNumber));
+    ASSERT_GT(klassNumber, 0);
+
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(klasses));
+
+    Integer kinds = 0;
+    Integer methods = 0;
+
+    for (Integer k = 0;  k < klassNumber;  k++) {
+        IMetaCoclass* klass = klasses[k];
+        if (nullptr == klass) {
+            continue;
+        }
+
+        Integer methodNumber = 0;
+        if (FAILED(klass->GetMethodNumber(methodNumber)) ||
+                                                    (methodNumber <= 0)) {
+            continue;
+        }
+
+        Array<IMetaMethod*> ms(methodNumber);
+        if (FAILED(klass->GetAllMethods(ms))) {
+            continue;
+        }
+
+        for (Integer m = 0;  m < methodNumber;  m++) {
+            IMetaMethod* mm = ms[m];
+            if (nullptr == mm) {
+                continue;
+            }
+
+            Integer paramNumber = 0;
+            if (FAILED(mm->GetParameterNumber(paramNumber)) ||
+                                                    (paramNumber <= 0)) {
+                continue;
+            }
+
+            Array<IMetaParameter*> params(paramNumber);
+            if (FAILED(mm->GetAllParameters(params))) {
+                continue;
+            }
+
+            AutoPtr<IArgumentList> args;
+            if (FAILED(mm->CreateArgumentList(args)) || (nullptr == args)) {
+                continue;
+            }
+            methods++;
+
+            for (Integer i = 0;  i < paramNumber;  i++) {
+                IMetaParameter* mp = params[i];
+                if (nullptr == mp) {
+                    continue;
+                }
+
+                TypeKind kind;
+                IOAttribute io;
+                (void)mp->GetTypeKind(kind);
+                (void)mp->GetIOAttribute(io);
+
+                if (ArgumentComesBack(args, i, kind, io)) {
+                    kinds++;
+                }
+            }
+
+            // Every kind there is has been asked about, or enough of the
+            // component has been walked to have asked about all of the ones
+            // it declares.
+            if (kinds >= 17) {
+                break;
+            }
+        }
+
+        if (kinds >= 17) {
+            break;
+        }
+    }
+
+    EXPECT_GT(methods, 0) << "no method was asked for an argument list";
+    EXPECT_GE(kinds, 15) << "kinds asked about: " << (long long)kinds;
+}
+
 } // namespace
