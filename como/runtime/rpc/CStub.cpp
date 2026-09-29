@@ -52,6 +52,15 @@ Integer InterfaceStub::Release(
     return 1;
 }
 
+/**
+ * Let go of an array that travelled in a Triple slot; defined below, next to
+ * the one place that used to need it. UnmarshalArguments needs it too, for
+ * the array it is holding at the moment reading fails: that one has not been
+ * given to the list yet, so nothing else gives it back.
+ */
+static void FreeArraySlot(
+    /* [in] */ Triple* t);
+
 ECode InterfaceStub::UnmarshalArguments(
     /* [in] */ IMetaMethod* method,
     /* [in] */ IParcel* argParcel,
@@ -198,6 +207,13 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadString(*value);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadString error");
+                        /**
+                         * What the list is given is this String, and what
+                         * gives it back is MarshalResults - but the list is
+                         * given it only below, so a request that ends here
+                         * has a String of its own that nobody knows about.
+                         */
+                        delete value;
                         return ec;
                     }
 
@@ -236,6 +252,14 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadArray(t);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadArray error");
+                        /**
+                         * The slot is this side's own until the list is given
+                         * it below. Reading can have got as far as asking for
+                         * room for the elements before it failed, so what is
+                         * given back here is the slot and what it holds.
+                         */
+                        FreeArraySlot(t);
+                        delete t;
                         return ec;
                     }
 
@@ -465,6 +489,8 @@ ECode InterfaceStub::UnmarshalArguments(
                         if (FAILED(ecInOut)) {
                             Logger::E("InterfaceStub::UnmarshalArguments",
                                             "argParcel->ReadString error");
+                            // Not given to the list yet: nobody gives it back.
+                            delete value;
                             return ecInOut;
                         }
                     }
@@ -526,6 +552,10 @@ ECode InterfaceStub::UnmarshalArguments(
                     ec = argParcel->ReadArray(t);
                     if (FAILED(ec)) {
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadArray error");
+                        // The slot, and whatever reading got as far as
+                        // asking room for, are still this side's own.
+                        FreeArraySlot(t);
+                        delete t;
                         return ec;
                     }
 
@@ -548,6 +578,15 @@ ECode InterfaceStub::UnmarshalArguments(
                         if (FAILED(ecInOut)) {
                             Logger::E("InterfaceStub::UnmarshalArguments",
                                             "argParcel->ReadInterface error");
+                            /**
+                             * The place for the object was asked for and is
+                             * not the list's yet, and reading may have put an
+                             * object in it before it failed - that reference
+                             * is this side's to give back, and so is the
+                             * place itself.
+                             */
+                            REFCOUNT_RELEASE(*intf);
+                            delete intf;
                             return ecInOut;
                         }
                     }
