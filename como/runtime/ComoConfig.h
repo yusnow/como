@@ -69,11 +69,14 @@ public:
     static int ThreadPool_MAX_DBUS_DISPATCHER;
 
     /**
-     * The threads that answer the invokes a dbus dispatcher hands over.
+     * The threads that answer the invokes a dbus dispatcher hands over, and
+     * so how many invokes one service answers at one time.
      *
      * They are not taken from the pool the dispatchers run on: a dispatcher's
      * Run() is the loop that reads the connection and does not return, so a
      * thread given to one is given away for as long as the process lives.
+     * Nor does any thread of another pool answer them: a task a pool is given
+     * is answered by the threads of that pool, and no other.
      */
     static int ThreadPool_MAX_STUB_INVOKE;
 

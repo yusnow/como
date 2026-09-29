@@ -80,13 +80,25 @@ private:
 class ThreadPool : public LightRefBase
 {
 private:
-    // The task list is built the first time it is asked for, and not by the
-    // static initialization of the file it lives in: a thread started by
-    // the static initialization of another file asks for it, and which of
-    // the two runs first is not something the language says.
-    static ArrayList<ThreadPoolExecutor::Worker*>& GetWorkerList();
+    /**
+     * The tasks given to this pool that none of its threads has taken yet.
+     *
+     * It is one list per pool, and not one list for every pool: the number
+     * of threads a pool is made with is what says how many of its tasks are
+     * answered at one time, and a task this pool was given is not to be
+     * answered by a thread of another pool that happens to be waiting - the
+     * invoke pool is made with four threads so that four invokes are in the
+     * object at one time, which is not what it asks for if the threads of
+     * the dispatcher pool come and answer its tasks too.
+     */
+    ArrayList<ThreadPoolExecutor::Worker*> mWorkerList;
 
-    static bool mShutdown;
+    /**
+     * Whether the threads of this pool are to leave their loops. It is not
+     * one for every pool: stopping one pool is not to stop the threads of
+     * another, whose tasks are still being given to it.
+     */
+    bool mShutdown;
 
 #ifdef COMO_FUNCTION_SAFETY_RTOS
     pthread_t mPthreadIds[sizeof(ComoContext::gThreadsWorking)];
@@ -94,10 +106,15 @@ private:
     pthread_t *mPthreadIds;
 #endif
 
-    static pthread_mutex_t m_pthreadMutex;
-    static pthread_cond_t m_pthreadCond;
+    pthread_mutex_t m_pthreadMutex;
+    pthread_cond_t m_pthreadCond;
 
 protected:
+    /**
+     * `threadData` is the pool the thread belongs to: which list it takes
+     * its tasks from, and which shutdown to watch, is not the same for every
+     * thread.
+     */
     static void *threadFunc(void *threadData);
 
 public:
@@ -110,11 +127,11 @@ public:
      */
     int mThreadNum;
 
-    static int mRuningWorkerSize;
+    int mRuningWorkerSize;
 
     ThreadPool(int threadNum = 10);
     ~ThreadPool();
-    static int AddTask(ThreadPoolExecutor::Worker *task);
+    int AddTask(ThreadPoolExecutor::Worker *task);
     int StopAll();
 };
 

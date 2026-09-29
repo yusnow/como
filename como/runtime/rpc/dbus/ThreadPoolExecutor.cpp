@@ -124,22 +124,23 @@ int ThreadPoolExecutor::RunTask(
 void *ThreadPool::threadFunc(void *threadData)
 {
     ECode ec;
+    ThreadPool* thisPool = static_cast<ThreadPool*>(threadData);
 
     while (true) {
-        pthread_mutex_lock(&m_pthreadMutex);
+        pthread_mutex_lock(&thisPool->m_pthreadMutex);
 
-        while ((GetWorkerList().GetSize() == 0) && (! mShutdown)) {
-            pthread_cond_wait(&m_pthreadCond, &m_pthreadMutex);
+        while ((0 == thisPool->mWorkerList.GetSize()) && (! thisPool->mShutdown)) {
+            pthread_cond_wait(&thisPool->m_pthreadCond, &thisPool->m_pthreadMutex);
         }
 
-        if (mShutdown) {
-            pthread_mutex_unlock(&m_pthreadMutex);
+        if (thisPool->mShutdown) {
+            pthread_mutex_unlock(&thisPool->m_pthreadMutex);
             pthread_exit(nullptr);
         }
 
-        Long i = GetWorkerList().GetSize() - 1;
-        AutoPtr<ThreadPoolExecutor::Worker> w = GetWorkerList().Get(i);
-        GetWorkerList().Remove(i);
+        Long i = thisPool->mWorkerList.GetSize() - 1;
+        AutoPtr<ThreadPoolExecutor::Worker> w = thisPool->mWorkerList.Get(i);
+        thisPool->mWorkerList.Remove(i);
 
         /**
          * The entry is out of the list, and the reference the list had on it
@@ -154,12 +155,12 @@ void *ThreadPool::threadFunc(void *threadData)
 
             pid = getpid();
             tid = pthread_self();
-            Logger::D("ThreadPool", "pid:%u tid:%u (0x%X) GetWorkerList().GetSize()=%d",
+            Logger::D("ThreadPool", "pid:%u tid:%u (0x%X) mWorkerList.GetSize()=%d",
                       (unsigned int)pid, (unsigned int)tid, (unsigned int)tid, i);
         }
 #endif
-        mRuningWorkerSize++;
-        pthread_mutex_unlock(&m_pthreadMutex);
+        thisPool->mRuningWorkerSize++;
+        pthread_mutex_unlock(&thisPool->m_pthreadMutex);
         ec = w->Run();
     }
 
@@ -170,25 +171,15 @@ void *ThreadPool::threadFunc(void *threadData)
 // ThreadPool
 //
 
-bool ThreadPool::mShutdown = false;
-int ThreadPool::mRuningWorkerSize = 0;
-
-ArrayList<ThreadPoolExecutor::Worker*>& ThreadPool::GetWorkerList()
-{
-    // Built on the first call, which is what makes it safe for a thread
-    // started by the static initialization of another file to ask for it:
-    // by the time anything can ask, it is there.
-    static ArrayList<ThreadPoolExecutor::Worker*> workerList;
-    return workerList;
-}
-
-pthread_mutex_t ThreadPool::m_pthreadMutex = PTHREAD_MUTEX_INITIALIZER;
-pthread_cond_t ThreadPool::m_pthreadCond = PTHREAD_COND_INITIALIZER;
-
 ThreadPool::ThreadPool(int threadNum)
+    : mWorkerList()
+    , mShutdown(false)
+    , mThreadNum(threadNum)
 {
-    // The number of threads in the thread pool.
-    mThreadNum = threadNum;
+    mRuningWorkerSize = 0;
+
+    pthread_mutex_init(&m_pthreadMutex, nullptr);
+    pthread_cond_init(&m_pthreadCond, nullptr);
 
 #ifdef COMO_FUNCTION_SAFETY_RTOS
     if (mThreadNum >= sizeof(ComoContext::gThreadsWorking)) {
@@ -211,7 +202,7 @@ ThreadPool::ThreadPool(int threadNum)
     for (int i = 0;  i < mThreadNum;  i++) {
         // The threads stay joinable: the destructor has to be able to wait for
         // them, or they would outlive the pool and the task list it owns.
-        int ret = pthread_create(&mPthreadIds[i], nullptr, ThreadPool::threadFunc, nullptr);
+        int ret = pthread_create(&mPthreadIds[i], nullptr, ThreadPool::threadFunc, this);
         if (0 != ret) {
             Logger::E("ThreadPool::ThreadPool",
                       "ThreadPool create thread error");
@@ -271,13 +262,19 @@ ThreadPool::~ThreadPool()
     }
 
     mThreadNum = 0;
+
+    // The lock and the condition are this pool's own, and every thread that
+    // took them is joined above. StopAll() has destroyed them already, and
+    // says so by leaving mPthreadIds nullptr, which is where this returns.
+    pthread_mutex_destroy(&m_pthreadMutex);
+    pthread_cond_destroy(&m_pthreadCond);
 }
 
 int ThreadPool::AddTask(ThreadPoolExecutor::Worker *task)
 {
     pthread_mutex_lock(&m_pthreadMutex);
 
-    if (! GetWorkerList().Add(task)) {
+    if (! mWorkerList.Add(task)) {
         pthread_mutex_unlock(&m_pthreadMutex);
         return -1;
     }

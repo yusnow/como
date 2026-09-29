@@ -512,7 +512,9 @@ Boolean WaitDBusServiceShutdown(
  * connection and it does not return, so the pool the dispatchers were
  * started on keeps a thread for each of them for as long as the process
  * lives. These are the ones that are left to answer with, and they are
- * given a pool of their own for the same reason.
+ * given a pool of their own for the same reason: how many of them there are
+ * is then how many invokes are answered at one time, which is the whole of
+ * what a service can do about a caller that is waiting.
  */
 static ThreadPool* StubInvokePool()
 {
