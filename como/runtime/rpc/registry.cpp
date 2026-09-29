@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include <time.h>
+#include <unordered_set>
 #include "registry.h"
 #include "util/mutex.h"
 #include "util/hashmapCache.h"
@@ -61,6 +62,41 @@ static HashMapCache<IInterfacePack*, IObject*> sLocalImportRegistry;
 static Mutex sLocalImportRegistryLock;
 static HashMapCache<IInterfacePack*, IObject*> sRemoteImportRegistry;
 static Mutex sRemoteImportRegistryLock;
+
+/**
+ * The ids of the objects that were put on the export table as a service, see
+ * MarkExportObjectAsService() in registry.h.
+ */
+static std::unordered_set<Long> sLocalServiceIds;
+static Mutex sLocalServiceIdsLock;
+static std::unordered_set<Long> sRemoteServiceIds;
+static Mutex sRemoteServiceIdsLock;
+
+void MarkExportObjectAsService(
+    /* [in] */ RPCType type,
+    /* [in] */ Long id)
+{
+    std::unordered_set<Long>& ids = (type == RPCType::Local) ? sLocalServiceIds
+                                                            : sRemoteServiceIds;
+    Mutex& idsLock = (type == RPCType::Local) ? sLocalServiceIdsLock
+                                             : sRemoteServiceIdsLock;
+
+    Mutex::AutoLock lock(idsLock);
+    ids.insert(id);
+}
+
+Boolean IsExportObjectService(
+    /* [in] */ RPCType type,
+    /* [in] */ Long id)
+{
+    std::unordered_set<Long>& ids = (type == RPCType::Local) ? sLocalServiceIds
+                                                            : sRemoteServiceIds;
+    Mutex& idsLock = (type == RPCType::Local) ? sLocalServiceIdsLock
+                                             : sRemoteServiceIdsLock;
+
+    Mutex::AutoLock lock(idsLock);
+    return ids.find(id) != ids.end();
+}
 
 ECode RegisterExportObject(
     /* [in] */ RPCType type,

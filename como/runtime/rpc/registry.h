@@ -64,6 +64,26 @@ extern ECode UnregisterImportObjectById(
     /* [in] */ RPCType type,
     /* [in] */ Long id);
 
+/**
+ * What is put on the export table as a service is put there to stay until the
+ * process that put it there is done with it, and not until the first caller
+ * lets go of it: a service is asked for by name by every client that comes
+ * along, and a client that is finished with it says so with Object_Release /
+ * ReleasePeer. Taking the service off the table when that happens leaves every
+ * client that comes after unable to resolve the name, while the service itself
+ * is still up and still answering the callers it already has.
+ *
+ * So which ids on the table are services is written down here, and taken off
+ * the table by whoever put them on - not by a caller letting go.
+ */
+extern void MarkExportObjectAsService(
+    /* [in] */ RPCType type,
+    /* [in] */ Long id);
+
+extern Boolean IsExportObjectService(
+    /* [in] */ RPCType type,
+    /* [in] */ Long id);
+
 extern ECode WalkExportObject(
     /* [in] */ RPCType type,
     /* [out] */ String& strBuffer);

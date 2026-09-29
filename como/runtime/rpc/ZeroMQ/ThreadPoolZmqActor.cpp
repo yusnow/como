@@ -469,14 +469,28 @@ HandleMessage_GetComponentMetadata:
 
                 // At this time, the Channel object may be released itself.
                 if (0 != hash) {
-                    ec = UnregisterExportObjectById(RPCType::Remote, hash);
-                    if (FAILED(ec)) {
-                        Logger::E("threadHandleMessage",
-                                  "Object_Release error, ECode: 0x%X(%s)", ec,
-                                  ComoerrorHelper::GetEcErrorInfo(ec));
+                    if (IsExportObjectService(RPCType::Remote, hash)) {
+                        /**
+                         * It was put forward as a service, so one caller
+                         * letting go of it is not the whole story: it stays on
+                         * the export table, which is what lets the next client
+                         * that asks for the service by name be answered. What
+                         * goes is what this caller had of it.
+                         */
+                        Logger::D("threadHandleMessage",
+                                  "Object_Release: 0x%lX is a service, it stays"
+                                  " on the export table", hash);
                     }
                     else {
-                        offExportTable = true;
+                        ec = UnregisterExportObjectById(RPCType::Remote, hash);
+                        if (FAILED(ec)) {
+                            Logger::E("threadHandleMessage",
+                                      "Object_Release error, ECode: 0x%X(%s)", ec,
+                                      ComoerrorHelper::GetEcErrorInfo(ec));
+                        }
+                        else {
+                            offExportTable = true;
+                        }
                     }
                 }
 
@@ -509,18 +523,27 @@ HandleMessage_Object_Release:
 
             case ZmqFunCode::ReleasePeer: {
 
-                // `ReleaseWorker` will DELETE this work
-                // PickWorkerByChannelHandle(hChannel, false); The 'false' here
-                // means it is not a daemon, life ends here.
+                /**
+                 * Whether this peer is a service is asked before the worker is
+                 * picked, because it decides both: a service keeps its worker
+                 * and keeps its place on the export table, and anything else
+                 * loses both - `ReleaseWorker` will DELETE this work, which is
+                 * what the 'false' of PickWorkerByChannelHandle means.
+                 */
+                const Boolean peerIsService = IsExportObjectService(
+                                                    RPCType::Remote, hChannel);
 
-                worker = PickWorkerByChannelHandle(hChannel, false);
+                worker = PickWorkerByChannelHandle(hChannel, peerIsService);
                 bool peerFound = (nullptr != worker);
                 /**
-                 * The call above released the worker, so this pointer is gone
-                 * already. Drop it, nothing below may touch it: saying no here
-                 * keeps a later use from reading a worker that is no more.
+                 * Without the service above, the call released the worker, so
+                 * this pointer is gone already. Drop it, nothing below may
+                 * touch it: saying no here keeps a later use from reading a
+                 * worker that is no more.
                  */
-                worker = nullptr;
+                if (! peerIsService) {
+                    worker = nullptr;
+                }
 
                 if ((! peerFound) || (zmq_msg_size(&msg) < sizeof(Long))) {
                     Logger::E("threadHandleMessage",
@@ -529,22 +552,39 @@ HandleMessage_Object_Release:
                     goto HandleMessage_Object_ReleasePeer;
                 }
 
-                // now, hChannel is mServerObjectId, reference to
-                // CZMQUtils::CzmqSendBuf in class CZMQChannel
-                ec = UnregisterExportObjectById(RPCType::Remote, hChannel);
-                if (FAILED(ec)) {
+                if (peerIsService) {
                     /**
-                     * A peer registered as a service - AddService() - is not in
-                     * the export table at all, so not finding it there says
-                     * nothing about whether the peer was there: that is what
-                     * the worker above answers, and it was found. Reporting a
-                     * failure here has ReleaseStub() say the peer is gone while
-                     * it was released all the same.
+                     * A peer that was put forward as a service - AddService() -
+                     * is asked for by name by every client that comes along, so
+                     * one client saying it is done with it takes nothing away
+                     * from the next one: what is released here is what this
+                     * client had, and the service stays where clients can find
+                     * it, with the worker that answers for it.
                      */
                     Logger::D("threadHandleMessage",
-                              "ReleasePeer: no export object 0x%lX, it was a"
-                              " service, released with its worker", hChannel);
+                              "ReleasePeer: 0x%lX is a service, it stays on the"
+                              " export table with its worker", hChannel);
+                    clock_gettime(CLOCK_MONOTONIC, &(worker->lastAccessTime));
                     ec = NOERROR;
+                }
+                else {
+                    // now, hChannel is mServerObjectId, reference to
+                    // CZMQUtils::CzmqSendBuf in class CZMQChannel
+                    ec = UnregisterExportObjectById(RPCType::Remote, hChannel);
+                    if (FAILED(ec)) {
+                        /**
+                         * A peer that is not in the export table any more was
+                         * released already, and that says nothing about whether
+                         * it was there: that is what the worker above answers,
+                         * and it was found. Reporting a failure here has
+                         * ReleaseStub() say the peer is gone while it was
+                         * released all the same.
+                         */
+                        Logger::D("threadHandleMessage",
+                                  "ReleasePeer: no export object 0x%lX, released"
+                                  " with its worker", hChannel);
+                        ec = NOERROR;
+                    }
                 }
 
 HandleMessage_Object_ReleasePeer:

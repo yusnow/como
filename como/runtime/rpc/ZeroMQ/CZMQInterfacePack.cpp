@@ -18,6 +18,7 @@
 #include "CZMQUtils.h"
 #include "CZMQChannel.h"
 #include "CZMQInterfacePack.h"
+#include "registry.h"
 
 namespace como {
 
@@ -71,6 +72,16 @@ ECode CZMQInterfacePack::SetServerName(
     /* [in] */ const String& serverName)
 {
     mServerName = serverName;
+
+    /**
+     * A name of a server is put on the pack of an object that is being put
+     * forward as a service - this is what AddRemoteService() does with the
+     * object it marshals - so what this pack stands for is a service, and it
+     * stays on the export table until the process that put it there is done
+     * with it, and not until a caller lets go of it. See
+     * MarkExportObjectAsService() in registry.h.
+     */
+    MarkExportObjectAsService(RPCType::Remote, mServerObjectId);
 
     if (nullptr != mChannel) {
         mChannel->SetServerName(serverName);
