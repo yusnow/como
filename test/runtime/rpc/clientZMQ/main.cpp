@@ -259,10 +259,34 @@ TEST(ClientZmqTest, TestReleaseStub)
      * ec = RpcHelpers::ReleaseRemoteObject(SERVICE, obj);
      */
 
+    /**
+     * What is taken out of the service manager is the service under the name
+     * it was put in under, so a client that takes a service out takes it out
+     * for everybody. The one taken out here is the name this service was put
+     * in under for no other purpose than to be taken out: "rpcserviceZMQ" is
+     * the name every other client asks for, and this service is still up.
+     */
+    const String takenOut("rpcserviceZMQToBeRemoved");
+
+    AutoPtr<IInterface> before;
+    EXPECT_EQ(NOERROR, ServiceManager::GetInstance()->GetRemoteService(
+                                     "ServiceManager", takenOut, before));
+    EXPECT_TRUE(before != nullptr) << takenOut.string();
+
     ECode ec = ServiceManager::GetInstance()->RemoveRemoteService(
-                                     "ServiceManager", String("rpcserviceZMQ"));
+                                                "ServiceManager", takenOut);
     EXPECT_TRUE(SUCCEEDED(ec));
 
+    AutoPtr<IInterface> after;
+    EXPECT_TRUE(FAILED(ServiceManager::GetInstance()->GetRemoteService(
+                                        "ServiceManager", takenOut, after)));
+
+    // The service the other clients ask for is still there, and it is the one
+    // this test was using.
+    AutoPtr<IInterface> still;
+    EXPECT_EQ(NOERROR, ServiceManager::GetInstance()->GetRemoteService(
+                                     "ServiceManager", "rpcserviceZMQ", still));
+    EXPECT_TRUE(IService::Probe(still) != nullptr);
 }
 
 int main(int argc, char **argv)

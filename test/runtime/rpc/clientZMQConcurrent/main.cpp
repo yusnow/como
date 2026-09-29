@@ -296,6 +296,53 @@ TEST(ClientZmqConcurrentTest, ConcurrentCallersEachWithItsOwnService)
     EXPECT_EQ(0, failures);
 }
 
+/**
+ * A service is there for everybody who asks for it, and a caller that is done
+ * with it does not take it away from the ones who come after.
+ *
+ * Regression: letting go of a service - which is what a caller does when it is
+ * finished, and what IProxy::ReleaseStub() asks for - took the object off the
+ * export table of the process that had put it there. The service was still up
+ * and still answered everybody who already had it, but the next caller that
+ * asked for it by name was answered with E_NOT_FOUND out of
+ * GetComponentMetadata(): the name was in the service manager, the object was
+ * not on the table any more. Every client after the first one was turned away.
+ */
+TEST(ClientZmqConcurrentTest, AServiceIsStillThereAfterACallerHasLetGoOfIt)
+{
+    AutoPtr<IInterface> resolved;
+    ASSERT_EQ(NOERROR, ServiceManager::GetInstance()->GetRemoteService(
+                                    String("ServiceManager"),
+                                    String("rpcserviceZMQ"), resolved));
+
+    AutoPtr<IService> service = IService::Probe(resolved);
+    ASSERT_TRUE(service != nullptr);
+
+    Integer echoed = 0;
+    ASSERT_EQ(NOERROR, service->TestMethod1(9, echoed));
+    ASSERT_EQ(9, echoed);
+
+    IProxy* proxy = IProxy::Probe(service);
+    ASSERT_TRUE(proxy != nullptr);
+
+    Boolean alive = false;
+    proxy->ReleaseStub(alive);
+
+    // Let go of it, and ask for it again, the way the next caller does.
+    AutoPtr<IInterface> resolvedAgain;
+    EXPECT_EQ(NOERROR, ServiceManager::GetInstance()->GetRemoteService(
+                                    String("ServiceManager"),
+                                    String("rpcserviceZMQ"), resolvedAgain));
+
+    AutoPtr<IService> again = IService::Probe(resolvedAgain);
+    ASSERT_TRUE(again != nullptr) << "the service is gone after one caller let"
+                                     " go of it";
+
+    Integer echoedAgain = 0;
+    EXPECT_EQ(NOERROR, again->TestMethod1(11, echoedAgain));
+    EXPECT_EQ(11, echoedAgain);
+}
+
 int main(int argc, char **argv)
 {
     std::string ret = ComoConfig::AddZeroMQEndpoint(std::string("localhost"),

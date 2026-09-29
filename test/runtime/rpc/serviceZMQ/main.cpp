@@ -84,6 +84,17 @@ int main(int argv, char** argc)
                                String("ServiceManager"),
                                String("rpcserviceZMQ"), srv);
 
+    /**
+     * The same service under a second name, for the client that is to take a
+     * service out of the service manager: it is taken out by name, and a name
+     * nobody else asks for is the one to take out. Taking "rpcserviceZMQ" out
+     * leaves the service manager without it for every client that comes after
+     * - this service is still up and is the one the other clients share.
+     */
+    instance->AddRemoteService(String("localhost"),
+                               String("ServiceManager"),
+                               String("rpcserviceZMQToBeRemoved"), srv);
+
     printf("RPC serviceZMQ waiting for calling endpoint: %s\n", endpoint.c_str());
 
     //endpoint += "192.168.0.8:1239";   // RedundantComputing port
