@@ -676,7 +676,7 @@ String String::Substring(
         len = GetLength() - begin;
     }
 
-    String str(len);
+    String str(len + 1);
     memcpy(str.mString, mString + begin, len);
     str.mString[len] = '\0';
 
