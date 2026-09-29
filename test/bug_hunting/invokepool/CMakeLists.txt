@@ -34,6 +34,19 @@ set(SOURCES
     main.cpp
     ${PROJECT_DIR}/como/runtime/rpc/ThreadPoolChannelInvoke.cpp)
 
+# The runtime source above carries statics of its own - ThreadPoolChannelInvoke
+# ::mWorkerList is one - and comort.so has the very same statics. Where nothing
+# is hidden, which is every tree built without -fvisibility=hidden, the copy in
+# this executable is the one the dynamic linker gives the library as well, so
+# the one object is registered to be destroyed twice: once by this executable
+# and once when the library is unloaded, and the second destruction walks a
+# list that is gone. Making the copy that is compiled in here invisible to the
+# dynamic linker leaves each with its own, which is what the trees that hide
+# everything have always had.
+set_source_files_properties(
+    ${PROJECT_DIR}/como/runtime/rpc/ThreadPoolChannelInvoke.cpp
+    PROPERTIES COMPILE_FLAGS "-fvisibility=hidden")
+
 IMPORT_LIBRARY(comort.so)
 IMPORT_LIBRARY(libcore.so)
 IMPORT_GTEST()
