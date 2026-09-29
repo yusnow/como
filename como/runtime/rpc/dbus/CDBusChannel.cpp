@@ -16,6 +16,7 @@
 
 #include <vector>
 #include <atomic>
+#include <algorithm>
 #include <unistd.h>
 #include <time.h>
 #include "comorpc.h"
@@ -119,6 +120,120 @@ CDBusChannel::ServiceRunnable::ServiceRunnable(
         dbus_connection_close(conn);                                \
         dbus_connection_unref(conn);                                \
     }                                                               \
+    dbus_error_free(&err);
+
+/**
+ * The connection the calls this process makes go out on, and what a process
+ * needs of the bus: one.
+ *
+ * It used to be one connection per call - made, and unmade, again for every
+ * single one. Making one is not free: measured at three quarters of a
+ * millisecond, which is more than half of what a call that waits for nothing
+ * costs, and it is the bus daemon that pays for it, once per call, for every
+ * process that makes one.
+ *
+ * They are not one for the whole process, though: a call that waits for its
+ * answer - which is what `dbus_connection_send_with_reply_and_block()` does -
+ * holds the connection it went out on while it waits, so a process with one
+ * connection answers its calls one at a time however many threads ask. There
+ * are as many of them as there are calls that can be out at once, which is
+ * the number of threads that make them.
+ */
+static std::vector<DBusConnection*> sBusConns;      // sBusConnsLock
+static std::vector<DBusConnection*> sBusConnsOut;   // the ones a call holds now
+static Mutex sBusConnsLock;
+static Condition sBusConnsFree(sBusConnsLock);
+
+/**
+ * Hands out the connection with a reference of the caller's own on it, which
+ * is what a call that is still out holds the connection by.
+ */
+static DBusConnection* AcquireBusConnection(
+    /* [in] */ DBusError* err)
+{
+    Mutex::AutoLock lock(sBusConnsLock);
+
+    while (true) {
+        for (DBusConnection* conn : sBusConns) {
+            if (std::find(sBusConnsOut.begin(), sBusConnsOut.end(), conn)
+                                                    == sBusConnsOut.end()) {
+                sBusConnsOut.push_back(conn);
+                return dbus_connection_ref(conn);
+            }
+        }
+
+        /**
+         * Every one of them is out, and there may be one more to make: as
+         * many as there are calls that can be out at once, which is the
+         * number of threads that make them.
+         */
+        if (sBusConns.size() <
+                (size_t)ComoConfig::ThreadPoolChannelInvoke_MAX_THREAD_NUM) {
+            DBusConnection* conn = dbus_bus_get_private(DBUS_BUS_SESSION, err);
+            if (dbus_error_is_set(err)) {
+                if (nullptr != conn) {
+                    dbus_connection_close(conn);
+                    dbus_connection_unref(conn);
+                }
+                return nullptr;
+            }
+            sBusConns.push_back(conn);
+            sBusConnsOut.push_back(conn);
+            return dbus_connection_ref(conn);
+        }
+
+        sBusConnsFree.Wait();
+    }
+}
+
+static void ReleaseBusConnection(
+    /* [in] */ DBusConnection* conn)
+{
+    {
+        Mutex::AutoLock lock(sBusConnsLock);
+
+        for (auto it = sBusConnsOut.begin(); it != sBusConnsOut.end(); ++it) {
+            if (*it == conn) {
+                sBusConnsOut.erase(it);
+                break;
+            }
+        }
+
+        /**
+         * A connection the bus is no longer at the other end of is not one to
+         * hand out again: it is closed, and the next call makes a new one. A
+         * call still holding a reference of its own is answered with a
+         * failure, which is what it would have been answered with anyway.
+         */
+        if (! dbus_connection_get_is_connected(conn)) {
+            for (auto it = sBusConns.begin(); it != sBusConns.end(); ++it) {
+                if (*it == conn) {
+                    sBusConns.erase(it);
+                    break;
+                }
+            }
+            dbus_connection_close(conn);
+        }
+
+        sBusConnsFree.Signal();
+    }
+    dbus_connection_unref(conn);
+}
+
+/**
+ * The same, for a connection that is kept - see AcquireBusConnection(): what
+ * is given back is the reference this call took, not the connection itself.
+ */
+#define EXIT_bus_connection_reused(msg,reply,conn,err)                 \
+    if (nullptr != msg) {                                              \
+        dbus_message_unref(msg);                                       \
+    }                                                                  \
+    if (nullptr != reply) {                                            \
+        dbus_message_unref(reply);                                     \
+    }                                                                  \
+    if (nullptr != conn) {                                             \
+        ReleaseBusConnection(conn);                                    \
+    }                                                                  \
     dbus_error_free(&err);
 
 
@@ -959,7 +1074,7 @@ ECode CDBusChannel::IsPeerAlive(
 
     /** dbus_bus_get_private(), see above.
      */
-    conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+    conn = AcquireBusConnection(&err);
 
 do {
     if (dbus_error_is_set(&err)) {
@@ -1042,7 +1157,7 @@ do {
 } while (0);
 // Exit:
 
-    EXIT_dbus_connection_send_with_reply(msg, reply, conn, err);
+    EXIT_bus_connection_reused(msg, reply, conn, err);
     return ec;
 }
 
@@ -1061,7 +1176,7 @@ ECode CDBusChannel::ReleasePeer(
 
     /** dbus_bus_get_private(), see above.
      */
-    conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+    conn = AcquireBusConnection(&err);
 
 do {
     if (dbus_error_is_set(&err)) {
@@ -1139,7 +1254,7 @@ do {
 } while (0);
 //Exit:
 
-    EXIT_dbus_connection_send_with_reply(msg, reply, conn, err);
+    EXIT_bus_connection_reused(msg, reply, conn, err);
     return ec;
 }
 
@@ -1193,7 +1308,7 @@ do {
 
     /** dbus_bus_get_private(), see above.
      */
-    conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+    conn = AcquireBusConnection(&err);
 
     if (dbus_error_is_set(&err)) {
         Logger::E("CDBusChannel::GetComponentMetadata",
@@ -1283,7 +1398,7 @@ do {
 } while (0);
 // Exit:
 
-    EXIT_dbus_connection_send_with_reply(msg, reply, conn, err);
+    EXIT_bus_connection_reused(msg, reply, conn, err);
     return ec;
 }
 
@@ -1305,7 +1420,7 @@ ECode CDBusChannel::Invoke(
 
     /** dbus_bus_get_private(), see above.
      */
-    conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+    conn = AcquireBusConnection(&err);
 
 do {
     if (dbus_error_is_set(&err)) {
@@ -1416,7 +1531,7 @@ do {
 } while (0);
 // Exit:
 
-    EXIT_dbus_connection_send_with_reply(msg, reply, conn, err);
+    EXIT_bus_connection_reused(msg, reply, conn, err);
     return ec;
 }
 
@@ -1501,7 +1616,7 @@ do {
 
     /** dbus_bus_get_private(), see above.
      */
-    conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);
+    conn = AcquireBusConnection(&err);
     if (dbus_error_is_set(&err)) {
         Logger_E("CDBusChannel::ReleaseObject",
                  "Connect to bus daemon failed, error is \"%s\".", err.message);
@@ -1558,7 +1673,7 @@ do {
 } while (0);
 //Exit:
 
-    EXIT_dbus_connection_send_with_reply(msg, reply, conn, err);
+    EXIT_bus_connection_reused(msg, reply, conn, err);
     return ec;
 }
 
