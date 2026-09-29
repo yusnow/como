@@ -69,7 +69,7 @@ Parser::Parser(Options *options)
     if (! cpath.IsEmpty()) {
         int index = cpath.IndexOf(":");
         while (index != -1) {
-            mComponentPath.push_back(cpath.Substring(0, index - 1));
+            mComponentPath.push_back(cpath.Substring(0, index));
             cpath = cpath.Substring(index + 1);
             index = cpath.IndexOf(":");
         }

@@ -372,7 +372,7 @@ ECode CMetaCoclass::GetMethod(
     Integer i;
     if (pos != -1) {
         IMetaInterface* miObj = nullptr;
-        String nameSpace = fullName.Substring(0, pos-1);
+        String nameSpace = fullName.Substring(0, pos);
         String methodName = fullName.Substring(pos+1);
         for (i = 0;  i < mInterfaces.GetLength();  i++) {
             miObj = mInterfaces[i];

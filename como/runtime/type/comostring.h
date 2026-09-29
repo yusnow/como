@@ -190,6 +190,9 @@ public:
     inline String Substring(
         /* [in] */ Integer charStart) const;
 
+    /**
+     * Returns the substring from 'start' (inclusive) to 'end' (exclusive).
+     */
     String Substring(
         /* [in] */ Integer charStart,
         /* [in] */ Integer charEnd) const;

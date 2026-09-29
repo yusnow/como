@@ -565,13 +565,14 @@ String String::Substring(
         if (charCount == charStart) {
             p1 = p;
         }
-        // The end index is the character that is still part of what is
-        // taken: the piece ends where that character ends, and not where
-        // it starts. Taking it at its start left that character out, and
-        // took one byte of a character of more than one byte when it was
-        // taken a byte past it.
+        // The end index is where the piece stops, and the character there
+        // is not one of the ones that are taken: Substring(2, 4) is two
+        // characters, not three. Stopping where a character starts is also
+        // what keeps a character of more than one byte whole. An end index
+        // past the last character is not a character that is there, and
+        // asking for it stops the piece at the end of the text.
         if (charCount == charEnd) {
-            p2 = p + byteSize;
+            p2 = p;
             break;
         }
         p += byteSize;
