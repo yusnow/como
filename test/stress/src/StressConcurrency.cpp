@@ -52,7 +52,7 @@ static const Long kRichTypeArrayMax       = 8;
 static const Integer kBurstMin = 2;
 static const Integer kBurstMax = 8;
 
-static Integer BurstSize(
+Integer BurstSize(
     /* [in] */ const WorkerContext& ctx)
 {
     Integer count = ctx.config->threadCount;
@@ -103,7 +103,7 @@ private:
  * burst that cannot be joined is a fault of its own rather than something the
  * next step finds out about.
  */
-static void RunBurst(
+void RunBurst(
     /* [in] */ WorkerContext& ctx,
     /* [in] */ Integer count,
     /* [in] */ void (*body)(WorkerContext&, Integer),

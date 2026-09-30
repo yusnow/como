@@ -17,6 +17,7 @@
 #include "StressRandom.h"
 #include "StressConcurrency.h"
 #include "StressCorelib.h"
+#include "StressReflection.h"
 #include "StressRuntime.h"
 
 #include <ServiceManager.h>
@@ -1333,13 +1334,41 @@ Boolean OpReuseScenario(
             if (!ctx.reflectionReady) {
                 return false;
             }
-            if (state.rng.Chance(50)) {
+            /**
+             * The metadata, calling through it, and everything it says about
+             * the pieces of a call. The two walks that go outside this
+             * component are drawn less often: they are the expensive ones, and
+             * a run drawn at random still has to spend most of its time on the
+             * runtime and not on walking libcore.
+             */
+            Integer draw = (Integer)state.rng.Below(100);
+            if (draw < 20) {
                 Detail(state, "metadata");
                 ReflectionMetadata(ctx);
             }
-            else {
+            else if (draw < 40) {
                 Detail(state, "invoke");
                 ReflectionInvoke(ctx);
+            }
+            else if (draw < 58) {
+                Detail(state, "the parameters of a method");
+                ReflectionParameters(ctx);
+            }
+            else if (draw < 72) {
+                Detail(state, "the interfaces of a coclass");
+                ReflectionInterfaces(ctx);
+            }
+            else if (draw < 84) {
+                Detail(state, "the enumerations and the constants");
+                ReflectionEnumerationsAndConstants(ctx);
+            }
+            else if (draw < 96) {
+                Detail(state, "a call with every kind of argument");
+                ReflectionTypeMatrix(ctx);
+            }
+            else {
+                Detail(state, "a coclass of libcore nobody has asked about");
+                ReflectionBigComponent(ctx);
             }
             return true;
         }
@@ -1411,8 +1440,14 @@ Boolean OpReuseScenario(
             if (!ctx.reflectionReady || !ctx.config->enableConcurrency) {
                 return false;
             }
-            Detail(state, "a burst of threads invoking one method of the metadata");
-            ConcurrentReflectionInvoke(ctx);
+            if (state.rng.Chance(50)) {
+                Detail(state, "a burst of threads invoking one method of the metadata");
+                ConcurrentReflectionInvoke(ctx);
+            }
+            else {
+                Detail(state, "a burst of threads asking for a coclass nobody has asked about");
+                ReflectionConcurrentBuild(ctx);
+            }
             return true;
         }
 
@@ -1783,8 +1818,16 @@ Long ChooseSeed(
         // Nothing was asked for, so one is drawn from the clock and the pid
         // and written back into the configuration: the run always says which
         // seed it was, including when nobody chose one.
+        /**
+         * Multiplied as unsigned and read back as signed: the product of the
+         * clock and this multiplier does not fit in a signed Long, and asking
+         * for a signed product that does not fit is a thing the compiler is
+         * allowed to answer any way it likes. What is wanted here is a number
+         * nobody chose, not arithmetic that means something.
+         */
         Long now = NowMilliseconds();
-        config.randomSeed = (now * 6364136223846793005LL) + (Long)getpid();
+        config.randomSeed = (Long)((unsigned long long)now *
+                                   6364136223846793005ULL) + (Long)getpid();
         if (0 == config.randomSeed) {
             config.randomSeed = 20260922;
         }

@@ -16,6 +16,7 @@ set(SOURCES
     src/StressCommon.cpp
     src/StressConcurrency.cpp
     src/StressRandom.cpp
+    src/StressReflection.cpp
     src/StressScenarios.cpp
     src/StressRuntime.cpp
     src/StressCorelib.cpp

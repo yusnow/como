@@ -17,6 +17,7 @@
 #include "StressScenarios.h"
 #include "StressConcurrency.h"
 #include "StressCorelib.h"
+#include "StressReflection.h"
 #include "StressRandom.h"
 #include "StressRuntime.h"
 
@@ -1328,6 +1329,12 @@ static const Integer kStepConcurrentCreateDestroy = 22;
 static const Integer kStepConcurrentProbeRelease  = 23;
 static const Integer kStepConcurrentReflection    = 24;
 static const Integer kStepRpcConcurrentChurn      = 25;
+static const Integer kStepReflectionParameters    = 26;
+static const Integer kStepReflectionInterfaces    = 27;
+static const Integer kStepReflectionEnumConst     = 28;
+static const Integer kStepReflectionTypeMatrix    = 29;
+static const Integer kStepReflectionBigComponent  = 30;
+static const Integer kStepReflectionFreshBuild    = 31;
 
 ECode PrepareWorker(
     /* [in] */ WorkerContext& ctx)
@@ -1357,6 +1364,16 @@ ECode PrepareWorker(
     if (ctx.config->enableReflection) {
         ctx.steps[ctx.stepCount++] = kStepReflectionMetadata;
         ctx.steps[ctx.stepCount++] = kStepReflectionInvoke;
+        // What the metadata says about the pieces of a call - the parameters,
+        // the interfaces, the enumerations and the constants - and what comes
+        // of calling through it with every kind of argument there is.
+        ctx.steps[ctx.stepCount++] = kStepReflectionParameters;
+        ctx.steps[ctx.stepCount++] = kStepReflectionInterfaces;
+        ctx.steps[ctx.stepCount++] = kStepReflectionEnumConst;
+        ctx.steps[ctx.stepCount++] = kStepReflectionTypeMatrix;
+        // And the same questions asked of a component nobody here has asked
+        // about before, whose lists are still to be built.
+        ctx.steps[ctx.stepCount++] = kStepReflectionBigComponent;
     }
     if (ctx.config->enableCorelib) {
         ctx.steps[ctx.stepCount++] = kStepCorelibCollections;
@@ -1399,6 +1416,10 @@ ECode PrepareWorker(
             }
             if (ctx.config->enableReflection) {
                 ctx.steps[ctx.stepCount++] = kStepConcurrentReflection;
+                // The burst that asks for something nobody has asked for
+                // before: the lists of a coclass of libcore, by every thread
+                // of the burst at once, while they are being built.
+                ctx.steps[ctx.stepCount++] = kStepReflectionFreshBuild;
             }
             if (ctx.config->enableRpc) {
                 ctx.steps[ctx.stepCount++] = kStepRpcConcurrentChurn;
@@ -1660,6 +1681,42 @@ void RunWorker(
             case kStepRpcConcurrentChurn:
                 if (ctx.rpcReady) {
                     RpcConcurrentChurn(ctx);
+                }
+                break;
+
+            case kStepReflectionParameters:
+                if (ctx.reflectionReady) {
+                    ReflectionParameters(ctx);
+                }
+                break;
+
+            case kStepReflectionInterfaces:
+                if (ctx.reflectionReady) {
+                    ReflectionInterfaces(ctx);
+                }
+                break;
+
+            case kStepReflectionEnumConst:
+                if (ctx.reflectionReady) {
+                    ReflectionEnumerationsAndConstants(ctx);
+                }
+                break;
+
+            case kStepReflectionTypeMatrix:
+                if (ctx.reflectionReady) {
+                    ReflectionTypeMatrix(ctx);
+                }
+                break;
+
+            case kStepReflectionBigComponent:
+                if (ctx.reflectionReady) {
+                    ReflectionBigComponent(ctx);
+                }
+                break;
+
+            case kStepReflectionFreshBuild:
+                if (ctx.reflectionReady) {
+                    ReflectionConcurrentBuild(ctx);
                 }
                 break;
 

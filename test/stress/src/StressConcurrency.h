@@ -44,6 +44,22 @@ namespace stress {
  * metadata and the channel are the three things a runtime keeps that more than
  * one thread can want at once.
  */
+/**
+ * How many threads a burst asks for, and the burst itself: the threads are
+ * made, started, and every one of them is waited for before the step is over.
+ * They are here rather than inside one of the scenarios because another
+ * scenario - the one that asks several threads for something nobody has asked
+ * for before - wants the same shape and not the same work.
+ */
+Integer BurstSize(
+    /* [in] */ const WorkerContext& ctx);
+
+void RunBurst(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Integer count,
+    /* [in] */ void (*body)(WorkerContext&, Integer),
+    /* [in] */ const char* scenario);
+
 void ConcurrentCreateDestroy(
     /* [in] */ WorkerContext& ctx);
 

@@ -106,6 +106,18 @@ public:
     std::atomic<Long>       rpcPeakConnections;
     std::atomic<Long>       reflectionCalls;
     std::atomic<Long>       reflectionFailures;
+    // How many parameters of how many methods were asked about, and how many
+    // of them the metadata had no type for: the first is what says the walk
+    // went anywhere, the second is the shape of parameter a caller that trusts
+    // GetType to answer comes to grief on.
+    std::atomic<Long>       reflectionParameters;
+    std::atomic<Long>       reflectionNoType;
+    // How many lists of parameters the metadata refused to build: a method one
+    // of whose parameters has no type in this component's type table. Counted
+    // apart from the two above because it is a fact about the metadata and not
+    // a fault, and a run that never asks about one of them has not been
+    // anywhere near the interesting part of libcore.
+    std::atomic<Long>       reflectionRefused;
     std::atomic<Long>       corelibCalls;
     std::atomic<Long>       corelibFailures;
     std::atomic<Long>       corelibObjectCreate;
@@ -209,6 +221,13 @@ struct ResourceTrend
     ResourceSample  peak;
     ResourceSample  end;
     Long            rssGrowthKB;
+    // How much of that growth came after the run was halfway through. A leak
+    // keeps taking: what it costs the second half of a run is about half of
+    // what it cost the whole. Something the runtime builds once - the metadata
+    // of a component it was asked about for the first time, a pool that grows
+    // to the number of callers that came - costs everything in the first half
+    // and nothing after, and the two are told apart here.
+    Long            rssLateGrowthKB;
     Double          rssSlopeKBPerHour;
     Integer         increasingIntervals;
     Integer         totalIntervals;

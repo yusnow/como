@@ -446,7 +446,8 @@ private:
 
         printf("[stress] %02lld:%02lld:%02lld | iter %lld | create %lld release %lld "
                "| local %lld (fail %lld) | rpc %lld (fail %lld) | rpcObj %lld/%lld "
-               "| svcRecycle %lld | refl %lld (fail %lld) | core %lld (fail %lld) "
+               "| svcRecycle %lld | refl %lld (fail %lld, params %lld) "
+               "| core %lld (fail %lld) "
                "coreObj %lld/%lld "
                "| rt %lld (fail %lld) | thr %d | fd %d | rss %lldKB (%+lldKB) "
                "| vm %lldKB | heap %lldKB",
@@ -458,6 +459,7 @@ private:
                mStats->rpcObjectCreate.load(), mStats->rpcObjectRelease.load(),
                mStats->rpcServiceRecycle.load(),
                mStats->reflectionCalls.load(), mStats->reflectionFailures.load(),
+               mStats->reflectionParameters.load(),
                mStats->corelibCalls.load(), mStats->corelibFailures.load(),
                mStats->corelibObjectCreate.load(), mStats->corelibObjectRelease.load(),
                mStats->runtimeCalls.load(), mStats->runtimeFailures.load(),
@@ -855,6 +857,9 @@ int main(
     printf("Reflection:\n");
     printf("  Calls:            %lld\n", stats.reflectionCalls.load());
     printf("  Failures:         %lld\n", stats.reflectionFailures.load());
+    printf("  Parameters:       %lld\n", stats.reflectionParameters.load());
+    printf("  Without a type:   %lld\n", stats.reflectionNoType.load());
+    printf("  Lists refused:    %lld\n", stats.reflectionRefused.load());
     printf("\n");
     printf("Corelib:\n");
     printf("  Calls:            %lld\n", stats.corelibCalls.load());
@@ -924,10 +929,12 @@ int main(
     printf("\n");
     if (trend.possibleMemoryLeak) {
         printf("Possible Memory Leak Detected\n");
-        printf("  RSS grew %+lld KB (%+.1f%%) over %lld s, and grew in %d of %d windows\n",
+        printf("  RSS grew %+lld KB (%+.1f%%) over %lld s, and grew in %d of %d windows,"
+               " %lld KB of it after the half\n",
                trend.rssGrowthKB,
                100.0 * (Double)trend.rssGrowthKB / (Double)trend.start.rssKB,
-               elapsedS, trend.increasingIntervals, trend.totalIntervals);
+               elapsedS, trend.increasingIntervals, trend.totalIntervals,
+               trend.rssLateGrowthKB);
     }
     if (serverTrend.possibleMemoryLeak) {
         printf("Possible Memory Leak Detected (server pid %d)\n",

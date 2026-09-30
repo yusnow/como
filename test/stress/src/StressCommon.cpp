@@ -112,6 +112,9 @@ void StressStats::Reset()
     rpcServiceRecycle.store(0);
     reflectionCalls.store(0);
     reflectionFailures.store(0);
+    reflectionParameters.store(0);
+    reflectionNoType.store(0);
+    reflectionRefused.store(0);
     corelibCalls.store(0);
     corelibFailures.store(0);
     corelibObjectCreate.store(0);
@@ -196,6 +199,7 @@ ResourceSample::ResourceSample()
 
 ResourceTrend::ResourceTrend()
     : rssGrowthKB(0)
+    , rssLateGrowthKB(0)
     , rssSlopeKBPerHour(0.0)
     , increasingIntervals(0)
     , totalIntervals(0)
@@ -458,12 +462,27 @@ ResourceTrend AnalyzeTrend(
         trend.totalIntervals = (Integer)(count - 1);
     }
 
+    /**
+     * What the run grew by after it was halfway through. This is what tells a
+     * leak from a cache: the metadata of a component the run was the first to
+     * ask about is built once and then sits there, so a run that spends its
+     * first minutes walking libcore pays for it then and is flat afterwards -
+     * it grew in most of its windows, and it is not a leak.
+     */
+    if (count >= 2) {
+        trend.rssLateGrowthKB = trend.end.rssKB - samples[count / 2].rssKB;
+    }
+
     Double startRss = (Double)((trend.start.rssKB > 0) ? trend.start.rssKB : 1);
     Boolean grewEnough = (trend.rssGrowthKB > RSS_GROWTH_KB_MIN) &&
             (((Double)trend.rssGrowthKB / startRss) > RSS_GROWTH_RATIO_MIN);
     Boolean mostlyIncreasing = (trend.totalIntervals > 0) &&
             (((Double)trend.increasingIntervals / (Double)trend.totalIntervals)
                     >= INCREASING_RATIO_MIN);
+    // A run that is still growing spends at least a quarter of what it grew by
+    // in its second half; one that has settled spends nearly nothing there.
+    Boolean stillGrowing = (trend.rssGrowthKB > 0) &&
+            (trend.rssLateGrowthKB * 4 >= trend.rssGrowthKB);
 
 #ifdef __SANITIZE_ADDRESS__
     /**
@@ -477,7 +496,8 @@ ResourceTrend AnalyzeTrend(
     (void)grewEnough;
     trend.possibleMemoryLeak = false;
 #else
-    trend.possibleMemoryLeak = (grewEnough && mostlyIncreasing) ? true : false;
+    trend.possibleMemoryLeak =
+            (grewEnough && mostlyIncreasing && stillGrowing) ? true : false;
 #endif
 
     /**
