@@ -127,6 +127,27 @@ private:
         /* [in] */ int count,
         /* [in] */ size_t element);
 
+    /**
+     * Whether a number in the metadata is one of the things it is a number
+     * of.
+     *
+     * Offsets and counts are asked about as they are turned into pointers,
+     * but a number that says which of the things described here a thing is
+     * is followed as it stands, and one that names nothing is a read of
+     * whatever stands where that thing would have been - which is outside
+     * everything that was handed over. Such a number is what a component
+     * that was changed, or that is not one, looks like, and it is asked
+     * about here, once, instead of at every place it is followed.
+     *
+     * A number of -1 is allowed when the caller says so: it is how the
+     * metadata writes "there is none".
+     */
+    bool NamesSomethingThereIs(
+        /* [in] */ int index,
+        /* [in] */ int number,
+        /* [in] */ const char* what,
+        /* [in] */ bool noneIsAllowed);
+
 private:
     MetaComponent* mComponent = nullptr;
     uintptr_t mBasePtr = 0;

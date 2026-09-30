@@ -456,6 +456,47 @@ void MetadataSerializer::DeserializeMetaCoclass(
     mc->mFuncSafetySetting = reinterpret_cast<char*>(DeserializeAdjust(mc->mFuncSafetySetting));
     mc->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mc->mStrContractBlock));
     mc->mInterfaceIndexes = reinterpret_cast<int*>(DeserializeAdjust(mc->mInterfaceIndexes));
+
+    /**
+     * Which interfaces this coclass implements is a list of numbers of
+     * interfaces of this component, and the last of them is the interface of
+     * its class object: they are followed as they stand, the first of them
+     * while the coclass is being made.
+     *
+     * It is the last one that is taken, so a coclass that says it implements
+     * none of them has no last one to take, and the number before the first
+     * is what gets read instead. A coclass always has the interface of its
+     * class object, so metadata that says otherwise is not describing one.
+     */
+    if (mc->mInterfaceNumber <= 0) {
+        if (mValid) {
+            Logger_E("MetadataSerializer", "Metadata says a coclass implements"
+                     " %d interfaces: the last of them is the interface of its"
+                     " class object, and there is none to take.",
+                     mc->mInterfaceNumber);
+            mValid = false;
+        }
+        return;
+    }
+    if (nullptr == mc->mInterfaceIndexes) {
+        if (mValid) {
+            Logger_E("MetadataSerializer", "Metadata says a coclass implements"
+                     " %d interfaces and names none of them.",
+                     mc->mInterfaceNumber);
+            mValid = false;
+        }
+        return;
+    }
+
+    {
+        for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
+            if (! NamesSomethingThereIs(mc->mInterfaceIndexes[i],
+                        mComponent->mInterfaceNumber, "interface", false)) {
+                return;
+            }
+        }
+    }
+
     mc->mConstants = reinterpret_cast<MetaConstant**>(DeserializeAdjust(mc->mConstants, ArrayBytes(mc->mConstantNumber, sizeof(MetaConstant*))));
     if (! mValid) {
         return;
@@ -536,6 +577,20 @@ void MetadataSerializer::DeserializeMetaInterface(
     }
     if (nullptr == mi) return;
 
+    /**
+     * Which interface this one is built on, and which one it is inside, are
+     * numbers of interfaces of this component, and they are followed as they
+     * stand by whoever asks how many methods there are: -1 is how the
+     * metadata writes "there is none".
+     */
+    (void)NamesSomethingThereIs(mi->mBaseInterfaceIndex,
+                        mComponent->mInterfaceNumber, "interface", true);
+    (void)NamesSomethingThereIs(mi->mOuterInterfaceIndex,
+                        mComponent->mInterfaceNumber, "interface", true);
+    if (! mValid) {
+        return;
+    }
+
     mi->mName = reinterpret_cast<char*>(DeserializeAdjust(mi->mName));
     mi->mNamespace = reinterpret_cast<char*>(DeserializeAdjust(mi->mNamespace));
     mi->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mi->mStrContractBlock));
@@ -600,6 +655,16 @@ void MetadataSerializer::DeserializeMetaMethod(
     mm->mName = reinterpret_cast<char*>(DeserializeAdjust(mm->mName));
     mm->mSignature = reinterpret_cast<char*>(DeserializeAdjust(mm->mSignature));
     mm->mStrContractBlock = reinterpret_cast<char*>(DeserializeAdjust(mm->mStrContractBlock));
+
+    /**
+     * Which of the types of the component this method returns, followed as it
+     * stands while the method is being made. -1 is a method that returns an
+     * ECode, or one of an interface the runtime itself owns.
+     */
+    if (! NamesSomethingThereIs(mm->mReturnTypeIndex, mComponent->mTypeNumber,
+                                                        "type", true)) {
+        return;
+    }
     mm->mParameters = reinterpret_cast<MetaParameter**>(DeserializeAdjust(mm->mParameters, ArrayBytes(mm->mParameterNumber, sizeof(MetaParameter*))));
     if (! mValid) {
         return;
@@ -634,6 +699,20 @@ void MetadataSerializer::DeserializeMetaParameter(
     }
 
     mp->mName = reinterpret_cast<char*>(DeserializeAdjust(mp->mName));
+
+    /**
+     * Which of the types of the component this parameter is: it is followed
+     * as it stands by whoever asks the parameter what it is, and it is asked
+     * about here whether or not the parameter carries a default value - the
+     * value only decides whether there is a payload to relocate. -1 is a
+     * parameter of an interface the runtime itself owns, which has no type
+     * here at all.
+     */
+    if (! NamesSomethingThereIs(mp->mTypeIndex, mComponent->mTypeNumber,
+                                                        "type", true)) {
+        return;
+    }
+
     if (mp->mProperties & PARAMETER_VALUE_DEFAULT) {
         if (-1 == mp->mTypeIndex) {
             // no type info; cannot relocate the default value payload
@@ -676,6 +755,34 @@ void MetadataSerializer::DeserializeMetaType(
         return;
     }
     if (nullptr == mt) {
+        return;
+    }
+
+    /**
+     * The number a type carries is which of the things described here it is
+     * made of - the enumeration, the type of the elements, the interface -
+     * and it is followed as it stands by whoever asks the type what its name
+     * is. For a kind that is not made of another thing, the number means
+     * nothing at all and is left alone.
+     */
+    switch (mt->mKind) {
+        case TypeKind::Array:
+            (void)NamesSomethingThereIs(mt->mIndex, mComponent->mTypeNumber,
+                                                            "type", false);
+            break;
+        case TypeKind::Enum:
+            (void)NamesSomethingThereIs(mt->mIndex,
+                            mComponent->mEnumerationNumber, "enumeration",
+                                                                    false);
+            break;
+        case TypeKind::Interface:
+            (void)NamesSomethingThereIs(mt->mIndex,
+                        mComponent->mInterfaceNumber, "interface", false);
+            break;
+        default:
+            break;
+    }
+    if (! mValid) {
         return;
     }
 
@@ -739,6 +846,26 @@ size_t MetadataSerializer::ArrayBytes(
         return 0;
     }
     return (size_t)count * element;
+}
+
+bool MetadataSerializer::NamesSomethingThereIs(
+    /* [in] */ int index,
+    /* [in] */ int number,
+    /* [in] */ const char* what,
+    /* [in] */ bool noneIsAllowed)
+{
+    if ((noneIsAllowed && (-1 == index)) ||
+                                ((index >= 0) && (index < number))) {
+        return true;
+    }
+
+    if (mValid) {
+        Logger_E("MetadataSerializer",
+                  "Metadata names the %s %d, which is not one of the %d there"
+                  " are.", what, index, number);
+        mValid = false;
+    }
+    return false;
 }
 bool MetadataSerializer::IsValid() const
 {
