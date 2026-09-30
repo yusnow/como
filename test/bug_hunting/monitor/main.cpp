@@ -5,7 +5,12 @@
 #include <comointfs.h>
 #include <MarshalUtils.h>
 #include <RuntimeMonitor.h>
+#include <como/core/SyncObject.h>
+#include <como/core/Thread.h>
 #include <gtest/gtest.h>
+#include <atomic>
+#include <chrono>
+#include <unistd.h>
 
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
 #include <zmq.h>
@@ -1810,6 +1815,162 @@ TEST(MonitorMarshal, AnArrayOfOneElementDeclaredAsSomethingWider)
     EXPECT_EQ(1, TimesStandingIn(shown, "41414141"))
               << "one Integer was handed over and this is what was shown of"
               << " it: " << shown.string();
+}
+
+namespace {
+
+/**
+ * A monitor has an owner, and the owner is a thread. A thread that goes away
+ * takes its NativeThread with it, and what the monitor has to say about who
+ * owns it then points at memory that has been given to somebody else.
+ *
+ * These two threads make that happen on purpose: one takes a monitor and then
+ * goes away without giving it back, and the other is left waiting for a
+ * monitor that nobody is ever going to hand over - which is exactly the
+ * state a monitor can be left in, and the state the monitor has to get the
+ * process out of.
+ */
+class LeavesItsMonitorBehind
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ core::SyncObject* gate,
+        /* [in] */ std::atomic<int>* taken,
+        /* [in] */ std::atomic<int>* letGo)
+    {
+        mGate = gate;
+        mTaken = taken;
+        mLetGo = letGo;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        mGate->Lock();
+        mTaken->store(1);
+        while (0 == mLetGo->load()) {
+            usleep(1000);
+        }
+        // It goes, and the monitor goes with it: it is never given back.
+        return NOERROR;
+    }
+
+private:
+    core::SyncObject* mGate;
+    std::atomic<int>* mTaken;
+    std::atomic<int>* mLetGo;
+};
+
+class WaitsForAMonitor
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ core::SyncObject* gate,
+        /* [in] */ std::atomic<int>* gotIt,
+        /* [out] */ Long* waitedMs,
+        /* [out] */ ECode* ec)
+    {
+        mGate = gate;
+        mGotIt = gotIt;
+        mWaitedMs = waitedMs;
+        mEc = ec;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        std::chrono::steady_clock::time_point before =
+                std::chrono::steady_clock::now();
+        *mEc = mGate->Lock();
+        std::chrono::steady_clock::time_point after =
+                std::chrono::steady_clock::now();
+        *mWaitedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                after - before).count();
+        if (NOERROR == *mEc) {
+            mGate->Unlock();
+        }
+        mGotIt->store(1);
+        return NOERROR;
+    }
+
+private:
+    core::SyncObject* mGate;
+    std::atomic<int>* mGotIt;
+    Long* mWaitedMs;
+    ECode* mEc;
+};
+
+/**
+ * How long the wait has to be before a monitor is asked whether the thread
+ * that owns it is still among the living. Asking the owner itself - its id,
+ * its state, its name - is asking memory that has been given away.
+ */
+const Long kHowLongAMonitorIsWaitedForBeforeItIsAskedAbout = 30000;
+
+} // namespace
+
+/**
+ * A monitor is handed over when nobody can hand it back.
+ *
+ * The owner is gone, and so is everything it could have been asked. Whoever
+ * comes next has to be given the monitor on the strength of what was written
+ * down while the owner was still there, and not by asking the owner.
+ */
+TEST(MonitorOwner, AMonitorLeftBehindByAThreadThatIsGoneIsGivenToTheNextCaller)
+{
+    AutoPtr<core::SyncObject> gate = new core::SyncObject();
+
+    std::atomic<int> taken(0);
+    std::atomic<int> letGo(0);
+    std::atomic<int> gotIt(0);
+    Long waitedMs = 0;
+    ECode lockEc = E_RUNTIME_EXCEPTION;
+
+    AutoPtr<LeavesItsMonitorBehind> owner = new LeavesItsMonitorBehind();
+    ASSERT_EQ(NOERROR, owner->Constructor(gate, &taken, &letGo));
+    ASSERT_EQ(NOERROR, owner->Start());
+
+    for (int i = 0;  i < 2000 && 0 == taken.load();  i++) {
+        usleep(1000);
+    }
+    ASSERT_EQ(1, taken.load()) << "the monitor was never taken by the thread"
+                               << " that was to leave it behind";
+
+    AutoPtr<WaitsForAMonitor> waiter = new WaitsForAMonitor();
+    ASSERT_EQ(NOERROR, waiter->Constructor(gate, &gotIt, &waitedMs, &lockEc));
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    // Let the waiter settle into its wait before the owner goes away: the
+    // monitor is only given over to a thread that is already waiting for it.
+    usleep(500000);
+
+    letGo.store(1);
+    ASSERT_EQ(NOERROR, owner->Join());
+
+    for (int i = 0;
+            i < kHowLongAMonitorIsWaitedForBeforeItIsAskedAbout &&
+                    0 == gotIt.load();
+            i++) {
+        usleep(1000);
+    }
+    ASSERT_EQ(1, gotIt.load()) << "the waiter was still waiting for a monitor"
+                               << " whose owner had gone away";
+    ASSERT_EQ(NOERROR, waiter->Join());
+
+    EXPECT_EQ(NOERROR, lockEc);
+
+    /**
+     * Nothing here hands the monitor over but the giving over of a monitor
+     * whose owner is gone: the owner never gave it back, and a monitor is
+     * only asked whether its owner is still there after a wait long enough
+     * to be suspicious. A waiter that got it sooner was told by something
+     * else, and this case then is not the case it says it is.
+     */
+    EXPECT_GE(waitedMs, 2500) << "the monitor came back after " << waitedMs
+                              << " ms, which is sooner than a monitor is ever"
+                              << " asked about its owner";
 }
 
 int main(
