@@ -410,17 +410,47 @@ ECode CMetaConstructor::BuildAllParameters()
         Mutex::AutoLock lock(mParametersLock);
 
         if (! mParametersBuilt.load(std::memory_order_relaxed)) {
+            /**
+             * Whether every parameter came out of the metadata whole. One
+             * whose type is not in the metadata's type table - a parameter of
+             * an interface the runtime itself owns, say - is built without a
+             * type, and there is nothing to be done about that here; it is a
+             * reason to say so to whoever asks, and never a reason to let go
+             * of the ones that were built: they are counted, and the array
+             * below is what holds them. It lets go of them when this is let
+             * go of, and letting go of them here as well is letting go of
+             * what is already nobody's.
+             *
+             * Nor is it a reason to leave the list with holes in it: a caller
+             * that reads the list without asking whether the build answered
+             * (the marshalling side does) then finds a parameter in every
+             * place instead of nothing.
+             */
+            Boolean whole = true;
             for (Integer i = 0;  i < mMetadata->mParameterNumber;  i++) {
                 MetaParameter* mp = mMetadata->mParameters[i];
-                AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
+
+                // A place that is already filled is left alone: the list is
+                // asked for again every time when the answer was no, and
+                // making a second parameter for a place that has one would
+                // give the one that was there nowhere to go.
+                if (nullptr == mParameters[i]) {
+                    AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
                                         mOwner->mOwner->mMetadata, this, mp, i);
-                if ((nullptr == mpObj) || (nullptr == mpObj->mType)) {
-                    for (Integer j = 0;  j < i;  j++) {
-                        delete CMetaParameter::From(mParameters[j]);
+                    if (nullptr == mpObj) {
+                        return E_OUT_OF_MEMORY_ERROR;
                     }
-                    return E_OUT_OF_MEMORY_ERROR;
+
+                    mParameters.Set(i, mpObj);
                 }
-                mParameters.Set(i, mpObj);
+
+                if (nullptr == CMetaParameter::From(mParameters[i])->mType) {
+                    whole = false;
+                }
+            }
+
+            if (! whole) {
+                return E_OUT_OF_MEMORY_ERROR;
             }
 
             /** The list is whole only now: see CMetaMethod::BuildAllParameters. */

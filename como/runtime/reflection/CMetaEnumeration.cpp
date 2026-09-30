@@ -160,8 +160,16 @@ ECode CMetaEnumeration::BuildAllEnumerators()
                 MetaEnumerator *me = mMetadata->mEnumerators[i];
                 AutoPtr<IMetaEnumerator> meObj = new CMetaEnumerator(this, me);
                 if (nullptr == meObj) {
+                    /**
+                     * Let go of the ones that were built, and leave the places
+                     * empty: an enumerator is counted, and this list is what
+                     * holds it. Deleting one here gives it back behind the
+                     * list's back and leaves the list holding an address that
+                     * is nobody's, to be let go of a second time later. See
+                     * CMetaInterface::BuildInterfaceMethod.
+                     */
                     for (Integer j = i - 1;  j >= 0;  j--) {
-                        delete mEnumerators[j];
+                        mEnumerators.Set(j, nullptr);
                     }
                     return E_OUT_OF_MEMORY_ERROR;
                 }

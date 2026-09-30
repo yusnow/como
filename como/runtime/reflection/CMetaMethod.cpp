@@ -83,8 +83,19 @@ CMetaMethod::CMetaMethod(
                           "E_OUT_OF_MEMORY_ERROR, %s", mName.string());
             }
 
-            if (nullptr == CMetaType::From(mReturnType)->mName) {
-                delete CMetaType::From(mReturnType);
+            /**
+             * A type that was not made is not asked what its name is: there is
+             * nobody to ask.
+             */
+            if ((nullptr == mReturnType) ||
+                                  (nullptr == CMetaType::From(mReturnType)->mName)) {
+                /**
+                 * Letting go of it is what the AutoPtr is for. The type is
+                 * counted - it is counted from the moment it is made - and
+                 * deleting it here is a delete of something this member is
+                 * still holding: the member would let go of it a second time
+                 * when this method is let go of.
+                 */
                 mReturnType = nullptr;
             }
         }

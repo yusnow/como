@@ -394,8 +394,19 @@ Integer CMetaInterface::BuildInterfaceMethod(
          */
         //if ((nullptr == mmObj) || (nullptr == mmObj->mReturnType)) {
         if (nullptr == mmObj) {
-            for (Integer j = i - 1;  j >= 0;  j--) {
-                delete mMethods[j];
+            /**
+             * Let go of the ones that were built, do not delete them: they are
+             * counted, and this list is what holds them. Giving a place a null
+             * pointer is what lets go of what is in it - once, here, and not a
+             * second time when this list is let go of. A delete here gives
+             * back a method behind the list's back and leaves the list holding
+             * an address that is nobody's, to be let go of later.
+             *
+             * The places to let go of are the ones this call filled, and they
+             * start at startIndex: the methods before it were put there by the
+             * base interface, and a failure here is not theirs to answer for.
+             */
+            for (Integer j = startIndex + i - 1;  j >= startIndex;  j--) {
                 mMethods.Set(j, nullptr);
             }
             return -1;

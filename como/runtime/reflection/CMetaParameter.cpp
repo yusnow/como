@@ -94,6 +94,15 @@ ECode CMetaParameter::GetType(
 ECode CMetaParameter::GetTypeKind(
     /* [out] */ TypeKind& kind)
 {
+    /**
+     * A parameter of an interface the runtime itself owns has no type in the
+     * metadata, and mType is left null for it: it is what a caller is meant
+     * to see and to answer, not something to ask a type of.
+     */
+    if (nullptr == mType) {
+        kind = TypeKind::Unknown;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     return mType->GetTypeKind(kind);
 }
 

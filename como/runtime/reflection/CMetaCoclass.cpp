@@ -709,8 +709,14 @@ ECode CMetaCoclass::BuildAllConstants()
                     mConstants.Set(i, mcObj);
                 }
                 else {
-                    for (Integer j = i;  j >= 0;  j--) {
-                        delete mConstants[j];
+                    /**
+                     * The place that was not filled is not one of the places
+                     * that were, so it is left alone, and the ones before it
+                     * are let go of rather than deleted: a constant is
+                     * counted, and this list is what holds it. See
+                     * CMetaInterface::BuildInterfaceMethod.
+                     */
+                    for (Integer j = i - 1;  j >= 0;  j--) {
                         mConstants.Set(j, nullptr);
                     }
                     return E_OUT_OF_MEMORY_ERROR;

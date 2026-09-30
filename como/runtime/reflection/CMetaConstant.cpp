@@ -33,13 +33,32 @@ CMetaConstant::CMetaConstant(
     , mName(mk->mName)
     , mNamespace(mk->mNamespace)
 {
+    /**
+     * What the parameters and the methods do, a constant does too: a type
+     * index of -1 is a type that is not in this component's type table - a
+     * constant of an interface the runtime itself owns, say - and it is not a
+     * number of one of the types. Asking the table for the one before its
+     * first type is what taking it as a number would do.
+     */
+    if (-1 == mk->mTypeIndex) {
+        mType = nullptr;
+        mValue = nullptr;
+        return;
+    }
+
     mType = new CMetaType(mc, mc->mTypes[mk->mTypeIndex]);
     if ((nullptr == mType) || (nullptr == CMetaType::From(mType)->mName)) {
         Logger::E("CMetaConstant::CMetaConstant", "new CMetaType failed.");
 
-        if (nullptr != mType) {
-            delete CMetaType::From(mType);
-        }
+        /**
+         * Let go of it, do not delete it: it is counted, and this member is
+         * what holds it. Letting go of it is what giving the member a null
+         * pointer does - it is a Release, so the type is let go of once,
+         * here, and not a second time when this constant is let go of. A
+         * delete here is neither: it frees the type behind the member's back
+         * and leaves the member holding an address that is nobody's.
+         */
+        mType = nullptr;
 
         // The caller uses mValue to determine whether the construct is wrong
         mValue = nullptr;
@@ -73,6 +92,15 @@ ECode CMetaConstant::GetType(
 ECode CMetaConstant::GetTypeKind(
     /* [out] */ TypeKind& kind)
 {
+    /**
+     * A constant whose type could not be built out of the metadata has none,
+     * and it says so by the answer here rather than by asking a type that is
+     * not there.
+     */
+    if (nullptr == mType) {
+        kind = TypeKind::Unknown;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     return mType->GetTypeKind(kind);
 }
 
