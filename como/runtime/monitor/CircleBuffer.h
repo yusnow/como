@@ -378,9 +378,34 @@ public:
 
     int DiscardedRead(int count)
     {
+        Mutex::AutoLock lock(m_Lock);
+
         if (count > m_nBufSize) {
             return -1;
         }
+
+        /**
+         * Nothing in it is nothing to give up. The read position standing where
+         * the write position stands is how both "there is nothing in it" and
+         * "there is no room left in it" look, and only m_bEmpty says which of
+         * them it is; without asking it, giving up `count` of it moves the read
+         * position past the write position, and from then on this answers that
+         * it holds bytes - a length, and bytes that come out of it - that
+         * nobody ever put in. What is in such a place is whatever the memory
+         * was holding when it was asked for, and that is what is then read out
+         * as though it had been written.
+         */
+        if (m_bEmpty) {
+            return 0;
+        }
+
+        /**
+         * Giving up what is in it is making room, so it is not full afterwards,
+         * however full it was when it was asked. m_bFull is asked before the
+         * two positions are (see GetLength()), and a buffer that says it is
+         * full answers with the whole of it however little is in it.
+         */
+        m_bFull = false;
 
         // When buffer if full
         if (m_nReadPos == m_nWritePos) {
