@@ -126,6 +126,12 @@ public:
     Array<IMetaParameter*> mParameters;
     Mutex           mParametersLock;
 
+    /** All of the parameters, or none of them: see CMetaMethod's
+     *  mParametersBuilt, which is the same question about the same shape of
+     *  list - the first slot is filled first and says nothing about the rest.
+     */
+    std::atomic<bool> mParametersBuilt { false };
+
     /**
      * What every list of this constructor is made out of. See
      * CMetaMethod::mArgListModels, which is this same pool on a path that is

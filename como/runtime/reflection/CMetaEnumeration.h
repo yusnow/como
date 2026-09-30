@@ -18,6 +18,7 @@
 #define __COMO_CMETAENUMERATION_H__
 
 #include "metadata/Component.h"
+#include <atomic>
 #include "util/comoref.h"
 #include "util/mutex.h"
 
@@ -71,6 +72,12 @@ public:
     String                  mNamespace;
     Array<IMetaEnumerator*> mEnumerators;
     Mutex                   mEnumeratorsLock;
+
+    /** All of the enumerators, or none of them: see CMetaMethod's
+     *  mParametersBuilt - the first slot being filled says nothing about the
+     *  rest, and a list that is only half filled in must not be read from.
+     */
+    std::atomic<bool>       mEnumeratorsBuilt { false };
     String                  mExternalModuleName;
     unsigned char           mProperties;
 };

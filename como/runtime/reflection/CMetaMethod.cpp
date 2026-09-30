@@ -479,25 +479,42 @@ ECode CMetaMethod::BuildAllParameters()
         return NOERROR;
     }
 
-    if (nullptr == mParameters[0]) {
+    if (! mParametersBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mParametersLock);
 
-        if (nullptr == mParameters[0]) {
-            for (Integer i = 0;  i < mMetadata->mParameterNumber;  i++) {
-                AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
+        if (! mParametersBuilt.load(std::memory_order_relaxed)) {
+            /**
+             * A method that is not built from metadata - the four of
+             * como::IInterface, put together by hand in
+             * CMetaComponent::BuildIInterface() - has its parameters already:
+             * there is no metadata to build them from, and a list that is
+             * whole is left alone. (So does one whose metadata is there: the
+             * two are told apart by mMetadata, not by whether a slot is
+             * filled, which is the same for both.)
+             */
+            if (nullptr != mMetadata) {
+                for (Integer i = 0;  i < mMetadata->mParameterNumber;  i++) {
+                    AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
                                                 mOwner->mOwner->mMetadata, this,
                                                   mMetadata->mParameters[i], i);
-                if ((nullptr == mpObj) || (nullptr == mpObj->mType)) {
-                    return E_OUT_OF_MEMORY_ERROR;
-                }
+                    if ((nullptr == mpObj) || (nullptr == mpObj->mType)) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
 
-                mParameters.Set(i, mpObj);
-                if ((mpObj->mIOAttr == IOAttribute::OUT) ||
+                    mParameters.Set(i, mpObj);
+                    if ((mpObj->mIOAttr == IOAttribute::OUT) ||
                                       (mpObj->mIOAttr == IOAttribute::IN_OUT) ||
                                       (mpObj->mIOAttr == IOAttribute::OUT_CALLEE)) {
-                    mHasOutArguments++;
+                        mHasOutArguments++;
+                    }
                 }
             }
+
+            /**
+             * Only now is the list whole: every slot is filled, and it is this
+             * that is asked of it, not whether the first of them is.
+             */
+            mParametersBuilt.store(true, std::memory_order_release);
         }
     }
     return NOERROR;

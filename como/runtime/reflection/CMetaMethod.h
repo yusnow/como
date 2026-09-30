@@ -19,6 +19,7 @@
 
 #include "comotypes.h"
 #include "metadata/Component.h"
+#include <atomic>
 #include "reflection/CArgumentList.h"
 #include "util/comoref.h"
 #include "util/mutex.h"
@@ -149,6 +150,19 @@ public:
     String          mStrContractBlock;
     Array<IMetaParameter*> mParameters;
     Mutex           mParametersLock;
+
+    /**
+     * All of the parameters, or none of them: another thread may be putting
+     * them into mParameters right now, and a list that is only half filled in
+     * must not be read from - the slot that is still empty is read as a
+     * parameter, and a parameter that is not there is asked for its type.
+     *
+     * So what is asked is whether the list is whole, and the answer is this
+     * flag, which is put up after the last of them is in place and is not put
+     * up before. Asking whether the first slot is filled instead is asking a
+     * different question: it is filled first, and says nothing about the rest.
+     */
+    std::atomic<bool> mParametersBuilt { false };
     Integer         mHasOutArguments;
     AutoPtr<IMetaType> mReturnType;
 

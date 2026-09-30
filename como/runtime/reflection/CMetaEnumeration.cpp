@@ -152,10 +152,10 @@ ECode CMetaEnumeration::IsExternal(
 
 ECode CMetaEnumeration::BuildAllEnumerators()
 {
-    if (nullptr == mEnumerators[0]) {
+    if (! mEnumeratorsBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mEnumeratorsLock);
 
-        if (nullptr == mEnumerators[0]) {
+        if (! mEnumeratorsBuilt.load(std::memory_order_relaxed)) {
             for (Integer i = 0;  i < mMetadata->mEnumeratorNumber;  i++) {
                 MetaEnumerator *me = mMetadata->mEnumerators[i];
                 AutoPtr<IMetaEnumerator> meObj = new CMetaEnumerator(this, me);
@@ -168,6 +168,9 @@ ECode CMetaEnumeration::BuildAllEnumerators()
 
                 mEnumerators.Set(i, meObj);
             }
+
+            /** The list is whole only now: see CMetaMethod::BuildAllParameters. */
+            mEnumeratorsBuilt.store(true, std::memory_order_release);
         }
     }
     return NOERROR;

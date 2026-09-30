@@ -406,10 +406,10 @@ ECode CMetaConstructor::BuildAllParameters()
         return NOERROR;
     }
 
-    if (nullptr == mParameters[0]) {
+    if (! mParametersBuilt.load(std::memory_order_acquire)) {
         Mutex::AutoLock lock(mParametersLock);
 
-        if (nullptr == mParameters[0]) {
+        if (! mParametersBuilt.load(std::memory_order_relaxed)) {
             for (Integer i = 0;  i < mMetadata->mParameterNumber;  i++) {
                 MetaParameter* mp = mMetadata->mParameters[i];
                 AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
@@ -422,6 +422,9 @@ ECode CMetaConstructor::BuildAllParameters()
                 }
                 mParameters.Set(i, mpObj);
             }
+
+            /** The list is whole only now: see CMetaMethod::BuildAllParameters. */
+            mParametersBuilt.store(true, std::memory_order_release);
         }
     }
 
