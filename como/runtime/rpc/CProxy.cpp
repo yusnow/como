@@ -2082,14 +2082,25 @@ do {
     }
 
     if (thisObj->mOwner->mMonitorInvokeMethod) {
-        Integer magicParcel;
-        Long uuid64Parcel;
+        /**
+         * Both of these are given something to be before anything is read into
+         * them, and whether the reading answered is asked: a reply that does
+         * not hold them - one that never came back, one that is short - used to
+         * leave both as the stack had left them, and what was compared and said
+         * below was then whatever that happened to be.
+         */
+        Integer magicParcel = 0;
+        Long uuid64Parcel = 0;
 
-        outParcel->ReadInteger(magicParcel);
-        outParcel->ReadLong(uuid64Parcel);
+        ECode magicEc = outParcel->ReadInteger(magicParcel);
+        ECode uuid64Ec = outParcel->ReadLong(uuid64Parcel);
         outParcel->SetDataPosition(0);
 
-        if ((magicParcel != RPC_MAGIC_NUMBER) || (uuid64Parcel != uuid64)) {
+        if (FAILED(magicEc) || FAILED(uuid64Ec)) {
+            Logger::E("CProxy", "There is no reply to read the magic and the id"
+                                " out of.");
+        }
+        else if ((magicParcel != RPC_MAGIC_NUMBER) || (uuid64Parcel != uuid64)) {
             Logger::E("CProxy", "Bad result packet: Magic Number: 0x%x, ID: %lld",
                                                         magicParcel, uuid64Parcel);
         }
