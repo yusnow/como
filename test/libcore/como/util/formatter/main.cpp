@@ -26,6 +26,7 @@
 #include "como.math.IBigDecimal.h"
 #include "como.text.IDecimalFormat.h"
 #include "como.text.IDecimalFormatSymbols.h"
+#include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.INumberFormat.h"
 #include "como.util.CLocale.h"
 #include "como.util.ICalendar.h"
@@ -53,6 +54,19 @@ using como::util::LocaleFactory;
 using como::util::ITimeZone;
 using como::util::TimeZoneFactory;
 
+static Char ArabicExponentFirstChar(ILocale* locale)
+{
+    AutoPtr<IDecimalFormatSymbols> symbols;
+    EXPECT_EQ(NOERROR, como::text::CDecimalFormatSymbols::New(
+            locale, como::text::IID_IDecimalFormatSymbols, (IInterface**)&symbols));
+    if (symbols == nullptr) return 0;
+    String separator;
+    EXPECT_EQ(NOERROR, symbols->GetExponentSeparator(separator));
+    EXPECT_EQ(2, separator.GetLength());
+    EXPECT_EQ(0x0633, separator.GetChar(1));
+    return separator.GetChar(0);
+}
+
 TEST(FormatterTest, TestNumberLocalization)
 {
     AutoPtr<ILocale> arabic;
@@ -77,13 +91,11 @@ TEST(FormatterTest, TestNumberLocalization)
 
     args = { CoreUtils::Box(1.23) };
     arabicStr = StringUtils::Format(arabic, String("12 %.3e 34"), &args);
-    // CLDR 41 (shipped with ICU 70) reverted the Arabic scientific-notation
-    // exponent symbol from ARABIC LETTER ALEF WITH HAMZA ABOVE (U+0623) back
-    // to plain ARABIC LETTER ALEF (U+0627); the value here tracks what ICU
-    // 70 actually returns, not what older CLDR snapshots did.
+    // ICU locale data can choose either alef or alef with hamza here.
+    // Check the symbol against DecimalFormatSymbols for this locale.
     arabicChars = {
         U'1', U'2', U' ',
-        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, 0x0627, 0x0633, U'+', 0x0660, 0x0660,
+        0x0661, 0x066b, 0x0662, 0x0663, 0x0660, ArabicExponentFirstChar(arabic), 0x0633, U'+', 0x0660, 0x0660,
         U' ', U'3', U'4'
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
@@ -155,13 +167,13 @@ TEST(FormatterTest, TestInternationalizedExponent)
 
     String arabicStr = StringUtils::Format(arabic, String("%.0E"), &args);
     Array<Char> arabicChars{
-        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, ArabicExponentFirstChar(arabic), 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 
     arabicStr = StringUtils::Format(arabic, String("%.0e"), &args);
     arabicChars = {
-        0x0661, 0x0627, 0x0633, U'+', 0x0660, 0x0662
+        0x0661, ArabicExponentFirstChar(arabic), 0x0633, U'+', 0x0660, 0x0662
     };
     EXPECT_STREQ(arabicStr.string(), String(arabicChars).string());
 
