@@ -465,12 +465,57 @@ ResourceTrend AnalyzeTrend(
             (((Double)trend.increasingIntervals / (Double)trend.totalIntervals)
                     >= INCREASING_RATIO_MIN);
 
+#ifdef __SANITIZE_ADDRESS__
+    /**
+     * Not asked under the address sanitizer. What it holds back - the
+     * quarantine of memory that was let go of, and the red zones around every
+     * piece it hands out - grows with everything a run does and is not memory
+     * the process has lost: a run of ten minutes grew a gigabyte here while
+     * the sanitizer's own count of what was lost did not move. What it says
+     * about memory is in its own report, and that is the number to read.
+     */
+    (void)grewEnough;
+    trend.possibleMemoryLeak = false;
+#else
     trend.possibleMemoryLeak = (grewEnough && mostlyIncreasing) ? true : false;
+#endif
+
+    /**
+     * Threads and descriptors are asked about the way memory is, and for the
+     * same reason: what a process holds is not what it has lost. A service
+     * that is being called by eight threads at once holds the sockets of the
+     * calls that are in flight, and it lets go of them when they are
+     * answered; its count at the end of a run is then twenty higher than at
+     * the beginning while nothing has been lost, and a run judged on those
+     * two numbers alone says "leak" about a working set.
+     *
+     * So the growth has to have been going on the whole way through, which is
+     * what memory is asked: something that keeps being held keeps going up,
+     * and something that comes back down when the callers stop does not.
+     */
+    Integer fdIncreasing = 0;
+    Integer threadIncreasing = 0;
+    for (size_t i = 1;  i < count;  i++) {
+        if (samples[i].fdCount > samples[i - 1].fdCount) {
+            fdIncreasing++;
+        }
+        if (samples[i].threadCount > samples[i - 1].threadCount) {
+            threadIncreasing++;
+        }
+    }
+
+    Integer intervals = (Integer)(count > 0 ? count - 1 : 0);
+    Boolean fdMostlyIncreasing = (intervals > 0) &&
+            (((Double)fdIncreasing / (Double)intervals) >= INCREASING_RATIO_MIN);
+    Boolean threadMostlyIncreasing = (intervals > 0) &&
+            (((Double)threadIncreasing / (Double)intervals) >= INCREASING_RATIO_MIN);
+
     trend.possibleThreadLeak =
-            ((trend.end.threadCount - trend.start.threadCount) > THREAD_GROWTH_MIN)
-                    ? true : false;
+            (((trend.end.threadCount - trend.start.threadCount) > THREAD_GROWTH_MIN)
+                    && threadMostlyIncreasing) ? true : false;
     trend.possibleFdLeak =
-            ((trend.end.fdCount - trend.start.fdCount) > FD_GROWTH_MIN) ? true : false;
+            (((trend.end.fdCount - trend.start.fdCount) > FD_GROWTH_MIN)
+                    && fdMostlyIncreasing) ? true : false;
 
     return trend;
 }
