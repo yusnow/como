@@ -162,7 +162,16 @@ ECode CMetaMethod::GetParameter(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IMetaParameter>& param)
 {
-    if ((index < 0) || (index >= mMetadata->mParameterNumber)) {
+    /**
+     * How many parameters there are is what the list says and not what the
+     * metadata says: the four methods of como::IInterface are put together by
+     * hand in CMetaComponent::BuildIInterface(), they have no metadata at all,
+     * and asking one of them about a parameter it does not have has to be
+     * answered rather than answered by dereferencing nothing. (The same is
+     * true of a method whose metadata is there: its list is made the size the
+     * metadata gives, so the two agree, and asking the list costs nothing.)
+     */
+    if ((index < 0) || (index >= mParameters.GetLength())) {
         param = nullptr;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -493,20 +502,57 @@ ECode CMetaMethod::BuildAllParameters()
              * filled, which is the same for both.)
              */
             if (nullptr != mMetadata) {
+                /**
+                 * Whether every parameter came out of the metadata whole. One
+                 * whose type is not in the metadata's type table - a parameter
+                 * of an interface the runtime itself owns, say - is built
+                 * without a type, and there is nothing to be done about that
+                 * here; it is a reason to say so to whoever asks, and never a
+                 * reason to leave the list with holes in it. A caller that
+                 * reads the list without asking whether the build answered
+                 * (the marshalling side does) then finds a parameter in every
+                 * place instead of nothing.
+                 */
+                Boolean whole = true;
+                /**
+                 * Counted again from nothing: a build that says no is asked
+                 * for again the next time somebody asks, and a count that grew
+                 * by the out arguments of every attempt would answer a number
+                 * nobody has.
+                 */
+                mHasOutArguments = 0;
                 for (Integer i = 0;  i < mMetadata->mParameterNumber;  i++) {
-                    AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
+                    /**
+                     * A slot that is already filled is left alone: this list
+                     * is asked for again every time when the answer was no,
+                     * and making a second parameter for a place that has one
+                     * would give the one that was there nowhere to go.
+                     */
+                    if (nullptr == mParameters[i]) {
+                        AutoPtr<CMetaParameter> mpObj = new CMetaParameter(
                                                 mOwner->mOwner->mMetadata, this,
                                                   mMetadata->mParameters[i], i);
-                    if ((nullptr == mpObj) || (nullptr == mpObj->mType)) {
-                        return E_OUT_OF_MEMORY_ERROR;
+                        if (nullptr == mpObj) {
+                            return E_OUT_OF_MEMORY_ERROR;
+                        }
+
+                        mParameters.Set(i, mpObj);
                     }
 
-                    mParameters.Set(i, mpObj);
-                    if ((mpObj->mIOAttr == IOAttribute::OUT) ||
+                    CMetaParameter* mpObj =
+                                    static_cast<CMetaParameter*>(mParameters[i]);
+                    if ((nullptr == mpObj) || (nullptr == mpObj->mType)) {
+                        whole = false;
+                    }
+                    else if ((mpObj->mIOAttr == IOAttribute::OUT) ||
                                       (mpObj->mIOAttr == IOAttribute::IN_OUT) ||
                                       (mpObj->mIOAttr == IOAttribute::OUT_CALLEE)) {
                         mHasOutArguments++;
                     }
+                }
+
+                if (! whole) {
+                    return E_OUT_OF_MEMORY_ERROR;
                 }
             }
 
