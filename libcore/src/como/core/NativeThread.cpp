@@ -406,7 +406,11 @@ Boolean NativeThread::Init(
 #endif
     CHECK(NativeThread::Current() == this);
 
-    mTls32.mThinLockThreadId = threadList->AllocThreadId(this);
+    // The id is what a lock word holds; the token is the id and the count of
+    // times it had been given out before, which is what a monitor keeps.
+    uint32_t token = threadList->AllocThreadId(this);
+    mTls32.mThinLockThreadId = token & NativeThreadList::kThreadIdMask;
+    mTls32.mThreadToken = token;
 
     threadList->Register(this);
     return true;

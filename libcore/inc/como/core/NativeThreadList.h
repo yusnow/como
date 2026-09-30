@@ -21,6 +21,7 @@
 #include "como/core/NativeTimeUtils.h"
 #include <bitset>
 #include <list>
+#include <vector>
 
 namespace como {
 namespace core {
@@ -62,6 +63,20 @@ public:
     NativeThread* FindThreadByThreadId(
         /* [in] */ uint32_t threadId);
 
+    /**
+     * Find an existing thread by what it was given when it was given its id.
+     *
+     * An id is sixteen bits - all a lock word has room for - and it is handed
+     * out again the moment its thread is gone. Somebody who wrote an id down
+     * and comes back later to ask "is that thread still here?" has to be able
+     * to tell the thread it meant from the one the id has been given to since,
+     * and this is the question that does: the thread it finds is the one whose
+     * id and count of times the id had been given out before are both the
+     * ones that were asked for.
+     */
+    NativeThread* FindThreadByToken(
+        /* [in] */ uint32_t token);
+
     void Register(
         /* [in] */ NativeThread* self);
 
@@ -69,6 +84,15 @@ public:
         /* [in] */ NativeThread* self);
 
 private:
+    /**
+     * Give a thread the number it is to be known by.
+     *
+     * What comes back is the id in its low sixteen bits - the part a lock word
+     * has room for - and in the high bits how many times this id had been
+     * given out before this thread was given it. The two together are what a
+     * monitor writes down about its owner; see FindThreadByToken for why the
+     * count has to be there.
+     */
     uint32_t AllocThreadId(
         /* [in] */ NativeThread* self);
 
@@ -85,10 +109,20 @@ public:
     static constexpr uint32_t kMainThreadId = 1;
     static constexpr uint64_t kDefaultThreadSuspendTimeout = MsToNs(10000);
 
+    // The id a thread is known by is this wide: it is what a lock word holds.
+    static constexpr unsigned kThreadIdBits = 16;
+    static constexpr uint32_t kThreadIdMask = (1u << kThreadIdBits) - 1;
+    static constexpr unsigned kThreadGenerationShift = kThreadIdBits;
+
 private:
     friend class NativeThread;
 
     std::bitset<kMaxThreadId> mAllocatedIds;
+
+    // How many times each id has been given out. This is what lets an id be
+    // given out again - it has to be, there are only so many of them - without
+    // one holder of it ever answering for another.
+    std::vector<uint16_t> mIdGeneration;
 
     // The actual list of all threads.
     std::list<NativeThread*> mList;

@@ -120,6 +120,15 @@ public:
 
     uint32_t GetThreadId() const;
 
+    /**
+     * The id above and the count of times it had been given out before this
+     * thread was given it, in one number. This is what anybody who means to
+     * come back later and ask whether this thread is still here has to write
+     * down: the id on its own is given to somebody else as soon as this thread
+     * is gone.
+     */
+    uint32_t GetThreadToken() const;
+
     pid_t GetTid() const;
 
     // Returns the java.lang.Thread's name, or null if this Thread* doesn't have a peer.
@@ -306,6 +315,7 @@ private:
             : mSuspendCount(0),
               mDebugSuspendCount(0),
               mThinLockThreadId(0),
+              mThreadToken(0),
               mTid(0),
               mDaemon(daemon),
               mThreadExitCheckCount(0) {}
@@ -326,6 +336,14 @@ private:
         // important difference between this id and the ids visible to managed code is that these
         // ones get reused (to ensure that they fit in the number of bits available).
         uint32_t mThinLockThreadId;
+
+        /**
+         * The id above together with how many times it had been given out
+         * before it was given to this thread: what a monitor writes down about
+         * its owner, so that later it can be told whether the thread it meant
+         * is still one of the living, and not merely that somebody has the id.
+         */
+        uint32_t mThreadToken;
 
         // System thread id.
         uint32_t mTid;
@@ -433,6 +451,10 @@ inline int NativeThread::GetSuspendCount() const {
 
 inline uint32_t NativeThread::GetThreadId() const {
     return mTls32.mThinLockThreadId;
+}
+
+inline uint32_t NativeThread::GetThreadToken() const {
+    return mTls32.mThreadToken;
 }
 
 inline pid_t NativeThread::GetTid() const {

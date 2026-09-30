@@ -34,7 +34,9 @@ class NativeObject;
 
 class NativeMonitor {
 public:
-    // Return the thread id of the lock owner or 0 when there is no owner.
+    // Return the thread id of the lock owner or 0 when there is no owner. A
+    // lock word has room for the id alone, so that is what comes back here;
+    // the monitor itself remembers more, see mOwnerToken.
     static uint32_t GetLockOwnerThreadId(
         /* [in] */ NativeObject* obj);
 
@@ -165,14 +167,21 @@ private:
         /* [in] */ Boolean interruptShouldThrow,
         /* [in] */ NativeThreadState why);
 
+    // The id of the thread that owns this monitor, which is the part of what
+    // was written down that a lock word has room for.
     uint32_t GetOwnerThreadId();
+
+    // All of what was written down: the id and the count that came with it.
+    uint32_t GetOwnerToken();
 
     /**
      * Is this monitor this thread's? Two are asked, and both have to be
-     * answered: the pointer, and the id written down beside it. The pointer
+     * answered: the pointer, and the token written down beside it. The pointer
      * alone is not enough - a monitor whose owner has gone away points at
      * memory that a new thread may be given, and that new thread would then
-     * be told the monitor is its own.
+     * be told the monitor is its own. Neither is the id alone, which is given
+     * to somebody else the moment its thread is gone; the token is the id and
+     * the count of times it had been given out before.
      */
     Boolean OwnedBy(const NativeThread* self) const;
 
@@ -195,8 +204,8 @@ private:
     NativeThread* volatile mOwner;
 
     /**
-     * The owner's thread id, written at the same time as mOwner and asked of
-     * the owner while the owner is still one of the living.
+     * What the owner was known by, written at the same time as mOwner and
+     * asked of the owner while the owner is still one of the living.
      *
      * A thread that goes away takes its NativeThread with it, and mOwner is
      * then a pointer to memory that is given to somebody else - another
@@ -204,8 +213,14 @@ private:
      * may ask the owner anything: not its id, not its state, not its name.
      * Whatever anybody wants to know about the owner has to have been written
      * down here while the owner was still there to be asked.
+     *
+     * It is the id and the count of times that id had been given out before,
+     * and not the id alone: an id is only sixteen bits, so it is handed to
+     * the next thread as soon as its owner is gone - and a monitor that asked
+     * "is a thread by this id still here?" would be answered by that stranger
+     * forever, and never be given to anybody.
      */
-    volatile uint32_t mOwnerThreadId;
+    volatile uint32_t mOwnerToken;
 
     // Owner's recursive lock depth.
     Integer mLockCount;

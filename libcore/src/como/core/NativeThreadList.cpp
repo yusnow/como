@@ -37,7 +37,8 @@ NativeThreadList::NativeThreadList(
     : mSuspendAllCount(0),
       mDebugSuspendAllCount(0),
       mUnregisteringCount(0),
-      mThreadSuspendTimeoutNs(threadSuspendTimeoutNs)
+      mThreadSuspendTimeoutNs(threadSuspendTimeoutNs),
+      mIdGeneration(kMaxThreadId + 1, 0)
 {
     CHECK(NativeMonitor::IsValidLockWord(NativeLockWord::FromThinLockId(kMaxThreadId, 1, 0)));
 }
@@ -314,6 +315,17 @@ NativeThread* NativeThreadList::FindThreadByThreadId(
     return nullptr;
 }
 
+NativeThread* NativeThreadList::FindThreadByToken(
+    /* [in] */ uint32_t token)
+{
+    for (const auto& thread : mList) {
+        if (thread->GetThreadToken() == token) {
+            return thread;
+        }
+    }
+    return nullptr;
+}
+
 void NativeThreadList::Register(
     /* [in] */ NativeThread* self)
 {
@@ -424,7 +436,13 @@ uint32_t NativeThreadList::AllocThreadId(
     for (size_t i = 0; i < mAllocatedIds.size(); ++i) {
         if (!mAllocatedIds[i]) {
             mAllocatedIds.set(i);
-            return i + 1;  // Zero is reserved to mean "invalid".
+
+            // Counted here, and nowhere else: the id and the count are given
+            // out together or not at all, because a thread that asks for one
+            // and is told the other may as well have been told a lie.
+            uint32_t generation = static_cast<uint32_t>(++mIdGeneration[i]);
+            return ((i + 1) & kThreadIdMask) |
+                    (generation << kThreadGenerationShift);
         }
     }
     Logger::E("NativeThreadList", "Out of internal thread ids");

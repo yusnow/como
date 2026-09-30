@@ -1862,6 +1862,37 @@ private:
     std::atomic<int>* mLetGo;
 };
 
+/**
+ * A thread that is here to be given a number.
+ *
+ * A thread's number is sixteen bits - all a lock word has room for - and it is
+ * handed out again the moment its thread is gone. This one takes whatever it
+ * is given and sits on it, which is what makes the next case the case it says
+ * it is: a number that has been given to somebody else since.
+ */
+class SitsOnItsNumber
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ std::atomic<int>* stop)
+    {
+        mStop = stop;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        while (0 == mStop->load()) {
+            usleep(1000);
+        }
+        return NOERROR;
+    }
+
+private:
+    std::atomic<int>* mStop;
+};
+
 class WaitsForAMonitor
     : public core::Thread
 {
@@ -1968,6 +1999,87 @@ TEST(MonitorOwner, AMonitorLeftBehindByAThreadThatIsGoneIsGivenToTheNextCaller)
      * to be suspicious. A waiter that got it sooner was told by something
      * else, and this case then is not the case it says it is.
      */
+    EXPECT_GE(waitedMs, 2500) << "the monitor came back after " << waitedMs
+                              << " ms, which is sooner than a monitor is ever"
+                              << " asked about its owner";
+}
+
+/**
+ * A monitor left behind by a thread whose number has since been given away.
+ *
+ * The number is all a lock word has room for, so it is given to the next
+ * thread the moment its owner is gone. A monitor that asks only "is there a
+ * thread by this number?" is answered yes - by a thread that has nothing to
+ * do with it - and waits for the rest of the process' life. What it has to
+ * ask is whether the thread it wrote down is still here, and that is a
+ * different question: the number and how many times it had been given out
+ * before this thread was given it, which no two holders of a number share.
+ */
+TEST(MonitorOwner, AMonitorLeftBehindByAThreadWhoseNumberHasBeenGivenAway)
+{
+    AutoPtr<core::SyncObject> gate = new core::SyncObject();
+
+    std::atomic<int> taken(0);
+    std::atomic<int> letGo(0);
+    std::atomic<int> gotIt(0);
+    std::atomic<int> stop(0);
+    Long waitedMs = 0;
+    ECode lockEc = E_RUNTIME_EXCEPTION;
+
+    AutoPtr<LeavesItsMonitorBehind> owner = new LeavesItsMonitorBehind();
+    ASSERT_EQ(NOERROR, owner->Constructor(gate, &taken, &letGo));
+    ASSERT_EQ(NOERROR, owner->Start());
+
+    for (int i = 0;  i < 2000 && 0 == taken.load();  i++) {
+        usleep(1000);
+    }
+    ASSERT_EQ(1, taken.load()) << "the monitor was never taken by the thread"
+                               << " that was to leave it behind";
+
+    AutoPtr<WaitsForAMonitor> waiter = new WaitsForAMonitor();
+    ASSERT_EQ(NOERROR, waiter->Constructor(gate, &gotIt, &waitedMs, &lockEc));
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    usleep(500000);
+
+    letGo.store(1);
+    ASSERT_EQ(NOERROR, owner->Join());
+
+    /**
+     * Threads that come after the owner, to be given its number: one at a
+     * time, and every one of them here to stay until the case is over. The
+     * first of them is given the number that has just been handed back - it
+     * is the smallest one going - and whoever holds it is the answer an
+     * unwary monitor would take for the owner.
+     */
+    AutoPtr<SitsOnItsNumber> sitting[8];
+    for (int i = 0;  i < 8;  i++) {
+        sitting[i] = new SitsOnItsNumber();
+        ASSERT_EQ(NOERROR, sitting[i]->Constructor(&stop));
+        ASSERT_EQ(NOERROR, sitting[i]->Start());
+        // Started before the next is made, so that each is given a number of
+        // its own and they cannot all be handed the same one.
+        usleep(20000);
+    }
+
+    for (int i = 0;
+            i < kHowLongAMonitorIsWaitedForBeforeItIsAskedAbout &&
+                    0 == gotIt.load();
+            i++) {
+        usleep(1000);
+    }
+
+    stop.store(1);
+    for (int i = 0;  i < 8;  i++) {
+        sitting[i]->Join();
+    }
+
+    ASSERT_EQ(1, gotIt.load()) << "the waiter was still waiting for a monitor"
+                               << " whose owner was gone, and whose number had"
+                               << " been given to somebody else since";
+    ASSERT_EQ(NOERROR, waiter->Join());
+
+    EXPECT_EQ(NOERROR, lockEc);
     EXPECT_GE(waitedMs, 2500) << "the monitor came back after " << waitedMs
                               << " ms, which is sooner than a monitor is ever"
                               << " asked about its owner";
