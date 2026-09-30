@@ -34,10 +34,21 @@ namespace testing {
 GTEST_API_ void InitGoogleTest(Array<String>& args)
 {
     int argc = args.GetLength();
-    Array<char*> argv(argc);
+
+    /**
+     * What gtest expects is the argv that main() is given: one longer than the
+     * number of arguments, with nothing in the place after the last one. That
+     * place is where it stops looking - it reads it to find out where the
+     * arguments end, so an array that ends with the last argument is an array
+     * it reads past, which is why an argument of ours (say --gtest_shuffle)
+     * is enough to make it read a pointer that is nobody's.
+     */
+    Array<char*> argv(argc + 1);
     for (Integer i = 0; i < argc; i++) {
         argv[i] = const_cast<char*>(args[i].string());
     }
+    argv[argc] = nullptr;
+
     testing::InitGoogleTest(&argc, argv.GetPayload());
 }
 
