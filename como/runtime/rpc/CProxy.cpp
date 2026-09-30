@@ -1136,7 +1136,13 @@ ECode InterfaceProxy::UnmarshalResults(
                 case TypeKind::Array: {
                     HANDLE addr = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
                     FAIL_RETURN(CheckResultAddress(addr, i));
-                    FAIL_RETURN(resParcel->ReadArray(reinterpret_cast<Triple*>(addr)));
+                    Triple* array = reinterpret_cast<Triple*>(addr);
+                    FAIL_RETURN(resParcel->ReadArray(array));
+                    /**
+                     * What the reply says the array holds is believed of it
+                     * here too: the caller reads it as the kind it declared.
+                     */
+                    FAIL_RETURN(CheckArrayElementKind(param, *array));
                     intParamIndex++;
                     break;
                 }
@@ -1163,7 +1169,9 @@ ECode InterfaceProxy::UnmarshalResults(
                 case TypeKind::Array: {
                     HANDLE addr = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
                     FAIL_RETURN(CheckResultAddress(addr, i));
-                    FAIL_RETURN(resParcel->ReadArray(reinterpret_cast<Triple*>(addr)));
+                    Triple* array = reinterpret_cast<Triple*>(addr);
+                    FAIL_RETURN(resParcel->ReadArray(array));
+                    FAIL_RETURN(CheckArrayElementKind(param, *array));
                     intParamIndex++;
                     break;
                 }

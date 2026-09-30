@@ -18,6 +18,7 @@
 #define __COMO_COMORPC_H__
 
 #include "comointfs.h"
+#include "comotypes.h"
 
 namespace como {
 
@@ -104,6 +105,30 @@ public:
 private:
     Integer mSaved;
 };
+
+/**
+ * Whether an array that was read out of a parcel is an array of what the
+ * method is written to take.
+ *
+ * How many elements an array holds, and what kind of element they are, is what
+ * the bytes said: a request is written by whoever asks for the call, and a
+ * reply by whichever object answered it, and neither of them need be this
+ * side. The method the array is given to was written against a declaration -
+ * this parameter's - and it reads the elements as the kind that declaration
+ * names, one after the other, as many of them as there were said to be.
+ *
+ * So an array whose bytes name another kind is read as something it is not.
+ * One byte to an element where the method reads eight is eight times as many
+ * bytes read as the parcel ever held, out of a buffer that was asked for by
+ * the one: what is behind it is another argument's, or the object's, or
+ * nothing's at all.
+ *
+ * An array that holds nothing is what it says it holds whatever that is: there
+ * is no element to read as another kind.
+ */
+COM_PUBLIC ECode CheckArrayElementKind(
+    /* [in] */ IMetaParameter* param,
+    /* [in] */ const Triple& array);
 
 } // namespace como
 

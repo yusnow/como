@@ -263,6 +263,13 @@ ECode InterfaceStub::UnmarshalArguments(
                         return ec;
                     }
 
+                    ec = CheckArrayElementKind(param, *t);
+                    if (FAILED(ec)) {
+                        FreeArraySlot(t);
+                        delete t;
+                        return ec;
+                    }
+
                     argList->SetInputArgumentOfArray(i, *t);
                     break;
                 }
@@ -554,6 +561,13 @@ ECode InterfaceStub::UnmarshalArguments(
                         Logger::E("InterfaceStub::UnmarshalArguments", "argParcel->ReadArray error");
                         // The slot, and whatever reading got as far as
                         // asking room for, are still this side's own.
+                        FreeArraySlot(t);
+                        delete t;
+                        return ec;
+                    }
+
+                    ec = CheckArrayElementKind(param, *t);
+                    if (FAILED(ec)) {
                         FreeArraySlot(t);
                         delete t;
                         return ec;

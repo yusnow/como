@@ -353,8 +353,20 @@ ECode MarshalUtils::UnMarshalArguments(
                     TypeKind elemKind = kind;
                     while (elemKind == TypeKind::Array) {
                         arrType = elemType;
-                        arrType->GetElementType(elemType);
-                        elemType->GetTypeKind(elemKind);
+                        /**
+                         * A declaration that does not say what the elements
+                         * are cannot be unwrapped any further: there is
+                         * nothing to ask the kind of, and asking it of
+                         * nothing is a question with no answer to come back
+                         * to - the walk would never stop.
+                         */
+                        if (FAILED(arrType->GetElementType(elemType)) ||
+                                                        (nullptr == elemType)) {
+                            break;
+                        }
+                        if (FAILED(elemType->GetTypeKind(elemKind))) {
+                            break;
+                        }
                     }
 
                     Triple value;
@@ -565,8 +577,15 @@ ECode MarshalUtils::UnUnmarshalResults(
                     TypeKind elemKind = kind;
                     while (elemKind == TypeKind::Array) {
                         arrType = elemType;
-                        arrType->GetElementType(elemType);
-                        elemType->GetTypeKind(elemKind);
+                        // See the same walk above: a declaration that does
+                        // not say what the elements are is not unwrapped.
+                        if (FAILED(arrType->GetElementType(elemType)) ||
+                                                        (nullptr == elemType)) {
+                            break;
+                        }
+                        if (FAILED(elemType->GetTypeKind(elemKind))) {
+                            break;
+                        }
                     }
 
                     Triple value;
@@ -611,8 +630,15 @@ ECode MarshalUtils::UnUnmarshalResults(
                     TypeKind elemKind = kind;
                     while (elemKind == TypeKind::Array) {
                         arrType = elemType;
-                        arrType->GetElementType(elemType);
-                        elemType->GetTypeKind(elemKind);
+                        // See the same walk above: a declaration that does
+                        // not say what the elements are is not unwrapped.
+                        if (FAILED(arrType->GetElementType(elemType)) ||
+                                                        (nullptr == elemType)) {
+                            break;
+                        }
+                        if (FAILED(elemType->GetTypeKind(elemKind))) {
+                            break;
+                        }
                     }
 
                     Triple value;

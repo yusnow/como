@@ -256,4 +256,51 @@ CallTimeout::~CallTimeout()
     sThreadCallTimeoutMs = mSaved;
 }
 
+ECode CheckArrayElementKind(
+    /* [in] */ IMetaParameter* param,
+    /* [in] */ const Triple& array)
+{
+    if (nullptr == param) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * There is no element in an array that holds none, so there is nothing in
+     * it to be read as another kind than it says.
+     */
+    if ((0 == array.mSize) || (nullptr == array.mData)) {
+        return NOERROR;
+    }
+
+    AutoPtr<IMetaType> type;
+    if (FAILED(param->GetType(type)) || (nullptr == type)) {
+        return NOERROR;
+    }
+
+    AutoPtr<IMetaType> elemType;
+    if (FAILED(type->GetElementType(elemType)) || (nullptr == elemType)) {
+        /**
+         * What the array holds could not be asked of the declaration, and this
+         * is not the place to answer for a declaration that does not say.
+         */
+        return NOERROR;
+    }
+
+    TypeKind kind = TypeKind::Unknown;
+    if (FAILED(elemType->GetTypeKind(kind)) || (TypeKind::Unknown == kind)) {
+        return NOERROR;
+    }
+
+    if (kind != array.mType) {
+        Logger::E("CheckArrayElementKind",
+                  "An array of %s was given for a parameter written to take"
+                  " an array of %s, and is not read as that.",
+                  TypeKindHelper::GetTypeName(array.mType),
+                  TypeKindHelper::GetTypeName(kind));
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return NOERROR;
+}
+
 } // namespace como
