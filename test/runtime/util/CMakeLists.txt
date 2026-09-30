@@ -95,6 +95,10 @@ set(SOURCES14
     testHashmapCache.cpp
 )
 
+set(SOURCES15
+    testCpuCoreUtils.cpp
+)
+
 IMPORT_LIBRARY(comort.so)
 IMPORT_GTEST()
 
@@ -142,6 +146,9 @@ add_executable(testDebugUtils
 
 add_executable(testHashmapCache
     ${SOURCES14})
+
+add_executable(testCpuCoreUtils
+    ${SOURCES15})
 
 target_link_libraries(testMac comort.so ${GTEST_LIBS})
 add_dependencies(testMac comort gtest gtest_main)
@@ -191,6 +198,11 @@ add_dependencies(testDebugUtils comort gtest gtest_main)
 target_link_libraries(testHashmapCache comort.so ${GTEST_LIBS})
 add_dependencies(testHashmapCache comort gtest gtest_main)
 
+target_link_libraries(testCpuCoreUtils comort.so ${GTEST_LIBS})
+target_include_directories(testCpuCoreUtils
+    PRIVATE ${PROJECT_DIR}/como/runtime/monitor)
+add_dependencies(testCpuCoreUtils comort gtest gtest_main)
+
 COPY(testUtil ${UTIL_OBJ_DIR}/testUtil ${BIN_DIR})
 COPY(testMac ${UTIL_OBJ_DIR}/testMac ${BIN_DIR})
 COPY(testVerifiedU64Pointer ${UTIL_OBJ_DIR}/testVerifiedU64Pointer ${BIN_DIR})
@@ -206,6 +218,7 @@ COPY(testStrToX_Hashmap ${UTIL_OBJ_DIR}/testStrToX_Hashmap ${BIN_DIR})
 COPY(testTimespecUtils ${UTIL_OBJ_DIR}/testTimespecUtils ${BIN_DIR})
 COPY(testDebugUtils ${UTIL_OBJ_DIR}/testDebugUtils ${BIN_DIR})
 COPY(testHashmapCache ${UTIL_OBJ_DIR}/testHashmapCache ${BIN_DIR})
+COPY(testCpuCoreUtils ${UTIL_OBJ_DIR}/testCpuCoreUtils ${BIN_DIR})
 
 install(FILES
     ${UTIL_OBJ_DIR}/testUtil

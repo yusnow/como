@@ -55,9 +55,56 @@ int CpuCoreUtils::SetProcessAffinity(pid_t pid, int iCore)
 
 // proc - process information pseudo-file system, https://linux.die.net/man/5/proc
 
-#define VMRSS_LINE 17
-#define VMSIZE_LINE 13
 #define PROCESS_ITEM 14
+
+/**
+ * A field of /proc/<pid>/status, asked for by its name.
+ *
+ * Which line of that file a field stands on is not a thing that is the same
+ * everywhere: it depends on the kernel, and on what the kernel was built with,
+ * and the fields are not all of them written for every process. Counting lines
+ * to the seventeenth of them is how a number that is not memory at all - a
+ * thread group id, a flag - used to come back out of these two as though it
+ * were kilobytes of it, and it is not only old kernels that put something else
+ * there: the process this runs in now has VmSize on the nineteenth line and
+ * VmRSS on the twenty-third.
+ *
+ * What is asked for is the name, and the number that stands behind it.
+ */
+static bool ReadProcStatusField(
+    /* [in] */ unsigned int pid,
+    /* [in] */ const char* field,
+    /* [out] */ int& value)
+{
+    char file_name[64] = {0};
+    snprintf(file_name, sizeof(file_name), "/proc/%u/status", pid);
+
+    FILE* fd = fopen(file_name, "r");
+    if (nullptr == fd) {
+        return false;
+    }
+
+    char line_buff[512] = {0};
+    const size_t len = strlen(field);
+    bool found = false;
+
+    while (nullptr != fgets(line_buff, sizeof(line_buff), fd)) {
+        if (0 != strncmp(line_buff, field, len)) {
+            continue;
+        }
+
+        /**
+         * What stands behind the name is the number, and whether it was read is
+         * what sscanf answers: a field that is there without a number behind it
+         * is not one to hand out as though it had one.
+         */
+        found = (1 == sscanf(line_buff + len, "%d", &value));
+        break;
+    }
+
+    fclose(fd);
+    return found;
+}
 
 typedef struct {
     unsigned long user;
@@ -74,7 +121,16 @@ typedef struct {
     unsigned long cstime;   // all dead time
 } ProcCpuOccupy;
 
-// Gets the pointer to the beginning of item n
+/**
+ * Gets the pointer to the beginning of item n.
+ *
+ * What is answered is nullptr when the line does not have that many items in
+ * it: the loop then runs to the end of what there is, and what it would answer
+ * is the place one past the last byte - which is the byte that ends the line,
+ * and not the beginning of anything. Asking sscanf to read numbers there reads
+ * none, and a caller that does not ask whether it read them is a caller that
+ * uses what its own stack was holding.
+ */
 static const char* get_items(const char*buffer , unsigned int item)
 {
     const char *p = buffer;
@@ -85,15 +141,15 @@ static const char* get_items(const char*buffer , unsigned int item)
     for (int i = 0;  i < len;  i++) {
         if (' ' == *p) {
             count ++;
-            if (count == (item - 1)) {
+            if (count == (int)(item - 1)) {
                 p++;
-                break;
+                return p;
             }
         }
         p++;
     }
 
-    return p;
+    return nullptr;
 }
 
 // Get total CPU time
@@ -101,19 +157,35 @@ unsigned long CpuCoreUtils::GetCpuTotalOccupy()
 {
     FILE *fd;
     char buff[1024] = {0};
-    TotalCpuOccupy t;
+    TotalCpuOccupy t = {};
 
     fd = fopen("/proc/stat", "r");
     if (nullptr == fd) {
         return 0;
     }
 
+    /**
+     * The file is given back on every way out of here: a way out that leaves it
+     * open leaves one of the process' places for an open file behind, and there
+     * are only so many of those.
+     */
     if (fgets(buff, sizeof(buff), fd) == nullptr) {
+        fclose(fd);
         return 0;
     }
 
     char name[64] = {0};
-    sscanf(buff, "%s %ld %ld %ld %ld", name, &t.user, &t.nice, &t.system, &t.idle);
+    /**
+     * Whether the four numbers were read is what sscanf answers, and it is
+     * asked: a line that does not hold them - one that is not the line this
+     * looks for, or is cut short - leaves t as it was made, and what is added
+     * up below is not the time of anything.
+     */
+    if (5 != sscanf(buff, "%63s %lu %lu %lu %lu", name, &t.user, &t.nice,
+                                                        &t.system, &t.idle)) {
+        fclose(fd);
+        return 0;
+    }
     fclose(fd);
 
     return (t.user + t.nice + t.system + t.idle);
@@ -123,21 +195,25 @@ unsigned long CpuCoreUtils::GetCpuTotalOccupy()
 unsigned long CpuCoreUtils::GetCpuProcOccupy(unsigned int pid) {
 
     char file_name[64] = {0};
-    ProcCpuOccupy t;
+    ProcCpuOccupy t = {};
     FILE *fd;
     char line_buff[1024] = {0};
-    sprintf(file_name, "/proc/%d/stat", pid);
+    snprintf(file_name, sizeof(file_name), "/proc/%u/stat", pid);
 
     fd = fopen(file_name, "r");
     if (nullptr == fd) {
         return 0;
     }
 
+    /**
+     * The file is given back on every way out of here, and so is the answer of
+     * nothing: see GetCpuTotalOccupy().
+     */
     if (fgets(line_buff, sizeof(line_buff), fd) == nullptr) {
+        fclose(fd);
         return 0;
     }
 
-    sscanf(line_buff, "%u", &t.pid);
     const char *q = get_items(line_buff, PROCESS_ITEM);
 /**
  * return ms
@@ -162,7 +238,18 @@ unsigned long CpuCoreUtils::GetCpuProcOccupy(unsigned int pid) {
  * Amount of time that this process's waited-for children have been scheduled in
  * kernel mode, measured in clock ticks (divide by sysconf(_SC_CLK_TCK)).
 */
-    sscanf(q, "%ld %ld %ld %ld", &t.utime, &t.stime, &t.cutime, &t.cstime);
+    /**
+     * A line that does not have a fourteenth item in it gives nothing to read
+     * the four numbers out of, and the four numbers are what is added up: what
+     * sscanf answers is asked, and so is whether there was a place to read
+     * them from at all.
+     */
+    if ((nullptr == q) ||
+            (4 != sscanf(q, "%lu %lu %lu %lu", &t.utime, &t.stime,
+                                                &t.cutime, &t.cstime))) {
+        fclose(fd);
+        return 0;
+    }
     fclose(fd);
 
     return (t.utime + t.stime + t.cutime + t.cstime) * 1000 / sysconf(_SC_CLK_TCK);
@@ -183,7 +270,15 @@ float CpuCoreUtils::GetProcCpuUsagePercent(unsigned int pid)
     procputime2 = GetCpuProcOccupy(pid);
 
     float pcpu = 0.0;
-    if (0 != totalcputime2 - totalcputime1) {
+    /**
+     * Both of these are asked of a clock that only ever goes forward, and both
+     * are taken away unsigned: a later reading that is the smaller of the two
+     * - the machine having slept, or the clock having been set - is a
+     * difference of nearly everything an unsigned long can hold, and a percent
+     * made of it is not a percent of anything. Which is the larger is asked
+     * first.
+     */
+    if ((totalcputime2 > totalcputime1) && (procputime2 > procputime1)) {
         pcpu = 100.0 * (procputime2 - procputime1) / (totalcputime2 - totalcputime1);
     }
 
@@ -193,30 +288,10 @@ float CpuCoreUtils::GetProcCpuUsagePercent(unsigned int pid)
 // Get the memory occupied by the process
 unsigned int CpuCoreUtils::GetProcMem(unsigned int pid)
 {
-    char file_name[64] = {0};
-    FILE *fd;
-    char line_buff[512] = {0};
-    sprintf(file_name, "/proc/%d/status", pid);
-
-    fd = fopen(file_name, "r");
-    if (nullptr == fd) {
+    int vmrss = 0;
+    if (! ReadProcStatusField(pid, "VmRSS:", vmrss)) {
         return 0;
     }
-
-    char name[64];
-    int vmrss;
-    for (int i = 0;  i < VMRSS_LINE - 1;  i++) {
-        if (fgets(line_buff, sizeof(line_buff), fd) == nullptr) {
-            return 0;
-        }
-    }
-
-    if (fgets(line_buff, sizeof(line_buff), fd) == nullptr) {
-        return 0;
-    }
-
-    sscanf(line_buff, "%s %d", name, &vmrss);
-    fclose(fd);
 
     return vmrss;
 }
@@ -224,30 +299,10 @@ unsigned int CpuCoreUtils::GetProcMem(unsigned int pid)
 // Get virtual memory occupied by process
 unsigned int CpuCoreUtils::GetProcVirtualmem(unsigned int pid)
 {
-    char file_name[64] = {0};
-    FILE *fd;
-    char line_buff[512] = {0};
-    sprintf(file_name, "/proc/%d/status", pid);
-
-    fd = fopen(file_name, "r");
-    if (nullptr == fd) {
+    int vmsize = 0;
+    if (! ReadProcStatusField(pid, "VmSize:", vmsize)) {
         return 0;
     }
-
-    char name[64];
-    int vmsize;
-    for (int i = 0;  i < VMSIZE_LINE - 1;  i++) {
-        if (fgets(line_buff, sizeof(line_buff), fd) == nullptr) {
-            return 0;
-        }
-    }
-
-    if (fgets(line_buff, sizeof(line_buff), fd) == nullptr) {
-        return 0;
-    }
-
-    sscanf(line_buff, "%s %d", name, &vmsize);
-    fclose(fd);
 
     return vmsize;
 }
