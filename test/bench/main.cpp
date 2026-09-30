@@ -287,6 +287,14 @@ struct Target
     AutoPtr<IInterface>  wideObject;
     AutoPtr<IMetaMethod> wideMethod;
 
+    /**
+     * A constructor, and the list it is called with. Making that list is the
+     * same question a method's list is: asked of metadata once, answered for
+     * every caller - and every caller used to be told the answer one at a
+     * time.
+     */
+    AutoPtr<IMetaConstructor> ctor;
+
     bool SetUp()
     {
         if (FAILED(CInteger::New(7, IID_IInteger,
@@ -424,6 +432,20 @@ struct Target
         if (nullptr == wideMethod) {
             fprintf(stderr, "no \"TestMethod2\" in the metadata of CService\n");
         }
+
+        Integer ctorNumber = 0;
+        if (FAILED(klass->GetConstructorNumber(ctorNumber)) ||
+                                                    (ctorNumber <= 0)) {
+            return;
+        }
+
+        Array<IMetaConstructor*> ctors(ctorNumber);
+        if (FAILED(klass->GetAllConstructors(ctors)) ||
+                                                    (nullptr == ctors[0])) {
+            fprintf(stderr, "no constructor in the metadata of CService\n");
+            return;
+        }
+        ctor = ctors[0];
     }
 };
 
@@ -624,6 +646,25 @@ int main(int argc, char** argv)
                 sink += wide.r1;
             }));
         }
+    }
+
+    /**
+     * The list of a constructor: made from the same answer, asked of the
+     * metadata in the same way, and - since the first caller - copied off a
+     * model this constructor keeps. What is timed is only the making of the
+     * list, which is the part that stands between every caller and the
+     * object; creating the object itself is another question, and a much
+     * more expensive one.
+     */
+    if (nullptr != target.ctor) {
+        rows.push_back(Measure("constructor, a list", iterations, [&](int) {
+            AutoPtr<IArgumentList> list;
+            if (FAILED(target.ctor->CreateArgumentList(list)) ||
+                                                    (nullptr == list)) {
+                return;
+            }
+            sink += 1;
+        }));
     }
 
     std::vector<Byte> request = MakeRequest(target.interfaceIndex,
@@ -846,6 +887,13 @@ int main(int argc, char** argv)
                                         reinterpret_cast<HANDLE>(&value));
             (void)target.method->Invoke(target.object, reused);
         }));
+
+        if (nullptr != target.ctor) {
+            threaded.push_back(Run("constructor, a list", rounds, [&](int) {
+                AutoPtr<IArgumentList> list;
+                (void)target.ctor->CreateArgumentList(list);
+            }));
+        }
 
         threaded.push_back(Run("local RPC, fresh parcels", rounds, [&](int) {
             AutoPtr<IParcel> argParcel, resParcel;

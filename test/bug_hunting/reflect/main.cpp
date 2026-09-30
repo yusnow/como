@@ -37,6 +37,7 @@
 #include <string.h>
 #include <atomic>
 #include <string>
+#include <chrono>
 #include <thread>
 #include <vector>
 
@@ -1418,6 +1419,188 @@ TEST(ReflectArgument, EveryKindOfArgumentComesBackOutTheWayItWentIn)
 
     EXPECT_GT(methods, 0) << "no method was asked for an argument list";
     EXPECT_GE(kinds, 15) << "kinds asked about: " << (long long)kinds;
+}
+
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * The methods of a coclass that take more than one parameter: what is asked of
+ * them below is asked before anything else has asked it, and what a method
+ * answers it with is a list of its parameters, built one slot at a time.
+ */
+bool MethodsTakingMoreThanOneParameterOf(
+    /* [in] */ IMetaCoclass* klass,
+    /* [out] */ std::vector<AutoPtr<IMetaMethod>>& methods)
+{
+    if (nullptr == klass) {
+        return false;
+    }
+
+    Integer number = 0;
+    if (FAILED(klass->GetMethodNumber(number)) || (number <= 0)) {
+        return false;
+    }
+
+    Array<IMetaMethod*> all(number);
+    if (FAILED(klass->GetAllMethods(all))) {
+        return false;
+    }
+
+    for (Integer i = 0;  i < number;  i++) {
+        IMetaMethod* mmObj = all[i];
+        if (nullptr == mmObj) {
+            continue;
+        }
+
+        Integer params = 0;
+        /**
+         * How many there are is what the metadata says, and asking it does not
+         * build them: a method whose parameters have been built already is a
+         * method there is nothing left to race here.
+         */
+        if (FAILED(mmObj->GetParameterNumber(params)) || (params < 2)) {
+            continue;
+        }
+
+        methods.push_back(mmObj);
+    }
+
+    return true;
+}
+
+}  // namespace
+
+/**
+ * Parameters asked for the first time by many threads at once.
+ *
+ * The parameters of a method are a list, and the list is filled in one slot at
+ * a time. A thread that asks while another is filling it in can be given a
+ * list whose first slot is there and whose second is not, and it asks that
+ * second one - a parameter that is not there - for the type of it. So what is
+ * asked here is asked of methods nothing has asked for yet, and every thread
+ * is let go at the same method at the same moment, so that the filling in is
+ * gone through while the others are asking.
+ *
+ * A method with one parameter has no second slot to be empty, which is why the
+ * ones with a single parameter are left out above.
+ */
+TEST(ReflectConcurrent, ParametersAskedForTheFirstTimeByManyThreadsAtOnce)
+{
+    /**
+     * Every coclass of the component, and of every one of them every method
+     * that takes more than one parameter: a list of parameters is built once,
+     * so each of these is ONE chance at the moment that is being asked about,
+     * and there is no way to ask for the same chance twice.
+     */
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(String("libcore.so"),
+                                                    nullptr, component));
+    ASSERT_TRUE(nullptr != component);
+
+    std::vector<AutoPtr<IMetaMethod>> methods;
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(klassNumber));
+    ASSERT_TRUE(klassNumber > 0);
+
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(klasses));
+
+    for (Integer c = 0;  c < klassNumber;  c++) {
+        (void)MethodsTakingMoreThanOneParameterOf(klasses[c], methods);
+    }
+
+    ASSERT_FALSE(methods.empty()) << "no coclass of libcore.so has a method"
+                                  << " that takes more than one parameter";
+
+    const int THREADS = 8;
+    std::atomic<int> arrived(0);
+    std::atomic<int> failed(0);
+
+    /** How many of the threads were turned away for each method. */
+    std::vector<std::atomic<int>> turnedAway(methods.size());
+    for (size_t m = 0;  m < turnedAway.size();  m++) {
+        turnedAway[m].store(0);
+    }
+
+    std::vector<std::thread> threads;
+    for (int t = 0;  t < THREADS;  t++) {
+        threads.push_back(std::thread([&methods, THREADS, t, &arrived,
+                                        &failed, &turnedAway]() {
+            for (size_t m = 0;  m < methods.size();  m++) {
+                /**
+                 * Every thread waits here until every one of them has come to
+                 * this same method, and then they are let go together.
+                 */
+                (void)arrived.fetch_add(1);
+                while (arrived.load() < (((int)m + 1) * THREADS)) {
+                    ;
+                }
+
+                /**
+                 * Let go together is not the same as arriving together, and
+                 * it is the arriving that has to be spread out: one of them
+                 * takes the list in hand and fills in one slot after the
+                 * other, and what is caught here is another one asking in the
+                 * middle of that. If all of them ask at once they all find
+                 * the list untouched and all of them wait their turn, which
+                 * is a question that was never the one being asked.
+                 */
+                std::chrono::steady_clock::time_point until =
+                              std::chrono::steady_clock::now() +
+                                        std::chrono::nanoseconds(t * 600);
+                while (std::chrono::steady_clock::now() < until) {
+                    ;
+                }
+
+                /**
+                 * An argument list is made out of every parameter of the
+                 * method, one after the other: it is the list of parameters
+                 * that is read here, and a slot of it that is still empty is
+                 * a parameter that is not there.
+                 */
+                AutoPtr<IArgumentList> args;
+                if (FAILED(methods[m]->CreateArgumentList(args)) ||
+                                                        (nullptr == args)) {
+                    failed++;
+                    turnedAway[m].fetch_add(1);
+                }
+            }
+        }));
+    }
+
+    for (size_t i = 0;  i < threads.size();  i++) {
+        threads[i].join();
+    }
+
+    /**
+     * Some methods are turned away whatever is asked of them - a parameter
+     * there is no argument list to be made for - and that is one of them
+     * answering, not the list being half built. So each one is asked again
+     * now, by this thread alone, and what is counted is only this: a method
+     * that answers now but turned somebody away while it was being asked by
+     * everybody at once. That is a list that was not whole when it was read.
+     */
+    int notWhole = 0;
+    for (size_t m = 0;  m < methods.size();  m++) {
+        if (0 == turnedAway[m].load()) {
+            continue;
+        }
+
+        AutoPtr<IArgumentList> args;
+        if (SUCCEEDED(methods[m]->CreateArgumentList(args)) &&
+                                                  (nullptr != args)) {
+            notWhole++;
+        }
+    }
+
+    EXPECT_EQ(0, notWhole) << notWhole << " method(s) turned a caller away"
+                           << " while they were being built and answer now"
+                           << " that they are built (" << failed.load()
+                           << " turnings away in all, some of them the"
+                           << " method's own answer)";
 }
 
 } // namespace

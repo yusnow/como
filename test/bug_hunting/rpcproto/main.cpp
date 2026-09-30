@@ -31,6 +31,8 @@
 // What it never does is call the method anyway and hand it what happens to
 // be lying in the variables it did not read into.
 
+#include "como.text.CChoiceFormat.h"
+#include "como.text.IChoiceFormat.h"
 #include "como.util.CStringTokenizer.h"
 #include "como.util.IStringTokenizer.h"
 #include <comoapi.h>
@@ -46,6 +48,8 @@
 #include <vector>
 
 using namespace como;
+using como::text::CChoiceFormat;
+using como::text::IID_IChoiceFormat;
 using como::util::CStringTokenizer;
 using como::util::IID_IStringTokenizer;
 using como::util::IStringTokenizer;
@@ -746,5 +750,341 @@ TEST(RPCProto, AWholeRequestWithBytesOfItChanged)
         EXPECT_TRUE(IsWhole(stub, method))
                   << "the request for \"" << name.string() << " stopped"
                   << " being answered after the requests that were changed";
+    }
+}
+
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * An object of a coclass of libcore whose method takes arrays: what the method
+ * is written to take is a row of Doubles and a row of Strings, the two of them
+ * of the same length.
+ */
+AutoPtr<IInterface> MakeChoiceFormat()
+{
+    AutoPtr<IInterface> object;
+    if (FAILED(CChoiceFormat::New(String("0#are no files|1#is one file|1<are many files"),
+                                    IID_IChoiceFormat, (IInterface**)&object))) {
+        return nullptr;
+    }
+    return object;
+}
+
+/**
+ * The two arguments of that method, written the way whoever asks for the call
+ * writes them - an array by the one call the proxy makes for an array - so that
+ * what comes out is bytes a caller could have sent.
+ *
+ * The first of the two is written as an array of the kind the method takes, or,
+ * when it is asked to say otherwise, as an array of another kind of element: a
+ * request is bytes, and what they say an array holds is what is believed of it.
+ */
+std::vector<Byte> MakeSetChoicesArguments(
+    /* [in] */ Long length,
+    /* [in] */ Boolean theKindTheMethodTakes)
+{
+    AutoPtr<IParcel> writer;
+    if (FAILED(CoCreateParcel(RPCType::Local, writer)) || (nullptr == writer)) {
+        return {};
+    }
+
+    if (theKindTheMethodTakes) {
+        Array<Double> limits(length);
+        for (Long i = 0;  i < length;  i++) {
+            limits[i] = (Double)i;
+        }
+        if (FAILED(writer->WriteArray(limits))) {
+            return {};
+        }
+    }
+    else {
+        /**
+         * One byte to an element where the method reads eight: what is asked
+         * for is an eighth of what is read.
+         */
+        Array<Char> limits(length);
+        for (Long i = 0;  i < length;  i++) {
+            limits[i] = 'a';
+        }
+        if (FAILED(writer->WriteArray(limits))) {
+            return {};
+        }
+    }
+
+    Array<String> formats(length);
+    for (Long i = 0;  i < length;  i++) {
+        formats[i] = String("a format");
+    }
+    if (FAILED(writer->WriteArray(formats))) {
+        return {};
+    }
+
+    HANDLE argsData = 0;
+    Long argsSize = 0;
+    if (FAILED(writer->GetData(argsData)) ||
+            FAILED(writer->GetDataSize(argsSize)) || (argsSize <= 0)) {
+        return {};
+    }
+
+    return std::vector<Byte>(reinterpret_cast<Byte*>(argsData),
+                reinterpret_cast<Byte*>(argsData) + (size_t)argsSize);
+}
+
+}  // namespace
+
+/**
+ * An array whose bytes say it holds one kind of element where the method was
+ * written to take another.
+ *
+ * How many elements an array holds and what kind they are is said by the bytes
+ * that came in, and the method it is given to was written to take one kind: it
+ * reads the array as that kind, and as many of them as the bytes said there
+ * were. So an array that says it holds Chars where the method takes Doubles is
+ * read as eight bytes for every one that was brought, out of a buffer that was
+ * asked for by the one.
+ *
+ * What the request is answered with is beside the point here - what matters is
+ * that the method is not asked to read it.
+ */
+TEST(RPCProto, AnArrayThatSaysItHoldsAnotherKindThanTheMethodTakes)
+{
+    AutoPtr<IInterface> object = MakeChoiceFormat();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    MethodRef setChoices;
+    Boolean found = false;
+    for (const MethodRef& method : methods) {
+        if (method.name.Equals(String("SetChoices"))) {
+            setChoices = method;
+            found = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(found) << "the object has no method that takes arrays";
+    ASSERT_EQ(2, setChoices.inArguments);
+
+    /** What the method takes is what it is given, and the request is answered. */
+    {
+        std::vector<Byte> args = MakeSetChoicesArguments(4, true);
+        ASSERT_FALSE(args.empty());
+
+        AutoPtr<IParcel> answer;
+        EXPECT_TRUE(SUCCEEDED(Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, args), answer)))
+                  << "a request that carries what the method takes was refused";
+    }
+
+    /**
+     * And the request that says the row is of Chars is turned away: as Doubles
+     * it is 512 bytes read out of the 64 there were.
+     */
+    for (Long length : { (Long)1, (Long)8, (Long)64, (Long)1024 }) {
+        std::vector<Byte> args = MakeSetChoicesArguments(length, false);
+        ASSERT_FALSE(args.empty());
+
+        AutoPtr<IParcel> answer;
+        ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                                        setChoices.methodIndex, args), answer);
+
+        EXPECT_TRUE(FAILED(ec)) << "an array of " << (long long)length
+                    << " Char(s) was taken as an array of " << (long long)length
+                    << " Double(s): that reads " << (long long)(length * 8)
+                    << " bytes out of the " << (long long)length
+                    << " that came in";
+    }
+}
+
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * One array of a given kind of element, written the way whoever asks for the
+ * call writes one, with a row of Strings of the same length behind it - the
+ * two arguments of the method above, whatever the first of them says it holds.
+ */
+template<typename T>
+Boolean WriteArrays(
+    /* [in] */ IParcel* writer,
+    /* [in] */ Long length,
+    /* [in] */ const T& element)
+{
+    Array<T> first(length);
+    for (Long i = 0;  i < length;  i++) {
+        first[i] = element;
+    }
+    if (FAILED(writer->WriteArray(first))) {
+        return false;
+    }
+
+    Array<String> second(length);
+    for (Long i = 0;  i < length;  i++) {
+        second[i] = String("a format");
+    }
+    return SUCCEEDED(writer->WriteArray(second));
+}
+
+/**
+ * The bytes of the two arguments, whatever the first of them was written as.
+ */
+std::vector<Byte> ArgumentsOfAParcel(
+    /* [in] */ IParcel* writer)
+{
+    HANDLE argsData = 0;
+    Long argsSize = 0;
+    if (FAILED(writer->GetData(argsData)) ||
+            FAILED(writer->GetDataSize(argsSize)) || (argsSize <= 0)) {
+        return {};
+    }
+    return std::vector<Byte>(reinterpret_cast<Byte*>(argsData),
+                reinterpret_cast<Byte*>(argsData) + (size_t)argsSize);
+}
+
+}  // namespace
+
+/**
+ * Every kind of array, asked of the one method that takes an array of Doubles,
+ * in every length from nothing at all to a row of them: what is believed of an
+ * array is what its bytes say, so what is tested here is what a caller can make
+ * the object read.
+ *
+ * The seed is written down because the rounds are drawn from it: a round that
+ * finds something is one that can be asked for again.
+ */
+TEST(RPCProto, EveryKindOfArrayAskedOfAMethodThatTakesOneKind)
+{
+    AutoPtr<IInterface> object = MakeChoiceFormat();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    MethodRef setChoices;
+    Boolean found = false;
+    for (const MethodRef& method : methods) {
+        if (method.name.Equals(String("SetChoices"))) {
+            setChoices = method;
+            found = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(found) << "the object has no method that takes arrays";
+
+    std::mt19937 random(20260929);
+
+    /** One round for each kind of element an array can say it holds. */
+    const Long lengths[] = { 0, 1, 2, 8, 64 };
+
+    for (Long length : lengths) {
+        /** Char: one byte to an element, where the method reads eight. */
+        {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<Char>(writer, length, 'a'));
+
+            AutoPtr<IParcel> answer;
+            ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, ArgumentsOfAParcel(writer)),
+                           answer);
+            EXPECT_EQ(NOERROR == ec, 0 == length)
+                      << "an array of " << (long long)length << " Char(s) was"
+                      << " read as the Double(s) the method takes";
+        }
+
+        /** Boolean: one byte as well. */
+        {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<Boolean>(writer, length, true));
+
+            AutoPtr<IParcel> answer;
+            ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, ArgumentsOfAParcel(writer)),
+                           answer);
+            EXPECT_EQ(NOERROR == ec, 0 == length)
+                      << "an array of " << (long long)length << " Boolean(s)"
+                      << " was read as the Double(s) the method takes";
+        }
+
+        /** Integer: four bytes where the method reads eight. */
+        {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<Integer>(writer, length, 7));
+
+            AutoPtr<IParcel> answer;
+            ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, ArgumentsOfAParcel(writer)),
+                           answer);
+            EXPECT_EQ(NOERROR == ec, 0 == length)
+                      << "an array of " << (long long)length << " Integer(s)"
+                      << " was read as the Double(s) the method takes";
+        }
+
+        /** String: an object, which is not eight bytes either. */
+        {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<String>(writer, length, String("a string")));
+
+            AutoPtr<IParcel> answer;
+            ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, ArgumentsOfAParcel(writer)),
+                           answer);
+            EXPECT_EQ(NOERROR == ec, 0 == length)
+                      << "an array of " << (long long)length << " String(s)"
+                      << " was read as the Double(s) the method takes";
+        }
+
+        /** Double: what the method takes, and what it is given here. */
+        {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<Double>(writer, length, 1.5));
+
+            AutoPtr<IParcel> answer;
+            ECode ec = Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, ArgumentsOfAParcel(writer)),
+                           answer);
+            EXPECT_TRUE(SUCCEEDED(ec)) << "an array of " << (long long)length
+                      << " Double(s), which is what the method takes, was"
+                      << " refused";
+        }
+
+        /**
+         * And the same request with bytes of it changed, so that what is left
+         * is an array that says one thing and holds another: none of them is
+         * read as the Doubles the method takes.
+         */
+        for (Integer round = 0;  round < 10;  round++) {
+            AutoPtr<IParcel> writer;
+            ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+            ASSERT_TRUE(WriteArrays<Char>(writer, length, 'a'));
+
+            std::vector<Byte> args = ArgumentsOfAParcel(writer);
+            if (args.empty()) {
+                continue;
+            }
+            for (Integer i = 0; i < 4; i++) {
+                args[(size_t)(random() % args.size())] = (Byte)(random() & 0xFF);
+            }
+
+            AutoPtr<IParcel> answer;
+            (void)Ask(stub, MakeRequest(setChoices.interfaceIndex,
+                            setChoices.methodIndex, args), answer);
+        }
     }
 }
