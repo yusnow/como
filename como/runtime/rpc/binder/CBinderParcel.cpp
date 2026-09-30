@@ -391,8 +391,7 @@ ECode CBinderParcel::ReadArray(
     TypeKind kind = (TypeKind)mData->readInt32();
     Long size = mData->readInt64();
     if (size <= 0) {
-        t->mData = nullptr;
-        t->mSize = 0;
+        t->FreeData();
         t->mType = kind;
         return size < 0 ? E_RUNTIME_EXCEPTION : NOERROR;
     }
@@ -525,8 +524,7 @@ ECode CBinderParcel::ReadArray(
                 CoclassID& cid = cidArray[i];
                 ECode ec = ReadCoclassID(cid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -540,8 +538,7 @@ ECode CBinderParcel::ReadArray(
                 ComponentID& cid = cidArray[i];
                 ECode ec = ReadComponentID(cid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -555,8 +552,7 @@ ECode CBinderParcel::ReadArray(
                 InterfaceID& iid = iidArray[i];
                 ECode ec = ReadInterfaceID(iid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -598,8 +594,7 @@ ECode CBinderParcel::ReadArray(
                 Triple tt;
                 ECode ec = ReadArray(&tt);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -614,8 +609,7 @@ ECode CBinderParcel::ReadArray(
                 AutoPtr<IInterface> obj;
                 ECode ec = ReadInterface(obj);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }

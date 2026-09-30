@@ -533,9 +533,15 @@ ECode CDBusParcel::ReadArray(
     TypeKind kind = (TypeKind)value;
     Long size;
     ec = ReadLong(size);
+    /**
+     * An empty array still has to let go of what the caller had there: this
+     * overwrites ->mData, and an [out] array the caller prepared before the
+     * call - with room for the answer, or with room for none because it did
+     * not know how big the answer would be - is nobody's to release
+     * afterwards. It is freed here or not at all.
+     */
     if ((size <= 0) || FAILED(ec)) {
-        t->mData = nullptr;
-        t->mSize = 0;
+        t->FreeData();
         t->mType = kind;
         return FAILED(ec) ? ec
                           : ((size < 0) ? E_RUNTIME_EXCEPTION
@@ -557,8 +563,7 @@ ECode CDBusParcel::ReadArray(
      * back negative and asks for memory there is not.
      */
     if (size > mDataSize - mDataPos) {
-        t->mData = nullptr;
-        t->mSize = 0;
+        t->FreeData();
         t->mType = kind;
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -666,8 +671,7 @@ ECode CDBusParcel::ReadArray(
                 String str;
                 ec = ReadString(str);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -682,8 +686,7 @@ ECode CDBusParcel::ReadArray(
                 CoclassID& cid = cidArray[i];
                 ec = ReadCoclassID(cid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -697,8 +700,7 @@ ECode CDBusParcel::ReadArray(
                 ComponentID& cid = cidArray[i];
                 ec = ReadComponentID(cid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -712,8 +714,7 @@ ECode CDBusParcel::ReadArray(
                 InterfaceID& iid = iidArray[i];
                 ec = ReadInterfaceID(iid);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -750,8 +751,7 @@ ECode CDBusParcel::ReadArray(
             for (Long i = 0;  i < size;  i++) {
                 ec = ReadArray(&(triArray[i]));
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
@@ -766,8 +766,7 @@ ECode CDBusParcel::ReadArray(
                 AutoPtr<IInterface> obj;
                 ec = ReadInterface(obj);
                 if (FAILED(ec)) {
-                    t->mData = nullptr;
-                    t->mSize = 0;
+                    t->FreeData();
                     t->mType = kind;
                     return ec;
                 }
