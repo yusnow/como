@@ -76,10 +76,11 @@ void MarkExportObjectAsService(
     /* [in] */ RPCType type,
     /* [in] */ Long id)
 {
-    std::unordered_set<Long>& ids = (type == RPCType::Local) ? sLocalServiceIds
-                                                            : sRemoteServiceIds;
-    Mutex& idsLock = (type == RPCType::Local) ? sLocalServiceIdsLock
-                                             : sRemoteServiceIdsLock;
+    std::unordered_set<Long>& ids = ((type == RPCType::Local)
+                                                            ? sLocalServiceIds
+                                                            : sRemoteServiceIds);
+    Mutex& idsLock = ((type == RPCType::Local)  ? sLocalServiceIdsLock
+                                                : sRemoteServiceIdsLock);
 
     Mutex::AutoLock lock(idsLock);
     ids.insert(id);
@@ -108,10 +109,11 @@ ECode RegisterExportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         String strBuffer;
@@ -138,10 +140,11 @@ ECode UnregisterExportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         String strBuffer;
@@ -165,10 +168,11 @@ ECode UnregisterExportObjectById(
     /* [in] */ RPCType type,
     /* [in] */ Long id)
 {
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Logger::D("UnregisterExportObjectById", "id: 0x%llX", id);
@@ -192,10 +196,11 @@ ECode FindExportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         String strBuffer;
@@ -235,10 +240,11 @@ ECode FindExportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Long objectId;
@@ -283,10 +289,11 @@ ECode RegisterImportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IInterfacePack*, IObject*>& registry = (type == RPCType::Local) ?
-                                   sLocalImportRegistry : sRemoteImportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalImportRegistryLock : sRemoteImportRegistryLock;
+    HashMapCache<IInterfacePack*, IObject*>& registry = ((type == RPCType::Local)
+                                                                ? sLocalImportRegistry
+                                                                : sRemoteImportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalImportRegistryLock
+                                                    : sRemoteImportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Long objectId;
@@ -310,10 +317,11 @@ ECode UnregisterImportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IInterfacePack*, IObject*>& registry = (type == RPCType::Local) ?
-                                   sLocalImportRegistry : sRemoteImportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalImportRegistryLock : sRemoteImportRegistryLock;
+    HashMapCache<IInterfacePack*, IObject*>& registry = ((type == RPCType::Local)
+                                                                ? sLocalImportRegistry
+                                                                : sRemoteImportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalImportRegistryLock
+                                                    : sRemoteImportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Long objectId;
@@ -340,10 +348,11 @@ ECode FindImportObject(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    HashMapCache<IInterfacePack*, IObject*>& registry = (type == RPCType::Local) ?
-                                   sLocalImportRegistry : sRemoteImportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalImportRegistryLock : sRemoteImportRegistryLock;
+    HashMapCache<IInterfacePack*, IObject*>& registry = ((type == RPCType::Local)
+                                                                ? sLocalImportRegistry
+                                                                : sRemoteImportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalImportRegistryLock
+                                                    : sRemoteImportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Long objectId;
@@ -365,10 +374,11 @@ ECode UnregisterImportObjectById(
     /* [in] */ RPCType type,
     /* [in] */ Long id)
 {
-    HashMapCache<IInterfacePack*, IObject*>& registry = (type == RPCType::Local) ?
-                                   sLocalImportRegistry : sRemoteImportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalImportRegistryLock : sRemoteImportRegistryLock;
+    HashMapCache<IInterfacePack*, IObject*>& registry = ((type == RPCType::Local)
+                                                                ? sLocalImportRegistry
+                                                                : sRemoteImportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalImportRegistryLock
+                                                    : sRemoteImportRegistryLock);
 
     if (Logger::GetLevel() <= Logger::DEBUG) {
         Logger::D("UnregisterImportObjectById", "id: 0x%llX", id);
@@ -438,10 +448,11 @@ ECode WalkExportObject(
     /* [in] */ RPCType type,
     /* [out] */ String& strBuffer)
 {
-    HashMapCache<IObject*, IStub*>& registry = (type == RPCType::Local) ?
-                                   sLocalExportRegistry : sRemoteExportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalExportRegistryLock : sRemoteExportRegistryLock;
+    HashMapCache<IObject*, IStub*>& registry = ((type == RPCType::Local)
+                                                        ? sLocalExportRegistry
+                                                        : sRemoteExportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalExportRegistryLock
+                                                    : sRemoteExportRegistryLock);
 
     strBuffer = "[";
     Mutex::AutoLock lock(registryLock);
@@ -463,10 +474,11 @@ ECode WalkImportObject(
     /* [in] */ RPCType type,
     /* [out] */ String& strBuffer)
 {
-    HashMapCache<IInterfacePack*, IObject*>& registry = (type == RPCType::Local) ?
-                                   sLocalImportRegistry : sRemoteImportRegistry;
-    Mutex& registryLock = (type == RPCType::Local) ?
-                           sLocalImportRegistryLock : sRemoteImportRegistryLock;
+    HashMapCache<IInterfacePack*, IObject*>& registry = ((type == RPCType::Local)
+                                                                ? sLocalImportRegistry
+                                                                : sRemoteImportRegistry);
+    Mutex& registryLock = ((type == RPCType::Local) ? sLocalImportRegistryLock
+                                                    : sRemoteImportRegistryLock);
 
     strBuffer = "[";
     Mutex::AutoLock lock(registryLock);

@@ -50,10 +50,12 @@ enum TPCI_WORKER_STATUS {
 };
 
 // TPCI: Thread Pool Channel Invoke
-class TPCI_Executor : public LightRefBase
+class TPCI_Executor
+    : public LightRefBase
 {
 public:
-    class Worker : public Object
+    class Worker
+        : public Object
     {
     public:
         Worker(AutoPtr<IRPCChannel> channel, AutoPtr<IMetaMethod> method,
@@ -109,7 +111,8 @@ private:
     static pthread_mutex_t sInstanceLock;
 };
 
-class ThreadPoolChannelInvoke : public LightRefBase
+class ThreadPoolChannelInvoke
+    : public LightRefBase
 {
 public:
     /**
