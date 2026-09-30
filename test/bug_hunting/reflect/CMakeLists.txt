@@ -22,7 +22,8 @@ set(BUGHUNT_REFLECT_OBJ_DIR ${BUGHUNT_OBJ_DIR}/reflect)
 include_directories(
     ./
     ${INC_DIR}
-    ${BUGHUNT_REFLECT_OBJ_DIR})
+    ${BUGHUNT_REFLECT_OBJ_DIR}
+    ${PROJECT_DIR}/como/runtime)
 
 set(SOURCES
     main.cpp)

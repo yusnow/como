@@ -1603,4 +1603,836 @@ TEST(ReflectConcurrent, ParametersAskedForTheFirstTimeByManyThreadsAtOnce)
                            << " method's own answer)";
 }
 
+//=========================================================================
+// Metadata that arrives as bytes
+//
+// A component says what it is made of in numbers, and most of those numbers
+// are which of the things it also describes a thing is: this type is the
+// interface number 6, this coclass implements the interfaces 2 and 9. They
+// are followed as they stand, and one that names something the component
+// does not have is a read of whatever stands where that thing would have
+// been - which is outside everything that was handed over.
+//
+// Metadata is not only read out of a component that was built here: a
+// process asks another one for the metadata of a service, and what comes
+// back is bytes. So this is not a question about how a .so is written, it
+// is what a component is allowed to say about itself.
+//=========================================================================
+
+#include "metadata/Component.h"
+
+// In the form metadata is handed over in, everything it points at is how far
+// into the block it begins, and the block is one piece of memory.
+static void* InTheBlock(
+    /* [in] */ Byte* block,
+    /* [in] */ void* howFar)
+{
+    return (nullptr == howFar) ? nullptr :
+            reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(block) +
+                                    reinterpret_cast<uintptr_t>(howFar));
+}
+
+static Array<Byte> TheMetadataOfLibcore()
+{
+    AutoPtr<IMetaComponent> mc;
+    if (FAILED(CoGetComponentMetadataWithPath(String("libcore.so"), nullptr,
+                                                        mc)) ||
+                                                    (nullptr == mc)) {
+        return Array<Byte>();
+    }
+
+    Array<Byte> bytes;
+    if (FAILED(mc->GetSerializedMetadata(bytes))) {
+        return Array<Byte>();
+    }
+    return bytes;
+}
+
+static void AskAboutAType(
+    /* [in] */ IMetaType* type,
+    /* [in] */ Integer depth,
+    /* [in, out] */ Long& asked)
+{
+    if ((nullptr == type) || (depth > 8)) {
+        return;
+    }
+
+    String name;
+    (void)type->GetName(name);
+    TypeKind kind;
+    (void)type->GetTypeKind(kind);
+    TypeModification mod;
+    (void)type->GetTypeModification(mod);
+    String module;
+    (void)type->GetExternalModuleName(module);
+
+    AutoPtr<IMetaType> element;
+    if (SUCCEEDED(type->GetElementType(element)) && (nullptr != element)) {
+        AskAboutAType(element, depth + 1, asked);
+    }
+    asked++;
+}
+
+static void AskAboutAMethod(
+    /* [in] */ IMetaMethod* method,
+    /* [in, out] */ Long& asked)
+{
+    if (nullptr == method) {
+        return;
+    }
+
+    String str;
+    (void)method->GetName(str);
+    (void)method->GetSignature(str);
+
+    Integer number = 0;
+    if (SUCCEEDED(method->GetParameterNumber(number)) && (number > 0)) {
+        Array<IMetaParameter*> params(number);
+        if (SUCCEEDED(method->GetAllParameters(params))) {
+            for (Integer i = 0;  i < number;  i++) {
+                IMetaParameter* param = params[i];
+                if (nullptr == param) {
+                    continue;
+                }
+
+                (void)param->GetName(str);
+                TypeKind kind;
+                (void)param->GetTypeKind(kind);
+                IOAttribute io;
+                (void)param->GetIOAttribute(io);
+
+                AutoPtr<IMetaType> type;
+                if (SUCCEEDED(param->GetType(type))) {
+                    AskAboutAType(type, 0, asked);
+                }
+                asked++;
+            }
+        }
+    }
+    asked++;
+}
+
+static void AskAboutAnInterface(
+    /* [in] */ IMetaInterface* intf,
+    /* [in, out] */ Long& asked)
+{
+    if (nullptr == intf) {
+        return;
+    }
+
+    String str;
+    (void)intf->GetName(str);
+    (void)intf->GetNamespace(str);
+    InterfaceID iid;
+    (void)intf->GetInterfaceID(iid);
+
+    AutoPtr<IMetaInterface> base;
+    (void)intf->GetBaseInterface(base);
+
+    Integer number = 0;
+    if (SUCCEEDED(intf->GetMethodNumber(number)) && (number > 0)) {
+        Array<IMetaMethod*> methods(number);
+        if (SUCCEEDED(intf->GetAllMethods(methods))) {
+            for (Integer i = 0;  i < number;  i++) {
+                AskAboutAMethod(methods[i], asked);
+            }
+        }
+    }
+
+    Integer constNumber = 0;
+    if (SUCCEEDED(intf->GetConstantNumber(constNumber)) &&
+                                                    (constNumber > 0)) {
+        Array<IMetaConstant*> consts(constNumber);
+        if (SUCCEEDED(intf->GetAllConstants(consts))) {
+            for (Integer i = 0;  i < constNumber;  i++) {
+                if (nullptr == consts[i]) {
+                    continue;
+                }
+                (void)consts[i]->GetName(str);
+                AutoPtr<IMetaType> type;
+                if (SUCCEEDED(consts[i]->GetType(type))) {
+                    AskAboutAType(type, 0, asked);
+                }
+                asked++;
+            }
+        }
+    }
+    asked++;
+}
+
+static void AskAboutACoclass(
+    /* [in] */ IMetaCoclass* klass,
+    /* [in, out] */ Long& asked)
+{
+    if (nullptr == klass) {
+        return;
+    }
+
+    String str;
+    (void)klass->GetName(str);
+    (void)klass->GetNamespace(str);
+    CoclassID cid;
+    (void)klass->GetCoclassID(cid);
+
+    Integer number = 0;
+    if (SUCCEEDED(klass->GetMethodNumber(number)) && (number > 0)) {
+        Array<IMetaMethod*> methods(number);
+        if (SUCCEEDED(klass->GetAllMethods(methods))) {
+            for (Integer i = 0;  i < number;  i++) {
+                AskAboutAMethod(methods[i], asked);
+            }
+        }
+    }
+
+    Integer ctorNumber = 0;
+    if (SUCCEEDED(klass->GetConstructorNumber(ctorNumber)) &&
+                                                    (ctorNumber > 0)) {
+        Array<IMetaConstructor*> ctors(ctorNumber);
+        if (SUCCEEDED(klass->GetAllConstructors(ctors))) {
+            for (Integer i = 0;  i < ctorNumber;  i++) {
+                AskAboutAMethod(ctors[i], asked);
+            }
+        }
+    }
+
+    Integer intfNumber = 0;
+    if (SUCCEEDED(klass->GetInterfaceNumber(intfNumber)) &&
+                                                    (intfNumber > 0)) {
+        Array<IMetaInterface*> intfs(intfNumber);
+        if (SUCCEEDED(klass->GetAllInterfaces(intfs))) {
+            for (Integer i = 0;  i < intfNumber;  i++) {
+                AskAboutAnInterface(intfs[i], asked);
+            }
+        }
+    }
+
+    /**
+     * The constants of a coclass are built for the asking too, and building
+     * them is what gives up the ones already built when one of them cannot be
+     * built - a list that nobody asks about is a list nobody finds out about.
+     */
+    Integer constNumber = 0;
+    if (SUCCEEDED(klass->GetConstantNumber(constNumber)) && (constNumber > 0)) {
+        Array<IMetaConstant*> consts(constNumber);
+        if (SUCCEEDED(klass->GetAllConstants(consts))) {
+            for (Integer i = 0;  i < constNumber;  i++) {
+                if (nullptr == consts[i]) {
+                    continue;
+                }
+                (void)consts[i]->GetName(str);
+                AutoPtr<IMetaType> type;
+                if (SUCCEEDED(consts[i]->GetType(type))) {
+                    AskAboutAType(type, 0, asked);
+                }
+                AutoPtr<IMetaValue> value;
+                (void)consts[i]->GetValue(value);
+                asked++;
+            }
+        }
+    }
+    asked++;
+}
+
+static void AskAboutAComponent(
+    /* [in] */ IMetaComponent* component,
+    /* [in, out] */ Long& asked)
+{
+    if (nullptr == component) {
+        return;
+    }
+
+    String str;
+    (void)component->GetName(str);
+    ComponentID cid;
+    (void)component->GetComponentID(cid);
+
+    Integer number = 0;
+    if (SUCCEEDED(component->GetCoclassNumber(number)) && (number > 0)) {
+        Array<IMetaCoclass*> klasses(number);
+        if (SUCCEEDED(component->GetAllCoclasses(klasses))) {
+            for (Integer i = 0;  i < number;  i++) {
+                AskAboutACoclass(klasses[i], asked);
+            }
+        }
+    }
+
+    if (SUCCEEDED(component->GetInterfaceNumber(number)) && (number > 0)) {
+        Array<IMetaInterface*> intfs(number);
+        if (SUCCEEDED(component->GetAllInterfaces(intfs))) {
+            for (Integer i = 0;  i < number;  i++) {
+                AskAboutAnInterface(intfs[i], asked);
+            }
+        }
+    }
+
+    if (SUCCEEDED(component->GetEnumerationNumber(number)) && (number > 0)) {
+        Array<IMetaEnumeration*> enumns(number);
+        if (SUCCEEDED(component->GetAllEnumerations(enumns))) {
+            for (Integer i = 0;  i < number;  i++) {
+                IMetaEnumeration* enumn = enumns[i];
+                if (nullptr == enumn) {
+                    continue;
+                }
+                (void)enumn->GetName(str);
+                Integer enumrNumber = 0;
+                if (SUCCEEDED(enumn->GetEnumeratorNumber(enumrNumber)) &&
+                                                    (enumrNumber > 0)) {
+                    Array<IMetaEnumerator*> enumrs(enumrNumber);
+                    if (SUCCEEDED(enumn->GetAllEnumerators(enumrs))) {
+                        for (Integer e = 0;  e < enumrNumber;  e++) {
+                            if (nullptr == enumrs[e]) {
+                                continue;
+                            }
+                            (void)enumrs[e]->GetName(str);
+                            Integer value = 0;
+                            (void)enumrs[e]->GetValue(value);
+                            asked++;
+                        }
+                    }
+                }
+                asked++;
+            }
+        }
+    }
+
+    if (SUCCEEDED(component->GetConstantNumber(number)) && (number > 0)) {
+        Array<IMetaConstant*> consts(number);
+        if (SUCCEEDED(component->GetAllConstants(consts))) {
+            for (Integer i = 0;  i < number;  i++) {
+                if (nullptr == consts[i]) {
+                    continue;
+                }
+                (void)consts[i]->GetName(str);
+                AutoPtr<IMetaType> type;
+                if (SUCCEEDED(consts[i]->GetType(type))) {
+                    AskAboutAType(type, 0, asked);
+                }
+                AutoPtr<IMetaValue> value;
+                (void)consts[i]->GetValue(value);
+                asked++;
+            }
+        }
+    }
+}
+
+static ECode LoadAndAsk(
+    /* [in] */ const Array<Byte>& bytes,
+    /* [out] */ Long& asked)
+{
+    asked = 0;
+
+    AutoPtr<IMetaComponent> component;
+    ECode ec = CoGetComponentMetadataFromBytes(bytes, nullptr, component);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (nullptr == component) {
+        return E_RUNTIME_EXCEPTION;
+    }
+
+    AskAboutAComponent(component, asked);
+    return NOERROR;
+}
+
+static Integer SetEveryTypeIndex(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaType** types = reinterpret_cast<como::MetaType**>(
+                                            InTheBlock(block, mc->mTypes));
+    if (nullptr == types) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mTypeNumber;  i++) {
+        como::MetaType* mt = reinterpret_cast<como::MetaType*>(
+                                            InTheBlock(block, types[i]));
+        if (nullptr == mt) {
+            continue;
+        }
+        mt->mIndex = value;
+        changed++;
+    }
+    return changed;
+}
+
+static Integer SetEveryBaseInterfaceIndex(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaInterface** intfs = reinterpret_cast<como::MetaInterface**>(
+                                        InTheBlock(block, mc->mInterfaces));
+    if (nullptr == intfs) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mInterfaceNumber;  i++) {
+        como::MetaInterface* mi = reinterpret_cast<como::MetaInterface*>(
+                                            InTheBlock(block, intfs[i]));
+        if (nullptr == mi) {
+            continue;
+        }
+        mi->mBaseInterfaceIndex = value;
+        changed++;
+    }
+    return changed;
+}
+
+static Integer SetEveryCoclassInterfaceIndex(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaCoclass** klasses = reinterpret_cast<como::MetaCoclass**>(
+                                        InTheBlock(block, mc->mCoclasses));
+    if (nullptr == klasses) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mCoclassNumber;  i++) {
+        como::MetaCoclass* mk = reinterpret_cast<como::MetaCoclass*>(
+                                            InTheBlock(block, klasses[i]));
+        if (nullptr == mk) {
+            continue;
+        }
+        int* indexes = reinterpret_cast<int*>(
+                                    InTheBlock(block, mk->mInterfaceIndexes));
+        if (nullptr == indexes) {
+            continue;
+        }
+        for (Integer j = 0;  j < mk->mInterfaceNumber;  j++) {
+            indexes[j] = value;
+            changed++;
+        }
+    }
+    return changed;
+}
+
+static Integer SetEveryParameterTypeIndex(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaInterface** intfs = reinterpret_cast<como::MetaInterface**>(
+                                        InTheBlock(block, mc->mInterfaces));
+    if (nullptr == intfs) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mInterfaceNumber;  i++) {
+        como::MetaInterface* mi = reinterpret_cast<como::MetaInterface*>(
+                                            InTheBlock(block, intfs[i]));
+        if (nullptr == mi) {
+            continue;
+        }
+        como::MetaMethod** methods = reinterpret_cast<como::MetaMethod**>(
+                                        InTheBlock(block, mi->mMethods));
+        if (nullptr == methods) {
+            continue;
+        }
+        for (Integer m = 0;  m < mi->mMethodNumber;  m++) {
+            como::MetaMethod* mm = reinterpret_cast<como::MetaMethod*>(
+                                        InTheBlock(block, methods[m]));
+            if (nullptr == mm) {
+                continue;
+            }
+            como::MetaParameter** params = reinterpret_cast<como::MetaParameter**>(
+                                        InTheBlock(block, mm->mParameters));
+            if (nullptr == params) {
+                continue;
+            }
+            for (Integer p = 0;  p < mm->mParameterNumber;  p++) {
+                como::MetaParameter* mp = reinterpret_cast<como::MetaParameter*>(
+                                        InTheBlock(block, params[p]));
+                if (nullptr == mp) {
+                    continue;
+                }
+                // A parameter that carries a default value has its type
+                // looked at when the metadata is loaded; one that does not
+                // is the case this is about.
+                if (mp->mProperties & PARAMETER_VALUE_DEFAULT) {
+                    continue;
+                }
+                mp->mTypeIndex = value;
+                changed++;
+            }
+        }
+    }
+    return changed;
+}
+
+static Integer SetEveryCoclassInterfaceNumber(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaCoclass** klasses = reinterpret_cast<como::MetaCoclass**>(
+                                        InTheBlock(block, mc->mCoclasses));
+    if (nullptr == klasses) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mCoclassNumber;  i++) {
+        como::MetaCoclass* mk = reinterpret_cast<como::MetaCoclass*>(
+                                            InTheBlock(block, klasses[i]));
+        if (nullptr == mk) {
+            continue;
+        }
+        mk->mInterfaceNumber = value;
+        changed++;
+    }
+    return changed;
+}
+
+TEST(MetaFromBytes, TheMetadataOfAComponentComesBackWholeAndCanBeAsked)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty()) << "libcore.so metadata could not be read";
+
+    Long asked = 0;
+    ASSERT_EQ(NOERROR, LoadAndAsk(bytes, asked));
+    EXPECT_GT(asked, 0) << "nothing was asked of the component";
+}
+
+TEST(MetaFromBytes, ATypeThatNamesATypeThereIsNot)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryTypeIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, ATypeThatNamesATypeBeforeTheFirstOne)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryTypeIndex(bytes, -1), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, AnInterfaceWhoseBaseIsNotOneOfTheInterfaces)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryBaseInterfaceIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, ACoclassWhoseInterfaceIsNotOneOfTheInterfaces)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryCoclassInterfaceIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, AParameterWhoseTypeIsNotOneOfTheTypes)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryParameterTypeIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+// One of the numbers that say which of the things the component describes a
+// thing is, together with how many of those things there are.
+struct IndexSlot
+{
+    Integer* where;
+    Integer number;
+    Boolean noneIsAllowed;
+};
+
+static void CollectIndexSlots(
+    /* [in] */ Array<Byte>& bytes,
+    /* [out] */ std::vector<IndexSlot>& slots)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+
+    // METAFUZZ_KIND narrows a run down to one kind of number - 0 a type's,
+    // 1 an interface's base, 2 a coclass's interface, 3 a method's - which is
+    // how a crash in one of these rounds is told which kind brought it.
+    const char* only = getenv("METAFUZZ_KIND");
+    int kind = (nullptr == only) ? -1 : atoi(only);
+
+    como::MetaType** types = reinterpret_cast<como::MetaType**>(
+                                            InTheBlock(block, mc->mTypes));
+    if ((nullptr != types) && ((kind < 0) || (0 == kind))) {
+        for (Integer i = 0;  i < mc->mTypeNumber;  i++) {
+            como::MetaType* mt = reinterpret_cast<como::MetaType*>(
+                                            InTheBlock(block, types[i]));
+            if (nullptr == mt) {
+                continue;
+            }
+            if (TypeKind::Array == mt->mKind) {
+                slots.push_back({&mt->mIndex, mc->mTypeNumber, false});
+            }
+            else if (TypeKind::Enum == mt->mKind) {
+                slots.push_back({&mt->mIndex, mc->mEnumerationNumber, false});
+            }
+            else if (TypeKind::Interface == mt->mKind) {
+                slots.push_back({&mt->mIndex, mc->mInterfaceNumber, false});
+            }
+        }
+    }
+
+    como::MetaInterface** intfs = reinterpret_cast<como::MetaInterface**>(
+                                        InTheBlock(block, mc->mInterfaces));
+    if ((nullptr != intfs) && ((kind < 0) || (1 == kind))) {
+        for (Integer i = 0;  i < mc->mInterfaceNumber;  i++) {
+            como::MetaInterface* mi = reinterpret_cast<como::MetaInterface*>(
+                                            InTheBlock(block, intfs[i]));
+            if (nullptr == mi) {
+                continue;
+            }
+            slots.push_back({&mi->mBaseInterfaceIndex, mc->mInterfaceNumber,
+                                                                    true});
+            slots.push_back({&mi->mOuterInterfaceIndex, mc->mInterfaceNumber,
+                                                                    true});
+        }
+    }
+
+    como::MetaCoclass** klasses = reinterpret_cast<como::MetaCoclass**>(
+                                        InTheBlock(block, mc->mCoclasses));
+    if ((nullptr != klasses) && ((kind < 0) || (2 == kind))) {
+        for (Integer i = 0;  i < mc->mCoclassNumber;  i++) {
+            como::MetaCoclass* mk = reinterpret_cast<como::MetaCoclass*>(
+                                            InTheBlock(block, klasses[i]));
+            if (nullptr == mk) {
+                continue;
+            }
+            int* indexes = reinterpret_cast<int*>(
+                                    InTheBlock(block, mk->mInterfaceIndexes));
+            if (nullptr == indexes) {
+                continue;
+            }
+            for (Integer j = 0;  j < mk->mInterfaceNumber;  j++) {
+                slots.push_back({&indexes[j], mc->mInterfaceNumber, false});
+            }
+        }
+    }
+
+    if ((nullptr != intfs) && ((kind < 0) || (3 == kind))) {
+        for (Integer i = 0;  i < mc->mInterfaceNumber;  i++) {
+            como::MetaInterface* mi = reinterpret_cast<como::MetaInterface*>(
+                                            InTheBlock(block, intfs[i]));
+            if (nullptr == mi) {
+                continue;
+            }
+            como::MetaMethod** methods = reinterpret_cast<como::MetaMethod**>(
+                                        InTheBlock(block, mi->mMethods));
+            if (nullptr == methods) {
+                continue;
+            }
+            for (Integer m = 0;  m < mi->mMethodNumber;  m++) {
+                como::MetaMethod* mm = reinterpret_cast<como::MetaMethod*>(
+                                        InTheBlock(block, methods[m]));
+                if (nullptr == mm) {
+                    continue;
+                }
+                como::MetaParameter** params =
+                        reinterpret_cast<como::MetaParameter**>(
+                                        InTheBlock(block, mm->mParameters));
+                if (nullptr == params) {
+                    continue;
+                }
+                for (Integer p = 0;  p < mm->mParameterNumber;  p++) {
+                    como::MetaParameter* mp =
+                        reinterpret_cast<como::MetaParameter*>(
+                                        InTheBlock(block, params[p]));
+                    if (nullptr == mp) {
+                        continue;
+                    }
+                    slots.push_back({&mp->mTypeIndex, mc->mTypeNumber, true});
+                }
+
+                // What the method returns is a number of a type in the same
+                // way, and -1 is a method that returns an ECode.
+                slots.push_back({&mm->mReturnTypeIndex, mc->mTypeNumber,
+                                                                    true});
+            }
+        }
+    }
+}
+
+static Integer SetEveryConstantTypeIndex(
+    /* [in, out] */ Array<Byte>& bytes,
+    /* [in] */ Integer value,
+    /* [in] */ Boolean leaveTheFirstOneWhole = false)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaConstant** consts = reinterpret_cast<como::MetaConstant**>(
+                                        InTheBlock(block, mc->mConstants));
+    if (nullptr == consts) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = (leaveTheFirstOneWhole ? 1 : 0);
+                                    i < mc->mConstantNumber;  i++) {
+        como::MetaConstant* mk = reinterpret_cast<como::MetaConstant*>(
+                                            InTheBlock(block, consts[i]));
+        if (nullptr == mk) {
+            continue;
+        }
+        mk->mTypeIndex = value;
+        changed++;
+    }
+    return changed;
+}
+
+TEST(MetaFromBytes, AConstantWhoseTypeIsNotOneOfTheTypes)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryConstantTypeIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+/**
+ * A type index of -1 is what a constant whose type is not in this component's
+ * type table says - it is what the serializer itself writes for one, and it is
+ * what a parameter and a method are asked about under the same name. It is the
+ * number of no type at all, and the type before the first one is not there to
+ * be asked about either.
+ */
+TEST(MetaFromBytes, AConstantThatSaysItsTypeIsNobodyS)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    ASSERT_GT(SetEveryConstantTypeIndex(bytes, -1), 0);
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR,
+                CoGetComponentMetadataFromBytes(bytes, nullptr, component));
+    ASSERT_TRUE(nullptr != component);
+
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, component->GetConstantNumber(number));
+    ASSERT_GT(number, 0);
+
+    /**
+     * A constant like that has no type and so no value, and the list of them
+     * is not answered: what it would be answered with otherwise is whatever
+     * the metadata holds just before the first of the types, which is what the
+     * index -1 names when it is taken for the number of one.
+     */
+    Array<IMetaConstant*> consts(number);
+    EXPECT_TRUE(FAILED(component->GetAllConstants(consts)));
+}
+
+TEST(MetaFromBytes, ACoclassThatSaysItImplementsNoInterfaceAtAll)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    // The last of the interfaces a coclass implements is the interface of
+    // its class object, and it is asked for by taking the last of them: a
+    // coclass that says it implements none has no last one to take.
+    ASSERT_GT(SetEveryCoclassInterfaceNumber(bytes, 0), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, NumbersChangedAtRandomAreEitherRefusedOrAnswered)
+{
+    Array<Byte> whole = TheMetadataOfLibcore();
+    ASSERT_FALSE(whole.IsEmpty());
+
+    std::vector<IndexSlot> slots;
+
+    unsigned long long seed = 0x2545F4914F6CDD1DULL;
+    const unsigned long long step = 6364136223846793005ULL;
+    Long loaded = 0;
+    Long refused = 0;
+    Long asked = 0;
+
+    for (Integer round = 0;  round < 200;  round++) {
+        // A copy of its own: an Array that is given another one shares what
+        // the other one holds, and every round has to start from the
+        // metadata as it is, not from what the rounds before it made of it.
+        Array<Byte> bytes = Array<Byte>::Allocate(whole.GetLength());
+        ASSERT_FALSE(bytes.IsNull());
+        memcpy(bytes.GetPayload(), whole.GetPayload(), whole.GetLength());
+
+        // The numbers are where they are in this copy of the block: the ones
+        // in the copy it was made from are not the ones being changed here.
+        slots.clear();
+        CollectIndexSlots(bytes, slots);
+        ASSERT_FALSE(slots.empty());
+
+        // Two of those numbers changed: some of them to something that is
+        // there, so that the metadata is taken in and walked, and some of
+        // them to something that is not.
+        for (Integer n = 0;  n < 2;  n++) {
+            seed = seed * step + 1442695040888963407ULL;
+            IndexSlot& slot = slots[(seed >> 33) % slots.size()];
+
+            seed = seed * step + 1442695040888963407ULL;
+            Boolean inRange = (0 != ((seed >> 32) & 1));
+            if (inRange) {
+                *slot.where = (Integer)((seed >> 33) %
+                                    (unsigned long long)slot.number);
+            }
+            else {
+                *slot.where = ((seed >> 33) & 1) ? 0x7FFFFFFF : -2;
+            }
+        }
+
+        Long askedHere = 0;
+        if (NOERROR == LoadAndAsk(bytes, askedHere)) {
+            loaded++;
+            asked += askedHere;
+        }
+        else {
+            refused++;
+        }
+    }
+
+    printf("[metafuzz] %zu index slots, seed 0x%llX: %lld loaded, %lld"
+           " refused, %lld things asked\n", slots.size(), seed, loaded,
+                                                            refused, asked);
+
+    // Both ways have to have been taken: a run in which nothing was ever
+    // taken in has not walked anything, and a run in which everything was
+    // taken in has not asked anything of a number that names nothing.
+    EXPECT_GT(refused, 0);
+    EXPECT_GT(loaded, 0);
+    EXPECT_GT(asked, 0);
+}
+
 } // namespace
