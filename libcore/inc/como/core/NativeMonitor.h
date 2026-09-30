@@ -167,6 +167,15 @@ private:
 
     uint32_t GetOwnerThreadId();
 
+    /**
+     * Is this monitor this thread's? Two are asked, and both have to be
+     * answered: the pointer, and the id written down beside it. The pointer
+     * alone is not enough - a monitor whose owner has gone away points at
+     * memory that a new thread may be given, and that new thread would then
+     * be told the monitor is its own.
+     */
+    Boolean OwnedBy(const NativeThread* self) const;
+
 public:
     // The default number of spins that are done before thread suspension is used to forcibly
     // inflate a lock word.
@@ -184,6 +193,19 @@ private:
 
     // Which thread currently owns the lock?
     NativeThread* volatile mOwner;
+
+    /**
+     * The owner's thread id, written at the same time as mOwner and asked of
+     * the owner while the owner is still one of the living.
+     *
+     * A thread that goes away takes its NativeThread with it, and mOwner is
+     * then a pointer to memory that is given to somebody else - another
+     * thread, or a parcel, or nothing at all. Nothing that comes afterwards
+     * may ask the owner anything: not its id, not its state, not its name.
+     * Whatever anybody wants to know about the owner has to have been written
+     * down here while the owner was still there to be asked.
+     */
+    volatile uint32_t mOwnerThreadId;
 
     // Owner's recursive lock depth.
     Integer mLockCount;

@@ -35,6 +35,7 @@ NativeMonitor::NativeMonitor(
       mMonitorContenders(String("monitor contenders"), mMonitorLock),
       mNumWaiters(0),
       mOwner(owner),
+      mOwnerThreadId((nullptr != owner) ? owner->GetThreadId() : 0),
       mLockCount(0),
       mObj(obj),
       mWaitSet(nullptr),
@@ -56,7 +57,7 @@ Boolean NativeMonitor::Install(
     NativeLockWord lw(GetObject()->GetLockWord(false));
     switch (lw.GetState()) {
         case NativeLockWord::kThinLocked: {
-            CHECK(mOwner->GetThreadId() == lw.ThinLockOwner());
+            CHECK(mOwnerThreadId == lw.ThinLockOwner());
             mLockCount = lw.ThinLockCount();
             break;
         }
@@ -125,14 +126,21 @@ void NativeMonitor::RemoveFromWaitSet(
     }
 }
 
+Boolean NativeMonitor::OwnedBy(
+    /* [in] */ const NativeThread* self) const
+{
+    return (mOwner == self) && (mOwnerThreadId == self->GetThreadId());
+}
+
 Boolean NativeMonitor::TryLockLocked(
     /* [in] */ NativeThread* self)
 {
     if (nullptr == mOwner) {
         mOwner = self;
+        mOwnerThreadId = self->GetThreadId();
         CHECK(mLockCount == 0);
     }
-    else if (mOwner == self) {
+    else if (OwnedBy(self)) {
         mLockCount++;
     }
     else {
@@ -210,11 +218,10 @@ ECode NativeMonitor::Lock(
                  */
                 if (TraceMonitorWaits()) {
                     Logger::E("NativeMonitor",
-                            "waiting: waiter tid %d for monitor owned by tid %d"
-                            " state %d, lock count %" PRId32 ", waiters %zu,"
+                            "waiting: waiter tid %d for monitor owned by thread"
+                            " %u, lock count %" PRId32 ", waiters %zu,"
                             " object %p",
-                            self->GetTid(), mOwner->GetTid(),
-                            static_cast<int>(mOwner->GetState()), mLockCount,
+                            self->GetTid(), mOwnerThreadId, mLockCount,
                             mNumWaiters, GetObject());
                 }
 
@@ -260,14 +267,18 @@ ECode NativeMonitor::Lock(
                     }
                     waitedMs = 0;
 
-                    NativeThread* owner = mOwner;
-                    uint32_t ownerThreadId = owner->GetThreadId();
+                    /**
+                     * The id was written down when the monitor was taken; the
+                     * owner itself is not asked, because by now it may have
+                     * gone away and taken its NativeThread with it.
+                     */
+                    uint32_t ownerThreadId = mOwnerThreadId;
                     mMonitorLock.Unlock(self);
                     Boolean ownerIsKnown = ThreadStillKnown(ownerThreadId);
                     mMonitorLock.Lock(self);
 
                     if ((nullptr != mOwner) &&
-                            (mOwner->GetThreadId() == ownerThreadId) &&
+                            (mOwnerThreadId == ownerThreadId) &&
                             !ownerIsKnown) {
                         Logger::E("NativeMonitor",
                                 "monitor %p was left locked by thread %u, which is"
@@ -275,16 +286,16 @@ ECode NativeMonitor::Lock(
                                 " (object %p, waiters %zu)",
                                 this, ownerThreadId, GetObject(), mNumWaiters);
                         mOwner = nullptr;
+                        mOwnerThreadId = 0;
                         mLockCount = 0;
                         mMonitorContenders.Signal(self);
                         break;
                     }
                     reportedMs += kOrphanCheckAfterMs;
                     Logger::E("NativeMonitor",
-                            "waited %" PRIu64 " ms for %p, held by thread %u in"
-                            " state %d (waiters %zu)",
-                            reportedMs, GetObject(), ownerThreadId,
-                            static_cast<int>(owner->GetState()), mNumWaiters);
+                            "waited %" PRIu64 " ms for %p, held by thread %u"
+                            " (waiters %zu)",
+                            reportedMs, GetObject(), ownerThreadId, mNumWaiters);
                 }
             }
             mMonitorLock.Unlock(self);
@@ -322,13 +333,21 @@ ECode NativeMonitor::FailedUnlock(
         NativeThread* expectedOwner = threadList->FindThreadByThreadId(expectedOwnerThreadId);
         NativeThread* foundOwner = threadList->FindThreadByThreadId(foundOwnerThreadId);
 
-        // Re-read owner now that we hold lock.
-        NativeThread* currentOwner = (nullptr != monitor) ? monitor->GetOwner() : nullptr;
-        if (nullptr != currentOwner) {
-            currentOwnerThreadId = currentOwner->GetThreadId();
-        }
+        /**
+         * Re-read owner now that we hold lock.
+         *
+         * What is read is the id written in the monitor, and the thread is
+         * looked up by it - it is not asked anything itself, because mOwner
+         * can point at memory that has been given to somebody else since.
+         * Not finding the thread is not a mistake here: it is one of the
+         * things this message is for.
+         */
+        currentOwnerThreadId = (nullptr != monitor) ? monitor->GetOwnerThreadId() : 0;
+        NativeThread* currentOwner = (0 == currentOwnerThreadId) ? nullptr :
+                threadList->FindThreadByThreadId(currentOwnerThreadId);
         // Get short descriptions of the threads involved.
-        currentOwnerString = ThreadToString(currentOwner);
+        currentOwnerString = ((nullptr != currentOwner) ?
+                ThreadToString(currentOwner) : String("a thread that is gone"));
         expectedOwnerString = ((nullptr != expectedOwner) ? ThreadToString(expectedOwner) : String("unnamed"));
         foundOwnerString = ((nullptr != foundOwner) ? ThreadToString(foundOwner) : String("unnamed"));
     }
@@ -390,10 +409,11 @@ ECode NativeMonitor::Unlock(
     {
         NativeMutex::AutoLock lock(self, mMonitorLock);
         NativeThread* owner = mOwner;
-        if (owner == self) {
+        if (OwnedBy(self)) {
             // We own the monitor, so nobody else can be in here.
             if (mLockCount == 0) {
                 mOwner = nullptr;
+                mOwnerThreadId = 0;
                 // Wake a contender.
                 mMonitorContenders.Signal(self);
             }
@@ -402,13 +422,16 @@ ECode NativeMonitor::Unlock(
             }
             return NOERROR;
         }
-        // owner != self: gather diagnostics for FailedUnlock. owner may be a
-        // dangling pointer here if a thread that owned the monitor died
-        // without releasing it (which can happen e.g. when the thread exit
-        // path itself crashed); the dereference is gated on owner !=
-        // nullptr, and in the common happy path the dereference is skipped
-        // entirely.
-        uint32_t ownerThreadId = (nullptr != owner) ? owner->GetThreadId() : 0;
+        /**
+         * owner != self: gather diagnostics for FailedUnlock.
+         *
+         * The owner is not asked anything. It may be a thread that owned
+         * this monitor and then went away without handing it back, and what
+         * mOwner points at is then memory that has been given to somebody
+         * else. The id was written down when the monitor was taken, and that
+         * is what is looked at here.
+         */
+        uint32_t ownerThreadId = (nullptr != owner) ? mOwnerThreadId : 0;
         return FailedUnlock(GetObject(), self->GetThreadId(), ownerThreadId, this);
     }
 }
@@ -426,7 +449,7 @@ ECode NativeMonitor::Wait(
     mMonitorLock.Lock(self);
 
     // Make sure that we hold the lock.
-    if (mOwner != self) {
+    if (!OwnedBy(self)) {
         mMonitorLock.Unlock(self);
         Logger::E("NativeMonitor", "object not locked by thread before wait()");
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
@@ -460,6 +483,7 @@ ECode NativeMonitor::Wait(
     Integer prevLockCount = mLockCount;
     mLockCount = 0;
     mOwner = nullptr;
+    mOwnerThreadId = 0;
 
     Boolean wasInterrupted = false;
     {
@@ -535,6 +559,7 @@ ECode NativeMonitor::Wait(
      * updates is not order sensitive as we hold the pthread mutex.
      */
     mOwner = self;
+    mOwnerThreadId = self->GetThreadId();
     mLockCount = prevLockCount;
     --mNumWaiters;
     RemoveFromWaitSet(self);
@@ -747,7 +772,7 @@ ECode NativeMonitor::Notify(
 {
     CHECK(nullptr != self);
     NativeMutex::AutoLock lock(self, mMonitorLock);
-    if (mOwner != self) {
+    if (!OwnedBy(self)) {
         Logger::E("NativeLockWord", "object not locked by thread before Notify()");
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
@@ -770,7 +795,7 @@ ECode NativeMonitor::NotifyAll(
 {
     CHECK(nullptr != self);
     NativeMutex::AutoLock lock(self, mMonitorLock);
-    if (mOwner != self) {
+    if (!OwnedBy(self)) {
         Logger::E("NativeLockWord", "object not locked by thread before NotifyAll()");
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
@@ -889,9 +914,8 @@ uint32_t NativeMonitor::GetLockOwnerThreadId(
 uint32_t NativeMonitor::GetOwnerThreadId()
 {
     NativeMutex::AutoLock lock(NativeThread::Current(), mMonitorLock);
-    NativeThread* owner = mOwner;
-    if (nullptr != owner) {
-        return owner->GetThreadId();
+    if (nullptr != mOwner) {
+        return mOwnerThreadId;
     }
     else {
         return NativeThreadList::kInvalidThreadId;
