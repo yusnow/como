@@ -806,11 +806,25 @@ ECode CBinderParcel::WriteInterface(
             return ec;
         }
 
-        IParcelable::Probe(ipack)->WriteToParcel(this);
+        ec = IParcelable::Probe(ipack)->WriteToParcel(this);
+        if (FAILED(ec)) {
+            Logger::E("CBinderParcel", "WriteToParcel of the pack failed.");
+            return ec;
+        }
 
         IParcelable* p = IParcelable::Probe(value);
         if (p != nullptr) {
-            p->WriteToParcel(this);
+            /**
+             * What the object is carries itself, and the tag written above
+             * promised it is here: an object whose own part did not make it
+             * into the parcel is one the reader will read something else as.
+             */
+            ec = p->WriteToParcel(this);
+            if (FAILED(ec)) {
+                Logger::E("CBinderParcel",
+                                        "WriteToParcel of the object failed.");
+                return ec;
+            }
         }
     }
 

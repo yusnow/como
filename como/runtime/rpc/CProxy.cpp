@@ -753,7 +753,7 @@ ECode InterfaceProxy::MarshalArguments(
                 case TypeKind::Float: {
                     Float* addr = reinterpret_cast<Float*>(
                             GetHANDLEValue(regs, intParamIndex, fpParamIndex));
-                    argParcel->WriteFloat(*addr);
+                    FAIL_RETURN(argParcel->WriteFloat(*addr));
                     intParamIndex++;
                     break;
                 }

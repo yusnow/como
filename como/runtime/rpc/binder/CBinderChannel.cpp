@@ -163,10 +163,29 @@ android::status_t CBinderChannel::ServiceRunnable::onTransact(
             AutoPtr<IParcel> argParcel = new CBinderParcel(
                     const_cast<android::Parcel*>(&data), false);
             AutoPtr<IParcel> resParcel = new CBinderParcel(reply, false);
-            resParcel->WriteInteger(E_FAILED_EXCEPTION);
+
+            /**
+             * The head of the answer is the one number the caller reads to know
+             * how the call went, and everything it believes about the results
+             * behind it comes of that number. It is put there before the call
+             * so that a call the object does not come back from leaves "it
+             * failed", and both of them are asked whether they were written:
+             * unsaid, the caller is left reading one it made up for itself.
+             */
+            ECode writtenEc = resParcel->WriteInteger(E_FAILED_EXCEPTION);
+            if (FAILED(writtenEc)) {
+                Logger::E("CBinderChannel", "The answer of this call could not"
+                          " be started, ec is 0x%X.", writtenEc);
+            }
+
             ECode ec = mTarget->Invoke(argParcel, resParcel);
             resParcel->SetDataPosition(0);
-            resParcel->WriteInteger(ec);
+            writtenEc = resParcel->WriteInteger(ec);
+            if (FAILED(writtenEc)) {
+                Logger::E("CBinderChannel", "How the call went could not be"
+                          " written into the answer, ec is 0x%X. The call"
+                          " itself answered 0x%X.", writtenEc, ec);
+            }
 
             return android::NO_ERROR;
         }
@@ -314,12 +333,31 @@ ECode CBinderChannel::GetComponentMetadata(
     /* [in] */ const CoclassID& cid,
     /* [out, callee] */ Array<Byte>& metadata)
 {
+    /**
+     * The request is asked for as a whole or not asked for at all: any of
+     * these can say it did not happen, and going on after one did sends bytes
+     * the other side reads as a coclass id that is not there.
+     */
     AutoPtr<IParcel> parcel;
-    CoCreateParcel(RPCType::Local, parcel);
-    parcel->WriteCoclassID(cid);
+    ECode ec = CoCreateParcel(RPCType::Local, parcel);
+    if (FAILED(ec) || (nullptr == parcel)) {
+        Logger::E("CBinderChannel", "CoCreateParcel failed, ec is 0x%X", ec);
+        return FAILED(ec) ? ec : E_RUNTIME_EXCEPTION;
+    }
+
+    ec = parcel->WriteCoclassID(cid);
+    if (FAILED(ec)) {
+        Logger::E("CBinderChannel", "WriteCoclassID failed, ec is 0x%X", ec);
+        return ec;
+    }
 
     HANDLE data;
-    parcel->GetPayload(data);
+    ec = parcel->GetPayload(data);
+    if (FAILED(ec)) {
+        Logger::E("CBinderChannel", "GetPayload failed, ec is 0x%X", ec);
+        return ec;
+    }
+
     android::Parcel reply;
 
     Logger::D("CBinderChannel", "Send message.");
@@ -330,7 +368,7 @@ ECode CBinderChannel::GetComponentMetadata(
         return E_REMOTE_EXCEPTION;
     }
 
-    ECode ec = reply.readInt32();
+    ec = reply.readInt32();
     if (FAILED(ec)) {
         Logger::D("CBinderChannel", "Remote call failed with ec = 0x%X.", ec);
         return ec;

@@ -970,11 +970,21 @@ ECode CZMQParcel::ReadInterface(
 ECode CZMQParcel::WriteInterface(
     /* [in] */ IInterface* value)
 {
-    WriteInteger(value != nullptr ? TAG_NOT_NULL : TAG_NULL);
+    /**
+     * Whether there is something here is the first thing the reader is told,
+     * and it is asked for like anything else: told otherwise - the tag not
+     * written because writing it failed - what follows is read as the object
+     * when there is none, or the other way about.
+     */
+    ECode ec = WriteInteger(value != nullptr ? TAG_NOT_NULL : TAG_NULL);
+    if (FAILED(ec)) {
+        Logger::E("CZMQParcel::WriteInterface", "Write the tag failed.");
+        return ec;
+    }
 
     if (value != nullptr) {
         AutoPtr<IInterfacePack> ipack;
-        ECode ec = CoMarshalInterface(value, RPCType::Remote, ipack);
+        ec = CoMarshalInterface(value, RPCType::Remote, ipack);
         if (FAILED(ec)) {
             Logger::E("CZMQParcel::WriteInterface",
                              "Marshal the interface in WriteInterface failed.");
@@ -989,7 +999,17 @@ ECode CZMQParcel::WriteInterface(
 
         IParcelable* p = IParcelable::Probe(value);
         if (p != nullptr) {
-            p->WriteToParcel(this);
+            /**
+             * What the object is carries itself, and the tag above promised
+             * it is here: an object whose own part did not make it into the
+             * parcel is one the reader will read something else as.
+             */
+            ec = p->WriteToParcel(this);
+            if (FAILED(ec)) {
+                Logger::E("CZMQParcel::WriteInterface",
+                                            "WriteToParcel of the object failed.");
+                return ec;
+            }
         }
     }
 
@@ -1143,7 +1163,14 @@ ECode CZMQParcel::Write(
         memcpy(d, data, len);
         return NOERROR;
     }
-    return mError;
+
+    /**
+     * Nothing was written, and that is answered as a failure whatever kept it
+     * from happening: a write that answers it succeeded without having written
+     * is what leaves whoever is given these bytes reading what comes behind
+     * them as if it were this. mError holds why, when it was put there.
+     */
+    return FAILED(mError) ? mError : E_RUNTIME_EXCEPTION;
 }
 
 void* CZMQParcel::WriteInplace(
@@ -1156,6 +1183,12 @@ void* CZMQParcel::WriteInplace(
     const Long padded = ALIGN4(len);
 
     if ((mDataPos + padded) < mDataPos) {
+        /**
+         * Nothing this wide can be asked for from here: where the writing is
+         * plus how much there is of it is no longer a place. Say why there is
+         * no room, because the caller is answered with it.
+         */
+        mError = E_ILLEGAL_ARGUMENT_EXCEPTION;
         return nullptr;
     }
 
@@ -1163,6 +1196,13 @@ void* CZMQParcel::WriteInplace(
     if ((mDataPos + padded) > mDataCapacity) {
         ec = GrowData(padded);
         if (FAILED(ec)) {
+            /**
+             * The parcel is not allowed to be any bigger - ComoConfig::
+             * MAX_SIZE_Parcel is what it is allowed to be asked to grow to -
+             * or the asking was refused. Which of them it was is what the
+             * caller hears.
+             */
+            mError = ec;
             return nullptr;
         }
     }

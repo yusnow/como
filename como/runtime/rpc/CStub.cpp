@@ -720,6 +720,28 @@ ECode InterfaceStub::MarshalResults(
 {
     HANDLE addr;
 
+    /**
+     * What writing the answer has come to so far.
+     *
+     * Nothing here stops for a write that failed: the turn of the loop that
+     * wrote it is also the turn that lets go of the argument, and there is no
+     * other place that does - UnmarshalArguments made them, or the callee did,
+     * and this loop is all there is between them and being left behind. Ending
+     * it early is what made a service whose answer does not fit grow by every
+     * argument after the one it could not write.
+     *
+     * So the first failure is remembered and the loop goes to the end. Whether
+     * anything of the answer got written does not decide anything by itself:
+     * the caller hears about the failure and nothing at all is sent, which is
+     * what InterfaceStub::Invoke does with it.
+     */
+    ECode written = NOERROR;
+    auto remember = [&written](ECode ec) {
+        if (FAILED(ec) && SUCCEEDED(written)) {
+            written = ec;
+        }
+    };
+
     CMetaMethod* cMethod = CMetaMethod::From(method);
     Integer N = cMethod->mParameters.GetLength();
     if (N > 0) {
@@ -795,56 +817,56 @@ ECode InterfaceStub::MarshalResults(
                 case TypeKind::Char: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteChar(*(reinterpret_cast<Char*>(addr)));
+                        remember(resParcel->WriteChar(*(reinterpret_cast<Char*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Byte: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteByte(*(reinterpret_cast<Byte*>(addr)));
+                        remember(resParcel->WriteByte(*(reinterpret_cast<Byte*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Short: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteShort(*(reinterpret_cast<Short*>(addr)));
+                        remember(resParcel->WriteShort(*(reinterpret_cast<Short*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Integer: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteInteger(*(reinterpret_cast<Integer*>(addr)));
+                        remember(resParcel->WriteInteger(*(reinterpret_cast<Integer*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Long: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteLong(*(reinterpret_cast<Long*>(addr)));
+                        remember(resParcel->WriteLong(*(reinterpret_cast<Long*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Float: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteFloat(*(reinterpret_cast<Float*>(addr)));
+                        remember(resParcel->WriteFloat(*(reinterpret_cast<Float*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Double: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteDouble(*(reinterpret_cast<Double*>(addr)));
+                        remember(resParcel->WriteDouble(*(reinterpret_cast<Double*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Boolean: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteBoolean(*(reinterpret_cast<Boolean*>(addr)));
+                        remember(resParcel->WriteBoolean(*(reinterpret_cast<Boolean*>(addr))));
                     }
                     break;
                 }
@@ -852,7 +874,7 @@ ECode InterfaceStub::MarshalResults(
                     argList->GetArgumentAddress(i, addr);
                     String* value = reinterpret_cast<String*>(addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteString(*value);
+                        remember(resParcel->WriteString(*value));
                     }
                     delete value;
                     break;
@@ -860,14 +882,14 @@ ECode InterfaceStub::MarshalResults(
                 case TypeKind::ECode: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteECode(*(reinterpret_cast<ECode*>(addr)));
+                        remember(resParcel->WriteECode(*(reinterpret_cast<ECode*>(addr))));
                     }
                     break;
                 }
                 case TypeKind::Enum: {
                     argList->GetArgumentAddress(i, addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteEnumeration(*(reinterpret_cast<Integer*>(addr)));
+                        remember(resParcel->WriteEnumeration(*(reinterpret_cast<Integer*>(addr))));
                     }
                     break;
                 }
@@ -875,7 +897,7 @@ ECode InterfaceStub::MarshalResults(
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteArray(*t);
+                        remember(resParcel->WriteArray(*t));
                     }
 
                     /**
@@ -896,7 +918,7 @@ ECode InterfaceStub::MarshalResults(
                     argList->GetArgumentAddress(i, addr);
                     IInterface** intf = reinterpret_cast<IInterface**>(addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteInterface(*intf);
+                        remember(resParcel->WriteInterface(*intf));
                     }
 
                     /**
@@ -945,7 +967,7 @@ ECode InterfaceStub::MarshalResults(
                     argList->GetArgumentAddress(i, addr);
                     Triple* t = reinterpret_cast<Triple*>(addr);
                     if (nullptr != resParcel) {
-                        resParcel->WriteArray(*t);
+                        remember(resParcel->WriteArray(*t));
                     }
                     FreeArraySlot(t);
                     delete t;
@@ -976,7 +998,7 @@ ECode InterfaceStub::MarshalResults(
         }
     }
 
-    return NOERROR;
+    return written;
 }
 
 ECode InterfaceStub::Invoke(
@@ -1066,8 +1088,36 @@ ECode InterfaceStub::Invoke(
 
     ECode ret = mm->Invoke(mObject, argList);
     if (SUCCEEDED(ret)) {
-        resParcel->WriteInteger(RPC_MAGIC_NUMBER);
-        resParcel->WriteLong(uuid64);
+        ECode headEc = resParcel->WriteInteger(RPC_MAGIC_NUMBER);
+        if (SUCCEEDED(headEc)) {
+            headEc = resParcel->WriteLong(uuid64);
+        }
+        if (FAILED(headEc)) {
+            /**
+             * A caller asked to make sense of an answer whose head is not
+             * there is asked to make sense of whatever follows it as if it
+             * were the result - which is how a byte the writer did not manage
+             * becomes an argument the reader believes in. Nothing of the kind
+             * is sent: what the caller hears is that the answer could not be
+             * put together.
+             *
+             * What was read out of the request for this call is still this
+             * side's own, and MarshalResults is still what gives it back, so
+             * it is asked to do that with no parcel - the way a call the
+             * component refuses has it given back below.
+             */
+            Logger::E("CStub", "The head of the answer could not be written,"
+                                                    " ec is 0x%X.", headEc);
+
+            AutoPtr<IParcel> noParcel;
+            ec = MarshalResults(mm, argList, noParcel);
+            if (FAILED(ec)) {
+                Logger::E("CStub", "Invoke free the arguments failed with ec is 0x%X.", ec);
+            }
+            argList = nullptr;
+            resParcel = nullptr;
+            return headEc;
+        }
 
         ec = MarshalResults(mm, argList, resParcel);
         if (FAILED(ec)) {

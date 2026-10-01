@@ -355,10 +355,41 @@ ECode CZMQChannel::GetComponentMetadata(
     HANDLE data;
     Long size;
     AutoPtr<IParcel> parcel;
-    CoCreateParcel(RPCType::Remote, parcel);
-    parcel->WriteCoclassID(cid);
-    parcel->GetData(data);
-    parcel->GetDataSize(size);
+    /**
+     * What is sent is asked for as a whole or not asked for at all: every
+     * one of these can say it did not happen, and going on after one did
+     * sends a request the other side cannot read - a coclass id that is not
+     * there, or nothing at all where it was written. A peer that asks for the
+     * metadata of a component hears about it instead of being given bytes
+     * that are not the answer.
+     */
+    ec = CoCreateParcel(RPCType::Remote, parcel);
+    if (FAILED(ec) || (nullptr == parcel)) {
+        Logger::E("CZMQChannel::GetComponentMetadata",
+                  "CoCreateParcel error, ec is 0x%X", ec);
+        return FAILED(ec) ? ec : E_RUNTIME_EXCEPTION;
+    }
+
+    ec = parcel->WriteCoclassID(cid);
+    if (FAILED(ec)) {
+        Logger::E("CZMQChannel::GetComponentMetadata",
+                  "WriteCoclassID error, ec is 0x%X", ec);
+        return ec;
+    }
+
+    ec = parcel->GetData(data);
+    if (FAILED(ec)) {
+        Logger::E("CZMQChannel::GetComponentMetadata",
+                  "GetData error, ec is 0x%X", ec);
+        return ec;
+    }
+
+    ec = parcel->GetDataSize(size);
+    if (FAILED(ec)) {
+        Logger::E("CZMQChannel::GetComponentMetadata",
+                  "GetDataSize error, ec is 0x%X", ec);
+        return ec;
+    }
 
     /**
      * 1. Find out who asked me for GetComponentMetadata and establish a socket
