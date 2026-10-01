@@ -105,7 +105,7 @@ CpuCoreUtils 的 GetProcMem / GetProcVirtualmem：
   （libcore 里有 24 个方法本来就无法建清单，断言 failed==0 会 100% 假红）
 ```
 
-### 5.4 /proc 是免费-yellow instrument
+### 5.4 /proc 是免费现成的 instrument
 
 ```text
 崩溃率不可靠，计数可靠：
@@ -122,6 +122,32 @@ CpuCoreUtils 的 GetProcMem / GetProcVirtualmem：
 · #explicit test 用自己的 exit handler 注册 —— 必须注册在足够早的位置
 · 不要指望 Asan 打印完整的栈：退出期的报告永远只有三行
   （symbolize=0 / halt_on_error=0 / fast_unwind=1 / sleep_before_dying 都试过，无效。别再试）
+```
+
+### 5.6 怎么让一次「写进 parcel」确定地失败（2026-10-01）
+
+```text
+parcel 自己带着一小段缓冲（MAX_BUFFER_SIZE=128），写不下时才问「要不要长大」：
+  ContinueWrite() 会拿 desired 去比 ComoConfig::MAX_SIZE_Parcel（默认 4 MB），超了就拒绝。
+所以造出确定的写失败不需要任何 IO 或 mock：
+  · 全程都不许长大：RAII 把 ComoConfig::MAX_SIZE_Parcel 设成 0（它是全局设置，必须配平还原）
+    → 任何越过自带缓冲的 Write* 都失败；头写得下、出参写不下，正好分别命中两条路径。
+  · 连头都写不下：再把 SetDataPosition(ComoConfig::MAX_SIZE_Parcel) 推到最后
+    （这个值要在设 0 之前读出来，否则推到 0）
+    → 第一个 WriteInteger 就必须长大，于是失败。
+测试一侧的 RAII 类叫 WithoutRoomToGrow（test/bug_hunting/rpcproto/main.cpp）。
+
+踩过的两个坑（都会把用例变成在测别的东西）：
+  · 把请求字节 SetData 进 parcel 本身也是一次 Write —— 请求包必须在「拿走余量」之前建好，
+    否则拿不到 rc=0x80000002 而是一段毫不相关的失败。
+  · 拿来做对象的东西本身是有状态的：StringTokenizer 的每个 token 只给出去一次，
+    「先在有余量时调一次做对照、再在没余量时调一次」必须换成两个同类对象，
+    否则第二次问到的是 NoSuchElement（0x80010900）而不是「写不成立」。
+
+用例：RPCProto.AnAnswerThatHasNoRoomForItsBeginningIsNotHandedOver
+      RPCProto.AnAnswerThatHasNoRoomForItsResultIsNotHandedOverEither
+改前：ec=0x0（NOERROR）且 resParcel 非空 —— 半截的答案照样被交给调用方；
+改后：失败被传递且调用方拿到的是空 parcel（一份 bytes 都不发）。
 ```
 
 ## 6. 探针（instrument）规则

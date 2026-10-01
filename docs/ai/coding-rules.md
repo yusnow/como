@@ -21,7 +21,10 @@ if (FAILED(ec) || (magicParcel != RPC_MAGIC_NUMBER)) { … }
 
 适用于：`IInterface::*`、`Read*`/`Write*`、`sscanf`/`fgets`、`pthread_*`、` factories 的返回。
 历史事故：`CProxy` 回包 magic/uuid —— 拿栈上的残留去比，还把它当成「包里的数」打了出来；
-`CStub::UnmarshalArguments` 曾经「记一条日志然后照常调用」→ 缺参数的请求照样被调用，用的是未初始化的值。
+`CStub::UnmarshalArguments` 曾经「记一条日志然后照常调用」→ 缺参数的请求照样被调用，用的是未初始化的值；
+组答案时把 `Write*` 丢了（best-effort）→ 写失败照样回 `NOERROR`，半截的包发过去，
+而对端按偏移读结果 —— 缺的那个值被读成它后面那个值的字节（2026-10-01 修，含 parcel 自身会把
+「一个字节都没写」报成成功的那层，见 `rpc.md` §4 与 `known-issues.md` B2）。
 
 **修完一处就全树搜同模式**（本文件里每一条 Fix 都是这么做的）：去搜 `->Read`、`->Write` 的裸调用，
 看有没有人接收它的 `ECode`。

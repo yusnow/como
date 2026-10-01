@@ -40,6 +40,12 @@
 #include <comosp.h>
 #include <gtest/gtest.h>
 
+#if __has_include("ComoConfig.h")
+#include "ComoConfig.h"
+#elif __has_include("como/runtime/ComoConfig.h")
+#include "como/runtime/ComoConfig.h"
+#endif
+
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -95,13 +101,11 @@ std::vector<Byte> MakeRequest(
     return request;
 }
 
-// What the stub makes of a request, and what it answers with.
-ECode Ask(
-    /* [in] */ IStub* stub,
+// The request one finishes with above: the bytes, in a parcel of their own.
+ECode MakeArgParcel(
     /* [in] */ const std::vector<Byte>& request,
-    /* [out] */ AutoPtr<IParcel>& resParcel)
+    /* [out] */ AutoPtr<IParcel>& argParcel)
 {
-    AutoPtr<IParcel> argParcel;
     if (FAILED(CoCreateParcel(RPCType::Local, argParcel))) {
         return E_RUNTIME_EXCEPTION;
     }
@@ -119,6 +123,21 @@ ECode Ask(
         }
     }
 
+    return NOERROR;
+}
+
+// What the stub makes of a request, and what it answers with.
+ECode Ask(
+    /* [in] */ IStub* stub,
+    /* [in] */ const std::vector<Byte>& request,
+    /* [out] */ AutoPtr<IParcel>& resParcel)
+{
+    AutoPtr<IParcel> argParcel;
+    ECode ec = MakeArgParcel(request, argParcel);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
     /**
      * The parcel the results are written into is made here, the way the
      * channel makes it before it hands a request over: what the stub is
@@ -131,6 +150,52 @@ ECode Ask(
 
     return stub->Invoke(argParcel, resParcel);
 }
+
+/**
+ * The same question, answered into a parcel the caller has already made -
+ * which is how a stub is asked what it does with an answer that does not fit.
+ *
+ * The request is made outside the asking, too: putting the bytes of a request
+ * into a parcel is itself a write, and this is about room for the answer.
+ */
+ECode AskInto(
+    /* [in] */ IStub* stub,
+    /* [in] */ IParcel* argParcel,
+    /* [in, out] */ AutoPtr<IParcel>& resParcel)
+{
+    return stub->Invoke(argParcel, resParcel);
+}
+
+/**
+ * No room for a parcel to grow into, for as long as one of these is held.
+ *
+ * A parcel holds a little within itself and asks this number before it asks
+ * for more (`CDBusParcel::ContinueWrite`, `CZMQParcel::ContinueWrite`): held
+ * at nothing, every write past what the parcel already holds within itself is
+ * refused, which is what writing into a parcel cannot otherwise be made to
+ * do. It is one setting of the whole process, so what it was before is put
+ * back afterwards.
+ */
+class WithoutRoomToGrow
+{
+public:
+    WithoutRoomToGrow()
+        : mWas(ComoConfig::MAX_SIZE_Parcel)
+    {
+        ComoConfig::MAX_SIZE_Parcel = 0;
+    }
+
+    ~WithoutRoomToGrow()
+    {
+        ComoConfig::MAX_SIZE_Parcel = mWas;
+    }
+
+    WithoutRoomToGrow(const WithoutRoomToGrow&) = delete;
+    WithoutRoomToGrow& operator=(const WithoutRoomToGrow&) = delete;
+
+private:
+    Integer mWas;
+};
 
 // What a method of an object is, as the stub numbers it: the place of the
 // interface in the list the stub makes from the coclass, and the place of
@@ -1086,5 +1151,194 @@ TEST(RPCProto, EveryKindOfArrayAskedOfAMethodThatTakesOneKind)
             (void)Ask(stub, MakeRequest(setChoices.interfaceIndex,
                             setChoices.methodIndex, args), answer);
         }
+    }
+}
+
+// The method of the object that goes by this name and takes no argument in.
+Boolean FindMethod(
+    /* [in] */ const std::vector<MethodRef>& methods,
+    /* [in] */ const char* name,
+    /* [out] */ MethodRef& found)
+{
+    for (const MethodRef& method : methods) {
+        if ((method.inArguments == 0) && method.name.Equals(String(name))) {
+            found = method;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//=========================================================================
+// What a stub does with an answer that does not fit.
+//
+// Writing into a parcel can be refused: what a parcel holds within itself is
+// small, and asking for more is asking ComoConfig::MAX_SIZE_Parcel. None of
+// the writes that made an answer up used to be asked whether they had
+// happened, so an answer that did not fit went out as a parcel holding part
+// of one - and nothing in an answer says where its results start or how far
+// they reach, so what the caller read out of it afterwards was whatever came
+// behind in the bytes instead.
+//
+// Asked here: whether such a call is still answered.
+//=========================================================================
+
+/**
+ * The beginning of an answer that does not fit: even the two numbers that
+ * tell the caller where the results start are not written, because the parcel
+ * has no room left for them.
+ */
+TEST(RPCProto, AnAnswerThatHasNoRoomForItsBeginningIsNotHandedOver)
+{
+    AutoPtr<IInterface> object = MakeObject();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    MethodRef method;
+    ASSERT_TRUE(FindMethod(ListMethods(object), "CountTokens", method))
+              << "\"CountTokens\", which is asked for nothing and answers with"
+              << " one thing, is not among the methods of this object";
+
+    const std::vector<Byte> request = MakeRequest(method.interfaceIndex,
+                                                  method.methodIndex, {});
+
+    /**
+     * The same call first, with room enough for it. Whatever else could be
+     * wrong with asking it shows up here, and not as though the room were to
+     * blame for it.
+     */
+    {
+        AutoPtr<IParcel> answer;
+        EXPECT_EQ(NOERROR, Ask(stub, request, answer))
+                  << "a call this object answers was refused";
+    }
+
+    AutoPtr<IParcel> answer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, answer));
+    ASSERT_TRUE(answer != nullptr);
+
+    const Long allowed = ComoConfig::MAX_SIZE_Parcel;
+
+    AutoPtr<IParcel> question;
+    ASSERT_EQ(NOERROR, MakeArgParcel(request, question));
+    ASSERT_TRUE(question != nullptr);
+
+    {
+        WithoutRoomToGrow noRoom;
+
+        /**
+         * Writing starts past the end of everything this parcel may hold, so
+         * that even its first number has to make it bigger first.
+         */
+        ASSERT_EQ(NOERROR, answer->SetDataPosition(allowed));
+
+        ECode ec = AskInto(stub, question, answer);
+
+        EXPECT_TRUE(FAILED(ec))
+                  << "nothing of the answer could be written, and the caller"
+                  << " was told the call had been answered";
+        EXPECT_TRUE(nullptr == answer)
+                  << "an answer holding nothing was handed over, to be read as"
+                  << " though it held something";
+    }
+}
+
+/**
+ * An answer whose beginning is written but whose result is not: the head of
+ * the answer fits, and the long result behind it does not.
+ *
+ * What is behind this case is not only whether the failure is passed on, but
+ * what becomes of the argument it happened on and of those after it: they are
+ * this side's own - UnmarshalArguments made them, or the callee did - and the
+ * loop that writes them is the only thing that ever lets them go. A stub that
+ * left that loop when the writing stopped would keep the rest of every answer
+ * that did not fit, one result at a time.
+ */
+TEST(RPCProto, AnAnswerThatHasNoRoomForItsResultIsNotHandedOverEither)
+{
+    /**
+     * One token, long enough that writing it into a parcel asks the parcel for
+     * room beyond what it holds within itself.
+     */
+    const std::string letters(4096, 'x');
+
+    /**
+     * A stub over one tokenizer. A tokenizer gives every one of its tokens
+     * away once, so each call below is asked of one of its own.
+     */
+    auto MakeStub = [&letters](AutoPtr<IStub>& stub,
+                               AutoPtr<IStringTokenizer>& tokenizer) -> Boolean {
+        tokenizer = nullptr;
+        stub = nullptr;
+
+        if (FAILED(CStringTokenizer::New(String(letters.c_str()),
+                            String(" "), false, IID_IStringTokenizer,
+                            (IInterface**)&tokenizer)) ||
+                                                (nullptr == tokenizer)) {
+            return false;
+        }
+
+        return SUCCEEDED(CoCreateStub(IInterface::Probe(tokenizer),
+                                                  RPCType::Local, stub)) &&
+                                                        (nullptr != stub);
+    };
+
+    AutoPtr<IStringTokenizer> asked;
+    AutoPtr<IStub> stub;
+    ASSERT_TRUE(MakeStub(stub, asked)) << "no stub was made for the object";
+    ASSERT_TRUE(stub != nullptr);
+
+    MethodRef method;
+    ASSERT_TRUE(FindMethod(ListMethods(IInterface::Probe(asked)),
+                                                  "NextToken", method))
+              << "\"NextToken\", which is asked for nothing and answers with"
+              << " one thing, is not among the methods of this object";
+
+    /**
+     * The places of the method come of the coclass and not of the object, so
+     * both of them are asked for by the same numbers.
+     */
+    const std::vector<Byte> request = MakeRequest(method.interfaceIndex,
+                                                  method.methodIndex, {});
+
+    /**
+     * The same call first, on another one of the same kind, with room enough
+     * for it. Whatever else could be wrong with asking it shows up here, and
+     * not as though the room were to blame for it.
+     */
+    {
+        AutoPtr<IStringTokenizer> otherAsked;
+        AutoPtr<IStub> otherStub;
+        ASSERT_TRUE(MakeStub(otherStub, otherAsked));
+
+        AutoPtr<IParcel> answer;
+        EXPECT_EQ(NOERROR, Ask(otherStub, request, answer))
+                  << "a call this object answers was refused";
+    }
+
+    AutoPtr<IParcel> question;
+    ASSERT_EQ(NOERROR, MakeArgParcel(request, question));
+    ASSERT_TRUE(question != nullptr);
+
+    AutoPtr<IParcel> answer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, answer));
+    ASSERT_TRUE(answer != nullptr);
+
+    {
+        WithoutRoomToGrow noRoom;
+
+        ECode ec = AskInto(stub, question, answer);
+
+        EXPECT_TRUE(FAILED(ec))
+                  << "the result of the call did not fit into the answer, and"
+                  << " the caller was told it had been answered: ec is 0x"
+                  << std::hex << (unsigned long)ec;
+        EXPECT_TRUE(nullptr == answer)
+                  << "an answer holding only its own beginning was handed"
+                  << " over, to be read as though the result were behind it";
     }
 }

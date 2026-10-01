@@ -91,6 +91,24 @@ InterfaceStub::Invoke(argParcel, resParcel)
 > **Invariant**
 >
 > ```text
+> Invariant:  答案是「一次写完整」的一类东西。头（RPC_MAGIC_NUMBER + uuid64）与每个出参的 Write*
+>             都要被问 ECode；问到失败就把这次调用答成失败，并且一个字节都不交给调用方。
+> Violation:  写失败时原代码照样返回方法自己的返回值（NOERROR），把只剩半截的包交给调用方：而对端
+>             是按偏移读结果的，短包里缺的那个值会被读成排在它后面的那个值的字节。
+>             还有第二层：parcel 的 Write 把 GrowData 失败（超过 ComoConfig::MAX_SIZE_Parcel）
+>             当成「没写进去、但没错」 —— 它返回 mError，而那一刻 mError 还是 NOERROR，
+>             于是 caller 就算查了返回值，也会被告知「写成了」。两层都修了才有用。
+> Fix:        CStub::MarshalResults 记下第一个失败但把循环走完（出参还要交还，漏一个就是漏一辈子）；
+>             头写失败时仍调 MarshalResults(noParcel) 好让参数被释放，再把 resParcel 置空返回失败；
+>             CZMQParcel/CDBusParcel::WriteInplace 把失败原因写进 mError，Write 兜底绝不答 NOERROR。
+> Regression: test/bug_hunting/rpcproto 两个用例，见 testing.md §5.6。
+> Similar code: 三个 parcel 的 WriteInterface（先写一个「有没有」的 TAG 再写对象自己）与
+>               servicemanager 的拼包处同一模式，已一并修；binder / android 子树本机不编。
+> ```
+
+> **Invariant**
+>
+> ```text
 > Invariant:  读回一个数组之后，必须按「方法声明的元素类型」核对字节里声称的 kind。
 > Violation:  字节里说是什么 kind 就按什么 kind 读 → 声明的字节数比实际宽 → 越界读。
 > Fix:        CheckArrayElementKind(param, array)（comorpc.h/.cpp），CProxy 与 CStub 读回数组后都调用；
@@ -181,6 +199,5 @@ InterfaceStub::Invoke(argParcel, resParcel)
 
 * `CZMQUtils::get_monitor_event`（CZMQUtils.cpp 附近）读 zeromq monitor 首帧时不问 `zmq_msg_size`
   就 `*(uint16_t*)` / `*(uint32_t*)` 读 6 个字节。
-* 若干 `Write*` 的 ECode 被丢弃（best-effort 语义；失败即对端读到短包）。
 * ZMQ 退出期 teardown UAF：还有一类地址没认出来。
 * ZeroMQ 退出现 noise：`Context was terminated` 这类 teardown ERROR 是既存的。

@@ -60,7 +60,7 @@ Status:
 | # | 位置 | 问题 | 严重性 | 状态 |
 |---|---|---|---|---|
 | B1 | `como/runtime/rpc/ZeroMQ/CZMQUtils.cpp:881-882`（`get_monitor_event` 第一帧） | 不问 `zmq_msg_size` 就 `*(uint16_t*)(data)` 与 `*(uint32_t*)(data+2)` 读 6 个字节（第二帧其实检查了 size） | 中（对端是本进程 libzmq 的 monitor socket，进程内伪造不出短帧） | 未修 / 无回归测试可行 |
-| B2 | `CStub.cpp`、`CProxy.cpp`、`CZMQChannel.cpp` 若干处 | `Write*` 的 `ECode` 被丢弃（best-effort 语义）：写失败即对端读到短包 | 中 | 未修 |
+| B2 | `CStub.cpp` / `CProxy.cpp` / `CZMQChannel.cpp` / 三个 parcel / `servicemanager` 共 8 个源文件 | 组装答案（与请求）时丢弃 `Write*` 的 `ECode`（best-effort 语义），短包照样发出；**且 parcel 自身会撒谎**：`Write` 返回 `mError`，而 `GrowData` 失败（超过 `ComoConfig::MAX_SIZE_Parcel`）不写 `mError` → 一个字节都没写进去却回答 `NOERROR`，连查了返回值的调用方也被骗 | 中 | **已修**（2026-10-01，守护用例 `RPCProto.AnAnswerThatHasNoRoomForItsBeginningIsNotHandedOver` 与 `…ForItsResultIsNotHandedOverEither`）。注：`como/runtime/rpc/binder/*` 与 `servicemanager/lib/android/*` 两棵子树本机不编译，那里的同模式改动没有经过编译器验证 |
 | B3 | `DebugUtils::get_items` 与 `/proc/<pid>/stat` 的 comm 字段 | 按空格计数：进程名含空格（`/proc/<pid>/stat` 的 comm 带括号和空格）时字段错位 → CPU 时间取自错误字段。
     超界之后返回 nullptr 那一部分已经修了，「按空格计数」本身没有 | 中 | TODO |
 | B4 | `CircleBuffer` | `Clear()` / `GetReadPos()` / `GetWritePos()` 不加锁（`Write`/`Read` 加锁）；`Write` 对 `count ≥ 容量/2` 直接拒写 → monitor 的长日志行被静默丢弃 | 低 | 已记录，未修 |
