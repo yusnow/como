@@ -1418,6 +1418,292 @@ static_assert(8 == offsetof(TestData, timestamp), "the timestamp is last");
 static_assert(16 == sizeof(TestData), "a TestData is sixteen bytes");
 static_assert(8 == alignof(TestData), "a TestData is aligned to eight bytes");
 
+TEST(DataViewResize, AViewThatGrowsAndTheBlockThatIsGivenRoomForIt)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    for (Long i = 0;  i < 8;  i++) {
+        EXPECT_EQ(NOERROR, view->SetUint8(i, (Byte)0xAB));
+    }
+
+    ASSERT_EQ(NOERROR, view->Resize(24));
+
+    Long byteOffset = -1;
+    Long byteLength = -1;
+    EXPECT_EQ(NOERROR, view->GetByteOffset(byteOffset));
+    EXPECT_EQ(NOERROR, view->GetByteLength(byteLength));
+    EXPECT_EQ(0, byteOffset);
+    EXPECT_EQ(24, byteLength);
+
+    /**
+     * The block was given the bytes the view needed: what it is asked about
+     * is the view, but it is the block that has to hold them.
+     */
+    Long lengthOfBlock = -1;
+    EXPECT_EQ(NOERROR, buffer->GetByteLength(lengthOfBlock));
+    EXPECT_EQ(24, lengthOfBlock);
+
+    /**
+     * What the view stood for is still there, and what it newly stands for
+     * is zero.
+     */
+    std::vector<Byte> bytes = BytesOf(view);
+    ASSERT_EQ(24u, bytes.size());
+    for (Long i = 0;  i < 8;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0xAB), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+    for (Long i = 8;  i < 24;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+
+    /**
+     * The bytes that are new are bytes that can be written: a view that was
+     * given room is a view whose whole length is there.
+     */
+    EXPECT_EQ(NOERROR, view->SetUint8(23, (Byte)0x7F));
+    Byte last = 0;
+    EXPECT_EQ(NOERROR, view->GetUint8(23, last));
+    EXPECT_EQ(BitsOf((Byte)0x7F), BitsOf(last));
+
+    /**
+     * And what is past the end of it is out of range, the same as it is for
+     * a view whose length was never changed.
+     */
+    Byte value = 0;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, view->GetUint8(24, value));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, view->SetUint8(24, (Byte)0x01));
+}
+
+TEST(DataViewResize, WhatGrowingGivesWhereTheBytesAlreadyWere)
+{
+    /**
+     * The bytes the view is given may be bytes the block had already: growing
+     * into them is not the same as being given new ones, and what is given is
+     * zero either way.
+     */
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(32);
+    AutoPtr<como::util::typescript::IDataView> whole = NewView(buffer);
+    for (Long i = 0;  i < 32;  i++) {
+        EXPECT_EQ(NOERROR, whole->SetUint8(i, (Byte)0xEE));
+    }
+
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer, 0, 4);
+    ASSERT_TRUE(nullptr != view);
+
+    ASSERT_EQ(NOERROR, view->Resize(16));
+
+    Long lengthOfBlock = -1;
+    EXPECT_EQ(NOERROR, buffer->GetByteLength(lengthOfBlock));
+    EXPECT_EQ(32, lengthOfBlock);
+
+    std::vector<Byte> bytes = BytesOf(view);
+    ASSERT_EQ(16u, bytes.size());
+    for (Long i = 0;  i < 4;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0xEE), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+    for (Long i = 4;  i < 16;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+
+    /**
+     * The bytes past the view are the block's, and nobody asked them for
+     * anything.
+     */
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, whole->GetUint8(31, value));
+    EXPECT_EQ(BitsOf((Byte)0xEE), BitsOf(value));
+}
+
+TEST(DataViewResize, WhatShorteningDropsAndWhatGrowingBackGives)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    for (Long i = 0;  i < 16;  i++) {
+        EXPECT_EQ(NOERROR, view->SetUint8(i, (Byte)(0x10 + i)));
+    }
+
+    ASSERT_EQ(NOERROR, view->Resize(4));
+
+    Long byteLength = -1;
+    EXPECT_EQ(NOERROR, view->GetByteLength(byteLength));
+    EXPECT_EQ(4, byteLength);
+
+    /**
+     * The block is not shortened with the view: the bytes it has are the
+     * bytes it was given, and a view that stops standing for some of them
+     * gives nothing back to anybody.
+     */
+    Long lengthOfBlock = -1;
+    EXPECT_EQ(NOERROR, buffer->GetByteLength(lengthOfBlock));
+    EXPECT_EQ(16, lengthOfBlock);
+
+    std::vector<Byte> bytes = BytesOf(view);
+    ASSERT_EQ(4u, bytes.size());
+    for (Long i = 0;  i < 4;  i++) {
+        EXPECT_EQ(BitsOf((Byte)(0x10 + i)), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+
+    Byte value = 0;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, view->GetUint8(4, value));
+
+    /**
+     * Growing back gives zero and not the bytes that were dropped: they went
+     * back to being bytes of the block that this view does not stand for.
+     */
+    ASSERT_EQ(NOERROR, view->Resize(16));
+    bytes = BytesOf(view);
+    ASSERT_EQ(16u, bytes.size());
+    for (Long i = 0;  i < 4;  i++) {
+        EXPECT_EQ(BitsOf((Byte)(0x10 + i)), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+    for (Long i = 4;  i < 16;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+}
+
+TEST(DataViewResize, AViewThatDoesNotBeginAtTheFirstByteOfTheBlock)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> whole = NewView(buffer);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer, 8, 8);
+    ASSERT_TRUE(nullptr != view);
+
+    for (Long i = 0;  i < 8;  i++) {
+        EXPECT_EQ(NOERROR, view->SetUint8(i, (Byte)0xCD));
+    }
+
+    ASSERT_EQ(NOERROR, view->Resize(24));
+
+    /**
+     * Where the view begins does not move, and the block has to be as long
+     * as the end of the view: 8 bytes before it and 24 of it.
+     */
+    Long byteOffset = -1;
+    Long byteLength = -1;
+    EXPECT_EQ(NOERROR, view->GetByteOffset(byteOffset));
+    EXPECT_EQ(NOERROR, view->GetByteLength(byteLength));
+    EXPECT_EQ(8, byteOffset);
+    EXPECT_EQ(24, byteLength);
+
+    Long lengthOfBlock = -1;
+    EXPECT_EQ(NOERROR, buffer->GetByteLength(lengthOfBlock));
+    EXPECT_EQ(32, lengthOfBlock);
+
+    /**
+     * The bytes of the block that the view never stood for are nobody's to
+     * change, and what it did stand for is where it was.
+     */
+    Byte value = 0;
+    for (Long i = 0;  i < 8;  i++) {
+        EXPECT_EQ(NOERROR, whole->GetUint8(i, value));
+        EXPECT_EQ(BitsOf((Byte)0), BitsOf(value)) << "byte " << i;
+    }
+    for (Long i = 8;  i < 16;  i++) {
+        EXPECT_EQ(NOERROR, whole->GetUint8(i, value));
+        EXPECT_EQ(BitsOf((Byte)0xCD), BitsOf(value)) << "byte " << i;
+    }
+
+    std::vector<Byte> bytes = BytesOf(view);
+    ASSERT_EQ(24u, bytes.size());
+    for (Long i = 0;  i < 8;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0xCD), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+    for (Long i = 8;  i < 24;  i++) {
+        EXPECT_EQ(BitsOf((Byte)0), BitsOf(bytes[(size_t)i])) << "byte " << i;
+    }
+}
+
+TEST(DataViewResize, TwoViewsOverOneBlockAfterOneOfThemIsGivenRoom)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> first = NewView(buffer);
+    AutoPtr<como::util::typescript::IDataView> second = NewView(buffer);
+    ASSERT_TRUE(nullptr != first);
+    ASSERT_TRUE(nullptr != second);
+
+    /**
+     * The block is asked for room it cannot make where its bytes are, which
+     * is what a block that grows does: what the second view walks is not the
+     * memory it walked before, and it has to be asked where that is now.
+     */
+    ASSERT_EQ(NOERROR, first->Resize(4096));
+
+    Long byteLength = -1;
+    EXPECT_EQ(NOERROR, second->GetByteLength(byteLength));
+    EXPECT_EQ(8, byteLength);
+
+    /**
+     * What one of them writes the other one reads: there is one block, and
+     * both views are over the bytes of it and not over a copy.
+     */
+    EXPECT_EQ(NOERROR, second->SetInt32(0, (Integer)0x11223344, true));
+    Integer written = 0;
+    EXPECT_EQ(NOERROR, first->GetInt32(0, written, true));
+    EXPECT_EQ(BitsOf((Integer)0x11223344), BitsOf(written));
+
+    /**
+     * A view made over the block after it was given room sees the same
+     * bytes: there is one run of bytes, whichever view is asking, and a view
+     * that was there before the block moved cannot be the one that says so.
+     */
+    AutoPtr<como::util::typescript::IDataView> after = NewView(buffer);
+    ASSERT_TRUE(nullptr != after);
+    EXPECT_EQ(NOERROR, after->GetInt32(0, written, true));
+    EXPECT_EQ(BitsOf((Integer)0x11223344), BitsOf(written));
+
+    EXPECT_EQ(NOERROR, first->SetUint8(4095, (Byte)0x5A));
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, first->GetUint8(4095, value));
+    EXPECT_EQ(BitsOf((Byte)0x5A), BitsOf(value));
+
+    /**
+     * And the second view is still a view of eight bytes: being given room
+     * is a thing that happens to a view, and not to the block's other views.
+     */
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, second->GetUint8(8, value));
+}
+
+TEST(DataViewResize, WhatIsAnsweredForALengthThatIsNotThere)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->Resize(-1));
+
+    /**
+     * A view over bytes that belong to somebody else: what is behind it is a
+     * run of bytes of C++, whose length is not this block's to change, so a
+     * view over it may be made shorter or longer within it and no further.
+     */
+    Byte data[8];
+    ::memset(data, 0x5C, sizeof(data));
+    AutoPtr<como::util::typescript::IDataView> over;
+    ASSERT_EQ(NOERROR, DataViewAbi::Over(data, 8, &over));
+    ASSERT_TRUE(nullptr != over);
+
+    EXPECT_EQ(NOERROR, over->Resize(8));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, over->Resize(9));
+
+    /**
+     * What was asked for and not given leaves the view as it was.
+     */
+    Long byteLength = -1;
+    EXPECT_EQ(NOERROR, over->GetByteLength(byteLength));
+    EXPECT_EQ(8, byteLength);
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, over->GetUint8(7, value));
+    EXPECT_EQ(BitsOf((Byte)0x5C), BitsOf(value));
+    for (size_t i = 0;  i < sizeof(data);  i++) {
+        EXPECT_EQ(0x5C, (int)data[i]) << "byte " << i;
+    }
+}
+
 TEST(DataViewZeroCopy, AViewOverTheFieldsOfAStruct)
 {
     TestData data;
