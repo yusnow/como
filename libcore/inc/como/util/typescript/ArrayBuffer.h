@@ -93,6 +93,12 @@ public:
     /**
      * The first byte of the block, for the C++ that wants to walk it itself.
      * It is null for a block of no bytes at all.
+     *
+     * It is the address of the bytes now, and not one to go on holding: what
+     * this answers is where the block is at the moment of asking, and a block
+     * that is given room - see EnsureByteLength, which is what
+     * IDataView::Resize asks of it - may be given it somewhere else than where
+     * its bytes were. Ask again rather than remember.
      */
     Byte* GetData();
 

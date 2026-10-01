@@ -1667,6 +1667,57 @@ TEST(DataViewResize, TwoViewsOverOneBlockAfterOneOfThemIsGivenRoom)
     EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, second->GetUint8(8, value));
 }
 
+TEST(DataViewResize, WhatTheApiThatAnswersTheBytesAnswersAfterTheViewIsGivenRoom)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    COMO_DataView before;
+    ASSERT_EQ(NOERROR, DataViewAbi::Get(view, &before));
+    ASSERT_TRUE(nullptr != before.data);
+    EXPECT_EQ(8, before.byteLength);
+
+    /**
+     * Room the block cannot make where its bytes are: what it is given is
+     * somewhere else, and the address that was answered above is the address
+     * of memory that is nobody's from here on - which is why nothing reads
+     * through `before` in this test, not even to see whether it moved.
+     */
+    ASSERT_EQ(NOERROR, view->Resize(4096));
+
+    COMO_DataView after;
+    ASSERT_EQ(NOERROR, DataViewAbi::Get(view, &after));
+    ASSERT_TRUE(nullptr != after.data);
+    EXPECT_EQ(4096, after.byteLength);
+
+    /**
+     * Where the bytes are now is one address, whichever view is asked: a
+     * view that was there before the block was given room cannot go on
+     * answering the address it answered then.
+     */
+    AutoPtr<como::util::typescript::IDataView> fresh = NewView(buffer);
+    ASSERT_TRUE(nullptr != fresh);
+    COMO_DataView abiOfFresh;
+    ASSERT_EQ(NOERROR, DataViewAbi::Get(fresh, &abiOfFresh));
+    EXPECT_EQ(abiOfFresh.data, after.data);
+
+    /**
+     * What is written through the address answered now is what the view
+     * reads, and what the fresh view reads too: the bytes are where this
+     * says they are, and there is one run of them.
+     */
+    ::memset(after.data, 0x3C, 4096);
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, view->GetUint8(0, value));
+    EXPECT_EQ(BitsOf((Byte)0x3C), BitsOf(value));
+    EXPECT_EQ(NOERROR, view->GetUint8(4095, value));
+    EXPECT_EQ(BitsOf((Byte)0x3C), BitsOf(value));
+    EXPECT_EQ(NOERROR, fresh->GetUint8(4095, value));
+    EXPECT_EQ(BitsOf((Byte)0x3C), BitsOf(value));
+}
+
 TEST(DataViewResize, WhatIsAnsweredForALengthThatIsNotThere)
 {
     AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
