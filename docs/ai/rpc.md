@@ -1,0 +1,186 @@
+# rpc.md —— Proxy / Stub / Parcel / 通道
+
+State: **Current**。
+
+---
+
+## 1. 三种调用形态
+
+| 形态 | 路径 | 用了 parcel 吗 | 用途 |
+|---|---|---|---|
+| 本地直调 | 调用方 → 虚函数 → 实现 | 否 | 进程内的常规调用 |
+| Local RPC | `CoCreateStub(obj, RPCType::Local, stub)` → `stub->Invoke(argParcel, resParcel)` | 是 | 序列化边界测试、带 monitor 记录的调用 |
+| 跨进程 RPC | `CProxy` → 通道（DBus / ZeroMQ / Binder）→ 服务端捕捉线程 → `CStub` | 是 | 真正的跨进程 |
+
+**三者共享同一套 proxy/stub + parcel**，所以改 parcel 布局或 unmarshal 逻辑时，三种形态都要考虑。
+
+## 2. 包格式（已与当前代码核对）
+
+请求（`CProxy::ProxyEntry`）：
+
+```text
+[Integer RPC_MAGIC_NUMBER][Integer interfaceIndex][Integer methodIndex + 4][Long uuid64][参数…]
+             4               4                       4                        8
+   parcel 里标量按 8 对齐 → 三个 Integer 之后 Long 从偏移 16 开始 → 没有参数时调用头是 24 字节
+```
+
+回包（`CStub` 侧）：
+
+```text
+[Integer RPC_MAGIC_NUMBER][Long uuid64][返回值/出参…]
+   读取结果时 SetDataPosition(0) 读 magic，然后 SetDataPosition(8 * 2) 才开始读结果
+   （unmarshal 那边自己是 SetDataPosition(8 * 3)）
+```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  调用头的长度是 24 字节（不是 20）。
+> Violation:  手写 parcel 只写 20 字节头（Integer+Integer+Integer 然后立刻 Long）。
+> Reason:     标量 8 对齐；20 字节的写法「看起来能用」只是因为服务端把那次失败的 ReadLong 忽略掉了。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  方法索引到元数据里要 + 4（methodIndex + 4）。
+> Violation:  用调用方给的 index 直接问元数据。
+> Reason:     每个接口的方法表前四个是 IInterface 自己那四个方法。
+>             这个值在代理建成时就缓存在 InterfaceProxy::mMethods —— 不要在每次调用时重问元数据。
+> ```
+
+## 3. Proxy 侧
+
+```text
+InterfaceProxy::ProxyEntry()
+  GET_REG() 抓调用方的参数寄存器（compile 时必须 no_sanitize_address / no_sanitize("thread")，见 §9）
+  → 找到 interface(method) → 打包 argParcel → 选路径：
+      未声明超时（mTimeout == 0）：本线程直接 mChannel->Invoke，并用 CallTimeout 把截止期传给传输层
+      声明了超时：交给 ThreadPoolChannelInvoke（TPCI）的一个 worker
+  → 回包：resParcel->SetDataPosition(0) 读 magic，SetDataPosition(8*2) 读结果
+  → 数组类参数用 CheckArrayElementKind(param, array) 核对元素类型
+```
+
+* 超时的单位是**微秒**（CDL 里 `const Long timeout`）。
+* 直发 vs 线程池是**量化后的决策**（`performance.md`）：24 个调用者，
+  线程池版 38k calls/s（worker 是并发上限，8 个 worker 让 24 个调用者排队），直发+连接数放宽后 55k。
+  声明了超时的调用**必须**走 worker：正在被阻塞的调用不可能「被收回」。
+
+## 4. Stub 侧
+
+```text
+InterfaceStub::Invoke(argParcel, resParcel)
+   UnmarshalArguments → 每一项都要问 ECode；失败就返回，不要「记一条日志然后照常调用」
+  → 调用目标方法
+  → 把返回值/出参写进 resParcel：WriteInteger(RPC_MAGIC_NUMBER) + WriteLong(uuid64) + 值
+```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  每一个 Read* 的 ECode 都要接住；读不出来就是「这次调用没有参数/没有回答」。
+> Violation:  ReadInteger(magicParcel); （丢弃返回值）+ 变量不初始化 → 拿栈上的残留去比对，
+>             还把它打出来：`Bad result packet: Magic Number: 0x...` 说的可能根本不是包里的数。
+>             同理 stub 侧曾经「log 并且忽略」每次失败的读 → 缺参的请求照样被调，用的是未初始化的值。
+> Fix:        CStub::UnmarshalArguments 读失败就 return ec；CProxy 回包那两处（含 2085 行附近）
+>             变量初始化 + 判 ECode。
+> Regression: test/bug_hunting/rpcproto。
+> Similar code: 任何 Read*/Write* 后面没问返回值的写法 —— 修完一处就全树搜裸调用，别只改一个地方。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  读回一个数组之后，必须按「方法声明的元素类型」核对字节里声称的 kind。
+> Violation:  字节里说是什么 kind 就按什么 kind 读 → 声明的字节数比实际宽 → 越界读。
+> Fix:        CheckArrayElementKind(param, array)（comorpc.h/.cpp），CProxy 与 CStub 读回数组后都调用；
+>             MarshalUtils 里解嵌套数组的 GetElementType 循环也要在失败/空值时 break。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  空的 parcel / 空的 SetData 也要放过它先前持有的一切。
+> Violation:  Array 的 FreeData 在 size == 0 时直接返回 → 原来那块数据泄漏。
+> Fix:        提交 ba9a7e8c。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  调用方必须创建两份 parcel：argParcel 和 resParcel。
+> Violation:  resParcel 传 nullptr。
+> Reason:     InterfaceStub::Invoke 往 resParcel 里写回答并解引用它（空指针在 CStub.cpp 附近直接 SEGV）。
+> ```
+
+## 5. 通道与并把
+
+| 通道 | 目录 | 线程由谁提供 |
+|---|---|---|
+| D-Bus | `rpc/dbus/`（`CDBusChannel`） | dispatcher 池、TPCI；连接数上限 `ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM`（曾 10 → 20） |
+| ZeroMQ | `rpc/ZeroMQ/`（`CZMQChannel`、`CZMQUtils`、`ThreadPoolZmqActor`） | TPZA：每 worker 自己的 REP socket；客户端每线程一只 REQ socket |
+| Binder | `rpc/binder/` | 本树不构建 |
+
+**ZeroMQ 客户端**：`ZMQ_REQ` 要求严格 send→recv 交替，所以多个线程共用一只 socket 是不可能的；
+现在是 `static thread_local PerThreadRequestSockets`，不是 `mSocket` 成员（多线程共用一个 channel 对象时会互相覆盖）。
+服务端的处理线程数（`ThreadPoolZmqActor` 的 worker 数）**保持默认值 1**——改了没有收益且会让 soak 变红，见 `design-decisions.md` 的 rejected 表。
+
+## 6. 导出对象注册表与服务生命周期
+
+`rpc/registry.*`：`RegisterExportObject` / `UnregisterExportObject` / `UnregisterExportObjectById`，
+以及对系统服务的一个标记：`MarkExportObjectAsService` / `IsExportObjectService`。
+
+> **Invariant**
+>
+> ```text
+> Invariant:  一个调用方放开远端对象（Object_Release / ReleasePeer / IProxy::ReleaseStub）时，
+>             注销的只是「它自己手上那一份」；如果这个导出对象是服务，条目必须留下。
+> Violation:  两条路径都 UnregisterExportObjectById → 连 AddRemoteService 放上去的服务也删。
+>             症状：先跑一遍普通客户端、再跑并发客户端 → 后者全红；名字还在 servicemanager 里、
+>             进程还活着，但服务端答 `GetComponentMetadata: Bad eventCode 0x80000007`。
+> Reason:     服务是daemon、是多个调用方共用的；它的生命由注册者负责，不属于任何一个调用方。
+>             谁是服务，唯一说得准的地方是 CZMQInterfacePack::SetServerName（AddRemoteService 正是这么做的）。
+> Regression: ClientZmqConcurrentTest.AServiceIsStillThereAfterACallerHasLetGoOfIt（提交 37e577a5）
+> ```
+
+## 7. servicemanager
+
+服务端 `AddRemoteService(host, name, …)`，客户端 `GetRemoteService(name)`。它是独立进程，
+名字表与「服务还能兑现调用」是两件事（见上面那条 Invariant）。
+
+**跨进程 bench 的坑**：客户端必须先 `ComoConfig::AddZeroMQEndpoint` 注册三个端点
+（默认 localhost 8085 / Service1 8082 / ServiceManager 8088），否则 `GetRemoteService` 拿不到东西。
+
+## 8. 进程内测试 RPC 层的办法（无需起第二个进程）
+
+```text
+创建任一 libcore coclass 的对象
+→ CoCreateStub(object, RPCType::Local, stub)
+→ CoCreateParcel(RPCType::Local, parcel)   // 两份：argParcel 与 resParcel
+→ parcel->SetData(bytes, size)（会拷贝）
+→ stub->Invoke(argParcel, resParcel)
+```
+
+* 手工构造包时**必须在参数之前写 24 字节调用头**（magic / interfaceIndex / methodIndex+4 / uuid64），
+  否则第一个参数读失败、显示成 null。
+* 想遍历可以尝试的方法：`IMetaComponent::GetAllCoclasses` → `IMetaCoclass::GetAllInterfaces` /
+  `IMetaInterface::GetMethod`，用 `IMetaParameter::GetIOAttribute()` / `GetTypeKind()` 筛出有 IN 参数的方法。
+  已知的事実：libcore 里只有 `SetChoices([in] Array<Double> limits, [in] Array<String> formats)` 的首参是 IN 且元素宽于 1 字节的数组；
+  没有任何 IN `Array<Long>`；IN `Array<Char>` / `Array<Byte>` 很多。
+
+## 9. 两条编译层面的硬约束
+
+1. `InterfaceProxy::ProxyEntry()` 用 `GET_REG()` 抓调用方的参数寄存器，
+   因此必须 `__attribute__((no_sanitize_address, no_sanitize("thread")))`：
+   TSan 下的 `__tsan_func_entry()` 在第一个语句之前被调用并重写 rsi/rdx/rcx/r8/r9 →
+   第一次 RPC 调用在解回答包时 `DEADLYSIGNAL`（DBus 与 ZeroMQ 两个通道都是）。
+2. 把运行时 `.cpp` 编进测试二进制时，`Mutex` 不是 `COM_PUBLIC`（release 树 -fvisibility=hidden）→
+   链接不到 `Mutex::Lock`。这类二进制里只能用导出的东西或纯 pthread（TPCI 的 `sInstanceLock` 就是这么改成 `pthread_mutex_t` 的）。
+
+## 10. 已知遗留（详见 `known-issues.md`）
+
+* `CZMQUtils::get_monitor_event`（CZMQUtils.cpp 附近）读 zeromq monitor 首帧时不问 `zmq_msg_size`
+  就 `*(uint16_t*)` / `*(uint32_t*)` 读 6 个字节。
+* 若干 `Write*` 的 ECode 被丢弃（best-effort 语义；失败即对端读到短包）。
+* ZMQ 退出期 teardown UAF：还有一类地址没认出来。
+* ZeroMQ 退出现 noise：`Context was terminated` 这类 teardown ERROR 是既存的。

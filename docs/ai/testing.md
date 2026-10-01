@@ -1,0 +1,158 @@
+# testing.md —— 测试体系与质量要求
+
+State: **Current**。
+
+---
+
+## 1. 测试树
+
+```text
+test/libcore/       libcore API 的行为测试（按包组织：como/core/byte、como/core/float …）
+test/runtime/       Runtime 的行为测试：array / string / reflection / rpc / util / mutex …
+test/bug_hunting/   为「已修的具体 bug」建的守护用例：monitor / reflect / rpcproto / parcel / uuid /
+                    collections / concurrency / core / lifecycle / load / metadata / nio / parse /
+                    soak / zeromq / invokepool …
+test/stress/        大压力驱动器（用法见 docs/StressTest.md）
+test/bench/         性能测量（不会被套件跑：名字不以 test 开头）
+test/compiler*      CDL 编译器相关的测试
+```
+
+**跑它们**：`context.md` §2。
+
+## 2. 怎么登记一个新的 gtest 二进制
+
+按 `test/runtime/util/CMakeLists.txt` 的现有形状新增一组：
+
+```cmake
+set(SOURCES15
+    testCpuCoreUtils.cpp
+)
+
+add_executable(testCpuCoreUtils
+    ${SOURCES15})
+
+target_link_libraries(testCpuCoreUtils comort.so ${GTEST_LIBS})
+target_include_directories(testCpuCoreUtils
+    PRIVATE ${PROJECT_DIR}/como/runtime/monitor)     # 需要 Runtime 内部头文件时
+add_dependencies(testCpuCoreUtils comort gtest gtest_main)
+
+COPY(testCpuCoreUtils ${UTIL_OBJ_DIR}/testCpuCoreUtils ${BIN_DIR})
+```
+
+`test/test/CMakeLists.txt` 之类会 `add_subdirectory` 进来；`runAllTests.sh` 按 `-name 'test*'` 在 `${OUT_PATH}/test` 下扫。
+
+## 3. 用例命名约定
+
+近期的积累形成了一个**值得继续的约定**：用例名是一句完整的英文陈述，说清「什么条件、应该发生什么」：
+
+```text
+WhateverIsWrittenComesBackInThatOrder                        写进去的东西按原样回来
+NothingInItIsNothingToGiveUp                                 什么都没有就没有东西可放弃
+WhatManyThreadsWriteComesOutInTheOrderEachOfThemWroteIt      多线程各自写的，各自都按顺序出来
+AMonitorLeftBehindByAThreadThatIsGoneIsGivenToTheNextCaller   被死了的线程留下的监视器交给下一个等待者
+AServiceIsStillThereAfterACallerHasLetGoOfIt                  一个调用方放开服务之后，服务还在
+```
+
+比 `testWrite` / `testRead` 好在哪：失败的时候读 `[  FAILED  ]` 那一行就能知道被破坏的是哪一条语义契约。写新用例请照这个来。
+
+## 4. 质量要求：一个 bug 的守护用例要覆盖什么
+
+不要只覆盖正常路径。至少过一遍这张表：
+
+| 类别 | 本项目里的具体做法 |
+|---|---|
+| 边界 | 空缓冲 / 空数组 / 空 parcel / 容量 0、1、2、3 |
+| 异常路径 | 打不开的文件、不存在的 pid、读失败的 parcel、返回失败的方法 |
+| 并发 | 多条线程同时到；**以及错峰到达**（见 §5.3） |
+| 随机组合 | 差分对照模型 × 多种容量 × 几千步随机；种子打印出来并支持环境变量复现 |
+| RPC | 手写包喂给 `stub->Invoke`（`rpc.md` §8）；跨进程则起 servicemanager + service + client |
+| 长时间运行 | `test/bug_hunting/soak`（配置 `--duration`）与 `test/stress` |
+| 资源泄漏 | 前后对比 `/proc/self/fd` 条目数、`/proc/self/task` 线程数 |
+| 压力 | 多种子连跑 N 遍；不要只看一次通过就算 |
+
+**不为了通过测试而改变测试的语义**（这条最容易被违反）：
+某个用例有假红时，正确做法是先确认「这份红是不是因为修好的东西被破坏了」；
+只有在证明「这条断言本身不能被确定地判」之后，才改判据，并且要把判据改得更准而不是更松。
+
+## 5. 有效技法（本项目已经用过、可以照搬）
+
+### 5.1 差分对照模型（比断言具体数值可靠得多）
+
+找一个简单到不可能错的参照实现，两者跑同一串随机动作，每一步比对**答了什么**与**具体内容**：
+
+```text
+CircleBuffer ↔ 「字节队列」模型（同容量、同「放不下就丢最旧的」策略）
+  · 容量 3/4/5/8/9/16/17/64/201/1000 × 各三千步随机 Write/Read/DiscardedRead/Clear
+  · 种子打印出来，并支持从外部给（CIRCLEBUFFER_SEED）——失败的人可以立刻复现同一趟
+```
+
+### 5.2 与「系统自己知道的答案」对照
+
+```text
+CpuCoreUtils 的 GetProcMem / GetProcVirtualmem：
+  测试进程自己读 /proc/self/status 里 VmRSS: / VmSize: 后面的数，与函数的回答对照
+  （两次读之间内存会变 → 允许半个身位/1 MB 的抖动），并断言「虚拟 ≥ 驻留」。
+  这一条抓住了「按行号取字段」那个 bug：驻留答 0、虚拟答的是一个线程组 id。
+```
+
+### 5.3 并发：错峰到达 + 判据不要用崩溃
+
+```text
+· 8 条线程同时到 → 全部看到未构建 → 全部去排队 → 永远撞不到那个窗口（12/12 全绿的假象）
+  ⇒ 第 t 条线程放行后再忙等 t*600 ns
+· 判据写成「记下每个方法被拒的次数，跑完之后单线程再问一次」：
+  「并发时被拒、单线程却答得上」的才算数
+  （libcore 里有 24 个方法本来就无法建清单，断言 failed==0 会 100% 假红）
+```
+
+### 5.4 /proc 是免费-yellow instrument
+
+```text
+崩溃率不可靠，计数可靠：
+  ls /proc/self/task | wc -l        线程还在不在
+  ls /proc/self/fd   | wc -l        FD 泄漏
+  /proc/<pid>/task/<tid>/stat       每线程 CPU（utime+stime 前后差）
+把「改前 / 改后」都量化成这些数，再下结论。
+```
+
+### 5.5 退出期的东西怎么被测
+
+```text
+· 在静态量之后析构的守卫对象里做计数（atexit 不行，它在库静态析构之前就跑完）
+· #explicit test 用自己的 exit handler 注册 —— 必须注册在足够早的位置
+· 不要指望 Asan 打印完整的栈：退出期的报告永远只有三行
+  （symbolize=0 / halt_on_error=0 / fast_unwind=1 / sleep_before_dying 都试过，无效。别再试）
+```
+
+## 6. 探针（instrument）规则
+
+```text
+Invariant:  会被 Report 的二进制不能登记进套件 —— runAllTests.sh 把「有 Asan 报告」当成 FAILED。
+Rule:       一个 ~30% 概率报 Asan 的探针必须保持未登记状态（试试 test/bug_hunting/{dbusconn,zmqpool,stubleak} 的状态：
+            源码在树里、故意没有 add_subdirectory）。
+Rule:       探针把 Runtime 的 .cpp 编译进自己时，那份源要单独加 -fvisibility=hidden：
+            无 hidden 的树里，可执行文件那份静态量进了动态符号表并被动态链接器也给库
+            → 同一个静态量被登记销毁两次 → 退出期 SEGV（提交 a2e38b7b，cov 树 5/5 → 0/5）。
+Rule:       这类二进制只能用导出的东西或纯 pthread（Mutex 不是 COM_PUBLIC，release 树链接不到）。
+```
+
+## 7. 假红 / 假绿清单（先排除这些再怀疑自己）
+
+| 现象 | 先怀疑 |
+|---|---|
+| 用例总数下降、某些二进制 `(0 cases)` | ZMQ 的 DEBUG 日志插进了 gtest 汇总行（`context.md` §6） |
+| libcore TIMEOUT(900 s) | 负载 / 有人手起了一个 servicemanager 在抢 CPU；先手跑确认（往往 0.04 s） |
+| 手跑 ZMQ/dbus 客户端全红 | 没起服务端（套件 rpc 段才起）；或有陈旧进程占端口 |
+| 退出期 Asan 报告但用例全绿 | 两个以上原因：进程里加载了两份 libcore.so（bin/target 与 out/target）导致的双重析构；teardown 时还在跑的 feeder 线程 |
+| 两个 placement-new 的 UUID 放在同一个缓冲区，哈希对不上 | 第二个 memcpy 覆盖了第一个的字节（测试自己的 bug，不是产品 bug） |
+| `String` 是空的 | 没有 `String(Integer, Char)` 这个构造函数，写法会静默匹配到别的重载 |
+
+## 8. 每个 Bug 提交应该带什么
+
+```text
+1. 「改之前是什么样」的具体输出（报错行、Asan 报告、错的数字），不要只说「会失败」
+2. 一个走到错误分支的最小复现（最好不依赖随机种子）
+3. 修完之后同一个复现的输出
+4. 至少一条进永久回归套件的用例
+5. 全树搜过同一个模式（`ai-engineering-rules.md`）
+```

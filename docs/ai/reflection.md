@@ -1,0 +1,171 @@
+# reflection.md —— 元数据与反射
+
+State: **Current**（含一处「历史理解 vs 当前代码」的差异，见 §6，Status: Needs confirmation）
+
+---
+
+## 1. 对象与入口
+
+```text
+Component（cdlc 生成的字节，随 .so 走）
+   └─ CMetaComponent      IMetaComponent：按名字/索引拿 Coclass、Interface、Enumeration、Constant
+        ├─ CMetaCoclass   IMetaCoclass： coclass 实现了哪些 interface、怎么 CreateObject
+        │    └─ CMetaConstructor / CMetaConstant
+        ├─ CMetaInterface IMetaInterface：这个接口有哪些 Method、Constant
+        │    └─ CMetaMethod     方法签名 → CreateArgumentList、GetParameterNumber…
+        │         └─ CMetaParameter（含 IOAttribute / TypeKind / TypeModification）
+        │              └─ CMetaType / CMetaValue
+        └─ CMetaEnumeration / CMetaEnumerator
+```
+
+公共入口：`comoobjapi.h` 的 `CoGetComponentMetadataWithPath` / `CoGetCoclassMetadata` …，
+以及 `comoreflapi.h` 的 `IMeta*` 系列。实现在 `como/runtime/reflection/`（`CMeta*.cpp`，`reflection.cpp`）。
+
+**索引语义**（这一段决定了你怎么给代理/桩排序）：
+
+```text
+Invariant:  所有的方法/参数都靠「索引」指认；interface 的方法是它在 IMetaInterface::GetMethod() 里的次序，
+            coclass 的接口是它在 IMetaCoclass::GetAllInterfaces() 里的次序。
+Violation:  用名字做运行时匹配。
+Reason:     跨进程调用的包里带的是 interfaceIndex / methodIndex（整数），
+            「Interface indexes are the order of GetAllInterfaces() and method indexes the order of GetMethod()」。
+```
+
+```text
+Invariant:  每个接口的方法表前四个是 IInterface 自己那四个（AddRef/Release/Probe/GetInterfaceID），
+            调用方拿到的 index 从它们之后算起 → 到元数据里要 + 4（methodIndex + 4）。
+Violation:  直接拿调用方的 index 去问元数据（差了四个，调到别人身上去）。
+Reason:     代码里的注释原话：“four methods every interface starts with come before the ones of the interface itself”。
+详见 design-decisions §18。
+```
+
+## 2. 惰性构建：唯一正确的模式
+
+```cpp
+// CMetaMethod::BuildAllParameters（CMetaConstructor / CMetaEnumeration 同）
+if (! mParametersBuilt.load(std::memory_order_acquire)) {
+    Mutex::AutoLock lock(mParametersLock);
+    if (! mParametersBuilt.load(std::memory_order_relaxed)) {
+        for (…最后一个槽…) { … }
+        // 最后一个槽填完才写！
+        mParametersBuilt.store(true, std::memory_order_release);
+    }
+}
+```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  「列表已建好」必须是一个独立的标志位，它与列表内容本身是两个东西。
+> Violation:  用「第 0 个槽是否非空」当标志（早先的模式），且第一个检查在锁之外。
+> Reason:     槽 0 是最先被填的那个：别的线程在它之后 Lock 之前，可能进入该处看到槽 0 已有值 →
+>             跳过加锁，拿着还空着一半的 mParameters 去用 → CProxy 里 param->GetType() 解引用空指针 → SEGV。
+> ```
+
+还差一半：`BuildAllParameters` 必须另外判 `nullptr != mMetadata`。
+
+```text
+Invariant:  como::IInterface 的四个方法是 CMetaComponent::BuildIInterface() 手工造的：mMetadata 为空、槽位已填好。
+Violation:  只判 mParametersBuilt 就去读 mMetadata->mParameterNumber。
+Reason:     与 CMetaInterface::BuildAllMethods 里那个 if (nullptr != mMetadata) 是同一个道理。
+```
+
+**触发构建的方法 vs 不触发的**（写测试时常用）：
+
+* 触发：`GetOutArgumentsNumber` / `CreateArgumentList`
+* 不触发：`GetParameterNumber`
+* 真正去读槽位：`CreateArgumentList`
+
+## 3. `CArgumentList` —— 参数清单
+
+一份清单就是一次调用的入参/出参容器（`IArgumentList`）。要点：
+
+* `ParameterInfo` 数组是**只读共享**的（`SharedParameterInfos`，`std::atomic` 引用计数）：方法元数据不变，不需要每次调用拷一份。
+* 造清单有两处优化：**模型池**（`ArgumentListModelPool`，提交 `2cf5c84a`）+ 热路径免锁 double-checked（`mArgListMemoryPublished`）。
+  模型的历史演变值得记住：
+
+```text
+Deprecated:  CMetaMethod / CMetaConstructor 各留一份清单当模型，所有调用者共用。
+             约定「没人往模型上写」，但没写在任何地方；而且每次调用都要在这一份上做一加一减
+             → 24 个调用者同时来时那个引用计数就是它们互相等的东西。
+Current:     取出—归还的模型池；借出期间没有别人会拿到同一份，所以「它可以被写」不再要小心。
+             取不到就自己造一个（池最后长到「曾经同时来过多少调用者」那么大就不再长）。
+             上次借的那份记在线程自己那里（连同是向谁借的一起记，因为一个池可能先走）。
+             槽之间隔开一条缓存行。
+```
+
+* 24 线程下「每次新造清单」的成本：120 ns → 56-64 ns（15.6~17.9M calls/s）。
+
+## 4. `IOAttribute` / `TypeKind` 的取值（写用例时要用）
+
+```cpp
+enum class IOAttribute { UNKNOWN = 0, IN = 1, OUT = 2, IN_OUT = 3, OUT_CALLEE = 4 };
+```
+
+**Invariant**
+
+```text
+Invariant:   OUT / OUT_CALLEE 的参数的地址是「被调用方自己的地方」，值写在回答包里交回来。
+Violation:   把 OUT 当成调用方填写的输入。
+Reason:      Proxy 侧在读回结果时按这个属性决定要不要回填。
+```
+
+相关检查：`CheckArrayElementKind`（comorpc.h/.cpp，见 `rpc.md`）。
+
+## 5. 怎样在进程里对反射做混淆/边界测试（可复用套路）
+
+```text
+1. CoGetComponentMetadataWithPath("libcore.so") 拿到 IMetaComponent
+2. GetAllCoclasses → GetAllMethods → 只收「参数数 ≥ 2」的方法
+   （只有一个参数的方法没有「第二个空槽」可撞，压不到 §2 那个 bug）
+3. 撞刁钻的时机（这里是真正能把它打出来的地方）：
+   · 错峰到达：第 t 条线程在栅栏放行后再忙等 t*600 ns。8 条线程同时到会全部看到标志未建→全部排队→永远撞不到那个窗口
+   · 判据不要看崩溃：记下「这个方法在这一趟被拒了几次」，跑完单线程再问一次，
+     「并发被拒、单线程却答得上」的才算（libcore 里有 24 个方法本来就无法建清单，断言 failed==0 会 100% 假红）
+```
+
+出处：`test/bug_hunting/reflect` 的 `ReflectConcurrent.ParametersAskedForTheFirstTimeByManyThreadsAtOnce`。
+
+## 6. 文档 / 历史理解 vs 当前代码
+
+### `CMetaMethod::mHotCode`：被回滚了一次，原因不明
+
+```text
+Documentation / historical understanding:
+    2026-09-27 的结论是「mHotCode 已改成 std::atomic<Integer>，relaxed 读写」，
+    依据是提交 fa957f92（ThreadSanitizer 前后对照：少了 CStub.cpp 那条 data race）。
+
+Current implementation:
+    como/runtime/reflection/CMetaMethod.h:123 → `Integer mHotCode;`（普通 int）。
+    写点没变：CStub.cpp:1054 在一次调用成功之后写 1；CStub.cpp:85 把方法的值继承给本次的清单。
+
+Difference:
+    提交 fa957f92 改成 std::atomic<Integer> 之后 11 分钟，被 32f65ec0 原样 revert，
+    回滚提交没有写任何理由；之后只有 2cf5c84a（模型池）碰过附近的代码。
+    因此「几条线程同时写同一个 Integer」在形式上的数据竞争仍然存在于当前代码。
+
+Status:
+    Needs confirmation —— 不知道这次回滚是因为编译/ABI/他处冲突，还是只是临时撤回。
+    若要再动它，先按 fa957f92 的方法复现一次 TSan 对照，并确认它没有破环别的东西。
+```
+
+**语义（与原子与否无关，必须守住）**：
+
+```text
+Invariant:  热度属于「方法」，不属于某一次调用、某一份清单。
+            它跳过的是三项检查（index 越界 / TypeKind / IOAttribute），三者的答案都只来自方法自己的元数据。
+Violation:  把它写在本次请求的清单上、用完即弃（曾经这么改过，已撤回：804d6e56）。
+Reason:     那等于让之后每一个调用方永远从头问起。
+边界:       热度由 stub 自己填的那份清单继承（CStub.cpp:85）；CreateArgumentList 交给普通调用方的清单仍从 0 开始问。
+守护用例:   test/bug_hunting/reflect 的 ReflectHot.WhatACallOverRPCLeavesBehindForTheNextCaller
+```
+
+## 7. 相关提交索引
+
+| 提交 | 内容 |
+|---|---|
+| `da83fd5e` `5256cf78` | 惰性构建的双重检查 / 无元数据的方法不再解引用空指针 |
+| `fb9d0756` | 建清单失败时把成员交回去，不去 delete 它们 |
+| `63559a3d` `42394c9f` | 元数据里「第几个」这类的数字，先问它指的是不是真有的那个 |
+| `2cf5c84a` | 模型池（见 §3） |
+| `fa957f92` → `32f65ec0` | 热标记原子化 → 回滚（见 §6） |
