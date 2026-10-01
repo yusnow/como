@@ -77,6 +77,12 @@ public:
      * Answers with the bytes of the view: the first of them, and how many
      * there are.
      *
+     * The address is the address of the bytes now, and not one to go on
+     * holding: a view that is given a new length - see IDataView::Resize - may
+     * be given it somewhere else than where the block was, and a pointer that
+     * was answered before that call is a pointer into memory that is nobody's.
+     * Ask again rather than remember.
+     *
      * Returns E_NULL_POINTER_EXCEPTION when either pointer handed in is null,
      * and E_ILLEGAL_ARGUMENT_EXCEPTION when what was handed in is not a view
      * of this library.

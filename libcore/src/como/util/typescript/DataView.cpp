@@ -66,7 +66,7 @@ static void ReverseBytes(
 DataView::~DataView()
 {
     mBuffer = nullptr;
-    mData = nullptr;
+    mBlock = nullptr;
     mByteOffset = 0;
     mByteLength = 0;
 }
@@ -143,8 +143,7 @@ ECode DataView::Constructor(
     }
 
     mBuffer = buffer;
-    mData = (nullptr == block->GetData()) ? nullptr
-                                          : block->GetData() + byteOffset;
+    mBlock = block;
     mByteOffset = byteOffset;
     mByteLength = byteLength;
     return NOERROR;
@@ -172,7 +171,7 @@ ECode DataView::Read(
      * offset that is not a multiple of two, four or eight is as good as one
      * that is.
      */
-    ::memcpy(bytes, mData + byteOffset, (size_t)size);
+    ::memcpy(bytes, GetData() + byteOffset, (size_t)size);
 
     if (littleEndian != HostIsLittleEndian()) {
         ReverseBytes(bytes, size);
@@ -190,14 +189,15 @@ ECode DataView::Write(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    Byte* data = GetData();
     if (littleEndian != HostIsLittleEndian()) {
         Byte ordered[8];
         ::memcpy(ordered, bytes, (size_t)size);
         ReverseBytes(ordered, size);
-        ::memcpy(mData + byteOffset, ordered, (size_t)size);
+        ::memcpy(data + byteOffset, ordered, (size_t)size);
     }
     else {
-        ::memcpy(mData + byteOffset, bytes, (size_t)size);
+        ::memcpy(data + byteOffset, bytes, (size_t)size);
     }
     return NOERROR;
 }
@@ -228,9 +228,50 @@ ECode DataView::GetByteLength(
     return NOERROR;
 }
 
+ECode DataView::Resize(
+    /* [in] */ Long newByteLength)
+{
+    if (0 > newByteLength) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * Whether the view fits in the block as it is, asked as a difference and
+     * not as a sum: the two of them may be larger than the largest number
+     * there is, and a sum that ran round would be a length that is smaller
+     * than the block and is not one it has.
+     */
+    const Long room = mBlock->GetByteLength() - mByteOffset;
+    if (newByteLength > room) {
+        ECode ec = mBlock->EnsureByteLength(mByteOffset, newByteLength);
+        if (FAILED(ec)) {
+            return ec;
+        }
+    }
+
+    /**
+     * What the view newly stands for is zero, whether those bytes were in the
+     * block before or were given to it just now: the block fills what it is
+     * given with zeros, and the bytes that were in it already are the ones
+     * this fills here.
+     */
+    Byte* data = GetData();
+    if ((nullptr != data) && (newByteLength > mByteLength)) {
+        const Long oldEnd = mByteLength;
+        const Long newEnd = (newByteLength < room) ? newByteLength : room;
+        if (newEnd > oldEnd) {
+            ::memset(data + oldEnd, 0, (size_t)(newEnd - oldEnd));
+        }
+    }
+
+    mByteLength = newByteLength;
+    return NOERROR;
+}
+
 Byte* DataView::GetData()
 {
-    return mData;
+    Byte* data = mBlock->GetData();
+    return (nullptr == data) ? nullptr : data + mByteOffset;
 }
 
 Long DataView::GetByteLength()

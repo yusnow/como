@@ -72,6 +72,25 @@ public:
         /* [out] */ Long& byteLength) override;
 
     /**
+     * Makes room for a view that begins at byteOffset and is byteLength bytes
+     * long, which is what IDataView::Resize asks of the block behind the
+     * view: the block is given as many bytes as that needs when it has fewer,
+     * and every byte it did not have before is a zero one. The bytes it
+     * already had are left as they are and are moved when they have to be -
+     * which is why no caller may go on holding the address GetData answered
+     * with before this call.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when either number is negative,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the bytes are not this block's
+     * own - a block made over the bytes of somebody else cannot be given more
+     * of them - and E_OUT_OF_MEMORY_ERROR when there is no room for that
+     * many.
+     */
+    ECode EnsureByteLength(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long byteLength);
+
+    /**
      * The first byte of the block, for the C++ that wants to walk it itself.
      * It is null for a block of no bytes at all.
      */

@@ -28,6 +28,14 @@ namespace util {
 namespace typescript {
 
 /**
+ * The block of this library a view is made over, which is what a view asks
+ * where the bytes are and how many of them there are; see ArrayBuffer. It is
+ * named here and not brought in, because what a view needs of it is the
+ * block and nothing of how it is made.
+ */
+class ArrayBuffer;
+
+/**
  * A view over a run of bytes, the counterpart of ECMAScript's DataView, see
  * IDataView: it reads and writes the numbers those bytes are made of, at any
  * byte offset and in either byte order.
@@ -97,6 +105,9 @@ public:
 
     ECode GetByteLength(
         /* [out] */ Long& byteLength) override;
+
+    ECode Resize(
+        /* [in] */ Long newByteLength) override;
 
     ECode GetInt8(
         /* [in] */ Long byteOffset,
@@ -208,6 +219,11 @@ public:
      * The first byte of the view, for the C++ that walks the bytes itself;
      * see DataViewAbi::Get, which is how C++ asks for this and the length
      * together.
+     *
+     * It is asked of the block every time rather than remembered: a block
+     * that a view was given room for - see Resize - may have been given it
+     * somewhere else than where its bytes were, so the address of them is
+     * not a thing this holds across a call.
      */
     Byte* GetData();
 
@@ -235,8 +251,15 @@ private:
         /* [in] */ const Byte* bytes);
 
 private:
+    /**
+     * The block, in the two words this needs it in: one that holds a
+     * reference to it, so that the bytes are there for as long as this is,
+     * and one that is the block of this library, which is what the bytes and
+     * the length are asked of. The second is not a reference of its own: the
+     * first is what keeps the block, and the two of them are the same block.
+     */
     AutoPtr<IArrayBuffer> mBuffer;
-    Byte* mData;
+    ArrayBuffer* mBlock;
     Long mByteOffset;
     Long mByteLength;
 };

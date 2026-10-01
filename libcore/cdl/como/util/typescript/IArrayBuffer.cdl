@@ -41,7 +41,10 @@ interface IArrayBuffer
     /**
      * Answers with how many bytes there are in the block, the counterpart of
      * ArrayBuffer.prototype.byteLength: the same number for as long as the
-     * block is there. Always answers NOERROR.
+     * block is there, but for one thing - a view over the block that is given
+     * a length which does not fit in it makes the block longer, see
+     * IDataView::Resize, and every byte the block did not have before is then
+     * a zero one. Always answers NOERROR.
      */
     GetByteLength(
         [out] Long& byteLength);

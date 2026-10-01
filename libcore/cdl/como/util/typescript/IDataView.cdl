@@ -84,6 +84,40 @@ interface IDataView
         [out] Long& byteLength);
 
     /**
+     * Makes this view newByteLength bytes long, which is the one thing about
+     * a view that is not settled when it is made: where it begins does not
+     * move, and the block behind it stays the same block, but how many bytes
+     * of it this is a view over becomes the number asked for here.
+     *
+     * The block is given more bytes when what is asked for does not fit in
+     * it: it is made as long as this view needs, counted from where the view
+     * begins, and every byte it did not have before is a zero one. A block
+     * whose bytes belong to somebody else - one DataViewAbi::Over or
+     * DataViewAbi::OverBuffer made over the fields of a struct, or over the
+     * payload of a parcel - cannot be given more of them, and
+     * E_UNSUPPORTED_OPERATION_EXCEPTION is the answer when a view over such a
+     * block asks for bytes past its end.
+     *
+     * The bytes the view already stood for are left as they are whichever way
+     * the length goes: growing puts zero bytes at the end of the view, and
+     * shortening drops the bytes at the end of it - they go back to being
+     * bytes of the block that this view does not stand for, so what is read
+     * after shortening and growing back is zero and not what was there.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when newByteLength is negative,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the block cannot be given more
+     * bytes, and E_OUT_OF_MEMORY_ERROR when there is no room for the bytes it
+     * would have to be given. Nothing else is asked of the block, and no
+     * number is read or written.
+     *
+     * A view is not a run of bytes C++ may go on holding across this call:
+     * what DataViewAbi::Get answered with pointed at the block where it was,
+     * and a block that is given more bytes may be given them somewhere else.
+     */
+    Resize(
+        [in] Long newByteLength);
+
+    /**
      * Answers with the byte at byteOffset as a signed 8 bit number, the
      * counterpart of DataView.prototype.getInt8.
      */

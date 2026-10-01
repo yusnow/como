@@ -16,7 +16,9 @@
 
 #include "como/util/typescript/ArrayBuffer.h"
 
+#include <limits>
 #include <stdlib.h>
+#include <string.h>
 
 namespace como {
 namespace util {
@@ -87,6 +89,62 @@ ECode ArrayBuffer::GetByteLength(
     /* [out] */ Long& byteLength)
 {
     byteLength = mByteLength;
+    return NOERROR;
+}
+
+ECode ArrayBuffer::EnsureByteLength(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long byteLength)
+{
+    if ((0 > byteOffset) || (0 > byteLength)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if (byteOffset > mByteLength) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * Whether the view fits is asked as a difference and not as a sum: two
+     * lengths of a block may be larger than the largest number there is, and
+     * a sum that ran round would be a length that is smaller than the block
+     * and is not one it has.
+     */
+    if (byteLength <= mByteLength - byteOffset) {
+        return NOERROR;
+    }
+
+    /**
+     * The bytes are not this block's own, so there is nobody to ask for more
+     * of them: what is behind such a block is a struct of C++ or the payload
+     * of a parcel, and its length is not this block's to change.
+     */
+    if (! mOwnsData) {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    /**
+     * The sum itself is asked for only after it is known not to run round:
+     * a block that would have to be longer than the largest number there is
+     * is a block that cannot be made, whichever way that is found out.
+     */
+    const Long largest = std::numeric_limits<Long>::max();
+    if (byteOffset > largest - byteLength) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    Byte* data = (Byte*)::realloc(mData, (size_t)(byteOffset + byteLength));
+    if (nullptr == data) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    /**
+     * The bytes that are new are zero: what a block of bytes is when it is
+     * new, and what ECMAScript asks of a block that is given more of them.
+     */
+    ::memset(data + mByteLength, 0, (size_t)(byteOffset + byteLength - mByteLength));
+
+    mData = data;
+    mByteLength = byteOffset + byteLength;
     return NOERROR;
 }
 
