@@ -22,10 +22,16 @@
 
 #include <dirent.h>
 #include <unistd.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
 
+#include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+#include <string>
 
 using namespace como;
 
@@ -189,6 +195,217 @@ TEST(CpuCoreUtils, WhatTheseSayOfThisProcessIsWhatProcSaysOfIt)
      * number out of another field of that file altogether.
      */
     EXPECT_GE(vms, rss);
+}
+
+/**
+ * The four CPU times of a process, read out of its own line here and not asked
+ * of CpuCoreUtils - which is the thing being held against what it should say.
+ *
+ * The kernel writes the name between parentheses, and a name may hold spaces,
+ * so what is counted here is items and not spaces: the line is walked to the
+ * parenthesis that closes the name, and what follows it is written one item
+ * after another - the state of the process, and then thirteen numbers, the
+ * last four of which are the times that are being asked about.
+ *
+ * How many spaces there were in the name is answered as well, since that is
+ * what makes the difference between a line that can tell a right answer from a
+ * wrong one and a line that cannot.
+ *
+ * Nothing read at all is answered as (unsigned long)-1: no process has that
+ * many ticks to its name.
+ */
+unsigned long TicksOutOfTheLineOf(unsigned int pid, int& spacesInName)
+{
+    char path[64] = {0};
+    snprintf(path, sizeof(path), "/proc/%u/stat", pid);
+
+    FILE* fd = fopen(path, "r");
+    if (nullptr == fd) {
+        return (unsigned long)-1;
+    }
+
+    char line[1024] = {0};
+    if (nullptr == fgets(line, sizeof(line), fd)) {
+        fclose(fd);
+        return (unsigned long)-1;
+    }
+    fclose(fd);
+
+    const char* openName = strchr(line, '(');
+    const char* closeName = (nullptr == openName) ? nullptr
+                                                  : strrchr(openName, ')');
+    EXPECT_NE(nullptr, openName) << "there is no process name in that line";
+    EXPECT_NE(nullptr, closeName) << "the process name in that line is not"
+                                  << " closed";
+    if ((nullptr == openName) || (nullptr == closeName)) {
+        return (unsigned long)-1;
+    }
+
+    const std::string name(openName + 1, closeName);
+    for (size_t i = 0;  i < name.length();  i++) {
+        if (' ' == name[i]) {
+            spacesInName++;
+        }
+    }
+
+    /**
+     * Items 3 to 17. The four asked about are the last four: utime, stime,
+     * cutime, cstime.
+     */
+    char state = 0;
+    unsigned long item[14] = {0};
+    const int read = sscanf(closeName + 1,
+            " %c %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu",
+            &state, &item[0], &item[1], &item[2], &item[3], &item[4], &item[5],
+            &item[6], &item[7], &item[8], &item[9], &item[10], &item[11],
+            &item[12], &item[13]);
+    EXPECT_EQ(15, read) << "not every number after the name was read";
+    if (15 != read) {
+        return (unsigned long)-1;
+    }
+
+    return item[10] + item[11] + item[12] + item[13];
+}
+
+/**
+ * A child of fork is given back whatever becomes of the asking below: one left
+ * behind stays in /proc, and keeps being asked about.
+ */
+class AChildThatIsGivenBack
+{
+public:
+    explicit AChildThatIsGivenBack(pid_t pid)
+        : mPid(pid)
+    {}
+
+    ~AChildThatIsGivenBack()
+    {
+        if (0 < mPid) {
+            kill(mPid, SIGKILL);
+            int status = 0;
+            while ((waitpid(mPid, &status, 0) < 0) && (EINTR == errno)) {
+            }
+        }
+    }
+
+private:
+    pid_t mPid;
+};
+
+/**
+ * This process, held against its own line: what is answered for it is what
+ * stands there, to within the tick or two it was given between the two
+ * readings. The name of this process has no space in it, so what this asks is
+ * the counting itself - that item fourteen is where item fourteen is asked
+ * for.
+ */
+TEST(CpuCoreUtils, WhatIsAnsweredOfThisProcessIsWhatStandsInItsLine)
+{
+    const long ticksPerSecond = sysconf(_SC_CLK_TCK);
+    ASSERT_LT(0, ticksPerSecond);
+
+    const unsigned int me = (unsigned int)getpid();
+    int spacesInName = 0;
+    const unsigned long ticksSaid = TicksOutOfTheLineOf(me, spacesInName);
+    ASSERT_NE((unsigned long)-1, ticksSaid);
+
+    const unsigned long said = ticksSaid * 1000 / (unsigned long)ticksPerSecond;
+    const unsigned long answered = CpuCoreUtils::GetCpuProcOccupy(me);
+
+    /**
+     * This process is being given time between the two readings, and this is
+     * not a process asleep: a second of them is as close as these are held to
+     * be, and a wrong item would be further than that by far.
+     */
+    const unsigned long apart = (answered > said) ? (answered - said)
+                                                  : (said - answered);
+    EXPECT_LE(apart, (unsigned long)ticksPerSecond)
+            << "answered " << answered << " ms, the line says " << said;
+}
+
+/**
+ * The name is the second item of the line and it may hold spaces of its own,
+ * which is why the kernel writes it between parentheses: counting spaces
+ * counted those too, and every number looked for after the name - the four CPU
+ * times included - came out of an item as many places too early as the name had
+ * spaces in it.
+ *
+ * So a child is made whose name has seven spaces in it, given time to spend
+ * and then laid down to sleep, and what is answered for it is held against
+ * what its own line says. Measured as it stood: a process whose line says 980
+ * ms of it, answered 41943950 ms - the flags of that process standing seven
+ * items early and read as though they were ticks.
+ */
+TEST(CpuCoreUtils, WhatIsAnsweredOfAProcessWhoseNameHasSpacesInItIsItsOwnTime)
+{
+    const long ticksPerSecond = sysconf(_SC_CLK_TCK);
+    ASSERT_LT(0, ticksPerSecond);
+    const unsigned long msPerTick = 1000 / (unsigned long)ticksPerSecond;
+
+    pid_t child = fork();
+    ASSERT_NE(-1, child);
+
+    if (0 == child) {
+        /**
+         * A child of fork may be asked nothing of streams, nothing of the
+         * heap, and nothing of gtest: it names itself, spends a second of its
+         * own going round in circles, and then sleeps until it is given back.
+         */
+        prctl(PR_SET_NAME, (unsigned long)"a b c d e f g h", 0, 0, 0);
+
+        struct timespec until;
+        clock_gettime(CLOCK_MONOTONIC, &until);
+        until.tv_sec += 1;
+        while (true) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if ((now.tv_sec > until.tv_sec) ||
+                    ((now.tv_sec == until.tv_sec) &&
+                                             (now.tv_nsec >= until.tv_nsec))) {
+                break;
+            }
+        }
+
+        while (true) {
+            struct timespec nap = { 1, 0 };
+            nanosleep(&nap, nullptr);
+        }
+    }
+
+    AChildThatIsGivenBack givenBack(child);
+
+    /**
+     * Long enough for it to have named itself, spent what it was given and
+     * lain down: once it lies down the clock finds it almost never, and the
+     * two readings below are of the same numbers.
+     */
+    struct timespec wait = { 2, 0 };
+    nanosleep(&wait, nullptr);
+
+    int spacesInName = 0;
+    const unsigned long ticksSaid = TicksOutOfTheLineOf((unsigned int)child,
+                                                                spacesInName);
+
+    /**
+     * That the name really does have spaces in it is what this whole asking
+     * rests on: named otherwise, the line would have no way of telling a right
+     * answer from a wrong one.
+     */
+    ASSERT_LT(0, spacesInName)
+            << "the name of the child has no space in it - nothing was proved";
+    ASSERT_NE((unsigned long)-1, ticksSaid);
+    ASSERT_LT(0u, ticksSaid) << "the child was given no time at all";
+
+    const unsigned long said = ticksSaid * 1000 / (unsigned long)ticksPerSecond;
+    const unsigned long answered = CpuCoreUtils::GetCpuProcOccupy(
+                                                        (unsigned int)child);
+
+    const unsigned long apart = (answered > said) ? (answered - said)
+                                                  : (said - answered);
+    EXPECT_LE(apart, msPerTick + 1)
+            << "answered " << answered << " ms of a process whose own line"
+            << " says " << said << " ms (" << spacesInName
+            << " spaces in its name)";
 }
 
 /**

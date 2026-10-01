@@ -93,6 +93,15 @@ CpuCoreUtils 的 GetProcMem / GetProcVirtualmem：
   测试进程自己读 /proc/self/status 里 VmRSS: / VmSize: 后面的数，与函数的回答对照
   （两次读之间内存会变 → 允许半个身位/1 MB 的抖动），并断言「虚拟 ≥ 驻留」。
   这一条抓住了「按行号取字段」那个 bug：驻留答 0、虚拟答的是一个线程组 id。
+
+GetProcCpuOccupy（/proc/<pid>/stat 的 utime..cstime）：
+  名字里带空格的进程在这个环境里不存在 → **自己造一个**：fork 之后子进程只做
+  prctl(PR_SET_NAME, "a b c d e f g h")（15 字节，含 7 个空格）、忙旋一秒攒 tick、
+  然后 nanosleep 永久睡下（读数就此冻结，两次读不会不同）；父进程等 2 秒后，
+  测试用例自己按正确解析（跳过到最后一个 ')'）读一遍它的 stat 行做对照，允许差一个 tick。
+  子进程里能调的东西很有限：不碰 gtest/流/堆，父进程用 RAII 的 reaper 收（kill + waitpid），
+  否则 ASSERT 失败 return 会把它留在 /proc 里。
+  改前证据：子进程自己那行说 980 ms，函数答 41943950 ms（读到的是进程的 flags）。
 ```
 
 ### 5.3 并发：错峰到达 + 判据不要用崩溃

@@ -114,15 +114,24 @@ Regression: test/runtime/util/testCircleBuffer（对照模型 × 10 种容量 ×
 ```text
 Invariant:  /proc/<pid>/status 里的字段必须「按名字找」，绝不能按行号；
             读出来的个数要问（返回值的第二个 & 后面的个数），打开的 FILE* 每条路径都要 fclose。
+            同样：/proc/<pid>/stat 的**第 2 个字段是进程名，写在括号里**，并且名字内部可以含空格
+            甚至含 `)` —— 必须「跳过到最后一个 `)`」再按字段数，绝不许按空格计数。
 Violation:  GetProcMem / GetProcVirtualmem 按行号取（VMRSS_LINE 17 / VMSIZE_LINE 13）。
             本机第 13 行是 NStgid、第 17 行是 Kthread → 虚拟内存把「线程组 id」当 kB 报、
             驻留永远答 0（编号取到的是一个 0）。monitor 的内存状态命令就是这么答的。
+            get_items 按空格数到「第 14 个字段」(= utime)：名字里每多一个空格，取到的字段就早一个；
+            名字含 7 个空格时，utime/stime/cutime/cstime 的位置上站的是 tty_nr/tpgid/flags/minflt。
 同类:       sscanf 的返回值被丢 + 结构不初始化；早退路径不 fclose（FD 泄漏）；%s 无宽度；
             sprintf 用 %d 打 unsigned；两个 unsigned 相减可能下溢（后一次读数比前一次小时
             差值是接近 2^64 的数）。已一并修（15664b03）
+Fix:        get_items 改成数「几个字段」：用 strrchr 找到最后一个 `)`（名字自己也可以含 `)`，
+            而它后面的字段全是数字），从那之后的下一个空格起逐字段前进，越界仍答 nullptr。
 Regression: test/runtime/util/testCpuCoreUtils（与 /proc/self/status 自身对照、不存在的进程、
-            200 遍后 /proc/self/fd 条目数不变）
-遗留:       get_items 按空格计数：进程名含空格时（/proc/<pid>/stat 的 comm 带括号和空格）字段错位 —— TODO
+            200 遍后 /proc/self/fd 条目数不变、
+            fork 一个 prctl 起「含 7 个空格」名字的子进程，烧够 tick 后睡下，再让本测试用例自己
+            按正确的解析读一遍它的 stat 行对照）
+Measured:   同一个子进程（自己那行说 980 ms）：改前答 41943950 ms（读到的是进程自己的 flags），
+            改后答 980 ms（差 ≤ 一个 tick）
 ```
 
 ## 7. `rpc/`、`reflection/`、`metadata/`

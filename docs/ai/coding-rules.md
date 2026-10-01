@@ -66,6 +66,10 @@ Triple::mSize 是元素个数。字节数 = mSize * sizeof(kind)，kind 取自 t
 ```text
 /proc/<pid>/status 里 VmRSS: / VmSize: 站在第几行随内核变（本机第 13/17 行是 NStgid / Kthread）。
 按行号取的后果：虚拟内存把线程组 id 当 kB 报；驻留永远答 0。
+/proc/<pid>/stat 同理且更隐蔽：第 2 个字段是进程名，写在括号里，名字内部可以含空格甚至含 ')'。
+  必须「strrchr 到最后一个 ')'，再按字段数，不许按空格计数」——
+  名字含 7 个空格时，CPU 时间那四个字段的位置上站的是 tty_nr/tpgid/flags/minflt
+  （实测：一个自己花了 980 ms 的进程答成 41943950 ms）。
 此外：%s 必须给宽度（%63s），unsigned 用 %u 而不是 %d，unsigned 相减可能下溢 —— 详见 runtime.md §6.2。
 ```
 

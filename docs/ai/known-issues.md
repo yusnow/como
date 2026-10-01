@@ -61,8 +61,8 @@ Status:
 |---|---|---|---|---|
 | B1 | `como/runtime/rpc/ZeroMQ/CZMQUtils.cpp:881-882`（`get_monitor_event` 第一帧） | 不问 `zmq_msg_size` 就 `*(uint16_t*)(data)` 与 `*(uint32_t*)(data+2)` 读 6 个字节（第二帧其实检查了 size） | 中（对端是本进程 libzmq 的 monitor socket，进程内伪造不出短帧） | 未修 / 无回归测试可行 |
 | B2 | `CStub.cpp` / `CProxy.cpp` / `CZMQChannel.cpp` / 三个 parcel / `servicemanager` 共 8 个源文件 | 组装答案（与请求）时丢弃 `Write*` 的 `ECode`（best-effort 语义），短包照样发出；**且 parcel 自身会撒谎**：`Write` 返回 `mError`，而 `GrowData` 失败（超过 `ComoConfig::MAX_SIZE_Parcel`）不写 `mError` → 一个字节都没写进去却回答 `NOERROR`，连查了返回值的调用方也被骗 | 中 | **已修**（2026-10-01，守护用例 `RPCProto.AnAnswerThatHasNoRoomForItsBeginningIsNotHandedOver` 与 `…ForItsResultIsNotHandedOverEither`）。注：`como/runtime/rpc/binder/*` 与 `servicemanager/lib/android/*` 两棵子树本机不编译，那里的同模式改动没有经过编译器验证 |
-| B3 | `DebugUtils::get_items` 与 `/proc/<pid>/stat` 的 comm 字段 | 按空格计数：进程名含空格（`/proc/<pid>/stat` 的 comm 带括号和空格）时字段错位 → CPU 时间取自错误字段。
-    超界之后返回 nullptr 那一部分已经修了，「按空格计数」本身没有 | 中 | TODO |
+| B3 | `CpuCoreUtils.cpp` 的 static `get_items`（`GetCpuProcOccupy` 用它找 utime）与 `/proc/<pid>/stat` 的 comm 字段 | 按空格计数：进程名含空格（comm 写在括号里，内部可以含空格甚至含 `)`）时字段错位 → CPU 时间取自错误字段（名字含 7 个空格时，utime..cstime 的位置上站的是 tty_nr/tpgid/flags/minflt）。
+    超界返回 nullptr 那一部分此前已修，「按空格计数」本身当时没有 | 中 | **已修**（2026-10-01）：改成数「几个字段」——`strrchr` 到最后一个 `)` 之后逐个空格前进。守护用例 `CpuCoreUtils.WhatIsAnsweredOfAProcessWhoseNameHasSpacesInItIsItsOwnTime`（fork 一个名字含 7 个空格的子进程；改前自己那行说 980 ms、函数答 41943950 ms，改后一致） |
 | B4 | `CircleBuffer` | `Clear()` / `GetReadPos()` / `GetWritePos()` 不加锁（`Write`/`Read` 加锁）；`Write` 对 `count ≥ 容量/2` 直接拒写 → monitor 的长日志行被静默丢弃 | 低 | 已记录，未修 |
 | B5 | ZeroMQ 退出期 teardown UAF | 除「mWorkerList 缓冲区」那一类（已不再构建/析构 static vector 而消除）之外，**还有一类地址没认出来**：`0x5100000000a8` 与 `0x504000000128`（T10 读），它与任何 Worker 字段地址都对不上 | 高（偶发，release 下表现为随机 SEGV） | 未定位 |
 | B6 | `ThreadPoolZmqActor::CleanTask(pos)` | 可能 delete 一个仍在 RUNNING 的 Worker（`AddTask` 重用槽时也会 delete）；需要的是所有权改造而不是加一个判（clock 修好之后超时罕见，命中率低了但问题还在） | 高 | 未修 |
@@ -87,7 +87,7 @@ Status:
 
 1. **B5/B6（ZMQ 退出期的所有权）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
    这样退出期还在跑的才是运行时自己的线程，而不是探针自己的 feeder。
-2. **B3**：把 `/proc/<pid>/stat` 的 comm 按括号处理后再数字段。
-3. **B1/B2**：把那几个「写了多少 / 读了多少」被丢掉的返回值接住（每条都要配复现或说明为什么够不着）。
-4. **A3**：先想清 CFSO 过期该由谁驱动，再落地。
-5. **A1**：如果哪天又见到 `GetThreadId ← NativeMonitor::Lock` 形状的栈，按 A1 里的方法先把两条假设分清楚。
+2. **B1**：`get_monitor_event` 第一帧不问 `zmq_msg_size`。够不着的原因是那个 socket 的另一端是本进程
+   libzmq 的 monitor socket；要想有回归用例，得自己建一对 PAIR socket、手写一帧短于 6 字节的上来。
+3. **A3**：先想清 CFSO 过期该由谁驱动，再落地。
+4. **A1**：如果哪天又见到 `GetThreadId ← NativeMonitor::Lock` 形状的栈，按 A1 里的方法先把两条假设分清楚。
