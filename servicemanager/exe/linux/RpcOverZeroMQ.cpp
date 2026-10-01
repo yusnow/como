@@ -235,14 +235,43 @@ ECode RpcOverZeroMQ::HandleMessage(HANDLE hChannel, Integer eventCode,
                         goto HandleMessage_Exit_GetService;
                     }
 
-                    parcel->WriteCoclassID(ipack->mCid);
-                    parcel->WriteInterfaceID(ipack->mIid);
-                    parcel->WriteBoolean(ipack->mIsParcelable);
-                    parcel->WriteLong(ipack->mServerObjectId);
-                    parcel->WriteString(ipack->mServerName);
+                    /**
+                     * Every one of these is asked whether it happened: they
+                     * write into the same bytes that are sent back, and one
+                     * that did not happen leaves a caller reading the rest as
+                     * if it had moved up in its place - a coclass id made of
+                     * what the interface id should have been.
+                     */
+                    ec = parcel->WriteCoclassID(ipack->mCid);
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteInterfaceID(ipack->mIid);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteBoolean(ipack->mIsParcelable);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteLong(ipack->mServerObjectId);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteString(ipack->mServerName);
+                    }
+                    if (FAILED(ec)) {
+                        Logger::E("RpcOverZeroMQ::HandleMessage",
+                                  "The pack could not be put together,"
+                                                    " ec is 0x%X", ec);
+                        goto HandleMessage_Exit_GetService;
+                    }
 
-                    parcel->GetData(resData);
-                    parcel->GetDataSize(resSize);
+                    ec = parcel->GetData(resData);
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->GetDataSize(resSize);
+                    }
+                    if (FAILED(ec)) {
+                        Logger::E("RpcOverZeroMQ::HandleMessage",
+                                  "The pack could not be asked for,"
+                                                    " ec is 0x%X", ec);
+                        goto HandleMessage_Exit_GetService;
+                    }
                 }
             }
 

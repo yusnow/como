@@ -78,12 +78,41 @@ ECode ServiceManager::AddService(
         return ec;
     }
 
+    /**
+     * What is sent is asked for as a whole or not asked for at all: any of
+     * these can say it did not happen, and going on after one did sends bytes
+     * that are read as a registration they are not - a name that is not there,
+     * or a pack half the length of one.
+     */
     AutoPtr<IParcel> parcel;
-    CoCreateParcel(RPCType::Local, parcel);
-    parcel->WriteString(name);
-    IParcelable::Probe(ipack)->WriteToParcel(parcel);
+    ec = CoCreateParcel(RPCType::Local, parcel);
+    if (FAILED(ec) || (nullptr == parcel)) {
+        Logger_E("ServiceManager::AddService",
+                            "CoCreateParcel failed, ec is 0x%X", ec);
+        return FAILED(ec) ? ec : E_RUNTIME_EXCEPTION;
+    }
+
+    ec = parcel->WriteString(name);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "WriteString failed, ec is 0x%X", ec);
+        return ec;
+    }
+
+    ec = IParcelable::Probe(ipack)->WriteToParcel(parcel);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "WriteToParcel failed, ec is 0x%X", ec);
+        return ec;
+    }
+
     HANDLE data;
-    parcel->GetPayload(data);
+    ec = parcel->GetPayload(data);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "GetPayload failed, ec is 0x%X", ec);
+        return ec;
+    }
 
     android::Parcel reply;
     if (get_service_manager()->transact(ADD_SERVICE,

@@ -348,6 +348,77 @@ DBusHandlerResult ServiceManager::HandleMessage(
 
         ec = ServiceManager::GetInstance()->GetService(str, &ipack);
 
+        /**
+         * The pack is put together before anything is said about it, because
+         * what the caller is told first is whether there is one, and its bytes
+         * are what comes behind that. Put together afterwards - as it used to
+         * be - a write into the parcel that did not happen could no longer be
+         * reported: the answer would already have said that nothing was wrong,
+         * and what arrived would be an answer saying yes over bytes that are
+         * not a pack, which is what the caller would then read one out of.
+         */
+        if (SUCCEEDED(ec) && (nullptr != ipack)) {
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+            if (ipack->mServerName.IsEmpty()) {
+#endif
+                ec = CoCreateParcel(RPCType::Local, parcel);
+                if (SUCCEEDED(ec)) {
+                    // Consistent with InterfacePack::WriteToParcel() write order
+                    ec = parcel->WriteString(ipack->mDBusName);
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteCoclassID(ipack->mCid);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteInterfaceID(ipack->mIid);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteBoolean(ipack->mIsParcelable);
+                    }
+                    if (SUCCEEDED(ec)) {
+                        ec = parcel->WriteLong(ipack->mServerObjectId);
+                    }
+                }
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+            }
+            else {
+                // Keep the same order with InterfacePack::ReadFromParcel() in
+                // como/runtime/rpc/ZeroMQ/InterfacePack.cpp
+                ec = CoCreateParcel(RPCType::Remote, parcel);
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->WriteCoclassID(ipack->mCid);
+                }
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->WriteInterfaceID(ipack->mIid);
+                }
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->WriteBoolean(ipack->mIsParcelable);
+                }
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->WriteLong(ipack->mServerObjectId);
+                }
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->WriteString(ipack->mServerName);
+                }
+            }
+#endif
+            /**
+             * Where what was written starts and how far it reaches are asked
+             * of the parcel, not remembered, and asking can be refused too.
+             */
+            if (SUCCEEDED(ec)) {
+                ec = parcel->GetData(resData);
+                if (SUCCEEDED(ec)) {
+                    ec = parcel->GetDataSize(resSize);
+                }
+            }
+
+            if (FAILED(ec)) {
+                Logger_E("ServiceManager::HandleMessage",
+                         "The pack of \"%s\" could not be put together,"
+                                                " ec is 0x%X", str, ec);
+            }
+        }
+
     GetServiceExit:
         DBusMessage* reply = dbus_message_new_method_return(msg);
         if (nullptr == reply) {
@@ -364,39 +435,6 @@ DBusHandlerResult ServiceManager::HandleMessage(
         }
 
         if (ipack != nullptr) {
-#ifdef RPC_OVER_ZeroMQ_SUPPORT
-            if (ipack->mServerName.IsEmpty()) {
-#endif
-                ec = CoCreateParcel(RPCType::Local, parcel);
-                if (FAILED(ec)) {
-                    goto GetServiceExit_2;
-                }
-
-                // Consistent with InterfacePack::WriteToParcel() write order
-                parcel->WriteString(ipack->mDBusName);
-                parcel->WriteCoclassID(ipack->mCid);
-                parcel->WriteInterfaceID(ipack->mIid);
-                parcel->WriteBoolean(ipack->mIsParcelable);
-                parcel->WriteLong(ipack->mServerObjectId);
-#ifdef RPC_OVER_ZeroMQ_SUPPORT
-            }
-            else {
-                // Keep the same order with InterfacePack::ReadFromParcel() in
-                // como/runtime/rpc/ZeroMQ/InterfacePack.cpp
-                ec = CoCreateParcel(RPCType::Remote, parcel);
-                if (FAILED(ec)) {
-                    goto GetServiceExit_2;
-                }
-
-                parcel->WriteCoclassID(ipack->mCid);
-                parcel->WriteInterfaceID(ipack->mIid);
-                parcel->WriteBoolean(ipack->mIsParcelable);
-                parcel->WriteLong(ipack->mServerObjectId);
-                parcel->WriteString(ipack->mServerName);
-            }
-#endif
-            parcel->GetData(resData);
-            parcel->GetDataSize(resSize);
 
     GetServiceExit_2:
             dbus_message_iter_open_container(&args,

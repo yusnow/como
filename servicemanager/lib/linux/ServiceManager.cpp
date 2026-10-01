@@ -53,16 +53,38 @@ ECode ServiceManager::AddService(
 
     AutoPtr<IParcel> parcel;
     ec = CoCreateParcel(RPCType::Local, parcel);
-    if (FAILED(ec)) {
+    if (FAILED(ec) || (nullptr == parcel)) {
         Logger_E("ServiceManager::AddService", "CoCreateParcel fail, ECode is %d", ec);
+        return FAILED(ec) ? ec : E_RUNTIME_EXCEPTION;
+    }
+
+    /**
+     * What is sent is the pack, and it is written into the parcel here: a
+     * write that does not happen leaves the parcel shorter than the pack, and
+     * what the service manager gets is bytes it reads as one anyway.
+     */
+    ec = IParcelable::Probe(ipack)->WriteToParcel(parcel);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "WriteToParcel fail, ECode is 0x%X", ec);
         return ec;
     }
 
-    IParcelable::Probe(ipack)->WriteToParcel(parcel);
     HANDLE buffer;
-    parcel->GetData(buffer);
+    ec = parcel->GetData(buffer);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "GetData fail, ECode is 0x%X", ec);
+        return ec;
+    }
+
     Long size;
-    parcel->GetDataSize(size);
+    ec = parcel->GetDataSize(size);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddService",
+                            "GetDataSize fail, ECode is 0x%X", ec);
+        return ec;
+    }
 
     DBusError err;
     DBusConnection* conn = nullptr;
@@ -208,12 +230,40 @@ ECode ServiceManager::AddRemoteService(
     //ipack->SetServerObjectId(hash);
 
     AutoPtr<IParcel> parcel;
-    CoCreateParcel(RPCType::Remote, parcel);
-    IParcelable::Probe(ipack)->WriteToParcel(parcel);
+    ec = CoCreateParcel(RPCType::Remote, parcel);
+    if (FAILED(ec) || (nullptr == parcel)) {
+        Logger_E("ServiceManager::AddRemoteService",
+                            "CoCreateParcel fail, ECode is 0x%X", ec);
+        return FAILED(ec) ? ec : E_RUNTIME_EXCEPTION;
+    }
+
+    /**
+     * What is sent is the pack, and it is written into the parcel here: a
+     * write that does not happen leaves the parcel shorter than the pack, and
+     * what the service manager gets is bytes it reads as one anyway.
+     */
+    ec = IParcelable::Probe(ipack)->WriteToParcel(parcel);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddRemoteService",
+                            "WriteToParcel fail, ECode is 0x%X", ec);
+        return ec;
+    }
+
     HANDLE buffer;
-    parcel->GetData(buffer);
+    ec = parcel->GetData(buffer);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddRemoteService",
+                            "GetData fail, ECode is 0x%X", ec);
+        return ec;
+    }
+
     Long size;
-    parcel->GetDataSize(size);
+    ec = parcel->GetDataSize(size);
+    if (FAILED(ec)) {
+        Logger_E("ServiceManager::AddRemoteService",
+                            "GetDataSize fail, ECode is 0x%X", ec);
+        return ec;
+    }
 
     /**
      * tell ServiceManager to add service
