@@ -122,7 +122,23 @@ typedef struct {
 } ProcCpuOccupy;
 
 /**
- * Gets the pointer to the beginning of item n.
+ * Gets the pointer to the beginning of item n of a line written by /proc.
+ *
+ * The second item of a line of /proc/<pid>/stat is the name of the process,
+ * and it is written between parentheses because it is the one item of the line
+ * that may hold a space of its own: a name with seven spaces in it puts seven
+ * more spaces in the line than there are items, and counting spaces counted
+ * those too. Every number looked for after the name then came out of an item
+ * seven places too early - for the CPU times these are looking for, that is
+ * the terminal group id, the flags of the process and its page-fault counts
+ * where four tick counts were read.
+ *
+ * So what is counted is items, not spaces: the name is walked over whole, and
+ * what ends it is the LAST ')' in the line, because the name itself may hold
+ * one (a process may be given any name it likes short of sixteen bytes) while
+ * every item written after it is a number and none of them can. Where that
+ * leaves this is one space past the name, and from there on each item ends at
+ * its next space and the one after it begins behind that space.
  *
  * What is answered is nullptr when the line does not have that many items in
  * it: the loop then runs to the end of what there is, and what it would answer
@@ -131,25 +147,49 @@ typedef struct {
  * none, and a caller that does not ask whether it read them is a caller that
  * uses what its own stack was holding.
  */
-static const char* get_items(const char*buffer , unsigned int item)
+static const char* get_items(const char* buffer, unsigned int item)
 {
-    const char *p = buffer;
+    const char* p = buffer;
 
-    int len = strlen(buffer);
-    int count = 0;
-
-    for (int i = 0;  i < len;  i++) {
-        if (' ' == *p) {
-            count ++;
-            if (count == (int)(item - 1)) {
-                p++;
-                return p;
-            }
-        }
-        p++;
+    /** Nothing is asked for item none of: there is no such beginning. */
+    if (0 == item) {
+        return nullptr;
     }
 
-    return nullptr;
+    /** Item one begins where the line does. */
+    if (1 == item) {
+        return p;
+    }
+
+    unsigned int behind = 1;
+
+    const char* const openName = strchr(p, '(');
+    if (nullptr != openName) {
+        const char* const closeName = strrchr(openName, ')');
+        if (nullptr != closeName) {
+            if (2 == item) {
+                return openName;
+            }
+            /** Behind us now are the pid and the name, not merely the pid. */
+            p = closeName + 1;
+            behind = 2;
+        }
+    }
+
+    while (behind < item) {
+        /** The item this stands on, up to the space that ends it. */
+        while (('\0' != *p) && (' ' != *p)) {
+            p++;
+        }
+        if ('\0' == *p) {
+            return nullptr;
+        }
+        /** Behind that space and the item before it. */
+        p++;
+        behind++;
+    }
+
+    return p;
 }
 
 // Get total CPU time
