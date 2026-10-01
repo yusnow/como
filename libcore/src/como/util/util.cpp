@@ -50,6 +50,8 @@
 #include "como/util/concurrent/atomic/CAtomicBoolean.h"
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
+#include "como/util/typescript/CArrayBuffer.h"
+#include "como/util/typescript/CDataView.h"
 #include "como.util.ICLocaleClassObject.h"
 #include <comoapi.h>
 #include <new>
@@ -886,6 +888,13 @@ COMO_OBJECT_IMPL(CAtomicLong);
 
 }  // namespace atomic
 }  // namespace concurrent
+
+namespace typescript {
+
+COMO_OBJECT_IMPL(CArrayBuffer);
+COMO_OBJECT_IMPL(CDataView);
+
+}  // namespace typescript
 
 }  // namespace util
 }  // namespace como

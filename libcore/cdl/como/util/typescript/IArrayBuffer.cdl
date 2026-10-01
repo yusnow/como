@@ -1,0 +1,52 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace typescript {
+
+/**
+ * The contract of the block of bytes a DataView is made over, the counterpart
+ * of what ECMAScript calls an ArrayBuffer: a run of bytes of a fixed length
+ * that nothing in this library says anything about.
+ *
+ * It carries no position, no limit and no byte order - those belong to the
+ * view - and it is asked about nothing but how many bytes there are in it.
+ * What is in it is reached through a IDataView made over it, which is the only
+ * thing here that reads and writes bytes.
+ *
+ * The block itself may be one this library made (see the coclass CArrayBuffer)
+ * or one that belongs to somebody else and is only being looked at:
+ * DataViewAbi::Over makes a block - and a view over it - out of a run of bytes
+ * that C++ owns, and copies none of them.
+ */
+[
+    version(0.1.0)
+]
+interface IArrayBuffer
+{
+    /**
+     * Answers with how many bytes there are in the block, the counterpart of
+     * ArrayBuffer.prototype.byteLength: the same number for as long as the
+     * block is there. Always answers NOERROR.
+     */
+    GetByteLength(
+        [out] Long& byteLength);
+}
+
+} // namespace typescript
+} // namespace util
+} // namespace como

@@ -33,6 +33,7 @@ add_subdirectory(calendar)
 add_subdirectory(concurrent)
 add_subdirectory(locale)
 add_subdirectory(regex)
+add_subdirectory(typescript)
 
 set(SOURCES
     AbstractCollection.cpp

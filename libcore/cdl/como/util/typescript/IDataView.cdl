@@ -1,0 +1,295 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::util::typescript::IArrayBuffer;
+
+namespace como {
+namespace util {
+namespace typescript {
+
+/**
+ * The contract of a view over a run of bytes, the counterpart of
+ * ECMAScript's DataView: a window on a block of bytes (see IArrayBuffer) that
+ * reads and writes the numbers those bytes are made of, at any byte offset and
+ * in either byte order, and that copies nothing on the way.
+ *
+ * What is asked of it, and what is answered:
+ *
+ * - Every accessor takes the byte offset it works at, counted from the first
+ *   byte of the view and not from the first byte of the block behind it, and
+ *   answers E_INDEX_OUT_OF_BOUNDS_EXCEPTION - the RangeError of DataView - when
+ *   the bytes it needs are not all of them within the view: an offset that is
+ *   negative, or whose last byte is past the end. Nothing is read or written
+ *   when that is the answer, and nothing else in the block is touched.
+ *
+ * - The byte order is asked for on every call that needs one, and the order is
+ *   the big endian one when it is not: a view never uses the order of the
+ *   machine it runs on, so what a view writes is the same bytes on every
+ *   machine.
+ *
+ * - The offset does not have to be a multiple of anything: bytes are moved one
+ *   at a time and put together here, so a four byte number may be read at
+ *   offset 1 as well as at offset 0, which is what DataView allows and what a
+ *   C++ struct does not.
+ *
+ * What comes back is the bit pattern, and the pattern is all there is to it:
+ * GetUint8 of the byte 0xFF answers the Byte that is -1, because that is what
+ * that pattern is as a Byte, and GetUint32 of four 0xFF bytes answers -1 as
+ * well. The mathematical value of a pattern read as unsigned is not another
+ * type but another reading of the same one, and it is asked for through
+ * ToUnsignedInteger and ToUnsignedLong, and for a 64 bit pattern through
+ * ToUnsignedDecimal, which writes the digits of it without going anywhere near
+ * a floating point number. GetBigUint64 answers the pattern itself, of the
+ * same kind as GetBigInt64: it is the same 64 bits read either way, and the
+ * unsigned reading of them belongs to the caller that wants it.
+ */
+[
+    version(0.1.0)
+]
+interface IDataView
+{
+    /**
+     * Answers with the block this is a view over, the counterpart of
+     * DataView.prototype.buffer. Always answers NOERROR.
+     */
+    GetBuffer(
+        [out] IArrayBuffer** buffer);
+
+    /**
+     * Answers with where in the block this view begins, the counterpart of
+     * DataView.prototype.byteOffset: 0 for a view made over the whole of a
+     * block. Always answers NOERROR.
+     */
+    GetByteOffset(
+        [out] Long& byteOffset);
+
+    /**
+     * Answers with how many bytes this view is over, the counterpart of
+     * DataView.prototype.byteLength. Always answers NOERROR.
+     */
+    GetByteLength(
+        [out] Long& byteLength);
+
+    /**
+     * Answers with the byte at byteOffset as a signed 8 bit number, the
+     * counterpart of DataView.prototype.getInt8.
+     */
+    GetInt8(
+        [in] Long byteOffset,
+        [out] Byte& value);
+
+    /**
+     * Answers with the byte at byteOffset, the counterpart of
+     * DataView.prototype.getUint8: the same eight bits GetInt8 answers with,
+     * so 0xFF is answered as the Byte -1, and ToUnsignedInteger is what
+     * answers 255 for it.
+     */
+    GetUint8(
+        [in] Long byteOffset,
+        [out] Byte& value);
+
+    /**
+     * Answers with the two bytes at byteOffset as a signed 16 bit number, the
+     * counterpart of DataView.prototype.getInt16.
+     */
+    GetInt16(
+        [in] Long byteOffset,
+        [out] Short& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the two bytes at byteOffset, the counterpart of
+     * DataView.prototype.getUint16: the same sixteen bits GetInt16 answers
+     * with.
+     */
+    GetUint16(
+        [in] Long byteOffset,
+        [out] Short& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the four bytes at byteOffset as a signed 32 bit number, the
+     * counterpart of DataView.prototype.getInt32.
+     */
+    GetInt32(
+        [in] Long byteOffset,
+        [out] Integer& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the four bytes at byteOffset, the counterpart of
+     * DataView.prototype.getUint32: the same thirty-two bits GetInt32 answers
+     * with, and what ToUnsignedLong reads as a number from 0 to 4294967295.
+     */
+    GetUint32(
+        [in] Long byteOffset,
+        [out] Integer& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the two bytes at byteOffset as an IEEE 754 binary16 number,
+     * the counterpart of DataView.prototype.getFloat16: a binary16 holds
+     * eleven bits of significand, so what comes back is the nearest Float to
+     * it and not the sixteen bits themselves.
+     */
+    GetFloat16(
+        [in] Long byteOffset,
+        [out] Float& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the four bytes at byteOffset as an IEEE 754 binary32
+     * number, the counterpart of DataView.prototype.getFloat32.
+     */
+    GetFloat32(
+        [in] Long byteOffset,
+        [out] Float& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the eight bytes at byteOffset as an IEEE 754 binary64
+     * number, the counterpart of DataView.prototype.getFloat64.
+     */
+    GetFloat64(
+        [in] Long byteOffset,
+        [out] Double& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the eight bytes at byteOffset as a signed 64 bit number,
+     * the counterpart of DataView.prototype.getBigInt64.
+     */
+    GetBigInt64(
+        [in] Long byteOffset,
+        [out] Long& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Answers with the eight bytes at byteOffset, the counterpart of
+     * DataView.prototype.getBigUint64: the same sixty-four bits GetBigInt64
+     * answers with, and ToUnsignedDecimal is what writes the digits of the
+     * number from 0 to 18446744073709551615 that they are read as.
+     */
+    GetBigUint64(
+        [in] Long byteOffset,
+        [out] Long& value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the eight bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setInt8.
+     */
+    SetInt8(
+        [in] Long byteOffset,
+        [in] Byte value);
+
+    /**
+     * Writes the eight bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setUint8: the same eight bits SetInt8 writes, so the
+     * Byte -1 writes 0xFF.
+     */
+    SetUint8(
+        [in] Long byteOffset,
+        [in] Byte value);
+
+    /**
+     * Writes the sixteen bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setInt16.
+     */
+    SetInt16(
+        [in] Long byteOffset,
+        [in] Short value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the sixteen bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setUint16: the same sixteen bits SetInt16 writes.
+     */
+    SetUint16(
+        [in] Long byteOffset,
+        [in] Short value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the thirty-two bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setInt32.
+     */
+    SetInt32(
+        [in] Long byteOffset,
+        [in] Integer value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the thirty-two bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setUint32: the same thirty-two bits SetInt32 writes.
+     */
+    SetUint32(
+        [in] Long byteOffset,
+        [in] Integer value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes value at byteOffset as an IEEE 754 binary16 number: two bytes,
+     * which are the nearest binary16 to value, a number too large for one
+     * written as the infinity of that sign.
+     */
+    SetFloat16(
+        [in] Long byteOffset,
+        [in] Float value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes value at byteOffset as an IEEE 754 binary32 number, the
+     * counterpart of DataView.prototype.setFloat32.
+     */
+    SetFloat32(
+        [in] Long byteOffset,
+        [in] Float value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes value at byteOffset as an IEEE 754 binary64 number, the
+     * counterpart of DataView.prototype.setFloat64.
+     */
+    SetFloat64(
+        [in] Long byteOffset,
+        [in] Double value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the sixty-four bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setBigInt64.
+     */
+    SetBigInt64(
+        [in] Long byteOffset,
+        [in] Long value,
+        [in] Boolean littleEndian = false);
+
+    /**
+     * Writes the sixty-four bits of value at byteOffset, the counterpart of
+     * DataView.prototype.setBigUint64: the same sixty-four bits SetBigInt64
+     * writes, so the bits of the number 18446744073709551615 are written by
+     * the Long that is -1.
+     */
+    SetBigUint64(
+        [in] Long byteOffset,
+        [in] Long value,
+        [in] Boolean littleEndian = false);
+}
+
+} // namespace typescript
+} // namespace util
+} // namespace como

@@ -98,6 +98,8 @@ include "como/util/regex/Exceptions.cdl"
 include "como/util/regex/IMatcher.cdl"
 include "como/util/regex/IMatchResult.cdl"
 include "como/util/regex/IPattern.cdl"
+include "como/util/typescript/IArrayBuffer.cdl"
+include "como/util/typescript/IDataView.cdl"
 
 interface como::core::IAppendable;
 interface como::core::IAutoCloseable;
@@ -2112,6 +2114,93 @@ coclass CAtomicLong
 
 } // namespace atomic
 } // namespace concurrent
+
+namespace typescript {
+
+/**
+ * The coclass of a block of bytes, the counterpart of what ECMAScript calls
+ * an ArrayBuffer, see IArrayBuffer: a run of byteLength bytes, all of them
+ * zero to begin with, that a IDataView is made over to read and write numbers
+ * in it.
+ *
+ * A block that C++ already owns is not made with this but handed over with
+ * DataViewAbi::Over, which makes a block - and a view over it - out of a run
+ * of bytes without copying any of them.
+ */
+[
+    version(0.1.0)
+]
+coclass CArrayBuffer
+{
+    //@CArrayBuffer_1#
+    /**
+     * Creates a block of byteLength bytes, all of them zero.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when byteLength is negative, and
+     * E_OUT_OF_MEMORY_ERROR when there is no room for that many.
+     */
+    Constructor(
+        [in] Long byteLength);
+
+    interface IArrayBuffer;
+}
+
+/**
+ * The coclass of a view over a run of bytes, the counterpart of ECMAScript's
+ * DataView, see IDataView: it is made over a block and reads and writes the
+ * numbers those bytes are made of, in whichever byte order it is asked for on
+ * each call, at any byte offset within the view.
+ *
+ * A view made over a block of bytes that C++ owns - the fields of a struct,
+ * the payload of a parcel - is made with DataViewAbi::Over rather than with
+ * this: what is handed to that is a pointer and a length, and nothing is
+ * copied.
+ */
+[
+    version(0.1.0)
+]
+coclass CDataView
+{
+    //@CDataView_1#
+    /**
+     * Creates a view over the whole of the block.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null.
+     */
+    Constructor(
+        [in] IArrayBuffer* buffer);
+
+    //@CDataView_2#
+    /**
+     * Creates a view over the block from byteOffset to its end, which is a
+     * view of no bytes at all when byteOffset is the length of the block.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when byteOffset is negative or past the
+     * end of the block.
+     */
+    Constructor(
+        [in] IArrayBuffer* buffer,
+        [in] Long byteOffset);
+
+    //@CDataView_3#
+    /**
+     * Creates a view of byteLength bytes of the block, beginning at
+     * byteOffset.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when byteOffset or byteLength is negative
+     * or when the two of them ask for bytes past the end of the block.
+     */
+    Constructor(
+        [in] IArrayBuffer* buffer,
+        [in] Long byteOffset,
+        [in] Long byteLength);
+
+    interface IDataView;
+}
+
+} // namespace typescript
 
 } // namespace util
 } // namespace como

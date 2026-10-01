@@ -39,6 +39,7 @@ include_directories(
     ../inc/como/util/concurrent
     ../inc/como/util/concurrent/atomic
     ../inc/como/util/regex
+    ../inc/como/util/typescript
     ../inc/libcore/io
     ../inc/libcore/util
     ../inc/jing/system
@@ -173,6 +174,8 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicBoolean.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CMemoryMappedFile.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_util_CZoneInfoWallTime.cpp
@@ -222,6 +225,7 @@ set(LIBCORE_LINK_LIBS
     como_util_concurrent
     como_util_locale
     como_util_regex
+    como_util_typescript
     comort_system
     ${COMO_WITH_ICU_libcore_icu}
     libcore_io

@@ -1,0 +1,575 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como/util/typescript/DataView.h"
+
+#include "como/util/typescript/ArrayBuffer.h"
+#include "como/util/typescript/COMODataView.h"
+#include "como/util/typescript/Float16.h"
+
+#include <string.h>
+
+using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
+
+namespace como {
+namespace util {
+namespace typescript {
+
+COMO_INTERFACE_IMPL_1(DataView, SyncObject, IDataView);
+
+/**
+ * Whether this machine is a little endian one.
+ *
+ * It is asked because the bytes of a number are moved one at a time, into a
+ * place of their own, and then read as a number of this machine: what comes
+ * out of that is the number the bytes stand for only when the bytes are
+ * standing in the order this machine keeps them in.
+ */
+static Boolean HostIsLittleEndian()
+{
+    const Integer one = 1;
+    Byte first = 0;
+    ::memcpy(&first, &one, sizeof(first));
+    return 1 == first;
+}
+
+/**
+ * Puts the bytes of a run in the other order, which is what turns the bytes
+ * of a number written one way into the bytes of the same number written the
+ * other.
+ */
+static void ReverseBytes(
+    /* [in, out] */ Byte* bytes,
+    /* [in] */ Long size)
+{
+    for (Long i = 0;  i < size / 2;  i++) {
+        const Byte other = bytes[i];
+        bytes[i] = bytes[size - 1 - i];
+        bytes[size - 1 - i] = other;
+    }
+}
+
+DataView::~DataView()
+{
+    mBuffer = nullptr;
+    mData = nullptr;
+    mByteOffset = 0;
+    mByteLength = 0;
+}
+
+ECode DataView::Constructor(
+    /* [in] */ IArrayBuffer* buffer)
+{
+    if (nullptr == buffer) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    Long length = 0;
+    ECode ec = buffer->GetByteLength(length);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    return Constructor(buffer, 0, length);
+}
+
+ECode DataView::Constructor(
+    /* [in] */ IArrayBuffer* buffer,
+    /* [in] */ Long byteOffset)
+{
+    if (nullptr == buffer) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    Long length = 0;
+    ECode ec = buffer->GetByteLength(length);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    if ((0 > byteOffset) || (byteOffset > length)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return Constructor(buffer, byteOffset, length - byteOffset);
+}
+
+ECode DataView::Constructor(
+    /* [in] */ IArrayBuffer* buffer,
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long byteLength)
+{
+    if (nullptr == buffer) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    /**
+     * The bytes of the block are asked of the block itself, which is why what
+     * a view is made over has to be a block of this library: a view holds the
+     * address of the first byte of the block and walks it, and there is no
+     * way to ask a block of another kind where its bytes are.
+     */
+    ArrayBuffer* block = (ArrayBuffer*)IArrayBuffer::Probe(buffer);
+    if (nullptr == block) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * What is left of the block from byteOffset on is asked for rather than
+     * added to: two lengths of a block may be larger than the largest number
+     * there is, and a sum that ran round would be a length that is smaller
+     * than the block and is not one it has.
+     */
+    const Long length = block->GetByteLength();
+    if ((0 > byteOffset) || (byteOffset > length)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if ((0 > byteLength) || (byteLength > length - byteOffset)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    mBuffer = buffer;
+    mData = (nullptr == block->GetData()) ? nullptr
+                                          : block->GetData() + byteOffset;
+    mByteOffset = byteOffset;
+    mByteLength = byteLength;
+    return NOERROR;
+}
+
+ECode DataView::Read(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long size,
+    /* [in] */ Boolean littleEndian,
+    /* [out] */ Byte* bytes)
+{
+    /**
+     * What is asked is whether the view has size bytes at byteOffset, and it
+     * is asked as a difference and not as a sum: byteOffset is the larger of
+     * the two when there is no room, and a sum of the two could run round and
+     * come back as a number that is small enough.
+     */
+    if ((0 > byteOffset) || (byteOffset > mByteLength - size)) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    /**
+     * The bytes are moved one at a time and never read as the number they
+     * are: nothing is asked of an address to hold a Short or a Long, so an
+     * offset that is not a multiple of two, four or eight is as good as one
+     * that is.
+     */
+    ::memcpy(bytes, mData + byteOffset, (size_t)size);
+
+    if (littleEndian != HostIsLittleEndian()) {
+        ReverseBytes(bytes, size);
+    }
+    return NOERROR;
+}
+
+ECode DataView::Write(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long size,
+    /* [in] */ Boolean littleEndian,
+    /* [in] */ const Byte* bytes)
+{
+    if ((0 > byteOffset) || (byteOffset > mByteLength - size)) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    if (littleEndian != HostIsLittleEndian()) {
+        Byte ordered[8];
+        ::memcpy(ordered, bytes, (size_t)size);
+        ReverseBytes(ordered, size);
+        ::memcpy(mData + byteOffset, ordered, (size_t)size);
+    }
+    else {
+        ::memcpy(mData + byteOffset, bytes, (size_t)size);
+    }
+    return NOERROR;
+}
+
+ECode DataView::GetBuffer(
+    /* [out] */ IArrayBuffer** buffer)
+{
+    if (nullptr == buffer) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    *buffer = mBuffer;
+    REFCOUNT_ADD(*buffer);
+    return NOERROR;
+}
+
+ECode DataView::GetByteOffset(
+    /* [out] */ Long& byteOffset)
+{
+    byteOffset = mByteOffset;
+    return NOERROR;
+}
+
+ECode DataView::GetByteLength(
+    /* [out] */ Long& byteLength)
+{
+    byteLength = mByteLength;
+    return NOERROR;
+}
+
+Byte* DataView::GetData()
+{
+    return mData;
+}
+
+Long DataView::GetByteLength()
+{
+    return mByteLength;
+}
+
+ECode DataView::GetInt8(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Byte& value)
+{
+    Byte bytes[1];
+    ECode ec = Read(byteOffset, 1, true, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    value = bytes[0];
+    return NOERROR;
+}
+
+ECode DataView::GetUint8(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Byte& value)
+{
+    return GetInt8(byteOffset, value);
+}
+
+ECode DataView::GetInt16(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Short& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[2];
+    ECode ec = Read(byteOffset, 2, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::GetUint16(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Short& value,
+    /* [in] */ Boolean littleEndian)
+{
+    return GetInt16(byteOffset, value, littleEndian);
+}
+
+ECode DataView::GetInt32(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Integer& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[4];
+    ECode ec = Read(byteOffset, 4, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::GetUint32(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Integer& value,
+    /* [in] */ Boolean littleEndian)
+{
+    return GetInt32(byteOffset, value, littleEndian);
+}
+
+ECode DataView::GetFloat16(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Float& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[2];
+    ECode ec = Read(byteOffset, 2, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    /**
+     * What is in the view is two bytes and not a Float: a binary16 is a
+     * number of a width of its own, and the number it is is asked for here.
+     */
+    Short bits;
+    ::memcpy(&bits, bytes, sizeof(bits));
+    value = Float16::ToFloat(bits);
+    return NOERROR;
+}
+
+ECode DataView::GetFloat32(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Float& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[4];
+    ECode ec = Read(byteOffset, 4, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::GetFloat64(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Double& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[8];
+    ECode ec = Read(byteOffset, 8, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::GetBigInt64(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Long& value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[8];
+    ECode ec = Read(byteOffset, 8, littleEndian, bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::GetBigUint64(
+    /* [in] */ Long byteOffset,
+    /* [out] */ Long& value,
+    /* [in] */ Boolean littleEndian)
+{
+    /**
+     * The sixty-four bits are the same bits whichever way they are read, and
+     * what is handed out is the pattern: the number from 0 to
+     * 18446744073709551615 that they are is written by ToUnsignedDecimal,
+     * which is what a BigInt is made of without a Double standing in the way.
+     */
+    return GetBigInt64(byteOffset, value, littleEndian);
+}
+
+ECode DataView::SetInt8(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Byte value)
+{
+    const Byte bytes[1] = { value };
+    return Write(byteOffset, 1, true, bytes);
+}
+
+ECode DataView::SetUint8(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Byte value)
+{
+    return SetInt8(byteOffset, value);
+}
+
+ECode DataView::SetInt16(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Short value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[2];
+    ::memcpy(bytes, &value, sizeof(value));
+    return Write(byteOffset, 2, littleEndian, bytes);
+}
+
+ECode DataView::SetUint16(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Short value,
+    /* [in] */ Boolean littleEndian)
+{
+    return SetInt16(byteOffset, value, littleEndian);
+}
+
+ECode DataView::SetInt32(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Integer value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[4];
+    ::memcpy(bytes, &value, sizeof(value));
+    return Write(byteOffset, 4, littleEndian, bytes);
+}
+
+ECode DataView::SetUint32(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Integer value,
+    /* [in] */ Boolean littleEndian)
+{
+    return SetInt32(byteOffset, value, littleEndian);
+}
+
+ECode DataView::SetFloat16(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Float value,
+    /* [in] */ Boolean littleEndian)
+{
+    const Short bits = Float16::FromFloat(value);
+    Byte bytes[2];
+    ::memcpy(bytes, &bits, sizeof(bits));
+    return Write(byteOffset, 2, littleEndian, bytes);
+}
+
+ECode DataView::SetFloat32(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Float value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[4];
+    ::memcpy(bytes, &value, sizeof(value));
+    return Write(byteOffset, 4, littleEndian, bytes);
+}
+
+ECode DataView::SetFloat64(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Double value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[8];
+    ::memcpy(bytes, &value, sizeof(value));
+    return Write(byteOffset, 8, littleEndian, bytes);
+}
+
+ECode DataView::SetBigInt64(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long value,
+    /* [in] */ Boolean littleEndian)
+{
+    Byte bytes[8];
+    ::memcpy(bytes, &value, sizeof(value));
+    return Write(byteOffset, 8, littleEndian, bytes);
+}
+
+ECode DataView::SetBigUint64(
+    /* [in] */ Long byteOffset,
+    /* [in] */ Long value,
+    /* [in] */ Boolean littleEndian)
+{
+    return SetBigInt64(byteOffset, value, littleEndian);
+}
+
+ECode DataViewAbi::Get(
+    /* [in] */ IDataView* view,
+    /* [out] */ COMO_DataView* abi)
+{
+    if ((nullptr == view) || (nullptr == abi)) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    DataView* dataView = (DataView*)IDataView::Probe(view);
+    if (nullptr == dataView) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    abi->data = dataView->GetData();
+    abi->byteLength = dataView->GetByteLength();
+    return NOERROR;
+}
+
+ECode DataViewAbi::Over(
+    /* [in] */ Byte* data,
+    /* [in] */ Long byteLength,
+    /* [out] */ IDataView** view)
+{
+    if (nullptr == view) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    AutoPtr<IArrayBuffer> buffer;
+    ECode ec = OverBuffer(data, byteLength, &buffer);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    /**
+     * What is made here is the view itself and not the coclass: a caller that
+     * has a pointer and a length in its hand is C++, and what it wants is
+     * something to walk the bytes with, which the view is.
+     */
+    AutoPtr<DataView> dataView = new DataView();
+    if (nullptr == dataView) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    ec = dataView->Constructor(buffer, 0, byteLength);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    *view = dataView;
+    REFCOUNT_ADD(*view);
+    return NOERROR;
+}
+
+ECode DataViewAbi::OverBuffer(
+    /* [in] */ Byte* data,
+    /* [in] */ Long byteLength,
+    /* [out] */ IArrayBuffer** buffer)
+{
+    if (nullptr == buffer) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    if ((0 > byteLength) || ((nullptr == data) && (0 != byteLength))) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    AutoPtr<ArrayBuffer> block = new ArrayBuffer();
+    if (nullptr == block) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    /**
+     * A block over bytes that belong to somebody else: it copies none of them
+     * and frees none of them.
+     */
+    ECode ec = block->Constructor(data, byteLength);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    *buffer = block;
+    REFCOUNT_ADD(*buffer);
+    return NOERROR;
+}
+
+} // namespace typescript
+} // namespace util
+} // namespace como

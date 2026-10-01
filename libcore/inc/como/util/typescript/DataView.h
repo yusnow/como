@@ -1,0 +1,248 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#ifndef COMO_UTIL_DATAVIEW_H_
+#define COMO_UTIL_DATAVIEW_H_
+
+#include "como/core/SyncObject.h"
+#include "como.util.typescript.IArrayBuffer.h"
+#include "como.util.typescript.IDataView.h"
+
+using como::core::SyncObject;
+
+namespace como {
+namespace util {
+namespace typescript {
+
+/**
+ * A view over a run of bytes, the counterpart of ECMAScript's DataView, see
+ * IDataView: it reads and writes the numbers those bytes are made of, at any
+ * byte offset and in either byte order.
+ *
+ * The bytes it walks are the bytes of the block behind it, and not a copy of
+ * them: what this holds is the address of the first byte of the view, so a
+ * byte written here is a byte the owner of the block sees, and a byte the
+ * owner writes is a byte this reads. Which is what makes a view over the
+ * fields of a C++ struct, or over the payload of a parcel, worth having.
+ *
+ * No number is ever read out of an address that is asked to hold it: the
+ * bytes are moved one at a time into a place of their own and put together
+ * there, so a four byte number may be read at offset 1 as well as at offset
+ * 0, and nothing here depends on how this machine aligns a struct or on what
+ * it does with a pointer that is not a multiple of four.
+ */
+class COM_PUBLIC DataView
+    : public SyncObject
+    , public IDataView
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ~DataView();
+
+    /**
+     * Makes a view over the whole of the block.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the block is not one of this
+     * library's, whose bytes this can ask for.
+     */
+    ECode Constructor(
+        /* [in] */ IArrayBuffer* buffer);
+
+    /**
+     * Makes a view from byteOffset to the end of the block, which is a view
+     * of no bytes at all when byteOffset is the length of the block.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when byteOffset is negative, past the end
+     * of the block, or when the block is not one of this library's.
+     */
+    ECode Constructor(
+        /* [in] */ IArrayBuffer* buffer,
+        /* [in] */ Long byteOffset);
+
+    /**
+     * Makes a view of byteLength bytes of the block, beginning at
+     * byteOffset.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when buffer is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when byteOffset or byteLength is negative,
+     * when the two of them ask for bytes past the end of the block, or when
+     * the block is not one of this library's.
+     */
+    ECode Constructor(
+        /* [in] */ IArrayBuffer* buffer,
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long byteLength);
+
+    ECode GetBuffer(
+        /* [out] */ IArrayBuffer** buffer) override;
+
+    ECode GetByteOffset(
+        /* [out] */ Long& byteOffset) override;
+
+    ECode GetByteLength(
+        /* [out] */ Long& byteLength) override;
+
+    ECode GetInt8(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Byte& value) override;
+
+    ECode GetUint8(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Byte& value) override;
+
+    ECode GetInt16(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Short& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetUint16(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Short& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetInt32(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Integer& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetUint32(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Integer& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetFloat16(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Float& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetFloat32(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Float& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetFloat64(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Double& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetBigInt64(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Long& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode GetBigUint64(
+        /* [in] */ Long byteOffset,
+        /* [out] */ Long& value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetInt8(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Byte value) override;
+
+    ECode SetUint8(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Byte value) override;
+
+    ECode SetInt16(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Short value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetUint16(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Short value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetInt32(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Integer value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetUint32(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Integer value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetFloat16(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Float value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetFloat32(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Float value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetFloat64(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Double value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetBigInt64(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    ECode SetBigUint64(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long value,
+        /* [in] */ Boolean littleEndian = false) override;
+
+    /**
+     * The first byte of the view, for the C++ that walks the bytes itself;
+     * see DataViewAbi::Get, which is how C++ asks for this and the length
+     * together.
+     */
+    Byte* GetData();
+
+    /** How many bytes this view is over, in the words C++ asks for them in. */
+    Long GetByteLength();
+
+private:
+    /**
+     * Moves size bytes of the view into bytes, in the order the caller asked
+     * for, and answers E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the view does not
+     * have that many bytes at byteOffset: an offset that is negative, or one
+     * whose last byte is past the end.
+     */
+    ECode Read(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long size,
+        /* [in] */ Boolean littleEndian,
+        /* [out] */ Byte* bytes);
+
+    /** The same, the other way, and with the same answer when it does not fit. */
+    ECode Write(
+        /* [in] */ Long byteOffset,
+        /* [in] */ Long size,
+        /* [in] */ Boolean littleEndian,
+        /* [in] */ const Byte* bytes);
+
+private:
+    AutoPtr<IArrayBuffer> mBuffer;
+    Byte* mData;
+    Long mByteOffset;
+    Long mByteLength;
+};
+
+} // namespace typescript
+} // namespace util
+} // namespace como
+
+#endif // COMO_UTIL_DATAVIEW_H_
