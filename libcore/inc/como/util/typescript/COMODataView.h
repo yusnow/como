@@ -75,7 +75,8 @@ class COM_PUBLIC DataViewAbi
 public:
     /**
      * Answers with the bytes of the view: the first of them, and how many
-     * there are.
+     * there are, which are the two answers IDataView::GetAddress and
+     * IDataView::GetByteLength give one at a time.
      *
      * The address is the address of the bytes now, and not one to go on
      * holding: a view that is given a new length - see IDataView::Resize - may

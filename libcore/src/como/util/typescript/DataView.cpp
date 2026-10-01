@@ -228,6 +228,18 @@ ECode DataView::GetByteLength(
     return NOERROR;
 }
 
+ECode DataView::GetAddress(
+    /* [out] */ HANDLE& addr)
+{
+    /**
+     * Asked of the block every time and not remembered: what the address of
+     * the bytes is may be another one after the block was given room, see
+     * Resize.
+     */
+    addr = (HANDLE)GetData();
+    return NOERROR;
+}
+
 ECode DataView::Resize(
     /* [in] */ Long newByteLength)
 {

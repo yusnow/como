@@ -84,6 +84,29 @@ interface IDataView
         [out] Long& byteLength);
 
     /**
+     * Answers with the address of the first byte of the view: where in memory
+     * the bytes this stands for begin, which is the address of the first byte
+     * of the block for a view that begins there. It answers 0 when the block
+     * behind the view has no bytes at all, there being nothing to be the
+     * address of. Always answers NOERROR.
+     *
+     * It is the address of the bytes now, and not one to go on holding: a
+     * block that is given room - see Resize - may be given it somewhere else
+     * than where its bytes were, and what was answered before that call is
+     * then the address of memory that is nobody's. Ask again rather than
+     * remember.
+     *
+     * What is at the address is the bytes of the block and nothing else, and
+     * how many of them there are is what GetByteLength answers: nothing here
+     * says how those bytes are to be read, which is what the accessors of
+     * this interface are for. Whoever wants an address and a length together
+     * in the words of C++ asks DataViewAbi::Get, which is the same two
+     * answers.
+     */
+    GetAddress(
+        [out] HANDLE& addr);
+
+    /**
      * Makes this view newByteLength bytes long, which is the one thing about
      * a view that is not settled when it is made: where it begins does not
      * move, and the block behind it stays the same block, but how many bytes

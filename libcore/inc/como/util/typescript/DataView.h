@@ -106,6 +106,13 @@ public:
     ECode GetByteLength(
         /* [out] */ Long& byteLength) override;
 
+    /**
+     * The address of the first byte of the view; see IDataView::GetAddress,
+     * which is what asks this through the interface.
+     */
+    ECode GetAddress(
+        /* [out] */ HANDLE& addr) override;
+
     ECode Resize(
         /* [in] */ Long newByteLength) override;
 
