@@ -148,6 +148,26 @@ private:
         /* [in] */ const char* what,
         /* [in] */ bool noneIsAllowed);
 
+    /**
+     * Whether the chain of interfaces mi is built on ends: it ends at an
+     * interface that is built on nothing, and it does not end when it comes
+     * back to an interface it has stood at before - an interface that is its
+     * own base, or the base of a base of itself.
+     *
+     * Every number in the chain is one of the interfaces of this component -
+     * that is what NamesSomethingThereIs asks before this is called - and a
+     * chain of interfaces that are all of them different from each other is
+     * not longer than there are interfaces: one that has not ended by then
+     * has come back to one of its own. A chain that does not end cannot be
+     * walked: what asks how many methods an interface has, or which
+     * interface it is built on, asks the interface before it, and asking the
+     * interface before an interface that is its own base is asking for that
+     * interface.
+     */
+    bool BaseInterfaceChainEnds(
+        /* [in] */ MetaInterface* mi,
+        /* [in] */ MetaComponent* mc);
+
 private:
     MetaComponent* mComponent = nullptr;
     uintptr_t mBasePtr = 0;

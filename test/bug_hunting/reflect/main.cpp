@@ -2139,6 +2139,29 @@ TEST(MetaFromBytes, AnInterfaceWhoseBaseIsNotOneOfTheInterfaces)
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
 }
 
+TEST(MetaFromBytes, AnInterfaceThatIsBuiltOnAnInterfaceBuiltOnIt)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    /**
+     * Every interface is built on the first of them, and the first of them is
+     * built on the first of them: which one a thing is built on is in range -
+     * it is one of the interfaces of this component - and the chain still
+     * comes back to where it started, so there is no end to walk it to.
+     *
+     * What asks how many methods such an interface has, or which interface it
+     * is built on, asks the interface before it and is answered by asking the
+     * interface before that: a walk that never ends, which is a stack that
+     * runs out. It is asked about while the metadata is being taken in
+     * instead, and the metadata is not taken in.
+     */
+    ASSERT_GT(SetEveryBaseInterfaceIndex(bytes, 0), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
 TEST(MetaFromBytes, ACoclassWhoseInterfaceIsNotOneOfTheInterfaces)
 {
     Array<Byte> bytes = TheMetadataOfLibcore();

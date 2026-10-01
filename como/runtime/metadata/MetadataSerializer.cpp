@@ -375,6 +375,20 @@ void MetadataSerializer::Deserialize(
             return;
         }
     }
+
+    /**
+     * What is asked of every interface now that they are all of them here:
+     * the chain it is built on ends. It is asked here, while the metadata is
+     * being taken in, because a chain that comes back to one of its own is
+     * something the metadata says and not something that can be walked
+     * around later: nowhere that walks it can stop walking it.
+     */
+    for (int i = 0;  i < mc->mInterfaceNumber;  i++) {
+        if (! BaseInterfaceChainEnds(mc->mInterfaces[i], mc)) {
+            return;
+        }
+    }
+
     mc->mStringPool = reinterpret_cast<char*>(DeserializeAdjust(mc->mStringPool));
 }
 void MetadataSerializer::DeserializeMetaNamespace(
@@ -846,6 +860,34 @@ size_t MetadataSerializer::ArrayBytes(
         return 0;
     }
     return (size_t)count * element;
+}
+
+bool MetadataSerializer::BaseInterfaceChainEnds(
+    /* [in] */ MetaInterface* mi,
+    /* [in] */ MetaComponent* mc)
+{
+    MetaInterface* at = mi;
+
+    /**
+     * One more step than there are interfaces: a chain of that many of them
+     * that are all different from each other is a chain that is not there.
+     */
+    for (int step = 0;  step <= mc->mInterfaceNumber;  step++) {
+        if (-1 == at->mBaseInterfaceIndex) {
+            return true;
+        }
+        at = mc->mInterfaces[at->mBaseInterfaceIndex];
+    }
+
+    if (mValid) {
+        Logger_E("MetadataSerializer",
+                  "Metadata builds the interface \"%s::%s\" on an interface"
+                  " that is built on it: the chain of interfaces it is built"
+                  " on comes back to one of its own.",
+                  mi->mNamespace, mi->mName);
+        mValid = false;
+    }
+    return false;
 }
 
 bool MetadataSerializer::NamesSomethingThereIs(
