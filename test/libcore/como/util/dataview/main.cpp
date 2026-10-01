@@ -1755,6 +1755,129 @@ TEST(DataViewResize, WhatIsAnsweredForALengthThatIsNotThere)
     }
 }
 
+TEST(DataViewAddress, WhatTheInterfaceAnswersIsWhereTheBytesAre)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    HANDLE addr = 0;
+    EXPECT_EQ(NOERROR, view->GetAddress(addr));
+    EXPECT_NE((HANDLE)0, addr);
+
+    /**
+     * The same address DataViewAbi::Get answers, which is the address of the
+     * first byte of the view: what is written through one of them is what is
+     * read through the other.
+     */
+    COMO_DataView abi;
+    ASSERT_EQ(NOERROR, DataViewAbi::Get(view, &abi));
+    EXPECT_EQ((HANDLE)abi.data, addr);
+
+    ::memset((void*)addr, 0x7E, 16);
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, view->GetUint8(0, value));
+    EXPECT_EQ(BitsOf((Byte)0x7E), BitsOf(value));
+    EXPECT_EQ(NOERROR, view->GetUint8(15, value));
+    EXPECT_EQ(BitsOf((Byte)0x7E), BitsOf(value));
+}
+
+TEST(DataViewAddress, WhatAViewThatBeginsLaterThanTheBlockAnswers)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> whole = NewView(buffer);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer, 8, 8);
+    ASSERT_TRUE(nullptr != whole);
+    ASSERT_TRUE(nullptr != view);
+
+    HANDLE addrOfWhole = 0;
+    HANDLE addr = 0;
+    ASSERT_EQ(NOERROR, whole->GetAddress(addrOfWhole));
+    ASSERT_EQ(NOERROR, view->GetAddress(addr));
+
+    /**
+     * The first byte of the view and not the first byte of the block: eight
+     * bytes into it, which is where this view begins.
+     */
+    EXPECT_EQ(addrOfWhole + 8, addr);
+
+    ::memset((void*)addr, 0xAB, 8);
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, whole->GetUint8(7, value));
+    EXPECT_EQ(BitsOf((Byte)0), BitsOf(value));
+    EXPECT_EQ(NOERROR, whole->GetUint8(8, value));
+    EXPECT_EQ(BitsOf((Byte)0xAB), BitsOf(value));
+    EXPECT_EQ(NOERROR, whole->GetUint8(15, value));
+    EXPECT_EQ(BitsOf((Byte)0xAB), BitsOf(value));
+}
+
+TEST(DataViewAddress, WhatIsAnsweredForAViewOfNoBytesAtAll)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(0);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    HANDLE addr = 1;
+    EXPECT_EQ(NOERROR, view->GetAddress(addr));
+    EXPECT_EQ((HANDLE)0, addr);
+}
+
+TEST(DataViewAddress, WhatAViewOverTheBytesOfCppAnswers)
+{
+    Byte data[8];
+    ::memset(data, 0x11, sizeof(data));
+
+    AutoPtr<como::util::typescript::IDataView> over;
+    ASSERT_EQ(NOERROR, DataViewAbi::Over(data, 8, &over));
+    ASSERT_TRUE(nullptr != over);
+
+    /**
+     * The very bytes C++ handed in: that a view copies nothing is the whole
+     * point of one made over them, and the address is how it is seen.
+     */
+    HANDLE addr = 0;
+    EXPECT_EQ(NOERROR, over->GetAddress(addr));
+    EXPECT_EQ((HANDLE)data, addr);
+}
+
+TEST(DataViewAddress, WhatIsAnsweredAfterTheViewIsGivenRoom)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    HANDLE before = 0;
+    ASSERT_EQ(NOERROR, view->GetAddress(before));
+
+    /** Room the block cannot make where its bytes are, so it is given it elsewhere. */
+    ASSERT_EQ(NOERROR, view->Resize(4096));
+
+    HANDLE after = 0;
+    EXPECT_EQ(NOERROR, view->GetAddress(after));
+    EXPECT_NE((HANDLE)0, after);
+
+    /**
+     * Where the bytes are now is one address, whichever view is asked: a view
+     * that was there before the block was given room cannot go on answering
+     * the address it answered then, which is why `before` is not used here.
+     */
+    AutoPtr<como::util::typescript::IDataView> fresh = NewView(buffer);
+    ASSERT_TRUE(nullptr != fresh);
+    HANDLE addrOfFresh = 0;
+    ASSERT_EQ(NOERROR, fresh->GetAddress(addrOfFresh));
+    EXPECT_EQ(addrOfFresh, after);
+
+    ::memset((void*)after, 0x5F, 4096);
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, view->GetUint8(4095, value));
+    EXPECT_EQ(BitsOf((Byte)0x5F), BitsOf(value));
+    EXPECT_EQ(NOERROR, fresh->GetUint8(4095, value));
+    EXPECT_EQ(BitsOf((Byte)0x5F), BitsOf(value));
+}
+
 TEST(DataViewZeroCopy, AViewOverTheFieldsOfAStruct)
 {
     TestData data;
