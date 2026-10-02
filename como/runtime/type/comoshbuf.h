@@ -71,7 +71,9 @@ public:
     //! get size of the buffer
     inline size_t GetSize() const;
 
-    //! set size of the buffer
+    //! set size of the buffer; answers 0 - and sets nothing - when there is
+    //! not that much room, or when 0 is asked for. A buffer of no bytes is
+    //! made by Alloc(0); the size is not what takes it down to none.
     inline size_t SetSize(size_t size);
 
     //! get back a SharedBuffer object from its data
@@ -102,14 +104,16 @@ public:
 
     /**
      * Request a change in capacity
-     * Requests that the string capacity be adapted to a planned change in size
-     * to a length of up to n characters.
-     * If n is greater than the current string capacity, the function causes the
-     * container to increase its capacity to n characters (or greater).
+     * Requests that the buffer capacity be adapted to a planned change in size
+     * to a length of up to n bytes.
+     * If n is greater than the current capacity, the function causes the
+     * container to increase its capacity to n bytes (or greater).
      * In all other cases, it is taken as a non-binding request to shrink the
-     * string capacity: the container implementation is free to optimize otherwise
-     * and leave the string with a capacity greater than n.
-     * This function has no effect on the string length and cannot alter its content.
+     * capacity: the container implementation is free to optimize otherwise
+     * and leave the buffer with a capacity greater than n.
+     * Room asked for is never room taken: the size stays what it was, and the
+     * bytes are left alone - except when there is less room than there are
+     * bytes, in which case the size comes down to the room, as it must.
      */
     SharedBuffer* Reserve(
         /* [in] */ size_t newCapacity) const;
@@ -121,7 +125,8 @@ public:
 
     /*! release a reference on this buffer, with the option of not
      * freeing the memory associated with it if it was the last reference
-     * returns the previous reference count
+     * returns the reference count that is left: 0 when this was the last
+     * one and the buffer is gone
      */
     int32_t Release(
         /* [in] */ uint32_t flags = 0) const;

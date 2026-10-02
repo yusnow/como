@@ -106,9 +106,20 @@ SharedBuffer *SharedBuffer::EditResize(
 #ifdef COMO_FUNCTION_SAFETY_RTOS
         SharedBuffer *buf_tmp;
         buf_tmp = static_cast<SharedBuffer *>(MemPoolAlloc(sizeof(SharedBuffer) + newSize));
-        memcpy(buf_tmp, buf, buf->GetCapacity());
-        MemPoolFree(buf);
-        buf = buf_tmp;
+        if (nullptr == buf_tmp) {
+            // the block we have is still ours; the failure is answered below
+            buf = nullptr;
+        }
+        else {
+            // the header comes along, and of the bytes as many as the new
+            // block holds: taking more would write past its end
+            size_t keepBytes = newSize < buf->GetCapacity() ? newSize : buf->GetCapacity();
+            memcpy(buf_tmp, buf, sizeof(SharedBuffer));
+            memcpy(static_cast<char*>(buf_tmp) + sizeof(SharedBuffer),
+                   buf->GetData(), keepBytes);
+            MemPoolFree(0, buf);
+            buf = buf_tmp;
+        }
 #else
         buf = (SharedBuffer*)realloc(buf, sizeof(SharedBuffer) + newSize);
 #endif
@@ -162,9 +173,18 @@ SharedBuffer *SharedBuffer::Reserve(
 #ifdef COMO_FUNCTION_SAFETY_RTOS
         SharedBuffer *buf_tmp;
         buf_tmp = static_cast<SharedBuffer *>(MemPoolAlloc(sizeof(SharedBuffer) + newCapacity));
-        memcpy(buf_tmp, buf, buf->GetCapacity());
-        MemPoolFree(buf);
-        buf = buf_tmp;
+        if (nullptr == buf_tmp) {
+            buf = nullptr;
+        }
+        else {
+            size_t keepBytes =
+                    newCapacity < buf->GetCapacity() ? newCapacity : buf->GetCapacity();
+            memcpy(buf_tmp, buf, sizeof(SharedBuffer));
+            memcpy(static_cast<char*>(buf_tmp) + sizeof(SharedBuffer),
+                   buf->GetData(), keepBytes);
+            MemPoolFree(0, buf);
+            buf = buf_tmp;
+        }
 #else
         buf = (SharedBuffer*)realloc(buf, sizeof(SharedBuffer) + newCapacity);
 #endif
@@ -179,7 +199,13 @@ SharedBuffer *SharedBuffer::Reserve(
     }
     SharedBuffer *sb = Alloc(newCapacity);
     if (nullptr != sb) {
-        memcpy(sb->GetData(), GetData(), newCapacity < mSize ? newCapacity : mSize);
+        // Room is what was asked for, and the size is what it was: Alloc()
+        // makes a buffer whose size is as big as its room, and a copy is a
+        // copy of the bytes there are - asking for room is not asking for
+        // bytes to be there. The same as what the branch above does.
+        size_t size = newCapacity < mSize ? newCapacity : mSize;
+        memcpy(sb->GetData(), GetData(), size);
+        sb->mSize = size;
         Release();
     }
     return sb;
