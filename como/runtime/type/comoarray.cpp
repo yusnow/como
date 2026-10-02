@@ -90,7 +90,19 @@ void Triple::FreeData()
 Triple& Triple::operator=(
     /* [in] */ const Triple& other)
 {
+    /**
+     * Sharing the buffer already means the two hold the same elements; it
+     * does not mean they say how many there are. A Triple is three things -
+     * where the elements are, how many of them, and what they are - and an
+     * assignment has to bring all three across, whichever of the two ways
+     * round it takes. Taking the short way out and carrying only the kind
+     * leaves the count of the left-hand side where it was, which is how an
+     * array handed over with nothing in it (and every other Triple that
+     * shares the buffer that is not there) stays at its old count however
+     * often it is assigned to.
+     */
     if (mData == other.mData) {
+        mSize = other.mSize;
         mType = other.mType;
         return *this;
     }
