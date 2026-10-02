@@ -32,6 +32,9 @@
 #   soak        the same things over and over, for --duration seconds
 #   parcel      the block of bytes a call is carried in, read back or refused
 #   reflect     a method called through reflection, and what it is called with
+#   reflectstress reflection asked for ten thousand times, in an order made
+#               up by chance: every kind of parameter, every way of finding a
+#               method, several threads, and what is left behind
 #   rpc         a call made over RPC, and the service that answers taken away
 #   nio         a buffer of bytes, its views, and the indexes given to them
 #   rpcproto    the bytes of a request, and what the stub makes of them
@@ -53,6 +56,7 @@ add_subdirectory(invokepool)
 add_subdirectory(soak)
 add_subdirectory(parcel)
 add_subdirectory(reflect)
+add_subdirectory(reflectstress)
 add_subdirectory(rpc)
 add_subdirectory(nio)
 add_subdirectory(rpcproto)
