@@ -96,13 +96,17 @@ String::String(
          * byteSize bytes long. strlen() of such a buffer reads past its end,
          * so look for the null no further than byteSize.
          */
-        if (byteSize >= 0) {
-            const char* nul = static_cast<const char*>(memchr(string, '\0', byteSize));
-            mString = AllocFromUTF8(string, (nullptr == nul) ? byteSize : nul - string);
-        }
-        else {
-            mString = AllocFromUTF8(string, strlen(string));
-        }
+        /**
+         * A count of less than nothing is not a request to measure the
+         * buffer with strlen - which reads until it finds a null, and this
+         * buffer need not have one - it is a count of nothing. A caller that
+         * hands one over has worked it out from two places it did not find:
+         * see AbstractStringBuilder::Substring, which used to hand over the
+         * distance between a place it had walked to and one it had not.
+         */
+        Integer take = (byteSize > 0) ? byteSize : 0;
+        const char* nul = static_cast<const char*>(memchr(string, '\0', take));
+        mString = AllocFromUTF8(string, (nullptr == nul) ? take : nul - string);
     }
 }
 
