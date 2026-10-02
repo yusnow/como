@@ -2068,6 +2068,284 @@ TEST(DataViewSignature, AViewThatIsLaidOutByASignatureIsWalkedByIt)
     }
 }
 
+TEST(DataViewParameter, WhatIsWrittenInAKindIsReadInIt)
+{
+    /** Char Byte Short Integer Float Double Long Boolean: a group of 32. */
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(64);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("CBSIFDJZ"));
+
+    const Char aChar = U'猫';
+    const Byte aByte = 0x7A;
+    const Short aShort = -300;
+    const Integer anInteger = -70000;
+    const Float aFloat = -1.5f;
+    const Double aDouble = 2.25;
+    const Long aLong = -5000000000LL;
+    const Boolean aBoolean = true;
+
+    ASSERT_EQ(NOERROR, view->WriteChar(0, aChar));
+    ASSERT_EQ(NOERROR, view->WriteByte(1, aByte));
+    ASSERT_EQ(NOERROR, view->WriteShort(2, aShort));
+    ASSERT_EQ(NOERROR, view->WriteInteger(3, anInteger));
+    ASSERT_EQ(NOERROR, view->WriteFloat(4, aFloat));
+    ASSERT_EQ(NOERROR, view->WriteDouble(5, aDouble));
+    ASSERT_EQ(NOERROR, view->WriteLong(6, aLong));
+    ASSERT_EQ(NOERROR, view->WriteBoolean(7, aBoolean));
+
+    Char readChar = 0;
+    Byte readByte = 0;
+    Short readShort = 0;
+    Integer readInteger = 0;
+    Float readFloat = 0;
+    Double readDouble = 0;
+    Long readLong = 0;
+    Boolean readBoolean = false;
+
+    EXPECT_EQ(NOERROR, view->ReadChar(0, readChar));
+    EXPECT_EQ(NOERROR, view->ReadByte(1, readByte));
+    EXPECT_EQ(NOERROR, view->ReadShort(2, readShort));
+    EXPECT_EQ(NOERROR, view->ReadInteger(3, readInteger));
+    EXPECT_EQ(NOERROR, view->ReadFloat(4, readFloat));
+    EXPECT_EQ(NOERROR, view->ReadDouble(5, readDouble));
+    EXPECT_EQ(NOERROR, view->ReadLong(6, readLong));
+    EXPECT_EQ(NOERROR, view->ReadBoolean(7, readBoolean));
+
+    EXPECT_EQ(aChar, readChar);
+    EXPECT_EQ(aByte, readByte);
+    EXPECT_EQ(aShort, readShort);
+    EXPECT_EQ(anInteger, readInteger);
+    EXPECT_EQ(aFloat, readFloat);
+    EXPECT_EQ(aDouble, readDouble);
+    EXPECT_EQ(aLong, readLong);
+    EXPECT_EQ(aBoolean, readBoolean);
+}
+
+TEST(DataViewParameter, WhatIsWrittenInOneGroupIsReadInTheNext)
+{
+    /** Three groups of one Integer, which is four bytes each. */
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(12);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("I"));
+
+    EXPECT_EQ(NOERROR, view->WriteInteger(0, (Integer)11));
+    EXPECT_EQ(NOERROR, view->WriteInteger(1, (Integer)22));
+    EXPECT_EQ(NOERROR, view->WriteInteger(2, (Integer)33));
+
+    for (Integer i = 0;  i < 3;  i++) {
+        Integer value = 0;
+        EXPECT_EQ(NOERROR, view->ReadInteger(i, value));
+        EXPECT_EQ((Integer)(11 * (i + 1)), value) << "parameter " << i;
+    }
+
+    /** The fourth is one the view has no bytes for. */
+    Integer value = 0;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->ReadInteger(3, value));
+}
+
+TEST(DataViewParameter, WhatIsAnsweredForAKindThatIsNotTheOneAsked)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("I"));
+
+    Byte aByte = 0;
+    Short aShort = 0;
+    Long aLong = 0;
+    Double aDouble = 0;
+    Boolean aBoolean = false;
+    Char aChar = 0;
+    Float aFloat = 0;
+
+    /** A Byte is not an Integer, for all that both of them are numbers. */
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadByte(0, aByte));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteByte(0, (Byte)1));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadShort(0, aShort));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteShort(0, (Short)1));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadLong(0, aLong));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteLong(0, (Long)1));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadDouble(0, aDouble));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteDouble(0, (Double)1));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadBoolean(0, aBoolean));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteBoolean(0, aBoolean));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadChar(0, aChar));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteChar(0, aChar));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->ReadFloat(0, aFloat));
+    EXPECT_EQ(E_TYPE_MISMATCH_EXCEPTION, view->WriteFloat(0, aFloat));
+
+    Integer anInteger = 0;
+    EXPECT_EQ(NOERROR, view->ReadInteger(0, anInteger));
+    EXPECT_EQ(NOERROR, view->WriteInteger(0, (Integer)7));
+}
+
+TEST(DataViewParameter, WhatAHandleIsAnsweredForWhateverKindItIsOf)
+{
+    /** Char Byte Short Integer Float Double Long Boolean ECode: a group of 36. */
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(64);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("CBSIFDJZE"));
+
+    const Char aChar = U'猫';
+    const Byte aByte = 0x7A;
+    const Short aShort = -300;
+    const Integer anInteger = -70000;
+    const Float aFloat = -1.5f;
+    const Double aDouble = 2.25;
+    const Long aLong = -5000000000LL;
+    const Boolean aBoolean = true;
+
+    ASSERT_EQ(NOERROR, view->WriteChar(0, aChar));
+    ASSERT_EQ(NOERROR, view->WriteByte(1, aByte));
+    ASSERT_EQ(NOERROR, view->WriteShort(2, aShort));
+    ASSERT_EQ(NOERROR, view->WriteInteger(3, anInteger));
+    ASSERT_EQ(NOERROR, view->WriteFloat(4, aFloat));
+    ASSERT_EQ(NOERROR, view->WriteDouble(5, aDouble));
+    ASSERT_EQ(NOERROR, view->WriteLong(6, aLong));
+    ASSERT_EQ(NOERROR, view->WriteBoolean(7, aBoolean));
+
+    /**
+     * Read in a Handle, which is what is answered whatever the kind is: the
+     * bytes of the parameter as they stand, in a Handle whose other bytes are
+     * zero - a Float comes out as the bits it is made of, and not as a number
+     * rounded off to whole ones.
+     */
+    HANDLE asHandles[8];
+    for (Integer i = 0;  i < 8;  i++) {
+        asHandles[i] = 0;
+        EXPECT_EQ(NOERROR, view->GetParameterValue(i, asHandles[i])) << "parameter " << i;
+    }
+
+    HANDLE expected = 0;
+    ::memcpy(&expected, &aChar, sizeof(aChar));
+    EXPECT_EQ(expected, asHandles[0]);
+    expected = 0;
+    ::memcpy(&expected, &aByte, sizeof(aByte));
+    EXPECT_EQ(expected, asHandles[1]);
+    expected = 0;
+    ::memcpy(&expected, &aShort, sizeof(aShort));
+    EXPECT_EQ(expected, asHandles[2]);
+    expected = 0;
+    ::memcpy(&expected, &anInteger, sizeof(anInteger));
+    EXPECT_EQ(expected, asHandles[3]);
+    expected = 0;
+    ::memcpy(&expected, &aFloat, sizeof(aFloat));
+    EXPECT_EQ(expected, asHandles[4]);
+    expected = 0;
+    ::memcpy(&expected, &aDouble, sizeof(aDouble));
+    EXPECT_EQ(expected, asHandles[5]);
+    expected = 0;
+    ::memcpy(&expected, &aLong, sizeof(aLong));
+    EXPECT_EQ(expected, asHandles[6]);
+    expected = 0;
+    ::memcpy(&expected, &aBoolean, sizeof(aBoolean));
+    EXPECT_EQ(expected, asHandles[7]);
+
+    /** And written back in a Handle, which is what a caller that was told
+     * the kind does not have to say twice. */
+    for (Integer i = 0;  i < 8;  i++) {
+        EXPECT_EQ(NOERROR, view->SetParameterValue(i, asHandles[i])) << "parameter " << i;
+    }
+
+    Char readChar = 0;
+    Byte readByte = 0;
+    Short readShort = 0;
+    Integer readInteger = 0;
+    Float readFloat = 0;
+    Double readDouble = 0;
+    Long readLong = 0;
+    Boolean readBoolean = false;
+
+    EXPECT_EQ(NOERROR, view->ReadChar(0, readChar));
+    EXPECT_EQ(NOERROR, view->ReadByte(1, readByte));
+    EXPECT_EQ(NOERROR, view->ReadShort(2, readShort));
+    EXPECT_EQ(NOERROR, view->ReadInteger(3, readInteger));
+    EXPECT_EQ(NOERROR, view->ReadFloat(4, readFloat));
+    EXPECT_EQ(NOERROR, view->ReadDouble(5, readDouble));
+    EXPECT_EQ(NOERROR, view->ReadLong(6, readLong));
+    EXPECT_EQ(NOERROR, view->ReadBoolean(7, readBoolean));
+
+    EXPECT_EQ(aChar, readChar);
+    EXPECT_EQ(aByte, readByte);
+    EXPECT_EQ(aShort, readShort);
+    EXPECT_EQ(anInteger, readInteger);
+    EXPECT_EQ(aFloat, readFloat);
+    EXPECT_EQ(aDouble, readDouble);
+    EXPECT_EQ(aLong, readLong);
+    EXPECT_EQ(aBoolean, readBoolean);
+
+    /**
+     * An ECode is the one kind with no pair of its own, being the same number
+     * as an Integer to C++: a Handle is what reads and writes it, and the
+     * pair is answered for it as it is for every other kind.
+     */
+    const ECode anECode = E_NOT_FOUND_EXCEPTION;
+    HANDLE asHandle = 0;
+    ::memcpy(&asHandle, &anECode, sizeof(anECode));
+    EXPECT_EQ(NOERROR, view->SetParameterValue(8, asHandle));
+
+    HANDLE readHandle = 0;
+    EXPECT_EQ(NOERROR, view->GetParameterValue(8, readHandle));
+    EXPECT_EQ(asHandle, readHandle);
+}
+
+TEST(DataViewParameter, WhatAHandleWiderThanTheParameterDoes)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(8);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("BS"));
+
+    /** Every byte of it the same, so that what is written is the same
+     * whichever of them the kind takes. */
+    const HANDLE wide = (HANDLE)0xABABABABABABABABull;
+
+    ASSERT_EQ(NOERROR, view->SetParameterValue(0, wide));
+    Byte aByte = 0;
+    EXPECT_EQ(NOERROR, view->ReadByte(0, aByte));
+    EXPECT_EQ((Byte)0xAB, aByte);
+
+    ASSERT_EQ(NOERROR, view->SetParameterValue(1, wide));
+    Short aShort = 0;
+    EXPECT_EQ(NOERROR, view->ReadShort(1, aShort));
+    EXPECT_EQ((Short)0xABAB, aShort);
+}
+
+TEST(DataViewParameter, WhatThePairsAnswerWhenThereIsNothingToAsk)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    Integer value = 0;
+    HANDLE handle = 0;
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->ReadInteger(0, value));
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->WriteInteger(0, (Integer)1));
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->GetParameterValue(0, handle));
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->SetParameterValue(0, handle));
+
+    ASSERT_EQ(NOERROR, view->SetSignature("I"));
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->ReadInteger(-1, value));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->WriteInteger(-1, (Integer)1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->GetParameterValue(-1, handle));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->SetParameterValue(-1, handle));
+
+    /** The fifth is one the view has no bytes for: four Integers is all. */
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->ReadInteger(4, value));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->WriteInteger(4, (Integer)1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->GetParameterValue(4, handle));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->SetParameterValue(4, handle));
+}
+
 TEST(DataViewZeroCopy, AViewOverTheFieldsOfAStruct)
 {
     TestData data;
