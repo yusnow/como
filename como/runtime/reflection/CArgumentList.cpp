@@ -967,6 +967,17 @@ ECode CArgumentList::SetOutputArgumentOfByte(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1012,6 +1023,17 @@ ECode CArgumentList::SetOutputArgumentOfShort(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1061,6 +1083,17 @@ ECode CArgumentList::SetOutputArgumentOfInteger(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1106,6 +1139,17 @@ ECode CArgumentList::SetOutputArgumentOfLong(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1155,6 +1199,17 @@ ECode CArgumentList::SetOutputArgumentOfFloat(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1200,6 +1255,17 @@ ECode CArgumentList::SetOutputArgumentOfDouble(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1249,6 +1315,17 @@ ECode CArgumentList::SetOutputArgumentOfChar(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1294,6 +1371,17 @@ ECode CArgumentList::SetOutputArgumentOfBoolean(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1343,6 +1431,17 @@ ECode CArgumentList::SetOutputArgumentOfString(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1388,6 +1487,17 @@ ECode CArgumentList::SetOutputArgumentOfHANDLE(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1437,6 +1547,17 @@ ECode CArgumentList::SetOutputArgumentOfECode(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1482,6 +1603,17 @@ ECode CArgumentList::SetOutputArgumentOfCoclassID(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1531,6 +1663,17 @@ ECode CArgumentList::SetOutputArgumentOfComponentID(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1576,6 +1719,17 @@ ECode CArgumentList::SetOutputArgumentOfInterfaceID(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
@@ -1625,6 +1779,17 @@ ECode CArgumentList::SetOutputArgumentOfArray(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1672,6 +1837,17 @@ ECode CArgumentList::SetOutputArgumentOfEnumeration(
         }
     }
 
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
     return NOERROR;
 }
@@ -1717,6 +1893,17 @@ ECode CArgumentList::SetOutputArgumentOfInterface(
                 (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN_OUT)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
+    }
+
+    /**
+     * An argument that comes out is written through the address the
+     * caller gives for it, so an address that is nothing is not one a
+     * caller can be answered for: the method is then told to write the
+     * answer to a place that is not there. Asked of every kind, because
+     * these setters are seventeen copies of one answer.
+     */
+    if (UNLIKELY(0 == addr)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Put<HANDLE>(mParameterBuffer, mParameterInfos->mInfos[index].mPos, addr);
