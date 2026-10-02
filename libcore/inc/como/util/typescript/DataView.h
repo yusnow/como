@@ -18,6 +18,7 @@
 #define COMO_UTIL_DATAVIEW_H_
 
 #include "como/core/SyncObject.h"
+#include "comotypekind.h"
 #include "como.util.typescript.IArrayBuffer.h"
 #include "como.util.typescript.IDataView.h"
 
@@ -112,6 +113,25 @@ public:
      */
     ECode GetAddress(
         /* [out] */ HANDLE& addr) override;
+
+    /**
+     * What the bytes of the view are laid out by; see IDataView::SetSignature,
+     * IDataView::GetSignature, IDataView::GetParameterType and
+     * IDataView::GetParameterOffset, which are the four that ask about it.
+     */
+    ECode SetSignature(
+        /* [in] */ const String& signature) override;
+
+    ECode GetSignature(
+        /* [out] */ String& signature) override;
+
+    ECode GetParameterType(
+        /* [in] */ Integer index,
+        /* [out] */ TypeKind& kind) override;
+
+    ECode GetParameterOffset(
+        /* [in] */ Integer index,
+        /* [out] */ Long& byteOffset) override;
 
     ECode Resize(
         /* [in] */ Long newByteLength) override;
@@ -269,6 +289,15 @@ private:
     ArrayBuffer* mBlock;
     Long mByteOffset;
     Long mByteLength;
+
+    /**
+     * The signature the bytes are laid out by, a string of no letters at all
+     * when there is none. What it says is asked of it letter by letter, which
+     * is why it is kept as it was handed in and not taken apart here: a
+     * signature is a handful of letters, and asking is cheaper than keeping
+     * what was answered.
+     */
+    String mSignature;
 };
 
 } // namespace typescript

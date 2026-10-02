@@ -107,6 +107,77 @@ interface IDataView
         [out] HANDLE& addr);
 
     /**
+     * Sets the signature the bytes of this view are laid out by: one letter
+     * for each parameter of a group, in the order they come, written in the
+     * letters the parameters of a method are written in within the signature
+     * of one (see IMetaMethod::GetSignature, whose brackets hold exactly
+     * this). The kinds there is a letter for are the ones whose numbers take
+     * the same number of bytes wherever they stand:
+     *
+     *     B Byte      C Char      S Short     I Integer   J Long
+     *     F Float     D Double    Z Boolean   H HANDLE    E ECode
+     *
+     * The bytes of the view are group after group of that: the parameters of
+     * one group, then the ones of the next, with nothing between two groups
+     * and nothing after the last. Which is why the parameter asked for as
+     * number i is the one the letter at i modulo the number of letters stands
+     * for: it is the i-th parameter of the whole view, counted from its first
+     * byte on, and every group holds the same number of them.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the signature has no letters
+     * in it, and E_INVALID_SIGNATURE_EXCEPTION when one of them is not a
+     * letter of these - a String, an array, an interface: a kind whose numbers
+     * do not each take the same number of bytes, so that where a group ends
+     * could not be counted out. What the view was laid out by before the call
+     * is what it is laid out by when the call is not answered with NOERROR.
+     */
+    SetSignature(
+        [in] String signature);
+
+    /**
+     * Answers with the signature the bytes of this view are laid out by, the
+     * counterpart of what SetSignature was given: a string of no letters at
+     * all when there is none, which is what a view whose bytes are not laid
+     * out by one answers with. Always answers NOERROR.
+     */
+    GetSignature(
+        [out] String& signature);
+
+    /**
+     * Answers with the kind of the index-th parameter of this view, which is
+     * what the letter at index modulo the number of letters in the signature
+     * stands for: the first parameter of the second group of three is asked
+     * for as the number three, and is answered with the kind of the first
+     * letter.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative, and
+     * E_NOT_FOUND_EXCEPTION when this view is not laid out by a signature,
+     * there being nothing then to say what kind a parameter is. What is
+     * answered is what the signature says, and not what the view has bytes
+     * for: GetParameterOffset is what says whether the parameter is there.
+     */
+    GetParameterType(
+        [in] Integer index,
+        [out] TypeKind& kind);
+
+    /**
+     * Answers with where in this view the index-th parameter begins, counted
+     * from the first byte of the view: the groups before it, each of them as
+     * many bytes as the letters of the signature take together, and within
+     * its own group the letters before it.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when index is negative,
+     * E_NOT_FOUND_EXCEPTION when this view is not laid out by a signature, and
+     * E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the parameter is not one this view
+     * has bytes for - a last group the view was cut off in the middle of.
+     * What is at the offset is read and written with the accessors of this
+     * interface, which are what know how many bytes a kind takes.
+     */
+    GetParameterOffset(
+        [in] Integer index,
+        [out] Long& byteOffset);
+
+    /**
      * Makes this view newByteLength bytes long, which is the one thing about
      * a view that is not settled when it is made: where it begins does not
      * move, and the block behind it stays the same block, but how many bytes

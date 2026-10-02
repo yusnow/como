@@ -240,6 +240,193 @@ ECode DataView::GetAddress(
     return NOERROR;
 }
 
+/**
+ * What a letter of a signature stands for: the kind of the parameter, and how
+ * many bytes the numbers of that kind take wherever they stand.
+ *
+ * A letter that stands for nothing here is one whose numbers do not each take
+ * the same number of bytes - a String, an array, an interface - and a
+ * signature with such a letter in it is not one a view can count a group out
+ * by, which is why the answer is whether there was a letter at all.
+ */
+static Boolean ElementOf(
+    /* [in] */ Char letter,
+    /* [out] */ TypeKind& kind,
+    /* [out] */ Long& size)
+{
+    switch (letter) {
+        case U'B':
+            kind = TypeKind::Byte;
+            size = sizeof(Byte);
+            return true;
+        case U'C':
+            kind = TypeKind::Char;
+            size = sizeof(Char);
+            return true;
+        case U'S':
+            kind = TypeKind::Short;
+            size = sizeof(Short);
+            return true;
+        case U'I':
+            kind = TypeKind::Integer;
+            size = sizeof(Integer);
+            return true;
+        case U'J':
+            kind = TypeKind::Long;
+            size = sizeof(Long);
+            return true;
+        case U'F':
+            kind = TypeKind::Float;
+            size = sizeof(Float);
+            return true;
+        case U'D':
+            kind = TypeKind::Double;
+            size = sizeof(Double);
+            return true;
+        case U'Z':
+            kind = TypeKind::Boolean;
+            size = sizeof(Boolean);
+            return true;
+        case U'H':
+            kind = TypeKind::HANDLE;
+            size = sizeof(HANDLE);
+            return true;
+        case U'E':
+            kind = TypeKind::ECode;
+            size = sizeof(ECode);
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * How many bytes one group of the signature takes, and where within a group
+ * the slot-th letter begins; the two numbers the offset of a parameter is
+ * made of. The signature is walked letter by letter rather than kept taken
+ * apart: it is a handful of letters, and this is asked once per question.
+ */
+static void FrameOf(
+    /* [in] */ const String& signature,
+    /* [out] */ Long& frame,
+    /* [in] */ Integer slot,
+    /* [out] */ Long& offsetInFrame,
+    /* [out] */ Long& size)
+{
+    frame = 0;
+    offsetInFrame = 0;
+    size = 0;
+
+    const Integer number = signature.GetLength();
+    for (Integer i = 0;  i < number;  i++) {
+        TypeKind kind;
+        Long sizeOfLetter = 0;
+        if (! ElementOf(signature.GetChar(i), kind, sizeOfLetter)) {
+            return;
+        }
+        if (i == slot) {
+            offsetInFrame = frame;
+            size = sizeOfLetter;
+        }
+        frame += sizeOfLetter;
+    }
+}
+
+ECode DataView::SetSignature(
+    /* [in] */ const String& signature)
+{
+    const Integer number = signature.GetLength();
+    if (0 == number) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * Every letter is asked about before any of them is kept: a signature
+     * that is not one is not half of one, and what the view was laid out by
+     * has to stay what it was.
+     */
+    for (Integer i = 0;  i < number;  i++) {
+        TypeKind kind;
+        Long size = 0;
+        if (! ElementOf(signature.GetChar(i), kind, size)) {
+            return E_INVALID_SIGNATURE_EXCEPTION;
+        }
+    }
+
+    mSignature = signature;
+    return NOERROR;
+}
+
+ECode DataView::GetSignature(
+    /* [out] */ String& signature)
+{
+    signature = mSignature;
+    return NOERROR;
+}
+
+ECode DataView::GetParameterType(
+    /* [in] */ Integer index,
+    /* [out] */ TypeKind& kind)
+{
+    if (0 > index) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    const Integer number = mSignature.GetLength();
+    if (0 == number) {
+        return E_NOT_FOUND_EXCEPTION;
+    }
+
+    /**
+     * The i-th parameter of the view is the letter at i modulo the number of
+     * letters: the groups come one after another, and every group holds the
+     * same number of parameters.
+     */
+    Long size = 0;
+    (void)ElementOf(mSignature.GetChar(index % number), kind, size);
+    return NOERROR;
+}
+
+ECode DataView::GetParameterOffset(
+    /* [in] */ Integer index,
+    /* [out] */ Long& byteOffset)
+{
+    if (0 > index) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    const Integer number = mSignature.GetLength();
+    if (0 == number) {
+        return E_NOT_FOUND_EXCEPTION;
+    }
+
+    const Integer slot = index % number;
+    const Long group = index / number;
+
+    Long frame = 0;
+    Long offsetInFrame = 0;
+    Long size = 0;
+    FrameOf(mSignature, frame, slot, offsetInFrame, size);
+
+    /**
+     * Whether the parameter is one the view has bytes for is asked as a
+     * difference and not as a sum: how many bytes the view has left after
+     * this parameter, and how many groups of the signature fit in them. A sum
+     * of a group and a frame may be larger than the largest number there is,
+     * and one that ran round would be a parameter well within the view.
+     */
+    const Long room = mByteLength - offsetInFrame - size;
+    if (0 > room) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (group > room / frame) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    byteOffset = group * frame + offsetInFrame;
+    return NOERROR;
+}
+
 ECode DataView::Resize(
     /* [in] */ Long newByteLength)
 {
