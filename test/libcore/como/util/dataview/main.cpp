@@ -1878,6 +1878,196 @@ TEST(DataViewAddress, WhatIsAnsweredAfterTheViewIsGivenRoom)
     EXPECT_EQ(BitsOf((Byte)0x5F), BitsOf(value));
 }
 
+TEST(DataViewSignature, WhatIsAnsweredForASignatureThatIsNotOne)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(32);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    /** A signature with no letters in it is not one. */
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->SetSignature(""));
+
+    /**
+     * Nor is one with a kind in it whose numbers do not each take the same
+     * number of bytes wherever they stand: a String, an array, a letter that
+     * is nobody's. Where a group of those ends could not be counted out.
+     */
+    EXPECT_EQ(E_INVALID_SIGNATURE_EXCEPTION, view->SetSignature("IT"));
+    EXPECT_EQ(E_INVALID_SIGNATURE_EXCEPTION, view->SetSignature("[I"));
+    EXPECT_EQ(E_INVALID_SIGNATURE_EXCEPTION, view->SetSignature("X"));
+    EXPECT_EQ(E_INVALID_SIGNATURE_EXCEPTION, view->SetSignature("IJ T"));
+
+    /** What was not given is not what the view is laid out by. */
+    String signature;
+    EXPECT_EQ(NOERROR, view->GetSignature(signature));
+    EXPECT_EQ(0, signature.GetLength());
+}
+
+TEST(DataViewSignature, WhatIsAskedAboutTheSignatureIsWhatWasSet)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(32);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    ASSERT_EQ(NOERROR, view->SetSignature("IJD"));
+
+    String signature;
+    EXPECT_EQ(NOERROR, view->GetSignature(signature));
+    EXPECT_STREQ("IJD", signature.string());
+
+    EXPECT_EQ(NOERROR, view->SetSignature("Z"));
+    EXPECT_EQ(NOERROR, view->GetSignature(signature));
+    EXPECT_STREQ("Z", signature.string());
+}
+
+TEST(DataViewSignature, WhatTheKindOfTheNthParameterIs)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(64);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("IJD"));
+
+    /**
+     * Three letters, so the kind of the i-th parameter is what the letter at
+     * i modulo three stands for: the fourth parameter is another Integer.
+     */
+    const TypeKind kinds[3] = { TypeKind::Integer, TypeKind::Long,
+                                                            TypeKind::Double };
+    for (Integer i = 0;  i < 9;  i++) {
+        TypeKind kind = TypeKind::Unknown;
+        EXPECT_EQ(NOERROR, view->GetParameterType(i, kind));
+        EXPECT_EQ(kinds[i % 3], kind) << "parameter " << i;
+    }
+
+    TypeKind kind = TypeKind::Unknown;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->GetParameterType(-1, kind));
+}
+
+TEST(DataViewSignature, WhereTheNthParameterIs)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(40);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("IJD"));
+
+    /** One group is 4 + 8 + 8 bytes, and the view holds two of them. */
+    const Long offsets[6] = { 0, 4, 12, 20, 24, 32 };
+    for (Integer i = 0;  i < 6;  i++) {
+        Long byteOffset = -1;
+        EXPECT_EQ(NOERROR, view->GetParameterOffset(i, byteOffset));
+        EXPECT_EQ(offsets[i], byteOffset) << "parameter " << i;
+    }
+
+    Long byteOffset = -1;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->GetParameterOffset(6, byteOffset));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+                                        view->GetParameterOffset(-1, byteOffset));
+}
+
+TEST(DataViewSignature, WhatAGroupTheViewWasCutOffInIsAnsweredWith)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(30);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("IJD"));
+
+    /** The second group has its Integer at 20, and none of its Long. */
+    Long byteOffset = -1;
+    EXPECT_EQ(NOERROR, view->GetParameterOffset(3, byteOffset));
+    EXPECT_EQ(20, byteOffset);
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->GetParameterOffset(4, byteOffset));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                                        view->GetParameterOffset(5, byteOffset));
+}
+
+TEST(DataViewSignature, WhatTheLettersTakeWhereTheyStand)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(27);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("CBI"));
+
+    /**
+     * A Char is four bytes of this library, so the Byte after it stands at
+     * four and the Integer after that at five: one group is nine bytes.
+     */
+    const Long offsets[3] = { 0, 4, 5 };
+    for (Integer i = 0;  i < 3;  i++) {
+        Long byteOffset = -1;
+        EXPECT_EQ(NOERROR, view->GetParameterOffset(i, byteOffset));
+        EXPECT_EQ(offsets[i], byteOffset) << "parameter " << i;
+    }
+
+    Long byteOffset = -1;
+    EXPECT_EQ(NOERROR, view->GetParameterOffset(3, byteOffset));
+    EXPECT_EQ(9, byteOffset);
+    EXPECT_EQ(NOERROR, view->GetParameterOffset(6, byteOffset));
+    EXPECT_EQ(18, byteOffset);
+}
+
+TEST(DataViewSignature, WhatIsAnsweredWhenThereIsNoSignature)
+{
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(16);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+
+    TypeKind kind = TypeKind::Unknown;
+    Long byteOffset = -1;
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->GetParameterType(0, kind));
+    EXPECT_EQ(E_NOT_FOUND_EXCEPTION, view->GetParameterOffset(0, byteOffset));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, view->GetParameterType(-1, kind));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+                                        view->GetParameterOffset(-1, byteOffset));
+
+    String signature;
+    EXPECT_EQ(NOERROR, view->GetSignature(signature));
+    EXPECT_EQ(0, signature.GetLength());
+}
+
+TEST(DataViewSignature, AViewThatIsLaidOutByASignatureIsWalkedByIt)
+{
+    /** Three groups of "ID", which is 4 + 8 bytes each. */
+    AutoPtr<como::util::typescript::IArrayBuffer> buffer = NewBuffer(36);
+    AutoPtr<como::util::typescript::IDataView> view = NewView(buffer);
+    ASSERT_TRUE(nullptr != view);
+    ASSERT_EQ(NOERROR, view->SetSignature("ID"));
+
+    /** Written through the offsets the signature answers, one per parameter. */
+    for (Integer i = 0;  i < 6;  i++) {
+        Long byteOffset = -1;
+        ASSERT_EQ(NOERROR, view->GetParameterOffset(i, byteOffset)) << "parameter " << i;
+        if (0 == (i % 2)) {
+            ASSERT_EQ(NOERROR, view->SetInt32(byteOffset, (Integer)(100 + i), true));
+        }
+        else {
+            ASSERT_EQ(NOERROR, view->SetFloat64(byteOffset, (Double)(100 + i), true));
+        }
+    }
+
+    /** And read back the same way: what the kind says is what is asked for. */
+    for (Integer i = 0;  i < 6;  i++) {
+        TypeKind kind = TypeKind::Unknown;
+        Long byteOffset = -1;
+        ASSERT_EQ(NOERROR, view->GetParameterType(i, kind));
+        ASSERT_EQ(NOERROR, view->GetParameterOffset(i, byteOffset));
+
+        if (0 == (i % 2)) {
+            EXPECT_EQ(TypeKind::Integer, kind) << "parameter " << i;
+            Integer value = 0;
+            ASSERT_EQ(NOERROR, view->GetInt32(byteOffset, value, true));
+            EXPECT_EQ((Integer)(100 + i), value) << "parameter " << i;
+        }
+        else {
+            EXPECT_EQ(TypeKind::Double, kind) << "parameter " << i;
+            Double value = 0;
+            ASSERT_EQ(NOERROR, view->GetFloat64(byteOffset, value, true));
+            EXPECT_EQ((Double)(100 + i), value) << "parameter " << i;
+        }
+    }
+}
+
 TEST(DataViewZeroCopy, AViewOverTheFieldsOfAStruct)
 {
     TestData data;
