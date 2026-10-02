@@ -56,7 +56,9 @@
 #include "libcore.h"
 #include "como.core.IInteger.h"
 #include "como.core.CStringBuffer.h"
+#include "como.core.CStringBuilder.h"
 #include "como.core.IStringBuffer.h"
+#include "como.core.IStringBuilder.h"
 #include "como.math.CBigDecimal.h"
 #include "como.text.CChoiceFormat.h"
 #include "como.text.CFieldPosition.h"
@@ -85,8 +87,12 @@ using namespace como;
 using como::core::CID_CInteger;
 using como::core::CInteger;
 using como::core::CID_CMath;
+using como::core::CStringBuilder;
 using como::core::CStringBuffer;
+using como::core::CID_CStringBuilder;
+using como::core::CID_CStringBuffer;
 using como::core::IID_IInteger;
+using como::core::IID_IStringBuilder;
 using como::core::IID_IStringBuffer;
 using como::core::IInteger;
 using como::core::IStringBuffer;
@@ -714,6 +720,33 @@ ECode PutOutputAddress(
             return args->SetOutputArgumentOfInterface(index, reinterpret_cast<HANDLE>(&v.o));
         default:
             return E_TYPE_MISMATCH_EXCEPTION;
+    }
+}
+
+ECode PutOutputAddressNothing(
+    /* [in] */ IArgumentList* args,
+    /* [in] */ Integer index,
+    /* [in] */ TypeKind kind)
+{
+    switch (kind) {
+        case TypeKind::Byte:        return args->SetOutputArgumentOfByte(index, 0);
+        case TypeKind::Short:       return args->SetOutputArgumentOfShort(index, 0);
+        case TypeKind::Integer:     return args->SetOutputArgumentOfInteger(index, 0);
+        case TypeKind::Long:        return args->SetOutputArgumentOfLong(index, 0);
+        case TypeKind::Float:       return args->SetOutputArgumentOfFloat(index, 0);
+        case TypeKind::Double:      return args->SetOutputArgumentOfDouble(index, 0);
+        case TypeKind::Char:        return args->SetOutputArgumentOfChar(index, 0);
+        case TypeKind::Boolean:     return args->SetOutputArgumentOfBoolean(index, 0);
+        case TypeKind::String:      return args->SetOutputArgumentOfString(index, 0);
+        case TypeKind::HANDLE:      return args->SetOutputArgumentOfHANDLE(index, 0);
+        case TypeKind::ECode:       return args->SetOutputArgumentOfECode(index, 0);
+        case TypeKind::CoclassID:   return args->SetOutputArgumentOfCoclassID(index, 0);
+        case TypeKind::ComponentID: return args->SetOutputArgumentOfComponentID(index, 0);
+        case TypeKind::InterfaceID: return args->SetOutputArgumentOfInterfaceID(index, 0);
+        case TypeKind::Enum:        return args->SetOutputArgumentOfEnumeration(index, 0);
+        case TypeKind::Array:       return args->SetOutputArgumentOfArray(index, 0);
+        case TypeKind::Interface:   return args->SetOutputArgumentOfInterface(index, 0);
+        default:                    return E_TYPE_MISMATCH_EXCEPTION;
     }
 }
 
@@ -3353,3 +3386,1853 @@ TEST(ReflectStressFault, AnArgumentNobodyCanHandOverIsNotCalled)
     EXPECT_EQ(0, invoked);
 }
 
+/**
+ * An argument that comes back out is given the address of the caller's own
+ * variable, and what the method does with that address is write the answer
+ * through it. An address that is nothing is therefore not a value the
+ * method can be given - it is a place the method is told to write to, and
+ * there is no such place.
+ *
+ * A list of arguments asks three things of every argument put into it: is
+ * it one of my arguments, is it of the kind that one is, and does it go the
+ * way that one goes. The address itself is the fourth thing, and it is not
+ * asked: a caller that hands over nothing is answered as though it had
+ * handed over somewhere to write, and the method is then told to write
+ * there.
+ *
+ * This is asked of every kind, on every method of libcore that takes an
+ * argument coming out, because the seventeen setters are seventeen copies
+ * of one answer and not one place that answers for all of them.
+ */
+TEST(ReflectStressFault, AnAddressThatIsNothingIsRefusedAndNotWrittenThrough)
+{
+    Catalog& cat = Cat();
+    ASSERT_FALSE(cat.methods.empty());
+
+    /**
+     * The one question asked on its own first, so that what is wrong is
+     * named by something short: the number in the box, asked with nowhere
+     * to put the answer.
+     */
+    AutoPtr<IMetaCoclass> klass = CoclassOf(cat.component, CID_CInteger);
+    ASSERT_TRUE(nullptr != klass);
+    AutoPtr<IMetaMethod> getValue = MethodOf(klass, "GetValue", "(I&)E");
+    ASSERT_TRUE(nullptr != getValue);
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CInteger::New(7, IID_IInteger, (IInterface**)&object));
+
+    AutoPtr<IArgumentList> args;
+    ASSERT_EQ(NOERROR, getValue->CreateArgumentList(args));
+    ASSERT_TRUE(nullptr != args);
+
+    ECode ec = args->SetOutputArgumentOfInteger(0, 0);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec)
+                        << "an argument coming out was given nowhere to go";
+
+    if (SUCCEEDED(ec)) {
+        /**
+         * It said it was given somewhere to write. The method is told to
+         * write there, which is where this stops.
+         */
+        (void)getValue->Invoke(object, args);
+    }
+
+    /**
+     * And every kind, on every method that has one coming out.
+     */
+    Integer asked = 0;
+    Integer taken = 0;
+    std::set<int> kindsAsked;
+
+    for (size_t i = 0; i < cat.methods.size(); i++) {
+        MethodSpec& spec = cat.methods[i];
+        if (nullptr == spec.method) {
+            continue;
+        }
+
+        Boolean has = false;
+        for (size_t p = 0; p < spec.params.size(); p++) {
+            if ((spec.params[p].io == IOAttribute::OUT) ||
+                                        (spec.params[p].io == IOAttribute::IN_OUT)) {
+                has = true;
+            }
+        }
+        if (! has) {
+            continue;
+        }
+
+        AutoPtr<IArgumentList> list;
+        if (FAILED(spec.method->CreateArgumentList(list)) || (nullptr == list)) {
+            continue;
+        }
+
+        for (size_t p = 0; p < spec.params.size(); p++) {
+            const ParamSpec& ps = spec.params[p];
+            if ((ps.io != IOAttribute::OUT) && (ps.io != IOAttribute::IN_OUT)) {
+                continue;
+            }
+
+            /**
+             * An [out, callee] argument is refused for a different reason -
+             * it is nobody's to hand over - and what is being asked here is
+             * about the address, so those are not asked.
+             */
+            if (ps.io == IOAttribute::OUT_CALLEE) {
+                continue;
+            }
+
+            asked++;
+            kindsAsked.insert((int)ps.kind);
+            ECode ec2 = PutOutputAddressNothing(list, (Integer)p, ps.kind);
+            if (SUCCEEDED(ec2)) {
+                taken++;
+                ADD_FAILURE() << spec.coclassName.string() << "."
+                              << spec.name.string() << " took a " << KindName(ps.kind)
+                              << " argument coming out with nowhere to put it";
+            }
+        }
+    }
+
+    printf("%d arguments coming out, of %d kinds, were given nowhere to go: "
+           "%d of them were taken\n",
+           (int)asked, (int)kindsAsked.size(), (int)taken);
+
+    EXPECT_GT(asked, 0) << "no argument coming out was found to ask about";
+    EXPECT_GT((Integer)kindsAsked.size(), 4) << "only a few kinds were asked about";
+    EXPECT_EQ(0, taken);
+}
+
+//---------------------------------------------------- more than one component--
+
+/**
+ * What one component says about itself, so that it can be asked for again
+ * after it has been loaded again and compared with what it said the first
+ * time.
+ */
+struct ComponentFacts
+{
+    String  name;
+    Integer coclasses = -1;
+    Integer interfaces = -1;
+    Integer constants = -1;
+};
+
+/**
+ * Several components, loaded in an order made up by chance: A, then B, then
+ * A again, and so on for thousands of loads.
+ *
+ * A component is asked about by its path, by the id it answers with, and -
+ * one of them - by being let go of and asked for again. What is asked of
+ * all of them is that what a component says about itself is the same every
+ * time it is loaded, and that loading it a thousand times is not a thousand
+ * copies of it: the same number of open files, the same number of threads,
+ * and no more memory held at the end than at the beginning.
+ */
+TEST(ReflectStressComponent, SeveralComponentsLoadedInAnOrderMadeUpByChance)
+{
+    static const char* const PATHS[] = {
+        "libcore.so", "ReflectionTestUnit.so", "RPCTestUnit.so"
+    };
+    const Integer PATH_NUMBER = 3;
+
+    /**
+     * The one that is let go of and asked for again: reflection's own test
+     * component, because libcore is the one this whole file is standing on
+     * and RPCTestUnit's coclasses are not all safe to make here.
+     */
+    const Integer UNLOADABLE = 1;
+
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+
+    Rng rng(MasterSeed() ^ 0x3333CCCC3333CCCCULL);
+    Integer rounds = Iterations() / 2;
+    if (rounds < 300) {
+        rounds = 300;
+    }
+
+    ComponentFacts known[PATH_NUMBER];
+    Integer loads[PATH_NUMBER] = { 0, 0, 0 };
+    Integer failed = 0;
+    Integer unloads = 0;
+
+    Ledger before;
+
+    for (Integer round = 0; round < rounds; round++) {
+        Integer which = rng.Below(PATH_NUMBER);
+
+        AutoPtr<IMetaComponent> comp;
+        ECode ec = CoGetComponentMetadataWithPath(String(PATHS[which]),
+                                                        nullptr, comp);
+        EXPECT_EQ(NOERROR, ec) << PATHS[which] << " could not be asked about";
+        if (FAILED(ec) || (nullptr == comp)) {
+            failed++;
+            continue;
+        }
+        loads[which]++;
+
+        String name;
+        EXPECT_EQ(NOERROR, comp->GetName(name));
+        Integer coclasses = -1;
+        Integer interfaces = -1;
+        Integer constants = -1;
+        EXPECT_EQ(NOERROR, comp->GetCoclassNumber(coclasses));
+        EXPECT_EQ(NOERROR, comp->GetInterfaceNumber(interfaces));
+        (void)comp->GetConstantNumber(constants);
+
+        if (known[which].coclasses < 0) {
+            known[which].name = name;
+            known[which].coclasses = coclasses;
+            known[which].interfaces = interfaces;
+            known[which].constants = constants;
+        }
+        else {
+            /**
+             * Loaded again, it is the component it was: not a second copy
+             * of it with different numbers in it.
+             */
+            EXPECT_STREQ(known[which].name.string(), name.string())
+                                << PATHS[which] << " loaded again";
+            EXPECT_EQ(known[which].coclasses, coclasses)
+                                << PATHS[which] << " says a different number "
+                                << "of coclasses when it is loaded again";
+            EXPECT_EQ(known[which].interfaces, interfaces)
+                                << PATHS[which] << " says a different number "
+                                << "of interfaces when it is loaded again";
+        }
+
+        /**
+         * Asked for by the id it answered with, it is the same component.
+         */
+        if (0 == (rng.Next() & 3)) {
+            ComponentID cid;
+            ASSERT_EQ(NOERROR, comp->GetComponentID(cid));
+            AutoPtr<IMetaComponent> byCid;
+            ECode ec2 = CoGetComponentMetadata(cid, nullptr, byCid);
+            EXPECT_EQ(NOERROR, ec2) << PATHS[which] << " asked for by its id";
+            if (nullptr != byCid) {
+                Integer coclasses2 = -1;
+                EXPECT_EQ(NOERROR, byCid->GetCoclassNumber(coclasses2));
+                EXPECT_EQ(coclasses, coclasses2);
+            }
+        }
+
+        /**
+         * And one of them, let go of and asked for again: what is asked of
+         * that is that the asking is answered at all, and that what comes
+         * back is the component that was let go of.
+         */
+        if ((which == UNLOADABLE) && (0 == (rng.Next() & 31))) {
+            ComponentID cid;
+            if (NOERROR == comp->GetComponentID(cid)) {
+                (void)loader->UnloadComponent(cid);
+                unloads++;
+
+                AutoPtr<IMetaComponent> again;
+                EXPECT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+                                    String(PATHS[which]), nullptr, again))
+                                << PATHS[which] << " let go of and asked for "
+                                << "again";
+                if (nullptr != again) {
+                    Integer coclasses2 = -1;
+                    EXPECT_EQ(NOERROR, again->GetCoclassNumber(coclasses2));
+                    EXPECT_EQ(known[which].coclasses, coclasses2)
+                                << PATHS[which] << " came back a different "
+                                << "component";
+                }
+            }
+        }
+    }
+
+    Ledger after;
+
+    for (Integer i = 0; i < PATH_NUMBER; i++) {
+        EXPECT_GT(loads[i], 0) << PATHS[i] << " was never loaded";
+        EXPECT_GT(known[i].coclasses, 0) << PATHS[i] << " holds no coclass";
+    }
+
+    EXPECT_EQ(before.files, after.files) << LedgerText(before, after);
+    EXPECT_LE(after.threads, before.threads + 2) << LedgerText(before, after);
+    if (! UnderSanitizer()) {
+        EXPECT_LE(after.rss - before.rss, 8 * 1024) << LedgerText(before, after);
+    }
+
+    printf("%d loads (%d libcore, %d ReflectionTestUnit, %d RPCTestUnit), "
+           "%d of them let go of and asked for again, %d refused; %s\n",
+           (int)(loads[0] + loads[1] + loads[2]), (int)loads[0], (int)loads[1],
+           (int)loads[2], (int)unloads, (int)failed,
+           LedgerText(before, after).c_str());
+    EXPECT_EQ(0, failed);
+}
+
+//------------------------------------------------------- how an object is made--
+
+/**
+ * Every way there is of making an object, and what each of them makes.
+ *
+ * Six ways, and two coclasses to make them of: a box with a number in it,
+ * which is made two of the six ways - the two that are told what is in it -
+ * and a buffer of text, which is made the other four, the four that say
+ * nothing about what is in it. What is asked of all six is that the object
+ * they make is the object it says it is: asked through reflection, the box
+ * answers with the number it was made with, and the buffer answers that it
+ * holds nothing.
+ *
+ * The two coclasses and not one, because a coclass whose class object only
+ * makes an object when it is told what is in it - the box - answers the four
+ * ways that say nothing with a refusal, and a refusal is the right answer
+ * from it; it is not a way of making anything, and it is asked for below as
+ * what it is.
+ *
+ * Alongside them, the one that is not a way of making anything at all: an
+ * interface the coclass does not have.
+ */
+TEST(ReflectStressConstruction, EveryWayOfMakingAnObjectMakesAnObjectThatAnswers)
+{
+    /**
+     * A box with a number in it, and the one way of making one that is told
+     * what is in it without being asked through reflection at all.
+     */
+    AutoPtr<IMetaCoclass> boxKlass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CInteger, nullptr, boxKlass));
+    ASSERT_TRUE(nullptr != boxKlass);
+
+    AutoPtr<IMetaMethod> getValue = MethodOf(boxKlass, "GetValue", "(I&)E");
+    ASSERT_TRUE(nullptr != getValue);
+
+    /**
+     * Its constructor that takes a number: what a constructor says it is
+     * given counts the two every constructor is given besides - the
+     * interface to answer with, and the place to put the answer - so the one
+     * wanted is the one with three parameters whose first is a number.
+     */
+    AutoPtr<IMetaConstructor> boxCtor;
+    Integer constrNumber = 0;
+    ASSERT_EQ(NOERROR, boxKlass->GetConstructorNumber(constrNumber));
+    ASSERT_GT(constrNumber, 0);
+    Array<IMetaConstructor*> constrs(constrNumber);
+    ASSERT_EQ(NOERROR, boxKlass->GetAllConstructors(constrs));
+    for (Integer i = 0; i < constrNumber; i++) {
+        if (nullptr == constrs[i]) {
+            continue;
+        }
+        Integer params = 0;
+        if (FAILED(constrs[i]->GetParameterNumber(params)) || (3 != params)) {
+            continue;
+        }
+        AutoPtr<IMetaParameter> mp;
+        if (FAILED(constrs[i]->GetParameter(0, mp)) || (nullptr == mp)) {
+            continue;
+        }
+        TypeKind kind = TypeKind::Unknown;
+        (void)mp->GetTypeKind(kind);
+        if (TypeKind::Integer != kind) {
+            continue;
+        }
+        boxCtor = constrs[i];
+        break;
+    }
+    ASSERT_TRUE(nullptr != boxCtor) << "no constructor taking a number was "
+                                    << "found";
+
+    /**
+     * A buffer of text, made the four ways that say nothing about what is in
+     * it, and asked how much it holds - which is nothing.
+     */
+    AutoPtr<IMetaCoclass> sbKlass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuffer, nullptr,
+                                                                    sbKlass));
+    ASSERT_TRUE(nullptr != sbKlass);
+
+    AutoPtr<IMetaMethod> getLength = MethodNamed(sbKlass, "GetLength", 1);
+    ASSERT_TRUE(nullptr != getLength) << "GetLength is not in the metadata";
+
+    /**
+     * An interface of a coclass this one is not: asked of a coclass that
+     * does not have it, it is refused, and nothing is handed over.
+     */
+    {
+        IInterface* raw = (IInterface*)1;
+        ECode ec = boxKlass->CreateObject(IID_IStringBuffer, &raw);
+        EXPECT_TRUE(FAILED(ec)) << "made as an interface it does not have";
+        EXPECT_TRUE(nullptr == raw) << "handed over something while refusing";
+    }
+
+    /**
+     * And the box, asked for by one of the four ways that say nothing: its
+     * class object makes one only when it is told what is in it, so what
+     * comes back is a refusal, and not an object holding nothing.
+     */
+    {
+        IInterface* raw = (IInterface*)1;
+        ECode ec = CoCreateObjectInstance(CID_CInteger, IID_IInteger,
+                                                                nullptr, &raw);
+        EXPECT_TRUE(FAILED(ec)) << "a box was made without being told what is "
+                                << "in it";
+        EXPECT_TRUE(nullptr == raw);
+    }
+
+    Integer made[6] = { 0, 0, 0, 0, 0, 0 };
+    Integer rights = 0;
+    Integer wrongs = 0;
+    Integer refused = 0;
+
+    Ledger before;
+
+    /**
+     * Two thousand objects, a sixth of them by each way, and every one of
+     * them asked what it holds.
+     */
+    const Integer ROUNDS = 2000;
+    std::vector<AutoPtr<IInterface>> held;
+
+    for (Integer round = 0; round < ROUNDS; round++) {
+        Integer way = (Integer)(round % 6);
+        Integer value = round;
+
+        /**
+         * Two of the six are told what is in the object; the other four are
+         * not, and what they make is asked the question that has an answer
+         * for it.
+         */
+        Boolean boxed = (0 == way) || (4 == way);
+        IMetaMethod* ask = boxed ? getValue : getLength;
+        Integer expected = boxed ? value : 0;
+
+        AutoPtr<IInterface> object;
+
+        switch (way) {
+            case 0: {
+                /**
+                 * Named in the source of its caller.
+                 */
+                ECode ec = CInteger::New(value, IID_IInteger,
+                                                        (IInterface**)&object);
+                if (FAILED(ec) || (nullptr == object)) {
+                    refused++;
+                    continue;
+                }
+                break;
+            }
+
+            case 1: {
+                /**
+                 * Made from a pair of ids and nothing else: what the
+                 * coclass's class object is asked for is an object of that
+                 * coclass as that interface, with nothing said about what is
+                 * in it.
+                 */
+                IInterface* raw = nullptr;
+                ECode ec = CoCreateObjectInstance(CID_CStringBuffer,
+                                                    IID_IStringBuffer,
+                                                                nullptr, &raw);
+                if (FAILED(ec) || (nullptr == raw)) {
+                    refused++;
+                    continue;
+                }
+                object = raw;
+                raw->Release();
+                break;
+            }
+
+            case 2: {
+                /**
+                 * Made by its coclass's own metadata, with no interface
+                 * named: what comes back is the object, and it is asked for
+                 * the interface it is used as afterwards.
+                 */
+                IInterface* raw = nullptr;
+                ECode ec = sbKlass->CreateObject(&raw);
+                if (FAILED(ec) || (nullptr == raw)) {
+                    refused++;
+                    continue;
+                }
+                object = raw;
+                raw->Release();
+                break;
+            }
+
+            case 3: {
+                /**
+                 * Made by its coclass's own metadata as the interface asked
+                 * for.
+                 */
+                IInterface* raw = nullptr;
+                ECode ec = sbKlass->CreateObject(IID_IStringBuffer, &raw);
+                if (FAILED(ec) || (nullptr == raw)) {
+                    refused++;
+                    continue;
+                }
+                object = raw;
+                raw->Release();
+                break;
+            }
+
+            case 4: {
+                /**
+                 * Built by one of its constructors, through an argument list
+                 * filled with what the constructor says it is given.
+                 */
+                AutoPtr<IArgumentList> args;
+                if (FAILED(boxCtor->CreateArgumentList(args))) {
+                    refused++;
+                    continue;
+                }
+                EXPECT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, value));
+                ECode ec = boxCtor->CreateObject(args, object);
+                if (FAILED(ec) || (nullptr == object)) {
+                    refused++;
+                    continue;
+                }
+                break;
+            }
+
+            default: {
+                /**
+                 * Made as one interface and asked for another: the object is
+                 * the object, whichever of its interfaces it is held by.
+                 */
+                AutoPtr<IInterface> any;
+                if (! MakeObject(sbKlass, IID_IStringBuffer, any)) {
+                    refused++;
+                    continue;
+                }
+                IInterface* probed = any->Probe(IID_IStringBuffer);
+                EXPECT_TRUE(nullptr != probed);
+                if (nullptr == probed) {
+                    refused++;
+                    continue;
+                }
+                object = probed;
+                break;
+            }
+        }
+
+        made[way]++;
+
+        Integer got = expected + 1;
+        AutoPtr<IArgumentList> args;
+        if (FAILED(ask->CreateArgumentList(args))) {
+            continue;
+        }
+        if (FAILED(args->SetOutputArgumentOfInteger(0,
+                                        reinterpret_cast<HANDLE>(&got)))) {
+            continue;
+        }
+        if (NOERROR == ask->Invoke(object, args)) {
+            if (expected == got) {
+                rights++;
+            }
+            else {
+                wrongs++;
+            }
+        }
+
+        /**
+         * Some of them kept for a while and let go of later, some let go of
+         * at once: the order is made up, as it is everywhere else here.
+         */
+        if (0 == (round & 1)) {
+            held.push_back(object);
+            if (held.size() > 128) {
+                held.erase(held.begin(), held.begin() + 64);
+            }
+        }
+    }
+
+    held.clear();
+
+    Ledger after;
+
+    EXPECT_EQ(before.files, after.files) << LedgerText(before, after);
+    EXPECT_EQ(before.threads, after.threads) << LedgerText(before, after);
+    if (! UnderSanitizer()) {
+        EXPECT_LE(after.rss - before.rss, 8 * 1024) << LedgerText(before, after);
+    }
+
+    printf("2000 objects: %d named in the source, %d made from a pair of ids, "
+           "%d made by the coclass, %d made as the interface asked for, "
+           "%d built by a constructor, %d made as one interface and asked for "
+           "another (%d refused); %d answered with what they were made with "
+           "and %d answered otherwise\n",
+           (int)made[0], (int)made[1], (int)made[2], (int)made[3], (int)made[4],
+           (int)made[5], (int)refused, (int)rights, (int)wrongs);
+
+    for (Integer i = 0; i < 6; i++) {
+        EXPECT_GT(made[i], 300) << "way " << (long long)i << " made almost "
+                                << "nothing: " << (long long)made[i];
+    }
+    EXPECT_EQ(0, refused) << "a way of making an object answered nothing";
+    EXPECT_GT(rights, 1800) << "objects made six ways, and only " << rights
+                            << " of them answered with what they were made with";
+    EXPECT_EQ(0, wrongs);
+}
+
+//------------------------------------------------------------ what a type says--
+
+/**
+ * What a parameter says about the type it is of, and what a type says about
+ * itself: that they agree, and that they agree everywhere - for every kind
+ * there is in a component, and for every method that declares one.
+ *
+ * Two of these are asked because they are numbers a caller counts on: how
+ * many arguments come back out of a call, which is the number the runtime
+ * itself counts when it makes room for them, and which interface a method
+ * belongs to, which is the one a caller finds it by.
+ */
+TEST(ReflectStressType, WhatATypeAndItsParameterSayAboutThemselves)
+{
+    Catalog& cat = Cat();
+    ASSERT_FALSE(cat.methods.empty());
+
+    Integer typesAsked = 0;
+    Integer elementsAsked = 0;
+    Integer ownersAsked = 0;
+    Integer outNumbersAsked = 0;
+    Integer outNumbersWrong = 0;
+    Integer kindDisagreements = 0;
+    Integer ownerDisagreements = 0;
+
+    for (size_t m = 0; m < cat.methods.size(); m++) {
+        const MethodSpec& spec = cat.methods[m];
+        IMetaMethod* mm = spec.method;
+        if (nullptr == mm) {
+            continue;
+        }
+
+        /**
+         * How many arguments come back out: the number the runtime counts
+         * when it makes room for them, and the number the parameters say.
+         * An [in, out] one comes out too, and so does one the callee keeps
+         * to itself.
+         */
+        Integer outArgs = -1;
+        if (NOERROR == mm->GetOutArgumentsNumber(outArgs)) {
+            Integer counted = 0;
+            for (size_t p = 0; p < spec.params.size(); p++) {
+                if ((spec.params[p].io == IOAttribute::OUT) ||
+                        (spec.params[p].io == IOAttribute::IN_OUT) ||
+                        (spec.params[p].io == IOAttribute::OUT_CALLEE)) {
+                    counted++;
+                }
+            }
+            outNumbersAsked++;
+            if (counted != outArgs) {
+                outNumbersWrong++;
+                ADD_FAILURE() << spec.coclassName.string() << "."
+                              << spec.name.string() << " says " << outArgs
+                              << " arguments come out, and its parameters say "
+                              << counted;
+            }
+        }
+
+        /**
+         * The interface a method belongs to is the one it was found by.
+         */
+        AutoPtr<IMetaInterface> owner;
+        if (SUCCEEDED(mm->GetInterface(owner)) && (nullptr != owner)) {
+            String name;
+            EXPECT_EQ(NOERROR, owner->GetName(name));
+            if (! spec.intfName.Equals(name)) {
+                ADD_FAILURE() << spec.coclassName.string() << "."
+                              << spec.name.string() << " was found in "
+                              << spec.intfName.string() << " and says it is in "
+                              << name.string();
+            }
+        }
+
+        for (size_t p = 0; p < spec.params.size(); p++) {
+            const ParamSpec& ps = spec.params[p];
+
+            AutoPtr<IMetaParameter> mp;
+            if (FAILED(mm->GetParameter((Integer)p, mp)) || (nullptr == mp)) {
+                continue;
+            }
+
+            /**
+             * A parameter knows the method it belongs to.
+             */
+            AutoPtr<IMetaMethod> ownerMethod;
+            if (SUCCEEDED(mp->GetMethod(ownerMethod)) &&
+                                                    (nullptr != ownerMethod)) {
+                String name;
+                String signature;
+                (void)ownerMethod->GetName(name);
+                (void)ownerMethod->GetSignature(signature);
+                ownersAsked++;
+                if (! spec.name.Equals(name) ||
+                                        ! spec.signature.Equals(signature)) {
+                    ownerDisagreements++;
+                    ADD_FAILURE() << "parameter " << (long long)p << " of "
+                                  << spec.name.string() << " says it belongs to "
+                                  << name.string() << signature.string();
+                }
+            }
+
+            AutoPtr<IMetaType> type;
+            if (FAILED(mp->GetType(type)) || (nullptr == type)) {
+                continue;
+            }
+
+            TypeKind kind = TypeKind::Unknown;
+            if (NOERROR == type->GetTypeKind(kind)) {
+                typesAsked++;
+                if (kind != ps.kind) {
+                    kindDisagreements++;
+                    ADD_FAILURE() << spec.coclassName.string() << "."
+                                  << spec.name.string() << " parameter "
+                                  << (long long)p << " says it is a "
+                                  << KindName(ps.kind) << " and its type says "
+                                  << KindName(kind);
+                }
+            }
+
+            /**
+             * An array's elements are of a kind too, and the type says
+             * which. Asked for a parameter whose element kind was recorded
+             * when the metadata was walked, which is every array whose
+             * element type is in the metadata's own type table.
+             */
+            if (TypeKind::Array == ps.kind) {
+                AutoPtr<IMetaType> elemType;
+                if (SUCCEEDED(type->GetElementType(elemType)) &&
+                                                    (nullptr != elemType)) {
+                    TypeKind elemKind = TypeKind::Unknown;
+                    if ((NOERROR == elemType->GetTypeKind(elemKind)) &&
+                                        (TypeKind::Unknown != ps.elemKind)) {
+                        elementsAsked++;
+                        if (elemKind != ps.elemKind) {
+                            ADD_FAILURE() << spec.coclassName.string() << "."
+                                          << spec.name.string() << " parameter "
+                                          << (long long)p << " is an array of "
+                                          << KindName(ps.elemKind)
+                                          << " and its type says "
+                                          << KindName(elemKind);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * What a coclass says about the methods it overrides is one answer per
+     * method, and not one per method it happens to have built already.
+     */
+    Integer overrideInfosAsked = 0;
+    Integer overrideInfosWrong = 0;
+    {
+        Integer klassNumber = 0;
+        if ((NOERROR == cat.component->GetCoclassNumber(klassNumber)) &&
+                                                        (klassNumber > 0)) {
+            Array<IMetaCoclass*> klasses(klassNumber);
+            if (NOERROR == cat.component->GetAllCoclasses(klasses)) {
+                for (Integer k = 0; k < klassNumber; k++) {
+                    if (nullptr == klasses[k]) {
+                        continue;
+                    }
+                    Integer methodNumber = 0;
+                    if (FAILED(klasses[k]->GetMethodNumber(methodNumber)) ||
+                                                        (methodNumber <= 0)) {
+                        continue;
+                    }
+                    Array<Boolean> overrides(methodNumber);
+                    if (FAILED(klasses[k]->GetAllMethodsOverrideInfo(overrides))) {
+                        continue;
+                    }
+                    overrideInfosAsked++;
+                    if (methodNumber != overrides.GetLength()) {
+                        overrideInfosWrong++;
+                        ADD_FAILURE() << "a coclass holds " << methodNumber
+                                      << " methods and answers "
+                                      << overrides.GetLength()
+                                      << " override flags";
+                    }
+                }
+            }
+        }
+    }
+
+    printf("%d parameter types asked, %d element types, %d owning methods, "
+           "%d out-argument numbers (of which %d disagreed with the "
+           "parameters), %d coclasses asked about their overrides\n",
+           (int)typesAsked, (int)elementsAsked, (int)ownersAsked,
+           (int)outNumbersAsked, (int)outNumbersWrong, (int)overrideInfosAsked);
+
+    EXPECT_GT(typesAsked, 1000) << "almost no parameter type was asked";
+    EXPECT_GT(outNumbersAsked, 500) << "almost no out-argument number was asked";
+    EXPECT_GT(overrideInfosAsked, 10) << "no coclass was asked about overrides";
+    EXPECT_EQ(0, kindDisagreements);
+    EXPECT_EQ(0, ownerDisagreements);
+    EXPECT_EQ(0, outNumbersWrong);
+    EXPECT_EQ(0, overrideInfosWrong);
+}
+
+//--------------------------------------------------------- what a value can be--
+
+/**
+ * The values of a kind that are worth asking about: the ones at its edges.
+ *
+ * Nothing, one, and one less than nothing; the biggest and the smallest it
+ * holds; and a few made up by chance. What is asked of them is that a value
+ * put into an argument list comes back out of it the way it went in, and
+ * that is asked of every kind a component declares.
+ */
+void EdgeSlots(
+    /* [in] */ TypeKind kind,
+    /* [in] */ TypeKind elemKind,
+    /* [out] */ std::vector<Slot>& slots)
+{
+    Slot v;
+
+    switch (kind) {
+        case TypeKind::Byte:
+            v.ClearScalars(); v.b = 0;    slots.push_back(v);
+            v.ClearScalars(); v.b = 1;    slots.push_back(v);
+            v.ClearScalars(); v.b = 127;  slots.push_back(v);
+            v.ClearScalars(); v.b = (Byte)-1;    slots.push_back(v);
+            v.ClearScalars(); v.b = (Byte)-128;  slots.push_back(v);
+            break;
+
+        case TypeKind::Short:
+            v.ClearScalars(); v.s = 0;     slots.push_back(v);
+            v.ClearScalars(); v.s = 1;     slots.push_back(v);
+            v.ClearScalars(); v.s = -1;    slots.push_back(v);
+            v.ClearScalars(); v.s = 32767; slots.push_back(v);
+            v.ClearScalars(); v.s = (Short)-32768;  slots.push_back(v);
+            break;
+
+        case TypeKind::Integer:
+            v.ClearScalars(); v.i = 0;      slots.push_back(v);
+            v.ClearScalars(); v.i = 1;      slots.push_back(v);
+            v.ClearScalars(); v.i = -1;     slots.push_back(v);
+            v.ClearScalars(); v.i = INT_MAX;    slots.push_back(v);
+            v.ClearScalars(); v.i = INT_MIN;    slots.push_back(v);
+            break;
+
+        case TypeKind::Long:
+            v.ClearScalars(); v.l = 0;      slots.push_back(v);
+            v.ClearScalars(); v.l = 1;      slots.push_back(v);
+            v.ClearScalars(); v.l = -1;     slots.push_back(v);
+            v.ClearScalars(); v.l = LONG_MAX;   slots.push_back(v);
+            v.ClearScalars(); v.l = LONG_MIN;   slots.push_back(v);
+            break;
+
+        case TypeKind::Float:
+            v.ClearScalars(); v.f = 0.0f;   slots.push_back(v);
+            v.ClearScalars(); v.f = 1.0f;   slots.push_back(v);
+            v.ClearScalars(); v.f = -1.0f;  slots.push_back(v);
+            v.ClearScalars(); v.f = FLT_MAX;    slots.push_back(v);
+            v.ClearScalars(); v.f = FLT_MIN;    slots.push_back(v);
+            break;
+
+        case TypeKind::Double:
+            v.ClearScalars(); v.d = 0.0;    slots.push_back(v);
+            v.ClearScalars(); v.d = 1.0;    slots.push_back(v);
+            v.ClearScalars(); v.d = -1.0;   slots.push_back(v);
+            v.ClearScalars(); v.d = DBL_MAX;    slots.push_back(v);
+            v.ClearScalars(); v.d = DBL_MIN;    slots.push_back(v);
+            break;
+
+        case TypeKind::Char:
+            v.ClearScalars(); v.c = 0;      slots.push_back(v);
+            v.ClearScalars(); v.c = 'A';    slots.push_back(v);
+            v.ClearScalars(); v.c = 0x4E2D; slots.push_back(v);
+            v.ClearScalars(); v.c = 0x1F600;    slots.push_back(v);
+            v.ClearScalars(); v.c = (Char)0x10FFFF; slots.push_back(v);
+            break;
+
+        case TypeKind::Boolean:
+            v.ClearScalars(); v.z = false;  slots.push_back(v);
+            v.ClearScalars(); v.z = true;   slots.push_back(v);
+            break;
+
+        case TypeKind::String: {
+            /**
+             * Nothing at all, one letter, a name in another script, the
+             * letters a string is put together out of that are not letters,
+             * and four thousand of them. Not a NUL in the middle: a String
+             * is a run of characters that ends where the first NUL is, so a
+             * NUL in the middle is not a thing a String can carry - it is
+             * the end of it.
+             */
+            static const char* const TEXTS[] = {
+                "", "COMO", "同济大学", "a\tb\"c\\d\ne", "0"
+            };
+            const Integer TEXTS_NUMBER = 5;
+            static const std::string kLong(4096, 'x');
+            for (Integer i = 0; i < TEXTS_NUMBER; i++) {
+                v.ClearScalars();
+                v.t = String(TEXTS[i]);
+                slots.push_back(v);
+            }
+            v.ClearScalars();
+            v.t = String(kLong.c_str());
+            slots.push_back(v);
+            break;
+        }
+
+        case TypeKind::HANDLE:
+            v.ClearScalars(); v.h = 0;  slots.push_back(v);
+            v.ClearScalars(); v.h = (HANDLE)1;   slots.push_back(v);
+            v.ClearScalars(); v.h = (HANDLE)-1;  slots.push_back(v);
+            break;
+
+        case TypeKind::ECode:
+            v.ClearScalars(); v.e = NOERROR;    slots.push_back(v);
+            v.ClearScalars(); v.e = E_ILLEGAL_ARGUMENT_EXCEPTION;
+                                                slots.push_back(v);
+            v.ClearScalars(); v.e = E_OUT_OF_MEMORY_ERROR;
+                                                slots.push_back(v);
+            break;
+
+        case TypeKind::CoclassID:
+            v.ClearScalars(); v.k = CoclassID::Null;    slots.push_back(v);
+            v.ClearScalars(); v.k = CID_CInteger;   slots.push_back(v);
+            break;
+
+        case TypeKind::ComponentID:
+            v.ClearScalars(); memset(&v.m, 0, sizeof(v.m));
+                                                slots.push_back(v);
+            v.ClearScalars();
+            if (nullptr != CID_CInteger.mCid) {
+                v.m = *CID_CInteger.mCid;
+            }
+            slots.push_back(v);
+            break;
+
+        case TypeKind::InterfaceID:
+            v.ClearScalars(); v.u = InterfaceID::Null;  slots.push_back(v);
+            v.ClearScalars(); v.u = IID_IInteger;   slots.push_back(v);
+            break;
+
+        case TypeKind::Enum:
+            v.ClearScalars(); v.n = 0;      slots.push_back(v);
+            v.ClearScalars(); v.n = 1;      slots.push_back(v);
+            v.ClearScalars(); v.n = -1;     slots.push_back(v);
+            v.ClearScalars(); v.n = INT_MAX;    slots.push_back(v);
+            break;
+
+        case TypeKind::Array: {
+            /**
+             * An array with nothing in it, an array of one, and an array of
+             * four thousand: what an array is asked about is how far it
+             * reaches, and those three are the only answers that matter.
+             */
+            static const Integer SIZES[] = { 0, 1, 4096 };
+            for (Integer s = 0; s < 3; s++) {
+                Slot a;
+                if (0 == SIZES[s]) {
+                    Triple empty;
+                    a.a = empty;
+                    a.a.mType = elemKind;
+                    slots.push_back(a);
+                    continue;
+                }
+
+                Array<Byte> bytes(SIZES[s]);
+                bytes.mType = elemKind;
+                switch (elemKind) {
+                    case TypeKind::Byte: {
+                        Array<Byte> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Byte)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Short: {
+                        Array<Short> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Short)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Integer: {
+                        Array<Integer> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Integer)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Long: {
+                        Array<Long> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Long)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Float: {
+                        Array<Float> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Float)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Double: {
+                        Array<Double> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Double)(j + 1);
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Char: {
+                        Array<Char> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (Char)('a' + (j % 26));
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::Boolean: {
+                        Array<Boolean> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = (0 == (j & 1));
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    case TypeKind::String: {
+                        Array<String> arr(SIZES[s]);
+                        for (Integer j = 0; j < SIZES[s]; j++) {
+                            arr[j] = String("abcd");
+                        }
+                        arr.mType = elemKind;
+                        a.a = arr;
+                        break;
+                    }
+                    default:
+                        a.a = bytes;
+                        break;
+                }
+                slots.push_back(a);
+            }
+            break;
+        }
+
+        case TypeKind::Interface: {
+            /**
+             * An object that is not there. An object that is there is handed
+             * over wherever an interface is asked for in the long run; what
+             * is asked here is only the edge, which is nothing.
+             */
+            v.ClearScalars(); v.o = nullptr;    slots.push_back(v);
+            break;
+        }
+
+        default:
+            break;
+    }
+}
+
+/**
+ * Every kind at its edges.
+ *
+ * The long run fills arguments with values made up by chance; this one fills
+ * them with the values a kind is named for - nothing, one, one less than
+ * nothing, the most it holds and the least - and asks for each of them back.
+ * A kind whose biggest value comes back smaller is a kind whose values are
+ * not carried whole, and that is worth knowing before anything else is asked
+ * of it.
+ */
+TEST(ReflectStressValues, EveryKindAtItsEdges)
+{
+    Catalog& cat = Cat();
+    ASSERT_FALSE(cat.methods.empty());
+
+    /**
+     * One method and one parameter for each kind: what is asked about is the
+     * value, and any method that declares the kind will do.
+     */
+    struct Place
+    {
+        IMetaMethod* method = nullptr;
+        Integer      index = -1;
+        TypeKind     kind = TypeKind::Unknown;
+        TypeKind     elemKind = TypeKind::Unknown;
+        String       where;
+    };
+
+    std::vector<Place> places;
+    std::set<int> taken;
+
+    for (size_t m = 0; m < cat.methods.size(); m++) {
+        const MethodSpec& spec = cat.methods[m];
+        for (size_t p = 0; p < spec.params.size(); p++) {
+            const ParamSpec& ps = spec.params[p];
+            if (ps.io != IOAttribute::IN) {
+                continue;
+            }
+            if (taken.find((int)ps.kind) != taken.end()) {
+                continue;
+            }
+            Place place;
+            place.method = spec.method;
+            place.index = (Integer)p;
+            place.kind = ps.kind;
+            place.elemKind = ps.elemKind;
+            place.where = spec.coclassName + "." + spec.name;
+            places.push_back(place);
+            taken.insert((int)ps.kind);
+        }
+    }
+
+    Integer valuesAsked = 0;
+    Integer wrong = 0;
+
+    for (size_t i = 0; i < places.size(); i++) {
+        Place& place = places[i];
+        if (nullptr == place.method) {
+            continue;
+        }
+
+        std::vector<Slot> edges;
+        EdgeSlots(place.kind, place.elemKind, edges);
+        if (edges.empty()) {
+            continue;
+        }
+
+        /**
+         * One list for the whole run of this kind, filled and read again and
+         * again: a list is made once and used until it is let go of.
+         */
+        for (size_t e = 0; e < edges.size(); e++) {
+            AutoPtr<IArgumentList> args;
+            if (FAILED(place.method->CreateArgumentList(args)) ||
+                                                    (nullptr == args)) {
+                continue;
+            }
+
+            Slot got;
+            got.ClearScalars();
+
+            ECode ec = PutInput(args, place.index, place.kind, edges[e]);
+            EXPECT_EQ(NOERROR, ec) << place.where.string() << " argument "
+                                   << (long long)place.index << ", a "
+                                   << KindName(place.kind);
+            if (FAILED(ec)) {
+                continue;
+            }
+            EXPECT_EQ(NOERROR, TakeInput(args, place.index, place.kind, got));
+            valuesAsked++;
+            if (! SameValue(edges[e], got, place.kind)) {
+                wrong++;
+                ADD_FAILURE() << place.where.string() << " argument "
+                              << (long long)place.index << ", a "
+                              << KindName(place.kind) << ", gave back "
+                              << "something other than what it was given";
+            }
+        }
+    }
+
+    printf("%d kinds at their edges, %d values asked and given back\n",
+           (int)places.size(), (int)valuesAsked);
+
+    EXPECT_GT((Integer)places.size(), 8) << "only a few kinds were asked";
+    EXPECT_GT(valuesAsked, 40) << "almost no value was asked";
+    EXPECT_EQ(0, wrong);
+}
+
+//------------------------------------------------------------- an order of use--
+
+/**
+ * One object, asked about in an order made up by chance: made, asked for one
+ * of its interfaces, asked for a method by name and by index and by
+ * signature, called, let go of in one order while its metadata is let go of
+ * in another, and asked for again.
+ *
+ * The point of it is the crossing: the metadata is let go of while the
+ * object and the method taken out of it are still held, and what is asked is
+ * that neither of them becomes a thing that cannot be used - a method is the
+ * method whether or not anybody is still holding the component it came from,
+ * and so is the object it is called on.
+ */
+TEST(ReflectStressSequence, OneObjectAskedThroughAnOrderOfAskingMadeUpByChance)
+{
+    Catalog& cat = Cat();
+    ASSERT_TRUE(nullptr != cat.component);
+
+    Rng rng(MasterSeed() ^ 0x7777AAAA7777AAAAULL);
+    Integer rounds = Iterations() / 4;
+    if (rounds < 400) {
+        rounds = 400;
+    }
+
+    AutoPtr<IMetaComponent> comp;
+    AutoPtr<IMetaCoclass> klass;
+    AutoPtr<IMetaMethod> method;
+    std::vector<AutoPtr<IInterface>> holders;
+
+    Integer rights = 0;
+    Integer wrongs = 0;
+    Integer made = 0;
+    Integer reloaded = 0;
+
+    Ledger before;
+
+    const Integer STEPS = 9;
+
+    for (Integer round = 0; round < rounds; round++) {
+        Integer step = rng.Below(STEPS);
+
+        switch (step) {
+            case 0: {
+                AutoPtr<IMetaComponent> got;
+                EXPECT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+                                    String("libcore.so"), nullptr, got));
+                comp = got;
+                break;
+            }
+
+            case 1:
+                /**
+                 * Let go of while the object and the method taken out of it
+                 * are still held.
+                 */
+                comp = nullptr;
+                break;
+
+            case 2: {
+                if (nullptr == comp) {
+                    AutoPtr<IMetaComponent> got;
+                    if (NOERROR == CoGetComponentMetadataWithPath(
+                                    String("libcore.so"), nullptr, got)) {
+                        comp = got;
+                        reloaded++;
+                    }
+                }
+                if (nullptr != comp) {
+                    AutoPtr<IMetaCoclass> got;
+                    EXPECT_EQ(NOERROR, comp->GetCoclass(
+                                    String("como::core::CInteger"), got));
+                    klass = got;
+                }
+                break;
+            }
+
+            case 3:
+                klass = nullptr;
+                break;
+
+            case 4: {
+                if (nullptr == klass) {
+                    AutoPtr<IMetaCoclass> got;
+                    if (NOERROR == CoGetCoclassMetadata(CID_CInteger,
+                                                            nullptr, got)) {
+                        klass = got;
+                        reloaded++;
+                    }
+                }
+                if (nullptr != klass) {
+                    AutoPtr<IMetaMethod> got = MethodOf(klass, "GetValue",
+                                                                    "(I&)E");
+                    if (nullptr != got) {
+                        method = got;
+                    }
+                }
+                break;
+            }
+
+            case 5: {
+                /**
+                 * Made either by the metadata or by its own name in the
+                 * source, whichever the chance picks: both are asked for
+                 * here, and what is made is always a box with a seven in it,
+                 * so that the answer asked for below is known.
+                 */
+                AutoPtr<IInterface> object;
+                if ((nullptr != klass) && (0 == (rng.Next() & 1))) {
+                    (void)MakeObject(klass, IID_IInteger, object);
+                }
+                else {
+                    (void)CInteger::New(7, IID_IInteger,
+                                                (IInterface**)&object);
+                }
+                if (nullptr != object) {
+                    holders.push_back(object);
+                    made++;
+                }
+                break;
+            }
+
+            case 6: {
+                if (holders.empty() || (nullptr == method)) {
+                    break;
+                }
+                AutoPtr<IInterface>& object =
+                            holders[rng.Below((Integer)holders.size())];
+                Integer got = 0;
+                AutoPtr<IArgumentList> args;
+                if (FAILED(method->CreateArgumentList(args))) {
+                    break;
+                }
+                if (FAILED(args->SetOutputArgumentOfInteger(0,
+                                        reinterpret_cast<HANDLE>(&got)))) {
+                    break;
+                }
+                if (NOERROR == method->Invoke(object, args)) {
+                    if (7 == got) {
+                        rights++;
+                    }
+                    else {
+                        wrongs++;
+                    }
+                }
+                break;
+            }
+
+            case 7: {
+                /**
+                 * Asked for an interface it is already held as: the object is
+                 * the object, and it is held once more.
+                 */
+                if (holders.empty()) {
+                    break;
+                }
+                AutoPtr<IInterface>& object =
+                            holders[rng.Below((Integer)holders.size())];
+                IInterface* probed = object->Probe(IID_IInteger);
+                EXPECT_TRUE(nullptr != probed);
+                if (nullptr != probed) {
+                    holders.push_back(probed);
+                }
+                break;
+            }
+
+            case 8: {
+                if (holders.size() > 1) {
+                    holders.erase(holders.begin() +
+                                    rng.Below((Integer)holders.size()));
+                }
+                break;
+            }
+
+            default: {
+                /**
+                 * And, in the middle of all of it, the component asked how
+                 * much it holds: whatever order everything else was let go of
+                 * in, this is the same number.
+                 */
+                AutoPtr<IMetaComponent> got;
+                if (NOERROR == CoGetComponentMetadataWithPath(
+                                    String("libcore.so"), nullptr, got) &&
+                                                        (nullptr != got)) {
+                    Integer number = -1;
+                    EXPECT_EQ(NOERROR, got->GetCoclassNumber(number));
+                    EXPECT_EQ(cat.facts.coclasses, number);
+                }
+                break;
+            }
+        }
+    }
+
+    holders.clear();
+    method = nullptr;
+    klass = nullptr;
+    comp = nullptr;
+
+    Ledger after;
+
+    EXPECT_EQ(before.files, after.files) << LedgerText(before, after);
+    EXPECT_EQ(before.threads, after.threads) << LedgerText(before, after);
+    if (! UnderSanitizer()) {
+        EXPECT_LE(after.rss - before.rss, 8 * 1024) << LedgerText(before, after);
+    }
+
+    printf("%d steps in an order made up by chance: %d objects made, %d calls "
+           "answered with the seven they hold and %d answered otherwise, "
+           "%d pieces of metadata asked for again after being let go of\n",
+           (int)rounds, (int)made, (int)rights, (int)wrongs, (int)reloaded);
+
+    EXPECT_GT(made, 10) << "no object was made";
+    EXPECT_GT(rights, 10) << "no call was answered";
+    EXPECT_GT(reloaded, 0) << "nothing that was let go of was asked for again";
+    EXPECT_EQ(0, wrongs);
+}
+
+//--------------------------------------------------------------- several threads--
+
+/**
+ * Several threads making objects, calling them, and letting them go, all at
+ * once, in the same metadata.
+ *
+ * What is shared is the metadata - that is the point of it, and the reason
+ * this is asked: a component's coclasses, methods, and the lists of a
+ * method's parameters are built the first time somebody asks, and eight
+ * threads asking at once are eight threads in that building. The objects are
+ * not shared; each thread makes and lets go of its own.
+ */
+TEST(ReflectStressConcurrent, ThreadsMakingObjectsCallingThemAndLettingGoAtOnce)
+{
+    Rng rng(MasterSeed() ^ 0x2468ACE02468ACE0ULL);
+    Integer rounds = Iterations();
+    const Integer THREADS = 8;
+
+    struct Tally
+    {
+        Integer made = 0;
+        Integer calls = 0;
+        Integer rights = 0;
+        Integer wrongs = 0;
+        Integer queries = 0;
+        bool   finished = false;
+    };
+
+    std::vector<Tally> tallies(THREADS);
+
+    Ledger before;
+
+    std::vector<std::thread> threads;
+    for (Integer t = 0; t < THREADS; t++) {
+        threads.push_back(std::thread([t, rounds, &tallies]() {
+            Tally& mine = tallies[t];
+
+            AutoPtr<IMetaCoclass> klass;
+            if (FAILED(CoGetCoclassMetadata(CID_CInteger, nullptr, klass)) ||
+                                                        (nullptr == klass)) {
+                mine.finished = true;
+                return;
+            }
+            AutoPtr<IMetaMethod> getValue = MethodOf(klass, "GetValue",
+                                                                    "(I&)E");
+            if (nullptr == getValue) {
+                mine.finished = true;
+                return;
+            }
+
+            Rng mine_rng(MasterSeed() +
+                        ((unsigned long long)(t + 1) * 0x9E3779B97F4A7C15ULL));
+
+            Integer perThread = (rounds + THREADS - 1) / THREADS;
+            std::vector<AutoPtr<IInterface>> held;
+
+            for (Integer i = 0; i < perThread; i++) {
+                Integer given = (Integer)(t * 100000 + i);
+
+                /**
+                 * A box with a number in it - this coclass's class object
+                 * makes one only when it is told what is in it, so it is
+                 * told - and the number is then asked for through
+                 * reflection, while seven other threads are asking for
+                 * theirs.
+                 */
+                AutoPtr<IInterface> object;
+                if (FAILED(CInteger::New(given, IID_IInteger,
+                                        (IInterface**)&object)) ||
+                                                    (nullptr == object)) {
+                    continue;
+                }
+                mine.made++;
+
+                AutoPtr<IArgumentList> args;
+                Integer got = given + 1;
+                if (FAILED(getValue->CreateArgumentList(args)) ||
+                        FAILED(args->SetOutputArgumentOfInteger(0,
+                                        reinterpret_cast<HANDLE>(&got))) ||
+                                    FAILED(getValue->Invoke(object, args))) {
+                    continue;
+                }
+                mine.calls++;
+                if (given == got) {
+                    mine.rights++;
+                }
+                else {
+                    mine.wrongs++;
+                }
+
+                /**
+                 * Held for a while, or let go of at once - the order is made
+                 * up, and it is made up differently in every thread.
+                 */
+                if (0 == (mine_rng.Next() & 3)) {
+                    held.push_back(object);
+                    if (held.size() > 32) {
+                        held.erase(held.begin(), held.begin() + 16);
+                    }
+                }
+            }
+
+            held.clear();
+            mine.finished = true;
+        }));
+    }
+
+    for (Integer t = 0; t < THREADS; t++) {
+        threads[t].join();
+    }
+
+    Ledger after;
+
+    Integer made = 0;
+    Integer calls = 0;
+    Integer rights = 0;
+    Integer wrongs = 0;
+    for (Integer t = 0; t < THREADS; t++) {
+        EXPECT_TRUE(tallies[t].finished) << "thread " << (long long)t
+                                         << " did not finish";
+        made += tallies[t].made;
+        calls += tallies[t].calls;
+        rights += tallies[t].rights;
+        wrongs += tallies[t].wrongs;
+    }
+
+    EXPECT_EQ(before.files, after.files) << LedgerText(before, after);
+    EXPECT_LE(after.threads, before.threads) << LedgerText(before, after);
+
+    printf("%d threads: %d objects made, %d calls answered (%d with what they "
+           "were given and %d otherwise); %s\n",
+           (int)THREADS, (int)made, (int)calls, (int)rights, (int)wrongs,
+           LedgerText(before, after).c_str());
+
+    EXPECT_GT(made, 1000) << "almost nothing was made";
+    EXPECT_GT(rights, 1000) << "no known answer was asked for";
+    EXPECT_EQ(0, wrongs);
+}
+
+//------------------------------------------------------------------- the report--
+
+/**
+ * What this run was, and what it left behind.
+ *
+ * Written last, and asked of nothing: it says how much was asked of
+ * reflection, and of how much, and whether the runtime is the same after
+ * ten thousand of it as it was before.
+ */
+TEST(ReflectStressReport, WhatThisRunAskedAndWhatItLeftBehind)
+{
+    Catalog& cat = Cat();
+    ASSERT_TRUE(nullptr != cat.component);
+
+    printf("\n");
+    printf("reflection, asked for a long time and by chance\n");
+    printf("  iterations asked for      %d\n", (int)Iterations());
+    printf("  seed                      %llu (REFLECTSTRESS_SEED to run it "
+           "again)\n", MasterSeed());
+    printf("  components asked about    libcore, ReflectionTestUnit, "
+           "RPCTestUnit\n");
+    printf("  coclasses                 %d\n", (int)cat.facts.coclasses);
+    printf("  interfaces                %d\n", (int)cat.facts.interfaces);
+    printf("  constants                 %d\n", (int)cat.facts.constants);
+    printf("  enumerations              %d\n", (int)cat.facts.enumerations);
+    printf("  methods walked            %d\n", (int)cat.facts.methods);
+    printf("  parameters walked         %d\n", (int)cat.facts.parameters);
+    printf("  methods called by chance  %d\n", (int)cat.facts.invocable);
+    printf("  parameter kinds           ");
+    for (std::set<int>::iterator it = cat.facts.kinds.begin();
+                                        it != cat.facts.kinds.end(); ++it) {
+        printf("%s ", KindName((TypeKind)*it));
+    }
+    printf("\n");
+    printf("  threads                   8 in each of the two several-thread "
+           "tests\n");
+
+    /**
+     * And the books, kept over a last short run of it: the same question
+     * asked a thousand times more, and whether it cost anything.
+     */
+    Ledger before;
+    {
+        Rng rng(MasterSeed() ^ 0x13579BDF13579BDFULL);
+        State st;
+        ASSERT_EQ(NOERROR, CInteger::New(7, IID_IInteger,
+                                                    (IInterface**)&st.filler));
+        Integer rounds = Iterations() / 10;
+        if (rounds < 200) {
+            rounds = 200;
+        }
+        for (Integer i = 0; i < rounds; i++) {
+            DoOperation(st, rng, true);
+        }
+        st.objects.clear();
+    }
+    Ledger after;
+
+    printf("  last %d of them           %s\n", (int)(Iterations() / 10),
+                                    LedgerText(before, after).c_str());
+    printf("\n");
+
+    EXPECT_EQ(before.files, after.files) << LedgerText(before, after);
+    EXPECT_LE(after.threads, before.threads + 2) << LedgerText(before, after);
+    if (! UnderSanitizer()) {
+        EXPECT_LE(after.rss - before.rss, 2 * 1024) << LedgerText(before, after);
+    }
+
+    EXPECT_GT(cat.facts.coclasses, 100);
+    EXPECT_GT(cat.facts.methods, 1000);
+    EXPECT_GT(cat.facts.parameters, 1000);
+    EXPECT_GT(cat.facts.invocable, 100);
+}
+
+//------------------------------------------------- a place that is not there--
+
+/**
+ * A place in the text that is not there.
+ *
+ * A builder can be told how long it is: SetLength(10) on one holding three
+ * characters makes it ten long, and what fills the seven that were not put
+ * there is nothing - a NUL is where each of them is, and a NUL is the end of
+ * the text as far as everything that walks it is concerned. So the builder
+ * says it holds ten characters and there are three to walk.
+ *
+ * Delete is asked to throw away five of them, and what it does is walk to
+ * the two places it needs - where the first of them is, and where the one
+ * after the last of them is - and move what is left. Walking three and
+ * looking for the fifth, it finds neither of the two it was told to stop at,
+ * and what it moved was a size worked out from two places it never found.
+ *
+ * What is asked of it here is an answer instead: the characters asked about
+ * are not all there, and that is said with a refusal and not with a move of
+ * something nobody measured.
+ */
+TEST(ReflectStressFault, APlaceThatIsNotInTheTextIsAnsweredAndNotWalkedInto)
+{
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuilder, nullptr,
+                                                                    klass));
+    ASSERT_TRUE(nullptr != klass);
+
+    AutoPtr<IMetaMethod> setLength = MethodOf(klass, "SetLength", "(I)E");
+    AutoPtr<IMetaMethod> del = MethodOf(klass, "Delete", "(II)E");
+    ASSERT_TRUE(nullptr != setLength) << "SetLength is not in the metadata";
+    ASSERT_TRUE(nullptr != del) << "Delete is not in the metadata";
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(String("abc"), IID_IStringBuilder,
+                                                    (IInterface**)&object));
+    ASSERT_TRUE(nullptr != object);
+
+    /**
+     * Told it is ten long, when three characters were put into it.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, setLength->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 10));
+        EXPECT_EQ(NOERROR, setLength->Invoke(object, args));
+    }
+
+    /**
+     * Asked to throw away the three that are there: those are there, so that
+     * is answered, and the builder is shorter afterwards.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, del->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 0));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 3));
+        EXPECT_EQ(NOERROR, del->Invoke(object, args));
+    }
+
+    /**
+     * Asked to throw away more of them than are there now: five, when there
+     * is nothing left to walk. This is the one that was answered by moving a
+     * size nobody had measured.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, del->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 0));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 5));
+        ECode ec = del->Invoke(object, args);
+        EXPECT_TRUE(FAILED(ec)) << "threw away characters that are not there";
+    }
+
+    /**
+     * And the builder is still one that can be asked about afterwards:
+     * whatever the refusal was, it did not leave the builder in a state
+     * where the next question is answered by walking off the end of it.
+     */
+    {
+        AutoPtr<IMetaMethod> getLength = MethodNamed(klass, "GetLength", 1);
+        ASSERT_TRUE(nullptr != getLength);
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, getLength->CreateArgumentList(args));
+        Integer got = -1;
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfInteger(0,
+                                        reinterpret_cast<HANDLE>(&got)));
+        EXPECT_EQ(NOERROR, getLength->Invoke(object, args));
+        EXPECT_GE(got, 0) << "the builder says it holds less than nothing";
+    }
+}
+
+//----------------------------------------------- what is taken out and put in--
+
+/**
+ * What is taken out of a text that is not all there.
+ *
+ * The same builder as the case above - three characters put into it, then
+ * told it is ten long - asked for five of its characters. Taking them is a
+ * matter of walking to where the first is and to where the one after the
+ * last is, and what the length of the answer is comes out of those two
+ * places. Walking three and looking for the fifth, the second of the two was
+ * never found, and the length was then a distance backwards: less than
+ * nothing.
+ *
+ * A length of less than nothing was not refused, either: it was handed to a
+ * String as the number of bytes to take, and a String asked for fewer than
+ * none measures the whole buffer with strlen instead - and this buffer need
+ * not end with a null. What is asked of it here is a refusal, and not a
+ * reading of the block it stands in.
+ */
+TEST(ReflectStressFault, WhatIsTakenOutOfATextThatIsNotAllThereIsAnswered)
+{
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuilder, nullptr,
+                                                                    klass));
+    ASSERT_TRUE(nullptr != klass);
+
+    AutoPtr<IMetaMethod> setLength = MethodOf(klass, "SetLength", "(I)E");
+    AutoPtr<IMetaMethod> substring = MethodNamed(klass, "Substring", 3);
+    ASSERT_TRUE(nullptr != setLength) << "SetLength is not in the metadata";
+    ASSERT_TRUE(nullptr != substring) << "Substring is not in the metadata";
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(String("abc"), IID_IStringBuilder,
+                                                    (IInterface**)&object));
+    ASSERT_TRUE(nullptr != object);
+
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, setLength->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 10));
+        EXPECT_EQ(NOERROR, setLength->Invoke(object, args));
+    }
+
+    /**
+     * The three that are there: those are there, and they are the answer.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, substring->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 0));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 3));
+        String got;
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfString(2,
+                                    reinterpret_cast<HANDLE>(&got)));
+        EXPECT_EQ(NOERROR, substring->Invoke(object, args));
+        EXPECT_STREQ("abc", got.string()) << "the three that are there";
+    }
+
+    /**
+     * Five of them, when three were put in: this is the one that was
+     * answered by measuring the whole block with strlen.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, substring->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 1));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 5));
+        String got;
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfString(2,
+                                    reinterpret_cast<HANDLE>(&got)));
+        ECode ec = substring->Invoke(object, args);
+        EXPECT_TRUE(FAILED(ec)) << "handed over text that was not all there";
+    }
+}
+
+/**
+ * Characters put in, and the room they are given.
+ *
+ * Putting a hundred characters in is a matter of making room for a hundred
+ * and moving what is already there along by the size of them. The size of
+ * them was worked out one character at a time and each one overwrote the
+ * last, so room was made for one character and a hundred were written: what
+ * was written past the room that was made was written past the end of the
+ * block.
+ *
+ * The hundred are each three bytes long - a character of a script that does
+ * not travel in one byte - so that the size of all of them is not the size
+ * of any one of them.
+ */
+TEST(ReflectStressFault, CharactersPutInAreAllGivenRoom)
+{
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CStringBuilder, nullptr,
+                                                                    klass));
+    ASSERT_TRUE(nullptr != klass);
+
+    AutoPtr<IMetaMethod> insert = MethodOf(klass, "Insert", "(I[CII)E");
+    AutoPtr<IMetaMethod> getLength = MethodNamed(klass, "GetLength", 1);
+    AutoPtr<IMetaMethod> getCharAt = MethodOf(klass, "GetCharAt", "(IC&)E");
+    ASSERT_TRUE(nullptr != insert) << "Insert is not in the metadata";
+    ASSERT_TRUE(nullptr != getLength) << "GetLength is not in the metadata";
+    ASSERT_TRUE(nullptr != getCharAt) << "GetCharAt is not in the metadata";
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(String("abc"), IID_IStringBuilder,
+                                                    (IInterface**)&object));
+    ASSERT_TRUE(nullptr != object);
+
+    const Integer PUT = 100;
+    const Char WHAT = (Char)0x4E2D;     // 中, three bytes of it
+
+    Array<Char> chars(PUT);
+    for (Integer i = 0; i < PUT; i++) {
+        chars[i] = WHAT;
+    }
+    Triple charsAsTriple;
+    charsAsTriple = chars;
+
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, insert->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 0));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfArray(1, charsAsTriple));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(2, 0));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(3, PUT));
+        EXPECT_EQ(NOERROR, insert->Invoke(object, args));
+    }
+
+    Integer length = -1;
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, getLength->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfInteger(0,
+                                        reinterpret_cast<HANDLE>(&length)));
+        EXPECT_EQ(NOERROR, getLength->Invoke(object, args));
+    }
+    EXPECT_EQ(PUT + 3, length) << "a hundred characters put in, and three "
+                               << "that were there before them";
+
+    /**
+     * And the hundred are all really in it, in the order they were put in:
+     * what was moved along to make room for them was moved by the size of
+     * all of them, so nothing was written over.
+     */
+    for (Integer i = 0; i < PUT; i++) {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, getCharAt->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, i));
+        Char got = 0;
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfChar(1,
+                                        reinterpret_cast<HANDLE>(&got)));
+        ASSERT_EQ(NOERROR, getCharAt->Invoke(object, args));
+        ASSERT_EQ(WHAT, got) << "the character put in at " << (long long)i;
+    }
+
+    Char last = 0;
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, getCharAt->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, PUT));
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfChar(1,
+                                        reinterpret_cast<HANDLE>(&last)));
+        ASSERT_EQ(NOERROR, getCharAt->Invoke(object, args));
+    }
+    EXPECT_EQ((Char)'a', last) << "what was there before them was moved along, "
+                               << "and not written over";
+}
