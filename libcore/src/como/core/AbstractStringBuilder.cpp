@@ -466,8 +466,8 @@ ECode AbstractStringBuilder::Delete(
     Integer len = end - start;
     if (len > 0) {
         Integer byteSize, i = 0;
-        char* charStart;
-        char* charEnd;
+        char* charStart = nullptr;
+        char* charEnd = nullptr;
         const char* p = mValue;
         const char* pend = mValue + mByteCount;
         while ((p < pend) && *p) {
@@ -486,6 +486,21 @@ ECode AbstractStringBuilder::Delete(
             p += byteSize;
             i++;
         }
+
+        /**
+         * What the walk went looking for, and whether it found it. The two
+         * ends are only ever set where the characters they stand at are, and
+         * a builder whose count says it holds more than there is text for -
+         * one that was told to be ten long when three characters had been
+         * put into it, say - has no character at the place it was asked to
+         * start or to stop at. What is asked of that is an answer, and not
+         * a move of a size worked out from two places that were never
+         * found.
+         */
+        if ((nullptr == charStart) || (nullptr == charEnd)) {
+            return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        }
+
         memmove(charStart, charEnd, mByteCount - (charEnd - mValue));
         mCount -= len;
         mByteCount -= charEnd - charStart;
@@ -595,6 +610,7 @@ ECode AbstractStringBuilder::Substring(
     }
 
     Integer byteSize, i = 0, byteStart = 0, byteEnd = 0;
+    Boolean foundEnd = false;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
     while ((p < pend) && *p) {
@@ -608,11 +624,25 @@ ECode AbstractStringBuilder::Substring(
         if (i == end - 1) {
             // One past the last character taken, not the start of it
             byteEnd = p - mValue + byteSize;
+            foundEnd = true;
             break;
         }
         p += byteSize;
         i++;
     }
+
+    /**
+     * As with Delete: what the walk went looking for, and whether it found
+     * it. A builder whose count says it holds more than there is text for has
+     * no character at the place it was asked to stop at, and the length of
+     * what was asked for is then a distance from a place it walked to to one
+     * it did not - a length of less than nothing, which is what turned a
+     * count into a measuring of the whole buffer.
+     */
+    if ((end > start) && ! foundEnd) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     str = String(mValue + byteStart, byteEnd - byteStart);
     return NOERROR;
 }
@@ -633,7 +663,12 @@ ECode AbstractStringBuilder::Insert(
     }
     Integer totalByteSize = 0;
     for (Integer i = 0;  i < len;  i++) {
-        totalByteSize = String::GetByteSize(str[offset + i]);
+        /**
+         * The size of every character put in, and not the size of the last
+         * one: room is made for all of them, and what is written past the
+         * room that was made is written past the end of the block.
+         */
+        totalByteSize += String::GetByteSize(str[offset + i]);
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + totalByteSize));
 
