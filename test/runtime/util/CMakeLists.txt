@@ -99,6 +99,29 @@ set(SOURCES15
     testCpuCoreUtils.cpp
 )
 
+# BitSet.h is not one of the headers put into ${INC_DIR}: it is asked for
+# where it is written.
+set(SOURCES16
+    testUtilBitSet.cpp
+)
+
+set(SOURCES17
+    testIpUtils.cpp
+)
+
+set(SOURCES18
+    testUtilArrayList.cpp
+)
+
+# ComoFunctionSafetyObject.cpp is only compiled into comort.so when
+# COMO_FUNCTION_SAFETY is enable, and CFSO_VECTOR is not exported from it in
+# any case: this one is compiled into the test.
+set(SOURCES19
+    testCFSVector.cpp
+    ${PROJECT_DIR}/como/runtime/util/ComoFunctionSafetyObject.cpp
+    ${EXTERNAL_DIR}/inih/ini.c
+)
+
 IMPORT_LIBRARY(comort.so)
 IMPORT_GTEST()
 
@@ -203,6 +226,33 @@ target_include_directories(testCpuCoreUtils
     PRIVATE ${PROJECT_DIR}/como/runtime/monitor)
 add_dependencies(testCpuCoreUtils comort gtest gtest_main)
 
+add_executable(testUtilBitSet
+    ${SOURCES16})
+target_include_directories(testUtilBitSet
+    PRIVATE ${PROJECT_DIR}/como/runtime/util)
+target_link_libraries(testUtilBitSet comort.so ${GTEST_LIBS})
+add_dependencies(testUtilBitSet comort gtest gtest_main)
+
+add_executable(testIpUtils
+    ${SOURCES17})
+target_link_libraries(testIpUtils comort.so ${GTEST_LIBS})
+add_dependencies(testIpUtils comort gtest gtest_main)
+
+add_executable(testUtilArrayList
+    ${SOURCES18})
+target_include_directories(testUtilArrayList
+    PRIVATE ${PROJECT_DIR}/como/runtime/util)
+target_link_libraries(testUtilArrayList comort.so ${GTEST_LIBS})
+add_dependencies(testUtilArrayList comort gtest gtest_main)
+
+add_executable(testCFSVector
+    ${SOURCES19})
+target_include_directories(testCFSVector
+    PRIVATE ${PROJECT_DIR}/como/runtime/util
+    PRIVATE ${EXTERNAL_DIR}/inih)
+target_link_libraries(testCFSVector comort.so ${GTEST_LIBS})
+add_dependencies(testCFSVector comort gtest gtest_main)
+
 COPY(testUtil ${UTIL_OBJ_DIR}/testUtil ${BIN_DIR})
 COPY(testMac ${UTIL_OBJ_DIR}/testMac ${BIN_DIR})
 COPY(testVerifiedU64Pointer ${UTIL_OBJ_DIR}/testVerifiedU64Pointer ${BIN_DIR})
@@ -219,6 +269,10 @@ COPY(testTimespecUtils ${UTIL_OBJ_DIR}/testTimespecUtils ${BIN_DIR})
 COPY(testDebugUtils ${UTIL_OBJ_DIR}/testDebugUtils ${BIN_DIR})
 COPY(testHashmapCache ${UTIL_OBJ_DIR}/testHashmapCache ${BIN_DIR})
 COPY(testCpuCoreUtils ${UTIL_OBJ_DIR}/testCpuCoreUtils ${BIN_DIR})
+COPY(testUtilBitSet ${UTIL_OBJ_DIR}/testUtilBitSet ${BIN_DIR})
+COPY(testIpUtils ${UTIL_OBJ_DIR}/testIpUtils ${BIN_DIR})
+COPY(testUtilArrayList ${UTIL_OBJ_DIR}/testUtilArrayList ${BIN_DIR})
+COPY(testCFSVector ${UTIL_OBJ_DIR}/testCFSVector ${BIN_DIR})
 
 install(FILES
     ${UTIL_OBJ_DIR}/testUtil

@@ -112,6 +112,95 @@ TEST(testTimespecUtils, basic_highres_timer)
     printf("  Avg  = %ld ns\n", total_jitter / CYCLE_COUNT);
 }
 
+/**
+ * What a nanosecond count is split into a second and a count of nanoseconds
+ * into it: tv_nsec is never less than none, whatever the sum was.
+ */
+TEST(testTimespecUtils, AddingNanosecondsCarriesIntoTheSecond)
+{
+    struct timespec ts = {1, 999999999};
+    TimespecUtils::TimespecAddNanoseconds(ts, 2);
+
+    EXPECT_EQ(2, ts.tv_sec);
+    EXPECT_EQ(1, ts.tv_nsec);
+}
+
+TEST(testTimespecUtils, AddingNanosecondsBorrowsFromTheSecond)
+{
+    struct timespec ts = {5, 0};
+    TimespecUtils::TimespecAddNanoseconds(ts, -1);
+
+    EXPECT_EQ(4, ts.tv_sec);
+    EXPECT_EQ(999999999, ts.tv_nsec);
+}
+
+/**
+ * Below the start of the second it was in: what came back used to be a
+ * tv_nsec of less than none, which is a timespec no clock call takes -
+ * clock_nanosleep answers EINVAL and waits for no time at all.
+ */
+TEST(testTimespecUtils, AddingMoreThanThereIsTakesItBelowNoTimeAtAll)
+{
+    struct timespec ts = {0, 0};
+    TimespecUtils::TimespecAddNanoseconds(ts, -1);
+
+    // a copy, so that what is compared is not asked to be given an address
+    const int64_t nanosecondsPerSecond = TimespecUtils::NANOSECONDS_PER_SECOND;
+
+    EXPECT_EQ(-1, ts.tv_sec);
+    EXPECT_EQ(999999999, ts.tv_nsec);
+    EXPECT_LE(0, ts.tv_nsec);
+    EXPECT_LT(ts.tv_nsec, nanosecondsPerSecond);
+
+    ts.tv_sec = 0;
+    ts.tv_nsec = 500;
+    TimespecUtils::TimespecAddNanoseconds(ts, -1000);
+
+    EXPECT_EQ(-1, ts.tv_sec);
+    EXPECT_EQ(999999500, ts.tv_nsec);
+
+    ts.tv_sec = 3;
+    ts.tv_nsec = 0;
+    TimespecUtils::TimespecAddNanoseconds(ts, -3000000000LL);
+
+    EXPECT_EQ(0, ts.tv_sec);
+    EXPECT_EQ(0, ts.tv_nsec);
+}
+
+TEST(testTimespecUtils, HowFarApartTwoOfThemAre)
+{
+    struct timespec earlier = {1, 700};
+    struct timespec later   = {2, 500};
+
+    EXPECT_EQ(999999800LL, TimespecUtils::TimespecDiffNs(&later, &earlier));
+    EXPECT_EQ(-999999800LL, TimespecUtils::TimespecDiffNs(&earlier, &later));
+    EXPECT_EQ(0, TimespecUtils::TimespecDiffNs(&earlier, &earlier));
+}
+
+TEST(testTimespecUtils, WhatAWholeOneComesToAndWhatNoneOfOneComesTo)
+{
+    struct timespec ts = {2, 3};
+
+    EXPECT_EQ(2000000003LL, TimespecUtils::TimespecToInt64time(&ts));
+    EXPECT_EQ(0, TimespecUtils::TimespecToInt64time(nullptr));
+
+    /**
+     * Asked for none, it writes into one of its own and answers all the
+     * same - a clock that has never run backwards, being monotonic.
+     */
+    int64_t first = TimespecUtils::TimespecClockGettime(nullptr);
+    int64_t second = TimespecUtils::TimespecClockGettime(nullptr);
+
+    EXPECT_LE(0, first);
+    EXPECT_LE(first, second);
+
+    struct timespec mine = {0, 0};
+    int64_t third = TimespecUtils::TimespecClockGettime(&mine);
+
+    EXPECT_LE(second, third);
+    EXPECT_EQ(third, TimespecUtils::TimespecToInt64time(&mine));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
