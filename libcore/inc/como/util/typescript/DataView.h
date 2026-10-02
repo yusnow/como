@@ -133,6 +133,84 @@ public:
         /* [in] */ Integer index,
         /* [out] */ Long& byteOffset) override;
 
+    /**
+     * The index-th parameter; see IDataView::ReadChar and IDataView::WriteChar
+     * and their like, which are the pairs that ask about it in the kind it is
+     * of, and IDataView::GetParameterValue and IDataView::SetParameterValue,
+     * the pair that asks about it in a Handle whatever kind it is of.
+     */
+    ECode ReadChar(
+        /* [in] */ Integer index,
+        /* [out] */ Char& value) override;
+
+    ECode WriteChar(
+        /* [in] */ Integer index,
+        /* [in] */ Char value) override;
+
+    ECode ReadByte(
+        /* [in] */ Integer index,
+        /* [out] */ Byte& value) override;
+
+    ECode WriteByte(
+        /* [in] */ Integer index,
+        /* [in] */ Byte value) override;
+
+    ECode ReadShort(
+        /* [in] */ Integer index,
+        /* [out] */ Short& value) override;
+
+    ECode WriteShort(
+        /* [in] */ Integer index,
+        /* [in] */ Short value) override;
+
+    ECode ReadInteger(
+        /* [in] */ Integer index,
+        /* [out] */ Integer& value) override;
+
+    ECode WriteInteger(
+        /* [in] */ Integer index,
+        /* [in] */ Integer value) override;
+
+    ECode ReadLong(
+        /* [in] */ Integer index,
+        /* [out] */ Long& value) override;
+
+    ECode WriteLong(
+        /* [in] */ Integer index,
+        /* [in] */ Long value) override;
+
+    ECode ReadFloat(
+        /* [in] */ Integer index,
+        /* [out] */ Float& value) override;
+
+    ECode WriteFloat(
+        /* [in] */ Integer index,
+        /* [in] */ Float value) override;
+
+    ECode ReadDouble(
+        /* [in] */ Integer index,
+        /* [out] */ Double& value) override;
+
+    ECode WriteDouble(
+        /* [in] */ Integer index,
+        /* [in] */ Double value) override;
+
+    ECode ReadBoolean(
+        /* [in] */ Integer index,
+        /* [out] */ Boolean& value) override;
+
+    ECode WriteBoolean(
+        /* [in] */ Integer index,
+        /* [in] */ Boolean value) override;
+
+    ECode GetParameterValue(
+        /* [in] */ Integer index,
+        /* [out] */ HANDLE& value) override;
+
+    ECode SetParameterValue(
+        /* [in] */ Integer index,
+        /* [in] */ HANDLE value) override;
+
     ECode Resize(
         /* [in] */ Long newByteLength) override;
 
@@ -264,6 +342,18 @@ private:
      * have that many bytes at byteOffset: an offset that is negative, or one
      * whose last byte is past the end.
      */
+    /**
+     * Where the index-th parameter begins, what kind the signature says it is
+     * of, and how many bytes that kind takes: the three things every one of
+     * the pairs above asks for, and the same answers GetParameterOffset and
+     * GetParameterType give one at a time.
+     */
+    ECode ParameterAt(
+        /* [in] */ Integer index,
+        /* [out] */ Long& byteOffset,
+        /* [out] */ TypeKind& kind,
+        /* [out] */ Long& size);
+
     ECode Read(
         /* [in] */ Long byteOffset,
         /* [in] */ Long size,

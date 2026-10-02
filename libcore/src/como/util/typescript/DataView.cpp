@@ -302,31 +302,35 @@ static Boolean ElementOf(
 
 /**
  * How many bytes one group of the signature takes, and where within a group
- * the slot-th letter begins; the two numbers the offset of a parameter is
- * made of. The signature is walked letter by letter rather than kept taken
- * apart: it is a handful of letters, and this is asked once per question.
+ * the slot-th letter begins and what it stands for: the three numbers the
+ * offset of a parameter and the reading of it are made of. The signature is
+ * walked letter by letter rather than kept taken apart: it is a handful of
+ * letters, and this is asked once per question.
  */
 static void FrameOf(
     /* [in] */ const String& signature,
     /* [out] */ Long& frame,
     /* [in] */ Integer slot,
     /* [out] */ Long& offsetInFrame,
-    /* [out] */ Long& size)
+    /* [out] */ Long& size,
+    /* [out] */ TypeKind& kind)
 {
     frame = 0;
     offsetInFrame = 0;
     size = 0;
+    kind = TypeKind::Unknown;
 
     const Integer number = signature.GetLength();
     for (Integer i = 0;  i < number;  i++) {
-        TypeKind kind;
+        TypeKind kindOfLetter = TypeKind::Unknown;
         Long sizeOfLetter = 0;
-        if (! ElementOf(signature.GetChar(i), kind, sizeOfLetter)) {
+        if (! ElementOf(signature.GetChar(i), kindOfLetter, sizeOfLetter)) {
             return;
         }
         if (i == slot) {
             offsetInFrame = frame;
             size = sizeOfLetter;
+            kind = kindOfLetter;
         }
         frame += sizeOfLetter;
     }
@@ -387,9 +391,11 @@ ECode DataView::GetParameterType(
     return NOERROR;
 }
 
-ECode DataView::GetParameterOffset(
+ECode DataView::ParameterAt(
     /* [in] */ Integer index,
-    /* [out] */ Long& byteOffset)
+    /* [out] */ Long& byteOffset,
+    /* [out] */ TypeKind& kind,
+    /* [out] */ Long& size)
 {
     if (0 > index) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -400,13 +406,17 @@ ECode DataView::GetParameterOffset(
         return E_NOT_FOUND_EXCEPTION;
     }
 
+    /**
+     * The i-th parameter of the view is the letter at i modulo the number of
+     * letters: the groups come one after another, and every group holds the
+     * same number of parameters.
+     */
     const Integer slot = index % number;
     const Long group = index / number;
 
     Long frame = 0;
     Long offsetInFrame = 0;
-    Long size = 0;
-    FrameOf(mSignature, frame, slot, offsetInFrame, size);
+    FrameOf(mSignature, frame, slot, offsetInFrame, size, kind);
 
     /**
      * Whether the parameter is one the view has bytes for is asked as a
@@ -425,6 +435,369 @@ ECode DataView::GetParameterOffset(
 
     byteOffset = group * frame + offsetInFrame;
     return NOERROR;
+}
+
+ECode DataView::GetParameterOffset(
+    /* [in] */ Integer index,
+    /* [out] */ Long& byteOffset)
+{
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    return ParameterAt(index, byteOffset, kind, size);
+}
+
+ECode DataView::ReadChar(
+    /* [in] */ Integer index,
+    /* [out] */ Char& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Char != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    /**
+     * A Char is four bytes of this library, and there is no accessor of this
+     * interface for one: what is read is the four bytes as they stand, which
+     * are the Char they were written as.
+     */
+    Integer bits = 0;
+    ec = GetUint32(byteOffset, bits, HostIsLittleEndian());
+    if (FAILED(ec)) {
+        return ec;
+    }
+    value = (Char)bits;
+    return NOERROR;
+}
+
+ECode DataView::WriteChar(
+    /* [in] */ Integer index,
+    /* [in] */ Char value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Char != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetUint32(byteOffset, (Integer)value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadByte(
+    /* [in] */ Integer index,
+    /* [out] */ Byte& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Byte != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetUint8(byteOffset, value);
+}
+
+ECode DataView::WriteByte(
+    /* [in] */ Integer index,
+    /* [in] */ Byte value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Byte != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetUint8(byteOffset, value);
+}
+
+ECode DataView::ReadShort(
+    /* [in] */ Integer index,
+    /* [out] */ Short& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Short != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetInt16(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::WriteShort(
+    /* [in] */ Integer index,
+    /* [in] */ Short value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Short != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetInt16(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadInteger(
+    /* [in] */ Integer index,
+    /* [out] */ Integer& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Integer != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetInt32(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::WriteInteger(
+    /* [in] */ Integer index,
+    /* [in] */ Integer value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Integer != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetInt32(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadLong(
+    /* [in] */ Integer index,
+    /* [out] */ Long& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Long != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetBigInt64(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::WriteLong(
+    /* [in] */ Integer index,
+    /* [in] */ Long value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Long != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetBigInt64(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadFloat(
+    /* [in] */ Integer index,
+    /* [out] */ Float& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Float != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetFloat32(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::WriteFloat(
+    /* [in] */ Integer index,
+    /* [in] */ Float value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Float != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetFloat32(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadDouble(
+    /* [in] */ Integer index,
+    /* [out] */ Double& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Double != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return GetFloat64(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::WriteDouble(
+    /* [in] */ Integer index,
+    /* [in] */ Double value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Double != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetFloat64(byteOffset, value, HostIsLittleEndian());
+}
+
+ECode DataView::ReadBoolean(
+    /* [in] */ Integer index,
+    /* [out] */ Boolean& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Boolean != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    Byte byte = 0;
+    ec = GetUint8(byteOffset, byte);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    value = (0 != byte);
+    return NOERROR;
+}
+
+ECode DataView::WriteBoolean(
+    /* [in] */ Integer index,
+    /* [in] */ Boolean value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (TypeKind::Boolean != kind) {
+        return E_TYPE_MISMATCH_EXCEPTION;
+    }
+
+    return SetUint8(byteOffset, value ? 1 : 0);
+}
+
+/**
+ * The one pair that is answered whatever kind the parameter is of: a Handle
+ * is 64 bits, and every kind a signature can be made of is a number of no
+ * more than that.
+ *
+ * What is moved is bytes and not numbers, which is the cast the caller leaves
+ * to this library: a Float is not rounded off to whole ones on the way, and
+ * an ECode - the one kind with no pair of its own, an ECode being the same
+ * number as an Integer to C++ - is read and written here like any other.
+ */
+ECode DataView::GetParameterValue(
+    /* [in] */ Integer index,
+    /* [out] */ HANDLE& value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    Byte bytes[sizeof(HANDLE)];
+    ::memset(bytes, 0, sizeof(bytes));
+    ec = Read(byteOffset, size, HostIsLittleEndian(), bytes);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    ::memcpy(&value, bytes, sizeof(value));
+    return NOERROR;
+}
+
+ECode DataView::SetParameterValue(
+    /* [in] */ Integer index,
+    /* [in] */ HANDLE value)
+{
+    Long byteOffset = 0;
+    TypeKind kind = TypeKind::Unknown;
+    Long size = 0;
+    ECode ec = ParameterAt(index, byteOffset, kind, size);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    Byte bytes[sizeof(HANDLE)];
+    ::memcpy(bytes, &value, sizeof(bytes));
+    return Write(byteOffset, size, HostIsLittleEndian(), bytes);
 }
 
 ECode DataView::Resize(

@@ -178,6 +178,143 @@ interface IDataView
         [out] Long& byteOffset);
 
     /**
+     * The index-th parameter, read and written in the kind it is of: a pair
+     * for every kind a signature can be made of, named the way IParcel names
+     * its own - ReadChar, WriteChar and so on - with the index of the
+     * parameter in front, which is the one word a parcel has no need of. The
+     * bytes they walk are the ones GetParameterOffset answers for that index -
+     * the group the parameter is in, and the letter it stands under - and it
+     * is the index alone that says where they are, which is what having a
+     * signature is for.
+     *
+     * The bytes of a number are put in the order this machine keeps them in,
+     * the way IParcel puts them: a number written here is the number read
+     * here, and nothing is turned round on the way in or on the way out. The
+     * accessors of this interface are what take the order as a word, and are
+     * what to ask when the bytes are to be read the other way round.
+     *
+     * Every one of them answers E_ILLEGAL_ARGUMENT_EXCEPTION when index is
+     * negative, E_NOT_FOUND_EXCEPTION when this view is not laid out by a
+     * signature, E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the parameter is not
+     * one the view has bytes for, and E_TYPE_MISMATCH_EXCEPTION when the
+     * signature says the index-th parameter is of another kind than the one
+     * asked for: a Byte is not a Short, for all that both of them are numbers,
+     * and the kind is there to be asked - GetParameterType - before it is
+     * read. There is no pair for an ECode, the one kind of a signature left
+     * out here: an ECode and an Integer are the same number to C++, so the
+     * two of them could not be told apart, and the Handle pair below is what
+     * reads and writes one.
+     */
+
+    // The Char at the index-th parameter.
+    ReadChar(
+        [in] Integer index,
+        [out] Char& value);
+
+    // The Char to put at the index-th parameter.
+    WriteChar(
+        [in] Integer index,
+        [in] Char value);
+
+    // The Byte at the index-th parameter.
+    ReadByte(
+        [in] Integer index,
+        [out] Byte& value);
+
+    // The Byte to put at the index-th parameter.
+    WriteByte(
+        [in] Integer index,
+        [in] Byte value);
+
+    // The Short at the index-th parameter.
+    ReadShort(
+        [in] Integer index,
+        [out] Short& value);
+
+    // The Short to put at the index-th parameter.
+    WriteShort(
+        [in] Integer index,
+        [in] Short value);
+
+    // The Integer at the index-th parameter.
+    ReadInteger(
+        [in] Integer index,
+        [out] Integer& value);
+
+    // The Integer to put at the index-th parameter.
+    WriteInteger(
+        [in] Integer index,
+        [in] Integer value);
+
+    // The Long at the index-th parameter.
+    ReadLong(
+        [in] Integer index,
+        [out] Long& value);
+
+    // The Long to put at the index-th parameter.
+    WriteLong(
+        [in] Integer index,
+        [in] Long value);
+
+    // The Float at the index-th parameter.
+    ReadFloat(
+        [in] Integer index,
+        [out] Float& value);
+
+    // The Float to put at the index-th parameter.
+    WriteFloat(
+        [in] Integer index,
+        [in] Float value);
+
+    // The Double at the index-th parameter.
+    ReadDouble(
+        [in] Integer index,
+        [out] Double& value);
+
+    // The Double to put at the index-th parameter.
+    WriteDouble(
+        [in] Integer index,
+        [in] Double value);
+
+    // The Boolean at the index-th parameter.
+    ReadBoolean(
+        [in] Integer index,
+        [out] Boolean& value);
+
+    // The Boolean to put at the index-th parameter.
+    WriteBoolean(
+        [in] Integer index,
+        [in] Boolean value);
+
+    /**
+     * The index-th parameter whatever kind it is of, in a Handle: the two
+     * that keep a name without a kind in it, a kind not being what they are
+     * asked about, and that are answered for every one a signature can be
+     * made of, each of them being a number of no more than 64 bits. They are
+     * the pair for a parameter that has no pair of its own - an ECode - and
+     * the pair for a caller that was told the kind and does not want to say
+     * it twice.
+     *
+     * What is moved is the bytes, which is the cast the caller leaves to this
+     * library: on the way out the bytes of the parameter are put into a
+     * Handle whose other bytes are zero, and on the way in the first bytes of
+     * the Handle are the ones written, as many as the kind takes. A Float
+     * comes out as the bits it is made of and not as a number rounded off to
+     * whole ones: what went in is what comes out, whatever kind it is of.
+     *
+     * The two of them answer what the pairs above answer, but for
+     * E_TYPE_MISMATCH_EXCEPTION: no kind is asked about here, every kind
+     * there is being one they are answered for.
+     */
+    GetParameterValue(
+        [in] Integer index,
+        [out] HANDLE& value);
+
+    SetParameterValue(
+        [in] Integer index,
+        [in] HANDLE value);
+
+    /**
      * Makes this view newByteLength bytes long, which is the one thing about
      * a view that is not settled when it is made: where it begins does not
      * move, and the block behind it stays the same block, but how many bytes
