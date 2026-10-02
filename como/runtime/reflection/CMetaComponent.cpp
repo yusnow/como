@@ -807,6 +807,18 @@ ECode CMetaComponent::BuildIInterface()
     mtObj->mMode = TypeModification::POINTER;
     mpObj->mType = mtObj;
     mmObj->mParameters.Set(0, mpObj);
+    /**
+     * How many arguments come back out of a call is counted where the
+     * parameters are built out of the metadata - and there is no metadata
+     * behind a method put together by hand, so it is not counted for this
+     * one. It is the number the runtime asks for when it makes room for
+     * them: an argument list made for this method was given room for none,
+     * and whoever writes the answer into one (the stub, answering a call
+     * that came from elsewhere) is then answered with nothing to write it
+     * in. It is one, because one of these two parameters comes out.
+     */
+    mmObj->mHasOutArguments = 1;
+
     mpObj = new CMetaParameter();
     if (nullptr == mpObj) {
         return E_OUT_OF_MEMORY_ERROR;
