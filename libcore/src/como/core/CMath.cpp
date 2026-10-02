@@ -16,6 +16,7 @@
 
 #include "como/core/CMath.h"
 #include "como/core/Math.h"
+#include "libcore.h"
 
 namespace como {
 namespace core {
@@ -163,11 +164,23 @@ ECode CMath::Floor(
     return NOERROR;
 }
 
+/**
+ * A divisor of nothing is the one division the machine does not answer at
+ * all - it stops the process where it stands - and it is the one divisor
+ * Math::FloorDiv and Math::FloorMod do not ask about, because they are
+ * arithmetic and not a question anybody is asked back. So it is asked
+ * about here, where there is an answer to give: the same one a division
+ * by nothing gets everywhere else in this library (BigDecimal::Divide),
+ * and the one Java answers a floorDiv by zero with.
+ */
 ECode CMath::FloorDiv(
     /* [in] */ Integer x,
     /* [in] */ Integer y,
     /* [out] */ Integer& result)
 {
+    if (0 == y) {
+        return E_ARITHMETIC_EXCEPTION;
+    }
     result = Math::FloorDiv(x, y);
     return NOERROR;
 }
@@ -177,6 +190,9 @@ ECode CMath::FloorDiv(
     /* [in] */ Long y,
     /* [out] */ Long& result)
 {
+    if (0 == y) {
+        return E_ARITHMETIC_EXCEPTION;
+    }
     result = Math::FloorDiv(x, y);
     return NOERROR;
 }
@@ -186,6 +202,9 @@ ECode CMath::FloorMod(
     /* [in] */ Integer y,
     /* [out] */ Integer& result)
 {
+    if (0 == y) {
+        return E_ARITHMETIC_EXCEPTION;
+    }
     result = Math::FloorMod(x, y);
     return NOERROR;
 }
@@ -195,6 +214,9 @@ ECode CMath::FloorMod(
     /* [in] */ Long y,
     /* [out] */ Long& result)
 {
+    if (0 == y) {
+        return E_ARITHMETIC_EXCEPTION;
+    }
     result = Math::FloorMod(x, y);
     return NOERROR;
 }
