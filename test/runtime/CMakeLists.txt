@@ -29,6 +29,7 @@ add_subdirectory(macro)
 add_subdirectory(nestedinterface)
 add_subdirectory(outreferencetype)
 add_subdirectory(reflection)
+add_subdirectory(sharedbuffer)
 
 if("$ENV{COMO_WITH_RPC}" STREQUAL "rpc")
     add_subdirectory(rpc)
