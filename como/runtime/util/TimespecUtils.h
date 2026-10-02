@@ -43,8 +43,25 @@ public:
         int64_t nsec = (int64_t)(ts.tv_sec) * NANOSECONDS_PER_SECOND +
                                                        ts.tv_nsec + nanoSeconds;
 
-        ts.tv_sec = nsec / NANOSECONDS_PER_SECOND;
-        ts.tv_nsec = nsec % NANOSECONDS_PER_SECOND;
+        /**
+         * tv_nsec counts nanoseconds into the second it belongs to, so it is
+         * never less than none. What '/' and '%' do with a left operand that
+         * is less than none is to round towards zero, which for a sum that
+         * has gone back past the start of a second leaves a negative tv_nsec
+         * - and that is a timespec no clock call takes: clock_nanosleep
+         * answers EINVAL and waits for no time at all. So the split is made
+         * here the way the clock calls want it, with the remainder carried
+         * back from the second before.
+         */
+        int64_t sec = nsec / NANOSECONDS_PER_SECOND;
+        int64_t rem = nsec % NANOSECONDS_PER_SECOND;
+        if (rem < 0) {
+            sec -= 1;
+            rem += NANOSECONDS_PER_SECOND;
+        }
+
+        ts.tv_sec = sec;
+        ts.tv_nsec = rem;
     }
 
     /**

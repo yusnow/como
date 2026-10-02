@@ -489,8 +489,3 @@ struct BitSet64 {
     }
 };
 #endif
-
-int main()
-{
-    printf("---------\n");
-}

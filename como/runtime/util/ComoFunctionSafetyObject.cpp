@@ -100,6 +100,20 @@ ECode ComoFunctionSafetyObject::AfterConstruction()
     }
 
     (void)clock_gettime(CLOCK_MONOTONIC, &mLastModifiedTime);
+
+    /**
+     * Only what has an expiry is kept in the list: a pointer that is kept
+     * there is one that is looked for when this object is gone, so what is
+     * put in it has to be what is taken out of it - and an object whose
+     * mExpires is none is never taken out, its destructor asking no more
+     * than that. Putting such an one in leaves a pointer to a dead object
+     * behind for good, and that is what every object of no setting used to
+     * do, none of them being of any other kind.
+     */
+    if (mExpires <= 0) {
+        return NOERROR;
+    }
+
     (void)pthread_mutex_lock(&funSafetyLock);
     if (objsLifeCycleExpires.cfso_push(this) < 0) {
         pthread_mutex_unlock(&funSafetyLock);
@@ -134,14 +148,35 @@ Long ComoFunctionSafetyObject::GetExpires()
 ECode ComoFunctionSafetyObject::SetExpires(
     /* [out] */ Long expires)
 {
+    /**
+     * The list is one every object of an expiry is put in and taken out of,
+     * whoever the thread is that does it, so it is walked under the same
+     * lock as in AfterConstruction and in the destructor - an object being
+     * born on one thread while another is putting itself in used to be two
+     * of them writing the same slots.
+     *
+     * And what it is asked to be is what decides whether it belongs in the
+     * list: asked for no expiry, it is taken out, which is the other half
+     * of the destructor's question.
+     */
+    (void)pthread_mutex_lock(&funSafetyLock);
+
     mExpires = expires;
 
-    if (objsLifeCycleExpires.cfso_find(this) < 0) {
+    int index = objsLifeCycleExpires.cfso_find(this);
+    if (expires <= 0) {
+        if (index >= 0) {
+            (void)objsLifeCycleExpires.cfso_del(index);
+        }
+    }
+    else if (index < 0) {
         if (objsLifeCycleExpires.cfso_push(this) < 0) {
+            pthread_mutex_unlock(&funSafetyLock);
             Logger::E("ComoFunctionSafetyObject", "SetExpires error");
             return E_OUT_OF_MEMORY_ERROR;
         }
     }
+    pthread_mutex_unlock(&funSafetyLock);
 
     return NOERROR;
 }
@@ -228,18 +263,25 @@ CFSO_VECTOR::~CFSO_VECTOR()
 
 unsigned int CFSO_VECTOR::cfso_allocate()
 {
-    ComoFunctionSafetyObject *newData = (ComoFunctionSafetyObject *)realloc(_data,
+    ComoFunctionSafetyObject **newData = (ComoFunctionSafetyObject **)realloc(_data,
                                         sizeof(ComoFunctionSafetyObject*) * (_size + extra));
 
+    /**
+     * A realloc that answered for nothing has left what it was given exactly
+     * as it was, and that is still the array in use: the entries in it are
+     * not to be thrown away with the answer, and the block is not to be
+     * lost with the only pointer there is to it. So what is kept is what it
+     * was given - writing none over _data, and none over _extra, left _size
+     * entries to be read through a null pointer, and the block to be had
+     * back by nobody.
+     */
     if (nullptr == newData) {
-        _extra = 0;
-        _data = nullptr;
         Logger::D("CFSO_VECTOR::cfso_allocate", "realloc error");
+        return _extra;
     }
-    else {
-        _extra = extra;
-        _data = newData;
-    }
+
+    _extra = extra;
+    _data = newData;
     return _extra;
 }
 
@@ -267,7 +309,12 @@ int CFSO_VECTOR::cfso_push(ComoFunctionSafetyObject *cfso)
     _size++;
     _extra--;
 
-    return 0;
+    /**
+     * Where it went, the same as the other path answers: 0 was answered for
+     * every one of these, so a caller asking which slot its object had been
+     * given was told the first one, wherever it had really gone.
+     */
+    return static_cast<int>(_size) - 1;
 }
 
 ComoFunctionSafetyObject *CFSO_VECTOR::cfso_get(unsigned int index)
@@ -297,32 +344,44 @@ int CFSO_VECTOR::cfso_del(unsigned int index)
         return -1;
     }
 
-    if (numNullArray >= CFSO_VECTOR_SizeNullArray) {
-        /**
-         * The list of free slots is full. Room in it comes from giving the
-         * empty slots at the end of the array back: once they are past the
-         * end, they need no entry in that list any more.
-         */
-        while ((numNullArray > 0) && (_size > 0) &&
-                                (nullptr == cfso_get(_size - 1))) {
-            int given = (int)_size - 1;
-
-            _size--;
-            for (int i = 0;  i < numNullArray;  i++) {
-                if (idxNullArray[i] == given) {
-                    idxNullArray[i] = idxNullArray[numNullArray - 1];
-                    numNullArray--;
-                    break;
-                }
-            }
-        }
-    }
-
     *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
                             index * sizeof(ComoFunctionSafetyObject*)) = nullptr;
+
     if (numNullArray < CFSO_VECTOR_SizeNullArray) {
         idxNullArray[numNullArray++] = index;
+        return 0;
     }
+
+    /**
+     * The list of free slots is full, and there is nowhere to write this
+     * one. Room in it comes from the empty slots being given back: they are
+     * squeezed out of the array - what is in it is walked once and the
+     * entries that are there are moved to the front - and the whole of what
+     * is behind them is room again.
+     *
+     * Nothing holds on to a number this answers: every caller asks for one
+     * and uses it there and then, which is what makes moving them about
+     * safe. The list of free slots is thrown away whole, theirs being part
+     * of the room at the end now.
+     */
+    unsigned int live = 0;
+    for (unsigned int i = 0;  i < _size;  i++) {
+        ComoFunctionSafetyObject* entry =
+                    *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
+                                        i * sizeof(ComoFunctionSafetyObject*));
+        if (nullptr == entry) {
+            continue;
+        }
+
+        *(ComoFunctionSafetyObject**)(reinterpret_cast<HANDLE>(_data) +
+                            live * sizeof(ComoFunctionSafetyObject*)) = entry;
+        live++;
+    }
+
+    _extra += (_size - live);
+    _size = live;
+    numNullArray = 0;
+
     return 0;
 }
 

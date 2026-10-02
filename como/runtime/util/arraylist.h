@@ -32,6 +32,16 @@ public:
 
     ~ArrayList();
 
+    /**
+     * Two lists holding the same entries is two lists freeing the same
+     * entries: the array is what this one owns, it is freed when this one
+     * is gone, and there is nothing in it that says who else is holding it.
+     * So it is not given to be copied - which is the only answer there is
+     * to that, short of counting who holds it.
+     */
+    ArrayList(const ArrayList<T>& other) = delete;
+    ArrayList<T>& operator = (const ArrayList<T>& other) = delete;
+
     Boolean Add(
         /* [in] */ const T& data);
 
@@ -62,6 +72,10 @@ ArrayList<T>::ArrayList(
     if (mCapacity <= 0) {
         mCapacity = 10;
     }
+    /**
+     * calloc that answered for none is left for Add to see: room is asked
+     * for again there, and nothing is written into what was not had.
+     */
     mData = (T*)calloc(sizeof(T), mCapacity);
 }
 
@@ -124,19 +138,28 @@ Long ArrayList<T>::GetSize()
 template<typename T>
 Boolean ArrayList<T>::EnsureCapacity()
 {
-    if (mIndex < mCapacity) {
+    /**
+     * Room there is, which is none at all when the array was asked for and
+     * not had: a capacity that was never given is not room to write in. It
+     * is asked for again below, at the size that was wanted in the first
+     * place.
+     */
+    Long room = (nullptr == mData) ? 0 : mCapacity;
+    if (mIndex < room) {
         return true;
     }
 
-    Long newCap = mCapacity * 2;
+    Long newCap = (0 == room) ? mCapacity : mCapacity * 2;
     T* newData = (T*)calloc(sizeof(T), newCap);
     if (newData == nullptr) {
         Logger::E("ArrayList", "Enlarge to size %lld failed.", newCap);
         return false;
     }
 
-    memcpy(newData, mData, sizeof(T) * mCapacity);
-    free(mData);
+    if (nullptr != mData) {
+        memcpy(newData, mData, sizeof(T) * mCapacity);
+        free(mData);
+    }
     mData = newData;
     mCapacity = newCap;
     return true;

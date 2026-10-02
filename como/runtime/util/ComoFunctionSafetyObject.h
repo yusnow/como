@@ -90,7 +90,7 @@ public:
 private:
     unsigned int cfso_allocate();
 
-    ComoFunctionSafetyObject *_data;    // the data
+    ComoFunctionSafetyObject **_data;   // the data, an array of pointers
     unsigned int _size;     // number of ComoFunctionSafetyObject *
     unsigned int _extra;    // how much extra space is left
     unsigned int extra;     // just how much extra space we should add
