@@ -71,6 +71,9 @@ Status:
 | B9 | release 树基线 | 一批 libcore 测试失败（疑似 ICU 数据：regex / locale / stringutils / messageformat / numbers / CString / timezone…，测试加载的是 `bin/target` 下的 libcore.so）；一批 ZeroMQ 测试失败（对端没起） | 高（是噪声源，不是回归） | 既有 |
 | B10 | ZMQ 树 | 运行时 DEBUG 日志插进 gtest 汇总行 → 部分二进制报 `(0 cases)`、总用例数虚低 | 低（读数时别被误导） | 既有 |
 | B11 | 元数据常驻 | Asan 泄漏（某些二进制 13682 B / 189 块级别），套件导出 `detect_leaks=0` 所以不计入 | 低 | 既有 |
+| B12 | `libcore/inc/como/core/Math.h` 的 `Math::FloorDiv` / `Math::FloorMod`（Integer 与 Long 各一份，被 `CMath::FloorDiv/FloorMod` 调用） | 只判了「类型装不下的那一次除法」（最小 `Integer` 除 -1），没判除数为 0 → `x / y` 直接 SIGFPE，进程原地停住，不是回答 | 高（反射随机调用必中：一次 `FloorMod(x, 0)` 就把进程带走） | **已修**（2026-10-02）：在四个 `CMath::Floor*` 入口判 `0 == y` 并答 `E_ARITHMETIC_EXCEPTION`（与 `BigDecimal::Divide` 除零同一个码，也是 Java 抛 `ArithmeticException` 的地方）。守护用例 `ReflectStressFault.ADivisorOfNothingIsAnsweredAndNotObeyed`（直接调用 + 经反射调用各一遍；改前 ASAN `FPE ... in como::core::Math::FloorDiv`） |
+| B13 | CDL 里写成 `[out] T*` 的参数（对象是「交进去让被调方写」的，不是「让被调方造一个放回来」） | 元数据记成 `OUT`，而 `OUT` 在清单里的含义是「调用方自己变量的**地址**」——这对 `[out] T&`（C++ 是引用）是对的，对 `[out] T*`（C++ 就是那个指针本身）是错的：被调方收到的是「调用方指针的地址」，当对象来读。四条这样的参数都在某个 `Format` 上，反射没有能用它们的路（输入 setter 以 IOATTRIBUTE_MISMATCH 拒绝，输出 setter 交地址会读坏） | 中（这 4 个方法反射调不了；不是崩溃，是够不着） | 未修 / 已钉住：`ReflectStressFault.AnObjectAParameterRecordsAsOutIsNotReachedByReflection` |
+| B14 | 不是 COMO 起的线程（`std::thread`、宿主回调线程）调用任何上监视器的 libcore 对象（`SyncObject` / `CStringBuffer` 等） | `NativeThread::Current()` 答 nullptr，`NativeObjectLock` 原样交给 `MonitorEnter`，后者 `self->GetThreadId()` 读空指针。`NativeThread::Current()` 的注释说这是「被 CHECK 拦下、干净 abort」的设计，但 `CHECK` 在出货配置里是空的（`comodef.h`），所以实际是 SEGV 而不是 abort | 中（契约层面的坑：外来线程不能进来；压测用 `std::thread` 必踩） | 未修 / 契约已写进 `test/bug_hunting/reflectstress`（并发用例的线程只做查询与清单，不做调用，并注明了原因） |
 
 ## C. 不能碰 / 不要随便改的地方
 

@@ -110,6 +110,20 @@ Violation:   把 OUT 当成调用方填写的输入。
 Reason:      Proxy 侧在读回结果时按这个属性决定要不要回填。
 ```
 
+**写用例时会撞上的几件事实**（都是量出来的，不是从签名读出来的）
+
+```text
+1. [out, callee] 不是调用方填的：清单的每一个 Set*OutputArgumentOf 与 Assign*OutputArgumentOf
+   都对它答 IOATTRIBUTE_MISMATCH（Array 与标量都一样）。唯一给得出它的是 stub——它 new 一个
+   Triple 交地址，调用回来再放掉（CStub.cpp）。所以「带 [out, callee] 参数的方法」在调用方这边
+   只能被拒，不能被调（libcore 里 12 个，见 known-issues.md B 表）。
+2. CDL 里写成 [out] T* 的参数（「交进去让被调方写」）记成 OUT，于是交的是调用方变量的地址；
+   而它的 C++ 就是那个指针本身 —— 够不着，见 known-issues.md B13。
+3. IMetaConstructor::GetParameterNumber 把「回答用的 interface」和「放回答的地方」也数进去了：
+   签名只有一个 Array<Char> 的构造函数，它答 3（末尾两个恒为 InterfaceID 与 Interface）。
+4. 不是 COMO 起的线程没有 NativeThread，碰上监视器就是空指针（known-issues.md B14）。
+```
+
 相关检查：`CheckArrayElementKind`（comorpc.h/.cpp，见 `rpc.md`）。
 
 ## 5. 怎样在进程里对反射做混淆/边界测试（可复用套路）
