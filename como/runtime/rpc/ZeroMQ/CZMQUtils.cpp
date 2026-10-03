@@ -877,6 +877,19 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
         return -1;
     }
 
+    /**
+     * What one event writes in its first frame is six bytes: a number two wide
+     * and a value four wide. A frame shorter than that is not an event, and
+     * reading six bytes off it reads past it - ask before reading, the way the
+     * second frame does before it copies.
+     */
+    if (zmq_msg_size(&msg) < 6) {
+        Logger::E("get_monitor_event", "bad packet 1: %zu bytes, 6 are read.",
+                  zmq_msg_size(&msg));
+        zmq_msg_close(&msg);
+        return -1;
+    }
+
     uint8_t *data = (uint8_t *)zmq_msg_data(&msg);
     uint16_t event = *(uint16_t *)(data);
     value = *(uint32_t *)(data + 2);
