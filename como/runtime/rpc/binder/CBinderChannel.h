@@ -148,7 +148,7 @@ public:
 
     ECode GetComponentMetadata(
         /* [in] */ const CoclassID& cid,
-        /* [out, callee] */ Array<Byte>& metadata) override;
+        /* [out, callee] */ Array<Byte>*& metadata) override;
 
     ECode Invoke(
         /* [in] */ IMetaMethod* method,

@@ -106,8 +106,17 @@ ECode Support_UnmodifiableCollectionTest::RunTest()
     EXPECT_TRUE(size == 100);
 
     // toArray
+    //
+    // What the callee looks after comes back as a place: the call is given
+    // where to leave the address, and what is left there is this side's to
+    // take - and to let go of.
     Array<IInterface*> objArray;
-    mCol->ToArray(&objArray);
+    Array<IInterface*>* objArrayHeld = nullptr;
+    mCol->ToArray(&objArrayHeld);
+    if (nullptr != objArrayHeld) {
+        objArray = *objArrayHeld;
+        delete objArrayHeld;
+    }
     for (Integer counter = 0; it->HasNext(hasNext), hasNext; counter++) {
         AutoPtr<IInterface> elem;
         it->Next(elem);

@@ -331,7 +331,7 @@ ECode CBinderChannel::UnlinkToDeath(
 
 ECode CBinderChannel::GetComponentMetadata(
     /* [in] */ const CoclassID& cid,
-    /* [out, callee] */ Array<Byte>& metadata)
+    /* [out, callee] */ Array<Byte>*& metadata)
 {
     /**
      * The request is asked for as a whole or not asked for at all: any of
@@ -375,8 +375,20 @@ ECode CBinderChannel::GetComponentMetadata(
     }
 
     Integer replySize = reply.readInt32();
-    metadata = Array<Byte>::Allocate(replySize);
-    reply.read(metadata.GetPayload(), replySize);
+    /**
+     * What the callee looks after is a place, and the room behind it is asked
+     * for by the side that answers: this side makes it and hands over its
+     * address, and it goes on holding nothing.
+     */
+    metadata = new Array<Byte>(Array<Byte>::Allocate(replySize));
+    if ((nullptr == metadata) || metadata->IsNull()) {
+        delete metadata;
+        metadata = nullptr;
+        Logger::E("CBinderChannel::GetComponentMetadata",
+                                    "Malloc %d size metadata failed.", replySize);
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    reply.read(metadata->GetPayload(), replySize);
 
     return NOERROR;
 }

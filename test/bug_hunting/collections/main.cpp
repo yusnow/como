@@ -1001,8 +1001,15 @@ TEST(ArraysBoundary, AListSeenThroughAnArray)
     EXPECT_EQ(std::string("1"), Unboxed(a[1]));
 
     // Asked for again, each of them comes back in its own place.
-    Array<IInterface*> objs;
-    ASSERT_EQ(NOERROR, list->ToArray(&objs));
+    //
+    // What the callee looks after comes back as a place, not as a copy: the
+    // call is given where to leave the address, and what is left there is
+    // this side's to take - and to let go of.
+    Array<IInterface*>* objsHeld = nullptr;
+    ASSERT_EQ(NOERROR, list->ToArray(&objsHeld));
+    ASSERT_TRUE(nullptr != objsHeld);
+    Array<IInterface*> objs = *objsHeld;
+    delete objsHeld;
     ASSERT_EQ(3, objs.GetLength());
     EXPECT_EQ(std::string("0"), Unboxed(objs[0]));
     EXPECT_EQ(std::string("1"), Unboxed(objs[1]));
@@ -1062,11 +1069,21 @@ TEST(ArraysBoundary, AWidthThatIsNotAWidth)
     }
 
     Array<Integer> out;
-    EXPECT_NE(NOERROR, Arrays::CopyOf(src, -1, &out));
-    EXPECT_NE(NOERROR, Arrays::CopyOf(src, INT32_MIN, &out));
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(src, 0, &out));
+    Array<Integer>* outHeld = nullptr;
+    EXPECT_NE(NOERROR, Arrays::CopyOf(src, -1, &outHeld));
+    EXPECT_NE(NOERROR, Arrays::CopyOf(src, INT32_MIN, &outHeld));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(src, 0, &outHeld));
+    if (nullptr != outHeld) {
+        out = *outHeld;
+        delete outHeld;
+        outHeld = nullptr;
+    }
     ASSERT_EQ(0, out.GetLength());
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(src, 2, &out));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(src, 2, &outHeld));
+    ASSERT_TRUE(nullptr != outHeld);
+    out = *outHeld;
+    delete outHeld;
+    outHeld = nullptr;
     ASSERT_EQ(2, out.GetLength());
     EXPECT_EQ(0, out[0]);
     EXPECT_EQ(1, out[1]);
@@ -1083,7 +1100,11 @@ TEST(ArraysBoundary, AWidthThatIsNotAWidth)
     // A width that is not a width is not asked about a copy of no width
     // either: nothing in, nothing out, and an answer all the same.
     Array<Integer> nothing;
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(nothing, 0, &out));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(nothing, 0, &outHeld));
+    if (nullptr != outHeld) {
+        delete outHeld;
+        outHeld = nullptr;
+    }
     EXPECT_EQ(NOERROR, Arrays::Fill(nothing, 0, 0, 7));
     EXPECT_EQ(0, Arrays::GetHashCode(nothing));
     EXPECT_TRUE(Arrays::Equals(nothing, nothing));
