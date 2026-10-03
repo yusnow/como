@@ -210,6 +210,38 @@ test/<dir>、samples/...），一份 450~600 个文件，全树约 6 万个。
   find out/target/<tree>/libcore/src -maxdepth 1 -type f -printf "%TY-%Tm-%Td_%TH\n" \
        | sort | uniq -c | sort -rn
 ```
+### 5.9 让一个服务进程「从 main 退出」：30 行 LD_PRELOAD（2026-10-03）
+
+退出期的问题最难造，因为**服务进程卡在 `CzmqProxy` 里，没有东西可以 signal**：给它 SIGTERM 就直接死，
+不走静态析构（也就是不看 `__cxa_finalize`）；而套件里的服务进程都是被 `pkill` 掉的，所以这一类 bug
+从来没被测到过。
+
+不用改那个二进制，也不用写新的测试二进制 —— `LD_PRELOAD` 一个构造函数里起线程轮询标志文件、
+见到就 `exit(0)` 的小库即可（`exit()` 会跑 atexit 与 `_dl_fini`，而运行时的 manager / handler 线程
+还活着，正是崩溃现场的形状；`_exit()` 不行）：
+
+```c
+static void* WaitForTheFlagAndThenLeave(void*) {
+    while (0 != access("/tmp/stop_now", F_OK)) usleep(20 * 1000);
+    exit(0);
+}
+__attribute__((constructor)) static void Install(void) {
+    pthread_t t; pthread_create(&t, NULL, WaitForTheFlagAndThenLeave, NULL); pthread_detach(t);
+}
+```
+
+    gcc -shared -fPIC -o /tmp/stopper.so /tmp/stopper.c -lpthread
+    LD_PRELOAD="$(gcc -print-file-name=libasan.so):/tmp/stopper.so" <service> &   # libasan 要在前
+    <客户端循环调> ; touch /tmp/stop_now
+
+脚本（双进程现场，10~20 轮）：`/tmp/teardown_probe.sh`。判据是**服务进程自己的退出码与它输出里的
+Asan 报告条数**，不是崩溃率。两个坑：(1) 客户端循环一次都没进是因为停止标志文件写在循环前面了
+（`until [ -f flag ]` 才对）——先确认服务端日志里有 `Invoke Me`，否则量的是空现场；
+(2) 服务进程要用同一棵树的 `servicemanager`，且它是另一个进程，改完 `libservicemanager.so` 之后要重起。
+
+这台探针的价值在于「退出时还在跑的是运行时自己」：`test/bug_hunting/zmqpool` 那台已被证明量的是
+它自己的 feeder 线程（feeder 在退出时停掉后 0/12）。用它量出来的是 B21（10/10 确定，不是率）。
+
 
 ## 6. 探针（instrument）规则
 

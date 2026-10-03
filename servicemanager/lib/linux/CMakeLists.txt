@@ -29,13 +29,15 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
         ${COMO_RUNTIME_DIR}/rpc/ZeroMQ
         ${EXTERNAL_DIR}/libzmq/include
     )
+    # Nothing of the runtime is compiled here: all of it comes out of
+    # comort.so (this library links it). These sources used to be compiled
+    # into this library as well - and into the servicemanager executable -
+    # which gave the process three copies of every static in them, and in a
+    # tree without -fvisibility=hidden all three are preempted by the copy
+    # in comort.so: the same object is constructed twice and its destructor
+    # is registered twice, so __cxa_finalize frees the same memory twice.
+    # See known-issues B21.
     set(RPC_ZeroMQ_SOURCES
-        ${COMO_RUNTIME_DIR}/util/mutex.cpp
-        ${COMO_RUNTIME_DIR}/util/mistring.cpp
-        ${COMO_RUNTIME_DIR}/util/MemPool.cpp
-        ${COMO_RUNTIME_DIR}/rpc/ZeroMQ/CZMQParcel.cpp
-        ${COMO_RUNTIME_DIR}/rpc/ZeroMQ/ThreadPoolZmqActor.cpp
-        ${COMO_RUNTIME_DIR}/rpc/ZeroMQ/CZMQUtils.cpp
     )
     set(RPC_ZeroMQ_LIBS
         pthread

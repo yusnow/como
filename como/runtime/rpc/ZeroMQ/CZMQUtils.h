@@ -95,7 +95,7 @@ public:
  * time no matter who sends it, so taking turns costs no concurrency that was
  * there to lose.
  */
-class ZmqTransactionLock {
+class COM_PUBLIC ZmqTransactionLock {
 public:
     explicit ZmqTransactionLock(
         /* [in] */ const char *endpoint);
