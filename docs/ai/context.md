@@ -99,6 +99,11 @@ touch test/.../*.cdl */*.cdl; cd "$OUT_PATH" && cmake . && make -j16 -k
 `cmake` 在 configure 时展开 `$ENV{CDLC}`；另外 `cdlc` 的 `add_custom_command` 多半缺 `DEPENDS`，
 改了 `.cdl` 常常不重新生成元数据（已修过一处，别处多半同样）——测不出来的时候先怀疑这个。
 
+元数据里凡是「索引」的地方（`MetaCoclass::mInterfaceIndexes`、`MetaNamespace::mInterfaceIndexes`、
+`MetaInterface::mNestedInterfaceIndexes`）都是 `Module::IndexOf` 写的，它对「不是本模块的」答 **-1** ——
+不是 0，也不是「没有」。取接口一律走 `CodeGenerator::Emitter::InterfaceAt()` / `ClassObjectInterfaceOf()`，
+不要自己写 `mInterfaces[...]`（known-issues B20：cdlc 曾因此崩）。
+
 ## 5. 观测手段（比 gdb 更常用）
 
 | 想问的事 | 办法 |

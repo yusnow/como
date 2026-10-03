@@ -137,6 +137,31 @@ private:
 
         void EmitMetadataWrapper();
 
+        /**
+         * The interface at `index` of this component, or nullptr when `index`
+         * is not one of them.
+         *
+         * What a coclass or a namespace lists is an INDEX into the
+         * component's interfaces, and -1 is what MetadataBuilder writes for
+         * one it could not find in the module at all (Module::IndexOf answers
+         * -1 for "not one of mine", and a .cdl that names an interface it
+         * does not have gets one). So this is not a "cannot happen" test:
+         * reading mInterfaces[-1] hands back whoever stands before the array,
+         * and the name in it is then read as a string - which is how cdlc
+         * used to answer such a .cdl, see known-issues B20.
+         */
+        como::MetaInterface* InterfaceAt(
+            /* [in] */ int index);
+
+        /**
+         * The interface a coclass keeps its constructors on: the last one it
+         * lists, which is the class object one. A coclass that lists none has
+         * none, and neither does one whose last index is not an interface of
+         * this component.
+         */
+        como::MetaInterface* ClassObjectInterfaceOf(
+            /* [in] */ como::MetaCoclass* mk);
+
     protected:
         static constexpr int MODE_VARIABLE = 0;
         static constexpr int MODE_PARAMETER_IN = PARAMETER_IN;

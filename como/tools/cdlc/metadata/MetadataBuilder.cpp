@@ -630,6 +630,22 @@ como::MetaCoclass *MetadataBuilder::WriteMetaCoclass(
     for (int i = 0;  i < IN;  i++) {
         mc->mInterfaceIndexes[i] = mModule->IndexOf(klass->GetInterface(i));
 
+        /**
+         * -1 is what IndexOf answers for "not one of mine", and that is what
+         * a .cdl gets when it names an interface this module does not have
+         * (an interface declared without a body is one of those: the coclass
+         * is given the declaration to stand on, and the declaration is not
+         * part of the module). It is written down as -1 and everybody who
+         * reads it has to ask first - see CodeGenerator::Emitter::InterfaceAt.
+         * Said here as well, because here is where the name still is.
+         */
+        if (-1 == mc->mInterfaceIndexes[i]) {
+            Logger::E(TAG, "The interface \"%s\" of the coclass \"%s\" is not"
+                      " one of this module's interfaces.",
+                      klass->GetInterface(i)->GetName().string(),
+                      klass->GetName().string());
+        }
+
         // TODO
         #if 0
         AutoPtr<InterfaceType> interface = klass->GetInterface(i);

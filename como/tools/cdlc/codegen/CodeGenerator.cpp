@@ -237,8 +237,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
 
         como::MetaInterface* mi;
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
-            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
-            if (String(mi->mName).Equals("IClassObject")) {
+            mi = InterfaceAt(mk->mInterfaceIndexes[i]);
+            if ((nullptr == mi) || String(mi->mName).Equals("IClassObject")) {
                 continue;
             }
 
@@ -251,8 +251,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
         builder.Append(Properties::INDENT).AppendFormat("COMO_INTERFACE_DECL();\n\n");
 
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
-            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
-            if (String(mi->mName).Equals("IClassObject")) {
+            mi = InterfaceAt(mk->mInterfaceIndexes[i]);
+            if ((nullptr == mi) || String(mi->mName).Equals("IClassObject")) {
                 continue;
             }
 
@@ -324,10 +324,10 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassHeader(
 
     std::set<String, StringCompareFunc> includes;
 
-    como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    int fromIndex = ((nullptr != mi) && String(mi->mName).Equals("IClassObject")) ? 2 : 0;
 
-    for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+    for (int i = fromIndex;  (nullptr != mi) && (i < mi->mMethodNumber);  i++) {
         como::MetaMethod* mm = mi->mMethods[i];
         if ((mm->mProperties & METHOD_DELETED) ||
                         (! (mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT) &&
@@ -442,8 +442,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
         builder.AppendFormat("COMO_INTERFACE_IMPL_%d(%s, Object", mk->mInterfaceNumber - 1, mk->mName);
         como::MetaInterface* mi;
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
-            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
-            if (String(mi->mName).Equals("IClassObject")) {
+            mi = InterfaceAt(mk->mInterfaceIndexes[i]);
+            if ((nullptr == mi) || String(mi->mName).Equals("IClassObject")) {
                 continue;
             }
 
@@ -452,8 +452,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
         builder.Append(");\n\n");
 
         for (int i = 0;  i < mk->mInterfaceNumber;  i++) {
-            mi = mComponent->mInterfaces[mk->mInterfaceIndexes[i]];
-            if (String(mi->mName).Equals("IClassObject")) {
+            mi = InterfaceAt(mk->mInterfaceIndexes[i]);
+            if ((nullptr == mi) || String(mi->mName).Equals("IClassObject")) {
                 continue;
             }
 
@@ -506,8 +506,8 @@ void CodeGenerator::ComponentModeEmitter::EmitCoclassCpp(
     builder.Append("\n");
     builder.Append("#include <cstdlib>\n");
     builder.AppendFormat("#include \"%s.h\"\n", mk->mName);
-    como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    if ((! String(mi->mName).Equals("IClassObject")) &&
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    if ((nullptr != mi) && (! String(mi->mName).Equals("IClassObject")) &&
                                   (mOwner->mMode & Properties::CODEGEN_SPLIT)) {
         String classObjectInterfaceHeader = String::Format("%s%s.h",
                 ConcatString(CanonicalizeNamespace(mi->mNamespace), ".").Replace("::", ".").string(),
@@ -541,9 +541,8 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassObject(
 
     builder.AppendFormat("class %sClassObject\n", mk->mName);
     builder.Append(Properties::INDENT).Append(": public ClassObject\n");
-    como::MetaInterface* mi = mComponent->mInterfaces[
-                                mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    bool isIClassObject = String(mi->mName).Equals("IClassObject");
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    bool isIClassObject = (nullptr == mi) || String(mi->mName).Equals("IClassObject");
     if (! isIClassObject) {
         builder.Append(Properties::INDENT).AppendFormat(", public %s\n", mi->mName);
     }
@@ -780,10 +779,9 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassMethods(
     builder.Append(Properties::INDENT).Append("ReleaseComponentRefCount();\n");
     builder.Append("}\n");
     builder.Append("\n");
-    como::MetaInterface* mi = mComponent->mInterfaces[
-                               mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
-    for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    int fromIndex = ((nullptr != mi) && String(mi->mName).Equals("IClassObject")) ? 2 : 0;
+    for (int i = fromIndex;  (nullptr != mi) && (i < mi->mMethodNumber);  i++) {
         como::MetaMethod* mm = mi->mMethods[i];
         if ((mm->mProperties & METHOD_DELETED) ||
                         ( (!(mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)) &&
@@ -1275,9 +1273,9 @@ String CodeGenerator::ClientModeEmitter::EmitCoclassDeclaration(
     builder.AppendFormat("class %s\n", mk->mName);
     builder.Append("{\n");
     builder.Append("public:\n");
-    como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
-    for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    int fromIndex = ((nullptr != mi) && String(mi->mName).Equals("IClassObject")) ? 2 : 0;
+    for (int i = fromIndex;  (nullptr != mi) && (i < mi->mMethodNumber);  i++) {
         como::MetaMethod* mm = mi->mMethods[i];
         builder.Append(Properties::INDENT).Append("static ECode New(\n");
         for (int j = 0;  j < mm->mParameterNumber;  j++) {
@@ -1333,10 +1331,10 @@ void CodeGenerator::ClientModeEmitter::EmitCoclassDeclarationSplitly(
 
     std::set<String, StringCompareFunc> includes;
 
-    como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    int fromIndex = ((nullptr != mi) && String(mi->mName).Equals("IClassObject")) ? 2 : 0;
 
-    for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+    for (int i = fromIndex;  (nullptr != mi) && (i < mi->mMethodNumber);  i++) {
         como::MetaMethod* mm = mi->mMethods[i];
         if ((mm->mProperties & METHOD_DELETED) ||
                        ( (! (mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)) &&
@@ -1536,9 +1534,9 @@ String CodeGenerator::ClientModeEmitter::EmitCoclass(
     StringBuilder builder;
 
     builder.AppendFormat("// %s\n", mk->mName);
-    como::MetaInterface* mi = mComponent->mInterfaces[mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]];
-    int fromIndex = String(mi->mName).Equals("IClassObject") ? 2 : 0;
-    for (int i = fromIndex;  i < mi->mMethodNumber;  i++) {
+    como::MetaInterface* mi = ClassObjectInterfaceOf(mk);
+    int fromIndex = ((nullptr != mi) && String(mi->mName).Equals("IClassObject")) ? 2 : 0;
+    for (int i = fromIndex;  (nullptr != mi) && (i < mi->mMethodNumber);  i++) {
         como::MetaMethod* mm = mi->mMethods[i];
         builder.AppendFormat("ECode %s::New(\n", mk->mName);
         for (int j = 0;  j < mm->mParameterNumber;  j++) {
@@ -1649,6 +1647,29 @@ void CodeGenerator::RuntimeModeEmitter::EmitUUIDs()
 
 //=============================================================================
 
+como::MetaInterface* CodeGenerator::Emitter::InterfaceAt(
+    /* [in] */ int index)
+{
+    if ((index < 0) || (index >= mComponent->mInterfaceNumber)) {
+        Logger::E(TAG, "The interface index %d is not one of the %d interfaces"
+                  " of the component \"%s\": what names it is left out.",
+                  index, mComponent->mInterfaceNumber, mComponent->mName);
+        return nullptr;
+    }
+
+    return mComponent->mInterfaces[index];
+}
+
+como::MetaInterface* CodeGenerator::Emitter::ClassObjectInterfaceOf(
+    /* [in] */ como::MetaCoclass* mk)
+{
+    if (mk->mInterfaceNumber <= 0) {
+        return nullptr;
+    }
+
+    return InterfaceAt(mk->mInterfaceIndexes[mk->mInterfaceNumber - 1]);
+}
+
 void CodeGenerator::Emitter::EmitInterfaceDeclarationsSplitly()
 {
     como::MetaComponent* mc = mComponent;
@@ -1719,7 +1740,10 @@ String CodeGenerator::Emitter::EmitIncludeForUsingNestedInterface(
     std::set<String, StringCompareFunc> includes;
 
     for (int i = 0;  i < mi->mNestedInterfaceNumber;  i++) {
-        como::MetaInterface* nmi = mComponent->mInterfaces[mi->mNestedInterfaceIndexes[i]];
+        como::MetaInterface* nmi = InterfaceAt(mi->mNestedInterfaceIndexes[i]);
+        if (nullptr == nmi) {
+            continue;
+        }
         includes.insert(EmitIncludeForUsingNestedInterface(nmi));
     }
 
@@ -2051,8 +2075,8 @@ String CodeGenerator::Emitter::EmitInterfaceIDForwardDeclarations(
     StringBuilder builder;
 
     for (int i = 0;  i < mn->mInterfaceNumber;  i++) {
-        como::MetaInterface* mi = mComponent->mInterfaces[mn->mInterfaceIndexes[i]];
-        if (mi->mProperties & TYPE_EXTERNAL) {
+        como::MetaInterface* mi = InterfaceAt(mn->mInterfaceIndexes[i]);
+        if ((nullptr == mi) || (mi->mProperties & TYPE_EXTERNAL)) {
             continue;
         }
         builder.AppendFormat("COM_PUBLIC extern const InterfaceID IID_%s;\n", mi->mName);
@@ -2067,8 +2091,8 @@ String CodeGenerator::Emitter::EmitInterfaceForwardDeclarations(
     StringBuilder builder;
 
     for (int i = 0;  i < mn->mInterfaceNumber;  i++) {
-        como::MetaInterface* mi = mComponent->mInterfaces[mn->mInterfaceIndexes[i]];
-        if (mi->mProperties & TYPE_EXTERNAL) {
+        como::MetaInterface* mi = InterfaceAt(mn->mInterfaceIndexes[i]);
+        if ((nullptr == mi) || (mi->mProperties & TYPE_EXTERNAL)) {
             continue;
         }
         builder.AppendFormat("interface %s;\n", mi->mName);
@@ -2083,8 +2107,8 @@ String CodeGenerator::Emitter::EmitInterfaceDeclarations(
     StringBuilder builder;
 
     for (int i = 0;  i < mn->mInterfaceNumber;  i++) {
-        como::MetaInterface* mi = mComponent->mInterfaces[mn->mInterfaceIndexes[i]];
-        if (mi->mProperties & TYPE_EXTERNAL) {
+        como::MetaInterface* mi = InterfaceAt(mn->mInterfaceIndexes[i]);
+        if ((nullptr == mi) || (mi->mProperties & TYPE_EXTERNAL)) {
             continue;
         }
         builder.Append(EmitInterfaceDeclaration(mi, ""));
@@ -2107,7 +2131,10 @@ String CodeGenerator::Emitter::EmitInterfaceDeclaration(
                         mComponent->mInterfaces[mi->mBaseInterfaceIndex]->mName);
     builder.Append(prefix).Append("{\n");
     for (int i = 0;  i < mi->mNestedInterfaceNumber;  i++) {
-        como::MetaInterface* nmi = mComponent->mInterfaces[mi->mNestedInterfaceIndexes[i]];
+        como::MetaInterface* nmi = InterfaceAt(mi->mNestedInterfaceIndexes[i]);
+        if (nullptr == nmi) {
+            continue;
+        }
         builder.Append(prefix + Properties::INDENT).AppendFormat("static const InterfaceID IID_%s;\n\n", nmi->mName);
         builder.Append(EmitInterfaceDeclaration(nmi, prefix + Properties::INDENT));
     }
@@ -2762,8 +2789,8 @@ String CodeGenerator::Emitter::EmitInterfaceIDsInCpp(
 
     bool needBlankLine = false;
     for (int i = 0;  i < mn->mInterfaceNumber;  i++) {
-        como::MetaInterface* mi = mComponent->mInterfaces[mn->mInterfaceIndexes[i]];
-        if (mi->mProperties & TYPE_EXTERNAL) {
+        como::MetaInterface* mi = InterfaceAt(mn->mInterfaceIndexes[i]);
+        if ((nullptr == mi) || (mi->mProperties & TYPE_EXTERNAL)) {
             continue;
         }
         if (-1 == mn->mInterfaceWrappedIndex) {
@@ -2795,8 +2822,8 @@ String CodeGenerator::Emitter::EmitInterfaceConstantsInCpp(
 
     bool needBlankLine = false;
     for (int i = 0;  i < mn->mInterfaceNumber;  i++) {
-        como::MetaInterface* mi = mComponent->mInterfaces[mn->mInterfaceIndexes[i]];
-        if (mi->mProperties & TYPE_EXTERNAL) {
+        como::MetaInterface* mi = InterfaceAt(mn->mInterfaceIndexes[i]);
+        if ((nullptr == mi) || (mi->mProperties & TYPE_EXTERNAL)) {
             continue;
         }
         for (int j = 0;  j < mi->mConstantNumber;  j++) {

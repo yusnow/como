@@ -49,6 +49,23 @@ add_custom_command(
         -d ${COMPILER_OBJ_DIR}
         -c "${COMPILER_SRC_DIR}/Module.cdl")
 
+# Coclasses.cdl names two interfaces this module does not have (they are
+# declared without a body), so the coclass CFooBar is given the index -1 for
+# one of them - and -1 was read as an index into the component's interfaces,
+# which is what made cdlc die on -mode-draftcode. Nothing of the draft is
+# compiled; what this target keeps is that cdlc gets through it.
+add_custom_target(cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave ALL
+    COMMAND
+        "$ENV{CDLC}"
+        -gen
+        -mode-draftcode
+        -i "${COMPILER_SRC_DIR}"
+        -d ${COMPILER_OBJ_DIR}/draftcode
+        -c "${COMPILER_SRC_DIR}/Module.cdl"
+    COMMENT
+        "cdlc -mode-draftcode over Module.cdl"
+    VERBATIM)
+
 IMPORT_LIBRARY(comort.so)
 
 add_executable(testCompiler

@@ -126,8 +126,18 @@ int main(int argc, char** argv)
 
                 foundClass = true;
 
-                for (int j = 0;  j < mc->mInterfaceNumber;  j++) {
-                    como::MetaInterface* mi = mc->mInterfaces[mk->mInterfaceIndexes[j]];
+                for (int j = 0;  j < mk->mInterfaceNumber;  j++) {
+                    int index = mk->mInterfaceIndexes[j];
+
+                    if ((index < 0) || (index >= mc->mInterfaceNumber)) {
+                        Logger::E(TAG, "The interface listed at %d of the"
+                                  " coclass \"%s\" is not one of this"
+                                  " component's interfaces (index %d).",
+                                  j, mk->mName, index);
+                        continue;
+                    }
+
+                    como::MetaInterface* mi = mc->mInterfaces[index];
                     if ((mi->mProperties & TYPE_EXTERNAL) || (mi->mOuterInterfaceIndex != -1))  {
                         continue;
                     }

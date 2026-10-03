@@ -316,8 +316,13 @@ String MetadataDumper::DumpMetaInterface(
         builder.Append(",\n");
         builder.Append(prefix + Properties::INDENT).Append("\"mNestedInterfaces\":[\n");
         for (int i = 0;  i < mi->mNestedInterfaceNumber;  i++) {
-            como::MetaInterface* interface = mComponent->mInterfaces[
-                                                mi->mNestedInterfaceIndexes[i]];
+            int index = mi->mNestedInterfaceIndexes[i];
+
+            if ((index < 0) || (index >= mComponent->mInterfaceNumber)) {
+                continue;
+            }
+
+            como::MetaInterface* interface = mComponent->mInterfaces[index];
             String interfaceInfo = DumpMetaInterface(interface,
                                                     prefix + Properties::INDENT);
             builder.Append(interfaceInfo);
