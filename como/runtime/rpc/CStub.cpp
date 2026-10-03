@@ -573,7 +573,16 @@ ECode InterfaceStub::UnmarshalArguments(
                         return ec;
                     }
 
-                    argList->SetOutputArgumentOfArray(i, reinterpret_cast<HANDLE>(t));
+                    ec = argList->SetOutputArgumentOfArray(i, reinterpret_cast<HANDLE>(t));
+                    if (FAILED(ec)) {
+                        Logger::E("InterfaceStub::UnmarshalArguments",
+                                                    "SetOutputArgumentOfArray error");
+                        // Nobody took the slot, so it and what was read into
+                        // it are still this side's own.
+                        FreeArraySlot(t);
+                        delete t;
+                        return ec;
+                    }
                     break;
                 }
                 case TypeKind::Interface: {
@@ -622,42 +631,58 @@ ECode InterfaceStub::UnmarshalArguments(
             }
         }
         else if (ioAttr == IOAttribute::OUT_CALLEE) {
-            switch (kind) {
-                case TypeKind::Array: {
-                    Triple* t = new Triple();
-                    if (nullptr == t) {
-                        Logger::E("InterfaceStub::UnmarshalArguments", "new Triple() error");
-                        return E_OUT_OF_MEMORY_ERROR;
-                    }
+            /**
+             * What the callee is given for an argument it looks after is
+             * where to leave the answer it made, and not a room this side
+             * filled: [out, callee] says the room the answer stands in is
+             * asked for by the side that answers.
+             *
+             * So a slot is asked for - one address wide, which is all an
+             * answer that travels as an address needs - and it is the
+             * address of that slot that is handed to the callee. The callee
+             * writes through it what it asked for, and the slot is left
+             * holding the address of it; that is what is passed on when the
+             * answer is written.
+             *
+             * This is one pointer more than the [out] case above: there the
+             * callee is given the room itself and writes the answer into it.
+             * Nothing is read out of the request for these, either - a
+             * caller's address is a caller's, and it is not what the answer
+             * is written into.
+             */
+            Long* value = cArglist->GetOutParamBuffer(iOutParam++);
+            if (nullptr == value) {
+                Logger::E("InterfaceStub::UnmarshalArguments",
+                                        "(Long)GetOutParamBuffer error");
+                return E_OUT_OF_MEMORY_ERROR;
+            }
+            /**
+             * Nothing stands in the slot yet, and that is put there on
+             * purpose: the room this list hands out is handed out again for
+             * the next call, and what the last one left in it is not this
+             * call's answer. An answer that was never made has to look like
+             * one that was never made.
+             */
+            *value = 0;
 
-                    /**
-                     * The callee is responsible for requesting memory and does not
-                     * need to copy data from the caller.
-                     */
-                    //argParcel->ReadArray(t);
-
-                    argList->SetOutputArgumentOfArray(i, reinterpret_cast<HANDLE>(t));
-                    break;
-                }
-                case TypeKind::Char:
-                case TypeKind::Byte:
-                case TypeKind::Short:
-                case TypeKind::Integer:
-                case TypeKind::Long:
-                case TypeKind::Float:
-                case TypeKind::Double:
-                case TypeKind::Boolean:
-                case TypeKind::String:
-                case TypeKind::ECode:
-                case TypeKind::Enum:
-                case TypeKind::Interface:
-                case TypeKind::CoclassID:
-                case TypeKind::ComponentID:
-                case TypeKind::InterfaceID:
-                case TypeKind::Triple:
-                default:
-                    Logger::E("CStub", "Invalid [out, callee] type(%d), param index: %d.\n", kind, i);
-                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            /**
+             * Every kind is one this can be asked for, Triple and HANDLE
+             * among them: what is being put into the slot is not a value of
+             * the kind, but the address of the place the callee leaves what
+             * it made - and a slot for an argument that comes out is one
+             * address wide whatever the parameter is of. So the address
+             * goes in through the setter that asks no kind, and not through
+             * one of the seventeen that do: those answer
+             * `E_TYPE_MISMATCH_EXCEPTION` to a kind that is not theirs
+             * (which is what an array got from the one for integers), and
+             * there is none of them for Triple at all.
+             */
+            ECode ecOut = cArglist->SetOutputArgumentAddress(
+                                            i, reinterpret_cast<HANDLE>(value));
+            if (FAILED(ecOut)) {
+                Logger::E("InterfaceStub::UnmarshalArguments",
+                          "SetOutputArgumentAddress [out, callee] error, param index: %d.\n", i);
+                return ecOut;
             }
         }
     }
@@ -962,38 +987,47 @@ ECode InterfaceStub::MarshalResults(
             }
         }
         else if (ioAttr == IOAttribute::OUT_CALLEE) {
-            switch (kind) {
-                case TypeKind::Array: {
-                    argList->GetArgumentAddress(i, addr);
-                    Triple* t = reinterpret_cast<Triple*>(addr);
-                    if (nullptr != resParcel) {
-                        remember(resParcel->WriteArray(*t));
-                    }
-                    FreeArraySlot(t);
-                    delete t;
-                    break;
+            /**
+             * What the callee was given for this argument is the address of
+             * a slot - the place to leave the answer it made - and what
+             * goes into the reply is what it left there: the address of the
+             * memory the callee asked for, which the callee goes on holding
+             * once the call is over. Not what stands at that address: an
+             * answer that is handed over as an address is handed over as an
+             * address, and it is not read through here. That is the one
+             * thing in which this is not the [out] case above, which writes
+             * the value and gives the room back.
+             *
+             * An answer that was never made - a callee that wrote nothing -
+             * is written as nothing, and still written: the caller is told
+             * so by the pointer it gets, and what follows in the reply
+             * stays where the caller will look for it.
+             */
+            /**
+             * No kind is asked about here, and none is refused - Triple and
+             * HANDLE among them - because nothing of the kind travels: what
+             * is written is one address, whatever the parameter is of. The
+             * [in, out] and [out] cases above ask, because there the value
+             * itself is written and read back as the kind it was declared.
+             */
+            argList->GetArgumentAddress(i, addr);
+            if (nullptr != resParcel) {
+                /**
+                 * @ `REFCOUNT`
+                 * MarshalResults, OUT_CALLEE
+                 *
+                 * Nothing is released here, whatever the kind: what the
+                 * address points at was asked for by the callee, and
+                 * [out, callee] leaves it with the side that made it. The
+                 * [out] case above releases, because there what stands in
+                 * the slot is this side's own. The slot itself is the
+                 * list's, and goes back with the list.
+                 */
+                Long answer = 0;
+                if (0 != addr) {
+                    answer = (Long)(*(HANDLE*)addr);
                 }
-                case TypeKind::Char:
-                case TypeKind::Byte:
-                case TypeKind::Short:
-                case TypeKind::Integer:
-                case TypeKind::Long:
-                case TypeKind::Float:
-                case TypeKind::Double:
-                case TypeKind::Boolean:
-                case TypeKind::String:
-                case TypeKind::ECode:
-                case TypeKind::Enum:
-                case TypeKind::Interface:
-                case TypeKind::CoclassID:
-                case TypeKind::ComponentID:
-                case TypeKind::InterfaceID:
-                case TypeKind::Triple:
-                default:
-                    Logger::E("InterfaceStub::MarshalResults",
-                              "Invalid [out, callee] type(%d), param index: %d.\n",
-                              kind, i);
-                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                remember(resParcel->WriteLong(answer));
             }
         }
     }

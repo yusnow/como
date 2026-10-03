@@ -882,6 +882,14 @@ ECode InterfaceProxy::MarshalArguments(
             }
         }
         else if (ioAttr == IOAttribute::OUT_CALLEE) {
+            /**
+             * Nothing is put into the request for an argument the callee
+             * looks after: the room the answer stands in is asked for by
+             * the side that answers, so there is nothing of it here to
+             * send, and what the callee is given is where to leave the
+             * address it made. The [out] case above sends the array the
+             * caller has, because there the room is the caller's.
+             */
             switch (kind) {
                 case TypeKind::Array: {
                     AutoPtr<IMetaType> arrType, elemType;
@@ -902,26 +910,17 @@ ECode InterfaceProxy::MarshalArguments(
                     intParamIndex++;
                     break;
                 }
-                case TypeKind::Char:
-                case TypeKind::Byte:
-                case TypeKind::Short:
-                case TypeKind::Integer:
-                case TypeKind::Long:
-                case TypeKind::Float:
-                case TypeKind::Double:
-                case TypeKind::Boolean:
-                case TypeKind::String:
-                case TypeKind::ECode:
-                case TypeKind::Enum:
-                case TypeKind::Interface:
-                case TypeKind::CoclassID:
-                case TypeKind::ComponentID:
-                case TypeKind::InterfaceID:
-                case TypeKind::HANDLE:
-                case TypeKind::Triple:
+                /**
+                 * Every other kind - HANDLE and Triple among them - is one
+                 * an argument the callee looks after can be of: what travels
+                 * for it is one address and nothing of the kind, so there is
+                 * no kind to refuse here. Only an array's element kind is
+                 * asked about above, and that is asked of every array, not
+                 * of these.
+                 */
                 default:
-                    Logger::E("CProxy", "Invalid [out, callee] type(%d), param index: %d", kind, i);
-                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                    intParamIndex++;
+                    break;
             }
         }
     }
@@ -1165,36 +1164,32 @@ ECode InterfaceProxy::UnmarshalResults(
             }
         }
         else if (ioAttr == IOAttribute::OUT_CALLEE) {
-            switch (kind) {
-                case TypeKind::Array: {
-                    HANDLE addr = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
-                    FAIL_RETURN(CheckResultAddress(addr, i));
-                    Triple* array = reinterpret_cast<Triple*>(addr);
-                    FAIL_RETURN(resParcel->ReadArray(array));
-                    FAIL_RETURN(CheckArrayElementKind(param, *array));
-                    intParamIndex++;
-                    break;
-                }
-                case TypeKind::Char:
-                case TypeKind::Byte:
-                case TypeKind::Short:
-                case TypeKind::Integer:
-                case TypeKind::Long:
-                case TypeKind::Float:
-                case TypeKind::Double:
-                case TypeKind::Boolean:
-                case TypeKind::String:
-                case TypeKind::ECode:
-                case TypeKind::Enum:
-                case TypeKind::Interface:
-                case TypeKind::CoclassID:
-                case TypeKind::ComponentID:
-                case TypeKind::InterfaceID:
-                case TypeKind::Triple:
-                default:
-                    Logger::E("CProxy", "Invalid [out, callee] type(%d), param index: %d", kind, i);
-                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
-            }
+            /**
+             * No kind is asked about, and none is refused - HANDLE and Triple
+             * included - because what comes back for it is one address and
+             * nothing of the kind: the same eight bytes for every kind.
+             *
+             * What comes back is not the answer but where the answer stands:
+             * the address of the memory the callee asked for, which the
+             * callee goes on holding when the call is over. It is written
+             * through the address the caller gave for it, which is a
+             * pointer to a pointer - that is what a parameter whose room
+             * the callee makes looks like - and the caller is left holding
+             * the callee's.
+             *
+             * Nothing is made here, and nothing of what is pointed at is
+             * taken back: [out, callee] leaves the memory with the side
+             * that made it. What the [in, out] and [out] cases above do -
+             * read the value out of the reply and give the room back -
+             * belongs to arguments whose room is the caller's.
+             */
+            HANDLE slot = GetHANDLEValue(regs, intParamIndex, fpParamIndex);
+            FAIL_RETURN(CheckResultAddress(slot, i));
+
+            Long value;
+            FAIL_RETURN(resParcel->ReadLong(value));
+            *reinterpret_cast<HANDLE*>(slot) = static_cast<HANDLE>(value);
+            intParamIndex++;
         }
     }
 
@@ -2403,7 +2398,7 @@ ECode CProxy::CreateObject(
     // not having it: what is being made here is a proxy, and the metadata of a
     // coclass nobody has is fetched from the other side below.
     if (FAILED(ec) || (nullptr == mc)) {
-        Array<Byte> metadata;
+        Array<Byte>* metadata = nullptr;
         ec = channel->GetComponentMetadata(cid, metadata);
         if (FAILED(ec)) {
             Logger::E("CProxy",
@@ -2413,7 +2408,13 @@ ECode CProxy::CreateObject(
         }
 
         AutoPtr<IMetaComponent> component;
-        ec = loader->LoadMetadata(metadata, component);
+        ec = loader->LoadMetadata(*metadata, component);
+        /**
+         * The metadata came back through an argument the callee looks after:
+         * the room it stands in was made by the side that answered, and is
+         * loaded by now, so it is this side's to let go of.
+         */
+        delete metadata;
         if (FAILED(ec)) {
             Logger::E("CProxy", "LoadMetadata failed. ECode: 0x%X(%s)", ec,
                       ComoerrorHelper::GetEcErrorInfo(ec));

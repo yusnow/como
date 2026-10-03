@@ -349,7 +349,7 @@ ECode CZMQChannel::UnlinkToDeath(
 
 ECode CZMQChannel::GetComponentMetadata(
     /* [in] */ const CoclassID& cid,
-    /* [out, callee] */ Array<Byte>& metadata)
+    /* [out, callee] */ Array<Byte>*& metadata)
 {
     ECode ec = NOERROR;
     HANDLE data;
@@ -426,14 +426,16 @@ ECode CZMQChannel::GetComponentMetadata(
         else {
             void* replyData = zmq_msg_data(&msg);
             Integer replySize = zmq_msg_size(&msg);
-            metadata = Array<Byte>::Allocate(replySize);
-            if (metadata.IsNull()) {
+            metadata = new Array<Byte>(Array<Byte>::Allocate(replySize));
+            if (metadata->IsNull()) {
+                delete metadata;
+                metadata = nullptr;
                 Logger::E("CZMQChannel::GetComponentMetadata",
                           "Malloc %d size metadata failed.", replySize);
                 ec = E_OUT_OF_MEMORY_ERROR;
             }
             else {
-                memcpy(metadata.GetPayload(), replyData, replySize);
+                memcpy(metadata->GetPayload(), replyData, replySize);
             }
         }
     }

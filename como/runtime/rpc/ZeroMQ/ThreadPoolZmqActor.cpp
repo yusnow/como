@@ -279,7 +279,7 @@ HandleMessage_Method_Invoke:
             }
 
             case ZmqFunCode::GetComponentMetadata: {
-                Array<Byte> metadata;
+                Array<Byte>* metadata = nullptr;
                 AutoPtr<IMetaComponent> mc;
 
                 worker = PickWorkerByChannelHandle(hChannel, true);
@@ -370,12 +370,18 @@ HandleMessage_Method_Invoke:
                 ReleaseCoclassID(cid);
                 if (SUCCEEDED(ec)) {
                     (void)CZMQUtils::CzmqSendBuf(worker->mChannel, ec,
-                           socket, metadata.GetPayload(), metadata.GetLength());
+                           socket, metadata->GetPayload(), metadata->GetLength());
                 }
                 else {
                     (void)CZMQUtils::CzmqSendBuf(worker->mChannel, ec,
                                                           socket, (char*)"", 1);
                 }
+                /**
+                 * The answer of an argument the callee looks after is a
+                 * place, and the room it stands in was made by the side that
+                 * answered: it has been sent, so this side lets it go.
+                 */
+                delete metadata;
 
                 // The reply is on its way, the message itself is done with
                 zmq_msg_close(&msg);

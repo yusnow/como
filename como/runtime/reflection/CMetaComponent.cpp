@@ -303,16 +303,24 @@ ECode CMetaComponent::GetInterface(
 }
 
 ECode CMetaComponent::GetSerializedMetadata(
-    /* [out, callee] */ Array<Byte>& metadata)
+    /* [out, callee] */ Array<Byte>*& metadata)
 {
     MetaComponent* mmc = reinterpret_cast<MetaComponent*>(
                                         mComponent->mMetadataWrapper->mMetadata);
-    metadata = Array<Byte>::Allocate(mmc->mSize);
-    if (metadata.IsNull()) {
+    /**
+     * What is handed back is the address of an array this side made: the
+     * answer of an argument the callee looks after is a place, and not a
+     * value, and the room it stands in is the callee's to make. Whoever
+     * asked is left holding it, and is the one who lets it go.
+     */
+    metadata = new Array<Byte>(Array<Byte>::Allocate(mmc->mSize));
+    if (metadata->IsNull()) {
+        delete metadata;
+        metadata = nullptr;
         Logger::E("CMetaComponent", "Malloc %lu size metadata failed.", mmc->mSize);
         return E_OUT_OF_MEMORY_ERROR;
     }
-    memcpy(metadata.GetPayload(), mmc, mmc->mSize);
+    memcpy(metadata->GetPayload(), mmc, mmc->mSize);
     return NOERROR;
 }
 

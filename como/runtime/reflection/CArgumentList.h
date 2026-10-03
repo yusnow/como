@@ -380,6 +380,24 @@ public:
         /* [in] */ Integer index,
         /* [out] */ HANDLE& addr) override;
 
+    /**
+     * The one setter for an argument that comes out, asked under no kind.
+     *
+     * A slot for an argument that comes out is one address wide whatever
+     * the parameter is of - the answer is written through the address that
+     * stands in it - and what the per-kind setters put in it is an address
+     * every time. The kind they ask about is the caller's own bookkeeping;
+     * what is being put in here is not a value of that kind at all.
+     *
+     * So this is the setter for two cases: for a kind the list carries no
+     * setter of its own for (Triple), and for an argument the callee looks
+     * after, whose value is the address of where the answer goes and not
+     * an answer.
+     */
+    ECode SetOutputArgumentAddress(
+        /* [in] */ Integer index,
+        /* [in] */ HANDLE addr);
+
     inline static CArgumentList* From(IArgumentList* argList);
 
     inline Long* GetOutParamBuffer(int iOutParam);

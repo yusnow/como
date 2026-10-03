@@ -748,7 +748,7 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
          */
         CoclassID cid;
         ECode ec = argParcel->ReadCoclassID(cid);
-        Array<Byte> metadata;
+        Array<Byte>* metadata = nullptr;
         if (SUCCEEDED(ec) && (nullptr == cid.mCid)) {
             ec = E_NOT_FOUND_EXCEPTION;
         }
@@ -769,8 +769,8 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
             HANDLE resData;
             Long resSize;
             if (SUCCEEDED(ec)) {
-                resData = reinterpret_cast<HANDLE>(metadata.GetPayload());
-                resSize = metadata.GetLength();
+                resData = reinterpret_cast<HANDLE>(metadata->GetPayload());
+                resSize = metadata->GetLength();
             }
             else {
                 resData = reinterpret_cast<HANDLE>("");
@@ -793,6 +793,12 @@ DBusHandlerResult CDBusChannel::ServiceRunnable::HandleMessage(
         else {
             dbus_connection_flush(conn);
         }
+        /**
+         * The bytes are in the message by now: the answer of an argument the
+         * callee looks after is a place, and the room it stands in is this
+         * side's to let go of once it has been copied out of.
+         */
+        delete metadata;
     }
     else if (dbus_message_is_method_call(msg, STUB_INTERFACE_PATH, "Invoke")) {
         Logger::D("CDBusChannel", "Handle Invoke message.");
@@ -1339,7 +1345,7 @@ ECode CDBusChannel::UnlinkToDeath(
 
 ECode CDBusChannel::GetComponentMetadata(
     /* [in] */ const CoclassID& cid,
-    /* [out, callee] */ Array<Byte>& metadata)
+    /* [out, callee] */ Array<Byte>*& metadata)
 {
     DBusError err;
     DBusConnection* conn = nullptr;
@@ -1442,14 +1448,16 @@ do {
         dbus_message_iter_recurse(&args, &subArg);
         dbus_message_iter_get_fixed_array(&subArg, &replyData, &replySize);
 
-        metadata = Array<Byte>::Allocate(replySize);
-        if (metadata.IsNull()) {
+        metadata = new Array<Byte>(Array<Byte>::Allocate(replySize));
+        if (metadata->IsNull()) {
+            delete metadata;
+            metadata = nullptr;
             Logger::E("CDBusChannel", "Malloc %d size metadata failed.", replySize);
             ec = E_OUT_OF_MEMORY_ERROR;
             // goto Exit;
             break;
         }
-        memcpy(metadata.GetPayload(), replyData, replySize);
+        memcpy(metadata->GetPayload(), replyData, replySize);
     }
     else {
         Logger::D("CDBusChannel", "Remote call failed with ec = 0x%X.", ec);
