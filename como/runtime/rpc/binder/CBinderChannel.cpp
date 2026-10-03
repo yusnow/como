@@ -134,7 +134,13 @@ android::status_t CBinderChannel::ServiceRunnable::onTransact(
              */
             CoclassID cid;
             ECode ec = argParcel->ReadCoclassID(cid);
-            Array<Byte> metadata;
+            /**
+             * What the callee looks after is a place, and the room behind it is
+             * the callee's to make: what comes back from the component is the
+             * address of an array this side did not make, and nobody but this
+             * side is going to let it go.
+             */
+            Array<Byte>* metadata = nullptr;
             if (SUCCEEDED(ec) && (nullptr == cid.mCid)) {
                 ec = E_NOT_FOUND_EXCEPTION;
             }
@@ -149,13 +155,19 @@ android::status_t CBinderChannel::ServiceRunnable::onTransact(
 
             reply->writeInt32(ec);
             if (SUCCEEDED(ec)) {
-                reply->writeInt32(metadata.GetLength());
-                reply->write(metadata.GetPayload(), metadata.GetLength());
+                reply->writeInt32(metadata->GetLength());
+                reply->write(metadata->GetPayload(), metadata->GetLength());
             }
             else {
                 reply->writeInt32(1);
                 reply->write("", 1);
             }
+
+            /**
+             * The bytes are in the reply by now, and that is what they were
+             * asked for.
+             */
+            delete metadata;
 
             return android::NO_ERROR;
         }
