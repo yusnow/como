@@ -113,15 +113,40 @@ Reason:      Proxy 侧在读回结果时按这个属性决定要不要回填。
 **写用例时会撞上的几件事实**（都是量出来的，不是从签名读出来的）
 
 ```text
-1. [out, callee] 不是调用方填的：清单的每一个 Set*OutputArgumentOf 与 Assign*OutputArgumentOf
-   都对它答 IOATTRIBUTE_MISMATCH（Array 与标量都一样）。唯一给得出它的是 stub——它 new 一个
-   Triple 交地址，调用回来再放掉（CStub.cpp）。所以「带 [out, callee] 参数的方法」在调用方这边
-   只能被拒，不能被调（libcore 里 12 个，见 known-issues.md B 表）。
+1. [out, callee] 与 [out] 是同一个方向，只是内存不由调用者管、而由被调用者管：清单的
+   Set*OutputArgumentOf 与 Assign*OutputArgumentOf 现在对它一视同仁（Array 与标量都一样，
+   34 处检查合到 ArgumentComesOut 一处）。区别在「谁最后拿着那块内存」——stub 只取一个地址
+   宽的槽、清零、把**槽的地址**交给被调方（UnmarshalArguments：GetOutParamBuffer(iOutParam++)
+   之后写进去），被调方 `*x = new Array<T>(...)` 把地址写进槽里；写回答包时写的是槽里的那个
+   地址、不是值，且什么都不放（CStub.cpp MarshalResults）；CProxy.cpp 读回时把地址写进调用者
+   给的那个「指针的指针」。所以 [out, callee] 的参数比 [out] 多一级指针：CDL 里写 `Array<T>*`，
+   生成出来是 `Array<T>**`（cdlc EmitType 对 OUT|CALLEE 多 append 一个 `*`）。libcore 里 107
+   处这样的声明、216 处实现签名**已经**跟着改完（被调方 `*x = new Array<T>(...)`，调用方
+   `if (nullptr != xHeld) { x = *xHeld; delete xHeld; }`）。**两半必须一起落地**：只改运行时、
+   生成码还是一颗星时，被调方会把整个 Array 写进 8 字节的槽（实测 Asan heap-buffer-overflow，
+   见 B18）。两颗星之后的两处坑：拷贝/释放不能写在 `return` 之后（走不到，那块内存没人接管）；
+   取元素要 `(**x)[i]` —— `(*x)[i]` 里的 `*x` 是 `Array<T>*`，下标是对整个数组对象赋值。
+   写进槽里用的是新增的 `CArgumentList::SetOutputArgumentAddress`（不按 kind 校验），不是那
+   17 个 `SetOutputArgumentOf*`：出参的槽不管什么 kind 都是一个地址宽（InitParameterInfo 给
+   出参一律 8 字节、8 对齐），放进去的又永远是地址而不是那个 kind 的值，所以 kind 在这里没有
+   话说 —— 反过来用那 17 个会答 `E_TYPE_MISMATCH_EXCEPTION`（给 Array 用 SetOutputArgumentOf
+   Integer 就是这样），而 Triple 干脆一个 setter 都没有（接口里 17 个 kind，没有 Triple）。
+   因此 [out, callee] 对 kind 一概不拒：Triple、HANDLE 与其余一样合法（[out] / [in, out] 仍按
+   kind 走，因为那里写/读的是值本身）。
 2. CDL 里写成 [out] T* 的参数（「交进去让被调方写」）记成 OUT，于是交的是调用方变量的地址；
    而它的 C++ 就是那个指针本身 —— 够不着，见 known-issues.md B13。
 3. IMetaConstructor::GetParameterNumber 把「回答用的 interface」和「放回答的地方」也数进去了：
    签名只有一个 Array<Char> 的构造函数，它答 3（末尾两个恒为 InterfaceID 与 Interface）。
 4. 不是 COMO 起的线程没有 NativeThread，碰上监视器就是空指针（known-issues.md B14）。
+5. 出参的「地址」不被校验（B15，已修）：17 个 SetOutputArgumentOf* 只问下标/kind/方向，
+   不问 addr 是不是 0。出参的地址就是被调方写答案的地方，交 0 等于让它往没有的地方写。
+   写用例时想造「方法写了不该写的地方」，这是最短的一条路。
+6. IInterface 的四个方法是 CMetaComponent::BuildIInterface() 手工造的、mMetadata 为 null：
+   凡是「建参数时从元数据里数出来」的东西（出参个数 mHasOutArguments 就是）对它们都不成立
+   ——已修了 GetInterfaceID 那一处（B16），其余同类写用例时别假设它们与元数据一致。
+7. libcore 的文本类（AbstractStringBuilder）「自述的长度」与「字节里真有的字符」可以不一致：
+   SetLength(n) 补的是 NUL，NUL 又是走查的终止条件。凡是按 mCount 走查的方法（Delete /
+   Substring / Replace / Insert …）都要问一句「走查找没找到它要找的那个位置」（B17，已修）。
 ```
 
 相关检查：`CheckArrayElementKind`（comorpc.h/.cpp，见 `rpc.md`）。

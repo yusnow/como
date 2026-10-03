@@ -159,6 +159,30 @@ parcel 自己带着一小段缓冲（MAX_BUFFER_SIZE=128），写不下时才问
 改后：失败被传递且调用方拿到的是空 parcel（一份 bytes 都不发）。
 ```
 
+### 5.7 让「对象自述的长度」与「它真有的内容」不一致（2026-10-02）
+
+```text
+一批 bug 长在同一个形状上：代码先拿到「有多少个」，再走出去找第 n 个，却从不问
+「走查找没找到」。要稳定地压出这一类，需要一种办法让这两个数不一致，而不是靠随机值碰。
+
+libcore 的文本类给了现成的一把钥匙：SetLength(n) 把长度抬到 n，多出来的填 NUL；
+而 NUL 正是所有走查的终止条件。于是 mCount 说 10、字节里只有 3 个字符 ——
+「找一个不存在的位置」就成了确定发生的事，而不是概率事件。
+
+  StringBuilder sb("abc"); sb.SetLength(10);
+  sb.Delete(0, 5) / sb.Substring(1, 5)   →  走查走到第 4 个就停了
+
+判据要看三样，不要只看崩不崩：
+  · Delete 的修复前是 ASAN negative-size-param（两个未初始化的指针算出的长度）
+  · Substring 的修复前只是「答了 NOERROR、交出不存在的文本」（断言 FAILED），
+    它的 strlen 越界要等缓冲区里恰好没有 NUL 才发生 —— 随机压测里崩过一次
+  · Insert(Array<Char>, offset, len) 是另一条独立的原因（totalByteSize = 应为 +=），
+    要用「每个字符三字节」的字符去打，一字节的字符会让缓冲区恰好够大而假绿
+
+用例：ReflectStressFault.{APlaceThatIsNotInTheTextIsAnsweredAndNotWalkedInto,
+      WhatIsTakenOutOfATextThatIsNotAllThereIsAnswered, CharactersPutInAreAllGivenRoom}
+```
+
 ## 6. 探针（instrument）规则
 
 ```text
