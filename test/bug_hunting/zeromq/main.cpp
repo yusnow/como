@@ -40,6 +40,7 @@
 #include <unistd.h>
 #include <ComoConfig.h>
 #include <CZMQUtils.h>
+#include <ThreadPoolZmqActor.h>
 
 #include <cstdio>
 #include <cstring>
@@ -299,6 +300,91 @@ bool Ask(
 const Long REMEMBERED = 0xAAAAAAAAAAAAAAAAL;
 
 } // namespace
+
+
+/**
+ * Who is holding a worker while a request is being answered with it: the answer
+ * is the thread that is answering, and not the list alone.
+ *
+ * The list gives its own up whenever it likes - the manager expires a worker
+ * nobody has asked for in `DBUS_BUS_SESSION_EXPIRES`, `AddTask` takes the place
+ * of one whose task is over, `CleanTask` clears one - and a worker nobody holds
+ * is deleted right then, while a request is still being answered with it. So
+ * what the pick hands the thread is a reference of its own: the worker goes on
+ * standing for as long as the request does, whoever else lets it go meanwhile.
+ *
+ * What is asked here is the ownership, and not a race: the numbers below are
+ * read with nothing in flight, so they say what each side holds, and say it the
+ * same way every time.
+ */
+TEST(ZeroMQOwnership, WhoeverIsAnsweringHoldsTheWorkerAndNotTheListAlone)
+{
+    void* socket = nullptr;
+    Long objectId = 0;
+    ASSERT_TRUE(TheServerHere(socket, objectId)) << "nothing answers on "
+                                                 << ENDPOINT;
+
+    /**
+     * The worker standing for that object, and the place the list keeps it in:
+     * this process has put up nothing else.
+     */
+    pthread_mutex_lock(&ThreadPoolZmqActor::pthreadMutex);
+    int pos = -1;
+    for (int i = 0;  i < (int)ThreadPoolZmqActor::mWorkerList.size();  i++) {
+        if (nullptr != ThreadPoolZmqActor::mWorkerList[i]) {
+            pos = i;
+            break;
+        }
+    }
+    Long hChannel = (0 <= pos) ?
+                       ThreadPoolZmqActor::mWorkerList[pos]->mChannel : 0;
+    Integer heldBefore = (0 <= pos) ?
+                       ThreadPoolZmqActor::mWorkerList[pos]->GetStrongCount() : 0;
+    pthread_mutex_unlock(&ThreadPoolZmqActor::pthreadMutex);
+
+    ASSERT_LE(0, pos) << "no worker for the object put up on " << ENDPOINT
+                      << ", and no worker means nothing to ask about";
+
+    /**
+     * Taking a worker the way a request takes one hands out one more: the one
+     * the list holds, and the one whoever is answering is given.
+     */
+    AutoPtr<TPZA_Executor::Worker> answering;
+    Boolean found = ThreadPoolZmqActor::PickWorkerByChannelHandle(hChannel,
+                                                           true, answering);
+    ASSERT_TRUE(found) << "the worker of the object put up was not found by its"
+                       << " own channel 0x" << std::hex << hChannel;
+    ASSERT_TRUE(nullptr != answering.Get());
+
+    EXPECT_EQ(heldBefore + 1, answering->GetStrongCount())
+              << "a worker picked for a request is held by nobody but the list:"
+              << " the list holds " << heldBefore << ", and whoever is answering"
+              << " has to hold one of its own on top of that";
+
+    /**
+     * The list lets it go - which is what it does to a worker whose task is
+     * over, or to one nobody has asked for in a long time - and the worker goes
+     * on standing: what is left holding it is the request being answered.
+     *
+     * That is the whole of it, and it is why the read below is one that can be
+     * made at all: a worker held by nobody but the list is not there to be
+     * counted any more.
+     */
+    EXPECT_EQ(pos, ThreadPoolZmqActor::CleanTask(pos));
+    EXPECT_TRUE(nullptr == ThreadPoolZmqActor::mWorkerList[pos])
+              << "the list is still holding the worker it was told to clear";
+    EXPECT_EQ(1, answering->GetStrongCount())
+              << "the list has let go of this worker and whoever is answering a"
+              << " request with it is not holding it: it is gone from under the"
+              << " request";
+
+    /**
+     * Put it back where it was: the rest of this binary answers its requests
+     * with the worker of the object above.
+     */
+    EXPECT_LE(0, ThreadPoolZmqActor::AddTask(answering))
+              << "no place for the worker to go back to";
+}
 
 /**
  * First the thing itself: a service put up in this very process, asked whether

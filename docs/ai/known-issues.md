@@ -65,7 +65,7 @@ Status:
     超界返回 nullptr 那一部分此前已修，「按空格计数」本身当时没有 | 中 | **已修**（2026-10-01）：改成数「几个字段」——`strrchr` 到最后一个 `)` 之后逐个空格前进。守护用例 `CpuCoreUtils.WhatIsAnsweredOfAProcessWhoseNameHasSpacesInItIsItsOwnTime`（fork 一个名字含 7 个空格的子进程；改前自己那行说 980 ms、函数答 41943950 ms，改后一致） |
 | B4 | `CircleBuffer` | `Clear()` / `GetReadPos()` / `GetWritePos()` 不加锁（`Write`/`Read` 加锁）；`Write` 对 `count ≥ 容量/2` 直接拒写 → monitor 的长日志行被静默丢弃 | 低 | 已记录，未修 |
 | B5 | ZeroMQ 退出期 teardown UAF | 除「mWorkerList 缓冲区」那一类（已不再构建/析构 static vector 而消除）之外，**还有一类地址没认出来**：`0x5100000000a8` 与 `0x504000000128`（T10 读），它与任何 Worker 字段地址都对不上 | 高（偶发，release 下表现为随机 SEGV） | 未定位 |
-| B6 | `ThreadPoolZmqActor::CleanTask(pos)` | 可能 delete 一个仍在 RUNNING 的 Worker（`AddTask` 重用槽时也会 delete）；需要的是所有权改造而不是加一个判（clock 修好之后超时罕见，命中率低了但问题还在） | 高 | 未修 |
+| B6 | `ThreadPoolZmqActor::PickWorkerByChannelHandle`（原记在 `CleanTask` 名下） | 挑到 worker 之后**调用方手上没有引用**，只有列表那一份 —— 列表随时会给掉（管理线程按 `DBUS_BUS_SESSION_EXPIRES` 过期、`AddTask` 占槽、`CleanTask` 清空），于是「还有人在用它」的时候它就被 delete 了 | 高 | **已修**（2026-10-03）：谁在用谁持一份引用 —— `PickWorkerByChannelHandle` 多一个 `AutoPtr<Worker>&` 出参，`isDaemon` 时在锁内 `REFCOUNT_ADD`（`! isDaemon` 仍不放东西出来，它本来就是把 worker 从列表里摘掉）；`threadHandleMessage` 的 `worker` 改成 `AutoPtr`，每轮开头 `worker = nullptr` 就是还回去。守护用例 `test/bug_hunting/zeromq` 的 `ZeroMQOwnership.WhoeverIsAnsweringHoldsTheWorkerAndNotTheListAlone`：挑完强引用数必须是「列表那份 + 1」，`CleanTask` 之后必须是 1 且还能读（把「交出引用」换回旧契约，用例在 `ASSERT_TRUE(nullptr != answering.Get())` 上失败）。为让测试链得到 `ThreadPoolZmqActor`，给它加了 `COM_PUBLIC`（与 `CZMQUtils` 同理），并在测试的 CMake 里挂了 `como/runtime`、`como/runtime/rpc`、`como/runtime/rpc/ZeroMQ` 三个 include 目录 |
 | B7 | `PickWorkerByChannelHandle(hChannel, true)` | 交出裸指针且不给引用；持有时间超过一次请求的调用方有可能被管理者的到期清理把 worker 放掉 | 中 | 未修（注释里写了「自己持一份引用」） |
 | B8 | 跨进程 64 KB String | 折算约 260 MB/s，明显低于 loopback 应有带宽 | 中（性能） | 未追查 |
 | B9 | release 树基线 | 一批 libcore 测试失败（疑似 ICU 数据：regex / locale / stringutils / messageformat / numbers / CString / timezone…，测试加载的是 `bin/target` 下的 libcore.so）；一批 ZeroMQ 测试失败（对端没起） | 高（是噪声源，不是回归） | 既有 |
@@ -95,7 +95,7 @@ Status:
 
 ## D. 想接着做的 TODO（按价值排序）
 
-1. **B5/B6（ZMQ 退出期的所有权）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
-   这样退出期还在跑的才是运行时自己的线程，而不是探针自己的 feeder。
+1. **B5（ZMQ 退出期 teardown UAF）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
+   这样退出期还在跑的才是运行时自己的线程，而不是探针自己的 feeder。（B6 那一半已修，见上表。）
 2. **A3**：先想清 CFSO 过期该由谁驱动，再落地。
 3. **A1**：如果哪天又见到 `GetThreadId ← NativeMonitor::Lock` 形状的栈，按 A1 里的方法先把两条假设分清楚。

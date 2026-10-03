@@ -137,14 +137,26 @@ private:
  *     computation of reactor systems
  *   - Implement an effective runtime system for Reactor
  */
-class ThreadPoolZmqActor : public LightRefBase
+/**
+ * COM_PUBLIC because a test asks the list of workers about who is holding one
+ * (test/bug_hunting/zeromq), and this tree hides everything a class is not
+ * marked with - see CZMQUtils, exported for the same reason.
+ */
+class COM_PUBLIC ThreadPoolZmqActor : public LightRefBase
 {
 public:
     static std::vector<TPZA_Executor::Worker*> mWorkerList;     // task list
     static bool signal_;
 
-    static TPZA_Executor::Worker *PickWorkerByChannelHandle(
-                                                HANDLE hChannel, bool isDaemon);
+    /**
+     * Says whether a worker was found, and for `isDaemon` hands out a reference
+     * of the caller's own - see the body for why the caller cannot lean on the
+     * one the list holds.
+     */
+    static Boolean PickWorkerByChannelHandle(
+            /* [in] */ HANDLE hChannel,
+            /* [in] */ bool isDaemon,
+            /* [out] */ AutoPtr<TPZA_Executor::Worker>& worker);
     // After the construct of this class returns, if mThreadNum is negative,
     // the construct was unsuccessful.
     int         mThreadNum;         // most thread number

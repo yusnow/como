@@ -148,6 +148,17 @@ Violation:  CProxy 一边调 GetOutArgumentsNumber（触发构建）一边直接
 Reason:     见 design-decisions §10。
 ```
 
+**Invariant（ZeroMQ 线程池的 worker）**
+
+```text
+Invariant:  「列表持一份引用」不等于「谁在用谁持一份引用」。`ThreadPoolZmqActor::mWorkerList` 那份随时会给掉
+            （管理线程过期、`AddTask` 占槽、`CleanTask` 清空），所以从列表里挑出 worker 的那一侧必须拿到自己的引用。
+Violation:  PickWorkerByChannelHandle(hChannel, true) 只交裸指针、不加引用，threadHandleMessage 在锁外用它 →
+            正在答的那个请求底下 worker 被 delete（B6）。
+Measured:   守护用例 ZeroMQOwnership.WhoeverIsAnsweringHoldsTheWorkerAndNotTheListAlone（test/bug_hunting/zeromq）：
+            挑完必须「列表那份 + 1」，CleanTask 之后必须是 1 且仍能读；换回旧契约立刻失败。
+```
+
 ## 8. 改 Runtime 时的硬约束
 
 1. **不引入新的日志/内存分配/锁到热路径**，先在 `test/bench` 量一下（performance.md）。

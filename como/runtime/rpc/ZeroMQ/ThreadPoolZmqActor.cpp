@@ -82,7 +82,7 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
     HANDLE    resData;
     Long      resSize;
     Integer   iRet;
-    TPZA_Executor::Worker *worker = nullptr;
+    AutoPtr<TPZA_Executor::Worker> worker;
 
     (void)ComoContext::Wait_Starting_ComoRuntime();
 
@@ -94,9 +94,13 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
 
   while (! shutdown) {
     /**
-     * The worker is picked per request. It must not carry over from the one
-     * before, or a request that finds nothing would still act on a worker that
-     * may be gone by now.
+     * The worker is picked per request, and it must not carry over from the one
+     * before: a request that finds nothing would otherwise act on the worker of
+     * the request before it.
+     *
+     * Setting it to nothing is also what lets go of the reference this thread
+     * took for the request - the list may have given its own up in the meantime
+     * (see PickWorkerByChannelHandle), and then this one is the last.
      */
     worker = nullptr;
 
@@ -134,7 +138,7 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
             case ZmqFunCode::Method_Invoke: {
                 AutoPtr<IParcel> resParcel;
 
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if (nullptr == worker) {
                     zmq_msg_close(&msg);
                     Logger::E("threadHandleMessage",
@@ -282,7 +286,7 @@ HandleMessage_Method_Invoke:
                 Array<Byte>* metadata = nullptr;
                 AutoPtr<IMetaComponent> mc;
 
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if (nullptr == worker) {
                     zmq_msg_close(&msg);
                     Logger::E("threadHandleMessage",
@@ -417,7 +421,7 @@ HandleMessage_GetComponentMetadata:
                  * about is the state of the object this channel stands for,
                  * and until the worker is found there is nothing to report.
                  */
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if (nullptr == worker) {
                     peerState.alive = false;
                 }
@@ -463,7 +467,7 @@ HandleMessage_GetComponentMetadata:
                 Long hash;
                 Boolean offExportTable = false;
 
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if ((nullptr == worker) || (zmq_msg_size(&msg) < sizeof(Long))) {
                     Logger::E("threadHandleMessage",
                                             "Object_Release, Bad channel value");
@@ -539,17 +543,14 @@ HandleMessage_Object_Release:
                 const Boolean peerIsService = IsExportObjectService(
                                                     RPCType::Remote, hChannel);
 
-                worker = PickWorkerByChannelHandle(hChannel, peerIsService);
-                bool peerFound = (nullptr != worker);
                 /**
-                 * Without the service above, the call released the worker, so
-                 * this pointer is gone already. Drop it, nothing below may
-                 * touch it: saying no here keeps a later use from reading a
-                 * worker that is no more.
+                 * What is handed out for a service is a reference of this
+                 * thread's own; for anything else nothing is handed out at all -
+                 * the worker was released and taken off the list by the call, so
+                 * there is nothing left for the code below to touch.
                  */
-                if (! peerIsService) {
-                    worker = nullptr;
-                }
+                const Boolean peerFound = PickWorkerByChannelHandle(hChannel,
+                                                        peerIsService, worker);
 
                 if ((! peerFound) || (zmq_msg_size(&msg) < sizeof(Long))) {
                     Logger::E("threadHandleMessage",
@@ -628,7 +629,7 @@ HandleMessage_Object_ReleasePeer:
                     goto HandleMessage_RuntimeMonitor;
                 }
 
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if (nullptr == worker) {
                     Logger::E("threadHandleMessage",
                                            "RuntimeMonitor, Bad channel value");
@@ -691,7 +692,7 @@ HandleMessage_RuntimeMonitor:
             }
 
             default:
-                worker = PickWorkerByChannelHandle(hChannel, true);
+                PickWorkerByChannelHandle(hChannel, true, worker);
                 if (nullptr == worker) {
                     SendECode(0, socket, ZMQ_BAD_PACKET);
                     goto HandleMessage_Default;
@@ -1240,26 +1241,35 @@ int ThreadPoolZmqActor::AddTask(
 }
 
 /**
- * Find Worker by ChannelHandle, `mSocket + mChannel` is unique id of an IStub
+ * Find Worker by ChannelHandle, `mSocket + mChannel` is unique id of an IStub.
+ *
+ * `worker` is always set: to nothing when no worker was found, and to nothing
+ * as well when one was found and let go of (`! isDaemon`). What this function
+ * answers is whether one was found.
  */
-TPZA_Executor::Worker *ThreadPoolZmqActor::PickWorkerByChannelHandle(
-                                                 HANDLE hChannel, bool isDaemon)
+Boolean ThreadPoolZmqActor::PickWorkerByChannelHandle(
+    /* [in] */ HANDLE hChannel,
+    /* [in] */ bool isDaemon,
+    /* [out] */ AutoPtr<TPZA_Executor::Worker>& worker)
 {
     int i;
-    TPZA_Executor::Worker *w;
+
+    worker = nullptr;
 
     /**
-     * The worker is handed back after the lock is given up, which holds only
-     * as long as the list keeps a reference to it:
+     * The reference the list holds is not the caller's to lean on: the list
+     * gives it up whenever it likes - the manager expires a worker that has not
+     * been asked for in `DBUS_BUS_SESSION_EXPIRES`, `AddTask` takes the place
+     * of one whose task is over, `CleanTask` clears one - and a worker nobody
+     * holds is deleted right then, while the caller is still looking at it. So
+     * for `isDaemon` what is handed out is a reference of the caller's own,
+     * taken while the lock is still held: the worker goes on standing for as
+     * long as the request does, whoever else lets it go in the meantime, and it
+     * is the caller that lets it go at the end of it.
      *
-     * - isDaemon: the reference the list holds stays, so the worker cannot go
-     *   away while the caller is looking at it.
-     * - ! isDaemon: the worker is released and taken out of the list before
-     *   returning. The pointer then says only that a worker was found, it must
-     *   not be dereferenced any more.
-     *
-     * Whoever takes a worker for longer than one request has to hold a
-     * reference of its own, this function does not hand one out.
+     * `! isDaemon` says the caller wants it gone rather than held: the worker is
+     * released and taken out of the list here, and nothing is handed out - what
+     * comes back says only that there was one.
      */
     pthread_mutex_lock(&pthreadMutex);
 
@@ -1272,22 +1282,23 @@ TPZA_Executor::Worker *ThreadPoolZmqActor::PickWorkerByChannelHandle(
             break;
         }
     }
-    if (i < mWorkerList.size()) {
-        w = mWorkerList[i];
 
+    Boolean found = (i < mWorkerList.size());
+
+    if (found) {
         // `ReleaseWorker`
-        if (! isDaemon) {
+        if (isDaemon) {
+            worker = mWorkerList[i];
+        }
+        else {
             REFCOUNT_RELEASE(mWorkerList[i]);
             mWorkerList[i] = nullptr;
         }
     }
-    else {
-        w = nullptr;
-    }
 
     pthread_mutex_unlock(&pthreadMutex);
 
-    return w;
+    return found;
 }
 
 int ThreadPoolZmqActor::CleanTask(int posWorkerList)

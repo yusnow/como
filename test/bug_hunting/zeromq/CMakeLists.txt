@@ -27,7 +27,12 @@ include_directories(
     ${PROJECT_DIR}/libcore/inc
     ${OBJ_DIR}/libcore/src
     ${EXTERNAL_DIR}/libzmq/include
-    ${BUGHUNT_ZEROMQ_OBJ_DIR})
+    ${BUGHUNT_ZEROMQ_OBJ_DIR}
+    # The list of workers is asked about by name here, and its header is not one
+    # the runtime hands out to everybody - only CZMQUtils.h is.
+    ${PROJECT_DIR}/como/runtime/rpc/ZeroMQ
+    ${PROJECT_DIR}/como/runtime/rpc
+    ${PROJECT_DIR}/como/runtime)
 
 if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_definitions(-DRPC_OVER_ZeroMQ_SUPPORT)
