@@ -676,7 +676,18 @@ String String::Substring(
         len = GetLength() - begin;
     }
 
-    String str(len + 1);
+    /**
+     * `len`, and not `len + 1`: what a String is asked for here is how long
+     * it is, and SharedBuffer::Alloc() above leaves one byte more than that
+     * for the '\0' (malloc(sizeof(SharedBuffer) + size + 1)). So asking for
+     * one more - which is what this used to do - makes the answer one longer
+     * than it is: "como" then says it is 5 long, and Equals() - which asks
+     * the length before it asks the bytes - answers false of it and of any
+     * other "como". Every name that is looked up by cutting a name up (a
+     * namespace, a type) then goes unfound, and the caller of FindNamespace()
+     * is given nothing and walks off it.
+     */
+    String str(len);
     memcpy(str.mString, mString + begin, len);
     str.mString[len] = '\0';
 

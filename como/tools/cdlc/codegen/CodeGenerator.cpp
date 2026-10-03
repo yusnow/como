@@ -2365,6 +2365,39 @@ String CodeGenerator::Emitter::EmitType(
         }
     }
 
+    /**
+     * [out, callee] hands back an address, and not a value.
+     *
+     * The room the answer stands in is asked for by the side that answers,
+     * so what the callee is given is the place to leave that address at:
+     * one pointer more than the answer itself is. A parameter written
+     * `Array<T>*` in the contract is therefore `Array<T>**` in C++ - the
+     * callee writes through it what it asked for, and the caller is left
+     * holding the callee's.
+     *
+     * An argument the caller looks after keeps the shape the contract gives
+     * it: there the answer is written into the caller's own room, so there
+     * is one pointer less to hand over.
+     *
+     * A parameter the contract writes as a reference takes that star in
+     * front of the `&`, and not behind it: `Array<T>*&` is a reference to
+     * the pointer the callee hands back, which is a type C++ has, while
+     * `Array<T>&*` would be a pointer to a reference, which is not. The
+     * runtime's own two such parameters are written that way (the metadata
+     * of a component, in reflection.cdl and in rpc.cdl).
+     */
+    if ((mode & MODE_PARAMETER_OUT) && (mode & MODE_PARAMETER_CALLEE)) {
+        String type = builder.ToString();
+        if (type.EndsWith("&")) {
+            type = type.Substring(0, type.GetLength() - 1);
+            type += "*&";
+        }
+        else {
+            type += "*";
+        }
+        return type;
+    }
+
     return builder.ToString();
 }
 
