@@ -190,8 +190,10 @@ TEST(MessageFormatTest, ParsePicksTheThingsBackOut)
     ASSERT_TRUE(format != nullptr);
 
     Array<IInterface*> results;
+    Array<IInterface*>* resultsHeld = nullptr;
     ASSERT_EQ(NOERROR, format->Parse(
-            String("There are 3 files on disk"), &results));
+            String("There are 3 files on disk"), &resultsHeld));
+            if (nullptr != resultsHeld) { results = *resultsHeld; delete resultsHeld; }
     ASSERT_TRUE(!results.IsNull());
     ASSERT_EQ(2, results.GetLength());
     EXPECT_STREQ("3", CoreUtils::Unbox(ICharSequence::Probe(results[0])).string());
@@ -210,8 +212,10 @@ TEST(MessageFormatTest, ParseSaysWhereItCouldNotGoOn)
 
     // A text that does not follow the pattern is not read
     Array<IInterface*> results;
+    Array<IInterface*>* resultsHeld = nullptr;
     ASSERT_EQ(NOERROR, format->Parse(
-            String("Nothing here of the kind"), position, &results));
+            String("Nothing here of the kind"), position, &resultsHeld));
+            if (nullptr != resultsHeld) { results = *resultsHeld; delete resultsHeld; }
 
     Integer index = -1;
     ASSERT_EQ(NOERROR, position->GetIndex(index));
@@ -240,7 +244,9 @@ TEST(MessageFormatTest, ThePlaceCanBeGivenAWayOfWritingOfItsOwn)
     EXPECT_EQ(NOERROR, format->SetFormatByArgumentIndex(0, argumentFormat));
 
     Array<IFormat*> formats;
-    ASSERT_EQ(NOERROR, format->GetFormatsByArgumentIndex(&formats));
+    Array<IFormat*>* formatsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormatsByArgumentIndex(&formatsHeld));
+    if (nullptr != formatsHeld) { formats = *formatsHeld; delete formatsHeld; }
     ASSERT_LE(1, formats.GetLength());
     EXPECT_TRUE(IChoiceFormat::Probe(formats[0]) != nullptr);
 
@@ -274,8 +280,10 @@ TEST(MessageFormatTest, ParseRejectsAMissingPosition)
     ASSERT_TRUE(format != nullptr);
 
     Array<IInterface*> results;
+    Array<IInterface*>* resultsHeld = nullptr;
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-            format->Parse(String("There are 3 files"), nullptr, &results));
+            format->Parse(String("There are 3 files"), nullptr, &resultsHeld));
+            if (nullptr != resultsHeld) { results = *resultsHeld; delete resultsHeld; }
 }
 
 TEST(MessageFormatTest, ParseObjectPropagatesAMissingPositionError)
@@ -567,7 +575,9 @@ TEST(MessageFormatTest, EveryPlaceIsGivenTheWayOfWritingMeantForIt)
     EXPECT_EQ(NOERROR, format->SetFormatsByArgumentIndex(byArgument));
 
     Array<IFormat*> stored;
-    ASSERT_EQ(NOERROR, format->GetFormats(&stored));
+    Array<IFormat*>* storedHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&storedHeld));
+    if (nullptr != storedHeld) { stored = *storedHeld; delete storedHeld; }
     ASSERT_EQ(3, stored.GetLength());
     EXPECT_TRUE(stored[0] == byArgument[0]);
     EXPECT_TRUE(stored[1] == byArgument[1]);

@@ -71,9 +71,11 @@ Array<Byte> MetadataBytesOfLibcore()
     if (FAILED(CoGetComponentMetadata(ComponentIdOf(CID_CCharacter), nullptr, component))) {
         return Array<Byte>();
     }
-    Array<Byte> bytes;
+    Array<Byte>* bytes = nullptr;
     component->GetSerializedMetadata(bytes);
-    return bytes;
+    Array<Byte> held = (nullptr != bytes) ? *bytes : Array<Byte>();
+    delete bytes;
+    return held;
 }
 
 // What has just been read is asked a few things about itself. Anything it

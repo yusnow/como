@@ -609,20 +609,26 @@ TEST(VectorTest, TestTheElementsAreCopiedAndAnsweredAsAnArray)
             vector->CopyInto(narrow));
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, vector->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, vector->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(3, objs.GetLength());
     EXPECT_EQ(2, UnboxInt(objs[2]));
 
     // The elements are asked to answer the interface they are given as,
     // and the call fails for one that can not.
     Array<IInterface*> numbers;
-    EXPECT_EQ(NOERROR, vector->ToArray(como::core::IID_IInteger, &numbers));
+    Array<IInterface*>* numbersHeld = nullptr;
+    EXPECT_EQ(NOERROR, vector->ToArray(como::core::IID_IInteger, &numbersHeld));
+    if (nullptr != numbersHeld) { numbers = *numbersHeld; delete numbersHeld; }
     ASSERT_EQ(3, numbers.GetLength());
     EXPECT_EQ(1, UnboxInt(numbers[1]));
 
     Array<IInterface*> notNumbers;
+    Array<IInterface*>* notNumbersHeld = nullptr;
     EXPECT_EQ(como::E_INTERFACE_NOT_FOUND_EXCEPTION,
-            vector->ToArray(como::util::IID_ISet, &notNumbers));
+            vector->ToArray(como::util::IID_ISet, &notNumbersHeld));
+            if (nullptr != notNumbersHeld) { notNumbers = *notNumbersHeld; delete notNumbersHeld; }
 }
 
 /**

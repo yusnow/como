@@ -94,7 +94,9 @@ static void ExpectSink(
     ASSERT_EQ(length, SinkSize(sink));
 
     Array<Byte> actual;
-    ASSERT_TRUE(SUCCEEDED(sink->ToByteArray(&actual)));
+    Array<Byte>* actualHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(sink->ToByteArray(&actualHeld)));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(length, (Integer)actual.GetLength());
     for (Integer i = 0;  i < length;  i++) {
         EXPECT_EQ((Integer)(expected[i] & 0xff), (Integer)(actual[i] & 0xff))

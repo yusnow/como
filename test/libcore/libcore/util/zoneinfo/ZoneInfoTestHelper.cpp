@@ -98,7 +98,9 @@ Array<Byte> ZoneInfoTestHelper::ZicDataBuilder::Build()
         WriteByte(baos, i);
     }
     Array<Byte> array;
-    baos->ToByteArray(&array);
+    Array<Byte>* arrayHeld = nullptr;
+    baos->ToByteArray(&arrayHeld);
+    if (nullptr != arrayHeld) { array = *arrayHeld; delete arrayHeld; }
     return array;
 }
 
@@ -160,7 +162,9 @@ Array<Byte> ZoneInfoTestHelper::TzDataBuilder::Build()
     Integer dataOffset;
     baos->GetSize(dataOffset);
     Array<Byte> bytes;
-    dataBytes->ToByteArray(&bytes);
+    Array<Byte>* bytesHeld = nullptr;
+    dataBytes->ToByteArray(&bytesHeld);
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     WriteByteArray(baos, bytes);
 
     Integer zoneTabOffset;
@@ -169,7 +173,8 @@ Array<Byte> ZoneInfoTestHelper::TzDataBuilder::Build()
     zontTabBytes.Copy(reinterpret_cast<const Byte*>(mZoneTab.string()), mZoneTab.GetByteLength());
     WriteByteArray(baos, zontTabBytes);
 
-    baos->ToByteArray(&bytes);
+    baos->ToByteArray(&bytesHeld);
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     SetInteger(bytes, indexOffsetOffset, mIndexOffsetOverride != nullptr ?
             CoreUtils::Unbox(mIndexOffsetOverride) : indexOffset);
     SetInteger(bytes, dataOffsetOffset, mDataOffsetOverride != nullptr ?

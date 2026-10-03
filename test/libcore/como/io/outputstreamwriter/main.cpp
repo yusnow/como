@@ -126,7 +126,9 @@ static AutoPtr<IByteArrayOutputStream> MakeSink()
 static void SinkBytes(IByteArrayOutputStream* sink, Array<Byte>& bytes)
 {
     ASSERT_TRUE(sink != nullptr);
-    EXPECT_TRUE(SUCCEEDED(sink->ToByteArray(&bytes)));
+    Array<Byte>* bytesHeld = nullptr;
+    EXPECT_TRUE(SUCCEEDED(sink->ToByteArray(&bytesHeld)));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
 }
 
 static Integer SinkSize(IByteArrayOutputStream* sink)

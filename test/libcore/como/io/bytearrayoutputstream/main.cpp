@@ -74,7 +74,9 @@ static void ExpectBytes(
     ASSERT_EQ(length, SizeOf(stream));
 
     Array<Byte> actual;
-    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&actual)));
+    Array<Byte>* actualHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&actualHeld)));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(length, (Integer)actual.GetLength());
     for (Integer i = 0;  i < length;  i++) {
         EXPECT_EQ(expected[i], (Integer)(actual[i] & 0xff)) << "byte at index " << i;
@@ -89,7 +91,9 @@ TEST(ByteArrayOutputStreamTest, StartsEmpty)
     EXPECT_EQ(0, SizeOf(stream));
 
     Array<Byte> bytes;
-    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytes)));
+    Array<Byte>* bytesHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytesHeld)));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     EXPECT_EQ(0, (Integer)bytes.GetLength());
 
     // An empty String is the one that holds no byte at all, which is what
@@ -187,7 +191,9 @@ TEST(ByteArrayOutputStreamTest, TheCollectedBytesGrowPastTheInitialSize)
 
     ASSERT_EQ(length, SizeOf(stream));
     Array<Byte> bytes;
-    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytes)));
+    Array<Byte>* bytesHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytesHeld)));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     ASSERT_EQ(length, (Integer)bytes.GetLength());
     for (Integer i = 0;  i < length;  i++) {
         ASSERT_EQ(i % 251, (Integer)(bytes[i] & 0xff)) << "byte at index " << i;
@@ -259,7 +265,9 @@ TEST(ByteArrayOutputStreamTest, ResetStartsTheCollectionOver)
     EXPECT_EQ(0, SizeOf(stream));
 
     Array<Byte> bytes;
-    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytes)));
+    Array<Byte>* bytesHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(stream->ToByteArray(&bytesHeld)));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     EXPECT_EQ(0, (Integer)bytes.GetLength());
 
     // The array is kept for reuse, so collecting starts from zero again.
@@ -355,7 +363,9 @@ TEST(ByteArrayOutputStreamTest, InterfaceExposesTheStreamMethods)
     EXPECT_EQ(2, SizeOf(array));
 
     Array<Byte> bytes;
-    ASSERT_TRUE(SUCCEEDED(array->ToByteArray(&bytes)));
+    Array<Byte>* bytesHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(array->ToByteArray(&bytesHeld)));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     ASSERT_EQ(2, (Integer)bytes.GetLength());
     EXPECT_EQ(0x21, (Integer)(bytes[0] & 0xff));
     EXPECT_EQ(0x21, (Integer)(bytes[1] & 0xff));

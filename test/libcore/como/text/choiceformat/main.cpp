@@ -71,14 +71,18 @@ TEST(ChoiceFormatTest, ConstructorFromAPatternKeepsTheLimitsAndTexts)
     ASSERT_TRUE(format != nullptr);
 
     Array<Double> limits;
-    ASSERT_EQ(NOERROR, format->GetLimits(&limits));
+    Array<Double>* limitsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetLimits(&limitsHeld));
+    if (nullptr != limitsHeld) { limits = *limitsHeld; delete limitsHeld; }
     ASSERT_EQ(3, limits.GetLength());
     EXPECT_DOUBLE_EQ(0.0, limits[0]);
     EXPECT_DOUBLE_EQ(1.0, limits[1]);
     EXPECT_DOUBLE_EQ(2.0, limits[2]);
 
     Array<String> formats;
-    ASSERT_EQ(NOERROR, format->GetFormats(&formats));
+    Array<String>* formatsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&formatsHeld));
+    if (nullptr != formatsHeld) { formats = *formatsHeld; delete formatsHeld; }
     ASSERT_EQ(3, formats.GetLength());
     EXPECT_STREQ("no files", formats[0].string());
     EXPECT_STREQ("one file", formats[1].string());
@@ -96,13 +100,17 @@ TEST(ChoiceFormatTest, ConstructorFromLimitsAndTextsKeepsThem)
     ASSERT_TRUE(format != nullptr);
 
     Array<Double> actualLimits;
-    ASSERT_EQ(NOERROR, format->GetLimits(&actualLimits));
+    Array<Double>* actualLimitsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetLimits(&actualLimitsHeld));
+    if (nullptr != actualLimitsHeld) { actualLimits = *actualLimitsHeld; delete actualLimitsHeld; }
     ASSERT_EQ(2, actualLimits.GetLength());
     EXPECT_DOUBLE_EQ(1.0, actualLimits[0]);
     EXPECT_DOUBLE_EQ(10.0, actualLimits[1]);
 
     Array<String> actualFormats;
-    ASSERT_EQ(NOERROR, format->GetFormats(&actualFormats));
+    Array<String>* actualFormatsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&actualFormatsHeld));
+    if (nullptr != actualFormatsHeld) { actualFormats = *actualFormatsHeld; delete actualFormatsHeld; }
     ASSERT_EQ(2, actualFormats.GetLength());
     EXPECT_STREQ("few", actualFormats[0].string());
     EXPECT_STREQ("many", actualFormats[1].string());
@@ -123,12 +131,15 @@ TEST(ChoiceFormatTest, SetChoicesAsksForTwoRowsOfTheSameLength)
     EXPECT_EQ(NOERROR, format->SetChoices(twoLimits, twoFormats));
 
     Array<Double> limits;
-    ASSERT_EQ(NOERROR, format->GetLimits(&limits));
+    Array<Double>* limitsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetLimits(&limitsHeld));
+    if (nullptr != limitsHeld) { limits = *limitsHeld; delete limitsHeld; }
     EXPECT_EQ(2, limits.GetLength());
 
     // Two rows that are both empty are of the same length, so they are taken
     EXPECT_EQ(NOERROR, format->SetChoices(Array<Double>(), Array<String>()));
-    ASSERT_EQ(NOERROR, format->GetLimits(&limits));
+    ASSERT_EQ(NOERROR, format->GetLimits(&limitsHeld));
+    if (nullptr != limitsHeld) { limits = *limitsHeld; delete limitsHeld; }
     EXPECT_EQ(0, limits.GetLength());
 }
 
@@ -155,7 +166,9 @@ TEST(ChoiceFormatTest, ApplyPatternRefusesWhatItCannotRead)
     // A text with no limit in it is no refusal, it simply leaves no choice
     EXPECT_EQ(NOERROR, format->ApplyPattern(String("no files")));
     Array<String> formats;
-    ASSERT_EQ(NOERROR, format->GetFormats(&formats));
+    Array<String>* formatsHeld = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&formatsHeld));
+    if (nullptr != formatsHeld) { formats = *formatsHeld; delete formatsHeld; }
     EXPECT_EQ(0, formats.GetLength());
 }
 
@@ -173,7 +186,9 @@ TEST(ChoiceFormatTest, ToPatternWritesBackWhatWasRead)
     ASSERT_TRUE(again != nullptr);
 
     Array<String> formats;
-    ASSERT_EQ(NOERROR, again->GetFormats(&formats));
+    Array<String>* formatsHeld = nullptr;
+    ASSERT_EQ(NOERROR, again->GetFormats(&formatsHeld));
+    if (nullptr != formatsHeld) { formats = *formatsHeld; delete formatsHeld; }
     ASSERT_EQ(2, formats.GetLength());
     EXPECT_STREQ("no files", formats[0].string());
     EXPECT_STREQ("one file", formats[1].string());

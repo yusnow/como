@@ -3347,7 +3347,9 @@ TEST(BigDecimalTest, DivideAndRemainderTest)
     AutoPtr<IBigDecimal> a = MakeBigDecimal("7.5");
     AutoPtr<IBigDecimal> b = MakeBigDecimal("2.0");
     Array<IBigDecimal*> qr;
-    ECode ec = a->DivideAndRemainder(b, &qr);
+    Array<IBigDecimal*>* qrHeld = nullptr;
+    ECode ec = a->DivideAndRemainder(b, &qrHeld);
+    if (nullptr != qrHeld) { qr = *qrHeld; delete qrHeld; }
     EXPECT_EQ(NOERROR, ec);
     ASSERT_EQ(2, qr.GetLength());
     String quotient, remainder;

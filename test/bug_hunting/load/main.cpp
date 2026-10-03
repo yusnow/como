@@ -700,16 +700,24 @@ TEST(LoadProperty, TheSameComponentAskedForTwiceIsTheSameComponent)
 
     // The bytes of it are the bytes of it, and they read back as the same
     // component whichever of the two they are taken from.
-    Array<Byte> bytesByPath;
-    Array<Byte> bytesById;
+    /**
+     * What is handed back is the address of an array the callee made: the
+     * answer of an argument the callee looks after is a place, and the room
+     * it stands in is the callee's to make. Whoever asked is the one who
+     * lets it go.
+     */
+    Array<Byte>* bytesByPath = nullptr;
+    Array<Byte>* bytesById = nullptr;
     ASSERT_EQ(NOERROR, byPath->GetSerializedMetadata(bytesByPath));
     ASSERT_EQ(NOERROR, byId->GetSerializedMetadata(bytesById));
-    ASSERT_EQ(bytesByPath.GetLength(), bytesById.GetLength());
-    EXPECT_TRUE(0 == memcmp(bytesByPath.GetPayload(), bytesById.GetPayload(),
-                            bytesByPath.GetLength()));
+    ASSERT_EQ(bytesByPath->GetLength(), bytesById->GetLength());
+    EXPECT_TRUE(0 == memcmp(bytesByPath->GetPayload(), bytesById->GetPayload(),
+                            bytesByPath->GetLength()));
 
     AutoPtr<IMetaComponent> fromBytes;
-    ASSERT_EQ(NOERROR, loader->LoadMetadata(bytesByPath, fromBytes));
+    ASSERT_EQ(NOERROR, loader->LoadMetadata(*bytesByPath, fromBytes));
+    delete bytesByPath;
+    delete bytesById;
     ASSERT_TRUE(fromBytes != nullptr);
 
     String nameFromBytes;

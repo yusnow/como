@@ -322,7 +322,9 @@ TEST(SimpleDateFormatTest, TheWordsOfThePlaceCanBeAskedForAndGiven)
     ASSERT_TRUE(symbols != nullptr);
 
     Array<String> months;
-    ASSERT_EQ(NOERROR, symbols->GetMonths(&months));
+    Array<String>* monthsHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetMonths(&monthsHeld));
+    if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
     ASSERT_LE(1, months.GetLength());
     EXPECT_STREQ("January", months[0].string());
 

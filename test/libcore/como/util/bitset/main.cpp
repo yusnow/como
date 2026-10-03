@@ -270,28 +270,36 @@ TEST(BitSetTest, TestConversions)
     set->Set(3);
 
     Array<Long> longs;
-    EXPECT_EQ(NOERROR, set->ToLongArray(&longs));
+    Array<Long>* longsHeld = nullptr;
+    EXPECT_EQ(NOERROR, set->ToLongArray(&longsHeld));
+    if (nullptr != longsHeld) { longs = *longsHeld; delete longsHeld; }
     ASSERT_EQ(1, longs.GetLength());
     EXPECT_EQ(10LL, longs[0]);
 
     Array<Byte> bytes;
-    EXPECT_EQ(NOERROR, set->ToByteArray(&bytes));
+    Array<Byte>* bytesHeld = nullptr;
+    EXPECT_EQ(NOERROR, set->ToByteArray(&bytesHeld));
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     ASSERT_EQ(1, bytes.GetLength());
     EXPECT_EQ(10, bytes[0]);
 
     // An empty bit set has neither whole words nor bytes
     AutoPtr<IBitSet> empty = NewBitSet();
-    empty->ToLongArray(&longs);
+    empty->ToLongArray(&longsHeld);
+    if (nullptr != longsHeld) { longs = *longsHeld; delete longsHeld; }
     EXPECT_EQ(0, longs.GetLength());
-    empty->ToByteArray(&bytes);
+    empty->ToByteArray(&bytesHeld);
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     EXPECT_EQ(0, bytes.GetLength());
 
     AutoPtr<IBitSet> full = NewBitSet();
     full->Set(0, 64);
-    full->ToLongArray(&longs);
+    full->ToLongArray(&longsHeld);
+    if (nullptr != longsHeld) { longs = *longsHeld; delete longsHeld; }
     ASSERT_EQ(1, longs.GetLength());
     EXPECT_EQ(-1LL, longs[0]);
-    full->ToByteArray(&bytes);
+    full->ToByteArray(&bytesHeld);
+    if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
     ASSERT_EQ(8, bytes.GetLength());
     for (Integer i = 0;  i < 8;  i++) {
         EXPECT_EQ((Byte)0xff, bytes[i]);

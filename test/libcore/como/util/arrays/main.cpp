@@ -384,8 +384,10 @@ TEST(ArraysTest, CopyOfTheSameLength)
 {
     Array<Integer> original = { 1, 2, 3 };
     Array<Integer> copy;
+    Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 3, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 3, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     ASSERT_EQ(3, copy.GetLength());
     EXPECT_EQ(1, copy[0]);
     EXPECT_EQ(2, copy[1]);
@@ -396,8 +398,10 @@ TEST(ArraysTest, CopyOfAShorterLengthTruncates)
 {
     Array<Integer> original = { 1, 2, 3, 4 };
     Array<Integer> copy;
+    Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 2, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 2, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     ASSERT_EQ(2, copy.GetLength());
     EXPECT_EQ(1, copy[0]);
     EXPECT_EQ(2, copy[1]);
@@ -407,8 +411,10 @@ TEST(ArraysTest, CopyOfALongerLengthPadsWithZero)
 {
     Array<Integer> original = { 1, 2 };
     Array<Integer> copy;
+    Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 4, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 4, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     ASSERT_EQ(4, copy.GetLength());
     EXPECT_EQ(1, copy[0]);
     EXPECT_EQ(2, copy[1]);
@@ -420,8 +426,10 @@ TEST(ArraysTest, CopyOfZeroLengthGivesAnArrayOfNoElements)
 {
     Array<Integer> original = { 1, 2 };
     Array<Integer> copy;
+    Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 0, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 0, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     EXPECT_FALSE(copy.IsNull());
     EXPECT_EQ(0, copy.GetLength());
 }
@@ -430,7 +438,9 @@ TEST(ArraysTest, CopyOfIsIndependentOfTheOriginal)
 {
     Array<Integer> original = { 1, 2, 3 };
     Array<Integer> copy;
-    ASSERT_EQ(NOERROR, Arrays::CopyOf(original, 3, &copy));
+    Array<Integer>* copyHeld = nullptr;
+    ASSERT_EQ(NOERROR, Arrays::CopyOf(original, 3, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
 
     original[0] = 99;
     EXPECT_EQ(1, copy[0]);
@@ -443,19 +453,24 @@ TEST(ArraysTest, CopyOfRefusesANegativeLength)
 {
     Array<Integer> original = { 1, 2 };
     Array<Integer> copy;
+    Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::CopyOf(original, -1, &copy));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::CopyOf(original, -1, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
 }
 
 TEST(ArraysTest, CopyOfAnEmptyOriginal)
 {
     Array<Byte> original(0);
     Array<Byte> copy;
+    Array<Byte>* copyHeld = nullptr;
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 0, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 0, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     EXPECT_EQ(0, copy.GetLength());
 
-    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 2, &copy));
+    EXPECT_EQ(NOERROR, Arrays::CopyOf(original, 2, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     ASSERT_EQ(2, copy.GetLength());
     EXPECT_EQ(0, copy[0]);
     EXPECT_EQ(0, copy[1]);
@@ -552,7 +567,9 @@ TEST(ArraysTest, AsListToArrayCopiesTheElements)
     ASSERT_EQ(NOERROR, Arrays::AsList(a, &list));
 
     Array<IInterface*> copy;
-    EXPECT_EQ(NOERROR, list->ToArray(&copy));
+    Array<IInterface*>* copyHeld = nullptr;
+    EXPECT_EQ(NOERROR, list->ToArray(&copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     ASSERT_EQ(2, copy.GetLength());
     EXPECT_EQ(10, CoreUtils::Unbox(IInteger::Probe(copy[0])));
     EXPECT_EQ(20, CoreUtils::Unbox(IInteger::Probe(copy[1])));
@@ -560,7 +577,9 @@ TEST(ArraysTest, AsListToArrayCopiesTheElements)
     // The copy holds the boxes themselves, and asks each of them for another
     // interface they all have.
     Array<IInterface*> asComparable;
-    EXPECT_EQ(NOERROR, list->ToArray(IID_IInterface, &asComparable));
+    Array<IInterface*>* asComparableHeld = nullptr;
+    EXPECT_EQ(NOERROR, list->ToArray(IID_IInterface, &asComparableHeld));
+    if (nullptr != asComparableHeld) { asComparable = *asComparableHeld; delete asComparableHeld; }
     EXPECT_EQ(2, asComparable.GetLength());
 }
 

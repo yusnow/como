@@ -220,17 +220,21 @@ TEST(CConcurrentLinkedQueueTest, ToArrayTest)
     CConcurrentLinkedQueue::New(IID_IConcurrentLinkedQueue, (IInterface**)&queue);
 
     Array<IInterface*> objs;
-    queue->ToArray(&objs);
+    Array<IInterface*>* objsHeld = nullptr;
+    queue->ToArray(&objsHeld);
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     EXPECT_EQ(0, objs.GetLength());
 
     queue->Add(CoreUtils::Box(String("Hello")));
     queue->Add(CoreUtils::Box(String("World")));
-    queue->ToArray(&objs);
+    queue->ToArray(&objsHeld);
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(2, objs.GetLength());
     EXPECT_STREQ("Hello", CoreUtils::Unbox(ICharSequence::Probe(objs[0])).string());
     EXPECT_STREQ("World", CoreUtils::Unbox(ICharSequence::Probe(objs[1])).string());
 
-    queue->ToArray(IID_ICharSequence, &objs);
+    queue->ToArray(IID_ICharSequence, &objsHeld);
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(2, objs.GetLength());
     EXPECT_STREQ("Hello", CoreUtils::Unbox(ICharSequence::Probe(objs[0])).string());
     EXPECT_STREQ("World", CoreUtils::Unbox(ICharSequence::Probe(objs[1])).string());

@@ -148,8 +148,10 @@ TEST(PatternTest, SplitWithoutALimit)
     ASSERT_TRUE(pattern != nullptr);
 
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("a,b,c")),
-            &parts)));
+            &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(3, parts.GetLength());
     EXPECT_STREQ("a", parts[0].string());
     EXPECT_STREQ("b", parts[1].string());
@@ -163,8 +165,10 @@ TEST(PatternTest, SplitWithALimit)
 
     // The last part keeps what is left, separators and all.
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("a,b,c")), 2,
-            &parts)));
+            &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(2, parts.GetLength());
     EXPECT_STREQ("a", parts[0].string());
     EXPECT_STREQ("b,c", parts[1].string());
@@ -177,8 +181,10 @@ TEST(PatternTest, SplitOfAnInputOfNothingButSeparatorsIsEmpty)
     ASSERT_TRUE(pattern != nullptr);
 
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String(",,,")),
-            &parts)));
+            &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     EXPECT_EQ(0, parts.GetLength());
 }
 
@@ -188,7 +194,9 @@ TEST(PatternTest, SplitOfAnEmptyInputKeepsOneEmptyPart)
     ASSERT_TRUE(pattern != nullptr);
 
     Array<String> parts;
-    ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("")), &parts)));
+    Array<String>* partsHeld = nullptr;
+    ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("")), &partsHeld)));
+    if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(1, parts.GetLength());
     EXPECT_STREQ("", parts[0].string());
 }
@@ -199,8 +207,10 @@ TEST(PatternTest, SplitWithoutAMatchReturnsTheWholeInput)
     ASSERT_TRUE(pattern != nullptr);
 
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("abc")),
-            &parts)));
+            &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(1, parts.GetLength());
     EXPECT_STREQ("abc", parts[0].string());
 }
@@ -213,8 +223,10 @@ TEST(PatternTest, SplitWithAPatternInsteadOfOneCharacter)
     ASSERT_TRUE(pattern != nullptr);
 
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(pattern->Split(CoreUtils::Box(String("a b  c")),
-            &parts)));
+            &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(3, parts.GetLength());
     EXPECT_STREQ("a", parts[0].string());
     EXPECT_STREQ("b", parts[1].string());
@@ -288,8 +300,10 @@ TEST(PatternFactoryTest, MatchesAnchorsTheWholeInput)
 TEST(PatternFactoryTest, FastSplitSplitsOnOneCharacter)
 {
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(PatternFactory::FastSplit(String(","),
-            String("a,b,c"), 0, &parts)));
+            String("a,b,c"), 0, &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(3, parts.GetLength());
     EXPECT_STREQ("a", parts[0].string());
     EXPECT_STREQ("b", parts[1].string());
@@ -299,8 +313,10 @@ TEST(PatternFactoryTest, FastSplitSplitsOnOneCharacter)
 TEST(PatternFactoryTest, FastSplitKeepsAtMostLimitParts)
 {
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(PatternFactory::FastSplit(String(","),
-            String("a,b,c"), 2, &parts)));
+            String("a,b,c"), 2, &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     ASSERT_EQ(2, parts.GetLength());
     EXPECT_STREQ("a", parts[0].string());
     EXPECT_STREQ("b,c", parts[1].string());
@@ -311,8 +327,10 @@ TEST(PatternFactoryTest, FastSplitGivesUpOnAnythingButOneCharacter)
     // Nothing comes back, and that is the signal for Pattern::Split to walk
     // the input with a matcher.
     Array<String> parts;
+    Array<String>* partsHeld = nullptr;
     ASSERT_TRUE(SUCCEEDED(PatternFactory::FastSplit(String("\\d+"),
-            String("a1b"), 0, &parts)));
+            String("a1b"), 0, &partsHeld)));
+            if (nullptr != partsHeld) { parts = *partsHeld; delete partsHeld; }
     EXPECT_TRUE(parts.IsNull());
 }
 

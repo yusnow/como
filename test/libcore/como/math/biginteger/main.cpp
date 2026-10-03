@@ -4128,7 +4128,9 @@ TEST(BigIntegerTest, DivideAndRemainderCaseTest)
         AutoPtr<IBigInteger> rem = MakeBigInteger(
             kRemainderCases[i].expected);
         Array<IBigInteger*> qr;
-        ECode ec = a->DivideAndRemainder(b, &qr);
+        Array<IBigInteger*>* qrHeld = nullptr;
+        ECode ec = a->DivideAndRemainder(b, &qrHeld);
+        if (nullptr != qrHeld) { qr = *qrHeld; delete qrHeld; }
         EXPECT_EQ(NOERROR, ec) << "divideAndRemainder(" << c.a << ", " << c.b << ")";
         if (FAILED(ec)) continue;
         ASSERT_EQ(2, qr.GetLength());
@@ -4396,7 +4398,9 @@ TEST(BigIntegerTest, ToByteArrayCaseTest)
         const BigIntegerByteArrayCase& c = kToByteArrayCases[i];
         AutoPtr<IBigInteger> a = MakeBigInteger(c.a);
         Array<Byte> bytes;
-        ECode ec = a->ToByteArray(&bytes);
+        Array<Byte>* bytesHeld = nullptr;
+        ECode ec = a->ToByteArray(&bytesHeld);
+        if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
         EXPECT_EQ(NOERROR, ec) << "toByteArray(" << c.a << ")";
         if (FAILED(ec)) continue;
         EXPECT_EQ(c.expected.GetLength(), bytes.GetLength()) << "toByteArray(" << c.a << ")";
@@ -4471,7 +4475,9 @@ TEST(BigIntegerTest, DivideByZeroTest)
     EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->Remainder(zero, r));
 
     Array<IBigInteger*> qr;
-    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->DivideAndRemainder(zero, &qr));
+    Array<IBigInteger*>* qrHeld = nullptr;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->DivideAndRemainder(zero, &qrHeld));
+    if (nullptr != qrHeld) { qr = *qrHeld; delete qrHeld; }
 }
 
 TEST(BigIntegerTest, NonPositiveModulusTest)

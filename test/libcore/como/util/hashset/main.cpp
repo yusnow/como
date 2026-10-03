@@ -270,7 +270,9 @@ TEST(HashSetTest, TestBulkOperations)
         EXPECT_EQ(NOERROR, asSet->Add(BoxInt(i)));
     }
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, asSet->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     EXPECT_EQ(10, objs.GetLength());
     Long sum = 0;
     for (Integer i = 0;  i < objs.GetLength();  ++i) {
@@ -426,7 +428,9 @@ TEST(HashSetTest, TestTheSetIsHandedOutAsAnArray)
 
     // A set of nothing is handed out as an array of nothing.
     Array<IInterface*> none;
-    EXPECT_EQ(NOERROR, asSet->ToArray(&none));
+    Array<IInterface*>* noneHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(&noneHeld));
+    if (nullptr != noneHeld) { none = *noneHeld; delete noneHeld; }
     EXPECT_EQ(0, none.GetLength());
 
     for (Integer i = 1;  i <= 3;  ++i) {
@@ -434,7 +438,9 @@ TEST(HashSetTest, TestTheSetIsHandedOutAsAnArray)
     }
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, asSet->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(3, objs.GetLength());
     Long sum = 0;
     for (Integer i = 0;  i < objs.GetLength();  ++i) {
@@ -443,7 +449,9 @@ TEST(HashSetTest, TestTheSetIsHandedOutAsAnArray)
     EXPECT_EQ(6LL, sum);
 
     Array<IInterface*> ints;
-    EXPECT_EQ(NOERROR, asSet->ToArray(como::core::IID_IInteger, &ints));
+    Array<IInterface*>* intsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(como::core::IID_IInteger, &intsHeld));
+    if (nullptr != intsHeld) { ints = *intsHeld; delete intsHeld; }
     ASSERT_EQ(3, ints.GetLength());
     sum = 0;
     for (Integer i = 0;  i < ints.GetLength();  ++i) {

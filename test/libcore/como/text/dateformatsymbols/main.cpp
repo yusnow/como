@@ -64,37 +64,49 @@ TEST(DateFormatSymbolsTest, WordsOfThePlaceAreAnswered)
     ASSERT_TRUE(symbols != nullptr);
 
     Array<String> months;
-    ASSERT_EQ(NOERROR, symbols->GetMonths(&months));
+    Array<String>* monthsHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetMonths(&monthsHeld));
+    if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
     ASSERT_LE(12, months.GetLength());
     EXPECT_STREQ("January", months[0].string());
     EXPECT_STREQ("December", months[11].string());
 
     Array<String> shortMonths;
-    ASSERT_EQ(NOERROR, symbols->GetShortMonths(&shortMonths));
+    Array<String>* shortMonthsHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetShortMonths(&shortMonthsHeld));
+    if (nullptr != shortMonthsHeld) { shortMonths = *shortMonthsHeld; delete shortMonthsHeld; }
     ASSERT_LE(12, shortMonths.GetLength());
     EXPECT_STREQ("Jan", shortMonths[0].string());
 
     // The week holds one day more than it is long: the first place stands for
     // no day at all, the days being counted from one
     Array<String> weekdays;
-    ASSERT_EQ(NOERROR, symbols->GetWeekdays(&weekdays));
+    Array<String>* weekdaysHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetWeekdays(&weekdaysHeld));
+    if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
     ASSERT_LE(8, weekdays.GetLength());
     EXPECT_TRUE(weekdays[0].IsEmpty());
     EXPECT_STREQ("Sunday", weekdays[1].string());
 
     Array<String> shortWeekdays;
-    ASSERT_EQ(NOERROR, symbols->GetShortWeekdays(&shortWeekdays));
+    Array<String>* shortWeekdaysHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetShortWeekdays(&shortWeekdaysHeld));
+    if (nullptr != shortWeekdaysHeld) { shortWeekdays = *shortWeekdaysHeld; delete shortWeekdaysHeld; }
     ASSERT_LE(8, shortWeekdays.GetLength());
     EXPECT_STREQ("Sun", shortWeekdays[1].string());
 
     Array<String> ampms;
-    ASSERT_EQ(NOERROR, symbols->GetAmPmStrings(&ampms));
+    Array<String>* ampmsHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetAmPmStrings(&ampmsHeld));
+    if (nullptr != ampmsHeld) { ampms = *ampmsHeld; delete ampmsHeld; }
     ASSERT_LE(2, ampms.GetLength());
     EXPECT_STREQ("AM", ampms[0].string());
     EXPECT_STREQ("PM", ampms[1].string());
 
     Array<String> eras;
-    ASSERT_EQ(NOERROR, symbols->GetEras(&eras));
+    Array<String>* erasHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetEras(&erasHeld));
+    if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
     EXPECT_FALSE(eras.IsNull());
 
     // The letters a pattern is written with, in the order they are read
@@ -110,7 +122,9 @@ TEST(DateFormatSymbolsTest, TimesOfTheWorldAreAnswered)
     ASSERT_TRUE(symbols != nullptr);
 
     Array<Array<String>> zoneStrings;
-    ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&zoneStrings));
+    Array<Array<String>>* zoneStringsHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&zoneStringsHeld));
+    if (nullptr != zoneStringsHeld) { zoneStrings = *zoneStringsHeld; delete zoneStringsHeld; }
     ASSERT_FALSE(zoneStrings.IsNull());
     ASSERT_LT(0, zoneStrings.GetLength());
 
@@ -129,38 +143,45 @@ TEST(DateFormatSymbolsTest, WordsCanBeStatedAndReadBack)
     EXPECT_EQ(NOERROR, symbols->SetMonths(months));
 
     Array<String> actual;
-    ASSERT_EQ(NOERROR, symbols->GetMonths(&actual));
+    Array<String>* actualHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetMonths(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(2, actual.GetLength());
     EXPECT_STREQ("First", actual[0].string());
     EXPECT_STREQ("Second", actual[1].string());
 
     Array<String> shortMonths = { String("1st"), String("2nd"), String("3rd") };
     EXPECT_EQ(NOERROR, symbols->SetShortMonths(shortMonths));
-    ASSERT_EQ(NOERROR, symbols->GetShortMonths(&actual));
+    ASSERT_EQ(NOERROR, symbols->GetShortMonths(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(3, actual.GetLength());
     EXPECT_STREQ("3rd", actual[2].string());
 
     Array<String> weekdays = { String(), String("Funday"), String("Sadday") };
     EXPECT_EQ(NOERROR, symbols->SetWeekdays(weekdays));
-    ASSERT_EQ(NOERROR, symbols->GetWeekdays(&actual));
+    ASSERT_EQ(NOERROR, symbols->GetWeekdays(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(3, actual.GetLength());
     EXPECT_STREQ("Funday", actual[1].string());
 
     Array<String> shortWeekdays = { String("Fun"), String("Sad") };
     EXPECT_EQ(NOERROR, symbols->SetShortWeekdays(shortWeekdays));
-    ASSERT_EQ(NOERROR, symbols->GetShortWeekdays(&actual));
+    ASSERT_EQ(NOERROR, symbols->GetShortWeekdays(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(2, actual.GetLength());
     EXPECT_STREQ("Sad", actual[1].string());
 
     Array<String> ampms = { String("a.m."), String("p.m.") };
     EXPECT_EQ(NOERROR, symbols->SetAmPmStrings(ampms));
-    ASSERT_EQ(NOERROR, symbols->GetAmPmStrings(&actual));
+    ASSERT_EQ(NOERROR, symbols->GetAmPmStrings(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(2, actual.GetLength());
     EXPECT_STREQ("p.m.", actual[1].string());
 
     Array<String> eras = { String("Before"), String("After") };
     EXPECT_EQ(NOERROR, symbols->SetEras(eras));
-    ASSERT_EQ(NOERROR, symbols->GetEras(&actual));
+    ASSERT_EQ(NOERROR, symbols->GetEras(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(2, actual.GetLength());
     EXPECT_STREQ("After", actual[1].string());
 
@@ -177,7 +198,9 @@ TEST(DateFormatSymbolsTest, WordsCanBeStatedAndReadBack)
     EXPECT_EQ(NOERROR, symbols->SetZoneStrings(zoneStrings));
 
     Array<Array<String>> actualZones;
-    ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&actualZones));
+    Array<Array<String>>* actualZonesHeld = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&actualZonesHeld));
+    if (nullptr != actualZonesHeld) { actualZones = *actualZonesHeld; delete actualZonesHeld; }
     ASSERT_EQ(1, actualZones.GetLength());
     EXPECT_STREQ("UTC", actualZones[0][0].string());
 }
@@ -223,10 +246,13 @@ TEST(DateFormatSymbolsTest, ObjectsAreIndependent)
     EXPECT_EQ(NOERROR, first->SetMonths(months));
 
     Array<String> actual;
-    ASSERT_EQ(NOERROR, first->GetMonths(&actual));
+    Array<String>* actualHeld = nullptr;
+    ASSERT_EQ(NOERROR, first->GetMonths(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     ASSERT_EQ(1, actual.GetLength());
 
-    ASSERT_EQ(NOERROR, second->GetMonths(&actual));
+    ASSERT_EQ(NOERROR, second->GetMonths(&actualHeld));
+    if (nullptr != actualHeld) { actual = *actualHeld; delete actualHeld; }
     EXPECT_LT(1, actual.GetLength());
 }
 

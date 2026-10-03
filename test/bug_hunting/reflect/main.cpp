@@ -1641,11 +1641,14 @@ static Array<Byte> TheMetadataOfLibcore()
         return Array<Byte>();
     }
 
-    Array<Byte> bytes;
+    Array<Byte>* bytes = nullptr;
     if (FAILED(mc->GetSerializedMetadata(bytes))) {
+        delete bytes;
         return Array<Byte>();
     }
-    return bytes;
+    Array<Byte> held = (nullptr != bytes) ? *bytes : Array<Byte>();
+    delete bytes;
+    return held;
 }
 
 static void AskAboutAType(

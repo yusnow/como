@@ -325,7 +325,9 @@ TEST(LinkedHashSetTest, TestTheSetIsHandedOutAsAnArray)
     asSet->Add(BoxStr(String("three")));
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, asSet->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(3, objs.GetLength());
     EXPECT_STREQ("one",
             CoreUtils::Unbox(ICharSequence::Probe(objs[0])).string());
@@ -336,7 +338,9 @@ TEST(LinkedHashSetTest, TestTheSetIsHandedOutAsAnArray)
 
     // The same elements are handed out as the characters they hold.
     Array<IInterface*> strs;
-    EXPECT_EQ(NOERROR, asSet->ToArray(IID_ICharSequence, &strs));
+    Array<IInterface*>* strsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(IID_ICharSequence, &strsHeld));
+    if (nullptr != strsHeld) { strs = *strsHeld; delete strsHeld; }
     ASSERT_EQ(3, strs.GetLength());
     EXPECT_STREQ("one",
             CoreUtils::Unbox(ICharSequence::Probe(strs[0])).string());

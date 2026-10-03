@@ -210,7 +210,9 @@ TEST(ArrayListBoundary, NothingInItAndNothingAsOneOfItsElements)
     EXPECT_NE(NOERROR, list->Get(0, got));
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, list->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, list->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
 
     // A null element is held like any other, and found again.
     list->Add(nullptr);
@@ -384,7 +386,9 @@ TEST(ArrayListProperty, WhatGoesInComesOutInTheOrderItWentIn)
     }
 
     Array<IInterface*> objs;
-    ASSERT_EQ(NOERROR, list->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    ASSERT_EQ(NOERROR, list->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(count, objs.GetLength());
     for (Integer i = 0;  i < count;  i++) {
         EXPECT_EQ(std::to_string(i), Unboxed(objs[i])) << i;
@@ -1434,13 +1438,17 @@ TEST(VectorProperty, NothingInAPlaceComesOutAsNothing)
 
     // Asked for what each of them is, nothing is not asked at all.
     Array<IInterface*> asText;
-    ASSERT_EQ(NOERROR, vector->ToArray(IID_ICharSequence, &asText));
+    Array<IInterface*>* asTextHeld = nullptr;
+    ASSERT_EQ(NOERROR, vector->ToArray(IID_ICharSequence, &asTextHeld));
+    if (nullptr != asTextHeld) { asText = *asTextHeld; delete asTextHeld; }
     ASSERT_EQ(2, asText.GetLength());
     EXPECT_EQ(nullptr, asText[0]);
     EXPECT_EQ(std::string("1"), Unboxed(asText[1]));
 
     Array<IInterface*> all;
-    ASSERT_EQ(NOERROR, vector->ToArray(&all));
+    Array<IInterface*>* allHeld = nullptr;
+    ASSERT_EQ(NOERROR, vector->ToArray(&allHeld));
+    if (nullptr != allHeld) { all = *allHeld; delete allHeld; }
     ASSERT_EQ(2, all.GetLength());
     EXPECT_EQ(nullptr, all[0]);
     EXPECT_EQ(std::string("1"), Unboxed(all[1]));

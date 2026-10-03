@@ -83,7 +83,9 @@ static Array<Byte> BytesOf(
         return Array<Byte>::Null();
     }
     Array<Byte> out;
-    EXPECT_EQ(NOERROR, bytes->ToByteArray(&out));
+    Array<Byte>* outHeld = nullptr;
+    EXPECT_EQ(NOERROR, bytes->ToByteArray(&outHeld));
+    if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
     return out;
 }
 

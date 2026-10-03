@@ -1342,3 +1342,93 @@ TEST(RPCProto, AnAnswerThatHasNoRoomForItsResultIsNotHandedOverEither)
                   << " over, to be read as though the result were behind it";
     }
 }
+
+//-------------------------------------------------------------------------
+
+/**
+ * What the callee looks after is not made by the side that asks.
+ *
+ * `[out, callee]` says who asks for the room the answer stands in: the side
+ * that answers. So what the stub hands the callee is a place to leave the
+ * address of that room - an address wide, which is all an answer that travels
+ * as an address needs - and what comes back is what the callee left there.
+ * Asking for the room itself and giving it back once the answer is written is
+ * what this used to do, and it is the opposite of what the declaration says.
+ *
+ * It was disabled while the generated signature was still the one-star one:
+ * with `Array<Double>*` the callee wrote a whole array into a place one
+ * address wide, and that was measured, not guessed - aubsan, this case
+ * enabled, `ERROR: AddressSanitizer: heap-buffer-overflow ... WRITE of size 8
+ * ... in como::Array<double>::operator= (comoarray.h:629) ...
+ * ChoiceFormat::GetLimits (Array<Double>*)`, the eight bytes past the out-
+ * parameter slot the list gave. The signature is `Array<Double>**` now, so
+ * what is expected is the call succeeding and the caller being given the
+ * address the callee asked for.
+ */
+TEST(RPCProto, AnArgumentTheCalleeLooksAfterIsNotMadeByWhoeverAsks)
+{
+    AutoPtr<IInterface> object = MakeChoiceFormat();
+    ASSERT_TRUE(object != nullptr);
+
+    AutoPtr<IStub> stub;
+    ASSERT_EQ(NOERROR, CoCreateStub(object, RPCType::Local, stub));
+    ASSERT_TRUE(stub != nullptr);
+
+    std::vector<MethodRef> methods = ListMethods(object);
+    ASSERT_FALSE(methods.empty());
+
+    MethodRef getLimits;
+    Boolean found = false;
+    for (const MethodRef& method : methods) {
+        if (method.name.Equals(String("GetLimits"))) {
+            getLimits = method;
+            found = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(found) << "the object has no method that answers with an"
+                       << " array the callee looks after";
+
+    /**
+     * Nothing is sent for it: an argument the callee looks after is not one
+     * the caller has a copy of to send.
+     */
+    AutoPtr<IParcel> answer;
+    ECode ec = Ask(stub, MakeRequest(getLimits.interfaceIndex,
+                            getLimits.methodIndex, {}), answer);
+
+    EXPECT_EQ(NOERROR, ec)
+              << "a call whose answer the callee was given a place for was"
+              << " answered as a failure: ec is 0x"
+              << std::hex << (unsigned long)ec;
+    if (FAILED(ec)) {
+        return;
+    }
+
+    /**
+     * What the answer carries for it is one address, written where the two
+     * things before every result stand - `8 * 2` is the magic and the uuid,
+     * eight bytes each. That address is what the callee asked for and goes on
+     * holding; it is not the array, and it is not a copy of it.
+     */
+    answer->SetDataPosition(8 * 2);
+
+    Long where = 0;
+    ASSERT_EQ(NOERROR, answer->ReadLong(where))
+              << "what the callee left was not written into the answer";
+    EXPECT_TRUE(0 != where)
+              << "the callee answered without leaving the address of a room"
+              << " it made: what comes back for such an argument is the"
+              << " address and nothing else";
+
+    /**
+     * It is the caller's to take now - [out, callee] leaves the memory with
+     * the side that made it, and nobody else is going to let it go.
+     */
+    Array<Double>* limits = reinterpret_cast<Array<Double>*>(where);
+    if (nullptr != limits) {
+        EXPECT_TRUE(nullptr != limits->GetPayload())
+                  << "the room the callee made holds nothing";
+        delete limits;
+    }
+}

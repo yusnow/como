@@ -1125,10 +1125,10 @@ void AskComponent(
     EXPECT_EQ(NOERROR, comp->GetComponentID(cid));
 
     if (0 == (rng.Next() & 3)) {
-        Array<Byte> serialized;
+        Array<Byte>* serialized = nullptr;
         if (NOERROR == comp->GetSerializedMetadata(serialized)) {
             AutoPtr<IMetaComponent> again;
-            ECode ec2 = CoGetComponentMetadataFromBytes(serialized, nullptr, again);
+            ECode ec2 = CoGetComponentMetadataFromBytes(*serialized, nullptr, again);
             EXPECT_EQ(NOERROR, ec2) << "the metadata it wrote out is not read back";
             if (nullptr != again) {
                 String name2;
@@ -1139,6 +1139,7 @@ void AskComponent(
                 Note("metadata from bytes: said NOERROR and answered nothing");
             }
         }
+        delete serialized;
     }
 }
 
@@ -2638,9 +2639,10 @@ TEST(ReflectStressLifecycle, MetadataAskedAgainIsTheSameMetadata)
     ComponentID cid;
     ASSERT_EQ(NOERROR, cat.component->GetComponentID(cid));
 
-    Array<Byte> serialized;
+    Array<Byte>* serialized = nullptr;
     ASSERT_EQ(NOERROR, cat.component->GetSerializedMetadata(serialized));
-    ASSERT_FALSE(serialized.IsEmpty());
+    ASSERT_TRUE(nullptr != serialized);
+    ASSERT_FALSE(serialized->IsEmpty());
 
     Ledger before;
 
@@ -2656,7 +2658,7 @@ TEST(ReflectStressLifecycle, MetadataAskedAgainIsTheSameMetadata)
                 break;
             default:
                 ASSERT_EQ(NOERROR, CoGetComponentMetadataFromBytes(
-                                                serialized, nullptr, comp));
+                                                *serialized, nullptr, comp));
                 break;
         }
         ASSERT_TRUE(nullptr != comp);
@@ -2692,6 +2694,7 @@ TEST(ReflectStressLifecycle, MetadataAskedAgainIsTheSameMetadata)
          */
         EXPECT_LE(after.rss - before.rss, 8 * 1024) << LedgerText(before, after);
     }
+    delete serialized;
 }
 
 /**
@@ -3295,34 +3298,38 @@ TEST(ReflectStressAccount, TheSecondTenThousandCostNoMoreThanTheFirst)
     }
 }
 /**
- * An argument nobody can hand over: the ones a method keeps to itself.
+ * An argument the callee looks after is an argument that comes out.
  *
  * A parameter written [out, callee] is one the callee makes and the caller
- * receives, and that is not the same bargain as [out]: the one thing in
- * this runtime that hands one over (the stub, marshalling a call that came
- * from elsewhere) hands over the address of a Triple it has newed, and
- * frees it when the call comes back (CStub.cpp, UnmarshalArguments and
- * MarshalResults). A caller handing over a Triple of its own would be
- * handing over something that is about to be given back twice, which is
- * why every Set*OutputArgumentOf and every Assign*OutputArgumentOf of an
- * argument list answers IOATTRIBUTE_MISMATCH to [out, callee] - Array and
- * scalar alike - and why a method with one cannot be called through a list
- * this caller makes.
+ * receives, and all that "callee" says of it is who is left holding the
+ * memory: the side that answered, and not the caller. Which is why what
+ * the stub does with one is hand what it holds on to the caller and leave
+ * the buffer alone - it writes it into the parcel and gives back the Triple
+ * the answer was asked to stand in, and nothing else (CStub.cpp,
+ * MarshalResults), where an ordinary [out] has the buffer given back too.
  *
- * What is asked of it here is that it stays that answer and never becomes
- * a call that reads through the address nobody was allowed to fill: the
- * list is made, nothing can be put in the callee's parameter, and the call
- * is refused rather than made. Twelve methods in libcore are declared this
- * way, and every one of them is asked for here.
+ * None of that is a difference in the direction, and a list of arguments
+ * used to answer as though it were: every Set*OutputArgumentOf and every
+ * Assign*OutputArgumentOf answered IOATTRIBUTE_MISMATCH to [out, callee],
+ * which left the stub's own newed Triple as the only one that could ever
+ * be handed over, and made a method declared with one impossible to call
+ * through a list the caller made - refused before it was ever called.
+ *
+ * What is asked of it here is the direction and nothing else: an address
+ * for an [out, callee] parameter is taken the way an [out] one is, and it
+ * is not taken in by the input door, which is not the way it goes. Twelve
+ * methods in libcore are declared this way, and every one of them is asked
+ * for here.
  */
-TEST(ReflectStressFault, AnArgumentNobodyCanHandOverIsNotCalled)
+TEST(ReflectStressFault, AnArgumentTheCalleeLooksAfterComesOutLikeAnyOther)
 {
     Catalog& cat = Cat();
     ASSERT_FALSE(cat.methods.empty());
 
     Integer asked = 0;
+    Integer calleeParams = 0;
     Integer setOkay = 0;
-    Integer invoked = 0;
+    Integer takenIn = 0;
 
     for (size_t i = 0; i < cat.methods.size(); i++) {
         const MethodSpec& spec = cat.methods[i];
@@ -3352,38 +3359,44 @@ TEST(ReflectStressFault, AnArgumentNobodyCanHandOverIsNotCalled)
                 EXPECT_EQ(NOERROR, PutInput(args, (Integer)p, ps.kind, out));
             }
             if (ps.io == IOAttribute::OUT_CALLEE) {
+                calleeParams++;
+
+                /**
+                 * The way it goes is out of the call, and so in by the door
+                 * every argument coming out comes in by: the address of the
+                 * place the answer is to be written.
+                 */
                 ECode ec = PutOutputAddress(args, (Integer)p, ps.kind, out);
-                EXPECT_TRUE(FAILED(ec)) << spec.coclassName.string() << "."
-                                        << spec.name.string()
-                                        << " took an [out, callee] argument";
+                EXPECT_EQ(NOERROR, ec) << spec.coclassName.string() << "."
+                                       << spec.name.string()
+                                       << " refused an [out, callee] argument";
                 if (NOERROR == ec) {
                     setOkay++;
                 }
+
+                /**
+                 * And not the door it does not go in by: an argument coming
+                 * out is not one that is handed a value on the way in, so
+                 * the list says no to that however the memory is looked
+                 * after.
+                 */
+                if (NOERROR == PutInput(args, (Integer)p, ps.kind, out)) {
+                    takenIn++;
+                    ADD_FAILURE() << spec.coclassName.string() << "."
+                                  << spec.name.string()
+                                  << " took an [out, callee] argument in";
+                }
             }
-        }
-
-        AutoPtr<IInterface> object;
-        if (! MakeObject(spec.klass, spec.iid, object)) {
-            continue;
-        }
-
-        ECode ec = spec.method->Invoke(object, args);
-        EXPECT_TRUE(FAILED(ec)) << spec.coclassName.string() << "."
-                                << spec.name.string()
-                                << " was called with an [out, callee] "
-                                << "argument nobody had filled in";
-        if (SUCCEEDED(ec)) {
-            invoked++;
         }
         asked++;
     }
 
-    printf("%d methods declared with an [out, callee] parameter: %d of them "
-           "took the address, %d were called\n", (int)asked, (int)setOkay,
-                                                                (int)invoked);
+    printf("%d methods declared with an [out, callee] parameter: %d of their "
+           "%d such parameters took the address, %d of them took it in\n",
+                     (int)asked, (int)setOkay, (int)calleeParams, (int)takenIn);
     EXPECT_GT(asked, 0) << "no [out, callee] parameter was found to ask about";
-    EXPECT_EQ(0, setOkay);
-    EXPECT_EQ(0, invoked);
+    EXPECT_EQ(calleeParams, setOkay);
+    EXPECT_EQ(0, takenIn);
 }
 
 /**
@@ -3454,7 +3467,8 @@ TEST(ReflectStressFault, AnAddressThatIsNothingIsRefusedAndNotWrittenThrough)
         Boolean has = false;
         for (size_t p = 0; p < spec.params.size(); p++) {
             if ((spec.params[p].io == IOAttribute::OUT) ||
-                                        (spec.params[p].io == IOAttribute::IN_OUT)) {
+                    (spec.params[p].io == IOAttribute::IN_OUT) ||
+                    (spec.params[p].io == IOAttribute::OUT_CALLEE)) {
                 has = true;
             }
         }
@@ -3469,16 +3483,15 @@ TEST(ReflectStressFault, AnAddressThatIsNothingIsRefusedAndNotWrittenThrough)
 
         for (size_t p = 0; p < spec.params.size(); p++) {
             const ParamSpec& ps = spec.params[p];
-            if ((ps.io != IOAttribute::OUT) && (ps.io != IOAttribute::IN_OUT)) {
-                continue;
-            }
 
             /**
-             * An [out, callee] argument is refused for a different reason -
-             * it is nobody's to hand over - and what is being asked here is
-             * about the address, so those are not asked.
+             * Every direction that comes out, [out, callee] among them:
+             * which side is left holding the memory says nothing about
+             * whether the address handed over for it is one, and it is the
+             * address that is being asked about.
              */
-            if (ps.io == IOAttribute::OUT_CALLEE) {
+            if ((ps.io != IOAttribute::OUT) && (ps.io != IOAttribute::IN_OUT) &&
+                                        (ps.io != IOAttribute::OUT_CALLEE)) {
                 continue;
             }
 

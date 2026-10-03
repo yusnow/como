@@ -195,7 +195,9 @@ TEST(CCalendarCGregorianTest, NewAndGetNameTest)
 
     // The Gregorian calendar itself carries no era.
     Array<IEra*> eras;
-    EXPECT_EQ(NOERROR, cal->GetEras(&eras));
+    Array<IEra*>* erasHeld = nullptr;
+    EXPECT_EQ(NOERROR, cal->GetEras(&erasHeld));
+    if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
     EXPECT_TRUE(eras.IsNull());
 
     AutoPtr<IEra> era;
@@ -549,7 +551,9 @@ TEST(CCalendarCJulianCalendarTest, GetErasAndSetEraTest)
     ASSERT_NE(nullptr, cal);
 
     Array<IEra*> eras;
-    EXPECT_EQ(NOERROR, cal->GetEras(&eras));
+    Array<IEra*>* erasHeld = nullptr;
+    EXPECT_EQ(NOERROR, cal->GetEras(&erasHeld));
+    if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
     ASSERT_EQ(2, eras.GetLength());
 
     String name, abbr;
@@ -620,7 +624,9 @@ TEST(CCalendarCLocalGregorianCalendarTest, NewAndGetNameTest)
     EXPECT_STREQ("test", name.string());
 
     Array<IEra*> calendarEras;
-    EXPECT_EQ(NOERROR, cal->GetEras(&calendarEras));
+    Array<IEra*>* calendarErasHeld = nullptr;
+    EXPECT_EQ(NOERROR, cal->GetEras(&calendarErasHeld));
+    if (nullptr != calendarErasHeld) { calendarEras = *calendarErasHeld; delete calendarErasHeld; }
     ASSERT_EQ(2, calendarEras.GetLength());
     EXPECT_EQ(firstEra.Get(), calendarEras[0]);
     EXPECT_EQ(secondEra.Get(), calendarEras[1]);

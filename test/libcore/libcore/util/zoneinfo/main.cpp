@@ -502,7 +502,9 @@ TEST(ZoneInfoTest, TestReadTimeZoneAll)
     String version;
     instance->GetVersion(&version);
     Array<String> availableIDs;
-    instance->GetAvailableIDs(&availableIDs);
+    Array<String>* availableIDsHeld = nullptr;
+    instance->GetAvailableIDs(&availableIDsHeld);
+    if (nullptr != availableIDsHeld) { availableIDs = *availableIDsHeld; delete availableIDsHeld; }
     if (version.Equals("missing")) {
         ASSERT_EQ(1, availableIDs.GetLength());
         EXPECT_STREQ("GMT", availableIDs[0].string());

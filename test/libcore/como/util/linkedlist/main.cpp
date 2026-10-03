@@ -780,14 +780,18 @@ TEST(LinkedListTest, TestTheListIsHandedOutAsAnArray)
     ASSERT_NE(nullptr, asList.Get());
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, asList->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asList->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(3, objs.GetLength());
     for (Integer i = 0;  i < 3;  ++i) {
         EXPECT_EQ(i, IntOf(objs[i]));
     }
 
     Array<IInterface*> ints;
-    EXPECT_EQ(NOERROR, asList->ToArray(como::core::IID_IInteger, &ints));
+    Array<IInterface*>* intsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asList->ToArray(como::core::IID_IInteger, &intsHeld));
+    if (nullptr != intsHeld) { ints = *intsHeld; delete intsHeld; }
     ASSERT_EQ(3, ints.GetLength());
     for (Integer i = 0;  i < 3;  ++i) {
         EXPECT_EQ(i, IntOf(ints[i]));

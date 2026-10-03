@@ -83,7 +83,9 @@ public:
     Array<Byte> Bytes()
     {
         Array<Byte> bytes;
-        EXPECT_TRUE(SUCCEEDED(mSink->ToByteArray(&bytes)));
+        Array<Byte>* bytesHeld = nullptr;
+        EXPECT_TRUE(SUCCEEDED(mSink->ToByteArray(&bytesHeld)));
+        if (nullptr != bytesHeld) { bytes = *bytesHeld; delete bytesHeld; }
         return bytes;
     }
 

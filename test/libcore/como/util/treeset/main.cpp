@@ -594,14 +594,18 @@ TEST(TreeSetTest, TestTheSetIsHandedOutAsAnArray)
     ASSERT_NE(nullptr, asSet.Get());
 
     Array<IInterface*> objs;
-    EXPECT_EQ(NOERROR, asSet->ToArray(&objs));
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(&objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
     ASSERT_EQ(3, objs.GetLength());
     EXPECT_EQ(1, UnboxInt(objs[0]));
     EXPECT_EQ(2, UnboxInt(objs[1]));
     EXPECT_EQ(3, UnboxInt(objs[2]));
 
     Array<IInterface*> ints;
-    EXPECT_EQ(NOERROR, asSet->ToArray(como::core::IID_IInteger, &ints));
+    Array<IInterface*>* intsHeld = nullptr;
+    EXPECT_EQ(NOERROR, asSet->ToArray(como::core::IID_IInteger, &intsHeld));
+    if (nullptr != intsHeld) { ints = *intsHeld; delete intsHeld; }
     ASSERT_EQ(3, ints.GetLength());
     EXPECT_EQ(1, UnboxInt(ints[0]));
     EXPECT_EQ(3, UnboxInt(ints[2]));
