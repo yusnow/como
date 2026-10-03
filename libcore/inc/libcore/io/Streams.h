@@ -74,14 +74,14 @@ public:
      */
     static ECode ReadFully(
         /* [in] */ IInputStream* in,
-        /* [out, callee] */ Array<Byte>* result);
+        /* [out, callee] */ Array<Byte>** result);
 
     /**
      * Returns a byte[] containing the remainder of 'in'.
      */
     static ECode ReadFullyNoClose(
         /* [in] */ IInputStream* in,
-        /* [out, callee] */ Array<Byte>* result);
+        /* [out, callee] */ Array<Byte>** result);
 
     /**
      * Returns the remainder of 'reader' as a string, closing it when done.

@@ -352,7 +352,7 @@ ECode MessageFormat::SetFormat(
 }
 
 ECode MessageFormat::GetFormatsByArgumentIndex(
-    /* [out, callee] */ Array<IFormat*>* formats)
+    /* [out, callee] */ Array<IFormat*>** formats)
 {
     VALIDATE_NOT_NULL(formats);
 
@@ -366,18 +366,18 @@ ECode MessageFormat::GetFormatsByArgumentIndex(
     for (Integer i = 0; i <= mMaxOffset; i++) {
         resultArray.Set(mArgumentNumbers[i], mFormats[i]);
     }
-    *formats = resultArray;
+    *formats = new Array<IFormat*>(resultArray);
     return NOERROR;
 }
 
 ECode MessageFormat::GetFormats(
-    /* [out, callee] */ Array<IFormat*>* formats)
+    /* [out, callee] */ Array<IFormat*>** formats)
 {
     VALIDATE_NOT_NULL(formats);
 
     Array<IFormat*> resultArray(mMaxOffset + 1);
     resultArray.Copy(0, mFormats, 0, mMaxOffset + 1);
-    *formats = resultArray;
+    *formats = new Array<IFormat*>(resultArray);
     return NOERROR;
 }
 
@@ -446,20 +446,22 @@ ECode MessageFormat::FormatToCharacterIterator(
         return CreateAttributedCharacterIterator(String(""), cit);
     }
     Array<IAttributedCharacterIterator*> its;
-    iterators->ToArray(IID_IAttributedCharacterIterator, (Array<IInterface*>*)&its);
+    Array<IAttributedCharacterIterator*>* itsHeld = nullptr;
+    iterators->ToArray(IID_IAttributedCharacterIterator, (Array<IInterface*>**)&itsHeld);
+    if (nullptr != itsHeld) { its = *itsHeld; delete itsHeld; }
     return CreateAttributedCharacterIterator(its, cit);
 }
 
 ECode MessageFormat::Parse(
     /* [in] */ const String& source,
     /* [in] */ IParsePosition* pos,
-    /* [out, callee] */ Array<IInterface*>* result)
+    /* [out, callee] */ Array<IInterface*>** result)
 {
     VALIDATE_NOT_NULL(result);
     VALIDATE_NOT_NULL(pos);
 
     if (source.IsNull()) {
-        *result = {};
+        *result = new Array<IInterface*>({});
         return NOERROR;
     }
 
@@ -484,7 +486,7 @@ ECode MessageFormat::Parse(
             patternOffset += len;
         } else {
             pos->SetErrorIndex(sourceOffset);
-            *result = Array<IInterface*>::Null();
+            *result = new Array<IInterface*>(Array<IInterface*>::Null());
             return NOERROR;  // leave index as is to signal error
         }
 
@@ -505,7 +507,7 @@ ECode MessageFormat::Parse(
 
             if (next < 0) {
                 pos->SetErrorIndex(sourceOffset);
-                *result = Array<IInterface*>::Null();
+                *result = new Array<IInterface*>(Array<IInterface*>::Null());
                 return NOERROR;  // leave index as is to signal error
             } else {
                 String strValue = source.Substring(sourceOffset, next);
@@ -524,7 +526,7 @@ ECode MessageFormat::Parse(
             tempStatus->GetIndex(index);
             if (index == sourceOffset) {
                 pos->SetErrorIndex(sourceOffset);
-                *result = Array<IInterface*>::Null();
+                *result = new Array<IInterface*>(Array<IInterface*>::Null());
                 return NOERROR;  // leave index as is to signal error
             }
             sourceOffset = index;  // update
@@ -535,16 +537,16 @@ ECode MessageFormat::Parse(
         pos->SetIndex(sourceOffset + len);
     } else {
         pos->SetErrorIndex(sourceOffset);
-        *result = Array<IInterface*>::Null();
+        *result = new Array<IInterface*>(Array<IInterface*>::Null());
         return NOERROR;  // leave index as is to signal error
     }
-    *result = resultArray;
+    *result = new Array<IInterface*>(resultArray);
     return NOERROR;
 }
 
 ECode MessageFormat::Parse(
     /* [in] */ const String& source,
-    /* [out, callee] */ Array<IInterface*>* result)
+    /* [out, callee] */ Array<IInterface*>** result)
 {
     VALIDATE_NOT_NULL(result);
 
@@ -566,7 +568,9 @@ ECode MessageFormat::ParseObject(
     /* [out] */ AutoPtr<IInterface>& result)
 {
     Array<IInterface*> resultArray;
-    FAIL_RETURN(Parse(source, pos, &resultArray));
+    Array<IInterface*>* resultArrayHeld = nullptr;
+    FAIL_RETURN(Parse(source, pos, &resultArrayHeld));
+    if (nullptr != resultArrayHeld) { resultArray = *resultArrayHeld; delete resultArrayHeld; }
     result = nullptr;
     if (resultArray.IsNull()) {
         return NOERROR;

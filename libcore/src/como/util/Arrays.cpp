@@ -452,7 +452,7 @@ ECode Arrays::Fill(
 ECode Arrays::CopyOf(
     /* [in] */ const Array<Byte>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<Byte>* newArray)
+    /* [out, callee] */ Array<Byte>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -467,14 +467,14 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
-    *newArray = copy;
+    *newArray = new Array<Byte>(copy);
     return NOERROR;
 }
 
 ECode Arrays::CopyOf(
     /* [in] */ const Array<Integer>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<Integer>* newArray)
+    /* [out, callee] */ Array<Integer>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -489,14 +489,14 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
-    *newArray = copy;
+    *newArray = new Array<Integer>(copy);
     return NOERROR;
 }
 
 ECode Arrays::CopyOf(
     /* [in] */ const Array<Double>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<Double>* newArray)
+    /* [out, callee] */ Array<Double>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -511,14 +511,14 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
-    *newArray = copy;
+    *newArray = new Array<Double>(copy);
     return NOERROR;
 }
 
 ECode Arrays::CopyOf(
     /* [in] */ const Array<String>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<String>* newArray)
+    /* [out, callee] */ Array<String>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -533,14 +533,14 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy[i] = original[i];
     }
-    *newArray = copy;
+    *newArray = new Array<String>(copy);
     return NOERROR;
 }
 
 ECode Arrays::CopyOf(
     /* [in] */ const Array<IInterface*>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<IInterface*>* newArray)
+    /* [out, callee] */ Array<IInterface*>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -555,14 +555,14 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy.Set(i, original[i]);
     }
-    *newArray = copy;
+    *newArray = new Array<IInterface*>(copy);
     return NOERROR;
 }
 
 ECode Arrays::CopyOf(
     /* [in] */ const Array<Long>& original,
     /* [in] */ Integer newLength,
-    /* [out, callee] */ Array<Long>* newArray)
+    /* [out, callee] */ Array<Long>** newArray)
 {
     VALIDATE_NOT_NULL(newArray);
 
@@ -577,7 +577,7 @@ ECode Arrays::CopyOf(
     for (Integer i = 0; i < N; i++) {
         copy.Set(i, original[i]);
     }
-    *newArray = copy;
+    *newArray = new Array<Long>(copy);
     return NOERROR;
 }
 
@@ -595,11 +595,11 @@ public:
         /* [in] */ Integer& size) override;
 
     ECode ToArray(
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode ToArray(
         /* [in] */ const InterfaceID& iid,
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode Get(
         /* [in] */ Integer index,
@@ -632,17 +632,17 @@ ECode ArraysArrayList::GetSize(
 }
 
 ECode ArraysArrayList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = mA.Clone();
+    *objs = new Array<IInterface*>(mA.Clone());
     return NOERROR;
 }
 
 ECode ArraysArrayList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -656,7 +656,7 @@ ECode ArraysArrayList::ToArray(
          */
         ret.Set(i, (nullptr == mA[i]) ? nullptr : mA[i]->Probe(iid));
     }
-    *objs = ret;
+    *objs = new Array<IInterface*>(ret);
     return NOERROR;
 }
 

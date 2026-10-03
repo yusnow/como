@@ -90,11 +90,11 @@ ECode StackTrace::FillInStackTrace()
 }
 
 ECode StackTrace::GetStackTrace(
-    /* [out, callee] */ Array<IStackTraceElement*>* stack)
+    /* [out, callee] */ Array<IStackTraceElement*>** stack)
 {
     VALIDATE_NOT_NULL(stack);
 
-    *stack = GetOurStackTrace().Clone();
+    *stack = new Array<IStackTraceElement*>(GetOurStackTrace().Clone());
     return NOERROR;
 }
 

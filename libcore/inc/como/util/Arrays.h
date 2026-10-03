@@ -98,32 +98,32 @@ public:
     static ECode CopyOf(
         /* [in] */ const Array<Byte>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<Byte>* newArray);
+        /* [out, callee] */ Array<Byte>** newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<Long>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<Long>* newArray);
+        /* [out, callee] */ Array<Long>** newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<Integer>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<Integer>* newArray);
+        /* [out, callee] */ Array<Integer>** newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<Double>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<Double>* newArray);
+        /* [out, callee] */ Array<Double>** newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<String>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<String>* newArray);
+        /* [out, callee] */ Array<String>** newArray);
 
     static ECode CopyOf(
         /* [in] */ const Array<IInterface*>& original,
         /* [in] */ Integer newLength,
-        /* [out, callee] */ Array<IInterface*>* newArray);
+        /* [out, callee] */ Array<IInterface*>** newArray);
 
     static ECode AsList(
         /* [in] */ const Array<IInterface*>& a,

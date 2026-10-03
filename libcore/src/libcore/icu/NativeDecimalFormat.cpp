@@ -235,7 +235,7 @@ ECode NativeDecimalFormat::SetDecimalFormatSymbols(
 ECode NativeDecimalFormat::FormatBigDecimal(
     /* [in] */ IBigDecimal* value,
     /* [in] */ IFieldPosition* field,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(value), fpi, result));
@@ -248,7 +248,7 @@ ECode NativeDecimalFormat::FormatBigDecimal(
 ECode NativeDecimalFormat::FormatBigInteger(
     /* [in] */ IBigInteger* value,
     /* [in] */ IFieldPosition* field,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(value), fpi, result));
@@ -261,7 +261,7 @@ ECode NativeDecimalFormat::FormatBigInteger(
 ECode NativeDecimalFormat::FormatLong(
     /* [in] */ Long value,
     /* [in] */ IFieldPosition* field,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatLong(mAddress, value, fpi, result));
@@ -274,7 +274,7 @@ ECode NativeDecimalFormat::FormatLong(
 ECode NativeDecimalFormat::FormatDouble(
     /* [in] */ Double value,
     /* [in] */ IFieldPosition* field,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     AutoPtr<FieldPositionIterator> fpi = FieldPositionIterator::ForFieldPosition(field);
     FAIL_RETURN(FormatDouble(mAddress, value, fpi, result));
@@ -334,19 +334,25 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
     String text;
     if (nullptr != IBigInteger::Probe(number) || nullptr != IBigDecimal::Probe(number)) {
         Array<Char> out;
-        FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(number), fpIter, &out));
+        Array<Char>* outHeld = nullptr;
+        FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(number), fpIter, &outHeld));
+        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
         text = String::ValueOf(out);
     } else if (nullptr != IDouble::Probe(number) || nullptr != IFloat::Probe(number)) {
         Double dv;
         number->DoubleValue(dv);
         Array<Char> out;
-        FAIL_RETURN(FormatDouble(mAddress, dv, fpIter, &out));
+        Array<Char>* outHeld = nullptr;
+        FAIL_RETURN(FormatDouble(mAddress, dv, fpIter, &outHeld));
+        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
         text = String::ValueOf(out);
     } else {
         Long lv;
         number->LongValue(lv);
         Array<Char> out;
-        FAIL_RETURN(FormatLong(mAddress, lv, fpIter, &out));
+        Array<Char>* outHeld = nullptr;
+        FAIL_RETURN(FormatLong(mAddress, lv, fpIter, &outHeld));
+        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
         text = String::ValueOf(out);
     }
 
@@ -750,7 +756,7 @@ static ECode Format(
     /* [in] */ HANDLE addr,
     /* [in] */ NativeDecimalFormat::FieldPositionIterator* fieldPositionIterator,
     /* [in] */ T value,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     UErrorCode status = U_ZERO_ERROR;
     U_ICU_NAMESPACE::UnicodeString s;
@@ -760,7 +766,7 @@ static ECode Format(
         fieldPositionIterator ? &nativeFieldPositionIterator : nullptr;
     fmt->format(value, s, fpi, status);
     FAIL_RETURN(MaybeThrowIcuException("format", status));
-    *result = FormatResult(s, fpi, fieldPositionIterator);
+    *result = new Array<Char>(FormatResult(s, fpi, fieldPositionIterator));
     return NOERROR;
 }
 
@@ -790,7 +796,7 @@ ECode NativeDecimalFormat::FormatLong(
     /* [in] */ HANDLE addr,
     /* [in] */ Long value,
     /* [in] */ FieldPositionIterator* fieldPositionIterator,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     return Format<int64_t>(addr, fieldPositionIterator, value, result);
 }
@@ -799,7 +805,7 @@ ECode NativeDecimalFormat::FormatDouble(
     /* [in] */ HANDLE addr,
     /* [in] */ Double value,
     /* [in] */ FieldPositionIterator* fieldPositionIterator,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     return Format(addr, fieldPositionIterator, value, result);
 }
@@ -808,10 +814,10 @@ ECode NativeDecimalFormat::FormatDigitList(
     /* [in] */ HANDLE addr,
     /* [in] */ const String& value,
     /* [in] */ FieldPositionIterator* fieldPositionIterator,
-    /* [out, callee] */ Array<Char>* result)
+    /* [out, callee] */ Array<Char>** result)
 {
     if (value.IsNull()) {
-        *result = Array<Char>::Null();
+        *result = new Array<Char>(Array<Char>::Null());
         return NOERROR;
     }
     U_ICU_NAMESPACE::StringPiece sp(value.string());

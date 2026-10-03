@@ -2380,7 +2380,9 @@ AutoPtr<IBaseCalendar> GregorianCalendar::GetJulianCalendarSystem()
         AutoPtr<ICalendarSystem> cs;
         CalendarSystem::ForName("julian", cs);
         sJcal = IJulianCalendar::Probe(cs);
-        cs->GetEras(&sJeras);
+        Array<IEra*>* sJerasHeld = nullptr;
+        cs->GetEras(&sJerasHeld);
+        if (nullptr != sJerasHeld) { sJeras = *sJerasHeld; delete sJerasHeld; }
     }
     return IBaseCalendar::Probe(sJcal);
 }

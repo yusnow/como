@@ -470,7 +470,9 @@ ECode NativeConverter::SetCallbackEncode(
     encoder->GetMalformedInputAction(action1);
     encoder->GetUnmappableCharacterAction(action2);
     Array<Byte> replacement;
-    encoder->GetReplacement(&replacement);
+    Array<Byte>* replacementHeld = nullptr;
+    encoder->GetReplacement(&replacementHeld);
+    if (nullptr != replacementHeld) { replacement = *replacementHeld; delete replacementHeld; }
     return SetCallbackEncode(handle, TranslateCodingErrorAction(action1),
                              TranslateCodingErrorAction(action2), replacement);
 }

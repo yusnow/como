@@ -21,11 +21,11 @@ namespace como {
 namespace text {
 
 ECode NumberFormatFactory::GetAvailableLocales(
-    /* [out, callee] */ Array<ILocale*>* locales)
+    /* [out, callee] */ Array<ILocale*>** locales)
 {
     VALIDATE_NOT_NULL(locales);
 
-    *locales = NumberFormat::GetAvailableLocales();
+    *locales = new Array<ILocale*>(NumberFormat::GetAvailableLocales());
     return NOERROR;
 }
 

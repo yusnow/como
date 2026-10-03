@@ -200,14 +200,14 @@ ECode HashSet::RetainAll(
 }
 
 ECode HashSet::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractSet::ToArray(objs);
 }
 
 ECode HashSet::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractSet::ToArray(iid, objs);
 }

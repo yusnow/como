@@ -196,12 +196,12 @@ public:
 
     ECode DivideAndRemainder(
         /* [in] */ IBigDecimal* divisor,
-        /* [out, callee] */ Array<IBigDecimal*>* quotAndRem) override;
+        /* [out, callee] */ Array<IBigDecimal*>** quotAndRem) override;
 
     ECode DivideAndRemainder(
         /* [in] */ IBigDecimal* divisor,
         /* [in] */ IMathContext* mc,
-        /* [out, callee] */ Array<IBigDecimal*>* quotAndRem) override;
+        /* [out, callee] */ Array<IBigDecimal*>** quotAndRem) override;
 
     ECode Pow(
         /* [in] */ Integer n,

@@ -125,7 +125,7 @@ private:
 
     ECode Compile(
         /* [in] */ const String& pattern,
-        /* [out, callee] */ Array<Char>* compiledFormat);
+        /* [out, callee] */ Array<Char>** compiledFormat);
 
     static ECode Encode(
         /* [in] */ Integer tag,

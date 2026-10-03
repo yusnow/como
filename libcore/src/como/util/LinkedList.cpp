@@ -296,7 +296,9 @@ ECode LinkedList::AddAll(
     FAIL_RETURN(CheckPositionIndex(index));
 
     Array<IInterface*> a;
-    FAIL_RETURN(c->ToArray(&a));
+    Array<IInterface*>* aHeld = nullptr;
+    FAIL_RETURN(c->ToArray(&aHeld));
+    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
     Integer numNew = a.GetLength();
     if (numNew == 0) {
         if (nullptr != result) {
@@ -693,7 +695,7 @@ ECode LinkedList::CloneImpl(
 }
 
 ECode LinkedList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -702,13 +704,13 @@ ECode LinkedList::ToArray(
     for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         result.Set(i++, x->mItem);
     }
-    *objs = result;
+    *objs = new Array<IInterface*>(result);
     return NOERROR;
 }
 
 ECode LinkedList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -717,7 +719,7 @@ ECode LinkedList::ToArray(
     for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         result.Set(i++, x->mItem->Probe(iid));
     }
-    *objs = result;
+    *objs = new Array<IInterface*>(result);
     return NOERROR;
 }
 

@@ -83,7 +83,7 @@ ECode CharsetEncoder::GetCharset(
 }
 
 ECode CharsetEncoder::GetReplacement(
-    /* [out, callee] */ Array<Byte>* replacement)
+    /* [out, callee] */ Array<Byte>** replacement)
 {
     VALIDATE_NOT_NULL(replacement);
 
@@ -112,7 +112,9 @@ ECode CharsetEncoder::ReplaceWith(
         Logger::E("CharsetEncoder", "Illegal replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    Arrays::CopyOf(newReplacement, newReplacement.GetLength(), &mReplacement);
+    Array<Byte>* mReplacementHeld = nullptr;
+    Arrays::CopyOf(newReplacement, newReplacement.GetLength(), &mReplacementHeld);
+    if (nullptr != mReplacementHeld) { mReplacement = *mReplacementHeld; delete mReplacementHeld; }
     ImplReplaceWith(mReplacement);
     return NOERROR;
 }

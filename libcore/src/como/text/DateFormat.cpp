@@ -188,11 +188,11 @@ ECode DateFormat::Set24HourTimePref(
 }
 
 ECode DateFormat::GetAvailableLocales(
-    /* [out, callee] */ Array<ILocale*>* locales)
+    /* [out, callee] */ Array<ILocale*>** locales)
 {
     VALIDATE_NOT_NULL(locales);
 
-    *locales = ICU::GetAvailableLocales();
+    *locales = new Array<ILocale*>(ICU::GetAvailableLocales());
     return NOERROR;
 }
 

@@ -42,7 +42,7 @@ public:
         /* [out] */ AutoPtr<ICharset>& cs) override;
 
     ECode GetReplacement(
-        /* [out, callee] */ Array<Byte>* replacement) override;
+        /* [out, callee] */ Array<Byte>** replacement) override;
 
     ECode ReplaceWith(
         /* [in] */ const Array<Byte>& newReplacement) override;

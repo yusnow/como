@@ -425,7 +425,9 @@ ECode Thread::CountStackFrames(
     /* [out] */ Integer& frameNum)
 {
     Array<IStackTraceElement*> frames;
-    GetStackTrace(&frames);
+    Array<IStackTraceElement*>* framesHeld = nullptr;
+    GetStackTrace(&framesHeld);
+    if (nullptr != framesHeld) { frames = *framesHeld; delete framesHeld; }
     frameNum = frames.GetLength();
     return NOERROR;
 }
@@ -492,7 +494,9 @@ void Thread::DumpStack()
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
     Array<IStackTraceElement*> frames;
-    t->GetStackTrace(&frames);
+    Array<IStackTraceElement*>* framesHeld = nullptr;
+    t->GetStackTrace(&framesHeld);
+    if (nullptr != framesHeld) { frames = *framesHeld; delete framesHeld; }
     for (Integer i = 0; i < frames.GetLength(); i++) {
         Logger::D("Thread", "Frame[%d] %s", i, Object::ToString(frames[i]).string());
     }
@@ -591,7 +595,7 @@ Array<IStackTraceElement*> Thread::Get_EMPTY_STACK_TRACE()
 }
 
 ECode Thread::GetStackTrace(
-    /* [out, callee] */ Array<IStackTraceElement*>* trace)
+    /* [out, callee] */ Array<IStackTraceElement*>** trace)
 {
     VALIDATE_NOT_NULL(trace);
 
@@ -600,7 +604,7 @@ ECode Thread::GetStackTrace(
 
     ECode ec = strace->GetStackTrace(trace);
     if (FAILED(ec)) {
-        *trace = Get_EMPTY_STACK_TRACE();
+        *trace = new Array<IStackTraceElement*>(Get_EMPTY_STACK_TRACE());
     }
     return NOERROR;
 }

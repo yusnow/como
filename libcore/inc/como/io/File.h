@@ -157,22 +157,22 @@ public:
     ECode DeleteOnExit() override;
 
     ECode List(
-        /* [out, callee] */ Array<String>* files) override;
+        /* [out, callee] */ Array<String>** files) override;
 
     ECode List(
         /* [in] */ IFilenameFilter* filter,
-        /* [out, callee] */ Array<String>* files) override;
+        /* [out, callee] */ Array<String>** files) override;
 
     ECode ListFiles(
-        /* [out, callee] */ Array<IFile*>* files) override;
+        /* [out, callee] */ Array<IFile*>** files) override;
 
     ECode ListFiles(
         /* [in] */ IFilenameFilter* filter,
-        /* [out, callee] */ Array<IFile*>* files) override;
+        /* [out, callee] */ Array<IFile*>** files) override;
 
     ECode ListFiles(
         /* [in] */ IFileFilter* filter,
-        /* [out, callee] */ Array<IFile*>* files) override;
+        /* [out, callee] */ Array<IFile*>** files) override;
 
     ECode Mkdir(
         /* [out] */ Boolean& succeeded) override;
@@ -222,7 +222,7 @@ public:
         /* [out] */ Boolean& executable) override;
 
     static ECode ListRoots(
-        /* [out, callee] */ Array<IFile*>* roots);
+        /* [out, callee] */ Array<IFile*>** roots);
 
     ECode GetTotalSpace(
         /* [out] */ Long& space) override;

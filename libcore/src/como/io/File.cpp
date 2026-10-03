@@ -501,7 +501,7 @@ ECode File::DeleteOnExit()
 }
 
 ECode File::List(
-    /* [out, callee] */ Array<String>* files)
+    /* [out, callee] */ Array<String>** files)
 {
     VALIDATE_NOT_NULL(files);
 
@@ -510,7 +510,7 @@ ECode File::List(
         FAIL_RETURN(security->CheckRead(mPath));
     }
     if (IsInvalid()) {
-        *files = Array<String>::Null();
+        *files = new Array<String>(Array<String>::Null());
         return NOERROR;
     }
     return GetFS()->List(this, files);
@@ -518,14 +518,16 @@ ECode File::List(
 
 ECode File::List(
     /* [in] */ IFilenameFilter* filter,
-    /* [out, callee] */ Array<String>* files)
+    /* [out, callee] */ Array<String>** files)
 {
     VALIDATE_NOT_NULL(files);
 
     Array<String> names;
-    FAIL_RETURN(List(&names));
+    Array<String>* namesHeld = nullptr;
+    FAIL_RETURN(List(&namesHeld));
+    if (nullptr != namesHeld) { names = *namesHeld; delete namesHeld; }
     if (names.IsNull() || nullptr == filter) {
-        *files = names;
+        *files = new Array<String>(names);
         return NOERROR;
     }
     AutoPtr<IList> v;
@@ -537,20 +539,24 @@ ECode File::List(
         }
     }
     Array<ICharSequence*> seqs;
-    v->ToArray(IID_ICharSequence, (Array<IInterface*>*)&seqs);
-    *files = CoreUtils::Unbox(seqs);
+    Array<ICharSequence*>* seqsHeld = nullptr;
+    v->ToArray(IID_ICharSequence, (Array<IInterface*>**)&seqsHeld);
+    if (nullptr != seqsHeld) { seqs = *seqsHeld; delete seqsHeld; }
+    *files = new Array<String>(CoreUtils::Unbox(seqs));
     return NOERROR;
 }
 
 ECode File::ListFiles(
-    /* [out, callee] */ Array<IFile*>* files)
+    /* [out, callee] */ Array<IFile*>** files)
 {
     VALIDATE_NOT_NULL(files);
 
     Array<String> ss;
-    FAIL_RETURN(List(&ss));
+    Array<String>* ssHeld = nullptr;
+    FAIL_RETURN(List(&ssHeld));
+    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
     if (ss.IsNull()) {
-        *files = Array<IFile*>::Null();
+        *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;
     }
     Integer n = ss.GetLength();
@@ -560,20 +566,22 @@ ECode File::ListFiles(
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));
         fs.Set(i, f);
     }
-    *files = fs;
+    *files = new Array<IFile*>(fs);
     return NOERROR;
 }
 
 ECode File::ListFiles(
     /* [in] */ IFilenameFilter* filter,
-    /* [out, callee] */ Array<IFile*>* files)
+    /* [out, callee] */ Array<IFile*>** files)
 {
     VALIDATE_NOT_NULL(files);
 
     Array<String> ss;
-    FAIL_RETURN(List(&ss));
+    Array<String>* ssHeld = nullptr;
+    FAIL_RETURN(List(&ssHeld));
+    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
     if (ss.IsNull()) {
-        *files = Array<IFile*>::Null();
+        *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;
     }
     AutoPtr<IList> v;
@@ -586,19 +594,21 @@ ECode File::ListFiles(
             v->Add(f);
         }
     }
-    return v->ToArray((Array<IInterface*>*)files);
+    return v->ToArray((Array<IInterface*>**)files);
 }
 
 ECode File::ListFiles(
     /* [in] */ IFileFilter* filter,
-    /* [out, callee] */ Array<IFile*>* files)
+    /* [out, callee] */ Array<IFile*>** files)
 {
     VALIDATE_NOT_NULL(files);
 
     Array<String> ss;
-    FAIL_RETURN(List(&ss));
+    Array<String>* ssHeld = nullptr;
+    FAIL_RETURN(List(&ssHeld));
+    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
     if (ss.IsNull()) {
-        *files = Array<IFile*>::Null();
+        *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;
     }
     AutoPtr<IList> v;
@@ -611,7 +621,7 @@ ECode File::ListFiles(
             v->Add(f);
         }
     }
-    return v->ToArray((Array<IInterface*>*)files);
+    return v->ToArray((Array<IInterface*>**)files);
 }
 
 ECode File::Mkdir(
@@ -805,7 +815,7 @@ ECode File::CanExecute(
 }
 
 ECode File::ListRoots(
-    /* [out, callee] */ Array<IFile*>* roots)
+    /* [out, callee] */ Array<IFile*>** roots)
 {
     return GetFS()->ListRoots(roots);
 }

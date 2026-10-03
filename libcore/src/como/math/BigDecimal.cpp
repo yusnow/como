@@ -934,7 +934,9 @@ ECode BigDecimal::DivideBigIntegers(
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
     Array<IBigInteger*> quotAndRem;
-    scaledDividend->DivideAndRemainder(scaledDivisor, &quotAndRem);
+    Array<IBigInteger*>* quotAndRemHeld = nullptr;
+    scaledDividend->DivideAndRemainder(scaledDivisor, &quotAndRemHeld);
+    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
     // If after division there is a remainder...
     AutoPtr<IBigInteger> quotient = quotAndRem[0];
     AutoPtr<IBigInteger> remainder = quotAndRem[1];
@@ -1038,6 +1040,7 @@ ECode BigDecimal::Divide(
     AutoPtr<IBigInteger> q = divisorObj->GetUnscaledValue();
     AutoPtr<IBigInteger> gcd;  // greatest common divisor between 'p' and 'q'
     Array<IBigInteger*> quotAndRem;
+    Array<IBigInteger*>* quotAndRemHeld = nullptr;
     Long diffScale = (Long)mScale - divisorObj->mScale;
     Integer newScale;  // the new scale for final quotient
     Integer k;         // number of factors "2" in 'q'
@@ -1062,7 +1065,8 @@ ECode BigDecimal::Divide(
     q->ShiftRight(k, q);
     // To simplify all "5" factors of q, dividing by 5^l
     do {
-        q->DivideAndRemainder(GetFIVE_POW()[i], &quotAndRem);
+        q->DivideAndRemainder(GetFIVE_POW()[i], &quotAndRemHeld);
+        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
         if (quotAndRem[1]->Signum(sign), sign == 0) {
             l += i;
             if (i < lastPow) {
@@ -1121,6 +1125,7 @@ ECode BigDecimal::Divide(
     Integer lastPow = GetTEN_POW().GetLength() - 1;  // last power of ten
     AutoPtr<IBigInteger> integerQuot;                // for temporal results
     Array<IBigInteger*> quotAndRem{GetUnscaledValue()};
+    Array<IBigInteger*>* quotAndRemHeld = nullptr;
     // In special cases it reduces the problem to call the dual method
     if ((precision == 0) || IsZero() || divisorObj->IsZero()) {
         return Divide(divisor, result);
@@ -1132,7 +1137,8 @@ ECode BigDecimal::Divide(
         quotAndRem.Set(0, bi1);
         newScale += trailingZeros;
     }
-    quotAndRem[0]->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRem);
+    quotAndRem[0]->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRemHeld);
+    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
     integerQuot = quotAndRem[0];
     // Calculating the exact quotient with at least 'mc.precision()' digits
     Integer sign;
@@ -1152,7 +1158,8 @@ ECode BigDecimal::Divide(
         // To strip trailing zeros until the preferred scale is reached
         Boolean set;
         while (integerQuot->TestBit(0, set), !set) {
-            integerQuot->DivideAndRemainder(GetTEN_POW()[i], &quotAndRem);
+            integerQuot->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
+            if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
             Integer sign;
             if ((quotAndRem[1]->Signum(sign), sign == 0) && (newScale - i >= diffScale)) {
                 newScale -= i;
@@ -1214,7 +1221,9 @@ ECode BigDecimal::DivideToIntegralValue(
         Boolean set;
         while (integralValue->TestBit(0, set), !set) {
             Array<IBigInteger*> quotAndRem;
-            integralValue->DivideAndRemainder(GetTEN_POW()[i], &quotAndRem);
+            Array<IBigInteger*>* quotAndRemHeld = nullptr;
+            integralValue->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
+            if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
             Integer sign;
             if ((quotAndRem[1]->Signum(sign), sign == 0) && (tempScale - i >= newScale)) {
                 tempScale -= i;
@@ -1260,6 +1269,7 @@ ECode BigDecimal::DivideToIntegralValue(
     Long newScale = diffScale;
     Long quotPrecision = diffPrecision - diffScale + 1;
     Array<IBigInteger*> quotAndRem(2);
+    Array<IBigInteger*>* quotAndRemHeld = nullptr;
     // In special cases it call the dual method
     if ((mcPrecision == 0) || IsZero() || divisorObj->IsZero()) {
         return DivideToIntegralValue(divisor, result);
@@ -1291,7 +1301,8 @@ ECode BigDecimal::DivideToIntegralValue(
         // Let be:   (u1 * 10^exp) / u2 = [q,r]
         AutoPtr<IBigInteger> bi1, bi2;
         GetUnscaledValue()->Multiply(Multiplication::PowerOf10(exp), bi1);
-        bi1->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRem);
+        bi1->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRemHeld);
+        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
         newScale += exp;  // To fix the scale
         exp = -newScale;  // The remaining power of ten
         // If after division there is a remainder...
@@ -1333,7 +1344,8 @@ ECode BigDecimal::DivideToIntegralValue(
     // To strip trailing zeros until the specified precision is reached
     Boolean set;
     while (strippedBI->TestBit(0, set), !set) {
-        strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRem);
+        strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
+        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
         if ((quotAndRem[1]->Signum(sign), sign == 0) &&
             ((resultPrecision - i >= mcPrecision) || (newScale - i >= diffScale))) {
             resultPrecision -= i;
@@ -1367,7 +1379,9 @@ ECode BigDecimal::Remainder(
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
     Array<IBigDecimal*> quotAndRem;
-    FAIL_RETURN(DivideAndRemainder(divisor, &quotAndRem));
+    Array<IBigDecimal*>* quotAndRemHeld = nullptr;
+    FAIL_RETURN(DivideAndRemainder(divisor, &quotAndRemHeld));
+    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
     result = quotAndRem[1];
     return NOERROR;
 }
@@ -1378,43 +1392,45 @@ ECode BigDecimal::Remainder(
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
     Array<IBigDecimal*> quotAndRem;
-    FAIL_RETURN(DivideAndRemainder(divisor, mc, &quotAndRem));
+    Array<IBigDecimal*>* quotAndRemHeld = nullptr;
+    FAIL_RETURN(DivideAndRemainder(divisor, mc, &quotAndRemHeld));
+    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
     result = quotAndRem[1];
     return NOERROR;
 }
 
 ECode BigDecimal::DivideAndRemainder(
     /* [in] */ IBigDecimal* divisor,
-    /* [out, callee] */ Array<IBigDecimal*>* quotAndRem)
+    /* [out, callee] */ Array<IBigDecimal*>** quotAndRem)
 {
     VALIDATE_NOT_NULL(quotAndRem);
 
-    *quotAndRem = Array<IBigDecimal*>(2);
+    *quotAndRem = new Array<IBigDecimal*>(Array<IBigDecimal*>(2));
 
     AutoPtr<IBigDecimal> quotient, remainder, tempBD;
     FAIL_RETURN(DivideToIntegralValue(divisor, quotient));
-    quotAndRem->Set(0, quotient);
-    (*quotAndRem)[0]->Multiply(divisor, tempBD);
+    (*quotAndRem)->Set(0, quotient);
+    (**quotAndRem)[0]->Multiply(divisor, tempBD);
     Subtract(tempBD, remainder);
-    quotAndRem->Set(1, remainder);
+    (*quotAndRem)->Set(1, remainder);
     return NOERROR;
 }
 
 ECode BigDecimal::DivideAndRemainder(
     /* [in] */ IBigDecimal* divisor,
     /* [in] */ IMathContext* mc,
-    /* [out, callee] */ Array<IBigDecimal*>* quotAndRem)
+    /* [out, callee] */ Array<IBigDecimal*>** quotAndRem)
 {
     VALIDATE_NOT_NULL(quotAndRem);
 
-    *quotAndRem = Array<IBigDecimal*>(2);
+    *quotAndRem = new Array<IBigDecimal*>(Array<IBigDecimal*>(2));
 
     AutoPtr<IBigDecimal> quotient, remainder, tempBD;
     FAIL_RETURN(DivideToIntegralValue(divisor, mc, quotient));
-    quotAndRem->Set(0, quotient);
-    (*quotAndRem)[0]->Multiply(divisor, tempBD);
+    (*quotAndRem)->Set(0, quotient);
+    (**quotAndRem)[0]->Multiply(divisor, tempBD);
     Subtract(tempBD, remainder);
-    quotAndRem->Set(1, remainder);
+    (*quotAndRem)->Set(1, remainder);
     return NOERROR;
 }
 
@@ -1763,12 +1779,14 @@ ECode BigDecimal::StripTrailingZeros(
     }
     AutoPtr<IBigInteger> strippedBI = GetUnscaledValue();
     Array<IBigInteger*> quotAndRem;
+    Array<IBigInteger*>* quotAndRemHeld = nullptr;
 
     // while the number is even...
     Boolean set;
     while (strippedBI->TestBit(0, set), !set) {
         // To divide by 10^i
-        strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRem);
+        strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
+        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
         // To look the remainder
         Integer sign;
         if (quotAndRem[1]->Signum(sign), sign == 0) {
@@ -2104,6 +2122,7 @@ ECode BigDecimal::ToBigIntegerExact(
         return GetUnscaledValue()->Multiply(Multiplication::PowerOf10(-(Long)mScale), value);
     } else {
         Array<IBigInteger*> integerAndFraction;
+        Array<IBigInteger*>* integerAndFractionHeld = nullptr;
         // An optimization before do a heavy division
         if (mScale > ApproxPrecision()) {
             Logger::E("BigDecimal", "Rounding necessary");
@@ -2116,7 +2135,8 @@ ECode BigDecimal::ToBigIntegerExact(
             return E_ARITHMETIC_EXCEPTION;
         }
         GetUnscaledValue()->DivideAndRemainder(Multiplication::PowerOf10(mScale),
-                                               &integerAndFraction);
+                                               &integerAndFractionHeld);
+                                               if (nullptr != integerAndFractionHeld) { integerAndFraction = *integerAndFractionHeld; delete integerAndFractionHeld; }
         Integer sign;
         if (integerAndFraction[1]->Signum(sign), sign != 0) {
             // It exists a non-zero fractional part
@@ -2250,6 +2270,7 @@ ECode BigDecimal::DoubleValue(
         mantissa = std::move(tempBI);
     } else {
         Array<IBigInteger*> quotAndRem;
+        Array<IBigInteger*>* quotAndRemHeld = nullptr;
         AutoPtr<IBigInteger> powerOfTen = Multiplication::PowerOf10(mScale);
         Integer k = 100 - (Integer)powerOfTwo;
         Integer compRem;
@@ -2263,7 +2284,8 @@ ECode BigDecimal::DoubleValue(
             exponent -= k;
         }
         // Computing (mantissa * 2^k) / 10^s
-        mantissa->DivideAndRemainder(powerOfTen, &quotAndRem);
+        mantissa->DivideAndRemainder(powerOfTen, &quotAndRemHeld);
+        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
 
         // To check if the fractional part >= 0.5
         // The shifted value is a new object, it must be kept by an AutoPtr.
@@ -2369,7 +2391,9 @@ ECode BigDecimal::InplaceRound(
     // Getting the integer part and the discarded fraction
     AutoPtr<IBigInteger> sizeOfFraction = Multiplication::PowerOf10(discardedPrecision);
     Array<IBigInteger*> integerAndFraction;
-    GetUnscaledValue()->DivideAndRemainder(sizeOfFraction, &integerAndFraction);
+    Array<IBigInteger*>* integerAndFractionHeld = nullptr;
+    GetUnscaledValue()->DivideAndRemainder(sizeOfFraction, &integerAndFractionHeld);
+    if (nullptr != integerAndFractionHeld) { integerAndFraction = *integerAndFractionHeld; delete integerAndFractionHeld; }
     Long newScale = (Long)mScale - discardedPrecision;
     Integer compRem;
     AutoPtr<IBigDecimal> tempBD;

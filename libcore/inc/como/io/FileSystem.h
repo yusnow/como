@@ -103,7 +103,7 @@ public:
 
     virtual ECode List(
         /* [in] */ IFile* f,
-        /* [out, callee] */ Array<String>* elements) = 0;
+        /* [out, callee] */ Array<String>** elements) = 0;
 
     virtual ECode CreateDirectory(
         /* [in] */ IFile* f,
@@ -124,7 +124,7 @@ public:
         /* [out] */ Boolean* succeeded) = 0;
 
     virtual ECode ListRoots(
-        /* [out, callee] */ Array<IFile*>* roots) = 0;
+        /* [out, callee] */ Array<IFile*>** roots) = 0;
 
     virtual ECode GetSpace(
         /* [in] */ IFile* f,

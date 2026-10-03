@@ -747,7 +747,9 @@ Array<ILocale*> ICU::LocalesFromStrings(
         set->Add(LocaleFromIcuLocaleId(localeName));
     }
     Array<ILocale*> locales;
-    set->ToArray(IID_ILocale, (Array<IInterface*>*)&locales);
+    Array<ILocale*>* localesHeld = nullptr;
+    set->ToArray(IID_ILocale, (Array<IInterface*>**)&localesHeld);
+    if (nullptr != localesHeld) { locales = *localesHeld; delete localesHeld; }
     return locales;
 }
 

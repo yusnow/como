@@ -41,23 +41,23 @@ ECode Package::GetAnnotation(
 }
 
 ECode Package::GetAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
 ECode Package::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
@@ -70,23 +70,23 @@ ECode Package::GetDeclaredAnnotation(
 }
 
 ECode Package::GetDeclaredAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
 ECode Package::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 

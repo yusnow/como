@@ -466,6 +466,7 @@ ECode ConcurrentLinkedQueue::ToString(
     /* [out] */ String& desc)
 {
     Array<String> a;
+    Array<String>* aHeld = nullptr;
 RESTART_FROM_HEAD:
     for (;;) {
         Integer charLength = 0;
@@ -476,7 +477,8 @@ RESTART_FROM_HEAD:
                 if (a.IsNull()) {
                     a = Array<String>(4);
                 } else if (size == a.GetLength()) {
-                    Arrays::CopyOf(a, 2 * size, &a);
+                    Arrays::CopyOf(a, 2 * size, &aHeld);
+                    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
                 }
                 String s = Object::ToString(item);
                 a[size++] = s;
@@ -502,6 +504,7 @@ RESTART_FROM_HEAD:
 Array<IInterface*> ConcurrentLinkedQueue::ToArrayInternal()
 {
     Array<IInterface*> x;
+    Array<IInterface*>* xHeld = nullptr;
 RESTART_FROM_HEAD:
     for (;;) {
         Integer size = 0;
@@ -511,7 +514,8 @@ RESTART_FROM_HEAD:
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
                 } else if (size == x.GetLength()) {
-                    Arrays::CopyOf(x, 2 * (size + 4), &x);
+                    Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
+                    if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
                 }
                 x.Set(size++, item);
             }
@@ -527,7 +531,8 @@ RESTART_FROM_HEAD:
         if (size == x.GetLength()) {
             return x;
         } else {
-            Arrays::CopyOf(x, size, &x);
+            Arrays::CopyOf(x, size, &xHeld);
+            if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
             return x;
         }
     }
@@ -537,6 +542,7 @@ Array<IInterface*> ConcurrentLinkedQueue::ToArrayInternal(
     /* [in] */ const InterfaceID& iid)
 {
     Array<IInterface*> x;
+    Array<IInterface*>* xHeld = nullptr;
 RESTART_FROM_HEAD:
     for (;;) {
         Integer size = 0;
@@ -546,7 +552,8 @@ RESTART_FROM_HEAD:
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
                 } else if (size == x.GetLength()) {
-                    Arrays::CopyOf(x, 2 * (size + 4), &x);
+                    Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
+                    if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
                 }
                 x.Set(size++, item->Probe(iid));
             }
@@ -562,28 +569,29 @@ RESTART_FROM_HEAD:
         if (size == x.GetLength()) {
             return x;
         } else {
-            Arrays::CopyOf(x, size, &x);
+            Arrays::CopyOf(x, size, &xHeld);
+            if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
             return x;
         }
     }
 }
 
 ECode ConcurrentLinkedQueue::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = ToArrayInternal();
+    *objs = new Array<IInterface*>(ToArrayInternal());
     return NOERROR;
 }
 
 ECode ConcurrentLinkedQueue::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = ToArrayInternal(iid);
+    *objs = new Array<IInterface*>(ToArrayInternal(iid));
     return NOERROR;
 }
 

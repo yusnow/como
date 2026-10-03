@@ -192,7 +192,9 @@ ECode DecimalFormat::Format(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
-    FAIL_RETURN(ndf->FormatDouble(number, pos, &result));
+    Array<Char>* resultHeld = nullptr;
+    FAIL_RETURN(ndf->FormatDouble(number, pos, &resultHeld));
+    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -205,7 +207,9 @@ ECode DecimalFormat::Format(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
-    FAIL_RETURN(ndf->FormatLong(number, pos, &result));
+    Array<Char>* resultHeld = nullptr;
+    FAIL_RETURN(ndf->FormatLong(number, pos, &resultHeld));
+    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -218,7 +222,9 @@ ECode DecimalFormat::Format(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
-    FAIL_RETURN(ndf->FormatBigDecimal(number, pos, &result));
+    Array<Char>* resultHeld = nullptr;
+    FAIL_RETURN(ndf->FormatBigDecimal(number, pos, &resultHeld));
+    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -231,13 +237,15 @@ ECode DecimalFormat::Format(
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
+    Array<Char>* resultHeld = nullptr;
     Integer bitlen;
     if (number->BitLength(bitlen), bitlen < 64) {
         Long lv;
         INumber::Probe(number)->LongValue(lv);
-        FAIL_RETURN(ndf->FormatLong(lv, pos, &result));
+        FAIL_RETURN(ndf->FormatLong(lv, pos, &resultHeld));
     } else {
-        FAIL_RETURN(ndf->FormatBigInteger(number, pos, &result));
+        FAIL_RETURN(ndf->FormatBigInteger(number, pos, &resultHeld));
+        if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
     }
     toAppendTo->Append(result);
     return NOERROR;

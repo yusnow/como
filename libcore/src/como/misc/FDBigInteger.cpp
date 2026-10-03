@@ -388,7 +388,9 @@ ECode FDBigInteger::LeftShift(
     if (mIsImmutable) {
         if (bitcount == 0) {
             Array<Integer> data;
-            Arrays::CopyOf(mData, mNWords, &data);
+            Array<Integer>* dataHeld = nullptr;
+            Arrays::CopyOf(mData, mNWords, &dataHeld);
+            if (nullptr != dataHeld) { data = *dataHeld; delete dataHeld; }
             value = nullptr;
             return CFDBigInteger::New(data, mOffset + wordcount, IID_IFDBigInteger,
                                       (IInterface**)&value);
@@ -547,7 +549,9 @@ ECode FDBigInteger::MultBy10(
                     mOffset++;
                 } else {
                     Array<Integer> newData;
-                    Arrays::CopyOf(mData, mData.GetLength() + 1, &newData);
+                    Array<Integer>* newDataHeld = nullptr;
+                    Arrays::CopyOf(mData, mData.GetLength() + 1, &newDataHeld);
+                    if (nullptr != newDataHeld) { newData = *newDataHeld; delete newDataHeld; }
                     mData = newData;
                 }
             }
@@ -701,6 +705,7 @@ ECode FDBigInteger::RightInplaceSub(
 
     Integer offsetDiff = From(minuend)->mOffset - From(newSubtrahend)->mOffset;
     Array<Integer> subData = From(newSubtrahend)->mData;
+    Array<Integer>* subDataHeld = nullptr;
     Array<Integer> minData = From(minuend)->mData;
     Integer subLen = From(newSubtrahend)->mNWords;
     Integer minLen = From(minuend)->mNWords;
@@ -721,7 +726,8 @@ ECode FDBigInteger::RightInplaceSub(
     } else {
         Integer rLen = minLen + offsetDiff;
         if (rLen >= subData.GetLength()) {
-            Arrays::CopyOf(subData, rLen, &subData);
+            Arrays::CopyOf(subData, rLen, &subDataHeld);
+            if (nullptr != subDataHeld) { subData = *subDataHeld; delete subDataHeld; }
             From(newSubtrahend)->mData = subData;
         }
     }

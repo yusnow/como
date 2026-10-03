@@ -302,7 +302,9 @@ ECode ZoneInfoDB::TzData::Validate()
     FAIL_RETURN(CheckNotClosed());
     // Validate the data in the tzdata file by loading each and every zone.
     Array<String> ids;
-    GetAvailableIDs(&ids);
+    Array<String>* idsHeld = nullptr;
+    GetAvailableIDs(&idsHeld);
+    if (nullptr != idsHeld) { ids = *idsHeld; delete idsHeld; }
     for (String id : ids) {
         AutoPtr<IZoneInfo> zoneInfo;
         FAIL_RETURN(MakeTimeZoneUncached(id, &zoneInfo));
@@ -329,18 +331,18 @@ ECode ZoneInfoDB::TzData::MakeTimeZoneUncached(
 }
 
 ECode ZoneInfoDB::TzData::GetAvailableIDs(
-    /* [out, callee] */ Array<String>* ids)
+    /* [out, callee] */ Array<String>** ids)
 {
     VALIDATE_NOT_NULL(ids);
 
     FAIL_RETURN(CheckNotClosed());
-    *ids = mIds.Clone();
+    *ids = new Array<String>(mIds.Clone());
     return NOERROR;
 }
 
 ECode ZoneInfoDB::TzData::GetAvailableIDs(
     /* [in] */ Integer rawUtcOffset,
-    /* [out, callee] */ Array<String>* ids)
+    /* [out, callee] */ Array<String>** ids)
 {
     VALIDATE_NOT_NULL(ids);
 
@@ -354,8 +356,10 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
         }
     }
     Array<ICharSequence*> idObjs;
-    matches->ToArray(IID_ICharSequence, (Array<IInterface*>*)&idObjs);
-    *ids = CoreUtils::Unbox(idObjs);
+    Array<ICharSequence*>* idObjsHeld = nullptr;
+    matches->ToArray(IID_ICharSequence, (Array<IInterface*>**)&idObjsHeld);
+    if (nullptr != idObjsHeld) { idObjs = *idObjsHeld; delete idObjsHeld; }
+    *ids = new Array<String>(CoreUtils::Unbox(idObjs));
     return NOERROR;
 }
 

@@ -244,14 +244,14 @@ ECode Collections::UnmodifiableCollection::Contains(
 }
 
 ECode Collections::UnmodifiableCollection::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return mC->ToArray(objs);
 }
 
 ECode Collections::UnmodifiableCollection::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return mC->ToArray(iid, objs);
 }
@@ -475,14 +475,14 @@ ECode Collections::UnmodifiableSet::RetainAll(
 }
 
 ECode Collections::UnmodifiableSet::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return UnmodifiableCollection::ToArray(objs);
 }
 
 ECode Collections::UnmodifiableSet::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return UnmodifiableCollection::ToArray(iid, objs);
 }
@@ -765,14 +765,14 @@ ECode Collections::UnmodifiableList::RetainAll(
 }
 
 ECode Collections::UnmodifiableList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return UnmodifiableCollection::ToArray(objs);
 }
 
 ECode Collections::UnmodifiableList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return UnmodifiableCollection::ToArray(iid, objs);
 }
@@ -819,7 +819,7 @@ ECode Collections::SynchronizedCollection::Contains(
 }
 
 ECode Collections::SynchronizedCollection::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -829,7 +829,7 @@ ECode Collections::SynchronizedCollection::ToArray(
 
 ECode Collections::SynchronizedCollection::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -1016,14 +1016,14 @@ ECode Collections::SynchronizedSet::RetainAll(
 }
 
 ECode Collections::SynchronizedSet::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return SynchronizedCollection::ToArray(objs);
 }
 
 ECode Collections::SynchronizedSet::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return SynchronizedCollection::ToArray(iid, objs);
 }
@@ -1215,14 +1215,14 @@ ECode Collections::SynchronizedList::RetainAll(
 }
 
 ECode Collections::SynchronizedList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return SynchronizedCollection::ToArray(objs);
 }
 
 ECode Collections::SynchronizedList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return SynchronizedCollection::ToArray(iid, objs);
 }
@@ -1405,21 +1405,21 @@ ECode Collections::EmptySet::ContainsAll(
 }
 
 ECode Collections::EmptySet::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = Array<IInterface*>(0);
+    *objs = new Array<IInterface*>(Array<IInterface*>(0));
     return NOERROR;
 }
 
 ECode Collections::EmptySet::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = Array<IInterface*>(0);
+    *objs = new Array<IInterface*>(Array<IInterface*>(0));
     return NOERROR;
 }
 
@@ -1471,21 +1471,21 @@ ECode Collections::EmptyList::ContainsAll(
 }
 
 ECode Collections::EmptyList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = Array<IInterface*>(0);
+    *objs = new Array<IInterface*>(Array<IInterface*>(0));
     return NOERROR;
 }
 
 ECode Collections::EmptyList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
-    *objs = Array<IInterface*>(0);
+    *objs = new Array<IInterface*>(Array<IInterface*>(0));
     return NOERROR;
 }
 

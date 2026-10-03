@@ -52,13 +52,13 @@ public:
         /* [out] */ AutoPtr<IAnnotation>& value) override;
 
     ECode GetExceptionTypes(
-        /* [out, callee] */ Array<IClass*>* types) override;
+        /* [out, callee] */ Array<IClass*>** types) override;
 
     ECode GetMetadata(
         /* [out] */ AutoPtr<IMetaMethod>& method) override;
 
     ECode GetParameterTypes(
-        /* [out, callee] */ Array<IClass*>* types) override;
+        /* [out, callee] */ Array<IClass*>** types) override;
 
     ECode GetReturnType(
         /* [out] */ AutoPtr<IClass>& type) override;
@@ -87,29 +87,29 @@ public:
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotation(
         /* [in] */ IClass* annotationType,
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetDeclaredAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode IsAnnotationPresent(
         /* [in] */ IClass* annotationType,
         /* [out] */ Boolean& present) override;
 
     ECode GetTypeParameters(
-        /* [out, callee] */ Array<ITypeVariable*>* params) override;
+        /* [out, callee] */ Array<ITypeVariable*>** params) override;
 
     ECode GetDeclaringClass(
         /* [out] */ AutoPtr<IClass>& klass) override;

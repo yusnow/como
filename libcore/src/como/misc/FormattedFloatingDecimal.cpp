@@ -158,20 +158,20 @@ ECode FormattedFloatingDecimal::GetExponentRounded(
 }
 
 ECode FormattedFloatingDecimal::GetMantissa(
-    /* [out, callee] */ Array<Char>* mantissa)
+    /* [out, callee] */ Array<Char>** mantissa)
 {
     VALIDATE_NOT_NULL(mantissa);
 
-    *mantissa = mMantissa;
+    *mantissa = new Array<Char>(mMantissa);
     return NOERROR;
 }
 
 ECode FormattedFloatingDecimal::GetExponent(
-    /* [out, callee] */ Array<Char>* exponent)
+    /* [out, callee] */ Array<Char>** exponent)
 {
     VALIDATE_NOT_NULL(exponent);
 
-    *exponent = mExponent;
+    *exponent = new Array<Char>(mExponent);
     return NOERROR;
 }
 

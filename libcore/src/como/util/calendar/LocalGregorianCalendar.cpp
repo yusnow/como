@@ -107,7 +107,9 @@ ECode LocalGregorianCalendar::GetLocalGregorianCalendar(
         return E_RUNTIME_EXCEPTION;
     }
     Array<IEra*> eraArray;
-    eras->ToArray(IID_IEra, (Array<IInterface*>*)&eraArray);
+    Array<IEra*>* eraArrayHeld = nullptr;
+    eras->ToArray(IID_IEra, (Array<IInterface*>**)&eraArrayHeld);
+    if (nullptr != eraArrayHeld) { eraArray = *eraArrayHeld; delete eraArrayHeld; }
 
     AutoPtr<LocalGregorianCalendar> lgcal = new LocalGregorianCalendar();
     FAIL_RETURN(lgcal->Constructor(name, eraArray));

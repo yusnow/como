@@ -492,7 +492,10 @@ ECode Class::NewInstance(
      * constructor the CDL declares no argument for is the one.
      */
     Array<IConstructor*> constructors;
-    FAIL_RETURN(GetConstructors(&constructors));
+    Array<IConstructor*>* constructorsHeld = nullptr;
+    ECode ecOfCtors = GetConstructors(&constructorsHeld);
+    if (nullptr != constructorsHeld) { constructors = *constructorsHeld; delete constructorsHeld; }
+    FAIL_RETURN(ecOfCtors);
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
         if (nullptr == constructors[i]) {
@@ -614,7 +617,7 @@ ECode Class::GetGenericSuperclass(
 }
 
 ECode Class::GetInterfaces(
-    /* [out, callee] */ Array<IClass*>* interfaces)
+    /* [out, callee] */ Array<IClass*>** interfaces)
 {
     if (nullptr == interfaces) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -658,20 +661,22 @@ ECode Class::GetInterfaces(
         mInterfacesBuilt = true;
     }
 
-    *interfaces = mInterfaces;
+    *interfaces = new Array<IClass*>(mInterfaces);
 
     return NOERROR;
 }
 
 ECode Class::GetGenericInterfaces(
-    /* [out, callee] */ Array<IType*>* interfaces)
+    /* [out, callee] */ Array<IType*>** interfaces)
 {
     if (nullptr == interfaces) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Array<IClass*> classes;
-    FAIL_RETURN(GetInterfaces(&classes));
+    Array<IClass*>* classesHeld = nullptr;
+    FAIL_RETURN(GetInterfaces(&classesHeld));
+    if (nullptr != classesHeld) { classes = *classesHeld; delete classesHeld; }
 
     Integer number = classes.GetLength();
     Array<IType*> types(number);
@@ -679,7 +684,7 @@ ECode Class::GetGenericInterfaces(
         types.Set(i, classes[i]);
     }
 
-    *interfaces = types;
+    *interfaces = new Array<IType*>(types);
 
     return NOERROR;
 }
@@ -759,34 +764,34 @@ ECode Class::IsSynthetic(
 }
 
 ECode Class::GetEnumConstants(
-    /* [out, callee] */ Array<IMetaEnumerator*>* constants)
+    /* [out, callee] */ Array<IMetaEnumerator*>** constants)
 {
     if (nullptr == constants) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (nullptr == mEnumeration) {
-        *constants = Array<IMetaEnumerator*>(0);
+        *constants = new Array<IMetaEnumerator*>(Array<IMetaEnumerator*>(0));
         return NOERROR;
     }
 
     Integer number = 0;
     FAIL_RETURN(mEnumeration->GetEnumeratorNumber(number));
     if (number <= 0) {
-        *constants = Array<IMetaEnumerator*>(0);
+        *constants = new Array<IMetaEnumerator*>(Array<IMetaEnumerator*>(0));
         return NOERROR;
     }
 
     Array<IMetaEnumerator*> enumerators(number);
     FAIL_RETURN(mEnumeration->GetAllEnumerators(enumerators));
 
-    *constants = enumerators;
+    *constants = new Array<IMetaEnumerator*>(enumerators);
 
     return NOERROR;
 }
 
 ECode Class::GetClasses(
-    /* [out, callee] */ Array<IClass*>* classes)
+    /* [out, callee] */ Array<IClass*>** classes)
 {
     if (nullptr == classes) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -796,13 +801,13 @@ ECode Class::GetClasses(
      * CDL declares no nested type: the type a name of a component declares
      * is a top level one.
      */
-    *classes = Array<IClass*>(0);
+    *classes = new Array<IClass*>(Array<IClass*>(0));
 
     return NOERROR;
 }
 
 ECode Class::GetDeclaredClasses(
-    /* [out, callee] */ Array<IClass*>* classes)
+    /* [out, callee] */ Array<IClass*>** classes)
 {
     return GetClasses(classes);
 }
@@ -836,7 +841,7 @@ ECode Class::GetEnclosingMethod(
 }
 
 ECode Class::GetSigners(
-    /* [out, callee] */ Array<IInterface*>* signers)
+    /* [out, callee] */ Array<IInterface*>** signers)
 {
     if (nullptr == signers) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -846,13 +851,13 @@ ECode Class::GetSigners(
      * A component is signed as a whole, no type of it carries a signer of
      * its own.
      */
-    *signers = Array<IInterface*>();
+    *signers = new Array<IInterface*>(Array<IInterface*>());
 
     return NOERROR;
 }
 
 ECode Class::GetMethods(
-    /* [out, callee] */ Array<IMethod*>* methods)
+    /* [out, callee] */ Array<IMethod*>** methods)
 {
     if (nullptr == methods) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -896,13 +901,13 @@ ECode Class::GetMethods(
         mMethodsBuilt = true;
     }
 
-    *methods = mMethods;
+    *methods = new Array<IMethod*>(mMethods);
 
     return NOERROR;
 }
 
 ECode Class::GetDeclaredMethods(
-    /* [out, callee] */ Array<IMethod*>* methods)
+    /* [out, callee] */ Array<IMethod*>** methods)
 {
     if (nullptr == methods) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -911,7 +916,9 @@ ECode Class::GetDeclaredMethods(
     if (!mDeclaredMethodsBuilt) {
         if (nullptr != mCoclass) {
             /* the interfaces a coclass serves declare all of its methods */
-            FAIL_RETURN(GetMethods(&mDeclaredMethods));
+            Array<IMethod*>* mDeclaredMethodsHeld = nullptr;
+            FAIL_RETURN(GetMethods(&mDeclaredMethodsHeld));
+            if (nullptr != mDeclaredMethodsHeld) { mDeclaredMethods = *mDeclaredMethodsHeld; delete mDeclaredMethodsHeld; }
         } else if (nullptr != mInterface) {
             Integer size = 0;
             FAIL_RETURN(mInterface->GetDeclaredMethodNumber(size));
@@ -942,7 +949,7 @@ ECode Class::GetDeclaredMethods(
         mDeclaredMethodsBuilt = true;
     }
 
-    *methods = mDeclaredMethods;
+    *methods = new Array<IMethod*>(mDeclaredMethods);
 
     return NOERROR;
 }
@@ -955,7 +962,9 @@ ECode Class::GetMethod(
     method = nullptr;
 
     Array<IMethod*> methods;
-    FAIL_RETURN(GetMethods(&methods));
+    Array<IMethod*>* methodsHeld = nullptr;
+    FAIL_RETURN(GetMethods(&methodsHeld));
+    if (nullptr != methodsHeld) { methods = *methodsHeld; delete methodsHeld; }
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
@@ -991,7 +1000,10 @@ ECode Class::GetDeclaredMethod(
     method = nullptr;
 
     Array<IMethod*> methods;
-    FAIL_RETURN(GetDeclaredMethods(&methods));
+    Array<IMethod*>* methodsHeld = nullptr;
+    ECode ecOfMethods = GetDeclaredMethods(&methodsHeld);
+    if (nullptr != methodsHeld) { methods = *methodsHeld; delete methodsHeld; }
+    FAIL_RETURN(ecOfMethods);
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
@@ -1020,7 +1032,7 @@ ECode Class::GetDeclaredMethod(
 }
 
 ECode Class::GetConstructors(
-    /* [out, callee] */ Array<IConstructor*>* constructors)
+    /* [out, callee] */ Array<IConstructor*>** constructors)
 {
     if (nullptr == constructors) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1056,13 +1068,13 @@ ECode Class::GetConstructors(
         mConstructorsBuilt = true;
     }
 
-    *constructors = mConstructors;
+    *constructors = new Array<IConstructor*>(mConstructors);
 
     return NOERROR;
 }
 
 ECode Class::GetDeclaredConstructors(
-    /* [out, callee] */ Array<IConstructor*>* constructors)
+    /* [out, callee] */ Array<IConstructor*>** constructors)
 {
     if (nullptr == constructors) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1071,11 +1083,13 @@ ECode Class::GetDeclaredConstructors(
     if (!mDeclaredConstructorsBuilt) {
         /* a coclass extends no other coclass, every constructor it holds
            is one it declares */
-        FAIL_RETURN(GetConstructors(&mDeclaredConstructors));
+        Array<IConstructor*>* mDeclaredConstructorsHeld = nullptr;
+        FAIL_RETURN(GetConstructors(&mDeclaredConstructorsHeld));
+        if (nullptr != mDeclaredConstructorsHeld) { mDeclaredConstructors = *mDeclaredConstructorsHeld; delete mDeclaredConstructorsHeld; }
         mDeclaredConstructorsBuilt = true;
     }
 
-    *constructors = mDeclaredConstructors;
+    *constructors = new Array<IConstructor*>(mDeclaredConstructors);
 
     return NOERROR;
 }
@@ -1087,7 +1101,10 @@ ECode Class::GetConstructor(
     constructor = nullptr;
 
     Array<IConstructor*> constructors;
-    FAIL_RETURN(GetConstructors(&constructors));
+    Array<IConstructor*>* constructorsHeld = nullptr;
+    ECode ecOfCtors = GetConstructors(&constructorsHeld);
+    if (nullptr != constructorsHeld) { constructors = *constructorsHeld; delete constructorsHeld; }
+    FAIL_RETURN(ecOfCtors);
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
         IConstructor* candidate = constructors[i];
@@ -1096,7 +1113,9 @@ ECode Class::GetConstructor(
         }
 
         Array<IClass*> parameterTypes;
-        FAIL_RETURN(candidate->GetParameterTypes(&parameterTypes));
+        Array<IClass*>* parameterTypesHeld = nullptr;
+        FAIL_RETURN(candidate->GetParameterTypes(&parameterTypesHeld));
+        if (nullptr != parameterTypesHeld) { parameterTypes = *parameterTypesHeld; delete parameterTypesHeld; }
 
         if (NamesSameTypes(parameterTypes, types)) {
             constructor = candidate;
@@ -1115,7 +1134,7 @@ ECode Class::GetDeclaredConstructor(
 }
 
 ECode Class::GetFields(
-    /* [out, callee] */ Array<IField*>* fields)
+    /* [out, callee] */ Array<IField*>** fields)
 {
     if (nullptr == fields) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1154,13 +1173,13 @@ ECode Class::GetFields(
         mFieldsBuilt = true;
     }
 
-    *fields = mFields;
+    *fields = new Array<IField*>(mFields);
 
     return NOERROR;
 }
 
 ECode Class::GetDeclaredFields(
-    /* [out, callee] */ Array<IField*>* fields)
+    /* [out, callee] */ Array<IField*>** fields)
 {
     if (nullptr == fields) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -1169,7 +1188,9 @@ ECode Class::GetDeclaredFields(
     if (!mDeclaredFieldsBuilt) {
         if (nullptr != mCoclass) {
             /* the constants a coclass declares are the ones it holds */
-            FAIL_RETURN(GetFields(&mDeclaredFields));
+            Array<IField*>* mDeclaredFieldsHeld = nullptr;
+            FAIL_RETURN(GetFields(&mDeclaredFieldsHeld));
+            if (nullptr != mDeclaredFieldsHeld) { mDeclaredFields = *mDeclaredFieldsHeld; delete mDeclaredFieldsHeld; }
         } else if (nullptr != mInterface) {
             /*
              * The metadata of an interface holds the constants of its base
@@ -1234,7 +1255,7 @@ ECode Class::GetDeclaredFields(
         mDeclaredFieldsBuilt = true;
     }
 
-    *fields = mDeclaredFields;
+    *fields = new Array<IField*>(mDeclaredFields);
 
     return NOERROR;
 }
@@ -1509,21 +1530,21 @@ ECode Class::GetAnnotation(
 }
 
 ECode Class::GetAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     /* the metadata of a CDL declaration carries no annotation */
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
 
     return NOERROR;
 }
 
 ECode Class::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return GetAnnotations(annotations);
 }
@@ -1537,14 +1558,14 @@ ECode Class::GetDeclaredAnnotation(
 }
 
 ECode Class::GetDeclaredAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return GetAnnotations(annotations);
 }
 
 ECode Class::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return GetAnnotations(annotations);
 }
@@ -1558,14 +1579,14 @@ ECode Class::IsAnnotationPresent(
 }
 
 ECode Class::GetTypeParameters(
-    /* [out, callee] */ Array<ITypeVariable*>* params)
+    /* [out, callee] */ Array<ITypeVariable*>** params)
 {
     if (nullptr == params) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     /* CDL declares a generic type no way */
-    *params = Array<ITypeVariable*>(0);
+    *params = new Array<ITypeVariable*>(Array<ITypeVariable*>(0));
 
     return NOERROR;
 }

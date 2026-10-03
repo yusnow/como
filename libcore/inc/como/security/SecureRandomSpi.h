@@ -47,7 +47,7 @@ protected:
 
     virtual ECode EngineGenerateSeed(
         /* [in] */ Integer numBytes,
-        /* [out, callee] */ Array<Byte>* seed) = 0;
+        /* [out, callee] */ Array<Byte>** seed) = 0;
 
     friend class SecureRandom;
 };

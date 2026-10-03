@@ -48,11 +48,11 @@ public:
         /* [out] */ Boolean& result) override;
 
     ECode ToArray(
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode ToArray(
         /* [in] */ const InterfaceID& iid,
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode Add(
         /* [in] */ IInterface* obj,
@@ -94,13 +94,13 @@ private:
     static ECode FinishToArray(
         /* [in] */ Array<IInterface*>& r,
         /* [in] */ IIterator* it,
-        /* [out, callee] */ Array<IInterface*>* objs);
+        /* [out, callee] */ Array<IInterface*>** objs);
 
     static ECode FinishToArray(
         /* [in] */ Array<IInterface*>& r,
         /* [in] */ IIterator* it,
         /* [in] */ const InterfaceID& iid,
-        /* [out, callee] */ Array<IInterface*>* objs);
+        /* [out, callee] */ Array<IInterface*>** objs);
 
     static ECode HugeCapacity(
         /* [in] */ Integer minCapacity,

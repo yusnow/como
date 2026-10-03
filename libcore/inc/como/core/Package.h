@@ -48,22 +48,22 @@ public:
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotation(
         /* [in] */ IClass* annotationType,
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetDeclaredAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode IsAnnotationPresent(
         /* [in] */ IClass* annotationType,

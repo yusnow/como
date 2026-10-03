@@ -264,11 +264,11 @@ public:
         /* [out] */ AutoPtr<IIterator>& it) override;
 
     ECode ToArray(
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode ToArray(
         /* [in] */ const InterfaceID& iid,
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode GetIterator(
         /* [out] */ AutoPtr<IIterator>& it) override;

@@ -401,7 +401,7 @@ ECode BigInteger::ValueOf(
 }
 
 ECode BigInteger::ToByteArray(
-    /* [out, callee] */ Array<Byte>* array)
+    /* [out, callee] */ Array<Byte>** array)
 {
     return TwosComplement(array);
 }
@@ -871,7 +871,7 @@ ECode BigInteger::Pow(
 
 ECode BigInteger::DivideAndRemainder(
     /* [in] */ IBigInteger* divisor,
-    /* [out, callee] */ Array<IBigInteger*>* result)
+    /* [out, callee] */ Array<IBigInteger*>** result)
 {
     VALIDATE_NOT_NULL(result);
 
@@ -908,9 +908,9 @@ ECode BigInteger::DivideAndRemainder(
         return E_OUT_OF_MEMORY_ERROR;
     }
 
-    *result = Array<IBigInteger*>(2);
-    result->Set(0, quotientBi);
-    result->Set(1, remainderBi);
+    *result = new Array<IBigInteger*>(Array<IBigInteger*>(2));
+    (*result)->Set(0, quotientBi);
+    (*result)->Set(1, remainderBi);
     return NOERROR;
 }
 
@@ -1047,12 +1047,12 @@ ECode BigInteger::ProbablePrime(
 }
 
 ECode BigInteger::TwosComplement(
-    /* [out, callee] */ Array<Byte>* complement)
+    /* [out, callee] */ Array<Byte>** complement)
 {
     PrepareRepresentation();
     if (mSign == 0) {
-        *complement = Array<Byte>(1);
-        (*complement)[0] = 0;
+        *complement = new Array<Byte>(Array<Byte>(1));
+        (**complement)[0] = 0;
         return NOERROR;
     }
     BigInteger* temp = this;
@@ -1117,7 +1117,7 @@ ECode BigInteger::TwosComplement(
             }
         }
     }
-    *complement = bytes;
+    *complement = new Array<Byte>(bytes);
     return NOERROR;
 }
 

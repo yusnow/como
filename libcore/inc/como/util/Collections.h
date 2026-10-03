@@ -69,11 +69,11 @@ private:
             /* [out] */ Boolean& result) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToString(
             /* [out] */ String& desc) override;
@@ -169,11 +169,11 @@ private:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
     };
 
     class UnmodifiableList
@@ -276,11 +276,11 @@ private:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
     protected:
         AutoPtr<IList> mList;
@@ -339,11 +339,11 @@ private:
             /* [out] */ Boolean& result) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode GetIterator(
             /* [out] */ AutoPtr<IIterator>& it) override;
@@ -453,11 +453,11 @@ private:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
     };
 
     class SynchronizedList
@@ -565,11 +565,11 @@ private:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
     public:
         AutoPtr<IList> mList;
@@ -692,11 +692,11 @@ private:
             /* [out] */ Boolean& result) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
     };
 
     class EmptyList
@@ -728,11 +728,11 @@ private:
             /* [out] */ Boolean& result) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode Get(
             /* [in] */ Integer index,

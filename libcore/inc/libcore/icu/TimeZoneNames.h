@@ -53,7 +53,7 @@ public:
 
     static ECode GetZoneStrings(
         /* [in] */ ILocale* locale,
-        /* [out, callee] */ Array<Array<String>>* zoneStrings);
+        /* [out, callee] */ Array<Array<String>>** zoneStrings);
 
 private:
     TimeZoneNames();

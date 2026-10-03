@@ -702,14 +702,17 @@ Array<String> StringUtils::Split(
 {
     // Try fast splitting without allocating Pattern object
     Array<String> strArr;
-    Pattern::FastSplit(regex, input, limit, &strArr);
+    Array<String>* strArrHeld = nullptr;
+    Pattern::FastSplit(regex, input, limit, &strArrHeld);
+    if (nullptr != strArrHeld) { strArr = *strArrHeld; delete strArrHeld; }
     if (!strArr.IsNull()) {
         return strArr;
     }
 
     AutoPtr<IPattern> p;
     FAIL_RETURN(Pattern::Compile(regex, p));
-    p->Split(CoreUtils::Box(input), limit, &strArr);
+    p->Split(CoreUtils::Box(input), limit, &strArrHeld);
+    if (nullptr != strArrHeld) { strArr = *strArrHeld; delete strArrHeld; }
     return strArr;
 }
 

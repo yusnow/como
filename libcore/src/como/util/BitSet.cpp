@@ -636,7 +636,7 @@ ECode BitSet::Size(
 }
 
 ECode BitSet::ToByteArray(
-    /* [out, callee] */ Array<Byte>* bytes)
+    /* [out, callee] */ Array<Byte>** bytes)
 {
     VALIDATE_NOT_NULL(bytes);
 
@@ -646,7 +646,7 @@ ECode BitSet::ToByteArray(
     //
     Integer n = mWordsInUse;
     if (n == 0) {
-        *bytes = Array<Byte>(0);
+        *bytes = new Array<Byte>(Array<Byte>(0));
         return NOERROR;
     }
     Integer len = 8 * (n - 1);
@@ -668,18 +668,20 @@ ECode BitSet::ToByteArray(
         result.Set(index++, (Byte)(x & 0xff));
     }
 
-    *bytes = result;
+    *bytes = new Array<Byte>(result);
     return NOERROR;
 }
 
 ECode BitSet::ToLongArray(
-    /* [out, callee] */ Array<Long>* longs)
+    /* [out, callee] */ Array<Long>** longs)
 {
     VALIDATE_NOT_NULL(longs);
 
     Array<Long> result;
-    FAIL_RETURN(Arrays::CopyOf(mWords, mWordsInUse, &result));
-    *longs = result;
+    Array<Long>* resultHeld = nullptr;
+    FAIL_RETURN(Arrays::CopyOf(mWords, mWordsInUse, &resultHeld));
+    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+    *longs = new Array<Long>(result);
     return NOERROR;
 }
 
@@ -842,7 +844,9 @@ void BitSet::EnsureCapacity(
         // Allocate larger of doubled size or required size
         Integer request = Math::Max(2 * (Integer)mWords.GetLength(), wordsRequired);
         Array<Long> words;
-        Arrays::CopyOf(mWords, request, &words);
+        Array<Long>* wordsHeld = nullptr;
+        Arrays::CopyOf(mWords, request, &wordsHeld);
+        if (nullptr != wordsHeld) { words = *wordsHeld; delete wordsHeld; }
         mWords = words;
         mSizeIsSticky = false;
     }
@@ -874,7 +878,9 @@ void BitSet::TrimToSize()
 {
     if (mWords.GetLength() != mWordsInUse) {
         Array<Long> words;
-        Arrays::CopyOf(mWords, mWordsInUse, &words);
+        Array<Long>* wordsHeld = nullptr;
+        Arrays::CopyOf(mWords, mWordsInUse, &wordsHeld);
+        if (nullptr != wordsHeld) { words = *wordsHeld; delete wordsHeld; }
         mWords = words;
         mSizeIsSticky = false;
     }

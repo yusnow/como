@@ -92,22 +92,22 @@ public:
     ECode FormatBigDecimal(
         /* [in] */ IBigDecimal* value,
         /* [in] */ IFieldPosition* field,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     ECode FormatBigInteger(
         /* [in] */ IBigInteger* value,
         /* [in] */ IFieldPosition* field,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     ECode FormatLong(
         /* [in] */ Long value,
         /* [in] */ IFieldPosition* field,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     ECode FormatDouble(
         /* [in] */ Double value,
         /* [in] */ IFieldPosition* field,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     ECode ApplyLocalizedPattern(
         /* [in] */ const String& pattern);
@@ -236,19 +236,19 @@ private:
         /* [in] */ HANDLE addr,
         /* [in] */ Long value,
         /* [in] */ FieldPositionIterator* fieldPositionIterator,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     static ECode FormatDouble(
         /* [in] */ HANDLE addr,
         /* [in] */ Double value,
         /* [in] */ FieldPositionIterator* fieldPositionIterator,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     static ECode FormatDigitList(
         /* [in] */ HANDLE addr,
         /* [in] */ const String& value,
         /* [in] */ FieldPositionIterator* fieldPositionIterator,
-        /* [out, callee] */ Array<Char>* result);
+        /* [out, callee] */ Array<Char>** result);
 
     static Integer GetAttribute(
         /* [in] */ HANDLE addr,

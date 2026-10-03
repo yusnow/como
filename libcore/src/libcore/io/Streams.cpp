@@ -149,7 +149,7 @@ ECode Streams::ReadFully(
 
 ECode Streams::ReadFully(
     /* [in] */ IInputStream* in,
-    /* [out, callee] */ Array<Byte>* result)
+    /* [out, callee] */ Array<Byte>** result)
 {
     if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
@@ -164,12 +164,12 @@ ECode Streams::ReadFully(
 
 ECode Streams::ReadFullyNoClose(
     /* [in] */ IInputStream* in,
-    /* [out, callee] */ Array<Byte>* result)
+    /* [out, callee] */ Array<Byte>** result)
 {
     if (nullptr == result) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    *result = Array<Byte>::Null();
+    *result = new Array<Byte>(Array<Byte>::Null());
 
     AutoPtr<IByteArrayOutputStream> bytes;
     FAIL_RETURN(CByteArrayOutputStream::New(IID_IByteArrayOutputStream, (IInterface**)&bytes));

@@ -459,11 +459,11 @@ ECode LocaleData::InitLocaleData(
 }
 
 ECode LocaleData::GetAmPm(
-    /* [out, callee] */ Array<String>* ampm)
+    /* [out, callee] */ Array<String>** ampm)
 {
     VALIDATE_NOT_NULL(ampm);
 
-    *ampm = mAmPm;
+    *ampm = new Array<String>(mAmPm);
     return NOERROR;
 }
 
@@ -495,11 +495,11 @@ ECode LocaleData::GetDecimalSeparator(
 }
 
 ECode LocaleData::GetEras(
-    /* [out, callee] */ Array<String>* eras)
+    /* [out, callee] */ Array<String>** eras)
 {
     VALIDATE_NOT_NULL(eras);
 
-    *eras = mEras;
+    *eras = new Array<String>(mEras);
     return NOERROR;
 }
 
@@ -559,38 +559,38 @@ ECode LocaleData::GetInternationalCurrencySymbol(
 }
 
 ECode LocaleData::GetLongMonthNames(
-    /* [out, callee] */ Array<String>* longMonthNames)
+    /* [out, callee] */ Array<String>** longMonthNames)
 {
     VALIDATE_NOT_NULL(longMonthNames);
 
-    *longMonthNames = mLongMonthNames;
+    *longMonthNames = new Array<String>(mLongMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetLongStandAloneMonthNames(
-    /* [out, callee] */ Array<String>* longStandAloneMonthNames)
+    /* [out, callee] */ Array<String>** longStandAloneMonthNames)
 {
     VALIDATE_NOT_NULL(longStandAloneMonthNames);
 
-    *longStandAloneMonthNames = mLongStandAloneMonthNames;
+    *longStandAloneMonthNames = new Array<String>(mLongStandAloneMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetLongStandAloneWeekdayNames(
-    /* [out, callee] */ Array<String>* longStandAloneWeekdayNames)
+    /* [out, callee] */ Array<String>** longStandAloneWeekdayNames)
 {
     VALIDATE_NOT_NULL(longStandAloneWeekdayNames);
 
-    *longStandAloneWeekdayNames = mLongStandAloneWeekdayNames;
+    *longStandAloneWeekdayNames = new Array<String>(mLongStandAloneWeekdayNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetLongWeekdayNames(
-    /* [out, callee] */ Array<String>* longWeekdayNames)
+    /* [out, callee] */ Array<String>** longWeekdayNames)
 {
     VALIDATE_NOT_NULL(longWeekdayNames);
 
-    *longWeekdayNames = mLongWeekdayNames;
+    *longWeekdayNames = new Array<String>(mLongWeekdayNames);
     return NOERROR;
 }
 
@@ -668,74 +668,74 @@ ECode LocaleData::GetPerMill(
 }
 
 ECode LocaleData::GetShortMonthNames(
-    /* [out, callee] */ Array<String>* shortMonthNames)
+    /* [out, callee] */ Array<String>** shortMonthNames)
 {
     VALIDATE_NOT_NULL(shortMonthNames);
 
-    *shortMonthNames = mShortMonthNames;
+    *shortMonthNames = new Array<String>(mShortMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetShortStandAloneMonthNames(
-    /* [out, callee] */ Array<String>* shortStandAloneMonthNames)
+    /* [out, callee] */ Array<String>** shortStandAloneMonthNames)
 {
     VALIDATE_NOT_NULL(shortStandAloneMonthNames);
 
-    *shortStandAloneMonthNames = mShortStandAloneMonthNames;
+    *shortStandAloneMonthNames = new Array<String>(mShortStandAloneMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetShortStandAloneWeekdayNames(
-    /* [out, callee] */ Array<String>* shortStandAloneWeekdayNames)
+    /* [out, callee] */ Array<String>** shortStandAloneWeekdayNames)
 {
     VALIDATE_NOT_NULL(shortStandAloneWeekdayNames);
 
-    *shortStandAloneWeekdayNames = mShortStandAloneWeekdayNames;
+    *shortStandAloneWeekdayNames = new Array<String>(mShortStandAloneWeekdayNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetShortWeekdayNames(
-    /* [out, callee] */ Array<String>* shortWeekdayNames)
+    /* [out, callee] */ Array<String>** shortWeekdayNames)
 {
     VALIDATE_NOT_NULL(shortWeekdayNames);
 
-    *shortWeekdayNames = mShortWeekdayNames;
+    *shortWeekdayNames = new Array<String>(mShortWeekdayNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetTinyMonthNames(
-    /* [out, callee] */ Array<String>* tinyMonthNames)
+    /* [out, callee] */ Array<String>** tinyMonthNames)
 {
     VALIDATE_NOT_NULL(tinyMonthNames);
 
-    *tinyMonthNames = mTinyMonthNames;
+    *tinyMonthNames = new Array<String>(mTinyMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetTinyStandAloneMonthNames(
-    /* [out, callee] */ Array<String>* tinyStandAloneMonthNames)
+    /* [out, callee] */ Array<String>** tinyStandAloneMonthNames)
 {
     VALIDATE_NOT_NULL(tinyStandAloneMonthNames);
 
-    *tinyStandAloneMonthNames = mTinyStandAloneMonthNames;
+    *tinyStandAloneMonthNames = new Array<String>(mTinyStandAloneMonthNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetTinyStandAloneWeekdayNames(
-    /* [out, callee] */ Array<String>* tinyStandAloneWeekdayNames)
+    /* [out, callee] */ Array<String>** tinyStandAloneWeekdayNames)
 {
     VALIDATE_NOT_NULL(tinyStandAloneWeekdayNames);
 
-    *tinyStandAloneWeekdayNames = mTinyStandAloneWeekdayNames;
+    *tinyStandAloneWeekdayNames = new Array<String>(mTinyStandAloneWeekdayNames);
     return NOERROR;
 }
 
 ECode LocaleData::GetTinyWeekdayNames(
-    /* [out, callee] */ Array<String>* tinyWeekdayNames)
+    /* [out, callee] */ Array<String>** tinyWeekdayNames)
 {
     VALIDATE_NOT_NULL(tinyWeekdayNames);
 
-    *tinyWeekdayNames = mTinyWeekdayNames;
+    *tinyWeekdayNames = new Array<String>(mTinyWeekdayNames);
     return NOERROR;
 }
 

@@ -40,7 +40,7 @@ public:
         /* [in] */ const String& re,
         /* [in] */ const String& input,
         /* [in] */ Integer limit,
-        /* [out, callee] */ Array<String>* strArray);
+        /* [out, callee] */ Array<String>** strArray);
 
     static ECode Matches(
         /* [in] */ const String& regex,

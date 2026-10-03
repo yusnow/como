@@ -35,7 +35,7 @@ public:
         /* [out] */ AutoPtr<IEra>& era) override;
 
     ECode GetEras(
-        /* [out, callee] */ Array<IEra*>* eras) override;
+        /* [out, callee] */ Array<IEra*>** eras) override;
 
     ECode SetEra(
         /* [in] */ ICalendarDate* date,

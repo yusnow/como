@@ -458,7 +458,7 @@ ECode Linux::Bind(
 
 ECode Linux::Capget(
     /* [in] */ IStructCapUserHeader* hdr,
-    /* [out, callee] */ Array<IStructCapUserData*>* data)
+    /* [out, callee] */ Array<IStructCapUserData*>** data)
 {
     VALIDATE_NOT_NULL(data);
 
@@ -481,7 +481,7 @@ ECode Linux::Capget(
             errno = savedErrno;
         }
         Logger::E("Linux", "capget failed, reason is: %s", strerror(errno));
-        *data = Array<IStructCapUserData*>::Null();
+        *data = new Array<IStructCapUserData*>(Array<IStructCapUserData*>::Null());
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
@@ -493,12 +493,12 @@ ECode Linux::Capget(
             (Integer)capData[i].effective, (Integer)capData[i].permitted,
             (Integer)capData[i].inheritable, IID_IStructCapUserData, (IInterface**)&value);
         if (FAILED(ec)) {
-            *data = Array<IStructCapUserData*>::Null();
+            *data = new Array<IStructCapUserData*>(Array<IStructCapUserData*>::Null());
             return ec;
         }
         result.Set(i, value);
     }
-    *data = result;
+    *data = new Array<IStructCapUserData*>(result);
     return NOERROR;
 }
 
@@ -685,7 +685,7 @@ ECode Linux::Dup2(
 }
 
 ECode Linux::Environ(
-    /* [out, callee] */ Array<String>* env)
+    /* [out, callee] */ Array<String>** env)
 {
     VALIDATE_NOT_NULL(env);
 
@@ -698,7 +698,7 @@ ECode Linux::Environ(
     for (size_t i = 0; i < count; i++) {
         result[i] = environ[i];
     }
-    *env = result;
+    *env = new Array<String>(result);
     return NOERROR;
 }
 
@@ -1278,7 +1278,7 @@ ECode Linux::Getuid(
 ECode Linux::Getxattr(
     /* [in] */ const String& path,
     /* [in] */ const String& name,
-    /* [out, callee] */ Array<Byte>* attr)
+    /* [out, callee] */ Array<Byte>** attr)
 {
     VALIDATE_NOT_NULL(attr);
 
@@ -1289,7 +1289,7 @@ ECode Linux::Getxattr(
         ssize_t valueLength = getxattr(cpath, cname, nullptr, 0);
         if (valueLength < 0) {
             Logger::E("Linux", "getxattr failed, reason is: %s", strerror(errno));
-            *attr = Array<Byte>::Null();
+            *attr = new Array<Byte>(Array<Byte>::Null());
             return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
         }
 
@@ -1303,26 +1303,26 @@ ECode Linux::Getxattr(
                 continue;
             }
             Logger::E("Linux", "getxattr failed, reason is: %s", strerror(errno));
-            *attr = Array<Byte>::Null();
+            *attr = new Array<Byte>(Array<Byte>::Null());
             return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
         }
 
         Array<Byte> result(valueLength);
         result.Copy(buf.GetPayload(), valueLength);
-        *attr = result;
+        *attr = new Array<Byte>(result);
         return NOERROR;
     }
 }
 
 ECode Linux::Getifaddrs(
-    /* [out, callee] */ Array<IStructIfaddrs*>* addrs)
+    /* [out, callee] */ Array<IStructIfaddrs*>** addrs)
 {
     VALIDATE_NOT_NULL(addrs);
 
     ifaddrs* ifaddr;
     if (TEMP_FAILURE_RETRY(getifaddrs(&ifaddr)) == -1) {
         Logger::E("Linux", "getifaddrs failed, reason is: %s", strerror(errno));
-        *addrs = Array<IStructIfaddrs*>::Null();
+        *addrs = new Array<IStructIfaddrs*>(Array<IStructIfaddrs*>::Null());
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
@@ -1357,14 +1357,14 @@ ECode Linux::Getifaddrs(
                                                (IInetAddress**)&addr);
                     if (FAILED(ec)) {
                         freeifaddrs(ifaddr);
-                        *addrs = Array<IStructIfaddrs*>::Null();
+                        *addrs = new Array<IStructIfaddrs*>(Array<IStructIfaddrs*>::Null());
                         return ec;
                     }
                     ec = MakeInetAddress(*netmaskAddr, netmaskAddr->ss_family,
                                          (IInetAddress**)&netmask);
                     if (FAILED(ec)) {
                         freeifaddrs(ifaddr);
-                        *addrs = Array<IStructIfaddrs*>::Null();
+                        *addrs = new Array<IStructIfaddrs*>(Array<IStructIfaddrs*>::Null());
                         return ec;
                     }
                     if (nullptr != broadAddr && (ifa->ifa_flags & IFF_BROADCAST)) {
@@ -1372,7 +1372,7 @@ ECode Linux::Getifaddrs(
                                              (IInetAddress**)&broad);
                         if (FAILED(ec)) {
                             freeifaddrs(ifaddr);
-                            *addrs = Array<IStructIfaddrs*>::Null();
+                            *addrs = new Array<IStructIfaddrs*>(Array<IStructIfaddrs*>::Null());
                             return ec;
                         }
                     }
@@ -1412,14 +1412,14 @@ ECode Linux::Getifaddrs(
                                        IID_IStructIfaddrs, (IInterface**)&one);
         if (FAILED(ec)) {
             freeifaddrs(ifaddr);
-            *addrs = Array<IStructIfaddrs*>::Null();
+            *addrs = new Array<IStructIfaddrs*>(Array<IStructIfaddrs*>::Null());
             return ec;
         }
         result.Set(index, one);
     }
 
     freeifaddrs(ifaddr);
-    *addrs = result;
+    *addrs = new Array<IStructIfaddrs*>(result);
     return NOERROR;
 }
 
@@ -1622,7 +1622,7 @@ ECode Linux::Listen(
 
 ECode Linux::Listxattr(
     /* [in] */ const String& path,
-    /* [out, callee] */ Array<String>* attr)
+    /* [out, callee] */ Array<String>** attr)
 {
     VALIDATE_NOT_NULL(attr);
 
@@ -1632,7 +1632,7 @@ ECode Linux::Listxattr(
         ssize_t valueLength = listxattr(cpath, nullptr, 0);
         if (valueLength < 0) {
             Logger::E("Linux", "listxattr failed, reason is: %s", strerror(errno));
-            *attr = Array<String>::Null();
+            *attr = new Array<String>(Array<String>::Null());
             return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
         }
 
@@ -1645,7 +1645,7 @@ ECode Linux::Listxattr(
                 continue;
             }
             Logger::E("Linux", "listxattr failed, reason is: %s", strerror(errno));
-            *attr = Array<String>::Null();
+            *attr = new Array<String>(Array<String>::Null());
             return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
         }
 
@@ -1672,7 +1672,7 @@ ECode Linux::Listxattr(
                 start = i + 1;
             }
         }
-        *attr = result;
+        *attr = new Array<String>(result);
         return NOERROR;
     }
 }
@@ -1861,14 +1861,14 @@ ECode Linux::Open(
 
 ECode Linux::Pipe2(
     /* [in] */ Integer flags,
-    /* [out, callee] */ Array<IFileDescriptor*>* fds)
+    /* [out, callee] */ Array<IFileDescriptor*>** fds)
 {
     VALIDATE_NOT_NULL(fds);
 
     int fdsBuf[2];
     if (TEMP_FAILURE_RETRY(pipe2(fdsBuf, flags)) == -1) {
         Logger::E("Linux", "pipe2 failed, reason is: %s", strerror(errno));
-        *fds = Array<IFileDescriptor*>::Null();
+        *fds = new Array<IFileDescriptor*>(Array<IFileDescriptor*>::Null());
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
@@ -1879,12 +1879,12 @@ ECode Linux::Pipe2(
         if (FAILED(ec)) {
             close(fdsBuf[0]);
             close(fdsBuf[1]);
-            *fds = Array<IFileDescriptor*>::Null();
+            *fds = new Array<IFileDescriptor*>(Array<IFileDescriptor*>::Null());
             return ec;
         }
         result.Set(i, fd);
     }
-    *fds = result;
+    *fds = new Array<IFileDescriptor*>(result);
     return NOERROR;
 }
 
@@ -1892,7 +1892,7 @@ ECode Linux::Pisces_Getaddrinfo(
     /* [in] */ const String& node,
     /* [in] */ IStructAddrinfo* hints,
     /* [in] */ Integer netId,
-    /* [out, callee] */ Array<IInetAddress*>* infos)
+    /* [out, callee] */ Array<IInetAddress*>** infos)
 {
     VALIDATE_NOT_NULL(infos);
 
@@ -1918,7 +1918,7 @@ ECode Linux::Pisces_Getaddrinfo(
     int rc = getaddrinfo(node.string(), nullptr, &aiHints, &addressList);
     if (rc != 0) {
         Logger::E("Linux", "getaddrinfo failed, reason is: %s", gai_strerror(rc));
-        *infos = Array<IInetAddress*>::Null();
+        *infos = new Array<IInetAddress*>(Array<IInetAddress*>::Null());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -1947,7 +1947,7 @@ ECode Linux::Pisces_Getaddrinfo(
     }
     freeaddrinfo(addressList);
 
-    *infos = result;
+    *infos = new Array<IInetAddress*>(result);
     return NOERROR;
 }
 

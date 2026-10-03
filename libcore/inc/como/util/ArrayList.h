@@ -217,11 +217,11 @@ public:
         /* [out] */ Integer& index) override;
 
     ECode ToArray(
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode ToArray(
         /* [in] */ const InterfaceID& iid,
-        /* [out, callee] */ Array<IInterface*>* objs) override;
+        /* [out, callee] */ Array<IInterface*>** objs) override;
 
     ECode Get(
         /* [in] */ Integer index,

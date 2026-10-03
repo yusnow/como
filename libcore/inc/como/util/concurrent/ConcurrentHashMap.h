@@ -513,11 +513,11 @@ public:
             /* [out] */ Boolean& empty) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToString(
             /* [out] */ String& desc) override;
@@ -600,11 +600,11 @@ public:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
     private:
         AutoPtr<IInterface> mValue;
@@ -703,11 +703,11 @@ public:
             /* [out] */ Boolean* changed = nullptr) override;
 
         ECode ToArray(
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
 
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
-            /* [out, callee] */ Array<IInterface*>* objs) override;
+            /* [out, callee] */ Array<IInterface*>** objs) override;
     };
 
 public:

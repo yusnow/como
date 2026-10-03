@@ -48,16 +48,16 @@ ECode AbstractCalendar::GetEra(
 }
 
 ECode AbstractCalendar::GetEras(
-    /* [out, callee] */ Array<IEra*>* eras)
+    /* [out, callee] */ Array<IEra*>** eras)
 {
     VALIDATE_NOT_NULL(eras);
 
     if (!mEras.IsNull()) {
-        *eras = Array<IEra*>(mEras.GetLength());
-        eras->Copy(mEras, mEras.GetLength());
+        *eras = new Array<IEra*>(Array<IEra*>(mEras.GetLength()));
+        (*eras)->Copy(mEras, mEras.GetLength());
         return NOERROR;
     } else {
-        *eras = Array<IEra*>::Null();
+        *eras = new Array<IEra*>(Array<IEra*>::Null());
         return NOERROR;
     }
 }

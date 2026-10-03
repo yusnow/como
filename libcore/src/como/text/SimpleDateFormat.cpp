@@ -237,7 +237,9 @@ ECode SimpleDateFormat::Constructor(
 ECode SimpleDateFormat::Initialize(
     /* [in] */ ILocale* locale)
 {
-    FAIL_RETURN(Compile(mPattern, &mCompiledPattern));
+    Array<Char>* mCompiledPatternHeld = nullptr;
+    FAIL_RETURN(Compile(mPattern, &mCompiledPatternHeld));
+    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
 
     AutoPtr<IInterface> v;
     IMap::Probe(GetCachedNumberFormatData())->Get(locale, v);
@@ -271,7 +273,7 @@ void SimpleDateFormat::InitializeCalendar(
 
 ECode SimpleDateFormat::Compile(
     /* [in] */ const String& pattern,
-    /* [out, callee] */ Array<Char>* compiledFormat)
+    /* [out, callee] */ Array<Char>** compiledFormat)
 {
     VALIDATE_NOT_NULL(compiledFormat);
 
@@ -398,7 +400,7 @@ ECode SimpleDateFormat::Compile(
     compiledCode->GetLength(len);
     Array<Char> r(len);
     compiledCode->GetChars(0, len, r, 0);
-    *compiledFormat = r;
+    *compiledFormat = new Array<Char>(r);
     return NOERROR;
 }
 
@@ -582,7 +584,9 @@ ECode SimpleDateFormat::SubFormat(
         {
             if (useDateFormatSymbols) {
                 Array<String> eras;
-                mFormatData->GetEras(&eras);
+                Array<String>* erasHeld = nullptr;
+                mFormatData->GetEras(&erasHeld);
+                if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
                 if (value < eras.GetLength()) {
                     current = eras[value];
                 }
@@ -654,7 +658,9 @@ ECode SimpleDateFormat::SubFormat(
         {
             if (useDateFormatSymbols) {
                 Array<String> ampm;
-                mFormatData->GetAmPmStrings(&ampm);
+                Array<String>* ampmHeld = nullptr;
+                mFormatData->GetAmPmStrings(&ampmHeld);
+                if (nullptr != ampmHeld) { ampm = *ampmHeld; delete ampmHeld; }
                 current = ampm[value];
             }
             break;
@@ -813,11 +819,13 @@ String SimpleDateFormat::FormatWeekday(
 {
     if (useDateFormatSymbols) {
         Array<String> weekdays;
+        Array<String>* weekdaysHeld = nullptr;
         if (count == 4) {
             if (standalone) {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
             } else {
-                mFormatData->GetWeekdays(&weekdays);
+                mFormatData->GetWeekdays(&weekdaysHeld);
+                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
             }
         } else if (count == 5) {
             if (standalone) {
@@ -829,7 +837,8 @@ String SimpleDateFormat::FormatWeekday(
             if (standalone) {
                 weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
             } else {
-                mFormatData->GetShortWeekdays(&weekdays);
+                mFormatData->GetShortWeekdays(&weekdaysHeld);
+                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
             }
         }
 
@@ -850,11 +859,13 @@ String SimpleDateFormat::FormatMonth(
     String current;
     if (useDateFormatSymbols) {
         Array<String> months;
+        Array<String>* monthsHeld = nullptr;
         if (count == 4) {
             if (standalone) {
                 months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
             } else {
-                mFormatData->GetMonths(&months);
+                mFormatData->GetMonths(&monthsHeld);
+                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
             }
         } else if (count == 5) {
             if (standalone) {
@@ -866,7 +877,8 @@ String SimpleDateFormat::FormatMonth(
             if (standalone) {
                 months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
             } else {
-                mFormatData->GetShortMonths(&months);
+                mFormatData->GetShortMonths(&monthsHeld);
+                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
             }
         } else {
             months.Clear();
@@ -1444,7 +1456,9 @@ Integer SimpleDateFormat::SubParse(
             {
                 if (useDateFormatSymbols) {
                     Array<String> eras;
-                    mFormatData->GetEras(&eras);
+                    Array<String>* erasHeld = nullptr;
+                    mFormatData->GetEras(&erasHeld);
+                    if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
                     if ((index = MatchString(text, start, ICalendar::ERA, eras, calb)) > 0) {
                         return index;
                     }
@@ -1574,7 +1588,9 @@ Integer SimpleDateFormat::SubParse(
             {
                 if (useDateFormatSymbols) {
                     Array<String> ampm;
-                    mFormatData->GetAmPmStrings(&ampm);
+                    Array<String>* ampmHeld = nullptr;
+                    mFormatData->GetAmPmStrings(&ampmHeld);
+                    if (nullptr != ampmHeld) { ampm = *ampmHeld; delete ampmHeld; }
                     if ((index = MatchString(text, start, ICalendar::AM_PM, ampm, calb)) > 0) {
                         return index;
                     }
@@ -1799,10 +1815,12 @@ Integer SimpleDateFormat::ParseMonth(
         // Want to be able to parse both short and long forms.
         // Try count == 4 first:
         Array<String> months;
+        Array<String>* monthsHeld = nullptr;
         if (standalone) {
             months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
         } else {
-            mFormatData->GetMonths(&months);
+            mFormatData->GetMonths(&monthsHeld);
+            if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
@@ -1811,7 +1829,8 @@ Integer SimpleDateFormat::ParseMonth(
         if (standalone) {
             months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
         } else {
-            mFormatData->GetShortMonths(&months);
+            mFormatData->GetShortMonths(&monthsHeld);
+            if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
@@ -1840,10 +1859,12 @@ Integer SimpleDateFormat::ParseWeekday(
         // Want to be able to parse both short and long forms.
         // Try count == 4 (DDDD) first:
         Array<String> weekdays;
+        Array<String>* weekdaysHeld = nullptr;
         if (standalone) {
             weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
         } else {
-            mFormatData->GetWeekdays(&weekdays);
+            mFormatData->GetWeekdays(&weekdaysHeld);
+            if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
         }
         if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
@@ -1853,7 +1874,8 @@ Integer SimpleDateFormat::ParseWeekday(
         if (standalone) {
             weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
         } else {
-            mFormatData->GetShortWeekdays(&weekdays);
+            mFormatData->GetShortWeekdays(&weekdaysHeld);
+            if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
         }
         if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
@@ -1954,7 +1976,9 @@ ECode SimpleDateFormat::ToLocalizedPattern(
 ECode SimpleDateFormat::ApplyPattern(
     /* [in] */ const String& pattern)
 {
-    FAIL_RETURN(Compile(pattern, &mCompiledPattern));
+    Array<Char>* mCompiledPatternHeld = nullptr;
+    FAIL_RETURN(Compile(pattern, &mCompiledPatternHeld));
+    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
     mPattern = pattern;
     return NOERROR;
 }
@@ -1966,7 +1990,9 @@ ECode SimpleDateFormat::ApplyLocalizedPattern(
     mFormatData->GetLocalPatternChars(localPatternChars);
     String p;
     FAIL_RETURN(TranslatePattern(pattern, localPatternChars, DateFormatSymbols::sPatternChars, p));
-    FAIL_RETURN(Compile(p, &mCompiledPattern));
+    Array<Char>* mCompiledPatternHeld = nullptr;
+    FAIL_RETURN(Compile(p, &mCompiledPatternHeld));
+    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
     mPattern = p;
     return NOERROR;
 }

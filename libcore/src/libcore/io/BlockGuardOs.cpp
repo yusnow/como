@@ -273,7 +273,7 @@ ECode BlockGuardOs::Ftruncate(
 ECode BlockGuardOs::Getxattr(
     /* [in] */ const String& path,
     /* [in] */ const String& name,
-    /* [out, callee] */ Array<Byte>* attr)
+    /* [out, callee] */ Array<Byte>** attr)
 {
     VALIDATE_NOT_NULL(attr);
 

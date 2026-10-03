@@ -112,7 +112,9 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     }
 
     Array<IEra*> es;
-    jcal->GetEras(&es);
+    Array<IEra*>* esHeld = nullptr;
+    jcal->GetEras(&esHeld);
+    if (nullptr != esHeld) { es = *esHeld; delete esHeld; }
     Integer length = es.GetLength() + 1;
     sEras = Array<IEra*>(length);
     sSinceFixedDates = Array<Long>(length);

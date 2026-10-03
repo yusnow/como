@@ -59,7 +59,7 @@ public:
         /* [out] */ String* timeFormat) override;
 
     ECode GetAmPm(
-        /* [out, callee] */ Array<String>* ampm) override;
+        /* [out, callee] */ Array<String>** ampm) override;
 
     ECode GetCurrencyPattern(
         /* [out] */ String* pattern) override;
@@ -71,7 +71,7 @@ public:
         /* [out] */ Char* decSeparator) override;
 
     ECode GetEras(
-        /* [out, callee] */ Array<String>* eras) override;
+        /* [out, callee] */ Array<String>** eras) override;
 
     ECode GetExponentSeparator(
         /* [out] */ String* expSeparator) override;
@@ -92,16 +92,16 @@ public:
         /* [out] */ String* intlCurrencySymbol) override;
 
     ECode GetLongMonthNames(
-        /* [out, callee] */ Array<String>* longMonthNames) override;
+        /* [out, callee] */ Array<String>** longMonthNames) override;
 
     ECode GetLongStandAloneMonthNames(
-        /* [out, callee] */ Array<String>* longStandAloneMonthNames) override;
+        /* [out, callee] */ Array<String>** longStandAloneMonthNames) override;
 
     ECode GetLongStandAloneWeekdayNames(
-        /* [out, callee] */ Array<String>* longStandAloneWeekdayNames) override;
+        /* [out, callee] */ Array<String>** longStandAloneWeekdayNames) override;
 
     ECode GetLongWeekdayNames(
-        /* [out, callee] */ Array<String>* longWeekdayNames) override;
+        /* [out, callee] */ Array<String>** longWeekdayNames) override;
 
     ECode GetMinimalDaysInFirstWeek(
         /* [out] */ IInteger** days) override;
@@ -128,28 +128,28 @@ public:
         /* [out] */ Char* perMill) override;
 
     ECode GetShortMonthNames(
-        /* [out, callee] */ Array<String>* shortMonthNames) override;
+        /* [out, callee] */ Array<String>** shortMonthNames) override;
 
     ECode GetShortStandAloneMonthNames(
-        /* [out, callee] */ Array<String>* shortStandAloneMonthNames) override;
+        /* [out, callee] */ Array<String>** shortStandAloneMonthNames) override;
 
     ECode GetShortStandAloneWeekdayNames(
-        /* [out, callee] */ Array<String>* shortStandAloneWeekdayNames) override;
+        /* [out, callee] */ Array<String>** shortStandAloneWeekdayNames) override;
 
     ECode GetShortWeekdayNames(
-        /* [out, callee] */ Array<String>* shortWeekdayNames) override;
+        /* [out, callee] */ Array<String>** shortWeekdayNames) override;
 
     ECode GetTinyMonthNames(
-        /* [out, callee] */ Array<String>* tinyMonthNames) override;
+        /* [out, callee] */ Array<String>** tinyMonthNames) override;
 
     ECode GetTinyStandAloneMonthNames(
-        /* [out, callee] */ Array<String>* tinyStandAloneMonthNames) override;
+        /* [out, callee] */ Array<String>** tinyStandAloneMonthNames) override;
 
     ECode GetTinyStandAloneWeekdayNames(
-        /* [out, callee] */ Array<String>* tinyStandAloneWeekdayNames) override;
+        /* [out, callee] */ Array<String>** tinyStandAloneWeekdayNames) override;
 
     ECode GetTinyWeekdayNames(
-        /* [out, callee] */ Array<String>* tinyWeekdayNames) override;
+        /* [out, callee] */ Array<String>** tinyWeekdayNames) override;
 
     ECode GetZeroDigit(
         /* [out] */ Char* zeroDigit) override;

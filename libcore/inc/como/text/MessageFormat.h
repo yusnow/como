@@ -99,10 +99,10 @@ public:
         /* [in] */ IFormat* newFormat) override;
 
     ECode GetFormatsByArgumentIndex(
-        /* [out, callee] */ Array<IFormat*>* formats) override;
+        /* [out, callee] */ Array<IFormat*>** formats) override;
 
     ECode GetFormats(
-        /* [out, callee] */ Array<IFormat*>* formats) override;
+        /* [out, callee] */ Array<IFormat*>** formats) override;
 
     ECode Format(
         /* [in] */ const Array<IInterface*>& arguments,
@@ -126,11 +126,11 @@ public:
     ECode Parse(
         /* [in] */ const String& source,
         /* [in] */ IParsePosition* pos,
-        /* [out, callee] */ Array<IInterface*>* result) override;
+        /* [out, callee] */ Array<IInterface*>** result) override;
 
     ECode Parse(
         /* [in] */ const String& source,
-        /* [out, callee] */ Array<IInterface*>* result) override;
+        /* [out, callee] */ Array<IInterface*>** result) override;
 
     ECode ParseObject(
         /* [in] */ const String& source,

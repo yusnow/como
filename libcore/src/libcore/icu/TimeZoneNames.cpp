@@ -175,7 +175,7 @@ ECode TimeZoneNames::GetDisplayName(
 
 ECode TimeZoneNames::GetZoneStrings(
     /* [in] */ ILocale* locale,
-    /* [out, callee] */ Array<Array<String>>* zoneStrings)
+    /* [out, callee] */ Array<Array<String>>** zoneStrings)
 {
     VALIDATE_NOT_NULL(zoneStrings);
 
@@ -186,7 +186,8 @@ ECode TimeZoneNames::GetZoneStrings(
     AutoPtr<IInterface> v;
     GetCachedZoneStrings()->Get(aLocale, v);
     AutoPtr<IArrayHolder> zoneStringsHolder = std::move(v);
-    return zoneStringsHolder->GetArray(zoneStrings);
+    *zoneStrings = new Array<Array<String>>();
+    return zoneStringsHolder->GetArray(*zoneStrings);
 }
 
 static bool IsUtc(

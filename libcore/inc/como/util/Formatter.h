@@ -677,7 +677,7 @@ private:
 
     ECode Parse(
         /* [in] */ const String& s,
-        /* [out, callee] */ Array<IFormatString*>* formats);
+        /* [out, callee] */ Array<IFormatString*>** formats);
 
 private:
     AutoPtr<IAppendable> mA;

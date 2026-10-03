@@ -2227,7 +2227,7 @@ ECode ConcurrentHashMap::CollectionView::IsEmpty(
 }
 
 ECode ConcurrentHashMap::CollectionView::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     Long sz;
     mMap->GetMappingCount(sz);
@@ -2236,6 +2236,7 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
     }
     Integer n = sz;
     Array<IInterface*> r(n);
+    Array<IInterface*>* rHeld = nullptr;
     Integer i = 0;
     FOR_EACH(IInterface*, e, , this)
     {
@@ -2248,13 +2249,14 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
             } else {
                 n += (((UInteger)n) >> 1) + 1;
             }
-            Arrays::CopyOf(r, n, &r);
+            Arrays::CopyOf(r, n, &rHeld);
+            if (nullptr != rHeld) { r = *rHeld; delete rHeld; }
         }
         r.Set(i++, e);
     }
     END_FOR_EACH();
     if (i == n) {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     } else {
         return Arrays::CopyOf(r, i, objs);
@@ -2263,7 +2265,7 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
 
 ECode ConcurrentHashMap::CollectionView::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     Long sz;
     mMap->GetMappingCount(sz);
@@ -2272,6 +2274,7 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
     }
     Integer n = sz;
     Array<IInterface*> r(n);
+    Array<IInterface*>* rHeld = nullptr;
     Integer i = 0;
     FOR_EACH(IInterface*, e, , this)
     {
@@ -2284,13 +2287,14 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
             } else {
                 n += (((UInteger)n) >> 1) + 1;
             }
-            Arrays::CopyOf(r, n, &r);
+            Arrays::CopyOf(r, n, &rHeld);
+            if (nullptr != rHeld) { r = *rHeld; delete rHeld; }
         }
         r.Set(i++, e->Probe(iid));
     }
     END_FOR_EACH();
     if (i == n) {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     } else {
         return Arrays::CopyOf(r, i, objs);
@@ -2526,14 +2530,14 @@ ECode ConcurrentHashMap::KeySetView::RetainAll(
 }
 
 ECode ConcurrentHashMap::KeySetView::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return CollectionView::ToArray(objs);
 }
 
 ECode ConcurrentHashMap::KeySetView::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return CollectionView::ToArray(objs);
 }
@@ -2776,14 +2780,14 @@ ECode ConcurrentHashMap::EntrySetView::RetainAll(
 }
 
 ECode ConcurrentHashMap::EntrySetView::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return CollectionView::ToArray(objs);
 }
 
 ECode ConcurrentHashMap::EntrySetView::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return CollectionView::ToArray(iid, objs);
 }

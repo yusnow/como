@@ -89,12 +89,14 @@ ECode Observable::NotifyObservers(
     /* [in] */ IInterface* arg)
 {
     Array<IInterface*> arrLocal;
+    Array<IInterface*>* arrLocalHeld = nullptr;
     {
         AutoLock lock(this);
         if (!mChanged) {
             return NOERROR;
         }
-        FAIL_RETURN(mObs->ToArray(&arrLocal));
+        FAIL_RETURN(mObs->ToArray(&arrLocalHeld));
+        if (nullptr != arrLocalHeld) { arrLocal = *arrLocalHeld; delete arrLocalHeld; }
         // clearChanged()
         mChanged = false;
     }

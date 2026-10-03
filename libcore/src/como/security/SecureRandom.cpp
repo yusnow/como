@@ -221,7 +221,7 @@ Integer SecureRandom::Next(
 
 ECode SecureRandom::GetSeed(
     /* [in] */ Integer numBytes,
-    /* [out, callee] */ Array<Byte>* seed)
+    /* [out, callee] */ Array<Byte>** seed)
 {
     if (nullptr == sSeedGenerator) {
         FAIL_RETURN(CSecureRandom::New(IID_ISecureRandom, (IInterface**)&sSeedGenerator));
@@ -231,7 +231,7 @@ ECode SecureRandom::GetSeed(
 
 ECode SecureRandom::GenerateSeed(
     /* [in] */ Integer numBytes,
-    /* [out, callee] */ Array<Byte>* seed)
+    /* [out, callee] */ Array<Byte>** seed)
 {
     return SecureRandomSpi::From(mSecureRandomSpi)->EngineGenerateSeed(numBytes, seed);
 }

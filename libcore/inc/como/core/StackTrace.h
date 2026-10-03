@@ -107,7 +107,7 @@ public:
     ECode FillInStackTrace() override;
 
     ECode GetStackTrace(
-        /* [out, callee] */ Array<IStackTraceElement*>* stack) override;
+        /* [out, callee] */ Array<IStackTraceElement*>** stack) override;
 
 private:
     ECode PrintStackTrace(

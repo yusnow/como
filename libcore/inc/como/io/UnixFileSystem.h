@@ -101,7 +101,7 @@ public:
 
     ECode List(
         /* [in] */ IFile* f,
-        /* [out, callee] */ Array<String>* elements) override;
+        /* [out, callee] */ Array<String>** elements) override;
 
     ECode CreateDirectory(
         /* [in] */ IFile* f,
@@ -122,7 +122,7 @@ public:
         /* [out] */ Boolean* succeeded) override;
 
     ECode ListRoots(
-        /* [out, callee] */ Array<IFile*>* roots) override;
+        /* [out, callee] */ Array<IFile*>** roots) override;
 
     ECode GetSpace(
         /* [in] */ IFile* f,
@@ -175,7 +175,7 @@ private:
 
     ECode List0(
         /* [in] */ IFile* f,
-        /* [out, callee] */ Array<String>* elements);
+        /* [out, callee] */ Array<String>** elements);
 
     Boolean CreateDirectory0(
         /* [in] */ IFile* f);

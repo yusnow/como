@@ -157,7 +157,7 @@ public:
         /* [in] */ IInterface* obj);
 
     ECode GetStackTrace(
-        /* [out, callee] */ Array<IStackTraceElement*>* trace) override;
+        /* [out, callee] */ Array<IStackTraceElement*>** trace) override;
 
     ECode GetId(
         /* [out] */ Long& id) override;

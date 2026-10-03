@@ -156,14 +156,14 @@ ECode AbstractSet::RetainAll(
 }
 
 ECode AbstractSet::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractCollection::ToArray(objs);
 }
 
 ECode AbstractSet::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractCollection::ToArray(iid, objs);
 }

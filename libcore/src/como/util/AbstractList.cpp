@@ -434,14 +434,14 @@ ECode AbstractList::RetainAll(
 }
 
 ECode AbstractList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractCollection::ToArray(objs);
 }
 
 ECode AbstractList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return AbstractCollection::ToArray(iid, objs);
 }

@@ -178,27 +178,57 @@ ECode CalendarDataUtility::GetNames(
     switch (field) {
         case ICalendar::MONTH:
             if (baseStyle == ICalendar::LONG) {
-                return symbols->GetMonths(names);
+                {
+                    Array<String>* namesHeld = nullptr;
+                    ECode ec = symbols->GetMonths(&namesHeld);
+                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    return ec;
+                }
             }
             if (baseStyle == ICalendar::SHORT) {
-                return symbols->GetShortMonths(names);
+                {
+                    Array<String>* namesHeld = nullptr;
+                    ECode ec = symbols->GetShortMonths(&namesHeld);
+                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    return ec;
+                }
             }
             break;
 
         case ICalendar::DAY_OF_WEEK:
             if (baseStyle == ICalendar::LONG) {
-                return symbols->GetWeekdays(names);
+                {
+                    Array<String>* namesHeld = nullptr;
+                    ECode ec = symbols->GetWeekdays(&namesHeld);
+                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    return ec;
+                }
             }
             if (baseStyle == ICalendar::SHORT) {
-                return symbols->GetShortWeekdays(names);
+                {
+                    Array<String>* namesHeld = nullptr;
+                    ECode ec = symbols->GetShortWeekdays(&namesHeld);
+                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    return ec;
+                }
             }
             break;
 
         case ICalendar::ERA:
-            return symbols->GetEras(names);
+            {
+                Array<String>* namesHeld = nullptr;
+                ECode ec = symbols->GetEras(&namesHeld);
+                if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                return ec;
+            }
 
         case ICalendar::AM_PM:
-            return symbols->GetAmPmStrings(names);
+            {
+                Array<String>* namesHeld = nullptr;
+                ECode ec = symbols->GetAmPmStrings(&namesHeld);
+                if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                return ec;
+            }
 
         default:
             Logger::E("CalendarDataUtility", "Unknown field: %d", field);

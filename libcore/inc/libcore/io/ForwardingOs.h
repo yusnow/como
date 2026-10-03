@@ -97,7 +97,7 @@ public:
 
     ECode Capget(
         /* [in] */ IStructCapUserHeader* hdr,
-        /* [out, callee] */ Array<IStructCapUserData*>* data) override;
+        /* [out, callee] */ Array<IStructCapUserData*>** data) override;
 
     ECode Capset(
         /* [in] */ IStructCapUserHeader* hdr,
@@ -134,7 +134,7 @@ public:
         /* [out] */ IFileDescriptor** retFd) override;
 
     ECode Environ(
-        /* [out, callee] */ Array<String>* env) override;
+        /* [out, callee] */ Array<String>** env) override;
 
     ECode Execv(
         /* [in] */ const String& filename,
@@ -282,10 +282,10 @@ public:
     ECode Getxattr(
         /* [in] */ const String& path,
         /* [in] */ const String& name,
-        /* [out, callee] */ Array<Byte>* attr) override;
+        /* [out, callee] */ Array<Byte>** attr) override;
 
     ECode Getifaddrs(
-        /* [out, callee] */ Array<IStructIfaddrs*>* addrs) override;
+        /* [out, callee] */ Array<IStructIfaddrs*>** addrs) override;
 
     ECode If_indextoname(
         /* [in] */ Integer index,
@@ -340,7 +340,7 @@ public:
 
     ECode Listxattr(
         /* [in] */ const String& path,
-        /* [out, callee] */ Array<String>* attr) override;
+        /* [out, callee] */ Array<String>** attr) override;
 
     ECode Lseek(
         /* [in] */ IFileDescriptor* fd,
@@ -399,13 +399,13 @@ public:
 
     ECode Pipe2(
         /* [in] */ Integer flags,
-        /* [out, callee] */ Array<IFileDescriptor*>* fds) override;
+        /* [out, callee] */ Array<IFileDescriptor*>** fds) override;
 
     ECode Pisces_Getaddrinfo(
         /* [in] */ const String& node,
         /* [in] */ IStructAddrinfo* hints,
         /* [in] */ Integer netId,
-        /* [out, callee] */ Array<IInetAddress*>* infos) override;
+        /* [out, callee] */ Array<IInetAddress*>** infos) override;
 
     ECode Poll(
         /* [in] */ const Array<IStructPollfd*>& fds,

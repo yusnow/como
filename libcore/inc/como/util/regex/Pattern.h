@@ -71,17 +71,17 @@ public:
     ECode Split(
         /* [in] */ ICharSequence* input,
         /* [in] */ Integer limit,
-        /* [out, callee] */ Array<String>* strArray) override;
+        /* [out, callee] */ Array<String>** strArray) override;
 
     static ECode FastSplit(
         /* [in] */ const String& re,
         /* [in] */ const String& input,
         /* [in] */ Integer limit,
-        /* [out, callee] */ Array<String>* strArray);
+        /* [out, callee] */ Array<String>** strArray);
 
     ECode Split(
         /* [in] */ ICharSequence* input,
-        /* [out, callee] */ Array<String>* strArray) override;
+        /* [out, callee] */ Array<String>** strArray) override;
 
     static ECode Quote(
         /* [in] */ const String& s,

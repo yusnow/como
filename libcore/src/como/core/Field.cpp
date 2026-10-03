@@ -91,14 +91,14 @@ ECode Field::GetAnnotation(
 }
 
 ECode Field::GetAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetAnnotations(annotations);
 }
 
 ECode Field::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetAnnotationsByType(annotationType, annotations);
 }
@@ -111,14 +111,14 @@ ECode Field::GetDeclaredAnnotation(
 }
 
 ECode Field::GetDeclaredAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetDeclaredAnnotations(annotations);
 }
 
 ECode Field::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetDeclaredAnnotationsByType(annotationType, annotations);
 }
@@ -131,7 +131,7 @@ ECode Field::IsAnnotationPresent(
 }
 
 ECode Field::GetTypeParameters(
-    /* [out, callee] */ Array<ITypeVariable*>* params)
+    /* [out, callee] */ Array<ITypeVariable*>** params)
 {
     return Member::GetTypeParameters(params);
 }

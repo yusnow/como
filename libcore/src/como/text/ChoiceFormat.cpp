@@ -207,13 +207,17 @@ ECode ChoiceFormat::SetChoices(
         Logger::E("ChoiceFormat", "Array and limit arrays must be of the same length.");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    Arrays::CopyOf(limits, limits.GetLength(), &mChoiceLimits);
-    Arrays::CopyOf(formats, formats.GetLength(), &mChoiceFormats);
+    Array<Double>* mChoiceLimitsHeld = nullptr;
+    Arrays::CopyOf(limits, limits.GetLength(), &mChoiceLimitsHeld);
+    if (nullptr != mChoiceLimitsHeld) { mChoiceLimits = *mChoiceLimitsHeld; delete mChoiceLimitsHeld; }
+    Array<String>* mChoiceFormatsHeld = nullptr;
+    Arrays::CopyOf(formats, formats.GetLength(), &mChoiceFormatsHeld);
+    if (nullptr != mChoiceFormatsHeld) { mChoiceFormats = *mChoiceFormatsHeld; delete mChoiceFormatsHeld; }
     return NOERROR;
 }
 
 ECode ChoiceFormat::GetLimits(
-    /* [out, callee] */ Array<Double>* limits)
+    /* [out, callee] */ Array<Double>** limits)
 {
     VALIDATE_NOT_NULL(limits);
 
@@ -221,7 +225,7 @@ ECode ChoiceFormat::GetLimits(
 }
 
 ECode ChoiceFormat::GetFormats(
-    /* [out, callee] */ Array<String>* formats)
+    /* [out, callee] */ Array<String>** formats)
 {
     VALIDATE_NOT_NULL(formats);
 

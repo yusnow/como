@@ -35,23 +35,23 @@ ECode Member::GetAnnotation(
 }
 
 ECode Member::GetAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
 ECode Member::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
@@ -64,23 +64,23 @@ ECode Member::GetDeclaredAnnotation(
 }
 
 ECode Member::GetDeclaredAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
 ECode Member::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     if (nullptr == annotations) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *annotations = Array<IAnnotation*>(0);
+    *annotations = new Array<IAnnotation*>(Array<IAnnotation*>(0));
     return NOERROR;
 }
 
@@ -93,12 +93,12 @@ ECode Member::IsAnnotationPresent(
 }
 
 ECode Member::GetTypeParameters(
-    /* [out, callee] */ Array<ITypeVariable*>* params)
+    /* [out, callee] */ Array<ITypeVariable*>** params)
 {
     if (nullptr == params) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    *params = Array<ITypeVariable*>(0);
+    *params = new Array<ITypeVariable*>(Array<ITypeVariable*>(0));
     return NOERROR;
 }
 

@@ -99,7 +99,7 @@ public:
         /* [out] */ AutoPtr<IBigInteger>& bi);
 
     ECode ToByteArray(
-        /* [out, callee] */ Array<Byte>* array) override;
+        /* [out, callee] */ Array<Byte>** array) override;
 
     ECode Abs(
         /* [out] */ AutoPtr<IBigInteger>& value) override;
@@ -224,7 +224,7 @@ public:
 
     ECode DivideAndRemainder(
         /* [in] */ IBigInteger* divisor,
-        /* [out, callee] */ Array<IBigInteger*>* result) override;
+        /* [out, callee] */ Array<IBigInteger*>** result) override;
 
     ECode Divide(
         /* [in] */ IBigInteger* divisor,
@@ -301,7 +301,7 @@ private:
         /* [in] */ const Array<Integer>& digits);
 
     ECode TwosComplement(
-        /* [out, callee] */ Array<Byte>* complement);
+        /* [out, callee] */ Array<Byte>** complement);
 
     static ECode ParseFromString(
         /* [in] */ BigInteger* bi,

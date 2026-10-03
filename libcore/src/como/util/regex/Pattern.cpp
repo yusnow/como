@@ -154,16 +154,18 @@ ECode Pattern::Matches(
 ECode Pattern::Split(
     /* [in] */ ICharSequence* input,
     /* [in] */ Integer limit,
-    /* [out, callee] */ Array<String>* strArray)
+    /* [out, callee] */ Array<String>** strArray)
 {
     VALIDATE_NOT_NULL(strArray);
 
     String inputStr;
     input->ToString(inputStr);
     Array<String> fast;
-    FastSplit(mPattern, inputStr, limit, &fast);
+    Array<String>* fastHeld = nullptr;
+    FastSplit(mPattern, inputStr, limit, &fastHeld);
+    if (nullptr != fastHeld) { fast = *fastHeld; delete fastHeld; }
     if (!fast.IsEmpty()) {
-        *strArray = fast;
+        *strArray = new Array<String>(fast);
         return NOERROR;
     }
 
@@ -200,12 +202,12 @@ ECode Pattern::Split(
     if (index == 0) {
         String str;
         input->ToString(str);
-        *strArray = Array<String>(1);
-        if ((*strArray).IsNull()) {
+        *strArray = new Array<String>(Array<String>(1));
+        if ((*strArray)->IsNull()) {
             return E_OUT_OF_MEMORY_ERROR;
         }
 
-        strArray->Set(0, str);
+        (*strArray)->Set(0, str);
         return NOERROR;
     }
 
@@ -234,8 +236,10 @@ ECode Pattern::Split(
     matchList->SubList(0, size, subList);
 
     Array<ICharSequence*> seqArray;
-    subList->ToArray(IID_ICharSequence, (Array<IInterface*>*)&seqArray);
-    *strArray = CoreUtils::Unbox(seqArray);
+    Array<ICharSequence*>* seqArrayHeld = nullptr;
+    subList->ToArray(IID_ICharSequence, (Array<IInterface*>**)&seqArrayHeld);
+    if (nullptr != seqArrayHeld) { seqArray = *seqArrayHeld; delete seqArrayHeld; }
+    *strArray = new Array<String>(CoreUtils::Unbox(seqArray));
     return NOERROR;
 }
 
@@ -243,7 +247,7 @@ ECode Pattern::FastSplit(
     /* [in] */ const String& re,
     /* [in] */ const String& input,
     /* [in] */ Integer limit,
-    /* [out, callee] */ Array<String>* strArray)
+    /* [out, callee] */ Array<String>** strArray)
 {
     VALIDATE_NOT_NULL(strArray);
 
@@ -252,7 +256,7 @@ ECode Pattern::FastSplit(
     // Can we do it cheaply?
     Integer len = re.GetLength();
     if (len == 0) {
-        *strArray = Array<String>::Null();
+        *strArray = new Array<String>(Array<String>::Null());
         return NOERROR;
     }
     Char ch = re.GetChar(0);
@@ -263,11 +267,11 @@ ECode Pattern::FastSplit(
         // Quoted metacharacters are effectively single non-metacharacters.
         ch = re.GetChar(1);
         if (FASTSPLIT_METACHARACTERS.IndexOf(ch) == -1) {
-            *strArray = Array<String>::Null();
+            *strArray = new Array<String>(Array<String>::Null());
             return NOERROR;
         }
     } else {
-        *strArray = Array<String>::Null();
+        *strArray = new Array<String>(Array<String>::Null());
         return NOERROR;
     }
 
@@ -276,12 +280,12 @@ ECode Pattern::FastSplit(
     // Unlike Perl, which considers the result of splitting the empty string to be the empty
     // array, We returns an array containing the empty string.
     if (input.IsEmpty()) {
-        *strArray = Array<String>(1);
-        if (strArray->IsNull()) {
+        *strArray = new Array<String>(Array<String>(1));
+        if ((*strArray)->IsNull()) {
             return E_OUT_OF_MEMORY_ERROR;
         }
 
-        strArray->Set(0, String(""));
+        (*strArray)->Set(0, String(""));
         return NOERROR;
     }
 
@@ -298,7 +302,7 @@ ECode Pattern::FastSplit(
         // Last part is empty for limit == 0, remove all trailing empty matches.
         if (separatorCount == lastPartEnd) {
             // Input contains only separators.
-            *strArray = EmptyArray::STRING;
+            *strArray = new Array<String>(EmptyArray::STRING);
             return NOERROR;
         }
         // Find the beginning of trailing separators.
@@ -313,7 +317,7 @@ ECode Pattern::FastSplit(
     // Collect the result parts.
     Array<String> result(separatorCount + 1);
     if (result.IsNull()) {
-        *strArray = Array<String>::Null();
+        *strArray = new Array<String>(Array<String>::Null());
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -325,13 +329,13 @@ ECode Pattern::FastSplit(
     }
     // Add last part.
     result[separatorCount] = input.Substring(begin, lastPartEnd);
-    *strArray = result;
+    *strArray = new Array<String>(result);
     return NOERROR;
 }
 
 ECode Pattern::Split(
     /* [in] */ ICharSequence* input,
-    /* [out, callee] */ Array<String>* strArray)
+    /* [out, callee] */ Array<String>** strArray)
 {
     return Split(input, 0, strArray);
 }

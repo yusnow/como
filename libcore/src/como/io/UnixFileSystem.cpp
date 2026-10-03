@@ -609,7 +609,7 @@ Boolean UnixFileSystem::Delete0(
 
 ECode UnixFileSystem::List(
     /* [in] */ IFile* f,
-    /* [out, callee] */ Array<String>* elements)
+    /* [out, callee] */ Array<String>** elements)
 {
     VALIDATE_NOT_NULL(elements);
 
@@ -621,7 +621,7 @@ ECode UnixFileSystem::List(
 
 ECode UnixFileSystem::List0(
     /* [in] */ IFile* f,
-    /* [out, callee] */ Array<String>* elements)
+    /* [out, callee] */ Array<String>** elements)
 {
     DIR* dir = nullptr;
 
@@ -629,14 +629,14 @@ ECode UnixFileSystem::List0(
     f->GetPath(path);
     dir = opendir(path.string());
     if (nullptr == dir) {
-        *elements = Array<String>::Null();
+        *elements = new Array<String>(Array<String>::Null());
         return NOERROR;
     }
 
     struct dirent64* ptr = (struct dirent64*)malloc(sizeof(struct dirent64) + (PATH_MAX + 1));
     if (nullptr == ptr) {
         closedir(dir);
-        *elements = Array<String>::Null();
+        *elements = new Array<String>(Array<String>::Null());
         return E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -661,7 +661,7 @@ ECode UnixFileSystem::List0(
     Array<String> old = rv;
     rv = Array<String>(len);
     rv.Copy(old, len);
-    *elements = rv;
+    *elements = new Array<String>(rv);
     return NOERROR;
 }
 
@@ -795,7 +795,7 @@ Boolean UnixFileSystem::SetReadOnly0(
 }
 
 ECode UnixFileSystem::ListRoots(
-    /* [out, callee] */ Array<IFile*>* roots)
+    /* [out, callee] */ Array<IFile*>** roots)
 {
     VALIDATE_NOT_NULL(roots);
 
@@ -803,7 +803,7 @@ ECode UnixFileSystem::ListRoots(
     if (nullptr != security) {
         ECode ec = security->CheckRead(String("/"));
         if (FAILED(ec)) {
-            *roots = Array<IFile*>(0);
+            *roots = new Array<IFile*>(Array<IFile*>(0));
             return NOERROR;
         }
     }
@@ -815,7 +815,7 @@ ECode UnixFileSystem::ListRoots(
         return E_OUT_OF_MEMORY_ERROR;
 
     rv.Set(0, f);
-    *roots = rv;
+    *roots = new Array<IFile*>(rv);
     return NOERROR;
 }
 

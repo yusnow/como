@@ -99,7 +99,7 @@ public:
     ECode Getxattr(
         /* [in] */ const String& path,
         /* [in] */ const String& name,
-        /* [out, callee] */ Array<Byte>* attr) override;
+        /* [out, callee] */ Array<Byte>** attr) override;
 
     ECode Lchown(
         /* [in] */ const String& path,

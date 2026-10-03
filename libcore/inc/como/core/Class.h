@@ -156,10 +156,10 @@ public:
         /* [out] */ AutoPtr<IType>& superclass) override;
 
     ECode GetInterfaces(
-        /* [out, callee] */ Array<IClass*>* interfaces) override;
+        /* [out, callee] */ Array<IClass*>** interfaces) override;
 
     ECode GetGenericInterfaces(
-        /* [out, callee] */ Array<IType*>* interfaces) override;
+        /* [out, callee] */ Array<IType*>** interfaces) override;
 
     ECode GetComponentType(
         /* [out] */ AutoPtr<IClass>& componentType) override;
@@ -192,13 +192,13 @@ public:
         /* [out] */ Boolean& result) override;
 
     ECode GetEnumConstants(
-        /* [out, callee] */ Array<IMetaEnumerator*>* constants) override;
+        /* [out, callee] */ Array<IMetaEnumerator*>** constants) override;
 
     ECode GetClasses(
-        /* [out, callee] */ Array<IClass*>* classes) override;
+        /* [out, callee] */ Array<IClass*>** classes) override;
 
     ECode GetDeclaredClasses(
-        /* [out, callee] */ Array<IClass*>* classes) override;
+        /* [out, callee] */ Array<IClass*>** classes) override;
 
     ECode GetDeclaringClass(
         /* [out] */ AutoPtr<IClass>& klass) override;
@@ -213,13 +213,13 @@ public:
         /* [out] */ AutoPtr<IMethod>& method) override;
 
     ECode GetSigners(
-        /* [out, callee] */ Array<IInterface*>* signers) override;
+        /* [out, callee] */ Array<IInterface*>** signers) override;
 
     ECode GetMethods(
-        /* [out, callee] */ Array<IMethod*>* methods) override;
+        /* [out, callee] */ Array<IMethod*>** methods) override;
 
     ECode GetDeclaredMethods(
-        /* [out, callee] */ Array<IMethod*>* methods) override;
+        /* [out, callee] */ Array<IMethod*>** methods) override;
 
     ECode GetMethod(
         /* [in] */ const String& name,
@@ -232,10 +232,10 @@ public:
         /* [out] */ AutoPtr<IMethod>& method) override;
 
     ECode GetConstructors(
-        /* [out, callee] */ Array<IConstructor*>* constructors) override;
+        /* [out, callee] */ Array<IConstructor*>** constructors) override;
 
     ECode GetDeclaredConstructors(
-        /* [out, callee] */ Array<IConstructor*>* constructors) override;
+        /* [out, callee] */ Array<IConstructor*>** constructors) override;
 
     ECode GetConstructor(
         /* [in] */ const Array<IClass*>& types,
@@ -246,10 +246,10 @@ public:
         /* [out] */ AutoPtr<IConstructor>& constructor) override;
 
     ECode GetFields(
-        /* [out, callee] */ Array<IField*>* fields) override;
+        /* [out, callee] */ Array<IField*>** fields) override;
 
     ECode GetDeclaredFields(
-        /* [out, callee] */ Array<IField*>* fields) override;
+        /* [out, callee] */ Array<IField*>** fields) override;
 
     ECode GetField(
         /* [in] */ const String& name,
@@ -326,22 +326,22 @@ public:
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotation(
         /* [in] */ IClass* annotationType,
         /* [out] */ AutoPtr<IAnnotation>& annotation) override;
 
     ECode GetDeclaredAnnotations(
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode GetDeclaredAnnotationsByType(
         /* [in] */ IClass* annotationType,
-        /* [out, callee] */ Array<IAnnotation*>* annotations) override;
+        /* [out, callee] */ Array<IAnnotation*>** annotations) override;
 
     ECode IsAnnotationPresent(
         /* [in] */ IClass* annotationType,
@@ -355,7 +355,7 @@ public:
      */
 
     ECode GetTypeParameters(
-        /* [out, callee] */ Array<ITypeVariable*>* params) override;
+        /* [out, callee] */ Array<ITypeVariable*>** params) override;
 
     //@}
 

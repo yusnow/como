@@ -72,7 +72,9 @@ ECode ByteArrayOutputStream::Grow(
         newCapacity = HugeCapacity(minCapacity);
     }
     Array<Byte> newBuf;
-    FAIL_RETURN(Arrays::CopyOf(mBuf, (Integer)newCapacity, &newBuf));
+    Array<Byte>* newBufHeld = nullptr;
+    FAIL_RETURN(Arrays::CopyOf(mBuf, (Integer)newCapacity, &newBufHeld));
+    if (nullptr != newBufHeld) { newBuf = *newBufHeld; delete newBufHeld; }
     mBuf = newBuf;
     return NOERROR;
 }
@@ -130,7 +132,7 @@ ECode ByteArrayOutputStream::Reset()
 }
 
 ECode ByteArrayOutputStream::ToByteArray(
-    /* [out, callee] */ Array<Byte>* array)
+    /* [out, callee] */ Array<Byte>** array)
 {
     AutoLock lock(this);
     return Arrays::CopyOf(mBuf, mCount, array);

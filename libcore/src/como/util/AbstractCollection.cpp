@@ -73,7 +73,7 @@ ECode AbstractCollection::Contains(
 }
 
 ECode AbstractCollection::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -97,14 +97,14 @@ ECode AbstractCollection::ToArray(
     if (hasNext) {
         return FinishToArray(r, it, objs);
     } else {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     }
 }
 
 ECode AbstractCollection::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -128,7 +128,7 @@ ECode AbstractCollection::ToArray(
     if (hasNext) {
         return FinishToArray(r, it, iid, objs);
     } else {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     }
 }
@@ -136,7 +136,7 @@ ECode AbstractCollection::ToArray(
 ECode AbstractCollection::FinishToArray(
     /* [in] */ Array<IInterface*>& r,
     /* [in] */ IIterator* it,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     Integer i = r.GetLength();
     Boolean hasNext;
@@ -149,7 +149,9 @@ ECode AbstractCollection::FinishToArray(
                 FAIL_RETURN(HugeCapacity(cap + 1, &newCap));
             }
             Array<IInterface*> newArray;
-            Arrays::CopyOf(r, newCap, &newArray);
+            Array<IInterface*>* newArrayHeld = nullptr;
+            Arrays::CopyOf(r, newCap, &newArrayHeld);
+            if (nullptr != newArrayHeld) { newArray = *newArrayHeld; delete newArrayHeld; }
             r = newArray;
         }
         AutoPtr<IInterface> obj;
@@ -158,7 +160,7 @@ ECode AbstractCollection::FinishToArray(
     }
     // trim if overallocated
     if (i == r.GetLength()) {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     } else {
         return Arrays::CopyOf(r, i, objs);
@@ -169,7 +171,7 @@ ECode AbstractCollection::FinishToArray(
     /* [in] */ Array<IInterface*>& r,
     /* [in] */ IIterator* it,
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     Integer i = r.GetLength();
     Boolean hasNext;
@@ -182,7 +184,9 @@ ECode AbstractCollection::FinishToArray(
                 FAIL_RETURN(HugeCapacity(cap + 1, &newCap));
             }
             Array<IInterface*> newArray;
-            Arrays::CopyOf(r, newCap, &newArray);
+            Array<IInterface*>* newArrayHeld = nullptr;
+            Arrays::CopyOf(r, newCap, &newArrayHeld);
+            if (nullptr != newArrayHeld) { newArray = *newArrayHeld; delete newArrayHeld; }
             r = newArray;
         }
         AutoPtr<IInterface> obj;
@@ -191,7 +195,7 @@ ECode AbstractCollection::FinishToArray(
     }
     // trim if overallocated
     if (i == r.GetLength()) {
-        *objs = r;
+        *objs = new Array<IInterface*>(r);
         return NOERROR;
     } else {
         return Arrays::CopyOf(r, i, objs);

@@ -205,7 +205,9 @@ ECode TimeZone::GetDisplayName(
     }
 
     Array<Array<String>> zoneStrings;
-    TimeZoneNames::GetZoneStrings(locale, &zoneStrings);
+    Array<Array<String>>* zoneStringsHeld = nullptr;
+    TimeZoneNames::GetZoneStrings(locale, &zoneStringsHeld);
+    if (nullptr != zoneStringsHeld) { zoneStrings = *zoneStringsHeld; delete zoneStringsHeld; }
     String id;
     GetID(id);
     String result;
@@ -401,7 +403,9 @@ Array<String> TimeZone::GetAvailableIDs(
     AutoLock lock(GetClassLock());
 
     Array<String> ids;
-    ZoneInfoDB::GetInstance()->GetAvailableIDs(rawOffset, &ids);
+    Array<String>* idsHeld = nullptr;
+    ZoneInfoDB::GetInstance()->GetAvailableIDs(rawOffset, &idsHeld);
+    if (nullptr != idsHeld) { ids = *idsHeld; delete idsHeld; }
     return ids;
 }
 
@@ -410,7 +414,9 @@ Array<String> TimeZone::GetAvailableIDs()
     AutoLock lock(GetClassLock());
 
     Array<String> ids;
-    ZoneInfoDB::GetInstance()->GetAvailableIDs(&ids);
+    Array<String>* idsHeld = nullptr;
+    ZoneInfoDB::GetInstance()->GetAvailableIDs(&idsHeld);
+    if (nullptr != idsHeld) { ids = *idsHeld; delete idsHeld; }
     return ids;
 }
 

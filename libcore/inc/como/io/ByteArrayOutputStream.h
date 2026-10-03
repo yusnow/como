@@ -52,7 +52,7 @@ public:
     ECode Reset() override;
 
     ECode ToByteArray(
-        /* [out, callee] */ Array<Byte>* array) override;
+        /* [out, callee] */ Array<Byte>** array) override;
 
     ECode GetSize(
         /* [out] */ Integer& size) override;

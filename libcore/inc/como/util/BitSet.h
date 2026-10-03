@@ -149,10 +149,10 @@ public:
         /* [out] */ Integer& size) override;
 
     ECode ToByteArray(
-        /* [out, callee] */ Array<Byte>* bytes) override;
+        /* [out, callee] */ Array<Byte>** bytes) override;
 
     ECode ToLongArray(
-        /* [out, callee] */ Array<Long>* longs) override;
+        /* [out, callee] */ Array<Long>** longs) override;
 
     ECode ToString(
         /* [out] */ String& desc) override;

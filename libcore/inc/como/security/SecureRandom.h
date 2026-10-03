@@ -73,11 +73,11 @@ public:
 
     static ECode GetSeed(
         /* [in] */ Integer numBytes,
-        /* [out, callee] */ Array<Byte>* seed);
+        /* [out, callee] */ Array<Byte>** seed);
 
     ECode GenerateSeed(
         /* [in] */ Integer numBytes,
-        /* [out, callee] */ Array<Byte>* seed) override;
+        /* [out, callee] */ Array<Byte>** seed) override;
 
     static SecureRandom* From(
         /* [in] */ ISecureRandom* random);

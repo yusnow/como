@@ -192,7 +192,7 @@ public:
         /* [in] */ IBoolean* is24Hour);
 
     static ECode GetAvailableLocales(
-        /* [out, callee] */ Array<ILocale*>* locales);
+        /* [out, callee] */ Array<ILocale*>** locales);
 
     ECode SetCalendar(
         /* [in] */ ICalendar* newCalendar) override;

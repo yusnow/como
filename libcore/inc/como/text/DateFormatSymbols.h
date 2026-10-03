@@ -62,43 +62,43 @@ public:
         /* [in] */ ILocale* locale);
 
     ECode GetEras(
-        /* [out, callee] */ Array<String>* eras) override;
+        /* [out, callee] */ Array<String>** eras) override;
 
     ECode SetEras(
         /* [in] */ const Array<String>& newEras) override;
 
     ECode GetMonths(
-        /* [out, callee] */ Array<String>* months) override;
+        /* [out, callee] */ Array<String>** months) override;
 
     ECode SetMonths(
         /* [in] */ const Array<String>& newMonths) override;
 
     ECode GetShortMonths(
-        /* [out, callee] */ Array<String>* months) override;
+        /* [out, callee] */ Array<String>** months) override;
 
     ECode SetShortMonths(
         /* [in] */ const Array<String>& newShortMonths) override;
 
     ECode GetWeekdays(
-        /* [out, callee] */ Array<String>* weekdays) override;
+        /* [out, callee] */ Array<String>** weekdays) override;
 
     ECode SetWeekdays(
         /* [in] */ const Array<String>& newWeekdays) override;
 
     ECode GetShortWeekdays(
-        /* [out, callee] */ Array<String>* weekdays) override;
+        /* [out, callee] */ Array<String>** weekdays) override;
 
     ECode SetShortWeekdays(
         /* [in] */ const Array<String>& newShortWeekdays) override;
 
     ECode GetAmPmStrings(
-        /* [out, callee] */ Array<String>* ampm) override;
+        /* [out, callee] */ Array<String>** ampm) override;
 
     ECode SetAmPmStrings(
         /* [in] */ const Array<String>& newAmpms) override;
 
     ECode GetZoneStrings(
-        /* [out, callee] */ Array<Array<String>>* zoneStrings) override;
+        /* [out, callee] */ Array<Array<String>>** zoneStrings) override;
 
     ECode SetZoneStrings(
         /* [in] */ const Array<Array<String>>& newZoneStrings) override;

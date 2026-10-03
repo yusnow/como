@@ -28,7 +28,7 @@ namespace text {
 class COM_PUBLIC NumberFormatFactory {
 public:
     static ECode GetAvailableLocales(
-        /* [out, callee] */ Array<ILocale*>* locales);
+        /* [out, callee] */ Array<ILocale*>** locales);
 
     static ECode GetCurrencyInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);

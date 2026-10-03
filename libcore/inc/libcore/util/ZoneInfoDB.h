@@ -64,11 +64,11 @@ public:
             /* [out] */ IZoneInfo** zoneInfo);
 
         ECode GetAvailableIDs(
-            /* [out, callee] */ Array<String>* ids) override;
+            /* [out, callee] */ Array<String>** ids) override;
 
         ECode GetAvailableIDs(
             /* [in] */ Integer rawUtcOffset,
-            /* [out, callee] */ Array<String>* ids) override;
+            /* [out, callee] */ Array<String>** ids) override;
 
         ECode GetVersion(
             /* [out] */ String* version) override;

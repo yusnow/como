@@ -49,10 +49,10 @@ public:
         /* [in] */ const Array<String>& formats) override;
 
     ECode GetLimits(
-        /* [out, callee] */ Array<Double>* limits) override;
+        /* [out, callee] */ Array<Double>** limits) override;
 
     ECode GetFormats(
-        /* [out, callee] */ Array<String>* formats) override;
+        /* [out, callee] */ Array<String>** formats) override;
 
     ECode Format(
         /* [in] */ Long number,

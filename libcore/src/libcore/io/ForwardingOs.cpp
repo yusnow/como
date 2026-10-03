@@ -54,7 +54,7 @@ ECode ForwardingOs::Bind(
 
 ECode ForwardingOs::Capget(
     /* [in] */ IStructCapUserHeader* hdr,
-    /* [out, callee] */ Array<IStructCapUserData*>* data)
+    /* [out, callee] */ Array<IStructCapUserData*>** data)
 {
     return mOs->Capget(hdr, data);
 }
@@ -118,7 +118,7 @@ ECode ForwardingOs::Dup2(
 }
 
 ECode ForwardingOs::Environ(
-    /* [out, callee] */ Array<String>* env)
+    /* [out, callee] */ Array<String>** env)
 {
     return mOs->Environ(env);
 }
@@ -368,13 +368,13 @@ ECode ForwardingOs::Getuid(
 ECode ForwardingOs::Getxattr(
     /* [in] */ const String& path,
     /* [in] */ const String& name,
-    /* [out, callee] */ Array<Byte>* attr)
+    /* [out, callee] */ Array<Byte>** attr)
 {
     return mOs->Getxattr(path, name, attr);
 }
 
 ECode ForwardingOs::Getifaddrs(
-    /* [out, callee] */ Array<IStructIfaddrs*>* addrs)
+    /* [out, callee] */ Array<IStructIfaddrs*>** addrs)
 {
     return mOs->Getifaddrs(addrs);
 }
@@ -465,7 +465,7 @@ ECode ForwardingOs::Listen(
 
 ECode ForwardingOs::Listxattr(
     /* [in] */ const String& path,
-    /* [out, callee] */ Array<String>* attr)
+    /* [out, callee] */ Array<String>** attr)
 {
     return mOs->Listxattr(path, attr);
 }
@@ -560,7 +560,7 @@ ECode ForwardingOs::Open(
 
 ECode ForwardingOs::Pipe2(
     /* [in] */ Integer flags,
-    /* [out, callee] */ Array<IFileDescriptor*>* fds)
+    /* [out, callee] */ Array<IFileDescriptor*>** fds)
 {
     return mOs->Pipe2(flags, fds);
 }
@@ -569,7 +569,7 @@ ECode ForwardingOs::Pisces_Getaddrinfo(
     /* [in] */ const String& node,
     /* [in] */ IStructAddrinfo* hints,
     /* [in] */ Integer netId,
-    /* [out, callee] */ Array<IInetAddress*>* infos)
+    /* [out, callee] */ Array<IInetAddress*>** infos)
 {
     return mOs->Pisces_Getaddrinfo(node, hints, netId, infos);
 }

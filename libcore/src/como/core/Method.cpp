@@ -61,7 +61,7 @@ ECode Method::GetDefaultValue(
 }
 
 ECode Method::GetExceptionTypes(
-    /* [out, callee] */ Array<IClass*>* types)
+    /* [out, callee] */ Array<IClass*>** types)
 {
     if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -70,7 +70,7 @@ ECode Method::GetExceptionTypes(
      * A COMO method reports failure through the ECode it returns rather
      * than through a declared exception, so there is none to answer with.
      */
-    *types = Array<IClass*>(0);
+    *types = new Array<IClass*>(Array<IClass*>(0));
     return NOERROR;
 }
 
@@ -82,7 +82,7 @@ ECode Method::GetMetadata(
 }
 
 ECode Method::GetParameterTypes(
-    /* [out, callee] */ Array<IClass*>* types)
+    /* [out, callee] */ Array<IClass*>** types)
 {
     if (nullptr == types) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -141,7 +141,7 @@ ECode Method::GetParameterTypes(
         klassArray = shrunk;
     }
 
-    *types = klassArray;
+    *types = new Array<IClass*>(klassArray);
     return NOERROR;
 }
 
@@ -203,14 +203,14 @@ ECode Method::GetAnnotation(
 }
 
 ECode Method::GetAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetAnnotations(annotations);
 }
 
 ECode Method::GetAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetAnnotationsByType(annotationType, annotations);
 }
@@ -223,14 +223,14 @@ ECode Method::GetDeclaredAnnotation(
 }
 
 ECode Method::GetDeclaredAnnotations(
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetDeclaredAnnotations(annotations);
 }
 
 ECode Method::GetDeclaredAnnotationsByType(
     /* [in] */ IClass* annotationType,
-    /* [out, callee] */ Array<IAnnotation*>* annotations)
+    /* [out, callee] */ Array<IAnnotation*>** annotations)
 {
     return Member::GetDeclaredAnnotationsByType(annotationType, annotations);
 }
@@ -243,7 +243,7 @@ ECode Method::IsAnnotationPresent(
 }
 
 ECode Method::GetTypeParameters(
-    /* [out, callee] */ Array<ITypeVariable*>* params)
+    /* [out, callee] */ Array<ITypeVariable*>** params)
 {
     return Member::GetTypeParameters(params);
 }

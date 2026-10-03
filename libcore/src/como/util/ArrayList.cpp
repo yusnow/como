@@ -67,7 +67,9 @@ ECode ArrayList::Constructor(
     if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    FAIL_RETURN(c->ToArray(&mElementData));
+    Array<IInterface*>* elementDataHeld = nullptr;
+    FAIL_RETURN(c->ToArray(&elementDataHeld));
+    if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
     if (mSize = mElementData.GetLength(), mSize == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
     }
@@ -79,7 +81,9 @@ ECode ArrayList::TrimToSize()
     mModCount++;
     if (mSize < mElementData.GetLength()) {
         if (mSize != 0) {
-            Arrays::CopyOf(mElementData, mSize, &mElementData);
+            Array<IInterface*>* elementDataHeld = nullptr;
+            Arrays::CopyOf(mElementData, mSize, &elementDataHeld);
+            if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
         } else {
             mElementData = GetEMPTY_ELEMENTDATA();
         }
@@ -141,7 +145,10 @@ ECode ArrayList::Grow(
      * go in it does not go in at all: it is not written over an element that
      * is already there.
      */
-    return Arrays::CopyOf(mElementData, newCapacity, &mElementData);
+    Array<IInterface*>* elementDataHeld = nullptr;
+    ECode ecOfCopy = Arrays::CopyOf(mElementData, newCapacity, &elementDataHeld);
+    if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
+    return ecOfCopy;
 }
 
 Integer ArrayList::HugeCapacity(
@@ -225,20 +232,22 @@ ECode ArrayList::CloneImpl(
 {
     ArrayList* v = (ArrayList*)newObj;
     v->mSize = mSize;
-    Arrays::CopyOf(mElementData, mSize, &v->mElementData);
+    Array<IInterface*>* elementDataHeld = nullptr;
+    Arrays::CopyOf(mElementData, mSize, &elementDataHeld);
+    if (nullptr != elementDataHeld) { v->mElementData = *elementDataHeld; delete elementDataHeld; }
     v->mModCount = 0;
     return NOERROR;
 }
 
 ECode ArrayList::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     return Arrays::CopyOf(mElementData, mSize, objs);
 }
 
 ECode ArrayList::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     VALIDATE_NOT_NULL(objs);
 
@@ -261,7 +270,7 @@ ECode ArrayList::ToArray(
         }
         newArray.Set(i, probed);
     }
-    *objs = newArray;
+    *objs = new Array<IInterface*>(newArray);
     return NOERROR;
 }
 
@@ -414,7 +423,9 @@ ECode ArrayList::AddAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Array<IInterface*> a;
-    c->ToArray(&a);
+    Array<IInterface*>* aHeld = nullptr;
+    c->ToArray(&aHeld);
+    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
     mElementData.Copy(mSize, a, 0, numNew);
@@ -438,7 +449,9 @@ ECode ArrayList::AddAll(
     }
 
     Array<IInterface*> a;
-    c->ToArray(&a);
+    Array<IInterface*>* aHeld = nullptr;
+    c->ToArray(&aHeld);
+    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
 

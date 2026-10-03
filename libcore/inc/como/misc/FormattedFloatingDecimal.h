@@ -45,10 +45,10 @@ public:
         /* [out] */ Integer& exponent) override;
 
     ECode GetMantissa(
-        /* [out, callee] */ Array<Char>* mantissa) override;
+        /* [out, callee] */ Array<Char>** mantissa) override;
 
     ECode GetExponent(
-        /* [out, callee] */ Array<Char>* exponent) override;
+        /* [out, callee] */ Array<Char>** exponent) override;
 
 private:
     ECode Constructor(

@@ -62,7 +62,9 @@ ECode Vector::Constructor(
     if (nullptr == c) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    c->ToArray(&mElementData);
+    Array<IInterface*>* mElementDataHeld = nullptr;
+    c->ToArray(&mElementDataHeld);
+    if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
     mElementCount = mElementData.GetLength();
     return NOERROR;
 }
@@ -94,7 +96,10 @@ ECode Vector::TrimToSize()
     mModCount++;
     Integer oldCapacity = mElementData.GetLength();
     if (mElementCount < oldCapacity) {
-        return Arrays::CopyOf(mElementData, mElementCount, &mElementData);
+        Array<IInterface*>* mElementDataHeld = nullptr;
+        ECode ecOfCopy = Arrays::CopyOf(mElementData, mElementCount, &mElementDataHeld);
+        if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
+        return ecOfCopy;
     }
     return NOERROR;
 }
@@ -138,7 +143,10 @@ ECode Vector::Grow(
      * to go in it does not go in at all: it is not written over an element
      * that is already there.
      */
-    return Arrays::CopyOf(mElementData, newCapacity, &mElementData);
+    Array<IInterface*>* mElementDataHeld = nullptr;
+    ECode ecOfCopy = Arrays::CopyOf(mElementData, newCapacity, &mElementDataHeld);
+    if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
+    return ecOfCopy;
 }
 
 Integer Vector::HugeCapacity(
@@ -524,7 +532,9 @@ ECode Vector::CloneImpl(
 
     Vector* v = (Vector*)newObj;
     Array<IInterface*> copy;
-    FAIL_RETURN(Arrays::CopyOf(mElementData, mElementCount, &copy));
+    Array<IInterface*>* copyHeld = nullptr;
+    FAIL_RETURN(Arrays::CopyOf(mElementData, mElementCount, &copyHeld));
+    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     v->mElementCount = mElementCount;
     v->mElementData = std::move(copy);
     v->mModCount = 0;
@@ -532,7 +542,7 @@ ECode Vector::CloneImpl(
 }
 
 ECode Vector::ToArray(
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     AutoLock lock(this);
 
@@ -541,7 +551,7 @@ ECode Vector::ToArray(
 
 ECode Vector::ToArray(
     /* [in] */ const InterfaceID& iid,
-    /* [out, callee] */ Array<IInterface*>* objs)
+    /* [out, callee] */ Array<IInterface*>** objs)
 {
     AutoLock lock(this);
 
@@ -569,7 +579,7 @@ ECode Vector::ToArray(
         }
         array.Set(i, probed);
     }
-    *objs = std::move(array);
+    *objs = new Array<IInterface*>(std::move(array));
     return NOERROR;
 }
 
@@ -688,7 +698,9 @@ ECode Vector::AddAll(
     AutoLock lock(this);
 
     Array<IInterface*> a;
-    FAIL_RETURN(c->ToArray(&a));
+    Array<IInterface*>* aHeld = nullptr;
+    FAIL_RETURN(c->ToArray(&aHeld));
+    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
     mElementData.Copy(mElementCount, a, 0, numNew);
@@ -733,7 +745,9 @@ ECode Vector::AddAll(
     }
 
     Array<IInterface*> a;
-    FAIL_RETURN(c->ToArray(&a));
+    Array<IInterface*>* aHeld = nullptr;
+    FAIL_RETURN(c->ToArray(&aHeld));
+    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
 
