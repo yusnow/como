@@ -183,6 +183,34 @@ libcore 的文本类给了现成的一把钥匙：SetLength(n) 把长度抬到 n
       WhatIsTakenOutOfATextThatIsNotAllThereIsAnswered, CharactersPutInAreAllGivenRoom}
 ```
 
+### 5.8 改了生成器之后，怎么让整棵树真的换掉生成物（2026-10-03）
+
+```text
+cdlc 的 add_custom_command 没有 DEPENDS 到 .cdl：改了生成器，什么都不重新生成。
+而生成物在每个「要元数据的目录」里各有一整份（libcore/src、system/entrypoint、每个
+test/<dir>、samples/...），一份 450~600 个文件，全树约 6 万个。
+只删少数几个「触发文件」换来的就是「有的目录新、有的目录旧」的混合树 —— 编译得过
+（旧目录里的调用点还是老写法、老签名），但测的不是一回事：同一份 libcore.so 面前，
+一半调用方按新签名进去、另一半按老签名进去。实测就是这样漏掉过调用点
+（test/support 的 ToArray(&objArray)、collections 的 Arrays::CopyOf(..., &out)）。
+
+可靠做法（别省）：删掉整棵树的生成物再重来
+  find out/target/<tree> -type f \( -name "_*.h" -o -name "_*.cpp" -o -name "como.*.h" \
+       -o -name "como.*.cpp" -o -name "MetadataWrapper.cpp" -o -name "libcore.cpp" \) \
+       -not -path "*/CMakeFiles/*" -delete
+  cd $OUT_PATH && cmake . && make -j16 -k      # 第一遍必有错，正常
+  make -j16 -k                                 # 第二遍
+
+为什么第一遍必有错：mode-client 的目录是拿 -metadata-so bin/target/<config>/<Xxx>.so
+生成的，而那个 .so 是同一遍 make 才装过去的 —— 生成跑在编译之前，于是头文件还没生成
+就开始编：fatal error: como.demo.CFoo.h: No such file or directory。第二遍就好
+（实在不行照 build.make 里那条命令手工跑一次 cdlc）。
+
+判据不看「编译过没过」，看生成物的时间戳是不是同一批：
+  find out/target/<tree>/libcore/src -maxdepth 1 -type f -printf "%TY-%Tm-%Td_%TH\n" \
+       | sort | uniq -c | sort -rn
+```
+
 ## 6. 探针（instrument）规则
 
 ```text
