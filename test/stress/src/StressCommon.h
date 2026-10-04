@@ -53,6 +53,11 @@ struct StressConfig
     Boolean     enableRuntimeApi;
     Boolean     enableRandom;
     Boolean     verbose;
+    // Hand the allocator's spare pages back to the kernel every window. It is a
+    // question, not a setting to run with: whatever stays resident with this
+    // switched on is resident because the runtime is holding it, and whatever
+    // stops growing was the allocator's working space and not a leak.
+    Boolean     trimEachWindow;
     // How much of a run is asked to happen from several threads at once, as a
     // level: 0 none of it, 1 what a run has always had, and above that the
     // bursts that contend over the component, the object, the metadata and the
@@ -204,8 +209,20 @@ struct ResourceSample
     Long    rssKB;
     Long    vmSizeKB;
     Long    heapKB;
+    // What the allocator has handed back and is still sitting on. It is asked
+    // alongside what the process is occupying because the two together are what
+    // answers the question a growth asks: resident memory that grows while what
+    // is handed out does not is memory the allocator is holding rather than
+    // memory that was lost.
+    Long    heapFreeKB;
     Integer threadCount;
     Integer fdCount;
+    // How many of those descriptors are sockets. It is the only one of these
+    // numbers that speaks of the channel alone: an open file may be anything a
+    // process keeps - a mapped file, a pipe, a log - but a socket held here is
+    // a channel that was asked for and not handed back, and nothing else the
+    // run looks at grows when one is left behind.
+    Integer socketCount;
 
     ResourceSample();
 };
@@ -234,6 +251,7 @@ struct ResourceTrend
     Boolean         possibleMemoryLeak;
     Boolean         possibleThreadLeak;
     Boolean         possibleFdLeak;
+    Boolean         possibleSocketLeak;
 
     ResourceTrend();
 };

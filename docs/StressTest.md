@@ -1,6 +1,6 @@
 # COMO Soak Test (`stressTest`)
 
-> **Applies to `test/stress` and `tools/runStressTest.sh`** | Last Updated: 2026-09-19
+> **Applies to `test/stress` and `tools/runStressTest.sh`** | Last Updated: 2026-10-04
 
 ---
 
@@ -77,6 +77,9 @@ build step.
 | `--results-dir DIR` | `${OUT_PATH}/stress-<timestamp>` | where the logs go |
 | `--local-only` | | leave out the RPC scenarios |
 | `--rpc-only` | | leave out the local component scenarios |
+| `--target NAME` | `rls` | which build to soak: the targets of `build/envsetup.sh` (`rls`, `aubsan`, `tsan`, `cov`) |
+| `--verbose` | | keep the debug logs of the runtime and of the peers |
+| `--extra "ARGS"` | | handed to `stressTest` as it is, for the knobs this script does not name |
 | `-j <jobs>` | number of CPUs | parallel build jobs |
 | `-s` | | do not build |
 | `-h` | | print the usage |
@@ -111,6 +114,14 @@ bringing the peers up yourself.
 | `--no-reflection` | | leave out the metadata scenarios |
 | `--no-corelib` | | leave out the libcore scenarios |
 | `--no-concurrency` | | one worker thread |
+| `--concurrency LEVEL` | 1 | how much of the run happens from several threads at once: 0 none, 1 what a run has always had, 2 to 4 twice to eight times as much of it |
+| `--no-rich-types` | | leave out array, struct and enum arguments |
+| `--no-runtime-api` | | leave out the runtime object API scenarios |
+| `--verbose` | | keep the debug logs of the runtime |
+| `--random` | | drive the run at random instead of walking the rounds of scenarios |
+| `--seed N` | drawn and printed | draw everything from this seed |
+| `--intensity LEVEL` | `medium` | how hard a randomized run pushes: `low`, `medium`, `high` |
+| `--max-objects N` | 24 | how many objects one worker may hold at once in a randomized run |
 | `--help` | | print the usage |
 
 Exit status: `0` the run held up, `1` it did not, `2` the arguments are no good,
@@ -169,6 +180,22 @@ Every call is checked against what it has to answer: what went in is known, and
 what comes back is compared to it. A wrong answer is a fault, and so is an error
 code where there should not be one.
 
+**Concurrency** (`--no-concurrency`): several threads doing the same thing to
+something they share — one object, one metadata walk, one channel — which is the
+part of a run that says whether the runtime keeps them apart. `--concurrency`
+raises how much of the run that is, from none of it to most of it.
+
+**Runtime API** (`--no-runtime-api`): how an object is found and made, and what
+it answers with when it is asked for something it does not have.
+
+**The randomized driver** (`--random`): instead of walking the rounds in their
+order, everything is drawn from a seed — which scenario, on which object, over
+which channel, with what arguments, and when any of it is let go of. This is how
+the shapes nobody thought to write down get made: an interface released before
+the object it belongs to, two workers going for the same one. A failure comes
+with the seed and with the operations that led up to it, and giving the seed
+back (`--seed`) asks for the same sequence again.
+
 The workers are threads of the runtime and not bare ones, because what they call
 into is libcore as well as the components, and libcore asks the thread it is
 running on who it is.
@@ -186,7 +213,7 @@ While it runs, one line every report interval:
 [stress] 00:10:00 | iter 1083780 | create 1200 release 1200
          | local 400000 (fail 0) | rpc 300000 (fail 0) | rpcObj 60000/60000
          | svcRecycle 60000 | refl 200000 (fail 0) | core 400000 (fail 0) coreObj 80000/80000
-         | thr 12 | fd 40 | rss 51200KB (+512KB) | vm 300000KB | heap 9000KB
+         | thr 12 | fd 40 | sock 9 | rss 51200KB (+512KB) | vm 300000KB | heap 9000KB
          | server: rss 24000KB (+12KB) thr 8 fd 26
 ```
 
@@ -197,6 +224,9 @@ While it runs, one line every report interval:
   many of them came back
 - `svcRecycle` — service proxies dropped and looked up again
 - `thr`, `fd` — threads and file descriptors of this process
+- `sock` — how many of those descriptors are sockets. A channel that is not
+  handed back leaves one behind, and nothing else the run counts grows when it
+  does, so this is the number that answers for the RPC channel alone
 - `rss` is followed by the growth since the first sample, `vm` and `heap` by
   their current size
 - the `server:` part is only there when `--server-pid` was given
@@ -223,8 +253,14 @@ looking at, not to deliver a verdict.
 | What | Called a leak when |
 | --- | --- |
 | memory | RSS grew by more than 2 MB **and** by more than 5%, and grew in at least 70% of the sampling windows |
-| threads | more than 4 threads more at the end than at the start |
-| descriptors | more than 16 descriptors more at the end than at the start |
+| threads | more than 4 threads more at the end than at the start, having grown in at least 70% of the windows |
+| descriptors | more than 16 descriptors more at the end than at the start, likewise |
+| sockets | more than 8 sockets more at the end than at the start, likewise |
+
+A working set is not a leak, and that is what the "grew in most of the windows"
+part is for: a service being called by eight threads at once holds the sockets
+of the calls in flight and lets go of them afterwards, so its count moves up and
+down all through the run. Something that is being held never comes back down.
 
 ## 7. The fault log
 

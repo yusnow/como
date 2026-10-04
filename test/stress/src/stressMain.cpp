@@ -24,6 +24,7 @@
 #include <comoapi.h>
 #include <comolog.h>
 
+#include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -76,6 +77,9 @@ static void PrintUsage(
     printf("  --no-rich-types          leave out array, struct and enum arguments\n");
     printf("  --no-runtime-api         leave out the runtime object API scenarios\n");
     printf("  --verbose                keep the debug logs of the runtime\n");
+    printf("  --trim                   hand the allocator's spare pages back every\n");
+    printf("                           window, which is how a run tells its own growth\n");
+    printf("                           apart from the allocator's working space\n");
     printf("\n");
     printf("  --random                 drive the run at random instead of walking the\n");
     printf("                           rounds of scenarios: what is called, in which\n");
@@ -278,6 +282,9 @@ static Integer ParseArguments(
         else if (0 == strcmp(arg, "--verbose")) {
             config.verbose = true;
         }
+        else if (0 == strcmp(arg, "--trim")) {
+            config.trimEachWindow = true;
+        }
         else {
             fprintf(stderr, "[stress] unknown option: %s\n", arg);
             return 2;
@@ -362,6 +369,15 @@ public:
                 continue;
             }
             nextReportAt = now + mConfig->reportIntervalSeconds * 1000;
+
+            // Handing back what the allocator is holding tells the two kinds of
+            // growth apart: whatever is still resident after this is resident
+            // because the runtime kept it. It is asked for explicitly, because
+            // a run that trims by itself measures something else than the run
+            // it is meant to be.
+            if (mConfig->trimEachWindow) {
+                malloc_trim(0);
+            }
 
             ResourceSample self;
             if (ReadProcessResources((Integer)getpid(), self)) {
@@ -449,8 +465,9 @@ private:
                "| svcRecycle %lld | refl %lld (fail %lld, params %lld) "
                "| core %lld (fail %lld) "
                "coreObj %lld/%lld "
-               "| rt %lld (fail %lld) | thr %d | fd %d | rss %lldKB (%+lldKB) "
-               "| vm %lldKB | heap %lldKB",
+               "| rt %lld (fail %lld) | thr %d | fd %d | sock %d "
+               "| rss %lldKB (%+lldKB) "
+               "| vm %lldKB | heap %lldKB (free %lldKB)",
                hours, minutes, seconds,
                mStats->iterations.load(),
                mStats->componentCreate.load(), mStats->componentRelease.load(),
@@ -463,9 +480,9 @@ private:
                mStats->corelibCalls.load(), mStats->corelibFailures.load(),
                mStats->corelibObjectCreate.load(), mStats->corelibObjectRelease.load(),
                mStats->runtimeCalls.load(), mStats->runtimeFailures.load(),
-               self.threadCount, self.fdCount,
+               self.threadCount, self.fdCount, self.socketCount,
                self.rssKB, self.rssKB - first.rssKB,
-               self.vmSizeKB, self.heapKB);
+               self.vmSizeKB, self.heapKB, self.heapFreeKB);
 
         // A randomized run is judged on what it drew and on whether the model
         // still agrees with the runtime, so those are in the line too: a run
@@ -585,10 +602,12 @@ static void PrintTrend(
            (0 == trend.start.rssKB) ? 0.0
                 : 100.0 * (Double)trend.rssGrowthKB / (Double)trend.start.rssKB,
            trend.rssSlopeKBPerHour, trend.increasingIntervals, trend.totalIntervals);
-    printf("  %-24s threads %d -> %d (peak %d), descriptors %d -> %d (peak %d)\n",
+    printf("  %-24s threads %d -> %d (peak %d), descriptors %d -> %d (peak %d),"
+           " sockets %d -> %d (peak %d)\n",
            "", trend.start.threadCount, trend.end.threadCount,
            trend.peak.threadCount, trend.start.fdCount, trend.end.fdCount,
-           trend.peak.fdCount);
+           trend.peak.fdCount, trend.start.socketCount, trend.end.socketCount,
+           trend.peak.socketCount);
 }
 
 // How many of the operations a failing worker remembers are printed with the
@@ -789,8 +808,10 @@ int main(
     Long elapsedS = elapsedMs / 1000;
 
     Boolean suspectedLeak = trend.possibleMemoryLeak || trend.possibleThreadLeak ||
-            trend.possibleFdLeak || serverTrend.possibleMemoryLeak ||
-            serverTrend.possibleThreadLeak || serverTrend.possibleFdLeak;
+            trend.possibleFdLeak || trend.possibleSocketLeak ||
+            serverTrend.possibleMemoryLeak ||
+            serverTrend.possibleThreadLeak || serverTrend.possibleFdLeak ||
+            serverTrend.possibleSocketLeak;
     Boolean failed = (stats.failures.load() > 0) ||
             (stats.timeouts.load() > 0) || suspectedLeak;
 
@@ -891,6 +912,8 @@ int main(
     printf("  Peak RSS:         %lld KB\n", trend.peak.rssKB);
     printf("  Start heap:       %lld KB\n", trend.start.heapKB);
     printf("  End heap:         %lld KB\n", trend.end.heapKB);
+    printf("  Start heap free:  %lld KB\n", trend.start.heapFreeKB);
+    printf("  End heap free:    %lld KB\n", trend.end.heapFreeKB);
     printf("\n");
     printf("Threads:\n");
     printf("  Start:            %d\n", trend.start.threadCount);
@@ -901,6 +924,11 @@ int main(
     printf("  Start:            %d\n", trend.start.fdCount);
     printf("  End:              %d\n", trend.end.fdCount);
     printf("  Peak:             %d\n", trend.peak.fdCount);
+    printf("\n");
+    printf("Sockets:\n");
+    printf("  Start:            %d\n", trend.start.socketCount);
+    printf("  End:              %d\n", trend.end.socketCount);
+    printf("  Peak:             %d\n", trend.peak.socketCount);
     printf("\n");
     printf("Crashes:            0 (this process ran to the end)\n");
     printf("Timeouts:           %lld (workers that stopped moving)\n",
@@ -947,6 +975,14 @@ int main(
     }
     if (trend.possibleThreadLeak || serverTrend.possibleThreadLeak) {
         printf("Possible Thread Leak Detected\n");
+    }
+    if (trend.possibleSocketLeak || serverTrend.possibleSocketLeak) {
+        printf("Possible Socket Leak Detected\n");
+        printf("  sockets now held: %d, held when the run began: %d\n",
+               (trend.possibleSocketLeak ? trend.end.socketCount
+                                         : serverTrend.end.socketCount),
+               (trend.possibleSocketLeak ? trend.start.socketCount
+                                         : serverTrend.start.socketCount));
     }
     if (trend.possibleFdLeak || serverTrend.possibleFdLeak) {
         printf("Possible Descriptor Leak Detected\n");
@@ -997,8 +1033,9 @@ int main(
     printf("Possible memory leak:    %s\n", (trend.possibleMemoryLeak ||
             serverTrend.possibleMemoryLeak) ? "YES" : "NO");
     printf("Possible resource leak:  %s\n", (trend.possibleThreadLeak ||
-            trend.possibleFdLeak || serverTrend.possibleThreadLeak ||
-            serverTrend.possibleFdLeak) ? "YES" : "NO");
+            trend.possibleFdLeak || trend.possibleSocketLeak ||
+            serverTrend.possibleThreadLeak || serverTrend.possibleFdLeak ||
+            serverTrend.possibleSocketLeak) ? "YES" : "NO");
 
     printf("\n");
     printf("Result:             %s\n", failed ? "FAIL" : "PASS");

@@ -35,6 +35,11 @@ static const Double  RSS_GROWTH_RATIO_MIN    = 0.05;
 static const Double  INCREASING_RATIO_MIN    = 0.70;
 static const Integer THREAD_GROWTH_MIN       = 4;
 static const Integer FD_GROWTH_MIN           = 16;
+// A channel holds fewer sockets than a run holds descriptors, so what counts
+// as growth is smaller here: a handful of sockets left of every ten thousand
+// calls is a hundred by the end of an hour, and none of the other numbers
+// moves.
+static const Integer SOCKET_GROWTH_MIN       = 8;
 static const Long    FAULTS_PRINTED_MAX      = 20;
 
 Long NowMilliseconds()
@@ -82,6 +87,7 @@ StressConfig::StressConfig()
     , enableRuntimeApi(true)
     , enableRandom(false)
     , verbose(false)
+    , trimEachWindow(false)
     , concurrencyLevel(1)
     , randomSeed(0)
     , randomIntensity(1)
@@ -195,6 +201,8 @@ ResourceSample::ResourceSample()
     , heapKB(0)
     , threadCount(0)
     , fdCount(0)
+    , socketCount(0)
+    , heapFreeKB(0)
 {}
 
 ResourceTrend::ResourceTrend()
@@ -206,6 +214,7 @@ ResourceTrend::ResourceTrend()
     , possibleMemoryLeak(false)
     , possibleThreadLeak(false)
     , possibleFdLeak(false)
+    , possibleSocketLeak(false)
 {}
 
 FaultLog::FaultLog(
@@ -351,6 +360,81 @@ static Integer CountDirEntries(
     return count;
 }
 
+/**
+ * How many of one process' descriptors answer "socket:[inode]" when they are
+ * asked what they are. Nothing in /proc keeps a count of them, and there is no
+ * socket interface above them either - the next thing down would be to parse
+ * /proc/net/tcp by inode, which says which socket belongs to whom and not how
+ * many there are - so they are counted the way they are named.
+ *
+ * It is asked of another process as readily as of this one, which is the point:
+ * the sockets of an RPC run are mostly the server's, and what happens to them
+ * over an hour is what the client cannot see for itself.
+ */
+static Integer CountSocketEntries(
+    /* [in] */ Integer pid)
+{
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/fd", (int)pid);
+
+    DIR* dir = opendir(path);
+    if (nullptr == dir) {
+        return 0;
+    }
+
+    Integer count = 0;
+    struct dirent* entry;
+    char link[128];
+    char target[256];
+    while (nullptr != (entry = readdir(dir))) {
+        if ('.' == entry->d_name[0]) {
+            continue;
+        }
+
+        snprintf(link, sizeof(link), "/proc/%d/fd/%s", (int)pid, entry->d_name);
+        ssize_t length = readlink(link, target, sizeof(target) - 1);
+        if (length <= 0) {
+            // Some descriptors answer nothing to readlink - they are gone
+            // between the directory being read and this, which is what a
+            // process that hands descriptors back looks like.
+            continue;
+        }
+        target[length] = '\0';
+
+        if (0 == strncmp(target, "socket:[", 8)) {
+            count++;
+        }
+    }
+    closedir(dir);
+
+    return count;
+}
+
+/**
+ * What the allocator is holding that nobody asked for any more: the bytes it
+ * takes back when something is freed and sits on until it is asked for again.
+ * Nothing in /proc says this, so it comes from the allocator itself.
+ */
+static Long ReadHeapFreeKB()
+{
+#if defined(__GLIBC__)
+#if defined(__GLIBC_PREREQ)
+#if __GLIBC_PREREQ(2, 33)
+    struct mallinfo2 info = mallinfo2();
+    return (Long)info.fordblks / 1024;
+#else
+    struct mallinfo info = mallinfo();
+    return (Long)((unsigned long)info.fordblks) / 1024;
+#endif
+#else
+    struct mallinfo info = mallinfo();
+    return (Long)((unsigned long)info.fordblks) / 1024;
+#endif
+#else
+    return 0;
+#endif
+}
+
 static Long ReadHeapKB()
 {
 #if defined(__GLIBC__)
@@ -391,8 +475,12 @@ Boolean ReadProcessResources(
     snprintf(path, sizeof(path), "/proc/%d/fd", (int)pid);
     sample.fdCount = CountDirEntries(path, true);
 
-    // What the allocator has handed out is only knowable for this process.
+    sample.socketCount = CountSocketEntries(pid);
+
+    // What the allocator has handed out, and what it is holding in reserve, is
+    // only knowable for this process.
     sample.heapKB = ((Integer)getpid() == pid) ? ReadHeapKB() : 0;
+    sample.heapFreeKB = ((Integer)getpid() == pid) ? ReadHeapFreeKB() : 0;
 
     return true;
 }
@@ -424,6 +512,9 @@ ResourceTrend AnalyzeTrend(
         }
         if (samples[i].fdCount > trend.peak.fdCount) {
             trend.peak.fdCount = samples[i].fdCount;
+        }
+        if (samples[i].socketCount > trend.peak.socketCount) {
+            trend.peak.socketCount = samples[i].socketCount;
         }
     }
 
@@ -515,12 +606,16 @@ ResourceTrend AnalyzeTrend(
      */
     Integer fdIncreasing = 0;
     Integer threadIncreasing = 0;
+    Integer socketIncreasing = 0;
     for (size_t i = 1;  i < count;  i++) {
         if (samples[i].fdCount > samples[i - 1].fdCount) {
             fdIncreasing++;
         }
         if (samples[i].threadCount > samples[i - 1].threadCount) {
             threadIncreasing++;
+        }
+        if (samples[i].socketCount > samples[i - 1].socketCount) {
+            socketIncreasing++;
         }
     }
 
@@ -529,6 +624,8 @@ ResourceTrend AnalyzeTrend(
             (((Double)fdIncreasing / (Double)intervals) >= INCREASING_RATIO_MIN);
     Boolean threadMostlyIncreasing = (intervals > 0) &&
             (((Double)threadIncreasing / (Double)intervals) >= INCREASING_RATIO_MIN);
+    Boolean socketMostlyIncreasing = (intervals > 0) &&
+            (((Double)socketIncreasing / (Double)intervals) >= INCREASING_RATIO_MIN);
 
     trend.possibleThreadLeak =
             (((trend.end.threadCount - trend.start.threadCount) > THREAD_GROWTH_MIN)
@@ -536,6 +633,9 @@ ResourceTrend AnalyzeTrend(
     trend.possibleFdLeak =
             (((trend.end.fdCount - trend.start.fdCount) > FD_GROWTH_MIN)
                     && fdMostlyIncreasing) ? true : false;
+    trend.possibleSocketLeak =
+            (((trend.end.socketCount - trend.start.socketCount) > SOCKET_GROWTH_MIN)
+                    && socketMostlyIncreasing) ? true : false;
 
     return trend;
 }
