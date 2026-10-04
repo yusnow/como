@@ -206,6 +206,17 @@ Triple ArrayThatSaysItHoldsMoreThanItDoes(
     return t;
 }
 
+/**
+ * Whether a parameter nobody is asking about is given an object rather than
+ * nothing. See DefaultOf: an object of the wrong interface is a defect of
+ * whoever named it, not of whoever was called with it.
+ */
+bool UseFiller()
+{
+    const char* text = getenv("LIBCOREARGS_FILLER");
+    return ((nullptr != text) && ('0' != text[0]));
+}
+
 Val DefaultOf(
     /* [in] */ TypeKind kind,
     /* [in] */ TypeKind elemKind,
@@ -213,9 +224,25 @@ Val DefaultOf(
 {
     Val v;
 
+    /**
+     * A parameter nobody is asking about is given what it is most likely to
+     * be given by the caller nobody wrote: nothing at all.
+     *
+     * It used to be given an object of the mutation's own choosing - any
+     * object this test happened to have - and every method with an interface
+     * argument then died inside that argument, whatever was asked about the
+     * others: handing an object of another interface to a parameter is a
+     * use of a pointer of another type, which no callee can defend itself
+     * against and which says nothing about whether that callee looks at
+     * what it is given. "No object at all" is both what the metadata allows
+     * and what a caller is least likely to have thought about.
+     *
+     * LIBCOREARGS_FILLER brings back the other object, for whoever wants to
+     * see how deep that hole goes.
+     */
     switch (kind) {
         case TypeKind::String:      v.t = String("");   break;
-        case TypeKind::Interface:   v.o = filler;       break;
+        case TypeKind::Interface:   v.o = UseFiller() ? filler : nullptr; break;
         case TypeKind::Array:       v.a = ArrayOf(elemKind, 1); break;
         default:                                        break;
     }
@@ -594,7 +621,27 @@ const char* const kLeftAlone[] = {
      * no longer there - which answers about nothing but the appetite of this
      * test for objects nobody let go of.
      */
-    "Release", "AddRef"
+    "Release", "AddRef",
+
+    /**
+     * Three things that stop the walk for reasons of their own, and which
+     * say nothing about whether they look at what they are given:
+     *
+     *   Exit / Halt end the process - that is the whole of what either one
+     *   is for. A child that leaves instead of answering is these working,
+     *   not these failing.
+     *
+     *   Park / ParkFor / ParkUntil wait until somebody comes, which is what
+     *   waiting means. Given a time far away they are waiting still two
+     *   seconds later, and nothing has gone wrong.
+     *
+     *   SetStdVector is handed a kept thing by its handle - a bare pointer
+     *   to a vector that was handed out before. Whether that handle is one
+     *   anybody ever handed out cannot be told from its number: nothing but
+     *   the walk of GetStdVector knows, and asking it here would be asking
+     *   nothing but the address. Named here rather than answered.
+     */
+    "Exit", "Halt", "Park", "SetStdVector"
 };
 
 bool IsLeftAlone(

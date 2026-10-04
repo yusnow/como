@@ -150,32 +150,40 @@ LIBCOREARGS_LIMIT=1500 ./testBugHuntLibcoreArgs 2>&1 >/dev/null \
 
 ---
 
-## 6. 现在站在哪（写这份 README 那一刻的实测，release 树）
+## 6. 走过一趟之后：170 → 60 → 0
 
-```
-asking 1297 methods of libcore about what they were not given
-3339 calls made, 170 of them answered by dying or never answering        # 走完，约半分钟
-LIBCOREARGS_LIMIT=400  →   400 calls made,  34 answered by dying or never answering
-LIBCOREARGS_LIMIT=1500 →  1500 calls made,  77 answered by dying or never answering
-```
+第一次走完是 170 条。其中 **110 条是这个工具自己的毛病**：没被考察的那个接口参数，
+原来给的是这份测试随手找来的一个对象，于是凡是带接口参数的方法都在那个参数上死掉，
+不管问的是别的哪一位。把一个别种接口的指针交给形参，是调用方自己做了一次别的类型的
+指针转换 —— 没有哪个被调方挡得住，也不说明它看没看自己拿到的是什么。改成移交
+「根本没有对象」之后（`LIBCOREARGS_FILLER` 可以把那个对象找回来），同一棵树剩 60 条，
+那 60 条才是真有人在等着别人给的东西。
 
-这 170 条按 coclass 数出来的前几名：
+那 60 条里的头几处，以及它们的样子：
 
-```
-23 CJulianCalendar    23 CGregorian      16 CStringWriter   15 CStringBuilder
-13 CStringBuffer      10 CProperties      9 CSimpleDateFormat  9 CDecimalFormat
- 6 CRuntime            5 CBitSet          4 CZoneInfoWallTime  4 CVector
-```
+| 发现 | 修法 |
+|---|---|
+| `BitSet::And/Or/Xor/AndNot/Intersects` 拿到一个空集合就往里读 | 答 `E_NULL_POINTER_EXCEPTION`，本来在里面的一个字节都不动 |
+| `Properties::Store`（两个重载）拿到一个没有的去处就开始写；`Save` 还把 Store 的回答丢掉，照样答 NOERROR | 前一个同上，后一个改成把 Store 的回答原样交给调用方 |
+| `AbstractCalendar::GetCalendarDate` —— 周围每个方法都问了 `nullptr`，唯独它没问 | 补上同一问法 |
+| `DecimalFormat::Parse` / `SetCurrency`、`ZoneInfo::WallTime::Mktime`、NIO 那七个 `Put(IBuffer*)`（还有它们 Heap 那一层） | 同第一类 |
+| `Vector::EnsureCapacity/SetSize`、`ArrayList::EnsureCapacity`、`CStdVector*` 的 `Resize/Reserve`、`CStdVectorInterface::Resize` 给了一个靠近 Integer 顶的容量：它们真的去要两亿万个字节，然后一页一页地摸，几分钟也不回来，也不给人以口信儿 | 先算字节数，超了就答 `E_OUT_OF_MEMORY_ERROR`，一样都不动 |
+| `Thread::ParkFor(0)` —— 底下那次限时等待是监视器自己的，都说 0 就是「等到有人叫醒我」；对「停多少纳秒」的人来说，停在完全实现之前是不对的（同一个图的 `ParkUntil`（已到的时刻）也是走这条） | `nanos <= 0` 当场回 NOERROR |
 
-这些是**已经找到、尚无人修的东西**，形式已经是「谁 + 哪个参数 + 给了什么 + 以什么方式死」。
-头几条是 `CStringWriter::Append`（第二个 `Integer` 给任何值时 SIGSEGV）与
-`CThread::ParkFor` / `ParkUntil`（`Long` 给某些值时不回答）。
+还剩三条去处已经写在 `kLeftAlone` 里，每条都有理由：`Exit` / `Halt` 本来就是要结束
+进程的；`Park` / `ParkFor` / `ParkUntil` 本来就是要等到有人来，给一个很远的时间它两
+秒之后还在等，那不是出错；`SetStdVector` 接的是一个句柄 —— 那个数字是不是曾经有人
+发过，从数字本身无从得知，只有发放它的 GetStdVector 知道，这里问不到。
 
-**因此它是红的，而它又登记在套件里。** 三件事任选其一，不要默默放着：
+**现在这一版走完是** `3319 calls made, 0 of them answered by dying or never answering`，
+所以它已经是一条合格的回归闸门，`test/bug_hunting/CMakeLists.txt` 里那行
+`add_subdirectory(libcoreargs)` 也就可以留着了：谁动了 libcore 的输入检查，它会把它
+点出来。
 
-1. **把它从 `test/bug_hunting/CMakeLists.txt` 里注销**（源码留着，像 `dbusconn/`、`zmqpool/`
-   那两个探针那样）—— 一份用于普查的工具在有发现时必然红，它不该占着套件的红灯；
-2. 或者把 `EXPECT_EQ(0, faults)` 换成「名单与上一次的基线逐字相同」，让它成为一条回归守护；
-3. 或者真去修 stderr 上那些名字 —— 修完它自然就绿了。
+## 7. 覆盖不到的地方（使用它的人要知道）
 
-在那之前，每一次回归对比都以「同一限制下的条数与名单」为准，不要以套件颜色为准。
+它只能问「元数据造得出对象的那些 coclass」。`CZoneInfoWallTime`、NIO 的那几个缓冲
+（写得出 `Put` 的那几个）都是用 `CreateObject` 造不出来的，所以它找不到它们
+的问题 —— `Put(nullptr)` 与 `Mktime(nullptr)` 这两处是**照同一模式在代码里搜出来的**，
+不是它报的。也就是说：这个工具用来回答「已经进口了的都试过了吗」，别拿它回答「都试过了
+吗」。
