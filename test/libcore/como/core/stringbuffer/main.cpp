@@ -21,6 +21,7 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <limits.h>
 #include <string.h>
 
 using namespace como;
@@ -253,6 +254,60 @@ TEST(StringBufferTest, TestCapacity)
  * it is what the FFI, the ArkTS bridge and the RPC resolve a method
  * against.
  */
+/**
+ * A length nobody could hold.
+ *
+ * A character of this buffer is one place in its length and three bytes in
+ * its memory. Given a new length of seven characters, SetLength works out
+ * in an Integer how many bytes that asks for: three already there, plus
+ * six characters still to be filled, is nine, which is fine. Given a new
+ * length at the top of what an Integer holds it is not fine - three bytes
+ * plus two billion characters is over what an Integer holds, and what
+ * comes out of that addition is a negative number. EnsureCapacityInternal
+ * is then asked whether a negative request is more than the buffer has;
+ * it is not, so no room is made and nothing is answered, and the memset
+ * that follows begins inside the buffer and writes two billion bytes past
+ * its end.
+ *
+ * Nothing in the metadata says a length like that cannot be given.
+ */
+TEST(StringBufferTest, ALengthNobodyCouldHoldIsRefusedRatherThanWritten)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append(String("中")));
+    EXPECT_STREQ("中", TextOf(sb).string());
+
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, sb->GetLength(length));
+    ASSERT_EQ(1, length);
+
+    ECode ec = sb->SetLength(INT_MAX);
+    EXPECT_TRUE(FAILED(ec)) << "a length of " << INT_MAX
+                            << " characters was said to have been set";
+
+    /**
+     * Refused, and nothing else: whatever there was is still there, and the
+     * buffer still answers what it is asked.
+     */
+    EXPECT_STREQ("中", TextOf(sb).string());
+
+    length = -1;
+    EXPECT_EQ(NOERROR, sb->GetLength(length));
+    EXPECT_EQ(1, length);
+}
+
+TEST(StringBufferTest, ALengthUnderNothingIsRefusedAndChangesNothing)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append(String("中")));
+
+    EXPECT_TRUE(FAILED(sb->SetLength(-1)));
+    EXPECT_TRUE(FAILED(sb->SetLength(INT_MIN)));
+    EXPECT_STREQ("中", TextOf(sb).string());
+}
+
 TEST(StringBufferTest, TestMetadataDescribesTheCoclass)
 {
     AutoPtr<IMetaCoclass> metaCoclass;

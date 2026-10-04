@@ -130,7 +130,28 @@ ECode AbstractStringBuilder::SetLength(
     if (newLength < 0) {
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
-    FAIL_RETURN(EnsureCapacityInternal(mByteCount + (newLength - mCount)));
+
+    /**
+     * The bytes a new length asks for, worked out in a Long and then
+     * compared with what an array can hold.
+     *
+     * Worked out in an Integer instead, mByteCount + (newLength - mCount)
+     * overflows before anything larger is ever made: a buffer holding one
+     * three-byte character asked for a length near the top of what an
+     * Integer holds asks for three bytes plus two billion characters, and
+     * what comes out of that addition is negative. EnsureCapacityInternal
+     * asks whether a negative request is more than the buffer has, says
+     * no, makes no room, and answers that it is done - and the memset
+     * below then writes past the end of the buffer. Measured before this:
+     * "WRITE of size 2147483646" from SetLength.
+     */
+    Long wantedBytes = (Long)mByteCount + ((Long)newLength - (Long)mCount);
+    if (wantedBytes > MAX_ARRAY_SIZE) {
+        Logger::E("AbstractStringBuilder", "SetLength %d: no room for such"
+                                           " a length", newLength);
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    FAIL_RETURN(EnsureCapacityInternal((Integer)wantedBytes));
 
     if (mCount < newLength) {
         memset(mValue + mByteCount, 0, newLength - mCount);
