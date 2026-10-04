@@ -96,6 +96,12 @@ CircleBuffer ↔ 「字节队列」模型（同容量、同「放不下就丢最
 1900 万出）。写完一条并发用例要在 assert 生效的那棵树上去验它能抓住的东西。
 「锤多久」要从外部给（`CIRCLEBUFFER_HAMMER_MS`，默认 1200 ms）：撞不撞得上只由时间决定，
 而带 sanitizer 的跑一趟的耗时完全是另一回事。
+
+反过来，**不是每一次加锁都能挑出这样一条不变量**：给 `isFull()` / `isEmpty()` 加锁时找不到
+「有锁必然成立、无锁必然不成立」的判据（同一时刻两者都为真是唯一的形状，而无锁的裸读未必真能读到一半），
+那时要诚实——用例只负责把这两个查询也放进并发巡查（让它们将来若被改动也跑在同一把锁下并不会漏掉），
+真正的依据写在类注释里（四个状态的每一次读都取同一把锁），不要造一个能过的假判据来充证据。
+
 ### 5.2 与「系统自己知道的答案」对照
 
 ```text
@@ -244,13 +250,68 @@ __attribute__((constructor)) static void Install(void) {
     LD_PRELOAD="$(gcc -print-file-name=libasan.so):/tmp/stopper.so" <service> &   # libasan 要在前
     <客户端循环调> ; touch /tmp/stop_now
 
-脚本（双进程现场，10~20 轮）：`/tmp/teardown_probe.sh`。判据是**服务进程自己的退出码与它输出里的
+脚本（双进程现场，10~20 轮）：`/home/xilong/hd8t/tmp/como-probe/teardown_probe.sh`（临时文件一律放
+`/home/xilong/hd8t/tmp`，不要放 `/tmp`）。判据是**服务进程自己的退出码与它输出里的
 Asan 报告条数**，不是崩溃率。两个坑：(1) 客户端循环一次都没进是因为停止标志文件写在循环前面了
 （`until [ -f flag ]` 才对）——先确认服务端日志里有 `Invoke Me`，否则量的是空现场；
 (2) 服务进程要用同一棵树的 `servicemanager`，且它是另一个进程，改完 `libservicemanager.so` 之后要重起。
 
 这台探针的价值在于「退出时还在跑的是运行时自己」：`test/bug_hunting/zmqpool` 那台已被证明量的是
 它自己的 feeder 线程（feeder 在退出时停掉后 0/12）。用它量出来的是 B21（10/10 确定，不是率）。
+
+**2026-10-03 晚起它也是 B5 那台尺子**：HEAD 下 30 轮 × 2 客户端能出 1 次 `__cxa_finalize` 内部
+SEGV（形状逐字一致，见 known-issues B5）—— 这条以前只能靠运气撞。拿它比较两个版本时的三条规矩：
+(1) 每边至少 30 轮，一次只出 1~3 次，10 轮什么都说明不了；
+(2) 判据分**类型**记（这条 SEGV / `attempting double-free` / 「服务进程不退」HANG / SIGABRT），
+   不要只记「崩了几次」—— 本轮就是靠类型才把「`elog_deinit()` 多出一种 SIGABRT」看出来的；
+(3) 先确认它对「析构里多等一会儿」不敏感：旧代码 + `~Logger()` 里干等 20 ms 的对照是 0/30，
+   所以后来看到 5/30 时，那个变化是有信息量的，不是「多等了一下」。
+
+### 5.10 拆到哪一个库时还有谁在跑：插桩 `__cxa_finalize`（2026-10-03）
+
+§5.9 那台探针回答的是「崩不崩」（一个率），而退出期真正要问的是**确定的一句话**：
+「`comort.so` 被拆完的当下，还有几条线程在跑，它们各自等在本库的哪个静态量上」。
+不用改二进制、不用 gdb（gdb 一挂时序就变了），`LD_PRELOAD` 一个插桩库即可 —— 它拦三个符号：
+
+- **`__cxa_finalize(d)`**：`_dl_fini` 是逐个库调它的（**C++ 静态析构就是在这里被跑的**，不是
+  atexit 那一趟 —— 这一点被下面的对照直接证实了）。桩在调真身**之前**数一遍线程、**之后**再数一遍：
+  只在「之后」才消失的那些线程，就是「本库被拆的时候还在本库里跑」的那些。
+- **`pthread_create`**：出来的线程一律 `pthread_setname_np` 成 `cxw_N`。
+  `dladdr(fn)` 在这里**给不出名字** —— 运行时的线程入口是文件内 static，不在动态符号表里，
+  六条线程的 `fn` 还全是同一个地址。所以只能编号 + 把入口地址写进日志，事后用 `addr2line`。
+- **`exit()`**：顺手记一次「exit 刚被调用」那一刻的全貌。
+
+每条线程除了名字，还读 `/proc/self/task/<tid>/syscall`（**当前正卡在哪个系统调用上、参数是什么**）：
+`202 0x...46ec` 是 `futex`、`7` 是 `poll`、`232` 是 `epoll_wait`、`0` 是 `read`。
+然后**把这个 futex 地址换成符号** —— 这一步才真正认出线程是谁：
+
+```bash
+# 桩在 exit() 时把 /proc/self/maps 留下来；comort.so 的 rw 段是
+#   751edc56f000-751edca72000 rw-p 0096e000  .../comort.so
+#   751edca72000-751edca82000 rw-p 00000000   （紧随其后的匿名段，.bss 的尾巴，仍属于这个库）
+python3 -c "print(hex(0x751edca746ec - 0x751edbc00000))"     # → 0xe746ec
+nm -nC .../comort.so | awk '... 0xe74c00 <= v <= 0xe75600'   # → 落在 ThreadPoolZmqActor::pthreadCond
+```
+
+三个坑：(1) `/proc/<tid>/syscall` 里 fd 是**十六进制字符串**（`0x10`），要 `strtoul(..,16)`
+再拼 `/proc/self/fd/<n>`，否则 `readlink` 永远失败；(2) 数线程的那条线程**自己也在表里**
+（它正卡在读那个 syscall 文件上），别把它当成运行时的线程；(3) 日志是 `O_APPEND`，每轮开跑前要 `rm`。
+
+**量出来的东西（全部是确定的，不是率）**，服务进程 `testRPCZmqSrv` + 客户端一直在打：
+
+| 时刻 | 还在跑的 |
+|---|---|
+| `exit()` 刚被调用 | main（poll）、`cxw_1`（futex = `ThreadPoolZmqActor::pthreadCond`，即 manager）、`cxw_2`（poll，5 s 超时，即 handleMessage）、`cxw_3`（futex = elog 的 `output_notice`）、libzmq 的 Reaper/IO 两条 |
+| `comort.so` 析构**之前** | 同上 |
+| `comort.so` 析构**之后** | `cxw_1`/`cxw_2` 没了（被 `sStopTheThreads` 那个守卫 join 掉） —— 证实了「C++ 静态析构确实是在 `__cxa_finalize` 里跑的」；**`cxw_3` 还在**，它等的那把 futex 正是 `comort.so` 自己的 `output_notice`（→ B22） |
+
+另外顺手排掉一个猜想：插桩 `__cxa_atexit` 抓「已经在拆库了还有线程在登记析构」这样的事
+（`__cxa_finalize` 一边走那张链表、另一边有人往里加，正是「链表被踩坏 → 脏指针」的形状），
+3 轮 × 0 次。**没有抓到不代表没有**，但不要再靠 3 轮去断言它。
+
+量具（源码 + 已编好的 .so + 单轮脚本 + 统计脚本）在 **`/home/xilong/hd8t/tmp/como-probe/`**
+（`cxawatch.c` / `cxawatch.so` / `cxawatch_run.sh` / `check_after.sh`，停止用的 `stopper.so` 也在那里）。
+临时文件一律放 `/home/xilong/hd8t/tmp`，不要放 `/tmp`。
 
 
 ## 6. 探针（instrument）规则
