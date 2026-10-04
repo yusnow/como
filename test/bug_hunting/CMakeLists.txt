@@ -63,6 +63,7 @@ add_subdirectory(rpc)
 add_subdirectory(nio)
 add_subdirectory(rpcproto)
 add_subdirectory(monitor)
+add_subdirectory(monitorcmd)
 add_subdirectory(util)
 
 # Nothing here speaks ZeroMQ unless the transport was built with it, see

@@ -184,14 +184,22 @@ public:
 
 };
 
-#define RuntimeMonitor_Log()  \
-           RuntimeMonitor_Log_ __runtimeMonitor_Log_((const char*)__FUNCTION__);
+/**
+ * What is watched is a method of an object, and the object is what says which
+ * coclass and which interface it is a method of - the watcher itself is no
+ * object at all, and asking reflection about it asks about whatever stands in
+ * its place. So the object goes in where it is known, at the first line of the
+ * method.
+ */
+#define RuntimeMonitor_Log(object)  \
+           RuntimeMonitor_Log_ __runtimeMonitor_Log_((const char*)__FUNCTION__,\
+                                                     (IInterface*)(object));
 
 class COM_PUBLIC RuntimeMonitor_Log_
 {
 public:
     // define at the first line of a Function
-    RuntimeMonitor_Log_(const char *functionName);
+    RuntimeMonitor_Log_(const char *functionName, IInterface *object);
 
     ~RuntimeMonitor_Log_();
 };

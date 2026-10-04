@@ -1794,7 +1794,21 @@ ECode CDBusChannel::MonitorRuntime(
     /* [in] */ const Array<Byte>& request,
     /* [out] */ Array<Byte>& response)
 {
-    return NOERROR;
+    /**
+     * What is asked of a channel here is to carry a command of the monitor to
+     * whoever is on the other side of it, and to bring back what that one
+     * answers. Over DBus there is no door it goes through: the calls a peer
+     * takes are method calls of its own, and none of them is this one.
+     *
+     * It used to be answered with NOERROR and nothing, which told the caller
+     * that what it asked for had been done. It had not, and there is no way
+     * for a caller to tell "carried out, and there was nothing to say" from
+     * "never went anywhere" - so the truth is what is said here.
+     */
+    Logger::E("CDBusChannel::MonitorRuntime",
+              "A command of the monitor is not carried over DBus: %d byte(s)",
+                                                        request.GetLength());
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 
 ECode CDBusChannel::SetPubSocket(

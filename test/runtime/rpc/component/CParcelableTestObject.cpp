@@ -31,7 +31,7 @@ ECode CParcelableTestObject::TestMethod1(
     /* [out] */ Integer& result1)
 {
 #if defined(RPC_OVER_ZeroMQ_SUPPORT)
-    RuntimeMonitor_Log();
+    RuntimeMonitor_Log(this);
 #endif
 
     result1 = arg1 + 6;

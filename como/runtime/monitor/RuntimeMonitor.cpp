@@ -201,6 +201,35 @@ static RTM_CpuMemoryStatus GetRtmCpuMemoryStatus()
     return status;
 }
 
+/**
+ * What was read out of a log, put into the answer.
+ *
+ * CircleBuffer::ReadString() reads into room the String was asked to reserve,
+ * and a String is not told that it has grown: what it says about its own
+ * length afterwards is what it said before, which is nothing. What was read is
+ * how many bytes there are, and that is what the answer is made of here - the
+ * log is a run of entries ending in zero bytes of their own, so the count is
+ * the only thing that knows how far it goes.
+ *
+ * Answering from the length the String claims hands out one byte: the first of
+ * the text, and not even ended. Whoever is given an answer like that reads past
+ * it, looking for the end of it.
+ */
+static void AppendWhatWasRead(
+    /* [in, out] */ String& answer,
+    /* [in] */ const String& read,
+    /* [in] */ int howMany)
+{
+    if (howMany <= 0) {
+        return;
+    }
+    const char* bytes = (const char*)read;
+    if (nullptr == bytes) {
+        return;
+    }
+    answer += String(bytes, (Integer)howMany);
+}
+
 static int handler(void* user, const char* section, const char* name, const char* value)
 {
     if (/*strcmp(section, "") == 0 && */strcmp(name, "ExportObject") == 0) {
@@ -211,13 +240,13 @@ static int handler(void* user, const char* section, const char* name, const char
     }
     else if (/*strcmp(section, "") == 0 && */strcmp(name, "RtmLog") == 0) {
         String string;
-        logCircleBuf->ReadString(string);
-        *(String*)user += string;
+        int read = logCircleBuf->ReadString(string);
+        AppendWhatWasRead(*(String*)user, string, read);
     }
     else if (/*strcmp(section, "") == 0 && */strcmp(name, "ComoLogger") == 0) {
         String string;
-        loggerOutputCircleBuf->ReadString(string);
-        *(String*)user += string;
+        int read = loggerOutputCircleBuf->ReadString(string);
+        AppendWhatWasRead(*(String*)user, string, read);
     }
 
     return 1;
@@ -250,6 +279,16 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
                                                                         size);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+
+    /**
+     * A command is answered out of what the monitor has been writing, and
+     * nothing of that is there before the monitor is started: the log and the
+     * queues are set up by StartRuntimeMonitor(), and what a command reads
+     * before that is nothing at all to read. Whoever hands a command in has
+     * no way to know whether anybody has asked the monitor for anything yet,
+     * so it is started here - see StartMonitorOnce() for why that is once.
+     */
+    FAIL_RETURN(StartMonitorOnce());
 
     RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
     switch (rtmCommand->command) {
@@ -399,18 +438,48 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
             }
             break;
         }
+        default: {
+            /**
+             * A command this does not answer is not one it carried out. Some
+             * of them are answered somewhere else - whether the monitor of a
+             * peer is to be started or stopped is asked of the peer, not of
+             * the queues here - and a caller has to be told which it was, so
+             * that what it asked for is not taken for done.
+             */
+            Logger::E("RuntimeMonitor", "Not a command answered here: 0x%04X",
+                                                (unsigned)rtmCommand->command);
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
     }
 
     return NOERROR;
 }
 #endif
 
-RuntimeMonitor_Log_::RuntimeMonitor_Log_(const char *functionName)
+RuntimeMonitor_Log_::RuntimeMonitor_Log_(const char *functionName,
+                                                         IInterface *object)
 {
+    /**
+     * A method that says it is being watched says so into the log of the
+     * monitor, and the log is not there before the monitor has been asked for
+     * something: a method watched in a process where nobody ever asked is
+     * asked about here first, rather than written into nothing.
+     */
+    if (nullptr == logCircleBuf) {
+        return;
+    }
+
     String strClassInfo, strInterfaceInfo, methodSignature;
 
-    reflHelpers::intfGetObjectInfo((IInterface*)this, functionName, strClassInfo,
+    /**
+     * Which coclass and which interface a method belongs to is asked of the
+     * object it was called on, and of nothing else: what this watcher stands
+     * in for is itself, and it is not an object of any kind.
+     */
+    if (nullptr != object) {
+        reflHelpers::intfGetObjectInfo(object, functionName, strClassInfo,
                                               strInterfaceInfo, methodSignature);
+    }
     char buffer[256];
     Logger::Monitor(buffer, sizeof(buffer), "RM_log_");
     String string = "{\"tag\":\"";

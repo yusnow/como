@@ -23,6 +23,7 @@
 #include "ComoConfig.h"
 #include "RuntimeMonitor.h"
 #include <stdio.h>
+#include <unistd.h>
 
 using como::test::rpc::CID_CService;
 using como::test::rpc::IService;
@@ -313,6 +314,170 @@ TEST(ClientMonitor, TestCMD_Server_Deactivate_InvokeMethod)
 
     ec = proxy->MonitorRuntime(request, response);
     EXPECT_EQ(NOERROR, ec);
+}
+
+
+namespace {
+
+/**
+ * One command of the monitor, handed to the service through the same door
+ * every command goes in by.
+ */
+ECode SayToTheService(
+    /* [in] */ IProxy* proxy,
+    /* [in] */ RTM_CommandType command,
+    /* [out] */ Array<Byte>& response)
+{
+    Array<Byte> request;
+    ECode ec = RuntimeMonitor::GenRtmCommand(command, 0, (const char*)"",
+                                             request);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    return proxy->MonitorRuntime(request, response);
+}
+
+/**
+ * What is in the queue of the calls the service has served: taken out one at a
+ * time, and counted, because a queue is only empty when nothing more comes out
+ * of it - "nothing was handed over" is also what an answer that never came
+ * looks like.
+ */
+Integer TakeWhatIsWaiting(
+    /* [in] */ IProxy* proxy,
+    /* [in] */ RTM_CommandType command)
+{
+    Integer taken = 0;
+    while (taken < 200) {
+        Array<Byte> response;
+        ECode ec = SayToTheService(proxy, command, response);
+        if (FAILED(ec)) {
+            break;
+        }
+        if (nullptr == response.GetPayload()) {
+            break;
+        }
+        taken++;
+    }
+    return taken;
+}
+
+/**
+ * A call to the service, made only so that there is a call to be watched.
+ */
+ECode MakeACall(
+    /* [in] */ IService* service)
+{
+    Integer result = 0;
+    return service->TestMethod1(7, result);
+}
+
+} // namespace
+
+/**
+ * What the two commands do, and not what they answer.
+ *
+ * CMD_Server_Activate_InvokeMethod and CMD_Server_Deactivate_InvokeMethod are
+ * answered with the word that they were carried out, which says nothing about
+ * whether anything is being watched: the thing they are asked for is that the
+ * calls that come after them are written down, and that the calls that come
+ * after the other one are not. So what is asked here is the record of a call,
+ * which is what the monitor writes when it is watching and nothing at all when
+ * it is not.
+ */
+TEST(ClientMonitor, TestCMD_Server_Activate_InvokeMethodIsAskedAboutByWhatItDoes)
+{
+    ASSERT_TRUE(SERVICE != nullptr);
+    IProxy* proxy = IProxy::Probe(SERVICE);
+    ASSERT_TRUE(proxy != nullptr);
+
+    /** Nothing is watched to begin with, and nothing of that is left over. */
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                        RTM_CommandType::CMD_Server_Deactivate_InvokeMethod,
+                        *(new Array<Byte>())));
+    Integer leftOver = TakeWhatIsWaiting(proxy,
+                                RTM_CommandType::CMD_Server_InvokeMethod);
+    EXPECT_EQ(0, leftOver) << "the queue was not empty to begin with";
+
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                          RTM_CommandType::CMD_Server_Activate_InvokeMethod,
+                          *(new Array<Byte>())));
+    ASSERT_EQ(NOERROR, MakeACall(SERVICE));
+
+    /**
+     * The record of that call. It is asked for until it comes, because it is
+     * written as the call is served and not before: a queue that is asked the
+     * moment after the call was made is not yet a queue with anything in it.
+     */
+    Integer taken = 0;
+    for (Integer i = 0;  i < 60;  i++) {
+        taken += TakeWhatIsWaiting(proxy,
+                                RTM_CommandType::CMD_Server_InvokeMethod);
+        if (taken > 0) {
+            break;
+        }
+        usleep(50000);
+    }
+    EXPECT_LT(0, taken) << "the call was made with the monitor on, and no"
+                           " record of it was written";
+
+    /**
+     * And after the other one, a call is made that leaves nothing.
+     */
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                        RTM_CommandType::CMD_Server_Deactivate_InvokeMethod,
+                        *(new Array<Byte>())));
+    TakeWhatIsWaiting(proxy, RTM_CommandType::CMD_Server_InvokeMethod);
+    usleep(200000);
+    ASSERT_EQ(NOERROR, MakeACall(SERVICE));
+    usleep(200000);
+    EXPECT_EQ(0, TakeWhatIsWaiting(proxy,
+                        RTM_CommandType::CMD_Server_InvokeMethod))
+            << "the monitor was told to stop watching, and went on writing";
+}
+
+/**
+ * The same two commands for the calls this process makes: what is watched is
+ * the client's own queue, and it is the proxy that keeps it.
+ */
+TEST(ClientMonitor, TestCMD_Client_Activate_InvokeMethodIsAskedAboutByWhatItDoes)
+{
+    ASSERT_TRUE(SERVICE != nullptr);
+    IProxy* proxy = IProxy::Probe(SERVICE);
+    ASSERT_TRUE(proxy != nullptr);
+
+    Array<Byte> ignored;
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                        RTM_CommandType::CMD_Client_Deactivate_InvokeMethod,
+                        ignored));
+    EXPECT_EQ(0, TakeWhatIsWaiting(proxy,
+                                RTM_CommandType::CMD_Client_InvokeMethod));
+
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                          RTM_CommandType::CMD_Client_Activate_InvokeMethod,
+                          ignored));
+    ASSERT_EQ(NOERROR, MakeACall(SERVICE));
+
+    Array<Byte> response;
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                                RTM_CommandType::CMD_Client_InvokeMethod,
+                                response));
+    EXPECT_TRUE(nullptr != response.GetPayload())
+            << "the call was made with the monitor on, and no record of it was"
+               " written";
+
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                        RTM_CommandType::CMD_Client_Deactivate_InvokeMethod,
+                        ignored));
+    TakeWhatIsWaiting(proxy, RTM_CommandType::CMD_Client_InvokeMethod);
+    ASSERT_EQ(NOERROR, MakeACall(SERVICE));
+
+    Array<Byte> after;
+    ASSERT_EQ(NOERROR, SayToTheService(proxy,
+                                RTM_CommandType::CMD_Client_InvokeMethod,
+                                after));
+    EXPECT_TRUE(nullptr == after.GetPayload())
+            << "the monitor was told to stop watching, and went on writing";
 }
 
 int main(int argc, char **argv)
