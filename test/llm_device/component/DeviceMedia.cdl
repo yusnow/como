@@ -1,0 +1,190 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace test {
+namespace device {
+
+/**
+ * What the player does with what it is playing.
+ */
+enum AudioPlaybackState
+{
+    IDLE,
+    PLAYING,
+    PAUSED,
+    STOPPED
+}
+
+/**
+ * The order the pieces of a playlist are played in.
+ */
+enum AudioPlayMode
+{
+    REPEAT_NONE,
+    REPEAT_ONE,
+    REPEAT_ALL,
+    SHUFFLE
+}
+
+/**
+ * An effect the sound is put through, made by itself and handed to the
+ * player: an object an agent has to find, make, and give away.
+ */
+[
+    version(0.1.0)
+]
+interface IAudioEffect
+{
+    /**
+     * A gain between nothing and a hundred, and a gain that is not is
+     * answered with a refusal.
+     */
+    SetGain(
+        [in] Integer gain);
+
+    GetGain(
+        [out] Integer& gain);
+
+    GetName(
+        [out] String& name);
+}
+
+[
+    version(0.1.0)
+]
+coclass CAudioEffect
+{
+    Constructor();
+
+    Constructor(
+        [in] String name);
+
+    interface IAudioEffect;
+}
+
+/**
+ * The player: the state of it decides what may be asked of it, and the
+ * volume of it is a number with an end on both sides.
+ */
+[
+    version(0.1.0)
+]
+interface IAudioPlayer
+{
+    /**
+     * A piece that is not named is not played.
+     */
+    Play(
+        [in] String track);
+
+    /**
+     * A player that is not playing is not paused: what is asked of it is
+     * answered with a refusal.
+     */
+    Pause();
+
+    Stop();
+
+    /**
+     * A volume between nothing and a hundred, and a hundred and one is not
+     * one.
+     */
+    SetVolume(
+        [in] Integer volume);
+
+    GetVolume(
+        [out] Integer& volume);
+
+    GetState(
+        [out] AudioPlaybackState& state);
+
+    SetPlayMode(
+        [in] AudioPlayMode mode);
+
+    GetPlayMode(
+        [out] AudioPlayMode& mode);
+
+    AddToPlaylist(
+        [in] String track,
+        [out] Integer& index);
+
+    GetPlaylist(
+        [out, callee] Array<String>* tracks);
+
+    /**
+     * The effect the sound is put through, which is an object of its own.
+     * Nothing at all takes it away again.
+     */
+    SetEffect(
+        [in] IAudioEffect* effect);
+
+    GetEffect(
+        [out] IAudioEffect&& effect);
+}
+
+[
+    version(0.1.0)
+]
+coclass CAudioPlayer
+{
+    interface IAudioPlayer;
+}
+
+/**
+ * The screen: how bright it is, and how many dots it is made of.
+ */
+[
+    version(0.1.0)
+]
+interface IDisplayManager
+{
+    GetBrightness(
+        [out] Integer& level);
+
+    /**
+     * A brightness between nothing and two hundred and fifty-five, and
+     * anything else is answered with a refusal.
+     */
+    SetBrightness(
+        [in] Integer level);
+
+    SetResolution(
+        [in] Integer width,
+        [in] Integer height);
+
+    GetResolution(
+        [out] Integer& width,
+        [out] Integer& height);
+
+    GetSupportedResolutions(
+        [out, callee] Array<String>* resolutions);
+
+    GetRefreshRateHz(
+        [out] Float& rate);
+}
+
+[
+    version(0.1.0)
+]
+coclass CDisplayManager
+{
+    interface IDisplayManager;
+}
+
+}
+}
+}

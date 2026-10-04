@@ -1,0 +1,135 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace test {
+namespace device {
+
+/**
+ * The sensors of the device, read one at a time or several at once.
+ */
+[
+    version(0.1.0)
+]
+interface ISensorService
+{
+    GetSensorNames(
+        [out, callee] Array<String>* names);
+
+    /**
+     * A sensor that the device does not have is not read: the answer is a
+     * refusal, not a value of nothing.
+     */
+    ReadSensor(
+        [in] String name,
+        [out] Double& value);
+
+    SetSamplingPeriodMs(
+        [in] String name,
+        [in] Integer periodMs);
+
+    GetSamplingPeriodMs(
+        [in] String name,
+        [out] Integer& periodMs);
+
+    ReadSamples(
+        [in] String name,
+        [in] Integer count,
+        [out, callee] Array<Double>* values);
+}
+
+[
+    version(0.1.0)
+]
+coclass CSensorService
+{
+    interface ISensorService;
+}
+
+/**
+ * The other end of a connection: an object the network hands out and that
+ * is then asked about on its own.
+ */
+[
+    version(0.1.0)
+]
+interface INetworkEndpoint
+{
+    GetAddress(
+        [out] String& address);
+
+    GetRssiDbm(
+        [out] Integer& rssiDbm);
+}
+
+[
+    version(0.1.0)
+]
+coclass CNetworkEndpoint
+{
+    Constructor();
+
+    Constructor(
+        [in] String address,
+        [in] Integer rssiDbm);
+
+    interface INetworkEndpoint;
+}
+
+/**
+ * The network: whether it is up, what it sees, and the end it is connected
+ * through.
+ */
+[
+    version(0.1.0)
+]
+interface INetworkManager
+{
+    IsConnected(
+        [out] Boolean& connected);
+
+    GetSignalStrength(
+        [out] Integer& percent);
+
+    Scan(
+        [out, callee] Array<String>* ssids);
+
+    Connect(
+        [in] String ssid,
+        [in] String password,
+        [out] Boolean& accepted);
+
+    Disconnect();
+
+    /**
+     * The end the device is connected through, and nothing at all when it
+     * is connected through no end at all.
+     */
+    GetDefaultEndpoint(
+        [out] INetworkEndpoint&& endpoint);
+}
+
+[
+    version(0.1.0)
+]
+coclass CNetworkManager
+{
+    interface INetworkManager;
+}
+
+}
+}
+}
