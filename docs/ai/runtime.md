@@ -105,8 +105,23 @@ Violation:  DiscardedRead 不判 m_bEmpty、一律按「满了」处理：空缓
             new T[size] 拿到的、从没写过的堆内存，随后被 Read() 当内容交出去。
 Fix:        空则答 0；放弃之后不再是满的（同时清 m_bFull，因为 GetLength 先问它）；
             公开方法要加锁（Write 是在持锁的情况下调它的 → 锁必须可重入）。
-Regression: test/runtime/util/testCircleBuffer（对照模型 × 10 种容量 × 三千步随机 + 最小复现 + 4 写 1 读并发）
-遗留:       Clear()/GetReadPos()/GetWritePos() 不加锁；Write 对 count ≥ 容量/2 直接拒写（长日志行会被静默丢弃）
+Invariant:  (1) 一次 Write 能写多少由「还剩几个位置」决定，不由「容量的一半」决定；
+                写不下的整段保留它的末尾 —— 最新的那一段正是要趁早留下来的那一段。
+            (2) 让出位置只让出「不够的那几个」，而且 DiscardedRead 答 0（里面没有可以让的）
+                不等于失败。
+            (3) 四个状态（两个位置 + 空/满）的每一次读都取同一把锁。
+Violation:  (1) count ≥ 容量/2 一律拒写：32 KB 的日志缓冲里一条超过 16 KB 的行是整条丢掉的
+                —— 连它还是空的时候也一样 —— 而 Write 答 0，像 caller 什么都没要。把这条
+                限制去掉之后藏在它后面的东西才出来：那几个分支在「写到接近整块」时几何是错的
+                （容量 3 写 2 就与对照队列不一致了）。
+            (2) DiscardedRead(count) 的 0 答案被当成「让不出来」→ 需要占整块地方的写全被拒。
+            (3) Clear/GetReadPos/GetWritePos/isFull/isEmpty 裸读（见 known-issues B4）。
+Fix:        (1)(2) Write 改成两趟 memcpy 落进去（最多绕一次），让位改为「只让不够的那几个」，
+                超过整块的写保留最新的 m_nBufSize 个；写满整块时落成 m_bFull（GetLength 先问它）。
+            (3) 五个查询都取 Mutex::AutoLock（那把锁本来就是可重入的）。
+Regression: test/runtime/util/testCircleBuffer（对照模型 × 10 种容量 × 三千步随机 + 最小复现
+            + 4 写 1 读并发 + MoreThanHalfOfTheRoomCanBeAskedForWhenTheRoomIsThere）
+遗留:       （无）
 ```
 
 ### 6.2 读 `/proc` 的纪律

@@ -143,164 +143,80 @@ public:
      * is insufficient, give up some data in the CircleBuffer to make room for
      * new content.
      */
+    /**
+     * Write data to the CircleBuffer. If the remaining space in the CircleBuffer
+     * is insufficient, give up some data in the CircleBuffer to make room for
+     * new content.
+     *
+     * What is answered is what went in: what was asked for, unless what was
+     * asked for could not be kept in the whole of it.
+     */
     int Write(const T* buf, int count)
     {
         Mutex::AutoLock lock(m_Lock);
 
-        // Only data less than half the capacity can be written
-        if ((count <= 0) || ((count + count) >= m_nBufSize)) {
+        if (count <= 0) {
             return 0;
         }
 
-        // GetLength() first
-        unsigned int length;
-        if (m_bEmpty) {
-            length = 0;
-        }
-        else if (m_bFull) {
-            length = m_nBufSize;
-        }
-        else if (m_nReadPos < m_nWritePos) {
-            length = m_nWritePos - m_nReadPos;
-        }
-        else {
-            length = m_nBufSize - m_nReadPos + m_nWritePos;
-        }
-
-        if ((m_nBufSize - length) <= count) {
-            // clear some buffer to hold new content
-            if (DiscardedRead(count) < count) {
-                return 0;
-            }
+        /**
+         * Half of the room used to be the most that could be asked for: what
+         * asked for more was answered with nothing at all, and nothing was said
+         * about it - a log line longer than half of the monitor's buffer
+         * (32 KB) was lost whole, however little else was being kept in it, and
+         * Write answered 0 as though the caller had asked for nothing. What
+         * there is room for is what decides what goes in, and what cannot be
+         * kept whole is kept from its end: the newest of it is what is wanted in
+         * time, which is what giving up the old is for.
+         */
+        if (count > (int)m_nBufSize) {
+            buf += count - (int)m_nBufSize;
+            count = (int)m_nBufSize;
         }
 
+        /**
+         * Room is made by giving up exactly what stands in the way, and no more.
+         * What asks for the whole of the room when there is nothing in it asks
+         * for nothing to be given up, and "nothing was given up" is not "nothing
+         * could be": read the other way round it turns away every write that
+         * needs all the room there is.
+         */
+        const int room = (int)m_nBufSize - GetLength();
+        if (room < count) {
+            DiscardedRead(count - room);
+        }
+
+        /**
+         * What goes in goes in where the writing stands, and what there is no
+         * room for before the end of it goes in at the beginning. One of the two
+         * is empty: what is written is never more than the whole of it, so it
+         * goes round at most once.
+         */
+        const int toTheEnd = (int)m_nBufSize - m_nWritePos;
+        const int first = (count < toTheEnd) ? count : toTheEnd;
+        memcpy(m_pBuf + m_nWritePos, buf, first);
+        if (count > first) {
+            memcpy(m_pBuf, buf + first, count - first);
+        }
+
+        m_nWritePos += count;
+        if (m_nWritePos >= (int)m_nBufSize) {
+            m_nWritePos -= (int)m_nBufSize;
+        }
+
+        /**
+         * The writing and the reading standing together is asked as "there is no
+         * room left in it", and that is what it is when all the room there was
+         * has been written into: GetLength() reads m_bFull before it reads where
+         * either of them stands.
+         */
         m_bEmpty = false;
+        m_bFull = (m_nReadPos == m_nWritePos);
 
-        // When the buffer is empty
-        if (m_nReadPos == m_nWritePos) {
-            /* memory model
-                    (empty)      m_nReadPos                (empty)
-             |-----------------------|-----------------------------------------|
-                                 m_nWritePos                             m_nBufSize
-             */
-            // Calculate the remaining writable space
-            int leftcount = m_nBufSize - m_nWritePos;
-            if (leftcount > count) {
-                memcpy(m_pBuf + m_nWritePos, buf, count);
-                // Move tail position
-                m_nWritePos += count;
-                m_bFull = false;
-                return count;
-            }
-            else {
-                // Put the data that can be put into the buffer first
-                memcpy(m_pBuf + m_nWritePos, buf, leftcount);
+        assert(m_nReadPos <= (int)m_nBufSize);
+        assert(m_nWritePos <= (int)m_nBufSize);
 
-                // Move the write pointer. If the area on the right of the write
-                // pointer can put down the remaining data, it will be offset to
-                // the `cont-leftcount` position, Otherwise, it will be shifted
-                // to the read pointer position, indicating that the buffer is
-                // full and the redundant data will be discarded.
-                m_nWritePos = (m_nReadPos > count - leftcount) ?
-                                                count - leftcount : m_nWritePos;
-
-                // Open up new memory along the end and write the remaining data
-                memcpy(m_pBuf, buf + leftcount, m_nWritePos);
-                m_bFull = false;
-
-                return leftcount + m_nWritePos;
-            }
-        }
-        // There is space left, and the write pointer is in front of the read pointer
-        else if (m_nReadPos < m_nWritePos) {
-            /* memory model
-             (empty)                    (data)                  (empty)
-             |-------------------|------------------|--------------------------|
-                            m_nReadPos         m_nWritePos     (leftcount)
-             */
-            // Calculate the remaining buffer size (from the write position to
-            // the end of the buffer)
-            int leftcount = m_nBufSize - m_nWritePos;
-            if (leftcount > count) {  // Space is enough
-                // Write into buffer
-                memcpy(m_pBuf + m_nWritePos, buf, count);
-
-                m_nWritePos += count;
-                m_bFull = false;
-                assert(m_nReadPos <= m_nBufSize);
-                assert(m_nWritePos <= m_nBufSize);
-                return count;
-            }
-            // There is not enough space left on the right side of the write
-            // pointer to put down the data
-            else {
-                // First fill up the remaining space on the right side of the
-                // write pointer, and then see if the remaining data can be put
-                // down on the left side of the read pointer
-                memcpy(m_pBuf + m_nWritePos, buf, leftcount);
-
-                // Move the write pointer. If the area on the left of the read
-                // pointer can put down the remaining data, it will be offset to
-                // the `count - leftcount` position, Otherwise, it will be shifted
-                // to the read pointer position, indicating that the cache is
-                // full and the redundant data will NOT be discarded,
-                // so DiscardedRead(), then recall function Write()
-                m_nWritePos = (m_nReadPos >= count - leftcount) ?
-                                                 count - leftcount : m_nReadPos;
-                // Open up new memory along the end and write the remaining data
-                memcpy(m_pBuf, buf + leftcount, m_nWritePos);
-                m_bFull = (m_nReadPos == m_nWritePos);
-                assert(m_nReadPos <= m_nBufSize);
-                assert(m_nWritePos <= m_nBufSize);
-
-                if (m_bFull) {
-                    DiscardedRead(count);
-                    return Write(buf + (leftcount + m_nWritePos), \
-                                             count - (leftcount + m_nWritePos));
-                }
-                else {
-                    return leftcount + m_nWritePos;
-                }
-            }
-        }
-        // The read pointer precedes the write pointer
-        else {
-            /* memory model
-             (unread)                 (read)                     (unread)
-             |-------------------|----------------------------|----------------|
-                            m_nWritePos    (leftcount)    m_nReadPos
-             */
-            int leftcount = m_nReadPos - m_nWritePos;
-            if (leftcount > count) {
-                // There is enough spare space for storage
-                memcpy(m_pBuf + m_nWritePos, buf, count);
-                m_nWritePos += count;
-                m_bFull = false;
-                assert(m_nReadPos <= m_nBufSize);
-                assert(m_nWritePos <= m_nBufSize);
-                return count;
-            }
-            else {
-                // When the remaining space is insufficient, the following data
-                // shall NOT be discarded, so DiscardedRead(), then recall
-                // function Write()
-                memcpy(m_pBuf + m_nWritePos, buf, leftcount);
-                m_nWritePos += leftcount;
-
-                m_bFull = (m_nReadPos == m_nWritePos);
-                if (m_bFull) {
-                    DiscardedRead(count);
-                    return Write(buf + leftcount, count - leftcount);
-                }
-                else {
-                    m_bFull = (m_nReadPos == m_nWritePos);
-                    assert(m_bFull);
-                    assert(m_nReadPos <= m_nBufSize);
-                    assert(m_nWritePos <= m_nBufSize);
-                    return leftcount;
-                }
-            }
-        }
+        return count;
     }
 
     int Read(T* buf, int count)

@@ -37,16 +37,19 @@ public:
 
     int Write(const char* buf, int count)
     {
-        // Only data less than half the capacity can be written
-        if ((count <= 0) || ((count + count) >= (int)mCapacity)) {
+        if (count <= 0) {
             return 0;
         }
 
-        if ((int)(mCapacity - mBytes.size()) <= count) {
+        // What cannot be kept whole is kept from its end.
+        if (count > (int)mCapacity) {
+            buf += count - (int)mCapacity;
+            count = (int)mCapacity;
+        }
+
+        if ((int)(mCapacity - mBytes.size()) < count) {
             // clear some buffer to hold new content
-            if (DiscardedRead(count) < count) {
-                return 0;
-            }
+            DiscardedRead(count - (int)(mCapacity - mBytes.size()));
         }
 
         for (int i = 0;  i < count;  i++) {
@@ -148,10 +151,13 @@ TEST(CircleBuffer, testWrite)
     EXPECT_EQ(ret, 0);
     circleBuf->Clear();
 
-    // count > 200 
-    // (Only data less than half the capacity can be written)
+    // count > MAX_SIZE
+    // What cannot be kept whole is kept from its end, so the newest
+    // MAX_SIZE byte(s) of it go in. This line used to ask for - and get -
+    // nothing at all: every write that asked for more than half of the room was
+    // turned away with a 0, as though the caller had asked for nothing.
     ret = circleBuf->Write(testBuf, 300);
-    EXPECT_EQ(ret, 0);
+    EXPECT_EQ(ret, MAX_SIZE);
     circleBuf->Clear();
 
     // Write 20-size testBuf * 10 into circleBuf.
@@ -417,6 +423,63 @@ TEST(CircleBuffer, WhateverIsWrittenComesBackInThatOrder)
             break;
         }
     }
+}
+
+/**
+ * Half of the room is not the most of it that can be asked for, and turning a
+ * write away for asking for more than half is turning away what there is room
+ * for: this is the buffer the monitor keeps its log lines in (32 KB), and a line
+ * of more than 16 KB was going in as nothing at all - and being answered as
+ * though it had been written - whether or not anything else was in it.
+ *
+ * What cannot be kept whole is kept from its end: what is being written now is
+ * what is wanted in time.
+ */
+TEST(CircleBuffer, MoreThanHalfOfTheRoomCanBeAskedForWhenTheRoomIsThere)
+{
+    /**
+     * Nothing else is in it, so what is written has nowhere to go but in.
+     */
+    CircleBuffer<char>* circleBuf = new CircleBuffer<char>(64);
+    ASSERT_NE(nullptr, circleBuf);
+
+    std::vector<char> line(40, 'q');
+    EXPECT_EQ(40, circleBuf->Write(line.data(), 40));
+    EXPECT_EQ(40, circleBuf->GetLength());
+
+    char got[64];
+    EXPECT_EQ(40, circleBuf->Read(got, sizeof(got)));
+    EXPECT_EQ(0, memcmp(got, line.data(), 40));
+
+    /**
+     * All of it but one byte can be asked for, and after that it says it is full
+     * rather than that it says nothing was written into it.
+     */
+    std::vector<char> whole(64, 'w');
+    EXPECT_EQ(64, circleBuf->Write(whole.data(), 64));
+    EXPECT_EQ(64, circleBuf->GetLength());
+    EXPECT_TRUE(circleBuf->isFull());
+
+    /**
+     * Longer than the room itself: the newest of it is what is kept, which is
+     * the end of what was written.
+     */
+    CircleBuffer<char>* small = new CircleBuffer<char>(8);
+    ASSERT_NE(nullptr, small);
+
+    std::vector<char> tooLong(20);
+    for (int i = 0;  i < 20;  i++) {
+        tooLong[i] = (char)('a' + i);
+    }
+    EXPECT_EQ(8, small->Write(tooLong.data(), 20));
+    EXPECT_EQ(8, small->GetLength());
+
+    char rest[8];
+    EXPECT_EQ(8, small->Read(rest, sizeof(rest)));
+    EXPECT_EQ(0, memcmp(rest, tooLong.data() + 12, 8));
+
+    delete circleBuf;
+    delete small;
 }
 
 /**
