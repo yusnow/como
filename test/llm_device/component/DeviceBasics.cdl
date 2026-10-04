@@ -1,0 +1,145 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace test {
+namespace device {
+
+/**
+ * What the device is: the names it answers to and how long it has been up.
+ */
+[
+    version(0.1.0)
+]
+interface IDeviceInfo
+{
+    GetModel(
+        [out] String& model);
+
+    GetSerialNumber(
+        [out] String& serial);
+
+    GetFirmwareVersion(
+        [out] String& firmwareVersion);
+
+    GetUptimeMs(
+        [out] Long& uptimeMs);
+
+    GetBootCount(
+        [out] Integer& count);
+
+    /**
+     * The names of what the device can do, which is what an agent that has
+     * never seen this device asks for first.
+     */
+    GetCapabilityNames(
+        [out, callee] Array<String>* names);
+}
+
+[
+    version(0.1.0)
+]
+coclass CDeviceInfo
+{
+    interface IDeviceInfo;
+}
+
+/**
+ * The battery, and the two things that are done about it.
+ */
+[
+    version(0.1.0)
+]
+interface IPowerManager
+{
+    GetBatteryLevel(
+        [out] Integer& percent);
+
+    IsCharging(
+        [out] Boolean& charging);
+
+    SetPowerSaveMode(
+        [in] Boolean on);
+
+    GetPowerSaveMode(
+        [out] Boolean& on);
+
+    /**
+     * A reboot is asked for with the reason for it, and a reason nobody
+     * gave is not a reason: the call is answered with a refusal.
+     */
+    RequestReboot(
+        [in] String reason,
+        [out] Boolean& accepted);
+}
+
+[
+    version(0.1.0)
+]
+coclass CPowerManager
+{
+    interface IPowerManager;
+}
+
+/**
+ * The space on the device, and the files that stand in it.
+ */
+[
+    version(0.1.0)
+]
+interface IStorageManager
+{
+    GetTotalBytes(
+        [out] Long& bytes);
+
+    GetFreeBytes(
+        [out] Long& bytes);
+
+    /**
+     * The names of what stands in a directory, which is empty for a
+     * directory that is not one.
+     */
+    ListFiles(
+        [in] String directory,
+        [out, callee] Array<String>* names);
+
+    /**
+     * The size of one file, and a file that is not there is answered with a
+     * refusal, not with a size of nothing.
+     */
+    GetFileSize(
+        [in] String path,
+        [out] Long& size);
+
+    DeleteFile(
+        [in] String path,
+        [out] Boolean& deleted);
+
+    GetUsagePercent(
+        [out] Float& percent);
+}
+
+[
+    version(0.1.0)
+]
+coclass CStorageManager
+{
+    interface IStorageManager;
+}
+
+}
+}
+}

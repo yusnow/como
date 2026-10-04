@@ -1,0 +1,40 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+// The capabilities of one consumer device, written in CDL as a real
+// component: the thing an application on the device - or an agent that has
+// only just discovered the device - is given to use.
+//
+// It is a mock: nothing here reaches a piece of hardware. What it does have
+// is the shape a device really has - a state that the order of the calls
+// decides (a player that is not playing cannot be paused), values that are
+// only allowed within a range (a volume of 101 is not a volume), names that
+// are only allowed when they are names of something (a sensor nobody has is
+// not read), and objects that are handed out and then asked about (the
+// endpoint the network is connected through).
+
+[
+    uri("http://como.org/component/test/device/DeviceCapability.so")
+]
+module DeviceCapability
+{
+
+include "DeviceBasics.cdl"
+include "DeviceMedia.cdl"
+include "DeviceConnectivity.cdl"
+include "DeviceNotification.cdl"
+
+}
