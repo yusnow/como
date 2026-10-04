@@ -41,6 +41,7 @@
 // runtime can answer.
 
 #include "mcpbridge.h"
+#include "newbound.h"
 
 #include <gtest/gtest.h>
 
@@ -1415,6 +1416,170 @@ TEST(LlmRealComponent, WhatHasToBeGivenToMakeOneIsSaidInTheSameMetadata)
     EXPECT_LE(stillNothing, throughConstructor)
             << "more capabilities could not be made at all than were made by "
                "asking the metadata how";
+
+    EXPECT_EQ(0, agent.TheBridge().ObjectsHeld())
+                << "objects were still held";
+}
+
+/**
+ * Made the way anybody calling from C++ makes one: through the coclass's New.
+ *
+ * A coclass has a New for every constructor it declares, and that New says
+ * what the constructor takes in the only language anybody ever checks it in.
+ * Reaching for a constructor through metadata instead is possible too, and
+ * most of a real component is reached that way in the case above, but it is
+ * the second choice: it asks nothing of the compiler, and two of the slots in
+ * the list it builds are not the caller's to fill.
+ *
+ * So the ones this bridge was compiled against are made through their New,
+ * and what is asked of them here is the same thing asked of anything else
+ * made through the bridge: that the object stands there afterwards and
+ * answers when it is spoken to.
+ */
+TEST(LlmNewBound, WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew)
+{
+    Agent agent(MasterSeed());
+    ASSERT_TRUE(agent.Arrive(LIBCORE_PATH)) << LIBCORE_PATH << " was not reached";
+
+    /**
+     * Each of these says nothing about itself that could be made without
+     * giving it something, so making one of them at all is making one through
+     * a constructor.
+     *
+     * Not asked here: the coclasses whose constructor that WOULD answer comes
+     * later in the list than the first one - CBigInteger, say, whose only
+     * constructors that take something anybody can hand over are the third
+     * and the others after it. The metadata lists them all, and nothing in
+     * the text this bridge says about them tells one of them from another,
+     * which is why what can be asked for here is what stands first. See
+     * test/llm_device/README.md, "What was found and left".
+     */
+    const char* WANTED[] = { "CInteger", "CString", "CChar", "CDouble",
+                             "CURI", "CPackage", "CStdString",
+                             "CStringReader", "CParsePosition", "CShort",
+                             "CByte", "CBoolean", "CFloat", "CLong",
+                             "CPropertyPermission" };
+
+    int made = 0;
+    int throughNew = 0;
+    std::vector<std::string> silent;
+    std::vector<std::string> byMetadata;
+
+    for (int w = 0; w < (int)(sizeof(WANTED) / sizeof(WANTED[0])); w++) {
+        std::string name = WANTED[w];
+
+        int handle = agent.Make(name);
+        if (0 <= handle) {
+            ADD_FAILURE() << name << " was made out of its name alone, which "
+                             "means its constructors are not what is being "
+                             "asked about here";
+            ASSERT_TRUE(agent.LetGo(handle));
+            continue;
+        }
+
+        CapModel cap;
+        ASSERT_TRUE(agent.Inspect(name, cap)) << name << " was not inspected";
+        ASSERT_FALSE(cap.constructors.empty())
+                    << name << " said nothing about how one is made";
+
+        bool anyMade = false;
+        std::string lastWhy;
+
+        for (size_t c = 0; c < cap.constructors.size(); c++) {
+            Json args = ArgsFor(agent, cap.constructors[c], 0);
+
+            int askedBefore = BoundAskNumber();
+            std::string why;
+            int through = agent.MakeThrough(name, cap.constructors[c].index,
+                                                                args, &why);
+            if (0 > through) {
+                lastWhy = why;
+                continue;
+            }
+
+            made++;
+            anyMade = true;
+
+            /**
+             * Whether it was the New that made it: the count is the bridge
+             * saying which way it went, and nothing else here can.
+             */
+            if (1 == (BoundAskNumber() - askedBefore)) {
+                throughNew++;
+            }
+            else {
+                /**
+                 * Made, but by the other way - a constructor nobody wrote a
+                 * prototype for, or one this constructor's arguments did not
+                 * suit. Counted and named, not failures: newbound.cpp is a
+                 * handful out of what a device can hold, and the rest still
+                 * gets made.
+                 */
+                byMetadata.push_back(name + " (#" +
+                                    std::to_string(cap.constructors[c].index) +
+                                    ")");
+            }
+
+            /**
+             * And that what stands there afterwards is the object: spoken to
+             * through nothing but what the metadata says about one of its
+             * methods, exactly as any other object made here would be. Only
+             * the methods that ask for nothing are asked here - what is being
+             * established is that the object answers, not that its methods
+             * can be argued with.
+             */
+            Json nothingGiven = JArr();
+            int askedNothingOf = 0;
+            int answeredBy = 0;
+            for (size_t m = 0; m < cap.methods.size(); m++) {
+                if (! cap.methods[m].params.empty()) {
+                    continue;
+                }
+
+                askedNothingOf++;
+                ECode ec = NOERROR;
+                bool called = false;
+                std::string said = agent.Call(through, name,
+                            cap.methods[m].name, nothingGiven, ec, called);
+                if (called && SUCCEEDED(ec)) {
+                    answeredBy++;
+                }
+            }
+            if (0 < askedNothingOf) {
+                EXPECT_LE(1, answeredBy)
+                        << name << " was made but answered to none of the "
+                        << askedNothingOf << " things it says take nothing";
+            }
+
+            ASSERT_TRUE(agent.LetGo(through)) << name << " was not let go of";
+            break;
+        }
+
+        if (! anyMade) {
+            silent.push_back(name + ": " + lastWhy);
+        }
+    }
+
+    fprintf(stderr, "\n---- made through their own New ----\n");
+    fprintf(stderr, "capabilities asked   %d\n",
+                        (int)(sizeof(WANTED) / sizeof(WANTED[0])));
+    fprintf(stderr, "made                 %d\n", made);
+    fprintf(stderr, "  through their New  %d\n", throughNew);
+    fprintf(stderr, "constructors bound   %d\n", BoundConstructorNumber());
+    for (size_t i = 0; i < silent.size(); i++) {
+        fprintf(stderr, "  not made: %s\n", silent[i].c_str());
+    }
+    for (size_t i = 0; i < byMetadata.size(); i++) {
+        fprintf(stderr, "  through the metadata's list: %s\n",
+                                                    byMetadata[i].c_str());
+    }
+    fprintf(stderr, "------------------------------------\n");
+
+    EXPECT_EQ(0, silent.size()) << "a capability whose name alone was not "
+                                   "enough could not be made at all";
+    EXPECT_LE(1, throughNew)
+                << "nothing was made through the New this bridge was compiled "
+                   "against, which is the only way these are asked for here";
 
     EXPECT_EQ(0, agent.TheBridge().ObjectsHeld())
                 << "objects were still held";

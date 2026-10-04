@@ -20,6 +20,7 @@
 // never more than what the runtime answered.
 
 #include "mcpbridge.h"
+#include "newbound.h"
 
 #include <ComoerrorHelper.h>
 
@@ -1601,7 +1602,23 @@ ECode SetInput(
                 default:                 size = 0; break;
             }
 
-            if ((0 == size) || (0 == n)) {
+            /**
+             * What the elements are decides how wide each one is, and nobody
+             * can fill them without knowing that. Where the metadata does not
+             * say - and it does not for every array - there is no array here
+             * to hand over: handing one that says it holds nothing is handing
+             * something nobody asked for, and what stands on the other side
+             * reads it as though it were real (CBigInteger(signum, magnitude)
+             * dies inside itself on such a magnitude). Refused here, then,
+             * rather than filled with nothing and hoped for. An array that
+             * holds nothing because its caller gave it nothing is a different
+             * thing: that one is handed over, as an array of no elements.
+             */
+            if (0 == size) {
+                return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
+
+            if (0 == n) {
                 Triple& empty = *held.KeepTriple();
                 empty.mSize = 0;
                 empty.mType = (TypeKind)elemKind;
@@ -2294,6 +2311,31 @@ std::string Ledger::Write() const
     return std::string(buf);
 }
 
+/**
+ * What the caller gave for one parameter, whether they keyed it by the
+ * position it stands in or by the name the device calls it. Nothing here
+ * asks what it is - only which node of what crossed the bridge belongs to
+ * this parameter - because two of the ways an object gets made below need to
+ * ask that of the same node, and there is one answer.
+ */
+static const Json* SpecFor(
+    /* [in] */ const Json& args,
+    /* [in] */ size_t index,
+    /* [in] */ const ParamView& pv)
+{
+    if (Json::Array == args.kind) {
+        return (index < args.items.size()) ? &args.items[index] : nullptr;
+    }
+
+    if (Json::Object == args.kind) {
+        const Json* byIndex = args.Get(std::to_string(index));
+        return (nullptr != byIndex) ? byIndex :
+                    (pv.name.empty() ? nullptr : args.Get(pv.name));
+    }
+
+    return nullptr;
+}
+
 int Bridge::CreateObjectWithArguments(
     /* [in] */ const std::string& coclassName,
     /* [in] */ int constructorIndex,
@@ -2342,20 +2384,6 @@ int Bridge::CreateObjectWithArguments(
 
     const MethodView& cv = mCapabilities[ci].constructors[constructorIndex];
 
-    AutoPtr<IArgumentList> argList;
-    ECode ec = ctor->CreateArgumentList(argList);
-    if (FAILED(ec) || (nullptr == argList)) {
-        if (nullptr != answer) {
-            Json a = JObj();
-            JSet(a, "made", JBool(false));
-            JSet(a, "why", JStr("no argument list was made for the "
-                                "constructor"));
-            JSet(a, "ecode", JNum((double)ec));
-            *answer = a.Write();
-        }
-        return -1;
-    }
-
     /**
      * How many of them this call fills in.
      *
@@ -2385,29 +2413,119 @@ int Bridge::CreateObjectWithArguments(
         }
     }
 
+    std::vector<const Json*> specs(cv.params.size(), nullptr);
+    for (size_t p = 0; p < howMany; p++) {
+        specs[p] = SpecFor(args, p, cv.params[p]);
+    }
+
+    /**
+     * As with a call: what the constructor asks for and did not get is not
+     * silently made up. Asked before either of the two ways of making this
+     * object is tried, because both of them are owed the same answer.
+     */
+    size_t missing = 0;
+    for (size_t p = 0; p < howMany; p++) {
+        if (cv.params[p].ComesIn() && (nullptr == specs[p])) {
+            missing++;
+        }
+    }
+
+    if (0 != missing) {
+        if (nullptr != answer) {
+            Json a = JObj();
+            JSet(a, "made", JBool(false));
+            JSet(a, "why", JStr("an argument the constructor asks for was "
+                                "not given"));
+            *answer = a.Write();
+        }
+        return -1;
+    }
+
+    if (nullptr != getenv("LLMDEVICE_TRACE")) {
+        fprintf(stderr, "  construct %s(#%d): %d params said, %d given\n",
+                        coclassName.c_str(), constructorIndex,
+                        (int)cv.params.size(), (int)howMany);
+        fflush(stderr);
+    }
+
+    /**
+     * Made the way anybody calling from C++ makes one of these: through the
+     * coclass's own New, when this bridge was compiled against it, and
+     * through the constructor the metadata offers only when it was not. It
+     * is the New that says what a constructor takes in a language where
+     * somebody checks, which none of the above can do for it.
+     */
+    AutoPtr<IInterface> madeByNew;
+    bool asked = false;
+    ECode mkEc = MakeThroughBoundNew(coclassName, cv.params, howMany, specs,
+                                                (IInterface**)&madeByNew,
+                                                                &asked);
+    if (asked) {
+        if (SUCCEEDED(mkEc) && (nullptr != madeByNew)) {
+            int handle = RememberMade(ci, coclassName, madeByNew);
+
+            if (nullptr != answer) {
+                Json a = JObj();
+                JSet(a, "made", JBool(true));
+                JSet(a, "object", JNum((double)handle));
+                *answer = a.Write();
+            }
+            return handle;
+        }
+
+        /**
+         * Refused, and that is the answer: asked twice of two things is not
+         * asked twice as surely. The New is what this constructor IS - it is
+         * what anybody calling from C++ calls, and what the compiler checked
+         * against what the constructor declared - so what it refuses, this
+         * coclass refuses. Asking the metadata's way afterwards would not be
+         * asking again with more hope behind it; it would be asking something
+         * else entirely, by a route that answers for itself (see below) about
+         * arguments nobody can check.
+         */
+        if (nullptr != answer) {
+            const char* named = ComoerrorHelper::GetEcErrorInfo(mkEc);
+            char buf[256];
+            snprintf(buf, sizeof(buf), "the constructor answered no: %s (0x%x)",
+                            (nullptr != named) ? named :
+                                        "an error nobody put a name to",
+                            (unsigned)mkEc);
+            Json a = JObj();
+            JSet(a, "made", JBool(false));
+            JSet(a, "why", JStr(buf));
+            JSet(a, "ecode", JNum((double)mkEc));
+            *answer = a.Write();
+        }
+        return -1;
+    }
+
+    AutoPtr<IArgumentList> argList;
+    ECode ec = ctor->CreateArgumentList(argList);
+    if (FAILED(ec) || (nullptr == argList)) {
+        if (nullptr != answer) {
+            Json a = JObj();
+            JSet(a, "made", JBool(false));
+            JSet(a, "why", JStr("no argument list was made for the "
+                                "constructor"));
+            JSet(a, "ecode", JNum((double)ec));
+            *answer = a.Write();
+        }
+        return -1;
+    }
+
+    /**
+     * What the constructor is given, now that it is known who is being given
+     * it: the metadata's list is only ever asked for by the metadata's route,
+     * and the route above needed none of it.
+     */
     Slots slots((Integer)cv.params.size());
     HeldText held((Integer)cv.params.size());
     std::vector<void*> buffers;
-    size_t missing = 0;
 
     for (size_t p = 0; p < howMany; p++) {
         const ParamView& pv = cv.params[p];
 
-        const Json* spec = nullptr;
-        if (Json::Array == args.kind) {
-            if (p < args.items.size()) {
-                spec = &args.items[p];
-            }
-        }
-        else if (Json::Object == args.kind) {
-            const Json* byIndex = args.Get(std::to_string(p));
-            spec = (nullptr != byIndex) ? byIndex :
-                        (pv.name.empty() ? nullptr : args.Get(pv.name));
-        }
-
-        if (pv.ComesIn() && (nullptr == spec)) {
-            missing++;
-        }
+        const Json* spec = specs[p];
 
         if (pv.ComesOut()) {
             ECode setEc = SetOutput(argList, (Integer)p, pv.kind, slots);
@@ -2461,31 +2579,6 @@ int Bridge::CreateObjectWithArguments(
                 return -1;
             }
         }
-    }
-
-    /**
-     * As with a call: what the constructor asks for and did not get is not
-     * silently made up.
-     */
-    if (0 != missing) {
-        for (size_t b = 0; b < buffers.size(); b++) {
-            free(buffers[b]);
-        }
-        if (nullptr != answer) {
-            Json a = JObj();
-            JSet(a, "made", JBool(false));
-            JSet(a, "why", JStr("an argument the constructor asks for was "
-                                "not given"));
-            *answer = a.Write();
-        }
-        return -1;
-    }
-
-    if (nullptr != getenv("LLMDEVICE_TRACE")) {
-        fprintf(stderr, "  construct %s(#%d): %d params said, %d given\n",
-                        coclassName.c_str(), constructorIndex,
-                        (int)cv.params.size(), (int)howMany);
-        fflush(stderr);
     }
 
     AutoPtr<IInterface> object;

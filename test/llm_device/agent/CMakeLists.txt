@@ -30,16 +30,39 @@ include_directories(
 
 set(SOURCES
     main.cpp
-    mcpbridge.cpp)
+    mcpbridge.cpp
+    newbound.cpp)
+
+# The prototypes cdlc writes for a component this bridge did not write: for
+# every coclass, the New of every constructor it has. newbound.cpp names a
+# dozen of them, and the client-mode libcore.cpp compiled beside it is what
+# defines them (libcore.so does not export them in the trees built with
+# visibility hidden) - the same thing any test outside libcore does to call a
+# coclass's New.
+
+set(GENERATED_SOURCES
+    ${DEVICE_AGENT_OBJ_DIR}/libcore.cpp)
+
+add_custom_command(
+    OUTPUT
+        ${GENERATED_SOURCES}
+    COMMAND
+        "$ENV{CDLC}"
+        -gen
+        -mode-client
+        -split
+        -d ${DEVICE_AGENT_OBJ_DIR}
+        -metadata-so "${BIN_DIR}/libcore.so")
 
 IMPORT_LIBRARY(comort.so)
 IMPORT_GTEST()
 
 add_executable(testLlmDevice
-    ${SOURCES})
+    ${SOURCES}
+    ${GENERATED_SOURCES})
 
 target_link_libraries(testLlmDevice comort.so ${GTEST_LIBS})
-add_dependencies(testLlmDevice comort gtest gtest_main DeviceCapability)
+add_dependencies(testLlmDevice comort gtest gtest_main DeviceCapability libcore)
 
 COPY(testLlmDevice ${DEVICE_AGENT_OBJ_DIR}/testLlmDevice ${BIN_DIR})
 
@@ -51,10 +74,12 @@ COPY(testLlmDevice ${DEVICE_AGENT_OBJ_DIR}/testLlmDevice ${BIN_DIR})
 
 add_executable(mcpDeviceServer
     mcpserver.cpp
-    mcpbridge.cpp)
+    mcpbridge.cpp
+    newbound.cpp
+    ${GENERATED_SOURCES})
 
 target_link_libraries(mcpDeviceServer comort.so)
-add_dependencies(mcpDeviceServer comort DeviceCapability)
+add_dependencies(mcpDeviceServer comort DeviceCapability libcore)
 
 COPY(mcpDeviceServer ${DEVICE_AGENT_OBJ_DIR}/mcpDeviceServer ${BIN_DIR})
 

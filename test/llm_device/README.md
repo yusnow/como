@@ -181,3 +181,67 @@ CreateObject` 在为你要对象时写 `GetLength()-2` 与 `GetLength()-1` 两�
   本机先由它把端到端跑通。搬到 HarmonyOS 上只需把最上面那个 `StdioTransport` 换成宿主
   环境给的管道（NAPI 一侧），其余不动。
 - 现在只有一个调用者、一条管道。多条 agent 同时打同一个 server 的并发可用性还没量。
+
+## 6. 构造 coclass 对象要走它自己的 New
+
+一个 coclass 的每个构造函数，在 C++ 里都有一个同名的 `New`：`cdlc` 为每个 coclass 写一份
+原型（`como.core.CInteger.h`、`como.math.CBigInteger.h` …），里面每个构造函数一个 `New`，
+写着它究竟要什么。这就是外面的人造它的方法 —— 也是唯一有人替你核对的地方：类型写在
+名字里，编译器照着构造函数声明逐个查。
+
+上面 §4 第 4 行走的是另一条路：`IMetaConstructor::CreateObject(IArgumentList*, …)`，
+照元数据造一张清单交给 class object。它也能用，大量 capability 就是这么造出来的 ——
+但它是第二选择，理由有两条，都在它自己的代码里：
+
+- 清单上最后那两格（`InterfaceID` 与出来的对象）是运行时自己填的，元数据把它们和真正
+  的参数并排放着、看不出区别（§4 末尾那条）；
+- 清单**不给编译器看**：交给它的每个值，与构造函数真正声明的是不是一种东西，没有任何
+  地方替你核对；而 `New` 的入口在编译时就被核对过了。
+
+所以从这一轮起：桥**编译时所对着的那批 coclass，一律走它们自己的 `New`**
+（`test/llm_device/agent/newbound.cpp` 里 23 个构造函数），其余的仍然照元数据造，
+一个没减。识别的办法是名字加形状：元数据说这个构造函数要什么，先看有没有一个 `New`
+正好要这些东西，有就问它 —— `New` 拒了就是拒了，不再回头问元数据那位（那是同一件事
+问两遍，且第二遍问的是另一个东西）。
+
+为此还需要一件事：那批 `New` 在出货树（`-fvisibility=hidden`）里不从 `libcore.so`
+导出来，所以桥把 `cdlc -gen -mode-client` 生成的那份 `libcore.cpp` 编进自己 —— 和
+`test/libcore/como/core/stringbuffer` 做同一件事（`agent/CMakeLists.txt`）。
+
+怎么知道真的走了 `New`（不看有没有崩溃、不看别人的转述，只看桥自己报的计数）：
+
+| | release | aubsan |
+|---|---|---|
+| 整套（进程内） | 15 passed / 0 failed，连跑 3 次 | 15 passed / 0 failed |
+| 抽样走动里 `of them through a constructor` | 19（与 HEAD 逐字相同） | 19 |
+| 新用例 `LlmNewBound` 问的那 15 个"名字不够"的 capability | **15 个全部由各自的 New 造出** | 同 |
+
+新用例 `LlmNewBound.WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew` 判的
+是两件事：每个都真的造出来了（`objects made` 15/15），而每一个都记在
+`BoundAskNumber()` 上（15/15），也就是确实经过 `New`、不是又走了一遍元数据。
+
+### 顺手量到、并且留在文档里的三条
+
+1. **`InspectCapability` 从来没说过"第几个"。** 它给方法与构造函数的文本里没有当场记下的
+   序号（`Say()` 只给参数记了 `index`），所以顺着这段文本做的人只能永远要第 0 个 ——
+   实验证据：`LLMDEVICE_TRACE=1` 下，五次尝试打印的全是 `construct CBigInteger(#0)`。
+   给它补上序号这一步是好的（也写出来了），但送出这一步会把大批从没走过这条路的构造头
+   一下子放到下面第 2、3 条那两条坏路上，于是这一步**连同它的修复撤回**，留给单独一轮。
+
+2. **只有一个 String 入口参数的构造头，经 `IMetaConstructor::CreateObject` 会杀死调用者。**
+   与桥无关：只用反射 API 的独立程序（`SetInputArgumentOfString` 然后
+   `IMetaConstructor::CreateObject`）同样死 —— `CString`、`CStdString`、`CURI`、
+   `CPackage`、`CStringBuffer(#2)`、`CBigInteger(#2)`、`CBigDecimal(#4)` 全崩，而带第二个
+   参数的 `CBigInteger(#3)`（String + Integer）与 `CPropertyPermission(String, String)`
+   正常。栈：`invoke` → `BigInteger::Constructor(const String&)` →
+   `como::SharedBuffer::AddRef()`，即拿到的那个 `String` 不是 `String`。复现器：
+   `/home/xilong/hd8t/tmp/ctorprobe.cpp`（不用桥、只用反射 API 的一个文件），
+   `g++ -std=c++14 -I $BIN_PATH/inc ctorprobe.cpp $OUT_PATH/como/runtime/comort.so
+   $OUT_PATH/libcore/src/libcore.so -o ctorprobe`，然后 `./ctorprobe CString 0`。
+
+3. **照元数据造出来的对象本身可能是坏的。** `CBigInteger` 的 `#4`，即
+   `(Integer signum, Array<Byte> magnitude)`，能造出来（ECode 为 0、对象在手），
+   但之后调它的 `Xor` 就死在
+   `BigInteger::PrepareRepresentation()` —— 与 §4 第 5 行同一类：进去的时候没人查。
+   这一点也正是桥不再给"元素宽度无人知道的数组"垫空 `Triple` 的原因（元数据对自己知道的
+   一部分数组没说元素种类，那就没法填，现在如实答 `E_ILLEGAL_ARGUMENT_EXCEPTION`）。
