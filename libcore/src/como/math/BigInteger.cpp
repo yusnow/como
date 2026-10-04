@@ -134,6 +134,16 @@ ECode BigInteger::Constructor(
         Logger::E("BigInteger", "numBits < 0: %d", numBits);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    /**
+     * Answered rather than used: this one comes out of nothing but what the
+     * metadata says it is, and nothing in what the metadata says stops a
+     * caller from handing over no object at all. Somebody asking from the
+     * other side of a description cannot be asked to know better.
+     */
+    if (nullptr == random) {
+        Logger::E("BigInteger", "random == null");
+        return E_NULL_POINTER_EXCEPTION;
+    }
     if (numBits == 0) {
         Array<Integer> digits(1);
         digits[0] = 0;
@@ -163,6 +173,11 @@ ECode BigInteger::Constructor(
     if (bitLength < 2) {
         Logger::E("BigInteger", "bitLength < 2: %d", bitLength);
         return E_ARITHMETIC_EXCEPTION;
+    }
+    // See Constructor(numBits, random): nobody upstream of here checks it.
+    if (nullptr == random) {
+        Logger::E("BigInteger", "random == null");
+        return E_NULL_POINTER_EXCEPTION;
     }
     if (bitLength < 16) {
         // We have to generate short primes ourselves, because OpenSSL bottoms out at 16 bits.
