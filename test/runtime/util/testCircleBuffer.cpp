@@ -589,6 +589,183 @@ TEST(CircleBuffer, WhatManyThreadsWriteComesOutInTheOrderEachOfThemWroteIt)
     delete circleBuf;
 }
 
+/**
+ * Three of the things it is asked do not write or read anything - where the
+ * reading and the writing stand, and being emptied - and for a long time they
+ * were answered without taking the lock that the writing and the reading take,
+ * which is to say in the middle of a write.
+ *
+ * What that costs: a Clear() that lands between the two halves of a Write()'s
+ * `m_nWritePos += count` leaves a write position that belongs to a buffer that
+ * has just been emptied. The emptiness says it holds nothing, so the writing
+ * goes on from that position, and where it lands is ahead of where the reading
+ * stands - so the buffer then claims a length made of a stretch of it that was
+ * given up, and those bytes come out again although they have already come out.
+ *
+ * What is asked of it here is what a caller is entitled to ask of it while it
+ * is being written into and read out of and emptied, all at once:
+ *
+ *   - the two places are always inside it, and it never says it holds more
+ *     than it can hold;
+ *   - the bytes that come out of it are never more than the bytes that went
+ *     into it. A byte that went in comes out once, or not at all: what is
+ *     given up to make room, and what is emptied out of it, is gone. Nothing
+ *     puts a byte back.
+ */
+namespace {
+
+const int HAMMERED_SIZE = 4096;
+
+std::atomic<bool> gStop(false);
+std::atomic<long> gWritten(0);
+std::atomic<long> gRead(0);
+std::atomic<long> gOutOfIt(0);
+std::atomic<long> gBothAtOnce(0);
+
+void HammerWrite(CircleBuffer<char>* buf, unsigned int seed)
+{
+    std::mt19937 rng(seed);
+    long written = 0;
+
+    while (! gStop.load()) {
+        const int count = 1 + (int)(rng() % 64u);
+        std::vector<char> src(count);
+        for (int i = 0;  i < count;  i++) {
+            src[i] = (char)(0x40 | ((written + i) & 0x3F));
+        }
+
+        const int n = buf->Write(src.data(), count);
+        written += n;
+    }
+
+    gWritten.fetch_add(written);
+}
+
+void HammerRead(CircleBuffer<char>* buf)
+{
+    std::vector<char> got(256);
+    long out = 0;
+
+    while (! gStop.load()) {
+        const int n = buf->Read(got.data(), (int)got.size());
+        if (n > 0) {
+            out += n;
+        }
+    }
+
+    gRead.fetch_add(out);
+}
+
+/**
+ * Emptied as fast as it can be asked for, which is not a thing anybody does
+ * and is exactly what is needed here: the more often it is emptied, the more
+ * often it is emptied in the middle of something.
+ */
+void HammerClear(CircleBuffer<char>* buf)
+{
+    while (! gStop.load()) {
+        buf->Clear();
+    }
+}
+
+void HammerWatch(CircleBuffer<char>* buf)
+{
+    while (! gStop.load()) {
+        const int r = buf->GetReadPos();
+        const int w = buf->GetWritePos();
+        const int n = buf->GetLength();
+        const bool empty = buf->isEmpty();
+        const bool full = buf->isFull();
+
+        if ((r < 0) || (r > HAMMERED_SIZE) ||
+                    (w < 0) || (w > HAMMERED_SIZE) ||
+                    (n < 0) || (n > HAMMERED_SIZE)) {
+            gOutOfIt.fetch_add(1);
+        }
+
+        /**
+         * Nothing in it, and no room left in it, are the same standing of the
+         * two positions; only one of them is true of any one moment, and both
+         * of them being true of the moment this was asked about is an answer
+         * taken from halfway through someone else's writing or emptying.
+         */
+        if (empty && full) {
+            gBothAtOnce.fetch_add(1);
+        }
+    }
+}
+
+} // namespace
+
+TEST(CircleBuffer, WhatIsAskedOfItWhileItIsBeingWrittenIntoAndEmptiedAtOnce)
+{
+    /**
+     * How long it is hammered for can be said from outside
+     * (CIRCLEBUFFER_HAMMER_MS), because the time a run takes is the only thing
+     * that decides whether the moment is ever hit, and a run under a
+     * sanitizer needs a different one from a run that is not.
+     */
+    const char* msText = getenv("CIRCLEBUFFER_HAMMER_MS");
+    const int ms = (nullptr != msText) ? atoi(msText) : 1200;
+    printf("[ CircleBuffer ] hammering it for %d ms\n", ms);
+
+    CircleBuffer<char>* circleBuf = new CircleBuffer<char>(HAMMERED_SIZE);
+    ASSERT_NE(nullptr, circleBuf);
+
+    gStop.store(false);
+    gWritten.store(0);
+    gRead.store(0);
+    gOutOfIt.store(0);
+    gBothAtOnce.store(0);
+
+    std::thread writer0(HammerWrite, circleBuf, 11u);
+    std::thread writer1(HammerWrite, circleBuf, 22u);
+    std::thread writer2(HammerWrite, circleBuf, 33u);
+    std::thread reader(HammerRead, circleBuf);
+    std::thread clearer(HammerClear, circleBuf);
+    std::thread watcher(HammerWatch, circleBuf);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    gStop.store(true);
+
+    writer0.join();
+    writer1.join();
+    writer2.join();
+    reader.join();
+    clearer.join();
+    watcher.join();
+
+    /**
+     * Whatever is still in it comes out, and is counted with the rest: what is
+     * asked below is about every byte that ever came out of it, not about what
+     * was left in it when the hammering stopped.
+     */
+    std::vector<char> got(HAMMERED_SIZE + 64);
+    int n;
+    while ((n = circleBuf->Read(got.data(), (int)got.size())) > 0) {
+        gRead.fetch_add(n);
+    }
+
+    printf("[ CircleBuffer ] %ld byte(s) went into it, %ld came out of it\n",
+                    gWritten.load(), gRead.load());
+
+    EXPECT_EQ(0, gOutOfIt.load())
+                << "a place it answered is not a place inside it";
+
+    EXPECT_EQ(0, gBothAtOnce.load())
+                << "it said it held nothing and no room was left in it, both"
+                   " of one moment";
+
+    EXPECT_LE(gRead.load(), gWritten.load())
+                << "more came out of it than was put into it: bytes that had"
+                   " already been given up came out again";
+
+    EXPECT_EQ(0, circleBuf->GetLength());
+    EXPECT_TRUE(circleBuf->isEmpty());
+
+    delete circleBuf;
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

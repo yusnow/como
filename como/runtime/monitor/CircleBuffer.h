@@ -73,18 +73,47 @@ public:
         }
     }
 
+    /**
+     * The two of them answer about the same moment as everything else does:
+     * under the lock, or not at all. What they say is decided by the writing
+     * and the reading - emptiness is given up at the top of Write(), fullness
+     * at the top of Read() - and an answer taken while one of those is halfway
+     * through is an answer about a buffer that stands nowhere: its length is
+     * asked of the two positions and of these two together, and the four are
+     * only ever moved in step.
+     *
+     * The lock is a recursive one, so asking from inside another of these is
+     * asking for nothing that is not already held.
+     */
     bool isFull()
     {
+        Mutex::AutoLock lock(m_Lock);
+
         return m_bFull;
     }
 
     bool isEmpty()
     {
+        Mutex::AutoLock lock(m_Lock);
+
         return m_bEmpty;
     }
 
     void Clear()
     {
+        /**
+         * The four things that say what is in it are moved together, or not at
+         * all. Left unlocked, a Write() or a Read() that comes in between two
+         * of them moves them again from what it saw, and what is left is a
+         * buffer that cannot be: a write position that is not at the beginning
+         * of an empty one, whose length is then made of bytes of a place that
+         * nobody wrote into, and those are the bytes that come out of it.
+         *
+         * The lock is a recursive one, so this is no different from the inside
+         * of Write() asking for it as well.
+         */
+        Mutex::AutoLock lock(m_Lock);
+
         m_nReadPos = 0;
         m_nWritePos = 0;
         m_bEmpty = true;
@@ -533,13 +562,29 @@ public:
         return count;
     }
 
+    /**
+     * Where the reading and the writing stand, asked of one moment: what is
+     * answered is a place, and a place that another thread is moving while it
+     * is being asked for is not one that was ever stood in - the answer has to
+     * be taken while nobody is moving it.
+     *
+     * What is answered is where they stood when it was asked, which is not
+     * where they stand when it is looked at: a place is a place at the moment
+     * it is taken, and the buffer goes on being written into and read out of
+     * after that. Whoever asks for one of these to hold on to is asking for
+     * something that is already behind.
+     */
     int GetReadPos()
     {
+        Mutex::AutoLock lock(m_Lock);
+
         return m_nReadPos;
     }
 
     int GetWritePos()
     {
+        Mutex::AutoLock lock(m_Lock);
+
         return m_nWritePos;
     }
 
@@ -547,6 +592,19 @@ public:
     ECode ec;
 
 private:
+    /**
+     * What is in it: where the reading and the writing stand, and the two
+     * things that say which of "there is nothing in it" and "there is no room
+     * left in it" the standing-together of those two means.
+     *
+     * Every one of these is read and written under m_Lock, and never
+     * otherwise: Write(), Read(), DiscardedRead(), Clear(), GetLength(),
+     * GetReadPos(), GetWritePos(), isFull() and isEmpty() all take it, so no
+     * answer is ever taken while another is being moved. It is a recursive
+     * lock, which is what lets Write() ask for it again when it calls
+     * DiscardedRead() to make room, and again when it comes back for what did
+     * not fit.
+     */
     bool    m_bEmpty, m_bFull;
     T      *m_pBuf;
     size_t  m_nBufSize;
