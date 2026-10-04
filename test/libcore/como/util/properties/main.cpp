@@ -35,6 +35,7 @@
 #include "como.util.IProperties.h"
 #include "como.util.ISet.h"
 #include <comosp.h>
+#include "como.io.IWriter.h"
 #include <gtest/gtest.h>
 #include <string>
 
@@ -630,4 +631,31 @@ TEST(PropertiesTest, TestNothingToReadOrWriteToIsRefused)
               props->List((IPrintStream*)nullptr));
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
               props->List((IPrintWriter*)nullptr));
+}
+
+TEST(PropertiesTest, ANowhereToWriteThemToIsRefusedRatherThanWrittenTo)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    ASSERT_NE(nullptr, props.Get());
+    EXPECT_EQ(NOERROR, props->SetProperty(String("one"), "1"));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->Store((IOutputStream*)nullptr, String("comment")));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->Store((como::io::IWriter*)nullptr, String("comment")));
+
+    /**
+     * Save is the older name for Store, and answering NOERROR whatever Store
+     * answered is how a caller is told the properties went out when nothing
+     * went anywhere. Something has to come back from it.
+     */
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              props->Save((IOutputStream*)nullptr, String("comment")));
+
+    /**
+     * What was put in is still there: a refusal is not a half-written table.
+     */
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("one"), value));
+    ExpectSameString(String("1"), value);
 }

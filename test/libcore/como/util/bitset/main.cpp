@@ -20,6 +20,7 @@
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::CoreUtils;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::util::CBitSet;
@@ -605,6 +606,39 @@ TEST(BitSetTest, TestTheSetHoldsThousandsOfBits)
     Boolean empty = false;
     EXPECT_EQ(NOERROR, set->IsEmpty(empty));
     EXPECT_TRUE(empty);
+}
+
+
+TEST(BitSetTest, NothingHandedOverInsteadOfASetIsRefusedAndNotRead)
+{
+    AutoPtr<IBitSet> set = NewBitSet(64);
+    ASSERT_NE(nullptr, set.Get());
+    set->Set(3);
+
+    /**
+     * What every one of these does with the other set is to read it, and
+     * there is no answer that means "there was no other set": reading one
+     * that is not there is not refused by anybody.
+     */
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, set->And(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, set->Or(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, set->Xor(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, set->AndNot(nullptr));
+
+    Boolean intersects = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              set->Intersects(nullptr, intersects));
+    EXPECT_FALSE(intersects);
+
+    /**
+     * Refused, and nothing else: whatever was in this one is still in it.
+     */
+    Boolean isset;
+    EXPECT_EQ(NOERROR, set->Get(3, isset));
+    EXPECT_TRUE(isset);
+    Integer cardinality;
+    EXPECT_EQ(NOERROR, set->Cardinality(cardinality));
+    EXPECT_EQ(1, cardinality);
 }
 
 int main(int argc, char **argv)

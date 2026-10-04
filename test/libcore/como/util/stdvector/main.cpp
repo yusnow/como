@@ -1256,6 +1256,41 @@ TEST(InterfaceStdVectorReduceTest, NullReducerTest)
 // main
 //=========================================================================
 
+
+TEST(StdVectorTest, AResizeNobodyCouldHoldIsRefusedRatherThanDweltOn)
+{
+    AutoPtr<IStdVector> longVec;
+    EXPECT_EQ(NOERROR, CStdVectorLong::New(IID_IStdVector, (IInterface**)&longVec));
+    ASSERT_NE(nullptr, longVec.Get());
+
+    /**
+     * Two thousand million Longs is thirty-two thousand million bytes. Asked
+     * for today, they are reserved and then touched a page at a time for the
+     * better part of an hour; refused here, they take no time at all.
+     */
+    EXPECT_EQ(NOERROR, longVec->Resize(2));
+    Integer size;
+    EXPECT_EQ(NOERROR, longVec->GetSize(size));
+    ASSERT_EQ(2, size);
+
+    EXPECT_EQ(como::E_OUT_OF_MEMORY_ERROR,
+              longVec->Resize(IInteger::MAX_VALUE));
+    EXPECT_EQ(como::E_OUT_OF_MEMORY_ERROR,
+              longVec->Reserve(IInteger::MAX_VALUE));
+
+    AutoPtr<IStdVector> byteVec;
+    EXPECT_EQ(NOERROR, CStdVectorByte::New(IID_IStdVector, (IInterface**)&byteVec));
+    ASSERT_NE(nullptr, byteVec.Get());
+    EXPECT_EQ(como::E_OUT_OF_MEMORY_ERROR,
+              byteVec->Resize(IInteger::MAX_VALUE));
+
+    /**
+     * Refused, and what was there is still there.
+     */
+    EXPECT_EQ(NOERROR, longVec->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

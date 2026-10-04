@@ -694,6 +694,16 @@ ECode ZoneInfo::WallTime::Mktime(
 {
     VALIDATE_NOT_NULL(time);
 
+    /**
+     * The zone whose rules are to be used is as much this call's business as
+     * the place to write what it works out in, and it is not asked whether
+     * it is there - Localtime, which is the same question asked the other
+     * way round, does ask.
+     */
+    if (nullptr == zoneInfo) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     ZoneInfo* zoneInfoObj = (ZoneInfo*)zoneInfo;
 
     // Normalize isDst to -1, 0 or 1 to simplify isDst equality checks below.

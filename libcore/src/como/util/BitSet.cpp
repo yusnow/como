@@ -61,6 +61,10 @@ ECode BitSet::Constructor()
 ECode BitSet::And(
     /* [in] */ IBitSet* set)
 {
+    if (nullptr == set) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     BitSet* other = (BitSet*)set;
 
     Integer wordsInUse = mWordsInUse;
@@ -79,6 +83,10 @@ ECode BitSet::And(
 ECode BitSet::AndNot(
     /* [in] */ IBitSet* set)
 {
+    if (nullptr == set) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     BitSet* other = (BitSet*)set;
 
     Integer n = Math::Min(mWordsInUse, other->mWordsInUse) - 1;
@@ -359,9 +367,14 @@ ECode BitSet::Intersects(
     /* [in] */ IBitSet* set,
     /* [out] */ Boolean& result)
 {
+    result = false;
+
+    if (nullptr == set) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     BitSet* other = (BitSet*)set;
 
-    result = false;
     for (Integer i = Math::Min(mWordsInUse, other->mWordsInUse) - 1; i >= 0; i--) {
         if ((mWords[i] & other->mWords[i]) != 0) {
             result = true;
@@ -455,6 +468,10 @@ ECode BitSet::NextSetBit(
 ECode BitSet::Or(
     /* [in] */ IBitSet* set)
 {
+    if (nullptr == set) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     BitSet* other = (BitSet*)set;
 
     Integer wordsInUse = mWordsInUse;
@@ -727,6 +744,10 @@ ECode BitSet::ToString(
 ECode BitSet::Xor(
     /* [in] */ IBitSet* set)
 {
+    if (nullptr == set) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     BitSet* other = (BitSet*)set;
 
     Integer wordsInUse = mWordsInUse;

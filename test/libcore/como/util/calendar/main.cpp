@@ -1685,6 +1685,32 @@ TEST(CalendarTest, TestTheCalendarsThatAreAskedFor)
     EXPECT_TRUE(found);
 }
 
+
+TEST(CalendarTest, ATimeAskedForWithoutAnywhereToPutItIsRefused)
+{
+    AutoPtr<ICalendarSystem> gcal;
+    CalendarSystemFactory::ForName("gregorian", gcal);
+    ASSERT_NE(nullptr, gcal.Get());
+
+    /**
+     * The date is what this one is asked to fill in, and there is nothing
+     * anybody here can fill instead: half of it read before it stopped is
+     * not an answer a caller can use. Refused before the first field of it
+     * is read.
+     */
+    Long millis = 1500000000000LL;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              gcal->GetCalendarDate(millis, (ICalendarDate*)nullptr));
+
+    /**
+     * A date it was told about is still answered: the refusal changed
+     * nothing of what this calendar knows.
+     */
+    AutoPtr<ICalendarDate> date;
+    EXPECT_EQ(NOERROR, gcal->GetCalendarDate(millis, date));
+    EXPECT_NE(nullptr, date.Get());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -119,6 +119,21 @@ ECode Vector::EnsureCapacity(
 ECode Vector::EnsureCapacityHelper(
     /* [in] */ Integer minCapacity)
 {
+    /**
+     * A capacity near the top of what an Integer holds is not something this
+     * table can be asked to become. Nothing whatsoever is constructed of it
+     * today - what it asks for is sixteen thousand million bytes of nothing
+     * but room - and the new is not refused by anybody: the pages are asked
+     * for and then touched one past another, which takes minutes and answers
+     * nothing. Refused here instead, with what was there left as it was.
+     */
+    if ((minCapacity > MAX_ARRAY_SIZE) ||
+            ((Long)minCapacity * sizeof(IInterface*) > (Long)MAX_ARRAY_SIZE)) {
+        Logger::E("Vector", "A capacity of %d is beyond what a table can hold",
+                  minCapacity);
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
+
     if (minCapacity - mElementData.GetLength() > 0) {
         return Grow(minCapacity);
     }

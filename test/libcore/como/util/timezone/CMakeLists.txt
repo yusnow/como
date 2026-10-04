@@ -25,7 +25,8 @@ include_directories(
     ./
     ${LIBCORE_DIR}/inc
     ${INC_DIR}
-    ${LIBCORE_COMO_UTIL_TIMEZONE_OBJ_DIR})
+    ${LIBCORE_COMO_UTIL_TIMEZONE_OBJ_DIR}
+    ${OBJ_DIR}/libcore/src)
 
 set(SOURCES
     main.cpp)

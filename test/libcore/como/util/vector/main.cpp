@@ -791,6 +791,40 @@ TEST(VectorTest, TestASubListIsAViewOfTheList)
             vector->SubList(3, 2, noView));
 }
 
+
+TEST(VectorTest, ACapacityNobodyCouldHoldIsRefusedAndChangesNothing)
+{
+    AutoPtr<IVector> tv;
+    CVector::New(4, IID_IVector, (IInterface**)&tv);
+    ASSERT_NE(nullptr, tv.Get());
+
+    AutoPtr<IInteger> one;
+    CInteger::New(1, IID_IInteger, (IInterface**)&one);
+    tv->AddElement(one);
+
+    Integer capacityBefore;
+    EXPECT_EQ(NOERROR, tv->GetCapacity(capacityBefore));
+    Integer sizeBefore;
+    EXPECT_EQ(NOERROR, tv->GetSize(sizeBefore));
+    ASSERT_EQ(1, sizeBefore);
+
+    /**
+     * A capacity near the top of what an Integer holds is answered by nobody
+     * today: sixteen thousand million bytes of room are reserved and then
+     * touched one page after another, and nothing ever comes of it. Refused
+     * instead, before anything is asked for.
+     */
+    EXPECT_TRUE(FAILED(tv->EnsureCapacity(IInteger::MAX_VALUE)));
+    EXPECT_TRUE(FAILED(tv->SetSize(IInteger::MAX_VALUE)));
+
+    Integer capacity;
+    EXPECT_EQ(NOERROR, tv->GetCapacity(capacity));
+    EXPECT_EQ(capacityBefore, capacity);
+    Integer size;
+    EXPECT_EQ(NOERROR, tv->GetSize(size));
+    EXPECT_EQ(sizeBefore, size);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

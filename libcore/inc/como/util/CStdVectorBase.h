@@ -51,6 +51,28 @@ protected:
     }
 };
 
+/*
+ * Whether a count of elements of this width is one nothing can hold.
+ *
+ * The bytes it asks for are worked out in a Long, because what it takes is
+ * the product of two things neither of which knows about the other: a count
+ * near the top of what an Integer holds, and an element one or eight bytes
+ * wide. Grown instead of asked for, what follows is not refused by anybody -
+ * thirty-two thousand million bytes are reserved and then touched one page
+ * after another, which takes the better part of an hour and answers nothing.
+ * That is not a caller being told there is no room; it is a caller being
+ * made to wait for bad news. So it is refused here, before any of it, and
+ * what the vector had is left exactly as it was.
+ */
+template <typename T>
+inline Boolean BeyondWhatAnybodyCanHold(
+    /* [in] */ Integer count)
+{
+    const Long most = 2147483639LL;   // what an Integer holds, less eight
+
+    return ((Long)count * (Long)sizeof(T)) > most;
+}
+
 }  // namespace util
 }  // namespace como
 
@@ -106,12 +128,20 @@ protected:
         if (capacity < 0) {                                          \
             return como::E_ILLEGAL_ARGUMENT_EXCEPTION;               \
         }                                                            \
+        if (como::util::BeyondWhatAnybodyCanHold<                    \
+                decltype(this->mVector)::value_type>(capacity)) {     \
+            return como::E_OUT_OF_MEMORY_ERROR;                \
+        }                                                            \
         this->mVector.reserve(static_cast<size_t>(capacity));        \
         return NOERROR;                                              \
     }                                                                \
     ECode IClass::Resize(/* [in] */ Integer size) {                  \
         if (size < 0) {                                              \
             return como::E_ILLEGAL_ARGUMENT_EXCEPTION;               \
+        }                                                            \
+        if (como::util::BeyondWhatAnybodyCanHold<                    \
+                decltype(this->mVector)::value_type>(size)) {         \
+            return como::E_OUT_OF_MEMORY_ERROR;                \
         }                                                            \
         this->mVector.resize(static_cast<size_t>(size));             \
         return NOERROR;                                              \
@@ -186,6 +216,10 @@ protected:
     ECode IClass::Resize(/* [in] */ Integer size, /* [in] */ InT element) {    \
         if (size < 0) {                                                        \
             return como::E_ILLEGAL_ARGUMENT_EXCEPTION;                         \
+        }                                                                      \
+        if (como::util::BeyondWhatAnybodyCanHold<                              \
+                decltype(this->mVector)::value_type>(size)) {                   \
+            return como::E_OUT_OF_MEMORY_ERROR;                          \
         }                                                                      \
         this->mVector.resize(static_cast<size_t>(size), element);              \
         return NOERROR;                                                        \

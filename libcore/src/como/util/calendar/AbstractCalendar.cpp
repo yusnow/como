@@ -119,6 +119,10 @@ ECode AbstractCalendar::GetCalendarDate(
     /* [in] */ Long millis,
     /* [in] */ ICalendarDate* date)
 {
+    if (nullptr == date) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer ms = 0;  // time of day
     Integer zoneOffset = 0;
     Integer saving = 0;

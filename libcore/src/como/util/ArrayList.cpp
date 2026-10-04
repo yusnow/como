@@ -120,6 +120,19 @@ ECode ArrayList::EnsureCapacityInternal(
 ECode ArrayList::EnsureExplicitCapacity(
     /* [in] */ Integer minCapacity)
 {
+    /**
+     * See Vector::EnsureCapacityHelper: a capacity near the top of what an
+     * Integer holds asks for sixteen thousand million bytes of room and is
+     * answered by nobody - the pages are touched one after another for
+     * minutes, and nothing ever comes of it. Refused before any of that.
+     */
+    if ((minCapacity > MAX_ARRAY_SIZE) ||
+            ((Long)minCapacity * sizeof(IInterface*) > (Long)MAX_ARRAY_SIZE)) {
+        Logger::E("ArrayList", "A capacity of %d is beyond what a table can "
+                  "hold", minCapacity);
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
+
     mModCount++;
 
     if (minCapacity - mElementData.GetLength() > 0) {

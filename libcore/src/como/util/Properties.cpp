@@ -414,14 +414,22 @@ ECode Properties::Save(
     /* [in] */ IOutputStream* outstream,
     /* [in] */ const String& comments)
 {
-    Store(outstream, comments);
-    return NOERROR;
+    /**
+     * Deprecated in favour of Store, and answering what Store answered rather
+     * than always NOERROR: a caller who is told the properties were written
+     * out when nothing was written anywhere has no way of finding that out.
+     */
+    return Store(outstream, comments);
 }
 
 ECode Properties::Store(
     /* [in] */ IWriter* writer,
     /* [in] */ const String& comments)
 {
+    if (nullptr == writer) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IBufferedWriter> bw = IBufferedWriter::Probe(writer);
     if (nullptr == bw) {
         FAIL_RETURN(CBufferedWriter::New(writer, IID_IBufferedWriter, (IInterface**)&bw));
@@ -433,6 +441,10 @@ ECode Properties::Store(
     /* [in] */ IOutputStream* outstream,
     /* [in] */ const String& comments)
 {
+    if (nullptr == outstream) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IOutputStreamWriter> sw;
     FAIL_RETURN(COutputStreamWriter::New(outstream, String("8859_1"), IID_IOutputStreamWriter,
                                          (IInterface**)&sw));

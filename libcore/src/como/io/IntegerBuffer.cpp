@@ -130,6 +130,15 @@ ECode IntegerBuffer::Put(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    /**
+     * What is being copied in is not there at all: it is asked
+     * how much room it has left and where it is, which is
+     * asking an object of nothing.
+     */
+    if (nullptr == src) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     IntegerBuffer* srcObject = (IntegerBuffer*)src;
 
     Integer n, remaining;

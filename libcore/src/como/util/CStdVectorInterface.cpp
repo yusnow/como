@@ -132,6 +132,9 @@ ECode CStdVectorInterface::Resize(
     if (size < 0) {
         return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    if (BeyondWhatAnybodyCanHold<decltype(mVector)::value_type>(size)) {
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
     mVector.resize(static_cast<size_t>(size), AutoPtr<IInterface>(element));
     return NOERROR;
 }

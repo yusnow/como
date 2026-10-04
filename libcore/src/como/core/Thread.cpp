@@ -751,6 +751,21 @@ ECode Thread::ParkFor(
             break;
         }
         case ParkState::UNPARKED: {
+            /**
+             * A wait that has already run out is no wait at all.
+             *
+             * The wait below is the monitor's, and a timed wait of zero is
+             * the monitor's own way of saying "wait until somebody wakes
+             * me" - which is exactly right for Object::Wait(0) and exactly
+             * wrong for a caller who said how many nanoseconds and said
+             * none. ParkUntil(a time that has already come) reaches here
+             * with nothing left to wait for as well. A negative number is
+             * the same thing said backwards.
+             */
+            if (nanos <= 0) {
+                return NOERROR;
+            }
+
             Long millis = nanos / NANOS_PER_MILLI;
             nanos %= NANOS_PER_MILLI;
 

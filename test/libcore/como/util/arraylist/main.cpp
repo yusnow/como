@@ -843,6 +843,31 @@ TEST(ArrayListTest, TestTheListIsEmptied)
     EXPECT_STREQ("again", UnboxString(obj).string());
 }
 
+
+TEST(ArrayListTest, ACapacityNobodyCouldHoldIsRefusedAndChangesNothing)
+{
+    AutoPtr<IArrayList> list;
+    EXPECT_EQ(NOERROR, CArrayList::New(4, IID_IArrayList, (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+    list->Add(CoreUtils::Box(String("hello")));
+
+    Integer sizeBefore;
+    EXPECT_EQ(NOERROR, list->GetSize(sizeBefore));
+    ASSERT_EQ(1, sizeBefore);
+
+    /**
+     * See VectorTest.ACapacityNobodyCouldHoldIsRefusedAndChangesNothing: a
+     * table of two thousand million hands does not exist, and asking for it
+     * must not cost the caller the next ten minutes either.
+     */
+    EXPECT_TRUE(FAILED(list->EnsureCapacity(IInteger::MAX_VALUE)));
+
+    Integer size;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(sizeBefore, size);
+    EXPECT_NO_FATAL_FAILURE(list->Add(CoreUtils::Box(String("world"))));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -24,12 +24,24 @@
 #include "como.util.ITimeZone.h"
 #include "como/util/Locale.h"
 #include "como/util/TimeZone.h"
+#include <comoobj.h>
+#include <comoreflapi.h>
 #include <comosp.h>
+#include "libcore/util/CZoneInfoWallTime.h"
+#include "libcore.util.IZoneInfo.h"
 #include <gtest/gtest.h>
 #include <fstream>
 #include <string>
 
 using namespace como;
+using como::IMetaCoclass;
+using como::IMetaComponent;
+using libcore::util::IZoneInfo;
+using libcore::util::IID_IZoneInfoWallTime;
+using libcore::util::IZoneInfoWallTime;
+using como::IMetaCoclass;
+using como::IMetaComponent;
+using libcore::util::IZoneInfo;
 using como::util::CDate;
 using como::util::CGregorianCalendar;
 using como::util::CSimpleTimeZone;
@@ -367,4 +379,53 @@ TEST(TimeZoneTest, TestCreateGmtOffsetString)
     // Without the separator the minutes are still written, only the colon
     // between the hours and them is left out
     ExpectSameString(String("+1400"), TimeZone::CreateGmtOffsetString(false, false, 14 * 3600000));
+}
+
+TEST(TimeZoneTest, ANowhereWhoseRulesToUseIsRefusedRatherThanRead)
+{
+    /**
+     * This coclass keeps no New of its own for anybody outside to call: what
+     * the metadata says about it is how a caller of this runtime makes one.
+     */
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(String("libcore.so"),
+                                                      nullptr, comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetCoclassNumber(coclassNumber));
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllCoclasses(coclasses));
+
+    AutoPtr<IInterface> made;
+    for (Integer c = 0; c < coclassNumber; c++) {
+        IMetaCoclass* klass = coclasses[c];
+        if (nullptr == klass) {
+            continue;
+        }
+        String name;
+        (void)klass->GetName(name);
+        if (name.Equals("CZoneInfoWallTime")) {
+            IInterface* raw = nullptr;
+            ASSERT_EQ(NOERROR, klass->CreateObject(IID_IZoneInfoWallTime,
+                                                   &raw));
+            made = raw;
+            raw->Release();
+            break;
+        }
+    }
+    ASSERT_TRUE(nullptr != made);
+    AutoPtr<IZoneInfoWallTime> wallTime = IZoneInfoWallTime::Probe(made);
+    ASSERT_NE(nullptr, wallTime.Get());
+
+    /**
+     * Which place's rules are used is as much this call's business as where
+     * it is to write what it works out: Localtime, which asks the same thing
+     * the other way about, does ask whether its zone is there. Refused
+     * rather than read, with nothing written.
+     */
+    Integer moment = -1;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              wallTime->Mktime((IZoneInfo*)nullptr, &moment));
+    EXPECT_EQ(-1, moment);
 }

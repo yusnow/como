@@ -245,6 +245,15 @@ ECode HeapFloatBuffer::Put(
     }
     Boolean direct;
     if (Object::InstanceOf(src, CID_HeapFloatBuffer)) {
+        /**
+         * What is being copied in is not there at all: it is asked
+         * how much room it has left and where it is, which is
+         * asking an object of nothing.
+         */
+        if (nullptr == src) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+
         HeapFloatBuffer* hfb = (HeapFloatBuffer*)src;
         Integer n, remaining;
         hfb->Remaining(n);

@@ -123,7 +123,8 @@ ECode NumberFormat::Parse(
     /* [out] */ AutoPtr<INumber>& number)
 {
     AutoPtr<IParsePosition> parsePosition;
-    CParsePosition::New(0, IID_IParsePosition, (IInterface**)&parsePosition);
+    FAIL_RETURN(CParsePosition::New(0, IID_IParsePosition,
+                                    (IInterface**)&parsePosition));
     ECode ec = Parse(source, parsePosition, number);
     Integer index;
     if (parsePosition->GetIndex(index), index == 0) {

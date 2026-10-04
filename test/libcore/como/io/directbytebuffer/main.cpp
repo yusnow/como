@@ -30,6 +30,7 @@ using namespace como;
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::io::CDirectByteBuffer;
 using como::io::E_BUFFER_OVERFLOW_EXCEPTION;
@@ -569,6 +570,38 @@ TEST(DirectByteBufferTest, ThereIsNoArrayToGiveAway)
 
     Integer offset = -1;
     EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, asBuffer->GetArrayOffset(offset));
+}
+
+
+TEST(DirectByteBufferTest, NothingHandedOverInsteadOfABufferIsRefusedAndNotCopied)
+{
+    MemoryBlock here(16);
+    ASSERT_FALSE(here.IsNull());
+    AutoPtr<IByteBuffer> buffer = MakeBuffer(here);
+    ASSERT_NE(nullptr, buffer.Get());
+
+    /**
+     * What is copied in is asked how much of it is left and where it begins,
+     * and both are asked of the object itself: there is no way of saying
+     * "nothing was left in it" other than not asking. Refused instead, before
+     * it is asked anything, with what this buffer held left as it was.
+     */
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, buffer->Put((IByteBuffer*)nullptr));
+
+    EXPECT_EQ(0, PositionOf(AsBuffer(buffer)));
+
+    /**
+     * A buffer that is handed over is copied from as before: the refusal is
+     * not a refusal of this call, only of a call with nothing in it.
+     */
+    MemoryBlock there(4);
+    ASSERT_FALSE(there.IsNull());
+    AutoPtr<IByteBuffer> other = MakeBuffer(there);
+    ASSERT_NE(nullptr, other.Get());
+    EXPECT_TRUE(SUCCEEDED(other->Put(7)));
+    EXPECT_TRUE(SUCCEEDED(AsBuffer(other)->Flip()));
+    EXPECT_TRUE(SUCCEEDED(buffer->Put(other)));
+    EXPECT_EQ(1, PositionOf(AsBuffer(buffer)));
 }
 
 int main(int argc, char **argv)

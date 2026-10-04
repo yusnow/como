@@ -269,6 +269,18 @@ ECode DecimalFormat::Parse(
     /* [in] */ IParsePosition* pos,
     /* [out] */ AutoPtr<INumber>& number)
 {
+    number = nullptr;
+
+    /**
+     * Where in the text to begin is something the caller says, not something
+     * anybody here can guess: there is no "the beginning" to fall back on
+     * either, since the position is also what tells the caller how far the
+     * parse got.
+     */
+    if (nullptr == pos) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer index;
     pos->GetIndex(index);
     if (index < 0 || index >= source.GetLength()) {
@@ -730,6 +742,10 @@ ECode DecimalFormat::GetCurrency(
 ECode DecimalFormat::SetCurrency(
     /* [in] */ ICurrency* currency)
 {
+    if (nullptr == currency) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     String currencyCode;
