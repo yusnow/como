@@ -66,6 +66,12 @@ add_custom_target(cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave ALL
         "cdlc -mode-draftcode over Module.cdl"
     VERBATIM)
 
+# cdlc reads the metadata out of comort.so, so on a tree that is being built
+# for the first time this has to wait for it - without this the target runs
+# before comort.so exists and fails with "Load metadata from comort failed",
+# which takes the whole build down with it.
+add_dependencies(cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave comort)
+
 IMPORT_LIBRARY(comort.so)
 
 add_executable(testCompiler
