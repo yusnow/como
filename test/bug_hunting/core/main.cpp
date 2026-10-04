@@ -19,6 +19,12 @@
 
 #include <gtest/gtest.h>
 
+#include "como/core/CoreUtils.h"
+#include "como.core.CBoolean.h"
+#include "como.core.CChar.h"
+#include "como.core.CDouble.h"
+#include "como.core.CInteger.h"
+#include "como.core.CLong.h"
 #include "como.core.CMath.h"
 #include "como.core.CStringBuilder.h"
 #include "como.core.IInteger.h"
@@ -38,6 +44,13 @@
 #include <vector>
 
 using namespace como;
+using como::core::CoreUtils;
+using como::core::IBoolean;
+using como::core::IChar;
+using como::core::IDouble;
+using como::core::IID_IInteger;
+using como::core::IInteger;
+using como::core::ILong;
 
 /**
  * Bug hunting, the boundary pass.
@@ -979,6 +992,36 @@ TEST(MetadataConcurrent, MetadataAskedForFromManyThreads)
     }
 
     EXPECT_EQ(0, wrong.load());
+}
+
+TEST(CoreUtilsUnbox, NothingHandedOverIsAnsweredWithNothing)
+{
+    /**
+     * Unboxing is what is done to a value that came back from somewhere a
+     * caller cannot see into: out of a map, out of an argument list, out of
+     * an array that was handed over. Whether there was anything there is
+     * exactly what the caller does not know, and "there was nothing" has to
+     * be answered with the value that is nothing - not by reading what is
+     * not there.
+     *
+     * The two overloads that unbox a text and an array have always answered
+     * it that way. The five that unbox a single value did not.
+     */
+    EXPECT_EQ(0, CoreUtils::Unbox((IChar*)nullptr));
+    EXPECT_FALSE(CoreUtils::Unbox((IBoolean*)nullptr));
+    EXPECT_EQ(0, CoreUtils::Unbox((IInteger*)nullptr));
+    EXPECT_EQ(0L, CoreUtils::Unbox((ILong*)nullptr));
+    EXPECT_EQ(0.0, CoreUtils::Unbox((IDouble*)nullptr));
+
+    /**
+     * And what was handed over still comes back out: the answer for nothing
+     * is not an answer for everything.
+     */
+    AutoPtr<IInteger> seven;
+    ASSERT_EQ(NOERROR, como::core::CInteger::New(7, IID_IInteger,
+                                                 (IInterface**)&seven));
+    ASSERT_TRUE(nullptr != seven);
+    EXPECT_EQ(7, CoreUtils::Unbox((IInteger*)seven));
 }
 
 int main(

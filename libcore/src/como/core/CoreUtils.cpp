@@ -133,40 +133,57 @@ AutoPtr<IArray> CoreUtils::Box(
 Char CoreUtils::Unbox(
     /* [in] */ IChar* ch)
 {
-    Char c;
-    ch->GetValue(c);
+    /**
+     * Nothing handed over is answered with the value that is nothing, the way
+     * the two overloads below answer it - one of them for a text, one for an
+     * array. Only the five that unbox a single value used to read what they
+     * were given without asking whether there was anything, which is not an
+     * answer anybody can use.
+     */
+    Char c = 0;
+    if (nullptr != ch) {
+        ch->GetValue(c);
+    }
     return c;
 }
 
 Boolean CoreUtils::Unbox(
     /* [in] */ IBoolean* bo)
 {
-    Boolean b;
-    bo->GetValue(b);
+    Boolean b = false;
+    if (nullptr != bo) {
+        bo->GetValue(b);
+    }
     return b;
 }
 
 Integer CoreUtils::Unbox(
     /* [in] */ IInteger* io)
 {
-    Integer i;
-    io->GetValue(i);
+    Integer i = 0;
+    if (nullptr != io) {
+        io->GetValue(i);
+    }
     return i;
 }
 
 Long CoreUtils::Unbox(
     /* [in] */ ILong* lo)
 {
-    Long l;
-    lo->GetValue(l);
+    Long l = 0;
+    if (nullptr != lo) {
+        lo->GetValue(l);
+    }
     return l;
 }
 
 Double CoreUtils::Unbox(
     /* [in] */ IDouble* dobj)
 {
-    Double d;
-    dobj->GetValue(d);
+    Double d = 0;
+    if (nullptr != dobj) {
+        dobj->GetValue(d);
+    }
     return d;
 }
 
