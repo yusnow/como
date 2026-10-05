@@ -2085,6 +2085,125 @@ TEST(MonitorOwner, AMonitorLeftBehindByAThreadWhoseNumberHasBeenGivenAway)
                               << " asked about its owner";
 }
 
+/**
+ * What is read out of one of the two queues the records of calls are written
+ * into, asked through the command that reads one record at a time. Nothing is
+ * written into the queue here: it is only read, which is also how it is asked
+ * whether anything is standing in it (a record is what comes back, and an
+ * answer with nothing in it is an empty queue).
+ */
+ECode OneRecordOutOfTheServerQueue(
+    /* [out] */ Array<Byte>& answered)
+{
+    MonitorMessage message(sizeof(RTM_Command));
+    if (! message.IsWritten()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    message.SayCommandIs(RTM_CommandType::CMD_Server_InvokeMethod);
+
+    return RuntimeMonitor::RuntimeMonitorMsgProcessor(message.TheMessage(),
+                                                      answered);
+}
+
+/**
+ * A queue that has run out of room gives up the records standing in it, one at
+ * a time, until there is room for the one being written - and what it gives up
+ * is a whole record, given up from the end records are read from.
+ *
+ * Whether that is what happened is asked of what is left in the queue: a
+ * record read out of it is a whole one. Its first eight bytes say how long it
+ * is, and it is that long, and the ComponentID standing behind its parcel data
+ * is one that can be read out of it. Given up from the wrong end instead - by
+ * moving the write pointer, which is what lwrb_advance() does - the queue
+ * answers "how much stands in it" with the bytes that were never written, and
+ * the first eight of those are then read as the length of a record: a length
+ * of eight bytes of whatever stood there, which is what an allocation of it is
+ * asked for, and what no record ever is.
+ */
+TEST(MonitorQueue, WhatIsLeftInAQueueThatRanOutOfRoomIsWholeRecords)
+{
+    ASSERT_EQ(NOERROR, RuntimeMonitor::StartMonitorOnce())
+              << "the monitor did not start, so there is no queue to write"
+              << " into";
+
+    /** Nothing of the queue is anybody's until records are put in it here, so
+     * whatever a case before this one left standing in it is read out first. */
+    Array<Byte> leftOver;
+    while (SUCCEEDED(OneRecordOutOfTheServerQueue(leftOver)) &&
+                                    (nullptr != leftOver.GetPayload())) {
+        leftOver = Array<Byte>::Null();
+    }
+
+    ComponentID cid;
+    memset(&cid, 0, sizeof(ComponentID));
+    cid.mUuid = CoclassID::Null.mUuid;
+    cid.mUri = "http://como.org/component/test/reflection/RPCTestUnit.so";
+
+    CoclassID clsId;
+    memset(&clsId, 0, sizeof(CoclassID));
+    clsId.mCid = &cid;
+
+    InterfaceID iid;
+    memset(&iid, 0, sizeof(InterfaceID));
+
+    /**
+     * A record is the header, then the parcel of the call, then the
+     * ComponentID - so a parcel holding this much makes a record of roughly
+     * this much plus the rest of it, and a few dozen of them are more than
+     * the queue holds (RTM_INVOKEMETHOD_QUEUE_SIZE is 16 KB). That is the
+     * whole point of this case: the queue has to run out of room, which no
+     * amount of small records written by a test that makes one call does.
+     */
+    char parcelData[1024];
+    memset(parcelData, 'x', sizeof(parcelData));
+    parcelData[sizeof(parcelData) - 1] = '\0';
+    String inTheParcel(parcelData, (Integer)sizeof(parcelData));
+
+    AutoPtr<IParcel> parcel;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, parcel));
+    ASSERT_TRUE(parcel != nullptr);
+    ASSERT_EQ(NOERROR, parcel->WriteString(inTheParcel));
+
+    const int WRITTEN = 40;
+    for (int i = 0;  i < WRITTEN;  i++) {
+        EXPECT_EQ(NOERROR, RuntimeMonitor::WriteRtmInvokeMethod(1000 + i,
+                                    2000, clsId, iid,
+                                    RTM_ParamTransDirection::CALL_METHOD, 4,
+                                    parcel,
+                                    RTM_WhichQueue::InvokeMethodServerQueue))
+                  << "record " << i << " was not written into the queue";
+    }
+
+    int read = 0;
+    while (read <= WRITTEN) {
+        Array<Byte> answered;
+        ASSERT_EQ(NOERROR, OneRecordOutOfTheServerQueue(answered))
+                  << "reading the queue out after " << read
+                  << " record(s) was answered with a failure";
+        if (nullptr == answered.GetPayload()) {
+            break;      // the queue is empty, which is where reading ends
+        }
+
+        RTM_InvokeMethod* rtm = reinterpret_cast<RTM_InvokeMethod*>(
+                                                    answered.GetPayload());
+        EXPECT_EQ((Long)answered.GetLength(), rtm->length)
+                  << "record " << read << " says it is " << rtm->length
+                  << " byte(s) long and " << answered.GetLength()
+                  << " byte(s) were given up for it";
+        EXPECT_NE(nullptr, RuntimeMonitor::DeserializeRtmInvokeMethod(rtm,
+                                                    answered.GetLength()))
+                  << "record " << read << " of " << answered.GetLength()
+                  << " byte(s) holds no ComponentID that can be read";
+        read++;
+    }
+
+    EXPECT_LT(0, read) << "nothing at all was read out of a queue that"
+                       << " records were written into";
+    EXPECT_GT(WRITTEN, read) << "every record written into the queue was still"
+                             << " in it, so it never ran out of room and this"
+                             << " case asked nothing";
+}
+
 int main(
     /* [in] */ int argc,
     /* [in] */ char** argv)

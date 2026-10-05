@@ -113,9 +113,17 @@ TEST(ClientZmqTest, TestCallTestMethod4)
     ECode ec = E_REMOTE_EXCEPTION;
     AutoPtr<ITestInterface> obj;
     ec = SERVICE->TestMethod4(obj);
-    EXPECT_EQ(ec, NOERROR);
-    EXPECT_TRUE(obj != nullptr);
-    EXPECT_TRUE(IProxy::Probe(obj) != nullptr);
+    /**
+     * What is said here is said with ASSERT and not with EXPECT: what comes
+     * next is asked of the object and of its proxy, and an EXPECT that fails
+     * does not stop this case - it goes on to ask them, which is a read of
+     * nothing at all and takes the whole binary down with it, taking with it
+     * the answers of every case that had not run yet. A call that was not
+     * answered is a case that failed, not a process that died.
+     */
+    ASSERT_EQ(ec, NOERROR);
+    ASSERT_TRUE(obj != nullptr);
+    ASSERT_TRUE(IProxy::Probe(obj) != nullptr);
 
     Integer arg1 = 6;
     Integer result1;
@@ -123,10 +131,10 @@ TEST(ClientZmqTest, TestCallTestMethod4)
     EXPECT_EQ(result1, arg1 + 3);
     AutoPtr<IMetaCoclass> mk;
     IProxy::Probe(obj)->GetTargetCoclass(mk);
-    EXPECT_TRUE(mk != nullptr);
+    ASSERT_TRUE(mk != nullptr);
     AutoPtr<IMetaComponent> mc;
     mk->GetComponent(mc);
-    EXPECT_TRUE(mc != nullptr);
+    ASSERT_TRUE(mc != nullptr);
     Boolean onlyMetadata;
     mc->IsOnlyMetadata(onlyMetadata);
     EXPECT_TRUE(onlyMetadata);

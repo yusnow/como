@@ -281,6 +281,47 @@ static int handler(void* user, const char* section, const char* name, const char
  * text of a command stands behind the header, and only the one who took the
  * bytes out of the message knows how far they go.
  */
+/**
+ * How long the record standing at the front of a queue is, which is what the
+ * first eight bytes of it say.
+ *
+ * A record is written into a queue whole or not at all (see
+ * WriteRtmInvokeMethod()), so a length that is not one a record can have -
+ * shorter than its header, or longer than everything standing in the queue -
+ * says the queue is not standing at the beginning of a record, and what is
+ * behind those eight bytes is not a length. Asking for that many bytes is not
+ * something to do: the number came out of the queue, and an allocation of it
+ * is an allocation of whatever those bytes happened to say - which is a size
+ * nobody asked for and no record has. What stands in the queue is given up
+ * instead, so that what is asked next is asked of records and not of the
+ * bytes of one.
+ */
+static ECode LengthOfTheRecordInFront(
+    /* [in] */ lwrb_t* queue,
+    /* [out] */ size_t& len)
+{
+    size_t full = lwrb_get_full(queue);
+    if (full < sizeof(size_t)) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    if (lwrb_peek(queue, 0, &len, sizeof(size_t)) != sizeof(size_t)) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    if ((len < sizeof(RTM_InvokeMethod)) || (len > full) ||
+                        (len > RuntimeMonitor::RTM_INVOKEMETHOD_QUEUE_SIZE)) {
+        Logger::E("RuntimeMonitor",
+                  "The queue is not standing at a record: its first eight bytes"
+                  " say %zu, and %zu byte(s) stand in it. What stands in it is"
+                  " given up.", len, full);
+        (void)lwrb_skip(queue, full);
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return NOERROR;
+}
+
 static ECode AnswerRtmCommand(
     /* [in] */ RTM_Command *rtmCommand,
     /* [in] */ size_t size,
@@ -343,10 +384,8 @@ static ECode AnswerRtmCommand(
              */
             if (lwrb_get_full(RuntimeMonitor::rtmLwRB_ServerQueue) != 0) {
                 size_t len;
-                if (lwrb_peek(RuntimeMonitor::rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
-                                                                    != sizeof(size_t)) {
-                    return E_OUT_OF_MEMORY_ERROR;
-                }
+                FAIL_RETURN(LengthOfTheRecordInFront(
+                                    RuntimeMonitor::rtmLwRB_ServerQueue, len));
 
                 resBuffer = Array<Byte>(len);
                 if (! resBuffer.IsNull()) {
@@ -367,10 +406,8 @@ static ECode AnswerRtmCommand(
 
             while (lwrb_get_full(RuntimeMonitor::rtmLwRB_ServerQueue) != 0) {
                 size_t len;
-                if (lwrb_peek(RuntimeMonitor::rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
-                                                                    != sizeof(size_t)) {
-                    return E_OUT_OF_MEMORY_ERROR;
-                }
+                FAIL_RETURN(LengthOfTheRecordInFront(
+                                    RuntimeMonitor::rtmLwRB_ServerQueue, len));
 
                 Array<Byte> buffer = Array<Byte>(len);
                 if (! buffer.IsNull()) {
@@ -720,16 +757,31 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     if (RTM_WhichQueue::InvokeMethodClientQueue == whichQueue) {
         Mutex::AutoLock lock(rtmInvokeMethodClientQueue_Lock);
 
+        /**
+         * Room is made by giving up the oldest record, and giving one up is
+         * done from the end it is read from: lwrb_skip() moves the read
+         * pointer past it. lwrb_advance() is not the same thing - it moves
+         * the *write* pointer, to say that many bytes have been written into
+         * the room that was there, and what it claims here is room that is
+         * still holding the records that were not given up. Asked for how
+         * much stands in the queue afterwards, the queue answers with those
+         * bytes, and the first eight of them are read as the length of a
+         * record - which is where a length of eight bytes of heap garbage
+         * comes from, and where an allocation of it ends.
+         */
         while ((lwrb_get_free(rtmLwRB_ClientQueue) < rtm_InvokeMethod->length) &&
                             (lwrb_get_full(rtmLwRB_ClientQueue) > sizeof(size_t))) {
-            if (lwrb_peek(rtmLwRB_ClientQueue, 0, &len, sizeof(size_t)) != sizeof(size_t)) {
+            size_t lenOfTheOldest;
+            ECode ecOfTheQueue = LengthOfTheRecordInFront(rtmLwRB_ClientQueue,
+                                                          lenOfTheOldest);
+            if (FAILED(ecOfTheQueue)) {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
                 free(rtm_InvokeMethod);
 #endif
-                return E_OUT_OF_MEMORY_ERROR;
+                return ecOfTheQueue;
             }
 
-            if (lwrb_advance(rtmLwRB_ClientQueue, len) != len) {
+            if (lwrb_skip(rtmLwRB_ClientQueue, lenOfTheOldest) != lenOfTheOldest) {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
                 free(rtm_InvokeMethod);
 #endif
@@ -760,16 +812,20 @@ ECode RuntimeMonitor::WriteRtmInvokeMethod(Long uuid64,
     else {
         Mutex::AutoLock lock(rtmInvokeMethodServerQueue_Lock);
 
+        /** The same as the client queue above, and for the same reason. */
         while ((lwrb_get_free(rtmLwRB_ServerQueue) < rtm_InvokeMethod->length) &&
                             (lwrb_get_full(rtmLwRB_ServerQueue) > sizeof(size_t))) {
-            if (lwrb_peek(rtmLwRB_ServerQueue, 0, &len, sizeof(size_t)) != sizeof(size_t)) {
+            size_t lenOfTheOldest;
+            ECode ecOfTheQueue = LengthOfTheRecordInFront(rtmLwRB_ServerQueue,
+                                                          lenOfTheOldest);
+            if (FAILED(ecOfTheQueue)) {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
                 free(rtm_InvokeMethod);
 #endif
-                return E_OUT_OF_MEMORY_ERROR;
+                return ecOfTheQueue;
             }
 
-            if (lwrb_advance(rtmLwRB_ServerQueue, len) != len) {
+            if (lwrb_skip(rtmLwRB_ServerQueue, lenOfTheOldest) != lenOfTheOldest) {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
                 free(rtm_InvokeMethod);
 #endif
