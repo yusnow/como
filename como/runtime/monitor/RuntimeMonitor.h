@@ -28,6 +28,18 @@
 #include "comotypes.h"
 #include "lwrb.h"
 
+/**
+ * A message of the session bus. What it is made of is not asked here: this
+ * header goes to everything that is built against the runtime, and a process
+ * that asks nothing of D-Bus is not one to be given its headers.
+ *
+ * It is said outside of `namespace como`, where D-Bus itself names it: a
+ * `struct DBusMessage` of COMO's own would be a different type, and a
+ * declaration of one inside the namespace is what every `DBusMessage` written
+ * there is then taken to mean.
+ */
+struct DBusMessage;
+
 namespace como {
 
 /**
@@ -125,6 +137,20 @@ public:
 #ifdef RPC_OVER_ZeroMQ_SUPPORT
     static ECode RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& resBuffer);
 #endif
+
+    /**
+     * The same commands, asked over D-Bus: a signal on the session bus holds
+     * one, and what is answered is put back on the bus by
+     * DbusUtils::ListenForMsg(). This is not a call of anything - a signal has
+     * nobody in particular to go to, and what is asked about is the process
+     * that hears it, which is why the two are not the same function.
+     *
+     * A message that is not a command, or one that holds fewer bytes than a
+     * command takes, is answered with E_ILLEGAL_ARGUMENT_EXCEPTION: what is
+     * read out of a message shorter than a header is whatever stood beside it.
+     */
+    static ECode RuntimeMonitorDBusMessageProcessor(DBusMessage& msg,
+                                                    Array<Byte>& resBuffer);
 
     static constexpr int RTM_LOG_BUFFER_SIZE = 32 * 1024;
     static constexpr int RTM_INVOKEMETHOD_QUEUE_SIZE = 16 * 1024;

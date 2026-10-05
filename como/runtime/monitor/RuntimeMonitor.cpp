@@ -263,34 +263,31 @@ static int handler(void* user, const char* section, const char* name, const char
  * RTM_CommandType::COMMAND_InvokeMethod
  *      RuntimeMonitor::WriteRtmInvokeMethod()
  */
-#ifdef RPC_OVER_ZeroMQ_SUPPORT
-ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& resBuffer)
+/**
+ * What a command asks for, answered out of what the monitor has been writing.
+ *
+ * A command is answered out of what the monitor has been writing, and
+ * nothing of that is there before the monitor is started: the log and the
+ * queues are set up by StartRuntimeMonitor(), and what a command reads
+ * before that is nothing at all to read. Whoever hands a command in has
+ * no way to know whether anybody has asked the monitor for anything yet,
+ * so it is started here - see StartMonitorOnce() for why that is once.
+ *
+ * It is asked of the bytes of the command and of how many there are, and not
+ * of a message of one channel or another: the same commands come in over
+ * ZeroMQ and over D-Bus, and what they are answered with is the same.
+ *
+ * `size` is how many bytes there are to the whole thing, header and all: the
+ * text of a command stands behind the header, and only the one who took the
+ * bytes out of the message knows how far they go.
+ */
+static ECode AnswerRtmCommand(
+    /* [in] */ RTM_Command *rtmCommand,
+    /* [in] */ size_t size,
+    /* [out] */ Array<Byte>& resBuffer)
 {
-    /**
-     * A command comes in a message, and how far it goes is not asked for before
-     * it is read: twelve bytes of it say what is wanted, and what was read out
-     * of a message that does not hold them is whatever stood beside that
-     * message in the heap - which then asks whatever that happened to say. A
-     * message shorter than the header is not a command anybody wrote.
-     */
-    size_t size = zmq_msg_size(&msg);
-    if (size < sizeof(RTM_Command)) {
-        Logger::E("RuntimeMonitor", "Too short to be a command: %zu byte(s)",
-                                                                        size);
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
-    }
+    FAIL_RETURN(RuntimeMonitor::StartMonitorOnce());
 
-    /**
-     * A command is answered out of what the monitor has been writing, and
-     * nothing of that is there before the monitor is started: the log and the
-     * queues are set up by StartRuntimeMonitor(), and what a command reads
-     * before that is nothing at all to read. Whoever hands a command in has
-     * no way to know whether anybody has asked the monitor for anything yet,
-     * so it is started here - see StartMonitorOnce() for why that is once.
-     */
-    FAIL_RETURN(StartMonitorOnce());
-
-    RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
     switch (rtmCommand->command) {
         case RTM_CommandType::CMD_BY_STRING: {
             String string;
@@ -336,7 +333,7 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
             break;
         }
         case RTM_CommandType::CMD_Server_InvokeMethod: {
-            Mutex::AutoLock lock(rtmInvokeMethodServerQueue_Lock);
+            Mutex::AutoLock lock(RuntimeMonitor::rtmInvokeMethodServerQueue_Lock);
 
             /**
              * What is asked is whether a record is waiting in the queue, which
@@ -344,16 +341,16 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
              * put one in (free): asked the wrong way round, an empty queue
              * looks readable and the peek below answers E_OUT_OF_MEMORY_ERROR.
              */
-            if (lwrb_get_full(rtmLwRB_ServerQueue) != 0) {
+            if (lwrb_get_full(RuntimeMonitor::rtmLwRB_ServerQueue) != 0) {
                 size_t len;
-                if (lwrb_peek(rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
+                if (lwrb_peek(RuntimeMonitor::rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
                                                                     != sizeof(size_t)) {
                     return E_OUT_OF_MEMORY_ERROR;
                 }
 
                 resBuffer = Array<Byte>(len);
                 if (! resBuffer.IsNull()) {
-                    if (lwrb_read(rtmLwRB_ServerQueue, resBuffer.GetPayload(), len)!= len) {
+                    if (lwrb_read(RuntimeMonitor::rtmLwRB_ServerQueue, resBuffer.GetPayload(), len)!= len) {
                         return E_OUT_OF_MEMORY_ERROR;
                     }
                 }
@@ -364,20 +361,20 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
             break;
         }
         case RTM_CommandType::CMD_Server_Dump_InvokeMethod: {
-            Mutex::AutoLock lock(rtmInvokeMethodServerQueue_Lock);
+            Mutex::AutoLock lock(RuntimeMonitor::rtmInvokeMethodServerQueue_Lock);
 
             String strBuffer = "[";
 
-            while (lwrb_get_full(rtmLwRB_ServerQueue) != 0) {
+            while (lwrb_get_full(RuntimeMonitor::rtmLwRB_ServerQueue) != 0) {
                 size_t len;
-                if (lwrb_peek(rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
+                if (lwrb_peek(RuntimeMonitor::rtmLwRB_ServerQueue, 0, &len, sizeof(size_t))
                                                                     != sizeof(size_t)) {
                     return E_OUT_OF_MEMORY_ERROR;
                 }
 
                 Array<Byte> buffer = Array<Byte>(len);
                 if (! buffer.IsNull()) {
-                    if (lwrb_read(rtmLwRB_ServerQueue, buffer.GetPayload(), len) != len) {
+                    if (lwrb_read(RuntimeMonitor::rtmLwRB_ServerQueue, buffer.GetPayload(), len) != len) {
                         return E_OUT_OF_MEMORY_ERROR;
                     }
                 }
@@ -390,14 +387,14 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
                  * be dumped: the queue has given it up, and the record after it
                  * is what is asked about.
                  */
-                if (nullptr == DeserializeRtmInvokeMethod(
+                if (nullptr == RuntimeMonitor::DeserializeRtmInvokeMethod(
                             reinterpret_cast<RTM_InvokeMethod*>(buffer.GetPayload()),
                                                                             len)) {
                     continue;
                 }
 
                 String str;
-                ECode ec = DumpRtmInvokeMethod(reinterpret_cast<como::RTM_InvokeMethod*>(
+                ECode ec = RuntimeMonitor::DumpRtmInvokeMethod(reinterpret_cast<como::RTM_InvokeMethod*>(
                                                                 buffer.GetPayload()), str);
                 if (SUCCEEDED(ec)) {
                     strBuffer += (str + ",");
@@ -453,6 +450,103 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
     }
 
     return NOERROR;
+}
+
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& resBuffer)
+{
+    /**
+     * A command comes in a message, and how far it goes is not asked for before
+     * it is read: twelve bytes of it say what is wanted, and what was read out
+     * of a message that does not hold them is whatever stood beside that
+     * message in the heap - which then asks whatever that happened to say. A
+     * message shorter than the header is not a command anybody wrote.
+     */
+    size_t size = zmq_msg_size(&msg);
+    if (size < sizeof(RTM_Command)) {
+        Logger::E("RuntimeMonitor", "Too short to be a command: %zu byte(s)",
+                                                                        size);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return AnswerRtmCommand((RTM_Command *)zmq_msg_data(&msg), size, resBuffer);
+}
+#endif
+
+#ifdef COMO_WITH_RPC
+ECode RuntimeMonitor::RuntimeMonitorDBusMessageProcessor(DBusMessage& msg,
+                                                         Array<Byte>& resBuffer)
+{
+    /**
+     * What is asked of the monitor is a signal, and it is not the only thing
+     * that goes by on a bus: this one is looked at before any of it is read.
+     */
+    if (DBUS_MESSAGE_TYPE_SIGNAL != dbus_message_get_type(&msg)) {
+        Logger::E("RuntimeMonitor", "Not a signal: %d",
+                                            (int)dbus_message_get_type(&msg));
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    DBusMessageIter args;
+    if (! dbus_message_iter_init(&msg, &args)) {
+        Logger::E("RuntimeMonitor", "A command was asked with no argument");
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if (DBUS_TYPE_ARRAY != dbus_message_iter_get_arg_type(&args)) {
+        Logger::E("RuntimeMonitor",
+                  "What a command is asked with is an array of bytes, not type"
+                  " %d", (int)dbus_message_iter_get_arg_type(&args));
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    DBusMessageIter subArg;
+    dbus_message_iter_recurse(&args, &subArg);
+
+    /**
+     * An array of something wider than a byte is not the same bytes: it is
+     * asked for as one, and read as one, so what is asked for is what the
+     * bytes of a command are.
+     */
+    if (DBUS_TYPE_BYTE != dbus_message_iter_get_arg_type(&subArg)) {
+        /**
+         * An array with nothing in it is one of these too: there is no type
+         * of element to be told of it. It is not a command either way.
+         */
+        Logger::E("RuntimeMonitor",
+                  "The array a command came in holds type %d, not bytes",
+                                (int)dbus_message_iter_get_arg_type(&subArg));
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * A byte of D-Bus is an unsigned one, and a Byte of COMO is not: nothing
+     * is read through the pointer but copied out of it, so the two never meet
+     * except in the memcpy() below.
+     */
+    unsigned char *data;
+    int count;
+    dbus_message_iter_get_fixed_array(&subArg, (void*)&data, &count);
+    if ((nullptr == data) || (count < (int)sizeof(RTM_Command))) {
+        Logger::E("RuntimeMonitor", "Too short to be a command: %d byte(s)",
+                                                                    count);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * The bytes are the bus's, and they are not held: a command is answered
+     * after this returns. They are also not known to begin where a
+     * RTM_Command can be read (its first field is a Long), so they are taken
+     * into room of their own, which is where a struct may be read from.
+     */
+    Array<Byte> command(count);
+    if (command.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    memcpy(command.GetPayload(), data, (size_t)count);
+
+    return AnswerRtmCommand(reinterpret_cast<RTM_Command*>(command.GetPayload()),
+                                                    (size_t)count, resBuffer);
 }
 #endif
 

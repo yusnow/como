@@ -21,6 +21,13 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
 endif()
 
 if("$ENV{COMO_WITH_RPC}" STREQUAL "rpc")
+    # The macro has to be given here and not only in ../CMakeLists.txt, where
+    # it is given after every subdirectory has been added: add_definitions() is
+    # for this directory and the ones added after it, and monitor is added
+    # before it. Without it the `#ifdef COMO_WITH_RPC` of RuntimeMonitor.cpp is
+    # left out of the build - which is what it has been: what the monitor
+    # writes onto the bus was never compiled.
+    add_definitions(-DCOMO_WITH_RPC)
     set(MonitorWithDbus_Include
         /usr/include/dbus-1.0
         /usr/lib/x86_64-linux-gnu/dbus-1.0/include
@@ -64,6 +71,10 @@ add_dependencies(RuntimeMonitor cdl component)
 COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/RuntimeMonitor.h ${INC_DIR})
 COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/CpuCoreUtils.h ${INC_DIR})
 COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/MarshalUtils.h ${INC_DIR})
+# Whoever asks the monitor over the bus names what it asks by: without this the
+# header in ${INC_DIR} is the one `make install` left there, and it is not the
+# one that is being built.
+COPY(RuntimeMonitor ${MONITOR_SRC_DIR}/DbusUtils.h ${INC_DIR})
 
 set(DEPLOY_HEADERS
     ${MONITOR_SRC_DIR}/RuntimeMonitor.h
