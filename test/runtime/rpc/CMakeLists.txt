@@ -42,4 +42,8 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_subdirectory(componentMonitorZMQ)
     add_subdirectory(serviceMonitorZMQ)
     add_subdirectory(clientMonitorZMQ)
+    # The same monitor, asked over the session bus instead of over a channel:
+    # what is asked and what is answered are signals, and no peer process is
+    # needed to ask. It uses the component above for what it writes down.
+    add_subdirectory(clientMonitorDBus)
 endif()
