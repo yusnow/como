@@ -864,6 +864,19 @@ static bool AskedForMoreRecently(TPZA_Executor::Worker *worker,
 }
 
 /**
+ * Whether nobody has asked this worker for anything in the last `ns`
+ * nanoseconds.
+ */
+static bool UnaskedForLongerThan(
+    /* [in] */ TPZA_Executor::Worker* worker,
+    /* [in] */ const struct timespec& now,
+    /* [in] */ Long ns)
+{
+    return 1000000000LL * (now.tv_sec - worker->lastAccessTime.tv_sec) +
+           /*987654321*/(now.tv_nsec - worker->lastAccessTime.tv_nsec) > ns;
+}
+
+/**
  * ThreadPoolZmqActor::threadManager
  */
 void *ThreadPoolZmqActor::threadManager(void *threadData)
@@ -1204,7 +1217,11 @@ int ThreadPoolZmqActor::AddTask(
      * written down in lastAccessTime, while an object that was handed out and
      * given back is not asked for again.
      */
+    Long givenUp = 0;
     if (i >= mWorkerList.size()) {
+        // Two walks follow, in this order: a worker whose task is over is
+        // cheaper to take than one that is still being asked for.
+
         i = -1;
         for (int n = 0;  n < mWorkerList.size();  n++) {
             if ((nullptr == mWorkerList[n]) || LivingWorker(mWorkerList[n])) {
@@ -1217,11 +1234,38 @@ int ThreadPoolZmqActor::AddTask(
         }
 
         if (i < 0) {
-            /**
-             * Every place is held by a worker that is still asked for, and
-             * ComoConfig::MAX_SIZE_WorkerList of them is all there is room
-             * for.
-             */
+            // No place is free: take the one nobody has asked for for the
+            // longest time.
+
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+
+            for (int n = 0;  n < mWorkerList.size();  n++) {
+                if (nullptr == mWorkerList[n]) {
+                    continue;
+                }
+                if (IsExportObjectService(RPCType::Remote,
+                                                    mWorkerList[n]->mChannel)) {
+                    continue;
+                }
+                if (! UnaskedForLongerThan(mWorkerList[n], now,
+                                                ComoConfig::TPZA_TASK_EXPIRES)) {
+                    continue;
+                }
+
+                if ((i < 0) ||
+                        AskedForMoreRecently(mWorkerList[i], mWorkerList[n])) {
+                    i = n;
+                }
+            }
+
+            if (i >= 0) {
+                givenUp = mWorkerList[i]->mChannel;
+                mWorkerList[i]->mWorkerStatus = WORKER_TASK_FINISH;
+            }
+        }
+
+        if (i < 0) {
             pthread_mutex_unlock(&pthreadMutex);
             return -1;
         }
@@ -1236,6 +1280,21 @@ int ThreadPoolZmqActor::AddTask(
     signal_ = true;
     pthread_cond_signal(&pthreadCond);
     pthread_mutex_unlock(&pthreadMutex);
+
+    /**
+     * Off the export table, and said outside the lock: what it stood for
+     * cannot be asked for by name any more, so nobody is answered with a
+     * worker that is gone.
+     */
+    if (0 != givenUp) {
+        Logger::E("ThreadPoolZmqActor",
+                  "the place of object 0x%lX was taken back: nobody asked it"
+                  " for anything in %lld seconds, and what this process hands"
+                  " out needs the room",
+                  givenUp,
+                  (long long)(ComoConfig::TPZA_TASK_EXPIRES / 1000000000LL));
+        UnregisterExportObjectById(RPCType::Remote, givenUp);
+    }
 
     return i;
 }
