@@ -245,3 +245,80 @@ coclass CServiceMonitor
 `.cdl` 里**不写** `uuid(...)`，交给 cdlc 用 `CityHash128` 算（确定性，三处生成物一致）。
 一旦两侧不一致就是上面第二条那个崩，而崩之前唯一的提示是那条日志。
 清生成物与重编的做法见 `testing.md` §5.11。
+
+## 12. 监视命令走 D-Bus（`RuntimeMonitorDBusMessageProcessor`，2026-10-05）
+
+监视命令有两条路：ZeroMQ 那条（一个 peer 点名问过来，`RuntimeMonitorMsgProcessor`）和
+D-Bus 这条（`DbusUtils::ListenForMsg` 收到信号 → `RuntimeMonitorDBusMessageProcessor`）。
+两条路问的是同一套命令，回答也是同一套回答 —— 命令的字节怎么变成回答在
+`RuntimeMonitor.cpp` 里只有一份（`AnswerRtmCommand`，两条路都调它）。
+
+```text
+问（任何进程都能问，不是点对点）：
+    signal  path=/como/monitor/CRuntime  interface=como.monitor.IRuntime
+            member=COMO_Monitor_Command
+            ay     ← 一条命令的字节（RTM_Command 头 + 可选文本）
+
+答（同一个进程回答，谁问谁自己收）：
+    signal  member=COMO_Monitor_Answer
+            ay     ← 命令的回答；不回答就是没办成
+```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  问的和答的是**两个**信号名。
+> Violation:  同名的话，回答自己也是一条命令 —— 同一个进程听到自己的回答又去问一遍，
+>             并且收下的人分不清哪条是自己问出去的。名字写在 DbusUtils 的
+>             MONITOR_COMMAND_SIGNAL / MONITOR_ANSWER_SIGNAL 里，两边都取它。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  一条命令没办成就是**不回答**，不是回答一个空的。
+> Violation:  回答者把 ECode 丢掉、照样发一个 ay 出去 —— 问的人看到「有回答」就当办成了，
+>             而实际上什么都没做。（同一条也管 `AnswerRtmCommand` 的 default 分支：
+>             CMD_Server_Activate_InvokeMethod 这类是问**通道**的，不是问这几条队列的，
+>             在这里答「办成了」就是在撒谎。）
+> Regression: test/runtime/rpc/clientMonitorDBus 把 default 分支临时改成 NOERROR，
+>             那一例立刻红。
+> ```
+
+三处容易漏的地方（都是真的漏过）：
+
+1. **match rule**：一条连接没有 `dbus_bus_add_match` 就什么都收不到，`ListenForMsg` 会
+   安静地等到超时。规则在 `AddMatchRule()` 里加一次（同一个名字只加一次）。
+2. **drain**：`dbus_connection_pop_message` 必须弹到空为止并把不是自己的那些 unref 掉 ——
+   留在那里就是每来一条无关消息丢一条，而且等待会在第一条无关消息处提前结束。
+3. **不是命令的东西**：短于 `sizeof(RTM_Command)` 的、以及参数不是字节数组的（总线上
+   这种信号有的是）一律 `E_ILLEGAL_ARGUMENT_EXCEPTION`，不往下读一个字节。
+
+> **Invariant**
+>
+> ```text
+> Invariant:  `RuntimeMonitor.cpp` 里 `#ifdef COMO_WITH_RPC` 罩住的代码是真的被编译的。
+> Violation:  `como/runtime/CMakeLists.txt` 的 add_definitions(-DCOMO_WITH_RPC) 写在
+>             add_subdirectory(monitor) **之后**，而 add_definitions() 只管本目录和它之后
+>             加进来的目录 —— monitor 目录一个字都没拿到。于是监视器往总线上写记录的那三处
+>             SendSignalWithArray 从来没被编进过 comort.so。
+> Fix:        在 monitor/CMakeLists.txt 里、和它那两行 set(MonitorWithDbus_*) 同一个
+>             if 分支里 add_definitions(-DCOMO_WITH_RPC)。
+> 判据:       nm -D comort.so | grep RuntimeMonitorDBusMessageProcessor 有输出；
+>             以及 out/target/<树>/como/runtime/monitor/CMakeFiles/RuntimeMonitor.dir/flags.make
+>             的 CXX_DEFINES 里要有 -DCOMO_WITH_RPC。
+> ```
+
+**测试技法**（`test/runtime/rpc/clientMonitorDBus`，一个进程把两边都演了）：
+
+* 收和问必须是**两条**连接，都用 `dbus_bus_get_private()`：`dbus_bus_get()` 把同一条连接
+  交给所有问的人，而一条连接收不到自己发出去的信号（问的人因此永远等不到回答）。
+* 问出去之后要**重试**：监听那一侧的 match rule 可能还没加上，那一发就是丢的。
+  （`Ask()` 里发一次最多等 300 ms，重试 40 次。）
+* 断言「没有回答」之前，先问一个**肯定有回答**的命令（`CMD_Server_CpuMemoryStatus`）——
+  否则「什么都没来」可能只是没人听。
+* 不需要 servicemanager、不需要 peer 进程：对象在本地造（`CoGetComponentMetadata` +
+  `GetCoclass` + `CreateObject`），命令走总线，回答也走总线。
+* aubsan 树下别断言 `totalAllocdSpace > 0`：那里 `mallinfo2()` 全是 0（问到的分配器不是
+  那个在分配的），而一个在等总线的进程 cpu 占用率本来就是 0。断言形状（正好一个
+  `RTM_CpuMemoryStatus` 那么多字节）就够了。
