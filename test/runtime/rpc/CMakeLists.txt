@@ -36,4 +36,10 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_subdirectory(RedundantComputing)
     add_subdirectory(serviceZMQ_remote_speed)
     add_subdirectory(clientZMQ_remote_speed)
+    # A coclass that says it is to be watched, and one that says nothing of the
+    # kind: what the two of them leave behind is what the constant of a coclass
+    # is asked about, and no other .cdl of the project declares one.
+    add_subdirectory(componentMonitorZMQ)
+    add_subdirectory(serviceMonitorZMQ)
+    add_subdirectory(clientMonitorZMQ)
 endif()

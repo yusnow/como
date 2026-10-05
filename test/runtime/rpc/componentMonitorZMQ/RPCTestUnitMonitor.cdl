@@ -1,0 +1,35 @@
+
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/**
+ * A component of its own, and not one more coclass in RPCTestUnit: whether a
+ * coclass is watched is said by the coclass itself (a constant named monitor,
+ * see ServiceMonitor.cdl), and putting one that is watched next to the others
+ * would turn the watching on for every client and every service that asks for
+ * any of them - which is every one of them. Two coclasses that differ in
+ * nothing but that constant are what the question is asked of, and they have
+ * to be where nothing else is changed by it.
+ */
+[
+    uri("RPCTestUnitMonitor.so")
+]
+module RPCTestUnitMonitor
+{
+
+include "ServiceMonitor.cdl"
+
+}

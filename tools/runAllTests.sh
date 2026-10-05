@@ -55,6 +55,7 @@ runtime/rpc/serviceZMQ/testRPCZmqSrv:runtime/rpc/clientMonitor/testMonitorZmqCli
 runtime/rpc/serviceZMQ/testRPCZmqSrv:runtime/rpc/clientZMQObjectLeak/testRPCZmqCliObjectLeak
 runtime/rpc/serviceZMQ/testRPCZmqSrv:runtime/rpc/RedundantComputing/testRedundantComputing
 runtime/rpc/serviceZMQ_remote_speed/testRPCZmqSrvSpeed:runtime/rpc/clientZMQ_remote_speed/testRPCZmqCliSpeed
+runtime/rpc/serviceMonitorZMQ/testMonitorZMQSrv:runtime/rpc/clientMonitorZMQ/testMonitorZMQCli
 "
 RPC_PATHS=$(echo ${RPC_PAIRS} | tr ':' ' ')
 

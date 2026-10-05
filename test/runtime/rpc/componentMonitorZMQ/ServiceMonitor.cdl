@@ -1,0 +1,68 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace test {
+namespace rpc {
+
+[
+    version(0.1.0)
+]
+interface IServiceMonitor
+{
+    TestMethod1(
+        [in] Integer arg1,
+        [out] Integer& result1);
+
+    GetValue(
+        [out] Integer& value);
+}
+
+[
+    version(0.1.0)
+]
+coclass CServiceMonitor
+{
+    /**
+     * A coclass that says it is to be watched.
+     *
+     * The constant named monitor of a coclass is what the runtime asks about
+     * when it makes a stub or a proxy of it: it is there, so every call of this
+     * coclass is written down, without anybody sending a command to ask for it.
+     * The coclass below says nothing of the kind, and that is the whole
+     * difference between them - which is what makes the two of them an answer
+     * to "is it the constant that did it".
+     */
+    const Long monitor = 1;
+
+    interface IServiceMonitor;
+}
+
+[
+    version(0.1.0)
+]
+coclass CServiceQuiet
+{
+    /**
+     * The same coclass, without the constant: the same interface, the same
+     * method, the same answer to everything a caller can ask.
+     */
+    interface IServiceMonitor;
+}
+
+}
+}
+}
