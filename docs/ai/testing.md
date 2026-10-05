@@ -313,6 +313,42 @@ nm -nC .../comort.so | awk '... 0xe74c00 <= v <= 0xe75600'   # → 落在 Thread
 （`cxawatch.c` / `cxawatch.so` / `cxawatch_run.sh` / `check_after.sh`，停止用的 `stopper.so` 也在那里）。
 临时文件一律放 `/home/xilong/hd8t/tmp`，不要放 `/tmp`。
 
+### 5.11 改了 `.cdl` 之后，怎么让生成物真的换掉（2026-10-05）
+
+§5.8 说的是「改了**生成器**」；这一条是「改了 **.cdl**」，坑不一样，而且更安静。
+
+```text
+三处各有一份生成物，但只有构件的那一处依赖 .cdl：
+  component/  -mode-component  DEPENDS 到 .cdl            → 改 .cdl 会重生成
+  service/    -mode-service    -metadata-so <那个 .so>      → 不依赖 .cdl
+  client/     -mode-client     -metadata-so <那个 .so>      → 不依赖 .cdl
+```
+
+于是「改了 .cdl 只重编构件」这一步是**静默失效**的：服务和客户端那两份生成物还是旧的，里面
+写死的 CID 还是旧的。症状不是编译错误，是运行时的空指针 —— 客户端拿旧 CID 去问，构件的
+`soGetClassObject()` 交不出类厂（`NOERROR` + 空对象），`CoAcquireClassFactory` 接着
+`object->AttachMetadata()` → SEGV at 0x0。
+
+同时 **`.cdl` 里不要手写 `uuid(...)`** —— 手写的值与 cdlc 自己算的那一份不是同一个数，
+两侧各信一个就是上面那个崩。cdlc 不写就用 `CityHash128(名字)` 现算，是确定性的
+（`uri(...)` 要留，构件的 .so 名字从它来）。
+
+可靠做法：改完 .cdl，把这三处的生成物**都**删掉再重编（两棵树都要删）
+
+```text
+for T in como.linux.x64.rls como.linux.x64.dbg.address-undefined; do
+  for d in componentMonitorZMQ serviceMonitorZMQ clientMonitorZMQ; do
+    D=out/target/$T/test/runtime/rpc/$d
+    rm -f $D/RPCTestUnitMonitor.{h,cpp} $D/_como_test_rpc_*.{h,cpp} \
+          $D/RPCTestUnitMonitorPub.cpp $D/MetadataWrapper.cpp $D/_cdlc_generated_all.{h,cpp}
+  done
+  rm -f bin/target/$T/RPCTestUnitMonitor.so
+done
+```
+
+判据：三处生成物里的 `COCLASS_ID` 逐字相同（各目录的 `RPCTestUnitMonitor.h` /
+`_como_test_rpc_*.h` 里 grep），不是「编译过了」。
+
 
 ## 6. 探针（instrument）规则
 

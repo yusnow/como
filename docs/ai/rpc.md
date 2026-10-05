@@ -201,3 +201,47 @@ InterfaceStub::Invoke(argParcel, resParcel)
   就 `*(uint16_t*)` / `*(uint32_t*)` 读 6 个字节。
 * ZMQ 退出期 teardown UAF：还有一类地址没认出来。
 * ZeroMQ 退出现 noise：`Context was terminated` 这类 teardown ERROR 是既存的。
+
+## 11. 监视开关：coclass 的 `monitor` 常量（2026-10-05）
+
+```text
+coclass CServiceMonitor
+{
+    const Long monitor = 1;          // 就是这个：这个 coclass 的每一次调用都要被记下来
+    interface IServiceMonitor;
+}
+```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  一个 coclass 说自己要被看着，就是从它的**第一次调用**开始被看着，
+>             而不是从某个进程碰巧发了「开始监视」这条命令开始。
+> Violation:  CStub/CProxy::CreateObject 读到这个常量后只置了 mMonitorInvokeMethod = true
+>             就完事；可记录要写进去的那几条队列是 StartRuntimeMonitor() 建的，没建之前
+>             每一次调用都被「写进没有的东西里」而静默丢掉 —— coclass 说得再明白也没用。
+>             这就是「常量开关」和「命令开关」的分界：命令会自己把队列建好，常量不会。
+> Fix:        在读到常量的那两处（CStub.cpp / CProxy.cpp 的 CreateObject）调
+>             RuntimeMonitor::StartMonitorOnce()；它每个进程只起一次，队列是进程共享的，
+>             所以「每个对象调一次」不会重复建。
+> Regression: test/runtime/rpc/clientMonitorZMQ —— 一条命令都不发，直接调用，然后查
+>             本进程的队列与**服务端进程的**队列（服务端那一份要留 200 ms 冷静期，否则
+>             看到的是还没写进去的那一刻，用例假绿）。同一个构件的第二个 coclass 不声明
+>             这个常量，那两例断言「一条记录都没有」，这样才算把这个开关单独钉住。
+> ```
+
+> **Invariant**
+>
+> ```text
+> Invariant:  问一个构件要类厂，它交不出来的时候，要答失败，不能答 NOERROR 再给一个空对象。
+> Violation:  生成的 soGetClassObject() 在没有这个 coclass 时答 NOERROR 且对象为空
+>             （RPCTestUnitPub.cpp 末尾：「办成了」和「没什么可交」是同一个回答），
+>             CoAcquireClassFactory 紧接着 object->AttachMetadata() → SEGV at 0x0。
+>             最常撞上它的情况是「问的那个 CID 不是这个构件算出来的那个」，见 testing.md §5.11。
+> Fix:        空对象就答 E_CLASS_NOT_FOUND_EXCEPTION 并记一行日志（把 coclass 的号打出来 ——
+>             「这个构件没有它」和「这个构件读不出来」是两回事）。
+> ```
+
+`.cdl` 里**不写** `uuid(...)`，交给 cdlc 用 `CityHash128` 算（确定性，三处生成物一致）。
+一旦两侧不一致就是上面第二条那个崩，而崩之前唯一的提示是那条日志。
+清生成物与重编的做法见 `testing.md` §5.11。
