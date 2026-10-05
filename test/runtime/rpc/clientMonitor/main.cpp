@@ -32,20 +32,60 @@ using jing::ServiceManager;
 using jing::RpcHelpers;
 
 static AutoPtr<IService> SERVICE;
+static Boolean SERVICE_WasAskedFor = false;
+
+/**
+ * The service these cases ask their questions of.
+ *
+ * Which case runs first is not something anybody here gets to say - gtest can
+ * shuffle the cases, and it does in the stress run - so a case cannot count on
+ * TestGetRPCService having run ahead of it and left the service behind. What
+ * is asked for is asked for by whoever needs it, and asked for once.
+ */
+static Boolean ServiceIsThere()
+{
+    if (! SERVICE_WasAskedFor) {
+        SERVICE_WasAskedFor = true;
+        AutoPtr<IInterface> obj;
+        ServiceManager::GetInstance()->GetRemoteService(
+                                    "ServiceManager", "rpcserviceZMQ", obj);
+        SERVICE = IService::Probe(obj);
+    }
+    return nullptr != SERVICE;
+}
+
+/**
+ * What a command was answered with, as text to be printed.
+ *
+ * What comes back out of MonitorRuntime() is an array of bytes, and an array
+ * that holds nothing says so with a null payload - which is not text and is
+ * not to be handed to %s (see the comment at the one place it used to be).
+ * Asked for text, what has nothing to show says so, and says it in words that
+ * cannot be mistaken for an answer that was given.
+ */
+static const char* TextOfTheAnswer(
+    /* [in] */ const Array<Byte>& answer)
+{
+    const Byte* said = answer.GetPayload();
+    if (nullptr == said) {
+        return "(nothing was answered)";
+    }
+    return (const char*)said;
+}
 
 TEST(ClientMonitor, TestGetRPCService)
 {
     AutoPtr<IInterface> obj;
     ServiceManager::GetInstance()->GetRemoteService("ServiceManager", "rpcserviceZMQ", obj);
     SERVICE = IService::Probe(obj);
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
 }
 
 TEST(ClientMonitor, TestCMD_Client_Activate_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
 
@@ -61,9 +101,9 @@ TEST(ClientMonitor, TestCMD_Client_Activate_InvokeMethod)
 
 TEST(ClientMonitor, TestCMD_Server_Activate_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
 
@@ -79,7 +119,7 @@ TEST(ClientMonitor, TestCMD_Server_Activate_InvokeMethod)
 
 TEST(ClientMonitor, TestCallTestMethod4)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     ECode ec = E_REMOTE_EXCEPTION;
     AutoPtr<ITestInterface> obj;
     ec = SERVICE->TestMethod4(obj);
@@ -90,13 +130,14 @@ TEST(ClientMonitor, TestCallTestMethod4)
 
 TEST(ClientMonitor, TestMonitorRuntime)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     RTM_Command *rtmCommand = RuntimeMonitor::GenRtmCommand(
                                         RTM_CommandType::CMD_BY_STRING, 0,
                                         (const char *)"ExportObject=1", nullptr, 0);
+    ASSERT_NE(nullptr, rtmCommand);
 
     Array<Byte> response;
     Array<Byte> request(rtmCommand->length);
@@ -104,20 +145,28 @@ TEST(ClientMonitor, TestMonitorRuntime)
     free(rtmCommand);
 
     ECode ec = proxy->MonitorRuntime(request, response);
-    printf("Monitor Response:\n%s\n", response.GetPayload());
+    /**
+     * A call that was not answered is answered with an array that holds
+     * nothing, and the payload of that is a null pointer - handing it to %s is
+     * a read of nothing at all (glibc is kind enough to say "(null)", which is
+     * glibc's kindness and not any promise made here; in the aubsan tree this
+     * very line is a SEGV). So whether anything came back is asked first, and
+     * only then is what it said printed.
+     */
+    printf("Monitor Response:\n%s\n", TextOfTheAnswer(response));
     EXPECT_EQ(0, ec);
 }
 
 TEST(ClientMonitor, TestCMD_Server_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     RTM_Command *rtmCommand = RuntimeMonitor::GenRtmCommand(
                                     RTM_CommandType::CMD_Server_InvokeMethod, 0,
                                                     (const char *)"", nullptr, 0);
-    EXPECT_NE(nullptr, rtmCommand);
+    ASSERT_NE(nullptr, rtmCommand);
 
     Array<Byte> response;
     Array<Byte> request(rtmCommand->length);
@@ -168,13 +217,15 @@ typedef struct tagRTM_InvokeMethod {
 
 TEST(ClientMonitor, TestCMD_Client_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     RTM_Command *rtmCommand = RuntimeMonitor::GenRtmCommand(
                                     RTM_CommandType::CMD_Client_InvokeMethod, 0,
                                                         (const char *)"", nullptr, 0);
+    ASSERT_NE(nullptr, rtmCommand);
+
     Array<Byte> response;
     Array<Byte> request(rtmCommand->length);
     request.Copy((Byte*)rtmCommand, rtmCommand->length);
@@ -209,14 +260,14 @@ TEST(ClientMonitor, TestCMD_Client_InvokeMethod)
 
 TEST(ClientMonitor, TestCMD_Server_CpuMemoryStatus)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     RTM_Command *rtmCommand = RuntimeMonitor::GenRtmCommand(
                                     RTM_CommandType::CMD_Server_CpuMemoryStatus, 0,
                                                               (const char *)"", nullptr, 0);
-    EXPECT_NE(nullptr, rtmCommand);
+    ASSERT_NE(nullptr, rtmCommand);
 
     Array<Byte> response;
     Array<Byte> request(rtmCommand->length);
@@ -246,9 +297,9 @@ typedef struct tagRTM_CpuMemoryStatus {
 
 TEST(ClientMonitor, TestCMD_Server_Dump_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
     Array<Byte> response;
@@ -258,15 +309,15 @@ TEST(ClientMonitor, TestCMD_Server_Dump_InvokeMethod)
                                 (const char *)"", request);
 
     ec = proxy->MonitorRuntime(request, response);
-    printf("CMD_Server_Dump_InvokeMethod:\n%s\n", response.GetPayload());
+    printf("CMD_Server_Dump_InvokeMethod:\n%s\n", TextOfTheAnswer(response));
     EXPECT_EQ(0, ec);
 }
 
 TEST(ClientMonitor, TestCMD_Client_Dump_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
     Array<Byte> response;
@@ -276,15 +327,15 @@ TEST(ClientMonitor, TestCMD_Client_Dump_InvokeMethod)
                                 (const char *)"", request);
 
     ec = proxy->MonitorRuntime(request, response);
-    printf("CMD_Client_Dump_InvokeMethod:\n%s\n", response.GetPayload());
+    printf("CMD_Client_Dump_InvokeMethod:\n%s\n", TextOfTheAnswer(response));
     EXPECT_EQ(0, ec);
 }
 
 TEST(ClientMonitor, TestCMD_Client_Dectivate_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
     Array<Byte> response;
@@ -300,9 +351,9 @@ TEST(ClientMonitor, TestCMD_Client_Dectivate_InvokeMethod)
 
 TEST(ClientMonitor, TestCMD_Server_Deactivate_InvokeMethod)
 {
-    EXPECT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
-    EXPECT_TRUE(proxy != nullptr);
+    ASSERT_TRUE(proxy != nullptr);
 
     Array<Byte> request;
     Array<Byte> response;
@@ -387,7 +438,7 @@ ECode MakeACall(
  */
 TEST(ClientMonitor, TestCMD_Server_Activate_InvokeMethodIsAskedAboutByWhatItDoes)
 {
-    ASSERT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
     ASSERT_TRUE(proxy != nullptr);
 
@@ -442,7 +493,7 @@ TEST(ClientMonitor, TestCMD_Server_Activate_InvokeMethodIsAskedAboutByWhatItDoes
  */
 TEST(ClientMonitor, TestCMD_Client_Activate_InvokeMethodIsAskedAboutByWhatItDoes)
 {
-    ASSERT_TRUE(SERVICE != nullptr);
+    ASSERT_TRUE(ServiceIsThere());
     IProxy* proxy = IProxy::Probe(SERVICE);
     ASSERT_TRUE(proxy != nullptr);
 

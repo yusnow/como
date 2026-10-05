@@ -407,17 +407,54 @@ static void timespecToString(struct timespec& ts, const char *buffer, int bufSiz
     snprintf((char*)buffer, bufSize, "%lld", microseconds);
 }
 
+/**
+ * The coclass an object belongs to, as the two names it is known by.
+ *
+ * These walkers are how the two registries are shown to whoever asked to see
+ * them (ExportObject / ImportObject, over the monitor), and what is asked of a
+ * coclass here is only its name - nothing of what they write is load-bearing.
+ * So an object that has no coclass to give - one whose metadata was never
+ * loaded, one that is already on its way out - is not a reason for the walk to
+ * end; it is a reason to write down that the name is not known. It used to be
+ * asked of nothing at all (GetName() on a coclass that was never handed over),
+ * and with it went the whole service process: a command somebody sent to look
+ * at a list, killing the service.
+ */
+static void CoclassNameOf(
+    /* [in] */ IObject* obj,
+    /* [out] */ String& ns,
+    /* [out] */ String& name)
+{
+    ns = "unknown";
+    name = "unknown";
+
+    if (nullptr == obj) {
+        return;
+    }
+
+    AutoPtr<IMetaCoclass> klass;
+    if (FAILED(obj->GetCoclass(klass)) || (nullptr == klass)) {
+        return;
+    }
+
+    String said;
+    if (SUCCEEDED(klass->GetName(said)) && ! said.IsEmpty()) {
+        name = said;
+    }
+    said = nullptr;
+    if (SUCCEEDED(klass->GetNamespace(said)) && ! said.IsEmpty()) {
+        ns = said;
+    }
+}
+
 static void ExportRegistryWalker(String& str, IObject*& obj, IStub*& istub,
                                                 struct timespec& lastAccessTime)
 {
     char buf[32];
     timespecToString(lastAccessTime, buf, sizeof(buf));
 
-    AutoPtr<IMetaCoclass> klass;
-    obj->GetCoclass(klass);
     String name, ns;
-    klass->GetName(name);
-    klass->GetNamespace(ns);
+    CoclassNameOf(obj, ns, name);
     str += ("{\"Namespace\":\"" + ns + "\",\"CoclassName\":\"" + name + "\"" +
                                            ",\"LastAccessTime\":" + buf + "},");
 }
@@ -428,17 +465,16 @@ static void ImportRegistryWalker(String& str, IInterfacePack*& intfPack,
     char buf[32];
     timespecToString(lastAccessTime, buf, sizeof(buf));
 
-    AutoPtr<IMetaCoclass> klass;
-    obj->GetCoclass(klass);
     String name, ns;
-    klass->GetName(name);
-    klass->GetNamespace(ns);
+    CoclassNameOf(obj, ns, name);
     str += ("{\"Namespace\":\"" + ns + "\",\"CoclassName\":\"" + name + "\",");
 
     InterfaceID iid;
     String serverName;
-    intfPack->GetInterfaceID(iid);
-    intfPack->GetServerName(serverName);
+    if (nullptr != intfPack) {
+        intfPack->GetInterfaceID(iid);
+        intfPack->GetServerName(serverName);
+    }
     str += ("\"InterfaceID\":\"" + DumpUUID(iid.mUuid) +
                                           "\",\"ServerName\":\"" + serverName +
                                           ",\"LastAccessTime\":" + buf + "},");
