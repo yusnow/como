@@ -70,4 +70,7 @@ add_subdirectory(util)
 # test/runtime/rpc/CMakeLists.txt.
 if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     add_subdirectory(zeromq)
+    # Its own binary: what it asks about is a pool with no room left in it, and
+    # a pool in that state is not one to leave behind for the cases after it.
+    add_subdirectory(zmqworkerlist)
 endif()

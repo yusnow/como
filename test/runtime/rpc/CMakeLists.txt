@@ -46,4 +46,7 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     # what is asked and what is answered are signals, and no peer process is
     # needed to ask. It uses the component above for what it writes down.
     add_subdirectory(clientMonitorDBus)
+    # A sustained run of many services and many callers, driven by a script and
+    # by a seed. Not collected by runAllTests.sh (it is not named test*).
+    add_subdirectory(stressRpc)
 endif()

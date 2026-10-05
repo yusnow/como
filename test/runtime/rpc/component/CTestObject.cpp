@@ -27,7 +27,14 @@ ECode CTestObject::TestMethod1(
     /* [in] */ Integer arg1,
     /* [out] */ Integer& result1)
 {
-    result1 = arg1 + 3;
+    /**
+     * Three more than what was asked, and it stops at the top of the type
+     * instead of going round it: a caller may ask with anything an Integer
+     * holds, INT32_MAX among them, and what overflows a signed integer is not
+     * defined - UBSan says so on every such call. What was asked for is still
+     * answered: three more, or as far towards it as the type goes.
+     */
+    result1 = (arg1 > INT32_MAX - 3) ? INT32_MAX : arg1 + 3;
     return NOERROR;
 }
 

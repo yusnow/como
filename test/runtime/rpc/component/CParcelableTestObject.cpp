@@ -34,7 +34,11 @@ ECode CParcelableTestObject::TestMethod1(
     RuntimeMonitor_Log(this);
 #endif
 
-    result1 = arg1 + 6;
+    /**
+     * Six more, and it stops at the top of the type: see CTestObject::TestMethod1
+     * for why a call made with INT32_MAX must not be left to overflow.
+     */
+    result1 = (arg1 > INT32_MAX - 6) ? INT32_MAX : arg1 + 6;
     return NOERROR;
 }
 
