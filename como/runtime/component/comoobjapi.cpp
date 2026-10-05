@@ -82,6 +82,29 @@ ECode CoAcquireClassFactory(
     CMetaComponent* mcObj = static_cast<CMetaComponent*>(component.Get());
     ec = mcObj->GetClassObject(cid, object);
     if (SUCCEEDED(ec)) {
+        /**
+         * What a component is asked for here is a class object of one of its
+         * coclasses, and a generated soGetClassObject() answers NOERROR with
+         * nothing in hand when it has no such coclass (see the end of any
+         * RPCTestUnitPub.cpp): "carried out" and "there was nothing to hand
+         * over" are one and the same answer there, and whoever asks cannot tell
+         * them apart by the code alone.
+         *
+         * Asking nothing to carry metadata is what happened next, and the
+         * process went with it - a caller that asked for a coclass this
+         * component does not have was answered with a crash instead of with
+         * the truth. The coclass is named in the log, because which one it is
+         * is the whole question: a component that does not have it is a
+         * different thing from a component that could not be read.
+         */
+        if (nullptr == object) {
+            Logger::E("CoAcquireClassFactory",
+                      "The component of \"%s\" has no class object for the"
+                      " coclass %04X-%04X",
+                      (nullptr == cid.mCid) ? "(nothing)" : cid.mCid->mUri,
+                      (unsigned)cid.mUuid.mData1, (unsigned)cid.mUuid.mData2);
+            return E_CLASS_NOT_FOUND_EXCEPTION;
+        }
         object->AttachMetadata(component);
     }
     return ec;
