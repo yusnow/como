@@ -189,17 +189,35 @@ static const uint64_t kOrphanCheckAfterMs = 3000;
  * a monitor whose owner really was gone was then left to nobody, forever. It
  * is the token that is asked about here: the id and the count of times it had
  * been given out before, which no two holders of the id ever share.
+ *
+ * What is answered when there is nobody left to ask is the whole of the
+ * question. The living are counted in the runtime's thread list; a runtime
+ * that is not there (it has not been started, or the process is on its way out
+ * and it has been) counts nobody, and - see NativeThread::Current() - may not
+ * even have a thread to ask from. Answering "yes" to "is the owner still
+ * among the living?" there is an answer nobody can check, and it is the
+ * answer that keeps the wait going: a waiter told its owner is alive waits
+ * for the rest of the process' life, and a process whose own thread is still
+ * waiting on a monitor of its own does not come to an end. What is known is
+ * what is answered here, and where nothing is known there is nobody who can
+ * be said to hold this monitor, so it is given over.
+ *
+ * Only the absence of the living themselves is answered that way. A thread
+ * that cannot say who it is - NativeThread::Current() answers nobody for
+ * reasons of its own (see there), among them a TLS slot left over from a
+ * thread that is gone - knows nothing about the owner, and is not evidence
+ * that the owner is gone either; it is still fit to ask the list, and it does.
  */
 static Boolean ThreadStillKnown(
     /* [in] */ uint32_t token)
 {
     NativeRuntime* runtime = NativeRuntime::Current();
     if (nullptr == runtime) {
-        return true;
+        return false;
     }
     NativeThreadList* threadList = runtime->GetThreadList();
     if (nullptr == threadList) {
-        return true;
+        return false;
     }
     NativeMutex::AutoLock lock(NativeThread::Current(), *Locks::sThreadListLock);
     return nullptr != threadList->FindThreadByToken(token);

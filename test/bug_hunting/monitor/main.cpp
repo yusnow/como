@@ -1912,15 +1912,27 @@ public:
 
     ECode Run() override
     {
+        /**
+         * A reference of its own, kept until it is through with the gate.
+         *
+         * This thread may be handed the monitor, or it may be left waiting for
+         * it - and a case that comes to its end while a thread of its own is
+         * still waiting has nothing to wait for. What it must not do is let go
+         * of the gate underneath that thread: the thread is inside Lock(),
+         * asking the monitor, and would go on asking it of memory that has
+         * been given back. So the gate outlives the case.
+         */
+        AutoPtr<core::SyncObject> gate = mGate;
+
         std::chrono::steady_clock::time_point before =
                 std::chrono::steady_clock::now();
-        *mEc = mGate->Lock();
+        *mEc = gate->Lock();
         std::chrono::steady_clock::time_point after =
                 std::chrono::steady_clock::now();
         *mWaitedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                 after - before).count();
         if (NOERROR == *mEc) {
-            mGate->Unlock();
+            gate->Unlock();
         }
         mGotIt->store(1);
         return NOERROR;
