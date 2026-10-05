@@ -50,4 +50,8 @@ else()
     add_subdirectory(system)
     add_subdirectory(samples)
     add_subdirectory(test)
+
+    # comonitor is a tool and not a test: it is built with the runtime it asks,
+    # out of tools/comonitor, which is not a directory of the build.
+    add_subdirectory(${TOOLS_DIR}/comonitor ${OBJ_DIR}/tools/comonitor)
 endif()

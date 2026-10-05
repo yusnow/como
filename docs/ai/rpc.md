@@ -322,3 +322,38 @@ D-Bus 这条（`DbusUtils::ListenForMsg` 收到信号 → `RuntimeMonitorDBusMes
 * aubsan 树下别断言 `totalAllocdSpace > 0`：那里 `mallinfo2()` 全是 0（问到的分配器不是
   那个在分配的），而一个在等总线的进程 cpu 占用率本来就是 0。断言形状（正好一个
   `RTM_CpuMemoryStatus` 那么多字节）就够了。
+## 13. `tools/comonitor`：一直读监视数据的工具（2026-10-05）
+
+两条路的命令是同一套，回答也是同一套，但**被问的是谁**不一样，这是用它时最容易弄错的
+地方：
+
+* `-t zmq` 是**点对点**：按 `--service` 起的那个名字去 servicemanager 拿服务的 proxy，
+  通过 `IProxy::MonitorRuntime` 问，只有那一个 peer 回答。问的是"这个服务在服务的调用"
+  （`invoke-server` / `dump-server`）。需要 servicemanager 在跑，名字要先用
+  `AddZeroMQEndpoint` 起好（工具默认起 `localhost` / `Service1` / `ServiceManager` 三个，
+  另外的用 `-e <name>=tcp://<host>:<port>`）。
+* `-t dbus` 是**广播**：命令是一条 `COMO_Monitor_Command` 信号，总线上每个在听的 COMO
+  进程都回答 `COMO_Monitor_Answer`，每条回答带发送者（输出里的 `from :1.234`）。所以
+  `--serve`（做回答那一半）加上一个问的进程就是最小的两端对跑 —— `test/runtime/rpc/
+  clientMonitorDBus` 是把两边演在一个进程里，这个工具是把它们拆成两个进程。
+
+> **Invariant**
+>
+> ```text
+> Invariant:  `activate` / `deactivate` 只能走 ZeroMQ 问，不能走总线问。
+> Violation:  它们是问**通道**的（让对端把经过这条通道的调用写下来），不是问那几条队列的；
+>             `AnswerRtmCommand` 对它们答 E_NOT_IMPLEMENTED，而总线这一半是"没办成就不
+>             回答"（见 §12 的 Invariant），所以走 dbus 问它们永远只是"没人回答"。
+> ```
+
+工具读回答时两处必须照 `#pragma pack(4)` 来：`RTM_CpuMemoryStatus` 与 `RTM_InvokeMethod`
+里的 `Long` 站在第 4 字节上，所以每个字段都是**拷出来再读**；`RTM_InvokeMethod` 的
+`coclassID.mCid` 是**偏移**不是指针，要先 `RuntimeMonitor::DeserializeRtmInvokeMethod`
+换回指针（工具先拷一份再交给它，翻的是自己那份拷贝）。
+
+`invoke-*` 一次只给一条记录，而**读走就没了** —— 同一个队列有两个读者时，各自只看到自己
+那份（所以 `testMonitorZMQCli` 那样"自己调完自己读"的进程会先把队列抽干）。队列空的时候
+`dump-*` 答 `[]`，`invoke-*` 答 `E_OUT_OF_MEMORY_ERROR`（现在代码里"一条记录都没做出来"
+就是这个说法），两样都不是"没人回答"，工具会把这三种情形分开打成不同的行。
+
+详细用法见 `tools/comonitor/README.md`。
