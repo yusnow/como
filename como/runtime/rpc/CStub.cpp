@@ -1373,6 +1373,22 @@ ECode CStub::CreateObject(
     }
     else {
         stubObj->mMonitorInvokeMethod = true;
+
+        /**
+         * A coclass that asks to be watched is watched from its first call, and
+         * not from the first command anybody happens to send: what the calls
+         * are written into is made by StartRuntimeMonitor(), and until it has
+         * been made there is nothing to write them into - every call of this
+         * coclass is then written into nothing and lost, however plainly the
+         * coclass asked for it. It is started here, where the coclass is what
+         * asked, and it is started once: what is in the queues is shared by
+         * every stub and proxy of the process.
+         */
+        ECode ecStart = RuntimeMonitor::StartMonitorOnce();
+        if (FAILED(ecStart)) {
+            Logger::E("CStub", "StartMonitorOnce failed with ec is 0x%X",
+                                                                    ecStart);
+        }
     }
 
     Integer interfaceNumber;

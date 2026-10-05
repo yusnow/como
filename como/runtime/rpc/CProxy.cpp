@@ -2461,6 +2461,18 @@ ECode CProxy::CreateObject(
     }
     else {
         proxyObj->mMonitorInvokeMethod = true;
+
+        /**
+         * See CStub: a coclass that asks to be watched is watched from its
+         * first call, which is not before the queues it is written into exist.
+         * Nothing may have asked the monitor for anything in this process yet,
+         * and a call of this coclass is the asking.
+         */
+        ECode ecStart = RuntimeMonitor::StartMonitorOnce();
+        if (FAILED(ecStart)) {
+            Logger::E("CProxy", "StartMonitorOnce failed with ec is 0x%X",
+                                                                    ecStart);
+        }
     }
 
     Integer interfaceNumber;
