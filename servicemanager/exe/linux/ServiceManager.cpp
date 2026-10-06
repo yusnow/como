@@ -94,10 +94,19 @@ ECode ServiceManager::AddService(
 
         strcpy(s1, object.mServerName.string());
         strcpy(s2, object.mDBusName.string());
-        *(CoclassID *)&s3 = object.mCid;
-        *(InterfaceID *)&s4 = object.mIid;
-        *(Boolean *)&s5 = object.mIsParcelable;
-        *(Long *)&s6 = object.mServerObjectId;
+
+        /**
+         * These four go the way the two above go: `s3` .. `s6` were given the
+         * places inside `buf` whose sizes were asked for below, so it is those
+         * places that are written into. What this said before was `(Type
+         * *)&s3`, which is the pointer itself - eight bytes of room holding a
+         * CoclassID of more than twice that, written over whatever stood
+         * beside it, and never reaching the place that was asked for.
+         */
+        memcpy(s3, &object.mCid, sizeof(object.mCid));
+        memcpy(s4, &object.mIid, sizeof(object.mIid));
+        memcpy(s5, &object.mIsParcelable, sizeof(object.mIsParcelable));
+        memcpy(s6, &object.mServerObjectId, sizeof(object.mServerObjectId));
 
         std::string sEchoReqValue;
         std::string sEchoRespValue;
@@ -198,7 +207,19 @@ ECode ServiceManager::GetService(
         size_t memSize;
 
         memSize = 4096;
-        (*(Int64 *)&memSize).i32.i32_high = 1;   // a value not 0
+        /**
+         * What this said was `(*(Int64 *)&memSize).i32.i32_high = 1;`, which
+         * is three things at once: a size_t written into as if it surely had a
+         * second half to take a value (on a 32-bit target it does not, and the
+         * half is written past the end of it); a union spoken to through a
+         * pointer of another type than the one it was written as; and a "high"
+         * that is high only where the low half comes first - on a machine whose
+         * bytes go the other way, `i32_high` stands where `i32_low` stood, and
+         * one is written into the wrong end of the number. What was meant is
+         * said out here, and it is the same number either way round:
+         * 4096 below, and one in the place above it.
+         */
+        memSize = ((size_t)1 << 32) | 4096;   // a value not 0
 
         s = MiString::MemGetBlockOnce((char *)value.c_str(), value.length(),
                                       buf1, memSize,
@@ -439,6 +460,11 @@ DBusHandlerResult ServiceManager::HandleMessage(
     GetServiceExit_2:
             dbus_message_iter_open_container(&args,
                             DBUS_TYPE_ARRAY, DBUS_TYPE_BYTE_AS_STRING, &subArg);
+            /**
+             * `resData` was given the place the answer stands in; what used
+             * to be sent was the place `resData` itself stands in, which is
+             * eight bytes of pointer followed by whatever came next.
+             */
             dbus_message_iter_append_fixed_array(&subArg,
                                              DBUS_TYPE_BYTE, &resData, resSize);
             dbus_message_iter_close_container(&args, &subArg);
