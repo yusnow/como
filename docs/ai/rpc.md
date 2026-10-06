@@ -49,6 +49,81 @@ State: **Current**。
 >             这个值在代理建成时就缓存在 InterfaceProxy::mMethods —— 不要在每次调用时重问元数据。
 > ```
 
+### 2.1 字节序与对齐（三条通道共用的唯一约定）
+
+`CDBusParcel`、`CZMQParcel`、binder 侧的 parcel 共用同一套布局，`WriteAligned<T>() /
+ReadAligned<T>()` 与 `Write() / WriteInplace()` 分工如下：
+
+* **标量**：先用 `ALIGN8` 把位置抬到 8 字节边界，再落 `sizeof(T)` 个字节
+  （`CDBusParcel.cpp:1344 / 1366`）；
+* **变长块**（String、Array、整块结构体）：写入后把位置按 `ALIGN4` 补尾
+  （`CDBusParcel.cpp:1105-1125` 的 `len <= ALIGN4(len)`、`1163` 的 `padded`）。
+
+第 2 节那个 24 字节头就是这两条的直接后果：三个 Integer 占 12 字节，`WriteAligned<Long>`
+把位置抬到 16 才肯写。
+
+> **Invariant**
+>
+> ```text
+> Invariant:  parcel 里的多字节标量是本机字节序 —— parcel 不做任何转换。
+> Violation:  以为落线的是网络字节序，或者反过来以为可以直接 memcpy 一个
+>             #pragma pack(1) 的结构体当参数。
+> Reason:     `grep -rn 'ntohl\|htonl\|bswap' como/runtime/rpc/` 一条都命中不了。
+>             同机跨进程因此从来不出事；不同字节序的机器之间至今没有转换器，
+>             这是既存约束，见第 10 节。
+> ```
+
+> **注意**
+>
+> `como/runtime/util/int64.h` 的 `Int64` 是 `#pragma pack(1)` 的 union，它说的
+> 是**内存里**一个 8 字节值内部的字节排布，跟上面的对齐规则不是一回事：拿它
+> 去推算 parcel 里的偏移是错的（parcel 的 `WriteAligned<Long>` 会抬到 8 字节边界，
+> 而 `Int64` 作为结构体成员只按 1 字节对齐）。它自身怎么用是安全的，见那个文件里的注释。
+
+### 2.2 `dbus_message_iter_append_fixed_array` 的第三个参数（实测，dbus 1.12.20）
+
+这条的形状是「看着该传数据，其实要传指针的地址」。全仓 11 处调用点都是后者，
+**不要去把它们"修"成前者**——那样会死在现场。
+
+```text
+value == 「指向数据的那个指针」的地址，不是数据本身
+libdbus 对它做的是 *(void **)value
+```
+
+实测（本机 libdbus 1.12.20，`DBUS_TYPE_BYTE`，`n_elements = 4`，payload = `"ABCD"`，
+探针 `/home/xilong/hd8t/tmp/como-probe/append_fixed_array.c`）：
+
+| 传进去的 | 结果 |
+|---|---|
+| `&ptr`（ptr 是指针变量，指向 payload） | ✓ 上线 `41 42 43 44` |
+| `ptr` | ✗ SEGV，崩在 `_dbus_string_copy_len` |
+| `payload`（数组名，值＝首址） | ✗ SEGV |
+| `&payload` | ✗ SEGV |
+
+于是：
+
+* **有指针/句柄变量**：传它的**地址**。`HANDLE resData`（`uintptr_t`）经 `GetData()`
+  拿到的是数据地址，`&resData` 正好是「装着地址的八字节」的地址，libdbus 解一次就到数据。
+* **有数组名**：先 `const void *p = arr;`，再传 `&p`。直接传 `arr` 或 `&arr` 一样错
+  （两者数值相同，所以犯的是同一种错）。
+* **`append_basic` 里是反的**：`append_basic(&iter, DBUS_TYPE_STRING, &str)` 要的就是值本身的地址。
+  两个 API 挨得很近，`DbusUtils::SendSignalWithArray` 里同一个 `data` 变量两种用法并存，
+  那是正确写法，别为了"统一"改掉一边。
+
+已逐个核对为正确形式的调用点：`CDBusChannel.cpp:613 / 782 / 1401 / 1516`、
+`monitor/DbusUtils.cpp:209`、`tools/comonitor/main.cpp:774`、
+`test/runtime/rpc/clientMonitorDBus/main.cpp:179`、
+`servicemanager/{lib,exe}/linux/ServiceManager.cpp`。
+
+> **Invariant**
+>
+> ```text
+> Invariant:  append_fixed_array 的 value 传「指向数据的指针」的地址。
+> Violation:  传数据本身 —— 数组名，或 GetData() 给回来的句柄的值。
+> Reason:     libdbus 读 *(void **)value；给它数据，它就 deref 数据的头八个字节，
+>             当场 SEGV 在 _dbus_string_copy_len 里（不是写出错的值，是直接炸）。
+> ```
+
 ## 3. Proxy 侧
 
 ```text
@@ -201,6 +276,9 @@ InterfaceStub::Invoke(argParcel, resParcel)
   就 `*(uint16_t*)` / `*(uint32_t*)` 读 6 个字节。
 * ZMQ 退出期 teardown UAF：还有一类地址没认出来。
 * ZeroMQ 退出现 noise：`Context was terminated` 这类 teardown ERROR 是既存的。
+* parcel 不做字节序转换（§2.1）：线上一律本机字节序，异种机器互通要靠尚未存在的转换器。
+  由它派生的两处：`mac.cpp` 用 `*(Short*)&uuid64` 覆写低 16 位（只在小端成立），
+  `int64.h` 的 `Int64` 是 `pack(1)` 的字节视图（按位权命名的成员字节序无关，按下标命名的不是）。
 
 ## 11. 监视开关：coclass 的 `monitor` 常量（2026-10-05）
 
