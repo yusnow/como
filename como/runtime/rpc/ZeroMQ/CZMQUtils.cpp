@@ -230,6 +230,29 @@ void *CZMQUtils::CzmqConnectSocket(void *context, const char *endpoint, int type
         return nullptr;
     }
 
+    /**
+     * Nothing lingers after this socket is closed.
+     *
+     * ZMQ_LINGER says how long closing waits for messages that have been
+     * queued but not yet sent, and its default is -1: forever. That default
+     * costs everything here, because the sockets this runtime closes are the
+     * ones that have an unanswered request behind them - a peer that stopped
+     * answering, a reply that never came, a channel being given up. Such a
+     * socket gives back none of its descriptors when closed, and taking the
+     * context down blocks on those same messages without end; a client that
+     * is polling a peer that went away therefore climbs in file descriptors
+     * and eventually hangs on exit, though it never leaked anything.
+     *
+     * Zero is what is meant: closing a socket in that state is giving up on
+     * it, and whatever it was still holding is nobody's business any more.
+     */
+    if (0 != zmq_setsockopt(socket, ZMQ_LINGER,
+                         &ComoConfig::ZMQ_LINGER_MS, sizeof(int))) {
+        Logger::E("CZMQUtils::CzmqConnectSocket",
+                  "zmq_setsockopt ZMQ_LINGER error, errno %d, %s",
+                  zmq_errno(), zmq_strerror(zmq_errno()));
+    }
+
     if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO,
                          &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
         Logger::E("CZMQUtils::CzmqConnectSocket",

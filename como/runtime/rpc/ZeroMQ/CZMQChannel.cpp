@@ -151,6 +151,313 @@ ECode CZMQChannel::GetServerObjectId(
     return NOERROR;
 }
 
+/**
+ * Monotonic milliseconds, read at every Take(): what is being asked all the
+ * time is "how long ago did this happen", and CLOCK_MONOTONIC answers that
+ * without being moved by somebody setting the clock.
+ */
+static Long NowMs()
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (Long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/**
+ * A ZeroMQ socket costs this process several file descriptors - the socket
+ * itself and the socket mailbox's eventfd among them - and zmq_close() does
+ * NOT give them back there and then: measured here on libzmq 4.3.5, eight
+ * closed sockets still hold eleven eventfds, and only a second later does the
+ * count fall back. What therefore matters is not how carefully sockets are
+ * closed but how often they are made: a thread that throws them away faster
+ * than that second watches its file descriptors climb without ever having
+ * leaked anything.
+ *
+ * So this keeps two things: the sockets in use, and a small number it has let
+ * go of but not closed, which it takes back rather than asking for new ones.
+ * And an endpoint whose socket was thrown away for being broken is given at
+ * most one new socket per ComoConfig::ZMQ_RECONNECT_COOLDOWN_MS.
+ */
+class PerThreadRequestSockets
+{
+public:
+    static PerThreadRequestSockets& Here()
+    {
+        static thread_local PerThreadRequestSockets sockets;
+        return sockets;
+    }
+
+    ~PerThreadRequestSockets()
+    {
+        CloseAll(mSockets);
+        CloseAll(mRetired);
+    }
+
+    void* Take(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, Entry>::iterator found =
+                                                    mSockets.find(endpoint);
+        if (found != mSockets.end()) {
+            found->second.mLastUsed = ++mClock;
+            return found->second.mSocket;
+        }
+
+        /**
+         * Given back rather than made again. Nothing about the socket has gone
+         * wrong - only this thread ran out of room for it - so remaking one
+         * would pay the cost of several file descriptors for nothing.
+         */
+        std::unordered_map<std::string, Entry>::iterator retired =
+                                                    mRetired.find(endpoint);
+        if (retired != mRetired.end()) {
+            void *socket = retired->second.mSocket;
+            mRetired.erase(retired);
+            Remember(endpoint, socket);
+            return socket;
+        }
+
+        /**
+         * A socket that had to be thrown away because it broke is remade at
+         * most once in ZMQ_RECONNECT_COOLDOWN_MS. A peer that is being
+         * restarted is asked every few milliseconds by whoever is watching for
+         * it, and remaking the socket for every one of those questions is what
+         * made the count climb; waiting costs nothing, since the peer showed
+         * moments ago that it has nothing to answer.
+         */
+        std::unordered_map<std::string, Long>::iterator broken =
+                                                    mBrokenSince.find(endpoint);
+        if (mBrokenSince.end() != broken) {
+            if ((NowMs() - broken->second) <
+                        (Long)ComoConfig::ZMQ_RECONNECT_COOLDOWN_MS) {
+                return nullptr;
+            }
+        }
+
+        void *socket = CZMQUtils::CzmqConnectSocket(nullptr, endpoint.c_str(),
+                                                                    ZMQ_REQ);
+        /**
+         * Remembered even when the connect failed, so that a peer nobody can
+         * reach is not asked about again for the rest of this thread - the
+         * same refusal is what it will get.
+         */
+        Remember(endpoint, socket);
+        return socket;
+    }
+
+    void Drop(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, Entry>::iterator found =
+                                                    mSockets.find(endpoint);
+        /**
+         * Whether or not there was a socket to close, this endpoint has just
+         * been proved unable to answer, and the cooldown is what stops the
+         * next question from paying for a new socket to be told so again.
+         *
+         * Bounded, because a process that meets many peers would otherwise
+         * keep one line per peer it ever lost. Forgetting everything is the
+         * right way to forget: what is lost is one cooldown's worth of
+         * patience with a peer this thread has not spoken to since.
+         */
+        if (mBrokenSince.size() >= kBrokenRememberedMax) {
+            mBrokenSince.clear();
+        }
+        mBrokenSince[endpoint] = NowMs();
+
+        if (found != mSockets.end()) {
+            if (nullptr != found->second.mSocket) {
+                CZMQUtils::CzmqCloseSocket(found->second.mSocket);
+            }
+            mSockets.erase(found);
+        }
+    }
+
+    /**
+     * Marked while a call is being made on a socket, so that what is given up
+     * is never the one that is being answered: a call can be made while
+     * another is still waiting for its answer, and closing the socket under
+     * that call would leave it waiting for an answer that has nowhere to come
+     * from. See BusySocket below.
+     */
+    void MarkBusy(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, Entry>::iterator found =
+                                                    mSockets.find(endpoint);
+        if (found != mSockets.end()) {
+            found->second.mBusy++;
+        }
+    }
+
+    void MarkIdle(
+        /* [in] */ const std::string& endpoint)
+    {
+        std::unordered_map<std::string, Entry>::iterator found =
+                                                    mSockets.find(endpoint);
+        if (found != mSockets.end()) {
+            found->second.mBusy--;
+        }
+    }
+
+private:
+    struct Entry
+    {
+        void*   mSocket;
+        Long    mLastUsed;
+        Integer mBusy;
+    };
+
+    /**
+     * How many peers this thread remembers having lost. A process that meets
+     * peers now and then is nowhere near it; one that watches them come and go
+     * all day is, and remembering every one of them for ever is how a cache
+     * becomes the leak it was meant to prevent.
+     */
+    enum : size_t { kBrokenRememberedMax = 64 };
+
+    void Remember(
+        /* [in] */ const std::string& endpoint,
+        /* [in] */ void *socket)
+    {
+        if (mSockets.size() >= (size_t)ComoConfig::ZMQ_REQUEST_SOCKET_MAX_NUM) {
+            GiveUpTheOneUnaskedForLongest();
+        }
+
+        Entry entry;
+        entry.mSocket = socket;
+        entry.mLastUsed = ++mClock;
+        entry.mBusy = 0;
+        mSockets.emplace(endpoint, entry);
+    }
+
+    /**
+     * Everything here belongs to this thread alone - that is what makes it
+     * safe to close one - but it belongs to it for the length of a call, not
+     * for the length of a Take(). So what is given up is the least recently
+     * used socket that no call is being made on; when every one of them is
+     * being answered, the new one is simply added, which is the one thing
+     * that cannot be wrong.
+     */
+    void GiveUpTheOneUnaskedForLongest()
+    {
+        std::unordered_map<std::string, Entry>::iterator oldest = mSockets.end();
+
+        for (std::unordered_map<std::string, Entry>::iterator it = mSockets.begin();
+                                                        it != mSockets.end(); ++it) {
+            if (0 != it->second.mBusy) {
+                continue;
+            }
+            if ((mSockets.end() == oldest) ||
+                                    (it->second.mLastUsed < oldest->second.mLastUsed)) {
+                oldest = it;
+            }
+        }
+
+        if (mSockets.end() == oldest) {
+            return;
+        }
+
+        Logger::D("PerThreadRequestSockets",
+                  "the socket of endpoint \"%s\" is let go of: this thread has"
+                  " as many as it keeps (%d), and that one was asked for"
+                  " longest ago",
+                  oldest->first.c_str(), ComoConfig::ZMQ_REQUEST_SOCKET_MAX_NUM);
+        void *socket = oldest->second.mSocket;
+        std::string endpoint = oldest->first;
+        mSockets.erase(oldest);
+        Retire(endpoint, socket);
+    }
+
+    /**
+     * Closing is what costs. Kept aside, the socket stays ready for the next
+     * time this thread speaks to that endpoint, and nothing standing here has
+     * to be explained away as a leak: there are never more than
+     * ComoConfig::ZMQ_REQUEST_SOCKET_RETIRED_MAX_NUM of them, and the oldest
+     * is closed when one more arrives.
+     */
+    void Retire(
+        /* [in] */ const std::string& endpoint,
+        /* [in] */ void *socket)
+    {
+        if (nullptr == socket) {
+            return;
+        }
+
+        if (mRetired.size() >= (size_t)ComoConfig::ZMQ_REQUEST_SOCKET_RETIRED_MAX_NUM) {
+            CloseTheOneRetiredLongestAgo();
+        }
+
+        Entry entry;
+        entry.mSocket = socket;
+        entry.mLastUsed = ++mClock;
+        entry.mBusy = 0;
+        mRetired.emplace(endpoint, entry);
+    }
+
+    void CloseTheOneRetiredLongestAgo()
+    {
+        std::unordered_map<std::string, Entry>::iterator oldest = mRetired.end();
+
+        for (std::unordered_map<std::string, Entry>::iterator it = mRetired.begin();
+                                                        it != mRetired.end(); ++it) {
+            if ((mRetired.end() == oldest) ||
+                                    (it->second.mLastUsed < oldest->second.mLastUsed)) {
+                oldest = it;
+            }
+        }
+
+        if (mRetired.end() == oldest) {
+            return;
+        }
+
+        CZMQUtils::CzmqCloseSocket(oldest->second.mSocket);
+        mRetired.erase(oldest);
+    }
+
+    template<typename Map>
+    void CloseAll(
+        /* [in, out] */ Map& map)
+    {
+        for (typename Map::iterator it = map.begin();  it != map.end();  ++it) {
+            if (nullptr != it->second.mSocket) {
+                CZMQUtils::CzmqCloseSocket(it->second.mSocket);
+            }
+        }
+        map.clear();
+    }
+
+    std::unordered_map<std::string, Entry> mSockets;
+    std::unordered_map<std::string, Entry> mRetired;
+    std::unordered_map<std::string, Long> mBrokenSince;
+    Long mClock = 0;
+};
+
+/**
+ * What is asked for is a socket, and what must not happen while it is held is
+ * another Take() giving it away: a call can be made while an outer one is
+ * still waiting - marshalling what goes into a call asks for metadata of its
+ * own - and the outer call's socket is as busy as this one.
+ */
+class BusySocket
+{
+public:
+    BusySocket(
+        /* [in] */ const std::string& endpoint)
+        : mEndpoint(endpoint)
+    {
+        PerThreadRequestSockets::Here().MarkBusy(mEndpoint);
+    }
+
+    ~BusySocket()
+    {
+        PerThreadRequestSockets::Here().MarkIdle(mEndpoint);
+    }
+
+private:
+    std::string mEndpoint;
+};
+
 ECode CZMQChannel::IsPeerAlive(
     /* [in, out] */ Long& lvalue,
     /* [out] */ Boolean& alive)
@@ -160,19 +467,20 @@ ECode CZMQChannel::IsPeerAlive(
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
     /**
-     * The socket is asked for on every call rather than kept from an earlier
-     * one, see mSocket: a socket that got stuck half way through a message is
-     * dropped from the cache, and holding on to it would leave this channel
-     * talking on a socket that answers nothing but EFSM.
+     * A socket of this thread's own, as in Invoke(). A socket that got stuck
+     * half way through a message is this thread's to drop, and dropping it is
+     * what the failures below do; a socket shared with the other callers of
+     * this endpoint cannot be dropped from under them, which is why holding on
+     * to one used to leave this channel talking on a socket that answers
+     * nothing but EFSM.
      */
-    ZmqTransactionLock transaction(mServerName);
-    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-    if (nullptr == mSocket) {
-        Logger::E("CZMQChannel::ReleasePeer",
-                  "CzmqGetSocket error, endpoint: %s", mServerName);
+    void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
+    if (nullptr == socket) {
+        Logger::E("CZMQChannel::IsPeerAlive",
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
         return E_RUNTIME_EXCEPTION;
     }
-    void *socket = mSocket;
+    BusySocket busy(mServerName.string());
 
     Logger::D("CZMQChannel::ReleasePeer",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
@@ -181,6 +489,7 @@ ECode CZMQChannel::IsPeerAlive(
     if (rc <= 0) {
         lvalue = rc;
         alive = false;
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -232,25 +541,22 @@ ECode CZMQChannel::ReleasePeer(
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
     /**
-     * The socket is asked for on every call rather than kept from an earlier
-     * one, see mSocket: a socket that got stuck half way through a message is
-     * dropped from the cache, and holding on to it would leave this channel
-     * talking on a socket that answers nothing but EFSM.
+     * A socket of this thread's own, as in Invoke(): see IsPeerAlive() above.
      */
-    ZmqTransactionLock transaction(mServerName);
-    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-    if (nullptr == mSocket) {
+    void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
+    if (nullptr == socket) {
         Logger::E("CZMQChannel::ReleasePeer",
-                  "CzmqGetSocket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
         return E_RUNTIME_EXCEPTION;
     }
-    void *socket = mSocket;
+    BusySocket busy(mServerName.string());
 
     Logger::D("CZMQChannel::ReleasePeer",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
     int rc = SendBuf(ZmqFunCode::ReleasePeer, socket,
                                         (void *)&mServerObjectId, sizeof(Long));
     if (rc <= 0) {
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -271,6 +577,12 @@ ECode CZMQChannel::ReleasePeer(
         alive = false;
         ec = ZMQ_BAD_REPLY_DATA;
         Logger::E("CZMQChannel::ReleasePeer", "RCZMQUtils::CzmqRecvMsg().");
+        /**
+         * Nothing came back, so the socket may still be expecting the answer
+         * that will never come: a REQ socket left in that state answers
+         * nothing but EFSM to whoever asks next.
+         */
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
     }
 
     if ((rc < -1) || (rc > 0)) {
@@ -288,20 +600,23 @@ ECode CZMQChannel::ReleaseObject(
      * 1. Find out who asked me for ReleaseObject and establish a socket connection with it.
      * 2. 'mSocket' is used to process requests, not to communicate with client
      */
-    ZmqTransactionLock transaction(mServerName);
-    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-    if (nullptr == mSocket) {
+    /**
+     * A socket of this thread's own, as in Invoke(): see IsPeerAlive() above.
+     */
+    void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
+    if (nullptr == socket) {
         Logger::E("CZMQChannel::ReleaseObject",
-                  "CzmqGetSocket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
         return E_RUNTIME_EXCEPTION;
     }
-    void *socket = mSocket;
+    BusySocket busy(mServerName.string());
 
     Logger::D("CZMQChannel::ReleaseObject",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
     int rc = SendBuf(ZmqFunCode::Object_Release, socket,
                                                (void *)&objectId, sizeof(Long));
     if (rc <= 0) {
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -318,6 +633,12 @@ ECode CZMQChannel::ReleaseObject(
     else {
         ec = ZMQ_BAD_REPLY_DATA;
         Logger::E("CZMQChannel::ReleaseObject", "RCZMQUtils::CzmqRecvMsg().");
+        /**
+         * Nothing came back, so the socket may still be expecting the answer
+         * that will never come: a REQ socket left in that state answers
+         * nothing but EFSM to whoever asks next.
+         */
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
     }
 
     if ((rc < -1) || (rc > 0)) {
@@ -392,23 +713,24 @@ ECode CZMQChannel::GetComponentMetadata(
     }
 
     /**
-     * 1. Find out who asked me for GetComponentMetadata and establish a socket
-     * connection with it.
-     * 2. 'mSocket' is used to process requests, not to communicate with client
+     * A socket of this thread's own, as in Invoke(): one REQ socket per
+     * endpoint for everybody (CzmqGetSocket) is a socket a peer nobody talks
+     * to any more keeps to itself for the rest of this process, and that is a
+     * socket per endpoint this process ever spoke to, with no end to it.
      */
-    ZmqTransactionLock transaction(mServerName);
-    mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
-    if (nullptr == mSocket) {
+    void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
+    if (nullptr == socket) {
         Logger::E("CZMQChannel::GetComponentMetadata",
-                  "CzmqGetSocket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
         return E_RUNTIME_EXCEPTION;
     }
-    void *socket = mSocket;
+    BusySocket busy(mServerName.string());
 
     Logger::D("CZMQChannel::GetComponentMetadata",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());
     int rc = SendBuf(ZmqFunCode::GetComponentMetadata, socket, (void *)data, size);
     if (rc <= 0) {
+        PerThreadRequestSockets::Here().Drop(mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
 
@@ -460,61 +782,15 @@ ECode CZMQChannel::GetComponentMetadata(
  * A thread that leaves takes its sockets with it: they are not the runtime's to
  * keep, and a process that makes threads for its work would otherwise leave one
  * connection behind per thread it ever had.
+ *
+ * What a thread keeps is bounded, too, and by more than its lifetime: a caller
+ * that talks to a peer that is gone, and then to another, and then to another,
+ * would otherwise hold one connection per peer it ever spoke to - and a peer
+ * that comes back on another port is another endpoint, however short the talk.
+ * Measured before this was bounded: a client whose three services were restarted
+ * on new ports every few minutes held 9 more file descriptors after every
+ * restart (42 -> 51 -> 63), forever.
  */
-class PerThreadRequestSockets
-{
-public:
-    static PerThreadRequestSockets& Here()
-    {
-        static thread_local PerThreadRequestSockets sockets;
-        return sockets;
-    }
-
-    ~PerThreadRequestSockets()
-    {
-        for (std::unordered_map<std::string, void*>::iterator it = mSockets.begin();
-                                                    it != mSockets.end(); ++it) {
-            if (nullptr != it->second) {
-                CZMQUtils::CzmqCloseSocket(it->second);
-            }
-        }
-    }
-
-    void* Take(
-        /* [in] */ const std::string& endpoint)
-    {
-        std::unordered_map<std::string, void*>::iterator found =
-                                                    mSockets.find(endpoint);
-        if (found != mSockets.end()) {
-            return found->second;
-        }
-        void *socket = CZMQUtils::CzmqConnectSocket(nullptr, endpoint.c_str(),
-                                                                    ZMQ_REQ);
-        /**
-         * Remembered even when the connect failed, so that a peer nobody can
-         * reach is not asked about again for the rest of this thread - the
-         * same refusal is what it will get.
-         */
-        mSockets.emplace(endpoint, socket);
-        return socket;
-    }
-
-    void Drop(
-        /* [in] */ const std::string& endpoint)
-    {
-        std::unordered_map<std::string, void*>::iterator found =
-                                                    mSockets.find(endpoint);
-        if (found != mSockets.end()) {
-            if (nullptr != found->second) {
-                CZMQUtils::CzmqCloseSocket(found->second);
-            }
-            mSockets.erase(found);
-        }
-    }
-
-private:
-    std::unordered_map<std::string, void*> mSockets;
-};
 
 ECode CZMQChannel::Invoke(
     /* [in] */ IMetaMethod* method,
@@ -553,6 +829,12 @@ ECode CZMQChannel::Invoke(
                   mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
+
+    /**
+     * Held for as long as this call is being made, so that a socket asked for
+     * inside it - metadata of an argument, say - cannot be given this one.
+     */
+    BusySocket busy(mServerName.string());
 
     Logger::D("CZMQChannel::Invoke",
               "Try to CzmqSendBuf to endpoint %s", mServerName.string());

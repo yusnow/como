@@ -95,6 +95,14 @@ int ComoConfig::ThreadPoolZmqActor_RC_THREAD_NUM = 0;
 
 int ComoConfig::MAX_SIZE_WorkerList = 100;
 
+int ComoConfig::ZMQ_REQUEST_SOCKET_MAX_NUM = 4;
+
+int ComoConfig::ZMQ_REQUEST_SOCKET_RETIRED_MAX_NUM = 4;
+
+int ComoConfig::ZMQ_RECONNECT_COOLDOWN_MS = 1000;
+
+int ComoConfig::ZMQ_LINGER_MS = 0;
+
 char *ComoConfig::localhostTcpEndpoint = (char*)"tcp://127.0.0.1:8083";
 char *ComoConfig::localhostInprocEndpoint = (char*)"inproc://workers";
 

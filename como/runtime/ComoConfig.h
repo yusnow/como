@@ -103,6 +103,64 @@ public:
     static int  DBUS_CLIENT_CONNECTION_MAX_NUM;
 
     /**
+     * How many ZMQ_REQ sockets one thread keeps: one per endpoint it speaks
+     * to, and no more than this many. Past that, the one that was asked for
+     * longest ago is closed and a socket for the new endpoint takes its place
+     * - see PerThreadRequestSockets in CZMQChannel.cpp.
+     *
+     * It is not a limit on the peers one may talk to: it is a limit on how
+     * many connections one thread holds open at once. A peer that is no
+     * longer spoken to is reconnected to when it is spoken to again, and a
+     * peer that comes back on another port is another endpoint - which is
+     * exactly why this number has to be bounded: without it, a process that
+     * meets many peers holds one connection per peer it ever met, forever.
+     *
+     * Small on purpose, because what it bounds is per thread: eight threads
+     * that each keep eight sockets is sixty-four connections for a process
+     * that is talking to six peers. Four is room enough for the peers one
+     * call is made to at a time, and a fifth peer costs one reconnect -
+     * which is what an unbounded cache would have cost nothing but a file
+     * descriptor it never gave back.
+     *
+     * What a thread keeps is its own, so closing one is safe; a socket a call
+     * is being made on is never the one given up.
+     */
+    static int  ZMQ_REQUEST_SOCKET_MAX_NUM;
+
+    /**
+     * Given up by a thread for room, not because it broke, and kept in case
+     * that thread speaks to the endpoint again - which costs nothing, while
+     * asking libzmq for a new socket costs file descriptors. Bounded because
+     * each one of them is still an open socket.
+     */
+    static int  ZMQ_REQUEST_SOCKET_RETIRED_MAX_NUM;
+
+    /**
+     * How long an endpoint whose socket broke is left without a new one. A
+     * peer that is down is asked about every few milliseconds by whoever is
+     * watching for it, and making a socket for each of those questions is
+     * what used to run this process out of file descriptors. Zero asks for
+     * one socket per question, which is the old behaviour.
+     */
+    static int  ZMQ_RECONNECT_COOLDOWN_MS;
+
+    /**
+     * How long a socket waits, when it is closed, for messages it has not
+     * managed to send. libzmq's own default is -1: wait forever. That turns
+     * out to be the wrong answer for every socket here, because the sockets
+     * this runtime gives up are precisely the ones that have an unanswered
+     * request behind them - a peer that stopped answering, a request whose
+     * reply never came. With the default, closing such a socket does not give
+     * back a single one of its descriptors, and taking the context down
+     * blocks on those same messages without end.
+     *
+     * Zero says what is meant: a socket closed in that state has nothing to
+     * say to anybody, and whatever it still holds is dropped. Somebody who
+     * means to give messages a bounded chance instead of none can raise it.
+     */
+    static int  ZMQ_LINGER_MS;
+
+    /**
      * How long a method call waits for its reply, in milliseconds. The calls
      * used to pass -1, which asks libdbus for its own default (25 seconds, as
      * measured) and thereby hides the timeout: nobody reading the call site can
