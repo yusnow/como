@@ -1159,8 +1159,22 @@ static int get_monitor_event(void *socket, uint32_t& value, char *msg_data,
     }
 
     uint8_t *data = (uint8_t *)zmq_msg_data(&msg);
-    uint16_t event = *(uint16_t *)(data);
-    value = *(uint32_t *)(data + 2);
+
+    /**
+     * Six bytes were asked for above, and here they are taken apart as two
+     * numbers - but asking how many bytes a frame holds says nothing about
+     * where those bytes begin, and libzmq puts a message where it pleases:
+     * reading a two-wide number off `data`, and worse a four-wide one off
+     * `data + 2`, asks of that address an alignment it was never given, which
+     * is what UBSan answers every time ("load of misaligned address"). The
+     * bytes are carried over by memcpy instead, which is content with any
+     * address, and which takes each of the two on its own terms.
+     */
+    uint16_t event;
+    uint32_t valueRead;
+    memcpy(&event, data, sizeof(event));
+    memcpy(&valueRead, data + 2, sizeof(valueRead));
+    value = valueRead;
 
     /**
      * Second frame in message contains event address. The frame just read has
