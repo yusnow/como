@@ -37,9 +37,12 @@ namespace stress {
  *     with bytes armed either side of every destination, so that a single byte
  *     past the end is seen;
  *   - what it writes ends inside the room it was told about, NUL included;
- *   - a piece it hands out of a pool lies inside that pool;
+ *   - a piece it hands out of a pool lies inside that pool, and it hands out
+ *     no more pieces than that pool holds;
  *   - asked about a process that is not there, it answers nothing rather than
- *     an answer about something else.
+ *     an answer about something else;
+ *   - the two spellings of a uuid64 agree on the machine they name, and the
+ *     one that takes a number from elsewhere leaves that number's half alone.
  *
  * Those are properties a caller can insist on without already knowing what the
  * right answer is, and that is what makes them worth asking at random.

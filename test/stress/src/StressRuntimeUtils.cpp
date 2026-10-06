@@ -19,11 +19,14 @@
 #include <comosp.h>
 
 #include <CpuCoreUtils.h>
+#include <MemPool.h>
+#include <mac.h>
 #include <mistring.h>
 
 #include <cstring>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 namespace como {
 namespace stress {
@@ -392,6 +395,201 @@ static void UtilsProcess(
 }
 
 //=========================================================================
+// The two halves of a uuid64
+//=========================================================================
+
+/**
+ * No answer of theirs can be checked against one written down beforehand,
+ * because half of every answer is the address of this machine's card and the
+ * other half is the clock. What can be checked is the shape they promise
+ * between them: GetUuid64 puts together the machine the call is made on and
+ * the millisecond it is made in, while CompoundUuid64 takes a number from
+ * somewhere else - a Lamport clock, when there is one - and keeps the half
+ * that is not the millisecond. So the top half of the one has to be the top
+ * half of the other whatever goes in, and what the caller put in the bottom
+ * half has to come back out of CompoundUuid64 unchanged.
+ *
+ * The bottom sixteen bits of a fresh uuid64 are overwritten with the runtime's
+ * own id when there is one, which is why that piece is not claimed here.
+ */
+static void UtilsUuid(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Draw& rng)
+{
+    Long away;
+    switch (rng.Below(4)) {
+        case 0:  away = 0;                                  break;
+        case 1:  away = (Long)rng.Between(1, 1000000);      break;
+        case 2:  away = (Long)(rng.Next() & 0xFFFFFFFFULL); break;
+        default: away = (Long)rng.Next();                   break;
+    }
+
+    Long fresh = (Long)rng.Next();
+    Long answered = Mac::GetUuid64(fresh);
+    Ask(ctx, "Mac::GetUuid64", "a number of its own to fill", answered == fresh,
+        "what it answers is the number it wrote into its argument");
+
+    Long carried = away;
+    Long compound = Mac::CompoundUuid64(carried);
+
+    std::string asked = "the low half of ";
+    asked += std::to_string((long long)away);
+
+    Ask(ctx, "Mac::CompoundUuid64", asked, compound == carried,
+        "what it answers is the number it wrote into its argument");
+    Ask(ctx, "Mac::CompoundUuid64", asked,
+        (compound & 0xFFFFFFFFLL) == (away & 0xFFFFFFFFLL),
+        "the half it leaves to the caller is the half it was given");
+    Ask(ctx, "Mac::CompoundUuid64", asked,
+        (compound & 0xFFFFFFFF00000000LL) == (answered & 0xFFFFFFFF00000000LL),
+        "the machine it names is the machine the other one names");
+}
+
+//=========================================================================
+// The memory pool
+//=========================================================================
+
+/**
+ * A pool is handed one buffer, told how many pieces of what size to cut it
+ * into, and hands those pieces out one at a time. The whole of what a caller
+ * can insist on is that every piece lies inside the buffer it handed over,
+ * that no piece reaches past that buffer's end, and that a piece given back
+ * can be given out again. Asked over a buffer made to be exactly the size the
+ * pool itself says it needs - GetBlockSize() for that many pieces of that
+ * size - with bytes armed immediately either side of it, so that one byte past
+ * the last piece is seen instead of being absorbed by whatever room the asker
+ * happened to leave.
+ *
+ * The sizes asked of it are drawn deliberately awkward: nothing at all, one
+ * more than a piece holds, and far more than the buffer ever had.
+ */
+static void UtilsPool(
+    /* [in] */ WorkerContext& ctx,
+    /* [in] */ Draw& rng)
+{
+    size_t unitSize;
+    switch (rng.Below(5)) {
+        case 0:  unitSize = 0;                        break;
+        case 1:  unitSize = 1;                        break;
+        case 2:  unitSize = sizeof(void*);            break;
+        case 3:  unitSize = (size_t)rng.Between(2, 96);   break;
+        default: unitSize = (size_t)rng.Between(96, 512); break;
+    }
+    const size_t unitNum = 1 + (size_t)rng.Below(8);
+
+    const size_t need = CMemPool::GetBlockSize(unitNum, unitSize);
+    if (need > 8192) {
+        return;          // a buffer nobody would hand over: not what this asks
+    }
+
+    std::vector<char> area(need + 32);
+    char*const lead  = area.data();
+    char*const block = lead + 16;
+    char*const trail = block + need;
+    memset(lead, 0xA5, 16);
+    memset(trail, 0x5A, 16);
+
+    auto Intact = [lead, trail] () -> Boolean {
+        for (size_t i = 0;  i < 16;  i++) {
+            if (lead[i] != (char)0xA5)  return false;
+            if (trail[i] != (char)0x5A)  return false;
+        }
+        return true;
+    };
+
+    std::string asked = std::to_string((unsigned long)unitNum);
+    asked += " pieces of ";
+    asked += std::to_string((unsigned long)unitSize);
+    asked += " in ";
+    asked += std::to_string((unsigned long)need);
+    asked += " bytes";
+
+    CMemPool pool(block, unitNum, unitSize);
+
+    TryToUseMemPool mode;
+    switch (rng.Below(3)) {
+        case 0:  mode = MUST_USE_MEM_POOL;      break;
+        case 1:  mode = DONT_USE_MEM_POOL;      break;
+        default: mode = TRY_TO_USE_MEM_POOL;    break;
+    }
+
+    static const Integer kPieces = 12;
+    void* pieces[kPieces];
+
+    for (Integer i = 0;  i < kPieces;  i++) {
+        size_t size = unitSize;
+        switch (rng.Below(4)) {
+            case 0:  size = 0;                                  break;
+            case 1:  size = unitSize;                           break;
+            case 2:  size = unitSize + 1;                       break;
+            default: size = (size_t)rng.Between(1, 1024);       break;
+        }
+
+        void* p = pool.Alloc(size, mode);
+        pieces[i] = p;
+        if (nullptr == p) {
+            continue;
+        }
+        if (MUST_USE_MEM_POOL == mode) {
+            // It may only answer out of the buffer it was given, so anything
+            // it answers has to lie within that buffer's own bounds. The end
+            // itself counts, because a piece asked for nothing at all begins
+            // where the buffer ends and takes nothing out of it: that is the
+            // piece cut from the last unit when the units were cut to nothing.
+            Ask(ctx, "CMemPool::Alloc", asked,
+                ((char*)p >= block) && (((char*)p + unitSize) <= (block + need)),
+                "the piece it handed out lies inside the buffer it was given");
+        }
+        memset(p, 0x33, size);
+        Ask(ctx, "CMemPool::Alloc", asked, Intact(),
+            "nothing was written outside the buffer it was given");
+    }
+
+    for (Integer i = 0;  i < kPieces;  i++) {
+        if (nullptr == pieces[i]) {
+            continue;
+        }
+        if (((char*)pieces[i] >= block) && ((char*)pieces[i] <= (block + need))) {
+            Ask(ctx, "CMemPool::CheckExist", asked, pool.CheckExist(pieces[i]),
+                "a piece that is inside the pool is one the pool knows");
+        }
+    }
+
+    for (Integer i = 0;  i < kPieces;  i++) {
+        pool.Free(pieces[i]);
+    }
+    Ask(ctx, "CMemPool::Free", asked + ", every piece given back", Intact(),
+        "giving the pieces back touched nothing either side of the buffer");
+
+    // Then the same pool is emptied one piece at a time with exactly the size
+    // it was shaped for, because only then can the count be claimed: it must
+    // hand out no more pieces than it has units, must refuse rather than reach
+    // past the last one, and must be full again once they all come back.
+    std::vector<void*> drained;
+    while (! pool.CheckFull()) {
+        void* p = pool.Alloc(unitSize, MUST_USE_MEM_POOL);
+        if (nullptr == p) {
+            break;
+        }
+        drained.push_back(p);
+        memset(p, 0x5C, unitSize);
+        if (drained.size() > (4 * unitNum + 16)) {
+            break;                   // it must not keep handing pieces out
+        }
+    }
+    Ask(ctx, "CMemPool::CheckFull", asked, drained.size() <= unitNum,
+        "it handed out no more pieces than the units the pool has");
+    Ask(ctx, "CMemPool::Alloc", asked + ", emptied one piece at a time",
+        Intact(), "nothing was written outside the buffer it was given");
+
+    for (size_t i = 0;  i < drained.size();  i++) {
+        pool.Free(drained[i]);
+    }
+    Ask(ctx, "CMemPool::Free", asked + ", every piece given back", Intact(),
+        "giving the pieces back touched nothing either side of the buffer");
+}
+
+//=========================================================================
 // The two ways in
 //=========================================================================
 
@@ -405,6 +603,8 @@ void RuntimeUtils(
         UtilsText(ctx, rng);
         UtilsBlocks(ctx, rng);
         UtilsProcess(ctx, rng);
+        UtilsUuid(ctx, rng);
+        UtilsPool(ctx, rng);
     }
 }
 
@@ -415,10 +615,12 @@ void RandomRuntimeUtils(
     Draw rng(seedHint);
     ctx.stats->runtimeUtilsRounds.fetch_add(1);
 
-    switch (rng.Below(3)) {
+    switch (rng.Below(5)) {
         case 0:     UtilsText(ctx, rng);     break;
         case 1:     UtilsBlocks(ctx, rng);   break;
-        default:    UtilsProcess(ctx, rng);  break;
+        case 2:     UtilsProcess(ctx, rng);  break;
+        case 3:     UtilsUuid(ctx, rng);     break;
+        default:    UtilsPool(ctx, rng);     break;
     }
 }
 
