@@ -319,7 +319,27 @@ float CpuCoreUtils::GetProcCpuUsagePercent(unsigned int pid)
      * first.
      */
     if ((totalcputime2 > totalcputime1) && (procputime2 > procputime1)) {
-        pcpu = 100.0 * (procputime2 - procputime1) / (totalcputime2 - totalcputime1);
+        /**
+         * These two are not in the same unit, and dividing one into the other
+         * as they come means nothing. GetCpuProcOccupy() answers milliseconds -
+         * ticks multiplied by a thousand over the clock's rate, see above -
+         * while GetCpuTotalOccupy() answers the ticks of /proc/stat exactly as
+         * it read them. At a hundred ticks a second, which is what this
+         * machine's clock is, the difference was a factor of ten on every
+         * answer: four percent of the machine reported as forty, and a process
+         * like Servicemanager at rest reported a load it did not have.
+         *
+         * The machine's side is brought into milliseconds here, as the
+         * process' side already was, because both are absolutes small enough
+         * that multiplying them by a thousand is nowhere near their end.
+         */
+        const long ticksPerSecond = sysconf(_SC_CLK_TCK);
+        const unsigned long machineMs = (ticksPerSecond > 0)
+                ? (totalcputime2 - totalcputime1) * 1000 /
+                  (unsigned long)ticksPerSecond
+                : (totalcputime2 - totalcputime1);
+
+        pcpu = 100.0 * (procputime2 - procputime1) / machineMs;
     }
 
     return pcpu;
