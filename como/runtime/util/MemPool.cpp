@@ -85,9 +85,22 @@ CMemPool::~CMemPool()
 /**
  * GetUnitStride
  */
+/**
+ * The unit is not simply its size plus its header: it is that rounded up to
+ * wherever the header itself may stand. Two pointers and a flag begin a unit,
+ * and they begin where a pointer may begin, so a size eight does not divide
+ * was putting the header of every unit after the first at an address no
+ * pointer may stand on - and the piece handed out right behind it with it.
+ *
+ * Everything that lays units out or walks them goes through this one answer,
+ * so rounding it here rounds the whole of the geometry with it.
+ */
 size_t CMemPool::GetUnitStride(size_t ulUnitSize)
 {
-    return ulUnitSize + sizeof(struct _Unit);
+    static const size_t kAlignment = alignof(struct _Unit);
+
+    size_t stride = ulUnitSize + sizeof(struct _Unit);
+    return (stride + (kAlignment - 1)) & ~(kAlignment - 1);
 }
 
 /**
@@ -122,7 +135,7 @@ bool CMemPool::SetBuffer(void *buffer, size_t ulUnitNum, size_t ulUnitSize)
     if (nullptr != m_pMemBlock) {
         // Link all mem unit.
 
-        size_t ul = m_ulUnitSize + sizeof(struct _Unit);
+        size_t ul = GetUnitStride(m_ulUnitSize);
         ulUnitNum = m_ulBlockSize / ul;
         for (size_t i = 0u;  i < ulUnitNum;  i++) {
             struct _Unit *pCurUnit = (struct _Unit *)((char *)m_pMemBlock + (i * ul));
@@ -199,7 +212,16 @@ void CMemPool::Free(void *p)
 {
     Mutex::AutoLock lock(m_Lock);
 
-    if ((m_pMemBlock < p) && (p < (void *)((char *)m_pMemBlock + m_ulBlockSize))) {
+    /**
+     * The end itself counts, not what is short of it: the piece cut from the
+     * last unit begins at the end of the buffer when it is asked for nothing
+     * at all, and such a piece has to be given back the way it was given out.
+     * Left open at that end, giving it back fell through to `free()` on an
+     * address that was never handed to malloc - one inside the caller's own
+     * buffer. The beginning is still not counted: nothing is handed out at the
+     * buffer's own address, the header of the first unit stands there.
+     */
+    if ((m_pMemBlock < p) && (p <= (void *)((char *)m_pMemBlock + m_ulBlockSize))) {
         struct _Unit *pCurUnit = (struct _Unit *)((char *)p - sizeof(struct _Unit));
 
         if (pCurUnit->inFreeMemBlockList) {
@@ -235,7 +257,16 @@ void CMemPool::Free(void *p)
  */
 bool CMemPool::CheckExist(void *p)
 {
-    if ((m_pMemBlock < p) && (p < (void *)((char *)m_pMemBlock + m_ulBlockSize))) {
+    /**
+     * The end itself counts, not what is short of it: the piece cut from the
+     * last unit begins at the end of the buffer when it is asked for nothing
+     * at all, and such a piece has to be given back the way it was given out.
+     * Left open at that end, giving it back fell through to `free()` on an
+     * address that was never handed to malloc - one inside the caller's own
+     * buffer. The beginning is still not counted: nothing is handed out at the
+     * buffer's own address, the header of the first unit stands there.
+     */
+    if ((m_pMemBlock < p) && (p <= (void *)((char *)m_pMemBlock + m_ulBlockSize))) {
         return true;
     }
 
