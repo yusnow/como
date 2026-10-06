@@ -38,6 +38,7 @@
 #include <zmq.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <time.h>
 #include <ComoConfig.h>
 #include <CZMQUtils.h>
 #include <ThreadPoolZmqActor.h>
@@ -689,6 +690,133 @@ int CountOwnThreads()
 
     closedir(tasks);
     return n;
+}
+
+/**
+ * An endpoint nobody answers on. What is wanted here is a socket that has put
+ * its question out and got nothing back, which is what every socket the
+ * runtime gives up looks like; a peer that is not listening is the cheapest
+ * way to get one, and nothing here depends on who else may be listening.
+ */
+static const char* kNobodyHome = "tcp://127.0.0.1:59999";
+
+/**
+ * What this process holds open, as /proc says it, split the way it matters:
+ * every ZeroMQ socket this process has owns the socket itself and the readable
+ * end of its mailbox, and that mailbox fd is what says "socket" and what says
+ * "eventfd" once the socket is gone.
+ */
+void CountWhatIsOpen(
+    /* [out] */ int& total,
+    /* [out] */ int& eventfds)
+{
+    DIR* fds;
+    struct dirent* entry;
+    char path[256];
+    char link[256];
+
+    total = eventfds = 0;
+
+    fds = opendir("/proc/self/fd");
+    ASSERT_TRUE(nullptr != fds);
+    while (nullptr != (entry = readdir(fds))) {
+        if ('.' == entry->d_name[0]) {
+            continue;
+        }
+        total++;
+        snprintf(path, sizeof(path), "/proc/self/fd/%s", entry->d_name);
+        ssize_t n = readlink(path, link, sizeof(link) - 1);
+        if (n < 0) {
+            continue;
+        }
+        link[n] = '\0';
+        if (nullptr != strstr(link, "eventfd")) {
+            eventfds++;
+        }
+    }
+    closedir(fds);
+}
+
+/**
+ * Eight sockets that asked and were never answered, all given up the way the
+ * runtime gives them up. Then waited for a second, which is longer than any of
+ * this needs.
+ */
+void AskWithEightSocketsNobodyAnswers()
+{
+    for (int i = 0;  i < 8;  i++) {
+        void* socket = CZMQUtils::CzmqConnectSocket(nullptr, kNobodyHome, ZMQ_REQ);
+        ASSERT_TRUE(nullptr != socket) << zmq_strerror(zmq_errno());
+
+        /* asked; nothing will ever come back for it */
+        int rc = zmq_send(socket, "asking", 6, ZMQ_DONTWAIT);
+        EXPECT_EQ(6, rc) << zmq_strerror(zmq_errno());
+
+        EXPECT_EQ(0, CZMQUtils::CzmqCloseSocket(socket));
+    }
+
+    struct timespec waited = { 1, 0 };
+    nanosleep(&waited, nullptr);
+}
+
+/**
+ * Closing a socket is owed nothing but this: whatever it was holding is given
+ * back. It did not used to be so, and the socket that shows it is the one this
+ * runtime gives up most often - one that has put a request out to a peer that
+ * stopped answering. Those sockets were made with libzmq's own ZMQ_LINGER,
+ * which is -1: wait for ever for the messages that never went out. Nothing
+ * came back from closing one of them, and taking the context down blocked on
+ * those same messages, so a client watching a service that had gone climbed in
+ * file descriptors and in the end did not come out of its own exit.
+ */
+TEST(ZeroMQSocket, ASocketThatAskedAndWasNeverAnsweredGivesEverythingBack)
+{
+    int before = 0, beforeEventfds = 0;
+    CountWhatIsOpen(before, beforeEventfds);
+
+    AskWithEightSocketsNobodyAnswers();
+
+    int after = 0, afterEventfds = 0;
+    CountWhatIsOpen(after, afterEventfds);
+
+    printf("open before %d (eventfd %d), after %d (eventfd %d)\n",
+                            before, beforeEventfds, after, afterEventfds);
+    fflush(stdout);
+
+    EXPECT_LE(afterEventfds, beforeEventfds + 1)
+            << "eight sockets have been closed and their mailboxes are still"
+            << " here: something is holding on to what a closed socket owes";
+}
+
+/**
+ * The same eight sockets with the linger set to what it was before this was
+ * fixed, to show that what holds them really is the linger and not something
+ * else that happens to be nearby. Two are enough to say it: eight were given
+ * back above and these eight are not, with nothing changed in between but the
+ * one number.
+ */
+TEST(ZeroMQSocket, WhatThoseSameSocketsHoldWhenLingerWaitsForEver)
+{
+    int saved = ComoConfig::ZMQ_LINGER_MS;
+    ComoConfig::ZMQ_LINGER_MS = -1;          // libzmq's own default
+
+    int before = 0, beforeEventfds = 0;
+    CountWhatIsOpen(before, beforeEventfds);
+
+    AskWithEightSocketsNobodyAnswers();
+
+    int after = 0, afterEventfds = 0;
+    CountWhatIsOpen(after, afterEventfds);
+
+    ComoConfig::ZMQ_LINGER_MS = saved;
+
+    printf("linger -1: open before %d (eventfd %d), after %d (eventfd %d)\n",
+                            before, beforeEventfds, after, afterEventfds);
+    fflush(stdout);
+
+    EXPECT_GT(afterEventfds, beforeEventfds + 1)
+            << "nothing is holding these, which would mean this test is not"
+            << " looking at what it thinks it is looking at";
 }
 
 /**
