@@ -322,14 +322,26 @@ static ECode LengthOfTheRecordInFront(
     return NOERROR;
 }
 
+/**
+ * The command and what stands behind it are asked for apart: `rtmCommand` is a
+ * copy of the header, made by whoever called, and `parcel` is where the bytes
+ * behind that header came from. They are not always two halves of one span -
+ * the header is copied out of a ZeroMQ message because such a message starts
+ * where libzmq pleased, and reading a struct out of an address that is not one
+ * of its own is not a read at all (UBSan on every command over ZeroMQ:
+ * "member access within misaligned address ... for type 'struct
+ * RTM_Command'"). A caller that already holds the bytes somewhere a struct
+ * may be read from copies nothing and hands that room over in `parcel`.
+ */
 static ECode AnswerRtmCommand(
-    /* [in] */ RTM_Command *rtmCommand,
-    /* [in] */ size_t size,
+    /* [in] */ const RTM_Command& rtmCommand,
+    /* [in] */ const Byte* parcel,
+    /* [in] */ size_t sizeParcel,
     /* [out] */ Array<Byte>& resBuffer)
 {
     FAIL_RETURN(RuntimeMonitor::StartMonitorOnce());
 
-    switch (rtmCommand->command) {
+    switch (rtmCommand.command) {
         case RTM_CommandType::CMD_BY_STRING: {
             String string;
 
@@ -341,8 +353,8 @@ static ECode AnswerRtmCommand(
              * however far from themselves that happened to be. So the text has
              * to end inside this message, or there is no text here at all.
              */
-            size_t sizeText = size - sizeof(RTM_Command);
-            if (nullptr == memchr(rtmCommand->parcel, '\0', sizeText)) {
+            size_t sizeText = sizeParcel;
+            if (nullptr == memchr(parcel, '\0', sizeText)) {
                 Logger::E("RuntimeMonitor",
                           "The text of the command does not end in the"
                           " message: %zu byte(s)", sizeText);
@@ -350,7 +362,7 @@ static ECode AnswerRtmCommand(
             }
 
             // parse monitor commands
-            if (ini_parse_string((const char*)rtmCommand->parcel, handler, &string) < 0) {
+            if (ini_parse_string((const char*)parcel, handler, &string) < 0) {
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
 
@@ -481,7 +493,7 @@ static ECode AnswerRtmCommand(
              * that what it asked for is not taken for done.
              */
             Logger::E("RuntimeMonitor", "Not a command answered here: 0x%04X",
-                                                (unsigned)rtmCommand->command);
+                                                (unsigned)rtmCommand.command);
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
     }
@@ -506,7 +518,20 @@ ECode RuntimeMonitor::RuntimeMonitorMsgProcessor(zmq_msg_t& msg, Array<Byte>& re
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    return AnswerRtmCommand((RTM_Command *)zmq_msg_data(&msg), size, resBuffer);
+    /**
+     * The header is copied into room of its own, because the room the bytes
+     * are in is one libzmq chose; what stands behind the header is read where
+     * it stands, which asks nothing of the address (it is bytes being walked
+     * through, not a struct laid over them).
+     */
+    RTM_Command command;
+    memcpy(&command, zmq_msg_data(&msg), sizeof(RTM_Command));
+
+    const Byte* parcel = reinterpret_cast<Byte*>(zmq_msg_data(&msg))
+                                                        + sizeof(RTM_Command);
+
+    return AnswerRtmCommand(command, parcel,
+                                    size - sizeof(RTM_Command), resBuffer);
 }
 #endif
 
@@ -582,8 +607,12 @@ ECode RuntimeMonitor::RuntimeMonitorDBusMessageProcessor(DBusMessage& msg,
     }
     memcpy(command.GetPayload(), data, (size_t)count);
 
-    return AnswerRtmCommand(reinterpret_cast<RTM_Command*>(command.GetPayload()),
-                                                    (size_t)count, resBuffer);
+    RTM_Command header;
+    memcpy(&header, command.GetPayload(), sizeof(RTM_Command));
+
+    return AnswerRtmCommand(header,
+                            command.GetPayload() + sizeof(RTM_Command),
+                            (size_t)count - sizeof(RTM_Command), resBuffer);
 }
 #endif
 
