@@ -60,6 +60,8 @@
 #include "DbusUtils.h"
 #include "ComoConfig.h"
 #include "ComoerrorHelper.h"
+// MAKE_COMORT_ECODE: what the numbers in KNOWN_ECODES are made of
+#include "comoerror.h"
 #include "comolog.h"
 
 #include <dbus/dbus.h>
@@ -110,6 +112,43 @@ volatile std::sig_atomic_t STOP = 0;
 void ToldToStop(int)
 {
     STOP = 1;
+}
+
+//-------------------------------------------------------------------------
+// What a failure is called
+//-------------------------------------------------------------------------
+
+/**
+ * The numbers an answer can come back with, named here because nobody names
+ * them in a process like this one.
+ *
+ * The library knows these names too - it registers them from
+ * ThreadPoolChannelInvoke.cpp, which is also where the three ZeroMQ ones are
+ * made (see CZMQUtils.h, where they are said to be registered in that same
+ * file) - but a registration is only reached by going through that pool, and
+ * this process does not make its calls that way: it asks over the bus, or
+ * through a peer's monitor. So a reading whose ECode was one of these came out
+ * as `ec 0x800000E1 ()`: `GetEcErrorInfo` answers a number nobody registered
+ * with an empty text rather than with nothing at all, and an empty text is
+ * still printed.
+ *
+ * They are kept next to the numbers they stand for, since the headers they
+ * are made in are not ones this tool can ask for (they ask for zmq.h and for
+ * util/arraylist.h, neither of which is put where this tool looks). The
+ * comment beside each one says whose it is.
+ */
+static como::ComoEcError KNOWN_ECODES[] = {
+    {(ECode)MAKE_COMORT_ECODE(1, 0x1),    "RPC_CALL_TIMEOUT"},      // ThreadPoolChannelInvoke.h
+    {(ECode)MAKE_COMORT_ECODE(1, 0x2),    "RPC_CALL_OUT_OF_MEMORY"},
+    {(ECode)MAKE_COMORT_ECODE(0, 0xE0U),  "E_ZMQ_FUN_CODE_ERROR"},  // CZMQUtils.h
+    {(ECode)MAKE_COMORT_ECODE(0, 0xE1U),  "ZMQ_BAD_REPLY_DATA"},
+    {(ECode)MAKE_COMORT_ECODE(0, 0xE2U),  "ZMQ_BAD_PACKET"},
+};
+
+void NameTheCodesThatCanComeBack()
+{
+    como::ComoerrorHelper::RegisterEcErrors(KNOWN_ECODES,
+                        (int)(sizeof(KNOWN_ECODES) / sizeof(KNOWN_ECODES[0])));
 }
 
 //-------------------------------------------------------------------------
@@ -908,7 +947,14 @@ void SayWhatCameBack(const Options& opt, const Command& command,
              */
             const char* what = ComoerrorHelper::GetEcErrorInfo(reading.ec);
             printf("   ec 0x%X", (unsigned)reading.ec);
-            if (nullptr != what) {
+            /**
+             * A number nobody has a name for is answered with an empty text
+             * rather than with nothing at all, so the pointer alone does not
+             * say whether there was anything in it - asking only about the
+             * pointer printed "ec 0x800000E1 ()", a pair of brackets standing
+             * where a name was meant to be.
+             */
+            if ((nullptr != what) && ('\0' != what[0])) {
                 printf(" (%s)", what);
             }
         }
@@ -997,6 +1043,13 @@ int main(int argc, char** argv)
      * before there is anything here to quieten, and is not much.
      */
     Logger::SetLevel(Logger::WARNING);
+
+    /**
+     * Before anything can come back with a number on it: what those numbers
+     * are called is asked for afterwards, and the looking up cannot be asked
+     * to have been done first.
+     */
+    NameTheCodesThatCanComeBack();
 
     if (0 != ReadOptions(argc, argv, opt)) {
         SayWhatItIsAskedFor(opt);
