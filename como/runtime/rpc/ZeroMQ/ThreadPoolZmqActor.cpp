@@ -20,6 +20,7 @@
 #include <csignal>
 #include <pthread.h>
 #include <limits.h>
+#include <string.h>
 #include "mutex.h"
 #include "zmq.h"
 #include "util/comolog.h"
@@ -451,7 +452,7 @@ HandleMessage_GetComponentMetadata:
 
                         // Remember the Identifier (a Long type data) passed in
                         // the client request
-                        worker->state = *(Long*)zmq_msg_data(&msg);
+                        memcpy(&worker->state, zmq_msg_data(&msg), sizeof(Long));
                     }
                 }
 
@@ -475,7 +476,18 @@ HandleMessage_GetComponentMetadata:
                     goto HandleMessage_Object_Release;
                 }
 
-                hash = *(Long*)zmq_msg_data(&msg);
+                /**
+                 * Eight bytes of the message stand for what is to be released,
+                 * and they are taken as a Long here - but asking how many
+                 * bytes a message holds says nothing about where those bytes
+                 * begin, and a Long read out of an address that is not one of
+                 * its own is not a read at all: UBSan says so on every call
+                 * ("load of misaligned address ... for type 'Long', which
+                 * requires 8 byte alignment"). So the bytes are carried over
+                 * by memcpy, which asks nothing of the address. The same is
+                 * done twice more in this function.
+                 */
+                memcpy(&hash, zmq_msg_data(&msg), sizeof(Long));
 
                 // At this time, the Channel object may be released itself.
                 if (0 != hash) {
@@ -603,7 +615,7 @@ HandleMessage_Object_ReleasePeer:
 
             case ZmqFunCode::RuntimeMonitor: {
                 Array<Byte> resBuffer;
-                RTM_Command *rtmCommand = (RTM_Command *)zmq_msg_data(&msg);
+                RTM_Command rtmCommand;
 
                 /**
                  * Twelve bytes of a message say what a command asks for, and
@@ -617,6 +629,19 @@ HandleMessage_Object_ReleasePeer:
                     ec = ZMQ_BAD_PACKET;
                     goto HandleMessage_RuntimeMonitor;
                 }
+
+                /**
+                 * The command is read into one of its own rather than asked of
+                 * the bytes where they lie: a message is a span of bytes
+                 * placed where libzmq pleased, and asked only how long it is -
+                 * so laying a struct over that address, which is what the
+                 * pointer used to do, is reading a struct out of an address
+                 * that is not one of its own (UBSan again: "member access
+                 * within misaligned address ... for type 'struct
+                 * RTM_Command'"). The twelve bytes above were asked for; this
+                 * carries them over.
+                 */
+                memcpy(&rtmCommand, zmq_msg_data(&msg), sizeof(RTM_Command));
 
                 /**
                  * The monitor has to be running for a command of it to have
@@ -637,7 +662,7 @@ HandleMessage_Object_ReleasePeer:
                     goto HandleMessage_RuntimeMonitor;
                 }
 
-                switch (rtmCommand->command) {
+                switch (rtmCommand.command) {
                     case RTM_CommandType::CMD_Server_Activate_InvokeMethod: {
                         CStub::From(worker->mStub)->mMonitorInvokeMethod = true;
                         /**
