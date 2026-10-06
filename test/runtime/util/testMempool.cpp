@@ -21,6 +21,9 @@
 #include <MemPool.h>
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <vector>
+
 using namespace como;
 
 TEST(MemPool, TestMemPool1)
@@ -128,6 +131,118 @@ TEST(MemPool, TestMemPool3)
     EXPECT_EQ(true, b1);
 }
 
+
+//=========================================================================
+// Where the pieces of a pool may stand
+//=========================================================================
+
+/**
+ * A pool cuts one buffer into units at a fixed stride: the size it hands out
+ * plus the header the unit is kept in. That stride is whatever the size asks
+ * for, and nothing about it keeps it a multiple of what the header needs - two
+ * pointers and a flag, which is to say eight bytes. So a size that is not a
+ * multiple of eight puts the header of every unit after the first at an
+ * address no pointer may stand on, and the arithmetic that walks them reads
+ * and writes through them rather than complaining.
+ *
+ * These are asked over every size, not over sizes somebody thought to try,
+ * because the sizes that answer for it are the ones eight does not divide.
+ * Each piece is also asked to lie inside the buffer it was cut from: nothing
+ * has ever forced the last piece to end where the buffer does.
+ */
+TEST(MemPool, EveryPieceStandsWhereAPointerCanStandAndInsideItsOwnBuffer)
+{
+    // Every size up to forty, then every eighth past it: what eight does not
+    // divide is where this answers, but a caller asks with the size it wants,
+    // which is not always a small one.
+    for (size_t unitSize = 0;  unitSize <= 520;
+                    unitSize = (unitSize < 40) ? (unitSize + 1) : (unitSize + 8)) {
+        for (size_t unitNum = 1;  unitNum <= 8;  unitNum++) {
+            const size_t need = CMemPool::GetBlockSize(unitNum, unitSize);
+            if (0 == need) {
+                continue;
+            }
+
+            std::vector<char> area(need + 32);
+            char* const block = area.data() + 16;
+
+            CMemPool pool(block, unitNum, unitSize);
+
+            std::vector<void*> handed;
+            for (size_t i = 0;  i < unitNum + 2;  i++) {
+                void* p = pool.Alloc(unitSize, MUST_USE_MEM_POOL);
+                if (nullptr == p) {
+                    continue;                    // full: a legal answer
+                }
+
+                std::string where = "unitSize ";
+                where += std::to_string((unsigned long)unitSize);
+                where += ", unitNum ";
+                where += std::to_string((unsigned long)unitNum);
+                where += ", piece ";
+                where += std::to_string((unsigned long)i);
+
+                // What stands before every piece is the unit's own header, so
+                // the piece itself begins where a pointer may begin.
+                EXPECT_EQ(0u, (uintptr_t)p % 8u)
+                        << where << ": begins " << ((uintptr_t)p % 8u)
+                        << " bytes past an eight byte boundary";
+
+                EXPECT_TRUE(((char*)p >= block) &&
+                            (((char*)p + unitSize) <= (block + need)))
+                        << where << ": reaches past the end of the buffer it "
+                        << "was cut from";
+
+                handed.push_back(p);
+            }
+
+            for (size_t i = 0;  i < handed.size();  i++) {
+                pool.Free(handed[i]);
+            }
+        }
+    }
+}
+
+/**
+ * And giving them all back has to leave the pool able to hand them out again,
+ * whatever their size was. `CheckFull()` is what a caller asks before taking
+ * one more, so it is what this asks.
+ */
+TEST(MemPool, WhatIsGivenBackCanBeAskedForAgain)
+{
+    for (size_t unitSize = 1;  unitSize <= 40;  unitSize++) {
+        const size_t unitNum = 4;
+        const size_t need = CMemPool::GetBlockSize(unitNum, unitSize);
+
+        std::vector<char> area(need + 32);
+        char* const block = area.data() + 16;
+
+        CMemPool pool(block, unitNum, unitSize);
+
+        std::vector<void*> handed;
+        while (! pool.CheckFull()) {
+            void* p = pool.Alloc(unitSize, MUST_USE_MEM_POOL);
+            if (nullptr == p) {
+                break;
+            }
+            handed.push_back(p);
+        }
+
+        std::string where = "unitSize ";
+        where += std::to_string((unsigned long)unitSize);
+
+        EXPECT_EQ(unitNum, handed.size())
+                << where << ": a pool of four units handed out "
+                << handed.size() << " pieces";
+
+        for (size_t i = 0;  i < handed.size();  i++) {
+            pool.Free(handed[i]);
+        }
+        EXPECT_FALSE(pool.CheckFull())
+                << where << ": the pieces are back but the pool says it is "
+                << "still empty";
+    }
+}
 
 int main(int argc, char **argv)
 {
