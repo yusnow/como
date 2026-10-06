@@ -129,6 +129,12 @@ public:
     std::atomic<Long>       corelibObjectRelease;
     std::atomic<Long>       runtimeCalls;
     std::atomic<Long>       runtimeFailures;
+    // How many rounds of the runtime's own toolkit were drawn: the string
+    // helpers, the block allocator and what it says about processes. Counted
+    // apart from runtimeCalls because without it a run can say the runtime was
+    // called fourteen million times and never say whether those were reached
+    // at all.
+    std::atomic<Long>       runtimeUtilsRounds;
     std::atomic<Long>       threadCreate;
     std::atomic<Long>       threadJoin;
     // How many times a burst was asked for: several threads doing the same

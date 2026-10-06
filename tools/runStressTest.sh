@@ -230,6 +230,7 @@ esac
 
 SM_PID=""
 SRV_PID=""
+COMONITOR_PID=""
 
 stop_bg() {
     if [ -n "$1" ] && kill -0 "$1" 2>/dev/null; then
@@ -238,7 +239,7 @@ stop_bg() {
         kill -KILL "$1" 2>/dev/null
     fi
 }
-trap 'stop_bg "${SRV_PID}"; stop_bg "${SM_PID}"' EXIT INT TERM
+trap 'stop_bg "${SRV_PID}"; stop_bg "${SM_PID}"; stop_bg "${COMONITOR_PID}"' EXIT INT TERM
 
 port_open() {
     (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
@@ -505,6 +506,34 @@ CORE_PATTERN=$(cat /proc/sys/kernel/core_pattern 2>/dev/null)
 
 start_peer_watch >/dev/null 2>&1 &
 PEER_WATCH_PID=$!
+
+# The runtime's own monitor, read for the whole of the run. It is a second
+# reader that does not depend on the client staying healthy: what it says comes
+# from the runtime's side of the queue, so a run that reports its own numbers as
+# sound can still be contradicted here. It is asked the least a monitor can be
+# asked - what this process has taken of the cpu and the machine - because a
+# heavier command every five seconds would itself be part of what is measured.
+#
+# Nothing is claimed of it when nothing answers: comonitor says which of the
+# three silences it met (no answer at all, an empty queue, or no record yet),
+# and which one it was is in the log.
+COMONITOR_LOG="${RESULTS_DIR}/comonitor.log"
+if [ -x "${BIN_PATH}/comonitor" ]; then
+    # Point-to-point over ZeroMQ, not over the bus. The bus is a broadcast and
+    # nothing in the runtime listens for it on its own: ListenForMsg() is called
+    # by this tool's own --serve half and by a test, and by nobody else, so
+    # asking over the bus is met by "nothing answered" for the whole of a run.
+    # The ZeroMQ side is answered by ThreadPoolZmqActor, which is what these
+    # peers are actually running on. The endpoints are theirs, and the default
+    # ones this tool names are not.
+    "${BIN_PATH}/comonitor" -t zmq -s "${SERVICE_NAME}" \
+        -e ServiceManager="${SM_ADDR}" \
+        -c cpu -i 5000 -f text > "${COMONITOR_LOG}" 2>&1 &
+    COMONITOR_PID=$!
+    echo "  comonitor is reading the monitor of ${SERVICE_NAME} (pid ${COMONITOR_PID})"
+else
+    echo "  [NOTE] comonitor is not built, so the monitor is not being read"
+fi
 
 echo "  running stressTest ..."
 echo ""

@@ -20,6 +20,7 @@ set(SOURCES
     src/StressScenarios.cpp
     src/StressRuntime.cpp
     src/StressCorelib.cpp
+    src/StressRuntimeUtils.cpp
     src/stressMain.cpp
 )
 set(GENERATED_SOURCES

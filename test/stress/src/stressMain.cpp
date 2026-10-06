@@ -893,6 +893,7 @@ int main(
     printf("Runtime:\n");
     printf("  Calls:            %lld\n", stats.runtimeCalls.load());
     printf("  Failures:         %lld\n", stats.runtimeFailures.load());
+    printf("  Utils rounds:     %lld\n", stats.runtimeUtilsRounds.load());
     printf("  Threads made:     %lld\n", stats.threadCreate.load());
     printf("  Threads joined:   %lld\n", stats.threadJoin.load());
     printf("  Not joined:       %lld\n",

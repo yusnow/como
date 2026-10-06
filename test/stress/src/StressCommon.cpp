@@ -127,6 +127,7 @@ void StressStats::Reset()
     corelibObjectRelease.store(0);
     runtimeCalls.store(0);
     runtimeFailures.store(0);
+    runtimeUtilsRounds.store(0);
     threadCreate.store(0);
     threadJoin.store(0);
     concurrencyOps.store(0);

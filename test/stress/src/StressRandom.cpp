@@ -19,6 +19,7 @@
 #include "StressCorelib.h"
 #include "StressReflection.h"
 #include "StressRuntime.h"
+#include "StressRuntimeUtils.h"
 
 #include <ServiceManager.h>
 #include <comoapi.h>
@@ -317,6 +318,11 @@ enum class Op
     ConcurrentProbe,
     ConcurrentReflection,
     RpcConcurrentChurn,
+    // The runtime's own toolkit: the string helpers, the allocator that cuts
+    // one buffer into pieces, and what it says about the processes it shares
+    // the machine with. Nothing here is an object or a channel, which is why
+    // it is the last one added and not the first one written.
+    RuntimeUtilsOp,
     Count
 };
 
@@ -348,7 +354,8 @@ static const char* const kOpNames[] = {
     "CONCURRENT_CREATE",
     "CONCURRENT_PROBE",
     "CONCURRENT_REFLECTION",
-    "RPC_CONCURRENT_CHURN"
+    "RPC_CONCURRENT_CHURN",
+    "RUNTIME_UTILS_OP"
 };
 
 /**
@@ -362,19 +369,31 @@ static const Integer kOpWeights[3][kOpCount] = {
     // Low
     {
         6, 2, 3, 2, 1,  4, 3, 3, 2,  8, 8, 3,  6, 1, 1,  4, 2, 2,  0, 1, 0, 0,
-        0, 1, 0, 0
+        0, 1, 0, 0, 2
     },
     // Medium
     {
         8, 3, 4, 4, 2,  5, 4, 4, 3, 10,10, 4,  7, 2, 2,  5, 3, 3,  1, 2, 1, 1,
-        1, 1, 1, 1
+        1, 1, 1, 1, 3
     },
     // High
     {
        10, 4, 5, 6, 3,  6, 5, 5, 4, 12,12, 6,  8, 3, 4,  6, 4, 4,  2, 3, 2, 2,
-        2, 2, 2, 3
+        2, 2, 2, 3, 4
     }
 };
+
+/**
+ * One name and one weight for every operation, said to the compiler rather
+ * than left to whoever adds the next one: a table that is a row short does not
+ * say so, it hands out the arithmetic of somebody else's operation.
+ */
+static_assert(sizeof(kOpNames) / sizeof(kOpNames[0]) == static_cast<size_t>(Op::Count),
+              "one name per operation");
+static_assert(sizeof(kOpWeights) / sizeof(kOpWeights[0]) == 3,
+              "one row of weights per intensity");
+static_assert(sizeof(kOpWeights[0]) / sizeof(kOpWeights[0][0]) == static_cast<size_t>(Op::Count),
+              "one weight per operation in each row");
 
 const char* OpName(
     /* [in] */ Op op)
@@ -1315,6 +1334,12 @@ Boolean OpReuseScenario(
     /* [in] */ Op op)
 {
     switch (op) {
+        case Op::RuntimeUtilsOp: {
+            Detail(state, "the runtime's own helpers");
+            RandomRuntimeUtils(ctx, (Long)state.rng.Next());
+            return true;
+        }
+
         case Op::CorelibOp: {
             if (!ctx.corelibReady) {
                 return false;
