@@ -116,6 +116,43 @@ class COM_PUBLIC CZMQUtils {
 public:
     static void *CzmqGetContext();
 
+    /**
+     * What CzmqGetContext() is owed for every context it makes.
+     *
+     * A context holds everything its sockets were made of - their queues, the
+     * thread awake in it, whatever was in flight - and none of it is given
+     * back until zmq_ctx_term() says so. This process makes one context and
+     * keeps it for life, so what is owed is paid here, at the end of that
+     * life; see StopTheThreadsWhenTheProcessLeaves in ThreadPoolZmqActor.cpp,
+     * which is the one place in this library that is known to run while there
+     * is still something left to tidy.
+     *
+     * It closes every socket it can reach first, because it has to:
+     * zmq_ctx_term() waits for the sockets of its context to be closed, and
+     * one that never is would keep it waiting for ever - measured here on
+     * libzmq 4.3.5, one socket left open and the term did not come back in
+     * five seconds, while the same two sockets closed let it return in 0.3 ms.
+     * A ZMQ_LINGER of 0, which every socket here is made with, does nothing
+     * for a socket nobody closed: what it bounds is how long a closed socket
+     * keeps what it had.
+     *
+     * What it cannot reach is a socket some thread is holding for itself, so
+     * the term is given a bound: it is waited for, and then it is left to
+     * finish or not. A process that would otherwise be kept here walks away
+     * instead, which is no worse than not having asked.
+     */
+    static void CzmqDestroyContext();
+
+    /**
+     * Closes every ZeroMQ socket this thread has been quietly keeping for
+     * itself - the request sockets CZMQChannel hands out one per endpoint -
+     * and forgets them. One thread's cache is invisible from another thread,
+     * so a caller that is about to take the context down closes what it can
+     * see and leaves nothing of its own behind; the implementation lives next
+     * to the cache itself, in CZMQChannel.cpp.
+     */
+    static void CzmqCloseRequestSocketsOfThisThread();
+
     static void *CzmqGetPollitemsSocket(int idSocket);
 
     static void *CzmqGetSocket(void *context, const char *endpoint, int type);

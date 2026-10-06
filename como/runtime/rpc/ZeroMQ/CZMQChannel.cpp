@@ -193,6 +193,25 @@ public:
         CloseAll(mRetired);
     }
 
+    /**
+     * Everything this thread was keeping, closed and forgotten - the ones it
+     * is using and the ones it had retired alike.
+     *
+     * Asked for by one thing, and one thing only: whoever is taking the
+     * context down. Every socket of a context has to be closed before the
+     * context will answer zmq_ctx_term(), and a cache like this one is
+     * invisible from anywhere but the thread it belongs to, so the thread that
+     * closes the context down has to let its own go first. Nothing is left
+     * behind: whatever this thread asks for afterwards is made again, which
+     * is what it costs and nothing more.
+     */
+    void CloseEverything()
+    {
+        CloseAll(mSockets);
+        CloseAll(mRetired);
+        mBrokenSince.clear();
+    }
+
     void* Take(
         /* [in] */ const std::string& endpoint)
     {
@@ -415,6 +434,9 @@ private:
         mRetired.erase(oldest);
     }
 
+    /**
+     * Closes every socket of a map of entries, whatever they are keyed by.
+     */
     template<typename Map>
     void CloseAll(
         /* [in, out] */ Map& map)
@@ -1060,6 +1082,16 @@ ECode CZMQChannel::SetPubSocket(
 
     mPubSocket = pubSocket;
     return NOERROR;
+}
+
+/**
+ * See CZMQUtils.h. PerThreadRequestSockets is nobody's business outside this
+ * file, so this is the one door it offers: a thread closes what it is keeping
+ * and nothing more needs to be known about it from the outside.
+ */
+void CZMQUtils::CzmqCloseRequestSocketsOfThisThread()
+{
+    PerThreadRequestSockets::Here().CloseEverything();
 }
 
 } // namespace como

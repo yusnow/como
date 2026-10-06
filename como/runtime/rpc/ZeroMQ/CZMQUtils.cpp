@@ -16,6 +16,8 @@
 
 #include <unordered_map>
 #include <unistd.h>
+#include <atomic>
+#include <dirent.h>
 #include "util/mutex.h"
 #include "mistring.h"
 #include "checksum.h"
@@ -31,8 +33,29 @@ namespace como {
     static StrToX_Hashmap *heap_StrToX = new StrToX_Hashmap(heap_StrToX_Hashmap,
                                                     sizeof(heap_StrToX_Hashmap));
 #else
-    static std::unordered_map<std::string, EndpointSocket*> zmq_sockets;
 #endif
+
+/**
+ * The sockets of the context that everybody shares, one per endpoint.
+ *
+ * Made once and never taken apart, which is deliberate: what is wanted of this
+ * map is not that it is tidied away at the end but that it is still whole when
+ * the end comes. As a plain static map it was destroyed at a moment nobody
+ * chooses, and on this machine that moment fell before ThreadPoolZmqActor's
+ * static guard - so whoever went looking for what to close found an empty map,
+ * the sockets stayed open, and zmq_ctx_term() never answered (it waits for
+ * every socket of its context to be closed). Measured: "shared sockets closed:
+ * 0" in a process that had put up a service.
+ *
+ * It is also what these were asking for by being made with new and never
+ * gotten back any other way.
+ */
+static std::unordered_map<std::string, EndpointSocket*>& SharedSockets()
+{
+    static std::unordered_map<std::string, EndpointSocket*> *sockets =
+                        new std::unordered_map<std::string, EndpointSocket*>();
+    return *sockets;
+}
 
 static zmq_pollitem_t *zmq_pollitems = nullptr;
 static int zmq_pollitemNum = 0;
@@ -115,9 +138,16 @@ static void *comoZmqContext = nullptr;
  * The socket the monitor thread reads events from, and the flag that stops it.
  * There is no monitor thread under COMO_FUNCTION_SAFETY_RTOS, and neither of
  * these is used there.
+ *
+ * Every endpoint gets a monitor thread of its own and they all read from this
+ * one socket, so the pointer is said once and taken once: whoever gets here
+ * first is whose socket it is, and whoever takes it back is whose job closing
+ * it was. Taking it back says it as well - the pointer is nothing afterwards,
+ * and that is how CzmqDestroyContext() knows the last of them is done with it,
+ * which it has to know before asking the context to go away.
  */
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-static void *socketZMQ_PAIR = nullptr;
+static std::atomic<void*> socketZMQ_PAIR{nullptr};
 static bool shutdown = false;
 #endif
 
@@ -160,6 +190,221 @@ void *CZMQUtils::CzmqGetContext() {
         */
     }
     return comoZmqContext;
+}
+
+/**
+ * How long the context is given to go away before it is left to itself, see
+ * CzmqDestroyContext().
+ *
+ * Asked for, not waited for: a context whose sockets are all closed answers in
+ * 0.3 ms on this machine (libzmq 4.3.5), so this is hundreds of times more than
+ * it needs, and small enough that a process which is never going to get an
+ * answer still leaves when it means to rather than a second or two later. What
+ * such a process is waiting for is a socket nobody here can reach, and there
+ * is nothing to be gained by going on asking.
+ */
+constexpr int kTermWaitMs = 200;
+
+/**
+ * How long the monitor thread is given to reach the end of the turn it was in,
+ * once it has been told to stop. It was asleep in a read when the context was
+ * shut down; that read came back at once, and after it there is only the end of
+ * one lap of its loop left. The socket it was reading from is closed next, and
+ * a socket is not something to hand from one thread to another - better nobody
+ * is reading it at that moment.
+ */
+constexpr int kMonitorLastTurnMs = 20;
+
+/**
+ * What a context about to be taken down announces from the thread doing the
+ * taking down. Plain C initialisers on purpose: these are constants, so they
+ * are in place before anything runs, and there is nothing here to be taken
+ * apart again at the end - which matters, because taking things apart is the
+ * business of the moment this is used in.
+ */
+static pthread_mutex_t contextGoneLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  contextGoneCond = PTHREAD_COND_INITIALIZER;
+static bool            contextGone = false;
+
+static void WaitAMillisecond()
+{
+    struct timespec nap;
+
+    nap.tv_sec = 0;
+    nap.tv_nsec = 1000000;
+    (void)nanosleep(&nap, nullptr);
+}
+
+/**
+ * Every socket of the context that the table knows about, closed and let go
+ * of.
+ *
+ * Emptied first and closed afterwards. The table is shared with threads still
+ * making and closing sockets, so nobody may be walking it while these are
+ * being closed - but nor may the lock be held while taking them apart, which
+ * is slow. Taking the whole table in one move is what allows both.
+ *
+ * Closing them is not optional: zmq_ctx_term() waits until every socket of its
+ * context has been closed, and these never were - nothing else here ever took
+ * them out of the table again, so from the context's point of view they were
+ * open until the process ended.
+ */
+static void CloseEverySharedSocket()
+{
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+    std::unordered_map<std::string, EndpointSocket*> taken;
+
+    {
+        Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
+        taken.swap(SharedSockets());
+    }
+
+    for (std::unordered_map<std::string, EndpointSocket*>::iterator it = taken.begin();
+                                                        it != taken.end();  ++it) {
+        /**
+         * ~EndpointSocket() closes the socket, and deleting is also what these
+         * were owed all along: they were made with new and there was no way
+         * back for them.
+         */
+        delete it->second;
+    }
+    taken.clear();
+#endif
+}
+
+/**
+ * The monitor thread lets its own resources go, so nobody can be joined to wait
+ * for it. What can be waited for is the little while it takes to get to the end
+ * of its lap once it has been told to stop, and that is all this waits for.
+ */
+static void GiveTheMonitorItsLastTurn()
+{
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+    for (int waited = 0;  waited < kMonitorLastTurnMs;  waited++) {
+        WaitAMillisecond();
+    }
+#endif
+}
+
+static void *TermContext(void *context)
+{
+    (void)zmq_ctx_term(context);
+
+    pthread_mutex_lock(&contextGoneLock);
+    contextGone = true;
+    pthread_cond_signal(&contextGoneCond);
+    pthread_mutex_unlock(&contextGoneLock);
+
+    return nullptr;
+}
+
+void CZMQUtils::CzmqDestroyContext()
+{
+    void *context;
+
+    {
+        Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
+
+        context = comoZmqContext;
+        /**
+         * Nobody gets this one again. Somebody who asks after this gets a
+         * context of its own if it must have one; what it must not get is the
+         * one that is being taken apart.
+         */
+        comoZmqContext = nullptr;
+    }
+
+    if (nullptr == context) {
+        /**
+         * None was ever made, so none is owed. Making one here, only to let it
+         * go, would be the first thing ever to make one.
+         */
+        return;
+    }
+
+    /**
+     * Every thread closes its own request sockets before it leaves - see
+     * threadHandleMessage and threadManager - at the one moment when its own
+     * cache is still whole. Nothing may be asked of that cache from here.
+     *
+     * That cache lives in a thread_local object belonging to whichever thread
+     * was using it, and by the time this runs - while the library's static
+     * objects are being taken apart - that object is being taken apart too.
+     * Measured here: asking from this moment cost seven test binaries their
+     * exit, every one of their cases passing and still reported FAILED, and
+     * 41 cases fewer than without it. Leaving it alone costs nothing but what
+     * the bound was put there for.
+     */
+    CloseEverySharedSocket();
+
+    /**
+     * Woken before it is told to go. Everything sitting in a send or a receive
+     * on a socket of this context comes back at once with ETERM - that is how
+     * the monitor thread gets out of the read it is in and closes the socket
+     * it was reading from.
+     */
+    (void)zmq_ctx_shutdown(context);
+    CzmqShutdownMonitor();
+    GiveTheMonitorItsLastTurn();
+
+#ifndef COMO_FUNCTION_SAFETY_RTOS
+    /**
+     * The socket the monitor threads read events from. One socket belonging to
+     * the context rather than to any one of those threads (see the monitor
+     * thread itself), and belonging to that context means it too has to be
+     * closed before the context will answer.
+     *
+     * Taken back before being closed so that asking twice closes it once - it
+     * is possible for this to be asked more than once in a process that was
+     * asked to stop and then went on being used.
+     */
+    void *monitorSocket = socketZMQ_PAIR.exchange(nullptr);
+    if (nullptr != monitorSocket) {
+        (void)zmq_close(monitorSocket);
+    }
+#endif
+
+    pthread_t term;
+    bool gone;
+
+    if (0 != pthread_create(&term, nullptr, TermContext, context)) {
+        return;
+    }
+
+    /**
+     * Waited for, and no longer than this. A context whose sockets are not all
+     * closed never answers, and there is always something a thread somewhere
+     * is holding that cannot be reached from here; keeping the process until
+     * that changes is not a price worth paying for tidiness. Left to finish on
+     * its own instead, or not to: what is left then is exactly what would have
+     * been left had this never been asked, and either way the operating
+     * system takes all of it back once the process is gone.
+     */
+    struct timespec deadline;
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_nsec += (long)kTermWaitMs * 1000000L;
+    if (deadline.tv_nsec >= 1000000000L) {
+        deadline.tv_sec += 1;
+        deadline.tv_nsec -= 1000000000L;
+    }
+
+    pthread_mutex_lock(&contextGoneLock);
+    while (! contextGone) {
+        if (ETIMEDOUT == pthread_cond_timedwait(&contextGoneCond, &contextGoneLock,
+                                                                    &deadline)) {
+            break;
+        }
+    }
+    gone = contextGone;
+    contextGone = false;                // in case there is ever another one
+    pthread_mutex_unlock(&contextGoneLock);
+
+    if (gone) {
+        (void)pthread_join(term, nullptr);
+    }
+    else {
+        (void)pthread_detach(term);
+    }
 }
 
 /**
@@ -329,8 +574,8 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
 
 #ifndef COMO_FUNCTION_SAFETY_RTOS
         std::unordered_map<std::string, EndpointSocket*>::iterator iter =
-                                     zmq_sockets.find(std::string(bufEndpoint));
-        if (iter != zmq_sockets.end()) {
+                                     SharedSockets().find(std::string(bufEndpoint));
+        if (iter != SharedSockets().end()) {
             endpointSocket = iter->second;
             /**
              * The same endpoint may be asked for as a client (ZMQ_REQ) and as
@@ -371,7 +616,7 @@ void *CZMQUtils::CzmqGetSocket(void *context, const char *endpoint, int type)
             Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
 
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-            zmq_sockets.emplace(bufEndpoint, endpointSocket);
+            SharedSockets().emplace(bufEndpoint, endpointSocket);
 #else
             char **p = heap_StrToX->vHashmap(bufEndpoint, false);
             if (nullptr != p) {
@@ -399,8 +644,8 @@ int CZMQUtils::CzmqCloseSocketByName(const char *serverName)
 
 #ifndef COMO_FUNCTION_SAFETY_RTOS
     std::unordered_map<std::string, EndpointSocket*>::iterator iter =
-                                        zmq_sockets.find(std::string(serverName));
-    if (iter != zmq_sockets.end()) {
+                                        SharedSockets().find(std::string(serverName));
+    if (iter != SharedSockets().end()) {
         endpointSocket = iter->second;
 #else
     char **p = heap_StrToX->vHashmap((char*)serverName, true);
@@ -423,7 +668,7 @@ int CZMQUtils::CzmqCloseSocketByName(const char *serverName)
          */
         delete(endpointSocket);
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-        int delNum = zmq_sockets.erase(std::string(serverName));
+        int delNum = SharedSockets().erase(std::string(serverName));
 #else
         int delNum;
         *p = nullptr;
@@ -802,8 +1047,8 @@ EndpointSocket *CZMQUtils::CzmqFindSocket(std::string& endpoint)
 
 #ifndef COMO_FUNCTION_SAFETY_RTOS
     std::unordered_map<std::string, EndpointSocket*>::iterator iter =
-                                                     zmq_sockets.find(endpoint);
-    if (iter != zmq_sockets.end()) {
+                                                     SharedSockets().find(endpoint);
+    if (iter != SharedSockets().end()) {
         return iter->second;
     }
 #else
@@ -834,8 +1079,8 @@ void *CZMQUtils::CzmqSocketMonitor(const char *serverName)
         Mutex::AutoLock lock(ComoConfig::CZMQUtils_ContextLock);
 
         std::unordered_map<std::string, EndpointSocket*>::iterator iter =
-                                      zmq_sockets.find(std::string(serverName));
-        if (iter != zmq_sockets.end()) {
+                                      SharedSockets().find(std::string(serverName));
+        if (iter != SharedSockets().end()) {
             endpointSocket = iter->second;
         }
     }
@@ -965,15 +1210,15 @@ static size_t nextMonitorSocket = 0;
  */
 static EndpointSocket *NextMonitorSocket()
 {
-    if (zmq_sockets.empty()) {
+    if (SharedSockets().empty()) {
         return nullptr;
     }
 
-    if (nextMonitorSocket >= zmq_sockets.size()) {
+    if (nextMonitorSocket >= SharedSockets().size()) {
         nextMonitorSocket = 0;
     }
 
-    std::unordered_map<std::string, EndpointSocket*>::iterator iter = zmq_sockets.begin();
+    std::unordered_map<std::string, EndpointSocket*>::iterator iter = SharedSockets().begin();
     for (size_t i = 0;  i < nextMonitorSocket;  i++) {
         iter++;
     }
@@ -987,11 +1232,20 @@ static EndpointSocket *NextMonitorSocket()
 static void *rep_socket_monitor(void *endpointSocket)
 {
 #ifndef COMO_FUNCTION_SAFETY_RTOS
-    if (nullptr == socketZMQ_PAIR) {
-        socketZMQ_PAIR = zmq_socket(CZMQUtils::CzmqGetContext(), ZMQ_PAIR);
-    }
-    if (nullptr == socketZMQ_PAIR) {
-        return nullptr;
+    void *pair = socketZMQ_PAIR.load(std::memory_order_acquire);
+
+    if (nullptr == pair) {
+        void *made = zmq_socket(CZMQUtils::CzmqGetContext(), ZMQ_PAIR);
+        if (nullptr == made) {
+            return nullptr;
+        }
+        /**
+         * Whichever of them got here first is whose socket this is; the rest
+         * let the one they made go and read back what the winner left.
+         */
+        if (!socketZMQ_PAIR.compare_exchange_strong(pair, made)) {
+            (void)zmq_close(made);
+        }
     }
 
     uint32_t value;
@@ -1069,7 +1323,19 @@ static void *rep_socket_monitor(void *endpointSocket)
             Logger::V("ZMQ monitor", "cann't disconnect %s\n", endpoint.c_str());
         }
     }
-    (void)zmq_close(socketZMQ_PAIR);
+    /**
+     * Nothing is closed here, and that is deliberate. Every endpoint gets a
+     * monitor thread and they all read from this one socket, so it belongs to
+     * the context rather than to whichever thread happens to be leaving: taking
+     * it away here takes it away from the others while they are still reading
+     * it, the read answers something unexpected, and the monitor's answer to
+     * that is to close the endpoint's socket and ask for a new one - which is
+     * how a service that had come back stopped being answered. Measured: five
+     * cases of testBugHuntRPC, every one of them a service taken away and
+     * brought back again, none of them about leaving the process.
+     *
+     * Whoever takes the context down closes it instead.
+     */
 #endif
     return nullptr;
 }

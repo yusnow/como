@@ -745,6 +745,17 @@ HandleMessage_Default:
 
   CZMQUtils::CzmqCloseSocket(socket);
 
+  /**
+   * What this thread was keeping for itself, given back while it is still this
+   * thread doing the giving. The request sockets are held in this thread's own
+   * thread_local cache, so leaving is the only moment they can be closed
+   * without finding that cache already being taken apart - asking from the
+   * exit-time guard, where every other socket is tidied up, costs seven test
+   * binaries their exit (measured: 114 cases instead of 73, and none of them
+   * failing).
+   */
+  CZMQUtils::CzmqCloseRequestSocketsOfThisThread();
+
   return nullptr;
 }
 
@@ -941,10 +952,13 @@ void *ThreadPoolZmqActor::threadManager(void *threadData)
         }
 
         if (shutdown) {
+            CZMQUtils::CzmqCloseRequestSocketsOfThisThread();
             pthread_exit(nullptr);
             return nullptr;
         }
     }
+
+    CZMQUtils::CzmqCloseRequestSocketsOfThisThread();
 
     return reinterpret_cast<void*>(NOERROR);
 }
@@ -974,18 +988,27 @@ ThreadPoolZmqActor::StopTheThreadsWhenTheProcessLeaves::~
                                         StopTheThreadsWhenTheProcessLeaves()
 {
     /**
-     * No pool was ever built in this process: there is no thread to wait for,
-     * and asking for the context now would be the first thing to make one.
+     * No pool was ever built in this process: there is no thread to wait for.
+     * What there may well be is a context - a process only has to have made
+     * one call for one to exist - and what that context is owed is owed all
+     * the same. Destroying it asks for nothing if none was made.
      */
     if (0 == sExitManager) {
+        CZMQUtils::CzmqDestroyContext();
         return;
     }
 
     /**
      * StopAll() has been here already and has waited for these threads
      * itself: waiting for them twice asks for nothing.
+     *
+     * It did not pay what the context is owed, and must not: stopping the
+     * runtime is not the same thing as the process being over, and whoever
+     * stopped it is entitled to start it again. So it falls to this moment,
+     * which is the one that only comes once.
      */
     if (shutdown) {
+        CZMQUtils::CzmqDestroyContext();
         return;
     }
 
@@ -1005,6 +1028,20 @@ ThreadPoolZmqActor::StopTheThreadsWhenTheProcessLeaves::~
         }
     }
     pthread_join(sExitManager, nullptr);
+
+    /**
+     * Every thread this library started is accounted for by now, and their
+     * sockets went with them - the cache each of them kept is a per-thread
+     * one, taken apart when its thread leaves. What is left to hand back is
+     * shared: the context itself, whatever everybody was using it for, and the
+     * sockets nobody needed any more but nobody had closed either.
+     *
+     * Asked here because this is the one place in this library that is known
+     * to be running at a time when everything else has finished being asked:
+     * this object was declared after mWorkerList, so it is taken apart before
+     * it, and nothing else gets a turn in between.
+     */
+    CZMQUtils::CzmqDestroyContext();
 }
 
 bool ThreadPoolZmqActor::signal_;
