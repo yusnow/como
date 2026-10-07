@@ -402,12 +402,23 @@ if [ "${DO_RPC}" -eq 1 ]; then
     # Cutting the file back while it is being written leaves a hole where the
     # old part was, which is what keeps the disk out of it; only the newest
     # part is worth keeping anyway.
+    #
+    # What it used to keep was nothing: emptying the file throws away the last
+    # thing the peer said, and that is the part wanted when the peer went away
+    # in the middle of a run - which is exactly when it has nobody left to say
+    # it again. So the part being given up is copied aside first, and the file
+    # itself is what keeps being written into. One copy is kept, so the disk is
+    # still out of it; it is copied rather than renamed because the peer holds
+    # the file it was started with, and what it writes after the rename would
+    # go on growing somewhere nobody is looking.
     if [ "${DO_VERBOSE}" -eq 0 ]; then
         ( while kill -0 "${SM_PID}" 2>/dev/null; do
               sleep 30
               if [ -f "${RESULTS_DIR}/servicemanager.log" ] &&
                  [ "$(stat -c %s "${RESULTS_DIR}/servicemanager.log" 2>/dev/null || echo 0)" \
                    -gt $((SM_LOG_MAX_MB * 1024 * 1024)) ]; then
+                  cp "${RESULTS_DIR}/servicemanager.log" \
+                     "${RESULTS_DIR}/servicemanager.log.kept" 2>/dev/null &&
                   : > "${RESULTS_DIR}/servicemanager.log"
               fi
           done ) >/dev/null 2>&1 &
