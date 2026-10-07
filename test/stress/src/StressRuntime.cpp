@@ -464,15 +464,20 @@ static IService* AcquireSharedService(
         return gSharedService;
     }
 
+    // The shared handle is one for the whole process and is asked for once, so
+    // the service it is aimed at is the one this worker drew and not whichever
+    // happens to be named first.
+    std::string aimedAt = ServiceNameFor(*ctx.config, ctx.index);
+
     AutoPtr<IInterface> intfService;
     ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
-            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            String("ServiceManager"), String(aimedAt.c_str()),
             intfService);
     if (FAILED(ec) || (nullptr == intfService)) {
         char actualText[64];
         snprintf(actualText, sizeof(actualText), "0x%08X", ec);
         Fail(ctx, Channel::Rpc, "RpcSharedProxy", kComponentName, "IService",
-             "GetRemoteService", ctx.config->serviceName, "the service",
+             "GetRemoteService", aimedAt, "the service",
              actualText);
         return nullptr;
     }

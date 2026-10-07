@@ -40,12 +40,27 @@ int main(int argc, char** argv)
     //
     // The endpoints are the positional arguments, so an option coming before
     // them must not be taken for one.
+    // The name this peer registers under. It defaults to the one every other
+    // run asks for, and is taken from the command line so that several of these
+    // peers can be up at once: the service manager keeps one entry per name, so
+    // two peers under the same name are one registration that the last of them
+    // answers, and a caller aiming at one of two has to be able to name them
+    // apart.
     como::Logger::SetLevel(como::Logger::WARNING);
+    std::string serviceName = "rpcserviceZMQ";
     std::string positional[3];
     Integer given = 0;
     for (int i = 1;  i < argc;  i++) {
         if (0 == strncmp(argv[i], "--quiet", 7)) {
             como::Logger::SetLevel(como::Logger::ERROR);
+            continue;
+        }
+        if (0 == strncmp(argv[i], "--name", 6)) {
+            if ((i + 1) >= argc) {
+                printf("parameters error: --name wants the name after it\n");
+                return -1;
+            }
+            serviceName = argv[++i];
             continue;
         }
         if (given >= 3) {
@@ -121,8 +136,9 @@ int main(int argc, char** argv)
     AutoPtr<ServiceManager> instance = ServiceManager::GetInstance();
     instance->AddRemoteService(String("localhost"),
                                String("ServiceManager"),
-                               String("rpcserviceZMQ"), srv);
+                               String(serviceName.c_str()), srv);
     printf("RPC serviceZMQ waiting for calling endpoint: %s\n", endpoint.c_str());
+    printf("registered under the name \"%s\"\n", serviceName.c_str());
 
     //endpoint += "192.168.0.8:1239";   // RedundantComputing port
 

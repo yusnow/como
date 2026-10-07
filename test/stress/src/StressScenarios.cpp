@@ -951,16 +951,18 @@ static void RpcObjectLifecycle(
 static void RpcServiceRecycle(
     /* [in] */ WorkerContext& ctx)
 {
+    std::string aimedAt = ServiceNameFor(*ctx.config, ctx.iterations + ctx.index);
+
     AutoPtr<IInterface> intfService;
     ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
-            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            String("ServiceManager"), String(aimedAt.c_str()),
             intfService);
     AutoPtr<IService> service;
     if (SUCCEEDED(ec) && (nullptr != intfService)) {
         service = IService::Probe(intfService);
     }
     VerifyOk(ctx, Channel::Rpc, "RpcServiceRecycle", "ServiceManager", "IService",
-             "GetRemoteService", ctx.config->serviceName, ec,
+             "GetRemoteService", aimedAt, ec,
              nullptr != service);
     if (nullptr == service) {
         return;
@@ -1471,10 +1473,14 @@ ECode PrepareWorker(
         // has nothing to say about the runtime.
         Long giveUpAt = NowMilliseconds() +
                 ctx.config->connectTimeoutSeconds * 1000;
+        // One service is aimed at for the whole of trying: what is being waited
+        // out is an answer that did not come, and asking a different peer each
+        // time round would be two questions asked as one.
+        const std::string aimedAt = ServiceNameFor(*ctx.config, ctx.index);
         while (true) {
             AutoPtr<IInterface> intfService;
             ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
-                    String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+                    String("ServiceManager"), String(aimedAt.c_str()),
                     intfService);
             if (SUCCEEDED(ec) && (nullptr != intfService)) {
                 ctx.service = IService::Probe(intfService);
@@ -1488,7 +1494,7 @@ ECode PrepareWorker(
                 char actualText[64];
                 snprintf(actualText, sizeof(actualText), "0x%08X", ec);
                 Fail(ctx, Channel::Rpc, "PrepareWorker", kComponentName, "IService",
-                     "GetRemoteService", ctx.config->serviceName,
+                     "GetRemoteService", aimedAt,
                      "the service", actualText);
                 ctx.rpcReady = false;
                 return ec;

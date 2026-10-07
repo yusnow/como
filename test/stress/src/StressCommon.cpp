@@ -204,6 +204,10 @@ ResourceSample::ResourceSample()
     , fdCount(0)
     , socketCount(0)
     , heapFreeKB(0)
+    , pssAnonKB(0)
+    , pssFileKB(0)
+    , pssShmemKB(0)
+    , mapCount(0)
 {}
 
 ResourceTrend::ResourceTrend()
@@ -216,6 +220,10 @@ ResourceTrend::ResourceTrend()
     , possibleThreadLeak(false)
     , possibleFdLeak(false)
     , possibleSocketLeak(false)
+    , pssAnonGrowthKB(0)
+    , pssFileGrowthKB(0)
+    , pssShmemGrowthKB(0)
+    , unaccountedEndKB(0)
 {}
 
 FaultLog::FaultLog(
@@ -331,6 +339,87 @@ static Long ReadStatusKB(
 
     fclose(file);
     return value;
+}
+
+/**
+ * The three kinds of mapping a process holds, read out of /proc/<pid>/
+ * smaps_rollup. It is one read of one file rather than a walk of one entry per
+ * mapping, and it is the whole of what a sampling run can afford every window.
+ *
+ * Pss_Anon / Pss_File / Pss_Shmem are the lines asked for rather than
+ * Anonymous: / File: because these three add up: a share already has counted
+ * out the parts other processes hold, so a file mapped three times is reckoned
+ * once and not three times, and memory shared with nobody is its own whole
+ * share either way. A kernel that keeps no rollup at all answers nothing here,
+ * and every one of the three stays zero - which is honest, and is not a claim
+ * that none of that kind of memory is held.
+ */
+static void ReadSmapsRollup(
+    /* [in] */ Integer pid,
+    /* [out] */ Long& anonKB,
+    /* [out] */ Long& fileKB,
+    /* [out] */ Long& shmemKB)
+{
+    anonKB = 0;
+    fileKB = 0;
+    shmemKB = 0;
+
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/smaps_rollup", (int)pid);
+
+    FILE* file = fopen(path, "r");
+    if (nullptr == file) {
+        return;
+    }
+
+    char line[512];
+    while (nullptr != fgets(line, sizeof(line), file)) {
+        Long value = 0;
+        if (0 == strncmp(line, "Pss_Anon:", 9)) {
+            if (1 == sscanf(line + 9, "%lld", &value)) {
+                anonKB = value;
+            }
+        }
+        else if (0 == strncmp(line, "Pss_File:", 9)) {
+            if (1 == sscanf(line + 9, "%lld", &value)) {
+                fileKB = value;
+            }
+        }
+        else if (0 == strncmp(line, "Pss_Shmem:", 10)) {
+            if (1 == sscanf(line + 10, "%lld", &value)) {
+                shmemKB = value;
+            }
+        }
+    }
+
+    fclose(file);
+}
+
+/**
+ * How many mappings a process is holding, which is a line of /proc/<pid>/maps
+ * each. Nothing else counted here says it: a mapping nobody let go of may be
+ * too small to move the sizes at all, and what it costs the process first shows
+ * up in the tables the kernel keeps for it.
+ */
+static Integer ReadMapCount(
+    /* [in] */ Integer pid)
+{
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/maps", (int)pid);
+
+    FILE* file = fopen(path, "r");
+    if (nullptr == file) {
+        return 0;
+    }
+
+    Integer count = 0;
+    char line[1024];
+    while (nullptr != fgets(line, sizeof(line), file)) {
+        count++;
+    }
+
+    fclose(file);
+    return count;
 }
 
 static Integer CountDirEntries(
@@ -478,12 +567,45 @@ Boolean ReadProcessResources(
 
     sample.socketCount = CountSocketEntries(pid);
 
+    ReadSmapsRollup(pid, sample.pssAnonKB, sample.pssFileKB, sample.pssShmemKB);
+    sample.mapCount = ReadMapCount(pid);
+
     // What the allocator has handed out, and what it is holding in reserve, is
     // only knowable for this process.
     sample.heapKB = ((Integer)getpid() == pid) ? ReadHeapKB() : 0;
     sample.heapFreeKB = ((Integer)getpid() == pid) ? ReadHeapFreeKB() : 0;
 
     return true;
+}
+
+/**
+ * Which of the services this run was given one call goes to.
+ *
+ * A draw of its own is what every caller of this does not have - the callers
+ * answer to different clocks, some are asked once an iteration and some twenty
+ * times within one - so what is spread over the services is the number the
+ * caller hands in, spread by a mixing step rather than by taking the remainder
+ * of it: a caller counting up by one would otherwise take the services in turn,
+ * which is a round and not a choice, and several workers counting together
+ * would all be asking the same one at the same moment.
+ */
+std::string ServiceNameFor(
+    /* [in] */ const StressConfig& config,
+    /* [in] */ Long pick)
+{
+    if (config.serviceNames.empty()) {
+        return config.serviceName;
+    }
+
+    unsigned long long mixed = (unsigned long long)pick;
+    mixed ^= mixed >> 33;
+    mixed *= 0xff51afd7ed558ccdULL;
+    mixed ^= mixed >> 33;
+    mixed *= 0xc4ceb9fe1a85ec53ULL;
+    mixed ^= mixed >> 33;
+
+    size_t which = (size_t)(mixed % (unsigned long long)config.serviceNames.size());
+    return config.serviceNames[which];
 }
 
 ResourceTrend AnalyzeTrend(
@@ -517,9 +639,30 @@ ResourceTrend AnalyzeTrend(
         if (samples[i].socketCount > trend.peak.socketCount) {
             trend.peak.socketCount = samples[i].socketCount;
         }
+        if (samples[i].mapCount > trend.peak.mapCount) {
+            trend.peak.mapCount = samples[i].mapCount;
+        }
     }
 
     trend.rssGrowthKB = trend.end.rssKB - trend.start.rssKB;
+
+    trend.pssAnonGrowthKB = trend.end.pssAnonKB - trend.start.pssAnonKB;
+    trend.pssFileGrowthKB = trend.end.pssFileKB - trend.start.pssFileKB;
+    trend.pssShmemGrowthKB = trend.end.pssShmemKB - trend.start.pssShmemKB;
+
+    /**
+     * How much of what the process occupies the three of them account for at
+     * the end, which is the number that says whether their not having grown can
+     * be read as anything: a kernel keeping no rollup answers nothing at all
+     * for all three, and "it did not grow in any of them" is then silence and
+     * not evidence. Where they do answer, what is left over is not a
+     * discrepancy to be explained either - a page may be resident and reckoned
+     * to nobody yet because nothing has touched it - it is just what tells the
+     * two readings apart.
+     */
+    Long accounted = trend.end.pssAnonKB + trend.end.pssFileKB +
+            trend.end.pssShmemKB;
+    trend.unaccountedEndKB = (0 == accounted) ? 0 : (trend.end.rssKB - accounted);
 
     // Least squares over the samples: how much an hour of this run costs. The
     // samples are the ones taken after the warm up, which is where the runtime

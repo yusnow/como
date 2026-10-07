@@ -64,6 +64,8 @@ static void PrintUsage(
     printf("  --service ADDR           Service1 ZeroMQ endpoint (default tcp://127.0.0.1:9082)\n");
     printf("  --servicemanager ADDR    ServiceManager endpoint (default tcp://127.0.0.1:9088)\n");
     printf("  --service-name NAME      name the service is registered under\n");
+    printf("  --service-names A,B,C    several peers, each registered under a name of\n");
+    printf("                           its own, with every call aimed at one of them\n");
     printf("                           (default rpcserviceZMQ)\n");
     printf("  --no-local               leave out the local component scenarios\n");
     printf("  --no-rpc                 leave out the RPC scenarios\n");
@@ -168,6 +170,44 @@ static Boolean TakeStringValue(
     } while (false)
 
 /**
+ * Several service names written as one argument, taken apart on the commas.
+ *
+ * An empty one is refused rather than read as "one service": a run aimed at no
+ * service at all is a run that reports having found nothing, which is the shape
+ * of a different failure, and it is better asked to name what it is aimed at
+ * again than to have its answer read for it.
+ */
+static void SplitServiceNames(
+    /* [in] */ const std::string& argument,
+    /* [out] */ std::vector<std::string>& names)
+{
+    names.clear();
+
+    size_t begin = 0;
+    while (begin <= argument.size()) {
+        size_t comma = argument.find(',', begin);
+        size_t end = (std::string::npos == comma) ? argument.size() : comma;
+
+        // A space either side of a comma is somebody writing a list, not part
+        // of a name.
+        while ((begin < end) && (' ' == argument[begin])) {
+            begin++;
+        }
+        while ((end > begin) && (' ' == argument[end - 1])) {
+            end--;
+        }
+        if (end > begin) {
+            names.push_back(argument.substr(begin, end - begin));
+        }
+
+        if (std::string::npos == comma) {
+            break;
+        }
+        begin = comma + 1;
+    }
+}
+
+/**
  * 0 go on, 1 the usage was printed and there is nothing to run, 2 the
  * arguments are wrong.
  */
@@ -223,6 +263,19 @@ static Integer ParseArguments(
         }
         else if (0 == strcmp(arg, "--service-name")) {
             TAKE_STRING(config.serviceName);
+        }
+        else if (0 == strcmp(arg, "--service-names")) {
+            // Several peers, each under a name of its own, and every call aimed
+            // at one of them. Given without --service-name it also says what the
+            // one name is, so that a caller that still speaks of one service is
+            // answered the same way it always was.
+            std::string many;
+            TAKE_STRING(many);
+            SplitServiceNames(many, config.serviceNames);
+            if (config.serviceNames.empty()) {
+                return 2;
+            }
+            config.serviceName = config.serviceNames[0];
         }
         else if (0 == strcmp(arg, "--no-local")) {
             config.enableLocal = false;
@@ -704,6 +757,13 @@ int main(
     printf("service endpoint    %s\n", config.serviceAddr.c_str());
     printf("service manager     %s\n", config.serviceManagerAddr.c_str());
     printf("service name        %s\n", config.serviceName.c_str());
+    if (config.serviceNames.size() > 1) {
+        printf("services to choose  %d", (int)config.serviceNames.size());
+        for (size_t i = 0;  i < config.serviceNames.size();  i++) {
+            printf(" %s", config.serviceNames[i].c_str());
+        }
+        printf("\n");
+    }
     printf("server pid          %d\n", (int)config.serverPid);
     printf("fault log           %s\n", faultLog.Path().c_str());
     printf("======================================\n");
@@ -915,6 +975,37 @@ int main(
     printf("  End heap:         %lld KB\n", trend.end.heapKB);
     printf("  Start heap free:  %lld KB\n", trend.start.heapFreeKB);
     printf("  End heap free:    %lld KB\n", trend.end.heapFreeKB);
+    printf("\n");
+    /**
+     * What the resident memory is made of, which is the part RSS cannot say.
+     * Anonymous pages are what the allocator asked the kernel for, so growth
+     * here alongside a flat count of what the allocator has handed out is pages
+     * it is holding rather than pages that were lost; growth in either of the
+     * other two is something mapped and not let go of. Where all three answer
+     * zero none of it can be read - that kernel keeps no rollup - and saying so
+     * plainly beats three lines of zero.
+     */
+    if ((0 == trend.end.pssAnonKB) && (0 == trend.end.pssFileKB) &&
+            (0 == trend.end.pssShmemKB)) {
+        printf("Resident memory by kind:\n");
+        printf("  (this kernel keeps no smaps_rollup, so nothing is reckoned)\n");
+    }
+    else {
+        printf("Resident memory by kind (this process):\n");
+        printf("  Anonymous:        %lld KB (%+lld over the run)\n",
+               trend.end.pssAnonKB, trend.pssAnonGrowthKB);
+        printf("  File-backed:      %lld KB (%+lld over the run)\n",
+               trend.end.pssFileKB, trend.pssFileGrowthKB);
+        printf("  Shared:           %lld KB (%+lld over the run)\n",
+               trend.end.pssShmemKB, trend.pssShmemGrowthKB);
+        printf("  Not accounted for:%lld KB of the %lld KB resident\n",
+               trend.unaccountedEndKB, trend.end.rssKB);
+    }
+    printf("\n");
+    printf("Mappings:\n");
+    printf("  Start:            %d\n", trend.start.mapCount);
+    printf("  End:              %d\n", trend.end.mapCount);
+    printf("  Peak:             %d\n", trend.peak.mapCount);
     printf("\n");
     printf("Threads:\n");
     printf("  Start:            %d\n", trend.start.threadCount);

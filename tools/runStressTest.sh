@@ -85,6 +85,14 @@ SM_LOCALHOST="tcp://${SM_LOCALHOST_HOSTPORT}"
 SERVICE_PEER="tcp://${SERVICE_PEER_HOSTPORT}"
 CLIENT_LOCALHOST="tcp://127.0.0.1:9085"
 SERVICE_NAME="rpcserviceZMQ"
+# How many peers to bring up. One is what a run has always had, and it keeps its
+# own name; more than one are named apart from each other, because the service
+# manager keeps one entry per name and two peers under one name is a single
+# registration whichever of them happens to have answered last.
+SERVICES=1
+# What each peer apart from the first is given its ports ten higher, so that a
+# run left going does not ride on the ports of another one.
+SERVICES_MAX=8
 
 SM_WAIT=20
 SERVICE_WAIT=30
@@ -130,6 +138,13 @@ Usage: $0 [options]
                            of threads in a run of one worker contends with itself
                            and not with the run
   --max-objects N           objects one worker may hold at once (default ${MAX_OBJECTS})
+  --services N              how many peers are brought up, each its own process,
+                            its own ports and a name of its own (default
+                            ${SERVICES}). Above one, every call is aimed at one
+                            of them rather than at always the same one, which
+                            asks the service manager to keep several
+                            registrations apart and each peer to answer to its
+                            own name
 
   -j <jobs>                 parallel build jobs (default number of CPUs)
   -s                        do not build, run what is already built
@@ -157,6 +172,7 @@ while [ $# -gt 0 ]; do
         --intensity)        INTENSITY="$2"; DO_RANDOM=1; shift 2 ;;
         --max-objects)      MAX_OBJECTS="$2"; DO_RANDOM=1; shift 2 ;;
         --concurrency)      CONCURRENCY="$2"; shift 2 ;;
+        --services)         SERVICES="$2"; shift 2 ;;
         -j)                 JOBS="$2"; shift 2 ;;
         -s)                 DO_BUILD=0; shift ;;
         -h|--help)          usage; exit 0 ;;
@@ -175,6 +191,20 @@ done
 # was given, in which case that is what was asked for.
 if [ "${CONCURRENCY}" -gt 1 ] && [ "${THREADS_SET}" = "0" ] && [ "${THREADS}" -lt 8 ]; then
     THREADS=8
+fi
+
+# How many peers were asked for has to be a number this side can give ports to,
+# and it is said here rather than discovered when half of them are already up.
+case "${SERVICES}" in
+    ''|*[!0-9]*)
+        echo "$0: --services wants a number, read \"${SERVICES}\"" >&2
+        exit 2
+        ;;
+esac
+if [ "${SERVICES}" -lt 1 ] || [ "${SERVICES}" -gt "${SERVICES_MAX}" ]; then
+    echo "$0: --services wants between 1 and ${SERVICES_MAX}, asked for" \
+         "${SERVICES}" >&2
+    exit 2
 fi
 
 cd "${COMO_ROOT}" || exit 2
@@ -230,6 +260,7 @@ esac
 
 SM_PID=""
 SRV_PID=""
+SRV_PIDS=()
 COMONITOR_PID=""
 
 stop_bg() {
@@ -239,7 +270,10 @@ stop_bg() {
         kill -KILL "$1" 2>/dev/null
     fi
 }
-trap 'stop_bg "${SRV_PID}"; stop_bg "${SM_PID}"; stop_bg "${COMONITOR_PID}"' EXIT INT TERM
+# Every peer is stopped here and not the first of them alone: a run that leaves
+# takes this trap, and a peer left behind holds its ports, so the next run finds
+# them taken by a process nobody is looking at.
+trap 'for pid in "${SRV_PIDS[@]}"; do stop_bg "${pid}"; done; stop_bg "${SM_PID}"; stop_bg "${COMONITOR_PID}"' EXIT INT TERM
 
 port_open() {
     (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
@@ -379,38 +413,91 @@ if [ "${DO_RPC}" -eq 1 ]; then
           done ) >/dev/null 2>&1 &
     fi
 
-    echo "  starting the rpc service ..."
+    echo "  starting ${SERVICES} rpc service(s) ..."
     cd "${OUT_PATH}" || exit 2
     # --quiet: the service logs a line per call, and a soak run makes hundreds
     # of thousands of calls a second.
+    quiet=""
     if [ "${DO_VERBOSE}" -eq 0 ]; then
-        "${SRV_BIN}" "${SERVICE_LOCALHOST_HOSTPORT}" "${SERVICE_PEER_HOSTPORT}" \
-            "${SM_HOSTPORT}" --quiet > "${RESULTS_DIR}/service.log" 2>&1 &
-    else
-        "${SRV_BIN}" "${SERVICE_LOCALHOST_HOSTPORT}" "${SERVICE_PEER_HOSTPORT}" \
-            "${SM_HOSTPORT}" > "${RESULTS_DIR}/service.log" 2>&1 &
+        quiet="--quiet"
     fi
-    SRV_PID=$!
 
+    SRV_PIDS=()
+    SERVICE_NAMES=""
+
+    # Every peer after the first takes its ports ten higher, and a name with its
+    # number in it: the service manager keeps one entry per name, so two peers
+    # registering the same one are a single registration that whichever got
+    # there last answers, which is not two peers at all.
+    srv_localhost_host="${SERVICE_LOCALHOST_HOSTPORT%:*}"
+    srv_localhost_port="${SERVICE_LOCALHOST_HOSTPORT##*:}"
+    srv_peer_host="${SERVICE_PEER_HOSTPORT%:*}"
+    srv_peer_port="${SERVICE_PEER_HOSTPORT##*:}"
+
+    i=1
+    while [ "${i}" -le "${SERVICES}" ]; do
+        step=$(( (i - 1) * 10 ))
+        if [ "${SERVICES}" -eq 1 ]; then
+            this_name="${SERVICE_NAME}"
+            this_log="${RESULTS_DIR}/service.log"
+        else
+            this_name="${SERVICE_NAME}${i}"
+            this_log="${RESULTS_DIR}/service${i}.log"
+        fi
+
+        "${SRV_BIN}" "${srv_localhost_host}:$((srv_localhost_port + step))" \
+                    "${srv_peer_host}:$((srv_peer_port + step))" \
+                    "${SM_HOSTPORT}" ${quiet} --name "${this_name}" \
+                    > "${this_log}" 2>&1 &
+        SRV_PIDS+=($!)
+
+        if [ -z "${SERVICE_NAMES}" ]; then
+            SERVICE_NAMES="${this_name}"
+        else
+            SERVICE_NAMES="${SERVICE_NAMES},${this_name}"
+        fi
+        i=$((i + 1))
+    done
+    SRV_PID="${SRV_PIDS[0]}"
+
+    # Each peer says it is waiting for calls once it has registered, and each is
+    # waited for on its own rather than all of them together: one that came up
+    # and then went wants saying now, and the rest are not up behind it yet.
+    n=0
     deadline=$((SECONDS + SERVICE_WAIT))
-    while [ ${SECONDS} -lt ${deadline} ]; do
-        if ! kill -0 "${SRV_PID}" 2>/dev/null; then
-            echo "  [ERROR] the rpc service exited, see ${RESULTS_DIR}/service.log" >&2
+    for pid in "${SRV_PIDS[@]}"; do
+        n=$((n + 1))
+        if [ "${SERVICES}" -eq 1 ]; then
+            this_log="${RESULTS_DIR}/service.log"
+        else
+            this_log="${RESULTS_DIR}/service${n}.log"
+        fi
+        while [ ${SECONDS} -lt ${deadline} ]; do
+            if ! kill -0 "${pid}" 2>/dev/null; then
+                echo "  [ERROR] rpc service ${n} exited, see ${this_log}" >&2
+                exit 2
+            fi
+            if grep -qi "wait.*calling" "${this_log}" 2>/dev/null; then
+                break
+            fi
+            sleep 1
+        done
+        if ! grep -qi "wait.*calling" "${this_log}" 2>/dev/null; then
+            echo "  [ERROR] rpc service ${n} did not come up, see ${this_log}" >&2
             exit 2
         fi
-        # A service says it is waiting for calls once it has registered.
-        if grep -qi "wait.*calling" "${RESULTS_DIR}/service.log" 2>/dev/null; then
-            break
-        fi
-        sleep 1
     done
-    if ! grep -qi "wait.*calling" "${RESULTS_DIR}/service.log" 2>/dev/null; then
-        echo "  [ERROR] the rpc service did not come up, see ${RESULTS_DIR}/service.log" >&2
-        exit 2
-    fi
-    echo "  rpc service is up (pid ${SRV_PID})"
+    echo "  ${SERVICES} rpc service(s) up (${SERVICE_NAMES})"
 
+    # The first one is the peer the client samples, because that is the one a run
+    # of one already meant; with several of them it is one of several and not
+    # the one every call goes to.
     STRESS_ARGS="${STRESS_ARGS} --server-pid ${SRV_PID}"
+    if [ "${SERVICES}" -gt 1 ]; then
+        STRESS_ARGS="${STRESS_ARGS} --service-names ${SERVICE_NAMES}"
+    else
+        STRESS_ARGS="${STRESS_ARGS} --service-name ${SERVICE_NAME}"
+    fi
 fi
 
 # What the two peers are holding, watched from outside the client.
@@ -424,6 +511,8 @@ fi
 PEER_WATCH_LOG="${RESULTS_DIR}/peer_watch.log"
 PEER_WATCH_INTERVAL=30
 PEER_WATCH_PID=""
+# Which peers have already been said to have gone, so that each is said once.
+PEER_GONE_REPORTED=""
 
 watch_one_peer() {
     local name pid elapsed
@@ -443,14 +532,17 @@ watch_one_peer() {
         return 0
     fi
 
-    # Said once, and the peer is dropped from what is watched after that: a line
-    # every thirty seconds for the rest of the run would bury everything else in
-    # it, and one is enough to know that it went.
-    printf '%-9s %-16s %-8s %-10s %-8s %s\n' \
-           "${elapsed}s" "${name}" "${pid}" 0 0 0 >> "${PEER_WATCH_LOG}"
+    # Said once per peer, whatever its name: a line every thirty seconds for the
+    # rest of the run would bury everything else in it, and one is enough to
+    # know that it went. With several peers the one that went is named apart
+    # from the ones still there, so a run of eight does not look like a run of
+    # seven that says nothing.
+    case " ${PEER_GONE_REPORTED} " in
+        *" ${name} "*)  return 0 ;;
+    esac
+    PEER_GONE_REPORTED="${PEER_GONE_REPORTED} ${name}"
     echo "  [CRASH] ${name} (pid ${pid}) went away while the run was going"
     case "${name}" in
-        service)        SRV_PID="" ;;
         servicemanager) SM_PID=""  ;;
     esac
     return 0
@@ -460,11 +552,19 @@ start_peer_watch() {
     printf '%-9s %-16s %-8s %-10s %-8s %s\n' \
            elapsed process pid rssKB threads descriptors > "${PEER_WATCH_LOG}"
 
-    local start elapsed
+    local start elapsed n
     start=${SECONDS}
     while : ; do
         elapsed=$((SECONDS - start))
-        watch_one_peer service "${SRV_PID}" "${elapsed}"
+        if [ "${#SRV_PIDS[@]}" -gt 1 ]; then
+            n=0
+            for pid in "${SRV_PIDS[@]}"; do
+                n=$((n + 1))
+                watch_one_peer "service${n}" "${pid}" "${elapsed}"
+            done
+        else
+            watch_one_peer service "${SRV_PID}" "${elapsed}"
+        fi
         watch_one_peer servicemanager "${SM_PID}" "${elapsed}"
         sleep ${PEER_WATCH_INTERVAL}
     done
@@ -479,7 +579,7 @@ summarise_peer_watch() {
     echo ""
     echo "Peers, watched from outside the client (${PEER_WATCH_LOG}):"
     awk '
-        $2 == "service" || $2 == "servicemanager" {
+        $2 ~ /^service/ || $2 == "servicemanager" {
             n = $2
             if (count[n] == 0) { firstRss[n] = $4; firstThr[n] = $5; firstFd[n] = $6 }
             lastRss[n] = $4; lastThr[n] = $5; lastFd[n] = $6
@@ -557,14 +657,20 @@ if [ -n "${PEER_WATCH_PID}" ]; then
 fi
 
 if [ "${DO_RPC}" -eq 1 ] && [ -n "${SRV_PID}" ]; then
-    if kill -0 "${SRV_PID}" 2>/dev/null; then
-        echo "  the rpc service is still running, stopping it"
-    else
-        echo "  [CRASH] the rpc service died during the run"
-    fi
+    n=0
+    for pid in "${SRV_PIDS[@]}"; do
+        n=$((n + 1))
+        if kill -0 "${pid}" 2>/dev/null; then
+            echo "  rpc service ${n} is still running, stopping it"
+        else
+            echo "  [CRASH] rpc service ${n} died during the run"
+        fi
+    done
 fi
 
-stop_bg "${SRV_PID}"
+for pid in "${SRV_PIDS[@]}"; do
+    stop_bg "${pid}"
+done
 stop_bg "${SM_PID}"
 
 # The part of the service manager log that survived the trimming is the newest

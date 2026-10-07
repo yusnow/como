@@ -1291,9 +1291,11 @@ Boolean OpRecycleService(
 
     Detail(state, "asking the service manager again");
 
+    std::string aimedAt = ServiceNameFor(*ctx.config, ctx.iterations + ctx.index);
+
     AutoPtr<IInterface> intfService;
     ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
-            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            String("ServiceManager"), String(aimedAt.c_str()),
             intfService);
 
     AutoPtr<IService> service;
@@ -1301,7 +1303,7 @@ Boolean OpRecycleService(
         service = IService::Probe(intfService);
     }
     VerifyOk(ctx, Channel::Rpc, "Random.Recycle", "ServiceManager",
-             kServiceInterfaceName, "GetRemoteService", ctx.config->serviceName,
+             kServiceInterfaceName, "GetRemoteService", aimedAt,
              ec, nullptr != service);
     if (nullptr == service) {
         return true;

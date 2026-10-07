@@ -73,6 +73,11 @@ struct StressConfig
     std::string serviceAddr;
     std::string serviceManagerAddr;
     std::string serviceName;
+    // Several peers may be up at once, each holding the same coclass under a
+    // name of its own, so that a call has more than one place to go and has to
+    // choose. One peer is the same thing as this list holding exactly the one
+    // name above, and both spellings are honoured.
+    std::vector<std::string> serviceNames;
     std::string faultLogPath;
 
     StressConfig();
@@ -230,6 +235,33 @@ struct ResourceSample
     // run looks at grows when one is left behind.
     Integer socketCount;
 
+    /**
+     * Where the memory this process occupies is reckoned to come from, read out
+     * of /proc/<pid>/smaps_rollup: anonymous pages are what the allocator asked
+     * the kernel for, file-backed ones are what was mapped out of a file, and
+     * shared ones are what was mapped along with somebody else. They are asked
+     * together, because together they answer what a growth asks and RSS alone
+     * never can - resident memory that grew while none of these did is neither
+     * lost nor in use, and anonymous growth alongside a flat count of what the
+     * allocator has handed out is pages it is sitting on and not a leak.
+     *
+     * They are proportional shares rather than the whole of each kind, which is
+     * what makes them addable: three mappings of one file counted once each
+     * would reckon the file once for every times it was mapped. What is shared
+     * with nobody is its own whole share either way, so a process that mapped
+     * nothing adds up to what it occupies.
+     */
+    Long    pssAnonKB;
+    Long    pssFileKB;
+    Long    pssShmemKB;
+    /**
+     * How many mappings the process holds, which nothing else here counts. A
+     * mapping nobody let go of shows up here when it is too small to move any
+     * of the sizes: a run that keeps mapping and never unmapping pays in the
+     * kernel's tables long before it pays in resident memory.
+     */
+    Integer mapCount;
+
     ResourceSample();
 };
 
@@ -259,10 +291,42 @@ struct ResourceTrend
     Boolean         possibleFdLeak;
     Boolean         possibleSocketLeak;
 
+    /**
+     * What each of the three kinds of mapping grew by. They are kept apart
+     * because an answer of theirs is the whole of what this can say about a
+     * growth: anonymous growth is the heap asking for pages, file-backed growth
+     * is something being mapped and not let go of, and shared growth is memory
+     * another process may be behind as well. What grew by none of the three
+     * while resident memory grew is nothing anybody has.
+     */
+    Long            pssAnonGrowthKB;
+    Long            pssFileGrowthKB;
+    Long            pssShmemGrowthKB;
+    /**
+     * How much of this process' resident memory the three of them account for
+     * at the end of the run, which is the number that says whether they can be
+     * read together at all: a kernel that keeps no rollup answers zero for all
+     * three, and there is no reading anything into that.
+     */
+    Long            unaccountedEndKB;
+
     ResourceTrend();
 };
 
 Long NowMilliseconds();
+
+/**
+ * Which service one call is aimed at, when there is more than one for it to go
+ * to. The caller hands the helper a number of its own that changes from call to
+ * call - which iteration this is, which worker is asking, how many it has asked
+ * before - and gets the same answer every time for the same number, which is
+ * what asking again for a run with the seed that produced it comes down to. It
+ * asks nothing of either: what it answers is a name, and the caller is the one
+ * that takes it to the service manager.
+ */
+std::string ServiceNameFor(
+    /* [in] */ const StressConfig& config,
+    /* [in] */ Long pick);
 
 void FormatLocalTime(
     /* [out] */ char* buffer,

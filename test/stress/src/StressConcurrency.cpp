@@ -484,16 +484,22 @@ static void BodyRpcChurn(
 {
     const char* scenario = "RpcConcurrentChurn";
 
+    // Which service this burst is aimed at, when more than one is up. Several
+    // workers going at once each want their own answer, and a worker wants one
+    // answer per burst rather than one per attempt, so what is handed in is
+    // what says who is asking and which ask this is.
+    std::string aimedAt = ServiceNameFor(*ctx.config, ctx.iterations * 31 + ctx.index);
+
     AutoPtr<IInterface> intfService;
     ECode ec = jing::ServiceManager::GetInstance()->GetRemoteService(
-            String("ServiceManager"), String(ctx.config->serviceName.c_str()),
+            String("ServiceManager"), String(aimedAt.c_str()),
             intfService);
     AutoPtr<IService> service;
     if (SUCCEEDED(ec) && (nullptr != intfService)) {
         service = IService::Probe(intfService);
     }
     VerifyOk(ctx, Channel::Rpc, scenario, "ServiceManager", "IService",
-             "GetRemoteService", ctx.config->serviceName.c_str(), ec,
+             "GetRemoteService", aimedAt, ec,
              nullptr != service);
     if (nullptr == service) {
         return;
