@@ -129,8 +129,9 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 守护用例 `MonitorOwner.AMonitorLeftByAThreadThatIsLeavingIsGivenToTheNextCaller`（`test/bug_hunting/monitor`）：**握住这个进程的主 ThreadGroup**（`Thread::GetCurrentThread` → `GetThreadGroup` → `SyncObject::From`；`ThreadGroup` 是 `SyncObject`，而每条线程离开时都要把自己从组里摘掉），于是那条线程走完了 `Run`、进了 `Unregister`、卡在 `ThreadGroup::ThreadTerminated` —— 正在离开、仍在线程表里、且握着没还的监视器。判据是另一条线程能否拿到那把锁。改前 **FAILED（16070 ms，等满 15 秒上限）**，且日志**逐字复现压测现场**：`waited 3000 / 6000 / 9000 ms for 0x5020000023f0, held by thread 2`；改后 **OK（3004 ms）**，日志是 `thread 2 is still in the thread list but is leaving` → `taking the monitor over from it`。**那把锁必须是完整的监视器**（递归取 5000 次撑爆瘦锁的 12 位计数）：瘦锁那条路根本不进孤儿检查，只会永远自旋。
 （压测里的取证方法仍留着：父 shell 判活 + `exec gdb -p`，脚本 `/home/xilong/hd8t/tmp/como-probe/rollp.sh`；本条现在有确定性用例，不必再靠它） |
 | B32 | 被挂起的线程等一个不会再来的恢复（`NativeThreadList::SuspendThreadByThreadId` 与 `NativeThread::TransitionFromSuspendedToRunnable`） | 挂起者先没了（或自己卡在别处），被挂起者就在 `TransitionFromSuspendedToRunnable` 里无限期等下去（`futex(timeout=0x0)`，栈上 `self=0x0`）。`SuspendThreadByThreadId` 那边**有**超时保护（`mThreadSuspendTimeoutNs`，超时会 `ModifySuspendCount(soa.Self(), -1)` 并答 nullptr），所以「永久挂起」意味着挂起者**在走到超时那一步之前就没了**。B29 修好之前正是这样：自锁的那条线程握着 `sThreadListLock`，4 条准备挂起别人的线程连表都进不去，它们要挂的目标就永远醒不过来 | 高 | **已修（2026-10-07，但这一条没有确定性用例，见下）**：`NativeThread` 新增 `mSuspendRequesterToken` —— `ModifySuspendCountInternal` 在每次 delta>0 时写下是谁在要求挂起（suspend count 归零时清掉），「谁」是那个线程的 token 而不是指针，理由与监视器记 `mOwnerToken` 是同一个（见 B26 那条）。`TransitionFromSuspendedToRunnable` 在**进入等待之前**（还没有取 suspend count 锁的时候，因为登记一条线程是先取线程表锁、后取 suspend count 锁，反过来取会有死锁）问一遍：本线程正在离开（B31 那个 `IsUnregistering`）**并且**要求挂起它的那条线程已经不在线程表里了 —— 那就自己把挂起放下（`ModifySuspendCount(-1)` 直到归零），记一笔日志，继续走完离开。
-两条边界是刻意的：**要求挂起的人还活着时不自己放下**（它还会回来 `Resume`，替它把挂起摘掉会让它以为这条线程还站着不动 —— `SuspendThreadByThreadId` 里 `CHECK(thread->GetSuspendCount() > 0)` 会就此 abort）；**自己挂自己的**（`SuspendAll` 经 `Register` 走的那条路）写下的是自己，当然还在，也不放下。
+两条边界是刻意的：**要求挂起的人还活着时不自己放下**（它还会回来 `Resume`，替它把挂起摘掉会让它以为这条线程还站着不动 —— `NativeThreadList::Resume` 里 `CHECK(thread->IsSuspended())` 会就此 abort）；**自己挂自己的**（`SuspendAll` 经 `Register` 走的那条路）写下的是自己，当然还在，也不放下。
 **为什么没有确定性用例**：挂起只能由运行时自己发起（`InflateThinLocked` 为把瘦锁写成完整监视器而挂起持有者），要造就得让「发起挂起的线程在挂起之后、在 `Resume` 之前消失」，而那条路径上没有一处是测试能插进一把锁的地方。所以这一条只有代码论证 —— 与 B4 的 `isFull`/`isEmpty` 同一条规矩：造不出判据就不编一个假的。它能被观察到的地方是压测（修复前 12 线程随机场景下约 7% 的轮次命中这一类） |
+| B33 | `Thread::NativeSetName` 的「挂起 — 改名 — 恢复」不是原子的（`Thread.cpp:643-655`；这是 `SuspendThreadByPeer` 除了 inflate 之外**唯一**的另一个调用点，`Thread::SetName` 是公开 API） | 挂起 A 成功之后、到 `threadList->Resume(thread)` 之前，调用者若永久阻塞（那一步之间有一个 `ScopedObjectAccess soa(self)`，转 Runnable 要取 mutator lock 的 shared，有人握着 exclusive 不放时它就一直等），A 的挂起就再没人解除；若 A 当时正在 unregister（B31 那条路），它就停在 `TransitionFromSuspendedToRunnable` 里等下去 —— **症状与 B32 逐字相同，但挂起者还在线程表里**，所以 B32 那条自愈（只在挂起者不在表里时才动手）治不了它 | 低（要 mutator lock 被永久持有；本机从未观察到，压测抓到的那两次都是「挂起者已经不在」的形状） | **未修，也不打算照 B32 那条的法子修**：(1) 测试造不出判据 —— `SetName` 是一个完整的「挂起+恢复」调用，测试无法在「挂起成功到 Resume」之间插进阻塞，那一步卡不卡取决于 mutator lock，不在测试的掌心里。(2) 放宽 B32 的自愈条件（挂起者还活着也自愈）也不行：`Resume` 里有 `CHECK(thread->IsSuspended())`，替还活着的挂起者把挂起摘掉，它回来 Resume 时就撞在这个 CHECK 上。真要修得改这一段的所有权 —— 给「挂起—操作—恢复」这类序列一个超时，或让 `Resume` 容忍计数已经归零 —— 那是另一件事 |
 
 ## C. 不能碰 / 不要随便改的地方
 
@@ -147,11 +148,12 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 ## D. 想接着做的 TODO（按价值排序）
 
 1. **摇号验证 B31 / B32，并看看还有没有第三种**（两条都已修：B31 有确定性用例，B32 只有代码论证）。
-   基线是 B29/B30 修好之后摇的那 48 轮（12 线程随机、duration 10 s 的短轮，父 shell 判活 + `exec gdb -p`），
-   **48 轮里出 2 次**，两次都是 B31/B32 的形状、无一是 B29 那一种。B31/B32 修好之后**又摇了 24 轮，0 次卡住、
-   0 条 monitor 警告**（`waited N ms` / `left locked` 一条都没有）—— 与"修好了"一致，但**统计力度要说清**：
-   按 4.2%/轮算，24 轮的期望是 1 次，一次都没出的概率约 37%，所以它只能说明"没有反向证据"，不足以证伪。
-   要真正确认还得多摇（比如再 48 轮）或者拿压测里那把 ThreadGroup 的锁做与 B31 用例同形的确定性探针。
+   **已经摇完，与基线同规模**：48 轮（12 线程随机、duration 10 s 的短轮，父 shell 判活 + `exec gdb -p`），
+   **0 次卡住、0 条 monitor 警告**（`waited N ms` / `left locked` 一条都没有）。
+   基线是 B29/B30 修好之后摇的那 48 轮 —— **48 轮里出 2 次**，两次都是 B31/B32 的形状、无一是 B29 那一种。
+   按 4.2%/轮算，48 轮的期望是 2 次、一次都没出的概率约 13%，所以这是**有分量的正向证据，但仍然不是证明**：
+   它说的是"再没见过那种形状"，而证明靠的是 B31 那条确定性用例（改前 FAILED 16070 ms、改后 OK 3004 ms）。
+   B32 没有用例，它身上的证据只有这两样：代码论证 + 这 48 轮。
    压测脚本与取证方法见 testing.md，脚本 `/home/xilong/hd8t/tmp/como-probe/rollp.sh`（跑之前要起
    servicemanager 与三个 `--name rpcserviceZMQ1/2/3` 的服务；**跑完记得 pkill**，它们不会自己退）。
 2. **B5（ZMQ 退出期 teardown UAF）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
