@@ -80,6 +80,7 @@ build step.
 | `--target NAME` | `rls` | which build to soak: the targets of `build/envsetup.sh` (`rls`, `aubsan`, `tsan`, `cov`) |
 | `--verbose` | | keep the debug logs of the runtime and of the peers |
 | `--extra "ARGS"` | | handed to `stressTest` as it is, for the knobs this script does not name |
+| `--services N` | `1` | how many peers to bring up, each its own process, its own ports and a name of its own (`rpcserviceZMQ1`, `rpcserviceZMQ2`, …). Above one, every call is aimed at one of them rather than at always the same one |
 | `-j <jobs>` | number of CPUs | parallel build jobs |
 | `-s` | | do not build |
 | `-h` | | print the usage |
@@ -109,6 +110,7 @@ bringing the peers up yourself.
 | `--service ADDR` | `tcp://127.0.0.1:9082` | Service1 endpoint |
 | `--servicemanager ADDR` | `tcp://127.0.0.1:9088` | ServiceManager endpoint |
 | `--service-name NAME` | `rpcserviceZMQ` | name the service is registered under |
+| `--service-names A,B,C` | | several peers, each registered under a name of its own, with every call aimed at one of them. Given alone it also says what `--service-name` would, so a run written for one service is answered the same way |
 | `--no-local` | | leave out the local component scenarios |
 | `--no-rpc` | | leave out the RPC scenarios |
 | `--no-reflection` | | leave out the metadata scenarios |
@@ -261,6 +263,46 @@ A working set is not a leak, and that is what the "grew in most of the windows"
 part is for: a service being called by eight threads at once holds the sockets
 of the calls in flight and lets go of them afterwards, so its count moves up and
 down all through the run. Something that is being held never comes back down.
+
+### 6.1 Resident memory by kind, and mappings
+
+`rss` says how much of the process is in memory and nothing at all about what is
+in it, which is the whole of the difference between two things that look alike
+from outside: one that grew because the allocator asked the kernel for more
+pages, and one that grew because something is being mapped and never let go of.
+So the summary also reads the three kinds of mapping out of
+`/proc/<pid>/smaps_rollup` and sets them against it:
+
+```
+Resident memory by kind (this process):
+  Anonymous:        191512 KB (+55404 over the run)
+  File-backed:        4688 KB (-1 over the run)
+  Shared:                0 KB (+0 over the run)
+  Not accounted for:   148 KB of the 196348 KB resident
+
+Mappings:
+  Start:            754
+  End:              750
+  Peak:             962
+```
+
+A run whose resident memory grew by 55 MB, of which 55 MB was anonymous, nothing
+was file-backed and nothing was shared, is not a run that is leaking mappings:
+nothing of it is being mapped and held, and its mapping count did not even end up
+higher than it started. What it is, read together with `heap` and `heap free`, is
+a heap that asked for pages and has not handed any of them back — which is what
+holding scattered free space looks like, and is not what a leak looks like.
+
+They are proportional shares rather than the whole of each mapping, and that is
+what makes them addable: a file mapped three times is reckoned once for all three
+together, and memory shared with nobody is its own whole share either way. What
+none of them accounts for is not a discrepancy to be explained either — a page
+may be resident without ever having been touched — it is the number that says
+whether these three can be read together at all. A kernel keeping no rollup
+answers zero for all three, and the summary says so plainly rather than printing
+three lines of nothing to be read into. This is also why they are worth having
+next to `heap`: a build with the sanitizers in it tells the allocator's counts
+from nobody at all, and the anonymous total still answers.
 
 ## 7. The fault log
 
