@@ -231,6 +231,12 @@ While it runs, one line every report interval:
   does, so this is the number that answers for the RPC channel alone
 - `rss` is followed by the growth since the first sample, `vm` and `heap` by
   their current size
+- `vm` says nothing readable about the run in a sanitized build: what it counts
+  there is the shadow address space the sanitizer keeps mapped over most of the
+  address range (20 TB here, against a few MB for a process with nothing in
+  it), and the number it answers for the two builds cannot be set against each
+  other. It is worth keeping only in a `--target rls` run, and even there `rss`
+  is the part that answers.
 - the `server:` part is only there when `--server-pid` was given
 
 A worker that has not moved for the call timeout is reported as `[STUCK]`, with
