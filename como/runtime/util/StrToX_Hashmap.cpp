@@ -98,6 +98,14 @@ char **StrToX_Hashmap::hashmap(char *key, void *heap, ptrdiff_t *heaplen)
         node *next;
         char *key;
         char *value;
+        /**
+         * How much of the key is the key. A key made by MakeKey_X holds a '\0'
+         * in the middle - the name, then the '\0', then the bytes of a value -
+         * and strcmp stops at the first '\0', so two keys of the same name and
+         * of different values were the same key as far as it was concerned.
+         * What is compared now is this many bytes plus the tail '\0'.
+         */
+        ptrdiff_t keylen;
     };
     struct tagMap {
         node  *head;
@@ -135,7 +143,8 @@ char **StrToX_Hashmap::hashmap(char *key, void *heap, ptrdiff_t *heaplen)
 
     node **n = &(map->head);
     for (;  *n != nullptr;  hash <<= ARY) {
-        if (strcmp(key, (*n)->key) == 0) {
+        if (((*n)->keylen == keylen) &&
+                                (0 == memcmp(key, (*n)->key, keylen + 1))) {
             return &(*n)->value;
         }
         n = &(*n)->child[hash >> (64 - ARY)];   // 64 = sizeof(hash) * 8
@@ -154,6 +163,7 @@ char **StrToX_Hashmap::hashmap(char *key, void *heap, ptrdiff_t *heaplen)
     memset(*n, '\0', sizeof(node));
 
     (*n)->key = (char *)*n + sizeof(node);
+    (*n)->keylen = keylen;
     memcpy((*n)->key, key, keylen + 1);
 
     *map->tail = *n;
@@ -179,6 +189,11 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
         node *child[1 << ARY];
         node *next;
         char *key;
+        /**
+         * How much of the key is the key. See the same field in hashmap() above
+         * for why strcmp cannot tell two of these apart on its own.
+         */
+        ptrdiff_t keylen;
     };
     struct tagMap {
         node  *head;
@@ -208,18 +223,24 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
     }
 
     uint64_t hash = 0x100u;
-    ptrdiff_t keylen = 0;
     const char *key = key_stdstring->c_str();
-    for (;  '\0' != key[keylen];  hash *= 0x100000001b3u) {
-        hash ^= (unsigned char)key[keylen];
-        keylen++;
+    /**
+     * The whole string, and not what stands before its first '\0': a key made
+     * by MakeKey_X has one in the middle - the name, then the '\0', then the
+     * bytes of a value - and what tells two such keys apart stands behind it.
+     */
+    ptrdiff_t keylen = (ptrdiff_t)key_stdstring->size();
+    for (ptrdiff_t i = 0;  i < keylen;  hash *= 0x100000001b3u) {
+        hash ^= (unsigned char)key[i];
+        i++;
     }
 
     node **n = &map->head;
     for (;  *n != nullptr;  hash <<= ARY) {
-        if (strcmp(key, (*n)->key) == 0) {
+        if (((*n)->keylen == keylen) &&
+                                (0 == memcmp(key, (*n)->key, keylen + 1))) {
             *pvalue = (*n)->key;
-            *pvalue += strlen(*pvalue) + 1;             // +1 for tail '\0'
+            *pvalue += (*n)->keylen + 1;                // +1 for tail '\0'
 
             return pvalue;
         }
@@ -229,8 +250,17 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
         return nullptr;                                 // lookup failed
     }
 
-    keylen = key_stdstring->size();
-    ptrdiff_t total = sizeof(node) + keylen + (-keylen & (sizeof(void *) - 1));
+    /**
+     * + 1: the tail '\0' of the key. The C string half of this file asks for it
+     * (and copies it), and so does everything that reads a key afterwards -
+     * strcmp() above, and the strlen() that puts the value just past the key.
+     * Leaving it out here put the last character of a key whose length is a
+     * multiple of sizeof(void *) - those are given no padding - flush against
+     * the end of what was asked for, and a node is taken off the high end of
+     * the heap, so what the readers went on into was what stands behind the
+     * heap.
+     */
+    ptrdiff_t total = sizeof(node) + keylen + 1 + (-(keylen + 1) & (sizeof(void *) - 1));
     if (*heaplen - (ptrdiff_t)sizeof(*map) < total) {
         return nullptr;                                 // out of memory
     }
@@ -239,13 +269,14 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
     memset(*n, '\0', sizeof(node));
 
     (*n)->key = (char *)*n + sizeof(node);
-    memcpy((*n)->key, key, keylen);
+    (*n)->keylen = keylen;
+    memcpy((*n)->key, key, keylen + 1);
 
     *map->tail = *n;
     map->tail = &(*n)->next;
 
     *pvalue = (*n)->key;
-    *pvalue += strlen(*pvalue) + 1;             // +1 for tail '\0'
+    *pvalue += keylen + 1;                      // +1 for tail '\0'
 
     return pvalue;
 }

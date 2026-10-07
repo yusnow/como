@@ -5,6 +5,7 @@
 #include <comoobjapi.h>
 #include <comoreflapi.h>
 #include <comouuid.h>
+#include <StrToX_Hashmap.h>
 // after the types it is built out of: hashmap.h asks for Array and String and
 // does not bring them with it
 #include <hashmap.h>
@@ -790,4 +791,85 @@ TEST(RuntimeRealToString, ThreadsPrintingAtTheSameTimeEachPrintTheirOwnNumber)
     }
 
     EXPECT_EQ(0, wrong.load()) << "out of " << kThreads * kRounds << " printings";
+}
+
+/**
+ * StrToX_Hashmap keeps a key by copying it into a node it takes off the high end
+ * of a heap the caller hands it, and a key is read afterwards by strcmp and by
+ * the strlen that puts the value just past it - so a key has to end somewhere.
+ * The std::string half of it used to ask for room for the characters and for the
+ * padding only, and to copy the characters only: a key whose length is a
+ * multiple of sizeof(void *) is given no padding, so its last character stood
+ * flush against the end of what was asked for, and what the readers went on
+ * into was what stands behind the heap.
+ */
+TEST(RuntimeStrToXHashmap, AKeyIsGivenRoomForTheCharacterThatEndsIt)
+{
+    char* heap = new char[4096];
+    StrToX_Hashmap map(heap, 4096);
+
+    // 8: no padding is left over after it
+    std::string key("12345678");
+    char* put = nullptr;
+    char** where = map.vHashmap_stdstring(&key, &put, false);
+    ASSERT_NE(nullptr, where) << "the key was not taken";
+
+    /**
+     * What the value is written through is where the key ends. Writing there and
+     * asking for the key again says whether the place that was handed out is the
+     * place the key's own end makes, without this test having to know how wide a
+     * node is.
+     */
+    const char* const written = "VALUE!";
+    memcpy(*where, written, strlen(written) + 1);
+
+    char* got = nullptr;
+    char** again = map.vHashmap_stdstring(&key, &got, true);
+    ASSERT_NE(nullptr, again) << "the key that was put in is not found";
+    EXPECT_STREQ(written, *again)
+            << "what was written through the place given for the value is not"
+               " what came back: the value was put where the key does not end";
+
+    delete[] heap;
+}
+
+/**
+ * MakeKey_X is what makes a key that is more than a name: the name, then a
+ * '\0', then the bytes of a value. Two such keys of one name and of different
+ * values are two keys, and strcmp cannot tell them apart - it stops at the
+ * '\0', so what it compared was the name against the name, and the second one
+ * was answered with the first one's entry.
+ */
+TEST(RuntimeStrToXHashmap, TwoKeysOfOneNameAndOfDifferentValuesAreTwoKeys)
+{
+    char* heap = new char[4096];
+    StrToX_Hashmap map(heap, 4096);
+
+    std::string one = StrToX_Hashmap::MakeKey_X((char*)"svc", (Integer)1);
+    std::string two = StrToX_Hashmap::MakeKey_X((char*)"svc", (Integer)2);
+    ASSERT_NE(one.size(), 0u);
+    ASSERT_EQ(one.size(), two.size());
+
+    char* v1 = nullptr;
+    char* v2 = nullptr;
+    char** p1 = map.vHashmap_stdstring(&one, &v1, false);
+    char** p2 = map.vHashmap_stdstring(&two, &v2, false);
+    ASSERT_NE(nullptr, p1);
+    ASSERT_NE(nullptr, p2);
+
+    // each question needs a char* of its own: what comes back is the place the
+    // caller's char* was filled with, so asking twice with one loses the first
+    char* q1 = nullptr;
+    char* q2 = nullptr;
+    char** f1 = map.vHashmap_stdstring(&one, &q1, true);
+    char** f2 = map.vHashmap_stdstring(&two, &q2, true);
+    ASSERT_NE(nullptr, f1);
+    ASSERT_NE(nullptr, f2);
+
+    EXPECT_NE(*p1, *p2) << "two keys that differ in the value were given one"
+                           " entry between them";
+    EXPECT_EQ(*p1, *f1) << "asking for the first answered with the second";
+    EXPECT_EQ(*p2, *f2) << "asking for the second answered with the first";
+
+    delete[] heap;
 }
