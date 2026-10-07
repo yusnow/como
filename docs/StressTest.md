@@ -299,6 +299,23 @@ higher than it started. What it is, read together with `heap` and `heap free`, i
 a heap that asked for pages and has not handed any of them back — which is what
 holding scattered free space looks like, and is not what a leak looks like.
 
+`Mappings` is the line to be careful with, because what it counts depends on the
+tree. In a sanitized build it climbs steadily with the length of the run — 450
+more over 600 s here, 966 more over another 300 s — while the address space
+behind it does not move: two snapshots 250 s apart read 20.0 TB and 20.1 TB of
+virtual address, over 1047 and then 2013 anonymous rows. Nothing is being mapped
+that was not already mapped. The sanitizer sets whole regions aside once (the
+multi-terabyte `---p` span starting at `0x00008fff7000` is its shadow gap) and
+then cuts pieces off them, so what grows is the number of pieces and not how
+much is being held. Given the same question the un-sanitized tree answers 490
+rows and then 448 — no trend at all. So this line belongs to a `--target rls`
+run; in a sanitized one it is measuring the sanitiser's own fragmentation, which
+is why `rss` and these three kinds, and not this count, are what the judgement
+is taken from. Taking two snapshots of `/proc/<pid>/maps` a few minutes apart
+and counting what appeared between them is how that was established, and it is
+worth knowing that the address space, not the row count, is the number that had
+the answer in it.
+
 They are proportional shares rather than the whole of each mapping, and that is
 what makes them addable: a file mapped three times is reckoned once for all three
 together, and memory shared with nobody is its own whole share either way. What
