@@ -2216,6 +2216,357 @@ TEST(MonitorQueue, WhatIsLeftInAQueueThatRanOutOfRoomIsWholeRecords)
                              << " case asked nothing";
 }
 
+namespace {
+
+/**
+ * What a monitor answers a thread that unlocks it without owning it.
+ *
+ * This is como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION, which libcore
+ * declares in its Exceptions.cdl: it is compiled into libcore and is not
+ * handed out in a header a test of this kind is given, so the number stands
+ * here on its own.
+ */
+const ECode kNotTheOwnersMonitor = 0x80010100;
+
+/**
+ * How long a thread is given to come back from unlocking a monitor that is
+ * not its own, in milliseconds.
+ *
+ * Coming back is not what is in question here - it is what a thread does -
+ * and a case that has to wait this long has already been told what it asked.
+ */
+const int kHowLongAnUnlockIsWaitedFor = 10000;
+
+/**
+ * How many times a monitor is taken by its own owner here.
+ *
+ * A monitor nobody has contended for is a thin lock: sixteen bits of a thread
+ * and, beside them, twelve bits of how many times over its owner has taken
+ * it. Taking it more times than those twelve bits can say - four thousand and
+ * ninety-six is one too many - is more than a thin lock can be asked to
+ * remember, and the monitor is then written out in full, with a lock of its
+ * own and an owner standing in it. That is the monitor this case is about:
+ * the kind that is asked who owns it, which a thin lock never is.
+ *
+ * Waiting for somebody else to contend for the monitor would also do it, but
+ * only after a thread has spun for a while, and how long that is is not a
+ * thing a case can wait for and know.
+ */
+const int kHowManyTimesAMonitorIsTaken = 5000;
+
+/**
+ * A thread that takes a monitor, makes it a full one, and holds it until it
+ * is told to let go.
+ *
+ * It is the thread the monitor belongs to while the case is being made, and
+ * it gives the monitor back in the end - as many times as it took it - like
+ * any thread that owns one.
+ */
+class HoldsAMonitor
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ core::SyncObject* gate,
+        /* [in] */ std::atomic<int>* taken,
+        /* [in] */ std::atomic<int>* writtenOut,
+        /* [in] */ std::atomic<int>* letGo)
+    {
+        mGate = gate;
+        mTaken = taken;
+        mWrittenOut = writtenOut;
+        mLetGo = letGo;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        for (int i = 0;  i <= kHowManyTimesAMonitorIsTaken;  i++) {
+            mGate->Lock();
+        }
+        mTaken->store(1);
+
+        /**
+         * Only the owner knows for certain when the monitor stopped being a
+         * thin lock: it is the one that took it too many times, and it is
+         * back from the taking of it.
+         */
+        mWrittenOut->store(1);
+
+        while (0 == mLetGo->load()) {
+            usleep(1000);
+        }
+        for (int i = 0;  i <= kHowManyTimesAMonitorIsTaken;  i++) {
+            mGate->Unlock();
+        }
+        return NOERROR;
+    }
+
+private:
+    core::SyncObject* mGate;
+    std::atomic<int>* mTaken;
+    std::atomic<int>* mWrittenOut;
+    std::atomic<int>* mLetGo;
+};
+
+/**
+ * A thread that unlocks a monitor that is not its own.
+ *
+ * Nothing here is a mistake the runtime has to put right: the monitor keeps
+ * its owner and the thread is answered. What is asked of the runtime is that
+ * it says so and comes back - the answer is put together from what the
+ * monitor has written down, and a monitor is asked for it while the monitor's
+ * own lock is already being held.
+ */
+class UnlocksWhatIsNotItsOwn
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ core::SyncObject* gate,
+        /* [in] */ std::atomic<int>* cameBack,
+        /* [out] */ ECode* ec)
+    {
+        mGate = gate;
+        mCameBack = cameBack;
+        mEc = ec;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        *mEc = mGate->Unlock();
+        mCameBack->store(1);
+        return NOERROR;
+    }
+
+private:
+    core::SyncObject* mGate;
+    std::atomic<int>* mCameBack;
+    ECode* mEc;
+};
+
+} // namespace
+
+/**
+ * A thread that unlocks a monitor it does not own is answered, and comes back.
+ *
+ * Saying who owns a monitor is asked of the monitor itself, and it is asked
+ * while the monitor's own lock is already held: unlocking takes that lock,
+ * finds the monitor is not this thread's, and only then puts together the
+ * answer that names the owner. A monitor asked for its lock a second time is
+ * a thread waiting for itself - and it waits holding the thread list as well,
+ * which is the lock every thread has to pass through to come to its end, so
+ * the whole process stops behind it. The lock is not one a thread may ask for
+ * twice, so what is already held has to be said, not asked for again.
+ *
+ * This case hangs - rather than fails - where that is not so, and it is the
+ * last case of this binary for that reason: nothing is joined when the thread
+ * does not come back, because no thread here can come to its end once the
+ * thread list is held for good.
+ */
+TEST(MonitorOwner, AThreadThatUnlocksWhatIsNotItsOwnIsAnsweredAndComesBack)
+{
+    AutoPtr<core::SyncObject> gate = new core::SyncObject();
+
+    std::atomic<int> taken(0);
+    std::atomic<int> writtenOut(0);
+    std::atomic<int> letGo(0);
+    std::atomic<int> cameBack(0);
+    ECode unlockEc = NOERROR;
+
+    AutoPtr<HoldsAMonitor> owner = new HoldsAMonitor();
+    ASSERT_EQ(NOERROR, owner->Constructor(gate, &taken, &writtenOut, &letGo));
+    ASSERT_EQ(NOERROR, owner->Start());
+
+    for (int i = 0;  i < 2000 && 0 == writtenOut.load();  i++) {
+        usleep(1000);
+    }
+    ASSERT_EQ(1, taken.load()) << "the monitor was never taken by the thread"
+                               << " that was to own it";
+    ASSERT_EQ(1, writtenOut.load()) << "the monitor was never taken by its"
+                                    << " owner more times than a thin lock"
+                                    << " can count, so it was never written"
+                                    << " out in full";
+
+    AutoPtr<UnlocksWhatIsNotItsOwn> unlocker = new UnlocksWhatIsNotItsOwn();
+    ASSERT_EQ(NOERROR, unlocker->Constructor(gate, &cameBack, &unlockEc));
+    ASSERT_EQ(NOERROR, unlocker->Start());
+
+    for (int i = 0;
+            i < kHowLongAnUnlockIsWaitedFor && 0 == cameBack.load();
+            i++) {
+        usleep(1000);
+    }
+
+    if (0 == cameBack.load()) {
+        FAIL() << "a thread that unlocked a monitor it did not own never came"
+               << " back from it: it is waiting for a lock it is already"
+               << " holding";
+        return;
+    }
+
+    ASSERT_EQ(NOERROR, unlocker->Join());
+    EXPECT_EQ(kNotTheOwnersMonitor, unlockEc)
+              << "a monitor answered " << std::hex << unlockEc
+              << " to a thread that unlocked it without owning it, and what"
+              << " it has to answer is that the state of the monitor does not"
+              << " allow it";
+
+    // The monitor is still the owner's, and is given back in the usual way.
+    letGo.store(1);
+    ASSERT_EQ(NOERROR, owner->Join());
+}
+
+/**
+ * How long a thread is given to come by a monitor whose owner is leaving.
+ *
+ * A monitor asks after three seconds, and a quarter of a second at a time
+ * after that; fifteen seconds is room enough for that and for a machine
+ * that is busy with other things.
+ */
+const int kHowLongALeavingOwnerIsWaitedFor = 15000;
+
+/**
+ * A thread that takes a monitor, makes it a full one, and leaves without
+ * giving it back.
+ *
+ * It takes it more times than a thin lock can count, so that what is left
+ * behind is a monitor written out in full - the kind with an owner standing
+ * in it, and the only kind that is ever asked whether its owner is still
+ * one of the living.
+ */
+class TakesAFullMonitorAndLeaves
+    : public core::Thread
+{
+public:
+    ECode Constructor(
+        /* [in] */ core::SyncObject* gate,
+        /* [in] */ std::atomic<int>* taken,
+        /* [in] */ std::atomic<int>* letGo)
+    {
+        mGate = gate;
+        mTaken = taken;
+        mLetGo = letGo;
+        return Thread::Constructor();
+    }
+
+    ECode Run() override
+    {
+        for (int i = 0;  i <= kHowManyTimesAMonitorIsTaken;  i++) {
+            mGate->Lock();
+        }
+        mTaken->store(1);
+
+        while (0 == mLetGo->load()) {
+            usleep(1000);
+        }
+        // It goes, and the monitor goes with it: it is never given back.
+        return NOERROR;
+    }
+
+private:
+    core::SyncObject* mGate;
+    std::atomic<int>* mTaken;
+    std::atomic<int>* mLetGo;
+};
+
+/**
+ * A monitor left by a thread that is on its way out is given to the next
+ * caller.
+ *
+ * A thread that is leaving has finished what it was asked to do: it is not
+ * coming back to unlock what it holds, and a monitor that waits for it is
+ * waiting for something that cannot happen. What makes this worse than one
+ * thread waiting is that leaving is itself done under a monitor - a thread
+ * takes itself out of its group on the way, and that group is a monitor of
+ * its own - so a thread held in the leaving is also, at the same time, the
+ * holder of a monitor somebody else is waiting for. The two wait for each
+ * other, and nothing that has to pass the thread list can come to an end
+ * either, because the thread that is leaving is standing in it.
+ *
+ * This case stands a thread in the leaving: the group it belongs to is held
+ * here, so it comes to the end of what it was asked to do, goes on to take
+ * itself apart, and stays there. It is still in the thread list - taking
+ * itself out of the list is what it cannot get to - and it still holds the
+ * monitor. Asking the thread list, then, finds it; the question is whether
+ * that is an answer of "it is still here" or an answer of "it is going".
+ */
+TEST(MonitorOwner, AMonitorLeftByAThreadThatIsLeavingIsGivenToTheNextCaller)
+{
+    AutoPtr<core::SyncObject> gate = new core::SyncObject();
+
+    /**
+     * The group this thread belongs to: the monitor that every thread of
+     * this process is held by on its way out.
+     */
+    AutoPtr<core::IThread> here;
+    ASSERT_EQ(NOERROR, core::Thread::GetCurrentThread(&here));
+    AutoPtr<core::IThreadGroup> itsGroup;
+    ASSERT_EQ(NOERROR, here->GetThreadGroup(itsGroup));
+    AutoPtr<core::SyncObject> group = core::SyncObject::From(itsGroup);
+    ASSERT_TRUE(nullptr != group.Get()) << "the group a thread belongs to is"
+                                        << " not a monitor of its own";
+
+    std::atomic<int> taken(0);
+    std::atomic<int> letGo(0);
+    std::atomic<int> gotIt(0);
+    Long waitedMs = -1;
+    ECode waitEc = NOERROR;
+
+    AutoPtr<TakesAFullMonitorAndLeaves> leaver = new TakesAFullMonitorAndLeaves();
+    ASSERT_EQ(NOERROR, leaver->Constructor(gate, &taken, &letGo));
+    ASSERT_EQ(NOERROR, leaver->Start());
+
+    for (int i = 0;  i < 2000 && 0 == taken.load();  i++) {
+        usleep(1000);
+    }
+    ASSERT_EQ(1, taken.load()) << "the monitor was never taken by the thread"
+                               << " that was to leave it behind";
+
+    AutoPtr<WaitsForAMonitor> waiter = new WaitsForAMonitor();
+    ASSERT_EQ(NOERROR, waiter->Constructor(gate, &gotIt, &waitedMs, &waitEc));
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    /**
+     * A quarter of a second for the waiter to come to the monitor and settle
+     * down to wait for it: from the moment the group is held, no thread can
+     * be brought into being either, and this one has to be well past that.
+     */
+    usleep(250000);
+
+    // From here, no thread of this process can finish leaving.
+    ASSERT_EQ(NOERROR, group->Lock());
+
+    letGo.store(1);
+
+    for (int i = 0;
+            i < kHowLongALeavingOwnerIsWaitedFor && 0 == gotIt.load();
+            i++) {
+        usleep(1000);
+    }
+
+    // Let go of the group: the thread that is leaving can now be on its way.
+    ASSERT_EQ(NOERROR, group->Unlock());
+
+    if (0 == gotIt.load()) {
+        FAIL() << "a monitor left by a thread that is on its way out was"
+               << " never given over: the thread that waited for it waited"
+               << " the whole " << kHowLongALeavingOwnerIsWaitedFor
+               << " ms, and the two of them hold each other for as long as"
+               << " the process lasts";
+        return;
+    }
+
+    ASSERT_EQ(NOERROR, waiter->Join());
+    EXPECT_EQ(NOERROR, waitEc);
+    EXPECT_GE(waitedMs, 2500)
+              << "the monitor was given over before it was ever asked after:"
+              << " what this case is about is the question asked of a thread"
+              << " list that still has the owner standing in it";
+    ASSERT_EQ(NOERROR, leaver->Join());
+}
+
 int main(
     /* [in] */ int argc,
     /* [in] */ char** argv)
