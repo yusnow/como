@@ -175,6 +175,16 @@ private:
     uint32_t GetOwnerToken();
 
     /**
+     * The same, for a caller that is already holding mMonitorLock.
+     *
+     * That lock is not recursive, so asking for it a second time is a thread
+     * waiting for itself - and Unlock asks from inside it, with the thread
+     * list lock taken as well, so everything that needs the thread list waits
+     * behind it and the process stops. Such a caller says so here instead.
+     */
+    uint32_t GetOwnerTokenLocked();
+
+    /**
      * Is this monitor this thread's? Two are asked, and both have to be
      * answered: the pointer, and the token written down beside it. The pointer
      * alone is not enough - a monitor whose owner has gone away points at

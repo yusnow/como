@@ -58,8 +58,20 @@ String NativeObject::PrettyTypeOf(
 String NativeObject::PrettyTypeOf()
 {
     SyncObject* obj = reinterpret_cast<SyncObject*>(mCcmObject);
+    if (nullptr == obj) {
+        return String("null");
+    }
     AutoPtr<IMetaCoclass> mc;
-    obj->GetCoclass(mc);
+    if (FAILED(obj->GetCoclass(mc)) || (nullptr == mc)) {
+        /**
+         * No coclass is this object's, and there is then no name to call it
+         * by. Saying so is the whole of what these messages are for: they
+         * are written when a monitor is unlocked by a thread that does not
+         * own it, which is a moment to say what is standing there, not a
+         * moment to fall over it.
+         */
+        return String("an object no coclass is known for");
+    }
     String ns, name;
     mc->GetNamespace(ns);
     mc->GetName(name);

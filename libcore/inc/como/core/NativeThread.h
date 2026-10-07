@@ -80,6 +80,42 @@ public:
 
     Boolean IsSuspended() const;
 
+    /**
+     * Whether this thread is on its way out: it has been asked to take
+     * itself off the thread list (NativeThreadList::Unregister) and has not
+     * yet come to the end of that.
+     *
+     * It is asked about in two places, and both of them are about a monitor
+     * whose owner is standing there:
+     *
+     * - a monitor's owner is looked up to say whether it is still one of the
+     *   living (see NativeMonitor::ThreadStillKnown). A thread that is
+     *   leaving is not coming back to unlock what it holds: what it holds it
+     *   has left behind.
+     * - a thread that is leaving waits for nobody. See
+     *   TransitionFromSuspendedToRunnable, where this is asked before
+     *   settling down to wait for whoever suspended it.
+     */
+    Boolean IsUnregistering() const;
+
+    /**
+     * Said once, by the thread itself, at the top of
+     * NativeThreadList::Unregister.
+     */
+    void SetUnregistering();
+
+    /**
+     * Who asked for this thread to be suspended, by the token that says
+     * which thread that was (see mThreadToken for what a token is).
+     *
+     * Nothing is said here when nobody is asking, and what is said is said
+     * again by whoever asks last. It is read on the way out (see above) to
+     * tell "the one who suspended me is gone" from "the one who suspended me
+     * is still coming back for me" - only the first of those is a reason to
+     * stop waiting.
+     */
+    uint32_t GetSuspendRequesterToken() const;
+
     // If delta > 0 and (this != self or suspend_barrier is not null), this function may temporarily
     // release thread_suspend_count_lock_ internally.
     Boolean ModifySuspendCount(
@@ -90,6 +126,16 @@ public:
 
     // Transition from non-runnable to runnable state acquiring share on mutator_lock_.
     NativeThreadState TransitionFromSuspendedToRunnable();
+
+    /**
+     * Whether the thread that asked for this one to be suspended is no
+     * longer among the living. Answered by the thread list, and asked only
+     * while the asking is still on the books (see GetSuspendRequesterToken).
+     *
+     * Nothing is said when nobody is known to have asked: a suspension with
+     * no asker written down is left for whoever owns it to lift.
+     */
+    Boolean SuspensionRequesterIsGone() const;
 
     // Transition from runnable into a state where mutator privileges are denied. Releases share of
     // mutator lock.
@@ -355,6 +401,21 @@ private:
         uint32_t mThreadExitCheckCount;
     } mTls32;
 
+    /**
+     * True from the top of NativeThreadList::Unregister until the thread is
+     * gone. Read by whoever has this thread's monitor and wants to know
+     * whether it is still one of the living, and by this thread itself when
+     * it is asked to wait (see IsUnregistering).
+     */
+    volatile Boolean mUnregistering = false;
+
+    /**
+     * Who suspended this thread, if anybody has (see GetSuspendRequesterToken).
+     * Written under the thread suspend count lock, which is the lock every
+     * change of the suspend count is made under.
+     */
+    volatile uint32_t mSuspendRequesterToken = 0;
+
     struct PACKED(sizeof(void*)) tls_ptr_sized_values {
         tls_ptr_sized_values()
             : mStackEnd(nullptr),
@@ -451,6 +512,18 @@ inline int NativeThread::GetSuspendCount() const {
 
 inline uint32_t NativeThread::GetThreadId() const {
     return mTls32.mThinLockThreadId;
+}
+
+inline Boolean NativeThread::IsUnregistering() const {
+    return mUnregistering;
+}
+
+inline void NativeThread::SetUnregistering() {
+    mUnregistering = true;
+}
+
+inline uint32_t NativeThread::GetSuspendRequesterToken() const {
+    return mSuspendRequesterToken;
 }
 
 inline uint32_t NativeThread::GetThreadToken() const {

@@ -885,8 +885,24 @@ Boolean NativeThread::ModifySuspendCountInternal(
     }
 
     if (mTls32.mSuspendCount == 0) {
+        mSuspendRequesterToken = 0;
         AtomicClearFlag(kSuspendRequest);
     } else {
+        /**
+         * Somebody is asking: write down who, so that this thread - should
+         * it come to be leaving while the asking is still on the books -
+         * can tell "the one who suspended me is gone" from "the one who
+         * suspended me is still coming back for me" (see
+         * TransitionFromSuspendedToRunnable). Only the asking is written
+         * down here; the flag below is set exactly as it was before.
+         *
+         * A thread that suspends itself (SuspendAll does, through Register)
+         * writes itself down, and is therefore never one of the gone: it is
+         * standing right here.
+         */
+        if ((delta > 0) && (nullptr != self)) {
+            mSuspendRequesterToken = self->GetThreadToken();
+        }
         // Two bits might be set simultaneously.
         mTls32.mStateAndFlags.mAsAtomicInt.FetchAndOrSequentiallyConsistent(flags);
         TriggerSuspend();
@@ -971,6 +987,34 @@ void NativeThread::TransitionFromRunnableToSuspended(
     PassActiveSuspendBarriers();
 }
 
+Boolean NativeThread::SuspensionRequesterIsGone() const
+{
+    uint32_t token = mSuspendRequesterToken;
+    if (0 == token) {
+        return false;
+    }
+    NativeRuntime* runtime = NativeRuntime::Current();
+    if (nullptr == runtime) {
+        return false;
+    }
+    NativeThreadList* threadList = runtime->GetThreadList();
+    if (nullptr == threadList) {
+        return false;
+    }
+    /**
+     * Only the thread list is asked, and not the thread itself: by now it
+     * may be gone and taken its NativeThread with it.
+     *
+     * It is asked here, and not inside TransitionFromSuspendedToRunnable's
+     * wait, for the sake of the order the locks are taken in: that wait is
+     * made holding the suspend count lock, and registering a thread takes
+     * the thread list lock first and the suspend count lock second. Asking
+     * from in there would have the two in the wrong order.
+     */
+    NativeMutex::AutoLock lock(NativeThread::Current(), *Locks::sThreadListLock);
+    return nullptr == threadList->FindThreadByToken(token);
+}
+
 NativeThreadState NativeThread::TransitionFromSuspendedToRunnable()
 {
     union StateAndFlags oldStateAndFlags;
@@ -1003,6 +1047,43 @@ NativeThreadState NativeThread::TransitionFromSuspendedToRunnable()
         } else if ((oldStateAndFlags.mAsStruct.mFlags & kActiveSuspendBarrier) != 0) {
             PassActiveSuspendBarriers(this);
         } else if ((oldStateAndFlags.mAsStruct.mFlags & kSuspendRequest) != 0) {
+            /**
+             * A thread that is on its way out does not wait to be let go.
+             *
+             * It was suspended so that somebody could look at it - to make
+             * a monitor out of a thin lock, say - and that somebody may
+             * never come back: it may be waiting for a monitor of its own,
+             * or it may be gone already. Whatever it wanted can no longer
+             * be had from a thread that is leaving, and a thread that waits
+             * here holds on to the thread list's own way out of the process
+             * (nothing that has to pass the thread list can come to an end
+             * while a thread is standing in it), so the wait is not merely
+             * this thread's - it is everybody's.
+             *
+             * Only a suspension whose asker is gone is put down here. One
+             * whose asker is still among the living is left alone: that
+             * thread is still coming back for this one, and taking the
+             * suspension off its hands would leave it looking at a thread
+             * it believes is standing still.
+             */
+            if (IsUnregistering() && SuspensionRequesterIsGone()) {
+                NativeThread* threadToPass = nullptr;
+                {
+                    NativeMutex::AutoLock lock(threadToPass,
+                            *Locks::sThreadSuspendCountLock);
+                    while (GetSuspendCount() > 0) {
+                        ModifySuspendCount(this, -1, nullptr, false);
+                    }
+                }
+                Logger::E("NativeThread",
+                        "thread %u was left suspended by thread %u, which is"
+                        " gone: it puts the suspension down and goes on"
+                        " leaving",
+                        GetThreadId(),
+                        mSuspendRequesterToken & NativeThreadList::kThreadIdMask);
+                continue;
+            }
+
             // Wait while our suspend count is non-zero.
 
             // We pass null to the MutexLock as we may be in a situation where the

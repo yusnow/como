@@ -361,6 +361,17 @@ void NativeThreadList::Unregister(
 
     Logger::V("NativeThreadList", "ThreadList::Unregister() %s", self->ShortDump().string());
 
+    /**
+     * Said before anything else: from here on, a monitor that has this
+     * thread written down as its owner is told the owner is gone (see
+     * NativeMonitor::ThreadStillKnown), and this thread itself waits for
+     * nobody (see NativeThread::TransitionFromSuspendedToRunnable).
+     *
+     * It is said while the thread is still in the list and still whole, so
+     * that both of those are answered about a thread that can be looked at.
+     */
+    self->SetUnregistering();
+
     {
         NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
         ++mUnregisteringCount;

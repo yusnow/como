@@ -220,7 +220,32 @@ static Boolean ThreadStillKnown(
         return false;
     }
     NativeMutex::AutoLock lock(NativeThread::Current(), *Locks::sThreadListLock);
-    return nullptr != threadList->FindThreadByToken(token);
+    NativeThread* owner = threadList->FindThreadByToken(token);
+    if (nullptr == owner) {
+        return false;
+    }
+    /**
+     * A thread that is on its way out is not one of the living as far as a
+     * monitor is concerned.
+     *
+     * Leaving - taking itself off the thread list - is the last thing a
+     * thread does, and it does not come back from it to unlock anything:
+     * what it holds by then it has left behind. Waiting for such a thread
+     * is waiting for something that cannot happen, and it is not only the
+     * one waiting that pays for it: a thread that is leaving can be kept
+     * from leaving by a monitor of its own (the group it is removing itself
+     * from is one), so the monitor it left behind is held by a thread that
+     * is held by that monitor, and the two of them wait for each other for
+     * as long as the process lasts.
+     */
+    if (owner->IsUnregistering()) {
+        Logger::E("NativeMonitor",
+                "thread %u is still in the thread list but is leaving: it is"
+                " not one that will come back for what it holds",
+                token & NativeThreadList::kThreadIdMask);
+        return false;
+    }
+    return true;
 }
 
 ECode NativeMonitor::Lock(
@@ -396,7 +421,9 @@ ECode NativeMonitor::FailedUnlock(
          * else since. Not finding the thread is not a mistake here: it is one
          * of the things this message is for.
          */
-        currentOwner = (nullptr != monitor) ? monitor->GetOwnerToken() : 0;
+        // Unlock is holding mMonitorLock while it asks this of the monitor,
+        // and the lock is not one a thread may ask for twice.
+        currentOwner = (nullptr != monitor) ? monitor->GetOwnerTokenLocked() : 0;
         NativeThread* current = (0 == currentOwner) ? nullptr :
                 FindThreadByWhatItWasKnownBy(threadList, currentOwner);
         // Get short descriptions of the threads involved.
@@ -975,6 +1002,11 @@ uint32_t NativeMonitor::GetOwnerThreadId()
 uint32_t NativeMonitor::GetOwnerToken()
 {
     NativeMutex::AutoLock lock(NativeThread::Current(), mMonitorLock);
+    return GetOwnerTokenLocked();
+}
+
+uint32_t NativeMonitor::GetOwnerTokenLocked()
+{
     if (nullptr != mOwner) {
         return mOwnerToken;
     }
