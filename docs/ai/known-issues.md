@@ -119,6 +119,19 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 
 观测到的实际结果：有真实远端服务的客户端进程 term **成功**（`destroyed`）；只有 linger=-1 遗留 socket 的进程走超时分支（`left to itself`）—— 那正是上界存在的理由。`eventfd_probe6.c` 否掉了「`ctx_shutdown` 之后 term 回不来」这个猜想（四种组合都是 0.0–0.3 ms） | 中 | **已修（2026-10-06）**。同机 A/B：HEAD 与本次改动跑 `./tools/runAllTests.sh -t como_linux_x64_aubsan -s -f "rpc|monitor"` 均为 16 二进制 / 15 passed / 0 failed / 1 skipped / **114 例**（二分中每一版的读数见本行第 3 条）。`test/bug_hunting/zeromq` 11/11 连跑 5 次 |
 
+| B29 | `libcore/src/como/core/NativeMonitor.cpp` 的 `GetOwnerToken()`（被 `Unlock → FailedUnlock` 调用） | 一把监视器自己的锁**被同一条线程要了两次**：`Unlock` 开头 `NativeMutex::AutoLock lock(self, mMonitorLock)`，发现这把锁不是自己的之后进 `FailedUnlock`，后者在持着 `Locks::sThreadListLock` 的情况下调 `monitor->GetOwnerToken()`，而它第一句又是 `AutoLock(mMonitorLock)` —— `mMonitorLock` 的构造是 `mMonitorLock(String("a monitor lock"), kMonitorLock)`，**不可重入**，于是这条线程等自己。栈上认得出：`ExclusiveLock` 的 `this` 与 monitor 的 `this` 是同一个地址（它是第一个成员），`futex(val=1, timeout=0x0)`。
+**比自锁更糟的是它手里还握着 `sThreadListLock`**：所有要走线程表的线程（`InflateThinLocked → SuspendThreadByThreadId`）一起等下去，整个进程停住 | 高（一出现就是整个进程不动） | **已修（2026-10-07）**：新增 `GetOwnerTokenLocked()`（前提是调用者已持 `mMonitorLock`），`GetOwnerToken()` 现在只是「取锁 + 调它」，`FailedUnlock` 改调它。守护用例 `MonitorOwner.AThreadThatUnlocksWhatIsNotItsOwnIsAnsweredAndComesBack`（`test/bug_hunting/monitor`）：一条线程持锁并**把它加满到瘦锁记不住**（计数只有 12 位，连取 5000 次），于是它必然被写成完整的监视器；另一条线程去解它并不拥有的这把锁。改前那条线程永不回来（**10550 ms 判定 FAILED**，且进程仍能正常退出，不会拖住套件），改后 4 ms 答 `E_ILLEGAL_MONITOR_STATE_EXCEPTION`（`0x80010100`）。
+**用例为什么必须让监视器是完整的**：`MonitorExit` 的 `kThinLocked` 支传给 `FailedUnlock` 的 `monitor` 是 **nullptr**，那条路根本不问监视器 —— 用「另一条线程来争抢」造 fats 锁的写法实测**改前也 508 ms 通过**（假绿），因为争抢要自旋到 `GetMaxSpinsBeforeThinLockInflation()` 之后才 inflate，用例等不起也不知道等多久 |
+| B30 | `libcore/src/como/core/NativeObject.cpp` 的 `PrettyTypeOf()` | `obj->GetCoclass(mc)` 的返回值没问、`mc` 也没判空就 `mc->GetNamespace(ns)`。没有 coclass 的对象（`new core::SyncObject()` 这种直接造出来的 C++ 对象）让 `mc` 是空的，于是**在打这条诊断的当场 SEGV**（`NativeObject.cpp:64`，读零页）。它只被 `FailedUnlock` 的五条日志调用 —— 一条为说明情况而写的日志把进程带走，与 B24 那两个 walker 同一个形状 | 中（只在被要求说出对象类型时） | **已修（2026-10-07）**：拿不到 coclass 就答 `"an object no coclass is known for"`；`mCcmObject` 为空答 `"null"`。判据就是 B29 那条用例 —— 它当初是踩着这个 SEGV 才走到 B29 的（两者都在同一条诊断路径上） |
+| B31 | `libcore/src/como/core/NativeThreadList.cpp` 的 `Unregister()` 顺序（`:374` 的 `self->Destroy()` 在 `:393` 的 `mList.remove(self)` **之前**） | 一条正在退出的线程**还留在线程表里**就去抢 ThreadGroup 那把锁（`Destroy → RemoveFromThreadGroup → ThreadGroup::ThreadTerminated` 正是抢它的地方）。抢不到就永远停在 `Destroy`，也就永远到不了 `mList.remove`。而 `NativeMonitor::Lock()` 的自救 —— 等满 `kOrphanCheckAfterMs`=3000 ms 之后问 `ThreadStillKnown()`，后者用 `FindThreadByToken()` 遍历 mList 比对 token（`NativeMonitor.cpp:296-325`）—— 因为那条线程还在表里而**永远答「还在」**，于是从不打印 `left locked ... taking the monitor over`、也从不接管 → 死锁永久化。
+现场（压测开局）：4 条线程堵在同一把 ThreadGroup 的监视器（`SyncObject 0x511000000908` → `NativeMonitor obj 0x5020000000d0`），3 条是正在退出的（`ThreadGroup::ThreadTerminated ← RemoveFromThreadGroup ← Destroy ← Unregister`）、1 条是正在建的（`ThreadGroup::AddUnstarted ← Thread::Init`），**十一条线程里没有一条在栈上握着那把锁**；日志 `waited 3000/6000/9000 ms for 0x…d0, held by thread 26` 就是每 3 秒问一次、每次都答「还在」。
+旁证（说明机制本身是好的，只对这把锁失效）：同一份日志里另一把 `0x5210000068f0` **成功**被判孤儿并接管（`left locked by thread 20, which is gone: taking the monitor over`）—— 因为它的持有者已经从 mList 摘掉了 | 高（压测开局硬死锁；12 线程随机场景下约 7% 的轮次命中） | **已修（2026-10-07）**：`NativeThread` 新增 `mUnregistering`（`IsUnregistering()` / `SetUnregistering()`），由 `NativeThreadList::Unregister` 在**最开头**置上 —— 在 `self->Destroy()` 之前、也在 `++mUnregisteringCount` 之前 —— 此后 `NativeMonitor::ThreadStillKnown` 查到这样一条线程就答「不在了」。改的是这个判据而不是 `Unregister` 的顺序：把 `mList.remove(self)` 提到 `Destroy()` 之前会让一条还在跑的线程从线程表里消失（`SuspendThreadByThreadId` 会答 null、`WaitForOtherNonDaemonThreadsToExit` 会算错），而这里要说的正是「它还在表里，但它是要走的」。
+守护用例 `MonitorOwner.AMonitorLeftByAThreadThatIsLeavingIsGivenToTheNextCaller`（`test/bug_hunting/monitor`）：**握住这个进程的主 ThreadGroup**（`Thread::GetCurrentThread` → `GetThreadGroup` → `SyncObject::From`；`ThreadGroup` 是 `SyncObject`，而每条线程离开时都要把自己从组里摘掉），于是那条线程走完了 `Run`、进了 `Unregister`、卡在 `ThreadGroup::ThreadTerminated` —— 正在离开、仍在线程表里、且握着没还的监视器。判据是另一条线程能否拿到那把锁。改前 **FAILED（16070 ms，等满 15 秒上限）**，且日志**逐字复现压测现场**：`waited 3000 / 6000 / 9000 ms for 0x5020000023f0, held by thread 2`；改后 **OK（3004 ms）**，日志是 `thread 2 is still in the thread list but is leaving` → `taking the monitor over from it`。**那把锁必须是完整的监视器**（递归取 5000 次撑爆瘦锁的 12 位计数）：瘦锁那条路根本不进孤儿检查，只会永远自旋。
+（压测里的取证方法仍留着：父 shell 判活 + `exec gdb -p`，脚本 `/home/xilong/hd8t/tmp/como-probe/rollp.sh`；本条现在有确定性用例，不必再靠它） |
+| B32 | 被挂起的线程等一个不会再来的恢复（`NativeThreadList::SuspendThreadByThreadId` 与 `NativeThread::TransitionFromSuspendedToRunnable`） | 挂起者先没了（或自己卡在别处），被挂起者就在 `TransitionFromSuspendedToRunnable` 里无限期等下去（`futex(timeout=0x0)`，栈上 `self=0x0`）。`SuspendThreadByThreadId` 那边**有**超时保护（`mThreadSuspendTimeoutNs`，超时会 `ModifySuspendCount(soa.Self(), -1)` 并答 nullptr），所以「永久挂起」意味着挂起者**在走到超时那一步之前就没了**。B29 修好之前正是这样：自锁的那条线程握着 `sThreadListLock`，4 条准备挂起别人的线程连表都进不去，它们要挂的目标就永远醒不过来 | 高 | **已修（2026-10-07，但这一条没有确定性用例，见下）**：`NativeThread` 新增 `mSuspendRequesterToken` —— `ModifySuspendCountInternal` 在每次 delta>0 时写下是谁在要求挂起（suspend count 归零时清掉），「谁」是那个线程的 token 而不是指针，理由与监视器记 `mOwnerToken` 是同一个（见 B26 那条）。`TransitionFromSuspendedToRunnable` 在**进入等待之前**（还没有取 suspend count 锁的时候，因为登记一条线程是先取线程表锁、后取 suspend count 锁，反过来取会有死锁）问一遍：本线程正在离开（B31 那个 `IsUnregistering`）**并且**要求挂起它的那条线程已经不在线程表里了 —— 那就自己把挂起放下（`ModifySuspendCount(-1)` 直到归零），记一笔日志，继续走完离开。
+两条边界是刻意的：**要求挂起的人还活着时不自己放下**（它还会回来 `Resume`，替它把挂起摘掉会让它以为这条线程还站着不动 —— `SuspendThreadByThreadId` 里 `CHECK(thread->GetSuspendCount() > 0)` 会就此 abort）；**自己挂自己的**（`SuspendAll` 经 `Register` 走的那条路）写下的是自己，当然还在，也不放下。
+**为什么没有确定性用例**：挂起只能由运行时自己发起（`InflateThinLocked` 为把瘦锁写成完整监视器而挂起持有者），要造就得让「发起挂起的线程在挂起之后、在 `Resume` 之前消失」，而那条路径上没有一处是测试能插进一把锁的地方。所以这一条只有代码论证 —— 与 B4 的 `isFull`/`isEmpty` 同一条规矩：造不出判据就不编一个假的。它能被观察到的地方是压测（修复前 12 线程随机场景下约 7% 的轮次命中这一类） |
+
 ## C. 不能碰 / 不要随便改的地方
 
 | 位置 | 约束 |
@@ -133,7 +146,15 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 
 ## D. 想接着做的 TODO（按价值排序）
 
-1. **B5（ZMQ 退出期 teardown UAF）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
+1. **摇号验证 B31 / B32，并看看还有没有第三种**（两条都已修：B31 有确定性用例，B32 只有代码论证）。
+   基线是 B29/B30 修好之后摇的那 48 轮（12 线程随机、duration 10 s 的短轮，父 shell 判活 + `exec gdb -p`），
+   **48 轮里出 2 次**，两次都是 B31/B32 的形状、无一是 B29 那一种。B31/B32 修好之后**又摇了 24 轮，0 次卡住、
+   0 条 monitor 警告**（`waited N ms` / `left locked` 一条都没有）—— 与"修好了"一致，但**统计力度要说清**：
+   按 4.2%/轮算，24 轮的期望是 1 次，一次都没出的概率约 37%，所以它只能说明"没有反向证据"，不足以证伪。
+   要真正确认还得多摇（比如再 48 轮）或者拿压测里那把 ThreadGroup 的锁做与 B31 用例同形的确定性探针。
+   压测脚本与取证方法见 testing.md，脚本 `/home/xilong/hd8t/tmp/como-probe/rollp.sh`（跑之前要起
+   servicemanager 与三个 `--name rpcserviceZMQ1/2/3` 的服务；**跑完记得 pkill**，它们不会自己退）。
+2. **B5（ZMQ 退出期 teardown UAF）**：按前一轮设计过的探针做——「起服务 + 让另一个进程在它退出时继续发请求」，
    这样退出期还在跑的才是运行时自己的线程，而不是探针自己的 feeder。（B6 那一半已修，见上表。）
 2. **A3**：先想清 CFSO 过期该由谁驱动，再落地。
 3. **A1**：如果哪天又见到 `GetThreadId ← NativeMonitor::Lock` 形状的栈，按 A1 里的方法先把两条假设分清楚。
