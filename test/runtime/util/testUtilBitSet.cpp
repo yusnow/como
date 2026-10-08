@@ -318,6 +318,61 @@ TEST(BitSet, TheSameQuestionAskedOfAWordInsteadOfASet)
     EXPECT_TRUE(BitSet64::isEmpty(word64));
 }
 
+/**
+ * What is asked of a bit that is not in the set.
+ *
+ * A shift by the whole width of the word - 32 in a set of 32 - is not a shift:
+ * what it asks for is undefined, and on the machines this runs on it came back
+ * as a shift by n % 32, so marking bit 32 marked bit 0 and said nothing about
+ * the asking. A bit the set does not have has no value, cannot be marked, and
+ * what stands before the end of the set is the whole of it.
+ */
+TEST(BitSet32, ABitTheSetDoesNotHaveHasNoValueAndCannotBeMarked)
+{
+    EXPECT_EQ(0UL, BitSet32::valueForBit(32));
+    EXPECT_EQ(0UL, BitSet32::valueForBit(33));
+    EXPECT_EQ(0UL, BitSet32::valueForBit((uint32_t)-1));
+
+    BitSet32 set;
+
+    set.markBit(32);
+    EXPECT_EQ(0u, set.count()) << "what was marked was not bit 32";
+    EXPECT_FALSE(set.hasBit(32));
+    EXPECT_FALSE(set.hasBit(0)) << "the shift came back as a shift by 0";
+
+    set.clearBit(32);           // asking it of that bit is harmless too
+    EXPECT_EQ(0u, set.count());
+
+    set.markBit(3);
+    EXPECT_EQ(1u, set.count());
+    EXPECT_EQ(0u, set.getIndexOfBit(0));
+    EXPECT_EQ(1u, set.getIndexOfBit(4));
+    EXPECT_EQ(1u, set.getIndexOfBit(32)) << "all of the set stands before its end";
+    EXPECT_EQ(1u, set.getIndexOfBit((uint32_t)-1));
+}
+
+TEST(BitSet64, ABitTheSetDoesNotHaveHasNoValueAndCannotBeMarked)
+{
+    EXPECT_EQ(0ULL, BitSet64::valueForBit(64));
+    EXPECT_EQ(0ULL, BitSet64::valueForBit(65));
+    EXPECT_EQ(0ULL, BitSet64::valueForBit((uint32_t)-1));
+
+    BitSet64 set;
+
+    set.markBit(64);
+    EXPECT_EQ(0u, set.count()) << "what was marked was not bit 64";
+    EXPECT_FALSE(set.hasBit(64));
+    EXPECT_FALSE(set.hasBit(0)) << "the shift came back as a shift by 0";
+
+    set.clearBit(64);
+    EXPECT_EQ(0u, set.count());
+
+    set.markBit(63);
+    EXPECT_EQ(1u, set.count());
+    EXPECT_EQ(1u, set.getIndexOfBit(64)) << "all of the set stands before its end";
+    EXPECT_EQ(1u, set.getIndexOfBit((uint32_t)-1));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

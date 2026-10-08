@@ -55,7 +55,14 @@ struct BitSet32 {
     // Gets the value associated with a particular bit index.
     static inline uint32_t valueForBit(uint32_t n)
     {
-        return 0x80000000UL >> n;
+        /**
+         * A shift by the whole width - or by more than it - is not a shift:
+         * what it asks for is undefined, and on the machines this runs on it
+         * comes back as a shift by n % 32, which stands for another bit than
+         * the one asked for and says nothing about the asking. There is no
+         * bit 32 in a set of 32, so there is no value for it.
+         */
+        return (n < 32) ? (0x80000000UL >> n) : 0UL;
     }
 
     // Clears the bit set.
@@ -222,7 +229,13 @@ struct BitSet32 {
 
     static inline uint32_t getIndexOfBit(uint32_t value, uint32_t n)
     {
-        return __builtin_popcountl(value & ~(0xffffffffUL >> n));
+        /**
+         * The mask is what stands before the nth bit, and asking for the whole
+         * width of it - or for more - shifts by n % 32 again. What stands
+         * before the end of the set is the whole set.
+         */
+        return __builtin_popcountl(value & ~((n < 32) ? (0xffffffffUL >> n)
+                                                     : 0UL));
     }
 
     inline bool operator== (const BitSet32& other) const
@@ -291,7 +304,8 @@ struct BitSet64 {
     // Gets the value associated with a particular bit index.
     static inline uint64_t valueForBit(uint32_t n)
     {
-        return 0x8000000000000000ULL >> n;
+        // The same for 64: see BitSet32::valueForBit. There is no bit 64.
+        return (n < 64) ? (0x8000000000000000ULL >> n) : 0ULL;
     }
 
     // Clears the bit set.
@@ -458,7 +472,9 @@ struct BitSet64 {
 
     static inline uint32_t getIndexOfBit(uint64_t value, uint32_t n)
     {
-        return __builtin_popcountll(value & ~(0xffffffffffffffffULL >> n));
+        // The same for 64: see BitSet32::getIndexOfBit.
+        return __builtin_popcountll(value & ~((n < 64)
+                                        ? (0xffffffffffffffffULL >> n) : 0ULL));
     }
 
     inline bool operator== (const BitSet64& other) const
