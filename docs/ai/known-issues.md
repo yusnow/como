@@ -149,6 +149,8 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 
 | B45 | `test/llm_device/agent/main.cpp` 的 `LlmConcurrent.SeveralAgentsOnTheSameDeviceAtOnce`（**测试自己的 bug，不是运行时的**） | 用 `std::vector<bool> arrived` 记四条线程各自有没有「到达设备」。`vector<bool>` 是位压缩的，四个不同下标落在同一个字节里，并发写互相盖掉 → 到了的线程被读成没到。断言报的是「设备没到」（`did not reach the device`），而设备每次都在：在 `Arrive` 三步上各打一个点、并用 `strings` 确认那几个点确实编进了二进制之后，10 次失败里**一次都没触发** —— 「没到」不是没到，是「到了」这个事实被写丢了。同一用例里其余的 `vector<int>` 都不受影响（不同下标是不同地址），这正是它难查的地方 | 中（**套件假红**） | **已修**：改成 `std::vector<char>`（每元素一个字节，写就是整个写）。判据：改前 10 次里 3 次失败（另测 5 次里 3 次、4 次里 3 次等多组），改后 10 次 0 失败、完整二进制 15/15。技法已写进 `testing.md` §5.12 |
 
+| B46 | `CZMQParcel::ReadComponentID` / `CDBusParcel::ReadComponentID` / `CBinderParcel::ReadComponentID`（binder 那处本机不编译） | 把一个 ComponentID 读出来时，uri 是文本，得另要一块地方放它。那块地方没要到的时候照样 `return NOERROR` —— 调用方拿到一个「办成了」但 `mUri` 为空的 id，后面拿它比 uri、问它多长，就是把一个没有名字的组件当有名组件用。下游目前都判空，所以不崩，也正因为不崩，它连一行日志都没有。binder 那处还多一条：`readCString()` 的返回值直接交给 `strlen()`，而它可以是 nullptr | 中（静默错，不崩） | **已修**：拿不到那块地方就回 `E_OUT_OF_MEMORY_ERROR`；binder 加 `readCString()` 判空。判据（LD_PRELOAD 让分配失败，见 `testing.md` §5.13）：改前 `200 answered, 0 refused, 1 answered without the uri`（FAILED），改后 `199 answered, 1 refused, 0 answered without the uri`（OK）。parcel 19/19、reflect 33/33 两棵树都过 |
+
 ## C. 不能碰 / 不要随便改的地方
 
 | 位置 | 约束 |

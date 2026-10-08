@@ -368,6 +368,31 @@ done
 正是它难查的地方：同一个用例里只有「是否到达」这一路在丢。
 ```
 
+### 5.13 让分配失败：LD_PRELOAD 一个会拒绝的 malloc（2026-10-08）
+
+```text
+Runtime 里有一整类错只在「要内存没要到」的时候才存在，而它平时从不发生，所以
+没有任何现有测试走得到。让 malloc 按需说「没有」，那类错就变成可问的：
+
+    gcc -shared -fPIC -o mallocfail.so mallocfail.c -ldl
+    LD_PRELOAD=./mallocfail.so MALLOCFAIL_SIZE=1 MALLOCFAIL_EVERY=1000 ./testBugHuntParcel
+
+开关：MALLOCFAIL_SIZE（只拒绝 >= 该大小的）、MALLOCFAIL_EVERY（每 N 次拒绝一次）、
+MALLOCFAIL_AFTER（头 N 次放过，让程序先把环境搭起来）、MALLOCFAIL_LOG。
+判据不是「有没有崩」，而是「答成功的时候是不是真的把东西交出来了」—— 一个答
+NOERROR 却什么都没给的函数比崩更难查。
+
+三个坑（都踩过）：
+1. LD_PRELOAD 里 libasan 要放在**后面**。写 "$(gcc -print-file-name=libasan.so):mallocfail.so"
+   的话，malloc 先解析到 libasan 那份，钩子根本不会被调到（表现是 0 次拒绝、用例
+   莫名全绿 —— 假绿）。
+2. 让**所有**分配失败，进程会先死在别人手里：libzmq 拿到 NULL 就抛 bad_alloc
+   （socket_base.cpp FATAL ERROR: OUT OF MEMORY），被测的那行根本没走到。要**稀疏**
+   注入（EVERY=1000 这种），让失败只在被测的循环里偶尔落一次。
+3. 带 ASan 的树里，ASan 自己也靠 malloc，全拒会让它自己先死。判据类的注入实验放在
+   release 树跑更省心。
+```
+
 ## 6. 探针（instrument）规则
 
 ```text
