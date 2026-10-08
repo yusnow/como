@@ -55,7 +55,16 @@ __attribute__((noinline)) volatile char *ThreadStack::ReserveStack(volatile char
     if ((! getrlimit(RLIMIT_STACK, &rl)) && (rl.rlim_cur == RLIM_INFINITY))
         return 0;
 
-    if (size < stack_check_margin) {
+    /**
+     * Both margins are taken off before anything is done with what is left, so
+     * a size that cannot spare both of them is not a size to work with. Asked
+     * for just over one margin - 4097, say - the second subtraction went past
+     * the bottom of size_t, and what was left was not a length but a number
+     * near the top: `stack_start -= size` then walked the pointer off in the
+     * other direction, and the alloca that follows asked for that.
+     */
+    if ((size < stack_check_margin) ||
+                        (size - stack_check_margin < sizeof(buf))) {
         return 0;
     }
 
