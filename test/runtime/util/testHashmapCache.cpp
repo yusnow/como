@@ -90,6 +90,48 @@ TEST(HashMapCache, TestCleanUpExpiredData)
     EXPECT_EQ(cache.ContainsKey(key), false);
 }
 
+/**
+ * A taker that has gone away - a caller whose process died right after it
+ * took an entry - never hands its reference back with Remove(). Getting past
+ * a taker like that is what the timeout is here for: an entry somebody is
+ * still holding on paper is still one that has to be taken out when its
+ * time is up, or it stays in for good. So being held is not a reason to
+ * keep it, and this case is here to keep anybody from making it one.
+ */
+TEST(HashMapCache, AnEntryNobodyIsGoingToHandBackIsTakenOutAnyway)
+{
+    /**
+     * One second is both how long an entry may live and how often the
+     * clean-up may be asked to run - the period is the shorter of the two,
+     * so this does not have to wait minutes for the clean-up to be let in.
+     */
+    como::HashMapCache<Integer, String> cache(5, 1);
+
+    Integer key = 1;
+    String value = "Value1";
+    cache.Put(key, value, 10);
+
+    /**
+     * Get() is the lookup that takes a reference, and this one is never
+     * handed back - the way it would not be if the taker had died. That
+     * Get() really does add one is what
+     * TestGetHoldsReferenceUntilHandedBack stands for.
+     */
+    EXPECT_EQ(cache.Get(key), value);
+
+    sleep(2);
+
+    /**
+     * Expired, and taken out all the same. What is given up here is the
+     * bucket; the taker was given a copy of the value, so nothing it holds
+     * is freed under it.
+     */
+    EXPECT_EQ(1, cache.CleanUpExpiredData())
+              << "an entry nobody was going to hand back was left in";
+    EXPECT_EQ(cache.ContainsKey(key), false)
+              << "an entry nobody was going to hand back was left in";
+}
+
 TEST(HashMapCache, TestGetValues)
 {
     como::HashMapCache<Integer, String> cache;

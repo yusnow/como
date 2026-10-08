@@ -983,11 +983,16 @@ TEST(ParcelBoundary, DataThatIsNotThere)
         Long size = 0;
         EXPECT_EQ(NOERROR, parcel->GetDataSize(size));
 
-        // A size of nothing leaves what is there alone.
+        /**
+         * Being told to hold nothing is a request to hold nothing. What a
+         * parcel holds is what is read out of it, so leaving these bytes in
+         * it leaves the message before this one there to be read as this
+         * one - and all the while it answers that it did what was asked.
+         */
         EXPECT_EQ(NOERROR, parcel->SetData(0, 0));
         Long after = 0;
         EXPECT_EQ(NOERROR, parcel->GetDataSize(after));
-        EXPECT_EQ(size, after);
+        EXPECT_EQ(0, after);
 
         // Bytes asked for that are not handed over: they are not copied out
         // of nowhere at all, and the answer is that they are not.
@@ -1445,6 +1450,126 @@ TEST(ParcelBoundary, AnObjectReferenceThatSaysItIsParcelable)
                       << " nor refused: crosses whole - " << crosses;
             ExpectWithinData(parcel);
         }
+    }
+}
+
+/**
+ * Being told to hold nothing is a request about what the parcel holds, not a
+ * request about nothing at all. What a parcel holds is what is read out of
+ * it, so a parcel that answers without emptying itself hands the message
+ * before this one over twice: it is still there to be read as this one.
+ */
+TEST(ParcelBoundary, BeingToldToHoldNothingLeavesNothingInIt)
+{
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> parcel;
+        if (! MakeParcel(type, parcel)) {
+            continue;
+        }
+
+        // Something is in it first, the way a message that has been read
+        // leaves its bytes behind in it.
+        EXPECT_EQ(NOERROR, parcel->WriteInteger(1));
+        EXPECT_EQ(NOERROR, parcel->WriteString(String("como.server")));
+
+        Long before = 0;
+        EXPECT_EQ(NOERROR, parcel->GetDataSize(before));
+        ASSERT_TRUE(before > 0) << "nothing was written, to hold nothing over";
+
+        EXPECT_EQ(NOERROR, parcel->SetData(0, 0));
+
+        Long after = 0;
+        EXPECT_EQ(NOERROR, parcel->GetDataSize(after));
+        EXPECT_EQ(0, after) << "a parcel told to hold nothing still holds "
+                            << before << " bytes of the message before";
+
+        // And what follows is answered as reading past its end, not as those
+        // bytes again.
+        Integer what = 0;
+        EXPECT_TRUE(FAILED(parcel->ReadInteger(what)))
+                  << "a parcel told to hold nothing answered " << what
+                  << " out of the message before";
+    }
+}
+
+/**
+ * Whether an object crosses a parcel whole is read out of the bytes and
+ * believed, so the object itself is asked to read itself out of them - and
+ * what it answers to that is what decides whether the reference is handed
+ * over. One that could not be read is refused: handing it over would be
+ * handing over an object that was never made out of these bytes, with the
+ * rest of the parcel left behind it for nobody to read as its insides.
+ */
+TEST(ParcelBoundary, AnObjectThatCannotBeReadOutOfTheParcelIsRefused)
+{
+    AutoPtr<IClassLoader> loader;
+    ASSERT_EQ(NOERROR, CoGetBootClassLoader(loader));
+    ASSERT_TRUE(loader != nullptr);
+
+    // An object that is one of these is needed, so the component that has
+    // one has to be loaded: what is being asked about is the answer it gives
+    // about itself, not any coclass.
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, loader->LoadComponent(String("RPCTestUnit.so"),
+                                                                component));
+    ASSERT_TRUE(component != nullptr);
+
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, component->GetCoclass(
+                     String("como::test::rpc::CParcelableTestObject"), klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    CoclassID cid;
+    ASSERT_EQ(NOERROR, klass->GetCoclassID(cid));
+
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, klass->GetInterfaceNumber(intfNumber));
+    ASSERT_TRUE(intfNumber > 0);
+    Array<IMetaInterface*> intfs(intfNumber);
+    ASSERT_EQ(NOERROR, klass->GetAllInterfaces(intfs));
+    ASSERT_TRUE(nullptr != intfs[0]);
+    InterfaceID iid;
+    ASSERT_EQ(NOERROR, intfs[0]->GetInterfaceID(iid));
+
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> whole;
+        if (! MakeParcel(type, whole)) {
+            continue;
+        }
+
+        AutoPtr<IInterface> made;
+        ASSERT_EQ(NOERROR, CoCreateObjectInstance(cid, iid, loader,
+                                                  (IInterface**)&made));
+        ASSERT_TRUE(made != nullptr);
+
+        ASSERT_EQ(NOERROR, whole->WriteInterface(made));
+
+        HANDLE data = 0;
+        Long size = 0;
+        ASSERT_EQ(NOERROR, whole->GetData(data));
+        ASSERT_EQ(NOERROR, whole->GetDataSize(size));
+
+        /**
+         * What the object writes of itself comes after its reference, so the
+         * last four bytes are what the object is made of. Taking them away
+         * leaves a reference that is whole and an object that cannot be read
+         * out of these bytes.
+         */
+        ASSERT_TRUE(size > 4) << "a parcelable object wrote nothing of itself";
+
+        AutoPtr<IParcel> cut;
+        if (! MakeParcel(type, cut)) {
+            continue;
+        }
+        ASSERT_EQ(NOERROR, cut->SetData(data, size - 4));
+        Long zero = 0;
+        ASSERT_EQ(NOERROR, cut->SetDataPosition(zero));
+
+        AutoPtr<IInterface> object;
+        ECode ec = cut->ReadInterface(object);
+        EXPECT_TRUE(FAILED(ec)) << "an object that could not be read out of"
+                                   " these bytes was handed over all the same";
+        EXPECT_TRUE(nullptr == object);
     }
 }
 

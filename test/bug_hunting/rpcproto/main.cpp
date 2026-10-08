@@ -1432,3 +1432,151 @@ TEST(RPCProto, AnArgumentTheCalleeLooksAfterIsNotMadeByWhoeverAsks)
         delete limits;
     }
 }
+
+/**
+ * What a parcel of its own is asked: an array of arrays, written and read back,
+ * with no service and no peer anywhere near it.
+ *
+ * The kind an array carries is the kind of its ELEMENTS, so the array of arrays
+ * says Array and each array inside it says String. Those kinds are the whole of
+ * what the parcel reads to know what to write. While they were missing it wrote
+ * the kind and the count, no payload at all, and answered NOERROR for it, and
+ * the reading side answered NOERROR for an array holding nothing - so whoever
+ * sent them lost every element and neither side was told a thing.
+ *
+ * The array a caller puts into the array of arrays is put into raw memory that
+ * was never constructed, so it has no kind of its own: only the assignment can
+ * give it one, which is why the kinds are asked of the array before anything is
+ * written.
+ */
+TEST(RPCProto, AnArrayOfArraysComesBackElementByElement)
+{
+    Array<Array<String>> outer(2);
+    Array<String> first(2);
+    first[0] = String("aa");
+    first[1] = String("bb");
+    Array<String> second(1);
+    second[0] = String("cc");
+    outer[0] = first;
+    outer[1] = second;
+
+    ASSERT_EQ(TypeKind::Array, outer.mType)
+              << "the array of arrays does not say that it holds arrays";
+    ASSERT_EQ(TypeKind::String, outer[0].mType)
+              << "an array put into the array of arrays did not bring the kind"
+              << " of its elements with it";
+    ASSERT_EQ(TypeKind::String, outer[1].mType)
+              << "an array put into the array of arrays did not bring the kind"
+              << " of its elements with it";
+
+    AutoPtr<IParcel> writer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+
+    Long before = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(before));
+
+    ECode ec = writer->WriteArray(outer);
+    EXPECT_EQ(NOERROR, ec)
+              << "writing an array of arrays was answered as a failure: ec is 0x"
+              << std::hex << (unsigned long)ec;
+
+    Long after = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(after));
+
+    /**
+     * The kind and the count are written first and take a handful of bytes
+     * between them; the payload is what tells the two apart. Three strings
+     * cannot be written in that handful.
+     */
+    EXPECT_GT(after - before, 8)
+              << (after - before) << " bytes were written for two arrays"
+              << " holding three strings between them: the elements were"
+              << " dropped and the write still answered as if it had worked";
+
+    ASSERT_EQ(NOERROR, writer->SetDataPosition(0));
+
+    Triple t;
+    ec = writer->ReadArray(&t);
+    ASSERT_EQ(NOERROR, ec)
+              << "reading the array of arrays was answered as a failure: ec is"
+              << " 0x" << std::hex << (unsigned long)ec;
+
+    ASSERT_EQ(2, t.mSize)
+              << "what came back does not hold the two arrays that went in: it"
+              << " holds " << t.mSize;
+    ASSERT_EQ(TypeKind::Array, t.mType)
+              << "what came back does not say that it holds arrays";
+    ASSERT_TRUE(nullptr != t.mData) << "what came back holds nothing";
+
+    Triple* elements = reinterpret_cast<Triple*>(t.mData);
+
+    const Long lengths[] = { 2, 1 };
+    const char* expected[] = { "aa", "bb", "cc" };
+    Long seen = 0;
+    for (Long i = 0;  i < t.mSize;  i++) {
+        ASSERT_EQ(lengths[i], elements[i].mSize)
+                  << "the array at " << i << " does not hold the " << lengths[i]
+                  << " it was given: it holds " << elements[i].mSize;
+        ASSERT_EQ(TypeKind::String, elements[i].mType)
+                  << "the array at " << i << " does not say it holds strings";
+        ASSERT_TRUE(nullptr != elements[i].mData)
+                  << "the array at " << i << " holds nothing";
+
+        String* strings = reinterpret_cast<String*>(elements[i].mData);
+        for (Long j = 0;  j < elements[i].mSize;  j++) {
+            EXPECT_TRUE(String(expected[seen]).Equals(strings[j]))
+                      << "the string at " << j << " of the array at " << i
+                      << " came back as \"" << strings[j].string()
+                      << "\" instead of \"" << expected[seen] << "\"";
+            seen++;
+        }
+    }
+    EXPECT_EQ(3, seen) << "only " << seen << " of the three strings came back";
+}
+
+/**
+ * The same asking of an array that is not an array of arrays, so that the case
+ * above is not one that every array fails: a flat array of strings has always
+ * come back, and it is the one that has to keep coming back.
+ */
+TEST(RPCProto, AnArrayOfStringsComesBackElementByElement)
+{
+    Array<String> flat(2);
+    flat[0] = String("aa");
+    flat[1] = String("bb");
+
+    ASSERT_EQ(TypeKind::String, flat.mType)
+              << "an array of strings does not say that it holds strings";
+
+    AutoPtr<IParcel> writer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+
+    Long before = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(before));
+
+    ECode ec = writer->WriteArray(flat);
+    EXPECT_EQ(NOERROR, ec)
+              << "writing an array of strings was answered as a failure: ec is"
+              << " 0x" << std::hex << (unsigned long)ec;
+
+    Long after = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(after));
+    EXPECT_GT(after - before, 8)
+              << (after - before) << " bytes were written for two strings";
+
+    ASSERT_EQ(NOERROR, writer->SetDataPosition(0));
+
+    Triple t;
+    ec = writer->ReadArray(&t);
+    ASSERT_EQ(NOERROR, ec)
+              << "reading an array of strings was answered as a failure: ec is"
+              << " 0x" << std::hex << (unsigned long)ec;
+
+    ASSERT_EQ(2, t.mSize) << "what came back holds " << t.mSize;
+    ASSERT_EQ(TypeKind::String, t.mType);
+
+    String* strings = reinterpret_cast<String*>(t.mData);
+    ASSERT_TRUE(nullptr != strings);
+    EXPECT_TRUE(String("aa").Equals(strings[0]));
+    EXPECT_TRUE(String("bb").Equals(strings[1]));
+}

@@ -52,8 +52,14 @@ ECode CParcelableTestObject::GetValue(
 ECode CParcelableTestObject::ReadFromParcel(
     /* [in] */ IParcel* source)
 {
-    source->ReadInteger(mValue);
-    return NOERROR;
+    /**
+     * What this object is made of is one Integer, and whether it got one is
+     * what the read says - not something to be assumed because a read was
+     * attempted. Saying so is the whole of what this one has to answer: a
+     * caller that is told it went well cannot tell an object that was read
+     * from one that was left as it was.
+     */
+    return source->ReadInteger(mValue);
 }
 
 ECode CParcelableTestObject::WriteToParcel(
