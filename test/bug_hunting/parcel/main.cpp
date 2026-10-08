@@ -173,6 +173,80 @@ TEST(ParcelKind, WhichKindsWereAskedAbout)
     EXPECT_GT(made, 0);
 }
 
+
+/**
+ * What is asked here is only asked when somebody outside is making allocations
+ * fail - LD_PRELOAD of a malloc that says no - because the thing being asked
+ * about only exists on the path where memory was asked for and not given.
+ *
+ *   LD_PRELOAD=".../mallocfail.so" MALLOCFAIL_SIZE=1 MALLOCFAIL_AFTER=<n> \
+ *       ./testBugHuntParcel --gtest_filter='ParcelOutOfMemory.*'
+ *
+ * A parcel reads a component id out of itself: the uuid comes first, and then
+ * the uri, which is text and has to be copied out of the parcel into a place
+ * of its own. There is a moment when that place is asked for and can be
+ * refused. What must not happen then is the answer "done" with no uri in the
+ * id - a caller that was told it worked goes on to ask how long the uri is,
+ * and comparing an id that has one with an id that has none is how a service
+ * stops being found.
+ *
+ * It is walked many times over with the failing allocation moving from one
+ * call to the next, so that the refusal lands on a different ask each time:
+ * whether it is answered by a code or by a refusal is up to the parcel, but
+ * answering "done" without the uri is not.
+ */
+TEST(ParcelOutOfMemory, AnIdWhoseUriCannotBeHeldIsNotAnsweredWithoutIt)
+{
+    if (nullptr == getenv("MALLOCFAIL_SIZE")) {
+        printf("  (nothing is asked here unless allocations are being made to"
+               " fail: LD_PRELOAD=<mallocfail.so> MALLOCFAIL_SIZE=1)\n");
+        return;
+    }
+
+    Long refused = 0, answered = 0, answeredWithoutUri = 0;
+
+    for (int round = 0;  round < 200;  round++) {
+        AutoPtr<IParcel> parcel;
+        if (! MakeParcel(RPCType::Local, parcel)) {
+            continue;
+        }
+
+        ComponentID cidOut = ComponentIdOf(11, "como://test/component");
+        CoclassID kidOut;
+        kidOut.mUuid = UuidOf(13);
+        kidOut.mCid = &cidOut;
+
+        if (FAILED(parcel->WriteCoclassID(kidOut))) {
+            continue;
+        }
+        Rewind(parcel);
+
+        CoclassID kidIn;
+        memset(&kidIn, 0, sizeof(kidIn));
+        ECode ec = parcel->ReadCoclassID(kidIn);
+
+        if (FAILED(ec)) {
+            refused++;
+        }
+        else {
+            answered++;
+            if ((nullptr != kidIn.mCid) && (nullptr == kidIn.mCid->mUri)) {
+                answeredWithoutUri++;
+            }
+        }
+
+        ReleaseCoclassID(kidIn);
+    }
+
+    printf("[parceloom] %lld answered, %lld refused, %lld answered without"
+           " the uri\n", answered, refused, answeredWithoutUri);
+
+    // Something has to have been asked of it, and the whole point is that at
+    // least one of the rounds was answered by less than it was given.
+    EXPECT_GT(answered + refused, 0);
+    EXPECT_EQ(0, answeredWithoutUri);
+}
+
 } // namespace
 
 TEST(ParcelProperty, WhatIsWrittenComesBackAsItWas)

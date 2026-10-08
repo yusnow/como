@@ -2462,3 +2462,464 @@ TEST(MetaFromBytes, NumbersChangedAtRandomAreEitherRefusedOrAnswered)
 }
 
 } // namespace
+
+namespace {
+
+/**
+ * Two ways of asking have to agree: what is found under a name has to be the
+ * thing found under the id that name was read from, and what is found under
+ * an id has to be the thing found under its name. Asking by one's name and
+ * by one's number are two different maps walked by two different pieces of
+ * code, so a thing standing in one of them and not the other is a thing that
+ * can be asked for and not found.
+ */
+
+static bool SameUuid(
+    const UUID& a,
+    const UUID& b)
+{
+    return a == b;
+}
+
+static ECode LoadTheComponent(
+    AutoPtr<IMetaComponent>& comp)
+{
+    return CoGetComponentMetadataWithPath(String("libcore.so"), nullptr, comp);
+}
+
+TEST(MetaQuery, WhatIsFoundByNameIsTheThingFoundById)
+{
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, LoadTheComponent(comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetCoclassNumber(klassNumber));
+    ASSERT_GT(klassNumber, 0);
+
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllCoclasses(klasses));
+
+    Long byName = 0, byId = 0, disagree = 0, missed = 0;
+
+    for (Integer i = 0;  i < klassNumber;  i++) {
+        IMetaCoclass* k = klasses[i];
+        if (nullptr == k) {
+            continue;
+        }
+
+        String ns, nm;
+        (void)k->GetNamespace(ns);
+        (void)k->GetName(nm);
+        String fullName = (0 == ns.GetLength()) ? nm :
+                        String::Format("%s::%s", ns.string(), nm.string());
+        if (0 == fullName.GetLength()) {
+            continue;
+        }
+
+        CoclassID cid;
+        ASSERT_EQ(NOERROR, k->GetCoclassID(cid));
+
+        AutoPtr<IMetaCoclass> gotByName, gotById;
+        ECode ec1 = comp->GetCoclass(fullName, gotByName);
+        ECode ec2 = comp->GetCoclass(cid, gotById);
+
+        bool found1 = (NOERROR == ec1) && (nullptr != gotByName);
+        bool found2 = (NOERROR == ec2) && (nullptr != gotById);
+
+        if (found1 != found2) {
+            missed++;
+            continue;
+        }
+        if (! found1) {
+            continue;
+        }
+
+        byName++;
+        byId++;
+
+        CoclassID c1, c2;
+        (void)gotByName->GetCoclassID(c1);
+        (void)gotById->GetCoclassID(c2);
+        if (! SameUuid(c1.mCid->mUuid, c2.mCid->mUuid)) {
+            disagree++;
+        }
+    }
+
+    printf("[metaquery] %lld coclasses: %lld by name, %lld by id, %lld"
+           " disagreeing, %lld in one map only\n", (Long)klassNumber,
+                        byName, byId, disagree, missed);
+
+    EXPECT_GT(byName, 0);
+    EXPECT_EQ(byName, byId);
+    EXPECT_EQ(0, disagree);
+    EXPECT_EQ(0, missed);
+}
+
+/**
+ * What an interface says it declares is a number read out of the metadata,
+ * and the methods handed back for it are taken from the end of a list whose
+ * length is a different number. The two have to agree - what is declared
+ * cannot be more than there is - and what is handed back has to stay inside
+ * the array the caller gave: a slot the caller did not ask about has to come
+ * back the way it was given.
+ */
+TEST(MetaDeclared, WhatAnInterfaceSaysItDeclaresIsDeclaredInIt)
+{
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, LoadTheComponent(comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetInterfaceNumber(intfNumber));
+    ASSERT_GT(intfNumber, 0);
+
+    Array<IMetaInterface*> intfs(intfNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllInterfaces(intfs));
+
+    Long asked = 0, tooManyDeclared = 0, emptySlots = 0, writtenPast = 0;
+    Long shortArray = 0, longArray = 0;
+
+    for (Integer i = 0;  i < intfNumber;  i++) {
+        IMetaInterface* mi = intfs[i];
+        if (nullptr == mi) {
+            continue;
+        }
+
+        Integer declared = 0, all = 0;
+        (void)mi->GetDeclaredMethodNumber(declared);
+        (void)mi->GetMethodNumber(all);
+        asked++;
+
+        if (declared > all) {
+            tooManyDeclared++;
+            continue;
+        }
+        if (declared <= 0) {
+            continue;
+        }
+
+        Array<IMetaMethod*> dm(declared);
+        if (FAILED(mi->GetDeclaredMethods(dm))) {
+            continue;
+        }
+        for (Integer m = 0;  m < declared;  m++) {
+            if (nullptr == dm[m]) {
+                emptySlots++;
+            }
+        }
+
+        // An array shorter than what is declared: only that many are filled.
+        if (declared > 1) {
+            Array<IMetaMethod*> small(declared - 1);
+            if (NOERROR == mi->GetDeclaredMethods(small)) {
+                shortArray++;
+            }
+        }
+
+        // An array longer than what is declared: the slots beyond it are the
+        // caller's and have to come back as they were given.
+        Array<IMetaMethod*> big(declared + 3);
+        for (Integer m = 0;  m < declared + 3;  m++) {
+            big.Set(m, nullptr);
+        }
+        if (NOERROR == mi->GetDeclaredMethods(big)) {
+            longArray++;
+            for (Integer m = declared;  m < declared + 3;  m++) {
+                if (nullptr != big[m]) {
+                    writtenPast++;
+                }
+            }
+        }
+    }
+
+    printf("[metadeclared] %lld interfaces asked: %lld say they declare more"
+           " than they have, %lld empty slots, %lld slots written past what"
+           " was asked for\n", asked, tooManyDeclared, emptySlots,
+                                                        writtenPast);
+
+    EXPECT_GT(asked, 0);
+    EXPECT_GT(longArray, 0);
+    EXPECT_EQ(0, tooManyDeclared);
+    EXPECT_EQ(0, emptySlots);
+    EXPECT_EQ(0, writtenPast);
+}
+
+/**
+ * An index is asked for by number, and most numbers are not the number of
+ * anything: less than nothing, one past the end, and the two ends of what an
+ * Integer can hold. Each of them has to be answered by a refusal - not by a
+ * read of a slot that is not there, and not with something left behind in
+ * what the caller handed in.
+ */
+TEST(MetaEdge, NumbersThatAreNotAnIndexOfAnything)
+{
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, LoadTheComponent(comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetInterfaceNumber(intfNumber));
+    Array<IMetaInterface*> intfs(intfNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllInterfaces(intfs));
+
+    Integer walked = 0, answered = 0, answeredForNothing = 0;
+    Integer minNumber = INT_MAX, maxNumber = 0;
+
+    for (Integer i = 0;  i < intfNumber && walked < 40;  i++) {
+        IMetaInterface* mi = intfs[i];
+        if (nullptr == mi) {
+            continue;
+        }
+        Integer methodNumber = 0;
+        (void)mi->GetMethodNumber(methodNumber);
+        if (methodNumber <= 0) {
+            continue;
+        }
+        walked++;
+        if (methodNumber < minNumber) minNumber = methodNumber;
+        if (methodNumber > maxNumber) maxNumber = methodNumber;
+
+        const Integer indices[] = { 0, methodNumber - 1, INT_MIN, -2, -1,
+                                    methodNumber, methodNumber + 1, INT_MAX };
+        for (size_t k = 0;  k < sizeof(indices)/sizeof(indices[0]);  k++) {
+            AutoPtr<IMetaMethod> mm;
+            ECode ec = mi->GetMethod(indices[k], mm);
+            if (NOERROR == ec) {
+                if ((indices[k] >= 0) && (indices[k] < methodNumber)) {
+                    answered++;
+                    EXPECT_TRUE(nullptr != mm);
+                }
+                else {
+                    answeredForNothing++;
+                }
+            }
+            else {
+                EXPECT_TRUE(nullptr == mm) << "index " << (long)indices[k];
+            }
+        }
+
+        /**
+         * A name that is no name, and a name longer than any name. Neither
+         * is the name of a method, so neither may come back with one. What
+         * is asked of them is not a code - a name nobody answers to is
+         * answered by nothing handed back, which is what "not found" is in
+         * this house - but it is not answered by a method standing at some
+         * slot that happens to be read for it.
+         */
+        AutoPtr<IMetaMethod> mm;
+        (void)mi->GetMethod(String(""), String(""), mm);
+        EXPECT_TRUE(nullptr == mm);
+
+        std::string hugeName(65536, 'x');
+        AutoPtr<IMetaMethod> mm2;
+        (void)mi->GetMethod(String(hugeName.c_str()),
+                                        String(hugeName.c_str()), mm2);
+        EXPECT_TRUE(nullptr == mm2);
+    }
+
+    printf("[metaedge] %d interfaces walked, %lld to %lld methods each: %lld"
+           " indices answered, %lld answered for an index nothing stands"
+           " at\n", walked, (Long)minNumber, (Long)maxNumber,
+                                (Long)answered, (Long)answeredForNothing);
+
+    EXPECT_GT(walked, 0);
+    EXPECT_GT(answered, 0);
+    EXPECT_EQ(0, answeredForNothing);
+}
+
+
+namespace {
+
+/**
+ * The same story told in a different order has to end the same way.
+ *
+ * What is being asked for is the whole component - every method of every
+ * interface, with what each of them takes - and it is asked for eight times
+ * over, by eight callers walking the interfaces in eight different orders,
+ * all at once. The metadata is one thing shared by all of them, and most of
+ * what they are answered by is built the first time anybody asks for it, so
+ * the order they come in decides who does the building and who comes in
+ * behind it.
+ *
+ * Two things have to hold. The answer each of them gets has to be the same
+ * answer - the same methods, the same signatures, the same parameters, in
+ * whatever order they were asked - and nobody may be answered by less than
+ * the one caller who walked it alone was answered by: a refusal that only
+ * happens when somebody else is asking at the same time is a half-built
+ * thing being handed out.
+ */
+
+struct MethodWalk {
+    std::vector<std::string>    lines;
+    std::vector<Integer>        order;
+    Long                        refused = 0;
+};
+
+static void DescribeMethod(
+    IMetaMethod* mm,
+    std::string& out)
+{
+    String name, sig;
+    (void)mm->GetName(name);
+    (void)mm->GetSignature(sig);
+
+    Integer paramNumber = 0;
+    (void)mm->GetParameterNumber(paramNumber);
+
+    char buf[320];
+    snprintf(buf, sizeof(buf), "%s(%s)#%lld",
+                    name.string(), sig.string(), (long long)paramNumber);
+    out += buf;
+
+    for (Integer p = 0;  p < paramNumber;  p++) {
+        AutoPtr<IMetaParameter> param;
+        if ((NOERROR != mm->GetParameter(p, param)) || (nullptr == param)) {
+            out += "|nothing";
+            continue;
+        }
+
+        IOAttribute ioAttr = IOAttribute::UNKNOWN;
+        (void)param->GetIOAttribute(ioAttr);
+        AutoPtr<IMetaType> type;
+        (void)param->GetType(type);
+        TypeKind kind = TypeKind::Unknown;
+        if (nullptr != type) {
+            (void)type->GetTypeKind(kind);
+        }
+        snprintf(buf, sizeof(buf), "|%lld/%d", (long long)ioAttr, (int)kind);
+        out += buf;
+    }
+}
+
+static void WalkTheComponent(
+    IMetaComponent* comp,
+    MethodWalk& out)
+{
+    Integer intfNumber = (Integer)out.order.size();
+
+    Array<IMetaInterface*> intfs(intfNumber);
+    if (FAILED(comp->GetAllInterfaces(intfs))) {
+        out.refused++;
+        return;
+    }
+
+    for (size_t k = 0;  k < out.order.size();  k++) {
+        IMetaInterface* mi = intfs[out.order[k]];
+        if (nullptr == mi) {
+            out.refused++;
+            continue;
+        }
+
+        Integer methodNumber = 0;
+        if (FAILED(mi->GetMethodNumber(methodNumber)) || (methodNumber <= 0)) {
+            continue;
+        }
+
+        Array<IMetaMethod*> methods(methodNumber);
+        if (FAILED(mi->GetAllMethods(methods))) {
+            out.refused++;
+            continue;
+        }
+
+        String iname;
+        (void)mi->GetName(iname);
+
+        for (Integer m = 0;  m < methodNumber;  m++) {
+            IMetaMethod* mm = methods[m];
+            if (nullptr == mm) {
+                out.refused++;
+                continue;
+            }
+            std::string line = std::string(iname.string()) + ":";
+            DescribeMethod(mm, line);
+            out.lines.push_back(line);
+        }
+    }
+}
+
+static void ShuffleOrder(
+    std::vector<Integer>& v,
+    unsigned seed)
+{
+    unsigned s = seed + 1;
+    for (size_t i = v.size();  i > 1;  i--) {
+        s = s * 1103515245u + 12345u;
+        size_t j = (s >> 16) % i;
+        Integer t = v[i - 1];
+        v[i - 1] = v[j];
+        v[j] = t;
+    }
+}
+
+TEST(MetaSequence, AStoryToldInManyOrdersEndsTheSameWay)
+{
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, LoadTheComponent(comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetInterfaceNumber(intfNumber));
+    ASSERT_GT(intfNumber, 0);
+
+    // Alone first: what one caller walking it by itself is answered by is
+    // what everybody else has to be answered by too.
+    MethodWalk base;
+    for (Integer i = 0;  i < intfNumber;  i++) {
+        base.order.push_back(i);
+    }
+    WalkTheComponent(comp, base);
+    ASSERT_FALSE(base.lines.empty());
+    std::sort(base.lines.begin(), base.lines.end());
+
+    const int CALLERS = 8;
+
+    std::vector<MethodWalk> walks(CALLERS);
+    std::vector<std::thread> callers;
+
+    for (int t = 0;  t < CALLERS;  t++) {
+        for (Integer i = 0;  i < intfNumber;  i++) {
+            walks[t].order.push_back(i);
+        }
+        ShuffleOrder(walks[t].order, (unsigned)(t * 7919 + 13));
+    }
+
+    for (int t = 0;  t < CALLERS;  t++) {
+        callers.push_back(std::thread([&comp, &walks, t]() {
+            WalkTheComponent(comp, walks[t]);
+        }));
+    }
+    for (size_t i = 0;  i < callers.size();  i++) {
+        callers[i].join();
+    }
+
+    Long differ = 0, moreRefused = 0, fewerLines = 0;
+
+    for (int t = 0;  t < CALLERS;  t++) {
+        std::sort(walks[t].lines.begin(), walks[t].lines.end());
+
+        if (walks[t].lines != base.lines) {
+            differ++;
+        }
+        if (walks[t].refused > base.refused) {
+            moreRefused++;
+        }
+        if ((Long)walks[t].lines.size() < (Long)base.lines.size()) {
+            fewerLines++;
+        }
+    }
+
+    printf("[metasequence] %lld interfaces, %zu methods described alone and"
+           " by %d callers at once: %lld answered differently, %lld refused"
+           " more, %lld came away with less\n", (Long)intfNumber,
+                    base.lines.size(), CALLERS, differ, moreRefused,
+                                                            fewerLines);
+
+    EXPECT_EQ(0, differ);
+    EXPECT_EQ(0, moreRefused);
+    EXPECT_EQ(0, fewerLines);
+}
+
+} // namespace
+
+} // namespace
