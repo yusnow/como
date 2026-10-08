@@ -122,6 +122,10 @@ set(SOURCES19
     ${EXTERNAL_DIR}/inih/ini.c
 )
 
+set(SOURCES20
+    testRuntimeString.cpp
+)
+
 IMPORT_LIBRARY(comort.so)
 IMPORT_GTEST()
 
@@ -253,6 +257,11 @@ target_include_directories(testCFSVector
 target_link_libraries(testCFSVector comort.so ${GTEST_LIBS})
 add_dependencies(testCFSVector comort gtest gtest_main)
 
+add_executable(testRuntimeString
+    ${SOURCES20})
+target_link_libraries(testRuntimeString comort.so ${GTEST_LIBS})
+add_dependencies(testRuntimeString comort gtest gtest_main)
+
 COPY(testUtil ${UTIL_OBJ_DIR}/testUtil ${BIN_DIR})
 COPY(testMac ${UTIL_OBJ_DIR}/testMac ${BIN_DIR})
 COPY(testVerifiedU64Pointer ${UTIL_OBJ_DIR}/testVerifiedU64Pointer ${BIN_DIR})
@@ -273,6 +282,7 @@ COPY(testUtilBitSet ${UTIL_OBJ_DIR}/testUtilBitSet ${BIN_DIR})
 COPY(testIpUtils ${UTIL_OBJ_DIR}/testIpUtils ${BIN_DIR})
 COPY(testUtilArrayList ${UTIL_OBJ_DIR}/testUtilArrayList ${BIN_DIR})
 COPY(testCFSVector ${UTIL_OBJ_DIR}/testCFSVector ${BIN_DIR})
+COPY(testRuntimeString ${UTIL_OBJ_DIR}/testRuntimeString ${BIN_DIR})
 
 install(FILES
     ${UTIL_OBJ_DIR}/testUtil

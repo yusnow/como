@@ -3207,6 +3207,117 @@ TEST(MetaOwner, WhatIsAnsweredWhenAComponentMadeOfBytesIsToldToUnload)
     EXPECT_TRUE(FAILED(ec));
 }
 
+/*
+ * CMetaConstructor::Invoke / InvokeDsa / InvokeVm went straight to
+ * InvokeImpl(), which begins with `thisObject->Probe(...)` and then reads the
+ * argument list - and InvokeDsa indexed ComoConfig::cpuInvokeDsa (an array of
+ * MAX_DSA_IN_ONE_SYSTEM entries) with whatever number it was given.  The three
+ * CMetaMethod variants all ask these questions before they start; the three
+ * CMetaConstructor variants asked none of them, so:
+ *
+ *   idxDsa = 9999  ->  UBSan "index 9999 out of bounds for type
+ *                      '<unknown> *[2]'", then a jump to whatever 8 bytes
+ *                      were read there;
+ *   no thisObject  ->  member call on null pointer of type 'struct IInterface'
+ *                      at CMetaConstructor.cpp:271;
+ *   no argList     ->  member call on null pointer of type 'struct
+ *                      CArgumentList' at CMetaConstructor.cpp:229.
+ *
+ * The object handed to a constructor as `thisObject` is the class object, so
+ * it is expected to be there just as it is for a method.
+ */
+static void AConstructorOfLibcore(
+    /* [out] */ AutoPtr<IMetaConstructor>& ctor,
+    /* [out] */ IInterface*& object,
+    /* [out] */ AutoPtr<IArgumentList>& argList)
+{
+    ctor = nullptr;
+    object = nullptr;
+    argList = nullptr;
+
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, LoadTheComponent(comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    AutoPtr<IMetaCoclass> klass;
+    ASSERT_EQ(NOERROR, comp->GetCoclass(String("como::core::CStringBuilder"),
+                                                                      klass));
+    ASSERT_TRUE(nullptr != klass);
+
+    Integer ctorNumber = 0;
+    ASSERT_EQ(NOERROR, klass->GetConstructorNumber(ctorNumber));
+    ASSERT_TRUE(ctorNumber > 0);
+
+    Array<IMetaConstructor*> ctors(ctorNumber);
+    ASSERT_EQ(NOERROR, klass->GetAllConstructors(ctors));
+    ASSERT_TRUE(nullptr != ctors[0]);
+    ctor = ctors[0];
+
+    ASSERT_EQ(NOERROR, klass->CreateObject(&object));
+    ASSERT_TRUE(nullptr != object);
+
+    ASSERT_EQ(NOERROR, ctor->CreateArgumentList(argList));
+    ASSERT_TRUE(nullptr != argList);
+}
+
+TEST(MetaConstructorInvoke, WhatAnIndexThatNamesNoDsaIsAnswered)
+{
+    AutoPtr<IMetaConstructor> ctor;
+    IInterface* object = nullptr;
+    AutoPtr<IArgumentList> argList;
+    ASSERT_NO_FATAL_FAILURE(AConstructorOfLibcore(ctor, object, argList));
+
+    ECode ec = ctor->InvokeDsa(object, 9999, argList);
+
+    printf("[ctorinvoke] an index of 9999 was answered 0x%X\n", ec);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(MetaConstructorInvoke, WhatIsAnsweredWhenThereIsNoObjectToConstructOn)
+{
+    AutoPtr<IMetaConstructor> ctor;
+    IInterface* object = nullptr;
+    AutoPtr<IArgumentList> argList;
+    ASSERT_NO_FATAL_FAILURE(AConstructorOfLibcore(ctor, object, argList));
+
+    ECode ec = ctor->InvokeDsa(nullptr, 0, argList);
+
+    printf("[ctorinvoke] a missing object was answered 0x%X\n", ec);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+TEST(MetaConstructorInvoke, WhatIsAnsweredWhenThereIsNoListOfArguments)
+{
+    AutoPtr<IMetaConstructor> ctor;
+    IInterface* object = nullptr;
+    AutoPtr<IArgumentList> argList;
+    ASSERT_NO_FATAL_FAILURE(AConstructorOfLibcore(ctor, object, argList));
+
+    ECode ec = ctor->InvokeDsa(object, 0, nullptr);
+
+    printf("[ctorinvoke] a missing list was answered 0x%X\n", ec);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
+/*
+ * Guard against the fix itself: an index that does name a DSA must still be
+ * let through.  It gets as far as the Probe() in InvokeImpl and is turned down
+ * there (a StringBuilder is not the class object of its own coclass), which is
+ * a different answer from "your arguments are no good".
+ */
+TEST(MetaConstructorInvoke, AConstructorAskedWithAnIndexThatNamesADsaIsLetThrough)
+{
+    AutoPtr<IMetaConstructor> ctor;
+    IInterface* object = nullptr;
+    AutoPtr<IArgumentList> argList;
+    ASSERT_NO_FATAL_FAILURE(AConstructorOfLibcore(ctor, object, argList));
+
+    ECode ec = ctor->InvokeDsa(object, 0, argList);
+
+    printf("[ctorinvoke] an index of 0 was answered 0x%X\n", ec);
+    EXPECT_NE(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+}
+
 } // namespace
 
 } // namespace
