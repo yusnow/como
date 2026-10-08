@@ -267,18 +267,30 @@ struct CopyConstructorImpl<U, Y, true>
 template<typename U, typename Y, Boolean isSuperSubclass>
 struct MoveAssignImpl
 {
+    /**
+     * The reference is taken before the one that was held is given back, and
+     * not the other way round: giving back first lets an object whose last
+     * reference this very assignment was holding go away in the middle of it,
+     * and the taking that follows lands on a pointer that is already gone.
+     * The one being given and the one being taken being the same object is
+     * the plainest case of that - it is what `p = p` asks for - and taking
+     * first is what makes it harmless.  The two operators above (the ones for
+     * T* and AutoPtr<T> in AutoPtr itself) answer `mPtr == other` early; these
+     * are the same assignment for a type that has to be probed first, and the
+     * ordering is what they answer it with.
+     */
     AutoPtr<U>& operator()(
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ Y* rvalue)
     {
-        if (lvalue->mPtr != nullptr) {
-            lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
-        }
         U* uObj = U::Probe(rvalue);
-        lvalue->mPtr = uObj;
         if (uObj != nullptr) {
             uObj->AddRef(reinterpret_cast<HANDLE>(this));
         }
+        if (lvalue->mPtr != nullptr) {
+            lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
+        }
+        lvalue->mPtr = uObj;
         return *lvalue;
     }
 
@@ -286,14 +298,14 @@ struct MoveAssignImpl
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ const AutoPtr<Y>& rvalue)
     {
-        if (lvalue->mPtr != nullptr) {
-            lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
-        }
         U* uObj = U::Probe(rvalue.mPtr);
-        lvalue->mPtr = uObj;
         if (uObj != nullptr) {
             uObj->AddRef(reinterpret_cast<HANDLE>(this));
         }
+        if (lvalue->mPtr != nullptr) {
+            lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
+        }
+        lvalue->mPtr = uObj;
         return *lvalue;
     }
 
@@ -301,10 +313,21 @@ struct MoveAssignImpl
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ AutoPtr<Y>&& rvalue)
     {
+        U* uObj = U::Probe(rvalue.mPtr);
+        /**
+         * One and the same pointer on both sides.  There is nothing to move,
+         * and emptying the right-hand side would empty the left one too: the
+         * reference that is held is the only one, and clearing it here is how
+         * an object is dropped without anybody letting go of it.  Answering
+         * nothing at all leaves the reference where it is, which is what the
+         * destructor then gives back once.
+         */
+        if (lvalue->mPtr == uObj) {
+            return *lvalue;
+        }
         if (lvalue->mPtr != nullptr) {
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
-        U* uObj = U::Probe(rvalue.mPtr);
         lvalue->mPtr = uObj;
         if (uObj != nullptr) {
             rvalue.mPtr = nullptr;
@@ -316,17 +339,18 @@ struct MoveAssignImpl
 template<typename U, typename Y>
 struct MoveAssignImpl<U, Y, true>
 {
+    // The reference is taken before the one held is given back, see above.
     AutoPtr<U>& operator()(
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ Y* rvalue)
     {
+        if (rvalue != nullptr) {
+            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        }
         if (lvalue->mPtr != nullptr) {
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
         lvalue->mPtr = (U*)rvalue;
-        if (rvalue != nullptr) {
-            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
-        }
         return *lvalue;
     }
 
@@ -334,20 +358,24 @@ struct MoveAssignImpl<U, Y, true>
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ const AutoPtr<Y>& rvalue)
     {
+        if (rvalue.mPtr != nullptr) {
+            rvalue.mPtr->AddRef(reinterpret_cast<HANDLE>(this));
+        }
         if (lvalue->mPtr != nullptr) {
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
         lvalue->mPtr = (U*)rvalue.mPtr;
-        if (rvalue.mPtr != nullptr) {
-            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
-        }
         return *lvalue;
     }
 
+    // One and the same pointer on both sides, see above.
     AutoPtr<U>& operator()(
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ AutoPtr<Y>&& rvalue)
     {
+        if (lvalue->mPtr == (U*)rvalue.mPtr) {
+            return *lvalue;
+        }
         if (lvalue->mPtr != nullptr) {
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
@@ -736,6 +764,16 @@ template<typename T>
 AutoPtr<T>& AutoPtr<T>::operator=(
     /* [in] */ AutoPtr<T>&& other)
 {
+    /**
+     * The same pointer on both sides.  Nothing is being handed over, and
+     * emptying the right-hand side would empty the left one with it: the
+     * reference held here is the only one, so clearing it is how an object
+     * is dropped without anybody letting go of it.  Answering nothing at all
+     * leaves the reference where it is, and the destructor gives it back once.
+     */
+    if (mPtr == other.mPtr) {
+        return *this;
+    }
     if (mPtr != nullptr) {
         mPtr->Release(reinterpret_cast<HANDLE>(this));
     }

@@ -237,8 +237,26 @@ char **StrToX_Hashmap::hashmap_stdstring(std::string *key_stdstring, void *heap,
 
     node **n = &map->head;
     for (;  *n != nullptr;  hash <<= ARY) {
-        if (((*n)->keylen == keylen) &&
-                                (0 == memcmp(key, (*n)->key, keylen + 1))) {
+        /**
+         * The same entry is asked for in two ways, and both have to find it.
+         *
+         * One is the whole composite key - the name, a '\0', then the bytes of
+         * a value - which is what was handed in when the entry was made, and
+         * what tells two entries of the same name and of different values
+         * apart.
+         *
+         * The other is the name alone, which is what this table is for: a
+         * caller that knows what an entry is called and not what stands behind
+         * it looks it up by the name (see the note on key_stdstring at the head
+         * of this file). The name of a stored key is what stands before its
+         * first '\0'. Comparing whole keys only - which is what this did for a
+         * while - made such a lookup answer nothing at all, and a caller that
+         * puts what it was answered on the spot fell over on the null.
+         */
+        if ((((*n)->keylen == keylen) &&
+                                (0 == memcmp(key, (*n)->key, keylen + 1))) ||
+            ((keylen == (ptrdiff_t)strlen((*n)->key)) &&
+                                (0 == memcmp(key, (*n)->key, keylen)))) {
             *pvalue = (*n)->key;
             *pvalue += (*n)->keylen + 1;                // +1 for tail '\0'
 
