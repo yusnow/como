@@ -928,3 +928,63 @@ TEST(RuntimeMemPool, AUnitGivenOutIsWideEnoughForWhatWasAskedOfIt)
 
     pool.Free(p);
 }
+
+/**
+ * What an assignment of a pointer to the very object it already holds does.
+ *
+ * AutoPtr's own operators for T* and AutoPtr<T> answer `mPtr == other' before
+ * they do anything; the ones for a type that has to be probed first
+ * (MoveAssignImpl) used to give the held reference back before taking the new
+ * one. Whoever was holding the last reference was therefore letting go of the
+ * object in the middle of the assignment, and the taking that followed - and
+ * everything after it - landed on a pointer that was already gone. Holding the
+ * same object through two of its interfaces and giving one to the other is how
+ * that is asked for, and it is not a mistake anybody would notice making.
+ */
+TEST(RuntimeAutoPtr, AnObjectHandedToItselfIsStillHeldAfterwards)
+{
+    AutoPtr<IMetaComponent> mc;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(String("libcore.so"),
+                                                            nullptr, mc))
+            << "no metadata, nothing to hold";
+    ASSERT_TRUE(nullptr != mc.Get());
+
+    // The component's metadata is itself a COMO object, so it is two
+    // interfaces over one and the same object that are held here.
+    IMetaComponent* raw = mc;           // the same object, no reference taken
+    AutoPtr<IInterface> held = mc;      // the same object, held through another
+                                        // of its interfaces
+    mc = nullptr;                       // this one lets go: `held' is the last
+
+    held = raw;                         // the object, given to itself
+
+    // Before: the object was destroyed here, by the Release that came first,
+    // and both this call and the AddRef before it fall on freed memory.
+    InterfaceID iid;
+    EXPECT_EQ(NOERROR, held->GetInterfaceID(held, iid));
+    EXPECT_TRUE(nullptr != held.Get());
+}
+
+/**
+ * The same thing asked by moving: `held = std::move(held)'. Emptying the
+ * right-hand side empties the left one with it, so the reference held must be
+ * left alone - it is the only one, and the destructor gives it back once.
+ */
+TEST(RuntimeAutoPtr, AnObjectMovedToItselfIsStillHeldAfterwards)
+{
+    AutoPtr<IMetaComponent> mc;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(String("libcore.so"),
+                                                            nullptr, mc))
+            << "no metadata, nothing to hold";
+    ASSERT_TRUE(nullptr != mc.Get());
+
+    AutoPtr<IInterface> held = mc;
+    mc = nullptr;                       // `held' is the last one holding it
+
+    held = std::move(held);             // moved to itself
+
+    EXPECT_TRUE(nullptr != held.Get())
+            << "a move to itself left nothing behind";
+    InterfaceID iid;
+    EXPECT_EQ(NOERROR, held->GetInterfaceID(held, iid));
+}
