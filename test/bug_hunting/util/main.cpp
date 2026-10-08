@@ -727,6 +727,111 @@ TEST(RuntimeArray, AnArrayThatHoldsNothingIsStillAnArray)
 }
 
 /**
+ * A copy told to land before the first element.
+ *
+ * Which element the copy begins at is a place in this array, and nothing
+ * asked whether it is one. "How many are left from there" is then more than
+ * how many there are - the count is the one the caller asked for - so the
+ * writing begins before the first element and runs for that many. With a
+ * position of -1 and a count to match the array, four are written and the
+ * first of them lands outside it.
+ */
+TEST(RuntimeArray, ACopyAskedToLandBeforeTheFirstElementCopiesNothing)
+{
+    Array<Integer> dst(4);
+    for (Integer i = 0;  i < 4;  i++) {
+        dst[i] = i + 1;
+    }
+    Integer src[4] = { 10, 20, 30, 40 };
+
+    Long copied = dst.Copy(-1, src, 4);
+    EXPECT_EQ(0, copied) << "a copy that does not begin in the array copied"
+                         << " some number of elements anyway";
+    EXPECT_EQ(1, dst[0]) << "the first element was written from somewhere else";
+    EXPECT_EQ(2, dst[1]);
+    EXPECT_EQ(3, dst[2]);
+    EXPECT_EQ(4, dst[3]);
+
+    // the same asked of an array rather than of raw elements
+    Array<Integer> from(2);
+    from[0] = 77;
+    from[1] = 88;
+    EXPECT_EQ(0, dst.Copy(-1, from));
+    EXPECT_EQ(1, dst[0]);
+}
+
+/**
+ * A copy told to begin before the first element of what it copies FROM. What
+ * is read is then read from before it - the source is a pointer, and it is
+ * moved by the position before anything asks where that leaves it.
+ */
+TEST(RuntimeArray, ACopyAskedToBeginBeforeTheFirstElementItComesFromCopiesNothing)
+{
+    Array<Integer> dst(4);
+    Integer src[4] = { 10, 20, 30, 40 };
+
+    Long copied = dst.Copy(0, src, -1, 3);
+    EXPECT_EQ(0, copied) << "a copy that begins before what it copies from"
+                         << " copied some number of elements anyway";
+
+    Array<Integer> from(3);
+    from[0] = 5;
+    from[1] = 6;
+    from[2] = 7;
+    EXPECT_EQ(0, dst.Copy(from, -1, 2)) << "the same, asked of an array";
+}
+
+/**
+ * A copy of raw bytes asked for less than no bytes at all. That number is
+ * what memcpy is handed, and as a number of bytes it is more than this
+ * process has: there is no "nothing was copied" to answer afterwards.
+ */
+TEST(RuntimeArray, ACopyOfRawBytesAskedForLessThanNoBytesCopiesNothing)
+{
+    Array<Byte> dst(8);
+    Byte src[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+    EXPECT_EQ(0, dst.CopyRaw(src, -1));
+    EXPECT_EQ(0, dst[0]) << "a copy that was answered as having happened";
+
+    // and one asked for nothing to copy from, which every other Copy refuses
+    EXPECT_EQ(0, dst.CopyRaw(nullptr, 8));
+}
+
+/**
+ * What these are not: a copy that lands where it was told to still copies,
+ * and copies that many. Kept so that refusing the positions above is not
+ * achieved by refusing to copy at all.
+ */
+TEST(RuntimeArray, ACopyThatLandsWhereItIsToldToStillCopies)
+{
+    Array<Integer> dst(4);
+    Integer src[2] = { 7, 8 };
+
+    EXPECT_EQ(2, dst.Copy(1, src, 2));
+    EXPECT_EQ(0, dst[0]);
+    EXPECT_EQ(7, dst[1]);
+    EXPECT_EQ(8, dst[2]);
+    EXPECT_EQ(0, dst[3]);
+
+    // a source position that is one of them is copied from there
+    Array<Integer> from(3);
+    from[0] = 1;
+    from[1] = 2;
+    from[2] = 3;
+    Array<Integer> into(2);
+    EXPECT_EQ(2, into.Copy(from, 1, 2));
+    EXPECT_EQ(2, into[0]);
+    EXPECT_EQ(3, into[1]);
+
+    // raw bytes: as many as were asked for, and no more than the array holds
+    Array<Byte> bytes(4);
+    Byte raw[8] = { 9, 9, 9, 9, 9, 9, 9, 9 };
+    EXPECT_EQ(4, bytes.CopyRaw(raw, 8));
+    EXPECT_EQ(9, bytes[3]);
+}
+
+/**
  * Printing a double and reading it again must give the double it was printed
  * from: that is what every caller of DoubleToString is asking for, whether it
  * is a log line or a number handed to another process. The big-integer

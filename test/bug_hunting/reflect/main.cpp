@@ -3318,6 +3318,81 @@ TEST(MetaConstructorInvoke, AConstructorAskedWithAnIndexThatNamesADsaIsLetThroug
     EXPECT_NE(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 }
 
+/**
+ * The four lists a component is asked for - its coclasses, its interfaces,
+ * its enumerations, its constants - are each built once, the first time
+ * somebody asks, and whether one of them has been built is asked BEFORE the
+ * lock is taken.
+ *
+ * That question is answered by a flag another thread may be writing at that
+ * very moment, and a plain Boolean has nothing to say about when a thread
+ * that is answered "built" may see the list that was built: it can be
+ * answered "built" and then read a list that is still being filled in, and
+ * what it is given from such a list is nothing at all, which the caller is
+ * told is a coclass. CMetaMethod, CMetaInterface, CMetaCoclass,
+ * CMetaConstructor and CMetaEnumeration each hold that flag as a
+ * std::atomic<bool> for exactly this reason; the four in CMetaComponent did
+ * not.
+ *
+ * What is asked here is a component nothing has been asked of yet - built
+ * from the bytes, so that it is a new one each time - by many threads at
+ * once, so that "the first time" is happening while the others are asking.
+ */
+TEST(ReflectConcurrent, AComponentAskedForItsCoclassesAtOnceByManyThreads)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    const int THREADS = 8;
+    const int ROUNDS = 12;
+    Long notWhole = 0;
+
+    for (int round = 0;  round < ROUNDS;  round++) {
+        AutoPtr<IMetaComponent> component;
+        ASSERT_EQ(NOERROR, CoGetComponentMetadataFromBytes(bytes, nullptr,
+                                                          component));
+        ASSERT_TRUE(nullptr != component);
+
+        Integer klassNumber = 0;
+        ASSERT_EQ(NOERROR, component->GetCoclassNumber(klassNumber));
+        ASSERT_TRUE(klassNumber > 0);
+
+        std::atomic<int> arrived(0);
+        std::atomic<int> empty(0);
+        std::vector<std::thread> threads;
+
+        for (int t = 0;  t < THREADS;  t++) {
+            threads.push_back(std::thread([&component, klassNumber, THREADS,
+                                            &arrived, &empty]() {
+                (void)arrived.fetch_add(1);
+                while (arrived.load() < THREADS) {
+                    ;
+                }
+
+                Array<IMetaCoclass*> klasses(klassNumber);
+                ECode ec = component->GetAllCoclasses(klasses);
+                if (FAILED(ec)) {
+                    (void)empty.fetch_add(1);
+                    return;
+                }
+                for (Integer i = 0;  i < klasses.GetLength();  i++) {
+                    if (nullptr == klasses[i]) {
+                        (void)empty.fetch_add(1);
+                        return;
+                    }
+                }
+            }));
+        }
+        for (std::thread& th : threads) {
+            th.join();
+        }
+        notWhole += empty.load();
+    }
+
+    EXPECT_EQ(0, notWhole) << "a thread was answered with the coclasses of the"
+                           << " component and given one that is nothing";
+}
+
 } // namespace
 
 } // namespace
