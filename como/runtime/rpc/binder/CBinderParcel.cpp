@@ -273,11 +273,21 @@ ECode CBinderParcel::ReadComponentID(
     Integer tag = mData->readInt32();
     if (tag == TAG_NOT_NULL) {
         const char* uri = mData->readCString();
+        /**
+         * What comes out of the message is not guaranteed to be a string:
+         * asking how long it is has to wait until there is something there
+         * to ask it of.
+         */
+        if (nullptr == uri) {
+            return E_RUNTIME_EXCEPTION;
+        }
+
         Integer size = strlen(uri);
         value.mUri = (const char*)malloc(size + 1);
-        if (value.mUri != nullptr) {
-            memcpy(const_cast<char*>(value.mUri), uri, size + 1);
+        if (nullptr == value.mUri) {
+            return E_OUT_OF_MEMORY_ERROR;
         }
+        memcpy(const_cast<char*>(value.mUri), uri, size + 1);
     }
     return NOERROR;
 }

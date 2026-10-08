@@ -399,10 +399,17 @@ ECode CDBusParcel::ReadComponentID(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    /**
+     * A place that was asked for and not given is a failure, not a uri that
+     * is not there: answering "done" with nothing in the id is telling the
+     * caller it has a component whose name it does not have, and the caller
+     * has no way of telling that from one that never had a uri.
+     */
     value.mUri = (const char*)malloc(bytes);
-    if (nullptr != value.mUri) {
-        memcpy(const_cast<char*>(value.mUri), uri, bytes);
+    if (nullptr == value.mUri) {
+        return E_OUT_OF_MEMORY_ERROR;
     }
+    memcpy(const_cast<char*>(value.mUri), uri, bytes);
     return NOERROR;
 }
 
