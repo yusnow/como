@@ -2920,6 +2920,271 @@ TEST(MetaSequence, AStoryToldInManyOrdersEndsTheSameWay)
     EXPECT_EQ(0, fewerLines);
 }
 
+/**
+ * What a coclass says its component is, after the component has been let go
+ * of. A coclass holds its component by a plain pointer - CMetaCoclass::mOwner
+ * - and hands it back with a reference added to it: GetComponent answers
+ * "comp = mOwner". A component made out of bytes is not one the class loader
+ * keeps: when the caller lets go of it, nobody else is holding it, and the
+ * pointer the coclass still has stands in memory that has been given back.
+ *
+ * What is answered has to be either a component that is still here or nothing
+ * at all - never a pointer to one that is gone, and never a component that can
+ * no longer say what it used to say.
+ */
+TEST(MetaOwner, WhatACoclassSaysItsComponentIsAfterItHasBeenLetGoOf)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataFromBytes(bytes, nullptr, comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetCoclassNumber(klassNumber));
+    ASSERT_GT(klassNumber, 0);
+
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllCoclasses(klasses));
+    ASSERT_TRUE(nullptr != klasses[0]);
+
+    /**
+     * A reference of our own is what keeps the coclass here: the component
+     * lets go of its coclasses when it goes, so without this the question
+     * would be asked of a coclass that is gone as well - and that is a
+     * different story from the one being told here.
+     */
+    AutoPtr<IMetaCoclass> held = klasses[0];
+
+    /**
+     * While the component is still here, what a coclass says its component is
+     * has to be that component - a whole one, able to say what it says. This
+     * is asked of the component that is still held, before any of it is let go
+     * of, and it is what keeps the answer below from being nothing by accident.
+     */
+    AutoPtr<IMetaComponent> whileHere;
+    ECode ecHere = klasses[0]->GetComponent(whileHere);
+    Integer hereNumber = -1;
+    ECode ecHere2 = (nullptr != whileHere) ?
+                        whileHere->GetCoclassNumber(hereNumber) : NOERROR;
+    EXPECT_EQ(NOERROR, ecHere);
+    EXPECT_TRUE(nullptr != whileHere);
+    EXPECT_EQ(NOERROR, ecHere2);
+    EXPECT_EQ(klassNumber, hereNumber);
+
+    /**
+     * The question above was answered with a reference of its own, and while
+     * that is held the component is still here - so it is let go of before the
+     * component is, or nothing below would be asked of anything at all.
+     */
+    whileHere = nullptr;
+
+    comp = nullptr;
+
+    AutoPtr<IMetaComponent> back;
+    ECode ec = held->GetComponent(back);
+
+    Integer again = -1;
+    ECode ec2 = (nullptr != back) ? back->GetCoclassNumber(again) : NOERROR;
+
+    printf("[metaowner] while it was here a coclass said %lld coclass(es);"
+           " after it was let go of it answered 0x%X, component %s, and says"
+           " %lld\n", (Long)hereNumber, ec,
+           (nullptr != back) ? "still named" : "nothing", (Long)again);
+
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ(NOERROR, ec2);
+
+    /**
+     * Nothing is a good answer - the component is gone, and a pointer to it is
+     * not - but what is answered cannot be a component that is no longer here:
+     * a number read out of memory that has been given back is not an answer,
+     * and asking it is what a pointer to a gone one is caught by.
+     */
+    if (nullptr != back) {
+        EXPECT_EQ(klassNumber, again);
+    }
+}
+
+/**
+ * The same question asked of every kind of metadata that points back at what
+ * holds it: an interface at the component, a method at its interface, a
+ * parameter at its method, an enumerator at its enumeration. Not one of those
+ * pointers is a reference, so not one of them keeps what it points at here,
+ * and each of them is handed out - with a reference added to it - by
+ * GetComponent(), GetInterface(), GetMethod() and GetEnumeration().
+ *
+ * Here the whole component is let go of at once, so everything in it is a
+ * candidate for being gone: what each of them says its owner is has to be
+ * something that is still here - able to answer a question of its own - or
+ * nothing at all. Asking it that question is what one that is gone is caught
+ * by.
+ */
+TEST(MetaOwner, WhatEachKindOfItSaysItsOwnerIsAfterTheComponentIsLetGoOf)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataFromBytes(bytes, nullptr, comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    AutoPtr<IMetaInterface> intf;
+    AutoPtr<IMetaMethod> method;
+    AutoPtr<IMetaParameter> param;
+
+    Integer intfNumber = 0;
+    ASSERT_EQ(NOERROR, comp->GetInterfaceNumber(intfNumber));
+    ASSERT_GT(intfNumber, 0);
+
+    Array<IMetaInterface*> intfs(intfNumber);
+    ASSERT_EQ(NOERROR, comp->GetAllInterfaces(intfs));
+
+    for (Integer i = 0;  (i < intfNumber) && (nullptr == param);  i++) {
+        if (nullptr == intfs[i]) {
+            continue;
+        }
+        if (nullptr == intf) {
+            intf = intfs[i];
+        }
+
+        Integer methodNumber = 0;
+        if (FAILED(intfs[i]->GetMethodNumber(methodNumber)) ||
+                                                    (methodNumber <= 0)) {
+            continue;
+        }
+
+        Array<IMetaMethod*> methods(methodNumber);
+        if (FAILED(intfs[i]->GetAllMethods(methods))) {
+            continue;
+        }
+
+        for (Integer m = 0;  (m < methodNumber) && (nullptr == param);  m++) {
+            if (nullptr == methods[m]) {
+                continue;
+            }
+            if (nullptr == method) {
+                method = methods[m];
+            }
+
+            Integer paramNumber = 0;
+            if (FAILED(methods[m]->GetParameterNumber(paramNumber)) ||
+                                                    (paramNumber <= 0)) {
+                continue;
+            }
+
+            Array<IMetaParameter*> params(paramNumber);
+            if (FAILED(methods[m]->GetAllParameters(params))) {
+                continue;
+            }
+            for (Integer p = 0;  p < paramNumber;  p++) {
+                if (nullptr != params[p]) {
+                    param = params[p];
+                    break;
+                }
+            }
+        }
+    }
+
+    AutoPtr<IMetaEnumeration> enumr;
+    AutoPtr<IMetaEnumerator> enumtor;
+
+    Integer enumNumber = 0;
+    if (SUCCEEDED(comp->GetEnumerationNumber(enumNumber)) && (enumNumber > 0)) {
+        Array<IMetaEnumeration*> enums(enumNumber);
+        if (SUCCEEDED(comp->GetAllEnumerations(enums))) {
+            for (Integer i = 0;  (i < enumNumber) && (nullptr == enumtor);
+                                                                    i++) {
+                if (nullptr == enums[i]) {
+                    continue;
+                }
+                if (nullptr == enumr) {
+                    enumr = enums[i];
+                }
+
+                Integer torNumber = 0;
+                if (FAILED(enums[i]->GetEnumeratorNumber(torNumber)) ||
+                                                        (torNumber <= 0)) {
+                    continue;
+                }
+
+                Array<IMetaEnumerator*> tors(torNumber);
+                if (FAILED(enums[i]->GetAllEnumerators(tors))) {
+                    continue;
+                }
+                for (Integer t = 0;  t < torNumber;  t++) {
+                    if (nullptr != tors[t]) {
+                        enumtor = tors[t];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    ASSERT_TRUE(nullptr != intf);
+    ASSERT_TRUE(nullptr != method);
+    ASSERT_TRUE(nullptr != param);
+
+    printf("[metaowner] held an interface, a method and a parameter, and %s\n",
+           (nullptr != enumtor) ? "an enumeration with an enumerator" :
+                                        "no enumeration that has one");
+
+    comp = nullptr;
+
+    Long componentSays = -1, intfSays = -1, methodSays = -1;
+    Long enumSays = -1, enumtorSays = -1;
+
+    AutoPtr<IMetaComponent> intfsComponent;
+    EXPECT_EQ(NOERROR, intf->GetComponent(intfsComponent));
+    if (nullptr != intfsComponent) {
+        Integer n = 0;
+        EXPECT_EQ(NOERROR, intfsComponent->GetCoclassNumber(n));
+        componentSays = n;
+    }
+
+    AutoPtr<IMetaInterface> methodsInterface;
+    EXPECT_EQ(NOERROR, method->GetInterface(methodsInterface));
+    if (nullptr != methodsInterface) {
+        Integer n = 0;
+        EXPECT_EQ(NOERROR, methodsInterface->GetMethodNumber(n));
+        intfSays = n;
+    }
+
+    AutoPtr<IMetaMethod> paramsMethod;
+    EXPECT_EQ(NOERROR, param->GetMethod(paramsMethod));
+    if (nullptr != paramsMethod) {
+        Integer n = 0;
+        EXPECT_EQ(NOERROR, paramsMethod->GetParameterNumber(n));
+        methodSays = n;
+    }
+
+    if (nullptr != enumr) {
+        AutoPtr<IMetaComponent> enumsComponent;
+        EXPECT_EQ(NOERROR, enumr->GetComponent(enumsComponent));
+        if (nullptr != enumsComponent) {
+            Integer n = 0;
+            EXPECT_EQ(NOERROR, enumsComponent->GetCoclassNumber(n));
+            enumSays = n;
+        }
+    }
+
+    if (nullptr != enumtor) {
+        AutoPtr<IMetaEnumeration> enumtorsEnumeration;
+        EXPECT_EQ(NOERROR, enumtor->GetEnumeration(enumtorsEnumeration));
+        if (nullptr != enumtorsEnumeration) {
+            Integer n = 0;
+            EXPECT_EQ(NOERROR, enumtorsEnumeration->GetEnumeratorNumber(n));
+            enumtorSays = n;
+        }
+    }
+
+    printf("[metaowner] what each says its owner is: component %lld, interface"
+           " %lld, method %lld, enumeration %lld, enumerator %lld\n",
+           componentSays, intfSays, methodSays, enumSays, enumtorSays);
+}
+
 } // namespace
 
 } // namespace
