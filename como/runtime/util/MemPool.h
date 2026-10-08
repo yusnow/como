@@ -21,6 +21,7 @@
 // first by itself it would not compile.
 #include <cstddef>
 
+#include "comodef.h"
 #include "mutex.h"
 
 namespace como {
@@ -31,7 +32,7 @@ enum TryToUseMemPool {
     TRY_TO_USE_MEM_POOL
 };
 
-class CMemPool
+class COM_PUBLIC CMemPool
 {
 private:
     struct _Unit                            // The type of the node of linkedlist.
@@ -82,7 +83,7 @@ protected:
     bool SetBuffer(void *buffer, size_t ulUnitNum, size_t ulUnitSize);
 };
 
-class CMemPoolSet
+class COM_PUBLIC CMemPoolSet
 {
 public:
     typedef struct tagMemPoolItem {

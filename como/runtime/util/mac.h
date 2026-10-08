@@ -17,11 +17,12 @@
 #ifndef __MAC_H__
 #define __MAC_H__
 
+#include "comodef.h"
 #include "comotypes.h"
 
 namespace como {
 
-class Mac
+class COM_PUBLIC Mac
 {
 public:
 
