@@ -24,6 +24,8 @@
 #include "util/hashmap.h"
 #include "util/mutex.h"
 
+#include <atomic>
+
 namespace como {
 
 class CMetaComponent
@@ -165,21 +167,31 @@ public:
     String                  mStrContractBlock;
     Array<IMetaConstant*>   mConstants;
     HashMap<String, IMetaConstant*> mConstantNameMap;
-    Boolean                 mConstantsAlreadyBuilt;
+    /**
+     * Whether the lists below have been filled in is asked before the lock is
+     * taken, so it is asked of a flag that is meant to be read by a thread
+     * another one is writing - which a plain Boolean is not: nothing says
+     * when a thread that sees "built" is allowed to see the lists that were
+     * built, and a thread may be answered "built" and then read a list that
+     * is still being filled. CMetaMethod, CMetaInterface, CMetaCoclass,
+     * CMetaConstructor and CMetaEnumeration each hold the same question as a
+     * std::atomic<bool> for that reason; these four were left behind.
+     */
+    std::atomic<bool>       mConstantsAlreadyBuilt { false };
     Mutex                   mConstantsLock { true };
     Array<IMetaCoclass*>    mCoclasses;
     HashMap<String, IMetaCoclass*> mCoclassNameMap;
     HashMap<UUID, IMetaCoclass*> mCoclassIdMap;
-    Boolean                 mCoclassesAlreadyBuilt;
+    std::atomic<bool>       mCoclassesAlreadyBuilt { false };
     Mutex                   mCoclassesLock { true };
     Array<IMetaEnumeration*> mEnumerations;
     HashMap<String, IMetaEnumeration*> mEnumerationNameMap;
-    Boolean                 mEnumerationsAlreadyBuilt;
+    std::atomic<bool>       mEnumerationsAlreadyBuilt { false };
     Mutex                   mEnumerationsLock { true };
     Array<IMetaInterface*>  mInterfaces;
     HashMap<String, IMetaInterface*> mInterfaceNameMap;
     HashMap<UUID, IMetaInterface*> mInterfaceIdMap;
-    Boolean                 mInterfacesAlreadyBuilt;
+    std::atomic<bool>       mInterfacesAlreadyBuilt { false };
     Mutex                   mInterfacesLock { true };
 
     AutoPtr<IMetaInterface> mIInterface;

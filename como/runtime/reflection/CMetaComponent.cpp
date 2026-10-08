@@ -439,13 +439,13 @@ ECode CMetaComponent::BuildAllConstants()
         return NOERROR;
     }
 
-    if (mConstantsAlreadyBuilt) {
+    if (mConstantsAlreadyBuilt.load(std::memory_order_acquire)) {
         return NOERROR;
     }
 
     Mutex::AutoLock lock(mConstantsLock);
 
-    if (mConstantsAlreadyBuilt) {
+    if (mConstantsAlreadyBuilt.load(std::memory_order_relaxed)) {
         return NOERROR;
     }
 
@@ -461,7 +461,9 @@ ECode CMetaComponent::BuildAllConstants()
             return E_OUT_OF_MEMORY_ERROR;
         }
     }
-    mConstantsAlreadyBuilt = true;
+    // Written last: a thread that is answered "built" has to be able to see
+    // every constant that was put in, not some of them.
+    mConstantsAlreadyBuilt.store(true, std::memory_order_release);
     return NOERROR;
 }
 
@@ -471,13 +473,13 @@ ECode CMetaComponent::BuildAllCoclasses()
         return NOERROR;
     }
 
-    if (mCoclassesAlreadyBuilt) {
+    if (mCoclassesAlreadyBuilt.load(std::memory_order_acquire)) {
         return NOERROR;
     }
 
     Mutex::AutoLock lock(mCoclassesLock);
 
-    if (mCoclassesAlreadyBuilt) {
+    if (mCoclassesAlreadyBuilt.load(std::memory_order_relaxed)) {
         return NOERROR;
     }
 
@@ -500,7 +502,8 @@ ECode CMetaComponent::BuildAllCoclasses()
             return E_OUT_OF_MEMORY_ERROR;
         }
     }
-    mCoclassesAlreadyBuilt = true;
+    // Written last, for the same reason as the constants.
+    mCoclassesAlreadyBuilt.store(true, std::memory_order_release);
     return NOERROR;
 }
 
@@ -510,13 +513,13 @@ ECode CMetaComponent::BuildAllEnumerations()
         return NOERROR;
     }
 
-    if (mEnumerationsAlreadyBuilt) {
+    if (mEnumerationsAlreadyBuilt.load(std::memory_order_acquire)) {
         return NOERROR;
     }
 
     Mutex::AutoLock lock(mEnumerationsLock);
 
-    if (mEnumerationsAlreadyBuilt) {
+    if (mEnumerationsAlreadyBuilt.load(std::memory_order_relaxed)) {
         return NOERROR;
     }
 
@@ -540,7 +543,8 @@ ECode CMetaComponent::BuildAllEnumerations()
             return E_OUT_OF_MEMORY_ERROR;
         }
     }
-    mEnumerationsAlreadyBuilt = true;
+    // Written last, for the same reason as the constants.
+    mEnumerationsAlreadyBuilt.store(true, std::memory_order_release);
     return NOERROR;
 }
 
@@ -550,13 +554,13 @@ ECode CMetaComponent::BuildAllInterfaces()
         return NOERROR;
     }
 
-    if (mInterfacesAlreadyBuilt) {
+    if (mInterfacesAlreadyBuilt.load(std::memory_order_acquire)) {
         return NOERROR;
     }
 
     Mutex::AutoLock lock(mInterfacesLock);
 
-    if (mInterfacesAlreadyBuilt) {
+    if (mInterfacesAlreadyBuilt.load(std::memory_order_relaxed)) {
         return NOERROR;
     }
 
@@ -597,7 +601,8 @@ ECode CMetaComponent::BuildAllInterfaces()
             }
         }
     }
-    mInterfacesAlreadyBuilt = true;
+    // Written last, for the same reason as the constants.
+    mInterfacesAlreadyBuilt.store(true, std::memory_order_release);
     return NOERROR;
 }
 
@@ -996,18 +1001,18 @@ void CMetaComponent::ReleaseResources()
     mUri = nullptr;
     mConstants.Clear();
     mConstantNameMap.Clear();
-    mConstantsAlreadyBuilt = false;
+    mConstantsAlreadyBuilt.store(false, std::memory_order_release);
     mCoclasses.Clear();
     mCoclassNameMap.Clear();
     mCoclassIdMap.Clear();
-    mCoclassesAlreadyBuilt = false;
+    mCoclassesAlreadyBuilt.store(false, std::memory_order_release);
     mEnumerations.Clear();
     mEnumerationNameMap.Clear();
-    mEnumerationsAlreadyBuilt = false;
+    mEnumerationsAlreadyBuilt.store(false, std::memory_order_release);
     mInterfaces.Clear();
     mInterfaceNameMap.Clear();
     mInterfaceIdMap.Clear();
-    mInterfacesAlreadyBuilt = false;
+    mInterfacesAlreadyBuilt.store(false, std::memory_order_release);
 }
 
 ECode CMetaComponent::GetStrContractBlock(

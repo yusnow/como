@@ -354,6 +354,22 @@ Long Array<T>::Copy(
     if (nullptr == srcData) {
         return 0;
     }
+    /**
+     * Where the copy is to land in this array is a place in THIS array, and
+     * nothing has asked whether it is one. A position before the first
+     * element makes "how many are left from there" larger than how many
+     * there are - the count is what the caller asked for, and the writing
+     * then begins before the first element and runs for that many. (A
+     * position past the last one leaves a negative count and copies
+     * nothing, which is why this went unnoticed.) Set() asks the same
+     * question of its index; Copy() did not.
+     */
+    if ((thisPos < 0) || (thisPos > mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, thisPos: %lld, size: %lld",
+                  thisPos, mSize);
+        return 0;
+    }
 
     Long N = MIN(mSize - thisPos, length);
     if ((mData == srcData) && (0 == thisPos)) {
@@ -383,6 +399,18 @@ Long Array<T>::Copy(
     /* [in] */ Long length)
 {
     if (nullptr == srcData) {
+        return 0;
+    }
+    // A place in this array, and a place in what is being copied from.
+    if ((thisPos < 0) || (thisPos > mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, thisPos: %lld, size: %lld",
+                  thisPos, mSize);
+        return 0;
+    }
+    if (srcPos < 0) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, srcPos: %lld", srcPos);
         return 0;
     }
 
@@ -457,6 +485,13 @@ Long Array<T>::Copy(
     if ((nullptr == srcArray.mData) || (0 == srcArray.mSize)) {
         return 0;
     }
+    // A place in the array being copied from.
+    if ((srcPos < 0) || (srcPos > srcArray.mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, srcPos: %lld, size: %lld",
+                  srcPos, srcArray.mSize);
+        return 0;
+    }
 
     Long N = MIN(mSize, MIN(srcArray.mSize - srcPos, length));
     if ((mData == srcArray.mData) && (0 == srcPos)) {
@@ -476,6 +511,12 @@ Long Array<T>::Copy(
     /* [in] */ const Array<T>& srcArray)
 {
     if ((nullptr == srcArray.mData) || (0 == srcArray.mSize)) {
+        return 0;
+    }
+    if ((thisPos < 0) || (thisPos > mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, thisPos: %lld, size: %lld",
+                  thisPos, mSize);
         return 0;
     }
 
@@ -506,6 +547,12 @@ Long Array<T>::Copy(
     /* [in] */ Long length)
 {
     if ((nullptr == srcArray.mData) || (0 == srcArray.mSize)) {
+        return 0;
+    }
+    if ((thisPos < 0) || (thisPos > mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, thisPos: %lld, size: %lld",
+                  thisPos, mSize);
         return 0;
     }
 
@@ -539,6 +586,19 @@ Long Array<T>::Copy(
     if ((nullptr == srcArray.mData) || (0 == srcArray.mSize)) {
         return 0;
     }
+    // A place in this array, and a place in the array being copied from.
+    if ((thisPos < 0) || (thisPos > mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, thisPos: %lld, size: %lld",
+                  thisPos, mSize);
+        return 0;
+    }
+    if ((srcPos < 0) || (srcPos > srcArray.mSize)) {
+        Logger::E("Array<T>::Copy",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, srcPos: %lld, size: %lld",
+                  srcPos, srcArray.mSize);
+        return 0;
+    }
 
     Long N = MIN(mSize - thisPos, MIN(srcArray.mSize - srcPos, length));
     if ((mData == srcArray.mData) && (thisPos == srcPos)) {
@@ -565,6 +625,20 @@ Long Array<T>::CopyRaw(
     /* [in] */ Byte const* srcData,
     /* [in] */ Long byteLength)
 {
+    /**
+     * Every other Copy asks whether there is anything to copy from; this one
+     * did not, and it also did not ask whether there is anything here to
+     * copy into, which an array that holds nothing is not.
+     *
+     * A length that is less than nothing is the one that matters: asked of
+     * memcpy it is a size_t, and as a size_t it is more bytes than this
+     * process has. The answer is then not "nothing was copied" - it is a
+     * copy that goes on until it is stopped from outside.
+     */
+    if ((nullptr == srcData) || (nullptr == mData) || (byteLength <= 0)) {
+        return 0;
+    }
+
     Long byteSize = MIN(byteLength, sizeof(T) * mSize);
     memcpy(static_cast<Byte*>(mData), srcData, byteSize);
     return byteSize;
