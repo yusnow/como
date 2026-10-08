@@ -607,6 +607,8 @@ Array<T>& Array<T>::operator=(
     /* [in] */ const Array<T>& other)
 {
     if (mData == other.mData) {
+        mSize = other.mSize;
+        mType = other.mType;
         return *this;
     }
 
@@ -627,6 +629,12 @@ Array<T>& Array<T>::operator=(
     }
     mData = other.mData;
     mSize = other.mSize;
+    // mType is the kind of the ELEMENTS.  It has to travel with the data: the
+    // element slot on the left-hand side may be raw, unconstructed memory
+    // (that is what the payload of an Array<Array<...>> is), in which case it
+    // holds no kind of its own and nothing but this assignment can give it
+    // one.  Triple::operator= does the same.
+    mType = other.mType;
     return *this;
 }
 
@@ -648,8 +656,10 @@ Array<T>& Array<T>::operator=(
     }
     mData = other.mData;
     mSize = other.mSize;
+    mType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
+    other.mType = TypeKind::Unknown;
     return *this;
 }
 

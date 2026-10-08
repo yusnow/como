@@ -763,7 +763,10 @@ ECode CDBusParcel::ReadArray(
                     return ec;
                 }
             }
-            t->mType = TypeKind::Array;
+            // The kind comes over with the assignment: Array<Triple> says
+            // TypeKind::Array (Type2Kind<Triple>), which is what a nested
+            // array is.  Writing mType before the assignment used to be
+            // overwritten by it, so it was never in force.
             *t = triArray;
             break;
         }
@@ -955,7 +958,13 @@ ECode CDBusParcel::ReadInterface(
                           "The interface does not implement IParcelable.");
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
-            whole->ReadFromParcel(this);
+            ec = whole->ReadFromParcel(this);
+            if (FAILED(ec)) {
+                Logger::E("CDBusParcel::ReadInterface",
+                          "The object could not be read out of the parcel.");
+                value = nullptr;
+                return ec;
+            }
         }
     }
     else {
@@ -1024,8 +1033,15 @@ ECode CDBusParcel::SetData(
     /* [in] */ HANDLE data,
     /* [in] */ Long size)
 {
+    /**
+     * Nothing is handed over, and that is not the same as leaving what was
+     * here before in place: what a parcel holds is what a caller reads back
+     * out of it, so being told to hold nothing has to empty it. Answering
+     * without emptying it leaves the bytes of the message before this one
+     * in it, still there to be read as this one.
+     */
     if (size <= 0) {
-        return NOERROR;
+        return RestartWrite(0);
     }
 
     /**

@@ -794,7 +794,13 @@ ECode CBinderParcel::ReadInterface(
                           "The interface does not implement IParcelable.");
                 return E_ILLEGAL_ARGUMENT_EXCEPTION;
             }
-            whole->ReadFromParcel(this);
+            ec = whole->ReadFromParcel(this);
+            if (FAILED(ec)) {
+                Logger::E("CBinderParcel::ReadInterface",
+                          "The object could not be read out of the parcel.");
+                value = nullptr;
+                return ec;
+            }
         }
     }
     else {
@@ -859,7 +865,16 @@ ECode CBinderParcel::SetData(
     /* [in] */ HANDLE data,
     /* [in] */ Long size)
 {
+    /**
+     * Nothing is handed over, and that is not the same as leaving what was
+     * here before in place: what a parcel holds is what a caller reads back
+     * out of it, so being told to hold nothing has to empty it. Answering
+     * without emptying it leaves the bytes of the message before this one
+     * in it, still there to be read as this one.
+     */
     if (size <= 0) {
+        mData->setDataSize(0);
+        mData->setDataPosition(0);
         return NOERROR;
     }
 

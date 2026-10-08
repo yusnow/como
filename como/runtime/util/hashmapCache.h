@@ -401,6 +401,18 @@ public:
                 Bucket* curr = mBuckets[i];
                 Bucket* prev = curr;
                 while (curr != nullptr) {
+                    /**
+                     * Being expired is enough, and being held is not a
+                     * reason to keep an entry. Somebody who took it with
+                     * Get() or GetValue() may never hand it back with
+                     * Remove() - a caller whose process has died leaves its
+                     * reference out for good - and an entry nobody is
+                     * going to let go of is exactly what the timeout is
+                     * here for: waiting on a taker that is gone would keep
+                     * it in forever. What is given up here is the bucket,
+                     * and what a taker was given was a copy of the value,
+                     * so nothing a taker is holding is freed under it.
+                     */
                     if ((currentTime.tv_sec - curr->lastAccessTime.tv_sec) >
                                                                mTimeoutBucket) {
                         if (curr == mBuckets[i]) {

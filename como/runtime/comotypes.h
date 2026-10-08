@@ -269,6 +269,35 @@ TYPE2KIND_SPEC(InterfaceID, TypeKind::InterfaceID, true);
 TYPE2KIND_SPEC(IInterface*, TypeKind::Interface, false);
 TYPE2KIND_SPEC(UUID, TypeKind::Unknown, true);
 
+// An Array's mType tells the kind of its ELEMENTS.  Two element types used to
+// fall through to the primary template and answer Unknown, which made the
+// parcel layer drop nested arrays silently: WriteArray fell into its default
+// branch (no payload written, still NOERROR) and ReadArray answered with the
+// target Triple left untouched.
+//
+//   Triple    - the element type of Array<Triple>, the intermediate container
+//               that the three parcels build when they read a nested array.
+//               Every element carries its own kind, so the element kind here
+//               is Array.
+//   Array<T>  - the element type of Array<Array<T>>, which is what a caller
+//               who declares Array<Array<String>> actually holds.
+TYPE2KIND_SPEC(Triple, TypeKind::Array, false);
+
+template<typename T>
+class Array;
+
+template<typename T>
+struct Type2Kind<Array<T>>
+{
+    inline static TypeKind Kind()
+    {
+        return TypeKind::Array;
+    }
+
+    enum { isPrimitiveType = false };
+    enum { isStringType = false };
+};
+
 template<typename T, typename U>
 class Conversion
 {

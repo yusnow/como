@@ -1073,8 +1073,20 @@ String String::TrimEnd() const
         return String(nullptr);
     }
 
-    const char* end = mString + GetByteLength() - 1;
-    while (isspace(*end) && end >= mString) {
+    Integer byteSize = GetByteLength();
+
+    /**
+     * The byte before the first one is not part of this string. Stepping to
+     * the last byte of a string that has none lands there, and what is read
+     * from it is what decides how far the walk below goes - so a string with
+     * nothing in it is answered here, as one with nothing in it.
+     */
+    if (0 == byteSize) {
+        return String("");
+    }
+
+    const char* end = mString + byteSize - 1;
+    while ((end >= mString) && isspace(static_cast<unsigned char>(*end))) {
         --end;
     }
 
