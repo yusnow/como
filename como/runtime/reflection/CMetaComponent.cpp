@@ -18,7 +18,9 @@
 #include "reflection/CMetaComponent.h"
 #include "reflection/CMetaCoclass.h"
 #include "reflection/CMetaConstant.h"
+#include "reflection/CMetaConstructor.h"
 #include "reflection/CMetaEnumeration.h"
+#include "reflection/CMetaEnumerator.h"
 #include "reflection/CMetaInterface.h"
 #include "reflection/CMetaMethod.h"
 #include "reflection/CMetaParameter.h"
@@ -102,6 +104,15 @@ CMetaComponent::CMetaComponent(
 
 CMetaComponent::~CMetaComponent()
 {
+    /**
+     * Take the pointers back before what they stand in is given back: after
+     * this nothing is holding them, and a caller still holding a coclass of
+     * this component must not be handed an address into it. (ReleaseResources
+     * is also what Unload() calls, and an unloaded component may be loaded
+     * again, so this belongs to the going away of the object itself.)
+     */
+    DetachWhatPointsBack();
+
     ReleaseResources();
 }
 
@@ -856,6 +867,106 @@ ECode CMetaComponent::BuildIInterface()
     mIInterface = miObj;
 
     return NOERROR;
+}
+
+/**
+ * A parameter is held by the method it belongs to and points back at it by a
+ * plain pointer, so it is answered "there is none" once that method is gone.
+ */
+static void DetachParametersFromTheirOwner(
+    /* [in] */ Array<IMetaParameter*>& params)
+{
+    for (Integer i = 0;  i < params.GetLength();  i++) {
+        CMetaParameter* param = (nullptr == params[i]) ? nullptr :
+                            static_cast<CMetaParameter*>(params[i]);
+        if (nullptr != param) {
+            param->mOwner = nullptr;
+        }
+    }
+}
+
+static void DetachMethodsFromTheirOwner(
+    /* [in] */ Array<IMetaMethod*>& methods)
+{
+    for (Integer i = 0;  i < methods.GetLength();  i++) {
+        CMetaMethod* method = (nullptr == methods[i]) ? nullptr :
+                            static_cast<CMetaMethod*>(methods[i]);
+        if (nullptr == method) {
+            continue;
+        }
+        method->mOwner = nullptr;
+        DetachParametersFromTheirOwner(method->mParameters);
+    }
+}
+
+/**
+ * Everything this component holds points back at it - a coclass, an interface
+ * and an enumeration - by a plain pointer, and so does everything those hold
+ * in turn: a method at its interface, a constructor at its coclass, a
+ * parameter at its method, an enumerator at its enumeration. Not one of those
+ * is a reference, so not one of them keeps what it points at here; and a
+ * caller who is still holding, say, a coclass after this component has been
+ * let go of is handed that pointer - with a reference added to it - by
+ * GetComponent(). That is a reference added to memory given back already.
+ *
+ * So before anything here is let go of, every one of those pointers is taken
+ * away: what is asked for its owner afterwards is answered "there is none"
+ * rather than with an address that is no longer anybody's. (A component the
+ * class loader keeps is never let go of, which is why only one made out of
+ * bytes ever puts this to the test.)
+ */
+void CMetaComponent::DetachWhatPointsBack()
+{
+    Integer i = 0, j = 0;
+
+    for (i = 0;  i < mCoclasses.GetLength();  i++) {
+        CMetaCoclass* klass = (nullptr == mCoclasses[i]) ? nullptr :
+                            static_cast<CMetaCoclass*>(mCoclasses[i]);
+        if (nullptr == klass) {
+            continue;
+        }
+        klass->mOwner = nullptr;
+        DetachMethodsFromTheirOwner(klass->mMethods);
+
+        for (j = 0;  j < klass->mConstructors.GetLength();  j++) {
+            CMetaConstructor* ctor = (nullptr == klass->mConstructors[j]) ?
+                        nullptr :
+                        static_cast<CMetaConstructor*>(klass->mConstructors[j]);
+            if (nullptr == ctor) {
+                continue;
+            }
+            ctor->mOwner = nullptr;
+            DetachParametersFromTheirOwner(ctor->mParameters);
+        }
+    }
+
+    for (i = 0;  i < mInterfaces.GetLength();  i++) {
+        CMetaInterface* intf = (nullptr == mInterfaces[i]) ? nullptr :
+                            static_cast<CMetaInterface*>(mInterfaces[i]);
+        if (nullptr == intf) {
+            continue;
+        }
+        intf->mOwner = nullptr;
+        DetachMethodsFromTheirOwner(intf->mMethods);
+    }
+
+    for (i = 0;  i < mEnumerations.GetLength();  i++) {
+        CMetaEnumeration* enumr = (nullptr == mEnumerations[i]) ? nullptr :
+                        static_cast<CMetaEnumeration*>(mEnumerations[i]);
+        if (nullptr == enumr) {
+            continue;
+        }
+        enumr->mOwner = nullptr;
+
+        for (j = 0;  j < enumr->mEnumerators.GetLength();  j++) {
+            CMetaEnumerator* en = (nullptr == enumr->mEnumerators[j]) ?
+                        nullptr :
+                        static_cast<CMetaEnumerator*>(enumr->mEnumerators[j]);
+            if (nullptr != en) {
+                en->mOwner = nullptr;
+            }
+        }
+    }
 }
 
 void CMetaComponent::ReleaseResources()

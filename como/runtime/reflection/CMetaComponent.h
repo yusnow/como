@@ -147,6 +147,12 @@ private:
 
     void ReleaseResources();
 
+    /**
+     * Take away every plain pointer by which something this component holds
+     * points back at what holds it. See the comment on the definition.
+     */
+    void DetachWhatPointsBack();
+
     HANDLE mOpaque;
 
 public:
