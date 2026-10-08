@@ -104,15 +104,6 @@ CMetaComponent::CMetaComponent(
 
 CMetaComponent::~CMetaComponent()
 {
-    /**
-     * Take the pointers back before what they stand in is given back: after
-     * this nothing is holding them, and a caller still holding a coclass of
-     * this component must not be handed an address into it. (ReleaseResources
-     * is also what Unload() calls, and an unloaded component may be loaded
-     * again, so this belongs to the going away of the object itself.)
-     */
-    DetachWhatPointsBack();
-
     ReleaseResources();
 }
 
@@ -409,6 +400,15 @@ ECode CMetaComponent::CanUnload(
 
 ECode CMetaComponent::Unload()
 {
+    /**
+     * A component made out of bytes was never loaded by anything: there is no
+     * loader behind it to tell. Being told to unload, it has to say so rather
+     * than call a loader it does not have.
+     */
+    if (nullptr == mLoader) {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
     ECode ec = mLoader->UnloadComponent(mCid);
     if (SUCCEEDED(ec)) {
         ReleaseResources();
@@ -971,6 +971,16 @@ void CMetaComponent::DetachWhatPointsBack()
 
 void CMetaComponent::ReleaseResources()
 {
+    /**
+     * Take those pointers back before what they stand in is given back. This
+     * is what letting go of the component means, whether it is let go of
+     * because the object is going away or because it was unloaded - and an
+     * unloaded one keeps standing there, only with everything it described
+     * taken away from it, which is why it has to be done here and not only in
+     * the destructor.
+     */
+    DetachWhatPointsBack();
+
     mLoader = nullptr;
     if (mComponent != nullptr) {
         free(mComponent);
