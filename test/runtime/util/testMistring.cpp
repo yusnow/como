@@ -247,6 +247,47 @@ TEST(Mistring, memGetBlockOnce)
     EXPECT_EQ(4800, i);
 }
 
+/**
+ * More words than the array holds.
+ *
+ * num is both "this is how much room there is" and "this is how many were
+ * taken", so the second must never be more than the first: writing the word
+ * that does not fit wrote a pointer one past the end of the array. The array
+ * here is exactly two pointers long and the string holds four words, so what
+ * is written past it lands in the stack redzone.
+ */
+TEST(Mistring, testWordBreakTakesNoMoreThanTheArrayHolds)
+{
+    char str[256] = "a b c d";
+    char* held[2];
+    char br[16] = " ";
+    int num = 2;
+
+    held[0] = nullptr;
+    held[1] = nullptr;
+
+    MiString::WordBreak(str, num, held, br);
+
+    EXPECT_LE(num, 2) << "num is how many were taken, and there was room for 2";
+    ASSERT_NE(nullptr, held[0]);
+    EXPECT_STREQ("a", held[0]);
+    ASSERT_NE(nullptr, held[1]);
+    EXPECT_STREQ("b", held[1]);
+
+    // and the same when there is room for one word only
+    char str1[256] = "hello world";
+    char* one[1];
+    int num1 = 1;
+
+    one[0] = nullptr;
+
+    MiString::WordBreak(str1, num1, one, br);
+
+    EXPECT_LE(num1, 1);
+    ASSERT_NE(nullptr, one[0]);
+    EXPECT_STREQ("hello", one[0]);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

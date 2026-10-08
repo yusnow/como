@@ -83,7 +83,19 @@ char *MiString::WordBreak(char *string, int& num, char *word[], char *breakChar)
             break;
         }
 
-        if (num >= maxNum) {
+        /**
+         * The array holds maxNum of them and word[num] is the one that was put
+         * there last, so there is room for the next one only while num + 1 is
+         * still short of it. Counting the one just filled against maxNum put a
+         * pointer one past the array whenever the string held more words than
+         * the array held room for - and it did with maxNum of 1 too, where the
+         * first word is the only one there is room for.
+         *
+         * What does not fit is left in the string, and num says how many were
+         * taken.
+         */
+        if ((num + 1) >= maxNum) {
+            num++;
             break;
         }
 
