@@ -22,6 +22,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdarg>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 
@@ -759,9 +760,41 @@ String& String::operator=(
     return *this;
 }
 
+/*
+ * Does `s` point into the buffer `owned` owns (whose bytes run for
+ * `ownedByteLength`)?
+ *
+ * `str += str.string()` and `str = str.string()` hand us our own bytes as the
+ * source. Both operators release or move that buffer before they read it, so
+ * they have to be told the source is not somebody else's.
+ */
+static Boolean PointsIntoOwnBuffer(
+    /* [in] */ const char* owned,
+    /* [in] */ Integer ownedByteLength,
+    /* [in] */ const char* s)
+{
+    if ((nullptr == owned) || (nullptr == s)) {
+        return false;
+    }
+
+    uintptr_t begin = reinterpret_cast<uintptr_t>(owned);
+    uintptr_t end = begin + static_cast<uintptr_t>(ownedByteLength);
+    uintptr_t p = reinterpret_cast<uintptr_t>(s);
+
+    return (p >= begin) && (p <= end);
+}
+
 String& String::operator=(
     /* [in] */ const char* string)
 {
+    if (PointsIntoOwnBuffer(mString, GetByteLength(), string)) {
+        // `string` is our own bytes (`str = str.string()`). Copy them out
+        // first: the Release() below would free the buffer we are about to
+        // read.
+        String value(string);
+        return operator=(value);
+    }
+
     if (mString != nullptr) {
         SharedBuffer::GetBufferFromData(mString)->Release();
     }
@@ -795,13 +828,26 @@ String& String::operator+=(
     }
 
     Integer origByteSize = GetByteLength();
-    Integer newByteSize = origByteSize + other.GetByteLength();
+    /*
+     * `other` may be *this (`str += str`). LockBuffer() below resizes the
+     * buffer and may move it, so the number of bytes to append has to be asked
+     * BEFORE that: asking afterwards answers the length of the buffer we just
+     * grew, which is origByteSize + otherByteSize, and we would copy twice as
+     * much as we own.
+     */
+    const Integer otherByteSize = other.GetByteLength();
+    Integer newByteSize = origByteSize + otherByteSize;
     char* buf = LockBuffer(newByteSize);
     if (nullptr == buf) {
         return *this;
     }
 
-    memcpy(buf + origByteSize, other.string(), other.GetByteLength());
+    /*
+     * other.string() is asked AFTER LockBuffer() on purpose: when `other` is
+     * *this it now points at the (possibly moved) buffer, which is exactly the
+     * bytes we mean to append.
+     */
+    memcpy(buf + origByteSize, other.string(), otherByteSize);
     buf[newByteSize] = '\0';
     UnlockBuffer(newByteSize);
     ClearCounted();
@@ -820,6 +866,12 @@ String& String::operator+=(
         mString = AllocFromUTF8(string, strlen(string));
         mCharCount = 0;
         return *this;
+    }
+
+    if (PointsIntoOwnBuffer(mString, GetByteLength(), string)) {
+        // LockBuffer() below may move or free the buffer `string` points into.
+        String appendee(string);
+        return operator+=(appendee);
     }
 
     Integer origByteSize = GetByteLength();

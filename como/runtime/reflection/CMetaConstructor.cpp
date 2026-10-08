@@ -303,6 +303,11 @@ ECode CMetaConstructor::Invoke(
     Logger::V("CMetaMethod::Invoke", "%s", (const char*)methodName);
 #endif
 
+    // check object
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     return InvokeImpl(thisObject, argList, nullptr);
 }
 
@@ -319,6 +324,28 @@ ECode CMetaConstructor::InvokeDsa(
     GetName(methodName);
     Logger::V("CMetaMethod::InvokeDsa", "%s", (const char*)methodName);
 #endif
+
+    ECode ec = NOERROR;
+
+    // check object
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /*
+     * There are only MAX_DSA_IN_ONE_SYSTEM entries in cpuInvokeDsa: an index
+     * outside that range reads a function pointer from whatever follows the
+     * array, and InvokeImpl() then jumps to it.  CMetaMethod::InvokeDsa asks
+     * the same question.
+     */
+    if ((idxDsa < 0) || (idxDsa >=
+        (sizeof(ComoConfig::cpuInvokeDsa) / sizeof(ComoConfig::cpuInvokeDsa[0])))) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    if (FAILED(ec)) {
+        return ec;
+    }
 
     return InvokeImpl(thisObject, argList, ComoConfig::cpuInvokeDsa[idxDsa]);
 }
@@ -337,7 +364,11 @@ ECode CMetaConstructor::InvokeVm(
 #endif
 
     // check object
-    ECode ec = 0;
+    ECode ec = NOERROR;
+    if ((nullptr == thisObject) || (nullptr == argList)) {
+        ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (FAILED(ec)) {
         return ec;
     }
