@@ -2729,7 +2729,16 @@ TEST(LlmConcurrent, SeveralAgentsOnTheSameDeviceAtOnce)
     std::vector<int> calls(THREADS, 0);
     std::vector<int> obeyed(THREADS, 0);
     std::vector<int> obeyedWhenWrong(THREADS, 0);
-    std::vector<bool> arrived(THREADS, false);
+    /**
+     * Not a std::vector<bool>: that one keeps what it holds in the bits of a
+     * word, so four threads setting four different bits of it are writing to
+     * one and the same byte, and what the first of them wrote can be written
+     * away by the ones coming after - an agent that did reach the device was
+     * then read as one that never did, which is a false answer about the
+     * device and not anything wrong with it. A byte of its own is written
+     * whole.
+     */
+    std::vector<char> arrived(THREADS, 0);
 
     std::vector<std::thread> threads;
     for (int t = 0; t < THREADS; t++) {
@@ -2739,7 +2748,7 @@ TEST(LlmConcurrent, SeveralAgentsOnTheSameDeviceAtOnce)
             if (! agent.Arrive(DEVICE_PATH)) {
                 return;
             }
-            arrived[t] = true;
+            arrived[t] = 1;
 
             Rng& rng = agent.TheRng();
             std::vector<int> handles;
