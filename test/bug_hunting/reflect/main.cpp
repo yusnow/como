@@ -3185,6 +3185,28 @@ TEST(MetaOwner, WhatEachKindOfItSaysItsOwnerIsAfterTheComponentIsLetGoOf)
            componentSays, intfSays, methodSays, enumSays, enumtorSays);
 }
 
+/**
+ * A component made out of bytes was never loaded by anything: there is no
+ * loader behind it. Being told to unload itself, it has to say so - it must
+ * not call a loader it does not have.
+ */
+TEST(MetaOwner, WhatIsAnsweredWhenAComponentMadeOfBytesIsToldToUnload)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    AutoPtr<IMetaComponent> comp;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataFromBytes(bytes, nullptr, comp));
+    ASSERT_TRUE(nullptr != comp);
+
+    ECode ec = comp->Unload();
+
+    printf("[metaowner] a component made of bytes was told to unload and"
+           " answered 0x%X\n", ec);
+
+    EXPECT_TRUE(FAILED(ec));
+}
+
 } // namespace
 
 } // namespace
