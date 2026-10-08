@@ -2097,6 +2097,10 @@ TEST(MonitorOwner, AMonitorLeftBehindByAThreadWhoseNumberHasBeenGivenAway)
                               << " asked about its owner";
 }
 
+#ifdef RPC_OVER_ZeroMQ_SUPPORT
+// What is read here is read out of the ZeroMQ side's queue, through the
+// command that side answers: without it there is no queue and no command
+// to ask, so this whole question goes with it.
 /**
  * What is read out of one of the two queues the records of calls are written
  * into, asked through the command that reads one record at a time. Nothing is
@@ -2215,6 +2219,7 @@ TEST(MonitorQueue, WhatIsLeftInAQueueThatRanOutOfRoomIsWholeRecords)
                              << " in it, so it never ran out of room and this"
                              << " case asked nothing";
 }
+#endif
 
 namespace {
 
