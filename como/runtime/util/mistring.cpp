@@ -510,7 +510,17 @@ char *MiString::MemSetBlockOnce(char *pool, size_t poolSize, char *ss, int memSi
         (void)strcpy(pool, ss);
     }
     else {
+        /**
+         * The first block stands at the beginning of the pool, and it is the
+         * only one whose size is not asked against what the pool holds: the
+         * ones after it are measured against it below, and the branch above
+         * asks whether the string fits. Asked for more than the pool has, it
+         * says so instead of writing past it.
+         */
         count = memSize;
+        if ((size_t)memSize > poolSize) {
+            return nullptr;
+        }
         (void)memcpy(pool, ss, memSize);
     }
 
@@ -525,7 +535,7 @@ char *MiString::MemSetBlockOnce(char *pool, size_t poolSize, char *ss, int memSi
          */
         if (memSize <= 0) {
             memSize = strlen(sp) + 1;
-            if (count + memSize > poolSize) {
+            if ((size_t)count + (size_t)memSize > poolSize) {
                 va_end(ap);
                 return nullptr;
             }
@@ -534,7 +544,7 @@ char *MiString::MemSetBlockOnce(char *pool, size_t poolSize, char *ss, int memSi
             count += memSize;
         }
         else {
-            if (count + memSize > poolSize) {
+            if ((size_t)count + (size_t)memSize > poolSize) {
                 va_end(ap);
                 return nullptr;
             }

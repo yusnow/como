@@ -288,6 +288,43 @@ TEST(Mistring, testWordBreakTakesNoMoreThanTheArrayHolds)
     EXPECT_STREQ("hello", one[0]);
 }
 
+/**
+ * The first block of MemSetBlockOnce stands at the beginning of the pool, and
+ * it was the only one whose size was never asked against what the pool holds
+ * - the ones after it are, and so is the string branch of the first. What does
+ * not fit is answered with nothing, not written past the pool.
+ */
+TEST(Mistring, memSetBlockOncePutsNothingInAPoolThatIsTooSmall)
+{
+    char pool[16];
+    memset(pool, 0, sizeof(pool));
+
+    char* got = MiString::MemSetBlockOnce(pool, sizeof(pool),
+                                          (char*)"0123456789abcdef", 1000,
+                                          nullptr);
+    EXPECT_EQ(nullptr, got);
+}
+
+/**
+ * The other half: what does fit is put in, and every block after the first
+ * stands where the ones before it end.
+ */
+TEST(Mistring, memSetBlockOncePutsEachBlockWhereItBelongs)
+{
+    char pool[64];
+    memset(pool, 0, sizeof(pool));
+
+    char* got = MiString::MemSetBlockOnce(pool, sizeof(pool),
+                                          (char*)"one", 4,
+                                          (char*)"two", 0,
+                                          (char*)"three", 6,
+                                          nullptr);
+    ASSERT_NE(nullptr, got);
+    EXPECT_STREQ("one", pool);
+    EXPECT_STREQ("two", pool + 4);
+    EXPECT_STREQ("three", pool + 8);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
