@@ -873,3 +873,58 @@ TEST(RuntimeStrToXHashmap, TwoKeysOfOneNameAndOfDifferentValuesAreTwoKeys)
 
     delete[] heap;
 }
+
+/**
+ * What a unit of a CMemPool takes is worked out from what it is asked for: the
+ * header is added to it and that is rounded up, near the top of size_t the
+ * addition wraps - SIZE_MAX comes out as a stride of sizeof(_Unit) and no more,
+ * so a pool built for it stands on a block of a few hundred bytes while
+ * m_ulUnitSize still says it can give out anything at all. Alloc asks only
+ * whether what was wanted is more than that, so it hands out one of those
+ * units for whatever was asked for, and what the caller writes past it stands
+ * outside the block.
+ */
+TEST(RuntimeMemPool, ASizeNoUnitCanBeMadeOfIsNoPool)
+{
+    const size_t tooWide = (size_t)-1;
+
+    // a stride that cannot be stood for says so
+    EXPECT_EQ((size_t)0, CMemPool::GetUnitStride(tooWide));
+
+    // and so does a block that wrapped, however it was wrapped
+    EXPECT_EQ((size_t)0, CMemPool::GetBlockSize(10, tooWide));
+    EXPECT_EQ((size_t)0, CMemPool::GetBlockSize(tooWide / 8, 64));
+
+    CMemPool pool(nullptr, 10, tooWide);
+
+    /**
+     * What is asked of a pool that was never built: no unit of its own, which
+     * for MUST_USE_MEM_POOL is no memory at all - and not a piece of a block
+     * that is too small for what was asked for. (SetBuffer is protected, so the
+     * pool that does not exist is asked for a unit instead of being asked
+     * whether it stands.)
+     */
+    EXPECT_EQ(nullptr, pool.Alloc(1000, MUST_USE_MEM_POOL));
+    EXPECT_EQ(nullptr, pool.Alloc(0, MUST_USE_MEM_POOL));
+}
+
+/**
+ * The other half of it: sizes that do stand up are still a pool, and what is
+ * given out is wide enough for what was asked for - so the guard above cannot
+ * be one that refuses everything.
+ */
+TEST(RuntimeMemPool, AUnitGivenOutIsWideEnoughForWhatWasAskedOfIt)
+{
+    const size_t unitSize = 64;
+    CMemPool pool(nullptr, 16, unitSize);
+
+    void* p = pool.Alloc(unitSize, MUST_USE_MEM_POOL);
+    ASSERT_NE(nullptr, p) << "a pool of sixteen units of 64 has none to give";
+
+    memset(p, 0xC3, unitSize);         // every byte asked for is a byte given
+
+    // more than a unit holds is not answered out of the pool
+    EXPECT_EQ(nullptr, pool.Alloc(unitSize + 1, MUST_USE_MEM_POOL));
+
+    pool.Free(p);
+}

@@ -98,6 +98,22 @@ CMemPool::~CMemPool()
 size_t CMemPool::GetUnitStride(size_t ulUnitSize)
 {
     static const size_t kAlignment = alignof(struct _Unit);
+    static const size_t kWidest = SIZE_MAX - sizeof(struct _Unit) - (kAlignment - 1);
+
+    /**
+     * The header is added to what a unit is asked for, and that addition can
+     * pass the top of size_t: SIZE_MAX wraps to a stride of sizeof(_Unit) and
+     * no more. A stride that wrapped is smaller than the header it has to hold,
+     * so a pool built out of it stands on a block of a few hundred bytes while
+     * m_ulUnitSize still says it can give out anything at all - and Alloc asks
+     * only whether what was wanted is more than that, so it hands one of those
+     * units to whoever asks for a thousand bytes. A size that cannot be stood
+     * for is answered with no stride at all, which is not a pool anybody can
+     * be given.
+     */
+    if (ulUnitSize > kWidest) {
+        return 0;
+    }
 
     size_t stride = ulUnitSize + sizeof(struct _Unit);
     return (stride + (kAlignment - 1)) & ~(kAlignment - 1);
@@ -108,7 +124,18 @@ size_t CMemPool::GetUnitStride(size_t ulUnitSize)
  */
 size_t CMemPool::GetBlockSize(size_t ulUnitNum, size_t ulUnitSize)
 {
-    return ulUnitNum * GetUnitStride(ulUnitSize);
+    const size_t stride = GetUnitStride(ulUnitSize);
+
+    /**
+     * The same for the multiplication: a block that wrapped is smaller than the
+     * units it is cut into, and every unit past the ones that fit is a unit
+     * standing outside the block.
+     */
+    if ((0 == stride) || (ulUnitNum > (SIZE_MAX / stride))) {
+        return 0;
+    }
+
+    return ulUnitNum * stride;
 }
 
 /**
@@ -118,6 +145,19 @@ bool CMemPool::SetBuffer(void *buffer, size_t ulUnitNum, size_t ulUnitSize)
 {
     m_ulBlockSize = GetBlockSize(ulUnitNum, ulUnitSize);
     m_ulUnitSize = ulUnitSize;
+
+    /**
+     * A size no unit can be made of is answered with no pool: what would be
+     * built is a block whose units are narrower than their own headers, and
+     * every Alloc out of it is a piece that is too small for what was asked
+     * for. m_pMemBlock is left as it was - nothing - and Alloc either falls
+     * back to malloc or, for MUST_USE_MEM_POOL, answers with no memory, which
+     * is what a pool that does not exist owes.
+     */
+    if (0 == GetUnitStride(ulUnitSize)) {
+        m_ulBlockSize = 0;
+        return false;
+    }
 
     if (nullptr == buffer) {
         m_pMemBlock = ::malloc(m_ulBlockSize);       // Allocate a memory block.

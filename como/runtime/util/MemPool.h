@@ -17,6 +17,10 @@
 #ifndef __MEMPOOL_H__
 #define __MEMPOOL_H__
 
+// size_t is what this header is written in, so it brings it with it: included
+// first by itself it would not compile.
+#include <cstddef>
+
 #include "mutex.h"
 
 namespace como {
