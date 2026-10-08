@@ -211,6 +211,17 @@ template<class T>
 AutoPtr<T>& AutoPtr<T>::operator=(
     /* [in] */ AutoPtr<T>&& other)
 {
+    /**
+     * The same pointer on both sides: nothing is being handed over, and
+     * emptying the right-hand side would empty the left one with it. A move
+     * hands ownership over; it does not end a life. The AutoPtr that the
+     * runtime uses (util/comosp.h) answers this question the same way, and
+     * for the same reason - this is a second copy of the same class, kept
+     * for the compiler, and the two are meant to agree.
+     */
+    if (mPtr == other.mPtr) {
+        return *this;
+    }
     if (mPtr != nullptr) {
         mPtr->Release();
     }
@@ -223,6 +234,9 @@ template<class T> template<class U>
 AutoPtr<T>& AutoPtr<T>::operator=(
     /* [in] */ AutoPtr<U>&& other)
 {
+    if (mPtr == (T*)other.mPtr) {
+        return *this;
+    }
     if (mPtr != nullptr) {
         mPtr->Release();
     }
