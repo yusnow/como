@@ -372,6 +372,20 @@ that a crash leaves something to look at.
 - **the libcore scenarios are all skipped** — `CorelibProbe` makes one object
   before the run and leaves the group out when that fails, so that a run which
   cannot reach libcore says so once. Look for `CorelibProbe` in `faults.log`.
+- **a long run under `--target aubsan` stops before its time is up, with
+  `result FAIL`, status 1 and no summary at all** — ASan counts every thread a
+  process ever creates and never gives the number back; the ceiling is `1 << 22`
+  = 4194304. Full intensity makes threads at some three thousand a second, so
+  somewhere past the twentieth minute a peer dies with
+
+      ==3433953==AddressSanitizer: Thread limit (4194304 threads) exceeded. Dying.
+
+  `Die()` exits with 1, and that is the status the script sees. It is the
+  sanitizer running out of numbers, not the runtime leaking threads: a 25 minute
+  run on the release tree reports `Threads made: 3881190` / `Threads joined:
+  3881190` — three million threads made and every one of them joined, which is
+  also how the ceiling gets reached. Soak for hours on `--target rls` (the
+  default); ask aubsan for the short rounds it is for.
 
 For a short run that is only meant to smoke the thing out, `--iterations` is
 more useful than `--duration`: a run that stops after N iterations takes as long
