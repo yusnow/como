@@ -338,7 +338,7 @@ TEST(MonitorCommand, AServerCommandOverDBusIsRefusedAndNotPretended)
          * What was said back, if it was said at all, cannot be told from a
          * command that never went anywhere.
          */
-        printf("the channel said 0x%X and answered %d byte(s)\n", ec,
+        printf("the channel said 0x%X and answered %lld byte(s)\n", ec,
                                                         response.GetLength());
     }
 }

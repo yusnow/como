@@ -519,7 +519,14 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    freopen("/dev/null", "w", stdout);
+    /**
+     * The report is written to stderr because the runtime logs to stdout: if
+     * that stream cannot be sent away, the two come out mixed together.
+     */
+    if (nullptr == freopen("/dev/null", "w", stdout)) {
+        fprintf(stderr, "bench: stdout was not sent to /dev/null, so the"
+                        " runtime's own logging will stand in the report\n");
+    }
 
     fprintf(stderr, "\n== one thread, %d iterations of each ==\n", iterations);
     PrintHead();
