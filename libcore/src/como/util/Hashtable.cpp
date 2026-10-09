@@ -601,7 +601,15 @@ ECode Hashtable::PutIfAbsent(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (nullptr == value) {
+    /**
+     * A key that is not there is not a key this table holds: Put, Get,
+     * Remove and ContainsKey all say so about a key of nothing, and this one
+     * is asked about a key as well - it is asked whether there is none of it
+     * yet. It used to look only at what was to be put in, and a key of
+     * nothing went into the table, to a place where nothing that asks about
+     * a key could ever find it again.
+     */
+    if (nullptr == key || nullptr == value) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 

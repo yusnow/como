@@ -37,6 +37,8 @@
 #include "como.util.IHashMap.h"
 #include "como.util.IHashtable.h"
 #include "como.util.IIterator.h"
+#include "como.util.INavigableMap.h"
+#include "como.util.ILinkedList.h"
 #include "como.util.IList.h"
 #include "como.util.IMap.h"
 #include "como.util.ISortedMap.h"
@@ -86,9 +88,14 @@ using como::util::IID_IHashMap;
 using como::util::IID_IFormatter;
 using como::util::IID_IHashtable;
 using como::util::IID_IStringTokenizer;
+using como::util::IID_ILinkedList;
+using como::util::IID_IMap;
+using como::util::IID_ISortedMap;
 using como::util::IID_IVector;
 using como::util::IList;
+using como::util::ILinkedList;
 using como::util::IMap;
+using como::util::INavigableMap;
 using como::util::ISortedMap;
 using como::util::IStringTokenizer;
 using como::util::IVector;
@@ -1476,3 +1483,187 @@ TEST(VectorProperty, NothingInAPlaceComesOutAsNothing)
 }
 
 } // namespace
+
+/**
+ * Nothing as a key, asked of the one that puts only when there is none of it
+ * yet. Every other question about a key in this table is answered about
+ * nothing - Put, Get, Remove and ContainsKey all say there is no such key,
+ * because a key that is not there is not a key this table holds. The one
+ * that asks only when it is not there yet is asked about a key too, and it
+ * has to answer in the same way.
+ */
+TEST(MapBoundary, NothingAsAKeyWhenThereIsNoneOfItYet)
+{
+    AutoPtr<IHashtable> table = NewTable(11);
+    ASSERT_NE(nullptr, table.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(table);
+    ASSERT_NE(nullptr, asMap.Get());
+
+    AutoPtr<IInterface> prev = Boxed(999);
+    EXPECT_NE(NOERROR, asMap->PutIfAbsent(nullptr, Boxed(1), &prev));
+    // Refused, and what it was going to answer through is left alone.
+    EXPECT_EQ(std::string("999"), Unboxed(prev));
+
+    // Nothing was put in, and the table is still one to put into.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+    ASSERT_EQ(NOERROR, table->Put(Boxed(1), Boxed(1)));
+    AutoPtr<IInterface> value;
+    ASSERT_EQ(NOERROR, table->Get(Boxed(1), value));
+    EXPECT_EQ(std::string("1"), Unboxed(value));
+}
+
+/**
+ * A key that cannot be compared with the ones already in it. A sorted map
+ * keeps its keys in an order, which it gets by asking each key to compare
+ * itself with another; a key that does not know how to compare itself has no
+ * place among them, and asking about it is answered, not walked into.
+ */
+TEST(MapBoundary, AKeyThatCannotBeComparedWithThoseAlreadyInIt)
+{
+    AutoPtr<IMap> tree;
+    ASSERT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&tree));
+    ASSERT_NE(nullptr, tree.Get());
+
+    // An Integer knows how to compare itself with another; a list does not,
+    // and a list is what is used here for the key that cannot be compared.
+    AutoPtr<IInterface> one = CoreUtils::Box((Integer)1);
+    AutoPtr<IInterface> two = CoreUtils::Box((Integer)2);
+    AutoPtr<IArrayList> asKey;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&asKey));
+    AutoPtr<IInterface> notComparable = asKey.Get();
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, notComparable.Get());
+
+    ASSERT_EQ(NOERROR, tree->Put(one, Boxed(1)));
+
+    AutoPtr<IInterface> value;
+    EXPECT_NE(NOERROR, tree->Put(notComparable, Boxed(2)));
+    EXPECT_NE(NOERROR, tree->Get(notComparable, value));
+    EXPECT_EQ(nullptr, value.Get());
+
+    Boolean found = true;
+    EXPECT_NE(NOERROR, tree->ContainsKey(notComparable, found));
+
+    // The four that walk the tree to the key's neighbours are asked about
+    // the key as well, and they compare it with every key they pass on the
+    // way: they say so about a key that cannot be compared, the way the
+    // questions above do.
+    AutoPtr<INavigableMap> navigable = INavigableMap::Probe(tree);
+    ASSERT_NE(nullptr, navigable.Get());
+    AutoPtr<IInterface> neighbour = Boxed(999);
+    EXPECT_NE(NOERROR, navigable->CeilingKey(notComparable, neighbour));
+    EXPECT_NE(NOERROR, navigable->FloorKey(notComparable, neighbour));
+    EXPECT_NE(NOERROR, navigable->HigherKey(notComparable, neighbour));
+    EXPECT_NE(NOERROR, navigable->LowerKey(notComparable, neighbour));
+
+    // What was put in is still there, and still found, and more goes in.
+    ASSERT_EQ(NOERROR, tree->Get(one, value));
+    EXPECT_EQ(std::string("1"), Unboxed(value));
+    ASSERT_EQ(NOERROR, tree->Put(two, Boxed(2)));
+}
+
+/**
+ * Asked for an interface that one of its elements does not have. The
+ * question "give me your elements as this interface" is one that has to be
+ * answered for every element, and an element that has no such interface -
+ * including an element that is nothing at all - makes it unanswerable: that
+ * is what is said, and nothing is handed back.
+ */
+TEST(ListBoundary, AskedForAnInterfaceOneOfItsElementsDoesNotHave)
+{
+    AutoPtr<ILinkedList> list;
+    ASSERT_EQ(NOERROR, CLinkedList::New(IID_ILinkedList, (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IList> asList = IList::Probe(list);
+    ASSERT_NE(nullptr, asList.Get());
+
+    ASSERT_EQ(NOERROR, asList->Add(Boxed(1)));
+    ASSERT_EQ(NOERROR, asList->Add(nullptr));
+    ASSERT_EQ(NOERROR, asList->Add(Boxed(3)));
+
+    // An element that is nothing at all is not asked what it is: it goes in
+    // as a nothing, the way the list that keeps its elements in one block
+    // answers the same question. It used to be asked, and there was nothing
+    // there to ask.
+    Array<IInterface*>* objs = nullptr;
+    ASSERT_EQ(NOERROR, asList->ToArray(IID_ICharSequence, &objs));
+    ASSERT_NE(nullptr, objs);
+    if (nullptr != objs) {
+        ASSERT_EQ(3, objs->GetLength());
+        EXPECT_EQ(nullptr, (*objs)[1]);
+        delete objs;
+    }
+
+    // An element that does not have the interface asked for is one the
+    // question cannot be answered for: the call is refused rather than
+    // handing back an array that is short of an element.
+    AutoPtr<IArrayList> noSuchInterface;
+    ASSERT_EQ(NOERROR,
+              CArrayList::New(IID_IArrayList, (IInterface**)&noSuchInterface));
+    ASSERT_EQ(NOERROR, asList->Add(noSuchInterface));
+    Array<IInterface*>* refused = nullptr;
+    EXPECT_EQ(E_INTERFACE_NOT_FOUND_EXCEPTION,
+              asList->ToArray(IID_ICharSequence, &refused));
+
+    // The list is still what was put into it, and still walkable.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, asList->GetSize(size));
+    EXPECT_EQ(4, size);
+    AutoPtr<IInterface> element;
+    ASSERT_EQ(NOERROR, asList->Get(1, element));
+    EXPECT_EQ(nullptr, element.Get());
+}
+
+/**
+ * A window asked for the place just past its end. A window is a list in its
+ * own right and it has a size of its own, and the place one past the end is
+ * not in it: it is the place an element is added at, and it is not a place
+ * there is an element to be got from, or one to be written over.
+ */
+TEST(ArrayListBoundary, AWindowAskedForThePlaceJustPastItsEnd)
+{
+    AutoPtr<IArrayList> list = NewList();
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_EQ(NOERROR, list->Add(Boxed(i)));
+    }
+
+    AutoPtr<IList> window;
+    ASSERT_EQ(NOERROR, list->SubList(1, 3, window));
+    ASSERT_NE(nullptr, window.Get());
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, window->GetSize(size));
+    ASSERT_EQ(2, size);
+
+    AutoPtr<IInterface> element = Boxed(999);
+    EXPECT_NE(NOERROR, window->Get(2, element));
+    // Refused, and what it was going to answer through is left alone: it is
+    // not handed an element of the list behind the window, which is what
+    // used to come out.
+    EXPECT_EQ(std::string("999"), Unboxed(element));
+
+    AutoPtr<IInterface> prev = Boxed(999);
+    EXPECT_NE(NOERROR, window->Set(2, Boxed(7), &prev));
+    EXPECT_EQ(std::string("999"), Unboxed(prev));
+
+    AutoPtr<IInterface> removed = Boxed(999);
+    EXPECT_NE(NOERROR, window->Remove(2, &removed));
+    EXPECT_EQ(std::string("999"), Unboxed(removed));
+
+    // The window is still the two it was and the list is still the four it
+    // was, and what is in the list is what was put in it.
+    ASSERT_EQ(NOERROR, window->GetSize(size));
+    EXPECT_EQ(2, size);
+    ASSERT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(4, size);
+    for (Integer i = 0;  i < 4;  i++) {
+        AutoPtr<IInterface> inList;
+        ASSERT_EQ(NOERROR, list->Get(i, inList)) << i;
+        EXPECT_EQ(std::to_string(i), Unboxed(inList)) << i;
+    }
+}

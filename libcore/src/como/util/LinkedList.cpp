@@ -717,7 +717,28 @@ ECode LinkedList::ToArray(
     Array<IInterface*> result(mSize);
     Integer i = 0;
     for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
-        result.Set(i++, x->mItem->Probe(iid));
+        IInterface* element = x->mItem;
+        /**
+         * An element that is nothing at all is not asked what it is: it goes
+         * in as a nothing, the way the same question is answered of the list
+         * that keeps its elements in one block (ArrayList::ToArray). It used
+         * to be asked, and there was nothing there to ask.
+         */
+        if (nullptr == element) {
+            result.Set(i++, nullptr);
+            continue;
+        }
+        IInterface* probed = element->Probe(iid);
+        /**
+         * An element that is asked in vain is not one that goes into the
+         * array as a nothing in its place: the call fails, the way the
+         * contract says it does, so that a caller is not handed an array
+         * that holds fewer elements than the list has.
+         */
+        if (nullptr == probed) {
+            return E_INTERFACE_NOT_FOUND_EXCEPTION;
+        }
+        result.Set(i++, probed);
     }
     *objs = new Array<IInterface*>(result);
     return NOERROR;

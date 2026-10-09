@@ -826,7 +826,7 @@ ECode ArrayList::Sublist::Set(
     /* [in] */ IInterface* obj,
     /* [out] */ IInterface** prevObj)
 {
-    if (index < 0 || index > mSize) {
+    if (index < 0 || index >= mSize) {
         Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -846,7 +846,7 @@ ECode ArrayList::Sublist::Get(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IInterface>& obj)
 {
-    if (index < 0 || index > mSize) {
+    if (index < 0 || index >= mSize) {
         Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -888,14 +888,21 @@ ECode ArrayList::Sublist::Remove(
     /* [in] */ Integer index,
     /* [out] */ IInterface** obj)
 {
-    if (index < 0 || index > mSize) {
+    if (index < 0 || index >= mSize) {
         Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    mParent->Remove(mParentOffset + index, obj);
+    /**
+     * What was taken out of the list behind it is what makes this one
+     * shorter. When the list behind it refuses, nothing was taken out, and
+     * saying that this one is shorter anyway would leave it one shorter
+     * than the number of things in it - and then one less than nothing,
+     * which is a size no window ever has.
+     */
+    FAIL_RETURN(mParent->Remove(mParentOffset + index, obj));
     mModCount = mParent->mModCount;
     mSize--;
     return NOERROR;

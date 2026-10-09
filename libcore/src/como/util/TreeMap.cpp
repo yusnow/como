@@ -186,6 +186,19 @@ ECode TreeMap::GetEntry(
         return E_NULL_POINTER_EXCEPTION;
     }
     IComparable* k = IComparable::Probe(key);
+    /**
+     * A key that cannot compare itself with another has no place in a tree
+     * that is kept in order, and the order is asked of every key on the way
+     * down. Putting one into an empty tree says so (there is nothing to
+     * compare it with, but it is asked anyway); asking about one when there
+     * are keys to compare it with used to walk into a comparison put to
+     * nothing at all.
+     */
+    if (nullptr == k) {
+        Logger::E("TreeMap", "Cannot cast %s to Comparable.",
+                  Object::GetCoclassName(key).string());
+        return E_CLASS_CAST_EXCEPTION;
+    }
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
         Integer cmp;
@@ -225,13 +238,37 @@ AutoPtr<TreeMap::TreeMapEntry> TreeMap::GetEntryUsingComparator(
     return nullptr;
 }
 
+/**
+ * What a key has to be for this tree to be walked. With a comparator, any
+ * key will do: the comparator is what says which of two keys comes first.
+ * Without one, the key has to be able to compare itself with another,
+ * because that is the only thing this tree has to go on; a key that cannot
+ * has no place in the walk, and asking where its place is used to be a walk
+ * into a comparison put to nothing at all.
+ */
+static ECode KeyThatCanBeCompared(
+    /* [in] */ IComparator* comparator,
+    /* [in] */ IInterface* key)
+{
+    if (nullptr != comparator) {
+        return NOERROR;
+    }
+    if (nullptr == key) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (nullptr == IComparable::Probe(key)) {
+        Logger::E("TreeMap", "Cannot cast %s to Comparable.",
+                  Object::GetCoclassName(key).string());
+        return E_CLASS_CAST_EXCEPTION;
+    }
+    return NOERROR;
+}
+
 ECode TreeMap::GetCeilingEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    if (nullptr == key) {
-        return E_NULL_POINTER_EXCEPTION;
-    }
+    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
         Integer cmp = Compare(key, p->mKey);
@@ -271,9 +308,7 @@ ECode TreeMap::GetFloorEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    if (nullptr == key) {
-        return E_NULL_POINTER_EXCEPTION;
-    }
+    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
         Integer cmp = Compare(key, p->mKey);
@@ -313,9 +348,7 @@ ECode TreeMap::GetHigherEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    if (nullptr == key) {
-        return E_NULL_POINTER_EXCEPTION;
-    }
+    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
         Integer cmp = Compare(key, p->mKey);
@@ -351,9 +384,7 @@ ECode TreeMap::GetLowerEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    if (nullptr == key) {
-        return E_NULL_POINTER_EXCEPTION;
-    }
+    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
         Integer cmp = Compare(key, p->mKey);
@@ -436,6 +467,18 @@ ECode TreeMap::Put(
             return E_NULL_POINTER_EXCEPTION;
         }
         IComparable* k = IComparable::Probe(key);
+        /**
+         * The same question, asked on the way down a tree that is not
+         * empty: the key that goes in is compared with every key it passes,
+         * and one that cannot be compared has no place among them. The
+         * empty tree a few lines above says so about such a key; this way
+         * in used to say nothing and ask it to compare itself anyway.
+         */
+        if (nullptr == k) {
+            Logger::E("TreeMap", "Cannot cast %s to Comparable.",
+                      Object::GetCoclassName(key).string());
+            return E_CLASS_CAST_EXCEPTION;
+        }
         do {
             parent = t;
             k->CompareTo(t->mKey, cmp);
