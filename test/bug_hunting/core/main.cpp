@@ -27,9 +27,13 @@
 #include "como.core.CLong.h"
 #include "como.core.CMath.h"
 #include "como.core.CStringBuilder.h"
+#include "como.core.CThread.h"
+#include "como.core.CThreadGroup.h"
 #include "como.core.IInteger.h"
 #include "como.core.IMath.h"
 #include "como.core.IStringBuilder.h"
+#include "como.core.IThread.h"
+#include "como.core.IThreadGroup.h"
 #include "como.util.CBitSet.h"
 #include "como.util.CUUID.h"
 #include "como.util.IBitSet.h"
@@ -1030,4 +1034,29 @@ int main(
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * A thread made in a group that is not there, and a group made in a group
+ * that is not there. A thread is counted in its group before it is started,
+ * and a group is asked what its highest priority is and is added to the
+ * group it is made in: none of that can be asked of a group that is not
+ * there, and both used to ask before looking at whether there was one.
+ */
+TEST(ThreadBoundary, MadeInAGroupThatIsNotThere)
+{
+    AutoPtr<como::core::IThread> thread;
+    EXPECT_NE(NOERROR, como::core::CThread::New(
+            nullptr, String("t"), 5, false,
+            como::core::IID_IThread, (IInterface**)&thread));
+    EXPECT_EQ(nullptr, thread.Get());
+}
+
+TEST(ThreadGroupBoundary, MadeInAGroupThatIsNotThere)
+{
+    AutoPtr<como::core::IThreadGroup> group;
+    EXPECT_NE(NOERROR, como::core::CThreadGroup::New(
+            nullptr, String("g"),
+            como::core::IID_IThreadGroup, (IInterface**)&group));
+    EXPECT_EQ(nullptr, group.Get());
 }

@@ -104,6 +104,17 @@ ECode Thread::Sleep(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    /**
+     * The longest sleep there can be is the one that still fits when it is
+     * turned into nanoseconds. Past that the turning of it overflows, and
+     * what comes out is a negative length of time: the sleep is then over
+     * before it has begun, and it answers that it slept.
+     */
+    const Long longestMillis = ILong::MAX_VALUE / NANOS_PER_MILLI;
+    if (millis > longestMillis) {
+        millis = longestMillis;
+    }
+
     if (millis == 0 && nanos == 0) {
         if (Interrupted()) {
             return E_INTERRUPTED_EXCEPTION;
@@ -187,6 +198,15 @@ ECode Thread::Constructor(
     /* [in] */ Integer priority,
     /* [in] */ Boolean daemon)
 {
+    /**
+     * A thread is made in a group, and the group must not be nothing: it is
+     * the group that is told how many of its threads have not been started,
+     * and again when one is started, and a thread with no group to be
+     * counted in is not one that can be started.
+     */
+    if (nullptr == group) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     mGroup = group;
     mGroup->AddUnstarted();
     // Must be tolerant of threads without a name.
@@ -195,7 +215,13 @@ ECode Thread::Constructor(
         threadName = String::Format("Thread-%d", GetNextThreadNum());
     }
 
-    VOLATILE_SET(mName, name);
+    /**
+     * The name it was given, or the one made for it above: it used to be
+     * given back the one it was given even when that was nothing at all,
+     * and a thread whose name is nothing is asked for the characters of its
+     * name when it is started.
+     */
+    VOLATILE_SET(mName, threadName);
 
     mPriority = priority;
     mDaemon = daemon;

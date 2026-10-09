@@ -75,6 +75,16 @@ ECode ThreadGroup::Constructor(
     /* [in] */ IThreadGroup* parent,
     /* [in] */ const String& name)
 {
+    /**
+     * A group is made in a group, and the one it is made in must not be
+     * nothing: it is asked whether this may be added to it, it is asked what
+     * its highest priority and its daemon flag are, and it is the one this
+     * is added to. Only the group of the system itself has none, and it is
+     * not made this way.
+     */
+    if (nullptr == parent) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(parent->CheckAccess());
     mName = name;
     mMaxPriority = From(parent)->mMaxPriority;
