@@ -31,10 +31,16 @@
 // not read one byte more than it holds.
 
 #include "como.core.IComparable.h"
+#include "como.io.CBufferedWriter.h"
+#include "como.io.CByteArrayInputStream.h"
 #include "como.io.CDirectByteBuffer.h"
+#include "como.io.CPushbackInputStream.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IByteOrder.h"
+#include "como.io.IInputStream.h"
+#include "como.io.IPushbackInputStream.h"
+#include "como.io.IWriter.h"
 #include "como.io.ICharBuffer.h"
 #include "como.io.IDoubleBuffer.h"
 #include "como.io.IFloatBuffer.h"
@@ -1214,3 +1220,54 @@ TEST(NioRegression, ALengthThatDoesNotFitInAnIntegerIsRefused)
 }
 
 }  // namespace
+
+/**
+ * Written through what is not there. What a buffered writer writes through
+ * is what it writes to, and it is also the thing it locks: it asks for both,
+ * and asking about a writer that is not there used to be answered with a
+ * writer whose lock is not there - which is not found out until something is
+ * written through it.
+ */
+TEST(StreamBoundary, WrittenThroughWhatIsNotThere)
+{
+    AutoPtr<como::io::IWriter> none;
+    EXPECT_NE(NOERROR, como::io::CBufferedWriter::New(
+            nullptr, como::io::IID_IWriter, (IInterface**)&none));
+    EXPECT_EQ(nullptr, none.Get());
+
+    // Room that is no room at all is answered as well, and what is not there
+    // is not a writer either way.
+    AutoPtr<como::io::IWriter> refused;
+    EXPECT_NE(NOERROR, como::io::CBufferedWriter::New(
+            nullptr, 0, como::io::IID_IWriter, (IInterface**)&refused));
+    EXPECT_EQ(nullptr, refused.Get());
+}
+
+/**
+ * Read into a place that is not in it, asked in the widest numbers there are.
+ * The place and the number are added together before the sum is compared
+ * with the length of the buffer, and the sum of the two widest there is does
+ * not fit in a signed one: what comes out of adding them is a negative
+ * number, which answers that the place is within the buffer.
+ */
+TEST(StreamBoundary, ReadIntoAPlaceThatIsNotInIt)
+{
+    AutoPtr<como::io::IInputStream> source;
+    ASSERT_EQ(NOERROR, como::io::CByteArrayInputStream::New(
+            Array<Byte>(0), como::io::IID_IInputStream, (IInterface**)&source));
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<como::io::IPushbackInputStream> stream;
+    ASSERT_EQ(NOERROR, como::io::CPushbackInputStream::New(
+            source, como::io::IID_IPushbackInputStream, (IInterface**)&stream));
+    ASSERT_NE(nullptr, stream.Get());
+
+    AutoPtr<como::io::IInputStream> asStream = como::io::IInputStream::Probe(stream);
+    ASSERT_NE(nullptr, asStream.Get());
+
+    Array<Byte> buffer(10);
+    Integer number = -1;
+    EXPECT_NE(NOERROR, asStream->Read(buffer, 9, INT32_MAX, number));
+    EXPECT_NE(NOERROR, asStream->Read(buffer, INT32_MAX, 1, number));
+    EXPECT_NE(NOERROR, asStream->Read(buffer, INT32_MAX, INT32_MAX, number));
+}

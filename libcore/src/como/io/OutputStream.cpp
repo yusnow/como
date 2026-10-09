@@ -35,8 +35,12 @@ ECode OutputStream::Write(
     /* [in] */ Integer offset,
     /* [in] */ Integer size)
 {
+    /* Asked without asking a signed sum to overflow: `offset + size`
+       does not fit in an Integer for the widest of each, and what comes
+       out is negative - which a compiler is free to suppose never
+       happens, and does, so that asking about it asks about nothing. */
     if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-        ((offset + size) > buffer.GetLength()) || ((offset + size) < 0)) {
+        (size > buffer.GetLength() - offset)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     } else if (size == 0) {
         return NOERROR;

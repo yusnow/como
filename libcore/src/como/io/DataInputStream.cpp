@@ -58,7 +58,12 @@ ECode DataInputStream::ReadFully(
     }
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || ((offset + size) > length) || ((offset + size) < 0)) {
+    /* Asked without asking a signed sum to overflow: `offset + size`
+       does not fit in an Integer for the widest of each, and what comes
+       out is negative - which a compiler is free to suppose never
+       happens, and does, so that asking about it asks about nothing. */
+    if ((offset < 0) || (size < 0) || (offset > length) ||
+        (size > length - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 

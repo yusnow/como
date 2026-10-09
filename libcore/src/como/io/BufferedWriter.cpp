@@ -37,7 +37,17 @@ ECode BufferedWriter::Constructor(
     /* [in] */ IWriter* out,
     /* [in] */ Integer sz)
 {
-    Writer::Constructor(ISynchronize::Probe(out));
+    /**
+     * What is written into is what this one writes through, and it is asked
+     * for the lock it keeps as well: without it there is nothing to write
+     * to and nothing to lock, and both are found out only later, in a write
+     * that locks what is not there. Every other wrapper of this kind says so
+     * at once (BufferedReader, BufferedInputStream, BufferedOutputStream).
+     */
+    if (nullptr == out) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(Writer::Constructor(ISynchronize::Probe(out)));
     if (sz <= 0) {
         Logger::E("BufferedWriter", "Buffer size <= 0");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;

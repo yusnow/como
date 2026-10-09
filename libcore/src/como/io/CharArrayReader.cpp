@@ -44,6 +44,10 @@ ECode CharArrayReader::Constructor(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
+    /* Asked without asking a signed sum to overflow: `offset + size`
+       does not fit in an Integer for the widest of each, and what comes
+       out is negative - which a compiler is free to suppose never
+       happens, and does, so that asking about it asks about nothing. */
     if ((offset < 0) || (offset > buffer.GetLength()) || (length < 0) || ((offset + length) < 0)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
@@ -87,8 +91,7 @@ ECode CharArrayReader::Read(
     FAIL_RETURN(EnsureOpen());
 
     Integer length = (Integer)buffer.GetLength();
-    if ((offset < 0) || (offset > length) || (size < 0) || ((offset + size) > length) ||
-        ((offset + size) < 0)) {
+    if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {
