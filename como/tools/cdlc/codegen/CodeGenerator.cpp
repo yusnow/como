@@ -1651,7 +1651,7 @@ como::MetaInterface* CodeGenerator::Emitter::InterfaceAt(
     /* [in] */ int index)
 {
     if ((index < 0) || (index >= mComponent->mInterfaceNumber)) {
-        Logger::E(TAG, "The interface index %d is not one of the %d interfaces"
+        Logger::V(TAG, "The interface index %d is not one of the %d interfaces"
                   " of the component \"%s\": what names it is left out.",
                   index, mComponent->mInterfaceNumber, mComponent->mName);
         return nullptr;
