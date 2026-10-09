@@ -249,15 +249,34 @@ public:
             }
             else {
                 memcpy(buf, m_pBuf + m_nReadPos, leftcount);
-                // If the area to the left of the write pointer can read out the
-                // remaining data, it will be shifted to the `count - leftcount`
-                // position. Otherwise, it will be offset to the write pointer
-                // position, indicating that the cache is empty
-                m_nReadPos = (m_nWritePos > count - leftcount) ?
-                                                count - leftcount : m_nWritePos;
-                memcpy(buf + leftcount, m_pBuf, m_nReadPos);
+
+                /**
+                 * What is still wanted is what was asked for less what has
+                 * just been taken, and this branch was entered because there
+                 * is no more than `count` to the right of the read position,
+                 * so what is still wanted is never fewer than none. What
+                 * there is to take from the beginning of the buffer is what
+                 * stands before the write position. Whichever of the two is
+                 * the lesser is what this second memcpy takes, and where the
+                 * read position comes to stand afterwards.
+                 */
+                int rest = count - leftcount;
+                int taken = (rest < m_nWritePos) ? rest : m_nWritePos;
+                /**
+                 * The write position never leaves the buffer, so `taken` is
+                 * never negative. It is a member, though, and nothing here
+                 * tells the compiler so, while memcpy asks for a size: left
+                 * to read the count back out of a signed position, it says
+                 * the bound "exceeds maximum object size" (-Wstringop-
+                 * overflow) every time it inlines this far.
+                 */
+                if (taken < 0) {
+                    taken = 0;
+                }
+                memcpy(buf + leftcount, m_pBuf, taken);
+                m_nReadPos = taken;
                 m_bEmpty = (m_nReadPos == m_nWritePos);
-                return leftcount + m_nReadPos;
+                return leftcount + taken;
             }
         }
         else if (m_nReadPos < m_nWritePos) {
@@ -301,22 +320,36 @@ public:
                 // First read the data to the right of the reading pointer
                 memcpy(buf, m_pBuf + m_nReadPos, leftcount);
 
-                // Move the position of the read pointe. If the area to the left
-                // of the write pointer can read out the remaining data, it will
-                // be offset to the `cont-leftcount` position,
-                // Otherwise, it will be offset to the write pointer position,
-                // indicating that the cache is empty and the redundant data
-                // will be discarded
-                m_nReadPos = (m_nWritePos >= count - leftcount) ?
-                                                count - leftcount : m_nWritePos;
-
-                // Read the data to the left of the write pointer, after the
-                // part that was read out above
-                memcpy(buf + leftcount, m_pBuf, m_nReadPos);
+                /**
+                 * What is still wanted of what was asked for, less what has
+                 * just been taken out of the right of the read position, has
+                 * to come from the left of the write position, which is the
+                 * beginning of the buffer: as much of it as is still wanted,
+                 * or as much as there is, whichever is less. That is also
+                 * where the read position comes to stand, since it has been
+                 * carried round to the beginning - landing on the write
+                 * position when everything was taken is what makes this
+                 * empty.
+                 */
+                int rest = count - leftcount;
+                int taken = (rest < m_nWritePos) ? rest : m_nWritePos;
+                /**
+                 * Never negative, because this branch was entered for having
+                 * no more than `count` to the right, and because the write
+                 * position stays inside the buffer: but both are members, and
+                 * memcpy asks for a size, so say it. Otherwise the compiler,
+                 * inlining this far, warns (-Wstringop-overflow) that the
+                 * bound may exceed the largest object there can be.
+                 */
+                if (taken < 0) {
+                    taken = 0;
+                }
+                memcpy(buf + leftcount, m_pBuf, taken);
+                m_nReadPos = taken;
                 m_bEmpty = (m_nReadPos == m_nWritePos);
                 assert(m_nReadPos <= m_nBufSize);
                 assert(m_nWritePos <= m_nBufSize);
-                return leftcount + m_nReadPos;
+                return leftcount + taken;
             }
         }
     }
