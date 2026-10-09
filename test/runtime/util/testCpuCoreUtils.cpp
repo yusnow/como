@@ -114,10 +114,28 @@ unsigned long TicksOfProcess(
 
     /* Utime and stime are the fourteenth and fifteenth items, twelve along past
      * the end of the name. */
+    const char* item = after + 1;
+
+    /**
+     * Walked over by hand rather than asked of scanf. Telling scanf to skip a
+     * field (`*`) while also telling it how large that field is (`%*lu`) is
+     * answered with a warning every time this is compiled - it is not a thing
+     * every library is obliged to answer alike - and nothing here wants any of
+     * what those twelve say. Two scanf asks for what is actually kept, which
+     * is the one shape nobody argues about.
+     */
+    for (int which = 3; which < 14; ++which) {   /* state ... cmajflt */
+        while (' ' == *item) {
+            item++;
+        }
+        while ('\0' != *item && ' ' != *item) {
+            item++;
+        }
+    }
+
     unsigned long utime = 0;
     unsigned long stime = 0;
-    if (2 != sscanf(after + 1, " %*s %*d %*d %*d %*d %*d %*u %*lu %*lu %*lu"
-                               " %*lu %lu %lu", &utime, &stime)) {
+    if (2 != sscanf(item, "%lu %lu", &utime, &stime)) {
         return 0;
     }
     return utime + stime;
