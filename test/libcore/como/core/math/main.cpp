@@ -20,6 +20,8 @@
 #include <gtest/gtest.h>
 #include <limits.h>
 #include <math.h>
+#include <limits>
+#include <stdint.h>
 #include <string.h>
 
 using namespace como;
@@ -662,4 +664,251 @@ TEST(MathTest, TestMetadata)
     }
 
     EXPECT_TRUE(found) << "no IMath interface in the metadata of CMath";
+}
+
+//-------------------------------------------------------------------------
+// The edges of the arithmetic. These follow harmony-tests
+// java/lang/MathTest: test_minDD / test_maxDD (which compare the written
+// forms of the answers because -0.0 and +0.0 are equal to each other and a
+// NaN is equal to nothing), test_signum_D, test_roundD and test_copySign_DD.
+//
+// The thing being asked of each of these is not the arithmetic so much as
+// what the answer is when the arithmetic has no answer to give: the least
+// Integer has no absolute value that fits in an Integer, and a NaN asked
+// for its minimum or its sign is answered with a NaN.
+//-------------------------------------------------------------------------
+
+TEST(MathTest, TheLeastIntegerHasNoAbsoluteValueThatFits)
+{
+    // Math.abs answers the least Integer unchanged: there is no Integer
+    // that is minus that. The same is true of the least Long.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Integer ia;
+    ASSERT_EQ(NOERROR, math->Abs(INT32_MIN, ia));
+    EXPECT_EQ(INT32_MIN, ia) << "abs of the least Integer";
+    EXPECT_TRUE(ia < 0) << "the absolute value of the least Integer is negative";
+
+    Long la;
+    ASSERT_EQ(NOERROR, math->Abs(INT64_MIN, la));
+    EXPECT_EQ(INT64_MIN, la) << "abs of the least Long";
+    EXPECT_TRUE(la < 0) << "the absolute value of the least Long is negative";
+
+    // Zero with a sign on it loses the sign, and a NaN stays a NaN.
+    Double d;
+    ASSERT_EQ(NOERROR, math->Abs(-0.0, d));
+    EXPECT_EQ(0.0, d);
+    EXPECT_FALSE(std::signbit(d)) << "abs of -0.0 is +0.0";
+
+    ASSERT_EQ(NOERROR, math->Abs(-5.0, d));
+    EXPECT_EQ(5.0, d);
+
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    ASSERT_EQ(NOERROR, math->Abs(nan, d));
+    EXPECT_TRUE(d != d) << "abs of a NaN is a NaN";
+}
+
+TEST(MathTest, TheLeastOfTwoNumbersWhereOneIsNotANumber)
+{
+    // Where one of the two is not a number, the answer is not a number.
+    // That is the whole of what min and max have to say about a NaN, and
+    // it holds whichever of the two it is.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    Double d;
+
+    ASSERT_EQ(NOERROR, math->Min(nan, 1.0, d));
+    EXPECT_TRUE(d != d) << "min(NaN, 1.0)";
+    ASSERT_EQ(NOERROR, math->Min(1.0, nan, d));
+    EXPECT_TRUE(d != d) << "min(1.0, NaN)";
+    ASSERT_EQ(NOERROR, math->Max(nan, 1.0, d));
+    EXPECT_TRUE(d != d) << "max(NaN, 1.0)";
+    ASSERT_EQ(NOERROR, math->Max(1.0, nan, d));
+    EXPECT_TRUE(d != d) << "max(1.0, NaN)";
+}
+
+TEST(MathTest, TheLeastAndGreatestOfTheTwoZeros)
+{
+    // test_minDD and test_maxDD compare the written forms of the answers,
+    // because 0.0 and -0.0 are equal to each other and only their bits tell
+    // them apart: the least of the two is the one with the sign on it, and
+    // the greatest is the one without.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Double d;
+    ASSERT_EQ(NOERROR, math->Min(0.0, -0.0, d));
+    EXPECT_TRUE(std::signbit(d)) << "min(0.0, -0.0) is -0.0";
+    ASSERT_EQ(NOERROR, math->Min(-0.0, 0.0, d));
+    EXPECT_TRUE(std::signbit(d)) << "min(-0.0, 0.0) is -0.0";
+
+    ASSERT_EQ(NOERROR, math->Max(0.0, -0.0, d));
+    EXPECT_FALSE(std::signbit(d)) << "max(0.0, -0.0) is +0.0";
+    ASSERT_EQ(NOERROR, math->Max(-0.0, 0.0, d));
+    EXPECT_FALSE(std::signbit(d)) << "max(-0.0, 0.0) is +0.0";
+
+    Float f;
+    ASSERT_EQ(NOERROR, math->Min(0.0f, -0.0f, f));
+    EXPECT_TRUE(std::signbit(f)) << "min(0.0f, -0.0f) is -0.0f";
+    ASSERT_EQ(NOERROR, math->Max(0.0f, -0.0f, f));
+    EXPECT_FALSE(std::signbit(f)) << "max(0.0f, -0.0f) is +0.0f";
+}
+
+TEST(MathTest, WhatIsAskedOfTheSignOfANumber)
+{
+    // test_signum_D: a NaN has no sign, so what is asked for its sign is a
+    // NaN; and the sign of zero is zero, keeping the sign it was given.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    Double d;
+    ASSERT_EQ(NOERROR, math->Signum(nan, d));
+    EXPECT_TRUE(d != d) << "signum of a NaN is a NaN";
+
+    ASSERT_EQ(NOERROR, math->Signum(0.0, d));
+    EXPECT_EQ(0.0, d);
+    EXPECT_FALSE(std::signbit(d)) << "signum(0.0) is +0.0";
+
+    ASSERT_EQ(NOERROR, math->Signum(-0.0, d));
+    EXPECT_EQ(0.0, d);
+    EXPECT_TRUE(std::signbit(d)) << "signum(-0.0) is -0.0";
+
+    ASSERT_EQ(NOERROR, math->Signum(-5.0, d));
+    EXPECT_EQ(-1.0, d);
+    ASSERT_EQ(NOERROR, math->Signum(5.0, d));
+    EXPECT_EQ(1.0, d);
+}
+
+TEST(MathTest, RoundingGoesTowardsTheGreaterNumber)
+{
+    // test_roundD asks for -90.89 rounded and is told -91: rounding is
+    // floor(x + 0.5), so the halves go up and the negative halves go up
+    // too, which is why -90.89 (whose half is -90.5 and a little less) is
+    // -91 and not -90.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Long l;
+    ASSERT_EQ(NOERROR, math->Round(-90.89, l));
+    EXPECT_EQ(-91LL, l) << "round(-90.89)";
+
+    ASSERT_EQ(NOERROR, math->Round(0.5, l));
+    EXPECT_EQ(1LL, l) << "round(0.5)";
+    ASSERT_EQ(NOERROR, math->Round(-0.5, l));
+    EXPECT_EQ(0LL, l) << "round(-0.5)";
+    ASSERT_EQ(NOERROR, math->Round(-1.5, l));
+    EXPECT_EQ(-1LL, l) << "round(-1.5)";
+
+    // A NaN rounds to nothing at all, and a value too great for a Long is
+    // answered as the greatest Long there is.
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    ASSERT_EQ(NOERROR, math->Round(nan, l));
+    EXPECT_EQ(0LL, l) << "round of a NaN";
+
+    ASSERT_EQ(NOERROR, math->Round(std::numeric_limits<Double>::infinity(), l));
+    EXPECT_EQ(INT64_MAX, l) << "round of an endless value";
+    ASSERT_EQ(NOERROR, math->Round(-std::numeric_limits<Double>::infinity(), l));
+    EXPECT_EQ(INT64_MIN, l) << "round of an endless value the other way";
+}
+
+TEST(MathTest, AFloorThatGoesDownRatherThanTowardsZero)
+{
+    // floorDiv and floorMod go with the floor of the quotient, so the
+    // remainder carries the sign of the divisor rather than of the dividend
+    // - which is what an ordinary % does not do.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    struct Case { Integer x, y, div, mod; };
+    Case cases[] = {
+        {  7,  3,  2,  1 },
+        { -7,  3, -3,  2 },
+        {  7, -3, -3, -2 },
+        { -7, -3,  2, -1 },
+    };
+
+    for (Integer i = 0; i < 4; ++i) {
+        const Case& c = cases[i];
+        Integer dv, md;
+        ASSERT_EQ(NOERROR, math->FloorDiv(c.x, c.y, dv)) << "case " << i;
+        ASSERT_EQ(NOERROR, math->FloorMod(c.x, c.y, md)) << "case " << i;
+        EXPECT_EQ(c.div, dv) << "floorDiv(" << c.x << ", " << c.y << ")";
+        EXPECT_EQ(c.mod, md) << "floorMod(" << c.x << ", " << c.y << ")";
+        // The two always agree: x == floorDiv(x,y)*y + floorMod(x,y).
+        EXPECT_EQ(c.x, dv * c.y + md) << "the two agree, case " << i;
+    }
+}
+
+TEST(MathTest, ASignTakenFromOneNumberAndGivenToAnother)
+{
+    // test_copySign_DD walks a table of values and asks for each one's
+    // magnitude to be given the sign of every other. The two ends are the
+    // interesting ones: a NaN has a sign all the same, and so does zero.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    Double values[] = {
+         std::numeric_limits<Double>::infinity(),
+         std::numeric_limits<Double>::max(),
+         2.3,
+         std::numeric_limits<Double>::min(),
+         0.0,
+        -0.0,
+        -std::numeric_limits<Double>::min(),
+        -4.5,
+        -std::numeric_limits<Double>::max(),
+        -std::numeric_limits<Double>::infinity(),
+    };
+    const Integer n = 10;
+
+    for (Integer i = 0; i < n; ++i) {
+        for (Integer j = 0; j < n; ++j) {
+            Double d;
+            ASSERT_EQ(NOERROR, math->CopySign(values[i], values[j], d))
+                    << "i=" << i << " j=" << j;
+            // The magnitude is the first one's, the sign the second's.
+            EXPECT_EQ(std::fabs(values[i]), std::fabs(d))
+                    << "magnitude, i=" << i << " j=" << j;
+            EXPECT_EQ(std::signbit(values[j]), std::signbit(d))
+                    << "sign, i=" << i << " j=" << j;
+        }
+    }
+
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    Double d;
+    ASSERT_EQ(NOERROR, math->CopySign(1.0, nan, d));
+    EXPECT_EQ(1.0, d) << "a NaN sign is taken as a positive one";
+    ASSERT_EQ(NOERROR, math->CopySign(1.0, -nan, d));
+    EXPECT_EQ(-1.0, d) << "a NaN with a sign on it gives that sign";
+}
+
+TEST(MathTest, TiesAreSettledTowardsTheEvenNumber)
+{
+    // rint settles a half towards whichever of the two neighbours is even,
+    // which is why 0.5 goes down and 1.5 goes up.
+    AutoPtr<IMath> math = NewMath();
+    ASSERT_TRUE(math != nullptr);
+
+    struct Case { Double in, want; };
+    Case cases[] = {
+        {  0.5,  0.0 },
+        {  1.5,  2.0 },
+        {  2.5,  2.0 },
+        {  3.5,  4.0 },
+        { -0.5, -0.0 },
+        { -1.5, -2.0 },
+    };
+    for (Integer i = 0; i < 6; ++i) {
+        Double d;
+        ASSERT_EQ(NOERROR, math->Rint(cases[i].in, d)) << "case " << i;
+        EXPECT_EQ(cases[i].want, d) << "rint(" << cases[i].in << ")";
+        if (cases[i].want == 0.0) {
+            EXPECT_EQ(std::signbit(cases[i].want), std::signbit(d))
+                    << "the sign of the zero, case " << i;
+        }
+    }
 }

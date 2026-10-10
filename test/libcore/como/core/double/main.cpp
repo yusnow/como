@@ -21,6 +21,7 @@
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <cmath>
+#include <limits>
 
 using namespace como;
 using namespace como::core;
@@ -329,6 +330,121 @@ TEST(DoubleTest, TestToString)
     }
 
 }
+//-------------------------------------------------------------------------
+// What a Double answers when it is asked whether it is the same as another.
+//
+// These follow harmony-tests java/lang/DoubleTest.test_equalsLjava_lang_Object
+// and test_compareToLjava_lang_Double. A Double is not simply the number it
+// holds: two of them are the same when the bits of what they hold are the
+// same, which is why a NaN is the same as another NaN (though no NaN is equal
+// to anything, itself included, under ==) and why zero with a sign on it is
+// not the same as zero without one (though the two are equal under ==).
+//-------------------------------------------------------------------------
+
+TEST(DoubleTest, TwoNotANumbersAreAlike)
+{
+    // Assert 3 of test_equalsLjava_lang_Object: NaN != NaN, but a boxed NaN
+    // equals another boxed NaN.
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    EXPECT_TRUE(nan != nan) << "a NaN is not equal to itself under ==";
+
+    AutoPtr<IDouble> a = NewDouble(nan);
+    AutoPtr<IDouble> b = NewDouble(nan);
+    Boolean same = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(a)->Equals(b, same));
+    EXPECT_TRUE(same) << "a boxed NaN equals another boxed NaN";
+}
+
+TEST(DoubleTest, ZeroWithASignOnItIsNotZeroWithoutOne)
+{
+    // Assert 5 of test_equalsLjava_lang_Object, the other half of the same
+    // pair: 0d == -0d, but a boxed 0.0 does not equal a boxed -0.0.
+    EXPECT_TRUE(0.0 == -0.0) << "zero and signed zero are equal under ==";
+
+    AutoPtr<IDouble> a = NewDouble(0.0);
+    AutoPtr<IDouble> b = NewDouble(-0.0);
+    Boolean same = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(a)->Equals(b, same));
+    EXPECT_FALSE(same) << "a boxed 0.0 does not equal a boxed -0.0";
+}
+
+TEST(DoubleTest, TheHashAgreesWithWhatEqualsSays)
+{
+    // The two together. Two things that answer equal must answer the same
+    // hash, and a hash worked out of the bits is what makes that true of a
+    // NaN and false of the two zeros - so these four answers stand or fall
+    // as one.
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+
+    AutoPtr<IDouble> n1 = NewDouble(nan);
+    AutoPtr<IDouble> n2 = NewDouble(nan);
+    Long h1 = 0, h2 = 1;
+    ASSERT_EQ(NOERROR, IObject::Probe(n1)->GetHashCode(h1));
+    ASSERT_EQ(NOERROR, IObject::Probe(n2)->GetHashCode(h2));
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(n1)->Equals(n2, same));
+    EXPECT_TRUE(same) << "two NaNs are the same";
+    EXPECT_EQ(h1, h2) << "two NaNs that are the same hash alike";
+
+    AutoPtr<IDouble> z = NewDouble(0.0);
+    AutoPtr<IDouble> nz = NewDouble(-0.0);
+    Long hz = 0, hnz = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(z)->GetHashCode(hz));
+    ASSERT_EQ(NOERROR, IObject::Probe(nz)->GetHashCode(hnz));
+    Boolean zerosSame = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(z)->Equals(nz, zerosSame));
+    EXPECT_FALSE(zerosSame) << "0.0 and -0.0 are not the same";
+    EXPECT_NE(hz, hnz) << "two values that are not the same do not hash alike";
+
+    // And the ordinary case, from test_hashCode: equal values, equal hashes.
+    for (Integer i = -50; i < 50; ++i) {
+        AutoPtr<IDouble> x = NewDouble((Double)i);
+        AutoPtr<IDouble> y = NewDouble((Double)i);
+        Long hx = 0, hy = 1;
+        ASSERT_EQ(NOERROR, IObject::Probe(x)->GetHashCode(hx)) << "i=" << i;
+        ASSERT_EQ(NOERROR, IObject::Probe(y)->GetHashCode(hy)) << "i=" << i;
+        EXPECT_EQ(hx, hy) << "equal values hash alike, i=" << i;
+    }
+}
+
+TEST(DoubleTest, TheOrderThatDoublePutsTheseValuesIn)
+{
+    // test_compareToLjava_lang_Double gives these in the order Double puts
+    // them in: a NaN is the greatest of them, and zero with a sign on it
+    // comes before zero without one.
+    Double values[] = {
+        -std::numeric_limits<Double>::infinity(),
+        -std::numeric_limits<Double>::max(),
+        -2.0,
+        -std::numeric_limits<Double>::min(),
+        -0.0,
+         0.0,
+         std::numeric_limits<Double>::min(),
+         2.0,
+         std::numeric_limits<Double>::max(),
+         std::numeric_limits<Double>::infinity(),
+         std::numeric_limits<Double>::quiet_NaN(),
+    };
+    const Integer n = 11;
+
+    for (Integer i = 0; i < n; ++i) {
+        AutoPtr<IDouble> a = NewDouble(values[i]);
+
+        Integer self = 99;
+        ASSERT_EQ(NOERROR, a->CompareTo(a, self)) << "i=" << i;
+        EXPECT_EQ(0, self) << "a value compares equal to itself, i=" << i;
+
+        for (Integer j = 0; j < n; ++j) {
+            AutoPtr<IDouble> b = NewDouble(values[j]);
+            Integer c = 99;
+            ASSERT_EQ(NOERROR, a->CompareTo(b, c)) << "i=" << i << " j=" << j;
+            Integer want = (i == j) ? 0 : (i < j ? -1 : 1);
+            EXPECT_EQ(want, c) << "compareTo values[" << i << "] against values["
+                               << j << "]";
+        }
+    }
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

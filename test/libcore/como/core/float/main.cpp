@@ -21,6 +21,7 @@
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <cmath>
+#include <limits>
 
 using namespace como;
 using namespace como::core;
@@ -284,6 +285,97 @@ TEST(FloatTest, TestToString)
     }
 
 }
+//-------------------------------------------------------------------------
+// The same four asked of a Float. harmony-tests java/lang/FloatTest holds
+// these to the same contract as Double: Float.equals reads the bits of what
+// it holds (Float.floatToIntBits), so a NaN is the same as another NaN and
+// zero with a sign on it is not zero without one; and Float.compare puts a
+// NaN above every other value.
+//-------------------------------------------------------------------------
+
+TEST(FloatTest, TwoNotANumbersAreAlike)
+{
+    Float nan = std::numeric_limits<Float>::quiet_NaN();
+    EXPECT_TRUE(nan != nan) << "a NaN is not equal to itself under ==";
+
+    AutoPtr<IFloat> a = NewFloat(nan);
+    AutoPtr<IFloat> b = NewFloat(nan);
+    Boolean same = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(a)->Equals(b, same));
+    EXPECT_TRUE(same) << "a boxed NaN equals another boxed NaN";
+}
+
+TEST(FloatTest, ZeroWithASignOnItIsNotZeroWithoutOne)
+{
+    EXPECT_TRUE(0.0f == -0.0f) << "zero and signed zero are equal under ==";
+
+    AutoPtr<IFloat> a = NewFloat(0.0f);
+    AutoPtr<IFloat> b = NewFloat(-0.0f);
+    Boolean same = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(a)->Equals(b, same));
+    EXPECT_FALSE(same) << "a boxed 0.0 does not equal a boxed -0.0";
+}
+
+TEST(FloatTest, TheHashAgreesWithWhatEqualsSays)
+{
+    Float nan = std::numeric_limits<Float>::quiet_NaN();
+
+    AutoPtr<IFloat> n1 = NewFloat(nan);
+    AutoPtr<IFloat> n2 = NewFloat(nan);
+    Long h1 = 0, h2 = 1;
+    ASSERT_EQ(NOERROR, IObject::Probe(n1)->GetHashCode(h1));
+    ASSERT_EQ(NOERROR, IObject::Probe(n2)->GetHashCode(h2));
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(n1)->Equals(n2, same));
+    EXPECT_TRUE(same) << "two NaNs are the same";
+    EXPECT_EQ(h1, h2) << "two NaNs that are the same hash alike";
+
+    AutoPtr<IFloat> z = NewFloat(0.0f);
+    AutoPtr<IFloat> nz = NewFloat(-0.0f);
+    Long hz = 0, hnz = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(z)->GetHashCode(hz));
+    ASSERT_EQ(NOERROR, IObject::Probe(nz)->GetHashCode(hnz));
+    Boolean zerosSame = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(z)->Equals(nz, zerosSame));
+    EXPECT_FALSE(zerosSame) << "0.0 and -0.0 are not the same";
+    EXPECT_NE(hz, hnz) << "two values that are not the same do not hash alike";
+}
+
+TEST(FloatTest, TheOrderThatFloatPutsTheseValuesIn)
+{
+    Float values[] = {
+        -std::numeric_limits<Float>::infinity(),
+        -std::numeric_limits<Float>::max(),
+        -2.0f,
+        -std::numeric_limits<Float>::min(),
+        -0.0f,
+         0.0f,
+         std::numeric_limits<Float>::min(),
+         2.0f,
+         std::numeric_limits<Float>::max(),
+         std::numeric_limits<Float>::infinity(),
+         std::numeric_limits<Float>::quiet_NaN(),
+    };
+    const Integer n = 11;
+
+    for (Integer i = 0; i < n; ++i) {
+        AutoPtr<IFloat> a = NewFloat(values[i]);
+
+        Integer self = 99;
+        ASSERT_EQ(NOERROR, a->CompareTo(a, self)) << "i=" << i;
+        EXPECT_EQ(0, self) << "a value compares equal to itself, i=" << i;
+
+        for (Integer j = 0; j < n; ++j) {
+            AutoPtr<IFloat> b = NewFloat(values[j]);
+            Integer c = 99;
+            ASSERT_EQ(NOERROR, a->CompareTo(b, c)) << "i=" << i << " j=" << j;
+            Integer want = (i == j) ? 0 : (i < j ? -1 : 1);
+            EXPECT_EQ(want, c) << "compareTo values[" << i << "] against values["
+                               << j << "]";
+        }
+    }
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
