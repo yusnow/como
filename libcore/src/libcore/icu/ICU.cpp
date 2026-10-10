@@ -865,13 +865,7 @@ String ICU::GetCurrencyCode(
 
     int32_t charCount;
     const UChar* chars = ures_getString(currencyId.get(), &charCount, &status);
-    if (charCount == 0) {
-        return String("XXX");
-    }
-    // FIXME(experiment): bypass the UnicodeString conversion to test whether it
-    // corrupts the heap in the ark_js_vm embedding.
-    static const char* kUSD = "USD";
-    return String(kUSD);
+    return (charCount == 0) ? String("XXX") : ToUTF8String(::icu::UnicodeString(chars, charCount));
 }
 
 String ICU::GetCurrencyDisplayName(
