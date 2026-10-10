@@ -760,6 +760,13 @@ ECode TreeMap::HeadMap(
     /* [in] */ Boolean inclusive,
     /* [out] */ AutoPtr<INavigableMap>& headmap)
 {
+    // NavigableSubMap is built here with fromStart set, so the type check it
+    // makes is compare(hi, hi) - and a key that is not there is a
+    // NullPointerException, as it is in java/util/TreeMap.java.
+    if (nullptr == toKey) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<AscendingSubMap> m = new AscendingSubMap();
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
@@ -774,6 +781,12 @@ ECode TreeMap::TailMap(
     /* [in] */ Boolean inclusive,
     /* [out] */ AutoPtr<INavigableMap>& tailmap)
 {
+    // As with headMap: the type check is compare(lo, lo), and a key that is
+    // not there is a NullPointerException.
+    if (nullptr == fromKey) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<AscendingSubMap> m = new AscendingSubMap();
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
@@ -793,7 +806,7 @@ ECode TreeMap::SubMap(
     }
 
     AutoPtr<INavigableMap> m;
-    SubMap(fromKey, true, toKey, false, m);
+    FAIL_RETURN(SubMap(fromKey, true, toKey, false, m));
     submap = std::move(m);
     return NOERROR;
 }
@@ -803,7 +816,7 @@ ECode TreeMap::HeadMap(
     /* [out] */ AutoPtr<ISortedMap>& headmap)
 {
     AutoPtr<INavigableMap> m;
-    HeadMap(toKey, false, m);
+    FAIL_RETURN(HeadMap(toKey, false, m));
     headmap = std::move(m);
     return NOERROR;
 }
@@ -813,7 +826,7 @@ ECode TreeMap::TailMap(
     /* [out] */ AutoPtr<ISortedMap>& tailmap)
 {
     AutoPtr<INavigableMap> m;
-    TailMap(fromKey, true, m);
+    FAIL_RETURN(TailMap(fromKey, true, m));
     tailmap = std::move(m);
     return NOERROR;
 }
