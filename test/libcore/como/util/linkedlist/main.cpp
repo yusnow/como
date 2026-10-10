@@ -910,3 +910,44 @@ TEST(LinkedListTest, TestTheListIsDescribed)
     EXPECT_EQ(NOERROR, object->ToString(desc));
     EXPECT_STREQ("[0, 1]", desc.string());
 }
+
+/**
+ * What a sublist does with an element that is not there.
+ *
+ * A sublist hands what it is given straight to the list behind it -
+ * java/util/AbstractList.java:649 - and a linked list takes anything
+ * (java/util/LinkedList.java links it in without asking). A sublist over a
+ * linked list therefore takes a missing element. It used to be turned away
+ * here, by a check the original does not have.
+ */
+TEST(LinkedListTest, TestASubListTakesAnElementThatIsNotThere)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    list->Add(CoreUtils::Box(0));
+    list->Add(CoreUtils::Box(1));
+
+    AutoPtr<IList> view;
+    EXPECT_EQ(NOERROR, IList::Probe(list)->SubList(0, 2, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    EXPECT_EQ(NOERROR, view->Add(0, nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, view->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // And it is there when read back, through the view and through the list.
+    AutoPtr<IInterface> obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, view->Get(0, obj));
+    EXPECT_EQ(nullptr, obj.Get());
+
+    obj = CoreUtils::Box(-1);
+    EXPECT_EQ(NOERROR, IList::Probe(list)->Get(0, obj));
+    EXPECT_EQ(nullptr, obj.Get());
+
+    // What was there before is pushed along, not overwritten.
+    AutoPtr<IInterface> next;
+    EXPECT_EQ(NOERROR, view->Get(1, next));
+    EXPECT_EQ(0, IntOf(next));
+}
