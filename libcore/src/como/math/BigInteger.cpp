@@ -987,9 +987,15 @@ ECode BigInteger::ModPow(
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
     Integer sign;
+    if (nullptr == modulus) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (modulus->Signum(sign), sign <= 0) {
         Logger::E("BigInteger", "modulus.signum() <= 0");
         return E_ARITHMETIC_EXCEPTION;
+    }
+    if (nullptr == exponent) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Integer exponentSign;
     exponent->Signum(exponentSign);

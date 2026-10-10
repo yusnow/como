@@ -687,6 +687,9 @@ ECode BigDecimal::Subtract(
     /* [in] */ IBigDecimal* subtrahend,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    if (nullptr == subtrahend) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* subtrahendObj = From(subtrahend);
 
     Integer diffScale = mScale - subtrahendObj->mScale;
@@ -758,6 +761,12 @@ ECode BigDecimal::Subtract(
     /* [in] */ IMathContext* mc,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    if (nullptr == subtrahend) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    if (nullptr == mc) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* subtrahendObj = From(subtrahend);
 
     Long diffScale = subtrahendObj->mScale - (Long)mScale;
@@ -1111,6 +1120,12 @@ ECode BigDecimal::Divide(
     /* [in] */ IMathContext* mc,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    if (nullptr == divisor) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    if (nullptr == mc) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* divisorObj = From(divisor);
 
     /* Calculating how many zeros must be append to 'dividend'
@@ -1256,6 +1271,12 @@ ECode BigDecimal::DivideToIntegralValue(
     /* [in] */ IMathContext* mc,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    if (nullptr == divisor) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    if (nullptr == mc) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* divisorObj = From(divisor);
 
     Integer mcPrecision;
@@ -1465,6 +1486,9 @@ ECode BigDecimal::Pow(
     /* [in] */ IMathContext* mc,
     /* [out] */ AutoPtr<IBigDecimal>& value)
 {
+    if (nullptr == mc) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     // The ANSI standard X3.274-1996 algorithm
     Integer m = Math::Abs(n);
     Integer mcPrecision;
