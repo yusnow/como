@@ -34,9 +34,14 @@
 #include "como.core.IStringBuilder.h"
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
+#include "como.text.CDecimalFormatSymbols.h"
+#include "como.text.IDecimalFormatSymbols.h"
 #include "como.util.CBitSet.h"
+#include "como.util.CLocale.h"
+
 #include "como.util.CUUID.h"
 #include "como.util.IBitSet.h"
+#include "como.util.ILocale.h"
 #include "como.util.IUUID.h"
 
 #include <comoreflapi.h>
@@ -48,6 +53,12 @@
 #include <vector>
 
 using namespace como;
+using como::text::CDecimalFormatSymbols;
+using como::text::IID_IDecimalFormatSymbols;
+using como::text::IDecimalFormatSymbols;
+using como::util::CLocale;
+using como::util::IID_ILocale;
+using como::util::ILocale;
 using como::core::CoreUtils;
 using como::core::IBoolean;
 using como::core::IChar;
@@ -1059,4 +1070,60 @@ TEST(ThreadGroupBoundary, MadeInAGroupThatIsNotThere)
             nullptr, String("g"),
             como::core::IID_IThreadGroup, (IInterface**)&group));
     EXPECT_EQ(nullptr, group.Get());
+}
+
+/**
+ * What money a country uses is something asked of the country, not something
+ * every country is assumed to share. It used to be answered without asking:
+ * whatever country was named, the answer given was the same three letters,
+ * because the answer had been written down and the asking left out - left out
+ * on purpose, while looking into something else, and then kept.
+ */
+TEST(Currency, WhatEveryCountryIsAnsweredWithTheSameMoney)
+{
+    AutoPtr<ILocale> japan;
+    ASSERT_EQ(NOERROR, CLocale::New(String("ja"), String("JP"), IID_ILocale,
+                                    (IInterface**)&japan));
+    ASSERT_NE(nullptr, japan.Get());
+
+    AutoPtr<IDecimalFormatSymbols> dfs;
+    ASSERT_EQ(NOERROR, CDecimalFormatSymbols::New(japan, IID_IDecimalFormatSymbols,
+                                                 (IInterface**)&dfs));
+    ASSERT_NE(nullptr, dfs.Get());
+
+    String symbol;
+    ASSERT_EQ(NOERROR, dfs->GetInternationalCurrencySymbol(symbol));
+
+    ASSERT_FALSE(symbol.IsNull());
+    EXPECT_STREQ("JPY", symbol.string());
+
+    /**
+     * One country answered rightly proves little: it would also be answered
+     * rightly by an answer that never changes. What has to be shown is that
+     * the answer changes with the country it is asked about.
+     */
+    static const char* const asked[][3] = {
+        {"ja", "JP", "JPY"},
+        {"en", "US", "USD"},
+        {"de", "DE", "EUR"},
+        {"en", "GB", "GBP"},
+    };
+
+    for (size_t i = 0; i < sizeof(asked) / sizeof(asked[0]); i++) {
+        AutoPtr<ILocale> home;
+        ASSERT_EQ(NOERROR, CLocale::New(String(asked[i][0]), String(asked[i][1]),
+                                        IID_ILocale, (IInterface**)&home));
+        ASSERT_NE(nullptr, home.Get());
+
+        AutoPtr<IDecimalFormatSymbols> symbols;
+        ASSERT_EQ(NOERROR, CDecimalFormatSymbols::New(home, IID_IDecimalFormatSymbols,
+                                                     (IInterface**)&symbols));
+        ASSERT_NE(nullptr, symbols.Get());
+
+        String answer;
+        ASSERT_EQ(NOERROR, symbols->GetInternationalCurrencySymbol(answer));
+        ASSERT_FALSE(answer.IsNull());
+        EXPECT_STREQ(asked[i][2], answer.string())
+            << "asked about " << asked[i][1];
+    }
 }
