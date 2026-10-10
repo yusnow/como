@@ -412,7 +412,7 @@ void CountWhatIsOpen(
 {
     DIR* fds;
     struct dirent* entry;
-    char path[256];
+    char path[512];
     char link[256];
 
     total = eventfds = 0;
