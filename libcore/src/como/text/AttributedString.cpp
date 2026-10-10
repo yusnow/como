@@ -292,6 +292,18 @@ ECode AttributedString::Constructor(
     }
 
     ICharacterIterator* textAlias = ICharacterIterator::Probe(text);
+    /**
+     * Being attributed does not make it a character iterator. The two are
+     * separate interfaces - the attributed one does not extend the plain one
+     * - and what comes in here is the caller's own implementation, so it may
+     * answer as one and not as the other. It used to be asked of whatever
+     * Probe answered with, and nothing at all when that was nothing.
+     */
+    if (nullptr == textAlias) {
+        Logger::E("AttributedString", "Cannot cast %s to CharacterIterator.",
+                  Object::GetCoclassName(text).string());
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
     Integer textBeginIndex, textEndIndex;
     textAlias->GetBeginIndex(textBeginIndex);
     textAlias->GetEndIndex(textEndIndex);

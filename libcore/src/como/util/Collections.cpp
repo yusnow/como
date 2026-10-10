@@ -15,14 +15,19 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include "como.core.IComparable.h"
 #include "como/util/CHashMap.h"
 #include "como/util/Collections.h"
 #include "como.util.IListIterator.h"
 #include "como.util.IRandomAccess.h"
+#include <comolog.h>
 
 using como::core::AutoLock;
+using como::core::E_CLASS_CAST_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::IComparable;
 using como::io::IID_ISerializable;
 
 namespace como {
@@ -1621,7 +1626,28 @@ ECode Collections::ReverseComparator::Compare(
     /* [in] */ IInterface* c2,
     /* [out] */ Integer& cmp)
 {
-    return IComparable::Probe(c2)->CompareTo(c1, cmp);
+    /**
+     * What this one answers with is always the second thing turned round and
+     * asked of the first - asked, that is, of the Comparable the second is
+     * supposed to be. Nothing checks that it is one, and nothing needs to: a
+     * tree ordered naturally is never asked whether its keys can compare
+     * themselves, so the descending view of such a tree answers with this
+     * comparator and hands it to whoever asks for it.
+     *
+     * The two things a Comparable cannot be asked of have to be answered
+     * here, then: what there is nothing of, and what cannot compare itself
+     * with another. It used to go through whatever Probe answered with.
+     */
+    if (nullptr == c2) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    IComparable* comparable = IComparable::Probe(c2);
+    if (nullptr == comparable) {
+        Logger::E("Collections", "Cannot cast %s to Comparable.",
+                  Object::GetCoclassName(c2).string());
+        return E_CLASS_CAST_EXCEPTION;
+    }
+    return comparable->CompareTo(c1, cmp);
 }
 
 ECode Collections::ReverseComparator::Equals(
