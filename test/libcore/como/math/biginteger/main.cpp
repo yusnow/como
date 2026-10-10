@@ -28,6 +28,7 @@
 #include <gtest/gtest.h>
 
 using como::core::E_ARITHMETIC_EXCEPTION;
+using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using como::core::IComparable;
 using como::core::ILong;
 using como::core::INumber;
@@ -4557,6 +4558,176 @@ TEST(BigIntegerTest, ModPowHandedNothing)
 
     // And given both, it still answers.
     EXPECT_EQ(NOERROR, base->ModPow(exponent, modulus, result));
+}
+
+
+//-------------------------------------------------------------------------
+// What the constructors do at the edges. These follow harmony-tests
+// BigIntegerConstructorsTest, which asks each constructor for a
+// NumberFormatException when it is handed something it cannot read: an array
+// with no bytes in it, a sign that is not a sign, a magnitude at odds with
+// the sign given for it, a radix out of range, and a string that is not a
+// number in the base it claims to be written in.
+//-------------------------------------------------------------------------
+
+TEST(BigIntegerConstructorsTest, BytesArrayWithNoBytesInIt)
+{
+    AutoPtr<IInterface> o;
+    Array<Byte> noBytes = {};
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(noBytes, IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, ASignThatIsNotASign)
+{
+    AutoPtr<IInterface> o;
+    Array<Byte> bytes = { (Byte)123, (Byte)45, (Byte)-3, (Byte)-76 };
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(3, bytes, IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, MagnitudeAtOddsWithTheSignGivenForIt)
+{
+    AutoPtr<IInterface> o;
+    Array<Byte> bytes = { (Byte)123, (Byte)45, (Byte)-3, (Byte)-76 };
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(0, bytes, IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, RadixOutOfRange)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(String("9234853876401"), 45,
+                               IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, AStringThatStartsWithASpace)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(String("   9234853876401"), 10,
+                               IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, AStringWithCharactersThatAreNotDigits)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(String("92348$*#78987"), 34,
+                               IID_IBigInteger, (IInterface**)&o));
+}
+
+TEST(BigIntegerConstructorsTest, AnEmptyString)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+              CBigInteger::New(String(""), 10, IID_IBigInteger, (IInterface**)&o));
+}
+
+//-------------------------------------------------------------------------
+// The other half of it: what those same constructors answer when they are
+// given something they can read. An array is read as two's complement, so
+// the sign is in the high bit of the first byte; a sign given on its own is
+// kept; and a string in another base is read in that base.
+//-------------------------------------------------------------------------
+
+TEST(BigIntegerConstructorsTest, AnArrayIsReadAsTwosComplement)
+{
+    Array<Byte> positive = { (Byte)12, (Byte)56, (Byte)100 };
+    Array<Byte> positiveToo = { (Byte)127, (Byte)56, (Byte)100, (Byte)-1 };
+    Array<Byte> negative = { (Byte)-128, (Byte)-12, (Byte)56, (Byte)100 };
+    Array<Byte> zero = { (Byte)0, (Byte)0, (Byte)0, (Byte)0 };
+
+    Array<Byte> arrays[] = { positive, positiveToo, negative, zero };
+    Integer signs[] = { 1, 1, -1, 0 };
+
+    for (Integer i = 0; i < 4; ++i) {
+        AutoPtr<IInterface> o;
+        ASSERT_EQ(NOERROR, CBigInteger::New(arrays[i], IID_IBigInteger,
+                                            (IInterface**)&o)) << "case " << i;
+        Integer sign = 2;
+        ASSERT_EQ(NOERROR, IBigInteger::Probe(o)->Signum(sign)) << "case " << i;
+        EXPECT_EQ(signs[i], sign) << "case " << i;
+    }
+}
+
+TEST(BigIntegerConstructorsTest, ASignGivenOnItsOwnIsKept)
+{
+    Array<Byte> bytes = { (Byte)123, (Byte)45, (Byte)-3, (Byte)-76 };
+    Integer signs[] = { 1, -1 };
+
+    for (Integer i = 0; i < 2; ++i) {
+        AutoPtr<IInterface> o;
+        ASSERT_EQ(NOERROR, CBigInteger::New(signs[i], bytes, IID_IBigInteger,
+                                            (IInterface**)&o)) << "case " << i;
+        Integer sign = 2;
+        ASSERT_EQ(NOERROR, IBigInteger::Probe(o)->Signum(sign)) << "case " << i;
+        EXPECT_EQ(signs[i], sign) << "case " << i;
+    }
+}
+
+TEST(BigIntegerConstructorsTest, AZeroSignWithAZeroMagnitudeIsZero)
+{
+    AutoPtr<IInterface> o;
+    Array<Byte> bytes = { (Byte)0, (Byte)0, (Byte)0 };
+    ASSERT_EQ(NOERROR, CBigInteger::New(0, bytes, IID_IBigInteger, (IInterface**)&o));
+    Integer sign = 2;
+    ASSERT_EQ(NOERROR, IBigInteger::Probe(o)->Signum(sign));
+    EXPECT_EQ(0, sign);
+}
+
+TEST(BigIntegerConstructorsTest, AStringIsReadInTheBaseItClaims)
+{
+    AutoPtr<IInterface> o;
+    ASSERT_EQ(NOERROR, CBigInteger::New(String("101010"), 2,
+                                        IID_IBigInteger, (IInterface**)&o));
+    String s;
+    ASSERT_EQ(NOERROR, IBigInteger::Probe(o)->ToString(10, s));
+    EXPECT_STREQ("42", s.string());
+}
+
+TEST(BigIntegerConstructorsTest, AStringIsReadInTheBaseItClaimsInHex)
+{
+    AutoPtr<IInterface> o;
+    ASSERT_EQ(NOERROR, CBigInteger::New(String("2a"), 16,
+                                        IID_IBigInteger, (IInterface**)&o));
+    String s;
+    ASSERT_EQ(NOERROR, IBigInteger::Probe(o)->ToString(10, s));
+    EXPECT_STREQ("42", s.string());
+}
+
+//-------------------------------------------------------------------------
+// toByteArray and back again. A number written out and read back in is the
+// number it was; this is what makes the two constructors above agree with
+// each other rather than merely with themselves.
+//-------------------------------------------------------------------------
+
+TEST(BigIntegerConstructorsTest, WrittenOutAndReadBackAgain)
+{
+    const char* numbers[] = { "0", "1", "-1", "127", "128", "-128", "-129",
+                              "9234853876401", "-9234853876401" };
+
+    for (Integer i = 0; i < 9; ++i) {
+        AutoPtr<IInterface> a;
+        ASSERT_EQ(NOERROR, CBigInteger::New(String(numbers[i]), IID_IBigInteger,
+                                            (IInterface**)&a)) << numbers[i];
+
+        Array<Byte>* held = nullptr;
+        ECode ec = IBigInteger::Probe(a)->ToByteArray(&held);
+        ASSERT_EQ(NOERROR, ec) << numbers[i];
+        ASSERT_TRUE(held != nullptr) << numbers[i];
+        Array<Byte> bytes = *held;
+        delete held;
+
+        AutoPtr<IInterface> b;
+        ASSERT_EQ(NOERROR, CBigInteger::New(bytes, IID_IBigInteger,
+                                            (IInterface**)&b)) << numbers[i];
+
+        String s;
+        ASSERT_EQ(NOERROR, IBigInteger::Probe(b)->ToString(10, s)) << numbers[i];
+        EXPECT_STREQ(numbers[i], s.string());
+    }
 }
 
 int main(int argc, char **argv)

@@ -641,6 +641,73 @@ TEST(BitSetTest, NothingHandedOverInsteadOfASetIsRefusedAndNotRead)
     EXPECT_EQ(1, cardinality);
 }
 
+
+//-------------------------------------------------------------------------
+// A range that begins where it ends. harmony-tests BitSetTest.test_111478
+// pins this down: the range methods take the first place and leave out the
+// second, so a range with nothing in it leaves the set alone - it does not
+// touch the bit at either end.
+//-------------------------------------------------------------------------
+
+TEST(BitSetTest, ARangeThatBeginsWhereItEnds)
+{
+    Integer bits[] = { 0, 3, 5, 7 };
+    AutoPtr<IBitSet> set = NewBitSet(8);
+    SetBits(set, bits, 4);
+
+    Boolean value;
+    EXPECT_EQ(NOERROR, set->Flip(0, 0));
+    ASSERT_EQ(NOERROR, set->Get(0, value));
+    EXPECT_TRUE(value) << "flip(0, 0) must leave bit 0 alone";
+
+    AutoPtr<IBitSet> nothing;
+    ASSERT_EQ(NOERROR, set->Get(2, 2, nothing));
+    ASSERT_TRUE(nothing != nullptr);
+    Integer cardinality;
+    ASSERT_EQ(NOERROR, nothing->Cardinality(cardinality));
+    EXPECT_EQ(0, cardinality) << "get(2, 2) is a set with nothing in it";
+
+    EXPECT_EQ(NOERROR, set->Set(10, 10));
+    ASSERT_EQ(NOERROR, set->Get(10, value));
+    EXPECT_FALSE(value) << "set(10, 10) must not set bit 10";
+
+    EXPECT_EQ(NOERROR, set->Clear(3, 3));
+    ASSERT_EQ(NOERROR, set->Get(3, value));
+    EXPECT_TRUE(value) << "clear(3, 3) must leave bit 3 alone";
+}
+
+//-------------------------------------------------------------------------
+// nextSetBit and nextClearBit on a set that is being filled and emptied one
+// place at a time. harmony-tests BitSetTest.test_31036_set and
+// test_31036_clear: each one walks the set from the start and expects the
+// next place it finds to be the one it has not dealt with yet.
+//-------------------------------------------------------------------------
+
+TEST(BitSetTest, NextSetBitFollowsASetAsItIsEmptied)
+{
+    AutoPtr<IBitSet> set = NewBitSet(500);
+    ASSERT_EQ(NOERROR, set->Set(0, 511));
+
+    for (Integer i = 0; i < 500; ++i) {
+        Integer next;
+        ASSERT_EQ(NOERROR, set->NextSetBit(0, next)) << "nextSetBit at " << i;
+        EXPECT_EQ(i, next) << "nextSetBit at " << i;
+        ASSERT_EQ(NOERROR, set->Clear(i)) << "clear at " << i;
+    }
+}
+
+TEST(BitSetTest, NextClearBitFollowsASetAsItIsFilled)
+{
+    AutoPtr<IBitSet> set = NewBitSet(500);
+
+    for (Integer i = 0; i < 500; ++i) {
+        Integer next;
+        ASSERT_EQ(NOERROR, set->NextClearBit(0, next)) << "nextClearBit at " << i;
+        EXPECT_EQ(i, next) << "nextClearBit at " << i;
+        ASSERT_EQ(NOERROR, set->Set(i)) << "set at " << i;
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -33,6 +33,7 @@
 
 #include <gtest/gtest.h>
 
+#include "libcore.h"
 #include "como/core/CoreUtils.h"
 #include "como.core.CStringBuilder.h"
 #include "como.core.CStringBuffer.h"
@@ -45,6 +46,13 @@
 #include "como.util.ITimeZone.h"
 #include "como.math.CBigInteger.h"
 #include "como.math.IBigInteger.h"
+#include "como.util.CLinkedList.h"
+#include "como.util.ILinkedList.h"
+#include "como.util.CStack.h"
+#include "como.util.IStack.h"
+#include "como.util.ISortedMap.h"
+#include "como.util.INavigableMap.h"
+#include "como.util.IMapEntry.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CHashMap.h"
 #include "como.util.CHashSet.h"
@@ -86,6 +94,19 @@ using como::util::ITimeZone;
 using como::math::CBigInteger;
 using como::math::IID_IBigInteger;
 using como::math::IBigInteger;
+using como::util::CLinkedList;
+using como::util::IID_ILinkedList;
+using como::util::ILinkedList;
+using como::util::CStack;
+using como::util::IID_IStack;
+using como::util::IStack;
+using como::util::IID_ISortedMap;
+using como::util::ISortedMap;
+using como::util::IID_INavigableMap;
+using como::util::INavigableMap;
+using como::util::IMapEntry;
+using como::util::E_EMPTY_STACK_EXCEPTION;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::CArrayList;
 using como::util::CHashMap;
 using como::util::CHashSet;
@@ -664,4 +685,257 @@ TEST(BigIntegerNullArgument, AddTakesABigIntegerThatIsThere)
     String s;
     EXPECT_EQ(NOERROR, r->ToString(10, s));
     EXPECT_STREQ("42", s.string());
+}
+
+//-------------------------------------------------------------------------
+// An empty container asked for the one thing it does not have.
+//
+// java.util.LinkedList.getFirst throws a NoSuchElementException when there is
+// no first, and its element and pop come to the same place; but peek answers
+// null instead, and that is the pair worth keeping in view - it is what shows
+// these are asking about containers that answer rather than containers that
+// fall over. An empty Stack answers EmptyStackException for both peek and pop.
+//-------------------------------------------------------------------------
+
+TEST(EmptyContainerTest, TreeMapFirstKey)
+{
+    AutoPtr<IInterface> o = NewOf(&CTreeMap::New, IID_ITreeMap);
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ISortedMap::Probe(o)->FirstKey(k));
+}
+
+TEST(EmptyContainerTest, TreeMapLastKey)
+{
+    AutoPtr<IInterface> o = NewOf(&CTreeMap::New, IID_ITreeMap);
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ISortedMap::Probe(o)->LastKey(k));
+}
+
+TEST(EmptyContainerTest, LinkedListGetFirst)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ILinkedList::Probe(o)->GetFirst(e));
+}
+
+TEST(EmptyContainerTest, LinkedListGetLast)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ILinkedList::Probe(o)->GetLast(e));
+}
+
+TEST(EmptyContainerTest, LinkedListRemoveFirst)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION,
+              ILinkedList::Probe(o)->RemoveFirst((IInterface**)&e));
+}
+
+TEST(EmptyContainerTest, LinkedListRemoveLast)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION,
+              ILinkedList::Probe(o)->RemoveLast((IInterface**)&e));
+}
+
+TEST(EmptyContainerTest, LinkedListElement)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ILinkedList::Probe(o)->Element(e));
+}
+
+TEST(EmptyContainerTest, LinkedListPeek)
+{
+    // Not like the rest of them: peek answers nothing rather than refusing.
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e = AnElement();
+    EXPECT_EQ(NOERROR, ILinkedList::Probe(o)->Peek(e));
+    EXPECT_TRUE(e == nullptr);
+}
+
+TEST(EmptyContainerTest, LinkedListPop)
+{
+    AutoPtr<IInterface> o = NewOf(&CLinkedList::New, IID_ILinkedList);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, ILinkedList::Probe(o)->Pop(e));
+}
+
+TEST(EmptyContainerTest, StackPeek)
+{
+    AutoPtr<IInterface> o = NewOf(&CStack::New, IID_IStack);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_EMPTY_STACK_EXCEPTION, IStack::Probe(o)->Peek(e));
+}
+
+TEST(EmptyContainerTest, StackPop)
+{
+    AutoPtr<IInterface> o = NewOf(&CStack::New, IID_IStack);
+    AutoPtr<IInterface> e;
+    EXPECT_EQ(E_EMPTY_STACK_EXCEPTION, IStack::Probe(o)->Pop(e));
+}
+
+//-------------------------------------------------------------------------
+// A TreeMap asked to place a key that is not there. Each of these compares
+// the key it was given against the keys it holds, and a null key is refused
+// before any comparing is done: java.util.TreeMap says so of lowerEntry and
+// the rest of them, and the ones that say it only in passing reach it the
+// same way, through compare.
+//
+// headMap and tailMap were not doing this. They build a NavigableSubMap with
+// one end left open, so the type check Java makes is compare(hi, hi) for one
+// and compare(lo, lo) for the other - still a comparison, still a refusal of
+// a null - and como was letting a null through into the sub map instead.
+//-------------------------------------------------------------------------
+
+static AutoPtr<INavigableMap> ANavigableMap()
+{
+    return INavigableMap::Probe(NewOf(&CTreeMap::New, IID_ITreeMap));
+}
+
+static AutoPtr<IInterface> AKey(
+    Integer v)
+{
+    return como::core::CoreUtils::Box(v);
+}
+
+TEST(TreeMapNullKey, LowerEntry)
+{
+    AutoPtr<IMapEntry> e;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->LowerEntry(nullptr, e));
+}
+
+TEST(TreeMapNullKey, LowerKey)
+{
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->LowerKey(nullptr, k));
+}
+
+TEST(TreeMapNullKey, FloorEntry)
+{
+    AutoPtr<IMapEntry> e;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->FloorEntry(nullptr, e));
+}
+
+TEST(TreeMapNullKey, FloorKey)
+{
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->FloorKey(nullptr, k));
+}
+
+TEST(TreeMapNullKey, CeilingEntry)
+{
+    AutoPtr<IMapEntry> e;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->CeilingEntry(nullptr, e));
+}
+
+TEST(TreeMapNullKey, CeilingKey)
+{
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->CeilingKey(nullptr, k));
+}
+
+TEST(TreeMapNullKey, HigherEntry)
+{
+    AutoPtr<IMapEntry> e;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->HigherEntry(nullptr, e));
+}
+
+TEST(TreeMapNullKey, HigherKey)
+{
+    AutoPtr<IInterface> k;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->HigherKey(nullptr, k));
+}
+
+TEST(TreeMapNullKey, HeadMap)
+{
+    AutoPtr<ISortedMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->HeadMap(nullptr, m));
+}
+
+TEST(TreeMapNullKey, HeadMapInclusive)
+{
+    AutoPtr<INavigableMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->HeadMap(nullptr, true, m));
+}
+
+TEST(TreeMapNullKey, TailMap)
+{
+    AutoPtr<ISortedMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->TailMap(nullptr, m));
+}
+
+TEST(TreeMapNullKey, TailMapInclusive)
+{
+    AutoPtr<INavigableMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->TailMap(nullptr, true, m));
+}
+
+TEST(TreeMapNullKey, SubMap)
+{
+    AutoPtr<ISortedMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->SubMap(nullptr, nullptr, m));
+}
+
+TEST(TreeMapNullKey, SubMapInclusive)
+{
+    AutoPtr<INavigableMap> m;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              ANavigableMap()->SubMap(nullptr, true, nullptr, false, m));
+}
+
+//-------------------------------------------------------------------------
+// What the cases above are not saying: that a key which is there still gets
+// a head map and a tail map made of it. The check went in front of the work,
+// and these are what say so.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapNullKey, HeadMapTakesAKeyThatIsThere)
+{
+    AutoPtr<INavigableMap> nav = ANavigableMap();
+    AutoPtr<IMap> map = IMap::Probe(nav);
+    for (Integer i = 1; i <= 5; ++i) {
+        ASSERT_EQ(NOERROR, map->Put(AKey(i), AKey(i)));
+    }
+
+    AutoPtr<INavigableMap> head;
+    EXPECT_EQ(NOERROR, nav->HeadMap(AKey(3), true, head));
+    ASSERT_TRUE(head != nullptr);
+
+    Integer size;
+    ASSERT_EQ(NOERROR, IMap::Probe(head)->GetSize(size));
+    EXPECT_EQ(3, size) << "a head map of {1..5} up to and including 3";
+}
+
+TEST(TreeMapNullKey, TailMapTakesAKeyThatIsThere)
+{
+    AutoPtr<INavigableMap> nav = ANavigableMap();
+    AutoPtr<IMap> map = IMap::Probe(nav);
+    for (Integer i = 1; i <= 5; ++i) {
+        ASSERT_EQ(NOERROR, map->Put(AKey(i), AKey(i)));
+    }
+
+    AutoPtr<INavigableMap> tail;
+    EXPECT_EQ(NOERROR, nav->TailMap(AKey(3), true, tail));
+    ASSERT_TRUE(tail != nullptr);
+
+    Integer size;
+    ASSERT_EQ(NOERROR, IMap::Probe(tail)->GetSize(size));
+    EXPECT_EQ(3, size) << "a tail map of {1..5} from 3 onwards";
 }
