@@ -109,64 +109,96 @@ void Say(
     fflush(stdout);
 }
 
+/**
+ * One pass of the work: an object made and let go of, the metadata of what it
+ * was made from read and let go of. What it could not do is counted, and the
+ * first few of those are said out loud - so the count is kept by whoever asks,
+ * and the telling stops before it drowns out everything else.
+ */
+void OnePass(
+    /* [in] */ long iteration,
+    /* [in, out] */ long& failures)
+{
+    AutoPtr<IInterface> object;
+    ECode ecCreate = CoCreateObjectInstance(CID_CCharacter, IID_ICharacter, nullptr,
+                                            (IInterface**)&object);
+    if (FAILED(ecCreate)) {
+        if (failures < 3) {
+            printf("[SOAK] create failed at %ld with 0x%x\n", iteration, (int)ecCreate);
+            fflush(stdout);
+        }
+        failures++;
+    }
+    if (FAILED(ecCreate) || (nullptr == object)) {
+        if ((nullptr == object) && SUCCEEDED(ecCreate)) {
+            failures++;
+        }
+    } else if (nullptr == object->Probe(IID_ICharacter)) {
+        failures++;
+    }
+
+    AutoPtr<IMetaCoclass> klass;
+    ECode ecMeta = CoGetCoclassMetadata(CID_CCharacter, nullptr, klass);
+    if (FAILED(ecMeta)) {
+        if (failures < 6) {
+            printf("[SOAK] metadata failed at %ld with 0x%x\n", iteration, (int)ecMeta);
+            fflush(stdout);
+        }
+        failures++;
+    }
+    if (SUCCEEDED(ecMeta) && (nullptr != klass)) {
+        Integer number = 0;
+        if (FAILED(klass->GetInterfaceNumber(number))) {
+            failures++;
+        } else if (number > 0) {
+            Array<IMetaInterface*> intfs(number);
+            if (FAILED(klass->GetAllInterfaces(intfs))) {
+                failures++;
+            }
+        }
+    } else if (SUCCEEDED(ecMeta)) {
+        failures++;
+    }
+}
+
 }  // namespace
 
 /**
  * Making an object and letting go of it, reading metadata and letting go of
  * that, over and over, for as long as it is asked to. What the process has
- * when it stops is what it had when it began: no file more, no thread more.
+ * when it stops is what it had once the work was under way: no file more, no
+ * thread more.
  */
 TEST(RuntimeSoak, OverAndOver)
 {
+    long failures = 0;
+
+    /**
+     * The first pass is not like the ones after it. It is the pass that brings
+     * the component in and reads the tables it answers from, and some of what
+     * it opens then it keeps: the library stays mapped, the data stays loaded.
+     * That is the work being done once, and not something left behind - over
+     * five and a half million passes the number of open files does not move
+     * from the twenty-nine it reaches in this one, nor the threads from six.
+     *
+     * It does mean the mark cannot be taken before this pass. Taken then, the
+     * count at the end is one more than the count at the start, and it is one
+     * more every time - which is what this test used to do, and why it was
+     * answered "failed" on runs in which nothing at all had leaked. So one
+     * pass is made first and the mark is taken after it. What is looked for
+     * from there on is growth, and growth is the thing that is a leak.
+     */
+    OnePass(0, failures);
+
     Integer filesBefore = CountOfOpenFiles();
     Integer threadsBefore = CountOfThreads();
 
     long iterations = 0;
-    long failures = 0;
     time_t began = time(nullptr);
     time_t lastSaid = began;
 
     while (true) {
-        AutoPtr<IInterface> object;
-        ECode ecCreate = CoCreateObjectInstance(CID_CCharacter, IID_ICharacter, nullptr,
-                                                (IInterface**)&object);
-        if (FAILED(ecCreate)) {
-            if (failures < 3) {
-                printf("[SOAK] create failed at %ld with 0x%x\n", iterations, (int)ecCreate);
-                fflush(stdout);
-            }
-            failures++;
-        }
-        if (FAILED(ecCreate) || (nullptr == object)) {
-            if ((nullptr == object) && SUCCEEDED(ecCreate)) {
-                failures++;
-            }
-        } else if (nullptr == object->Probe(IID_ICharacter)) {
-            failures++;
-        }
-
-        AutoPtr<IMetaCoclass> klass;
-        ECode ecMeta = CoGetCoclassMetadata(CID_CCharacter, nullptr, klass);
-        if (FAILED(ecMeta)) {
-            if (failures < 6) {
-                printf("[SOAK] metadata failed at %ld with 0x%x\n", iterations, (int)ecMeta);
-                fflush(stdout);
-            }
-            failures++;
-        }
-        if (SUCCEEDED(ecMeta) && (nullptr != klass)) {
-            Integer number = 0;
-            if (FAILED(klass->GetInterfaceNumber(number))) {
-                failures++;
-            } else if (number > 0) {
-                Array<IMetaInterface*> intfs(number);
-                if (FAILED(klass->GetAllInterfaces(intfs))) {
-                    failures++;
-                }
-            }
-        } else if (SUCCEEDED(ecMeta)) {
-            failures++;
-        }
+        OnePass(iterations, failures);
 
         iterations++;
 
