@@ -646,8 +646,6 @@ ECode Sublist::Add(
     /* [in] */ Integer index,
     /* [in] */ IInterface* obj)
 {
-    VALIDATE_NOT_NULL(obj);
-
     FAIL_RETURN(RangeCheckForAdd(index));
     FAIL_RETURN(CheckForComodification());
     mL->Add(index + mOffset, obj);
