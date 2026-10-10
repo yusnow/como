@@ -43,6 +43,8 @@
 #include "como.util.CSimpleTimeZone.h"
 #include "como.util.ISimpleTimeZone.h"
 #include "como.util.ITimeZone.h"
+#include "como.math.CBigInteger.h"
+#include "como.math.IBigInteger.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CHashMap.h"
 #include "como.util.CHashSet.h"
@@ -81,6 +83,9 @@ using como::text::IMessageFormat;
 using como::util::CSimpleTimeZone;
 using como::util::IID_ISimpleTimeZone;
 using como::util::ITimeZone;
+using como::math::CBigInteger;
+using como::math::IID_IBigInteger;
+using como::math::IBigInteger;
 using como::util::CArrayList;
 using como::util::CHashMap;
 using como::util::CHashSet;
@@ -513,4 +518,150 @@ TEST(TimeZoneNullArgument, GetDisplayNameTakesANullLocale)
     AutoPtr<ITimeZone> z = ATimeZone();
     String n;
     EXPECT_EQ(NOERROR, z->GetDisplayName(nullptr, n));
+}
+
+//-------------------------------------------------------------------------
+// BigInteger, handed a null where another BigInteger should be. Every one of
+// these reads its argument before anything else - add reads value.getBigInt()
+// (java/math/BigInteger.java:418), and reads value.prepareJavaRepresentation()
+// (:688), mod reads m.signum() (:1013) - so a null is a NullPointerException
+// and not a crash. Before this was fixed, thirteen of them were a crash.
+//
+// min and max are here as well, though they were already right: they ask
+// compareTo, which is where their NullPointerException comes from.
+//-------------------------------------------------------------------------
+
+static AutoPtr<IBigInteger> ABigInteger()
+{
+    AutoPtr<IInterface> o;
+    CBigInteger::New(String("12"), IID_IBigInteger, (IInterface**)&o);
+    return IBigInteger::Probe(o);
+}
+
+TEST(BigIntegerNullArgument, Add)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Add(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Subtract)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Subtract(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Multiply)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Multiply(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Divide)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Divide(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Remainder)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Remainder(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, DivideAndRemainder)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    Array<IBigInteger*>* a = nullptr;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->DivideAndRemainder(nullptr, &a));
+}
+
+TEST(BigIntegerNullArgument, Mod)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Mod(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, ModInverse)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->ModInverse(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, ModPow)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->ModPow(nullptr, nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Gcd)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Gcd(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Min)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Min(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Max)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Max(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, And)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->And(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Or)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Or(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, Xor)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->Xor(nullptr, r));
+}
+
+TEST(BigIntegerNullArgument, AndNot)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, bi->AndNot(nullptr, r));
+}
+
+// What the cases above are not saying: that a BigInteger which is there is
+// still added to. The one below is the reason to believe the thirteen checks
+// went in front of the work and not instead of it.
+TEST(BigIntegerNullArgument, AddTakesABigIntegerThatIsThere)
+{
+    AutoPtr<IBigInteger> bi = ABigInteger();
+    AutoPtr<IInterface> o;
+    CBigInteger::New(String("30"), IID_IBigInteger, (IInterface**)&o);
+    AutoPtr<IBigInteger> r;
+    EXPECT_EQ(NOERROR, bi->Add(IBigInteger::Probe(o), r));
+    ASSERT_TRUE(r != nullptr);
+    String s;
+    EXPECT_EQ(NOERROR, r->ToString(10, s));
+    EXPECT_STREQ("42", s.string());
 }
