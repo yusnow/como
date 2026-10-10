@@ -34,7 +34,10 @@
 #include "como.core.IStringBuilder.h"
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
+#include "como.text.CDateFormatSymbols.h"
 #include "como.text.CDecimalFormatSymbols.h"
+#include "como.text.CDecimalFormatSymbols.h"
+#include "como.text.IDateFormatSymbols.h"
 #include "como.text.IDecimalFormatSymbols.h"
 #include "como.util.CBitSet.h"
 #include "como.util.CLocale.h"
@@ -53,12 +56,15 @@
 #include <vector>
 
 using namespace como;
+using como::text::CDateFormatSymbols;
 using como::text::CDecimalFormatSymbols;
+using como::text::IDateFormatSymbols;
+using como::text::IID_IDateFormatSymbols;
 using como::text::IID_IDecimalFormatSymbols;
 using como::text::IDecimalFormatSymbols;
 using como::util::CLocale;
-using como::util::IID_ILocale;
 using como::util::ILocale;
+using como::util::IID_ILocale;
 using como::core::CoreUtils;
 using como::core::IBoolean;
 using como::core::IChar;
@@ -1125,5 +1131,54 @@ TEST(Currency, WhatEveryCountryIsAnsweredWithTheSameMoney)
         ASSERT_FALSE(answer.IsNull());
         EXPECT_STREQ(asked[i][2], answer.string())
             << "asked about " << asked[i][1];
+    }
+}
+
+/**
+ * The names of the time zones are kept for five languages at a time, and are
+ * made when a language asks rather than held for every language there is.
+ * Two are made when the table is first set up - the language of the country
+ * this was written in, and whatever the machine says it speaks - and the rest
+ * are made on being asked for.
+ *
+ * More languages than can be kept are asked for here, which turns those first
+ * two out. What comes back afterwards cannot, then, be what was put there at
+ * the start: it has to be made again on the asking. What is asked of it is
+ * that it answers whichever language is named, and names each zone.
+ */
+TEST(TimeZoneNames, ALanguageTheTableWasNotMadeWith)
+{
+    // Six languages: more than the five the table keeps, so that by the end
+    // of it the two it was made with have been turned out.
+    static const char* const asked[][2] = {
+        {"ja", "JP"}, {"de", "DE"}, {"fr", "FR"},
+        {"es", "ES"}, {"it", "IT"}, {"ru", "RU"},
+    };
+
+    for (size_t i = 0; i < sizeof(asked) / sizeof(asked[0]); i++) {
+        AutoPtr<ILocale> home;
+        ASSERT_EQ(NOERROR, CLocale::New(String(asked[i][0]), String(asked[i][1]),
+                                        IID_ILocale, (IInterface**)&home));
+        ASSERT_NE(nullptr, home.Get());
+
+        AutoPtr<IDateFormatSymbols> symbols;
+        ASSERT_EQ(NOERROR, CDateFormatSymbols::New(home, IID_IDateFormatSymbols,
+                                                  (IInterface**)&symbols));
+        ASSERT_NE(nullptr, symbols.Get());
+
+        Array<Array<String>>* zoneStrings = nullptr;
+        ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&zoneStrings))
+            << "asked about " << asked[i][1];
+        ASSERT_NE(nullptr, zoneStrings) << "asked about " << asked[i][1];
+
+        // Several hundred zones, each named by its Olson id in the first of
+        // its five columns.
+        EXPECT_LT(0, zoneStrings->GetLength()) << "asked about " << asked[i][1];
+        if (zoneStrings->GetLength() > 0) {
+            Array<String> first = (*zoneStrings)[0];
+            ASSERT_LE(1, first.GetLength());
+            EXPECT_LT(0, first[0].GetLength()) << "asked about " << asked[i][1];
+        }
+        delete zoneStrings;
     }
 }
