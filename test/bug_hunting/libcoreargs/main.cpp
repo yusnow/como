@@ -57,6 +57,7 @@
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 using namespace como;
@@ -249,6 +250,27 @@ Val DefaultOf(
     v.desc = "plain";
     return v;
 }
+
+/**
+ * The two-number questions put to every pair of Integers that stand next to
+ * each other: first the place it starts at, then how many. Every one of
+ * these asks about a sum no Integer can hold.
+ */
+static const std::pair<Integer, Integer> kNumberPairs[] = {
+    {1, INT_MAX},
+    {9, INT_MAX},
+    {INT_MAX, 1},
+    {INT_MAX, INT_MAX},
+    {0, INT_MAX},
+    {INT_MAX, 0},
+    {-1, INT_MAX},
+    {INT_MAX, -1},
+    {INT_MIN, INT_MAX},
+    {INT_MAX, INT_MIN},
+};
+
+static const size_t kPairNumber = sizeof(kNumberPairs) /
+                                        sizeof(kNumberPairs[0]);
 
 std::vector<Val> Candidates(
     /* [in] */ TypeKind kind,
@@ -896,6 +918,65 @@ TEST(LibcoreArgs, WhateverIsAnsweredToAMethodThatWasNotGivenWhatItWasPromised)
             }
             if ((madeBefore > 0) && (called >= madeBefore)) {
                 break;
+            }
+        }
+
+        /**
+         * And now two of them at once.
+         *
+         * Almost every place a caller says "from here, this many of them"
+         * takes the two as two arguments, and each of the two alone may be
+         * any number at all: what makes a place illegal is not either of
+         * them but the two together, since it is their sum that has to stay
+         * inside whatever is there. Asked one at a time, 9 is a place in the
+         * buffer and 2147483647 is a number of things one may ask for; asked
+         * together they reach somewhere nothing does, and asking about them
+         * by adding them up is asking about a sum that wraps. Three times
+         * in this library that question has been put to a sum that wraps,
+         * and answered with nothing at all.
+         *
+         * These pairs are put to every two Integers that stand next to each
+         * other in a method, when both are things the caller gives.
+         */
+        if (0 == EnvInteger("LIBCOREARGS_NO_PAIRS", 0)) {
+            for (size_t p = 0; p + 1 < kase.params.size(); p++) {
+                if (! TakeInPart(kase.params[p].io) ||
+                    ! TakeInPart(kase.params[p + 1].io)) {
+                    continue;
+                }
+                if ((TypeKind::Integer != kase.params[p].kind) ||
+                    (TypeKind::Integer != kase.params[p + 1].kind)) {
+                    continue;
+                }
+
+                for (size_t q = 0; q < kPairNumber; q++) {
+                    std::vector<Val> given = plain;
+                    given[p].i = kNumberPairs[q].first;
+                    given[p + 1].i = kNumberPairs[q].second;
+
+                    Outcome oc = InChildOfItsOwn(kase.method, kase.object,
+                                                                      given);
+                    called++;
+
+                    if (Outcome::Answered != oc.sort) {
+                        faults++;
+                        fprintf(stderr,
+                                "FAULT %s %s::%s arguments %zu and %zu given "
+                                "%d and %d: %s\n",
+                                kase.coclass.c_str(), kase.intf.c_str(),
+                                kase.name.c_str(), p, p + 1,
+                                (int)kNumberPairs[q].first,
+                                (int)kNumberPairs[q].second, NameOf(oc));
+                        fflush(stderr);
+                    }
+
+                    if ((madeBefore > 0) && (called >= madeBefore)) {
+                        break;
+                    }
+                }
+                if ((madeBefore > 0) && (called >= madeBefore)) {
+                    break;
+                }
             }
         }
         if ((madeBefore > 0) && (called >= madeBefore)) {

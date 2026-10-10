@@ -33,6 +33,7 @@
 #include "como.util.IArrayList.h"
 #include "como.util.IBitSet.h"
 #include "como.util.ICollection.h"
+#include "como.util.IComparator.h"
 #include "como.util.IFormatter.h"
 #include "como.util.IHashMap.h"
 #include "como.util.IHashtable.h"
@@ -78,6 +79,7 @@ using como::util::CVector;
 using como::util::IArrayList;
 using como::util::IBitSet;
 using como::util::ICollection;
+using como::util::IComparator;
 using como::util::IFormatter;
 using como::util::IHashMap;
 using como::util::IHashtable;
@@ -1666,4 +1668,47 @@ TEST(ArrayListBoundary, AWindowAskedForThePlaceJustPastItsEnd)
         ASSERT_EQ(NOERROR, list->Get(i, inList)) << i;
         EXPECT_EQ(std::to_string(i), Unboxed(inList)) << i;
     }
+}
+
+/**
+ * The comparator a descending view answers with compares by turning the
+ * SECOND thing it is given into a Comparable and asking that one - and it
+ * never asks whether that second thing is a Comparable at all. A map ordered
+ * naturally has no comparator of its own, and the descending view of such a
+ * map has nothing else to answer with, so what comes back is a comparator
+ * that goes through nothing whatever it is handed.
+ */
+TEST(MapBoundary, AComparatorAskedToCompareWhatCannotBeCompared)
+{
+    AutoPtr<IMap> tree;
+    ASSERT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&tree));
+    ASSERT_NE(nullptr, tree.Get());
+
+    AutoPtr<INavigableMap> navigator = INavigableMap::Probe(tree);
+    ASSERT_NE(nullptr, navigator.Get());
+
+    AutoPtr<INavigableMap> descending;
+    ASSERT_EQ(NOERROR, navigator->DescendingMap(descending));
+    ASSERT_NE(nullptr, descending.Get());
+
+    // Comparator is answered by the sorted face of it.
+    AutoPtr<ISortedMap> sorter = ISortedMap::Probe(descending);
+    ASSERT_NE(nullptr, sorter.Get());
+
+    AutoPtr<IComparator> comparator;
+    ASSERT_EQ(NOERROR, sorter->Comparator(comparator));
+    ASSERT_NE(nullptr, comparator.Get());
+
+    // A list does not know how to compare itself with anything.
+    AutoPtr<IArrayList> asKey;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&asKey));
+    AutoPtr<IInterface> notComparable = asKey.Get();
+    ASSERT_NE(nullptr, notComparable.Get());
+
+    Integer cmp = -99;
+    EXPECT_NE(NOERROR, comparator->Compare(notComparable, notComparable, cmp));
+    EXPECT_EQ(-99, cmp);
+
+    // And what there is nothing of.
+    EXPECT_NE(NOERROR, comparator->Compare(notComparable, nullptr, cmp));
 }
