@@ -3474,6 +3474,69 @@ TEST(BigDecimalTest, ToBigIntegerExactTest)
     EXPECT_STREQ("-2", str.string());
 }
 
+
+// ---------------------------------------------------------------------------
+// What a null argument is answered with.
+//
+// These are ports of methods that read straight through the argument they are
+// given: java/math/BigDecimal.java:837 reads subtrahend.scale, :1283 and :1420
+// read mc.getPrecision(), and :1646 does the same in pow. Handed nothing, each
+// of them throws NullPointerException there; what happened here was a fall.
+// ---------------------------------------------------------------------------
+
+TEST(BigDecimalTest, SubtractHandedNothingToSubtract)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("-2.00");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("-1.00");
+    ASSERT_TRUE(nullptr != a.Get());
+    ASSERT_TRUE(nullptr != b.Get());
+
+    AutoPtr<IBigDecimal> result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              a->Subtract(nullptr, result));
+
+    AutoPtr<IInterface> mcObj;
+    ASSERT_EQ(NOERROR, CMathContext::New(5, como::math::IID_IMathContext,
+                                         (IInterface**)&mcObj));
+    AutoPtr<IMathContext> mc = IMathContext::Probe(mcObj);
+    ASSERT_TRUE(nullptr != mc.Get());
+
+    AutoPtr<IBigDecimal> withMc;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              a->Subtract(nullptr, mc, withMc));
+
+    // Given a subtrahend, both still answer.
+    EXPECT_EQ(NOERROR, a->Subtract(b, result));
+    EXPECT_EQ(NOERROR, a->Subtract(b, mc, withMc));
+}
+
+TEST(BigDecimalTest, HandedNoMathContext)
+{
+    AutoPtr<IBigDecimal> a = MakeBigDecimal("10.00");
+    AutoPtr<IBigDecimal> b = MakeBigDecimal("3.00");
+    ASSERT_TRUE(nullptr != a.Get());
+    ASSERT_TRUE(nullptr != b.Get());
+
+    AutoPtr<IBigDecimal> quot, integral;
+    AutoPtr<IBigDecimal> value;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              a->Divide(b, (IMathContext*)nullptr, quot));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              a->DivideToIntegralValue(b, (IMathContext*)nullptr, integral));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              a->Pow(2, (IMathContext*)nullptr, value));
+
+    AutoPtr<IInterface> mcObj;
+    ASSERT_EQ(NOERROR, CMathContext::New(5, como::math::IID_IMathContext,
+                                         (IInterface**)&mcObj));
+    AutoPtr<IMathContext> mc = IMathContext::Probe(mcObj);
+    ASSERT_TRUE(nullptr != mc.Get());
+
+    EXPECT_EQ(NOERROR, a->Divide(b, mc, quot));
+    EXPECT_EQ(NOERROR, a->DivideToIntegralValue(b, mc, integral));
+    EXPECT_EQ(NOERROR, a->Pow(2, mc, value));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -4526,6 +4526,39 @@ TEST(BigIntegerTest, NextProbablePrimeOfNegativeTest)
     EXPECT_EQ(E_ARITHMETIC_EXCEPTION, a->NextProbablePrime(r));
 }
 
+
+// ---------------------------------------------------------------------------
+// modPow reads its modulus first and its exponent second - BigInteger.java:989
+// and :992 - so the order in which a missing one is noticed is not free: a
+// modulus that is not positive is complained about before the exponent is even
+// looked at.
+// ---------------------------------------------------------------------------
+
+TEST(BigIntegerTest, ModPowHandedNothing)
+{
+    AutoPtr<IBigInteger> base, exponent, modulus;
+    BigIntegerFactory::ValueOf(2, base);
+    BigIntegerFactory::ValueOf(3, exponent);
+    BigIntegerFactory::ValueOf(7, modulus);
+    ASSERT_TRUE(nullptr != base.Get() && nullptr != exponent.Get() &&
+                nullptr != modulus.Get());
+
+    AutoPtr<IBigInteger> result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              base->ModPow(exponent, nullptr, result));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              base->ModPow(nullptr, modulus, result));
+
+    // A modulus that is not positive is answered with an arithmetic exception
+    // even when the exponent is missing, because it is read first.
+    AutoPtr<IBigInteger> zero;
+    BigIntegerFactory::ValueOf(0, zero);
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, base->ModPow(nullptr, zero, result));
+
+    // And given both, it still answers.
+    EXPECT_EQ(NOERROR, base->ModPow(exponent, modulus, result));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
