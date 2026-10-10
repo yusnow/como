@@ -33,13 +33,16 @@
 #include "como.core.IComparable.h"
 #include "como.io.CBufferedWriter.h"
 #include "como.io.CByteArrayInputStream.h"
+#include "como.io.CCharArrayReader.h"
 #include "como.io.CDirectByteBuffer.h"
+#include "como.io.CStringWriter.h"
 #include "como.io.CPushbackInputStream.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IByteOrder.h"
 #include "como.io.IInputStream.h"
 #include "como.io.IPushbackInputStream.h"
+#include "como.io.IReader.h"
 #include "como.io.IWriter.h"
 #include "como.io.ICharBuffer.h"
 #include "como.io.IDoubleBuffer.h"
@@ -1271,3 +1274,81 @@ TEST(StreamBoundary, ReadIntoAPlaceThatIsNotInIt)
     EXPECT_NE(NOERROR, asStream->Read(buffer, INT32_MAX, 1, number));
     EXPECT_NE(NOERROR, asStream->Read(buffer, INT32_MAX, INT32_MAX, number));
 }
+
+/**
+ * Written from a place that is not in it, asked in the widest numbers there
+ * are. The place it starts at and the number of chars to take are added
+ * together before the sum is compared with the length of the buffer, and the
+ * sum of the two widest there is does not fit in a signed one: what comes out
+ * of adding them is a negative number, which answers that the place is within
+ * the buffer.
+ */
+TEST(StreamBoundary, WrittenFromAPlaceThatIsNotInIt)
+{
+    Array<Char> what(10);
+    for (Integer i = 0;  i < 10;  i++) {
+        what.Set(i, (Char)('a' + i));
+    }
+
+    AutoPtr<como::io::IWriter> writer;
+    ASSERT_EQ(NOERROR, como::io::CStringWriter::New(
+            como::io::IID_IWriter, (IInterface**)&writer));
+    ASSERT_NE(nullptr, writer.Get());
+    EXPECT_NE(NOERROR, writer->Write(what, 9, INT32_MAX));
+
+    // The same question put to a writer that writes through another one.
+    AutoPtr<como::io::IWriter> buffered;
+    ASSERT_EQ(NOERROR, como::io::CBufferedWriter::New(
+            writer, como::io::IID_IWriter, (IInterface**)&buffered));
+    ASSERT_NE(nullptr, buffered.Get());
+    EXPECT_NE(NOERROR, buffered->Write(what, 9, INT32_MAX));
+}
+
+/**
+ * A reader over an array, asked for more than there is. The contract says
+ * two things of `offset + length`, and they are not one thing: running past
+ * the end of the array is not refused - what may be read out of it is then
+ * the chars up to the end, fewer than were asked for - while not fitting in
+ * an Integer at all is refused. Neither could be asked of a signed sum while
+ * it was asked: whether a wrapped sum came out negative is not a question
+ * that survives -O2.
+ */
+TEST(StreamBoundary, ReadOverAnArrayAskedForMoreThanThereIs)
+{
+    Array<Char> what(100);
+    for (Integer i = 0;  i < 100;  i++) {
+        what.Set(i, (Char)('a' + i % 26));
+    }
+
+    // Runs past the end, and is clamped rather than refused: fifty chars
+    // were left of it, and fifty is what it gives.
+    AutoPtr<como::io::IReader> clamped;
+    ASSERT_EQ(NOERROR, como::io::CCharArrayReader::New(
+            what, 50, 1000, como::io::IID_IReader, (IInterface**)&clamped));
+    ASSERT_NE(nullptr, clamped.Get());
+
+    Integer given = 0;
+    Integer c = 0;
+    while (NOERROR == clamped->Read(c) && -1 != c && given < 200) {
+        given++;
+    }
+    EXPECT_EQ(50, given);
+
+    // Does not fit in an Integer at all: refused, and nothing handed back.
+    AutoPtr<como::io::IReader> refused;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, como::io::CCharArrayReader::New(
+            what, 50, INT32_MAX, como::io::IID_IReader, (IInterface**)&refused));
+    EXPECT_EQ(nullptr, refused.Get());
+
+    // What fits is taken as it is, and the whole array is still readable.
+    AutoPtr<como::io::IReader> whole;
+    ASSERT_EQ(NOERROR, como::io::CCharArrayReader::New(
+            what, 0, 100, como::io::IID_IReader, (IInterface**)&whole));
+    ASSERT_NE(nullptr, whole.Get());
+    given = 0;
+    while (NOERROR == whole->Read(c) && -1 != c && given < 200) {
+        given++;
+    }
+    EXPECT_EQ(100, given);
+}
+

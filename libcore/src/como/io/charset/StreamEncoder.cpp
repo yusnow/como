@@ -387,8 +387,11 @@ ECode StreamEncoder::Write(
     FAIL_RETURN(EnsureOpen());
 
     Integer total = cbuf.GetLength();
-    if ((offset < 0) || (offset > total) || (length < 0) || ((offset + length) > total) ||
-        ((offset + length) < 0)) {
+    /* Asked by what is left rather than by a sum: `offset + length` overflows for the
+       widest of each, and whether such a sum went negative is not a question
+       that survives -O2. */
+    if ((offset < 0) || (offset > total) || (length < 0) ||
+        (length > total - offset)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (length == 0) {
@@ -409,8 +412,11 @@ ECode StreamEncoder::Write(
     FAIL_RETURN(EnsureOpen());
 
     Integer total = str.GetLength();
-    if ((offset < 0) || (offset > total) || (length < 0) || ((offset + length) > total) ||
-        ((offset + length) < 0)) {
+    /* Asked by what is left rather than by a sum: `offset + length` overflows for the
+       widest of each, and whether such a sum went negative is not a question
+       that survives -O2. */
+    if ((offset < 0) || (offset > total) || (length < 0) ||
+        (length > total - offset)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (length == 0) {

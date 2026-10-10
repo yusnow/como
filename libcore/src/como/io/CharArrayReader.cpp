@@ -18,6 +18,7 @@
 #include "como/core/Math.h"
 #include "como/io/CharArrayReader.h"
 #include <comolog.h>
+#include <limits>
 
 using como::core::AutoLock;
 using como::core::IID_IAutoCloseable;
@@ -44,17 +45,31 @@ ECode CharArrayReader::Constructor(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
-    /* Asked without asking a signed sum to overflow: `offset + size`
-       does not fit in an Integer for the widest of each, and what comes
-       out is negative - which a compiler is free to suppose never
-       happens, and does, so that asking about it asks about nothing. */
-    if ((offset < 0) || (offset > buffer.GetLength()) || (length < 0) || ((offset + length) < 0)) {
+    if ((offset < 0) || (offset > buffer.GetLength()) || (length < 0)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    /**
+     * Two things the contract says of `offset + length`, and they are not one
+     * thing. Running past the end of the buffer is not refused: what may be
+     * read out of it is then the chars up to the end, fewer than were asked
+     * for. Not fitting in an Integer at all is refused.
+     *
+     * Neither could be asked of a signed sum while it was asked. `offset +
+     * length` wraps for the widest of each, and whether a wrapped sum came
+     * out negative is not a question that survives -O2: a compiler is free
+     * to suppose signed overflow never happens, and does. So it used to be
+     * answered by wherever the wrap happened to land - this reader holding a
+     * negative number of chars it still had to give, and no way to give
+     * them.
+     */
+    if (length > std::numeric_limits<Integer>::max() - offset) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Reader::Constructor();
     mBuf = buffer;
     mPos = offset;
-    mCount = Math::Min(offset + length, (Integer)buffer.GetLength());
+    Integer room = (Integer)buffer.GetLength() - offset;
+    mCount = offset + ((length < room) ? length : room);
     mMarkedPos = offset;
     return NOERROR;
 }

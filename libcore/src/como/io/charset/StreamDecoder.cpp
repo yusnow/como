@@ -453,7 +453,10 @@ ECode StreamDecoder::Read(
     Integer off = offset;
     Integer len = length;
     Integer total = (Integer)cbuf.GetLength();
-    if ((off < 0) || (off > total) || (len < 0) || ((off + len) > total) || ((off + len) < 0)) {
+    /* Asked by what is left rather than by a sum: `off + len` overflows for the
+       widest of each, and whether such a sum went negative is not a question
+       that survives -O2. */
+    if ((off < 0) || (off > total) || (len < 0) || (len > total - off)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     } else if (len == 0) {
         number = 0;

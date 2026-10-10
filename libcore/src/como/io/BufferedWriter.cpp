@@ -107,8 +107,11 @@ ECode BufferedWriter::Write(
     AutoLock lock(mLock);
     FAIL_RETURN(EnsureOpen());
 
+    /* Asked by what is left rather than by a sum: `off + len` overflows for the
+       widest of each, and whether such a sum went negative is not a question
+       that survives -O2. */
     if ((off < 0) || (off > buffer.GetLength()) || (len < 0) ||
-        ((off + len) > buffer.GetLength()) || ((off + len) < 0)) {
+        (len > buffer.GetLength() - off)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     } else if (len == 0) {
         return NOERROR;
