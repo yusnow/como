@@ -76,7 +76,7 @@ namespace como {
 #define REFCOUNT_RELEASE(i) if (i) { (i)->Release(); }
 
 #define VALIDATE_NOT_NULL(i) \
-        if (i == nullptr) { return E_ILLEGAL_ARGUMENT_EXCEPTION; }
+        if (nullptr == i) { return E_POINTER_NULL_EXCEPTION; }
 
 #ifndef FAIL_RETURN
 #define FAIL_RETURN(expr)           \
