@@ -14,12 +14,19 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como.core.CString.h"
+#include "como.core.ICharSequence.h"
+#include "como.core.IComparable.h"
 #include "como.io.CFile.h"
 #include "como.io.IFile.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::core::CString;
+using como::core::ICharSequence;
+using como::core::IComparable;
+using como::core::IID_ICharSequence;
 using como::io::CFile;
 using como::io::IFile;
 using como::io::IID_IFile;
@@ -109,6 +116,45 @@ TEST(FileTest, TheParentAndTheNameOfEveryShapeOfPath)
         ASSERT_FALSE(name.IsNull()) << p.path;
         EXPECT_STREQ(p.name, name.string()) << p.path;
     }
+}
+
+/**
+ * compareTo is handed something to be compared against. java/io/File.java:2070
+ * hands it straight to fs.compare, which reads f2.getPath()
+ * (UnixFileSystem.java:370) - so what is not there is answered with a
+ * NullPointerException there.
+ */
+TEST(FileTest, ComparedWithWhatIsNotThere)
+{
+    AutoPtr<IInterface> aObj;
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/como-a"), IID_IFile,
+                                  (IInterface**)&aObj));
+    AutoPtr<IFile> a = IFile::Probe(aObj);
+    ASSERT_TRUE(nullptr != a.Get());
+
+    AutoPtr<IComparable> cmp = IComparable::Probe(a);
+    ASSERT_TRUE(nullptr != cmp.Get());
+
+    Integer result = -1;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              cmp->CompareTo(nullptr, result));
+
+    // What is there but is not a file lands in the same place, there being no
+    // file behind it to read a path from.
+    AutoPtr<IInterface> notAFile;
+    ASSERT_EQ(NOERROR, CString::New(String("not a file"), IID_ICharSequence,
+                                    (IInterface**)&notAFile));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              cmp->CompareTo(notAFile, result));
+
+    // And given another file, it still answers.
+    AutoPtr<IInterface> bObj;
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/como-b"), IID_IFile,
+                                  (IInterface**)&bObj));
+    AutoPtr<IFile> b = IFile::Probe(bObj);
+    ASSERT_TRUE(nullptr != b.Get());
+    EXPECT_EQ(NOERROR, cmp->CompareTo(b, result));
+    EXPECT_TRUE(result < 0);
 }
 
 int main(int argc, char **argv)
