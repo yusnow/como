@@ -34,6 +34,16 @@
 #include "como.core.IStringBuilder.h"
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
+#include "como.security.CSecureRandom.h"
+#include "como.security.ISecureRandom.h"
+#include "como.text.CDateFormatField.h"
+#include "como.text.IDateFormatField.h"
+#include "como.util.CSimpleTimeZone.h"
+#include "como.util.ISet.h"
+#include "como.util.ITimeZone.h"
+#include "como.util.CTreeSet.h"
+#include "como.math.CBigInteger.h"
+#include "como.math.IBigInteger.h"
 #include "como.text.CDateFormatSymbols.h"
 #include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.CDecimalFormatSymbols.h"
@@ -56,6 +66,16 @@
 #include <vector>
 
 using namespace como;
+using como::security::CSecureRandom;
+using como::security::IID_ISecureRandom;
+using como::text::CDateFormatField;
+using como::text::IID_IDateFormatField;
+using como::util::CSimpleTimeZone;
+using como::util::CTreeSet;
+using como::util::IID_ISet;
+using como::util::IID_ITimeZone;
+using como::math::CBigInteger;
+using como::math::IID_IBigInteger;
 using como::text::CDateFormatSymbols;
 using como::text::CDecimalFormatSymbols;
 using como::text::IDateFormatSymbols;
@@ -1181,4 +1201,44 @@ TEST(TimeZoneNames, ALanguageTheTableWasNotMadeWith)
         }
         delete zoneStrings;
     }
+}
+
+/**
+ * Every coclass factory answers through the same last thing it is handed: a
+ * place to put what it made. Fifty-five of them ask first whether there is
+ * such a place; a handful do not, and write into it without looking. Being
+ * handed no place at all is the plainest thing that can happen to such a
+ * factory, and it has to be answered with an error - not with a crash.
+ */
+TEST(CoclassFactory, GivenNoPlaceToAnswerInto)
+{
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CBigInteger::New(String("123"), IID_IBigInteger, nullptr));
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CLocale::New(String("ja"), String("JP"), IID_ILocale, nullptr));
+
+    // The same two, asked the ordinary way, still answer - so what is being
+    // checked above is the refusing, not some other thing going wrong earlier.
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, CBigInteger::New(String("123"), IID_IBigInteger,
+                                        (IInterface**)&made));
+    EXPECT_NE(nullptr, made.Get());
+
+    AutoPtr<IInterface> home;
+    EXPECT_EQ(NOERROR, CLocale::New(String("ja"), String("JP"), IID_ILocale,
+                                    (IInterface**)&home));
+    EXPECT_NE(nullptr, home.Get());
+}
+
+TEST(CoclassFactory, TheOtherFactoriesGivenNoPlaceToAnswerInto)
+{
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CTreeSet::New(IID_ISet, nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CSecureRandom::New(IID_ISecureRandom, nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CDateFormatField::New(IID_IDateFormatField, nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              CSimpleTimeZone::New(0, String("GMT"), IID_ITimeZone, nullptr));
 }
