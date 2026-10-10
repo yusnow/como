@@ -923,7 +923,14 @@ ECode File::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
-    return GetFS()->Compare(this, IFile::Probe(other), &result);
+    // java/io/File.java:2070 hands pathname straight to fs.compare, which
+    // reads f2.getPath() (UnixFileSystem.java:370). What is not there is
+    // therefore answered with a NullPointerException there.
+    IFile* that = IFile::Probe(other);
+    if (nullptr == that) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return GetFS()->Compare(this, that, &result);
 }
 
 ECode File::Equals(
