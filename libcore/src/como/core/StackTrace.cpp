@@ -49,7 +49,9 @@ ECode StackTrace::PrintStackTrace()
 ECode StackTrace::PrintStackTrace(
     /* [in] */ IPrintStream* s)
 {
-    VALIDATE_NOT_NULL(s);
+    if (nullptr == s) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     AutoPtr<PrintStreamOrWriter> ps = new WrappedPrintStream(s);
     if (nullptr == ps)
@@ -74,7 +76,9 @@ ECode StackTrace::PrintStackTrace(
 ECode StackTrace::PrintStackTrace(
     /* [in] */ IPrintWriter* s)
 {
-    VALIDATE_NOT_NULL(s);
+    if (nullptr == s) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     AutoPtr<PrintStreamOrWriter> ps = new WrappedPrintWriter(s);
     if (nullptr == ps)
