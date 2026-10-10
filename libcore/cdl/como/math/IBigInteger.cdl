@@ -161,6 +161,16 @@ interface IBigInteger
         [out] Integer& setBit);
 
     /**
+     * Answers this number as the integer it stands for, which it must fit
+     * within without a place being dropped.
+     *
+     * Returns E_ARITHMETIC_EXCEPTION when this number cannot be held in an
+     * integer.
+     */
+    IntegerValueExact(
+        [out] Integer& value);
+
+    /**
      * Tells whether this number is very likely to be a number that has no
      * divisor but one and itself; the given certainty says how sure the
      * answer is to be, and a certainty that is not positive answers true

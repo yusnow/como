@@ -766,6 +766,20 @@ ECode BigInteger::IntegerValue(
     return NOERROR;
 }
 
+ECode BigInteger::IntegerValueExact(
+    /* [out] */ Integer& value)
+{
+    // java.math.BigInteger.intValueExact asks whether the number fits before
+    // it narrows, so one that does not fit is refused rather than given back
+    // with its upper places dropped, which is what IntegerValue does.
+    Integer bitLength;
+    BitLength(bitLength);
+    if (bitLength > 31) {
+        return E_ARITHMETIC_EXCEPTION;
+    }
+    return IntegerValue(value);
+}
+
 ECode BigInteger::LongValue(
     /* [out] */ Long& value)
 {

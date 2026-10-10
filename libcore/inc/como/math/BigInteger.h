@@ -175,6 +175,9 @@ public:
     ECode IntegerValue(
         /* [out] */ Integer& value) override;
 
+    ECode IntegerValueExact(
+        /* [out] */ Integer& value) override;
+
     ECode LongValue(
         /* [out] */ Long& value) override;
 
