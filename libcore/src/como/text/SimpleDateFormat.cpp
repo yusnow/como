@@ -950,7 +950,9 @@ ECode SimpleDateFormat::Parse(
     /* [in] */ IParsePosition* pos,
     /* [out] */ AutoPtr<IDate>& date)
 {
-    VALIDATE_NOT_NULL(pos);
+    if (nullptr == pos) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     // Make sure the timezone associated with this dateformat instance (set via
     // {@code setTimeZone} isn't change as a side-effect of parsing a date.

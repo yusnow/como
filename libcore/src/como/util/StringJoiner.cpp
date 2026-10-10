@@ -92,7 +92,9 @@ ECode StringJoiner::GetLength(
 ECode StringJoiner::Merge(
     /* [in] */ IStringJoiner* other)
 {
-    VALIDATE_NOT_NULL(other);
+    if (nullptr == other) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     StringJoiner* joiner = (StringJoiner*)other;
     if (nullptr != joiner->mValue) {

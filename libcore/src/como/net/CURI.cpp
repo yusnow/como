@@ -1624,7 +1624,9 @@ ECode CURI::CompareTo(
     /* [in] */ IURI* that,
     /* [out] */ Integer& result)
 {
-    VALIDATE_NOT_NULL(that);
+    if (nullptr == that) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     CURI* other = static_cast<CURI*>(that);
     Integer c;
@@ -1711,7 +1713,9 @@ ECode CURI::Resolve(
     /* [in] */ IURI* that,
     /* [out] */ AutoPtr<IURI>& resolved)
 {
-    VALIDATE_NOT_NULL(that);
+    if (nullptr == that) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     CURI* child = static_cast<CURI*>(that);
 
@@ -1784,7 +1788,9 @@ ECode CURI::Relativize(
     /* [in] */ IURI* that,
     /* [out] */ AutoPtr<IURI>& relative)
 {
-    VALIDATE_NOT_NULL(that);
+    if (nullptr == that) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     CURI* child = static_cast<CURI*>(that);
 

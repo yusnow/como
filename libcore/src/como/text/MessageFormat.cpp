@@ -458,7 +458,9 @@ ECode MessageFormat::Parse(
     /* [out, callee] */ Array<IInterface*>** result)
 {
     VALIDATE_NOT_NULL(result);
-    VALIDATE_NOT_NULL(pos);
+    if (nullptr == pos) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     if (source.IsNull()) {
         *result = new Array<IInterface*>({});
