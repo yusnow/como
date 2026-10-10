@@ -108,7 +108,22 @@ ECode CDouble::CompareTo(
 
     Double dv;
     d->GetValue(dv);
-    result = mValue == dv ? 0 : (mValue > dv ? 1 : -1);
+    // Double.compare. Where neither < nor > holds - which is every case a
+    // NaN is in, and the two zeros as well - the bits are what tell them
+    // apart: a NaN sorts above every other value, and zero with a sign on
+    // it below zero without one.
+    if (mValue < dv) {
+        result = -1;
+    }
+    else if (mValue > dv) {
+        result = 1;
+    }
+    else {
+        Long thisBits = Math::DoubleToLongBits(mValue);
+        Long anotherBits = Math::DoubleToLongBits(dv);
+        result = (thisBits == anotherBits ? 0 :
+                 (thisBits < anotherBits ? -1 : 1));
+    }
     return NOERROR;
 }
 
@@ -124,7 +139,11 @@ ECode CDouble::Equals(
 
     Double dv;
     d->GetValue(dv);
-    result = mValue == dv;
+    // Double.equals reads the bits, not the number: a NaN is the same as
+    // another NaN, and zero with a sign on it is not zero without one. This
+    // is what makes equals answer the way hashCode already does - the hash
+    // is worked out of these same bits.
+    result = Math::DoubleToLongBits(mValue) == Math::DoubleToLongBits(dv);
     return NOERROR;
 }
 

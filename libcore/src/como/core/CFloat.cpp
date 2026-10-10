@@ -108,7 +108,21 @@ ECode CFloat::CompareTo(
 
     Float fv;
     f->GetValue(fv);
-    result = mValue == fv ? 0 : (mValue > fv ? 1 : -1);
+    // Float.compare, which reads the bits where neither < nor > holds: a
+    // NaN sorts above every other value, and zero with a sign on it below
+    // zero without one.
+    if (mValue < fv) {
+        result = -1;
+    }
+    else if (mValue > fv) {
+        result = 1;
+    }
+    else {
+        Integer thisBits = Math::FloatToIntegerBits(mValue);
+        Integer anotherBits = Math::FloatToIntegerBits(fv);
+        result = (thisBits == anotherBits ? 0 :
+                 (thisBits < anotherBits ? -1 : 1));
+    }
     return NOERROR;
 }
 
@@ -124,7 +138,10 @@ ECode CFloat::Equals(
 
     Float fv;
     f->GetValue(fv);
-    result = (mValue == fv);
+    // Float.equals reads the bits, as Float.hashCode already does: a NaN is
+    // the same as another NaN, and zero with a sign on it is not zero
+    // without one.
+    result = Math::FloatToIntegerBits(mValue) == Math::FloatToIntegerBits(fv);
     return NOERROR;
 }
 
