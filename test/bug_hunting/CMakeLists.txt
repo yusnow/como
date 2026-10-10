@@ -74,3 +74,5 @@ if("$ENV{RPC_OVER_ZeroMQ_SUPPORT_Enable}" STREQUAL "enable")
     # a pool in that state is not one to leave behind for the cases after it.
     add_subdirectory(zmqworkerlist)
 endif()
+
+add_subdirectory(nullprobe)
