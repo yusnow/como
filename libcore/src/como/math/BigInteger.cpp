@@ -460,6 +460,12 @@ ECode BigInteger::Add(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:418 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<BigInt> lhs = GetBigInt();
     if (nullptr == lhs)
         return E_OUT_OF_MEMORY_ERROR;
@@ -481,6 +487,12 @@ ECode BigInteger::Subtract(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:433 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<BigInt> lhs = GetBigInt();
     if (nullptr == lhs)
         return E_OUT_OF_MEMORY_ERROR;
@@ -686,6 +698,12 @@ ECode BigInteger::And(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:688 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     PrepareRepresentation();
     From(value)->PrepareRepresentation();
     return Logical::And(this, From(value), result);
@@ -695,6 +713,12 @@ ECode BigInteger::Or(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:703 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     PrepareRepresentation();
     From(value)->PrepareRepresentation();
     return Logical::Or(this, From(value), result);
@@ -704,6 +728,12 @@ ECode BigInteger::Xor(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:718 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     PrepareRepresentation();
     From(value)->PrepareRepresentation();
     return Logical::Xor(this, From(value), result);
@@ -713,6 +743,12 @@ ECode BigInteger::AndNot(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:735 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     PrepareRepresentation();
     From(value)->PrepareRepresentation();
     return Logical::AndNot(this, From(value), result);
@@ -858,6 +894,12 @@ ECode BigInteger::Gcd(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:886 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     result = nullptr;
     return CBigInteger::New(BigInt::Gcd(GetBigInt(), From(value)->GetBigInt()), IID_IBigInteger,
                             (IInterface**)&result);
@@ -867,6 +909,12 @@ ECode BigInteger::Multiply(
     /* [in] */ IBigInteger* value,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:895 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == value) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     result = nullptr;
     return CBigInteger::New(BigInt::Product(GetBigInt(), From(value)->GetBigInt()), IID_IBigInteger,
                             (IInterface**)&result);
@@ -889,6 +937,12 @@ ECode BigInteger::DivideAndRemainder(
     /* [out, callee] */ Array<IBigInteger*>** result)
 {
     VALIDATE_NOT_NULL(result);
+
+    // libcore/luni/src/main/java/java/math/BigInteger.java:921 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == divisor) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
@@ -933,6 +987,12 @@ ECode BigInteger::Divide(
     /* [in] */ IBigInteger* divisor,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:937 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == divisor) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
         Logger::E("BigInteger", "division by zero");
@@ -952,6 +1012,12 @@ ECode BigInteger::Remainder(
     /* [in] */ IBigInteger* divisor,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:952 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == divisor) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
         Logger::E("BigInteger", "division by zero");
@@ -971,6 +1037,12 @@ ECode BigInteger::ModInverse(
     /* [in] */ IBigInteger* m,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:969 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer sign;
     if (m->Signum(sign), sign <= 0) {
         Logger::E("BigInteger", "modulus not positive");
@@ -1018,6 +1090,12 @@ ECode BigInteger::Mod(
     /* [in] */ IBigInteger* m,
     /* [out] */ AutoPtr<IBigInteger>& result)
 {
+    // libcore/luni/src/main/java/java/math/BigInteger.java:1013 reads it first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Integer sign;
     if (m->Signum(sign), sign <= 0) {
         Logger::E("BigInteger", "m.signum() <= 0");
