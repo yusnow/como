@@ -296,3 +296,13 @@ install(FILES
         GROUP_EXECUTE
         WORLD_READ
         WORLD_EXECUTE)
+
+# ThreadStack::ReserveStack hands back the address of stack space it got from
+# alloca. GCC answers that with -Wreturn-local-addr, and raises the warning
+# while optimising rather than while parsing, so #pragma GCC diagnostic in the
+# source cannot reach it. It has to be given on the command line, for this one
+# file.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_source_files_properties(${PROJECT_DIR}/como/runtime/util/ThreadStack.cpp
+        PROPERTIES COMPILE_FLAGS "-Wno-return-local-addr")
+endif()
