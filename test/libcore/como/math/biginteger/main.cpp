@@ -4730,6 +4730,141 @@ TEST(BigIntegerConstructorsTest, WrittenOutAndReadBackAgain)
     }
 }
 
+//-------------------------------------------------------------------------
+// Reading a number of any size into a number of a stated width.
+//
+// IntegerValue, LongValue and DoubleValue give back the number narrowed to
+// that width and drop the places that do not fit: java.math.BigInteger says
+// of longValue that a number too big for a long is answered as that number
+// taken about a power of two. IntegerValueExact will not do that. It asks
+// first whether the number fits, and refuses when it does not, so a caller
+// that is counting on having the whole number is told rather than handed
+// back a number that looks like one.
+//-------------------------------------------------------------------------
+
+TEST(BigIntegerValueTest, ANumberIsReadIntoANumberOfAStatedWidth)
+{
+    const Integer intMax = 2147483647;
+    const Integer intMin = -2147483647 - 1;
+
+    struct Case {
+        const char* number;
+        Integer asInt;
+        Long asLong;
+    };
+    Case cases[] = {
+        { "0",             0,           0LL },
+        { "42",            42,          42LL },
+        { "-42",           -42,        -42LL },
+        { "2147483647",    intMax,      (Long)intMax },
+        { "-2147483648",   intMin,      (Long)intMin },
+        // Past what an Integer holds: the places that do not fit are dropped.
+        { "2147483648",    intMin,      2147483648LL },
+        { "4294967296",    0,           4294967296LL },
+        { "18446744073709551616", 0,    0LL },
+    };
+
+    for (Integer i = 0; i < 8; ++i) {
+        const Case& c = cases[i];
+        AutoPtr<IInterface> o;
+        ASSERT_EQ(NOERROR, CBigInteger::New(String(c.number),
+                                            IID_IBigInteger, (IInterface**)&o)) << c.number;
+        AutoPtr<INumber> n = INumber::Probe(o);
+        ASSERT_TRUE(n != nullptr) << c.number;
+
+        Integer iv = 12345;
+        EXPECT_EQ(NOERROR, n->IntegerValue(iv)) << c.number;
+        EXPECT_EQ(c.asInt, iv) << "IntegerValue(" << c.number << ")";
+
+        Long lv = 12345LL;
+        EXPECT_EQ(NOERROR, n->LongValue(lv)) << c.number;
+        EXPECT_EQ(c.asLong, lv) << "LongValue(" << c.number << ")";
+    }
+}
+
+TEST(BigIntegerValueTest, ANumberTooWideForADoubleIsAnsweredAsEndless)
+{
+    AutoPtr<IInterface> o;
+    String big("1");
+    for (Integer i = 0; i < 400; ++i) {
+        big = big + String("0");
+    }
+    ASSERT_EQ(NOERROR, CBigInteger::New(big, IID_IBigInteger, (IInterface**)&o));
+
+    Double dv = 0.0;
+    ASSERT_EQ(NOERROR, INumber::Probe(o)->DoubleValue(dv));
+    // java.math.BigInteger: a number too big for a double is answered as
+    // infinity rather than as the largest double there is.
+    EXPECT_TRUE(dv > 1.0e300) << "DoubleValue of a number of 401 places";
+    // Lessening an endless value leaves it endless, which is true of no
+    // number that has an end.
+    EXPECT_TRUE(dv - 1.0 == dv) << "an endless value stays endless when lessened";
+}
+
+TEST(BigIntegerValueTest, ANumberThatFitsInAnIntegerIsGivenWhole)
+{
+    const char* numbers[] = {
+        "0", "1", "-1", "42", "-42", "2147483647", "-2147483648"
+    };
+    const Integer expected[] = {
+        0, 1, -1, 42, -42, 2147483647, (-2147483647 - 1)
+    };
+
+    for (Integer i = 0; i < 7; ++i) {
+        AutoPtr<IInterface> o;
+        ASSERT_EQ(NOERROR, CBigInteger::New(String(numbers[i]),
+                                           IID_IBigInteger, (IInterface**)&o)) << numbers[i];
+        Integer v = 12345;
+        EXPECT_EQ(NOERROR, IBigInteger::Probe(o)->IntegerValueExact(v)) << numbers[i];
+        EXPECT_EQ(expected[i], v) << "IntegerValueExact(" << numbers[i] << ")";
+    }
+}
+
+TEST(BigIntegerValueTest, ANumberThatDoesNotFitInAnIntegerIsRefused)
+{
+    // The two nearest numbers past either end of what an Integer holds, and
+    // some that are further out still.
+    const char* numbers[] = {
+        "2147483648",           // one more than the greatest
+        "-2147483649",          // one less than the least
+        "4294967296",
+        "-4294967296",
+        "18446744073709551616",
+        "-18446744073709551616",
+        "340282366920938463463374607431768211456"
+    };
+
+    for (Integer i = 0; i < 7; ++i) {
+        AutoPtr<IInterface> o;
+        ASSERT_EQ(NOERROR, CBigInteger::New(String(numbers[i]),
+                                           IID_IBigInteger, (IInterface**)&o)) << numbers[i];
+        Integer v = 12345;
+        EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+                  IBigInteger::Probe(o)->IntegerValueExact(v)) << numbers[i];
+        EXPECT_EQ(12345, v) << "the out value is left alone for " << numbers[i];
+    }
+}
+
+//-------------------------------------------------------------------------
+// The two calls side by side on the number that sits on the edge: where one
+// narrows and hands back a number that looks like any other, the other says
+// no. That difference is the whole reason IntegerValueExact is there.
+//-------------------------------------------------------------------------
+
+TEST(BigIntegerValueTest, WhatTheTwoMakeOfTheNumberOnTheEdge)
+{
+    AutoPtr<IInterface> o;
+    ASSERT_EQ(NOERROR, CBigInteger::New(String("2147483648"),
+                                        IID_IBigInteger, (IInterface**)&o));
+
+    Integer narrowed = 0;
+    EXPECT_EQ(NOERROR, INumber::Probe(o)->IntegerValue(narrowed));
+    EXPECT_EQ((-2147483647 - 1), narrowed) << "IntegerValue narrows and does not say so";
+
+    Integer exact = 0;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+              IBigInteger::Probe(o)->IntegerValueExact(exact));
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
