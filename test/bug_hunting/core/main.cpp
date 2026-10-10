@@ -45,7 +45,15 @@
 #include "como.util.ITimeZone.h"
 #include "como.util.CTreeSet.h"
 #include "como.core.CStringBuffer.h"
+#include "como.core.CStackTrace.h"
 #include "como.core.CString.h"
+#include "como.core.IStackTrace.h"
+#include "como.io.CByteArrayOutputStream.h"
+#include "como.io.CPrintStream.h"
+#include "como.io.CPrintWriter.h"
+#include "como.io.IOutputStream.h"
+#include "como.io.IPrintStream.h"
+#include "como.io.IPrintWriter.h"
 #include "como.core.CStringBuilder.h"
 #include "como.core.IStringBuffer.h"
 #include "como.core.IStringBuilder.h"
@@ -87,7 +95,19 @@ using como::util::CSimpleTimeZone;
 using como::util::CTreeSet;
 using como::util::IID_ISet;
 using como::util::IID_ITimeZone;
+using como::core::CStackTrace;
 using como::core::CString;
+using como::core::IID_IStackTrace;
+using como::core::IStackTrace;
+using como::io::CByteArrayOutputStream;
+using como::io::CPrintStream;
+using como::io::CPrintWriter;
+using como::io::IID_IOutputStream;
+using como::io::IID_IPrintStream;
+using como::io::IID_IPrintWriter;
+using como::io::IOutputStream;
+using como::io::IPrintStream;
+using como::io::IPrintWriter;
 using como::core::CStringBuffer;
 using como::core::CStringBuilder;
 using como::core::IID_IStringBuffer;
@@ -1347,4 +1367,50 @@ TEST(NullArgument, AskedToStartFromASequenceThatIsNotThere)
     EXPECT_EQ(NOERROR, CStringBuffer::New(seq, IID_IStringBuffer,
                                           (IInterface**)&made));
     EXPECT_NE(nullptr, made.Get());
+}
+
+/**
+ * printStackTrace is handed something to print to. Java locks on it -
+ * Throwable.java:646 says synchronized (s.lock()), and WrappedPrintStream
+ * answers with the stream itself - so being handed nothing at all is a
+ * NullPointerException there.
+ *
+ * These two used to answer with E_POINTER_NULL_EXCEPTION, which is the
+ * runtime's own code for a null pointer (como/runtime/comoerror.h:79, 0x12)
+ * rather than the one libcore answers Java's NullPointerException with
+ * (0x80010102). They are not the same number, and callers can tell.
+ */
+TEST(NullArgument, StackTraceHandedNothingToPrintTo)
+{
+    AutoPtr<IInterface> stObj;
+    ASSERT_EQ(NOERROR, CStackTrace::New(String("boom"), IID_IStackTrace,
+                                        (IInterface**)&stObj));
+    AutoPtr<IStackTrace> st = IStackTrace::Probe(stObj);
+    ASSERT_TRUE(nullptr != st.Get());
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              st->PrintStackTrace((IPrintStream*)nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              st->PrintStackTrace((IPrintWriter*)nullptr));
+
+    // And given somewhere to print to, both still answer.
+    AutoPtr<IInterface> bosObj;
+    ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+                                                   (IInterface**)&bosObj));
+    AutoPtr<IOutputStream> bos = IOutputStream::Probe(bosObj);
+    ASSERT_TRUE(nullptr != bos.Get());
+
+    AutoPtr<IInterface> psObj;
+    ASSERT_EQ(NOERROR, CPrintStream::New(bos, IID_IPrintStream,
+                                         (IInterface**)&psObj));
+    AutoPtr<IPrintStream> ps = IPrintStream::Probe(psObj);
+    ASSERT_TRUE(nullptr != ps.Get());
+    EXPECT_EQ(NOERROR, st->PrintStackTrace(ps));
+
+    AutoPtr<IInterface> pwObj;
+    ASSERT_EQ(NOERROR, CPrintWriter::New(bos, IID_IPrintWriter,
+                                         (IInterface**)&pwObj));
+    AutoPtr<IPrintWriter> pw = IPrintWriter::Probe(pwObj);
+    ASSERT_TRUE(nullptr != pw.Get());
+    EXPECT_EQ(NOERROR, st->PrintStackTrace(pw));
 }
