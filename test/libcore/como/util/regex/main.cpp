@@ -805,6 +805,69 @@ TEST(MatchResultTest, ToMatchResultIsRefusedBeforeThereIsAMatch)
     EXPECT_TRUE(result == nullptr);
 }
 
+TEST(PatternTest, SplitHandedNothingToSplit)
+{
+    AutoPtr<IPattern> pattern = Compile(",");
+    ASSERT_TRUE(pattern != nullptr);
+
+    // java/util/regex/Pattern.java:1112 reads input.toString() straight away.
+    Array<String>* withLimit = nullptr;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              pattern->Split(nullptr, 0, &withLimit));
+    EXPECT_TRUE(withLimit == nullptr);
+
+    Array<String>* noLimit = nullptr;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              pattern->Split(nullptr, &noLimit));
+    EXPECT_TRUE(noLimit == nullptr);
+
+    // Given something to split, the same call still answers.
+    Array<String>* parts = nullptr;
+    EXPECT_EQ(NOERROR,
+              pattern->Split(CoreUtils::Box(String("a,b")), &parts));
+    EXPECT_TRUE(parts != nullptr);
+}
+
+TEST(MatcherTest, AppendReplacementHandedNoBuffer)
+{
+    AutoPtr<IPattern> pattern = Compile("a(b)c");
+    ASSERT_TRUE(pattern != nullptr);
+    AutoPtr<IMatcher> matcher = MatcherOf(pattern, "abc");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+
+    // java/util/regex/Matcher.java:632 goes straight to sb.append(...).
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              matcher->AppendReplacement(nullptr, String("x")));
+
+    AutoPtr<IInterface> sbObj;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer,
+                                          (IInterface**)&sbObj));
+    AutoPtr<IStringBuffer> sb = IStringBuffer::Probe(sbObj);
+    ASSERT_TRUE(sb != nullptr);
+    EXPECT_EQ(NOERROR, matcher->AppendReplacement(sb, String("x")));
+}
+
+TEST(MatcherTest, AppendTailHandedNoBuffer)
+{
+    AutoPtr<IPattern> pattern = Compile("a(b)c");
+    ASSERT_TRUE(pattern != nullptr);
+    AutoPtr<IMatcher> matcher = MatcherOf(pattern, "abc");
+    ASSERT_TRUE(matcher != nullptr);
+
+    // java/util/regex/Matcher.java:707 reaches sb.append(...) only when there
+    // is a tail to append, so an untouched matcher - which has one - refuses.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              matcher->AppendTail(nullptr));
+
+    AutoPtr<IInterface> sbObj;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer,
+                                          (IInterface**)&sbObj));
+    AutoPtr<IStringBuffer> sb = IStringBuffer::Probe(sbObj);
+    ASSERT_TRUE(sb != nullptr);
+    EXPECT_EQ(NOERROR, matcher->AppendTail(sb));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

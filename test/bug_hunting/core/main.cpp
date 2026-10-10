@@ -44,7 +44,11 @@
 #include "como.util.ISet.h"
 #include "como.util.ITimeZone.h"
 #include "como.util.CTreeSet.h"
+#include "como.core.CStringBuffer.h"
 #include "como.core.CString.h"
+#include "como.core.CStringBuilder.h"
+#include "como.core.IStringBuffer.h"
+#include "como.core.IStringBuilder.h"
 #include "como.core.ICharSequence.h"
 #include "como.math.CBigInteger.h"
 #include "como.net.CURI.h"
@@ -84,6 +88,10 @@ using como::util::CTreeSet;
 using como::util::IID_ISet;
 using como::util::IID_ITimeZone;
 using como::core::CString;
+using como::core::CStringBuffer;
+using como::core::CStringBuilder;
+using como::core::IID_IStringBuffer;
+using como::core::IID_IStringBuilder;
 using como::core::ICharSequence;
 using como::core::IID_ICharSequence;
 using como::math::CBigInteger;
@@ -1308,4 +1316,35 @@ TEST(NullArgument, AnsweredWithTheRightRefusal)
     EXPECT_EQ(NOERROR, uri->CompareTo(uri, cmp));
     EXPECT_EQ(0, cmp);
     EXPECT_EQ(NOERROR, joiner->Merge(joiner));
+}
+
+/**
+ * StringBuffer and StringBuilder can be asked to start out as a copy of a
+ * CharSequence. Java reads its length first thing - StringBuffer.java:157 and
+ * StringBuilder.java:126 both say seq.length() - so being handed no sequence
+ * at all is answered with a NullPointerException there.
+ */
+TEST(NullArgument, AskedToStartFromASequenceThatIsNotThere)
+{
+    AutoPtr<IInterface> bufferObj;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              CStringBuffer::New(nullptr, IID_IStringBuffer,
+                                 (IInterface**)&bufferObj));
+
+    AutoPtr<IInterface> builderObj;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              CStringBuilder::New(nullptr, IID_IStringBuilder,
+                                  (IInterface**)&builderObj));
+
+    // And starting from a sequence that is there still works.
+    AutoPtr<IInterface> seqObj;
+    ASSERT_EQ(NOERROR, CString::New(String("abc"), IID_ICharSequence,
+                                    (IInterface**)&seqObj));
+    AutoPtr<ICharSequence> seq = ICharSequence::Probe(seqObj);
+    ASSERT_TRUE(nullptr != seq.Get());
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(seq, IID_IStringBuffer,
+                                          (IInterface**)&made));
+    EXPECT_NE(nullptr, made.Get());
 }
