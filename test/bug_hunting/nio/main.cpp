@@ -52,6 +52,11 @@
 #include "como.io.IShortBuffer.h"
 #include <como/io/ByteBufferFactory.h>
 #include <como/io/ByteOrder.h>
+#include <como/io/CharBuffer.h>
+#include <como/io/charset/Charset.h>
+#include "como.io.charset.ICoderResult.h"
+#include "como.io.charset.ICharset.h"
+#include "como.io.charset.ICharsetEncoder.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -67,6 +72,11 @@ using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::io::ByteBufferFactory;
 using como::io::ByteOrder;
+using como::io::CharBuffer;
+using como::io::charset::Charset;
+using como::io::charset::ICoderResult;
+using como::io::charset::ICharset;
+using como::io::charset::ICharsetEncoder;
 using como::io::CDirectByteBuffer;
 using como::io::E_BUFFER_OVERFLOW_EXCEPTION;
 using como::io::E_BUFFER_UNDERFLOW_EXCEPTION;
@@ -1352,3 +1362,85 @@ TEST(StreamBoundary, ReadOverAnArrayAskedForMoreThanThereIs)
     EXPECT_EQ(100, given);
 }
 
+
+/**
+ * Where encoded bytes land, and where the buffer is then left saying they are.
+ *
+ * An encoder is given the buffer to write into, and it writes at that buffer's
+ * own position - not at the front of the array standing behind it. What the
+ * native side answers back with has to be read the way the reader here reads
+ * it: the place in the array it reached, not how far it travelled. Ordinarily
+ * the two are the same number, because a buffer usually begins where its array
+ * does; a slice is the case where it does not, and only one of the two readings
+ * then puts the position where the bytes actually went.
+ */
+TEST(CharsetBoundary, WhatIsEncodedLandsWhereTheBufferSaysItIs)
+{
+    AutoPtr<ICharset> utf8;
+    ASSERT_EQ(NOERROR, Charset::ForName(String("UTF-8"), utf8));
+    ASSERT_TRUE(nullptr != utf8.Get());
+
+    AutoPtr<ICharsetEncoder> encoder;
+    ASSERT_EQ(NOERROR, utf8->NewEncoder(encoder));
+    ASSERT_TRUE(nullptr != encoder.Get());
+
+    // "eA": in UTF-8 the first of these is two bytes and the second is one,
+    // so three bytes come of the two of them.
+    Array<Char> letters = Array<Char>{(Char)0x00E9, (Char)0x0041};
+    ICharBuffer* lettersBuf = nullptr;
+    ASSERT_EQ(NOERROR, CharBuffer::Wrap(letters, 0, letters.GetLength(),
+                                        &lettersBuf));
+    ASSERT_TRUE(nullptr != lettersBuf);
+
+    const Integer GAP = 3;
+    Array<Byte> backing = Array<Byte>(GAP + 16);
+    for (Integer i = 0; i < backing.GetLength(); i++) {
+        backing[i] = 0x7F;   // a value nothing here is going to write
+    }
+
+    IByteBuffer* wholeBuf = nullptr;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Wrap(backing, 0, backing.GetLength(),
+                                               &wholeBuf));
+    ASSERT_TRUE(nullptr != wholeBuf);
+    AutoPtr<IByteBuffer> whole(wholeBuf);
+    ASSERT_EQ(NOERROR, AsBuffer(whole)->SetPosition(GAP));
+
+    AutoPtr<IByteBuffer> room;
+    ASSERT_EQ(NOERROR, whole->Slice(room));
+    ASSERT_TRUE(nullptr != room.Get());
+
+    // What makes this worth asking: the buffer really does begin somewhere
+    // other than where its array does.
+    Integer offset = -1;
+    ASSERT_EQ(NOERROR, AsBuffer(room)->GetArrayOffset(offset));
+    ASSERT_EQ(GAP, offset);
+    ASSERT_EQ(0, PositionOf(AsBuffer(room)));
+
+    AutoPtr<ICoderResult> result;
+    ASSERT_EQ(NOERROR, encoder->Encode(lettersBuf, room.Get(), true, result));
+    ASSERT_TRUE(nullptr != result.Get());
+
+    Boolean overflow = true, underflow = false;
+    result->IsOverflow(overflow);
+    result->IsUnderflow(underflow);
+    ASSERT_FALSE(overflow);
+    ASSERT_TRUE(underflow);
+
+    // Three bytes were made of it. The position counts from where the buffer
+    // begins, not from where its array does, so it has to read three - while
+    // the bytes themselves are three bytes further into the array than that.
+    const Integer ENCODED = 3;
+    EXPECT_EQ(ENCODED, PositionOf(AsBuffer(room)));
+
+    EXPECT_EQ((Byte)0xC3, backing[GAP]);
+    EXPECT_EQ((Byte)0xA9, backing[GAP + 1]);
+    EXPECT_EQ((Byte)0x41, backing[GAP + 2]);
+
+    // And nothing either side of them was touched.
+    for (Integer i = 0; i < backing.GetLength(); i++) {
+        if ((i >= GAP) && (i < GAP + ENCODED)) {
+            continue;
+        }
+        EXPECT_EQ(0x7F, backing[i]) << "byte " << (long long)i;
+    }
+}
