@@ -251,7 +251,7 @@ TEST(SimpleDateFormatTest, ParseRejectsAMissingPosition)
     ASSERT_TRUE(format != nullptr);
 
     AutoPtr<IDate> date;
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             IDateFormat::Probe(format)->Parse(
                     String("1970-01-01"), nullptr, date));
 }

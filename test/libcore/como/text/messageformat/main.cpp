@@ -281,7 +281,7 @@ TEST(MessageFormatTest, ParseRejectsAMissingPosition)
 
     Array<IInterface*> results;
     Array<IInterface*>* resultsHeld = nullptr;
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             format->Parse(String("There are 3 files"), nullptr, &resultsHeld));
             if (nullptr != resultsHeld) { results = *resultsHeld; delete resultsHeld; }
 }
@@ -292,7 +292,7 @@ TEST(MessageFormatTest, ParseObjectPropagatesAMissingPositionError)
     ASSERT_TRUE(format != nullptr);
 
     AutoPtr<IInterface> result;
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             IFormat::Probe(format)->ParseObject(
                     String("There are 3 files"), nullptr, result));
 }

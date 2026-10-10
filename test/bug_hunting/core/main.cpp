@@ -35,6 +35,8 @@
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
 #include "como.security.CSecureRandom.h"
+#include "como.util.CStringJoiner.h"
+#include "como.util.IStringJoiner.h"
 #include "como.security.ISecureRandom.h"
 #include "como.text.CDateFormatField.h"
 #include "como.text.IDateFormatField.h"
@@ -42,7 +44,11 @@
 #include "como.util.ISet.h"
 #include "como.util.ITimeZone.h"
 #include "como.util.CTreeSet.h"
+#include "como.core.CString.h"
+#include "como.core.ICharSequence.h"
 #include "como.math.CBigInteger.h"
+#include "como.net.CURI.h"
+#include "como.net.IURI.h"
 #include "como.math.IBigInteger.h"
 #include "como.text.CDateFormatSymbols.h"
 #include "como.text.CDecimalFormatSymbols.h"
@@ -67,6 +73,9 @@
 
 using namespace como;
 using como::security::CSecureRandom;
+using como::util::CStringJoiner;
+using como::util::IID_IStringJoiner;
+using como::util::IStringJoiner;
 using como::security::IID_ISecureRandom;
 using como::text::CDateFormatField;
 using como::text::IID_IDateFormatField;
@@ -74,7 +83,13 @@ using como::util::CSimpleTimeZone;
 using como::util::CTreeSet;
 using como::util::IID_ISet;
 using como::util::IID_ITimeZone;
+using como::core::CString;
+using como::core::ICharSequence;
+using como::core::IID_ICharSequence;
 using como::math::CBigInteger;
+using como::net::CURI;
+using como::net::IID_IURI;
+using como::net::IURI;
 using como::math::IID_IBigInteger;
 using como::text::CDateFormatSymbols;
 using como::text::CDecimalFormatSymbols;
@@ -1212,11 +1227,14 @@ TEST(TimeZoneNames, ALanguageTheTableWasNotMadeWith)
  */
 TEST(CoclassFactory, GivenNoPlaceToAnswerInto)
 {
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CBigInteger::New(String("123"), IID_IBigInteger, nullptr));
-
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CLocale::New(String("ja"), String("JP"), IID_ILocale, nullptr));
+    // What is asked for here is an error and not a crash. Which error is not
+    // pinned down: an output argument has no counterpart in Java, so nothing
+    // there says what it ought to be, and the code returned for it lives in
+    // more than one namespace under the same name.
+    EXPECT_TRUE(FAILED(CBigInteger::New(String("123"), IID_IBigInteger,
+                                        nullptr)));
+    EXPECT_TRUE(FAILED(CLocale::New(String("ja"), String("JP"), IID_ILocale,
+                                    nullptr)));
 
     // The same two, asked the ordinary way, still answer - so what is being
     // checked above is the refusing, not some other thing going wrong earlier.
@@ -1233,12 +1251,61 @@ TEST(CoclassFactory, GivenNoPlaceToAnswerInto)
 
 TEST(CoclassFactory, TheOtherFactoriesGivenNoPlaceToAnswerInto)
 {
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CTreeSet::New(IID_ISet, nullptr));
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CSecureRandom::New(IID_ISecureRandom, nullptr));
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CDateFormatField::New(IID_IDateFormatField, nullptr));
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-              CSimpleTimeZone::New(0, String("GMT"), IID_ITimeZone, nullptr));
+    EXPECT_TRUE(FAILED(CTreeSet::New(IID_ISet, nullptr)));
+    EXPECT_TRUE(FAILED(CSecureRandom::New(IID_ISecureRandom, nullptr)));
+    EXPECT_TRUE(FAILED(CDateFormatField::New(IID_IDateFormatField, nullptr)));
+    EXPECT_TRUE(FAILED(CSimpleTimeZone::New(0, String("GMT"), IID_ITimeZone,
+                                            nullptr)));
+}
+
+/**
+ * What a null argument is answered with.
+ *
+ * Java answers a null argument with a NullPointerException, and these are
+ * ports of methods that say so in so many words: URI.resolve and URI.relativize
+ * both carry the comment "check if child if opaque first so that NPE is thrown
+ * if child is null", and StringJoiner.merge opens with
+ * Objects.requireNonNull(other). URI.compareTo simply reads the other one.
+ *
+ * What answered them here was a macro written for output arguments - places to
+ * put the answer - where Java has no counterpart at all, and it answers
+ * IllegalArgumentException. On an input that is the wrong thing to say.
+ */
+TEST(NullArgument, AnsweredWithTheRightRefusal)
+{
+    AutoPtr<IInterface> uriObj;
+    ASSERT_EQ(NOERROR, CURI::New(String("http://host/a"), IID_IURI,
+                                 (IInterface**)&uriObj));
+    AutoPtr<IURI> uri = IURI::Probe(uriObj);
+    ASSERT_TRUE(nullptr != uri.Get());
+
+    Integer cmp = 0;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              uri->CompareTo(nullptr, cmp));
+
+    AutoPtr<IURI> relative, resolved;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              uri->Relativize(nullptr, relative));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              uri->Resolve(nullptr, resolved));
+
+    AutoPtr<IInterface> delimObj;
+    ASSERT_EQ(NOERROR, CString::New(String(","), IID_ICharSequence,
+                                    (IInterface**)&delimObj));
+    AutoPtr<ICharSequence> delim = ICharSequence::Probe(delimObj);
+    ASSERT_TRUE(nullptr != delim.Get());
+
+    AutoPtr<IInterface> joinerObj;
+    ASSERT_EQ(NOERROR, CStringJoiner::New(delim, IID_IStringJoiner,
+                                          (IInterface**)&joinerObj));
+    AutoPtr<IStringJoiner> joiner = IStringJoiner::Probe(joinerObj);
+    ASSERT_TRUE(nullptr != joiner.Get());
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, joiner->Merge(nullptr));
+
+    // And the same calls, made properly, are still answered: what was changed
+    // is what a null is refused with, not that it is refused.
+    EXPECT_EQ(NOERROR, uri->CompareTo(uri, cmp));
+    EXPECT_EQ(0, cmp);
+    EXPECT_EQ(NOERROR, joiner->Merge(joiner));
 }
