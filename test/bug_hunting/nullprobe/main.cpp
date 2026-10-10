@@ -14,7 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
-// What a collection answers when it is handed a null pointer.
+// What is answered when a null pointer is handed to a public API: a
+// collection, a builder, a MessageFormat and a TimeZone.
 //
 // These were written as a probe first: each case handed a null pointer to a
 // public API and printed what came back, with nothing asserted, to find out
@@ -23,8 +24,8 @@
 // was followed Java in every case. What was printed is now what is asserted.
 //
 // The cases that answer NOERROR are not here as padding: they are what shows
-// that a null element is a lawful element of a HashSet, a LinkedList, a
-// Vector, a HashMap and a TreeMap's values, and that the cases asking for a
+// that a null is a lawful element of a HashSet, a LinkedList, a Vector, a
+// StringBuilder and a HashMap, and that the cases asking for a
 // NullPointerException are asking for it of something that answers.
 
 #include <comoobj.h>
@@ -33,6 +34,15 @@
 #include <gtest/gtest.h>
 
 #include "como/core/CoreUtils.h"
+#include "como.core.CStringBuilder.h"
+#include "como.core.CStringBuffer.h"
+#include "como.core.IStringBuilder.h"
+#include "como.core.IStringBuffer.h"
+#include "como.text.CMessageFormat.h"
+#include "como.text.IMessageFormat.h"
+#include "como.util.CSimpleTimeZone.h"
+#include "como.util.ISimpleTimeZone.h"
+#include "como.util.ITimeZone.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CHashMap.h"
 #include "como.util.CHashSet.h"
@@ -58,6 +68,19 @@
 
 using namespace como;
 
+using como::core::CStringBuilder;
+using como::core::CStringBuffer;
+using como::core::ICharSequence;
+using como::core::IID_IStringBuilder;
+using como::core::IID_IStringBuffer;
+using como::core::IStringBuilder;
+using como::core::IStringBuffer;
+using como::text::CMessageFormat;
+using como::text::IID_IMessageFormat;
+using como::text::IMessageFormat;
+using como::util::CSimpleTimeZone;
+using como::util::IID_ISimpleTimeZone;
+using como::util::ITimeZone;
 using como::util::CArrayList;
 using como::util::CHashMap;
 using como::util::CHashSet;
@@ -354,4 +377,140 @@ TEST(CollectionNullArgument, TreeMapPutTakesANullValue)
     AutoPtr<IInterface> o = NewOf(&CTreeMap::New, IID_ITreeMap);
     AutoPtr<IMap> m = IMap::Probe(o);
     EXPECT_EQ(NOERROR, m->Put(AnElement(), nullptr));
+}
+
+//-------------------------------------------------------------------------
+// A builder asked to append nothing: java.util.AbstractStringBuilder answers
+// a null CharSequence with appendNull, so "null" is what goes in and there is
+// no failure to report. An Object, and a StringBuffer, are treated the same.
+//-------------------------------------------------------------------------
+
+static AutoPtr<IStringBuilder> ABuilder()
+{
+    AutoPtr<IInterface> o;
+    CStringBuilder::New(IID_IStringBuilder, (IInterface**)&o);
+    return IStringBuilder::Probe(o);
+}
+
+TEST(BuilderNullArgument, AppendTakesANullObject)
+{
+    AutoPtr<IStringBuilder> b = ABuilder();
+    EXPECT_EQ(NOERROR, b->Append((IInterface*)nullptr));
+}
+
+TEST(BuilderNullArgument, AppendTakesANullSequence)
+{
+    AutoPtr<IStringBuilder> b = ABuilder();
+    EXPECT_EQ(NOERROR, b->Append((ICharSequence*)nullptr));
+}
+
+TEST(BuilderNullArgument, AppendTakesANullStringBuffer)
+{
+    AutoPtr<IStringBuilder> b = ABuilder();
+    EXPECT_EQ(NOERROR, b->Append((IStringBuffer*)nullptr));
+}
+
+TEST(BuilderNullArgument, InsertTakesANullObject)
+{
+    AutoPtr<IStringBuilder> b = ABuilder();
+    EXPECT_EQ(NOERROR, b->Insert(0, (IInterface*)nullptr));
+}
+
+TEST(BuilderNullArgument, InsertTakesANullSequence)
+{
+    AutoPtr<IStringBuilder> b = ABuilder();
+    EXPECT_EQ(NOERROR, b->Insert(0, (ICharSequence*)nullptr));
+}
+
+TEST(BuilderNullArgument, StringBufferAppendTakesANullObject)
+{
+    AutoPtr<IInterface> o;
+    CStringBuffer::New(IID_IStringBuffer, (IInterface**)&o);
+    AutoPtr<IStringBuffer> b = IStringBuffer::Probe(o);
+    EXPECT_EQ(NOERROR, b->Append((IInterface*)nullptr));
+}
+
+//-------------------------------------------------------------------------
+// MessageFormat: setLocale (MessageFormat.java:402) and setFormat (:696)
+// only store what they are given, so a null goes in and nothing is asked of
+// it. Subformat is the other way about: :1244 reads result.length() first
+// thing, so there is nothing to format a null result into, and parse reads
+// pos.index (:970), so there is no parsing without one.
+//-------------------------------------------------------------------------
+
+static AutoPtr<IMessageFormat> AMessageFormat()
+{
+    AutoPtr<IInterface> o;
+    CMessageFormat::New(String("{0}"), IID_IMessageFormat, (IInterface**)&o);
+    return IMessageFormat::Probe(o);
+}
+
+TEST(MessageFormatNullArgument, SetLocaleTakesANull)
+{
+    AutoPtr<IMessageFormat> f = AMessageFormat();
+    EXPECT_EQ(NOERROR, f->SetLocale(nullptr));
+}
+
+TEST(MessageFormatNullArgument, SetFormatTakesANull)
+{
+    AutoPtr<IMessageFormat> f = AMessageFormat();
+    EXPECT_EQ(NOERROR, f->SetFormat(0, nullptr));
+}
+
+TEST(MessageFormatNullArgument, SetFormatByArgumentIndexTakesANull)
+{
+    AutoPtr<IMessageFormat> f = AMessageFormat();
+    EXPECT_EQ(NOERROR, f->SetFormatByArgumentIndex(0, nullptr));
+}
+
+TEST(MessageFormatNullArgument, FormatNeedsAResult)
+{
+    AutoPtr<IMessageFormat> f = AMessageFormat();
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              f->Format(AnElement(), nullptr, nullptr));
+}
+
+TEST(MessageFormatNullArgument, ParseObjectNeedsAPosition)
+{
+    AutoPtr<IMessageFormat> f = AMessageFormat();
+    AutoPtr<IInterface> r;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              f->ParseObject(String("x"), nullptr, r));
+}
+
+//-------------------------------------------------------------------------
+// TimeZone: hasSameRules answers false of a zone that is not there - it is
+// written as "other != null && ..." (TimeZone.java:754), and SimpleTimeZone
+// asks whether the other is one of its own (:917) - and a locale that is not
+// there is answered with the default one (:132). inDaylightTime is the one
+// that reads its argument, at :862, where date.getTime() is taken.
+//-------------------------------------------------------------------------
+
+static AutoPtr<ITimeZone> ATimeZone()
+{
+    AutoPtr<IInterface> o;
+    CSimpleTimeZone::New(0, String("GMT"), IID_ISimpleTimeZone, (IInterface**)&o);
+    return ITimeZone::Probe(o);
+}
+
+TEST(TimeZoneNullArgument, HasSameRulesAnswersFalseOfNothing)
+{
+    AutoPtr<ITimeZone> z = ATimeZone();
+    Boolean b = true;
+    EXPECT_EQ(NOERROR, z->HasSameRules(nullptr, b));
+    EXPECT_FALSE(b);
+}
+
+TEST(TimeZoneNullArgument, InDaylightTimeNeedsADate)
+{
+    AutoPtr<ITimeZone> z = ATimeZone();
+    Boolean b = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, z->InDaylightTime(nullptr, b));
+}
+
+TEST(TimeZoneNullArgument, GetDisplayNameTakesANullLocale)
+{
+    AutoPtr<ITimeZone> z = ATimeZone();
+    String n;
+    EXPECT_EQ(NOERROR, z->GetDisplayName(nullptr, n));
 }
