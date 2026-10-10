@@ -157,6 +157,9 @@ ECode Pattern::Split(
     /* [out, callee] */ Array<String>** strArray)
 {
     VALIDATE_NOT_NULL(strArray);
+    if (nullptr == input) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     String inputStr;
     input->ToString(inputStr);

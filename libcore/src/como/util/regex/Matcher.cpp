@@ -355,6 +355,9 @@ ECode Matcher::AppendReplacement(
     /* [in] */ IStringBuffer* sb,
     /* [in] */ const String& replacement)
 {
+    if (nullptr == sb) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer start;
     FAIL_RETURN(Start(start));
     FAIL_RETURN(sb->Append(mInput.Substring(mAppendPos, start)));
@@ -419,6 +422,9 @@ ECode Matcher::AppendTail(
     /* [in] */ IStringBuffer* sb)
 {
     if (mAppendPos < mRegionEnd) {
+        if (nullptr == sb) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         FAIL_RETURN(sb->Append(mInput.Substring(mAppendPos, mRegionEnd)));
     }
     return NOERROR;

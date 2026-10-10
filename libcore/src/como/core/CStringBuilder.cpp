@@ -46,6 +46,9 @@ ECode CStringBuilder::Constructor(
 ECode CStringBuilder::Constructor(
     /* [in] */ ICharSequence* seq)
 {
+    if (nullptr == seq) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     String str;
     seq->ToString(str);
     return Constructor(str);
