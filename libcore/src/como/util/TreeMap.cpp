@@ -728,7 +728,7 @@ ECode TreeMap::DescendingMap(
         if (nullptr == m)
             return E_OUT_OF_MEMORY_ERROR;
 
-        m->Constructor(this, true, nullptr, true, true, nullptr, true, false);
+        FAIL_RETURN(m->Constructor(this, true, nullptr, true, true, nullptr, true, false));
         mDescendingMap = m;
     }
     map = mDescendingMap;
@@ -750,7 +750,7 @@ ECode TreeMap::SubMap(
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
 
-    m->Constructor(this, false, fromKey, fromInclusive, false, toKey, toInclusive, true);
+    FAIL_RETURN(m->Constructor(this, false, fromKey, fromInclusive, false, toKey, toInclusive, true));
     submap = (INavigableMap*)m.Get();
     return NOERROR;
 }
@@ -771,7 +771,7 @@ ECode TreeMap::HeadMap(
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
 
-    m->Constructor(this, true, nullptr, true, false, toKey, inclusive, true);
+    FAIL_RETURN(m->Constructor(this, true, nullptr, true, false, toKey, inclusive, true));
     headmap = (INavigableMap*)m.Get();
     return NOERROR;
 }
@@ -791,7 +791,7 @@ ECode TreeMap::TailMap(
     if (nullptr == m)
         return E_OUT_OF_MEMORY_ERROR;
 
-    m->Constructor(this, false, fromKey, inclusive, true, nullptr, true, true);
+    FAIL_RETURN(m->Constructor(this, false, fromKey, inclusive, true, nullptr, true, true));
     tailmap = (INavigableMap*)m.Get();
     return NOERROR;
 }

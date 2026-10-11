@@ -58,7 +58,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
-| CTreeMap | TreeMapTest | 99 | 26 | 部分迁移 | 前几轮：空键 14 例（发现并修 headMap/tailMap 缺陷） |
+| CTreeMap | TreeMapTest | 99 | 28 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
+                     见 §5.4） |
 | CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
@@ -157,8 +158,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CLinkedList | 5 | 5/5 通过；实现正确 |
 | 本轮 | CVector | 2 | 2/2 通过；实现正确（equals/hashCode 此前零覆盖） |
 | 本轮 | CTreeSet | 2 | 1 例改前红（已修，见 §5.3）；equals/hashCode 1 例通过 |
+| 本轮 | CTreeMap | 2 | 1 例改前红（已修，见 §5.4）；1 例通过 |
 
-累计新增 67 个用例，全部实际执行。
+累计新增 69 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -227,6 +229,52 @@ null 端点八问覆盖三参/四参两套 —— `HeadSet/TailSet` 各二、`Su
 空表由 `nullptr == entry` 兜住，前三个只在 OOM 时才可能失败。一并修是对的，
 但别把它们当成各自的证据**。
 
+### 5.4 `CTreeMap` 丢掉了子区间自己的回答（本轮）
+
+`TreeMap::NavigableSubMap::Constructor` 在两端都给了的时候会问远近：
+
+```cpp
+if (!fromStart && !toEnd) {
+    if (m->Compare(lo, hi) > 0) {
+        Logger::E("TreeMap::NavigableSubMap", "fromKey > toKey");
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;      // 一个成员都还没写就走了
+    }
+}
+```
+
+Java 的 `TreeMap.SubMap` 构造函数画的是同一条线（`"fromKey > toKey"` 抛
+IllegalArgumentException）。而 `TreeMap::SubMap` 那四参版把请求交过去却**不问带
+回来的 ECode**：
+
+```cpp
+m->Constructor(this, false, fromKey, fromInclusive, false, toKey, toInclusive, true);
+submap = (INavigableMap*)m.Get();
+return NOERROR;
+```
+
+于是「起始端在结束端之后」的区间被答 NOERROR，交出去的是一个成员还没填就被拒
+了一半的子图。**最锋利的一条对照是：同一个区间问两遍会有两个回答** —— 两参版
+`SubMap(fromKey, toKey)` 用了 `FAIL_RETURN`，早就正确拒绝；四参版不拒。
+
+判据（本轮新用例，`testTreeMap` 26→28）：
+
+- `ARangeAskedForBackToFrontIsRefused`：四参版必须拒；同一个区间用两参版问也
+  必须拒（这一问改前就过，是判据的「另一半」，把两个回答必然相同钉住）；两端
+  含不含都不救 -- 错的是两端的先后，不是端点的取舍；**两端相等不算颠倒**（判据
+  是「大于」不是「不等」）；被拒之后原图没被动过，顺序正确的区间照做。
+  改前第一问就答 `0`(NOERROR)，改后 28/28。
+- `ARangeAskedForBackToFrontThroughAWindowIsRefused`：同一个区间透过一个已经打
+  开的窗口再问一遍。**这一例改前改后都通过** —— 说明「窗口」这条路本来就对，漏
+  的恰好是直接向全图问的那条，正好把两者不一致的地方照出来。
+
+连带：因为 `TreeSet::SubSet` 就是转发给 `TreeMap::SubMap`，上一轮给 TreeSet 加的
+那层 `FAIL_RETURN` 此刻把这条新回答一并传了下去 —— `testTreeSet` 19/19 不变。
+
+改法：该文件里 4 处同形态的 `m->Constructor(...)` 一并包进 `FAIL_RETURN`。
+**诚实边界**：其中只有 `SubMap` 这处抓得到 —— `HeadMap` / `TailMap` /
+`DescendingMap` 传的 `fromStart` 或 `toEnd` 为真，那个「两端非零」的检查根本进
+不去，它们从来在所查验的情形下拒不了。一并修是对的，但不要把它们各算作证据。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -244,6 +292,11 @@ null 端点八问覆盖三参/四参两套 —— `HeadSet/TailSet` 各二、`Su
   相等只问**大小相同**且**含有对方每一个元素**，不问存放顺序（这与链表相反，
   链表的顺序是全部）；哈希是各元素哈希之**和**、起于 0，空集答 0 —— 注意这与
   链表的「起于 1、空表答 1」不同，两种容器各自的数都对。
+- **`CTreeMap`**：同一个 `NavigableSubMap::Constructor` 里还有一处疑点，**本轮未
+  修**：形参叫 `holdRef`，但 `REFCOUNT_ADD(mMap)` 判的是成员 `mHoldRef`（第
+  1837 行），两者未必是一回事；把最后一个实参当作「要不要持住引用」传进来的调用方，
+  它的选择可能被忽略（成员由另一条初始化链决定）。要判得动，先弄清 `mHoldRef` 在
+  默认构造后的值是什么、以及哪一处才是真正想说的那个开关。**只见 indicative，未有证据。**
 - **`CVector`**：`Equals` 与 `AbstractList.equals`（Android 第 512-527 行）逐行一致
   —— 按元素逐个比、只要求对方是一个 List；`GetHashCode` 在 32 位里按
   `31*hash + e.hashCode()` 累积再扩到 `Long`，与 `AbstractList.hashCode` 同。
@@ -297,7 +350,7 @@ null 端点八问覆盖三参/四参两套 —— `HeadSet/TailSet` 各二、`Su
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2439** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2441** 例。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮

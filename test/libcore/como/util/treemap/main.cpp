@@ -1347,6 +1347,133 @@ TEST(TreeMapTest, TestTheMapIsFilledWithPairsPutInOutOfOrder)
     EXPECT_EQ(NOERROR, map->IsEmpty(empty));
     EXPECT_TRUE(empty);
 }
+//-------------------------------------------------------------------------
+// A range asked for back to front.
+//
+// TreeMap::NavigableSubMap::Constructor asks, when both ends are given,
+// whether the near end comes after the far one, and says no if it does:
+//
+//     if (!fromStart && !toEnd) {
+//         if (m->Compare(lo, hi) > 0) {
+//             return E_ILLEGAL_ARGUMENT_EXCEPTION;
+//         }
+//     }
+//
+// That is the line java/util/TreeMap draws too ("fromKey > toKey" in
+// SubMap's constructor), and nothing of the range gets built when it says
+// no - it returns before any of mMap / mLo / mHi are written.
+//
+// TreeMap::SubMap hands the four-part question over without asking what
+// came back, so a range that begins after it ends is silently answered
+// NOERROR and handed out half-built. The shorter two-part SubMap does ask
+// (FAIL_RETURN), so today the very same range gets two different answers
+// depending on which of the two questions was put. This asks both.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, ARangeAskedForBackToFrontIsRefused)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> navigableView;
+    AutoPtr<ISortedMap> sortedView;
+
+    // Both ends given, and they are the wrong way round.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            source->SubMap(CoreUtils::Box(7), true, CoreUtils::Box(3), true,
+                    navigableView))
+            << "a range that begins after it ends";
+
+    // The same range asked the shorter way already says no. Asking the
+    // same thing two ways must not give two answers.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            ISortedMap::Probe(source)->SubMap(CoreUtils::Box(7),
+                    CoreUtils::Box(3), sortedView))
+            << "the same range asked the shorter way";
+
+    // Leaving either end out does not rescue it: it is the order of the
+    // two ends that is wrong, not whether they are counted in.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            source->SubMap(CoreUtils::Box(7), false, CoreUtils::Box(3), true,
+                    navigableView))
+            << "the near end left out does not rescue it";
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            source->SubMap(CoreUtils::Box(7), true, CoreUtils::Box(3), false,
+                    navigableView))
+            << "the far end left out does not rescue it";
+
+    // A range that begins where it ends is not back to front - the
+    // comparison is for greater than, not merely unequal.
+    AutoPtr<INavigableMap> oneEnded;
+    EXPECT_EQ(NOERROR, source->SubMap(CoreUtils::Box(5), true,
+            CoreUtils::Box(5), true, oneEnded))
+            << "a range that begins where it ends is not back to front";
+    ASSERT_NE(nullptr, oneEnded.Get());
+
+    // Being refused changes nothing: the map is still what it was, and a
+    // range asked for the right way round is still made.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(10, size) << "the map itself is untouched by being refused";
+
+    AutoPtr<INavigableMap> rightWayRound;
+    EXPECT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), true,
+            CoreUtils::Box(7), true, rightWayRound));
+    ASSERT_NE(nullptr, rightWayRound.Get());
+    EXPECT_EQ(NOERROR, IMap::Probe(rightWayRound)->GetSize(size));
+    EXPECT_EQ(5, size) << "3 4 5 6 7";
+}
+
+//-------------------------------------------------------------------------
+// The same range asked through a window already open on the map.
+//
+// What the map refuses it should refuse through any part of itself too:
+// a window is the very same thing asked of the range it looks out on.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, ARangeAskedForBackToFrontThroughAWindowIsRefused)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> window;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(2), true,
+            CoreUtils::Box(8), true, window));
+    ASSERT_NE(nullptr, window.Get());
+
+    AutoPtr<INavigableMap> navigableView;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            window->SubMap(CoreUtils::Box(7), true, CoreUtils::Box(3), true,
+                    navigableView))
+            << "a range that begins after it ends, asked through a window";
+
+    AutoPtr<ISortedMap> sortedView;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            ISortedMap::Probe(window)->SubMap(CoreUtils::Box(7),
+                    CoreUtils::Box(3), sortedView))
+            << "and the same asked the shorter way";
+
+    // The window itself is still whole and still answers for what is
+    // inside it.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IMap::Probe(window)->GetSize(size));
+    EXPECT_EQ(7, size) << "2 3 4 5 6 7 8";
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
