@@ -58,7 +58,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
-| CTreeMap | TreeMapTest | 99 | 29 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
+| CTreeMap | TreeMapTest | 99 | 33 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
                      见 §5.4） |
 | CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
@@ -160,8 +160,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CTreeSet | 2 | 1 例改前红（已修，见 §5.3）；equals/hashCode 1 例通过 |
 | 本轮 | CTreeMap | 2 | 1 例改前红（已修，见 §5.4）；1 例通过 |
 | 本轮 | CTreeMap | 1 | 视图托住父图的契约（见 §5.5；改前改后都通过） |
+| 本轮 | CTreeMap | 4 | 4/4 通过；实现正确，含 1 例我先把次序断言反了（见 §6.1） |
 
-累计新增 70 个用例，全部实际执行。
+累计新增 74 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -344,6 +345,14 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
   那正是能抓住「比成了类而不是元素」的一条。仍未覆盖：`Clone` 与 `ToString`
   —— 它们的签名不在 `IVector` 上（要走 `IObject`），本轮未做。
 
+- **`CTreeMap` 的窗口（视图）**：四个 `Abs*` 的取法与 Java 逐行一致 -- 近端点含
+  则用 `GetCeilingEntry`、不含则用 `GetHigherEntry`；远端点含则用 `GetFloorEntry`、
+  不含则用 `GetLowerEntry`。取首末走的是 `SubLowest` / `SubHighest`（**区间内**的那
+  一版，不是全图的），所以从窗口里 `Poll` 出来的是范围内那一对，不会误删范围外的。
+  `NextEntry` 判断的先后也照 Java：先看有没有下一个、再看并发改动。本轮据此补了四例
+  行为用例走它：四种「含不含端点」组合的走序、无界那一侧的开放路径（此处没有区间端点
+  可停，全靠内部的无界哨兵）、空区间的十七问、以及从窗口取出时对父图的影响。
+
 ### 6.1 本轮我一度写错的一条预期（记录以免重犯）
 
 断言 `getNumericValue('T') == -1`，COMO 答 29。**是预期错了，不是实现对错。**
@@ -351,6 +360,20 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 10 到 35，并且明说「这独立于 Unicode 规范」（Unicode 并不给这些字符赋数值）。
 同一张表里我自己还断言了 `z`→35、`F`→15，前后矛盾。已改正为 29，并顺手把
 全角字母（`U+FF2A`/`U+FF4A` → 19）补进去 —— 那正好检验 COMO 那段全角特判。
+
+
+本轮同类的第二次：我给 `headMap(9, true).NavigableKeySet()` 断言了**逆序**，COMO 答
+的却是顺序 0 到 9，差点就要去改实现。好在这次先去对了源头，`java/util/TreeMap` 明写：
+
+    public NavigableSet<K> descendingKeySet() {
+        return descendingMap().navigableKeySet();
+    }
+
+若 `navigableKeySet()` 本身就是逆序，这个方法就没有存在的必要。**所以错的是我的预
+期**：顺序问 `NavigableKeySet`、逆序问 `DescendingKeySet`。现已把两者成对断言。
+
+两次都是同一个毛病：**先假设、再动手改实现**。凡是要断言「某个东西该有什么次序、
+该是什么值」，先到 `java/util` 的源头看一眼，两次都是这样拦下来的。
 
 ## 7. 尚未迁移的原因（按大类）
 
@@ -390,7 +413,7 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2442** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2446** 例。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮

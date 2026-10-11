@@ -1,3 +1,4 @@
+#include <vector>
 //=========================================================================
 // Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
 //
@@ -1519,6 +1520,299 @@ TEST(TreeMapTest, AViewKeepsTheMapItLooksOnAlive)
     size = -1;
     EXPECT_EQ(NOERROR, IMap::Probe(view)->GetSize(size));
     EXPECT_EQ(6, size) << "a window keeps what it looks on alive";
+}
+
+//-------------------------------------------------------------------------
+// Walking a window.
+//
+// A window is a subset *seen through*, not a copy: everything it is asked
+// has to be answered within the range it was given, and everything it gives
+// back has to still belong to the map underneath.
+//
+// The four things a window is made of are the two ends and whether each is
+// counted in. TreeMap asks for those ends in four different ways --
+// GetCeilingEntry / GetHigherEntry for the near one, GetFloorEntry /
+// GetLowerEntry for the far one -- and which of the pair applies flips
+// round depending on whether that end is counted in. Getting one of the
+// four backwards shows up as one element too many or too few at exactly one
+// end, which is why the cases below stretch the window over ends that are
+// really in the map and over ends that are past everything in it.
+//-------------------------------------------------------------------------
+
+static std::vector<Integer> WalkedKeys(
+    /* [in] */ ISet* keys)
+{
+    std::vector<Integer> walked;
+    AutoPtr<IIterator> it;
+    keys->GetIterator(it);
+    Boolean hasNext = false;
+    it->HasNext(hasNext);
+    while (hasNext) {
+        AutoPtr<IInterface> key;
+        it->Next(key);
+        walked.push_back(CoreUtils::Unbox(IInteger::Probe(key)));
+        it->HasNext(hasNext);
+    }
+    return walked;
+}
+
+static void ExpectWalkAndSize(
+    /* [in] */ IMap* window,
+    /* [in] */ std::vector<Integer> expected)
+{
+    AutoPtr<ISet> keys;
+    window->GetKeySet(keys);
+    EXPECT_EQ(expected, WalkedKeys(keys)) << "walking it";
+
+    Integer size = -1;
+    window->GetSize(size);
+    EXPECT_EQ((Integer)expected.size(), size) << "how many are inside it";
+}
+
+TEST(TreeMapTest, AWindowIsWalkedOnlyWithinItsRange)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> bothIn;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), true,
+            CoreUtils::Box(7), true, bothIn));
+    ExpectWalkAndSize(IMap::Probe(bothIn), {3, 4, 5, 6, 7});
+
+    AutoPtr<INavigableMap> bothOut;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), false,
+            CoreUtils::Box(7), false, bothOut));
+    ExpectWalkAndSize(IMap::Probe(bothOut), {4, 5, 6});
+
+    AutoPtr<INavigableMap> onlyNear;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), true,
+            CoreUtils::Box(7), false, onlyNear));
+    ExpectWalkAndSize(IMap::Probe(onlyNear), {3, 4, 5, 6});
+
+    AutoPtr<INavigableMap> onlyFar;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), false,
+            CoreUtils::Box(7), true, onlyFar));
+    ExpectWalkAndSize(IMap::Probe(onlyFar), {4, 5, 6, 7});
+
+    // Ends past everything they hold must answer the same as ends that are
+    // really there: what matters is the range asked with, not where the map
+    // happens to have something.
+    AutoPtr<INavigableMap> beyond;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(-4), true,
+            CoreUtils::Box(40), true, beyond));
+    ExpectWalkAndSize(IMap::Probe(beyond), {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+}
+
+//-------------------------------------------------------------------------
+// A window with one end missing is walked to the very end of the map.
+//
+// headMap and tailMap hand over only one of the two ends; the other is no
+// end at all. Marking "this side runs out with the map" cannot be done with
+// a value, since no value lies outside every key, so TreeMap keeps nullptr
+// for it inside itself -- the same nullptr it already uses there to mean
+// unbounded. Walking that open side is not the path that knows where to
+// stop, and these cases are the ones that take it.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, AWindowWithOneEndMissingIsWalkedToTheVeryEnd)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    // Up to the last key, counting it in: there is nothing above that key
+    // for the walk to stop on, so it has to run off the end of the map.
+    AutoPtr<INavigableMap> toLast;
+    ASSERT_EQ(NOERROR, source->HeadMap(CoreUtils::Box(9), true, toLast));
+    ExpectWalkAndSize(IMap::Probe(toLast), {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+
+    // The same end, not counted in this time: now there is something to
+    // stop on, and it is that very key.
+    AutoPtr<INavigableMap> shortOfLast;
+    ASSERT_EQ(NOERROR, source->HeadMap(CoreUtils::Box(9), false, shortOfLast));
+    ExpectWalkAndSize(IMap::Probe(shortOfLast), {0, 1, 2, 3, 4, 5, 6, 7, 8});
+
+    // An end past everything the map holds: nothing to stop on either.
+    AutoPtr<INavigableMap> wayDown;
+    ASSERT_EQ(NOERROR, source->HeadMap(CoreUtils::Box(40), true, wayDown));
+    ExpectWalkAndSize(IMap::Probe(wayDown), {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+
+    // And the same on the near side: from before everything they have.
+    AutoPtr<INavigableMap> beforeEverything;
+    ASSERT_EQ(NOERROR, source->TailMap(CoreUtils::Box(-4), true,
+            beforeEverything));
+    ExpectWalkAndSize(IMap::Probe(beforeEverything),
+            {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+
+    // Asked upwards first: the set of keys that knows it can be walked
+    // either way says upwards unless asked otherwise. (Walking it the other
+    // way is a different set -- descendingKeySet, which java/util/TreeMap
+    // defines as descendingMap().navigableKeySet() -- and that is the next
+    // case.)
+    AutoPtr<INavigableSet> upwards;
+    ASSERT_EQ(NOERROR, toLast->NavigableKeySet(upwards));
+    ASSERT_NE(nullptr, upwards.Get());
+    EXPECT_EQ(std::vector<Integer>({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}),
+            WalkedKeys(ISet::Probe(upwards)));
+
+    // And downwards, which asks the map backwards from its far end and
+    // stops at the near end instead of nowhere.
+    AutoPtr<INavigableSet> backwards;
+    ASSERT_EQ(NOERROR, toLast->DescendingKeySet(backwards));
+    ASSERT_NE(nullptr, backwards.Get());
+    EXPECT_EQ(std::vector<Integer>({9, 8, 7, 6, 5, 4, 3, 2, 1, 0}),
+            WalkedKeys(ISet::Probe(backwards)));
+}
+
+//-------------------------------------------------------------------------
+// A window with nothing inside it.
+//
+// Asking for subMap(5, true, 5, false) asks for what lies from 5 up to --
+// but not quite -- 5. That is nothing, and nothing is not an error: the two
+// ends are the wrong way round only when the far one comes strictly before
+// the near one. What such a window owes afterwards is to answer empty to
+// every way of asking, and to give nothing back rather than something from
+// outside its range.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, AWindowWithNothingInsideItAnswersEmpty)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> window;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(5), true,
+            CoreUtils::Box(5), false, window));
+    ASSERT_NE(nullptr, window.Get());
+
+    AutoPtr<IMap> asMap2 = IMap::Probe(window);
+    ASSERT_NE(nullptr, asMap2.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asMap2->GetSize(size));
+    EXPECT_EQ(0, size) << "how many are inside it";
+
+    Boolean isEmpty = false;
+    EXPECT_EQ(NOERROR, asMap2->IsEmpty(isEmpty));
+    EXPECT_TRUE(isEmpty);
+
+    // Nothing to find: the nearest pair inside it does not exist, and that
+    // is given back as nothing at all.
+    AutoPtr<IMapEntry> entry;
+    EXPECT_EQ(NOERROR, window->FirstEntry(entry));
+    EXPECT_TRUE(nullptr == entry) << "the first pair in it";
+    entry = nullptr;
+    EXPECT_EQ(NOERROR, window->LastEntry(entry));
+    EXPECT_TRUE(nullptr == entry) << "the last pair in it";
+
+    // Nothing to name: asking for the nearest key inside it is refused,
+    // which is not the same thing as being handed one.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            ISortedMap::Probe(window)->FirstKey(key));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            ISortedMap::Probe(window)->LastKey(key));
+
+    // Nothing to take out.
+    entry = nullptr;
+    EXPECT_EQ(NOERROR, window->PollFirstEntry(entry));
+    EXPECT_TRUE(nullptr == entry) << "taking the first pair out of it";
+
+    // Nothing to walk along.
+    AutoPtr<ISet> keys;
+    asMap2->GetKeySet(keys);
+    EXPECT_TRUE(WalkedKeys(keys).empty()) << "walking it";
+
+    // And none of that touched the map underneath.
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(10, size) << "the map itself is untouched";
+}
+
+//-------------------------------------------------------------------------
+// Taking out of a window takes out of the map underneath.
+//
+// A window holds no pairs of its own: its first pair IS the map's nearest
+// pair that lies inside the range. So taking it out has to take that pair
+// out of the map -- and only that one. The map's own first pair may lie
+// outside the range altogether, and must stay.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, TakingOutOfAWindowTakesOutOfTheMapWhatTheWindowHolds)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> window;
+    ASSERT_EQ(NOERROR, source->SubMap(CoreUtils::Box(3), true,
+            CoreUtils::Box(7), true, window));
+    ASSERT_NE(nullptr, window.Get());
+
+    // The nearest pair this window holds is 3 -- not the map's own first
+    // pair, that being 0.
+    AutoPtr<IMapEntry> taken;
+    EXPECT_EQ(NOERROR, window->PollFirstEntry(taken));
+    ASSERT_NE(nullptr, taken.Get());
+    AutoPtr<IInterface> takenKey;
+    taken->GetKey(takenKey);
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(takenKey)))
+            << "what it gave back";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(9, size) << "the map underneath gave it up too";
+
+    Boolean contained = true;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(CoreUtils::Box(3), contained));
+    EXPECT_FALSE(contained) << "3 is gone from the map";
+    contained = false;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(CoreUtils::Box(0), contained));
+    EXPECT_TRUE(contained) << "0 was outside the window and is still there";
+
+    // The far end likewise: 7 is the window's last, not the map's, which
+    // still runs to 9.
+    taken = nullptr;
+    EXPECT_EQ(NOERROR, window->PollLastEntry(taken));
+    ASSERT_NE(nullptr, taken.Get());
+    taken->GetKey(takenKey);
+    EXPECT_EQ(7, CoreUtils::Unbox(IInteger::Probe(takenKey)))
+            << "what it gave back from the far end";
+
+    contained = true;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(CoreUtils::Box(7), contained));
+    EXPECT_FALSE(contained) << "7 is gone from the map";
+    contained = false;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(CoreUtils::Box(9), contained));
+    EXPECT_TRUE(contained) << "9 was outside the window and is still there";
+
+    // The window itself has closed in by both ends it lost.
+    ExpectWalkAndSize(IMap::Probe(window), {4, 5, 6});
 }
 
 int main(int argc, char **argv)
