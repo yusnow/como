@@ -95,6 +95,27 @@ TEST(FileTest, TheParentAndTheNameOfEveryShapeOfPath)
         { "/tmp/a/b", "/tmp/a","b"     },
         { "a",        nullptr, "a"     },
         { "a/b",      "a",     "b"     },
+
+        // Long before anyone asks for a parent or a name, File(String) hands
+        // the path to FileSystem.normalize (java/io/File.java, UnixFileSystem
+        // .normalize), and that does exactly two things: it holds only one of
+        // a run of separators, and it drops one off the end unless the path
+        // is that separator alone. The three below therefore reach the two
+        // rules already shortened, and what is asked is asked of the
+        // shortened path -- "/tmp/a/" names the very same as "/tmp/a" does.
+        { "/tmp/a/",  "/tmp",  "a"     },
+        { "/a/",      "/",     "a"     },
+        { "a/b/",     "a",     "b"     },
+
+        // Two separators opening the path: normalize keeps the first of the
+        // run and drops the second, so "//a" is held as "/a" and answers as
+        // that does -- parent "/", name "a".
+        { "//a",      "/",     "a"     },
+
+        // Nothing at all: normalize leaves a path of no length as it is, and
+        // PrefixLength answers 0 for it. There is then no prefix to fall back
+        // on and no parent to give, while the name is the empty tail of it.
+        { "",         nullptr, ""      },
     };
 
     for (const auto& p : paths) {
