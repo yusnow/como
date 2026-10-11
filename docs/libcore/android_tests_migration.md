@@ -481,20 +481,28 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    (b) 一个 `Class` 接口只放它自己那个 coclass 的静态方法，不混放；
    (c) 交回对象的方法声明成 `[out] I<Xxx>&& result`（`valueOf`、`decode`
    就是这样），交回值的声明成 `[out] <Type>& result`，两者可以同接口共存。
-   两个踩到的坑，其实是同一个根因的两面 —— **cdlc 单遍解析、先声明后使用，没有
-   前向声明**：
+   两个踩到的坑，其实是同一个根因的两面 —— **cdlc 单遍解析：一个类型名要么此前
+   已经声明过，要么在此前被前向声明过**：
    (d) CDL 里 out 参数的接口名要写全限定（`como::core::IBoolean`）—— 嵌套
    namespace 不向上查外层，写短名 cdlc 报 "was not declared in this scope"；
-   (e) 新 `Class` 接口的 `include` 必须排在**它自己引用的那个接口**之后 —— 同一
-   个错，另一种触发方式。实测（core.cdl，同一条 cdlc 命令只动 include 位置）：
-   `ByteClass.cdl` 挪到最前面（早于 `IByte.cdl`）→ rc=255，
-   `ByteClass.cdl [line 143, column 15] Type "como::core::IByte" was not
-   declared in this scope`，那一行正是 `Decode` 的 `[out] como::core::IByte&&
-   result`；紧跟在 `IByte.cdl` 之后、或像树里这样放末尾 → rc=0；而
-   `MathClass.cdl` 挪到最前面也是 rc=0，因为它一个接口都不引用。
-   **所以约束是「排在所引用的接口之后」，不是「排在所有 `I*.cdl` 之后」** —— 树里
-   把八个都放末尾只是图省事：它们一共引用 `IByte` / `IShort` / `IInteger` /
-   `ILong` / `IBoolean` / `IDouble` / `IFloat` 好几个，放末尾一定安全。
+   (e) 新 `Class` 接口的 `include` 要排在**它自己引用的那个接口**之后 —— 同一个
+   错，另一种触发方式。`ByteClass.cdl` 挪到 core.cdl 最前面（早于 `IByte.cdl`）
+   → rc=255，`ByteClass.cdl [line 143, column 15] Type "como::core::IByte" was
+   not declared in this scope`，那一行正是 `Decode` 的
+   `[out] como::core::IByte&& result`；紧跟在 `IByte.cdl` 之后、或像树里这样放
+   末尾 → rc=0；`MathClass.cdl` 挪到最前面也是 rc=0，因为它一个接口都不引用。
+   **这不是死约束**：COMO CDL 支持**接口前向声明**，写一句没有体的
+   `interface como::core::IByte;`（文件作用域，全限定），或在该 namespace 里写
+   短名 `interface IByte;`，这个名字就算先声明过了，include 放哪里都行 —— 实测
+   两种写法配「挪到最前面」都是 rc=0。前向声明本身不改变生成物：只加它、不动
+   include 顺序，674 个生成文件与基线**逐字节相同**（它只是声明名字，不产生接
+   口、不改元数据）。样例是 docs/sample/ISatellite.cdl:19 与 IPlanet.cdl:25 ——
+   两个互相引用的接口正是靠它打破循环（注意 SolarSystem.cdl 里
+   `interface ISun;` 是 coclass 体内的接口列表，不是前向声明）。
+   **但挪动 include 本身有代价**：接口在元数据里的顺序随之改变、接口索引跟着
+   变，生成物有 3 个文件、33482 行不同。所以树里保持「八个 Class 放末尾」不动
+   —— 它们一共引用 `IByte` / `IShort` / `IInteger` / `ILong` / `IBoolean` /
+   `IDouble` / `IFloat` 好几个，放末尾一定安全。
    另：改完 CDL 之后，测试目录里的生成头不会自己刷新 —— 要删掉该测试目录下的
    `libcore.cpp` 再 make（`GENERATED_SOURCES` 只列了这一个文件，cdlc 靠它
    被触发），否则编的还是旧接口。
