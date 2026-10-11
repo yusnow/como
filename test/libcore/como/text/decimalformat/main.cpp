@@ -372,6 +372,96 @@ TEST(DecimalFormatTest, InterfacesAreProbeable)
     EXPECT_FALSE(desc.IsNull());
 }
 
+//-------------------------------------------------------------------------
+// The two counts of digits hold each other in bounds.
+//
+// How many digits are written before and after the point is four counts, and
+// they are not four free numbers: each pair is a low mark and a high one, and
+// the low must never sit above the high. java/util/../text/DecimalFormat
+// resolves that by moving the other one rather than by refusing the call --
+// setMinimum above the maximum and the maximum is lifted to meet it,
+// setMaximum below the minimum and the minimum is pushed down.
+//
+// These counts are also themselves clamped, first to nothing below and then
+// to MAXIMUM_INTEGER_DIGITS / MAXIMUM_FRACTION_DIGITS, which in
+// java/text/DecimalFormat:1717 both ARE Integer.MAX_VALUE -- not, as one
+// might well suppose, the 309 and 340 that the NumberFormat underneath is
+// given. So asking for a thousand digits before the point is not an error and
+// is not folded down; it is simply accepted. Worth saying out loud, since the
+// two constants sit three lines apart in that file and only one pair of them
+// reaches NumberFormat.
+//-------------------------------------------------------------------------
+
+TEST(DecimalFormatTest, TheDigitCountsHoldEachOtherInBounds)
+{
+    AutoPtr<IDecimalFormat> format = NewDecimalFormat(String("0.00"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<INumberFormat> nf = INumberFormat::Probe(format);
+    ASSERT_TRUE(nf != nullptr);
+
+    Integer maxI, minI, maxF, minF;
+
+    // Asked for less than nothing, the count is nothing: it is folded up to
+    // zero (Math.max(0, newValue)) rather than refused.
+    EXPECT_EQ(NOERROR, nf->SetMaximumIntegerDigits(-5));
+    ASSERT_EQ(NOERROR, nf->GetMaximumIntegerDigits(maxI));
+    EXPECT_EQ(0, maxI) << " asked for fewer than none, none is what it is";
+
+    // And the low mark the pattern had asked for comes down with it: it was
+    // one, one may not sit above zero, so zero is where it lands.
+    ASSERT_EQ(NOERROR, nf->GetMinimumIntegerDigits(minI));
+    EXPECT_EQ(0, minI) << " the low mark came down with the high one";
+
+    EXPECT_EQ(NOERROR, nf->SetMinimumFractionDigits(-1));
+    ASSERT_EQ(NOERROR, nf->GetMinimumFractionDigits(minF));
+    EXPECT_EQ(0, minF);
+
+    // The ceiling being Integer.MAX_VALUE, a plain large ask is taken as it
+    // comes -- it is neither refused nor folded down to 309.
+    EXPECT_EQ(NOERROR, nf->SetMaximumIntegerDigits(1000));
+    ASSERT_EQ(NOERROR, nf->GetMaximumIntegerDigits(maxI));
+    EXPECT_EQ(1000, maxI) << " the ceiling here is Integer.MAX_VALUE";
+
+    // After the point: the low mark set above the high one lifts the high
+    // one to meet it, rather than being refused or silently ignored.
+    EXPECT_EQ(NOERROR, nf->SetMaximumFractionDigits(3));
+    EXPECT_EQ(NOERROR, nf->SetMinimumFractionDigits(7));
+    ASSERT_EQ(NOERROR, nf->GetMaximumFractionDigits(maxF));
+    EXPECT_EQ(7, maxF) << " a low mark above the high one lifts the high one";
+
+    // And the other way round: the high mark set below the low one pushes
+    // the low one down with it.
+    EXPECT_EQ(NOERROR, nf->SetMaximumFractionDigits(2));
+    ASSERT_EQ(NOERROR, nf->GetMinimumFractionDigits(minF));
+    EXPECT_EQ(2, minF) << " a high mark below the low one pushes it down";
+    ASSERT_EQ(NOERROR, nf->GetMaximumFractionDigits(maxF));
+    EXPECT_EQ(2, maxF);
+
+    // The same two rules before the point, asked in the other order: the low
+    // mark goes up first, and it stays put because the high mark (a thousand
+    // digits, set above) is already above it.
+    EXPECT_EQ(NOERROR, nf->SetMinimumIntegerDigits(6));
+    ASSERT_EQ(NOERROR, nf->GetMinimumIntegerDigits(minI));
+    EXPECT_EQ(6, minI) << " the low mark went up, nothing to lift";
+
+    // Then the high mark comes down underneath it, and the low mark follows
+    // it down rather than being left high and dry above its ceiling.
+    EXPECT_EQ(NOERROR, nf->SetMaximumIntegerDigits(2));
+    ASSERT_EQ(NOERROR, nf->GetMinimumIntegerDigits(minI));
+    EXPECT_EQ(2, minI) << " it came down with the high mark";
+    ASSERT_EQ(NOERROR, nf->GetMaximumIntegerDigits(maxI));
+    EXPECT_EQ(2, maxI);
+
+    // And back the other way: the low mark going up takes the high one with
+    // it.
+    EXPECT_EQ(NOERROR, nf->SetMinimumIntegerDigits(9));
+    ASSERT_EQ(NOERROR, nf->GetMaximumIntegerDigits(maxI));
+    EXPECT_EQ(9, maxI) << " a low mark above the high one lifts the high one";
+    ASSERT_EQ(NOERROR, nf->GetMinimumIntegerDigits(minI));
+    EXPECT_EQ(9, minI);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -61,7 +61,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CTreeMap | TreeMapTest | 99 | 33 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
                      见 §5.4） |
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
-| CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
+| CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
 | CVector | VectorTest | 61 | 16 | 部分迁移 | 本轮：equals/hashCode 契约 2 例（此前这两个方法零覆盖） |
@@ -162,8 +162,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CTreeMap | 1 | 视图托住父图的契约（见 §5.5；改前改后都通过） |
 | 本轮 | CTreeMap | 4 | 4/4 通过；实现正确，含 1 例我先把次序断言反了（见 §6.1） |
 | 本轮 | CLinkedList | 1 | 通过；addAll 自己加自己，实现正确（此前是唯一没覆盖到的 addAll 情形） |
+| 本轮 | CDecimalFormat | 1 | 通过；四个数位计数的联动规则，实现正确（见 §6.1 我漏算的那步连带） |
 
-累计新增 75 个用例，全部实际执行。
+累计新增 76 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -365,6 +366,18 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
   回答 —— 但构造函数无处可报 错码，且 `GetSize` 只是取 `mSize`、恒答 NOERROR，
   **没有抓得到它的情形，不冒充缺陷**。
 
+- **`CDecimalFormat`：四个数位计数的规则逐句对过 `java/text/DecimalFormat`，都对。**
+  对过的是这三件事：`Math.min(Math.max(0, 值), MAXIMUM)` 的夹取、低限高于高限时
+  **抬高高限**（而不是拒绝或忽略）、高限低于低限时**压低低限**，这三个规则在这里和
+  Java 第 1243 至 1290 行一句一句对应；`MAXIMUM_INTEGER_DIGITS` 与
+  `MAXIMUM_FRACTION_DIGITS` 照 `java/text/DecimalFormat:1717` 就是 `Integer.MAX_VALUE`,
+  **不是**三百零九与三百四十 —— 后者是传给底下 `NumberFormat` 的另一对常量
+  （`DOUBLE_INTEGER_DIGITS` / `DOUBLE_FRACTION_DIGITS`），两组常量在该文件里相隔三行，
+  只有其中一组会往下走。本轮补的一例正是钉住这三条连带与那个上界，免得日后被人
+  "顺手改小"。
+  格式与解析本身大量委托 ICU（`NativeDecimalFormat`），结构化余地不大，剩下的主要靠
+  Android 那 75 例的编排。
+
 ### 6.1 本轮我一度写错的一条预期（记录以免重犯）
 
 断言 `getNumericValue('T') == -1`，COMO 答 29。**是预期错了，不是实现对错。**
@@ -384,8 +397,19 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 若 `navigableKeySet()` 本身就是逆序，这个方法就没有存在的必要。**所以错的是我的预
 期**：顺序问 `NavigableKeySet`、逆序问 `DescendingKeySet`。现已把两者成对断言。
 
-两次都是同一个毛病：**先假设、再动手改实现**。凡是要断言「某个东西该有什么次序、
-该是什么值」，先到 `java/util` 的源头看一眼，两次都是这样拦下来的。
+三次都栽在同一个毛病上：**先假设、再动手改实现**。规矩写死如下 -- 凡是要断言「某
+个东西该有什么次序、是个什么值」，**先在 `java/util`、`java/text` 的源头读一遍那条
+规则，再动笔**；若一条用例里连着打了两个 setter，还要把前一个的连带影响算进去。三
+次都是这样拦下来的，三次都是拦住了我自己，而不是拦住了实现。
+
+
+本轮同类第三次。我断言「最高整数位设成 1 时，最低整数位也该跟着降成 1」，COMO 答 0。
+顺着 `java/text/DecimalFormat:1243-1249` 推一遍就知道是**自己漏算了一步连带**：用例
+前面那句 `SetMaximumIntegerDigits(-5)` 已经把高限夹到 0，并顺势把式样带回的低限从 1
+拽到了 0；等再把高限设成 1 时，`0 > 1` 不成立，压根不必再拽。**实现的 0 才是对的。**
+
+同一批险些误判的还有上面那两个上限常量。截至目前三次都栽在同一个毛病上，下文那条
+规矩因此须写得比先前更死一点。
 
 ## 7. 尚未迁移的原因（按大类）
 
@@ -425,7 +449,7 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2447** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2448** 例。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮
