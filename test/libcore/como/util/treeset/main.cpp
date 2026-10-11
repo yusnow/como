@@ -72,7 +72,7 @@ static Array<Integer> Walk(
     /* [in] */ ISet* set)
 {
     Integer size;
-    EXPECT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(NOERROR, ISet::Probe(set)->GetSize(size));
     Array<Integer> met(size);
 
     AutoPtr<IIterator> it;
@@ -791,4 +791,186 @@ TEST(TreeSetTest, TestTheSetIsDescribed)
     ISet::Probe(set)->Add(BoxInt(2));
     EXPECT_EQ(NOERROR, object->ToString(desc));
     EXPECT_STREQ("[1, 2, 3]", desc.string());
+}
+
+//-------------------------------------------------------------------------
+// A part of the set asked for with one end missing.
+//
+// TreeMap::SubMap / HeadMap / TailMap refuse an end that is nothing: their
+// first lines are "if the key is nothing, E_NULL_POINTER_EXCEPTION". Inside
+// the map, "nothing" means unbounded, so the public calls have to say no to
+// it - that distinction is what separates the outside view from the inside
+// one, and Java draws the same line (TreeMap.headMap(null) throws
+// NullPointerException).
+//
+// TreeSet hands the request straight to the map without asking what came
+// back, so something that ought to be refused is answered NOERROR instead,
+// and what it hands over is a TreeSet whose map is nothing at all.
+//-------------------------------------------------------------------------
+
+TEST(TreeSetTest, APartOfTheSetAskedForWithOneEndMissingIsRefused)
+{
+    AutoPtr<ITreeSet> set = NewTreeSet();
+    ASSERT_NE(nullptr, set.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, ISet::Probe(set)->Add(BoxInt(i)));
+    }
+
+    AutoPtr<ISortedSet> asSortedSet = ISortedSet::Probe(set);
+    ASSERT_NE(nullptr, asSortedSet.Get());
+    AutoPtr<INavigableSet> asNavigable = INavigableSet::Probe(set);
+    ASSERT_NE(nullptr, asNavigable.Get());
+
+    AutoPtr<ISortedSet> sortedView;
+    AutoPtr<INavigableSet> navigableView;
+
+    // The three sorted-set views, asked for with an end that is nothing.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asSortedSet->HeadSet(nullptr, sortedView))
+            << "a head set reaching up to nothing in particular";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asSortedSet->TailSet(nullptr, sortedView))
+            << "a tail set reaching down to nothing in particular";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asSortedSet->SubSet(nullptr, BoxInt(5), sortedView))
+            << "a sub set beginning nowhere in particular";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asSortedSet->SubSet(BoxInt(5), nullptr, sortedView))
+            << "a sub set ending nowhere in particular";
+
+    // The navigable ones also say which end is included, but neither end
+    // is allowed to be nothing either.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNavigable->HeadSet(nullptr, true, navigableView))
+            << "a head set reaching up to nothing, that end included";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNavigable->TailSet(nullptr, true, navigableView))
+            << "a tail set reaching down to nothing, that end included";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNavigable->SubSet(nullptr, true, BoxInt(5), true, navigableView))
+            << "a sub set beginning nowhere in particular";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNavigable->SubSet(BoxInt(5), true, nullptr, true, navigableView))
+            << "a sub set ending nowhere in particular";
+
+    // Being refused changes nothing. The set is still the ten numbers it
+    // was, and a part of it asked for properly is still made.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, ISet::Probe(set)->GetSize(size));
+    EXPECT_EQ(10, size) << "the set itself is untouched by being refused";
+
+    AutoPtr<ISortedSet> stillWorks;
+    EXPECT_EQ(NOERROR, asSortedSet->SubSet(BoxInt(3), BoxInt(6), stillWorks));
+    ASSERT_NE(nullptr, stillWorks.Get());
+    EXPECT_EQ(NOERROR, ISet::Probe(stillWorks)->GetSize(size));
+    EXPECT_EQ(3, size) << "3, 4, 5";
+}
+
+//-------------------------------------------------------------------------
+// What a TreeSet answers when it is asked whether it is another.
+//
+// These follow java/util/AbstractSet.equals and .hashCode, which TreeSet
+// inherits; harmony-tests TreeSetTest.test_equals is not among the cases
+// migrated so far. Set equality is not list equality: it asks only for the
+// same SIZE and that it CONTAIN EVERY ONE of the other's elements, so the
+// order the elements are kept in cannot enter into it - whereas for a list
+// that order was the whole of it.
+//-------------------------------------------------------------------------
+
+/** Whether one object answers that it is the same as another. */
+static ECode AskWhetherSame(
+    /* [in] */ IInterface* one,
+    /* [in] */ IInterface* other,
+    /* [out] */ Boolean& same)
+{
+    AutoPtr<IObject> first = IObject::Probe(one);
+    if (nullptr == first.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return first->Equals(other, same);
+}
+
+/** The number an object hashes to. */
+static ECode HashOf(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Long& hash)
+{
+    AutoPtr<IObject> object = IObject::Probe(obj);
+    if (nullptr == object.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return object->GetHashCode(hash);
+}
+
+TEST(TreeSetTest, WhatATreeSetAnswersWhenAskedWhetherItIsAnother)
+{
+    AutoPtr<ITreeSet> numbers = NewTreeSet();
+    ASSERT_NE(nullptr, numbers.Get());
+    for (Integer i = 0; i < 5; ++i) {
+        ASSERT_EQ(NOERROR, ISet::Probe(numbers)->Add(BoxInt(i)));  // 0 1 2 3 4
+    }
+
+    // The same five numbers, put in backwards. Another set is another
+    // object, but a set keeps no order to differ in - so these two answer
+    // that they are one and the same.
+    AutoPtr<ITreeSet> backwards = NewTreeSet();
+    ASSERT_NE(nullptr, backwards.Get());
+    for (Integer i = 4; i >= 0; --i) {
+        ASSERT_EQ(NOERROR, ISet::Probe(backwards)->Add(BoxInt(i)));
+    }
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, backwards, same));
+    EXPECT_TRUE(same) << "a set keeps no order, so order cannot set it apart";
+
+    Long hash = -1, backwardsHash = -2;
+    ASSERT_EQ(NOERROR, HashOf(numbers, hash));
+    ASSERT_EQ(NOERROR, HashOf(backwards, backwardsHash));
+    EXPECT_EQ(hash, backwardsHash) << "and therefore hashes alike";
+
+    // A set's hash sums the hashes of the elements it holds, beginning at
+    // nothing - so a set holding nothing hashes to nothing. That is how it
+    // differs from a list, whose hash begins at one.
+    AutoPtr<ITreeSet> empty = NewTreeSet();
+    ASSERT_NE(nullptr, empty.Get());
+
+    AutoPtr<ITreeSet> alsoEmpty = NewTreeSet();
+    ASSERT_NE(nullptr, alsoEmpty.Get());
+
+    Long emptyHash = -3;
+    ASSERT_EQ(NOERROR, HashOf(empty, emptyHash));
+    EXPECT_EQ(0, emptyHash) << "what a set holding nothing hashes to";
+    EXPECT_EQ(NOERROR, AskWhetherSame(empty, alsoEmpty, same));
+    EXPECT_TRUE(same) << "a set holding nothing is the same as another";
+
+    // Size comes first: holding four of the five is not the same set, even
+    // though every element it does hold is one of this one's.
+    AutoPtr<ITreeSet> fewer = NewTreeSet();
+    ASSERT_NE(nullptr, fewer.Get());
+    for (Integer i = 0; i < 4; ++i) {
+        ASSERT_EQ(NOERROR, ISet::Probe(fewer)->Add(BoxInt(i)));
+    }
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, fewer, same));
+    EXPECT_FALSE(same) << "a smaller set is not the same set";
+    EXPECT_EQ(NOERROR, AskWhetherSame(fewer, numbers, same));
+    EXPECT_FALSE(same) << "and neither way round";
+
+    // Nor is one that holds a number this one does not.
+    AutoPtr<ITreeSet> wider = NewTreeSet();
+    ASSERT_NE(nullptr, wider.Get());
+    for (Integer i = 0; i < 5; ++i) {
+        ASSERT_EQ(NOERROR, ISet::Probe(wider)->Add(BoxInt(i)));
+    }
+    ASSERT_EQ(NOERROR, ISet::Probe(wider)->Add(BoxInt(99)));
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, wider, same));
+    EXPECT_FALSE(same) << "a set holding one more is not the same set";
+
+    // Nothing at all is no set, and neither is a number.
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, nullptr, same));
+    EXPECT_FALSE(same) << "a set is not the same as nothing";
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, BoxInt(0), same));
+    EXPECT_FALSE(same) << "a set is not the same as a number";
+
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, numbers, same));
+    EXPECT_TRUE(same) << "a set is the same as itself";
 }

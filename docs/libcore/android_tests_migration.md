@@ -62,7 +62,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
-| CTreeSet | TreeSetTest | 62 | 17 | 尚未迁移 |  |
+| CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
 | CVector | VectorTest | 61 | 16 | 部分迁移 | 本轮：equals/hashCode 契约 2 例（此前这两个方法零覆盖） |
 | CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
 | CFile | FileTest | 59 | 6 | 尚未迁移 |  |
@@ -156,8 +156,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CCharacter | 7 | 7/7 通过；实现正确，见下方「写错的预期」 |
 | 本轮 | CLinkedList | 5 | 5/5 通过；实现正确 |
 | 本轮 | CVector | 2 | 2/2 通过；实现正确（equals/hashCode 此前零覆盖） |
+| 本轮 | CTreeSet | 2 | 1 例改前红（已修，见 §5.3）；equals/hashCode 1 例通过 |
 
-累计新增 65 个用例，全部实际执行。
+累计新增 67 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -187,6 +188,45 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 详见该轮的提交说明。
 
+### 5.3 `CTreeSet` 的三个视图丢弃了 map 的回答（本轮）
+
+`TreeSet::HeadSet` / `TailSet` / `SubSet` 把请求直接交给 `TreeMap`，**却不问
+带回来的 ECode**：
+
+```cpp
+AutoPtr<INavigableMap> m;
+mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, m);
+subset = nullptr;
+return CTreeSet::New(m, IID_INavigableSet, (IInterface**)&subset);
+```
+
+而 `TreeMap::SubMap/HeadMap/TailMap` 的第一句正是「端点为空 → 拒绝」：
+
+```cpp
+if ((nullptr == fromKey) || (nullptr == toKey)) {
+    return como::core::E_NULL_POINTER_EXCEPTION;   // 内部的 m 从没被填上
+}
+```
+
+「空」在 **map 内部**是表示「无界」的（`m->Constructor(this, true, nullptr, ...)`
+里 `lo = nullptr` 配 `fromStart = true`），所以公开入口必须把它挡在外面 —— 这是
+外部视图与内部表示的界限，Java 画的也是这条线（`TreeMap.headMap(null)` 抛
+NullPointerException）。
+
+丢掉回答之后，`TreeSet` 答 **NOERROR**，交出来的东西是一个 `CTreeSet`，而它的
+`Constructor(INavigableMap* m)` 只有一句 `mMap = m;` —— 也就是一个**内部没有表的
+TreeSet**，之后再问它任何事都在用空指针。
+
+判据（本轮新用例 `APartOfTheSetAskedForWithOneEndMissingIsRefused`）：
+null 端点八问覆盖三参/四参两套 —— `HeadSet/TailSet` 各二、`SubSet` 各四 ——
+改前第一问就答 `0`（NOERROR）而非 `E_NULL_POINTER_EXCEPTION`；改后 19/19。
+
+改法：该文件里 11 处同类调用（含 3 层转调）一并包进 `FAIL_RETURN`。其中
+**`GetIterator` / `GetDescendingIterator` / `DescendingSet` / `PollFirst` /
+`PollLast` 这 5 处是同一种写法但抓不到 —— `PollFirstEntry` 恒答 NOERROR、
+空表由 `nullptr == entry` 兜住，前三个只在 OOM 时才可能失败。一并修是对的，
+但别把它们当成各自的证据**。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -200,6 +240,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
   `Remove(index)`，0..size-1）与位置下标（`Add(index,obj)`，0..size）的分界
   也正确。
 
+- **`CTreeSet`**：`Equals`/`GetHashCode` 继承 `AbstractSet`，与 Java 一致 —— 集合
+  相等只问**大小相同**且**含有对方每一个元素**，不问存放顺序（这与链表相反，
+  链表的顺序是全部）；哈希是各元素哈希之**和**、起于 0，空集答 0 —— 注意这与
+  链表的「起于 1、空表答 1」不同，两种容器各自的数都对。
 - **`CVector`**：`Equals` 与 `AbstractList.equals`（Android 第 512-527 行）逐行一致
   —— 按元素逐个比、只要求对方是一个 List；`GetHashCode` 在 32 位里按
   `31*hash + e.hashCode()` 累积再扩到 `Long`，与 `AbstractList.hashCode` 同。
@@ -253,4 +297,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2437** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2439** 例。
+
+**数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
+DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮
+`testBugHuntRpcProto` 的汇总行因此匹配不到，按日志抽总数会得出 2426，比真实少
+13。**该项实际是 13 RUN / 13 OK / 0 失败**（`grep -c '\[ RUN'`、`'\[ *OK *\]'`）。
+比较总数时若发现某个 ZMQ 相关二进制掉了，先按这两种计数核一遍，别当回归。

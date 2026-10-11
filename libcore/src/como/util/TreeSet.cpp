@@ -77,7 +77,7 @@ ECode TreeSet::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     AutoPtr<INavigableSet> s;
-    mMap->NavigableKeySet(s);
+    FAIL_RETURN(mMap->NavigableKeySet(s));
     return s->GetIterator(it);
 }
 
@@ -85,7 +85,7 @@ ECode TreeSet::GetDescendingIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     AutoPtr<INavigableSet> s;
-    mMap->DescendingKeySet(s);
+    FAIL_RETURN(mMap->DescendingKeySet(s));
     return s->GetIterator(it);
 }
 
@@ -93,7 +93,7 @@ ECode TreeSet::DescendingSet(
     /* [out] */ AutoPtr<INavigableSet>& set)
 {
     AutoPtr<INavigableMap> m;
-    mMap->DescendingMap(m);
+    FAIL_RETURN(mMap->DescendingMap(m));
     set = nullptr;
     return CTreeSet::New(m, IID_INavigableSet, (IInterface**)&set);
 }
@@ -187,7 +187,7 @@ ECode TreeSet::SubSet(
     /* [out] */ AutoPtr<INavigableSet>& subset)
 {
     AutoPtr<INavigableMap> m;
-    mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, m);
+    FAIL_RETURN(mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, m));
     subset = nullptr;
     return CTreeSet::New(m, IID_INavigableSet, (IInterface**)&subset);
 }
@@ -198,7 +198,7 @@ ECode TreeSet::HeadSet(
     /* [out] */ AutoPtr<INavigableSet>& headset)
 {
     AutoPtr<INavigableMap> m;
-    mMap->HeadMap(toElement, inclusive, m);
+    FAIL_RETURN(mMap->HeadMap(toElement, inclusive, m));
     headset = nullptr;
     return CTreeSet::New(m, IID_INavigableSet, (IInterface**)&headset);
 }
@@ -209,7 +209,7 @@ ECode TreeSet::TailSet(
     /* [out] */ AutoPtr<INavigableSet>& tailset)
 {
     AutoPtr<INavigableMap> m;
-    mMap->TailMap(fromElement, inclusive, m);
+    FAIL_RETURN(mMap->TailMap(fromElement, inclusive, m));
     tailset = nullptr;
     return CTreeSet::New(m, IID_INavigableSet, (IInterface**)&tailset);
 }
@@ -220,7 +220,7 @@ ECode TreeSet::SubSet(
     /* [out] */ AutoPtr<ISortedSet>& subset)
 {
     AutoPtr<INavigableSet> navSubset;
-    SubSet(fromElement, true, toElement, false, navSubset);
+    FAIL_RETURN(SubSet(fromElement, true, toElement, false, navSubset));
     subset = std::move(navSubset);
     return NOERROR;
 }
@@ -230,7 +230,7 @@ ECode TreeSet::HeadSet(
     /* [out] */ AutoPtr<ISortedSet>& headset)
 {
     AutoPtr<INavigableSet> navSubset;
-    HeadSet(toElement, false, navSubset);
+    FAIL_RETURN(HeadSet(toElement, false, navSubset));
     headset = std::move(navSubset);
     return NOERROR;
 }
@@ -240,7 +240,7 @@ ECode TreeSet::TailSet(
     /* [out] */ AutoPtr<ISortedSet>& tailset)
 {
     AutoPtr<INavigableSet> navSubset;
-    TailSet(fromElement, true, navSubset);
+    FAIL_RETURN(TailSet(fromElement, true, navSubset));
     tailset = std::move(navSubset);
     return NOERROR;
 }
@@ -295,7 +295,7 @@ ECode TreeSet::PollFirst(
     /* [out] */ AutoPtr<IInterface>& e)
 {
     AutoPtr<IMapEntry> entry;
-    mMap->PollFirstEntry(entry);
+    FAIL_RETURN(mMap->PollFirstEntry(entry));
     if (nullptr == entry) {
         e = nullptr;
         return NOERROR;
@@ -307,7 +307,7 @@ ECode TreeSet::PollLast(
     /* [out] */ AutoPtr<IInterface>& e)
 {
     AutoPtr<IMapEntry> entry;
-    mMap->PollLastEntry(entry);
+    FAIL_RETURN(mMap->PollLastEntry(entry));
     if (nullptr == entry) {
         e = nullptr;
         return NOERROR;
