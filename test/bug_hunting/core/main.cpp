@@ -31,6 +31,7 @@
 #include "como.core.CThreadGroup.h"
 #include "como.core.IInteger.h"
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include "como.core.IStringBuilder.h"
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
@@ -738,8 +739,11 @@ TEST(UuidFuzz, RandomTextGivenToSomethingThatReadsUuids)
 
 TEST(MathBoundary, AbsOfTheSmallestInteger)
 {
-    AutoPtr<core::IMath> math;
-    ASSERT_EQ(NOERROR, core::CMath::New(core::IID_IMath, (IInterface**)&math));
+    AutoPtr<core::IMath> mathObject;
+    ASSERT_EQ(NOERROR,
+            core::CMath::New(core::IID_IMath, (IInterface**)&mathObject));
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     ASSERT_TRUE(nullptr != math);
 
     Integer absolute = 0;
@@ -756,8 +760,11 @@ TEST(MathBoundary, AbsOfTheSmallestInteger)
 
 TEST(MathBoundary, RoundHalfWay)
 {
-    AutoPtr<core::IMath> math;
-    ASSERT_EQ(NOERROR, core::CMath::New(core::IID_IMath, (IInterface**)&math));
+    AutoPtr<core::IMath> mathObject;
+    ASSERT_EQ(NOERROR,
+            core::CMath::New(core::IID_IMath, (IInterface**)&mathObject));
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     ASSERT_TRUE(nullptr != math);
 
     Long rounded = 0;
@@ -773,8 +780,11 @@ TEST(MathBoundary, RoundHalfWay)
 
 TEST(MathBoundary, FloorAndCeilOfNegative)
 {
-    AutoPtr<core::IMath> math;
-    ASSERT_EQ(NOERROR, core::CMath::New(core::IID_IMath, (IInterface**)&math));
+    AutoPtr<core::IMath> mathObject;
+    ASSERT_EQ(NOERROR,
+            core::CMath::New(core::IID_IMath, (IInterface**)&mathObject));
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     ASSERT_TRUE(nullptr != math);
 
     Double floored = 0.0;
@@ -788,8 +798,11 @@ TEST(MathBoundary, FloorAndCeilOfNegative)
 
 TEST(MathBoundary, SqrtOfNegativeIsNotANumber)
 {
-    AutoPtr<core::IMath> math;
-    ASSERT_EQ(NOERROR, core::CMath::New(core::IID_IMath, (IInterface**)&math));
+    AutoPtr<core::IMath> mathObject;
+    ASSERT_EQ(NOERROR,
+            core::CMath::New(core::IID_IMath, (IInterface**)&mathObject));
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     ASSERT_TRUE(nullptr != math);
 
     Double root = 0.0;
@@ -800,8 +813,11 @@ TEST(MathBoundary, SqrtOfNegativeIsNotANumber)
 
 TEST(MathBoundary, PowCorners)
 {
-    AutoPtr<core::IMath> math;
-    ASSERT_EQ(NOERROR, core::CMath::New(core::IID_IMath, (IInterface**)&math));
+    AutoPtr<core::IMath> mathObject;
+    ASSERT_EQ(NOERROR,
+            core::CMath::New(core::IID_IMath, (IInterface**)&mathObject));
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     ASSERT_TRUE(nullptr != math);
 
     Double power = 0.0;

@@ -1,0 +1,284 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Character (see libcore/luni
+ * java/lang/Character.java), declared on the interface COMO sets aside for
+ * the purpose: Class, served by coclass CCharacter in core4.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CCharacter;
+ * nothing of java.lang.Math is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same. Every one of them is answered about the Char it is given --
+ * there is no state to keep from one call to the next.
+ *
+ * MIN_RADIX, MAX_RADIX and the rest of the constants are not repeated here;
+ * they are already constants of ICharacter.
+ */
+/*
+ * @Involve interface como::core::ICharacter
+ */
+
+namespace CharacterStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Compares two Char values numerically.
+     */
+    Compare(
+        [in] Char x,
+        [in] Char y,
+        [out] Integer& result);
+
+    /**
+     * Returns the numeric value of the character {@code ch} in the
+     * specified radix.
+     */
+    Digit(
+        [in] Char ch,
+        [in] Integer radix,
+        [out] Integer& value);
+
+    /**
+     * Determines the character representation for a specific digit in
+     * the specified radix.
+     */
+    ForDigit(
+        [in] Integer digit,
+        [in] Integer radix,
+        [out] Char& ch);
+
+    /**
+     * Returns the directionality property of the character.
+     */
+    GetDirectionality(
+        [in] Char ch,
+        [out] Byte& directionality);
+
+    /**
+     * Returns the Unicode name of the character, or a null String when
+     * the code point is unassigned.
+     */
+    GetName(
+        [in] Char ch,
+        [out] String& name);
+
+    /**
+     * Returns the numeric value of the character as a nonnegative
+     * Integer, or -1 when the character does not have a numeric value.
+     */
+    GetNumericValue(
+        [in] Char ch,
+        [out] Integer& value);
+
+    /**
+     * Returns the general category of the character.
+     */
+    GetType(
+        [in] Char ch,
+        [out] Integer& type);
+
+    /**
+     * Returns a hash code for the character, it is the value itself.
+     */
+    HashCode(
+        [in] Char value,
+        [out] Integer& hash);
+
+    /**
+     * Determines whether the character is alphabetic.
+     */
+    IsAlphabetic(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode basic multilingual
+     * plane character.
+     */
+    IsBmpCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is defined in the Unicode
+     * specification.
+     */
+    IsDefined(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a digit.
+     */
+    IsDigit(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ideographic character, as
+     * defined by the Unicode standard.
+     */
+    IsIdeographic(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ignorable control character
+     * that may be part of a Java identifier.
+     */
+    IsIdentifierIgnorable(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an ISO control character.
+     */
+    IsISOControl(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a letter.
+     */
+    IsLetter(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a letter or a digit.
+     */
+    IsLetterOrDigit(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a lowercase character.
+     */
+    IsLowerCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is mirrored according to the
+     * Unicode specification.
+     */
+    IsMirrored(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode space character.
+     */
+    IsSpaceChar(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode supplementary code
+     * point.
+     */
+    IsSupplementaryCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a titlecase character.
+     */
+    IsTitleCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character may start a Unicode identifier.
+     */
+    IsUnicodeIdentifierStart(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character may be part of a Unicode
+     * identifier.
+     */
+    IsUnicodeIdentifierPart(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is an uppercase character.
+     */
+    IsUpperCase(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a valid Unicode code point.
+     */
+    IsValidCodePoint(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Determines whether the character is a Unicode whitespace character.
+     */
+    IsWhitespace(
+        [in] Char ch,
+        [out] Boolean& result);
+
+    /**
+     * Returns the lowercase equivalent of the character.
+     */
+    ToLowerCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the uppercase equivalent of the character.
+     */
+    ToUpperCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the titlecase equivalent of the character.
+     */
+    ToTitleCase(
+        [in] Char ch,
+        [out] Char& result);
+
+    /**
+     * Returns the String representation of the character.
+     */
+    ToString(
+        [in] Char ch,
+        [out] String& str);
+}
+
+} // namespace CharacterStatic
+} // namespace core
+} // namespace como
+

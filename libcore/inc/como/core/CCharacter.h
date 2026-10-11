@@ -18,13 +18,17 @@
 #define COMO_CORE_CCHARACTER_H_
 
 #include "como.core.ICharacter.h"
+#include "como.core.CharacterStatic.Class.h"
 #include "_como_core_CCharacter.h"
 #include <comoobj.h>
 
 namespace como {
 namespace core {
 
-Coclass(CCharacter), public Object, public ICharacter {
+/* The static members of java.lang.Character: the coclass serves this Class
+ * interface alongside ICharacter, which is left with the constants. */
+Coclass(CCharacter), public Object, public ICharacter,
+    public CharacterStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 

@@ -20,7 +20,10 @@ namespace core {
 /*
  * The utility classes of java.lang that hold no state of their own.
  * They are exported as coclasses without a Constructor, an instance is
- * only a handle on the shared capability.
+ * only a handle on the shared capability. The members their Java class
+ * declares as static are not on the instance interface: each of them is
+ * declared on the Class interface of a namespace of its own, which the
+ * same coclass serves alongside the instance interface.
  */
 
 [
@@ -29,14 +32,17 @@ namespace core {
 coclass CCharacter
 {
     interface ICharacter;
+    interface como::core::CharacterStatic::Class;
 }
 
 /**
  * The coclass of IMath, the object that answers the elementary numeric
  * functions of java.lang.Math. The Java class is a utility class whose
- * members are all static; this object has no static member, a client
- * creates one and calls the methods of IMath, each of which answers
- * through an out parameter.
+ * members are all static, so they are declared on the interface COMO sets
+ * aside for that: como::core::MathStatic::Class. A client creates one
+ * object and reaches either interface on it -- the constants of IMath, or
+ * the methods of MathStatic::Class, each of which answers through an out
+ * parameter.
  */
 [
     version(0.1.0)
@@ -44,6 +50,7 @@ coclass CCharacter
 coclass CMath
 {
     interface IMath;
+    interface como::core::MathStatic::Class;
 }
 
 /**

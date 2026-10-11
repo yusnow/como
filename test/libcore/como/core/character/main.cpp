@@ -16,6 +16,7 @@
 
 #include "como.core.CCharacter.h"
 #include "como.core.ICharacter.h"
+#include "como.core.CharacterStatic.Class.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <string.h>
@@ -26,12 +27,19 @@ using namespace como::core;
 /** The code point of U+4E2D, the CJK unified ideograph "zhong". */
 static const Char CJK_ZHONG = 0x4E2D;
 
-static AutoPtr<ICharacter> NewCharacter()
+/*
+ * The classification of a character is a static member of
+ * java.lang.Character, so it is reached through the Class interface the
+ * coclass serves: one object is made, and it is asked for that
+ * interface. The object itself still serves ICharacter, which is left
+ * with the constants.
+ */
+static AutoPtr<CharacterStatic::Class> NewCharacter()
 {
-    AutoPtr<ICharacter> character;
-    ECode ec = CCharacter::New(IID_ICharacter, (IInterface**)&character);
+    AutoPtr<ICharacter> object;
+    ECode ec = CCharacter::New(IID_ICharacter, (IInterface**)&object);
     EXPECT_EQ(NOERROR, ec);
-    return character;
+    return CharacterStatic::Class::Probe(object.Get());
 }
 
 /**
@@ -40,7 +48,7 @@ static AutoPtr<ICharacter> NewCharacter()
  */
 TEST(CharacterTest, TestClassification)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Boolean result = true;
@@ -121,7 +129,7 @@ TEST(CharacterTest, TestClassification)
  */
 TEST(CharacterTest, TestCaseConversion)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Char ch = 0;
@@ -152,7 +160,7 @@ TEST(CharacterTest, TestCaseConversion)
  */
 TEST(CharacterTest, TestRadixConversion)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Integer value = 0;
@@ -228,7 +236,7 @@ TEST(CharacterTest, TestRadixConversion)
  */
 TEST(CharacterTest, TestIdentity)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Integer hash = 0;
@@ -275,7 +283,7 @@ TEST(CharacterTest, TestIdentity)
  */
 TEST(CharacterTest, TestCodePointRanges)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Boolean result = false;
@@ -310,7 +318,7 @@ TEST(CharacterTest, TestCodePointRanges)
  */
 TEST(CharacterTest, TestUnicodeProperties)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Integer type = 0;
@@ -347,7 +355,7 @@ TEST(CharacterTest, TestUnicodeProperties)
  */
 TEST(CharacterTest, TestWhitespaceAndControl)
 {
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Boolean result = false;
@@ -445,42 +453,67 @@ TEST(CharacterTest, TestMetadata)
     static const Integer CONSTANT_NUMBER =
             sizeof(CONSTANTS) / sizeof(CONSTANTS[0]);
 
-    Boolean found = false;
+    /*
+     * The constants are declared on ICharacter and the methods on the
+     * interface COMO sets aside for the statics of a coclass, Class in the
+     * namespace of this one. The metadata has to be able to describe both:
+     * it is what the FFI, the ArkTS bridge and the RPC resolve a method
+     * against.
+     */
+    Boolean foundConstants = false;
+    Boolean foundMethods = false;
     for (Integer i = 0; i < interfaceNumber; i++) {
         String interfaceName;
         interfaces[i]->GetName(interfaceName);
-        if (strcmp(interfaceName.string(), "ICharacter") != 0) {
-            continue;
-        }
-        found = true;
 
         String interfaceNs;
         interfaces[i]->GetNamespace(interfaceNs);
-        EXPECT_STREQ("como::core", interfaceNs.string());
 
-        // the constants of the contract belong to the metadata, they
-        // have to be readable with the value they were declared with
-        Integer constantNumber = 0;
-        interfaces[i]->GetConstantNumber(constantNumber);
-        EXPECT_GE(constantNumber, CONSTANT_NUMBER);
+        if (strcmp(interfaceName.string(), "ICharacter") == 0) {
+            foundConstants = true;
+            EXPECT_STREQ("como::core", interfaceNs.string());
 
-        for (Integer k = 0; k < CONSTANT_NUMBER; k++) {
-            AutoPtr<IMetaConstant> constant;
-            EXPECT_EQ(NOERROR, interfaces[i]->GetConstant(
-                    String(CONSTANTS[k].mName), constant))
-                    << "constant: " << CONSTANTS[k].mName;
-            ASSERT_TRUE(constant != nullptr) << "constant: " << CONSTANTS[k].mName;
+            // the constants of the contract belong to the metadata, they
+            // have to be readable with the value they were declared with
+            Integer constantNumber = 0;
+            interfaces[i]->GetConstantNumber(constantNumber);
+            EXPECT_GE(constantNumber, CONSTANT_NUMBER);
 
-            AutoPtr<IMetaValue> metaValue;
-            EXPECT_EQ(NOERROR, constant->GetValue(metaValue));
-            ASSERT_TRUE(metaValue != nullptr) << "constant: " << CONSTANTS[k].mName;
+            for (Integer k = 0; k < CONSTANT_NUMBER; k++) {
+                AutoPtr<IMetaConstant> constant;
+                EXPECT_EQ(NOERROR, interfaces[i]->GetConstant(
+                        String(CONSTANTS[k].mName), constant))
+                        << "constant: " << CONSTANTS[k].mName;
+                ASSERT_TRUE(constant != nullptr) << "constant: " << CONSTANTS[k].mName;
 
-            Integer value = 0;
-            EXPECT_EQ(NOERROR, metaValue->GetIntegerValue(value))
-                    << "constant: " << CONSTANTS[k].mName;
-            EXPECT_EQ(CONSTANTS[k].mValue, value)
-                    << "constant: " << CONSTANTS[k].mName;
+                AutoPtr<IMetaValue> metaValue;
+                EXPECT_EQ(NOERROR, constant->GetValue(metaValue));
+                ASSERT_TRUE(metaValue != nullptr) << "constant: " << CONSTANTS[k].mName;
+
+                Integer value = 0;
+                EXPECT_EQ(NOERROR, metaValue->GetIntegerValue(value))
+                        << "constant: " << CONSTANTS[k].mName;
+                EXPECT_EQ(CONSTANTS[k].mValue, value)
+                        << "constant: " << CONSTANTS[k].mName;
+            }
+
+            /*
+             * Nothing of java.lang.Character is answered here any more:
+             * every method of it is a member of the Class interface, which
+             * is what keeps them from being taken for methods that are
+             * answered about an object of their own.
+             */
+            Integer declaredNumber = 0;
+            interfaces[i]->GetDeclaredMethodNumber(declaredNumber);
+            EXPECT_EQ(0, declaredNumber);
+            continue;
         }
+
+        if ((strcmp(interfaceName.string(), "Class") != 0) ||
+                (strcmp(interfaceNs.string(), "como::core::CharacterStatic") != 0)) {
+            continue;
+        }
+        foundMethods = true;
 
         // The declared methods are the ones of the contract, the whole
         // method number also counts the methods of IInterface
@@ -514,15 +547,18 @@ TEST(CharacterTest, TestMetadata)
                     << "method without signature: " << methodName.string();
         }
     }
-    EXPECT_TRUE(found);
+    EXPECT_TRUE(foundConstants);
+    EXPECT_TRUE(foundMethods);
 
-    // The metadata alone must be able to create the object
+    // The metadata alone must be able to create the object, and the object
+    // has to answer for the interface the statics were declared on
     IInterface* object = nullptr;
     ec = metaCoclass->CreateObject(IID_ICharacter, &object);
     EXPECT_EQ(NOERROR, ec);
     ASSERT_TRUE(object != nullptr);
 
-    AutoPtr<ICharacter> character = ICharacter::Probe(object);
+    AutoPtr<CharacterStatic::Class> character =
+            CharacterStatic::Class::Probe(object);
     EXPECT_TRUE(character != nullptr);
 
     Integer hash = 0;
@@ -556,7 +592,7 @@ TEST(CharacterTest, WhatNumberACharacterStandsFor)
     // -1; something that stands for a number that is not a whole one
     // gives -2; and something that stands for ten thousand gives ten
     // thousand.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     // getNumericValue is not asking "is this a digit". The Javadoc of
@@ -596,7 +632,7 @@ TEST(CharacterTest, ADigitAskedForInAGivenRadix)
     // test_digitCI asks for '1' in radix ten and 'F' in radix sixteen.
     // Asked for in ten, 'F' is no digit at all - a digit belongs to a
     // radix, and both out-of-range ones only have -1 to say.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Integer value = -99;
@@ -641,7 +677,7 @@ TEST(CharacterTest, ADigitTurnedIntoTheCharacterForIt)
     // test_forDigitII walks the hex table and the decimal table. Asked
     // for something it cannot give - too great for the radix, below
     // nothing, or a radix nobody has - nothing is what comes back.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     static const Char HEX[] = {
@@ -700,7 +736,7 @@ TEST(CharacterTest, CaseAskedOfACharacterThatHasNone)
     // test_toUpperCaseC is the one that keeps a figure out of it: asked
     // to make '1' upper it is '1' still, because case belongs to letters
     // and only to some of those.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     struct Triplet { Char ch, lower, upper; };
@@ -733,7 +769,7 @@ TEST(CharacterTest, HowTwoCharactersAreOrderedAndHashed)
     // test_compareToLjava_lang_Character asks only which side one falls
     // on; test_hashCode: the number a Character hashes to is the number
     // of its character, so 'Y' answers 89.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     Integer less = 0, same = 99, greater = 0;
@@ -768,7 +804,7 @@ TEST(CharacterTest, WhereTheCodePointsBeginAndEnd)
     // (0..0xFFFF), and is it supplementary (0x10000..0x10FFFF). Android
     // answers each by shifting rather than by four comparisons, so a
     // number below nothing falls out of all three.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     struct Case { Integer cp; Boolean valid, bmp, supplementary; const char* what; };
@@ -809,7 +845,7 @@ TEST(CharacterTest, WhetherACharacterIsWrittenTheOtherWayRound)
 {
     // test_isMirrored_C: a bracket is drawn the other way round in text
     // that runs right to left, and \uFFFF is not mirrored at all.
-    AutoPtr<ICharacter> character = NewCharacter();
+    AutoPtr<CharacterStatic::Class> character = NewCharacter();
     ASSERT_TRUE(character != nullptr);
 
     static const Char MIRRORED[] = {

@@ -27,6 +27,7 @@
 #include "como.core.IInteger.h"
 #include "como.core.ILong.h"
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include "como.core.IStringBuilder.h"
 #include "como.core.IStringBuffer.h"
 #include "como.util.CArrayList.h"
@@ -692,8 +693,10 @@ void CorelibNumbers(
      * The math component, with every answer worked out here: what it is asked
      * for is known, so what it has to give back is known too.
      */
-    AutoPtr<core::IMath> math;
-    ECode ec = core::CMath::New(core::IID_IMath, (IInterface**)&math);
+    AutoPtr<core::IMath> mathObject;
+    ECode ec = core::CMath::New(core::IID_IMath, (IInterface**)&mathObject);
+    AutoPtr<core::MathStatic::Class> math =
+            core::MathStatic::Class::Probe(mathObject);
     VerifyOk(ctx, Channel::Corelib, scenario, kLibcoreName, "CMath", "New",
              "none", ec, nullptr != math);
     if (nullptr == math) {

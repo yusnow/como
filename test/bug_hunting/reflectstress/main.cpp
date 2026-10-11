@@ -53,6 +53,7 @@
 #include "como.core.CInteger.h"
 #include "como.core.CMath.h"
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include "libcore.h"
 #include "como.core.IInteger.h"
 #include "como.core.CStringBuffer.h"
@@ -2549,7 +2550,8 @@ TEST(ReflectStressFault, ADivisorOfNothingIsAnsweredAndNotObeyed)
 {
     AutoPtr<IInterface> made;
     ASSERT_EQ(NOERROR, CMath::New(como::core::IID_IMath, (IInterface**)&made));
-    AutoPtr<IMath> math = IMath::Probe(made);
+    AutoPtr<como::core::MathStatic::Class> math =
+            como::core::MathStatic::Class::Probe(made);
     ASSERT_TRUE(nullptr != math);
 
     Integer i = 12345;

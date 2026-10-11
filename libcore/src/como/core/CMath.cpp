@@ -21,7 +21,12 @@
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(CMath, Object, IMath);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::MathStatic::Class;
+using como::core::MathStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(CMath, Object, IMath, Class);
 
 COMO_OBJECT_IMPL(CMath);
 

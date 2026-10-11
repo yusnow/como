@@ -457,9 +457,8 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    `compareUnsigned`、`divideUnsigned`、`remainderUnsigned`、
    `parseUnsignedInt`/`parseUnsignedLong`，以及 `getInteger`/`getLong`
    （它们读系统属性，COMO 没有属性表，无从照搬）。
-   注：`ICharacter` 的 31 个静态方法**声明在实例接口上**（不是 Class 接口），
-   那是它自己的老写法 —— 接口头部的注释写明「an instance is only a handle
-   on the shared Unicode data base」，可直接迁移。
+   注：`ICharacter`（31 个）与 `IMath`（59 个重载）的静态方法本轮后一半
+   已一并迁移到各自的 Class 接口（见下面第 6 条），实例接口只留常量。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
    `java.nio.channels` 等包，COMO libcore 没有对应构件。
 3. **依赖 Android 平台行为。** 文件路径、`System.getProperty`、时区数据、
@@ -489,16 +488,21 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    另：改完 CDL 之后，测试目录里的生成头不会自己刷新 —— 要删掉该测试目录下的
    `libcore.cpp` 再 make（`GENERATED_SOURCES` 只列了这一个文件，cdlc 靠它
    被触发），否则编的还是旧接口。
-   **另两处已知的老写法（本轮没动，注意别照抄）**：`ICharacter` 的 31 个静态
-   方法、`IMath` 的全部方法都声明在**实例接口**上（两者都没有实例状态，接口
-   头部注释写了「an instance is only a handle on ...」）。它们能被调到，但
-   与新规则不符，是否迁移到 Class 接口属于项目层面的决定。
-   **仍未做的同类（本轮只做了包装类与 Boolean/Float/Double）**：`CString` 的
-   `valueOf`、`format`、`join`、`copyValueOf`；`CSystem` 的 24 个静态
-   （其中 `getProperty`/`getenv`/`lineSeparator` 依赖 COMO 没有的属性表与环境）；
-   `IMath` 的 `addExact`/`multiplyExact` 等「精确算术」（Java 放在包装类里，
-   COMO 的 `IMath` 头部注释写明刻意不收）；`CCharacter` 的代理/码点那批
-   （见第 4 条）；`StrictMath` 在 COMO 里没有对应 coclass。
+   **`ICharacter` 与 `IMath` 已按新规则迁移（2026-10-11 同一轮的后一半）**：
+   `ICharacter` 的 31 个静态方法搬到 `como::core::CharacterStatic::Class`，
+   `IMath` 的全部方法（59 个重载）搬到 `como::core::MathStatic::Class`，两个
+   coclass 各多服务一个接口。常量不动 —— `MIN_RADIX`/`MAX_CODE_POINT`/方向性
+   那一批留在 `ICharacter`，`E`/`PI` 留在 `IMath`，与 Byte 那六个类「常量留在
+   实例接口」的既有做法一致，实例接口就此只剩常量。调用方改的是取接口的那
+   一行（`CharacterStatic::Class::Probe(对象)`），方法调用本身一字未动。
+   **仍未做的同类（本轮只做了包装类、Boolean/Float/Double 与 Character/Math）**：
+   `ISystem`（两个时钟）、`IModifier`（全部）、`IClass`（`forName` 与内建类型
+   查询）—— 这三者仍把静态成员声明在实例接口上，是同一件事的剩余部分，属
+   项目层面决定；`CString` 的 `valueOf`、`format`、`join`、`copyValueOf`；
+   `CSystem` 的 24 个静态（其中 `getProperty`/`getenv`/`lineSeparator` 依赖
+   COMO 没有的属性表与环境）；`CCharacter` 的代理/码点那批（见第 4 条）；
+   `addExact`/`multiplyExact` 等「精确算术」（Java 放在包装类里，COMO 刻意
+   不收，说明写在 MathClass.cdl）；`StrictMath` 在 COMO 里没有对应 coclass。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 

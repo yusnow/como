@@ -28,6 +28,7 @@
 
 #include "como.core.CMath.h"
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -42,12 +43,18 @@ static const Integer INT_MAX_VALUE = (Integer)INT_MAX;
 static const Long LONG_MIN_VALUE = (Long)LLONG_MIN;
 static const Long LONG_MAX_VALUE = (Long)LLONG_MAX;
 
-static AutoPtr<IMath> NewMath()
+/*
+ * The elementary functions are static members of java.lang.Math, so
+ * they are reached through the Class interface the coclass serves:
+ * one object is made, and it is asked for that interface. The
+ * object itself still serves IMath, which is left with E and PI.
+ */
+static AutoPtr<MathStatic::Class> NewMath()
 {
-    AutoPtr<IMath> math;
-    ECode ec = CMath::New(IID_IMath, (IInterface**)&math);
+    AutoPtr<IMath> object;
+    ECode ec = CMath::New(IID_IMath, (IInterface**)&object);
     EXPECT_EQ(NOERROR, ec);
-    return math;
+    return MathStatic::Class::Probe(object.Get());
 }
 
 /**
@@ -76,7 +83,7 @@ TEST(MathTest, TestMetadataDescribesTheCoclass)
  */
 TEST(MathTest, TestAbsoluteValue)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Integer i = 0;
@@ -127,7 +134,7 @@ TEST(MathTest, TestAbsoluteValue)
  */
 TEST(MathTest, TestMaximumAndMinimum)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Integer i = 0;
@@ -175,7 +182,7 @@ TEST(MathTest, TestMaximumAndMinimum)
  */
 TEST(MathTest, TestFloorDivisionAndRemainder)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     static const struct {
@@ -234,7 +241,7 @@ TEST(MathTest, TestFloorDivisionAndRemainder)
  */
 TEST(MathTest, TestRounding)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Long l = 0;
@@ -292,7 +299,7 @@ TEST(MathTest, TestRounding)
  */
 TEST(MathTest, TestTheStepBetweenTwoReals)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Double d = 0.0;
@@ -371,7 +378,7 @@ TEST(MathTest, TestTheStepBetweenTwoReals)
  */
 TEST(MathTest, TestTheSignOfAReal)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Double d = 0.0;
@@ -411,7 +418,7 @@ TEST(MathTest, TestTheSignOfAReal)
  */
 TEST(MathTest, TestTheFunctionsOfAReal)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Double d = 0.0;
@@ -466,7 +473,7 @@ TEST(MathTest, TestTheFunctionsOfAReal)
  */
 TEST(MathTest, TestAFiniteNumberIsToldFromAnInfiniteOne)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Boolean result = false;
@@ -506,7 +513,7 @@ TEST(MathTest, TestAFiniteNumberIsToldFromAnInfiniteOne)
  */
 TEST(MathTest, TestTheNumberAtRandom)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_NE(nullptr, math.Get());
 
     Double first = 0.0;

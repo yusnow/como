@@ -18,11 +18,20 @@ libcore 不是 Runtime 的一部分，它是「建在 Runtime 上的第一个、
 CDL 注释里直说：「…the counterpart of java.lang.Math (see libcore/luni java/lang/Math.java)」。
 
 ```text
-Invariant:  Java 类里的「静态成员」在 COMO 里声明成普通方法。
-Violation:  把它们做成 C++ 的 static 成员函数。
-Reason:     CDL 注释（IMath.cdl / ISystem.cdl / ICharacter.cdl）：能力要能
-            「穿过 C++、FFI、ArkTS 和 RPC」——静态成员不是一个能被调用的对象成员，
-            只有普通方法才有一个对象身份可被 Proxy/Stub 带过边界。
+Invariant:  Java 类里的「静态成员」在 COMO 里声明成普通方法 —— 并且声明在该
+            coclass 自己 namespace 下的 Class 接口上（como::core::MathStatic
+            ::Class、CharacterStatic::Class、ByteStatic::Class …），由同一个
+            coclass 一并服务，不放进实例接口。
+Violation:  把它们做成 C++ 的 static 成员函数；或把它们加进实例接口。
+Reason:     CDL 没有静态成员，而能力要能「穿过 C++、FFI、ArkTS 和 RPC」——
+            静态成员不是一个能被调用的对象成员，只有接口方法才有一个对象身份
+            可被 Proxy/Stub 带过边界。Class 接口就是为这件事留出来的位置：一个
+            namespace 只能有一份，所以每个 coclass 各开一个，接口里只放它自己
+            那一个类的静态方法。常量留在实例接口（E / PI 在 IMath，MIN_RADIX
+            等在 ICharacter），与 Byte 那六个类的既有做法一致。
+            已按此迁移：Boolean / Byte / Short / Integer / Long / Float /
+            Double / Character / Math。仍是老写法（声明在实例接口上）的三处：
+            ISystem、IModifier、IClass。
 ```
 
 > **FFI / ArkTS 边界：待确认。** 本树里没有任何 FFI/JNI/ArkTS 绑定代码，`cdl` 与 `docs/libcore/libcore_gap.md`

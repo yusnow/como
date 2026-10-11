@@ -56,6 +56,8 @@ include "como/core/ShortClass.cdl"
 include "como/core/BooleanClass.cdl"
 include "como/core/DoubleClass.cdl"
 include "como/core/FloatClass.cdl"
+include "como/core/CharacterClass.cdl"
+include "como/core/MathClass.cdl"
 
 /*
  * The reflection contract: the type object of java.lang.Class and the

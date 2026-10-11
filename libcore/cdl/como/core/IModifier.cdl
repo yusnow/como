@@ -28,7 +28,13 @@ namespace core {
  *
  * Every member of java.lang.reflect.Modifier is static; there is no state
  * behind them, so an instance of this interface is only a handle on the
- * constants, the convention ICharacter and IMath already follow.
+ * constants, the way ISystem declares the statics of java.lang.System.
+ *
+ * That is the older of the two conventions in this component. The newer
+ * one - the one ICharacter and IMath have moved to - puts the static
+ * members on the Class interface of a namespace of their own, which the
+ * same coclass serves alongside the instance interface; see
+ * como/core/CharacterClass.cdl and como/core/MathClass.cdl.
  */
 [
     version(0.1.0)

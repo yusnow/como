@@ -118,8 +118,14 @@ enum ClassKind
  *
  * The members of java.lang.Class that are static - forName and the
  * queries of the built-in types - have no static method in COMO: they
- * are declared here and called on any class object, the convention
- * ICharacter and IMath already follow.
+ * are declared here and called on any class object, the way ISystem and
+ * IModifier declare the statics of their Java class.
+ *
+ * That is the older of the two conventions in this component. The newer
+ * one - the one ICharacter and IMath have moved to - puts the static
+ * members on the Class interface of a namespace of their own, which the
+ * same coclass serves alongside the instance interface; see
+ * como/core/CharacterClass.cdl and como/core/MathClass.cdl.
  *
  * @Involve interface como::core::IGenericDeclaration
  */

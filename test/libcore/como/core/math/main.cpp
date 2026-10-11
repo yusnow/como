@@ -16,6 +16,7 @@
 
 #include "como.core.CMath.h"
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <limits.h>
@@ -31,12 +32,18 @@ using namespace como::core;
  * A static utility contract has no constructor in the CDL, so the
  * coclass is created through its generated factory.
  */
-static AutoPtr<IMath> NewMath()
+/*
+ * The elementary functions are static members of java.lang.Math, so
+ * they are reached through the Class interface the coclass serves:
+ * one object is made, and it is asked for that interface. The
+ * object itself still serves IMath, which is left with E and PI.
+ */
+static AutoPtr<MathStatic::Class> NewMath()
 {
-    AutoPtr<IMath> math;
-    ECode ec = CMath::New(IID_IMath, (IInterface**)&math);
+    AutoPtr<IMath> object;
+    ECode ec = CMath::New(IID_IMath, (IInterface**)&object);
     EXPECT_EQ(NOERROR, ec);
-    return math;
+    return MathStatic::Class::Probe(object.Get());
 }
 
 /**
@@ -51,7 +58,7 @@ TEST(MathTest, TestContractConstants)
     EXPECT_EQ(2.718281828459045, IMath::E);
     EXPECT_EQ(3.141592653589793, IMath::PI);
 
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     /** The identity that ties the two constants to each other. */
@@ -66,7 +73,7 @@ TEST(MathTest, TestContractConstants)
 
 TEST(MathTest, TestAbs)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Integer i = 0;
@@ -102,7 +109,7 @@ TEST(MathTest, TestAbs)
 
 TEST(MathTest, TestSignum)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d = 0.0;
@@ -133,7 +140,7 @@ TEST(MathTest, TestSignum)
 
 TEST(MathTest, TestMinMax)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Integer i = 0;
@@ -195,7 +202,7 @@ TEST(MathTest, TestMinMax)
 
 TEST(MathTest, TestTrigonometry)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d = 0.0;
@@ -245,7 +252,7 @@ TEST(MathTest, TestTrigonometry)
 
 TEST(MathTest, TestExponentialAndLogarithm)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d = 0.0;
@@ -294,7 +301,7 @@ TEST(MathTest, TestExponentialAndLogarithm)
 
 TEST(MathTest, TestRounding)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d = 0.0;
@@ -339,7 +346,7 @@ TEST(MathTest, TestRounding)
 
 TEST(MathTest, TestIeeeRemainderAndBits)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d = 0.0;
@@ -426,7 +433,7 @@ TEST(MathTest, TestIeeeRemainderAndBits)
 
 TEST(MathTest, TestIntegerDivision)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Integer i = 0;
@@ -474,7 +481,7 @@ TEST(MathTest, TestIntegerDivision)
 
 TEST(MathTest, TestSpecialValues)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Boolean b = false;
@@ -500,7 +507,7 @@ TEST(MathTest, TestSpecialValues)
 
 TEST(MathTest, TestRandom)
 {
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double first = -1.0;
@@ -592,18 +599,67 @@ TEST(MathTest, TestMetadata)
     static const Integer CONSTANT_NUMBER = sizeof(CONSTANTS) /
             sizeof(CONSTANTS[0]);
 
-    Boolean found = false;
+    /*
+     * The constants are declared on IMath and the methods on the interface
+     * COMO sets aside for the statics of a coclass, Class in the namespace
+     * of this one. The metadata has to be able to describe both: it is what
+     * the FFI, the ArkTS bridge and the RPC resolve a method against.
+     */
+    Boolean foundConstants = false;
+    Boolean foundMethods = false;
     for (Integer i = 0;  i < interfaceNumber;  i++) {
         String interfaceName;
         interfaces[i]->GetName(interfaceName);
-        if (strcmp(interfaceName.string(), "IMath") != 0) {
-            continue;
-        }
-        found = true;
 
         String interfaceNs;
         interfaces[i]->GetNamespace(interfaceNs);
-        EXPECT_STREQ("como::core", interfaceNs.string());
+
+        if (strcmp(interfaceName.string(), "IMath") == 0) {
+            foundConstants = true;
+            EXPECT_STREQ("como::core", interfaceNs.string());
+
+            /*
+             * Nothing of java.lang.Math is answered here any more: every
+             * method of it is a member of the Class interface, which is what
+             * keeps them from being taken for methods that are answered
+             * about an object of their own.
+             */
+            Integer declaredNumber = 0;
+            interfaces[i]->GetDeclaredMethodNumber(declaredNumber);
+            EXPECT_EQ(0, declaredNumber);
+
+            Integer constantNumber = 0;
+            interfaces[i]->GetConstantNumber(constantNumber);
+            EXPECT_GE(constantNumber, CONSTANT_NUMBER);
+
+            for (Integer k = 0;  k < CONSTANT_NUMBER;  k++) {
+                AutoPtr<IMetaConstant> constant;
+                EXPECT_EQ(NOERROR, interfaces[i]->GetConstant(
+                        String(CONSTANTS[k].mName), constant))
+                        << "constant: " << CONSTANTS[k].mName;
+                ASSERT_TRUE(constant != nullptr)
+                        << "constant: " << CONSTANTS[k].mName;
+
+                AutoPtr<IMetaValue> metaValue;
+                EXPECT_EQ(NOERROR, constant->GetValue(metaValue))
+                        << "constant: " << CONSTANTS[k].mName;
+                ASSERT_TRUE(metaValue != nullptr)
+                        << "constant: " << CONSTANTS[k].mName;
+
+                Double value = 0.0;
+                EXPECT_EQ(NOERROR, metaValue->GetDoubleValue(value))
+                        << "constant: " << CONSTANTS[k].mName;
+                EXPECT_EQ(CONSTANTS[k].mValue, value)
+                        << "constant: " << CONSTANTS[k].mName;
+            }
+            continue;
+        }
+
+        if ((strcmp(interfaceName.string(), "Class") != 0) ||
+                (strcmp(interfaceNs.string(), "como::core::MathStatic") != 0)) {
+            continue;
+        }
+        foundMethods = true;
 
         Integer declaredNumber = 0;
         interfaces[i]->GetDeclaredMethodNumber(declaredNumber);
@@ -636,34 +692,10 @@ TEST(MathTest, TestMetadata)
             EXPECT_EQ(DECLARED_METHODS[d].mOverloadNumber, overloads[d])
                     << "method: " << DECLARED_METHODS[d].mName;
         }
-
-        Integer constantNumber = 0;
-        interfaces[i]->GetConstantNumber(constantNumber);
-        EXPECT_GE(constantNumber, CONSTANT_NUMBER);
-
-        for (Integer k = 0;  k < CONSTANT_NUMBER;  k++) {
-            AutoPtr<IMetaConstant> constant;
-            EXPECT_EQ(NOERROR, interfaces[i]->GetConstant(
-                    String(CONSTANTS[k].mName), constant))
-                    << "constant: " << CONSTANTS[k].mName;
-            ASSERT_TRUE(constant != nullptr)
-                    << "constant: " << CONSTANTS[k].mName;
-
-            AutoPtr<IMetaValue> metaValue;
-            EXPECT_EQ(NOERROR, constant->GetValue(metaValue))
-                    << "constant: " << CONSTANTS[k].mName;
-            ASSERT_TRUE(metaValue != nullptr)
-                    << "constant: " << CONSTANTS[k].mName;
-
-            Double value = 0.0;
-            EXPECT_EQ(NOERROR, metaValue->GetDoubleValue(value))
-                    << "constant: " << CONSTANTS[k].mName;
-            EXPECT_EQ(CONSTANTS[k].mValue, value)
-                    << "constant: " << CONSTANTS[k].mName;
-        }
     }
 
-    EXPECT_TRUE(found) << "no IMath interface in the metadata of CMath";
+    EXPECT_TRUE(foundConstants) << "no IMath interface in the metadata of CMath";
+    EXPECT_TRUE(foundMethods) << "no Class interface in the metadata of CMath";
 }
 
 //-------------------------------------------------------------------------
@@ -682,7 +714,7 @@ TEST(MathTest, TheLeastIntegerHasNoAbsoluteValueThatFits)
 {
     // Math.abs answers the least Integer unchanged: there is no Integer
     // that is minus that. The same is true of the least Long.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Integer ia;
@@ -714,7 +746,7 @@ TEST(MathTest, TheLeastOfTwoNumbersWhereOneIsNotANumber)
     // Where one of the two is not a number, the answer is not a number.
     // That is the whole of what min and max have to say about a NaN, and
     // it holds whichever of the two it is.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double nan = std::numeric_limits<Double>::quiet_NaN();
@@ -736,7 +768,7 @@ TEST(MathTest, TheLeastAndGreatestOfTheTwoZeros)
     // because 0.0 and -0.0 are equal to each other and only their bits tell
     // them apart: the least of the two is the one with the sign on it, and
     // the greatest is the one without.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double d;
@@ -761,7 +793,7 @@ TEST(MathTest, WhatIsAskedOfTheSignOfANumber)
 {
     // test_signum_D: a NaN has no sign, so what is asked for its sign is a
     // NaN; and the sign of zero is zero, keeping the sign it was given.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double nan = std::numeric_limits<Double>::quiet_NaN();
@@ -789,7 +821,7 @@ TEST(MathTest, RoundingGoesTowardsTheGreaterNumber)
     // floor(x + 0.5), so the halves go up and the negative halves go up
     // too, which is why -90.89 (whose half is -90.5 and a little less) is
     // -91 and not -90.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Long l;
@@ -820,7 +852,7 @@ TEST(MathTest, AFloorThatGoesDownRatherThanTowardsZero)
     // floorDiv and floorMod go with the floor of the quotient, so the
     // remainder carries the sign of the divisor rather than of the dividend
     // - which is what an ordinary % does not do.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     struct Case { Integer x, y, div, mod; };
@@ -848,7 +880,7 @@ TEST(MathTest, ASignTakenFromOneNumberAndGivenToAnother)
     // test_copySign_DD walks a table of values and asks for each one's
     // magnitude to be given the sign of every other. The two ends are the
     // interesting ones: a NaN has a sign all the same, and so does zero.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     Double values[] = {
@@ -890,7 +922,7 @@ TEST(MathTest, TiesAreSettledTowardsTheEvenNumber)
 {
     // rint settles a half towards whichever of the two neighbours is even,
     // which is why 0.5 goes down and 1.5 goes up.
-    AutoPtr<IMath> math = NewMath();
+    AutoPtr<MathStatic::Class> math = NewMath();
     ASSERT_TRUE(math != nullptr);
 
     struct Case { Double in, want; };

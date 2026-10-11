@@ -18,13 +18,16 @@
 #define COMO_CORE_CMATH_H_
 
 #include "como.core.IMath.h"
+#include "como.core.MathStatic.Class.h"
 #include "_como_core_CMath.h"
 #include <comoobj.h>
 
 namespace como {
 namespace core {
 
-Coclass(CMath), public Object, public IMath {
+/* The static members of java.lang.Math: the coclass serves this Class
+ * interface alongside IMath, which is left with the two constants. */
+Coclass(CMath), public Object, public IMath, public MathStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 

@@ -20,7 +20,12 @@
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(CCharacter, Object, ICharacter);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::CharacterStatic::Class;
+using como::core::CharacterStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(CCharacter, Object, ICharacter, Class);
 
 COMO_OBJECT_IMPL(CCharacter);
 

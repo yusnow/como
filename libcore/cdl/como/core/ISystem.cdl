@@ -22,10 +22,17 @@ namespace core {
  * java.lang.System, see libcore/luni java/lang/System.java.
  *
  * java.lang.System is a utility class, every member of it is static; the
- * clocks are declared here the way IMath declares the static methods of
- * Math, so that the time sources can be passed across C++, FFI, ArkTS
- * and RPC. The rest of System (streams, properties, arraycopy,
- * environment) lives in its own contracts.
+ * clocks are declared here as ordinary methods, so that the time sources
+ * can be passed across C++, FFI, ArkTS and RPC. The rest of System
+ * (streams, properties, arraycopy, environment) lives in its own
+ * contracts.
+ *
+ * Declaring the statics of a Java class on the instance interface is the
+ * older of the two conventions in this component. The newer one - the one
+ * ICharacter and IMath have moved to - puts them on the Class interface of
+ * a namespace of their own, which the same coclass serves alongside the
+ * instance interface; see como/core/CharacterClass.cdl and
+ * como/core/MathClass.cdl.
  */
 [
     version(0.1.0)
