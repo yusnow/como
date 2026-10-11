@@ -9,7 +9,7 @@
   `test/bug_hunting/` 下的针对性二进制。
 - 每个迁移用例都在其源文件里注明对应的 Android 测试类与测试方法。
 
-**本文件是进度记录，不是完成声明。**「已迁移」不等于「已通过」；只有标
+**本文件是进度记录，不是完成声明。**「已迁移」不等于「已通过」。只有标
 「已迁移并通过」的才是既迁移过、也实际跑过且通过的。
 
 ---
@@ -58,13 +58,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
-| CTreeMap | TreeMapTest | 99 | 26 | 部分迁移 | 前几轮：空键 14 例（发现并修 headMap/tailMap 缺陷）；jsr166 的 44 例未迁 |
-| CLinkedList | LinkedListTest | 94 | 21 | 尚未迁移 |  |
+| CTreeMap | TreeMapTest | 99 | 26 | 部分迁移 | 前几轮：空键 14 例（发现并修 headMap/tailMap 缺陷） |
+| CLinkedList | LinkedListTest | 94 | 21 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
-| CCharacter | CharacterTest | 70 | 8 | 尚未迁移 |  |
+| CCharacter | CharacterTest | 70 | 8 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 17 | 尚未迁移 |  |
 | CVector | VectorTest | 61 | 14 | 尚未迁移 |  |
-| CMath | MathTest | 60 | 12 | 已迁移并通过 | 本轮：abs/min/max/signum/round/floorDiv/copySign/rint，8 例 |
+| CMath | MathTest | 60 | 12 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
 | CFile | FileTest | 59 | 6 | 尚未迁移 |  |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
 | CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
@@ -75,7 +75,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CLong | LongTest | 44 | 7 | 尚未迁移 |  |
 | CProperties | PropertiesTest | 42 | 21 | 尚未迁移 |  |
 | CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
-| CFloat | FloatTest | 38 | 7 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
+| CFloat | FloatTest | 38 | 7 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
 | CDouble | DoubleTest | 38 | 8 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
@@ -84,8 +84,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CHashtable | HashtableTest | 37 | 29 | 尚未迁移 |  |
 | CPrintWriter | PrintWriterTest | 35 | 12 | 尚未迁移 |  |
 | CLinkedHashMap | LinkedHashMapTest | 33 | 18 | 尚未迁移 |  |
-| CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例；Android 32 例的方法仍多数未迁（静态方法未暴露） |
-| CBitSet | BitSetTest | 32 | 17 | 部分迁移 | 前几轮：空区间与扫描 3 例；TreeSet/TreeMap 同族未迁 |
+| CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
+| CBitSet | BitSetTest | 32 | 17 | 部分迁移 | 前几轮：空区间与扫描 3 例 |
 | CDate | DateTest | 32 | 9 | 尚未迁移 |  |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
@@ -147,11 +147,22 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CFileDescriptor | FileDescriptorTest | 2 | 10 | 尚未迁移 |  |
 | CMathContext | MathContextTest | 1 | 16 | 尚未迁移 |  |
 
-## 4. 本轮修复的缺陷
+## 4. 迁移执行情况汇总
 
-### 4.1 `CDouble` / `CFloat` 的 `equals` 与自己的 `hashCode` 矛盾
+| 轮次 | 目标 | 新增用例 | 执行结果 |
+|---|---|---:|---|
+| 前几轮 | CTreeMap / CBitSet / CBigInteger | 35 | TreeMap 的 headMap/tailMap 缺陷已修 |
+| 上一轮 | CDouble / CFloat / CMath | 16 | Double 4/4、Float 4/4 改前红；全部通过 |
+| 本轮 | CCharacter | 7 | 7/7 通过；实现正确，见下方「写错的预期」 |
+| 本轮 | CLinkedList | 5 | 5/5 通过；实现正确 |
 
-`GetHashCode` 是按 Java 写对的：`Math::DoubleToLongBits` / 
+累计新增 63 个用例，全部实际执行。
+
+## 5. 已修复的缺陷
+
+### 5.1 `CDouble` / `CFloat` 的 `equals` 与自己的 `hashCode` 矛盾（上一轮）
+
+`GetHashCode` 是按 Java 写对的：`Math::DoubleToLongBits` /
 `Math::FloatToIntegerBits` 取位再折叠。但 `Equals` 用的是 `mValue == dv`，
 `CompareTo` 用的是 `mValue == dv ? 0 : (mValue > dv ? 1 : -1)`。于是：
 
@@ -165,36 +176,71 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 两个零的 hash 不同却答相等。
 
 依据：`java/lang/Double.java` 的 `compare`（`<` / `>` 之后比
-`doubleToLongBits`）与 `equals`（`doubleToLongBits` 相等）；
-harmony-tests `DoubleTest.test_equalsLjava_lang_Object` 的 Assert 3、5；
+`doubleToLongBits`）与 `equals`；harmony-tests
+`DoubleTest.test_equalsLjava_lang_Object` 的 Assert 3、5；
 `test_compareToLjava_lang_Double` 给出的升序序列（NaN 最大、`-0.0` 在
-`0.0` 之前）。
+`0.0` 之前）。修法：`Equals` 改比位；`CompareTo` 改成先比大小、比不出时
+按位比较。回归：`testDouble` 12/12、`testFloat` 11/11。
 
-修法：`Equals` 改比位；`CompareTo` 改成先比大小、比不出时按位比较。
+### 5.2 `CTreeMap` 的 `headMap` / `tailMap` 空键（前几轮）
 
-回归：`testDouble` 12/12、`testFloat` 11/11。修复前这两个二进制里新增的
-4 个用例 **各 4/4 红**。
+详见该轮的提交说明。
 
-## 5. 尚未迁移的原因（按大类）
+## 6. 本轮查过但没有缺陷的
+
+**这两批的实现都是对的，如实记录，不因为没红色就略过：**
+
+- **`CCharacter`**：`Digit`、`ForDigit`、`GetNumericValue`
+  （含 `GetNumericValueImpl` 里「非整数数值答 -2」这条）、三种大小写转换、
+  `Compare`、`HashCode`、码点分类三问、`IsMirrored`，全部与 Java 一致。
+- **`CLinkedList`**：空表十二问答对了 —— `getFirst`/`getLast`/`element`/
+  `removeFirst`/`removeLast`/`pop` 答 `E_NO_SUCH_ELEMENT_EXCEPTION`，
+  `peek*`/`poll*` 答 NOERROR 且给出「无」；元素下标（`Get`/`Set`/
+  `Remove(index)`，0..size-1）与位置下标（`Add(index,obj)`，0..size）的分界
+  也正确。
+
+### 6.1 本轮我一度写错的一条预期（记录以免重犯）
+
+断言 `getNumericValue('T') == -1`，COMO 答 29。**是预期错了，不是实现对错。**
+`java/lang/Character.java` 的条文：字母 A-Z 的大写、小写与**全角**形式取值
+10 到 35，并且明说「这独立于 Unicode 规范」（Unicode 并不给这些字符赋数值）。
+同一张表里我自己还断言了 `z`→35、`F`→15，前后矛盾。已改正为 29，并顺手把
+全角字母（`U+FF2A`/`U+FF4A` → 19）补进去 —— 那正好检验 COMO 那段全角特判。
+
+## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露。** COMO 的 `IInteger`/`ILong`/`IByte`/`IShort` 只有
-   实例方法，`parseInt`、`valueOf`、`decode`、`bitCount`、`highestOneBit`、
-   `reverse`、`signum`、`toString(radix)` 这些 Java 静态方法在 CDL 里没有
-   对应声明（class object 只有 `CreateObject`）。Android 的
-   `IntegerTest`（51 例）、`LongTest`（44）、`ByteTest`（37）、
-   `ShortTest`（28）大量依赖它们，这部分**无法迁移**，不是没做。
+   实例方法，class object 接口只有 `CreateObject`。Java 的静态方法
+   `parseInt`、`valueOf`、`decode`、`bitCount`、`highestOneBit`、`reverse`、
+   `signum`、`toString(radix)` 在 CDL 里没有对应声明。Android 的
+   `IntegerTest`(51)、`LongTest`(44)、`ByteTest`(37)、`ShortTest`(28)
+   大量依赖它们，这部分**无法迁移**，不是没做。
+   注：`ICharacter` 反而是全套静态方法都有声明（31 个），可直接迁移。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
    `java.nio.channels` 等包，COMO libcore 没有对应构件。
 3. **依赖 Android 平台行为。** 文件路径、`System.getProperty`、时区数据、
    ICU 行为等，需逐一甄别，尚未开始。
-4. **jsr166 并发测试**需要 COMO 的线程/并发原语与 Java 语义一致，
-   3408 个方法目前只做了 `ConcurrentHashMap` 的少量观察，尚未批量迁移。
+4. **代理相关的 Character 方法未迁移。** Android `CharacterTest` 里
+   `isHighSurrogate`、`isLowSurrogate`、`isSurrogatePair`、`charCount`、
+   `toCodePoint`、`codePointAt`、`toChars`、`codePointCount`、
+   `offsetByCodePoints`、`reverseBytes` 等，COMO 的 `ICharacter` 没有对应
+   声明，无从迁移 —— 这不是漏。
+5. **jsr166 并发测试**需要 COMO 的线程/并发原语与 Java 语义一致，3408 个
+   方法目前只做了少量观察，尚未批量迁移。
 
-## 6. 发现但本轮未改（需项目层面决定）
+## 8. 发现但尚未修改的（需项目层面决定）
 
-**七个包装类的 `CompareTo` 对 null 或类型不符的参数答 `NOERROR` 且
-`result = -1`**：`CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、
-`CDouble`、`CBoolean` 全部如此。Java 该抛 `NullPointerException`，而 COMO
-自己的 `BigInteger::CompareTo` 答的是 `E_NULL_POINTER_EXCEPTION`。这是
-项目内部就不一致的地方，改动面跨七个类，本轮只记录、未改。
+1. **七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**：
+   `CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`。
+   Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo` 答的是
+   `E_NULL_POINTER_EXCEPTION`，项目内部就不一致。改动面跨七个类。
+2. **`LinkedList` 的下标检查往 stderr 写 ERROR**：`CheckElementIndex` 与
+   `CheckPositionIndex` 在返回的当下还调
+   `Logger::E("LinkedList", OutOfBoundsMsg(index))`。越界是契约里定义好的
+   回答（调用方能从 ECode 拿到），每撞一次就写一条 ERROR 是噪声；按本任务
+   的要求「不要把预期中的边界条件当错误日志输出」，这里宜降级或不写。本轮
+   未改（会牵动 libcore 里同模式的其他集合类）。
 
+## 9. 回归基线
+
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2435** 例。

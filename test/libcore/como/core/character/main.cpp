@@ -532,6 +532,304 @@ TEST(CharacterTest, TestMetadata)
     object->Release();
 }
 
+//-------------------------------------------------------------------------
+// The numeric readings of a code point, and the tables either way.
+//
+// These follow harmony-tests java/lang/CharacterTest, chiefly
+// test_getNumericValueC, test_digitCI and test_forDigitII. The readings
+// are not the ones the naive reading of the name suggests, and that is
+// what makes them worth asking for: a character can hold a fraction, and
+// a character can hold ten thousand, and neither of those is a digit.
+//-------------------------------------------------------------------------
+
+/** U+221E INFINITY, U+00BE three quarters, U+2182 ten thousand, U+FF12 two. */
+static const Char INFINITY_SIGN = 0x221E;
+static const Char THREE_QUARTERS = 0x00BE;
+static const Char ROMAN_TEN_THOUSAND = 0x2182;
+static const Char FULLWIDTH_TWO = 0xFF12;
+
+TEST(CharacterTest, WhatNumberACharacterStandsFor)
+{
+    // test_getNumericValueC. Ask for the number a character stands for and
+    // four things come back that are not four sorts of the same thing:
+    // a digit gives its value; something that is no number at all gives
+    // -1; something that stands for a number that is not a whole one
+    // gives -2; and something that stands for ten thousand gives ten
+    // thousand.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    // getNumericValue is not asking "is this a digit". The Javadoc of
+    // java.lang.Character gives the letters A-Z, in their upper, lower
+    // and full-width forms, the values ten through thirty-five, and says
+    // outright that this is independent of the Unicode specification -
+    // which assigns them no numeric value at all. So a letter answers
+    // with a number here while isDigit says no.
+    struct Case { Char ch; Integer want; const char* what; };
+    Case cases[] = {
+        { U'0',      0,     "zero" },
+        { U'9',      9,     "nine" },
+        { U'a',     10,     "a as a hexadecimal digit" },
+        { U'F',     15,     "capital F" },
+        { U'z',     35,     "z as the thirty-fifth digit" },
+        { U'T',     29,     "a capital T is the twenty-ninth digit" },
+        { 0xFF2A,   19,     "the full-width capital J" },
+        { 0xFF4A,   19,     "the full-width small j" },
+        { INFINITY_SIGN,      -1, "the sign for infinity is no number" },
+        { THREE_QUARTERS,     -2, "three quarters is not a whole number" },
+        { ROMAN_TEN_THOUSAND, 10000, "the roman numeral for ten thousand" },
+        { FULLWIDTH_TWO,       2, "the full-width two" },
+        { U'\0',             -1, "nothing at all" },
+    };
+
+    for (Integer i = 0; i < 13; ++i) {
+        Integer value = -99;
+        ASSERT_EQ(NOERROR, character->GetNumericValue(cases[i].ch, value))
+                << "case " << i << ": " << cases[i].what;
+        EXPECT_EQ(cases[i].want, value)
+                << "getNumericValue of " << cases[i].what;
+    }
+}
+
+TEST(CharacterTest, ADigitAskedForInAGivenRadix)
+{
+    // test_digitCI asks for '1' in radix ten and 'F' in radix sixteen.
+    // Asked for in ten, 'F' is no digit at all - a digit belongs to a
+    // radix, and both out-of-range ones only have -1 to say.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    Integer value = -99;
+    ASSERT_EQ(NOERROR, character->Digit(U'1', 10, value));
+    EXPECT_EQ(1, value) << "digit('1', 10)";
+
+    value = -99;
+    ASSERT_EQ(NOERROR, character->Digit(U'F', 16, value));
+    EXPECT_EQ(15, value) << "digit('F', 16)";
+
+    // The same character asked for in a radix too small to hold it.
+    value = -99;
+    ASSERT_EQ(NOERROR, character->Digit(U'F', 10, value));
+    EXPECT_EQ(-1, value) << "F is no digit in radix ten";
+
+    // And a radix nobody has: too small, and too great. MAX_RADIX is 36
+    // and MIN_RADIX is 2.
+    value = -99;
+    ASSERT_EQ(NOERROR, character->Digit(U'1', 1, value));
+    EXPECT_EQ(-1, value) << "radix one is below the least";
+    value = -99;
+    ASSERT_EQ(NOERROR, character->Digit(U'1', 37, value));
+    EXPECT_EQ(-1, value) << "radix thirty-seven is above the greatest";
+
+    // Every radix from two to thirty-six must answer for '0' and for the
+    // last digit it holds.
+    for (Integer radix = 2; radix <= 36; ++radix) {
+        Integer zero = -99;
+        ASSERT_EQ(NOERROR, character->Digit(U'0', radix, zero)) << "radix " << radix;
+        EXPECT_EQ(0, zero) << "zero in radix " << radix;
+
+        Char last = (radix <= 10) ? Char(U'0' + radix - 1)
+                                  : Char(U'a' + radix - 11);
+        Integer d = -99;
+        ASSERT_EQ(NOERROR, character->Digit(last, radix, d)) << "radix " << radix;
+        EXPECT_EQ(radix - 1, d) << "the last digit of radix " << radix;
+    }
+}
+
+TEST(CharacterTest, ADigitTurnedIntoTheCharacterForIt)
+{
+    // test_forDigitII walks the hex table and the decimal table. Asked
+    // for something it cannot give - too great for the radix, below
+    // nothing, or a radix nobody has - nothing is what comes back.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    static const Char HEX[] = {
+        U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7',
+        U'8', U'9', U'a', U'b', U'c', U'd', U'e', U'f',
+    };
+    for (Integer i = 0; i < 16; ++i) {
+        Char ch = ~Char(0);
+        ASSERT_EQ(NOERROR, character->ForDigit(i, 16, ch)) << "hex " << i;
+        EXPECT_EQ(HEX[i], ch) << "forDigit(" << i << ", 16)";
+    }
+
+    for (Integer i = 0; i < 10; ++i) {
+        Char ch = ~Char(0);
+        ASSERT_EQ(NOERROR, character->ForDigit(i, 10, ch)) << "decimal " << i;
+        EXPECT_EQ(Char(U'0' + i), ch) << "forDigit(" << i << ", 10)";
+    }
+
+    // Every radix, drawn both ways: what comes out must answer back as
+    // the digit that went in.
+    for (Integer radix = 2; radix <= 36; ++radix) {
+        for (Integer d = 0; d < radix; ++d) {
+            Char ch = ~Char(0);
+            ASSERT_EQ(NOERROR, character->ForDigit(d, radix, ch))
+                    << "forDigit(" << d << ", " << radix << ")";
+            Integer back = -99;
+            ASSERT_EQ(NOERROR, character->Digit(ch, radix, back))
+                    << "digit of forDigit(" << d << ", " << radix << ")";
+            EXPECT_EQ(d, back) << "radix " << radix << " digit " << d;
+        }
+    }
+
+    // What cannot be asked for.
+    struct Refused { Integer digit, radix; const char* what; };
+    Refused refused[] = {
+        { 16, 16, "too great for the radix" },
+        { -1, 10, "below nothing" },
+        {  1,  1, "a radix below the least" },
+        {  1, 37, "a radix above the greatest" },
+    };
+    for (Integer i = 0; i < 4; ++i) {
+        Char ch = U'x';
+        ASSERT_EQ(NOERROR, character->ForDigit(refused[i].digit,
+                                               refused[i].radix, ch))
+                << refused[i].what;
+        EXPECT_EQ(Char(0), ch) << "forDigit of " << refused[i].what;
+    }
+}
+
+//-------------------------------------------------------------------------
+// The rest of what CharacterTest asks of one character at a time.
+//-------------------------------------------------------------------------
+
+TEST(CharacterTest, CaseAskedOfACharacterThatHasNone)
+{
+    // test_toUpperCaseC is the one that keeps a figure out of it: asked
+    // to make '1' upper it is '1' still, because case belongs to letters
+    // and only to some of those.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    struct Triplet { Char ch, lower, upper; };
+    Triplet cases[] = {
+        { U'a', U'a', U'A' },
+        { U'A', U'a', U'A' },
+        { U'1', U'1', U'1' },
+        { U'z', U'z', U'Z' },
+        { U'T', U't', U'T' },
+    };
+    for (Integer i = 0; i < 5; ++i) {
+        Char lower = ~Char(0), upper = ~Char(0), title = ~Char(0);
+        ASSERT_EQ(NOERROR, character->ToLowerCase(cases[i].ch, lower)) << "case " << i;
+        ASSERT_EQ(NOERROR, character->ToUpperCase(cases[i].ch, upper)) << "case " << i;
+        ASSERT_EQ(NOERROR, character->ToTitleCase(cases[i].ch, title)) << "case " << i;
+        EXPECT_EQ(cases[i].lower, lower) << "toLowerCase, case " << i;
+        EXPECT_EQ(cases[i].upper, upper) << "toUpperCase, case " << i;
+        EXPECT_EQ(cases[i].upper, title) << "toTitleCase agrees with toUpperCase, case " << i;
+    }
+
+    // A CJK ideograph has no case either, and must come back unchanged
+    // rather than as something invented.
+    Char cjk = ~Char(0);
+    ASSERT_EQ(NOERROR, character->ToUpperCase(CJK_ZHONG, cjk));
+    EXPECT_EQ(CJK_ZHONG, cjk) << "a character with no case comes back unchanged";
+}
+
+TEST(CharacterTest, HowTwoCharactersAreOrderedAndHashed)
+{
+    // test_compareToLjava_lang_Character asks only which side one falls
+    // on; test_hashCode: the number a Character hashes to is the number
+    // of its character, so 'Y' answers 89.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    Integer less = 0, same = 99, greater = 0;
+    ASSERT_EQ(NOERROR, character->Compare(U'c', U'b', greater));
+    ASSERT_EQ(NOERROR, character->Compare(U'c', U'c', same));
+    ASSERT_EQ(NOERROR, character->Compare(U'c', U'd', less));
+    EXPECT_EQ(0, same) << "a character compared with itself";
+    EXPECT_TRUE(greater > 0) << "'c' is greater than 'b'";
+    EXPECT_TRUE(less < 0) << "'c' is less than 'd'";
+
+    Integer hash = 0;
+    ASSERT_EQ(NOERROR, character->HashCode(U'Y', hash));
+    EXPECT_EQ(89, hash) << "the hash of 'Y'";
+
+    // The whole ASCII range: the order and the hash are one and the same
+    // reading of the character.
+    for (Char c = U' '; c < U'~'; ++c) {
+        Integer h = -1;
+        ASSERT_EQ(NOERROR, character->HashCode(c, h)) << "char " << Integer(c);
+        EXPECT_EQ(Integer(c), h) << "hash of the character " << Integer(c);
+
+        Integer self = 99;
+        ASSERT_EQ(NOERROR, character->Compare(c, c, self)) << "char " << Integer(c);
+        EXPECT_EQ(0, self) << "compared with itself, " << Integer(c);
+    }
+}
+
+TEST(CharacterTest, WhereTheCodePointsBeginAndEnd)
+{
+    // The three questions about a number asked as a code point: is it one
+    // at all (0..0x10FFFF), does it fall in the Basic Multilingual Plane
+    // (0..0xFFFF), and is it supplementary (0x10000..0x10FFFF). Android
+    // answers each by shifting rather than by four comparisons, so a
+    // number below nothing falls out of all three.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    struct Case { Integer cp; Boolean valid, bmp, supplementary; const char* what; };
+    Case cases[] = {
+        { 0x000000, true,  true,  false, "the least code point" },
+        { 0x000041, true,  true,  false, "'A'" },
+        { 0x00FFFF, true,  true,  false, "the last of the plane" },
+        { 0x010000, true,  false, true,  "the first supplementary" },
+        { 0x10FFFF, true,  false, true,  "the greatest code point" },
+        { 0x110000, false, false, false, "one past the greatest" },
+        { 0x7FFFFF, false, false, false, "well past the greatest" },
+    };
+    for (Integer i = 0; i < 7; ++i) {
+        Boolean v = !cases[i].valid, b = !cases[i].bmp, s = !cases[i].supplementary;
+        ASSERT_EQ(NOERROR, character->IsValidCodePoint(Char(cases[i].cp), v))
+                << cases[i].what;
+        ASSERT_EQ(NOERROR, character->IsBmpCodePoint(Char(cases[i].cp), b))
+                << cases[i].what;
+        ASSERT_EQ(NOERROR, character->IsSupplementaryCodePoint(Char(cases[i].cp), s))
+                << cases[i].what;
+        EXPECT_EQ(cases[i].valid, v) << "isValidCodePoint of " << cases[i].what;
+        EXPECT_EQ(cases[i].bmp, b) << "isBmpCodePoint of " << cases[i].what;
+        EXPECT_EQ(cases[i].supplementary, s)
+                << "isSupplementaryCodePoint of " << cases[i].what;
+    }
+
+    // A number asked as a code point but below nothing is none of them.
+    Boolean v = true, b = true, s = true;
+    ASSERT_EQ(NOERROR, character->IsValidCodePoint(Char(-1), v));
+    ASSERT_EQ(NOERROR, character->IsBmpCodePoint(Char(-1), b));
+    ASSERT_EQ(NOERROR, character->IsSupplementaryCodePoint(Char(-1), s));
+    EXPECT_FALSE(v) << "a number below nothing is no code point";
+    EXPECT_FALSE(b) << "a number below nothing is not in the plane";
+    EXPECT_FALSE(s) << "a number below nothing is not supplementary";
+}
+
+TEST(CharacterTest, WhetherACharacterIsWrittenTheOtherWayRound)
+{
+    // test_isMirrored_C: a bracket is drawn the other way round in text
+    // that runs right to left, and \uFFFF is not mirrored at all.
+    AutoPtr<ICharacter> character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    static const Char MIRRORED[] = {
+        U'(', U')', U'<', U'>', U'[', U']', U'{', U'}', 0x00AB, 0x00BB,
+    };
+    for (Integer i = 0; i < 10; ++i) {
+        Boolean result = false;
+        ASSERT_EQ(NOERROR, character->IsMirrored(MIRRORED[i], result)) << "case " << i;
+        EXPECT_TRUE(result) << "mirrored, case " << i;
+    }
+
+    static const Char NOT_MIRRORED[] = { U'a', U'1', U' ', 0xFFFF, 0x4E2D };
+    for (Integer i = 0; i < 5; ++i) {
+        Boolean result = true;
+        ASSERT_EQ(NOERROR, character->IsMirrored(NOT_MIRRORED[i], result))
+                << "case " << i;
+        EXPECT_FALSE(result) << "not mirrored, case " << i;
+    }
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

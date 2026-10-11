@@ -43,6 +43,7 @@ using como::util::IID_IList;
 using como::util::IIterator;
 using como::util::IList;
 using como::util::IListIterator;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::ILinkedList;
 
 static AutoPtr<ILinkedList> NewLinkedList()
@@ -950,4 +951,218 @@ TEST(LinkedListTest, TestASubListTakesAnElementThatIsNotThere)
     AutoPtr<IInterface> next;
     EXPECT_EQ(NOERROR, view->Get(1, next));
     EXPECT_EQ(0, IntOf(next));
+}
+
+//-------------------------------------------------------------------------
+// What a list answers when there is nothing in it to give.
+//
+// java/util/LinkedList.java splits these twelve into two sorts that look
+// alike and are not: six of them answer that there is no such element, and
+// six answer that there is nothing there, and neither makes a noise. Which
+// of the two a caller gets is the whole difference between them - harmonious
+// with harmony-tests LinkedListTest, which asserts the same split.
+//-------------------------------------------------------------------------
+
+TEST(LinkedListTest, AnEmptyListAskedForSomethingItHasNotGot)
+{
+    // getFirst, getLast, element, removeFirst, removeLast and pop all
+    // answer NoSuchElementException. Two of them are the others under
+    // another name: element() is getFirst(), and pop() is removeFirst().
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_TRUE(list != nullptr);
+    EXPECT_EQ(0, SizeOf(list)) << "the list is empty to begin with";
+
+    AutoPtr<IInterface> fetched;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->GetFirst(fetched))
+            << "GetFirst of an empty list";
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->GetLast(fetched))
+            << "GetLast of an empty list";
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Element(fetched))
+            << "Element of an empty list, which is GetFirst";
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Pop(fetched))
+            << "Pop of an empty list, which is RemoveFirst";
+
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->RemoveFirst())
+            << "RemoveFirst of an empty list";
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->RemoveLast())
+            << "RemoveLast of an empty list";
+
+    // None of them may have changed the list while failing.
+    EXPECT_EQ(0, SizeOf(list)) << "a list that refused has not been changed";
+}
+
+TEST(LinkedListTest, AnEmptyListAskedForSomethingItNeedNotHave)
+{
+    // The other six: peek, peekFirst, peekLast, poll, pollFirst and
+    // pollLast answer nothing at all and do not complain. This is what
+    // separates them from the six above - the same question about the same
+    // empty list, answered differently by contract.
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_TRUE(list != nullptr);
+
+    AutoPtr<IInterface> fetched = IInteger::Probe(CoreUtils::Box(7));
+    ASSERT_NE(nullptr, fetched.Get()) << "a stand-in, to see whether it is replaced";
+
+    EXPECT_EQ(NOERROR, list->Peek(fetched)) << "Peek of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "Peek gives nothing";
+
+    fetched = IInteger::Probe(CoreUtils::Box(7));
+    EXPECT_EQ(NOERROR, list->PeekFirst(fetched)) << "PeekFirst of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "PeekFirst gives nothing";
+
+    fetched = IInteger::Probe(CoreUtils::Box(7));
+    EXPECT_EQ(NOERROR, list->PeekLast(fetched)) << "PeekLast of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "PeekLast gives nothing";
+
+    fetched = IInteger::Probe(CoreUtils::Box(7));
+    EXPECT_EQ(NOERROR, list->Poll(fetched)) << "Poll of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "Poll gives nothing";
+
+    fetched = IInteger::Probe(CoreUtils::Box(7));
+    EXPECT_EQ(NOERROR, list->PollFirst(fetched)) << "PollFirst of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "PollFirst gives nothing";
+
+    fetched = IInteger::Probe(CoreUtils::Box(7));
+    EXPECT_EQ(NOERROR, list->PollLast(fetched)) << "PollLast of an empty list";
+    EXPECT_EQ(nullptr, fetched.Get()) << "PollLast gives nothing";
+
+    EXPECT_EQ(0, SizeOf(list)) << "polling nothing leaves nothing changed";
+}
+
+//-------------------------------------------------------------------------
+// Which indexes fall inside the list and which do not.
+//
+// LinkedList asks using two different questions, though it says "index" for
+// both. Asking for an element (get, set, remove) admits only indexes that
+// stand for something already there: 0 .. size-1. Asking for a place (add
+// at an index, or a list iterator starting there) admits one past the end
+// as well: 0 .. size. Android draws the same line with
+// checkElementIndex and checkPositionIndex.
+//-------------------------------------------------------------------------
+
+TEST(LinkedListTest, AnIndexAskedOfAListThatDoesNotReachIt)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_TRUE(list != nullptr);
+
+    AutoPtr<IInteger> zero = CoreUtils::Box(0);
+    AutoPtr<IInteger> one = CoreUtils::Box(1);
+    AutoPtr<IInteger> two = CoreUtils::Box(2);
+    EXPECT_EQ(NOERROR, list->Add(zero));
+    EXPECT_EQ(NOERROR, list->Add(one));
+    EXPECT_EQ(NOERROR, list->Add(two));
+    ASSERT_EQ(3, SizeOf(list));
+
+    // The further end is one step short of the size for these three.
+    static const Integer OUTSIDE[] = { -1, 3, 4, 100 };
+    for (Integer i = 0; i < 4; ++i) {
+        Integer index = OUTSIDE[i];
+
+        AutoPtr<IInterface> got = IInteger::Probe(CoreUtils::Box(7));
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Get(index, got))
+                << "Get at " << index;
+
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  list->Set(index, CoreUtils::Box(9)))
+                << "Set at " << index;
+
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Remove(index))
+                << "Remove at " << index;
+    }
+
+    // The last place there is, is still within reach.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, list->Get(2, got)) << "Get at the last index";
+    EXPECT_EQ(2, IntOf(got)) << "what stands at the last index";
+
+    // Nothing was changed by anything that was refused.
+    EXPECT_EQ(3, SizeOf(list)) << "a list that refused has not been changed";
+    EXPECT_EQ(NOERROR, list->Get(0, got));
+    EXPECT_EQ(0, IntOf(got)) << "the first is still first";
+}
+
+TEST(LinkedListTest, APlaceAskedOfAListReachesOneStepFurther)
+{
+    // A place is not an element: adding at index size appends, and asking
+    // for an iterator that begins one past the end is allowed. Those two
+    // are the difference between the two questions.
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_TRUE(list != nullptr);
+
+    AutoPtr<IInteger> zero = CoreUtils::Box(0);
+    EXPECT_EQ(NOERROR, list->Add(0, zero)) << "adding at the end of an empty list";
+    ASSERT_EQ(1, SizeOf(list));
+
+    EXPECT_EQ(NOERROR, list->Add(1, CoreUtils::Box(1)))
+            << "adding at index size appends";
+    ASSERT_EQ(2, SizeOf(list));
+
+    EXPECT_EQ(NOERROR, list->Add(0, CoreUtils::Box(-1)))
+            << "adding at the beginning";
+    ASSERT_EQ(3, SizeOf(list));
+
+    // Now the list holds -1, 0, 1 in that order.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, list->Get(0, got));
+    EXPECT_EQ(-1, IntOf(got)) << "what adding at the beginning put first";
+    EXPECT_EQ(NOERROR, list->Get(1, got));
+    EXPECT_EQ(0, IntOf(got));
+    EXPECT_EQ(NOERROR, list->Get(2, got));
+    EXPECT_EQ(1, IntOf(got));
+
+    // But one past this end is one past every end.
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Add(4, CoreUtils::Box(4)))
+            << "adding two past the end";
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, list->Add(-1, CoreUtils::Box(4)))
+            << "adding below the beginning";
+    EXPECT_EQ(3, SizeOf(list)) << "a list that refused has not been changed";
+}
+
+//-------------------------------------------------------------------------
+// A deque gives back in one order from one end and the other order from
+// the other.
+//-------------------------------------------------------------------------
+
+TEST(LinkedListTest, WhatGoesInAtEachEndAndComesOutAgain)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_TRUE(list != nullptr);
+
+    // push/pop is the stack reading of it: last in, first out. push puts
+    // at the front, so what was pushed last is what pop hands back.
+    EXPECT_EQ(NOERROR, list->Push(CoreUtils::Box(10)));
+    EXPECT_EQ(NOERROR, list->Push(CoreUtils::Box(20)));
+    EXPECT_EQ(NOERROR, list->Push(CoreUtils::Box(30)));
+    ASSERT_EQ(3, SizeOf(list));
+
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, list->Pop(got));
+    EXPECT_EQ(30, IntOf(got)) << "pop takes what was pushed last";
+    EXPECT_EQ(NOERROR, list->Pop(got));
+    EXPECT_EQ(20, IntOf(got));
+    EXPECT_EQ(NOERROR, list->Pop(got));
+    EXPECT_EQ(10, IntOf(got));
+    EXPECT_EQ(0, SizeOf(list));
+
+    // And it is empty now, so it refuses again - the list has come back
+    // to the state the first of these cases began in.
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Pop(got))
+            << "a stack that has been emptied refuses to pop";
+
+    // addLast/getLast and addFirst/getFirst are the two ends.
+    EXPECT_EQ(NOERROR, list->AddLast(CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, list->AddLast(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->AddFirst(CoreUtils::Box(3)));
+    ASSERT_EQ(3, SizeOf(list));
+
+    EXPECT_EQ(NOERROR, list->GetFirst(got));
+    EXPECT_EQ(3, IntOf(got)) << "what addFirst put first";
+    EXPECT_EQ(NOERROR, list->GetLast(got));
+    EXPECT_EQ(2, IntOf(got)) << "what addLast put last";
+
+    EXPECT_EQ(NOERROR, list->RemoveFirst());
+    EXPECT_EQ(NOERROR, list->RemoveLast());
+    ASSERT_EQ(1, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->GetFirst(got));
+    EXPECT_EQ(1, IntOf(got)) << "only the middle one is left";
 }
