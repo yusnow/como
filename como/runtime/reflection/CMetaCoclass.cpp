@@ -618,6 +618,29 @@ ECode CMetaCoclass::BuildInterfaceMethodLocked(
             return E_RUNTIME_EXCEPTION;
         }
 
+        /**
+         * Whether there is a place to put it in is asked before it is put in:
+         * how many methods this list was made to hold is counted in
+         * GetMethodNumber() as four, plus one less than four for every
+         * interface - and an interface that is answered for fewer than four
+         * methods is counted as giving back a place it does not give back, so
+         * the number counted there can come out smaller than the number of
+         * places this loop walks.
+         *
+         * Not asking is what used to let index walk past the end of the list:
+         * the walk that follows in BuildAllMethods() asks every method it
+         * counts, and a place past the end of the list holds nothing to ask a
+         * name of. Array<T>::Set answers nothing and says nothing but a word
+         * in the log, so the place is asked about here.
+         */
+        if ((index < 0) || (index >= mMethods.GetLength())) {
+            Logger::E("CMetaCoclass",
+                      "A coclass whose methods do not fit the list they were"
+                      " counted into: index %d of %d.",
+                      index, mMethods.GetLength());
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+
         mMethods.Set(index, mmObj);
         index++;
     }

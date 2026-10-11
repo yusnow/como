@@ -2394,6 +2394,128 @@ TEST(MetaFromBytes, ACoclassThatSaysItImplementsNoInterfaceAtAll)
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
 }
 
+/**
+ * How many methods an interface is answered for: the ones it declares itself,
+ * and the ones the interface it is built on is answered for. It is the number
+ * a coclass counts its own methods from.
+ */
+static Integer MethodNumberOfTheInterface(
+    /* [in] */ Array<Byte>& bytes,
+    /* [in] */ Integer index)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaInterface** intfs = reinterpret_cast<como::MetaInterface**>(
+                                        InTheBlock(block, mc->mInterfaces));
+    if (nullptr == intfs) {
+        return -1;
+    }
+
+    Integer number = 0;
+    // The chain ends at an interface that is built on nothing: a chain that
+    // comes back to where it started is not what this is looking for, and it
+    // is asked about in another case.
+    for (Integer i = index, step = 0;
+                (i >= 0) && (i < mc->mInterfaceNumber) &&
+                                (step <= mc->mInterfaceNumber);  step++) {
+        como::MetaInterface* mi = reinterpret_cast<como::MetaInterface*>(
+                                            InTheBlock(block, intfs[i]));
+        if (nullptr == mi) {
+            break;
+        }
+        number += mi->mMethodNumber;
+        i = mi->mBaseInterfaceIndex;
+    }
+    return number;
+}
+
+/**
+ * The four methods every interface is built on - AddRef, Release, Probe,
+ * GetInterfaceID - are counted in before the ones an interface declares, so
+ * an interface that is answered for fewer than four of them is counted as
+ * giving back a place it does not give back.
+ */
+static Integer AnInterfaceThatIsAnsweredForFewerThanFourMethods(
+    /* [in] */ Array<Byte>& bytes)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+
+    for (Integer i = 0;  i < mc->mInterfaceNumber;  i++) {
+        Integer number = MethodNumberOfTheInterface(bytes, i);
+        if ((number >= 0) && (number < 4)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/**
+ * A coclass that says it implements an interface that is answered for fewer
+ * methods than the four every interface is built on. That is in range - it is
+ * one of the interfaces of this component - and the metadata is taken in, so
+ * what it is about is the walk that comes after: the number of methods is
+ * counted from what each interface answers, and counting an interface that
+ * answers fewer than four makes the number come out smaller than the number of
+ * places the methods are put in.
+ *
+ * What used to happen then is that the walk went on past the end of the list
+ * it had counted, and asked a name of a place past the end, which holds
+ * nothing.
+ */
+TEST(MetaFromBytes, ACoclassWhoseInterfaceIsAnsweredForFewerMethodsThanAreCountedIn)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    Integer intf = AnInterfaceThatIsAnsweredForFewerThanFourMethods(bytes);
+    ASSERT_GE(intf, 0);
+
+    ASSERT_GT(SetEveryCoclassInterfaceIndex(bytes, intf), 0);
+
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR,
+                CoGetComponentMetadataFromBytes(bytes, nullptr, component));
+    ASSERT_TRUE(nullptr != component);
+
+    Integer klassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(klassNumber));
+    ASSERT_GT(klassNumber, 0);
+
+    Array<IMetaCoclass*> klasses(klassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(klasses));
+
+    Long refused = 0;
+    Long asked = 0;
+    for (Integer i = 0;  i < klassNumber;  i++) {
+        IMetaCoclass* mk = klasses[i];
+        if (nullptr == mk) {
+            continue;
+        }
+
+        Integer number = 0;
+        ECode ec = mk->GetMethodNumber(number);
+        if (FAILED(ec)) {
+            refused++;
+            continue;
+        }
+
+        Array<IMetaMethod*> methods(number);
+        ec = mk->GetAllMethods(methods);
+        if (FAILED(ec)) {
+            refused++;
+            continue;
+        }
+        asked += number;
+    }
+
+    // A list of methods that cannot be filled in is a list that is not
+    // answered: it is not walked past its end.
+    EXPECT_GT(refused, 0);
+    printf("[fewer-than-four] interface %d: %lld refused, %lld asked\n",
+                                                    intf, refused, asked);
+}
+
 TEST(MetaFromBytes, NumbersChangedAtRandomAreEitherRefusedOrAnswered)
 {
     Array<Byte> whole = TheMetadataOfLibcore();
