@@ -1166,3 +1166,52 @@ TEST(LinkedListTest, WhatGoesInAtEachEndAndComesOutAgain)
     EXPECT_EQ(NOERROR, list->GetFirst(got));
     EXPECT_EQ(1, IntOf(got)) << "only the middle one is left";
 }
+
+//-------------------------------------------------------------------------
+// A list asked to take itself in.
+//
+// addAll with the list itself standing for the collection is the one ask
+// that tells whether an implementation reads the collection as it goes or
+// takes it in whole first. Read it as it goes and every thing put on the end
+// is the next thing to be copied off it; there would be no end to that.
+// java/util/LinkedList takes the collection into an array before it links
+// anything (Object[] a = c.toArray(), then addAll(int, Collection) links
+// from that array), so what goes in is what was there when the call began.
+// One element in hand, one element goes in, two altogether.
+//-------------------------------------------------------------------------
+
+TEST(LinkedListTest, AListAskedToTakeInItselfDoublesWhatItHolds)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->AddLast(CoreUtils::Box(1)));
+    EXPECT_EQ(1, SizeOf(list));
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->AddAll(ICollection::Probe(list), &changed));
+    EXPECT_TRUE(changed) << "it did change";
+    EXPECT_EQ(2, SizeOf(list)) << "put in at the end of it";
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, list->Get(0, obj));
+    EXPECT_EQ(1, IntOf(obj)) << "the one that was there";
+    obj = nullptr;
+    EXPECT_EQ(NOERROR, list->Get(1, obj));
+    EXPECT_EQ(1, IntOf(obj)) << "the one that came in";
+
+    // And asked with a place named for it: with one element in hand the
+    // place after it is the end of it, so it comes to the same two.
+    AutoPtr<ILinkedList> other = NewLinkedList();
+    ASSERT_NE(nullptr, other.Get());
+    EXPECT_EQ(NOERROR, other->AddLast(CoreUtils::Box(1)));
+    changed = false;
+    EXPECT_EQ(NOERROR, other->AddAll(1, ICollection::Probe(other), &changed));
+    EXPECT_TRUE(changed) << "it did change";
+    EXPECT_EQ(2, SizeOf(other)) << "put in at the place named for it";
+
+    AutoPtr<IInterface> first, second;
+    EXPECT_EQ(NOERROR, other->Get(0, first));
+    EXPECT_EQ(NOERROR, other->Get(1, second));
+    EXPECT_EQ(1, IntOf(first));
+    EXPECT_EQ(1, IntOf(second));
+}

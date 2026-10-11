@@ -60,7 +60,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 |---|---|---:|---:|---|---|
 | CTreeMap | TreeMapTest | 99 | 33 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
                      见 §5.4） |
-| CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
+| CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
@@ -161,8 +161,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CTreeMap | 2 | 1 例改前红（已修，见 §5.4）；1 例通过 |
 | 本轮 | CTreeMap | 1 | 视图托住父图的契约（见 §5.5；改前改后都通过） |
 | 本轮 | CTreeMap | 4 | 4/4 通过；实现正确，含 1 例我先把次序断言反了（见 §6.1） |
+| 本轮 | CLinkedList | 1 | 通过；addAll 自己加自己，实现正确（此前是唯一没覆盖到的 addAll 情形） |
 
-累计新增 74 个用例，全部实际执行。
+累计新增 75 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -353,6 +354,17 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
   行为用例走它：四种「含不含端点」组合的走序、无界那一侧的开放路径（此处没有区间端点
   可停，全靠内部的无界哨兵）、空区间的十七问、以及从窗口取出时对父图的影响。
 
+- **`CLinkedList`：整份 port 逐个方法对过 Android 的 49 例，均已覆盖且都对。**
+  `addAll` 是先 `c->ToArray()` 拍一份快照再挂节点的（与 Java 的
+  `Object[] a = c.toArray()` 同一个决定），所以**把自己加给自己**才是安全的：
+  边读边加的话，每挂上去一个就成了下一个要抄走的，没有尽头。本轮补的正是这一例
+  （一个元素进去、一个元素加进来、总共两个），原先覆盖到了追加、插到指定下标、
+  空集合与 null，独独漏了自加。列表迭代器三家 `Remove` / `Set` / `Add` 的判定次序
+  也与 Java 一致（`Remove` 先查并发再查有没有上一步；`Set` 反过来）。
+  `DescendingIterator` 的构造函数里 `Integer index;` 没给初值又丢掉了 `GetSize` 的
+  回答 —— 但构造函数无处可报 错码，且 `GetSize` 只是取 `mSize`、恒答 NOERROR，
+  **没有抓得到它的情形，不冒充缺陷**。
+
 ### 6.1 本轮我一度写错的一条预期（记录以免重犯）
 
 断言 `getNumericValue('T') == -1`，COMO 答 29。**是预期错了，不是实现对错。**
@@ -413,7 +425,7 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2446** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2447** 例。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮
