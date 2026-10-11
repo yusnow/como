@@ -475,16 +475,26 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    `Class` 接口**上 —— `como::core::IntegerStatic::Class`、
    `BooleanStatic::Class`、`FloatStatic::Class`、`DoubleStatic::Class`、
    `ByteStatic::Class`、`ShortStatic::Class`、`LongStatic::Class`，由对应
-   coclass 一并服务它，调用方 `Probe` 出来再逐方法调用。三个要点：
+   coclass 一并服务它，调用方 `Probe` 出来再逐方法调用。几条要点：
    (a) `Class` 这个名字一个 namespace 里只能有一份，所以每个 coclass 各自
    开一个 namespace；
    (b) 一个 `Class` 接口只放它自己那个 coclass 的静态方法，不混放；
    (c) 交回对象的方法声明成 `[out] I<Xxx>&& result`（`valueOf`、`decode`
    就是这样），交回值的声明成 `[out] <Type>& result`，两者可以同接口共存。
-   两个踩到的坑：**CDL 里 out 参数的接口名要写全限定**（`como::core::IBoolean`，
-   嵌套 namespace 里写短名 cdlc 报 "was not declared in this scope"）；
-   **新 Class 接口的 include 必须排在被引用接口的 include 之后**（core.cdl
-   里几个 `XxxClass.cdl` 要放在 `I<Xxx>.cdl` 之后，否则 cdlc 同样报未声明）。
+   两个踩到的坑，其实是同一个根因的两面 —— **cdlc 单遍解析、先声明后使用，没有
+   前向声明**：
+   (d) CDL 里 out 参数的接口名要写全限定（`como::core::IBoolean`）—— 嵌套
+   namespace 不向上查外层，写短名 cdlc 报 "was not declared in this scope"；
+   (e) 新 `Class` 接口的 `include` 必须排在**它自己引用的那个接口**之后 —— 同一
+   个错，另一种触发方式。实测（core.cdl，同一条 cdlc 命令只动 include 位置）：
+   `ByteClass.cdl` 挪到最前面（早于 `IByte.cdl`）→ rc=255，
+   `ByteClass.cdl [line 143, column 15] Type "como::core::IByte" was not
+   declared in this scope`，那一行正是 `Decode` 的 `[out] como::core::IByte&&
+   result`；紧跟在 `IByte.cdl` 之后、或像树里这样放末尾 → rc=0；而
+   `MathClass.cdl` 挪到最前面也是 rc=0，因为它一个接口都不引用。
+   **所以约束是「排在所引用的接口之后」，不是「排在所有 `I*.cdl` 之后」** —— 树里
+   把八个都放末尾只是图省事：它们一共引用 `IByte` / `IShort` / `IInteger` /
+   `ILong` / `IBoolean` / `IDouble` / `IFloat` 好几个，放末尾一定安全。
    另：改完 CDL 之后，测试目录里的生成头不会自己刷新 —— 要删掉该测试目录下的
    `libcore.cpp` 再 make（`GENERATED_SOURCES` 只列了这一个文件，cdlc 靠它
    被触发），否则编的还是旧接口。
