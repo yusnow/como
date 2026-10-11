@@ -825,6 +825,151 @@ TEST(VectorTest, ACapacityNobodyCouldHoldIsRefusedAndChangesNothing)
     EXPECT_EQ(sizeBefore, size);
 }
 
+//-------------------------------------------------------------------------
+// What a vector answers when it is asked whether it is another.
+//
+// These follow java/util/AbstractList.equals and .hashCode, which Vector and
+// ArrayList both inherit; harmony-tests VectorTest covers neither. The
+// contract has two halves and only holding them together says anything: two
+// lists that are the same as each other must hash alike, and being the same
+// as each other is decided element by element - not by what sort of list
+// either one is.
+//
+// Both questions are asked of IObject, which is what every como object
+// answers to; they are not on IVector.
+//-------------------------------------------------------------------------
+
+/** Whether one object answers that it is the same as another. */
+static ECode AskWhetherSame(
+    /* [in] */ IInterface* one,
+    /* [in] */ IInterface* other,
+    /* [out] */ Boolean& same)
+{
+    AutoPtr<IObject> first = IObject::Probe(one);
+    if (nullptr == first.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return first->Equals(other, same);
+}
+
+/** The number an object hashes to. */
+static ECode HashOf(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Long& hash)
+{
+    AutoPtr<IObject> object = IObject::Probe(obj);
+    if (nullptr == object.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return object->GetHashCode(hash);
+}
+
+TEST(VectorTest, WhatAVectorAnswersWhenAskedWhetherItIsAnother)
+{
+    // Two lists are the same when they hold the same things in the same
+    // order, and their hashes are worked out of those same things - so
+    // agreeing has to mean hashing alike.
+    AutoPtr<IVector> numbers = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, numbers.Get());
+
+    AutoPtr<IVector> sameNumbers = NewVectorOfNumbers(3);
+    ASSERT_NE(nullptr, sameNumbers.Get());
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, sameNumbers, same));
+    EXPECT_TRUE(same) << "two vectors holding the same things";
+
+    Long hash = 0, sameHash = 1;
+    ASSERT_EQ(NOERROR, HashOf(numbers, hash));
+    ASSERT_EQ(NOERROR, HashOf(sameNumbers, sameHash));
+    EXPECT_EQ(hash, sameHash) << "and therefore hashing alike";
+
+    // It is itself, even alone.
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, numbers, same));
+    EXPECT_TRUE(same) << "a vector is the same as itself";
+
+    // An ArrayList holding the same things is the same list. The decision is
+    // made over the elements and not over the kind - AbstractList.equals asks
+    // only that the other be a List - so this is the one that would catch
+    // comparing the classes instead.
+    AutoPtr<IArrayList> asArrayList;
+    ASSERT_EQ(NOERROR, CArrayList::New(ICollection::Probe(numbers),
+            IID_IArrayList, (IInterface**)&asArrayList));
+    ASSERT_NE(nullptr, asArrayList.Get());
+
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, asArrayList, same));
+    EXPECT_TRUE(same) << "a vector is the same as an array list holding the same";
+
+    Long arrayListHash = 2;
+    ASSERT_EQ(NOERROR, HashOf(asArrayList, arrayListHash));
+    EXPECT_EQ(hash, arrayListHash) << "and hashes to the same number";
+
+    // Order is part of what is held: the same numbers in another order are
+    // another list.
+    AutoPtr<IVector> reversed = NewVector();
+    ASSERT_NE(nullptr, reversed.Get());
+    EXPECT_EQ(NOERROR, reversed->AddElement(BoxInt(2)));
+    EXPECT_EQ(NOERROR, reversed->AddElement(BoxInt(1)));
+    EXPECT_EQ(NOERROR, reversed->AddElement(BoxInt(0)));
+
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, reversed, same));
+    EXPECT_FALSE(same) << "the same things in another order are not the same list";
+
+    // Nor is a shorter one, even when every element it holds agrees.
+    AutoPtr<IVector> shorter = NewVectorOfNumbers(2);
+    ASSERT_NE(nullptr, shorter.Get());
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, shorter, same));
+    EXPECT_FALSE(same) << "a shorter list is not the same list";
+    EXPECT_EQ(NOERROR, AskWhetherSame(shorter, numbers, same));
+    EXPECT_FALSE(same) << "and neither way round";
+
+    // Something that is no list at all is not the same as one, whatever it
+    // holds.
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, BoxInt(0), same));
+    EXPECT_FALSE(same) << "a vector is not the same as a number";
+    EXPECT_EQ(NOERROR, AskWhetherSame(numbers, nullptr, same));
+    EXPECT_FALSE(same) << "a vector is not the same as nothing";
+}
+
+TEST(VectorTest, WhatNothingAtAllHashesToAndIsTheSameAs)
+{
+    // AbstractList.hashCode begins at one and folds each element in as
+    // 31*hash + e.hashCode(), so an empty list hashes to one and not to
+    // nothing. That is the reason the number is worth asking for at all.
+    AutoPtr<IVector> empty = NewVector();
+    ASSERT_NE(nullptr, empty.Get());
+
+    AutoPtr<IVector> alsoEmpty = NewVector();
+    ASSERT_NE(nullptr, alsoEmpty.Get());
+
+    Long hash = -1, alsoHash = -2;
+    ASSERT_EQ(NOERROR, HashOf(empty, hash));
+    ASSERT_EQ(NOERROR, HashOf(alsoEmpty, alsoHash));
+    EXPECT_EQ(1, hash) << "what nothing at all hashes to";
+    EXPECT_EQ(1, alsoHash) << "and again";
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, AskWhetherSame(empty, alsoEmpty, same));
+    EXPECT_TRUE(same) << "nothing is the same as nothing";
+
+    // A list holding nothing is not a list holding a single null: the null is
+    // still an element, so it is counted and it changes the hash.
+    AutoPtr<IVector> holdingNothing = NewVector();
+    ASSERT_NE(nullptr, holdingNothing.Get());
+    EXPECT_EQ(NOERROR, holdingNothing->AddElement(nullptr));
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, holdingNothing->GetSize(size));
+    EXPECT_EQ(1, size) << "a null element is still an element";
+
+    Long holdHash = -3;
+    ASSERT_EQ(NOERROR, HashOf(holdingNothing, holdHash));
+    EXPECT_NE(hash, holdHash) << "holding nothing is not the same as being empty";
+
+    EXPECT_EQ(NOERROR, AskWhetherSame(empty, holdingNothing, same));
+    EXPECT_FALSE(same) << "and the two are not the same list";
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

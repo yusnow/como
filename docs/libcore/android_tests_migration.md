@@ -59,12 +59,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
 | CTreeMap | TreeMapTest | 99 | 26 | 部分迁移 | 前几轮：空键 14 例（发现并修 headMap/tailMap 缺陷） |
-| CLinkedList | LinkedListTest | 94 | 21 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
+| CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
-| CCharacter | CharacterTest | 70 | 8 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
+| CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 17 | 尚未迁移 |  |
-| CVector | VectorTest | 61 | 14 | 尚未迁移 |  |
-| CMath | MathTest | 60 | 12 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
+| CVector | VectorTest | 61 | 16 | 部分迁移 | 本轮：equals/hashCode 契约 2 例（此前这两个方法零覆盖） |
+| CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
 | CFile | FileTest | 59 | 6 | 尚未迁移 |  |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
 | CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
@@ -75,8 +75,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CLong | LongTest | 44 | 7 | 尚未迁移 |  |
 | CProperties | PropertiesTest | 42 | 21 | 尚未迁移 |  |
 | CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
-| CFloat | FloatTest | 38 | 7 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
-| CDouble | DoubleTest | 38 | 8 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
+| CFloat | FloatTest | 38 | 11 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
+| CDouble | DoubleTest | 38 | 12 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
 | CByte | ByteTest | 37 | 7 | 尚未迁移 |  |
@@ -155,8 +155,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 上一轮 | CDouble / CFloat / CMath | 16 | Double 4/4、Float 4/4 改前红；全部通过 |
 | 本轮 | CCharacter | 7 | 7/7 通过；实现正确，见下方「写错的预期」 |
 | 本轮 | CLinkedList | 5 | 5/5 通过；实现正确 |
+| 本轮 | CVector | 2 | 2/2 通过；实现正确（equals/hashCode 此前零覆盖） |
 
-累计新增 63 个用例，全部实际执行。
+累计新增 65 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -199,6 +200,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
   `Remove(index)`，0..size-1）与位置下标（`Add(index,obj)`，0..size）的分界
   也正确。
 
+- **`CVector`**：`Equals` 与 `AbstractList.equals`（Android 第 512-527 行）逐行一致
+  —— 按元素逐个比、只要求对方是一个 List；`GetHashCode` 在 32 位里按
+  `31*hash + e.hashCode()` 累积再扩到 `Long`，与 `AbstractList.hashCode` 同。
+  用例里含「装同样元素的 Vector 与 ArrayList 相等且哈希相同」这条跨类别检验，
+  那正是能抓住「比成了类而不是元素」的一条。仍未覆盖：`Clone` 与 `ToString`
+  —— 它们的签名不在 `IVector` 上（要走 `IObject`），本轮未做。
+
 ### 6.1 本轮我一度写错的一条预期（记录以免重犯）
 
 断言 `getNumericValue('T') == -1`，COMO 答 29。**是预期错了，不是实现对错。**
@@ -234,13 +242,15 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
    `CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`。
    Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo` 答的是
    `E_NULL_POINTER_EXCEPTION`，项目内部就不一致。改动面跨七个类。
-2. **`LinkedList` 的下标检查往 stderr 写 ERROR**：`CheckElementIndex` 与
+2. **`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**：`CheckElementIndex` 与
    `CheckPositionIndex` 在返回的当下还调
    `Logger::E("LinkedList", OutOfBoundsMsg(index))`。越界是契约里定义好的
    回答（调用方能从 ECode 拿到），每撞一次就写一条 ERROR 是噪声；按本任务
    的要求「不要把预期中的边界条件当错误日志输出」，这里宜降级或不写。本轮
-   未改（会牵动 libcore 里同模式的其他集合类）。
+   未改（会牵动 libcore 里同模式的其他集合类）。`Vector` 同模式：`SetSize`、
+   `GetElementAt`、`InsertElementAt`、`RemoveElementAt`、`IndexOf(obj,index)`、
+   `LastIndexOf(obj,index)`、`Constructor(initialCapacity)` 在返回的当下也各写一条。
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2435** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2437** 例。
