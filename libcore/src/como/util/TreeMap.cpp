@@ -1833,6 +1833,7 @@ ECode TreeMap::NavigableSubMap::Constructor(
     mToEnd = toEnd;
     mHi = hi;
     mHiInclusive = hiInclusive;
+    mHoldRef = holdRef;
 
     if (mHoldRef) {
         REFCOUNT_ADD(mMap);

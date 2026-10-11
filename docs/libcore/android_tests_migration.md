@@ -58,7 +58,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
-| CTreeMap | TreeMapTest | 99 | 28 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
+| CTreeMap | TreeMapTest | 99 | 29 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
                      见 §5.4） |
 | CLinkedList | LinkedListTest | 94 | 26 | 部分迁移 | 本轮：5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 12 | 尚未迁移 |  |
@@ -159,8 +159,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CVector | 2 | 2/2 通过；实现正确（equals/hashCode 此前零覆盖） |
 | 本轮 | CTreeSet | 2 | 1 例改前红（已修，见 §5.3）；equals/hashCode 1 例通过 |
 | 本轮 | CTreeMap | 2 | 1 例改前红（已修，见 §5.4）；1 例通过 |
+| 本轮 | CTreeMap | 1 | 视图托住父图的契约（见 §5.5；改前改后都通过） |
 
-累计新增 69 个用例，全部实际执行。
+累计新增 70 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -275,6 +276,46 @@ return NOERROR;
 `DescendingMap` 传的 `fromStart` 或 `toEnd` 为真，那个「两端非零」的检查根本进
 不去，它们从来在所查验的情形下拒不了。一并修是对的，但不要把它们各算作证据。
 
+### 5.5 视图要不要托住父图，原本取决于它落在哪块内存上（本轮）
+
+这是 §5.4 那位 `NavigableSubMap::Constructor` 的另一半。
+
+`headMap` / `tailMap` / `subMap` 交给它的最后一个实参是 `true`（托住父图 —— 窗口
+要能在别人都放手之后照样答话）；而 `TreeMap::DescendingMap` 传的是 `false`（它把
+这个视图缓存进 `mDescendingMap` 成员，再托住父图就是一个走不出来的环）。构造者画
+这条线画得很清楚。
+
+可是 Constructor 照的是**成员** `mHoldRef`：
+
+```cpp
+if (mHoldRef) {                 // 成员，不是形参 holdRef
+    REFCOUNT_ADD(mMap);
+}
+```
+
+而**全树没有任何一处给 `mHoldRef` 赋过值**（`grep "mHoldRef *="` 零命中），同一批
+成员 `mFromStart` / `mToEnd` / `mLoInclusive` / `mHiInclusive` 也都没有默认初值 ——
+它们只由 Constructor 填。**读未初始化的成员本身就是未定义行为**，只是恰好常见读到
+的那个非零值让临时视图看着是对的。
+
+当时的两种后果都不能算对：
+
+- 读到的恰好非零 → `DescendingMap` 也托住了父图 → **成环，图与视图谁也不会被放
+  走**；而 `false` 正是为了避免这个环才传的。
+- 读到的恰好为零 → 临时视图不托住父图 → 调用方一放手，窗口就指着一块已被放掉的
+  地方。
+
+改法：Constructor 里补一句 `mHoldRef = holdRef;`，让「要不要托住」回到调用方那儿
+—— 它是唯一知道这件事的人。
+
+**证据的边界（要说清）**：这一处**没有改红变绿的对照**。本轮加的用例
+`AViewKeepsTheMapItLooksOnAlive`（放开 owner、只用窗口、再问窗口的大小）**改前改
+后都通过** —— 说明这台机器上那块废料恰好读到非零，临时视图意外地是对的。所以这条
+用例**不能算这条修复的红证据**，它守的是那份契约：窗口答得出话来，不该取决于它落
+在哪块内存上。真正能定量的一半（`DescendingMap` 的环造成的泄漏）在这棵 release 树
+里量不了 —— 套件设了 `detect_leaks=0`，LeakSanitizer 不跑，也没有别的法子问「它到
+底被放掉了没有」。所以此处按「读未初始化成员、先前的正确是巧合」来修，不冒充证据。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -292,11 +333,10 @@ return NOERROR;
   相等只问**大小相同**且**含有对方每一个元素**，不问存放顺序（这与链表相反，
   链表的顺序是全部）；哈希是各元素哈希之**和**、起于 0，空集答 0 —— 注意这与
   链表的「起于 1、空表答 1」不同，两种容器各自的数都对。
-- **`CTreeMap`**：同一个 `NavigableSubMap::Constructor` 里还有一处疑点，**本轮未
-  修**：形参叫 `holdRef`，但 `REFCOUNT_ADD(mMap)` 判的是成员 `mHoldRef`（第
-  1837 行），两者未必是一回事；把最后一个实参当作「要不要持住引用」传进来的调用方，
-  它的选择可能被忽略（成员由另一条初始化链决定）。要判得动，先弄清 `mHoldRef` 在
-  默认构造后的值是什么、以及哪一处才是真正想说的那个开关。**只见 indicative，未有证据。**
+- **`CTreeMap`**：子图的 Constructor 曾去读从未被赋值的成员 `mHoldRef`
+  （形参 `holdRef` 一路未被使用）来决定要不要托住父图 —— **已在 §5.5 修
+  好**，补上 `mHoldRef = holdRef;`。同一批成员也都没有默认初值，所以这个构造函数
+  一旦中途拒掉就一个都不会被写上 —— 那正是上一轮 §5.4 把它看紧之后才不再危险的。
 - **`CVector`**：`Equals` 与 `AbstractList.equals`（Android 第 512-527 行）逐行一致
   —— 按元素逐个比、只要求对方是一个 List；`GetHashCode` 在 32 位里按
   `31*hash + e.hashCode()` 累积再扩到 `Long`，与 `AbstractList.hashCode` 同。
@@ -350,7 +390,7 @@ return NOERROR;
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2441** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2442** 例。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮

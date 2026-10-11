@@ -1474,6 +1474,53 @@ TEST(TreeMapTest, ARangeAskedForBackToFrontThroughAWindowIsRefused)
     EXPECT_EQ(7, size) << "2 3 4 5 6 7 8";
 }
 
+//-------------------------------------------------------------------------
+// A view keeps what it looks on.
+//
+// TreeMap hands HeadMap / TailMap / SubMap their NavigableSubMap with
+// holdRef = true, which is to say: hold the map you are a window on, so
+// that the window still answers after everybody else has let it go.
+// (The one exception is DescendingMap, which is cached in the map itself
+// and passes false - holding there would be a loop that nothing could
+// ever come out of.)
+//
+// NavigableSubMap::Constructor decides to add that reference by asking a
+// member, mHoldRef, that nothing in the tree ever assigns; its own
+// holdRef argument goes unused. So whether the window holds the map up is
+// left to whatever the object happened to be made of - which is exactly
+// the kind of thing this case is here to pin down.
+//-------------------------------------------------------------------------
+
+TEST(TreeMapTest, AViewKeepsTheMapItLooksOnAlive)
+{
+    AutoPtr<INavigableMap> source;
+    CTreeMap::New(IID_INavigableMap, (IInterface**)&source);
+    ASSERT_NE(nullptr, source.Get());
+
+    AutoPtr<IMap> asMap = IMap::Probe(source);
+    ASSERT_NE(nullptr, asMap.Get());
+    for (Integer i = 0; i < 10; ++i) {
+        ASSERT_EQ(NOERROR, asMap->Put(CoreUtils::Box(i), CoreUtils::Box(i)));
+    }
+
+    AutoPtr<INavigableMap> view;
+    ASSERT_EQ(NOERROR, source->HeadMap(CoreUtils::Box(5), true, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IMap::Probe(view)->GetSize(size));
+    EXPECT_EQ(6, size) << "0 1 2 3 4 5, the far end counted in";
+
+    // Let go of the map itself. The window is still in hand, and holding
+    // the map up is the whole reason that true was passed for holdRef.
+    asMap = nullptr;
+    source = nullptr;
+
+    size = -1;
+    EXPECT_EQ(NOERROR, IMap::Probe(view)->GetSize(size));
+    EXPECT_EQ(6, size) << "a window keeps what it looks on alive";
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
