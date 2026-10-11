@@ -183,5 +183,59 @@ ECode CByte::ToUnsignedLong(
     return NOERROR;
 }
 
+ECode CByte::Compare(
+    /* [in] */ Byte value,
+    /* [in] */ Byte anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    return NOERROR;
+}
+
+ECode CByte::HashCode(
+    /* [in] */ Byte value,
+    /* [out] */ Integer& result)
+{
+    result = static_cast<Integer>(value);
+    return NOERROR;
+}
+
+ECode CByte::ToHexString(
+    /* [in] */ Byte value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToHexString(static_cast<Integer>(value) & 0xff, false, 2);
+    return NOERROR;
+}
+
+ECode CByte::Decode(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IByte>& result)
+{
+    Integer radix;
+    String number;
+    FAIL_RETURN(StringUtils::RadixAndNumberOfTheText(str, radix, number));
+
+    Byte value;
+    FAIL_RETURN(StringUtils::ParseByte(number, radix, value));
+    return CByte::New(value, IID_IByte, (IInterface**)&result);
+}
+
+ECode CByte::ValueOf(
+    /* [in] */ Byte value,
+    /* [out] */ AutoPtr<IByte>& result)
+{
+    return CByte::New(value, IID_IByte, (IInterface**)&result);
+}
+
+ECode CByte::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IByte>& result)
+{
+    Byte value;
+    FAIL_RETURN(StringUtils::ParseByte(str, value));
+    return CByte::New(value, IID_IByte, (IInterface**)&result);
+}
+
 }  // namespace core
 }  // namespace como

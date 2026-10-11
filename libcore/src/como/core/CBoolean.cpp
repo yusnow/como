@@ -15,13 +15,20 @@
 //=========================================================================
 
 #include "como/core/CBoolean.h"
+#include "como/core/StringUtils.h"
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_3(CBoolean, SyncObject, IBoolean, IComparable, ISerializable);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::BooleanStatic::Class;
+using como::core::BooleanStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_4(CBoolean, SyncObject, IBoolean, IComparable, ISerializable,
+        Class);
 
 COMO_OBJECT_IMPL(CBoolean);
 
@@ -30,6 +37,81 @@ ECode CBoolean::Constructor(
 {
     mValue = value;
     return NOERROR;
+}
+
+ECode CBoolean::ParseBoolean(
+    /* [in] */ const String& str,
+    /* [out] */ Boolean& value)
+{
+    value = str.EqualsIgnoreCase("true");
+    return NOERROR;
+}
+
+ECode CBoolean::ToString(
+    /* [in] */ Boolean value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CBoolean::Compare(
+    /* [in] */ Boolean value,
+    /* [in] */ Boolean anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value == anotherValue) ? 0 : (value ? 1 : -1);
+    return NOERROR;
+}
+
+ECode CBoolean::HashCode(
+    /* [in] */ Boolean value,
+    /* [out] */ Integer& result)
+{
+    result = value ? 1231 : 1237;
+    return NOERROR;
+}
+
+ECode CBoolean::LogicalAnd(
+    /* [in] */ Boolean value,
+    /* [in] */ Boolean anotherValue,
+    /* [out] */ Boolean& result)
+{
+    result = value && anotherValue;
+    return NOERROR;
+}
+
+ECode CBoolean::LogicalOr(
+    /* [in] */ Boolean value,
+    /* [in] */ Boolean anotherValue,
+    /* [out] */ Boolean& result)
+{
+    result = value || anotherValue;
+    return NOERROR;
+}
+
+ECode CBoolean::LogicalXor(
+    /* [in] */ Boolean value,
+    /* [in] */ Boolean anotherValue,
+    /* [out] */ Boolean& result)
+{
+    result = value != anotherValue;
+    return NOERROR;
+}
+
+ECode CBoolean::ValueOf(
+    /* [in] */ Boolean value,
+    /* [out] */ AutoPtr<IBoolean>& result)
+{
+    return CBoolean::New(value, IID_IBoolean, (IInterface**)&result);
+}
+
+ECode CBoolean::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IBoolean>& result)
+{
+    return CBoolean::New(str.EqualsIgnoreCase("true"), IID_IBoolean,
+                                                    (IInterface**)&result);
 }
 
 ECode CBoolean::GetValue(

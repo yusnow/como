@@ -41,6 +41,7 @@ coclass CBoolean
    interface IBoolean;
    interface ISerializable;
    interface IComparable;
+   interface como::core::BooleanStatic::Class;
 }
 
 /**
@@ -116,6 +117,7 @@ coclass CDouble
     interface INumber;
     interface ISerializable;
     interface IComparable;
+    interface como::core::DoubleStatic::Class;
 }
 
 /**
@@ -141,6 +143,7 @@ coclass CFloat
     interface INumber;
     interface ISerializable;
     interface IComparable;
+    interface como::core::FloatStatic::Class;
 }
 
 /*
@@ -315,6 +318,136 @@ interface Class
         [in] Integer value,
         [in] Integer distance,
         [out] Integer& result);
+
+    /**
+     * Compares two numbers, the way java.lang.Integer.compare does: 0 when
+     * the two are the same, and otherwise -1 or 1 to say which of them is
+     * the lesser.
+     */
+    Compare(
+        [in] Integer value,
+        [in] Integer anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The greater of the two numbers, which is what java.lang.Integer.max
+     * answers.
+     */
+    Max(
+        [in] Integer value,
+        [in] Integer anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The lesser of the two numbers, which is what java.lang.Integer.min
+     * answers.
+     */
+    Min(
+        [in] Integer value,
+        [in] Integer anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The two numbers added together, which is what java.lang.Integer.sum
+     * answers.
+     */
+    Sum(
+        [in] Integer value,
+        [in] Integer anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The hash of a number, which is what java.lang.Integer.hashCode
+     * answers: the number itself.
+     */
+    HashCode(
+        [in] Integer value,
+        [out] Integer& result);
+
+    /**
+     * Writes the number out as digits of radix two, the way
+     * java.lang.Integer.toBinaryString does: -1 therefore reads as
+     * thirty-two ones.
+     */
+    ToBinaryString(
+        [in] Integer value,
+        [out] String& str);
+
+    /**
+     * As ToBinaryString above, in radix eight, as java.lang.Integer
+     * .toOctalString does.
+     */
+    ToOctalString(
+        [in] Integer value,
+        [out] String& str);
+
+    /**
+     * As ToBinaryString above, in radix sixteen, as java.lang.Integer
+     * .toHexString does.
+     */
+    ToHexString(
+        [in] Integer value,
+        [out] String& str);
+
+    /**
+     * Writes the number out as though it had no sign, the way
+     * java.lang.Integer.toUnsignedString does: -1 therefore reads as the
+     * number that is one past the greatest there is.
+     */
+    //@Class_5#
+    ToUnsignedString(
+        [in] Integer value,
+        [out] String& str);
+
+    /**
+     * As ToUnsignedString above, in the radix asked for, which is what
+     * java.lang.Integer.toUnsignedString(int, int) does. A radix outside
+     * MIN_RADIX to MAX_RADIX is refused with E_NUMBER_FORMAT_EXCEPTION.
+     */
+    //@Class_6#
+    ToUnsignedString(
+        [in] Integer value,
+        [in] Integer radix,
+        [out] String& str);
+
+    /**
+     * Reads the number as though it had no sign, widening it to a Long,
+     * which is what java.lang.Integer.toUnsignedLong answers.
+     */
+    ToUnsignedLong(
+        [in] Integer value,
+        [out] Long& result);
+
+    /**
+     * Reads the text as a number written the way a Java source may write it,
+     * which is what java.lang.Integer.decode does: a text beginning "0x",
+     * "0X" or "#" is read in radix sixteen, one beginning "0" in radix eight,
+     * and any other in radix ten, with a leading '-' or '+' setting the sign.
+     * A text that is not such a number is refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    Decode(
+        [in] String str,
+        [out] como::core::IInteger&& result);
+
+    /**
+     * An Integer object that holds value, the way java.lang.Integer.valueOf
+     * does: it is asked of the coclass, which is what hands out objects of
+     * this kind.
+     */
+    //@Class_7#
+    ValueOf(
+        [in] Integer value,
+        [out] como::core::IInteger&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Integer.valueOf(String) does.
+     */
+    //@Class_8#
+    ValueOf(
+        [in] String str,
+        [out] como::core::IInteger&& result);
 }
 
 }

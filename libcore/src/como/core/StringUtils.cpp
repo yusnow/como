@@ -231,6 +231,36 @@ ECode StringUtils::ParseDouble(
     return StringToReal::ParseDouble(s, value);
 }
 
+ECode StringUtils::RadixAndNumberOfTheText(
+    /* [in] */ const String& text,
+    /* [out] */ Integer& radix,
+    /* [out] */ String& number)
+{
+    Integer begin = 0;
+    Boolean negative = text.StartsWith("-");
+    if (negative || text.StartsWith("+")) {
+        begin = 1;
+    }
+
+    String rest = text.Substring(begin);
+    radix = 10;
+    if (rest.StartsWith("0x") || rest.StartsWith("0X")) {
+        radix = 16;
+        rest = rest.Substring(2);
+    }
+    else if (rest.StartsWith("#")) {
+        radix = 16;
+        rest = rest.Substring(1);
+    }
+    else if (rest.StartsWith("0") && (rest.GetLength() > 1)) {
+        radix = 8;
+        rest = rest.Substring(1);
+    }
+
+    number = negative ? String("-") + rest : rest;
+    return NOERROR;
+}
+
 static Char digits[] = {U'0', U'1', U'2', U'3', U'4', U'5', U'6', U'7', U'8', U'9', U'a', U'b',
                         U'c', U'd', U'e', U'f', U'g', U'h', U'i', U'j', U'k', U'l', U'm', U'n',
                         U'o', U'p', U'q', U'r', U's', U't', U'u', U'v', U'w', U'x', U'y', U'z'};

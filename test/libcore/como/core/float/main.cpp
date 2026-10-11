@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 #include <cmath>
 #include <limits>
+#include "como.core.FloatStatic.Class.h"
 
 using namespace como;
 using namespace como::core;
@@ -380,4 +381,150 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+/*------------------------------------------------------------------------
+ * como::core::FloatStatic::Class -- the static members of java.lang.Float.
+ *-----------------------------------------------------------------------*/
+static AutoPtr<FloatStatic::Class> GetFloatClass()
+{
+    AutoPtr<IFloat> object;
+    ECode ec = CFloat::New(0.0f, IID_IFloat, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return FloatStatic::Class::Probe(object.Get());
+}
+
+TEST(FloatTest, TestFloatClassIsServedByTheCoclass)
+{
+    ASSERT_NE(nullptr, GetFloatClass().Get());
+}
+
+TEST(FloatTest, TestParseFloatAndFloatToString)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Float value = 0.0f;
+    EXPECT_EQ(NOERROR, cls->ParseFloat(String("1.5"), value));
+    EXPECT_FLOAT_EQ(1.5f, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseFloat(String("-2.25e1"), value));
+    EXPECT_FLOAT_EQ(-22.5f, value);
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                                cls->ParseFloat(String("not a number"), value));
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString(1.5f, str));
+    EXPECT_STREQ("1.5", str.string());
+}
+
+TEST(FloatTest, TestFloatToHexString)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToHexString(3.0f, str));
+    EXPECT_STREQ("0x1.8p1", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(1.0f, str));
+    EXPECT_STREQ("0x1.0p0", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(0.0f, str));
+    EXPECT_STREQ("0x0.0p0", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(-2.0f, str));
+    EXPECT_STREQ("-0x1.0p1", str.string());
+}
+
+TEST(FloatTest, TestFloatIsNaNIsInfiniteIsFinite)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Float nan = std::numeric_limits<Float>::quiet_NaN();
+    Float inf = std::numeric_limits<Float>::infinity();
+
+    Boolean answer = false;
+    EXPECT_EQ(NOERROR, cls->IsNaN(nan, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsNaN(1.5f, answer));
+    EXPECT_FALSE(answer);
+
+    EXPECT_EQ(NOERROR, cls->IsInfinite(inf, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsInfinite(-inf, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsInfinite(1.5f, answer));
+    EXPECT_FALSE(answer);
+
+    EXPECT_EQ(NOERROR, cls->IsFinite(1.5f, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsFinite(nan, answer));
+    EXPECT_FALSE(answer);
+}
+
+TEST(FloatTest, TestFloatMaxMinSumCompare)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Float result = 0.0f;
+    EXPECT_EQ(NOERROR, cls->Max(1.0f, 2.0f, result));
+    EXPECT_FLOAT_EQ(2.0f, result);
+    EXPECT_EQ(NOERROR, cls->Min(1.0f, 2.0f, result));
+    EXPECT_FLOAT_EQ(1.0f, result);
+    EXPECT_EQ(NOERROR, cls->Sum(1.0f, 2.0f, result));
+    EXPECT_FLOAT_EQ(3.0f, result);
+
+    Integer order = 0;
+    EXPECT_EQ(NOERROR, cls->Compare(1.0f, 2.0f, order));
+    EXPECT_EQ(-1, order);
+    EXPECT_EQ(NOERROR, cls->Compare(2.0f, 1.0f, order));
+    EXPECT_EQ(1, order);
+    EXPECT_EQ(NOERROR, cls->Compare(2.0f, 2.0f, order));
+    EXPECT_EQ(0, order);
+}
+
+TEST(FloatTest, TestFloatBitsAndHashCode)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer bits = 0;
+    EXPECT_EQ(NOERROR, cls->FloatToIntBits(1.0f, bits));
+    EXPECT_EQ(0x3f800000, bits);
+
+    EXPECT_EQ(NOERROR, cls->FloatToRawIntBits(1.0f, bits));
+    EXPECT_EQ(0x3f800000, bits);
+
+    Float value = 0.0f;
+    EXPECT_EQ(NOERROR, cls->IntBitsToFloat(0x3f800000, value));
+    EXPECT_FLOAT_EQ(1.0f, value);
+
+    Integer hash = 0;
+    EXPECT_EQ(NOERROR, cls->HashCode(1.0f, hash));
+    EXPECT_EQ(0x3f800000, hash);
+}
+
+TEST(FloatTest, TestFloatValueOf)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IFloat> object;
+    ASSERT_EQ(NOERROR, cls->ValueOf(1.5f, object));
+    ASSERT_NE(nullptr, object.Get());
+
+    Float held = 0.0f;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_FLOAT_EQ(1.5f, held);
+
+    AutoPtr<IFloat> fromText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("2.5"), fromText));
+    ASSERT_NE(nullptr, fromText.Get());
+    EXPECT_EQ(NOERROR, fromText->GetValue(held));
+    EXPECT_FLOAT_EQ(2.5f, held);
 }

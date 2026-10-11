@@ -373,3 +373,77 @@ TEST(ByteTest, TestToUnsigned)
     EXPECT_EQ(NOERROR, cls->ToUnsignedLong((Byte)42, wide));
     EXPECT_EQ(42, wide);
 }
+
+
+TEST(ByteTest, TestByteCompareAndHashCode)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Compare((Byte)1, (Byte)2, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, cls->Compare((Byte)2, (Byte)1, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Compare((Byte)2, (Byte)2, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->HashCode((Byte)42, result));
+    EXPECT_EQ(42, result);
+}
+
+TEST(ByteTest, TestByteToHexString)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    // Two digits are always written, which is what java.lang.Byte.toHexString
+    // does: -1 therefore reads as "ff", not as "f" or as "ffffffff".
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToHexString((Byte)-1, str));
+    EXPECT_STREQ("ff", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString((Byte)0x1f, str));
+    EXPECT_STREQ("1f", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString((Byte)0, str));
+    EXPECT_STREQ("00", str.string());
+}
+
+TEST(ByteTest, TestByteDecodeAndValueOf)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IByte> object;
+    ASSERT_EQ(NOERROR, cls->Decode(String("0x1f"), object));
+    ASSERT_NE(nullptr, object.Get());
+    Byte held = 0;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_EQ((Byte)31, held);
+
+    AutoPtr<IByte> negative;
+    ASSERT_EQ(NOERROR, cls->Decode(String("-0x10"), negative));
+    ASSERT_NE(nullptr, negative.Get());
+    EXPECT_EQ(NOERROR, negative->GetValue(held));
+    EXPECT_EQ((Byte)-16, held);
+
+    // A number too great for a Byte is refused, and so is a text that is not
+    // a number at all.
+    AutoPtr<IByte> tooGreat;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->Decode(String("0xfff"), tooGreat));
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                                cls->Decode(String("not a number"), tooGreat));
+
+    AutoPtr<IByte> boxed;
+    ASSERT_EQ(NOERROR, cls->ValueOf((Byte)7, boxed));
+    ASSERT_NE(nullptr, boxed.Get());
+    EXPECT_EQ(NOERROR, boxed->GetValue(held));
+    EXPECT_EQ((Byte)7, held);
+
+    AutoPtr<IByte> boxedText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("42"), boxedText));
+    ASSERT_NE(nullptr, boxedText.Get());
+    EXPECT_EQ(NOERROR, boxedText->GetValue(held));
+    EXPECT_EQ((Byte)42, held);
+}

@@ -19,6 +19,7 @@
 
 #include "como.core.IComparable.h"
 #include "como.core.IDouble.h"
+#include "como.core.DoubleStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.io.ISerializable.h"
 #include "_como_core_CDouble.h"
@@ -30,7 +31,7 @@ namespace como {
 namespace core {
 
 Coclass(CDouble), public SyncObject, public IDouble, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public DoubleStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -38,6 +39,74 @@ public:
 
     ECode Constructor(
         /* [in] */ Double value);
+
+    ECode ParseDouble(
+        /* [in] */ const String& str,
+        /* [out] */ Double& value) override;
+
+    ECode ToString(
+        /* [in] */ Double value,
+        /* [out] */ String& str) override;
+
+    ECode ToHexString(
+        /* [in] */ Double value,
+        /* [out] */ String& str) override;
+
+    ECode IsNaN(
+        /* [in] */ Double value,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsInfinite(
+        /* [in] */ Double value,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsFinite(
+        /* [in] */ Double value,
+        /* [out] */ Boolean& result) override;
+
+    ECode Max(
+        /* [in] */ Double value,
+        /* [in] */ Double anotherValue,
+        /* [out] */ Double& result) override;
+
+    ECode Min(
+        /* [in] */ Double value,
+        /* [in] */ Double anotherValue,
+        /* [out] */ Double& result) override;
+
+    ECode Sum(
+        /* [in] */ Double value,
+        /* [in] */ Double anotherValue,
+        /* [out] */ Double& result) override;
+
+    ECode Compare(
+        /* [in] */ Double value,
+        /* [in] */ Double anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Double value,
+        /* [out] */ Integer& result) override;
+
+    ECode DoubleToLongBits(
+        /* [in] */ Double value,
+        /* [out] */ Long& bits) override;
+
+    ECode DoubleToRawLongBits(
+        /* [in] */ Double value,
+        /* [out] */ Long& bits) override;
+
+    ECode LongBitsToDouble(
+        /* [in] */ Long bits,
+        /* [out] */ Double& value) override;
+
+    ECode ValueOf(
+        /* [in] */ Double value,
+        /* [out] */ AutoPtr<IDouble>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IDouble>& result) override;
 
     ECode ByteValue(
         /* [out] */ Byte& value) override;

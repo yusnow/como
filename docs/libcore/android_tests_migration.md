@@ -440,17 +440,26 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    （`IntegerStatic::Class` / `LongStatic::Class` / `ByteStatic::Class` /
    `ShortStatic::Class`），调用方 `Probe` 出它再逐方法调用：
 
-   | 类 | 已暴露的静态方法 |
+   | 类 | 已暴露的静态方法（`XxxStatic::Class`） |
    |---|---|
-   | `CInteger` | `ParseInt`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum` |
-   | `CLong` | `ParseLong`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum` |
-   | `CByte` | `ParseByte`、`ToString`、`ToUnsignedInt`、`ToUnsignedLong` |
-   | `CShort` | `ParseShort`、`ToString`、`ReverseBytes`、`ToUnsignedInt`、`ToUnsignedLong` |
+   | `CInteger` | `ParseInt`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum`、`Compare`、`Max`、`Min`、`Sum`、`HashCode`、`ToBinaryString`、`ToOctalString`、`ToHexString`、`ToUnsignedString`、`ToUnsignedLong`、`Decode`、`ValueOf` |
+   | `CLong` | `ParseLong`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum`、`Compare`、`Max`、`Min`、`Sum`、`HashCode`、`ToBinaryString`、`ToOctalString`、`ToHexString`、`ToUnsignedString`、`Decode`、`ValueOf` |
+   | `CByte` | `ParseByte`、`ToString`、`ToUnsignedInt`、`ToUnsignedLong`、`Compare`、`HashCode`、`ToHexString`、`Decode`、`ValueOf` |
+   | `CShort` | `ParseShort`、`ToString`、`ReverseBytes`、`ToUnsignedInt`、`ToUnsignedLong`、`Compare`、`HashCode`、`Decode`、`ValueOf` |
+   | `CBoolean` | `ParseBoolean`、`ToString`、`Compare`、`HashCode`、`LogicalAnd`、`LogicalOr`、`LogicalXor`、`ValueOf` |
+   | `CFloat` | `ParseFloat`、`ToString`、`ToHexString`、`IsNaN`、`IsInfinite`、`IsFinite`、`Max`、`Min`、`Sum`、`Compare`、`HashCode`、`FloatToIntBits`、`FloatToRawIntBits`、`IntBitsToFloat`、`ValueOf` |
+   | `CDouble` | `ParseDouble`、`ToString`、`ToHexString`、`IsNaN`、`IsInfinite`、`IsFinite`、`Max`、`Min`、`Sum`、`Compare`、`HashCode`、`DoubleToLongBits`、`DoubleToRawLongBits`、`LongBitsToDouble`、`ValueOf` |
 
-   **`valueOf` 与 `decode` 仍未声明**（它们返回一个实例，与「不经过实例」的
-   那一组不是同一件事，本轮没做），`IntegerTest`(51)、`LongTest`(44)、
-   `ByteTest`(37)、`ShortTest`(28) 里依赖这两个的部分**仍无法迁移**。
-   注：`ICharacter` 反而是全套静态方法都有声明（31 个），可直接迁移。
+   `valueOf` 与 `decode` 交回的是**对象**，声明成 `[out] I<Xxx>&& result`
+   即可，与「交回一个值」的那一组是同一套路子。
+
+   仍缺（本轮未做，逐条记在这里）：`Integer`/`Long` 的
+   `compareUnsigned`、`divideUnsigned`、`remainderUnsigned`、
+   `parseUnsignedInt`/`parseUnsignedLong`，以及 `getInteger`/`getLong`
+   （它们读系统属性，COMO 没有属性表，无从照搬）。
+   注：`ICharacter` 的 31 个静态方法**声明在实例接口上**（不是 Class 接口），
+   那是它自己的老写法 —— 接口头部的注释写明「an instance is only a handle
+   on the shared Unicode data base」，可直接迁移。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
    `java.nio.channels` 等包，COMO libcore 没有对应构件。
 3. **依赖 Android 平台行为。** 文件路径、`System.getProperty`、时区数据、
@@ -462,6 +471,34 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    声明，无从迁移 —— 这不是漏。
 5. **jsr166 并发测试**需要 COMO 的线程/并发原语与 Java 语义一致，3408 个
    方法目前只做了少量观察，尚未批量迁移。
+6. **静态方法的暴露规则（本轮确立，后续新类照此办理）**：CDL 的接口没有静态
+   成员，所以 Java 的静态方法一律声明在**该 coclass 自己 namespace 下的
+   `Class` 接口**上 —— `como::core::IntegerStatic::Class`、
+   `BooleanStatic::Class`、`FloatStatic::Class`、`DoubleStatic::Class`、
+   `ByteStatic::Class`、`ShortStatic::Class`、`LongStatic::Class`，由对应
+   coclass 一并服务它，调用方 `Probe` 出来再逐方法调用。三个要点：
+   (a) `Class` 这个名字一个 namespace 里只能有一份，所以每个 coclass 各自
+   开一个 namespace；
+   (b) 一个 `Class` 接口只放它自己那个 coclass 的静态方法，不混放；
+   (c) 交回对象的方法声明成 `[out] I<Xxx>&& result`（`valueOf`、`decode`
+   就是这样），交回值的声明成 `[out] <Type>& result`，两者可以同接口共存。
+   两个踩到的坑：**CDL 里 out 参数的接口名要写全限定**（`como::core::IBoolean`，
+   嵌套 namespace 里写短名 cdlc 报 "was not declared in this scope"）；
+   **新 Class 接口的 include 必须排在被引用接口的 include 之后**（core.cdl
+   里几个 `XxxClass.cdl` 要放在 `I<Xxx>.cdl` 之后，否则 cdlc 同样报未声明）。
+   另：改完 CDL 之后，测试目录里的生成头不会自己刷新 —— 要删掉该测试目录下的
+   `libcore.cpp` 再 make（`GENERATED_SOURCES` 只列了这一个文件，cdlc 靠它
+   被触发），否则编的还是旧接口。
+   **另两处已知的老写法（本轮没动，注意别照抄）**：`ICharacter` 的 31 个静态
+   方法、`IMath` 的全部方法都声明在**实例接口**上（两者都没有实例状态，接口
+   头部注释写了「an instance is only a handle on ...」）。它们能被调到，但
+   与新规则不符，是否迁移到 Class 接口属于项目层面的决定。
+   **仍未做的同类（本轮只做了包装类与 Boolean/Float/Double）**：`CString` 的
+   `valueOf`、`format`、`join`、`copyValueOf`；`CSystem` 的 24 个静态
+   （其中 `getProperty`/`getenv`/`lineSeparator` 依赖 COMO 没有的属性表与环境）；
+   `IMath` 的 `addExact`/`multiplyExact` 等「精确算术」（Java 放在包装类里，
+   COMO 的 `IMath` 头部注释写明刻意不收）；`CCharacter` 的代理/码点那批
+   （见第 4 条）；`StrictMath` 在 COMO 里没有对应 coclass。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -480,7 +517,9 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2448** 例。
+193 二进制 / 191 passed / 0 failed / 2 skipped / **2504** 例（本轮 +31 例：
+boolean 4→9、float 11→18、double 12→18、integer 18→22、long 13→17、
+byte 11→14、short 11→13）。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮

@@ -174,6 +174,128 @@ interface Class
     Signum(
         [in] Long value,
         [out] Integer& result);
+
+    /**
+     * Compares two numbers, the way java.lang.Long.compare does: 0 when the
+     * two are the same, and otherwise -1 or 1 to say which of them is the
+     * lesser.
+     */
+    Compare(
+        [in] Long value,
+        [in] Long anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The greater of the two numbers, which is what java.lang.Long.max
+     * answers.
+     */
+    Max(
+        [in] Long value,
+        [in] Long anotherValue,
+        [out] Long& result);
+
+    /**
+     * The lesser of the two numbers, which is what java.lang.Long.min
+     * answers.
+     */
+    Min(
+        [in] Long value,
+        [in] Long anotherValue,
+        [out] Long& result);
+
+    /**
+     * The two numbers added together, which is what java.lang.Long.sum
+     * answers.
+     */
+    Sum(
+        [in] Long value,
+        [in] Long anotherValue,
+        [out] Long& result);
+
+    /**
+     * The hash of a number, the way java.lang.Long.hashCode answers: the two
+     * halves of the number put through "exclusive or", read as an Integer.
+     */
+    HashCode(
+        [in] Long value,
+        [out] Integer& result);
+
+    /**
+     * Writes the number out as digits of radix two, the way
+     * java.lang.Long.toBinaryString does: -1 therefore reads as sixty-four
+     * ones.
+     */
+    ToBinaryString(
+        [in] Long value,
+        [out] String& str);
+
+    /**
+     * As ToBinaryString above, in radix eight, as
+     * java.lang.Long.toOctalString does.
+     */
+    ToOctalString(
+        [in] Long value,
+        [out] String& str);
+
+    /**
+     * As ToBinaryString above, in radix sixteen, as java.lang.Long
+     * .toHexString does.
+     */
+    ToHexString(
+        [in] Long value,
+        [out] String& str);
+
+    /**
+     * Writes the number out as though it had no sign, the way
+     * java.lang.Long.toUnsignedString does: -1 therefore reads as the number
+     * that is one past the greatest there is.
+     */
+    //@Class_5#
+    ToUnsignedString(
+        [in] Long value,
+        [out] String& str);
+
+    /**
+     * As ToUnsignedString above, in the radix asked for, which is what
+     * java.lang.Long.toUnsignedString(long, int) does. A radix outside
+     * MIN_RADIX to MAX_RADIX is refused with E_NUMBER_FORMAT_EXCEPTION.
+     */
+    //@Class_6#
+    ToUnsignedString(
+        [in] Long value,
+        [in] Integer radix,
+        [out] String& str);
+
+    /**
+     * Reads the text as a number written the way a Java source may write it,
+     * which is what java.lang.Long.decode does: a text beginning "0x", "0X"
+     * or "#" is read in radix sixteen, one beginning "0" in radix eight, and
+     * any other in radix ten, with a leading '-' or '+' setting the sign.
+     * A text that is not such a number is refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    Decode(
+        [in] String str,
+        [out] como::core::ILong&& result);
+
+    /**
+     * A Long object that holds value, the way java.lang.Long.valueOf does:
+     * it is asked of the coclass, which is what hands out objects of this
+     * kind.
+     */
+    //@Class_7#
+    ValueOf(
+        [in] Long value,
+        [out] como::core::ILong&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Long.valueOf(String) does.
+     */
+    //@Class_8#
+    ValueOf(
+        [in] String str,
+        [out] como::core::ILong&& result);
 }
 
 } // namespace LongStatic

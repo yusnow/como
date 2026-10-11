@@ -103,6 +103,63 @@ interface Class
     ToUnsignedLong(
         [in] Byte value,
         [out] Long& result);
+
+    /**
+     * Compares two numbers, the way java.lang.Byte.compare does: 0 when the
+     * two are the same, and otherwise -1 or 1 to say which of them is the
+     * lesser.
+     */
+    Compare(
+        [in] Byte value,
+        [in] Byte anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The hash of a number, which is what java.lang.Byte.hashCode answers:
+     * the number itself read as an Integer.
+     */
+    HashCode(
+        [in] Byte value,
+        [out] Integer& result);
+
+    /**
+     * Writes the number out as two digits of radix sixteen, the way
+     * java.lang.Byte.toHexString does: -1 therefore reads as "ff".
+     */
+    ToHexString(
+        [in] Byte value,
+        [out] String& str);
+
+    /**
+     * Reads the text as a number written the way a Java source may write it,
+     * which is what java.lang.Byte.decode does: a text beginning "0x", "0X"
+     * or "#" is read in radix sixteen, one beginning "0" in radix eight, and
+     * any other in radix ten, with a leading '-' or '+' setting the sign.
+     * A text that is not such a number is refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    Decode(
+        [in] String str,
+        [out] como::core::IByte&& result);
+
+    /**
+     * A Byte object that holds value, the way java.lang.Byte.valueOf does:
+     * it is asked of the coclass, which is what hands out objects of this
+     * kind.
+     */
+    //@Class_5#
+    ValueOf(
+        [in] Byte value,
+        [out] como::core::IByte&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Byte.valueOf(String) does.
+     */
+    //@Class_6#
+    ValueOf(
+        [in] String str,
+        [out] como::core::IByte&& result);
 }
 
 } // namespace ByteStatic

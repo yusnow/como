@@ -378,3 +378,56 @@ TEST(ShortTest, TestShortReverseAndUnsigned)
     EXPECT_EQ(NOERROR, cls->ToUnsignedInt((Short)1234, wide));
     EXPECT_EQ(1234, wide);
 }
+
+
+TEST(ShortTest, TestShortCompareAndHashCode)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Compare((Short)1, (Short)2, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, cls->Compare((Short)2, (Short)1, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Compare((Short)2, (Short)2, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->HashCode((Short)42, result));
+    EXPECT_EQ(42, result);
+}
+
+TEST(ShortTest, TestShortDecodeAndValueOf)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IShort> object;
+    ASSERT_EQ(NOERROR, cls->Decode(String("0x1f"), object));
+    ASSERT_NE(nullptr, object.Get());
+    Short held = 0;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_EQ((Short)31, held);
+
+    AutoPtr<IShort> decimal;
+    ASSERT_EQ(NOERROR, cls->Decode(String("777"), decimal));
+    ASSERT_NE(nullptr, decimal.Get());
+    EXPECT_EQ(NOERROR, decimal->GetValue(held));
+    EXPECT_EQ((Short)777, held);
+
+    AutoPtr<IShort> notANumber;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                            cls->Decode(String("not a number"), notANumber));
+
+    AutoPtr<IShort> boxed;
+    ASSERT_EQ(NOERROR, cls->ValueOf((Short)7, boxed));
+    ASSERT_NE(nullptr, boxed.Get());
+    EXPECT_EQ(NOERROR, boxed->GetValue(held));
+    EXPECT_EQ((Short)7, held);
+
+    AutoPtr<IShort> boxedText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("42"), boxedText));
+    ASSERT_NE(nullptr, boxedText.Get());
+    EXPECT_EQ(NOERROR, boxedText->GetValue(held));
+    EXPECT_EQ((Short)42, held);
+}

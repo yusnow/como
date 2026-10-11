@@ -20,6 +20,7 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include "como.core.BooleanStatic.Class.h"
 
 using namespace como;
 using namespace como::core;
@@ -143,4 +144,99 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+/*------------------------------------------------------------------------
+ * como::core::BooleanStatic::Class -- the static members of java.lang.Boolean.
+ *-----------------------------------------------------------------------*/
+static AutoPtr<BooleanStatic::Class> GetBooleanClass()
+{
+    AutoPtr<IBoolean> object;
+    ECode ec = CBoolean::New(false, IID_IBoolean, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return BooleanStatic::Class::Probe(object.Get());
+}
+
+TEST(BooleanTest, TestClassIsServedByTheCoclass)
+{
+    ASSERT_NE(nullptr, GetBooleanClass().Get());
+}
+
+TEST(BooleanTest, TestParseBoolean)
+{
+    AutoPtr<BooleanStatic::Class> cls = GetBooleanClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Boolean value = false;
+    EXPECT_EQ(NOERROR, cls->ParseBoolean(String("true"), value));
+    EXPECT_TRUE(value);
+
+    EXPECT_EQ(NOERROR, cls->ParseBoolean(String("TRUE"), value));
+    EXPECT_TRUE(value);
+
+    EXPECT_EQ(NOERROR, cls->ParseBoolean(String("yes"), value));
+    EXPECT_FALSE(value);
+}
+
+TEST(BooleanTest, TestBooleanToStringAndHashCode)
+{
+    AutoPtr<BooleanStatic::Class> cls = GetBooleanClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString(true, str));
+    EXPECT_STREQ("true", str.string());
+    EXPECT_EQ(NOERROR, cls->ToString(false, str));
+    EXPECT_STREQ("false", str.string());
+
+    Integer hash = 0;
+    EXPECT_EQ(NOERROR, cls->HashCode(true, hash));
+    EXPECT_EQ(1231, hash);
+    EXPECT_EQ(NOERROR, cls->HashCode(false, hash));
+    EXPECT_EQ(1237, hash);
+}
+
+TEST(BooleanTest, TestBooleanCompareAndLogical)
+{
+    AutoPtr<BooleanStatic::Class> cls = GetBooleanClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Compare(true, false, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(false, true, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(true, true, result));
+    EXPECT_EQ(0, result);
+
+    Boolean answer = true;
+    EXPECT_EQ(NOERROR, cls->LogicalAnd(true, false, answer));
+    EXPECT_FALSE(answer);
+    EXPECT_EQ(NOERROR, cls->LogicalOr(true, false, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->LogicalXor(true, false, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->LogicalXor(true, true, answer));
+    EXPECT_FALSE(answer);
+}
+
+TEST(BooleanTest, TestBooleanValueOf)
+{
+    AutoPtr<BooleanStatic::Class> cls = GetBooleanClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IBoolean> object;
+    ASSERT_EQ(NOERROR, cls->ValueOf(true, object));
+    ASSERT_NE(nullptr, object.Get());
+
+    Boolean held = false;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_TRUE(held);
+
+    AutoPtr<IBoolean> fromText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("TRUE"), fromText));
+    ASSERT_NE(nullptr, fromText.Get());
+    EXPECT_EQ(NOERROR, fromText->GetValue(held));
+    EXPECT_TRUE(held);
 }

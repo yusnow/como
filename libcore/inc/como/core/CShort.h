@@ -66,6 +66,26 @@ public:
         /* [in] */ Short value,
         /* [out] */ Long& result) override;
 
+    ECode Compare(
+        /* [in] */ Short value,
+        /* [in] */ Short anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Short value,
+        /* [out] */ Integer& result) override;
+
+    ECode Decode(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IShort>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ Short value,
+        /* [out] */ AutoPtr<IShort>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IShort>& result) override;
 
     ECode Constructor(
         /* [in] */ Short value);

@@ -96,6 +96,63 @@ public:
         /* [in] */ Long value,
         /* [out] */ Integer& result) override;
 
+    ECode Compare(
+        /* [in] */ Long value,
+        /* [in] */ Long anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode Max(
+        /* [in] */ Long value,
+        /* [in] */ Long anotherValue,
+        /* [out] */ Long& result) override;
+
+    ECode Min(
+        /* [in] */ Long value,
+        /* [in] */ Long anotherValue,
+        /* [out] */ Long& result) override;
+
+    ECode Sum(
+        /* [in] */ Long value,
+        /* [in] */ Long anotherValue,
+        /* [out] */ Long& result) override;
+
+    ECode HashCode(
+        /* [in] */ Long value,
+        /* [out] */ Integer& result) override;
+
+    ECode ToBinaryString(
+        /* [in] */ Long value,
+        /* [out] */ String& str) override;
+
+    ECode ToOctalString(
+        /* [in] */ Long value,
+        /* [out] */ String& str) override;
+
+    ECode ToHexString(
+        /* [in] */ Long value,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedString(
+        /* [in] */ Long value,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedString(
+        /* [in] */ Long value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode Decode(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<ILong>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ Long value,
+        /* [out] */ AutoPtr<ILong>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<ILong>& result) override;
+
 
     ECode Constructor(
         /* [in] */ Long value);

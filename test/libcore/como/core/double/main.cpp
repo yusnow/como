@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 #include <cmath>
 #include <limits>
+#include "como.core.DoubleStatic.Class.h"
 
 using namespace como;
 using namespace como::core;
@@ -449,4 +450,124 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+/*------------------------------------------------------------------------
+ * como::core::DoubleStatic::Class -- the static members of java.lang.Double.
+ *-----------------------------------------------------------------------*/
+static AutoPtr<DoubleStatic::Class> GetDoubleClass()
+{
+    AutoPtr<IDouble> object;
+    ECode ec = CDouble::New(0.0, IID_IDouble, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return DoubleStatic::Class::Probe(object.Get());
+}
+
+TEST(DoubleTest, TestDoubleClassIsServedByTheCoclass)
+{
+    ASSERT_NE(nullptr, GetDoubleClass().Get());
+}
+
+TEST(DoubleTest, TestParseDoubleAndDoubleToString)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Double value = 0.0;
+    EXPECT_EQ(NOERROR, cls->ParseDouble(String("1.5"), value));
+    EXPECT_DOUBLE_EQ(1.5, value);
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                            cls->ParseDouble(String("not a number"), value));
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString(1.5, str));
+    EXPECT_STREQ("1.5", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(3.0, str));
+    EXPECT_STREQ("0x1.8p1", str.string());
+}
+
+TEST(DoubleTest, TestDoubleIsNaNIsInfiniteIsFinite)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Double nan = std::numeric_limits<Double>::quiet_NaN();
+    Double inf = std::numeric_limits<Double>::infinity();
+
+    Boolean answer = false;
+    EXPECT_EQ(NOERROR, cls->IsNaN(nan, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsNaN(1.5, answer));
+    EXPECT_FALSE(answer);
+
+    EXPECT_EQ(NOERROR, cls->IsInfinite(-inf, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsFinite(1.5, answer));
+    EXPECT_TRUE(answer);
+    EXPECT_EQ(NOERROR, cls->IsFinite(nan, answer));
+    EXPECT_FALSE(answer);
+}
+
+TEST(DoubleTest, TestDoubleMaxMinSumCompare)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Double result = 0.0;
+    EXPECT_EQ(NOERROR, cls->Max(1.0, 2.0, result));
+    EXPECT_DOUBLE_EQ(2.0, result);
+    EXPECT_EQ(NOERROR, cls->Min(1.0, 2.0, result));
+    EXPECT_DOUBLE_EQ(1.0, result);
+    EXPECT_EQ(NOERROR, cls->Sum(1.5, 2.0, result));
+    EXPECT_DOUBLE_EQ(3.5, result);
+
+    Integer order = 0;
+    EXPECT_EQ(NOERROR, cls->Compare(1.0, 2.0, order));
+    EXPECT_EQ(-1, order);
+    EXPECT_EQ(NOERROR, cls->Compare(2.0, 2.0, order));
+    EXPECT_EQ(0, order);
+}
+
+TEST(DoubleTest, TestDoubleBitsAndHashCode)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Long bits = 0;
+    EXPECT_EQ(NOERROR, cls->DoubleToLongBits(1.0, bits));
+    EXPECT_EQ(0x3ff0000000000000LL, bits);
+
+    EXPECT_EQ(NOERROR, cls->DoubleToRawLongBits(1.0, bits));
+    EXPECT_EQ(0x3ff0000000000000LL, bits);
+
+    Double value = 0.0;
+    EXPECT_EQ(NOERROR, cls->LongBitsToDouble(0x3ff0000000000000LL, value));
+    EXPECT_DOUBLE_EQ(1.0, value);
+
+    Integer hash = 0;
+    EXPECT_EQ(NOERROR, cls->HashCode(1.0, hash));
+    EXPECT_EQ((Integer)(0x3ff0000000000000LL ^ 0x3ff00000LL), hash);
+}
+
+TEST(DoubleTest, TestDoubleValueOf)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IDouble> object;
+    ASSERT_EQ(NOERROR, cls->ValueOf(1.5, object));
+    ASSERT_NE(nullptr, object.Get());
+
+    Double held = 0.0;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_DOUBLE_EQ(1.5, held);
+
+    AutoPtr<IDouble> fromText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("2.5"), fromText));
+    ASSERT_NE(nullptr, fromText.Get());
+    EXPECT_EQ(NOERROR, fromText->GetValue(held));
+    EXPECT_DOUBLE_EQ(2.5, held);
 }

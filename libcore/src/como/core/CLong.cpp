@@ -34,6 +34,31 @@ COMO_INTERFACE_IMPL_5(CLong, SyncObject, ILong, INumber, ISerializable,
 
 COMO_OBJECT_IMPL(CLong);
 
+/*
+ * Writes a Long out in the radix asked for, as though it had no sign, which
+ * is what java.lang.Long.toBinaryString, toOctalString, toHexString and
+ * toUnsignedString answer. The number is taken as unsigned on purpose: the
+ * writing of a negative number in radix two is sixty-four digits, not a
+ * sign followed by the digits of its magnitude.
+ */
+static String UnsignedStringOfALong(
+    /* [in] */ Long value,
+    /* [in] */ Integer radix)
+{
+    static const char* digits = "0123456789abcdefghijklmnopqrstuvwxyz";
+
+    unsigned long long rest = static_cast<unsigned long long>(value);
+    char buffer[64];
+    Integer at = 64;
+
+    do {
+        buffer[--at] = digits[rest % radix];
+        rest /= radix;
+    } while (0 != rest);
+
+    return String(buffer + at, 64 - at);
+}
+
 ECode CLong::Constructor(
     /* [in] */ Long value)
 {
@@ -298,6 +323,123 @@ ECode CLong::Signum(
 {
     result = (value > 0) ? 1 : ((value < 0) ? -1 : 0);
     return NOERROR;
+}
+
+ECode CLong::Compare(
+    /* [in] */ Long value,
+    /* [in] */ Long anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    return NOERROR;
+}
+
+ECode CLong::Max(
+    /* [in] */ Long value,
+    /* [in] */ Long anotherValue,
+    /* [out] */ Long& result)
+{
+    result = (value > anotherValue) ? value : anotherValue;
+    return NOERROR;
+}
+
+ECode CLong::Min(
+    /* [in] */ Long value,
+    /* [in] */ Long anotherValue,
+    /* [out] */ Long& result)
+{
+    result = (value < anotherValue) ? value : anotherValue;
+    return NOERROR;
+}
+
+ECode CLong::Sum(
+    /* [in] */ Long value,
+    /* [in] */ Long anotherValue,
+    /* [out] */ Long& result)
+{
+    result = value + anotherValue;
+    return NOERROR;
+}
+
+ECode CLong::HashCode(
+    /* [in] */ Long value,
+    /* [out] */ Integer& result)
+{
+    result = static_cast<Integer>(value ^ (Long)(((unsigned long long)value) >> 32));
+    return NOERROR;
+}
+
+ECode CLong::ToBinaryString(
+    /* [in] */ Long value,
+    /* [out] */ String& str)
+{
+    str = UnsignedStringOfALong(value, 2);
+    return NOERROR;
+}
+
+ECode CLong::ToOctalString(
+    /* [in] */ Long value,
+    /* [out] */ String& str)
+{
+    str = UnsignedStringOfALong(value, 8);
+    return NOERROR;
+}
+
+ECode CLong::ToHexString(
+    /* [in] */ Long value,
+    /* [out] */ String& str)
+{
+    str = UnsignedStringOfALong(value, 16);
+    return NOERROR;
+}
+
+ECode CLong::ToUnsignedString(
+    /* [in] */ Long value,
+    /* [out] */ String& str)
+{
+    str = UnsignedStringOfALong(value, 10);
+    return NOERROR;
+}
+
+ECode CLong::ToUnsignedString(
+    /* [in] */ Long value,
+    /* [in] */ Integer radix,
+    /* [out] */ String& str)
+{
+    if ((radix < 2) || (radix > 36)) {
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+    str = UnsignedStringOfALong(value, radix);
+    return NOERROR;
+}
+
+ECode CLong::Decode(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<ILong>& result)
+{
+    Integer radix;
+    String number;
+    FAIL_RETURN(StringUtils::RadixAndNumberOfTheText(str, radix, number));
+
+    Long value;
+    FAIL_RETURN(StringUtils::ParseLong(number, radix, value));
+    return CLong::New(value, IID_ILong, (IInterface**)&result);
+}
+
+ECode CLong::ValueOf(
+    /* [in] */ Long value,
+    /* [out] */ AutoPtr<ILong>& result)
+{
+    return CLong::New(value, IID_ILong, (IInterface**)&result);
+}
+
+ECode CLong::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<ILong>& result)
+{
+    Long value;
+    FAIL_RETURN(StringUtils::ParseLong(str, value));
+    return CLong::New(value, IID_ILong, (IInterface**)&result);
 }
 
 }  // namespace core

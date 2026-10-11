@@ -103,6 +103,67 @@ public:
         /* [in] */ Integer distance,
         /* [out] */ Integer& result) override;
 
+    ECode Compare(
+        /* [in] */ Integer value,
+        /* [in] */ Integer anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode Max(
+        /* [in] */ Integer value,
+        /* [in] */ Integer anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode Min(
+        /* [in] */ Integer value,
+        /* [in] */ Integer anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode Sum(
+        /* [in] */ Integer value,
+        /* [in] */ Integer anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode ToBinaryString(
+        /* [in] */ Integer value,
+        /* [out] */ String& str) override;
+
+    ECode ToOctalString(
+        /* [in] */ Integer value,
+        /* [out] */ String& str) override;
+
+    ECode ToHexString(
+        /* [in] */ Integer value,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedString(
+        /* [in] */ Integer value,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedString(
+        /* [in] */ Integer value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedLong(
+        /* [in] */ Integer value,
+        /* [out] */ Long& result) override;
+
+    ECode Decode(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IInteger>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ Integer value,
+        /* [out] */ AutoPtr<IInteger>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IInteger>& result) override;
+
     ECode ByteValue(
         /* [out] */ Byte& value) override;
 

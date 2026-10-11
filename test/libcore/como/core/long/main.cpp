@@ -462,3 +462,104 @@ TEST(LongTest, TestLongSignum)
     EXPECT_EQ(NOERROR, cls->Signum(0, result));
     EXPECT_EQ(0, result);
 }
+
+
+TEST(LongTest, TestLongCompareMaxMinSum)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Compare(1LL, 2LL, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(2LL, 1LL, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(2LL, 2LL, result));
+    EXPECT_EQ(0, result);
+
+    Long wide = 0;
+    EXPECT_EQ(NOERROR, cls->Max(1LL, 2LL, wide));
+    EXPECT_EQ(2LL, wide);
+    EXPECT_EQ(NOERROR, cls->Min(1LL, 2LL, wide));
+    EXPECT_EQ(1LL, wide);
+    EXPECT_EQ(NOERROR, cls->Sum(1LL, 2LL, wide));
+    EXPECT_EQ(3LL, wide);
+
+    // java.lang.Long.hashCode puts the two halves of the number through
+    // "exclusive or", so every bit set in both halves comes out as nothing.
+    EXPECT_EQ(NOERROR, cls->HashCode(-1LL, result));
+    EXPECT_EQ(0, result);
+    EXPECT_EQ(NOERROR, cls->HashCode(1LL, result));
+    EXPECT_EQ(1, result);
+}
+
+TEST(LongTest, TestLongRadixWritings)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToBinaryString(-1LL, str));
+    EXPECT_EQ(64, str.GetLength());
+    EXPECT_STREQ("1111111111111111111111111111111111111111111111111111111111111111",
+                                                                str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToOctalString(-1LL, str));
+    EXPECT_STREQ("1777777777777777777777", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(-1LL, str));
+    EXPECT_STREQ("ffffffffffffffff", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(255LL, str));
+    EXPECT_STREQ("ff", str.string());
+}
+
+TEST(LongTest, TestLongToUnsignedString)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedString(-1LL, str));
+    EXPECT_STREQ("18446744073709551615", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToUnsignedString(255LL, 16, str));
+    EXPECT_STREQ("ff", str.string());
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ToUnsignedString(255LL, 37, str));
+}
+
+TEST(LongTest, TestLongDecodeAndValueOf)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<ILong> object;
+    ASSERT_EQ(NOERROR, cls->Decode(String("0x1f"), object));
+    ASSERT_NE(nullptr, object.Get());
+    Long held = 0;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_EQ(31LL, held);
+
+    AutoPtr<ILong> octal;
+    ASSERT_EQ(NOERROR, cls->Decode(String("010"), octal));
+    ASSERT_NE(nullptr, octal.Get());
+    EXPECT_EQ(NOERROR, octal->GetValue(held));
+    EXPECT_EQ(8LL, held);
+
+    AutoPtr<ILong> notANumber;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                            cls->Decode(String("not a number"), notANumber));
+
+    AutoPtr<ILong> boxed;
+    ASSERT_EQ(NOERROR, cls->ValueOf(42LL, boxed));
+    ASSERT_NE(nullptr, boxed.Get());
+    EXPECT_EQ(NOERROR, boxed->GetValue(held));
+    EXPECT_EQ(42LL, held);
+
+    AutoPtr<ILong> boxedText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("42"), boxedText));
+    ASSERT_NE(nullptr, boxedText.Get());
+    EXPECT_EQ(NOERROR, boxedText->GetValue(held));
+    EXPECT_EQ(42LL, held);
+}

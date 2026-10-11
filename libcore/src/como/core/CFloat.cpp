@@ -16,13 +16,23 @@
 
 #include "como/core/CFloat.h"
 #include "como/core/Math.h"
+#include "como/core/StringUtils.h"
+
+#include <cstdio>
+#include <string>
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CFloat, SyncObject, IFloat, INumber, ISerializable, IComparable);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::FloatStatic::Class;
+using como::core::FloatStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_5(CFloat, SyncObject, IFloat, INumber, ISerializable,
+        IComparable, Class);
 
 COMO_OBJECT_IMPL(CFloat);
 
@@ -31,6 +41,195 @@ ECode CFloat::Constructor(
 {
     mValue = value;
     return NOERROR;
+}
+
+/*
+ * What java.lang.Float.toHexString writes: the bits of the number taken
+ * apart, so that a number that is a power of two comes out with nothing
+ * after the point's digit. The significand of a Float is 23 bits wide, six
+ * hex digits are therefore enough to write it out in full.
+ */
+static String HexStringOfAFloat(
+    /* [in] */ Float value)
+{
+    if (! Math::IsFinite(value) || Math::IsNaN(value)) {
+        return StringUtils::ToString(value);
+    }
+
+    Integer bits = Math::FloatToRawIntegerBits(value);
+    Integer exponent = (bits >> 23) & 0xFF;
+    Integer significand = bits & 0x7FFFFF;
+
+    std::string text;
+    if (0 != (bits & 0x80000000)) {
+        text += '-';
+    }
+    text += "0x";
+
+    if ((0 == exponent) && (0 == significand)) {
+        text += "0.0p0";
+        return String(text.c_str());
+    }
+
+    // Six hex digits hold the significand: it stands to the right of the
+    // point, and one bit of it is left over, so it is shifted up by one.
+    char digits[8];
+    snprintf(digits, sizeof(digits), "%06x",
+                                (unsigned)((Integer)significand * 2));
+    std::string fraction(digits);
+    while (! fraction.empty() && ('0' == fraction[fraction.length() - 1])) {
+        fraction.erase(fraction.length() - 1);
+    }
+    if (fraction.empty()) {
+        fraction = "0";
+    }
+
+    if (0 == exponent) {
+        // A number too small to be written with a leading one: java.lang
+        // writes it with a leading nought and the least exponent of all.
+        text += "0.";
+        text += fraction;
+        text += "p-126";
+    }
+    else {
+        text += "1.";
+        text += fraction;
+        char power[16];
+        snprintf(power, sizeof(power), "p%d", (int)(exponent - 127));
+        text += power;
+    }
+    return String(text.c_str());
+}
+
+ECode CFloat::ParseFloat(
+    /* [in] */ const String& str,
+    /* [out] */ Float& value)
+{
+    return StringUtils::ParseFloat(str, value);
+}
+
+ECode CFloat::ToString(
+    /* [in] */ Float value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CFloat::ToHexString(
+    /* [in] */ Float value,
+    /* [out] */ String& str)
+{
+    str = HexStringOfAFloat(value);
+    return NOERROR;
+}
+
+ECode CFloat::IsNaN(
+    /* [in] */ Float value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsNaN(value);
+    return NOERROR;
+}
+
+ECode CFloat::IsInfinite(
+    /* [in] */ Float value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsInfinite(value);
+    return NOERROR;
+}
+
+ECode CFloat::IsFinite(
+    /* [in] */ Float value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsFinite(value);
+    return NOERROR;
+}
+
+ECode CFloat::Max(
+    /* [in] */ Float value,
+    /* [in] */ Float anotherValue,
+    /* [out] */ Float& result)
+{
+    result = Math::Max(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CFloat::Min(
+    /* [in] */ Float value,
+    /* [in] */ Float anotherValue,
+    /* [out] */ Float& result)
+{
+    result = Math::Min(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CFloat::Sum(
+    /* [in] */ Float value,
+    /* [in] */ Float anotherValue,
+    /* [out] */ Float& result)
+{
+    result = value + anotherValue;
+    return NOERROR;
+}
+
+ECode CFloat::Compare(
+    /* [in] */ Float value,
+    /* [in] */ Float anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = Math::Compare(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CFloat::HashCode(
+    /* [in] */ Float value,
+    /* [out] */ Integer& result)
+{
+    result = Math::FloatToIntegerBits(value);
+    return NOERROR;
+}
+
+ECode CFloat::FloatToIntBits(
+    /* [in] */ Float value,
+    /* [out] */ Integer& bits)
+{
+    bits = Math::FloatToIntegerBits(value);
+    return NOERROR;
+}
+
+ECode CFloat::FloatToRawIntBits(
+    /* [in] */ Float value,
+    /* [out] */ Integer& bits)
+{
+    bits = Math::FloatToRawIntegerBits(value);
+    return NOERROR;
+}
+
+ECode CFloat::IntBitsToFloat(
+    /* [in] */ Integer bits,
+    /* [out] */ Float& value)
+{
+    value = Math::IntegerBitsToFloat(bits);
+    return NOERROR;
+}
+
+ECode CFloat::ValueOf(
+    /* [in] */ Float value,
+    /* [out] */ AutoPtr<IFloat>& result)
+{
+    return CFloat::New(value, IID_IFloat, (IInterface**)&result);
+}
+
+ECode CFloat::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IFloat>& result)
+{
+    Float value;
+    FAIL_RETURN(StringUtils::ParseFloat(str, value));
+    return CFloat::New(value, IID_IFloat, (IInterface**)&result);
 }
 
 ECode CFloat::ByteValue(

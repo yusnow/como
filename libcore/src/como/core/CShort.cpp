@@ -192,5 +192,51 @@ ECode CShort::ToUnsignedLong(
     return NOERROR;
 }
 
+ECode CShort::Compare(
+    /* [in] */ Short value,
+    /* [in] */ Short anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    return NOERROR;
+}
+
+ECode CShort::HashCode(
+    /* [in] */ Short value,
+    /* [out] */ Integer& result)
+{
+    result = static_cast<Integer>(value);
+    return NOERROR;
+}
+
+ECode CShort::Decode(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IShort>& result)
+{
+    Integer radix;
+    String number;
+    FAIL_RETURN(StringUtils::RadixAndNumberOfTheText(str, radix, number));
+
+    Short value;
+    FAIL_RETURN(StringUtils::ParseShort(number, radix, value));
+    return CShort::New(value, IID_IShort, (IInterface**)&result);
+}
+
+ECode CShort::ValueOf(
+    /* [in] */ Short value,
+    /* [out] */ AutoPtr<IShort>& result)
+{
+    return CShort::New(value, IID_IShort, (IInterface**)&result);
+}
+
+ECode CShort::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IShort>& result)
+{
+    Short value;
+    FAIL_RETURN(StringUtils::ParseShort(str, value));
+    return CShort::New(value, IID_IShort, (IInterface**)&result);
+}
+
 }  // namespace core
 }  // namespace como

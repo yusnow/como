@@ -18,6 +18,7 @@
 #define COMO_CORE_CFLOAT_H_
 
 #include "como.core.IFloat.h"
+#include "como.core.FloatStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
@@ -30,7 +31,7 @@ namespace como {
 namespace core {
 
 Coclass(CFloat), public SyncObject, public IFloat, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public FloatStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -38,6 +39,74 @@ public:
 
     ECode Constructor(
         /* [in] */ Float value);
+
+    ECode ParseFloat(
+        /* [in] */ const String& str,
+        /* [out] */ Float& value) override;
+
+    ECode ToString(
+        /* [in] */ Float value,
+        /* [out] */ String& str) override;
+
+    ECode ToHexString(
+        /* [in] */ Float value,
+        /* [out] */ String& str) override;
+
+    ECode IsNaN(
+        /* [in] */ Float value,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsInfinite(
+        /* [in] */ Float value,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsFinite(
+        /* [in] */ Float value,
+        /* [out] */ Boolean& result) override;
+
+    ECode Max(
+        /* [in] */ Float value,
+        /* [in] */ Float anotherValue,
+        /* [out] */ Float& result) override;
+
+    ECode Min(
+        /* [in] */ Float value,
+        /* [in] */ Float anotherValue,
+        /* [out] */ Float& result) override;
+
+    ECode Sum(
+        /* [in] */ Float value,
+        /* [in] */ Float anotherValue,
+        /* [out] */ Float& result) override;
+
+    ECode Compare(
+        /* [in] */ Float value,
+        /* [in] */ Float anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Float value,
+        /* [out] */ Integer& result) override;
+
+    ECode FloatToIntBits(
+        /* [in] */ Float value,
+        /* [out] */ Integer& bits) override;
+
+    ECode FloatToRawIntBits(
+        /* [in] */ Float value,
+        /* [out] */ Integer& bits) override;
+
+    ECode IntBitsToFloat(
+        /* [in] */ Integer bits,
+        /* [out] */ Float& value) override;
+
+    ECode ValueOf(
+        /* [in] */ Float value,
+        /* [out] */ AutoPtr<IFloat>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IFloat>& result) override;
 
     ECode ByteValue(
         /* [out] */ Byte& value) override;

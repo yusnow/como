@@ -1,0 +1,197 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Float (see libcore/luni
+ * java/lang/Float.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CFloat in core.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CFloat; nothing
+ * of java.lang.Double is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same. Where java.lang.Float throws, the ECode carries it -- a text
+ * that is not a number is refused with E_NUMBER_FORMAT_EXCEPTION.
+ *
+ * MIN_VALUE, MAX_VALUE, NaN, POSITIVE_INFINITY, NEGATIVE_INFINITY, SIZE,
+ * BYTES and the exponents are not repeated here; they are already constants
+ * of IFloat.
+ */
+/*
+ * @Involve interface como::core::IFloat
+ */
+
+namespace FloatStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Reads the text as a number, the way java.lang.Float.parseFloat does: a
+     * leading '-' or '+' sets the sign, "NaN" and "Infinity" are read as
+     * those two, and anything else that is not a number is refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    ParseFloat(
+        [in] String str,
+        [out] Float& value);
+
+    /**
+     * Writes the number out, the way java.lang.Float.toString(float) does:
+     * "NaN", "Infinity", "-Infinity", a decimal writing with at least one
+     * digit after the point, or the scientific writing when the exponent asks
+     * for it.
+     */
+    ToString(
+        [in] Float value,
+        [out] String& str);
+
+    /**
+     * Writes the number out in radix sixteen, the way
+     * java.lang.Float.toHexString(float) does: "0x1.8p1" for three. Infinity
+     * and not-a-number are written the way ToString above writes them.
+     */
+    ToHexString(
+        [in] Float value,
+        [out] String& str);
+
+    /**
+     * Whether the number is not a number, which is what
+     * java.lang.Float.isNaN answers.
+     */
+    IsNaN(
+        [in] Float value,
+        [out] Boolean& result);
+
+    /**
+     * Whether the number is an infinity of either sign, which is what
+     * java.lang.Float.isInfinite answers.
+     */
+    IsInfinite(
+        [in] Float value,
+        [out] Boolean& result);
+
+    /**
+     * Whether the number is neither an infinity nor not a number, which is
+     * what java.lang.Float.isFinite answers.
+     */
+    IsFinite(
+        [in] Float value,
+        [out] Boolean& result);
+
+    /**
+     * The greater of the two numbers, the way java.lang.Float.max does: when
+     * either of them is not a number, that is the answer.
+     */
+    Max(
+        [in] Float value,
+        [in] Float anotherValue,
+        [out] Float& result);
+
+    /**
+     * The lesser of the two numbers, the way java.lang.Float.min does: when
+     * either of them is not a number, that is the answer.
+     */
+    Min(
+        [in] Float value,
+        [in] Float anotherValue,
+        [out] Float& result);
+
+    /**
+     * The two numbers added together, which is what java.lang.Float.sum
+     * answers.
+     */
+    Sum(
+        [in] Float value,
+        [in] Float anotherValue,
+        [out] Float& result);
+
+    /**
+     * Compares two numbers, the way java.lang.Float.compare does: 0 when they
+     * are the same number, and otherwise the answer of "is this one the
+     * greater", with not-a-number answering greater than anything, and a
+     * positive zero greater than a negative one.
+     */
+    Compare(
+        [in] Float value,
+        [in] Float anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The hash of a number, the way java.lang.Float.hashCode does: the bits
+     * the number is made of, read as an Integer.
+     */
+    HashCode(
+        [in] Float value,
+        [out] Integer& result);
+
+    /**
+     * The bits the number is made of, read as an Integer, the way
+     * java.lang.Float.floatToIntBits does: every not-a-number is collapsed
+     * into the one canonical bit pattern.
+     */
+    FloatToIntBits(
+        [in] Float value,
+        [out] Integer& bits);
+
+    /**
+     * As FloatToIntBits above, but the bits are handed over as they stand, so
+     * that a not-a-number keeps whichever pattern it carried.
+     */
+    FloatToRawIntBits(
+        [in] Float value,
+        [out] Integer& bits);
+
+    /**
+     * The number the bits stand for, the way java.lang.Float.intBitsToFloat
+     * does: a not-a-number comes out of either of the patterns that name one.
+     */
+    IntBitsToFloat(
+        [in] Integer bits,
+        [out] Float& value);
+
+    /**
+     * A Float object that holds value, the way java.lang.Float.valueOf does:
+     * it is asked of the coclass, which is what hands out objects of this
+     * kind.
+     */
+    //@Class_1#
+    ValueOf(
+        [in] Float value,
+        [out] como::core::IFloat&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Float.valueOf(String) does.
+     */
+    //@Class_2#
+    ValueOf(
+        [in] String str,
+        [out] como::core::IFloat&& result);
+}
+
+} // namespace FloatStatic
+} // namespace core
+} // namespace como
+

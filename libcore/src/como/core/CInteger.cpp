@@ -33,6 +33,18 @@ COMO_INTERFACE_IMPL_5(CInteger, SyncObject, IInteger, INumber, ISerializable,
 
 COMO_OBJECT_IMPL(CInteger);
 
+/*
+ * The number widened to a Long as though it had no sign, which is what
+ * java.lang.Integer.toUnsignedLong answers: -1 therefore reads as 4294967295,
+ * and every writing of it -- in radix two as much as in radix ten -- is the
+ * writing of that number, not of the number with its sign.
+ */
+static Long AsThoughItHadNoSign(
+    /* [in] */ Integer value)
+{
+    return static_cast<Long>(static_cast<unsigned int>(value));
+}
+
 ECode CInteger::Constructor(
     /* [in] */ Integer value)
 {
@@ -294,6 +306,131 @@ ECode CInteger::RotateRight(
     result = (d == 0) ? value
             : static_cast<Integer>((u >> d) | (u << (32 - d)));
     return NOERROR;
+}
+
+ECode CInteger::Compare(
+    /* [in] */ Integer value,
+    /* [in] */ Integer anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    return NOERROR;
+}
+
+ECode CInteger::Max(
+    /* [in] */ Integer value,
+    /* [in] */ Integer anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value > anotherValue) ? value : anotherValue;
+    return NOERROR;
+}
+
+ECode CInteger::Min(
+    /* [in] */ Integer value,
+    /* [in] */ Integer anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = (value < anotherValue) ? value : anotherValue;
+    return NOERROR;
+}
+
+ECode CInteger::Sum(
+    /* [in] */ Integer value,
+    /* [in] */ Integer anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = value + anotherValue;
+    return NOERROR;
+}
+
+ECode CInteger::HashCode(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    result = value;
+    return NOERROR;
+}
+
+ECode CInteger::ToBinaryString(
+    /* [in] */ Integer value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(AsThoughItHadNoSign(value), 2);
+    return NOERROR;
+}
+
+ECode CInteger::ToOctalString(
+    /* [in] */ Integer value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(AsThoughItHadNoSign(value), 8);
+    return NOERROR;
+}
+
+ECode CInteger::ToHexString(
+    /* [in] */ Integer value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(AsThoughItHadNoSign(value), 16);
+    return NOERROR;
+}
+
+ECode CInteger::ToUnsignedString(
+    /* [in] */ Integer value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(AsThoughItHadNoSign(value));
+    return NOERROR;
+}
+
+ECode CInteger::ToUnsignedString(
+    /* [in] */ Integer value,
+    /* [in] */ Integer radix,
+    /* [out] */ String& str)
+{
+    if ((radix < 2) || (radix > 36)) {
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+    str = StringUtils::ToString(AsThoughItHadNoSign(value), radix);
+    return NOERROR;
+}
+
+ECode CInteger::ToUnsignedLong(
+    /* [in] */ Integer value,
+    /* [out] */ Long& result)
+{
+    result = AsThoughItHadNoSign(value);
+    return NOERROR;
+}
+
+ECode CInteger::Decode(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IInteger>& result)
+{
+    Integer radix;
+    String number;
+    FAIL_RETURN(StringUtils::RadixAndNumberOfTheText(str, radix, number));
+
+    Integer value;
+    FAIL_RETURN(StringUtils::ParseInteger(number, radix, value));
+    return CInteger::New(value, IID_IInteger, (IInterface**)&result);
+}
+
+ECode CInteger::ValueOf(
+    /* [in] */ Integer value,
+    /* [out] */ AutoPtr<IInteger>& result)
+{
+    return CInteger::New(value, IID_IInteger, (IInterface**)&result);
+}
+
+ECode CInteger::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IInteger>& result)
+{
+    Integer value;
+    FAIL_RETURN(StringUtils::ParseInteger(str, value));
+    return CInteger::New(value, IID_IInteger, (IInterface**)&result);
 }
 
 }  // namespace core

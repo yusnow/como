@@ -14,9 +14,6 @@
 // limitations under the License.
 //=========================================================================
 
-include "como/core/ByteClass.cdl"
-include "como/core/LongClass.cdl"
-include "como/core/ShortClass.cdl"
 include "como/core/Errors.cdl"
 include "como/core/Exceptions.cdl"
 include "como/core/IAnnotation.cdl"
@@ -53,6 +50,12 @@ include "como/core/ISystem.cdl"
 include "como/core/IThread.cdl"
 include "como/core/IThreadGroup.cdl"
 include "como/core/IThreadLocal.cdl"
+include "como/core/ByteClass.cdl"
+include "como/core/LongClass.cdl"
+include "como/core/ShortClass.cdl"
+include "como/core/BooleanClass.cdl"
+include "como/core/DoubleClass.cdl"
+include "como/core/FloatClass.cdl"
 
 /*
  * The reflection contract: the type object of java.lang.Class and the

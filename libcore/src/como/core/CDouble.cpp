@@ -16,13 +16,20 @@
 
 #include "como/core/CDouble.h"
 #include "como/core/Math.h"
+#include "como/core/StringUtils.h"
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CDouble, SyncObject, IDouble, INumber, ISerializable, IComparable);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::DoubleStatic::Class;
+using como::core::DoubleStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_5(CDouble, SyncObject, IDouble, INumber, ISerializable,
+        IComparable, Class);
 
 COMO_OBJECT_IMPL(CDouble);
 
@@ -31,6 +38,140 @@ ECode CDouble::Constructor(
 {
     mValue = value;
     return NOERROR;
+}
+
+ECode CDouble::ParseDouble(
+    /* [in] */ const String& str,
+    /* [out] */ Double& value)
+{
+    return StringUtils::ParseDouble(str, value);
+}
+
+ECode CDouble::ToString(
+    /* [in] */ Double value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CDouble::ToHexString(
+    /* [in] */ Double value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToHexString(value);
+    return NOERROR;
+}
+
+ECode CDouble::IsNaN(
+    /* [in] */ Double value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsNaN(value);
+    return NOERROR;
+}
+
+ECode CDouble::IsInfinite(
+    /* [in] */ Double value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsInfinite(value);
+    return NOERROR;
+}
+
+ECode CDouble::IsFinite(
+    /* [in] */ Double value,
+    /* [out] */ Boolean& result)
+{
+    result = Math::IsFinite(value);
+    return NOERROR;
+}
+
+ECode CDouble::Max(
+    /* [in] */ Double value,
+    /* [in] */ Double anotherValue,
+    /* [out] */ Double& result)
+{
+    result = Math::Max(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CDouble::Min(
+    /* [in] */ Double value,
+    /* [in] */ Double anotherValue,
+    /* [out] */ Double& result)
+{
+    result = Math::Min(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CDouble::Sum(
+    /* [in] */ Double value,
+    /* [in] */ Double anotherValue,
+    /* [out] */ Double& result)
+{
+    result = value + anotherValue;
+    return NOERROR;
+}
+
+ECode CDouble::Compare(
+    /* [in] */ Double value,
+    /* [in] */ Double anotherValue,
+    /* [out] */ Integer& result)
+{
+    result = Math::Compare(value, anotherValue);
+    return NOERROR;
+}
+
+ECode CDouble::HashCode(
+    /* [in] */ Double value,
+    /* [out] */ Integer& result)
+{
+    // What java.lang.Double.hashCode answers: the bits of the number, its
+    // two halves put through "exclusive or".
+    Long bits = Math::DoubleToLongBits(value);
+    result = (Integer)(bits ^ (Long)(((unsigned long long)bits) >> 32));
+    return NOERROR;
+}
+
+ECode CDouble::DoubleToLongBits(
+    /* [in] */ Double value,
+    /* [out] */ Long& bits)
+{
+    bits = Math::DoubleToLongBits(value);
+    return NOERROR;
+}
+
+ECode CDouble::DoubleToRawLongBits(
+    /* [in] */ Double value,
+    /* [out] */ Long& bits)
+{
+    bits = Math::DoubleToRawLongBits(value);
+    return NOERROR;
+}
+
+ECode CDouble::LongBitsToDouble(
+    /* [in] */ Long bits,
+    /* [out] */ Double& value)
+{
+    value = Math::LongBitsToDouble(bits);
+    return NOERROR;
+}
+
+ECode CDouble::ValueOf(
+    /* [in] */ Double value,
+    /* [out] */ AutoPtr<IDouble>& result)
+{
+    return CDouble::New(value, IID_IDouble, (IInterface**)&result);
+}
+
+ECode CDouble::ValueOf(
+    /* [in] */ const String& str,
+    /* [out] */ AutoPtr<IDouble>& result)
+{
+    Double value;
+    FAIL_RETURN(StringUtils::ParseDouble(str, value));
+    return CDouble::New(value, IID_IDouble, (IInterface**)&result);
 }
 
 ECode CDouble::ByteValue(

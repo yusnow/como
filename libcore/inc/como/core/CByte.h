@@ -62,6 +62,30 @@ public:
         /* [in] */ Byte value,
         /* [out] */ Long& result) override;
 
+    ECode Compare(
+        /* [in] */ Byte value,
+        /* [in] */ Byte anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Byte value,
+        /* [out] */ Integer& result) override;
+
+    ECode ToHexString(
+        /* [in] */ Byte value,
+        /* [out] */ String& str) override;
+
+    ECode Decode(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IByte>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ Byte value,
+        /* [out] */ AutoPtr<IByte>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IByte>& result) override;
 
     ECode Constructor(
         /* [in] */ Byte value);

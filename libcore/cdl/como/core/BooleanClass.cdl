@@ -1,0 +1,129 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Boolean (see libcore/luni
+ * java/lang/Boolean.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CBoolean in core.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CBoolean;
+ * nothing of java.lang.Integer is declared here.
+ *
+ * TRUE and FALSE are not repeated here; they are constants of IBoolean.
+ */
+/*
+ * @Involve interface como::core::IBoolean
+ */
+
+namespace BooleanStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Reads the text as a Boolean, the way java.lang.Boolean.parseBoolean
+     * does: "true" read without regard to case is true, and every other text
+     * is false. Nothing is ever refused.
+     */
+    ParseBoolean(
+        [in] String str,
+        [out] Boolean& value);
+
+    /**
+     * Writes the value out as "true" or "false", the way
+     * java.lang.Boolean.toString(boolean) does.
+     */
+    ToString(
+        [in] Boolean value,
+        [out] String& str);
+
+    /**
+     * Compares two values, the way java.lang.Boolean.compare does: 0 when the
+     * two are the same, 1 when this one is true and the other is not, -1 when
+     * this one is not and the other is.
+     */
+    Compare(
+        [in] Boolean value,
+        [in] Boolean anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The hash of a value, the way java.lang.Boolean.hashCode does: 1231 for
+     * true and 1237 for false.
+     */
+    HashCode(
+        [in] Boolean value,
+        [out] Integer& result);
+
+    /**
+     * The two values put through "and", which is what
+     * java.lang.Boolean.logicalAnd answers.
+     */
+    LogicalAnd(
+        [in] Boolean value,
+        [in] Boolean anotherValue,
+        [out] Boolean& result);
+
+    /**
+     * The two values put through "or", which is what
+     * java.lang.Boolean.logicalOr answers.
+     */
+    LogicalOr(
+        [in] Boolean value,
+        [in] Boolean anotherValue,
+        [out] Boolean& result);
+
+    /**
+     * The two values put through "exclusive or", which is what
+     * java.lang.Boolean.logicalXor answers.
+     */
+    LogicalXor(
+        [in] Boolean value,
+        [in] Boolean anotherValue,
+        [out] Boolean& result);
+
+    /**
+     * A Boolean object that holds value, the way java.lang.Boolean.valueOf
+     * does: it is asked of the coclass, which is what hands out objects of
+     * this kind.
+     */
+    //@Class_1#
+    ValueOf(
+        [in] Boolean value,
+        [out] como::core::IBoolean&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Boolean.valueOf(String) does: "true" read without regard to
+     * case is true, and every other text is false.
+     */
+    //@Class_2#
+    ValueOf(
+        [in] String str,
+        [out] como::core::IBoolean&& result);
+}
+
+} // namespace BooleanStatic
+} // namespace core
+} // namespace como
+

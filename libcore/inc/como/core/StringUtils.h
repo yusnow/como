@@ -73,6 +73,19 @@ public:
         /* [in] */ const String& s,
         /* [out] */ Double& value);
 
+    /*
+     * Takes apart a number written the way a Java source may write it, which
+     * is what java.lang.Byte.decode and its three brothers read: a text
+     * beginning "0x", "0X" or "#" is written in radix sixteen, one beginning
+     * "0" in radix eight, and any other in radix ten. The sign, if there is
+     * one, is kept in front of the digits handed back, so that the number
+     * can be read by whichever Parse* fits the type.
+     */
+    static ECode RadixAndNumberOfTheText(
+        /* [in] */ const String& text,
+        /* [out] */ Integer& radix,
+        /* [out] */ String& number);
+
     static String ToString(
         /* [in] */ Boolean b);
 

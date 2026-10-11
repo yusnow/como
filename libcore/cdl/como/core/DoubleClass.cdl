@@ -1,0 +1,200 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Double (see libcore/luni
+ * java/lang/Double.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CDouble in core.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CDouble; nothing
+ * of java.lang.Float is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same. Where java.lang.Double throws, the ECode carries it -- a
+ * text that is not a number is refused with E_NUMBER_FORMAT_EXCEPTION.
+ *
+ * MIN_VALUE, MAX_VALUE, NaN, POSITIVE_INFINITY, NEGATIVE_INFINITY, SIZE,
+ * BYTES and the exponents are not repeated here; they are already constants
+ * of IDouble.
+ */
+/*
+ * @Involve interface como::core::IDouble
+ */
+
+namespace DoubleStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Reads the text as a number, the way java.lang.Double.parseDouble does:
+     * a leading '-' or '+' sets the sign, "NaN" and "Infinity" are read as
+     * those two, and anything else that is not a number is refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    ParseDouble(
+        [in] String str,
+        [out] Double& value);
+
+    /**
+     * Writes the number out, the way java.lang.Double.toString(double) does:
+     * "NaN", "Infinity", "-Infinity", a decimal writing with at least one
+     * digit after the point, or the scientific writing when the exponent asks
+     * for it.
+     */
+    ToString(
+        [in] Double value,
+        [out] String& str);
+
+    /**
+     * Writes the number out in radix sixteen, the way
+     * java.lang.Double.toHexString(double) does: "0x1.8p1" for three.
+     * Infinity and not-a-number are written the way ToString above writes
+     * them.
+     */
+    ToHexString(
+        [in] Double value,
+        [out] String& str);
+
+    /**
+     * Whether the number is not a number, which is what
+     * java.lang.Double.isNaN answers.
+     */
+    IsNaN(
+        [in] Double value,
+        [out] Boolean& result);
+
+    /**
+     * Whether the number is an infinity of either sign, which is what
+     * java.lang.Double.isInfinite answers.
+     */
+    IsInfinite(
+        [in] Double value,
+        [out] Boolean& result);
+
+    /**
+     * Whether the number is neither an infinity nor not a number, which is
+     * what java.lang.Double.isFinite answers.
+     */
+    IsFinite(
+        [in] Double value,
+        [out] Boolean& result);
+
+    /**
+     * The greater of the two numbers, the way java.lang.Double.max does: when
+     * either of them is not a number, that is the answer.
+     */
+    Max(
+        [in] Double value,
+        [in] Double anotherValue,
+        [out] Double& result);
+
+    /**
+     * The lesser of the two numbers, the way java.lang.Double.min does: when
+     * either of them is not a number, that is the answer.
+     */
+    Min(
+        [in] Double value,
+        [in] Double anotherValue,
+        [out] Double& result);
+
+    /**
+     * The two numbers added together, which is what java.lang.Double.sum
+     * answers.
+     */
+    Sum(
+        [in] Double value,
+        [in] Double anotherValue,
+        [out] Double& result);
+
+    /**
+     * Compares two numbers, the way java.lang.Double.compare does: 0 when they
+     * are the same number, and otherwise the answer of "is this one the
+     * greater", with not-a-number answering greater than anything, and a
+     * positive zero greater than a negative one.
+     */
+    Compare(
+        [in] Double value,
+        [in] Double anotherValue,
+        [out] Integer& result);
+
+    /**
+     * The hash of a number, the way java.lang.Double.hashCode does: the bits
+     * the number is made of, read as an Integer with its halves put through
+     * "exclusive or".
+     */
+    HashCode(
+        [in] Double value,
+        [out] Integer& result);
+
+    /**
+     * The bits the number is made of, read as a Long, the way
+     * java.lang.Double.doubleToLongBits does: every not-a-number is collapsed
+     * into the one canonical bit pattern.
+     */
+    DoubleToLongBits(
+        [in] Double value,
+        [out] Long& bits);
+
+    /**
+     * As DoubleToLongBits above, but the bits are handed over as they stand,
+     * so that a not-a-number keeps whichever pattern it carried.
+     */
+    DoubleToRawLongBits(
+        [in] Double value,
+        [out] Long& bits);
+
+    /**
+     * The number the bits stand for, the way
+     * java.lang.Double.longBitsToDouble does: a not-a-number comes out of
+     * either of the patterns that name one.
+     */
+    LongBitsToDouble(
+        [in] Long bits,
+        [out] Double& value);
+
+    /**
+     * A Double object that holds value, the way java.lang.Double.valueOf
+     * does: it is asked of the coclass, which is what hands out objects of
+     * this kind.
+     */
+    //@Class_1#
+    ValueOf(
+        [in] Double value,
+        [out] como::core::IDouble&& result);
+
+    /**
+     * As ValueOf above, the value being read from the text first, the way
+     * java.lang.Double.valueOf(String) does.
+     */
+    //@Class_2#
+    ValueOf(
+        [in] String str,
+        [out] como::core::IDouble&& result);
+}
+
+} // namespace DoubleStatic
+} // namespace core
+} // namespace como
+

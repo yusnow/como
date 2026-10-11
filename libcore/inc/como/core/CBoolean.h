@@ -19,6 +19,7 @@
 
 #include "como/core/SyncObject.h"
 #include "como.core.IBoolean.h"
+#include "como.core.BooleanStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
 #include "_como_core_CBoolean.h"
@@ -28,7 +29,8 @@ using como::io::ISerializable;
 namespace como {
 namespace core {
 
-Coclass(CBoolean), public SyncObject, public IBoolean, public IComparable, public ISerializable {
+Coclass(CBoolean), public SyncObject, public IBoolean, public IComparable, public ISerializable,
+    public BooleanStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -36,6 +38,46 @@ public:
 
     ECode Constructor(
         /* [in] */ Boolean value);
+
+    ECode ParseBoolean(
+        /* [in] */ const String& str,
+        /* [out] */ Boolean& value) override;
+
+    ECode ToString(
+        /* [in] */ Boolean value,
+        /* [out] */ String& str) override;
+
+    ECode Compare(
+        /* [in] */ Boolean value,
+        /* [in] */ Boolean anotherValue,
+        /* [out] */ Integer& result) override;
+
+    ECode HashCode(
+        /* [in] */ Boolean value,
+        /* [out] */ Integer& result) override;
+
+    ECode LogicalAnd(
+        /* [in] */ Boolean value,
+        /* [in] */ Boolean anotherValue,
+        /* [out] */ Boolean& result) override;
+
+    ECode LogicalOr(
+        /* [in] */ Boolean value,
+        /* [in] */ Boolean anotherValue,
+        /* [out] */ Boolean& result) override;
+
+    ECode LogicalXor(
+        /* [in] */ Boolean value,
+        /* [in] */ Boolean anotherValue,
+        /* [out] */ Boolean& result) override;
+
+    ECode ValueOf(
+        /* [in] */ Boolean value,
+        /* [out] */ AutoPtr<IBoolean>& result) override;
+
+    ECode ValueOf(
+        /* [in] */ const String& str,
+        /* [out] */ AutoPtr<IBoolean>& result) override;
 
     ECode GetValue(
         /* [out] */ Boolean& value) override;

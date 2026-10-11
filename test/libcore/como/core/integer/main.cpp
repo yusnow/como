@@ -598,3 +598,107 @@ TEST(IntegerTest, TestRotate)
     EXPECT_EQ(NOERROR, cls->RotateRight(42, 32, result));
     EXPECT_EQ(42, result);
 }
+
+
+TEST(IntegerTest, TestIntegerCompareMaxMinSum)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Compare(1, 2, result));
+    EXPECT_EQ(-1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(2, 1, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Compare(2, 2, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->Max(1, 2, result));
+    EXPECT_EQ(2, result);
+    EXPECT_EQ(NOERROR, cls->Min(1, 2, result));
+    EXPECT_EQ(1, result);
+    EXPECT_EQ(NOERROR, cls->Sum(1, 2, result));
+    EXPECT_EQ(3, result);
+
+    EXPECT_EQ(NOERROR, cls->HashCode(42, result));
+    EXPECT_EQ(42, result);
+}
+
+TEST(IntegerTest, TestIntegerRadixWritings)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToBinaryString(-1, str));
+    EXPECT_STREQ("11111111111111111111111111111111", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToOctalString(-1, str));
+    EXPECT_STREQ("37777777777", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(-1, str));
+    EXPECT_STREQ("ffffffff", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToHexString(255, str));
+    EXPECT_STREQ("ff", str.string());
+}
+
+TEST(IntegerTest, TestIntegerToUnsigned)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedString(-1, str));
+    EXPECT_STREQ("4294967295", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToUnsignedString(-1, 16, str));
+    EXPECT_STREQ("ffffffff", str.string());
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ToUnsignedString(-1, 1, str));
+
+    Long wide = 0;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedLong(-1, wide));
+    EXPECT_EQ(4294967295LL, wide);
+}
+
+TEST(IntegerTest, TestIntegerDecodeAndValueOf)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<IInteger> object;
+    ASSERT_EQ(NOERROR, cls->Decode(String("0x1f"), object));
+    ASSERT_NE(nullptr, object.Get());
+    Integer held = 0;
+    EXPECT_EQ(NOERROR, object->GetValue(held));
+    EXPECT_EQ(31, held);
+
+    AutoPtr<IInteger> fromHash;
+    ASSERT_EQ(NOERROR, cls->Decode(String("#1f"), fromHash));
+    ASSERT_NE(nullptr, fromHash.Get());
+    EXPECT_EQ(NOERROR, fromHash->GetValue(held));
+    EXPECT_EQ(31, held);
+
+    AutoPtr<IInteger> octal;
+    ASSERT_EQ(NOERROR, cls->Decode(String("-010"), octal));
+    ASSERT_NE(nullptr, octal.Get());
+    EXPECT_EQ(NOERROR, octal->GetValue(held));
+    EXPECT_EQ(-8, held);
+
+    AutoPtr<IInteger> notANumber;
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION,
+                            cls->Decode(String("not a number"), notANumber));
+
+    AutoPtr<IInteger> boxed;
+    ASSERT_EQ(NOERROR, cls->ValueOf(42, boxed));
+    ASSERT_NE(nullptr, boxed.Get());
+    EXPECT_EQ(NOERROR, boxed->GetValue(held));
+    EXPECT_EQ(42, held);
+
+    AutoPtr<IInteger> boxedText;
+    ASSERT_EQ(NOERROR, cls->ValueOf(String("42"), boxedText));
+    ASSERT_NE(nullptr, boxedText.Get());
+    EXPECT_EQ(NOERROR, boxedText->GetValue(held));
+    EXPECT_EQ(42, held);
+}
