@@ -14,6 +14,9 @@
 // limitations under the License.
 //=========================================================================
 
+include "como/core/ByteClass.cdl"
+include "como/core/LongClass.cdl"
+include "como/core/ShortClass.cdl"
 include "como/core/Errors.cdl"
 include "como/core/Exceptions.cdl"
 include "como/core/IAnnotation.cdl"

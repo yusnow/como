@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CByte.h"
+#include "como.core.ByteStatic.Class.h"
 #include "como.core.IByte.h"
 #include "como.core.IComparable.h"
 #include "libcore.h"
@@ -296,4 +297,79 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/*--------------------------------------------------------------------------
+ * como::core::ByteStatic::Class -- the static members of java.lang.Byte.
+ *
+ * A Byte holds eight bits, so these must answer the same way over a far narrower span -- -1 reading as 255 when the sign is set aside.
+ *-------------------------------------------------------------------------*/
+static AutoPtr<ByteStatic::Class> GetByteClass()
+{
+    AutoPtr<IByte> object;
+    ECode ec = CByte::New(0, IID_IByte, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return ByteStatic::Class::Probe(object.Get());
+}
+
+TEST(ByteTest, TestClassIsServedByTheCoclass)
+{
+    /* Nothing below would be reachable unless the coclass really serves the
+     * Class interface: the metadata has to name it and Probe has to route to
+     * it. */
+    ASSERT_NE(nullptr, GetByteClass().Get());
+}
+
+TEST(ByteTest, TestParseByte)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Byte value = 0;
+    EXPECT_EQ(NOERROR, cls->ParseByte(String("42"), value));
+    EXPECT_EQ(42, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseByte(String("7f"), 16, value));
+    EXPECT_EQ(127, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseByte(String("-42"), value));
+    EXPECT_EQ(-42, value);
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseByte(String("42oh"), value));
+}
+
+TEST(ByteTest, TestByteToString)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString((Byte)42, str));
+    EXPECT_STREQ("42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString((Byte)-42, str));
+    EXPECT_STREQ("-42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString((Byte)127, 16, str));
+    EXPECT_STREQ("7f", str.string());
+}
+
+TEST(ByteTest, TestToUnsigned)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedInt((Byte)42, result));
+    EXPECT_EQ(42, result);
+
+    EXPECT_EQ(NOERROR, cls->ToUnsignedInt((Byte)-1, result));
+    EXPECT_EQ(255, result);
+
+    Long wide = 0;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedLong((Byte)-1, wide));
+    EXPECT_EQ(255, wide);
+
+    EXPECT_EQ(NOERROR, cls->ToUnsignedLong((Byte)42, wide));
+    EXPECT_EQ(42, wide);
 }

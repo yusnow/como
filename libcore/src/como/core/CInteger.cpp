@@ -15,13 +15,21 @@
 //=========================================================================
 
 #include "como/core/CInteger.h"
+#include "como/core/StringUtils.h"
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CInteger, SyncObject, IInteger, INumber, ISerializable, IComparable);
+
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::IntegerStatic::Class;
+using como::core::IntegerStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_5(CInteger, SyncObject, IInteger, INumber, ISerializable,
+        IComparable, Class);
 
 COMO_OBJECT_IMPL(CInteger);
 
@@ -124,6 +132,167 @@ ECode CInteger::ToString(
     /* [out] */ String& str)
 {
     str = String::Format("%d", mValue);
+    return NOERROR;
+}
+
+/*-------------------------------------------------------------------------
+ * como::core::IntegerStatic::Class -- static members of java.lang.Integer.
+ * Nothing below reads a member: these are reached with no object of their
+ * own behind them, and give the same answer when reflection hands one over.
+ * Each defers to StringUtils where the work is already done there.
+ *-------------------------------------------------------------------------*/
+ECode CInteger::ParseInt(
+    /* [in] */ const String& str,
+    /* [in] */ Integer radix,
+    /* [out] */ Integer& value)
+{
+    return StringUtils::ParseInteger(str, radix, value);
+}
+
+ECode CInteger::ParseInt(
+    /* [in] */ const String& str,
+    /* [out] */ Integer& value)
+{
+    return StringUtils::ParseInteger(str, value);
+}
+
+ECode CInteger::ToString(
+    /* [in] */ Integer value,
+    /* [in] */ Integer radix,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value, radix);
+    return NOERROR;
+}
+
+ECode CInteger::ToString(
+    /* [in] */ Integer value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CInteger::BitCount(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    result = 0;
+    while (u != 0) {
+        result++;
+        u &= (u - 1);
+    }
+    return NOERROR;
+}
+
+ECode CInteger::HighestOneBit(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    u |= (u >> 1);
+    u |= (u >> 2);
+    u |= (u >> 4);
+    u |= (u >> 8);
+    u |= (u >> 16);
+    result = static_cast<Integer>(u - (u >> 1));
+    return NOERROR;
+}
+
+ECode CInteger::Signum(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    result = (value > 0) ? 1 : ((value < 0) ? -1 : 0);
+    return NOERROR;
+}
+
+ECode CInteger::LowestOneBit(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    result = static_cast<Integer>(u & (0u - u));
+    return NOERROR;
+}
+
+ECode CInteger::NumberOfLeadingZeros(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    Integer n = 32;
+    while (u != 0) {
+        u >>= 1;
+        n--;
+    }
+    result = n;
+    return NOERROR;
+}
+
+ECode CInteger::NumberOfTrailingZeros(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    if (u == 0) {
+        result = 32;
+        return NOERROR;
+    }
+    Integer n = 0;
+    while ((u & 1ULL) == 0) {
+        n++;
+        u >>= 1;
+    }
+    result = n;
+    return NOERROR;
+}
+
+ECode CInteger::Reverse(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    u = ((u >> 1) & 0x55555555ULL) | ((u & 0x55555555ULL) << 1);
+    u = ((u >> 2) & 0x33333333ULL) | ((u & 0x33333333ULL) << 2);
+    u = ((u >> 4) & 0xf0f0f0fULL) | ((u & 0xf0f0f0fULL) << 4);
+    u = ((u >> 8) & 0xff00ffULL) | ((u & 0xff00ffULL) << 8);
+    u = ((u >> 16) & 0xffffULL) | ((u & 0xffffULL) << 16);
+    result = static_cast<Integer>(u);
+    return NOERROR;
+}
+
+ECode CInteger::ReverseBytes(
+    /* [in] */ Integer value,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    result = static_cast<Integer>(((u & 0xffULL) << 24) | ((u & 0xff00ULL) << 8) | ((u >> 8) & 0xff00ULL) | ((u >> 24) & 0xffULL));
+    return NOERROR;
+}
+
+ECode CInteger::RotateLeft(
+    /* [in] */ Integer value,
+    /* [in] */ Integer distance,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    Integer d = distance & 31;
+    result = (d == 0) ? value
+            : static_cast<Integer>((u << d) | (u >> (32 - d)));
+    return NOERROR;
+}
+
+ECode CInteger::RotateRight(
+    /* [in] */ Integer value,
+    /* [in] */ Integer distance,
+    /* [out] */ Integer& result)
+{
+    unsigned int u = static_cast<unsigned int>(value);
+    Integer d = distance & 31;
+    result = (d == 0) ? value
+            : static_cast<Integer>((u >> d) | (u << (32 - d)));
     return NOERROR;
 }
 

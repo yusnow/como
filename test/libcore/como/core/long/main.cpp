@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CLong.h"
+#include "como.core.LongStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.ILong.h"
 #include "libcore.h"
@@ -309,4 +310,155 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/*--------------------------------------------------------------------------
+ * como::core::LongStatic::Class -- the static members of java.lang.Long.
+ *
+ * A Long carries twice the bits, so these answer over 64 of them where java.lang.Long does.
+ *-------------------------------------------------------------------------*/
+static AutoPtr<LongStatic::Class> GetLongClass()
+{
+    AutoPtr<ILong> object;
+    ECode ec = CLong::New(0, IID_ILong, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return LongStatic::Class::Probe(object.Get());
+}
+
+TEST(LongTest, TestClassIsServedByTheCoclass)
+{
+    /* Nothing below would be reachable unless the coclass really serves the
+     * Class interface: the metadata has to name it and Probe has to route to
+     * it. */
+    ASSERT_NE(nullptr, GetLongClass().Get());
+}
+
+TEST(LongTest, TestParseLong)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Long value = 0;
+    EXPECT_EQ(NOERROR, cls->ParseLong(String("42"), value));
+    EXPECT_EQ(42, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseLong(String("ff"), 16, value));
+    EXPECT_EQ(255, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseLong(String("Kona"), 27, value));
+    EXPECT_EQ(411787, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseLong(String("-42"), value));
+    EXPECT_EQ(-42, value);
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseLong(String("42oh"), value));
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseLong(String("7"), 1, value));
+}
+
+TEST(LongTest, TestLongToStringInRadix)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString(42, str));
+    EXPECT_STREQ("42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(-42, str));
+    EXPECT_STREQ("-42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(255, 16, str));
+    EXPECT_STREQ("ff", str.string());
+}
+
+TEST(LongTest, TestLongBitTwiddling)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer count = 0;
+    EXPECT_EQ(NOERROR, cls->BitCount(0, count));
+    EXPECT_EQ(0, count);
+
+    EXPECT_EQ(NOERROR, cls->BitCount(-1, count));
+    EXPECT_EQ(64, count);
+
+    EXPECT_EQ(NOERROR, cls->BitCount((Long)0xf0f0f0f0, count));
+    EXPECT_EQ(16, count);
+
+    Long result = 0;
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(0, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(17, result));
+    EXPECT_EQ(16, result);
+
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(-1, result));
+    EXPECT_EQ((Long)0x8000000000000000, result);
+
+    EXPECT_EQ(NOERROR, cls->LowestOneBit(12, result));
+    EXPECT_EQ(4, result);
+
+    EXPECT_EQ(NOERROR, cls->LowestOneBit(-1, result));
+    EXPECT_EQ(1, result);
+
+    EXPECT_EQ(NOERROR, cls->Reverse(1, result));
+    EXPECT_EQ((Long)0x8000000000000000, result);
+
+    EXPECT_EQ(NOERROR, cls->ReverseBytes((Long)0x0102030405060708, result));
+    EXPECT_EQ((Long)0x0807060504030201, result);
+}
+
+TEST(LongTest, TestLongZerosAndRotation)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(0, result));
+    EXPECT_EQ(64, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(1, result));
+    EXPECT_EQ(63, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(-1, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfTrailingZeros(0, result));
+    EXPECT_EQ(64, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfTrailingZeros(8, result));
+    EXPECT_EQ(3, result);
+
+    Long roll = 0;
+    EXPECT_EQ(NOERROR, cls->RotateLeft(1, 1, roll));
+    EXPECT_EQ(2, roll);
+
+    EXPECT_EQ(NOERROR, cls->RotateLeft(1, 63, roll));
+    EXPECT_EQ((Long)0x8000000000000000, roll);
+
+    EXPECT_EQ(NOERROR, cls->RotateRight(1, 1, roll));
+    EXPECT_EQ((Long)0x8000000000000000, roll);
+
+    EXPECT_EQ(NOERROR, cls->RotateLeft(42, 0, roll));
+    EXPECT_EQ(42, roll);
+
+    EXPECT_EQ(NOERROR, cls->RotateRight(42, 64, roll));
+    EXPECT_EQ(42, roll);
+}
+
+TEST(LongTest, TestLongSignum)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Signum(42, result));
+    EXPECT_EQ(1, result);
+
+    EXPECT_EQ(NOERROR, cls->Signum(-42, result));
+    EXPECT_EQ(-1, result);
+
+    EXPECT_EQ(NOERROR, cls->Signum(0, result));
+    EXPECT_EQ(0, result);
 }

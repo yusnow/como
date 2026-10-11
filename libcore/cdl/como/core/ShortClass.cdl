@@ -1,0 +1,118 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Short (see libcore/luni
+ * java/lang/Short.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CShort in core2.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CShort; nothing
+ * of java.lang.Integer is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer
+ * has to be the same. Where java.lang.Short throws, the ECode carries it --
+ * a text that is not a number is refused with E_NUMBER_FORMAT_EXCEPTION.
+ *
+ * MIN_VALUE, MAX_VALUE, SIZE and BYTES are not repeated here; they are
+ * already constants of IShort.
+ */
+/*
+ * @Involve interface como::core::IShort
+ */
+
+namespace ShortStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Reads the text as a number written in radix, the way
+     * java.lang.Short.parseShort(String, int) does: refused with
+     * E_NUMBER_FORMAT_EXCEPTION when the text is not a digit of that radix,
+     * the radix lies outside MIN_RADIX to MAX_RADIX, or the number will not
+     * fit in a Short.
+     */
+    //@Class_1#
+    ParseShort(
+        [in] String str,
+        [in] Integer radix,
+        [out] Short& value);
+
+    /**
+     * Reads the text as a decimal number, as
+     * java.lang.Short.parseShort(String) does.
+     */
+    //@Class_2#
+    ParseShort(
+        [in] String str,
+        [out] Short& value);
+
+    /**
+     * Writes the number out in radix, as
+     * java.lang.Short.toString(short, int) does. A radix outside MIN_RADIX
+     * to MAX_RADIX is treated as ten, which is what that method does.
+     */
+    //@Class_3#
+    ToString(
+        [in] Short value,
+        [in] Integer radix,
+        [out] String& str);
+
+    /**
+     * Writes the number out in decimal, as java.lang.Short.toString(short)
+     * does.
+     */
+    //@Class_4#
+    ToString(
+        [in] Short value,
+        [out] String& str);
+
+    /**
+     * Swaps the two halves of the number, as java.lang.Short.reverseBytes
+     * does.
+     */
+    ReverseBytes(
+        [in] Short value,
+        [out] Short& result);
+
+    /**
+     * Reads the number as though it had no sign, which is what
+     * java.lang.Short.toUnsignedInt answers: -1 therefore reads as 65535.
+     */
+    ToUnsignedInt(
+        [in] Short value,
+        [out] Integer& result);
+
+    /**
+     * As ToUnsignedInt above, widening to a Long, which is what
+     * java.lang.Short.toUnsignedLong answers.
+     */
+    ToUnsignedLong(
+        [in] Short value,
+        [out] Long& result);
+}
+
+} // namespace ShortStatic
+} // namespace core
+} // namespace como

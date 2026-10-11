@@ -18,6 +18,7 @@
 #define COMO_CORE_CSHORT_H_
 
 #include "como.core.IShort.h"
+#include "como.core.ShortStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
@@ -30,11 +31,41 @@ namespace como {
 namespace core {
 
 Coclass(CShort), public SyncObject, public IShort, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public ShortStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
     COMO_OBJECT_DECL();
+    ECode ParseShort(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Short& value) override;
+
+    ECode ParseShort(
+        /* [in] */ const String& str,
+        /* [out] */ Short& value) override;
+
+    ECode ToString(
+        /* [in] */ Short value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode ToString(
+        /* [in] */ Short value,
+        /* [out] */ String& str) override;
+
+    ECode ReverseBytes(
+        /* [in] */ Short value,
+        /* [out] */ Short& result) override;
+
+    ECode ToUnsignedInt(
+        /* [in] */ Short value,
+        /* [out] */ Integer& result) override;
+
+    ECode ToUnsignedLong(
+        /* [in] */ Short value,
+        /* [out] */ Long& result) override;
+
 
     ECode Constructor(
         /* [in] */ Short value);

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CInteger.h"
+#include "como.core.IntegerStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
 #include "libcore.h"
@@ -368,4 +369,232 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/*--------------------------------------------------------------------------
+ * como::core::IntegerStatic::Class -- the static members of java.lang.Integer.
+ *
+ * What these prove is not that the methods compile, but that they can be
+ * reached: an object serving the coclass has to hand over the Class
+ * interface, and each answer has to be the one java.lang.Integer gives.
+ *-------------------------------------------------------------------------*/
+static AutoPtr<IntegerStatic::Class> GetIntegerClass()
+{
+    AutoPtr<IInteger> integer = NewInteger(0);
+    EXPECT_NE(nullptr, integer.Get());
+    return IntegerStatic::Class::Probe(integer.Get());
+}
+
+TEST(IntegerTest, TestClassIsServedByTheCoclass)
+{
+    /* Nothing below would be reachable unless the coclass really serves the
+     * Class interface: its metadata has to name it and Probe has to route to
+     * it. The shell the generator emits compiles whether this works or not. */
+    ASSERT_NE(nullptr, GetIntegerClass().Get());
+}
+
+TEST(IntegerTest, TestParseInt)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer value = 0;
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("42"), value));
+    EXPECT_EQ(42, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("42"), 10, value));
+    EXPECT_EQ(42, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("ff"), 16, value));
+    EXPECT_EQ(255, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("Kona"), 27, value));
+    EXPECT_EQ(411787, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("-42"), value));
+    EXPECT_EQ(-42, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseInt(String("+42"), value));
+    EXPECT_EQ(42, value);
+
+    /* A digit the radix does not have */
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseInt(String("42oh"), value));
+    /* And radices nobody counts in: below MIN_RADIX and above MAX_RADIX */
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseInt(String("7"), 1, value));
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseInt(String("7"), 37, value));
+
+    /* One past MAX_VALUE, which java.lang.Integer refuses as well */
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseInt(String("2147483648"), value));
+}
+
+TEST(IntegerTest, TestToStringInRadix)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString(42, str));
+    EXPECT_STREQ("42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(-42, str));
+    EXPECT_STREQ("-42", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(0, str));
+    EXPECT_STREQ("0", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(255, 16, str));
+    EXPECT_STREQ("ff", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString(42, 2, str));
+    EXPECT_STREQ("101010", str.string());
+
+    /* A radix nobody counts in is treated as ten, as java.lang.Integer does */
+    EXPECT_EQ(NOERROR, cls->ToString(42, 1, str));
+    EXPECT_STREQ("42", str.string());
+}
+
+TEST(IntegerTest, TestBitCount)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->BitCount(0, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->BitCount(1, result));
+    EXPECT_EQ(1, result);
+
+    EXPECT_EQ(NOERROR, cls->BitCount((Integer)0xf0f0f0f0, result));
+    EXPECT_EQ(16, result);
+
+    /* Every bit of it, the sign bit included */
+    EXPECT_EQ(NOERROR, cls->BitCount(-1, result));
+    EXPECT_EQ(32, result);
+}
+
+TEST(IntegerTest, TestHighestOneBit)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(0, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(1, result));
+    EXPECT_EQ(1, result);
+
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(17, result));
+    EXPECT_EQ(16, result);
+
+    EXPECT_EQ(NOERROR, cls->HighestOneBit(-1, result));
+    EXPECT_EQ((Integer)0x80000000, result);
+}
+
+TEST(IntegerTest, TestSignum)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Signum(42, result));
+    EXPECT_EQ(1, result);
+
+    EXPECT_EQ(NOERROR, cls->Signum(-42, result));
+    EXPECT_EQ(-1, result);
+
+    EXPECT_EQ(NOERROR, cls->Signum(0, result));
+    EXPECT_EQ(0, result);
+}
+
+
+TEST(IntegerTest, TestLowestOneBit)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->LowestOneBit(0, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->LowestOneBit(12, result));
+    EXPECT_EQ(4, result);
+
+    /* Every bit set, so the lowest of them stands alone */
+    EXPECT_EQ(NOERROR, cls->LowestOneBit(-1, result));
+    EXPECT_EQ(1, result);
+}
+
+TEST(IntegerTest, TestNumberOfZeros)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(0, result));
+    EXPECT_EQ(32, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(1, result));
+    EXPECT_EQ(31, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfLeadingZeros(-1, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfTrailingZeros(0, result));
+    EXPECT_EQ(32, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfTrailingZeros(8, result));
+    EXPECT_EQ(3, result);
+
+    EXPECT_EQ(NOERROR, cls->NumberOfTrailingZeros((Integer)0x100, result));
+    EXPECT_EQ(8, result);
+}
+
+TEST(IntegerTest, TestReverse)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->Reverse(0, result));
+    EXPECT_EQ(0, result);
+
+    /* The bit that stood first stands last -- which reads back negative,
+     * the sign bit being what it is */
+    EXPECT_EQ(NOERROR, cls->Reverse(1, result));
+    EXPECT_EQ((Integer)0x80000000, result);
+
+    EXPECT_EQ(NOERROR, cls->Reverse(3, result));
+    EXPECT_EQ((Integer)0xc0000000, result);
+
+    EXPECT_EQ(NOERROR, cls->ReverseBytes((Integer)0x01020304, result));
+    EXPECT_EQ((Integer)0x04030201, result);
+}
+
+TEST(IntegerTest, TestRotate)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, cls->RotateLeft(1, 1, result));
+    EXPECT_EQ(2, result);
+
+    EXPECT_EQ(NOERROR, cls->RotateLeft(1, 31, result));
+    EXPECT_EQ((Integer)0x80000000, result);
+
+    EXPECT_EQ(NOERROR, cls->RotateRight(1, 1, result));
+    EXPECT_EQ((Integer)0x80000000, result);
+
+    EXPECT_EQ(NOERROR, cls->RotateRight(2, 1, result));
+    EXPECT_EQ(1, result);
+
+    /* Rolling by nothing leaves the number as it was: the distance is taken
+     * modulo SIZE, and SIZE of nothing is nothing */
+    EXPECT_EQ(NOERROR, cls->RotateLeft(42, 0, result));
+    EXPECT_EQ(42, result);
+
+    EXPECT_EQ(NOERROR, cls->RotateRight(42, 32, result));
+    EXPECT_EQ(42, result);
 }

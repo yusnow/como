@@ -18,6 +18,7 @@
 #define COMO_CORE_CINTEGER_H_
 
 #include "como.core.IInteger.h"
+#include "como.core.IntegerStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
@@ -30,7 +31,7 @@ namespace como {
 namespace core {
 
 Coclass(CInteger), public SyncObject, public IInteger, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public IntegerStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -38,6 +39,69 @@ public:
 
     ECode Constructor(
         /* [in] */ Integer value);
+
+    /*------------------------------------------------------------------
+     * como::core::IntegerStatic::Class -- what java.lang.Integer answers
+     * without having an object. Nothing below touches this.
+     */
+    ECode ParseInt(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Integer& value) override;
+
+    ECode ParseInt(
+        /* [in] */ const String& str,
+        /* [out] */ Integer& value) override;
+
+    ECode ToString(
+        /* [in] */ Integer value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode ToString(
+        /* [in] */ Integer value,
+        /* [out] */ String& str) override;
+
+    ECode BitCount(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode HighestOneBit(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode Signum(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+    ECode LowestOneBit(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode NumberOfLeadingZeros(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode NumberOfTrailingZeros(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode Reverse(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode ReverseBytes(
+        /* [in] */ Integer value,
+        /* [out] */ Integer& result) override;
+
+    ECode RotateLeft(
+        /* [in] */ Integer value,
+        /* [in] */ Integer distance,
+        /* [out] */ Integer& result) override;
+
+    ECode RotateRight(
+        /* [in] */ Integer value,
+        /* [in] */ Integer distance,
+        /* [out] */ Integer& result) override;
 
     ECode ByteValue(
         /* [out] */ Byte& value) override;

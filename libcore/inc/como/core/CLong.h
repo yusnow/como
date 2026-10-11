@@ -18,6 +18,7 @@
 #define COMO_CORE_CLONG_H_
 
 #include "como.core.ILong.h"
+#include "como.core.LongStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
@@ -30,11 +31,71 @@ namespace como {
 namespace core {
 
 Coclass(CLong), public SyncObject, public ILong, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public LongStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
     COMO_OBJECT_DECL();
+    ECode ParseLong(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Long& value) override;
+
+    ECode ParseLong(
+        /* [in] */ const String& str,
+        /* [out] */ Long& value) override;
+
+    ECode ToString(
+        /* [in] */ Long value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode ToString(
+        /* [in] */ Long value,
+        /* [out] */ String& str) override;
+
+    ECode BitCount(
+        /* [in] */ Long value,
+        /* [out] */ Integer& result) override;
+
+    ECode HighestOneBit(
+        /* [in] */ Long value,
+        /* [out] */ Long& result) override;
+
+    ECode LowestOneBit(
+        /* [in] */ Long value,
+        /* [out] */ Long& result) override;
+
+    ECode NumberOfLeadingZeros(
+        /* [in] */ Long value,
+        /* [out] */ Integer& result) override;
+
+    ECode NumberOfTrailingZeros(
+        /* [in] */ Long value,
+        /* [out] */ Integer& result) override;
+
+    ECode Reverse(
+        /* [in] */ Long value,
+        /* [out] */ Long& result) override;
+
+    ECode ReverseBytes(
+        /* [in] */ Long value,
+        /* [out] */ Long& result) override;
+
+    ECode RotateLeft(
+        /* [in] */ Long value,
+        /* [in] */ Integer distance,
+        /* [out] */ Long& result) override;
+
+    ECode RotateRight(
+        /* [in] */ Long value,
+        /* [in] */ Integer distance,
+        /* [out] */ Long& result) override;
+
+    ECode Signum(
+        /* [in] */ Long value,
+        /* [out] */ Integer& result) override;
+
 
     ECode Constructor(
         /* [in] */ Long value);

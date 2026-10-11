@@ -433,12 +433,23 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 
 ## 7. 尚未迁移的原因（按大类）
 
-1. **静态方法未暴露。** COMO 的 `IInteger`/`ILong`/`IByte`/`IShort` 只有
-   实例方法，class object 接口只有 `CreateObject`。Java 的静态方法
-   `parseInt`、`valueOf`、`decode`、`bitCount`、`highestOneBit`、`reverse`、
-   `signum`、`toString(radix)` 在 CDL 里没有对应声明。Android 的
-   `IntegerTest`(51)、`LongTest`(44)、`ByteTest`(37)、`ShortTest`(28)
-   大量依赖它们，这部分**无法迁移**，不是没做。
+1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
+   `IShort` 只有实例方法，class object 接口原本只有 `CreateObject`。本轮
+   （2026-10-11）给四个包装类各加了一个 **Class 接口**并由对应 coclass 服务
+   它 —— CDL 的接口没有静态成员，所以静态方法声明在 COMO 留出来的那个接口上
+   （`IntegerStatic::Class` / `LongStatic::Class` / `ByteStatic::Class` /
+   `ShortStatic::Class`），调用方 `Probe` 出它再逐方法调用：
+
+   | 类 | 已暴露的静态方法 |
+   |---|---|
+   | `CInteger` | `ParseInt`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum` |
+   | `CLong` | `ParseLong`、`ToString`、`BitCount`、`HighestOneBit`、`LowestOneBit`、`NumberOfLeadingZeros`、`NumberOfTrailingZeros`、`Reverse`、`ReverseBytes`、`RotateLeft`、`RotateRight`、`Signum` |
+   | `CByte` | `ParseByte`、`ToString`、`ToUnsignedInt`、`ToUnsignedLong` |
+   | `CShort` | `ParseShort`、`ToString`、`ReverseBytes`、`ToUnsignedInt`、`ToUnsignedLong` |
+
+   **`valueOf` 与 `decode` 仍未声明**（它们返回一个实例，与「不经过实例」的
+   那一组不是同一件事，本轮没做），`IntegerTest`(51)、`LongTest`(44)、
+   `ByteTest`(37)、`ShortTest`(28) 里依赖这两个的部分**仍无法迁移**。
    注：`ICharacter` 反而是全套静态方法都有声明（31 个），可直接迁移。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
    `java.nio.channels` 等包，COMO libcore 没有对应构件。

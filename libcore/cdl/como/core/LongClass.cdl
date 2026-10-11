@@ -1,0 +1,181 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.Long (see libcore/luni
+ * java/lang/Long.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CLong in core2.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CLong; nothing
+ * of java.lang.Integer is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer
+ * has to be the same. Where java.lang.Long throws, the ECode carries it --
+ * a text that is not a number is refused with E_NUMBER_FORMAT_EXCEPTION.
+ *
+ * MIN_VALUE, MAX_VALUE, SIZE and BYTES are not repeated here; they are
+ * already constants of ILong.
+ */
+/*
+ * @Involve interface como::core::ILong
+ */
+
+namespace LongStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Reads the text as a number written in radix, the way
+     * java.lang.Long.parseLong(String, int) does. MIN_RADIX is 2 and
+     * MAX_RADIX is 36 in java.lang.Character; a radix outside that, a
+     * character that is no digit of it, and a number that runs past the
+     * bounds of a Long are each refused with E_NUMBER_FORMAT_EXCEPTION.
+     */
+    //@Class_1#
+    ParseLong(
+        [in] String str,
+        [in] Integer radix,
+        [out] Long& value);
+
+    /**
+     * Reads the text as a decimal number, as
+     * java.lang.Long.parseLong(String) does. It is ParseLong above asked for
+     * ten.
+     */
+    //@Class_2#
+    ParseLong(
+        [in] String str,
+        [out] Long& value);
+
+    /**
+     * Writes the number out in radix, as
+     * java.lang.Long.toString(long, int) does: no leading zeros, no sign
+     * for a number that is not negative. A radix outside MIN_RADIX to
+     * MAX_RADIX is treated as ten, which is what that method does.
+     */
+    //@Class_3#
+    ToString(
+        [in] Long value,
+        [in] Integer radix,
+        [out] String& str);
+
+    /**
+     * Writes the number out in decimal, as java.lang.Long.toString(long)
+     * does. It is ToString above asked for ten.
+     */
+    //@Class_4#
+    ToString(
+        [in] Long value,
+        [out] String& str);
+
+    /**
+     * Counts the '1' bits of the number, which is what
+     * java.lang.Long.bitCount answers.
+     */
+    BitCount(
+        [in] Long value,
+        [out] Integer& result);
+
+    /**
+     * Keeps only the highest '1' bit, as java.lang.Long.highestOneBit does:
+     * nothing at all when there is no such bit.
+     */
+    HighestOneBit(
+        [in] Long value,
+        [out] Long& result);
+
+    /**
+     * Keeps only the lowest '1' bit, as java.lang.Long.lowestOneBit does:
+     * nothing at all when there is no such bit.
+     */
+    LowestOneBit(
+        [in] Long value,
+        [out] Long& result);
+
+    /**
+     * Counts the zeros above the highest '1' bit, as
+     * java.lang.Long.numberOfLeadingZeros does: SIZE of them when there is
+     * no such bit.
+     */
+    NumberOfLeadingZeros(
+        [in] Long value,
+        [out] Integer& result);
+
+    /**
+     * Counts the zeros below the lowest '1' bit, as
+     * java.lang.Long.numberOfTrailingZeros does: SIZE of them when there is
+     * no such bit.
+     */
+    NumberOfTrailingZeros(
+        [in] Long value,
+        [out] Integer& result);
+
+    /**
+     * Turns the number about, as java.lang.Long.reverse does: the bit that
+     * stood first stands last.
+     */
+    Reverse(
+        [in] Long value,
+        [out] Long& result);
+
+    /**
+     * Turns the number about a byte at a time, as
+     * java.lang.Long.reverseBytes does.
+     */
+    ReverseBytes(
+        [in] Long value,
+        [out] Long& result);
+
+    /**
+     * Rolls the number left, as java.lang.Long.rotateLeft does: those that
+     * go off the top come back at the bottom. The distance is taken modulo
+     * SIZE, which is what that method does.
+     */
+    RotateLeft(
+        [in] Long value,
+        [in] Integer distance,
+        [out] Long& result);
+
+    /**
+     * Rolls the number right, as java.lang.Long.rotateRight does, with the
+     * distance taken modulo SIZE.
+     */
+    RotateRight(
+        [in] Long value,
+        [in] Integer distance,
+        [out] Long& result);
+
+    /**
+     * Tells which side of nothing the number lies on: -1 below it, 0 at it,
+     * 1 above it. It is what java.lang.Long.signum answers.
+     */
+    Signum(
+        [in] Long value,
+        [out] Integer& result);
+}
+
+} // namespace LongStatic
+} // namespace core
+} // namespace como

@@ -15,13 +15,21 @@
 //=========================================================================
 
 #include "como/core/CShort.h"
+#include "como/core/StringUtils.h"
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CShort, SyncObject, IShort, INumber, ISerializable, IComparable);
+
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::ShortStatic::Class;
+using como::core::ShortStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_5(CShort, SyncObject, IShort, INumber, ISerializable,
+        IComparable, Class);
 
 COMO_OBJECT_IMPL(CShort);
 
@@ -124,6 +132,63 @@ ECode CShort::ToString(
     /* [out] */ String& str)
 {
     str = String::Format("%d", mValue);
+    return NOERROR;
+}
+
+ECode CShort::ParseShort(
+    /* [in] */ const String& str,
+    /* [in] */ Integer radix,
+    /* [out] */ Short& value)
+{
+    return StringUtils::ParseShort(str, radix, value);
+}
+
+ECode CShort::ParseShort(
+    /* [in] */ const String& str,
+    /* [out] */ Short& value)
+{
+    return StringUtils::ParseShort(str, value);
+}
+
+ECode CShort::ToString(
+    /* [in] */ Short value,
+    /* [in] */ Integer radix,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(static_cast<Integer>(value), radix);
+    return NOERROR;
+}
+
+ECode CShort::ToString(
+    /* [in] */ Short value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CShort::ReverseBytes(
+    /* [in] */ Short value,
+    /* [out] */ Short& result)
+{
+    unsigned short u = static_cast<unsigned short>(value);
+    result = static_cast<Short>(((u & 0xffULL) << 8) | ((u >> 8) & 0xffULL));
+    return NOERROR;
+}
+
+ECode CShort::ToUnsignedInt(
+    /* [in] */ Short value,
+    /* [out] */ Integer& result)
+{
+    result = static_cast<Integer>(static_cast<Integer>(value) & 0xffff);
+    return NOERROR;
+}
+
+ECode CShort::ToUnsignedLong(
+    /* [in] */ Short value,
+    /* [out] */ Long& result)
+{
+    result = static_cast<Long>(static_cast<Integer>(value) & 0xffff);
     return NOERROR;
 }
 

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CShort.h"
+#include "como.core.ShortStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.IShort.h"
 #include "libcore.h"
@@ -297,4 +298,83 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/*--------------------------------------------------------------------------
+ * como::core::ShortStatic::Class -- the static members of java.lang.Short.
+ *
+ * A Short holds sixteen bits, and answers over that span -- the two halves changing places when the bytes are turned about.
+ *-------------------------------------------------------------------------*/
+static AutoPtr<ShortStatic::Class> GetShortClass()
+{
+    AutoPtr<IShort> object;
+    ECode ec = CShort::New(0, IID_IShort, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return ShortStatic::Class::Probe(object.Get());
+}
+
+TEST(ShortTest, TestClassIsServedByTheCoclass)
+{
+    /* Nothing below would be reachable unless the coclass really serves the
+     * Class interface: the metadata has to name it and Probe has to route to
+     * it. */
+    ASSERT_NE(nullptr, GetShortClass().Get());
+}
+
+TEST(ShortTest, TestParseShort)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Short value = 0;
+    EXPECT_EQ(NOERROR, cls->ParseShort(String("1234"), value));
+    EXPECT_EQ(1234, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseShort(String("7fff"), 16, value));
+    EXPECT_EQ(32767, value);
+
+    EXPECT_EQ(NOERROR, cls->ParseShort(String("-1234"), value));
+    EXPECT_EQ(-1234, value);
+
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, cls->ParseShort(String("1234oh"), value));
+}
+
+TEST(ShortTest, TestShortToString)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String str;
+    EXPECT_EQ(NOERROR, cls->ToString((Short)1234, str));
+    EXPECT_STREQ("1234", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString((Short)-1234, str));
+    EXPECT_STREQ("-1234", str.string());
+
+    EXPECT_EQ(NOERROR, cls->ToString((Short)32767, 16, str));
+    EXPECT_STREQ("7fff", str.string());
+}
+
+TEST(ShortTest, TestShortReverseAndUnsigned)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    Short result = 0;
+    EXPECT_EQ(NOERROR, cls->ReverseBytes((Short)0x0102, result));
+    EXPECT_EQ((Short)0x0201, result);
+
+    EXPECT_EQ(NOERROR, cls->ReverseBytes((Short)0x1234, result));
+    EXPECT_EQ((Short)0x3412, result);
+
+    Integer wide = 0;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedInt((Short)-1, wide));
+    EXPECT_EQ(65535, wide);
+
+    Long longer = 0;
+    EXPECT_EQ(NOERROR, cls->ToUnsignedLong((Short)-1, longer));
+    EXPECT_EQ(65535, longer);
+
+    EXPECT_EQ(NOERROR, cls->ToUnsignedInt((Short)1234, wide));
+    EXPECT_EQ(1234, wide);
 }

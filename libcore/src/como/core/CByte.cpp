@@ -15,13 +15,21 @@
 //=========================================================================
 
 #include "como/core/CByte.h"
+#include "como/core/StringUtils.h"
 
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CByte, SyncObject, IByte, INumber, ISerializable, IComparable);
+
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::core::ByteStatic::Class;
+using como::core::ByteStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_5(CByte, SyncObject, IByte, INumber, ISerializable,
+        IComparable, Class);
 
 COMO_OBJECT_IMPL(CByte);
 
@@ -124,6 +132,54 @@ ECode CByte::ToString(
     /* [out] */ String& str)
 {
     str = String::Format("%d", mValue);
+    return NOERROR;
+}
+
+ECode CByte::ParseByte(
+    /* [in] */ const String& str,
+    /* [in] */ Integer radix,
+    /* [out] */ Byte& value)
+{
+    return StringUtils::ParseByte(str, radix, value);
+}
+
+ECode CByte::ParseByte(
+    /* [in] */ const String& str,
+    /* [out] */ Byte& value)
+{
+    return StringUtils::ParseByte(str, value);
+}
+
+ECode CByte::ToString(
+    /* [in] */ Byte value,
+    /* [in] */ Integer radix,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(static_cast<Integer>(value), radix);
+    return NOERROR;
+}
+
+ECode CByte::ToString(
+    /* [in] */ Byte value,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(value);
+    return NOERROR;
+}
+
+ECode CByte::ToUnsignedInt(
+    /* [in] */ Byte value,
+    /* [out] */ Integer& result)
+{
+    result = static_cast<Integer>(static_cast<Integer>(value) & 0xff);
+    return NOERROR;
+}
+
+ECode CByte::ToUnsignedLong(
+    /* [in] */ Byte value,
+    /* [out] */ Long& result)
+{
+    result = static_cast<Long>(static_cast<Integer>(value) & 0xff);
     return NOERROR;
 }
 

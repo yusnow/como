@@ -18,6 +18,7 @@
 #define COMO_CORE_CBYTE_H_
 
 #include "como.core.IByte.h"
+#include "como.core.ByteStatic.Class.h"
 #include "como.core.INumber.h"
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
@@ -30,11 +31,37 @@ namespace como {
 namespace core {
 
 Coclass(CByte), public SyncObject, public IByte, public INumber, public ISerializable,
-    public IComparable {
+    public IComparable, public ByteStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
     COMO_OBJECT_DECL();
+    ECode ParseByte(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Byte& value) override;
+
+    ECode ParseByte(
+        /* [in] */ const String& str,
+        /* [out] */ Byte& value) override;
+
+    ECode ToString(
+        /* [in] */ Byte value,
+        /* [in] */ Integer radix,
+        /* [out] */ String& str) override;
+
+    ECode ToString(
+        /* [in] */ Byte value,
+        /* [out] */ String& str) override;
+
+    ECode ToUnsignedInt(
+        /* [in] */ Byte value,
+        /* [out] */ Integer& result) override;
+
+    ECode ToUnsignedLong(
+        /* [in] */ Byte value,
+        /* [out] */ Long& result) override;
+
 
     ECode Constructor(
         /* [in] */ Byte value);
