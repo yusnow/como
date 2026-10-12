@@ -244,6 +244,57 @@ TEST(MemPool, WhatIsGivenBackCanBeAskedForAgain)
     }
 }
 
+/**
+ * A set with a general purpose pool in it keeps answering after its own items
+ * have run out: Alloc cuts new pools out of the general pool's units and hands
+ * pieces out of those. What is handed out that way has to be takeable back, for
+ * the same reason a piece of an item does - a caller asks Free whether it may
+ * give the piece back and has nothing else to go on, and a piece that cannot be
+ * given back is held until the set itself is destroyed.
+ *
+ * It used to answer false for every one of them, which is how they came to be
+ * held: see CMemPoolSet::Free.
+ */
+TEST(MemPool, WhatAGeneralPurposePoolHandsOutCanBeGivenBack)
+{
+    CMemPoolSet::MemPoolItem items[] = {
+        { 2,  64, nullptr },
+        { 2, 128, nullptr },
+    };
+    // Two units of 512: enough for two or three pools carved out of them, and
+    // not enough to hand out pieces forever.
+    CMemPoolSet set(items, 2, 2, 512);
+
+    std::vector<void*> handed;
+    for (Integer i = 0;  i < 12;  i++) {
+        void* p = set.Alloc(64, MUST_USE_MEM_POOL);
+        if (nullptr == p) {
+            break;
+        }
+        handed.push_back(p);
+    }
+    ASSERT_LE(4u, handed.size())
+            << "the general purpose pool handed nothing out, so nothing is "
+            << "asked of Free here";
+
+    for (size_t i = 0;  i < handed.size();  i++) {
+        EXPECT_TRUE(set.Free(handed[i]))
+                << "piece " << i << " of " << handed.size()
+                << " could not be given back";
+    }
+
+    // And having been given back, they can be asked for again.
+    Integer again = 0;
+    while (nullptr != set.Alloc(64, MUST_USE_MEM_POOL)) {
+        again++;
+        if (again > 64) {
+            break;                  // it must not hand pieces out forever
+        }
+    }
+    EXPECT_LE(handed.size(), (size_t)again + 1)
+            << "the pieces came back but fewer could be asked for than before";
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

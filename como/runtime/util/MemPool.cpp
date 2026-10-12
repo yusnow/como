@@ -559,11 +559,36 @@ m_g_lUnitNum |                        |
  */
 bool CMemPoolSet::Free(void *p)
 {
-    for (size_t i = 0u;  i < m_ItemNum;  i++) {
+    size_t i;
+
+    for (i = 0u;  i < m_ItemNum;  i++) {
         if (m_MemPoolSet[i].memPool->CheckExist(p)) {
             m_MemPoolSet[i].memPool->Free(p);
             return true;
         }
+    }
+
+    /**
+     * A piece cut out of the general purpose pool is the set's own to give no
+     * less than one of the items is: Alloc answers with one when the items have
+     * run out, and what Alloc answers with Free has to be able to take back.
+     * Left out here, every piece the general purpose pool ever handed out was
+     * held until the whole set was destroyed, and the answer Free gave for it -
+     * false - was a promise that it was still the caller's to give, which it
+     * was not.
+     *
+     * They are asked after the items because that is the order Alloc asks them
+     * in. A pool of them that has not been cut out of anything yet owns no
+     * memory, so CheckExist is not asked of it.
+     */
+    for (i = 0u;  i < m_g_lUnitNum;  i++) {
+        CMemPool *pool = m_g_MemPoolSet[i].memPool;
+        if ((0u == pool->m_ulBlockSize) || (! pool->CheckExist(p))) {
+            continue;
+        }
+
+        pool->Free(p);
+        return true;
     }
 
     return false;
