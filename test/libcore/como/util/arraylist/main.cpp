@@ -15,22 +15,26 @@
 //=========================================================================
 
 #include "como.core.ICharSequence.h"
+#include "como.core.ICloneable.h"
 #include "como.core.IInteger.h"
 #include "como/core/CoreUtils.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CHashSet.h"
 #include "como.util.ICollection.h"
 #include "como.util.IArrayList.h"
+#include "como.util.IHashSet.h"
 #include "como.util.IIterator.h"
 #include "como.util.IList.h"
 #include "como.util.IListIterator.h"
 #include "como.util.ISet.h"
+#include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
 
 using namespace como;
 using como::core::CoreUtils;
 using como::core::ICharSequence;
+using como::core::ICloneable;
 using como::core::IInteger;
 using como::util::CArrayList;
 using como::util::CHashSet;
@@ -38,10 +42,13 @@ using como::util::ICollection;
 using como::util::IArrayList;
 using como::util::IID_IArrayList;
 using como::util::IID_ICollection;
+using como::util::IHashSet;
+using como::util::IID_IHashSet;
 using como::util::IIterator;
 using como::util::IList;
 using como::util::IListIterator;
 using como::util::ISet;
+using como::Object;
 
 static AutoPtr<IInterface> BoxString(
     /* [in] */ const String& str)
@@ -866,6 +873,708 @@ TEST(ArrayListTest, ACapacityNobodyCouldHoldIsRefusedAndChangesNothing)
     EXPECT_EQ(NOERROR, list->GetSize(size));
     EXPECT_EQ(sizeBefore, size);
     EXPECT_NO_FATAL_FAILURE(list->Add(CoreUtils::Box(String("world"))));
+}
+
+//-----------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/ArrayListTest.java
+//
+// Each one says which Android test method it came from. Where Java speaks by
+// throwing, the component here answers with an ECode:
+//   IndexOutOfBoundsException -> como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION
+//   NullPointerException -> como::core::E_NULL_POINTER_EXCEPTION
+//   ConcurrentModificationException ->
+//       como::util::E_CONCURRENT_MODIFICATION_EXCEPTION
+// Java's reference equality (==) is written here as whether the two
+// IInterface* are one and the same.
+//-----------------------------------------------------------------------------
+
+/** Android ArrayListTest.test_addILjava_lang_Object_2 */
+TEST(ArrayListTest, AnElementAddedWhereTheListEndsCanBeNothingAtAll)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(3);
+    ASSERT_NE(nullptr, list.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(NOERROR, list->Add(size, BoxInt(99)));
+
+    AutoPtr<IInterface> added;
+    EXPECT_EQ(NOERROR, list->Get(3, added));
+    EXPECT_EQ(99, UnboxInt(added));
+    EXPECT_EQ(NOERROR, list->Get(2, added));
+    EXPECT_EQ(2, UnboxInt(added));
+
+    AutoPtr<IInterface> takenOut;
+    EXPECT_EQ(NOERROR, list->Remove(3, &takenOut));
+    EXPECT_EQ(99, UnboxInt(takenOut));
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+
+    EXPECT_EQ(NOERROR, list->Add(size, nullptr));
+    AutoPtr<IInterface> nothing;
+    EXPECT_EQ(NOERROR, list->Get(3, nothing));
+    EXPECT_EQ(nullptr, nothing.Get());
+
+    // What stood before the one added last is where it stood.
+    for (Integer i = 0; i < 3; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        EXPECT_EQ(i, UnboxInt(obj)) << "index: " << i;
+    }
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(4, size);
+}
+
+/** Android ArrayListTest.test_addAllILjava_util_Collection */
+TEST(ArrayListTest, AListAddedToItselfHoldsEverythingTwice)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(3);
+    ASSERT_NE(nullptr, list.Get());
+
+    EXPECT_EQ(NOERROR, list->AddAll(ICollection::Probe(list)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(6, size);
+    for (Integer i = 0; i < 6; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        ASSERT_NE(nullptr, obj.Get()) << "index: " << i;
+        EXPECT_EQ(i % 3, UnboxInt(obj)) << "index: " << i;
+    }
+
+    AutoPtr<IArrayList> withNothing = NewArrayList();
+    ASSERT_NE(nullptr, withNothing.Get());
+    EXPECT_EQ(NOERROR, withNothing->Add(nullptr));
+    EXPECT_EQ(NOERROR, withNothing->Add(nullptr));
+    EXPECT_EQ(NOERROR, withNothing->Add(BoxString("yoink")));
+    EXPECT_EQ(NOERROR, withNothing->Add(BoxString("kazoo")));
+    EXPECT_EQ(NOERROR, withNothing->Add(nullptr));
+
+    EXPECT_EQ(NOERROR, list->AddAll(3, ICollection::Probe(withNothing)));
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(11, size);
+
+    AutoPtr<IInterface> slot;
+    EXPECT_EQ(NOERROR, list->Get(3, slot));
+    EXPECT_EQ(nullptr, slot.Get()) << "the first thing moved over";
+    EXPECT_EQ(NOERROR, list->Get(4, slot));
+    EXPECT_EQ(nullptr, slot.Get()) << "the second thing moved over";
+    EXPECT_EQ(NOERROR, list->Get(5, slot));
+    EXPECT_STREQ("yoink", UnboxString(slot).string());
+    EXPECT_EQ(NOERROR, list->Get(6, slot));
+    EXPECT_STREQ("kazoo", UnboxString(slot).string());
+    EXPECT_EQ(NOERROR, list->Get(7, slot));
+    EXPECT_EQ(nullptr, slot.Get()) << "the last thing moved over";
+
+    // The same again, put in where the list ends.
+    EXPECT_EQ(NOERROR, list->AddAll(11, ICollection::Probe(withNothing)));
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(16, size);
+    EXPECT_EQ(NOERROR, list->Get(15, slot));
+    EXPECT_EQ(nullptr, slot.Get());
+}
+
+/** Android ArrayListTest.test_addAllILjava_util_Collection_2 */
+TEST(ArrayListTest, WhatWasEmptiedAndFilledAgainIsTheSameList)
+{
+    AutoPtr<IArrayList> one = NewArrayList();
+    AutoPtr<IArrayList> two = NewArrayList();
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, two.Get());
+
+    // HARMONY-5705: two lists out of the same eight elements, one of them
+    // holding each of them twice.
+    for (Integer i = 0; i < 8; i++) {
+        AutoPtr<IInterface> boxed = BoxInt(i);
+        EXPECT_EQ(NOERROR, one->Add(boxed));
+        EXPECT_EQ(NOERROR, two->Add(boxed));
+        EXPECT_EQ(NOERROR, two->Add(boxed));
+    }
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, one->GetSize(size));
+    while (size > 0) {
+        EXPECT_EQ(NOERROR, one->Remove(0));
+        EXPECT_EQ(NOERROR, one->GetSize(size));
+    }
+    EXPECT_EQ(NOERROR, one->AddAll(ICollection::Probe(two)));
+
+    Boolean everyOne = false;
+    EXPECT_EQ(NOERROR, one->ContainsAll(ICollection::Probe(two), everyOne));
+    EXPECT_TRUE(everyOne);
+    EXPECT_EQ(NOERROR, two->ContainsAll(ICollection::Probe(one), everyOne));
+    EXPECT_TRUE(everyOne);
+
+    // Harmony-5799: an element comes out of the middle and ten go in where it
+    // stood; what stood behind it has moved up by nine.
+    AutoPtr<IArrayList> seven = NewArrayList();
+    ASSERT_NE(nullptr, seven.Get());
+    for (Integer i = 0; i < 7; i++) {
+        EXPECT_EQ(NOERROR, seven->Add(BoxString(String::Format("%d", i))));
+    }
+    AutoPtr<IArrayList> ten = NewListOfNumbers(10);
+    ASSERT_NE(nullptr, ten.Get());
+
+    EXPECT_EQ(NOERROR, seven->Remove(2));
+    EXPECT_EQ(NOERROR, seven->AddAll(2, ICollection::Probe(ten)));
+
+    EXPECT_EQ(NOERROR, seven->GetSize(size));
+    EXPECT_EQ(16, size);
+    AutoPtr<IInterface> obj;
+    for (Integer i = 0; i < 10; i++) {
+        EXPECT_EQ(NOERROR, seven->Get(2 + i, obj));
+        EXPECT_EQ(i, UnboxInt(obj)) << "index: " << (2 + i);
+    }
+    for (Integer i = 3; i < 7; i++) {
+        EXPECT_EQ(NOERROR, seven->Get(i + 9, obj));
+        EXPECT_STREQ(String::Format("%d", i).string(),
+                UnboxString(obj).string()) << "index: " << (i + 9);
+    }
+}
+
+/**
+ * Android ArrayListTest.test_addAllILjava_util_Collection_2 (its first part)
+ * and ArrayListTest.test_addAllILjava_util_Collection_3.
+ */
+TEST(ArrayListTest, WhatAddAllCannotAnswerIsRefused)
+{
+    AutoPtr<IArrayList> none = NewArrayList();
+    ASSERT_NE(nullptr, none.Get());
+
+    // An empty list added to itself changes nothing at all, and is no refusal.
+    EXPECT_EQ(NOERROR, none->AddAll(0, ICollection::Probe(none)));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, none->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, none->AddAll(ICollection::Probe(none)));
+    EXPECT_EQ(NOERROR, none->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    AutoPtr<IArrayList> three = NewListOfNumbers(3);
+    ASSERT_NE(nullptr, three.Get());
+
+    // An index that is not one of the list.
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            three->AddAll(-1, ICollection::Probe(none)));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            three->AddAll(4, ICollection::Probe(none)));
+    EXPECT_EQ(NOERROR, three->AddAll(3, ICollection::Probe(none)));
+    ExpectNumbersInOrder(three, 3);
+
+    // There is no collection to add.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, three->AddAll(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, three->AddAll(0, nullptr));
+    ExpectNumbersInOrder(three, 3);
+
+    /**
+     * Where both the index and the collection are wrong, Java asks about the
+     * index first and answers IndexOutOfBounds for both of these; COMO asks
+     * whether there is a collection first (ArrayList.cpp checks for null
+     * before it checks the index) and answers E_NULL_POINTER_EXCEPTION for
+     * both. Both are refused either way and neither touches the list: only
+     * the word used differs. Written here the way COMO answers it, with the
+     * difference said out loud, rather than reworded to look like one thing.
+     */
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, three->AddAll(-1, nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, three->AddAll(4, nullptr));
+    ExpectNumbersInOrder(three, 3);
+}
+
+/** Android ArrayListTest.test_addAllLjava_util_Collection */
+TEST(ArrayListTest, WhatASetHandsOverIsAddedAndNoMore)
+{
+    AutoPtr<IArrayList> into = NewArrayList();
+    AutoPtr<IArrayList> given = NewListOfNumbers(8);
+    ASSERT_NE(nullptr, into.Get());
+    ASSERT_NE(nullptr, given.Get());
+
+    EXPECT_EQ(NOERROR, into->AddAll(ICollection::Probe(given)));
+    ExpectNumbersInOrder(into, 8);
+
+    AutoPtr<IHashSet> set;
+    EXPECT_EQ(NOERROR, CHashSet::New(IID_IHashSet, (IInterface**)&set));
+    ASSERT_NE(nullptr, set.Get());
+
+    Boolean putIn = false;
+    EXPECT_EQ(NOERROR, set->Add(BoxString("yoink"), &putIn));
+    EXPECT_TRUE(putIn);
+    EXPECT_EQ(NOERROR, set->Add(BoxString("kazoo"), &putIn));
+    EXPECT_TRUE(putIn);
+    // A second one of the same name is not another member of the set.
+    EXPECT_EQ(NOERROR, set->Add(BoxString("kazoo"), &putIn));
+    EXPECT_FALSE(putIn);
+
+    Integer setSize = -1;
+    EXPECT_EQ(NOERROR, set->GetSize(setSize));
+    EXPECT_EQ(2, setSize);
+
+    EXPECT_EQ(NOERROR, into->AddAll(ICollection::Probe(set)));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, into->GetSize(size));
+    EXPECT_EQ(10, size);
+
+    // Every one of them is in, and the eight that were there are untouched.
+    Boolean holds = false;
+    EXPECT_EQ(NOERROR, into->Contains(BoxString("yoink"), holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, into->Contains(BoxString("kazoo"), holds));
+    EXPECT_TRUE(holds);
+
+    // The eight that were there first are where they were.
+    for (Integer i = 0; i < 8; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, into->Get(i, obj));
+        EXPECT_EQ(i, UnboxInt(obj)) << "index: " << i;
+    }
+
+    /**
+     * Harmony-3481: twelve put into a list with room for twelve, the first two
+     * taken out again, and eleven more added. What it holds afterwards is
+     * twenty-one, however the room was reckoned in between.
+     */
+    AutoPtr<IArrayList> twelve;
+    EXPECT_EQ(NOERROR, CArrayList::New(12, IID_IArrayList,
+            (IInterface**)&twelve));
+    ASSERT_NE(nullptr, twelve.Get());
+    for (Integer i = 0; i < 12; i++) {
+        EXPECT_EQ(NOERROR, twelve->Add(BoxInt(i)));
+    }
+    EXPECT_EQ(NOERROR, twelve->Remove(0));
+    EXPECT_EQ(NOERROR, twelve->Remove(0));
+
+    AutoPtr<IArrayList> eleven;
+    EXPECT_EQ(NOERROR, CArrayList::New(11, IID_IArrayList,
+            (IInterface**)&eleven));
+    ASSERT_NE(nullptr, eleven.Get());
+    for (Integer i = 0; i < 11; i++) {
+        EXPECT_EQ(NOERROR, eleven->Add(BoxInt(i)));
+    }
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, twelve->AddAll(ICollection::Probe(eleven), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, twelve->GetSize(size));
+    EXPECT_EQ(21, size);
+    for (Integer i = 0; i < 11; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, twelve->Get(10 + i, obj));
+        EXPECT_EQ(i, UnboxInt(obj)) << "index: " << (10 + i);
+    }
+}
+
+/**
+ * Android ArrayListTest.test_ArrayList_addAll_scenario1 and
+ * ArrayListTest.test_ArrayList_addAll_scenario2.
+ */
+TEST(ArrayListTest, AListOfOneAddedToItselfAndToAnotherBothEndUpWithTwo)
+{
+    // Added to itself where it ends.
+    AutoPtr<IArrayList> itself = NewArrayList();
+    ASSERT_NE(nullptr, itself.Get());
+    EXPECT_EQ(NOERROR, itself->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, itself->AddAll(1, ICollection::Probe(itself)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, itself->GetSize(size));
+    EXPECT_EQ(2, size);
+    for (Integer i = 0; i < 2; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, itself->Get(i, obj));
+        EXPECT_EQ(1, UnboxInt(obj)) << "index: " << i;
+    }
+
+    // The same thing handed over by another list.
+    AutoPtr<IArrayList> given = NewArrayList();
+    AutoPtr<IArrayList> taken = NewArrayList();
+    ASSERT_NE(nullptr, given.Get());
+    ASSERT_NE(nullptr, taken.Get());
+    EXPECT_EQ(NOERROR, given->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, taken->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, given->AddAll(1, ICollection::Probe(taken)));
+
+    EXPECT_EQ(NOERROR, given->GetSize(size));
+    EXPECT_EQ(2, size);
+    for (Integer i = 0; i < 2; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, given->Get(i, obj));
+        EXPECT_EQ(1, UnboxInt(obj)) << "index: " << i;
+    }
+}
+
+/** Android ArrayListTest.testaddAllHarmony5839 */
+TEST(ArrayListTest, EightAddedAtTheFrontLeaveNothingEmptyBehindThem)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IArrayList> twoStrings = NewArrayList();
+    ASSERT_NE(nullptr, twoStrings.Get());
+    EXPECT_EQ(NOERROR, twoStrings->Add(BoxString("1")));
+    EXPECT_EQ(NOERROR, twoStrings->Add(BoxString("2")));
+
+    EXPECT_EQ(NOERROR, list->Add(BoxString("a")));
+    const char* front[] = { "b", "c", "d", "e", "f", "g", "h", "i" };
+    for (Integer i = 0; i < 8; i++) {
+        EXPECT_EQ(NOERROR, list->Add(0, BoxString(front[i])));
+    }
+
+    EXPECT_EQ(NOERROR, list->AddAll(6, ICollection::Probe(twoStrings)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(11, size);
+
+    Boolean holdsNothing = true;
+    EXPECT_EQ(NOERROR, list->Contains(nullptr, holdsNothing));
+    EXPECT_FALSE(holdsNothing) << "a list of nine with two put into the middle"
+                               << " of it answered that nothing was one of it";
+}
+
+/** Android ArrayListTest.test_clone */
+TEST(ArrayListTest, TheCloneHoldsTheVeryElementsTheListHolds)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(4);
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->Add(nullptr));
+    EXPECT_EQ(NOERROR, list->Add(2, nullptr));
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(list);
+    ASSERT_NE(nullptr, cloneable.Get());
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, cloneable->Clone(IID_IArrayList, &made));
+    AutoPtr<IArrayList> clone = IArrayList::Probe(made);
+    ASSERT_NE(nullptr, clone.Get());
+    EXPECT_NE(clone.Get(), list.Get()) << "the clone is the list itself";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    ASSERT_EQ(6, size);
+
+    Boolean alike = false;
+    EXPECT_EQ(NOERROR, list->Equals(clone, alike));
+    EXPECT_TRUE(alike);
+
+    for (Integer i = 0; i < size; i++) {
+        AutoPtr<IInterface> mine, theirs;
+        EXPECT_EQ(NOERROR, list->Get(i, mine));
+        EXPECT_EQ(NOERROR, clone->Get(i, theirs));
+        EXPECT_EQ(mine.Get(), theirs.Get())
+                << "index " << i << ": the clone answers with another element";
+    }
+}
+
+/** Android ArrayListTest.test_ensureCapacityI */
+TEST(ArrayListTest, RoomAskedForDoesNotMoveWhatTheListHolds)
+{
+    const Integer ROOM = 20;
+
+    AutoPtr<IArrayList> list;
+    EXPECT_EQ(NOERROR, CArrayList::New(ROOM, IID_IArrayList,
+            (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+
+    for (Integer i = 0; i < ROOM / 2; i++) {
+        EXPECT_EQ(NOERROR, list->Add(BoxInt(i)));
+    }
+    AutoPtr<IInterface> kept = BoxInt(99);
+    EXPECT_EQ(NOERROR, list->Add(kept));
+
+    Integer place = -1;
+    EXPECT_EQ(NOERROR, list->IndexOf(kept, place));
+    EXPECT_EQ(10, place);
+
+    EXPECT_EQ(NOERROR, list->EnsureCapacity(ROOM));
+    EXPECT_EQ(NOERROR, list->IndexOf(kept, place));
+    EXPECT_EQ(10, place);
+
+    EXPECT_EQ(NOERROR, list->Remove(0));
+    EXPECT_EQ(NOERROR, list->EnsureCapacity(ROOM));
+    EXPECT_EQ(NOERROR, list->IndexOf(kept, place));
+    EXPECT_EQ(9, place);
+
+    EXPECT_EQ(NOERROR, list->EnsureCapacity(ROOM + 2));
+    EXPECT_EQ(NOERROR, list->IndexOf(kept, place));
+    EXPECT_EQ(9, place);
+}
+
+/** Android ArrayListTest.test_lastIndexOfLjava_lang_Object */
+TEST(ArrayListTest, TheLastOfTwoThatAreAlikeIsTheOneThatComesLast)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->Add(BoxInt(1)));
+    EXPECT_EQ(NOERROR, list->Add(BoxInt(2)));
+    EXPECT_EQ(NOERROR, list->Add(BoxInt(2)));
+    EXPECT_EQ(NOERROR, list->Add(nullptr));
+    EXPECT_EQ(NOERROR, list->Add(nullptr));
+
+    Integer place = -1;
+    EXPECT_EQ(NOERROR, list->LastIndexOf(BoxInt(2), place));
+    EXPECT_EQ(2, place);
+    EXPECT_EQ(NOERROR, list->LastIndexOf(BoxInt(3), place));
+    EXPECT_EQ(-1, place);
+    EXPECT_EQ(NOERROR, list->LastIndexOf(nullptr, place));
+    EXPECT_EQ(4, place);
+}
+
+/** Android ArrayListTest.test_toString */
+TEST(ArrayListTest, AListThatHoldsItselfSaysSoInsteadOfGoingOnForever)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->Add(ICollection::Probe(list)));
+
+    String said = Object::ToString(list);
+    EXPECT_LE(0, said.IndexOf("(this")) << said.string();
+
+    /**
+     * A list holding itself holds itself alive, so the two of them would stay
+     * for as long as the process does. Nothing of the sort asked about here:
+     * emptying it lets go of the reference it has to itself.
+     */
+    EXPECT_EQ(NOERROR, list->Clear());
+}
+
+/** Android ArrayListTest.test_trimToSize and test_trimToSize_02 */
+TEST(ArrayListTest, TrimmingTheRoomChangesNothingOfWhatIsInIt)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(30);
+    ASSERT_NE(nullptr, list.Get());
+    for (Integer i = 29; i > 24; i--) {
+        EXPECT_EQ(NOERROR, list->Remove(i));
+    }
+    EXPECT_EQ(NOERROR, list->TrimToSize());
+    ExpectNumbersInOrder(list, 25);
+
+    // A walk begun before the room was trimmed is told about it rather than
+    // walked on: the trim changes the list behind the walk's back.
+    AutoPtr<IArrayList> walked = NewListOfNumbers(3);
+    ASSERT_NE(nullptr, walked.Get());
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, walked->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    EXPECT_EQ(NOERROR, walked->TrimToSize());
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, it->Next(obj));
+
+    // Two taken out by what they are, then the rest of the room trimmed away.
+    AutoPtr<IArrayList> seven = NewArrayList();
+    ASSERT_NE(nullptr, seven.Get());
+    const char* letters[] = { "a", "b", "c", "d", "e", "f", "g" };
+    for (Integer i = 0; i < 7; i++) {
+        EXPECT_EQ(NOERROR, seven->Add(BoxString(letters[i])));
+    }
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, seven->Remove(BoxString("a"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, seven->Remove(BoxString("f"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, seven->TrimToSize());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, seven->GetSize(size));
+    EXPECT_EQ(5, size);
+}
+
+/** Android ArrayListTest.test_removeLjava_lang_Object */
+TEST(ArrayListTest, WhatIsTakenOutByWhatItIsLeavesTheRestInTheirOrder)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    const char* letters[] = { "a", "b", "c", "d", "e", "f", "g" };
+    for (Integer i = 0; i < 7; i++) {
+        EXPECT_EQ(NOERROR, list->Add(BoxString(letters[i])));
+    }
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->Remove(BoxString("a"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->Remove(BoxString("f"), &changed));
+    EXPECT_TRUE(changed);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    ASSERT_EQ(5, size);
+
+    const char* left[] = { "b", "c", "d", "e", "g" };
+    for (Integer i = 0; i < 5; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        EXPECT_STREQ(left[i], UnboxString(obj).string()) << "index: " << i;
+    }
+}
+
+/** Android ArrayListTest.testIteratorAddAfterCompleteIteration */
+TEST(ArrayListTest, AFinishedWalkIsNotStartedAgainByWhatIsAddedBehindIt)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->Add(BoxString("string1")));
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, list->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    ASSERT_TRUE(hasNext);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_STREQ("string1", UnboxString(obj).string());
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+
+    EXPECT_EQ(NOERROR, list->Add(BoxString("string2")));
+
+    /**
+     * Whether there is anything left is one question, and it has been answered
+     * once: it must not start answering the other way because somebody added
+     * something. Were it to answer true, the walk would go on nowhere.
+     */
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+}
+
+/** Android ArrayListTest.testHasNextAfterRemoval */
+TEST(ArrayListTest, AfterWhatWasAnsweredIsTakenOutTheWalkKnowsWhatFollows)
+{
+    // The one thing there was: taking it out finishes the walk.
+    AutoPtr<IArrayList> one = NewArrayList();
+    ASSERT_NE(nullptr, one.Get());
+    EXPECT_EQ(NOERROR, one->Add(BoxString("string1")));
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, one->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_STREQ("string1", UnboxString(obj).string());
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    Boolean hasNext = true;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+
+    // Two things: taking the first out leaves the second.
+    AutoPtr<IArrayList> two = NewArrayList();
+    ASSERT_NE(nullptr, two.Get());
+    EXPECT_EQ(NOERROR, two->Add(BoxString("string1")));
+    EXPECT_EQ(NOERROR, two->Add(BoxString("string2")));
+
+    AutoPtr<IIterator> walk;
+    EXPECT_EQ(NOERROR, two->GetIterator(walk));
+    ASSERT_NE(nullptr, walk.Get());
+
+    EXPECT_EQ(NOERROR, walk->Next(obj));
+    EXPECT_STREQ("string1", UnboxString(obj).string());
+    EXPECT_EQ(NOERROR, walk->Remove());
+
+    EXPECT_EQ(NOERROR, walk->HasNext(hasNext));
+    EXPECT_TRUE(hasNext);
+    EXPECT_EQ(NOERROR, walk->Next(obj));
+    EXPECT_STREQ("string2", UnboxString(obj).string());
+}
+
+/** Android ArrayListTest.testRemoveAllDuringIteration */
+TEST(ArrayListTest, EverythingTakenOutDuringTheWalkEndsIt)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    EXPECT_EQ(NOERROR, list->Add(BoxString("food")));
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, list->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_STREQ("food", UnboxString(obj).string());
+
+    EXPECT_EQ(NOERROR, list->Clear());
+
+    Boolean hasNext = true;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+}
+
+/**
+ * Our own, and not carried over: emptying a window of the list is the one way
+ * to reach ArrayList::RemoveRange from outside - AbstractList::Clear asks
+ * Sublist::RemoveRange, which asks the list behind it.
+ */
+TEST(ArrayListTest, AWindowThatIsEmptiedTakesOutOnlyWhatItCovers)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(10);
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IList> window;
+    EXPECT_EQ(NOERROR, list->SubList(2, 5, window));
+    ASSERT_NE(nullptr, window.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, window->GetSize(size));
+    ASSERT_EQ(3, size);
+
+    EXPECT_EQ(NOERROR, window->Clear());
+
+    EXPECT_EQ(NOERROR, window->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    ASSERT_EQ(7, size);
+
+    const Integer left[] = { 0, 1, 5, 6, 7, 8, 9 };
+    for (Integer i = 0; i < 7; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        ASSERT_NE(nullptr, obj.Get()) << "index: " << i;
+        EXPECT_EQ(left[i], UnboxInt(obj)) << "index: " << i;
+    }
+
+    /**
+     * A window that covers nothing: emptying it takes nothing out, and leaves
+     * what is there standing. Used to be the one case where the element read
+     * past the last was written into a place nobody had emptied.
+     */
+    AutoPtr<IList> coversNothing;
+    EXPECT_EQ(NOERROR, list->SubList(3, 3, coversNothing));
+    ASSERT_NE(nullptr, coversNothing.Get());
+    EXPECT_EQ(NOERROR, coversNothing->GetSize(size));
+    ASSERT_EQ(0, size);
+    EXPECT_EQ(NOERROR, coversNothing->Clear());
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(7, size);
+    ExpectNumbersInOrder(IList::Probe(coversNothing), 0);
+    for (Integer i = 0; i < 7; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        ASSERT_NE(nullptr, obj.Get()) << "index: " << i;
+        EXPECT_EQ(left[i], UnboxInt(obj)) << "index: " << i;
+    }
+
+    /**
+     * A window that reaches the end of the list: what it covers is taken out
+     * and there is nothing behind it to move down.
+     */
+    AutoPtr<IList> tail;
+    EXPECT_EQ(NOERROR, list->SubList(4, 7, tail));
+    ASSERT_NE(nullptr, tail.Get());
+    EXPECT_EQ(NOERROR, tail->Clear());
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(4, size);
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, list->Get(i, obj));
+        EXPECT_EQ(left[i], UnboxInt(obj)) << "index: " << i;
+    }
 }
 
 int main(int argc, char **argv)

@@ -493,14 +493,33 @@ ECode ArrayList::RemoveRange(
     /* [in] */ Integer fromIndex,
     /* [in] */ Integer toIndex)
 {
+    /**
+     * Both ends have to be places in the list: `fromIndex` before the first
+     * one, or `toIndex` past the last, is no range to take out. Without this
+     * the loop below reckons with a `numMoved` that is not one, and writes
+     * what it read past the last element into the list.
+     */
+    if ((fromIndex < 0) || (toIndex > mSize)) {
+        Logger::E("ArrayList", "%s", OutOfBoundsMsg(
+                (fromIndex < 0) ? fromIndex : toIndex).string());
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
     if (toIndex < fromIndex) {
         Logger::E("ArrayList", "toIndex < fromIndex");
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
     mModCount++;
+
+    /**
+     * What stands behind `toIndex` moves down to `fromIndex`: `numMoved` of
+     * them, which is every element from `toIndex` to the last one. Taking one
+     * more than that - as this used to - reads the element one past the last,
+     * which is no element of this list at all, and writes it into the last
+     * place of the list that is being emptied of it.
+     */
     Integer numMoved = mSize - toIndex;
-    for (Integer i = 0; i <= numMoved; i++) {
+    for (Integer i = 0; i < numMoved; i++) {
         mElementData.Set(fromIndex + i, mElementData[toIndex + i]);
     }
 
@@ -915,7 +934,13 @@ ECode ArrayList::Sublist::RemoveRange(
     if (mOwner->mModCount != mModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    mParent->RemoveRange(mParentOffset + fromIndex, mParentOffset + toIndex);
+
+    /**
+     * What the list behind it says is what this one says: a window may not
+     * shrink by what was not taken out, nor answer as if it had been.
+     */
+    FAIL_RETURN(mParent->RemoveRange(
+            mParentOffset + fromIndex, mParentOffset + toIndex));
     mModCount = mParent->mModCount;
     mSize -= toIndex - fromIndex;
     return NOERROR;

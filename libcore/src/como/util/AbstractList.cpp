@@ -671,7 +671,12 @@ ECode Sublist::RemoveRange(
     /* [in] */ Integer toIndex)
 {
     FAIL_RETURN(CheckForComodification());
-    mL->RemoveRange(fromIndex + mOffset, toIndex + mOffset);
+
+    /**
+     * What the list behind it says is what this one says: a window may not
+     * shrink by what was not taken out, nor answer as if it had been.
+     */
+    FAIL_RETURN(mL->RemoveRange(fromIndex + mOffset, toIndex + mOffset));
     mModCount = mL->mModCount;
     mSize -= (toIndex - fromIndex);
     return NOERROR;

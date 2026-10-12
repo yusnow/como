@@ -70,7 +70,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
 | CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
 | CInteger | IntegerTest | 51 | 8 | 尚未迁移 |  |
-| CArrayList | ArrayListTest | 50 | 16 | 尚未迁移 |  |
+| CArrayList | ArrayListTest | 50 | 33 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
+                     trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
+                     lastIndexOf、按对象删除），16→33 例；另加 1 例不是迁来的，是按
+                     §5.6 查出的 RemoveRange 越界读自己写的回归。剩 32 个方法未迁（12 个
+                     不适用，见 §7.5） |
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
 | CLong | LongTest | 44 | 7 | 尚未迁移 |  |
@@ -148,6 +152,74 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CFileDescriptor | FileDescriptorTest | 2 | 10 | 尚未迁移 |  |
 | CMathContext | MathContextTest | 1 | 16 | 尚未迁移 |  |
 
+### 3.1 `ArrayListTest` 逐方法映射（本轮）
+
+`ArrayListTest.java` 共 50 个测试方法（第 354 行那个 Android 自己注释掉了，
+不计）。判定依据逐个查过 COMO 侧的实现：`libcore/src/como/util/ArrayList.cpp`、
+`libcore/inc/como/util/ArrayList.h`、`libcore/cdl/como/util/IArrayList.cdl`。
+
+| 行 | 方法 | 状态 | 说明 |
+|---:|---|---|---|
+| 46 | test_Constructor | 部分 | `subList(50,150)` 已由既有用例覆盖；`Support_ListTest` 这个 harness 不存在，通用契约只能手写展开 |
+| 59 | test_ConstructorI | 已迁移并通过 | 已被既有用例覆盖（含 `-1` → `E_ILLEGAL_ARGUMENT_EXCEPTION`） |
+| 77 | test_ConstructorLjava_util_Collection | 部分 | 逐元素引用相同那半已覆盖；`Arrays.asList` 无对应 |
+| 95 | testConstructorWithConcurrentCollection | 不适用 | 缺「测试端匿名派生并覆写 size()」；且 COMO 的 `Constructor(ICollection*)` 只读 `ToArray()`，该竞态分支不可构造 |
+| 104 | test_addILjava_lang_Object | 已迁移并通过 | 头/中/尾插入与 `-1`/`size+1` |
+| 165 | test_addILjava_lang_Object_2 | 已迁移并通过 | 本轮新增 |
+| 185 | test_addLjava_lang_Object | 已迁移并通过 | 既有用例 |
+| 197 | test_addAllILjava_util_Collection | 已迁移并通过 | 本轮新增（自加翻倍、含 null 的集合插到中间与末尾） |
+| 235 | test_addAllILjava_util_Collection_2 | 已迁移并通过 | 本轮新增（HARMONY-5705 清/refill、Harmony-5799 插入位置；`(-1,null)` 那半按 COMO 语义改断言，见下） |
+| 303 | test_addAllILjava_util_Collection_3 | 已迁移并通过 | 本轮新增（六种入参；其中两种 COMO 答 NPE 而 Java 答 IOOBE，见下） |
+| 368 | test_addAllLjava_util_Collection | 已迁移并通过 | 本轮新增（含 Harmony-3481 容量回归） |
+| 425 | test_ArrayList_addAll_scenario1 | 已迁移并通过 | 本轮新增 |
+| 438 | test_ArrayList_addAll_scenario2 | 已迁移并通过 | 本轮新增 |
+| 450 | testaddAllHarmony5839 | 已迁移并通过 | 本轮新增（头部连插 8 次后在第 6 位 addAll，不得出现 null） |
+| 472 | test_clear | 已迁移并通过 | 既有用例 |
+| 492 | test_clone | 已迁移并通过 | 本轮新增（走 `ICloneable`，含 null 元素时逐元素同一） |
+| 514 | test_containsLjava_lang_Object | 已迁移并通过 | 既有用例 |
+| 533 | test_ensureCapacityI | 已迁移并通过 | 本轮新增（扩容不得搬动元素） |
+| 566 | test_getI | 已迁移并通过 | 既有用例 |
+| 581 | test_indexOfLjava_lang_Object | 已迁移并通过 | 既有用例 |
+| 596 | test_isEmpty | 已迁移并通过 | 既有用例 |
+| 607 | test_lastIndexOfLjava_lang_Object | 已迁移并通过 | 本轮新增（含 null 的最后一个） |
+| 623 | test_removeRange | 不适用 | `RemoveRange` 是 protected，不在 `IArrayList`/`IList` 契约里；但它的实现缺陷经 `SubList(...)->Clear()` 走到了，见 §5.6 |
+| 680 | test_removeI | 部分 | 按下标删除与越界已覆盖；`clone()` 那半随 492 覆盖 |
+| 733 | test_setILjava_lang_Object | 已迁移并通过 | 既有用例 |
+| 784 | test_size | 已迁移并通过 | 既有用例 |
+| 795 | test_toString | 已迁移并通过 | 本轮新增（自引用渲染成 `(this Collection)`，不得无限递归；跑完 `Clear()` 解开自引用环） |
+| 805 | test_toArray | 已迁移并通过 | 既有用例 |
+| 827 | test_toArray$Ljava_lang_Object | 部分 | 只有「类型不兼容 → `E_INTERFACE_NOT_FOUND_EXCEPTION`」那半可迁，已覆盖；「复用入参数组」「在 `[size]` 补 null」在 COMO 无对应（恒新建数组） |
+| 860 | test_trimToSize | 已迁移并通过 | 本轮新增（含 trim 之后已取出的迭代器必须 fail-fast） |
+| 883 | test_trimToSize_02 | 已迁移并通过 | 本轮新增 |
+| 891 | test_addAll | 部分 | remove/addAll 交替的增长率回归，语义已由 197/368 覆盖 |
+| 929 | test_removeLjava_lang_Object | 已迁移并通过 | 本轮新增（首尾各删一个后剩下五个的次序） |
+| 940 | testAddAllWithConcurrentCollection | 不适用 | 同 95 |
+| 946 | testAddAllAtPositionWithConcurrentCollection | 不适用 | 同 95 |
+| 954 | test_override_size | 不适用 | 缺测试端子类化 + `size()` 虚分派 |
+| 976 | test_removeRangeII | 不适用 | 同 623 |
+| 1013 | test_subclassing | 不适用 | 同 954 |
+| 1025 | testIteratorAddAfterCompleteIteration | 已迁移并通过 | 本轮新增（Android 为 b/25867131 加的 limit 契约） |
+| 1038 | testHasNextAfterRemoval | 已迁移并通过 | 本轮新增 |
+| 1057 | testRemoveAllDuringIteration | 已迁移并通过 | 本轮新增（b/27430229） |
+| 1066 | test_forEach | 不适用 | COMO 无 `forEach`，也无 `Consumer` |
+| 1078 | test_forEach_NPE | 不适用 | 同上 |
+| 1086 | test_forEach_CME | 部分 | 弱近似（迭代中改表 → `Next` 答 CME）既有用例已有 |
+| 1098 | test_forEach_CME_onLastElement | 不适用 | 无 forEach |
+| 1111 | test_forEachRemaining_iterator | 不适用 | `IIterator` 只有 `HasNext/Next/Remove` |
+| 1116 | test_spliterator | 不适用 | 无 Spliterator（gap 文档 G-11） |
+| 1135 | test_spliterator_CME | 不适用 | 同上 |
+| 1155 | test_removeIf | 不适用 | 无 `Predicate`/`RemoveIf` |
+| 1163 | test_sublist_spliterator | 不适用 | 同上 |
+
+**已迁移 33 / 未迁 17**（其中 12 个不适用、5 个部分覆盖）。
+
+**一处记下来的语义差异（不是缺陷，也不是我改写的预期）**：`AddAll(index, c)`
+把判空放在判下标之前（ArrayList.cpp:456 判空、:459 判下标），而 Java 先
+`rangeCheckForAdd`。于是 `addAll(-1, null)` 与 `addAll(size+1, null)`：Java 答
+`IndexOutOfBoundsException`，COMO 答 `E_NULL_POINTER_EXCEPTION`。两次都被拒绝、
+列表都不动，只是用的词不同。用例里照 COMO 现在的话写，并在注释里把差别写明 ——
+没有为了「跟 Java 一致」去改实现，也没有为了迁过去而改断言。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -164,8 +236,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CLinkedList | 1 | 通过；addAll 自己加自己，实现正确（此前是唯一没覆盖到的 addAll 情形） |
 | 本轮 | CDecimalFormat | 1 | 通过；四个数位计数的联动规则，实现正确（见 §6.1 我漏算的那步连带） |
 | 本轮 | CFile | 0 | **本轮没加用例，只扩充既有用例的路径形状表（+5 种）**，故总数不动；实现正确（见 §6.1 第四次） |
+| 本轮 | CArrayList | 17 | 16 例迁自 ArrayListTest 的 18 个方法 + 1 例自己写的回归；17/17 通过，其中 1 例改前红（RemoveRange 越界读，已修，见 §5.6）；**有 2 例是我先把预期写错了**（末尾是 null 时仍按 3 个元素断言、addAll 之后仍按 8 断言） |
 
-累计新增 76 个用例，全部实际执行。
+累计新增 93 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -319,6 +392,60 @@ if (mHoldRef) {                 // 成员，不是形参 holdRef
 在哪块内存上。真正能定量的一半（`DescendingMap` 的环造成的泄漏）在这棵 release 树
 里量不了 —— 套件设了 `detect_leaks=0`，LeakSanitizer 不跑，也没有别的法子问「它到
 底被放掉了没有」。所以此处按「读未初始化成员、先前的正确是巧合」来修，不冒充证据。
+
+### 5.6 `ArrayList::RemoveRange` 多搬一个元素，且两端都不检查（本轮）
+
+`ArrayList::RemoveRange(fromIndex, toIndex)` 原来只有一句 `toIndex < fromIndex`
+的检查，然后：
+
+```cpp
+Integer numMoved = mSize - toIndex;
+for (Integer i = 0; i <= numMoved; i++) {           // <= ：多走一步
+    mElementData.Set(fromIndex + i, mElementData[toIndex + i]);
+}
+```
+
+`i == numMoved` 那一步读的是 `mElementData[toIndex + numMoved]` =
+`mElementData[mSize]` —— **最后一个元素之后的那一个**，而它写的
+`fromIndex + numMoved` 正好等于 `newSize`。也就是说：
+
+- 每清空一段区间，都要**读一次数组以外的元素**。上一轮给 `Array<T>::operator[]`
+  加的兜底让它不至于读到别人的内存（答 `Nowhere<T>()` 并记一行 ERROR），所以
+  结果是碰巧对的：多写的那个位置紧接着就被「把尾巴清成 null」的循环盖掉。
+- 空区间（`from == to`）时 `newSize == mSize`，那一步是往**下标 mSize** 写 ——
+  `Set` 一样把它挡了，同样是记一行 ERROR 了事。
+- `fromIndex < 0` 与 `toIndex > mSize` 两种入参没有任何检查：`numMoved` 会算成
+  负数或过大，越界的方向随之反过来。
+
+**它是怎么被够到的**：`RemoveRange` 在 COMO 里是 protected，不在
+`IArrayList`/`IList` 契约上，所以 Android 那两个用例（`test_removeRange`、
+`test_removeRangeII`）迁不过来。但 `AbstractList::Clear()` 是
+`RemoveRange(0, size)`，而 `ArrayList::Sublist` 把它交给父表 —— 于是
+`list->SubList(2, 5)->Clear()` 就走到了这里。本轮因此自己写了一条例
+`AWindowThatIsEmptiedTakesOutOnlyWhatItCovers`（不是迁来的）：
+
+- 修之前：这一例**断言全绿**，但 stderr 上多一行
+  `ERROR Array<T>::operator[]]: E_ILLEGAL_ARGUMENT_EXCEPTION, index: 10` ——
+  十个元素，问第十个，正是那多走的一步。
+- 修之后：同一例仍全绿，那行 ERROR 没有了（`grep -c` 从 1 变 0）。
+
+**改法**（`ArrayList.cpp`）：补上 `fromIndex < 0` / `toIndex > mSize` 两个端点
+检查（与同文件 `Add`/`Get`/`Set`/`SubList` 的用法一致），循环改成 `i < numMoved`
+—— Java 也是搬 `numMoved` 个（`System.arraycopy(elementData, toIndex,
+elementData, fromIndex, numMoved)`）。
+
+**同一处根因的另外两处**（都是「下面那个人说的话被丢掉」）：
+
+- `ArrayList::Sublist::RemoveRange`：调 `mParent->RemoveRange(...)` 却**不问带
+  回来的 ECode**，然后照样把自己的 `mSize` 减掉 —— 与 §5.3 TreeSet 那处是同一
+  个错。改 `FAIL_RETURN`。
+- `AbstractList::Sublist::RemoveRange`（`AbstractList.cpp:669`，链表等走这条）：
+  同样丢掉 `mL->RemoveRange(...)` 的回答。改 `FAIL_RETURN`。
+- `Vector::RemoveRange`（顺带补的守卫，不是本轮测出来的）：原来三个条件一个都
+  不查。它末尾的 `while (mElementCount != newElementCount)` 是**按自己算出来的
+  数**往下走，区间一旦越到最后一个之外，那个数永远走不到 —— 只会一直往下数。
+  现在从公开接口够不到这种入参（窗口给的区间总在范围内），这一条是守卫，不是
+  修一个能复现的错。
 
 ## 6. 本轮查过但没有缺陷的
 
@@ -521,6 +648,25 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    COMO 没有的属性表与环境）；`CCharacter` 的代理/码点那批（见第 4 条）；
    `addExact`/`multiplyExact` 等「精确算术」（Java 放在包装类里，COMO 刻意
    不收，说明写在 MathClass.cdl）；`StrictMath` 在 COMO 里没有对应 coclass。
+7. **`ArrayListTest` 里 12 个方法迁不过来（本轮逐条查过，不是漏）**，分三小类：
+   - **Java 8 及以后的默认方法 / 流式 API**：`test_forEach`、`test_forEach_NPE`、
+     `test_forEach_CME`、`test_forEach_CME_onLastElement`、
+     `test_forEachRemaining_iterator`、`test_spliterator`、
+     `test_spliterator_CME`、`test_removeIf`、`test_sublist_spliterator` ——
+     COMO 没有 `Consumer` / `Predicate` / `Spliterator`，`IIterator` 只有
+     `HasNext/Next/Remove`（gap 文档 G-11 记着）。其中 forEach 的 CME 那两条，
+     既有用例里有一个弱近似（迭代中改表 → `Next` 答 CME），语义等价但不是同一个
+     API，不算迁移。
+   - **靠子类化才能构造的场景**：`test_removeRange` / `test_removeRangeII`
+     （`RemoveRange` 是 protected，不在 `IArrayList`/`IList` 契约上）、
+     `test_override_size`、`test_subclassing`（要覆写 `size()`/`add()` 并让实现
+     走虚分派，而 COMO 的对象由 `CArrayList::New` 反射创建）—— 缺陷本身经
+     `SubList(...)->Clear()` 走到了，见 §5.6。
+   - **靠「源集合边问边缩」制造竞态**：`testConstructorWithConcurrentCollection`、
+     `testAddAllWithConcurrentCollection`、
+     `testAddAllAtPositionWithConcurrentCollection` —— 需要在测试端匿名派生
+     `HashSet` 并覆写 `size()`；且 COMO 的 `Constructor(ICollection*)` 与
+     `AddAll` 只读 `ToArray()`，根本不问 `GetSize()`，这条竞态分支构造不出来。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -539,9 +685,15 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 
 ## 9. 回归基线
 
-193 二进制 / 191 passed / 0 failed / 2 skipped / **2504** 例（本轮 +31 例：
-boolean 4→9、float 11→18、double 12→18、integer 18→22、long 13→17、
-byte 11→14、short 11→13）。
+**2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
+**2526** 例（本轮 +17：arraylist 16→33，多的正是 ArrayListTest 迁来的 16 例与
+1 例自己写的 RemoveRange 回归）。单项目标另跑过：testArrayList 33/33、
+testVector 16/16、testLinkedList 27/27、testBugHuntCollections 25/25、
+testBugHuntStateful 7/7。
+
+上一轮：193 二进制 / 191 passed / 0 failed / 2 skipped / **2509** 例
+（再上一轮 2504，+31 例：boolean 4→9、float 11→18、double 12→18、
+integer 18→22、long 13→17、byte 11→14、short 11→13）。
 
 **数用例时的一个坑（本轮踩到）**：ZMQ 启用的树里，运行时的工作线程往 stdout 写
 DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 —— 本轮

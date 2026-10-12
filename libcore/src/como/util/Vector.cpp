@@ -822,6 +822,19 @@ ECode Vector::RemoveRange(
 {
     AutoLock lock(this);
 
+    /**
+     * Both ends have to be places in this vector. They always are when the
+     * range comes from a window of it, which is the only way in; but the loop
+     * at the end walks `mElementCount` down to a number of its own reckoning,
+     * and a range past the last element reckons one it can never reach - it
+     * would walk the count down past nothing, and keep going.
+     */
+    if ((fromIndex < 0) || (toIndex > mElementCount) || (toIndex < fromIndex)) {
+        Logger::E("Vector", "fromIndex: %d, toIndex: %d",
+                fromIndex, toIndex);
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     mModCount++;
     Integer numMoved = mElementCount - toIndex;
     mElementData.Copy(fromIndex, mElementData, toIndex, numMoved);
