@@ -124,7 +124,49 @@ public:
         /* [in] */ Byte const* srcData,
         /* [in] */ Long byteLength);
 
-    void Set(
+    /**
+     * The element at `index`, and whether there was one to read.
+     *
+     * Brackets cannot say: an index that is not one of this array's has no
+     * element to point at, and operator[] answers with a stand-in -
+     * Nowhere<T>() - so that a caller that went past the end reads and writes
+     * into nothing that belongs to anybody instead of into the air. Reading
+     * that stand-in tells nobody what happened, so whoever has to know asks
+     * here: the same element, and an answer about whether it was there.
+     *
+     * @param[in]  index  Where to read. The first element is 0; before the
+     *                    first one, or at or past the last, is refused.
+     * @param[out] value  The element at `index`. Nothing is written into it
+     *                    when the answer is not NOERROR, so that a caller
+     *                    that does not look at the code is left looking at
+     *                    whatever it had, and not at an element that is not.
+     *
+     * @return NOERROR when the element was read;
+     *         E_ILLEGAL_ARGUMENT_EXCEPTION when `index` is not one of this
+     *         array's - which is every index asked of an array that holds
+     *         nothing at all, whether it was asked for room and given none or
+     *         never given any.
+     */
+    ECode Get(
+        /* [in] */ Long index,
+        /* [out] */ T& value) const;
+
+    /**
+     * Put `value` into the element at `index`, and say whether there was an
+     * element to put it into.
+     *
+     * Nothing of the array changes when the answer is not NOERROR: a refusal
+     * is a refusal and not half of a write. Neither does the array grow: a Set
+     * past the last element does not make room for one.
+     *
+     * @param[in] index  Where to write. See Get().
+     * @param[in] value  What to put there.
+     *
+     * @return NOERROR when it was written;
+     *         E_ILLEGAL_ARGUMENT_EXCEPTION when `index` is not one of this
+     *         array's. See Get().
+     */
+    ECode Set(
         /* [in] */ Long index,
         /* [in] */ T value);
 
@@ -645,19 +687,57 @@ Long Array<T>::CopyRaw(
 }
 
 template<typename T>
-void Array<T>::Set(
+ECode Array<T>::Get(
     /* [in] */ Long index,
-    /* [in] */ T value)
+    /* [out] */ T& value) const
 {
-    if ((index < 0) || (index >= mSize)) {
-        Logger::E("Array<T>::Set",
+    if ((nullptr == mData) || (index < 0) || (index >= mSize)) {
+        Logger::E("Array<T>::Get",
                   "E_ILLEGAL_ARGUMENT_EXCEPTION, index: %ld", index);
-        return;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     T* array = static_cast<T*>(mData);
+
+    /**
+     * What is read out lands in an element that is not one of this array's, so
+     * it is written the way every element that crosses from one place to
+     * another is: AssignFunc is what Copy() asks, and for an element that keeps
+     * a count of who holds it - an interface, say, or a text - a plain
+     * assignment would hand the caller one whose count is short by one and let
+     * it go before its time. No third argument, because nothing owns what it
+     * lands in; that is the caller's own element to answer for.
+     */
+    AssignFunc<T> assignF;
+    assignF(&value, array[index], nullptr);
+
+    return NOERROR;
+}
+
+template<typename T>
+ECode Array<T>::Set(
+    /* [in] */ Long index,
+    /* [in] */ T value)
+{
+    if ((nullptr == mData) || (index < 0) || (index >= mSize)) {
+        Logger::E("Array<T>::Set",
+                  "E_ILLEGAL_ARGUMENT_EXCEPTION, index: %ld", index);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    T* array = static_cast<T*>(mData);
+
+    /**
+     * An index that is in range is a question already answered, and an array
+     * whose mSize says there are elements has the elements to walk to: nobody
+     * has yet been given an array that says it holds what it was not given
+     * room for - Alloc() refuses a count it cannot give room for, and every
+     * other road to a size goes through it.
+     */
     AssignFunc<T> assignF;
     assignF(&array[index], value, mData);
+
+    return NOERROR;
 }
 
 template<typename T>
@@ -716,6 +796,20 @@ template<typename T>
 Array<T>& Array<T>::operator=(
     /* [in] */ Array<T>&& other)
 {
+    /**
+     * Moving an array into itself - `a = std::move(a)`. What follows lets go of
+     * what this one holds and takes what is being moved from, and those are the
+     * same array: the pointer it takes is the one it just handed back, and the
+     * line at the end then writes nothing where the buffer was, which writes it
+     * here too. Nothing is freed twice - the release is answered before any of
+     * that - but the array is left holding nothing and saying nothing about it,
+     * and whatever shared its buffer shares whatever stands there now. A move
+     * into itself has to leave the array it was asked of standing.
+     */
+    if (this == &other) {
+        return *this;
+    }
+
     if (mData != nullptr) {
         SharedBuffer* sb = SharedBuffer::GetBufferFromData(mData);
         if (sb->OnlyOwner()) {
@@ -776,6 +870,14 @@ T& Array<T>::operator[](
      * An index that is not one of this array's - one too small, one too big,
      * or one asked of an array that holds nothing at all, whose first element
      * is no element and stands nowhere.
+     *
+     * What comes back then is neither an element nor nothing to hold: it is the
+     * stand-in Nowhere<T>(), which is outside every array and which a caller
+     * can read and write without reaching anywhere it may not. Reading it says
+     * nothing about whether the index was one of them, so a caller that has to
+     * know - whose next step depends on whether there is an element there -
+     * has Get() and Set() to ask, and gets an answer about it. What brackets
+     * are for stays what it was: reading and writing an element that is there.
      */
     if ((nullptr == array) || (index < 0) || (index >= mSize)) {
         Logger::E("Array<T>::operator[]",

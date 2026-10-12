@@ -832,6 +832,210 @@ TEST(RuntimeArray, ACopyThatLandsWhereItIsToldToStillCopies)
 }
 
 /**
+ * Reading an element asked for by name, instead of by brackets: Get() says
+ * whether there was an element there to read, which brackets cannot. Those
+ * answer an index that is not one of the array's with the stand-in
+ * Nowhere<T>(), so that what is read and written goes nowhere that matters -
+ * and reading that stand-in afterwards tells nobody what happened.
+ *
+ * What Get() must not do either: write anything into what the caller pointed it
+ * at when there is nothing to write, so that a caller that does not look at the
+ * code it answered with is left looking at whatever it had.
+ */
+TEST(RuntimeArray, ReadingAnElementByNameComesWithWordAboutWhetherItWasThere)
+{
+    Array<Integer> some(4);
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_EQ(NOERROR, some.Set(i, i + 1));
+    }
+
+    Integer value = -1;
+    EXPECT_EQ(NOERROR, some.Get(0, value));
+    EXPECT_EQ(1, value);
+    EXPECT_EQ(NOERROR, some.Get(3, value));
+    EXPECT_EQ(4, value);
+
+    /** Every manner of index that is not one of the four. */
+    const Long notOneOfThem[] = { -1, 4, 5, 1024, INT32_MIN, INT32_MAX };
+    for (Long index : notOneOfThem) {
+        value = -1;
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, some.Get(index, value))
+                << "asked for index " << index;
+        EXPECT_EQ(-1, value)
+                << "index " << index << " was refused, and what the caller had"
+                << " was written over all the same";
+    }
+
+    /** Get() asks the array nothing about changing it: there is a const one. */
+    const Array<Integer>& readOnly = some;
+    value = -1;
+    EXPECT_EQ(NOERROR, readOnly.Get(2, value));
+    EXPECT_EQ(3, value);
+    value = -1;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, readOnly.Get(4, value));
+    EXPECT_EQ(-1, value);
+
+    /**
+     * An array that holds nothing has no elements, so every index asked of it
+     * is refused: one it was never given room for, and one asked for room for
+     * none.
+     */
+    Array<Integer> nothing = Array<Integer>::Null();
+    Array<Integer> askedForNothing(0);
+    value = -1;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing.Get(0, value));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing.Get(-1, value));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, askedForNothing.Get(0, value));
+    EXPECT_EQ(-1, value);
+
+    /** Reading changed nothing about the four it holds. */
+    EXPECT_EQ(4, some.GetLength());
+    for (Integer i = 0;  i < 4;  i++) {
+        EXPECT_EQ(i + 1, some[i]);
+    }
+}
+
+/**
+ * Writing an element by name, and the word about whether there was an element
+ * for it to go into. Set() used to say nothing at all and write to nobody: an
+ * index past the end was named in a log line and dropped on the floor, which is
+ * how a caller came to believe it had filled an element that was never there.
+ */
+TEST(RuntimeArray, WritingAnElementByNameComesWithWordAboutWhetherThereWasOne)
+{
+    Array<Integer> some(4);
+    for (Integer i = 0;  i < 4;  i++) {
+        EXPECT_EQ(NOERROR, some.Set(i, i + 1));
+    }
+
+    const Long notOneOfThem[] = { -1, 4, 5, 1024, INT32_MIN, INT32_MAX };
+    for (Long index : notOneOfThem) {
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, some.Set(index, 99))
+                << "asked to write index " << index;
+    }
+
+    /** Refused writes leave no trace: four elements, the same four values. */
+    EXPECT_EQ(4, some.GetLength());
+    for (Integer i = 0;  i < 4;  i++) {
+        EXPECT_EQ(i + 1, some[i]) << "element " << i;
+    }
+
+    /** Nor do they lengthen an array: Set() never makes room. */
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, some.Set(4, 99));
+    EXPECT_EQ(4, some.GetLength());
+
+    /**
+     * An array that holds nothing: no index of it is one to write into, and
+     * being refused one leaves it holding nothing rather than holding one.
+     */
+    Array<Integer> nothing = Array<Integer>::Null();
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, nothing.Set(0, 42));
+    EXPECT_TRUE(nothing.IsNull())
+            << "a write that was refused gave an array that holds nothing"
+            << " something to hold";
+
+    Array<Integer> askedForNothing(0);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, askedForNothing.Set(0, 42));
+    EXPECT_EQ(0, askedForNothing.GetLength());
+}
+
+/**
+ * The same two, asked of an array whose elements are things of their own: a
+ * text is not an integer, and what is read out and written in has to hold
+ * together afterwards - including what was read out before into the caller's
+ * own text, which a refusal may not quietly replace.
+ */
+TEST(RuntimeArray, ReadingAndWritingByNameAnArrayOfThingsOfTheirOwn)
+{
+    Array<String> names(2);
+    ASSERT_EQ(NOERROR, names.Set(0, String("one")));
+    ASSERT_EQ(NOERROR, names.Set(1, String("two")));
+
+    String read;
+    ASSERT_EQ(NOERROR, names.Get(0, read));
+    EXPECT_STREQ("one", read.string());
+    ASSERT_EQ(NOERROR, names.Get(1, read));
+    EXPECT_STREQ("two", read.string());
+
+    read = String("what the caller had");
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, names.Get(2, read));
+    EXPECT_STREQ("what the caller had", read.string());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, names.Get(-1, read));
+    EXPECT_STREQ("what the caller had", read.string());
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, names.Set(2, String("three")));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, names.Set(-5, String("three")));
+
+    EXPECT_EQ(2, names.GetLength());
+    EXPECT_STREQ("one", names[0].string());
+    EXPECT_STREQ("two", names[1].string());
+}
+
+/**
+ * An array moved into itself - `some = std::move(some)`.
+ *
+ * A move lets go of what it holds and takes what is being moved from, and here
+ * those are the same array: the release comes first, then the buffer pointer is
+ * taken back from the very place it was let go of, and the line that empties
+ * what was moved from empties this one too. What was left was an array holding
+ * nothing and saying nothing about it - IsNull() true and a length of 0, while
+ * whatever shared its buffer went on sharing whatever stands there now. A move
+ * into itself has to leave the array it was asked of standing.
+ */
+TEST(RuntimeArray, AnArrayMovedIntoItselfStillHoldsWhatItHeld)
+{
+    Array<Integer> some(4);
+    for (Integer i = 0;  i < 4;  i++) {
+        some[i] = i + 1;
+    }
+
+    /**
+     * Written out like this it looks like something nobody would write, and it
+     * mostly is not written: what writes it is a template, or a macro, or a
+     * helper that takes whatever it was given and hands it on - and there the
+     * name it moves from is another name for this one.
+     */
+    some = std::move(some);
+
+    EXPECT_FALSE(some.IsNull())
+            << "an array moved into itself was left holding nothing";
+    EXPECT_EQ(4, some.GetLength());
+    for (Integer i = 0;  i < 4;  i++) {
+        EXPECT_EQ(i + 1, some[i]) << "element " << i;
+    }
+
+    /**
+     * And again with somebody else sharing the buffer: neither of them may
+     * come out of it lighter than they went in.
+     */
+    Array<Integer> sharing = some;
+    EXPECT_EQ(4, sharing.GetLength());
+
+    some = std::move(some);
+
+    EXPECT_EQ(4, some.GetLength());
+    EXPECT_EQ(1, some[0]);
+    EXPECT_EQ(4, some[3]);
+    EXPECT_EQ(4, sharing.GetLength());
+    EXPECT_EQ(4, sharing[3]);
+
+    /**
+     * The same with elements that are destroyed when the buffer goes: had the
+     * move let go of them, the two texts standing here would answer nobody.
+     */
+    Array<String> names(2);
+    names[0] = String("one");
+    names[1] = String("two");
+
+    names = std::move(names);
+
+    EXPECT_FALSE(names.IsNull());
+    EXPECT_EQ(2, names.GetLength());
+    EXPECT_STREQ("one", names[0].string());
+    EXPECT_STREQ("two", names[1].string());
+}
+
+/**
  * Printing a double and reading it again must give the double it was printed
  * from: that is what every caller of DoubleToString is asking for, whether it
  * is a log line or a number handed to another process. The big-integer
