@@ -359,7 +359,13 @@ ECode CFloat::GetHashCode(
 ECode CFloat::ToString(
     /* [out] */ String& str)
 {
-    str = String::Format("%f", mValue);
+    /**
+     * The same answer as ToString(Float) asks of the number it is given:
+     * java/lang/Float.java has the instance method call the static one, and
+     * what is held in the box is written out as Float.toString would write
+     * it - "1.5", and not the "1.500000" that "%f" once gave here.
+     */
+    str = StringUtils::ToString(mValue);
     return NOERROR;
 }
 

@@ -16,6 +16,7 @@
 
 #include "como/core/AbstractStringBuilder.h"
 #include "como/core/CString.h"
+#include "como/core/StringUtils.h"
 #include "como.core.ILong.h"
 #include <comolog.h>
 
@@ -187,10 +188,20 @@ ECode AbstractStringBuilder::GetCharAt(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    /**
+     * The walk goes over every byte there is and stops nowhere else: a
+     * builder asked for a length past the text put in has NUL characters
+     * standing where nothing was (see SetLength), and a NUL is a character
+     * like any other to be answered for - stopping at one left nobody
+     * answerable for it, which is worse than answering: the walk ended
+     * without writing `c`, and this still said that it had done what was
+     * asked of it. GetCharInternal reads a NUL as the one-byte character it
+     * is, so asking for one of those now answers U'\0'.
+     */
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
+    while (p < end) {
         Char unicode = GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             c = String::INVALID_CHAR;
@@ -256,10 +267,17 @@ ECode AbstractStringBuilder::GetChars(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    /**
+     * As in GetCharAt: every byte in the range is walked, and a NUL
+     * standing in one of the places asked for is handed over as the
+     * character it is rather than being taken for the end of the text -
+     * a range holding one used to be answered for with nothing written
+     * into `dst` at all, and this still said it had been done.
+     */
     Integer byteSize, i = 0;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
+    while (p < end) {
         Char unicode = GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -462,13 +480,19 @@ ECode AbstractStringBuilder::Append(
 ECode AbstractStringBuilder::Append(
     /* [in] */ Float f)
 {
-    return Append(String::Format("%f", f));
+    /**
+     * A float is written out the way java/lang/Float.java writes it out, and
+     * not the way "%f" does: what goes into a builder is what `"" + f` gives,
+     * so 1.0F is "1.0" and never "1.000000", and what is not a number is
+     * "NaN" and "Infinity" and not "nan" and "inf".
+     */
+    return Append(StringUtils::ToString(f));
 }
 
 ECode AbstractStringBuilder::Append(
     /* [in] */ Double d)
 {
-    return Append(String::Format("%f", d));
+    return Append(StringUtils::ToString(d));
 }
 
 ECode AbstractStringBuilder::Delete(
@@ -855,14 +879,14 @@ ECode AbstractStringBuilder::Insert(
     /* [in] */ Integer offset,
     /* [in] */ Float f)
 {
-    return Insert(offset, String::Format("%f", f));
+    return Insert(offset, StringUtils::ToString(f));
 }
 
 ECode AbstractStringBuilder::Insert(
     /* [in] */ Integer offset,
     /* [in] */ Double d)
 {
-    return Insert(offset, String::Format("%f", d));
+    return Insert(offset, StringUtils::ToString(d));
 }
 
 ECode AbstractStringBuilder::IndexOf(

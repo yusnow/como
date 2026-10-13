@@ -92,7 +92,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      都 malloc 一块 `dirent64 + PATH_MAX` 的缓冲区，**没人用也没人归还**（每例 4400
                      字节），已删，见 §5.9。剩 54 个方法未迁，见 §3.7 |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
-| CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
+| CStringBuilder | StringBuilderTest | 52 | 13 | 部分迁移 | 本轮：5 例。改前 5/5 红：追加/插入一个浮点数用的是 `"%f"`
+                     （`sb.append(1F)` 写出 "1.000000"、NaN 写出 "nan"），而 java/lang/StringBuilder
+                     交给 Float.toString/Double.toString —— 已改为 StringUtils::ToString，见 §5.10。
+                     顺带：同一处低头还带出 CFloat/CDouble 实例 ToString 的两个红（同一个毛病），
+                     以及 GetCharAt/GetChars 停在 NUL 上、因为 NOERROR 却不写出参的两个红，
+                     见 §5.10。剩 47 个方法未迁，见 §3.8 |
 | CInteger | IntegerTest | 51 | 22 | 尚未迁移 |  |
 | CArrayList | ArrayListTest | 50 | 33 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
                      trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
@@ -109,8 +114,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
                      LineReader::ReadLine 的续行处理与 Java 同（不是没实现） |
 | CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
-| CFloat | FloatTest | 38 | 18 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
-| CDouble | DoubleTest | 38 | 18 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
+| CFloat | FloatTest | 38 | 19 | 已迁移并通过 | 前几轮：4 例（equals/compareTo 位语义，改前 4/4 红）。
+                     本轮 1 例：实例的 ToString 原先走 `"%f"`（1.5f 写出 "1.500000"，Java 写 "1.5"），
+                     与本 coclass 自己的静态方法答的不是同一个东西 —— 已改，见 §5.10。
+                     既有的 TestToString 三条断言原先锁的就是那个 `%f`，随之改成 Java 的答案，
+                     这一改动见 §5.10 末尾那条「改了既有测试」 |
+| CDouble | DoubleTest | 38 | 19 | 已迁移并通过 | 前几轮：4 例（equals/compareTo 位语义，改前 4/4 红）。
+                     本轮 1 例：Double 版同一回事（1.5 原写 "1.500000"），既有 TestToString 三条断言同改 |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
 | CByte | ByteTest | 37 | 14 | 尚未迁移 |  |
@@ -493,6 +503,41 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
   `test_ConstructorLjava_io_FileLjava_lang_StringN`（NPE 那几条要 null
   child —— COMO 的 `String` 不能是空引用，所以那一半做不了，见 §7）。
 
+### 3.8 `StringBuilderTest` 逐方法映射（本轮）
+
+52 个方法。判定依据：`libcore/src/como/core/AbstractStringBuilder.cpp`
+（944 行，`java/lang/AbstractStringBuilder.java` 的一份 UTF-8 版改写：内部是字节数
+`mByteCount` 与字符数 `mCount` 两个计数），以及
+`/home/xilong/Android80/libcore/ojluni/src/main/java/java/lang/AbstractStringBuilder.java`。
+
+**本轮新迁（5 个方法，改前 5/5 红）**：
+
+| 方法 | 迁移到 |
+|---|---|
+| `test_appendF` | `WhatIsAppendedOfAFloatIsTheNumberWrittenOut` |
+| `test_appendD` | `WhatIsAppendedOfADoubleIsTheNumberWrittenOut` |
+| `test_insertIF` | `AFloatPushedInTheMiddleIsTheSameText` |
+| `test_insertID` | `ADoublePushedInTheMiddleIsTheSameText` |
+| `test_setLengthI` | `ALengthAskedForBeyondTheTextIsFilledOutWithNothing` |
+
+**已被既有 8 例覆盖的**：`test_appendZ`、`test_appendC`、`test_appendI`、`test_appendL`、
+`test_appendLjava_lang_String`、`test_appendLjava_lang_CharSequence`、
+`test_insertILjava_lang_String`、`test_insertIC`、`test_deleteCharAtI`、`test_capacity`、
+`test_indexOfLjava_lang_String`。
+
+**我一度疑错的一条（记录）**：`test_insertIF` 断言 `"-1.00000"`，看着像 `%f` 的答案，
+我差点当成 Android 自相矛盾 —— 其实那个夹具是 `"0000"`，`"-1.0"` 插在最前面就是
+`"-1.00000"`（长度 8 也对得上）。**对一个看着像错的值，先把两边的字符串拼起来。**
+
+**能迁但本轮没做（39 个，多半是一方法一断言）**：`test_reverse`（多字节字符也按整个
+字符倒而不是按字节，读过代码是对的，没写用例）、`test_getCharsII$CI`、
+`test_subSequenceII`、`test_trimToSize`、`test_deleteII`、`test_replaceIILjava_lang_String`、
+`test_indexOfLjava_lang_String` 的另一半、`test_appendLjava_lang_Object`（null 参数 ——
+COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）、
+`test_appendCodePointI`、`test_append$CII`、`test_appendLjava_lang_CharSequenceII`、
+`test_insertI$CII`、`test_insertILjava_lang_CharSequenceII`、`test_insertILjava_lang_Object`，
+以及几个 `StringBuilder(CharSequence)` / `readObject` 之类的构造器用例。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -525,7 +570,14 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 | 本轮 | CVector | 3 | 3 例全部通过 —— 迁自 `VectorTest.test_toString` 的自引用
                      （`AbstractCollection::ToString` 照 Java 写了 `(this Collection)`，实测拿得到，
                      此前 `ToString` 在 vector 测试里是零覆盖），另两条是 `[]` 与含 null 元素 |
-累计新增 123 个用例，全部实际执行。
+| 本轮 | CStringBuilder | 5 | 改前 **5/5 红**（追加/插入一个浮点数走 `"%f"`：`sb.append(1F)` 写出
+                     "1.000000"、NaN 写出 "nan"），已改走 `StringUtils::ToString`，见 §5.10。
+                     同一处低头还带出 `GetCharAt`/`GetChars` 停在 NUL 上却答 NOERROR 不写出参
+                     的两个红，一并修 |
+| 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
+                     ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
+                     既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
+累计新增 130 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -839,6 +891,65 @@ Android 迁的 —— Android 那边量不出这种东西。
 `File` 当 parent 时走 `getDefaultParent()`，与 `File("", child)` 走 `normalize(child)` 不是
 一条路）、`hashCode` 的 `path.hashCode() ^ 1234321`。
 
+### 5.10 一个浮点数进入 StringBuilder 之后不是那个数了（本轮，四处同一个毛病）
+
+`libcore/src/como/core/AbstractStringBuilder.cpp` 的 `Append(Float)` / `Append(Double)` /
+`Insert(offset, Float)` / `Insert(offset, Double)` 四处，以及 `CFloat.cpp`、
+`CDouble.cpp` 各自的**实例** `ToString`，一共六处写的都是：
+
+```cpp
+str = String::Format("%f", f);
+```
+
+而 Java 这里要的不是 `%f`，是 `Float.toString` / `Double.toString`：
+
+- `sb.append(1F)` 应当是 `"1.0"`，写出来的却是 `"1.000000"`；
+- NaN 应当是 `"NaN"`，写出来的却是 `"nan"`；
+- 无穷应当是 `"Infinity"` / `"-Infinity"`，写出来的却是 `"inf"` / `"-inf"`。
+
+这不是「格式不同」这么小的事 —— `sb.append(f)` 与 `"" + f` 在 Java 里答同一个东西，
+是一个写死的契约。`StringBuilder` 自己是这样答 Java 的
+（`java/lang/AbstractStringBuilder.java`：`append(float)` 交给 `Float.toString`），
+`String.valueOf(1F)` 也是，Android 的 `StringBuilderTest.test_appendF` 断言的正是
+`"NaN"` 与 `"Infinity"`。
+
+**修法**：六处一律改走 `StringUtils::ToString(f)` —— 它调
+`RealToString::FloatToString` / `DoubleToString`，就是照 Java 的
+`FloatingDecimal` 搬的那份（NaN 与 正负 Infinity 在里面单独成分支）。
+
+**CFloat / CDouble 那两处为什么一定是错的**：同一个文件里，`CFloat::ToString(Float, String&)`
+（**静态**）答的就是 `StringUtils::ToString(value)`，而实例那个在 250 行之外自己用
+`%f`。`java/lang/Float.java` 里这两者是同一个方法的两面 —— `toString()` 调
+`toString(value)`。所以不必引用 Java 就能判定：这两个 coclass 自己就前后不一致。
+
+**红绿对照**：
+
+| 目标 | 改前 | 改后 |
+|---|---|---|
+| `testStringBuilder` 新的 4 例 | **4/4 红**，28 条断言（"1.0" vs "1.000000"、"NaN" vs "nan"） | 通过 |
+| `testFloat` 新的 1 例（迁自 `FloatTest.test_toString`） | 红 | 通过，"12.90898" / "1.7014118E38" / "1.0E19" / "1.0E-36" / "1.0E-38" 都对 |
+| `testDouble` 新的 1 例 | 红 | 通过 |
+| 既有的 `FloatTest.TestToString` / `DoubleTest.TestToString` | 本来锁着 `%f` | 见下 |
+
+**改了既有测试（要披露）**：`test/libcore/como/core/float/main.cpp` 与
+`double/main.cpp` 的 `TestToString` 三条断言原本断言的就 `"1.500000"`、
+`"-2.250000"`、`"0.000000"` —— 它们守护的是那个 `%f`。已改成 Java 的答案
+`"1.5"`、`"-2.25"`、`"0.0"`，并把这份理由写在这里。
+
+**顺带修的两个（低头看同一处时看到的）**：`GetCharAt` 与 `GetChars` 的遍历条件
+是 `while ((p < end) && *p)`，把 NUL 当成文本的尽头（`mValue` 是从来不补 NUL
+的一块 malloc）。于是 `sb.SetLength(6)` 之后问第 6 个字符：
+
+- 改前：`GetCharAt(5, c)` 遍历在 NUL 处停下，**答 NOERROR 而 `c` 一个字都没写**
+  （实测：调用方手上拿回的是它自己写进去的那个哨兵值）；`GetChars(0, 6, dst, 0)`
+  同样答 NOERROR 而 `dst[5]` 一个字都没写。
+- 改后：走完 `mByteCount` 的每一个字节（原有的那个判断
+  `(0 == byteSize) || (p + byteSize > end)`），而 `GetCharInternal` 把 NUL 读成一个
+  一字节的字符，所以这两个现在答 `U'\0'` —— 与 Java 一致。
+
+为什么 **NUL 从这里出不来** 是另一件事，见 §8 第 3 条。
+
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1134,6 +1245,16 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    `CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`。
    Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo` 答的是
    `E_NULL_POINTER_EXCEPTION`，项目内部就不一致。改动面跨七个类。
+2. **`StringBuilder` 里的 NUL 字符出不来（`SetLength` 往大设的时候填进去的那些）**：
+   `java/lang/StringBuilder.java` 说得很明白：一个 builder 被要求比已经放进去的文字长，
+   多出来的每一个字符都填成 U+0000，并且 `charAt(i)` 要答得出来。COMO 也确实把那些
+   字节写了进去（本轮 `GetCharAt` 已经能答 U+0000 了），但更深的一层办不到 ——
+   **COMO 自己的 `String` 就是停在 NUL 上的**：`String::GetLength()` 的循环条件是
+   `while (('\0' != *p) && (p < end))`，所以 builder 说它有 6 个字符，
+   `ToString()` 交出来的那一串只答得出 5 个。这是字符串类型的事，不是 builder 的事，
+   真要改得先动 `como/runtime/type/comostring.cpp` 那一层，再回来删
+   `AbstractStringBuilder` 里剩下那十处 `&& *p`。本轮没动它，只把这个差异留住。
+
 2. **`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**：`CheckElementIndex` 与
    `CheckPositionIndex` 在返回的当下还调
    `Logger::E("LinkedList", OutOfBoundsMsg(index))`。越界是契约里定义好的
@@ -1167,11 +1288,14 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2556** 例（本轮 +48：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2563** 例（本轮 +55：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
-泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString）。单项目标另跑过：
+泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
+float 与 double 各 18→19 —— 本轮 7 例全在这三处）。单项目标另跑过：
 testFile 11/11（含本轮 5 例）、testVector 19/19（含本轮 3 例）、
+testStringBuilder 13/13（含本轮 5 例）、testFloat 19/19、testDouble 19/19
+（各含本轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、

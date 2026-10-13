@@ -307,7 +307,13 @@ ECode CDouble::GetHashCode(
 ECode CDouble::ToString(
     /* [out] */ String& str)
 {
-    str = String::Format("%f", mValue);
+    /**
+     * The same answer as ToString(Double) asks of the number it is given:
+     * java/lang/Double.java has the instance method call the static one, and
+     * what is held in the box is written out as Double.toString would write
+     * it - "1.5", and not the "1.500000" that "%f" once gave here.
+     */
+    str = StringUtils::ToString(mValue);
     return NOERROR;
 }
 

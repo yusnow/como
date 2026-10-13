@@ -262,7 +262,7 @@ TEST(FloatTest, TestToString)
         ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)1.5;
         String str;
         EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)1.5;
-        EXPECT_STREQ("1.500000", str.string()) << "value: " << (Float)1.5;
+        EXPECT_STREQ("1.5", str.string()) << "value: " << (Float)1.5;
     }
 
     {
@@ -272,7 +272,7 @@ TEST(FloatTest, TestToString)
         ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)-2.25;
         String str;
         EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)-2.25;
-        EXPECT_STREQ("-2.250000", str.string()) << "value: " << (Float)-2.25;
+        EXPECT_STREQ("-2.25", str.string()) << "value: " << (Float)-2.25;
     }
 
     {
@@ -282,7 +282,7 @@ TEST(FloatTest, TestToString)
         ASSERT_NE(nullptr, object.Get()) << "value: " << (Float)0.0;
         String str;
         EXPECT_EQ(NOERROR, object->ToString(str)) << "value: " << (Float)0.0;
-        EXPECT_STREQ("0.000000", str.string()) << "value: " << (Float)0.0;
+        EXPECT_STREQ("0.0", str.string()) << "value: " << (Float)0.0;
     }
 
 }
@@ -376,6 +376,7 @@ TEST(FloatTest, TheOrderThatFloatPutsTheseValuesIn)
         }
     }
 }
+
 
 int main(int argc, char** argv)
 {
@@ -527,4 +528,60 @@ TEST(FloatTest, TestFloatValueOf)
     ASSERT_NE(nullptr, fromText.Get());
     EXPECT_EQ(NOERROR, fromText->GetValue(held));
     EXPECT_FLOAT_EQ(2.5f, held);
+}
+//--------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/lang/FloatTest.java
+//       harmony/tests/java/lang/DoubleTest.java
+//
+// test_toString: what a number says of itself standing in a box is what the
+// static method says of the same number - java/lang/Float.java has one call
+// the other.
+//--------------------------------------------------------------------------
+
+static void TheNumbersWrittenOutByAndroidsFloatTest(
+    /* [out] */ Array<Float>& values,
+    /* [out] */ Array<String>& expected)
+{
+    values = Array<Float>(5);
+    expected = Array<String>(5);
+    values[0] = 12.90898f;
+    expected[0] = String("12.90898");
+    values[1] = 1.7014118346046924e+38f;
+    expected[1] = String("1.7014118E38");
+    values[2] = 1e19f;
+    expected[2] = String("1.0E19");
+    values[3] = 1e-36f;
+    expected[3] = String("1.0E-36");
+    values[4] = 1.0e-38f;
+    expected[4] = String("1.0E-38");
+}
+
+TEST(FloatTest, WhatANumberHeldInABoxSaysIsWhatTheClassSaysOfIt)
+{
+    Array<Float> values;
+    Array<String> expected;
+    TheNumbersWrittenOutByAndroidsFloatTest(values, expected);
+
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    for (Integer i = 0; i < values.GetLength(); i++) {
+        AutoPtr<IFloat> box = NewFloat(values[i]);
+        ASSERT_NE(nullptr, box.Get()) << "number at index " << i;
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get()) << "number at index " << i;
+
+        String said, saidByTheClass;
+        EXPECT_EQ(NOERROR, object->ToString(said)) << "number at index " << i;
+        EXPECT_EQ(NOERROR, cls->ToString(values[i], saidByTheClass))
+                << "number at index " << i;
+
+        EXPECT_STREQ(expected[i].string(), said.string())
+                << "number at index " << i;
+        EXPECT_STREQ(saidByTheClass.string(), said.string())
+                << "number at index " << i << ": the box and the class differ";
+    }
 }
