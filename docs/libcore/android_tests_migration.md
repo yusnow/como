@@ -71,9 +71,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
                      COMO 没有 binarySearch/sort/shuffle/rotate/max/min/frequency 等静态方法，
                      能迁的只是不可改包装与同步包装那一族，见 §3.5 |
-| CTreeMap | TreeMapTest | 99 | 34 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
+| CTreeMap | TreeMapTest | 99 | 42 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
                      本轮 1 例：`test_subMap_NullTolerableComparator` —— **窗口的端点是不是一个能问的键，该由比较器说了算**，
-                     COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。剩 66 个方法未迁，见 §3.6 |
+                     COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。本轮又 8 例（comparator/containsValue/两端是否含在内/降序窗口的区间/equals/空窗口的两端/entrySet 的 contains/走过了头），都通过；`test_remove_throwsWhenNotComparable` 不迁，原因写在测试文件末尾与 §8.1。剩 58 个方法未迁，见 §3.6 |
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
@@ -170,10 +170,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
 | CLinkedHashSet | LinkedHashSetTest | 15 | 15 | 尚未迁移 |  |
 | CBufferedReader | BufferedReaderTest | 14 | 8 | 部分迁移 | 本轮 8 例（见 §6），与 JDK 逐字一致，无缺陷 |  |
-| CStringTokenizer | StringTokenizerTest | 14 | 7 | 尚未迁移 |  |
+| CStringTokenizer | StringTokenizerTest | 14 | 12 | 已迁移并通过 | 本轮 12 例，期望值都在本机 JDK 上读过（见 §5.15）。1 例改前红：`NextToken` 收到一个空的分隔符集不拒绝，还把剩下的整个串当一个部分交出去（已修，见 §5.15） |
 | CFileInputStream | FileInputStreamTest | 13 | 10 | 尚未迁移 |  |
 | CBufferedInputStream | BufferedInputStreamTest | 13 | 17 | 尚未迁移 |  |
-| CRandom | RandomTest | 13 | 7 | 尚未迁移 |  |
+| CRandom | RandomTest | 13 | 13 | 已迁移并通过 | 本轮 13 例，每一条期望都是本机 JDK 逐值读出来的（见 §6）；顺带修掉 `NextDouble` 两半的求值顺序与 `NextInteger` 的 Logger::E（见 §5.14） |
 | CBoolean | BooleanTest | 12 | 9 | 尚未迁移 |  |
 | CStringWriter | StringWriterTest | 11 | 9 | 尚未迁移 |  |
 | CFieldPosition | FieldPositionTest | 10 | 12 | 尚未迁移 |  |
@@ -1092,9 +1092,76 @@ ConcurrentLinkedQueue.java 在那里答的是 `NullPointerException`。
 同一支、`toArray(偏小)` 另开一支、`toArray(偏大)` 填回同一支并把第 size 位置空 —— 最后这一族
 COMO 没有 `ToArray(a)` 这个重载，迁不了（§7 第 12 条）。
 
+### 5.14 `Random::NextDouble` 两半的求值顺序没有说定（已修）
+
+`libcore/src/como/util/Random.cpp` 原来写着
+`(((Long)(Next(26)) << 27) + Next(27)) * DOUBLE_UNIT`。这两次 `Next` 各自把种子往前推一步，
+而 C++ 对「一个 `+` 两边的两次调用谁先发生」**没有规定**。编译器若先做右边那次，出来的就是
+另一串数 —— 既不是这个种子的那一串，也不是任何种子的那一串，而且从外面看不出哪里不对：
+数字照旧落在 [0,1) 里，分布照旧均匀。JDK 的 `nextDouble()` 是先左后右，写死的。
+
+改法：两半各取一次，写完这一半再取下一半。
+
+同一处顺带：`NextInteger` 的 `bound <= 0` 分支原来在回答 `E_ILLEGAL_ARGUMENT_EXCEPTION`
+之前先 `Logger::E("Random", "bound must be positive")`。这是一个调用方问错了、已经用 ECode
+答回去了的边界条件，不该再当「内部出了事」写一条错误日志（与 §8.2 记的 LinkedList/Vector
+是同一类）；日志去掉，回答不变。
+
+**证据**：本轮 13 例里有一整例是「一个种子答的数就是 JDK 为它答的那几个数」
+（种子 0 / 1 / -1 / 123456789 各六个），另有 double/float/long/gaussian/bytes/带界的整数
+全部逐值对照。改前改后这 13 例都通过 —— 也就是说**这一处目前还没走岔**，修的是「它凭什么
+不走岔」而不是「它已经走岔了」，如实说明，不夸大。
+
+### 5.15 `StringTokenizer::NextToken` 收到空的分隔符集不拒绝（已修）
+
+java/util/StringTokenizer.java 的 `nextToken(String delim)` 在 `delimiters` 是空的时候，
+下一次走串会去问这个空的分隔符集「你里面有没有这个字符」，`NullPointerException` 就是这么
+来的（JDK 17 在 `skipDelimiters` 开头明写了一句 `if (delimiters == null) throw new
+NullPointerException()`；本机实测 `nextToken(null)`、`hasMoreTokens()`、`hasMoreElements()`、
+`nextElement()` 在分隔符集为空时全都 NPE）。
+
+COMO 的 `NextToken(delim, token)` 原来**不查**，照直 `mDelimiters = delim` 往下走。于是没有
+一个字符算分隔符 → 剩下的整个串当一个部分交出去，走串被一口气吞掉，而调用方拿到的是
+`NOERROR` 加一个看起来挺像样子的部分。同一个类的构造器对空的分隔符集是拒绝的
+（`Constructor` 里 `if (str.IsNull() || delim.IsNull()) return E_NULL_POINTER_EXCEPTION;`），
+只有这一处睁一只眼闭一只眼。
+
+改法：开头查一次 `delim.IsNull()`，答 `como::core::E_NULL_POINTER_EXCEPTION`，且**先查后赋值** ——
+走串不动，原来那套分隔符集还在。
+
+**证据**：`TheMarksMayBeStatedAgainInTheMiddleOfTheWalk` 里
+`EXPECT_EQ(E_NULL_POINTER_EXCEPTION, tokenizer->NextToken(String(), token))` 改前是
+`Which is: 0`（答 NOERROR），且 `token` 被写成 `"This is a test String"`（整个串），再往后问
+就没有部分了；改后答 NPE、`token` 还是原来那句、走串仍在最前面。
+
+**与 JDK 的一处差别（记录，不抹平）**：Android 那四条 `*_NPE`
+（`test_hasMoreElements_NPE` 等）是「先用一个空的分隔符集造出来，等走串时才被拒」。
+JDK 正是这样；COMO 的构造器当时就拒了，所以那四条没有「后来」可以拒 —— 测试里把拒绝断言在
+它真正发生的那一刻（造的时候），并把差别写在用例上方的注释里。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
+
+- **`CRandom`（本轮 13 例，7 → 13，改前改后都绿）**：从种子到数的这一整条链与 JDK 的
+  `java.util.Random` 逐值相同 —— 取 31 位出来的整数、`NextBoolean`（取一位）、
+  `NextDouble`（26 位与 27 位两次）、`NextFloat`（24 位）、`NextLong`（32 位两次）、
+  `NextGaussian`（两回一对，第二回用的是第一回留下的那个）、`NextBytes`（一个整数拆成四个
+  字节）、`NextInteger(bound)`（2 的幂走移位、其余走取余再判一次，与 JDK 同一写法）、
+  `SetSeed` 之后从头开始。数组里每个字节、gaussian 的小数点后十几位都是照 JDK 打印下来的
+  原值比对，不是「看着像」。`NextDouble` 那两半的求值顺序是唯一一处隐患，见 §5.14。
+- **`CStringTokenizer`（本轮 12 例，7 → 12）**：跳分隔符、走一段、带分隔符交回、走到头答
+  `NoSuchElementException` 且不动调用方那个出参、`CountTokens` 问了不走串、走串中途换一套
+  分隔符（换完按新的走）。与 JDK 逐字一致，只有 `NextToken` 收空分隔符集那一处红了，见 §5.15。
+- **`CTreeMap` 的本轮 8 例（34 → 42，改前改后都绿）**：自然序的 `Comparator` 交回空、
+  `ContainsValue`（含问「无」答 false 而不拒绝）、区间两端各有「含在内 / 不含」四种组合、
+  **降序窗口的区间是照降序那一头算的**（降序里 `subMap(C, false, E, false)` 是反的，照
+  `IllegalArgumentException` 拒）、`Equals` 只看装了什么（跟一个装同样东西的 `HashMap` 也相等）、
+  空窗口的两端答 `NoSuchElementException`、`EntrySet` 的 `Contains` 认一对键值、
+  迭代器走过头答 `NoSuchElementException`。
+  **我第一版期望写错了两处**：`subMap(B,false,D,false)` 我写 `BC`（JDK 是 `{C}` —— 两端都不含，
+  只剩中间那个），降序 `subMap(E,false,C,false)` 我写 `ED`（JDK 是 `{D}`）。是期望错，不是
+  实现错，两次都是拿 JDK 打印的原值改回来的。
 
 - **`CBufferedReader`（本轮 8 例，0 → 8，改前改后都绿）**：`ReadLine` 认 `\n`、
   `\r\n` 与光杆 `\r` 三种行尾且不把行尾交回去、空行是行、文末没有行尾的那一行也是行；
@@ -1471,7 +1538,10 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
-0 failed / 2 skipped / **2682** 例（本轮 +82：concurrentlinkedqueue 17→34 ——
+0 failed / 2 skipped / **2701** 例（本轮 +19：random 7→13、stringtokenizer 7→12、treemap 34→42。上一轮是 2682，再上一轮 2600）
+
+**2026-10-13（jsr166 那批，更早一轮）**：194 二进制 / 192 passed /
+0 failed / 2 skipped / **2682** 例（那一轮 +82：concurrentlinkedqueue 17→34 ——
 17 例迁自 jsr166 `ConcurrentLinkedQueueTest`；concurrenthashmap 30→45 ——
 13 例迁自 jsr166 `ConcurrentHashMapTest`、2 例本轮缺陷回归；
 atomicinteger 14→19、atomiclong 13→18、atomicboolean 7→10 —— 各迁自
@@ -1494,11 +1564,11 @@ testFile 15/15（含前几轮 5 例与上一轮 4 例）、
 testBitSet 27/27（含本轮 10 例）、testBufferedReader 8/8（本轮新建目录）、testProperties 26/26（含本轮 5 例）
 （各含前几轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
-testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
+testTreeMap 42/42（再一轮 +8 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testCollections 10/10（含本轮 2 例）、testCharset 1/1（用了那个工厂）、
-testTreeMap 33/33、testVector 16/16、testLinkedList 64/64（含本轮 37 例）、testConcurrentLinkedQueue 34/34、testConcurrentHashMap 45/45、testAtomicInteger 19/19、testAtomicLong 18/18、testAtomicBoolean 10/10、testThreadLocal 5/5、
+testTreeMap 42/42、testVector 16/16、testRandom 13/13、testStringTokenizer 12/12、testLinkedList 64/64（含本轮 37 例）、testConcurrentLinkedQueue 34/34、testConcurrentHashMap 45/45、testAtomicInteger 19/19、testAtomicLong 18/18、testAtomicBoolean 10/10、testThreadLocal 5/5、
 testBugHuntCollections 25/25、testBugHuntStateful 7/7。
 
 上一轮（本轮 ArrayList 那批之前）：193 二进制 / 191 passed / 0 failed /

@@ -138,6 +138,19 @@ ECode StringTokenizer::NextToken(
     /* [in] */ const String& delim,
     /* [out] */ String& token)
 {
+    /**
+     * Nothing in the place of a set of marks is refused, the way making a
+     * tokenizer with nothing refuses it, and the way
+     * java.util.StringTokenizer refuses it: its walk asks the set of marks
+     * what it holds and comes to nothing at all. It used to be taken in,
+     * and with no mark to cut on, the whole of what was left then walked
+     * out of here as one part — the walk swallowed the string instead of
+     * saying that it had not been given a set of marks.
+     */
+    if (delim.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     mDelimiters = delim;
     mDelimsChanged = true;
     SetMaxDelimCodePoint();

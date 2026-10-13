@@ -158,8 +158,12 @@ ECode Random::NextInteger(
     /* [in] */ Integer bound,
     /* [out] */ Integer& value)
 {
+    /**
+     * A bound that is not positive is refused by answering, which is how
+     * this kind of answer is given everywhere else here; it is not a thing
+     * going wrong inside, so it is not written out as one.
+     */
     if (bound <= 0) {
-        Logger::E("Random", "bound must be positive");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -208,7 +212,16 @@ ECode Random::NextFloat(
 ECode Random::NextDouble(
     /* [out] */ Double& value)
 {
-    value = (((Long)(Next(26)) << 27) + Next(27)) * DOUBLE_UNIT;
+    /**
+     * The two halves are taken one at a time and in this order: which of two
+     * calls on either side of a `+` is made first is not a thing C++ answers
+     * for, and each of them moves the seed on. A compiler that made the
+     * second one first would answer a run that is not the run of this seed,
+     * and nothing about that would look wrong from the outside.
+     */
+    Long high = (Long)Next(26) << 27;
+    Long low = Next(27);
+    value = (high + low) * DOUBLE_UNIT;
     return NOERROR;
 }
 

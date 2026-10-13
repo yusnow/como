@@ -1964,8 +1964,339 @@ TEST(TreeMapTest, AWindowAskedForAKindOfKeyTheComparatorCanCompare)
             naturalNav->TailMap(nullptr, true, refused));
 }
 
+//--------------------------------------------------------------------------
+// Carried over from harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/TreeMapTest.java
+//
+// test_comparator, test_containsValueLjava_lang_Object,
+// test_subMapLjava_lang_ObjectZLjava_lang_ObjectZ,
+// test_headMapLjava_lang_ObjectZL, test_tailMapLjava_lang_ObjectZL,
+// test_descendingMap_subMap, test_equals, test_empty_subMap,
+// test_entrySet_contains, test_iterator_next_,
+//
+// Not carried over: test_remove_throwsWhenNotComparable (the reason is
+// written out at the end of this file).
+//
+// Every expectation was read off a JDK on this machine
+// (/home/xilong/hd8t/tmp/jprobe/Tm), not from the Android cases: several of
+// those are one-line assertions that a great many wrong answers satisfy.
+//--------------------------------------------------------------------------
+
+/** A map holding A..E, each with its own letter in lower case as its value. */
+static AutoPtr<IMap> NewMapOfFiveLetters()
+{
+    AutoPtr<IMap> map;
+    EXPECT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&map));
+    if (nullptr == map) return map;
+
+    static const char* LETTERS[] = { "A", "B", "C", "D", "E" };
+    for (Integer i = 0; i < 5; i++) {
+        String upper(LETTERS[i]);
+        String lower = String(LETTERS[i]);
+        EXPECT_EQ(NOERROR, map->Put(CoreUtils::Box(upper),
+                                    CoreUtils::Box(lower.ToLowerCase())));
+    }
+    return map;
+}
+
+/** The keys a map or a window of one holds, in the order it walks them. */
+static String KeysJoinedOf(
+    /* [in] */ IMap* map)
+{
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+
+    String joined;
+    Boolean more;
+    AutoPtr<IInterface> obj;
+    while (it->HasNext(more), more) {
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        joined += CoreUtils::Unbox(ICharSequence::Probe(obj));
+    }
+    return joined;
+}
+
+/**
+ * A map made without being given a way to compare its keys has none: what
+ * it compares with is the order the keys keep of themselves (test_comparator).
+ */
+TEST(TreeMapTest, WhatAMapMadeWithoutAWayToCompareComparesWith)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&map));
+    ASSERT_NE(nullptr, map.Get());
+    EXPECT_EQ(NOERROR, map->Put(CoreUtils::Box(String("A")),
+                                CoreUtils::Box(String("a"))));
+
+    AutoPtr<IComparator> comparator;
+    AutoPtr<ISortedMap> sorted = ISortedMap::Probe(map);
+    ASSERT_NE(nullptr, sorted.Get());
+    EXPECT_EQ(NOERROR, sorted->Comparator(comparator));
+    // Nothing is what a JDK answers for the order the keys keep themselves.
+    EXPECT_TRUE(nullptr == comparator.Get());
+}
+
+/** Whether a map holds a value, and what it says of nothing (test_containsValue). */
+TEST(TreeMapTest, WhetherAMapHoldsAValue)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    Boolean holds;
+    EXPECT_EQ(NOERROR, map->ContainsValue(CoreUtils::Box(String("a")), holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, map->ContainsValue(CoreUtils::Box(String("e")), holds));
+    EXPECT_TRUE(holds);
+
+    EXPECT_EQ(NOERROR, map->ContainsValue(CoreUtils::Box(String("zz")), holds));
+    EXPECT_FALSE(holds);
+
+    // A value of nothing is not held, and asking is not an error: this map
+    // keeps no value of that kind, so the answer is plainly 'no'.
+    EXPECT_EQ(NOERROR, map->ContainsValue(nullptr, holds));
+    EXPECT_FALSE(holds);
+}
+
+/**
+ * Either end of a range may be asked for as one that is inside it or as one
+ * that is outside it (the four flag combinations, and the two windows with
+ * one end missing).
+ */
+TEST(TreeMapTest, EitherEndOfARangeMayBeAskedForAsInsideItOrOutsideIt)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+    AutoPtr<INavigableMap> navigable = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, navigable.Get());
+
+    AutoPtr<INavigableMap> window;
+    // Neither end inside: only C is left between them.
+    EXPECT_EQ(NOERROR, navigable->SubMap(CoreUtils::Box(String("B")), false,
+            CoreUtils::Box(String("D")), false, window));
+    EXPECT_STREQ("C", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, navigable->SubMap(CoreUtils::Box(String("B")), true,
+            CoreUtils::Box(String("D")), true, window));
+    EXPECT_STREQ("BCD", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, navigable->SubMap(CoreUtils::Box(String("B")), true,
+            CoreUtils::Box(String("D")), false, window));
+    EXPECT_STREQ("BC", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, navigable->SubMap(CoreUtils::Box(String("B")), false,
+            CoreUtils::Box(String("D")), true, window));
+    EXPECT_STREQ("CD", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, navigable->HeadMap(CoreUtils::Box(String("C")), true,
+            window));
+    EXPECT_STREQ("ABC", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, navigable->TailMap(CoreUtils::Box(String("C")), true,
+            window));
+    EXPECT_STREQ("CDE", KeysJoinedOf(IMap::Probe(window)).string());
+}
+
+/**
+ * A window of the map walked down is a range in the order of that walk: the
+ * end it starts from is the one that comes first going down
+ * (test_descendingMap_subMap).
+ */
+TEST(TreeMapTest, AWindowOfTheMapWalkedDownIsARangeInThatOrder)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<INavigableMap> down;
+    AutoPtr<INavigableMap> navigable = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, navigable.Get());
+    EXPECT_EQ(NOERROR, navigable->DescendingMap(down));
+    ASSERT_NE(nullptr, down.Get());
+    EXPECT_STREQ("EDCBA", KeysJoinedOf(IMap::Probe(down)).string());
+
+    AutoPtr<INavigableMap> window;
+    EXPECT_EQ(NOERROR, down->SubMap(CoreUtils::Box(String("E")), false,
+            CoreUtils::Box(String("C")), false, window));
+    EXPECT_STREQ("D", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, down->SubMap(CoreUtils::Box(String("E")), true,
+            CoreUtils::Box(String("C")), false, window));
+    EXPECT_STREQ("ED", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, down->SubMap(CoreUtils::Box(String("E")), false,
+            CoreUtils::Box(String("C")), true, window));
+    EXPECT_STREQ("DC", KeysJoinedOf(IMap::Probe(window)).string());
+
+    EXPECT_EQ(NOERROR, down->SubMap(CoreUtils::Box(String("E")), true,
+            CoreUtils::Box(String("C")), true, window));
+    EXPECT_STREQ("EDC", KeysJoinedOf(IMap::Probe(window)).string());
+
+    // The front of the walk down is the far end of the map: everything that
+    // comes down before C is D and E.
+    EXPECT_EQ(NOERROR, down->HeadMap(CoreUtils::Box(String("C")), false,
+            window));
+    EXPECT_STREQ("ED", KeysJoinedOf(IMap::Probe(window)).string());
+
+    // A range that runs the other way is refused, whichever way the map is
+    // walked: going down, C comes after E.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            down->SubMap(CoreUtils::Box(String("C")), false,
+                    CoreUtils::Box(String("E")), false, window));
+}
+
+/** Whether two maps are the same in what they hold (test_equals). */
+TEST(TreeMapTest, WhetherTwoMapsAreTheSameInWhatTheyHold)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<IMap> same = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, same.Get());
+    Boolean equal;
+    EXPECT_EQ(NOERROR, map->Equals(same, equal));
+    EXPECT_TRUE(equal);
+
+    // One pair with another value, and they are not the same map.
+    AutoPtr<IMap> other = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, other.Get());
+    EXPECT_EQ(NOERROR, other->Put(CoreUtils::Box(String("E")),
+                                  CoreUtils::Box(String("x"))));
+    EXPECT_EQ(NOERROR, map->Equals(other, equal));
+    EXPECT_FALSE(equal);
+
+    // What the other map is does not come into it, only what it holds.
+    AutoPtr<IMap> hashed;
+    EXPECT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&hashed));
+    ASSERT_NE(nullptr, hashed.Get());
+    static const char* LETTERS[] = { "A", "B", "C", "D", "E" };
+    for (Integer i = 0; i < 5; i++) {
+        String key(LETTERS[i]);
+        EXPECT_EQ(NOERROR, hashed->Put(CoreUtils::Box(key),
+                CoreUtils::Box(String(LETTERS[i]).ToLowerCase())));
+    }
+    EXPECT_EQ(NOERROR, map->Equals(hashed, equal));
+    EXPECT_TRUE(equal);
+}
+
+/**
+ * A window with nothing inside it: it holds nothing, and asking either of
+ * its ends is refused (test_empty_subMap).
+ */
+TEST(TreeMapTest, AWindowWithNothingInsideItAskedForItsEnds)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+    AutoPtr<ISortedMap> sorted = ISortedMap::Probe(map);
+    ASSERT_NE(nullptr, sorted.Get());
+
+    AutoPtr<ISortedMap> window;
+    EXPECT_EQ(NOERROR, sorted->SubMap(CoreUtils::Box(String("C")),
+            CoreUtils::Box(String("C")), window));
+    ASSERT_NE(nullptr, window.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, IMap::Probe(window)->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, IMap::Probe(window)->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, window->FirstKey(key));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, window->LastKey(key));
+}
+
+/** Whether the pairs of a map hold one of them (test_entrySet_contains). */
+TEST(TreeMapTest, WhetherThePairsOfAMapHoldOneOfThem)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    AutoPtr<IMapEntry> pair;
+    EXPECT_EQ(NOERROR, CSimpleEntry::New(CoreUtils::Box(String("A")),
+            CoreUtils::Box(String("a")), IID_IMapEntry, (IInterface**)&pair));
+    ASSERT_NE(nullptr, pair.Get());
+
+    Boolean holds;
+    EXPECT_EQ(NOERROR, entries->Contains(pair, holds));
+    EXPECT_TRUE(holds);
+
+    // The same key with another value is not one of the pairs.
+    AutoPtr<IMapEntry> otherPair;
+    EXPECT_EQ(NOERROR, CSimpleEntry::New(CoreUtils::Box(String("A")),
+            CoreUtils::Box(String("z")), IID_IMapEntry,
+            (IInterface**)&otherPair));
+    ASSERT_NE(nullptr, otherPair.Get());
+    EXPECT_EQ(NOERROR, entries->Contains(otherPair, holds));
+    EXPECT_FALSE(holds);
+}
+
+/** A walk asked for a part past the last one (test_iterator_next_). */
+TEST(TreeMapTest, AWalkAskedForAPartPastTheLastOne)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+
+    Boolean more;
+    AutoPtr<IInterface> obj;
+    Integer walked = 0;
+    while (it->HasNext(more), more) {
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        walked++;
+    }
+    EXPECT_EQ(5, walked);
+
+    // There is no part past the last one, and asking is an error rather
+    // than an answer of nothing.
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+//--------------------------------------------------------------------------
+// Not carried over, and why:
+//
+// test_remove_throwsWhenNotComparable — a JDK answers ClassCastException
+// when a key is asked about that cannot be compared with the keys the map
+// holds (java.util.TreeMap compares, and comparing an Integer with a String
+// is what cannot be done). This map cannot say so, because what it compares
+// with is the order the keys keep of themselves, and a wrapper's CompareTo
+// does not refuse an object of another kind: it answers a comparison
+// instead. That is the cross-cutting difference recorded in
+// docs/libcore/android_tests_migration.md §8.1, which is for the project to
+// settle rather than for one test to paper over — so the case is not
+// written here, and not written as a passing test of the wrong answer
+// either.
+//--------------------------------------------------------------------------
+
+//--------------------------------------------------------------------------
+// Not carried over, and why:
+//
+// test_remove_throwsWhenNotComparable — a JDK answers ClassCastException
+// when a key is asked about that cannot be compared with the keys the map
+// holds: java.util.TreeMap compares, and comparing a number with a letter is
+// what cannot be done. This map cannot say so, because what it compares with
+// is the order the keys keep of themselves, and a wrapper's CompareTo does
+// not refuse an object of another kind — it answers a comparison instead.
+// That is the cross-cutting difference recorded in
+// docs/libcore/android_tests_migration.md §8.1, which is for the project to
+// settle rather than for one test to paper over, so the case is not written
+// here; and it is not written as a passing test of the wrong answer either.
+//--------------------------------------------------------------------------

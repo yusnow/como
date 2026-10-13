@@ -328,6 +328,244 @@ TEST(StringTokenizerTest, TestThePartsAreAnsweredAsObjects)
             tokenizer->NextElement(past));
 }
 
+//--------------------------------------------------------------------------
+// Carried over from harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/StringTokenizerTest.java
+//
+// test_ConstructorLjava_lang_String,
+// test_ConstructorLjava_lang_StringLjava_lang_String,
+// test_ConstructorLjava_lang_StringLjava_lang_StringZ,
+// test_countTokens, test_hasMoreElements, test_hasMoreTokens,
+// test_nextElement, test_nextToken, test_nextTokenLjava_lang_String,
+// test_hasMoreElements_NPE, test_hasMoreTokens_NPE, test_nextElement_NPE,
+// test_nextToken_NPE, test_nextTokenLjava_lang_String_NPE.
+//
+// Every expectation was read off a JDK on this machine
+// (/home/xilong/hd8t/tmp/jprobe/Stk), not from the Android cases: several of
+// those ask only for a count and one part.
+//
+// One difference, recorded rather than papered over: the four *_NPE cases
+// build a tokenizer with a null set of marks and expect the refusal to come
+// later, when the walk is asked for. A JDK does that (java.util.StringTokenizer
+// answers NullPointerException out of skipDelimiters). This tokenizer refuses
+// a null set of marks at the moment it is made, so those four have no later
+// moment to refuse at — the refusal is asserted where it happens instead.
+//--------------------------------------------------------------------------
+
+/** The text an object that walked out of a tokenizer holds. */
+static String TextOfElement(
+    /* [in] */ IInterface* element)
+{
+    String text;
+    EXPECT_EQ(NOERROR, ICharSequence::Probe(element)->ToString(text));
+    return text;
+}
+
+/**
+ * Nothing in the place of the string, or in the place of the set of marks,
+ * is refused at the moment the tokenizer is made (the three constructors;
+ * the four *_NPE cases of Android, see the note above).
+ */
+TEST(StringTokenizerTest, NothingInThePlaceOfTheStringOrTheMarksIsRefused)
+{
+    AutoPtr<IStringTokenizer> tokenizer;
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CStringTokenizer::New(String(), IID_IStringTokenizer,
+                    (IInterface**)&tokenizer));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CStringTokenizer::New(String(), String(":"), IID_IStringTokenizer,
+                    (IInterface**)&tokenizer));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CStringTokenizer::New(String(), String(":"), true,
+                    IID_IStringTokenizer, (IInterface**)&tokenizer));
+
+    // A string that is there with a set of marks that is not: this is the
+    // one a JDK lets be made and refuses afterwards.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CStringTokenizer::New(String("This is a test String"), String(),
+                    IID_IStringTokenizer, (IInterface**)&tokenizer));
+
+    // Nothing of it was made.
+    EXPECT_TRUE(nullptr == tokenizer.Get());
+}
+
+/** How many parts are left, and asking does not move the walk on. */
+TEST(StringTokenizerTest, TheCountOfPartsIsAnsweredWithoutMovingTheWalkOn)
+{
+    {
+        AutoPtr<IStringTokenizer> tokenizer =
+                NewTokenizer(String("This is a test String"));
+        ASSERT_NE(nullptr, tokenizer.Get());
+
+        Integer number = -1;
+        EXPECT_EQ(NOERROR, tokenizer->CountTokens(number));
+        EXPECT_EQ(5, number);
+        // Asking again answers the same, and the walk is still at the front.
+        EXPECT_EQ(NOERROR, tokenizer->CountTokens(number));
+        EXPECT_EQ(5, number);
+
+        String first;
+        EXPECT_EQ(NOERROR, tokenizer->NextToken(first));
+        EXPECT_STREQ("This", first.string());
+    }
+    {
+        AutoPtr<IStringTokenizer> tokenizer =
+                NewTokenizer(String("This:is:a:test:String"), String(":"));
+        ASSERT_NE(nullptr, tokenizer.Get());
+
+        Integer number = -1;
+        EXPECT_EQ(NOERROR, tokenizer->CountTokens(number));
+        EXPECT_EQ(5, number);
+
+        AutoPtr<IInterface> element;
+        EXPECT_EQ(NOERROR, tokenizer->NextElement(element));
+        EXPECT_STREQ("This", TextOfElement(element).string());
+    }
+    {
+        // With the marks answered as parts, the marks count as parts too:
+        // four of them between five parts, and one part has been taken out.
+        AutoPtr<IStringTokenizer> tokenizer = NewTokenizer(
+                String("This:is:a:test:String"), String(":"), true);
+        ASSERT_NE(nullptr, tokenizer.Get());
+
+        AutoPtr<IInterface> element;
+        EXPECT_EQ(NOERROR, tokenizer->NextElement(element));
+        EXPECT_STREQ("This", TextOfElement(element).string());
+
+        Integer number = -1;
+        EXPECT_EQ(NOERROR, tokenizer->CountTokens(number));
+        EXPECT_EQ(8, number);
+
+        EXPECT_EQ(NOERROR, tokenizer->NextElement(element));
+        EXPECT_STREQ(":", TextOfElement(element).string());
+    }
+}
+
+/** Whether there is another part, asked either way. */
+TEST(StringTokenizerTest, WhetherThereIsAnotherPartToAnswer)
+{
+    AutoPtr<IStringTokenizer> tokenizer =
+            NewTokenizer(String("This is a test String"));
+    ASSERT_NE(nullptr, tokenizer.Get());
+
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(NOERROR, tokenizer->NextElement(element));
+
+    Boolean hasMore = false;
+    EXPECT_EQ(NOERROR, tokenizer->HasMoreElements(hasMore));
+    EXPECT_TRUE(hasMore);
+    EXPECT_EQ(NOERROR, tokenizer->HasMoreTokens(hasMore));
+    EXPECT_TRUE(hasMore);
+
+    // Both are the same question, so both run out at the same part.
+    static const String PARTS[] = { String("is"), String("a"), String("test"),
+                                    String("String") };
+    for (Integer i = 0; i < 4; i++) {
+        EXPECT_EQ(NOERROR, tokenizer->HasMoreElements(hasMore));
+        EXPECT_TRUE(hasMore) << "part: " << i;
+        EXPECT_EQ(NOERROR, tokenizer->NextElement(element));
+        EXPECT_STREQ(PARTS[i].string(), TextOfElement(element).string())
+                << "part: " << i;
+    }
+
+    EXPECT_EQ(NOERROR, tokenizer->HasMoreElements(hasMore));
+    EXPECT_FALSE(hasMore);
+    EXPECT_EQ(NOERROR, tokenizer->HasMoreTokens(hasMore));
+    EXPECT_FALSE(hasMore);
+}
+
+/** The parts are answered one at a time, and then there are none. */
+TEST(StringTokenizerTest, ThePartsAreAnsweredOneAtATimeAndThenThereAreNone)
+{
+    AutoPtr<IStringTokenizer> tokenizer =
+            NewTokenizer(String("This is a test String"));
+    ASSERT_NE(nullptr, tokenizer.Get());
+
+    static const String PARTS[] = { String("This"), String("is"), String("a"),
+                                    String("test"), String("String") };
+    for (Integer i = 0; i < 5; i++) {
+        String token("left alone");
+        EXPECT_EQ(NOERROR, tokenizer->NextToken(token)) << "part: " << i;
+        EXPECT_STREQ(PARTS[i].string(), token.string()) << "part: " << i;
+    }
+
+    // Asking for a part past the last one is an error, and the place the
+    // answer was asked for is left alone.
+    String token("left alone");
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            tokenizer->NextToken(token));
+    EXPECT_STREQ("left alone", token.string());
+
+    AutoPtr<IInterface> element;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            tokenizer->NextElement(element));
+}
+
+/**
+ * The set of marks may be stated again in the middle of a walk, and it is
+ * the new set that the parts left are cut on.
+ */
+TEST(StringTokenizerTest, TheMarksMayBeStatedAgainInTheMiddleOfTheWalk)
+{
+    {
+        AutoPtr<IStringTokenizer> tokenizer =
+                NewTokenizer(String("This is a test String"));
+        ASSERT_NE(nullptr, tokenizer.Get());
+
+        String token;
+        EXPECT_EQ(NOERROR, tokenizer->NextToken(String(" "), token));
+        EXPECT_STREQ("This", token.string());
+        // The marks are now "tr": everything up to the first of them is one
+        // part, marks and all.
+        EXPECT_EQ(NOERROR, tokenizer->NextToken(String("tr"), token));
+        EXPECT_STREQ(" is a ", token.string());
+        // The set stated last is the one the walk goes on with.
+        EXPECT_EQ(NOERROR, tokenizer->NextToken(token));
+        EXPECT_STREQ("es", token.string());
+    }
+    {
+        AutoPtr<IStringTokenizer> tokenizer =
+                NewTokenizer(String("This:is:a:test:String"), String(" "));
+        ASSERT_NE(nullptr, tokenizer.Get());
+
+        static const String PARTS[] = { String("This"), String("is"),
+                                        String("a"), String("test"),
+                                        String("String") };
+        for (Integer i = 0; i < 5; i++) {
+            String token;
+            EXPECT_EQ(NOERROR, tokenizer->NextToken(String(":"), token))
+                    << "part: " << i;
+            EXPECT_STREQ(PARTS[i].string(), token.string()) << "part: " << i;
+        }
+
+        // There is nothing left, whichever set of marks is stated.
+        String token("left alone");
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+                tokenizer->NextToken(String(":"), token));
+        EXPECT_STREQ("left alone", token.string());
+    }
+
+    // Nothing in the place of a set of marks is refused, the way a JDK
+    // refuses it and the way making one with nothing refuses it.
+    AutoPtr<IStringTokenizer> tokenizer =
+            NewTokenizer(String("This is a test String"));
+    ASSERT_NE(nullptr, tokenizer.Get());
+
+    String token("left alone");
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            tokenizer->NextToken(String(), token));
+    // Nothing was answered, and the walk did not move on: the parts are
+    // still the ones the old set of marks cuts.
+    EXPECT_STREQ("left alone", token.string());
+    EXPECT_EQ(NOERROR, tokenizer->NextToken(token));
+    EXPECT_STREQ("This", token.string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

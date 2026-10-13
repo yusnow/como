@@ -346,6 +346,330 @@ TEST(RandomTest, TheNumbersOfTheBellCurveAreAnsweredInPairs)
     }
 }
 
+//--------------------------------------------------------------------------
+// Carried over from harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/RandomTest.java
+//
+// test_Constructor, test_ConstructorJ, test_setSeed, test_setSeedJ,
+// test_nextBoolean, test_nextBytes$B, test_nextDouble, test_nextFloat,
+// test_nextGaussian, test_nextInt, test_nextIntI, test_nextLong.
+//
+// Not carried over: testSerializationCompatibility (COMO has no Java
+// serialization) and test_next (Random.next(int) is protected in Java and
+// IRandom answers no such method).
+//
+// The Android cases ask only "a hundred numbers are not all the same number",
+// which a great many wrong runs answer just as well. Every expectation here
+// was read off a JDK on this machine instead: for each seed the very numbers
+// java.util.Random answers, written down by /home/xilong/hd8t/tmp/jprobe/Rnd.
+// That is the same run Android asks to be repeatable, nailed down.
+//--------------------------------------------------------------------------
+
+/** The numbers a seed answers, as a JDK answered them. */
+static void ExpectIntegers(
+    /* [in] */ IRandom* random,
+    /* [in] */ const Integer* expected,
+    /* [in] */ Integer number,
+    /* [in] */ const char* what)
+{
+    for (Integer i = 0; i < number; i++) {
+        Integer v = 0;
+        EXPECT_EQ(NOERROR, random->NextInteger(v)) << what << " number: " << i;
+        EXPECT_EQ(expected[i], v) << what << " number: " << i;
+    }
+}
+
+/** The numbers a seed answers below a bound, as a JDK answered them. */
+static void ExpectIntegersOfABound(
+    /* [in] */ IRandom* random,
+    /* [in] */ const Integer* expected,
+    /* [in] */ Integer number,
+    /* [in] */ Integer bound,
+    /* [in] */ const char* what)
+{
+    for (Integer i = 0; i < number; i++) {
+        Integer v = -1;
+        EXPECT_EQ(NOERROR, random->NextInteger(bound, v))
+                << what << " number: " << i;
+        EXPECT_EQ(expected[i], v) << what << " number: " << i;
+        EXPECT_TRUE(0 <= v && v < bound) << what << " number: " << i;
+    }
+}
+
+TEST(RandomTest, TheNumbersOfASeedAreTheNumbersAJDKAnswersForIt)
+{
+    {
+        static const Integer RUN[] = { -1155484576, -723955400, 1033096058,
+                                       -1690734402, -1557280266, 1327362106 };
+        AutoPtr<IRandom> random = NewRandom(0);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegers(random, RUN, 6, "seed 0");
+    }
+    {
+        static const Integer RUN[] = { -1155869325, 431529176, 1761283695,
+                                       1749940626, 892128508, 155629808 };
+        AutoPtr<IRandom> random = NewRandom(1);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegers(random, RUN, 6, "seed 1");
+    }
+    {
+        static const Integer RUN[] = { 1155099827, 1887904451, 52699159,
+                                       -1941176418, -1451336087, -1714570420 };
+        AutoPtr<IRandom> random = NewRandom(-1);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegers(random, RUN, 6, "seed -1");
+    }
+    {
+        static const Integer RUN[] = { -1442945365, -1016548095, 1962592967,
+                                       1094656688, 1677212580, 930275108 };
+        AutoPtr<IRandom> random = NewRandom(123456789);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegers(random, RUN, 6, "seed 123456789");
+    }
+}
+
+/** The other kinds of number a seed answers, as a JDK answered them. */
+/** The nth number of a kind a seed answers, as a JDK answered it. */
+static void ExpectDouble(
+    /* [in] */ Long seed,
+    /* [in] */ Integer nth,
+    /* [in] */ Double expected)
+{
+    AutoPtr<IRandom> random = NewRandom(seed);
+    ASSERT_NE(nullptr, random.Get());
+    Double v = -1.0;
+    for (Integer i = 0; i <= nth; i++) {
+        EXPECT_EQ(NOERROR, random->NextDouble(v));
+    }
+    EXPECT_DOUBLE_EQ(expected, v) << "seed: " << seed << " number: " << nth;
+}
+
+static void ExpectFloat(
+    /* [in] */ Long seed,
+    /* [in] */ Integer nth,
+    /* [in] */ Float expected)
+{
+    AutoPtr<IRandom> random = NewRandom(seed);
+    ASSERT_NE(nullptr, random.Get());
+    Float v = -1.0f;
+    for (Integer i = 0; i <= nth; i++) {
+        EXPECT_EQ(NOERROR, random->NextFloat(v));
+    }
+    EXPECT_FLOAT_EQ(expected, v) << "seed: " << seed << " number: " << nth;
+}
+
+static void ExpectLong(
+    /* [in] */ Long seed,
+    /* [in] */ Integer nth,
+    /* [in] */ Long expected)
+{
+    AutoPtr<IRandom> random = NewRandom(seed);
+    ASSERT_NE(nullptr, random.Get());
+    Long v = 0;
+    for (Integer i = 0; i <= nth; i++) {
+        EXPECT_EQ(NOERROR, random->NextLong(v));
+    }
+    EXPECT_EQ(expected, v) << "seed: " << seed << " number: " << nth;
+}
+
+static void ExpectGaussian(
+    /* [in] */ Long seed,
+    /* [in] */ Integer nth,
+    /* [in] */ Double expected)
+{
+    AutoPtr<IRandom> random = NewRandom(seed);
+    ASSERT_NE(nullptr, random.Get());
+    Double v = 0.0;
+    for (Integer i = 0; i <= nth; i++) {
+        EXPECT_EQ(NOERROR, random->NextGaussian(v));
+    }
+    EXPECT_DOUBLE_EQ(expected, v) << "seed: " << seed << " number: " << nth;
+}
+
+/**
+ * The other kinds of number a seed answers, as a JDK answered them. Each
+ * kind is asked of a source of its own made with the seed, the way the run
+ * the expectation was read off was made: what one kind takes out of the run
+ * is not what another kind takes out of it.
+ */
+TEST(RandomTest, TheOtherNumbersOfASeedAreTheNumbersAJDKAnswersForIt)
+{
+    ExpectDouble(42, 0, 0.7275636800328681);
+    ExpectDouble(42, 1, 0.6832234717598454);
+    ExpectDouble(42, 2, 0.30871945533265976);
+    ExpectDouble(0, 0, 0.730967787376657);
+    ExpectDouble(0, 1, 0.24053641567148587);
+    ExpectDouble(0, 2, 0.6374174253501083);
+
+    ExpectFloat(42, 0, 0.7275637f);
+    ExpectFloat(42, 1, 0.054665208f);
+    ExpectFloat(42, 2, 0.6832234f);
+    ExpectFloat(0, 0, 0.73096776f);
+    ExpectFloat(0, 1, 0.831441f);
+    ExpectFloat(0, 2, 0.24053639f);
+
+    ExpectLong(42, 0, -5025562857975149833LL);
+    ExpectLong(42, 1, -5843495416241995736LL);
+    ExpectLong(42, 2, 5694868678511409995LL);
+    ExpectLong(0, 0, -4962768465676381896LL);
+    ExpectLong(0, 1, 4437113781045784766LL);
+    ExpectLong(0, 2, -6688467811848818630LL);
+
+    // The numbers of the bell curve are made in pairs, and both of a pair
+    // are of the curve: the second is the one kept from making the first.
+    ExpectGaussian(42, 0, 1.1419053154730547);
+    ExpectGaussian(42, 1, 0.9194079489827879);
+    ExpectGaussian(42, 2, -0.9498666368908959);
+    ExpectGaussian(42, 3, -1.1069902863993377);
+    ExpectGaussian(0, 0, 0.8025330637390305);
+    ExpectGaussian(0, 1, -0.9015460884175122);
+    ExpectGaussian(0, 2, 2.080920790428163);
+    ExpectGaussian(0, 3, 0.7637707684364894);
+
+    {
+        static const Byte BYTES[] = { 53, -99, 65, -70, -9, -118, -2, 13 };
+        Array<Byte> bytes(8);
+        AutoPtr<IRandom> random = NewRandom(42);
+        ASSERT_NE(nullptr, random.Get());
+        EXPECT_EQ(NOERROR, random->NextBytes(bytes));
+        for (Integer i = 0; i < 8; i++) {
+            EXPECT_EQ(BYTES[i], bytes[i]) << "seed 42 byte: " << i;
+        }
+    }
+    {
+        static const Byte BYTES[] = { 96, -76, 32, -69, 56, 81, -39, -44 };
+        Array<Byte> bytes(8);
+        AutoPtr<IRandom> random = NewRandom(0);
+        ASSERT_NE(nullptr, random.Get());
+        EXPECT_EQ(NOERROR, random->NextBytes(bytes));
+        for (Integer i = 0; i < 8; i++) {
+            EXPECT_EQ(BYTES[i], bytes[i]) << "seed 0 byte: " << i;
+        }
+    }
+
+    {
+        static const Integer RUN[] = { 30, 63, 48, 84, 70, 25 };
+        AutoPtr<IRandom> random = NewRandom(42);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegersOfABound(random, RUN, 6, 100, "seed 42, bound 100");
+    }
+
+    {
+        static const Boolean RUN[] = { true, false, true, false };
+        AutoPtr<IRandom> random = NewRandom(42);
+        ASSERT_NE(nullptr, random.Get());
+        for (Integer i = 0; i < 4; i++) {
+            Boolean v = false;
+            EXPECT_EQ(NOERROR, random->NextBoolean(v));
+            EXPECT_EQ(RUN[i], v) << "seed 42 boolean: " << i;
+        }
+    }
+}
+
+TEST(RandomTest, AnIntegerBelowABoundIsTheOneAJDKAnswers)
+{
+    {
+        static const Integer RUN[] = { 11, 2, 1, 9, 7, 15 };
+        AutoPtr<IRandom> random = NewRandom(5);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegersOfABound(random, RUN, 6, 16, "seed 5, bound 16");
+    }
+    {
+        static const Integer RUN[] = { 2, 7, 14, 14, 6, 5 };
+        AutoPtr<IRandom> random = NewRandom(5);
+        ASSERT_NE(nullptr, random.Get());
+        ExpectIntegersOfABound(random, RUN, 6, 15, "seed 5, bound 15");
+    }
+    // A bound of one is the smallest bound there is, and there is only one
+    // number below it.
+    AutoPtr<IRandom> random = NewRandom(42);
+    ASSERT_NE(nullptr, random.Get());
+    for (Integer i = 0; i < 8; i++) {
+        Integer v = -1;
+        EXPECT_EQ(NOERROR, random->NextInteger(1, v));
+        EXPECT_EQ(0, v);
+    }
+}
+
+/**
+ * A bound that is not positive is refused, and the source is none the worse
+ * for the asking.
+ */
+TEST(RandomTest, ABoundThatIsNotPositiveIsRefused)
+{
+    static const Integer BOUNDS[] = { 0, -1, INT_MIN_VALUE };
+    static const Integer BOUND_NUMBER = sizeof(BOUNDS) / sizeof(BOUNDS[0]);
+
+    for (Integer i = 0; i < BOUND_NUMBER; i++) {
+        AutoPtr<IRandom> random = NewRandom(42);
+        ASSERT_NE(nullptr, random.Get());
+
+        Integer v = 12345;
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+                random->NextInteger(BOUNDS[i], v)) << "bound: " << BOUNDS[i];
+        // Nothing was written into the place the answer was asked for.
+        EXPECT_EQ(12345, v) << "bound: " << BOUNDS[i];
+
+        // The run of the seed is the one it was, refusal and all.
+        Integer after = 0;
+        EXPECT_EQ(NOERROR, random->NextInteger(after));
+        EXPECT_EQ(-1170105035, after) << "bound: " << BOUNDS[i];
+    }
+}
+
+/**
+ * Stating the seed in the middle of a run starts the run over from it: what
+ * comes out of it is what a source made with that seed answers from the
+ * start (test_setSeed, test_setSeedJ).
+ */
+TEST(RandomTest, StatingTheSeedInTheMiddleOfARunStartsItOver)
+{
+    AutoPtr<IRandom> random = NewRandom(7);
+    ASSERT_NE(nullptr, random.Get());
+
+    Integer thrownAway = 0;
+    EXPECT_EQ(NOERROR, random->NextInteger(thrownAway));
+    EXPECT_EQ(NOERROR, random->NextInteger(thrownAway));
+    EXPECT_EQ(NOERROR, random->SetSeed(99));
+
+    AutoPtr<IRandom> fresh = NewRandom(99);
+    ASSERT_NE(nullptr, fresh.Get());
+    for (Integer i = 0; i < 4; i++) {
+        Integer a = 0, b = 0;
+        EXPECT_EQ(NOERROR, random->NextInteger(a));
+        EXPECT_EQ(NOERROR, fresh->NextInteger(b));
+        EXPECT_EQ(a, b) << "number: " << i;
+        // The run is the one a JDK answers for that seed.
+        if (i == 0) EXPECT_EQ(-1192035722, a);
+        if (i == 1) EXPECT_EQ(1672896916, a);
+    }
+}
+
+/** Two sources made without stating a seed do not run the same numbers. */
+TEST(RandomTest, TwoSourcesMadeWithoutStatingASeedRunDifferentNumbers)
+{
+    AutoPtr<IRandom> first, second;
+    ASSERT_EQ(NOERROR, CRandom::New(IID_IRandom, (IInterface**)&first));
+    ASSERT_EQ(NOERROR, CRandom::New(IID_IRandom, (IInterface**)&second));
+    ASSERT_NE(nullptr, first.Get());
+    ASSERT_NE(nullptr, second.Get());
+
+    Boolean differ = false;
+    for (Integer i = 0; i < 8 && !differ; i++) {
+        Integer a = 0, b = 0;
+        EXPECT_EQ(NOERROR, first->NextInteger(a));
+        EXPECT_EQ(NOERROR, second->NextInteger(b));
+        if (a != b) {
+            differ = true;
+        }
+    }
+    // Two sources made one after the other are not given the same seed: the
+    // seed of one made this way is set apart from every other one on purpose.
+    EXPECT_TRUE(differ);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
