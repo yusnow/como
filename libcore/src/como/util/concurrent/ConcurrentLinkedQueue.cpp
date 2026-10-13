@@ -87,6 +87,16 @@ ECode ConcurrentLinkedQueue::Constructor()
 ECode ConcurrentLinkedQueue::Constructor(
     /* [in] */ ICollection* c)
 {
+    /**
+     * Nothing to gather the things out of is refused: java/util/concurrent/
+     * ConcurrentLinkedQueue.java answers a NullPointerException there, and
+     * walking a gathering that is not there would read through nothing at
+     * all. It used to crash the process instead.
+     */
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<Node> h, t;
     FOR_EACH(IInterface*, e, , c)
     {

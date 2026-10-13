@@ -595,6 +595,10 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      `mark`/`reset`、`skip`、`ready`、一次读一个字符、读进数组）。**改前改后
                      都绿** —— 期望值全部由本机 JDK 的 `java.io.BufferedReader` 打出。
                      新建 `test/libcore/como/io/bufferedreader` 目录（此前一个用例都没有）。详见 §6 |
+| 本轮 | CConcurrentLinkedQueue | 5 | **迁自 jsr166-tests**（首次）：`ConcurrentLinkedQueueTest` 的
+                     `testConstructor1`/`testEmpty`/`testSize`/`testContainsAll`/`testRemoveAll`/
+                     `testRetainAll`/`testNeverContainsNull`/`testIteratorRemove`。期望值由本机
+                     JDK 打出。**改前 SEGV（进程直接死）**，改后 17/17。详见 §5.13 |
 | 本轮 | CProperties | 5 | 迁自 `PropertiesTest` 的 `test_stringPropertyNames_scenario1/2`、
                      `test_propertyNames`、`test_getProperty...Ljava_lang_String2`、`test_save...`、
                      `test_load...NPE`（`test_list` 那两处的 null 一并带上）。期望值同样由本机
@@ -611,7 +615,7 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 162 个用例，全部实际执行。
+累计新增 167 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1068,6 +1072,26 @@ ECode XMLUtils::Save(...)  { return NOERROR; }
 **改前 5/5 红**，改后 26/26（含原有 21 例）。`test_loadFromXML` 那一半迁不过来，
 已写进 §7。
 
+### 5.13 用空集合构造 ConcurrentLinkedQueue 会让进程崩掉（已修）
+
+`ConcurrentLinkedQueue::Constructor(ICollection* c)`（`libcore/src/como/util/concurrent/
+ConcurrentLinkedQueue.cpp:87`）**不查 `c` 是不是空**，紧接着的 `FOR_EACH(... , c)` 直接在空
+指针上调 `GetIterator` → SEGV，整个测试进程死掉。而 java/util/concurrent/
+ConcurrentLinkedQueue.java 在那里答的是 `NullPointerException`。
+
+改法：构造器开头加一句空检查，答 `como::core::E_NULL_POINTER_EXCEPTION`。
+
+**证据**：新用例 `NothingWhereAGatheringIsWantedIsRefused` 改前 rc=139（Segmentation fault），
+改后与其它 4 例一起通过，整个二进制 17/17（原有 12 + 本轮 5）。同一例里另外四处
+`AddAll(nullptr)`/`ContainsAll(nullptr)`/`RemoveAll(nullptr)`/`RetainAll(nullptr)` 改前改后
+都正确答 NPE —— 崩的只有构造器这一处。
+
+**同一批取到的 JDK 真值（写测试会再用）**：`contains(null)` 与 `remove(null)` 答 **false
+而**不是**抛异常**（队列从不持有「无」，问「无」和交「无」不是一回事）；而 `addAll(null)`、
+`containsAll(null)`、`toArray(null)`、构造器给 null 都是 NPE；`toArray(正好大的数组)` 填回
+同一支、`toArray(偏小)` 另开一支、`toArray(偏大)` 填回同一支并把第 size 位置空 —— 最后这一族
+COMO 没有 `ToArray(a)` 这个重载，迁不了（§7 第 12 条）。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1374,7 +1398,16 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
     `loadFromXML()` 交不出东西。本轮把它从「答 NOERROR 而什么都没读」改成**拒绝**
     （`E_UNSUPPORTED_OPERATION_EXCEPTION`），与 §5.11 的 `File::ToURL` 同一处理。
     `test_storeToXML` 那一半反过来是能迁的，本轮迁了 5 例，见 §5.12。
-11. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
+11. **`HashMapTest` 里不迁的部分（本轮）**：12. **`jsr166` 里迁不过来的那一大部分（本轮）**：COMO 只有 7 个并发类
+    （AtomicBoolean/AtomicInteger/AtomicLong/ConcurrentHashMap/ConcurrentLinkedQueue/
+    LockSupport/ThreadLocalRandom），jsr166-tests 93 个文件里能对上的只有五个。其中
+    **`ThreadLocalRandom` 只有接口 `IThreadLocalRandom` 而没有 coclass**（`CThreadLocalRandom`
+    在生成物里根本不存在，`ThreadLocalRandom` 那个类也没有注册），**`LockSupport.cpp` 有源码
+    但 cdl 里没有 `ILockSupport`**，两者都**无法实例化**，一个用例都写不了；`ConcurrentLinkedQueue`
+    又缺 `ToArray(a)` 重载，jsr166 的 `testToArray1_BadArg`/`testToArray_NullArg`/`testToArray2`
+    也迁不了。剩下能迁的只有 `ConcurrentHashMapTest`（54 + 87 个方法 vs 现有 30 例）与
+    `ConcurrentLinkedQueueTest`（38 vs 现有 12 例）。
+`test_forEach` ×3 与三个
    `test_spliterator_*`（无 `ForEach`、无 Spliterator）；`testSerializationSelf`
    （COMO 没有 Java 序列化）；`test_putAllLjava_util_Map_Null` 与
    `test_putAllLjava_util_Map` 里的 `MockMap`（要测试端桩 `IMap`）；
@@ -1436,12 +1469,12 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2595** 例（本轮 +87：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2600** 例（本轮 +92：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
 float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例；
-bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例；properties 21→31 —— 本轮两批共 10 例）。
+bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例；properties 21→31 —— 本轮两批共 10 例；concurrentlinkedqueue 12→17 —— 本轮 5 例，jsr166 首次）。
 单项目标另跑过：
 testVector 19/19（含前几轮 3 例）、
 testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、

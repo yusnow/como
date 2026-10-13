@@ -320,3 +320,200 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+//--------------------------------------------------------------------------
+// Carried over from jsr166-tests:
+//
+//   /home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166/
+//       ConcurrentLinkedQueueTest.java
+//
+// testConstructor1, testEmpty, testSize, testContainsAll, testRemoveAll,
+// testRetainAll, testNeverContainsNull, testIteratorRemove. Every
+// expectation below was read off a JDK on this machine (java.util.concurrent.
+// ConcurrentLinkedQueue), not worked out by hand. Two worth knowing: asking
+// whether the queue holds nothing is answered with 'no' and NOT with an
+// exception (contains(null) is false), while handing nothing where a
+// gathering of things is wanted is refused.
+//--------------------------------------------------------------------------
+
+static AutoPtr<IConcurrentLinkedQueue> NewQueue()
+{
+    AutoPtr<IConcurrentLinkedQueue> queue;
+    CConcurrentLinkedQueue::New(IID_IConcurrentLinkedQueue, (IInterface**)&queue);
+    return queue;
+}
+
+/** A gathering of the things named, to hand to a queue at the outset. */
+static AutoPtr<ICollection> GatheringOf(
+    /* [in] */ const char* one,
+    /* [in] */ const char* two,
+    /* [in] */ const char* three)
+{
+    AutoPtr<IConcurrentLinkedQueue> held = NewQueue();
+    if (nullptr != one) {
+        held->Add(CoreUtils::Box(String(one)));
+    }
+    if (nullptr != two) {
+        held->Add(CoreUtils::Box(String(two)));
+    }
+    if (nullptr != three) {
+        held->Add(CoreUtils::Box(String(three)));
+    }
+    return ICollection::Probe(held);
+}
+
+TEST(CConcurrentLinkedQueueTest, WhatIsHandedOverAtTheOutsetIsHeldInThatOrder)
+{
+    AutoPtr<ICollection> gathering = GatheringOf("a", "b", "c");
+    ASSERT_NE(nullptr, gathering.Get());
+
+    AutoPtr<IConcurrentLinkedQueue> queue;
+    EXPECT_EQ(NOERROR, CConcurrentLinkedQueue::New(gathering,
+            IID_IConcurrentLinkedQueue, (IInterface**)&queue));
+    ASSERT_NE(nullptr, queue.Get());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, queue->IsEmpty(empty));
+    EXPECT_FALSE(empty);
+
+    // What is held is handed out in the order it was given.
+    AutoPtr<IInterface> head;
+    EXPECT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_STREQ("a", CoreUtils::Unbox(ICharSequence::Probe(head)).string());
+    EXPECT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_STREQ("b", CoreUtils::Unbox(ICharSequence::Probe(head)).string());
+    EXPECT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_STREQ("c", CoreUtils::Unbox(ICharSequence::Probe(head)).string());
+    EXPECT_EQ(NOERROR, queue->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+TEST(CConcurrentLinkedQueueTest, NothingWhereAGatheringIsWantedIsRefused)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("a"))));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, queue->AddAll(nullptr));
+
+    Boolean result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            queue->ContainsAll(nullptr, result));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            queue->RemoveAll(nullptr, &result));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            queue->RetainAll(nullptr, &result));
+
+    // Nothing to gather the things out of, at the outset, is refused too.
+    AutoPtr<IConcurrentLinkedQueue> fromNothing;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CConcurrentLinkedQueue::New(nullptr, IID_IConcurrentLinkedQueue,
+                    (IInterface**)&fromNothing));
+}
+
+/**
+ * Whether the queue holds nothing is answered with 'no', and not with an
+ * exception: a queue never holds a nothing, and asking after one is not the
+ * same as handing one over.
+ */
+TEST(CConcurrentLinkedQueueTest, WhetherItHoldsNothingIsAnsweredWithNo)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("a"))));
+
+    Boolean result;
+    EXPECT_EQ(NOERROR, queue->Contains(nullptr, result));
+    EXPECT_FALSE(result);
+
+    Boolean changed;
+    EXPECT_EQ(NOERROR, queue->Remove(nullptr, &changed));
+    EXPECT_FALSE(changed);
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+/**
+ * What is asked of the whole of a gathering: whether every one of them is
+ * held, and then keeping only those, or letting those go.
+ */
+TEST(CConcurrentLinkedQueueTest, WhatIsAskedOfTheWholeOfAGathering)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("a"))));
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("b"))));
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("c"))));
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("d"))));
+
+    Boolean result;
+    EXPECT_EQ(NOERROR, queue->ContainsAll(GatheringOf("a", "b", nullptr),
+            result));
+    EXPECT_TRUE(result);
+    EXPECT_EQ(NOERROR, queue->ContainsAll(GatheringOf("a", "z", nullptr),
+            result));
+    EXPECT_FALSE(result);
+
+    AutoPtr<IConcurrentLinkedQueue> kept = NewQueue();
+    EXPECT_EQ(NOERROR, CConcurrentLinkedQueue::New(
+            GatheringOf("a", "b", "c"), IID_IConcurrentLinkedQueue,
+            (IInterface**)&kept));
+    Boolean changed;
+    EXPECT_EQ(NOERROR, kept->RetainAll(GatheringOf("a", "b", nullptr),
+            &changed));
+    EXPECT_TRUE(changed);
+    Integer size;
+    EXPECT_EQ(NOERROR, kept->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean result2;
+    EXPECT_EQ(NOERROR, kept->Contains(CoreUtils::Box(String("c")), result2));
+    EXPECT_FALSE(result2);
+
+    EXPECT_EQ(NOERROR, queue->RemoveAll(GatheringOf("a", "b", nullptr),
+            &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(String("a")), result2));
+    EXPECT_FALSE(result2);
+    EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(String("c")), result2));
+    EXPECT_TRUE(result2);
+}
+
+/**
+ * An iterator that has handed one over can let it go: what it hands back is
+ * the thing it let go of, and the queue is one shorter.
+ */
+TEST(CConcurrentLinkedQueueTest, WhatAnIteratorThatHasHandedOneOverCanLetGo)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("a"))));
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("b"))));
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(String("c"))));
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, queue->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean more;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    ASSERT_TRUE(more);
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_STREQ("a", CoreUtils::Unbox(ICharSequence::Probe(obj)).string());
+
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Boolean result;
+    EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(String("a")), result));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(String("b")), result));
+    EXPECT_TRUE(result);
+}
