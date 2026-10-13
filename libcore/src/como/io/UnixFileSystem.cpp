@@ -633,13 +633,16 @@ ECode UnixFileSystem::List0(
         return NOERROR;
     }
 
-    struct dirent64* ptr = (struct dirent64*)malloc(sizeof(struct dirent64) + (PATH_MAX + 1));
-    if (nullptr == ptr) {
-        closedir(dir);
-        *elements = new Array<String>(Array<String>::Null());
-        return E_OUT_OF_MEMORY_ERROR;
-    }
-
+    /**
+     * readdir answers a pointer into the directory's own room, and hands a
+     * different one out every time it is called: there is nothing here for a
+     * buffer to hold. There used to be one malloc'd for each entry that was
+     * coming, and nothing ever took it back - every listing grew what the
+     * process had taken by sizeof(struct dirent64) + PATH_MAX + 1, and nothing
+     * ever had a use for it. (The free that followed handed that pointer -
+     * NULL by then - to free, which is why nobody noticed.)
+     */
+    struct dirent64* ptr;
     Integer len = 0;
     Integer maxLen = 16;
     Array<String> rv(maxLen);
@@ -656,7 +659,6 @@ ECode UnixFileSystem::List0(
         rv[len++] = name;
     }
     closedir(dir);
-    free(ptr);
 
     Array<String> old = rv;
     rv = Array<String>(len);

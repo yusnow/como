@@ -20,6 +20,7 @@
 #include "como.io.CFile.h"
 #include "como.io.IFile.h"
 #include <comosp.h>
+#include <malloc.h>
 #include <gtest/gtest.h>
 
 using namespace como;
@@ -176,6 +177,295 @@ TEST(FileTest, ComparedWithWhatIsNotThere)
     ASSERT_TRUE(nullptr != b.Get());
     EXPECT_EQ(NOERROR, cmp->CompareTo(b, result));
     EXPECT_TRUE(result < 0);
+}
+
+
+//--------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/io/FileTest.java
+//--------------------------------------------------------------------------
+
+/**
+ * A place of its own for the cases that need one to look inside. FileTest.java
+ * asks for a temporary directory and takes it away again afterwards; this does
+ * the same with one fixed place, and everything it leaves there is taken away
+ * before and after.
+ */
+static String PLACE_OF_ITS_OWN()
+{
+    return String("/tmp/como_file_listing_test");
+}
+
+static AutoPtr<IFile> AFileAskedForByItsPath(
+    /* [in] */ const String& path)
+{
+    AutoPtr<IFile> f;
+    EXPECT_EQ(NOERROR, CFile::New(path, IID_IFile, (IInterface**)&f));
+    return f;
+}
+
+static void EmptyThePlaceOfItsOwn()
+{
+    AutoPtr<IFile> place = AFileAskedForByItsPath(PLACE_OF_ITS_OWN());
+    if (nullptr == place) {
+        return;
+    }
+    Array<String>* held = nullptr;
+    if (place->List(&held) == NOERROR && nullptr != held) {
+        for (Integer i = 0; i < held->GetLength(); i++) {
+            AutoPtr<IFile> one;
+            CFile::New(place, (*held)[i], IID_IFile, (IInterface**)&one);
+            Boolean gone;
+            if (nullptr != one) {
+                one->Delete(&gone);
+            }
+        }
+        delete held;
+    }
+    Boolean gone;
+    place->Delete(&gone);
+}
+
+/**
+ * Android FileTest.test_getAbsolutePath: asking back the whole of what was put
+ * together from a directory and a name.
+ */
+TEST(FileTest, TheWholePathAskedBackOfWhatWasPutTogether)
+{
+    AutoPtr<IFile> putTogether;
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/como_file_path_test/"),
+            String("temp.tst"), IID_IFile, (IInterface**)&putTogether));
+    ASSERT_NE(nullptr, putTogether.Get());
+
+    String absolute;
+    ASSERT_EQ(NOERROR, putTogether->GetAbsolutePath(absolute));
+    EXPECT_STREQ("/tmp/como_file_path_test/temp.tst", absolute.string());
+
+    /**
+     * Separators that follow one another are held as one: normalize keeps the
+     * first of a run and lets the rest go (java/io/UnixFileSystem.java). Two
+     * dots asking for the directory above are kept as they were asked - that
+     * is what the path says, and only the canonical path is told to work them
+     * out.
+     */
+    const struct {
+        const char* asked;
+        const char* answered;
+    } pairs[] = {
+        { "/tmp/a//Temp///Testing/temp.tst", "/tmp/a/Temp/Testing/temp.tst" },
+        { "/tmp/a//..//temp.tst",            "/tmp/a/../temp.tst"           },
+        { "/tmp/a/./temp.tst",               "/tmp/a/./temp.tst"            },
+    };
+    for (const auto& p : pairs) {
+        AutoPtr<IFile> f = AFileAskedForByItsPath(String(p.asked));
+        ASSERT_NE(nullptr, f.Get()) << p.asked;
+        ASSERT_EQ(NOERROR, f->GetAbsolutePath(absolute)) << p.asked;
+        EXPECT_STREQ(p.answered, absolute.string()) << p.asked;
+    }
+}
+
+/**
+ * Android FileTest.test_list: nothing is answered of a place that holds
+ * nothing because there is no such place; a place that is there and holds
+ * nothing answers an empty answer, which is not the same answer; and what a
+ * place holds comes back as names, never as the place itself or the one above
+ * it.
+ */
+TEST(FileTest, WhatAPlaceHoldsIsAnsweredAndWhatIsNotAPlaceIsNot)
+{
+    EmptyThePlaceOfItsOwn();
+
+    AutoPtr<IFile> place = AFileAskedForByItsPath(PLACE_OF_ITS_OWN());
+    ASSERT_NE(nullptr, place.Get());
+
+    // There is no such place yet, so there is nothing to say about it.
+    Array<String>* held = nullptr;
+    ASSERT_EQ(NOERROR, place->List(&held));
+    ASSERT_NE(nullptr, held);
+    EXPECT_TRUE(held->IsNull()) << "nothing is answered of what is not there";
+
+    Boolean succeeded;
+    ASSERT_EQ(NOERROR, place->Mkdirs(succeeded));
+    ASSERT_TRUE(succeeded) << PLACE_OF_ITS_OWN().string();
+
+    // The place is there and holds nothing: an empty answer, not no answer.
+    delete held;
+    held = nullptr;
+    ASSERT_EQ(NOERROR, place->List(&held));
+    ASSERT_NE(nullptr, held);
+    ASSERT_FALSE(held->IsNull());
+    EXPECT_EQ(0, held->GetLength());
+
+    const char* names[] = { "mtzz1.xx", "mtzz2.xx", "mtzz3.yy", "mtzz4.yy" };
+    for (const char* name : names) {
+        AutoPtr<IFile> one;
+        ASSERT_EQ(NOERROR, CFile::New(place, String(name), IID_IFile,
+                (IInterface**)&one));
+        ASSERT_NE(nullptr, one.Get());
+        Boolean made;
+        ASSERT_EQ(NOERROR, one->CreateNewFile(made)) << name;
+    }
+
+    delete held;
+    held = nullptr;
+    ASSERT_EQ(NOERROR, place->List(&held));
+    ASSERT_NE(nullptr, held);
+    ASSERT_FALSE(held->IsNull());
+    ASSERT_EQ(4, held->GetLength());
+
+    const char* there[] = { nullptr, nullptr, nullptr, nullptr };
+    for (Integer i = 0; i < held->GetLength(); i++) {
+        EXPECT_STRNE(".", (*held)[i].string());
+        EXPECT_STRNE("..", (*held)[i].string());
+        for (Integer j = 0; j < 4; j++) {
+            if ((*held)[i].Equals(String(names[j]))) {
+                there[j] = names[j];
+            }
+        }
+    }
+    for (Integer j = 0; j < 4; j++) {
+        EXPECT_NE(nullptr, there[j]) << names[j] << " was not answered";
+    }
+
+    // A file is not a place, and asking it what it holds is asking the wrong
+    // thing of it.
+    AutoPtr<IFile> oneOfThem;
+    ASSERT_EQ(NOERROR, CFile::New(place, String("mtzz1.xx"), IID_IFile,
+            (IInterface**)&oneOfThem));
+    ASSERT_NE(nullptr, oneOfThem.Get());
+    Array<String>* heldByAFile = nullptr;
+    ASSERT_EQ(NOERROR, oneOfThem->List(&heldByAFile));
+    ASSERT_NE(nullptr, heldByAFile);
+    EXPECT_TRUE(heldByAFile->IsNull())
+            << "nothing is answered of something that is not a place";
+
+    delete heldByAFile;
+    delete held;
+    EmptyThePlaceOfItsOwn();
+}
+
+/**
+ * Android FileTest.test_hashCode together with test_toString: two files whose
+ * names differ only in case are two files (this is a file system that tells
+ * 'A' from 'a'), so they do not hash alike; the trailing separator is nothing
+ * to a path, so a file asked for with one is the very file asked for without
+ * it, and hashes the same. And what a file says it is is said in the words of
+ * its path (java/io/File.java: toString answers getPath).
+ */
+TEST(FileTest, TwoFilesAskedWhetherTheyAreTheSameFile)
+{
+    AutoPtr<IFile> mixed = AFileAskedForByItsPath(String("SoMe FiLeNaMe"));
+    AutoPtr<IFile> lower = AFileAskedForByItsPath(String("some filename"));
+    ASSERT_NE(nullptr, mixed.Get());
+    ASSERT_NE(nullptr, lower.Get());
+
+    AutoPtr<IObject> mixedObject = IObject::Probe(mixed.Get());
+    AutoPtr<IObject> lowerObject = IObject::Probe(lower.Get());
+    ASSERT_NE(nullptr, mixedObject.Get());
+    ASSERT_NE(nullptr, lowerObject.Get());
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, mixedObject->Equals(lower.Get(), same));
+    EXPECT_FALSE(same);
+
+    Long mixedHash, lowerHash;
+    ASSERT_EQ(NOERROR, IObject::Probe(mixed)->GetHashCode(mixedHash));
+    ASSERT_EQ(NOERROR, IObject::Probe(lower)->GetHashCode(lowerHash));
+    EXPECT_NE(mixedHash, lowerHash);
+
+    // A separator on the end is nothing to a path: normalize drops it.
+    AutoPtr<IFile> noSlash = AFileAskedForByItsPath(String("a"));
+    AutoPtr<IFile> withSlash = AFileAskedForByItsPath(String("a/"));
+    ASSERT_NE(nullptr, noSlash.Get());
+    ASSERT_NE(nullptr, withSlash.Get());
+    AutoPtr<IObject> noSlashObject = IObject::Probe(noSlash.Get());
+    ASSERT_NE(nullptr, noSlashObject.Get());
+    EXPECT_EQ(NOERROR, noSlashObject->Equals(withSlash.Get(), same));
+    EXPECT_TRUE(same);
+
+    Long noSlashHash, withSlashHash;
+    ASSERT_EQ(NOERROR, IObject::Probe(noSlash)->GetHashCode(noSlashHash));
+    ASSERT_EQ(NOERROR, IObject::Probe(withSlash)->GetHashCode(withSlashHash));
+    EXPECT_EQ(noSlashHash, withSlashHash);
+
+    String said, path;
+    ASSERT_EQ(NOERROR, IObject::Probe(noSlash)->ToString(said));
+    ASSERT_EQ(NOERROR, noSlash->GetPath(path));
+    EXPECT_STREQ(path.string(), said.string());
+}
+
+/**
+ * Android FileTest.test_ConstructorLjava_io_FileLjava_lang_String2 and _3: a
+ * child asked for with no directory at all is asked for as it stands - it is
+ * the file of that name and nothing else, the very one File(String) would
+ * answer (java/io/File.java hands it to fs.normalize(child)).
+ */
+TEST(FileTest, AChildAskedForWithNoDirectoryAtAllIsAskedForAsItStands)
+{
+    const char* children[] = { "/abc", "input.tst" };
+    for (const char* child : children) {
+        AutoPtr<IFile> ofItsOwn;
+        ASSERT_EQ(NOERROR, CFile::New((IFile*)nullptr, String(child),
+                IID_IFile, (IInterface**)&ofItsOwn)) << child;
+        ASSERT_NE(nullptr, ofItsOwn.Get()) << child;
+
+        AutoPtr<IFile> askedAlone = AFileAskedForByItsPath(String(child));
+        ASSERT_NE(nullptr, askedAlone.Get()) << child;
+
+        String whereAskedTogether, whereAskedAlone;
+        ASSERT_EQ(NOERROR, ofItsOwn->GetAbsolutePath(whereAskedTogether))
+                << child;
+        ASSERT_EQ(NOERROR, askedAlone->GetAbsolutePath(whereAskedAlone))
+                << child;
+        EXPECT_STREQ(whereAskedAlone.string(), whereAskedTogether.string())
+                << child;
+    }
+}
+
+/**
+ * Not from Android: the three above were written while looking at what a
+ * listing answers, and this one asks what asking again and again costs. Every
+ * listing used to be given a buffer for the entry it is about to read, and
+ * nothing ever took that buffer back - so the asking itself grew the room the
+ * process had taken, and that growth is what is measured here.
+ */
+TEST(FileTest, AskingAgainAndAgainDoesNotTakeMoreRoomEachTime)
+{
+    EmptyThePlaceOfItsOwn();
+    AutoPtr<IFile> place = AFileAskedForByItsPath(PLACE_OF_ITS_OWN());
+    ASSERT_NE(nullptr, place.Get());
+    Boolean succeeded;
+    ASSERT_EQ(NOERROR, place->Mkdirs(succeeded));
+    ASSERT_TRUE(succeeded) << PLACE_OF_ITS_OWN().string();
+
+    // An empty place: no names are made, so nothing else grows.
+    auto askOnce = [&place]() {
+        Array<String>* held = nullptr;
+        EXPECT_EQ(NOERROR, place->List(&held));
+        ASSERT_NE(nullptr, held);
+        EXPECT_FALSE(held->IsNull());
+        delete held;
+    };
+
+    for (Integer i = 0; i < 200; i++) {
+        askOnce();
+    }
+
+    struct mallinfo2 oneYearLater = mallinfo2();
+    Long before = oneYearLater.uordblks;
+    for (Integer i = 0; i < 1000; i++) {
+        askOnce();
+    }
+    oneYearLater = mallinfo2();
+    Long after = oneYearLater.uordblks;
+
+    EXPECT_LT(after - before, 200 * 1024)
+            << "a thousand listings grew what this process had taken by "
+            << (after - before) << " bytes";
+
+    EmptyThePlaceOfItsOwn();
 }
 
 int main(int argc, char **argv)

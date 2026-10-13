@@ -72,7 +72,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
 | CVector | VectorTest | 61 | 16 | 部分迁移 | 本轮：equals/hashCode 契约 2 例（此前这两个方法零覆盖） |
 | CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
-| CFile | FileTest | 59 | 6 | 部分迁移 | 本轮未加用例，而是把既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）；实现正确，见 §6 |
+| CFile | FileTest | 59 | 11 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。
+                     本轮：4 例（getAbsolutePath 的双斜杠归并、list 的三种回答、hashCode/equals/toString、
+                     File((File)null, child) 就等于 File(child)），**全部通过** —— 这一层是逐行照
+                     java/io/UnixFileSystem.java 搬的，逐条对过。另自己写的 1 例改前红：每次 `List()`
+                     都 malloc 一块 `dirent64 + PATH_MAX` 的缓冲区，**没人用也没人归还**（每例 4400
+                     字节），已删，见 §5.9。剩 54 个方法未迁，见 §3.7 |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
 | CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
 | CInteger | IntegerTest | 51 | 8 | 尚未迁移 |  |
@@ -85,7 +90,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
 | CLong | LongTest | 44 | 7 | 尚未迁移 |  |
 | CProperties | PropertiesTest | 42 | 21 | 部分迁移 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
-                     stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 ↔ 实现」
+                     stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
                      本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
@@ -430,6 +435,48 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 `test_31036`-类的边界组合，以及一大批「同一方法换一组数据」的重复条目。它们大多
 是已有用例的同形重复（数据不同、语义相同），本轮不重复迁，也不声称已覆盖。
 
+### 3.7 `FileTest` 逐方法映射（本轮）
+
+59 个方法。判定依据：`libcore/src/como/io/File.cpp`、
+`libcore/src/como/io/UnixFileSystem.cpp`、`como.io.IFile.h` 的方法清单，
+以及 `/home/xilong/Android80/libcore/ojluni/src/main/java/java/io/UnixFileSystem.java`
+（`normalize`/`prefixLength`/`resolve`/`getDefaultParent`/`hashCode` **逐行照搬**，本轮逐条对过）。
+
+**本轮新迁（4 个方法，全部通过）**：
+
+| 方法 | 迁移到 |
+|---|---|
+| `test_getAbsolutePath` | `TheWholePathAskedBackOfWhatWasPutTogether` |
+| `test_list` | `WhatAPlaceHoldsIsAnsweredAndWhatIsNotAPlaceIsNot` |
+| `test_hashCode` + `test_toString` | `TwoFilesAskedWhetherTheyAreTheSameFile` |
+| `test_ConstructorLjava_io_FileLjava_lang_String2` / `_3` | `AChildAskedForWithNoDirectoryAtAllIsAskedForAsItStands` |
+
+外加一条**自己写的** `AskingAgainAndAgainDoesNotTakeMoreRoomEachTime`（改前红，见 §5.9）。
+
+**已被既有 6 例覆盖的**：`test_createNewFile`、`test_exists`、`test_delete`、
+`test_getParent`/`test_getName`（十一形状的对照表）、`test_equalsLjava_lang_Object`
+的一部分、`test_ConstructorLjava_lang_String`（各种路径形状）、
+`test_ConstructorLjava_lang_StringLjava_lang_String`（在 getAbsolutePath 那条里）。
+
+**做不了（4）**：`test_serialization_self`、`test_serialization_compatibility`、
+`test_objectStreamClass_getFields`（ Java 对象序列化），
+`test_ConstructorLjava_net_URI` 需要 `java.net.URI` 那一套
+（COMO 有 `IURI` 与 `File(IURI*)`，但用例要 URI 的语法异常分类，本轮未核）。
+
+**能迁但本轮没做（51）**，两类：
+- 需要测试端实现东西的：`test_listLjava_io_FilenameFilter`、
+  `test_listFilesLjava_io_FileFilter`、`test_listFilesLjava_io_FilenameFilter`
+  （要自己实现 `IFilenameFilter`/`IFileFilter`；过滤器进 RPC/回调的路径本轮没核）、
+  `test_createTempFile` ×2（静态方法，`IFile` 上没有）。
+- 剩下的是「一个方法一条断言」的读类：`getPath`、`getParentFile`、`getAbsoluteFile`、
+  `getCanonicalPath`、`getCanonicalFile`、`isAbsolute`、`isFile`、`isDirectory`、
+  `isHidden`、`length`、`lastModified`、`renameTo`、`mkdir`、`mkdirs`、
+  `deleteOnExit`、`canRead`、`canWrite`、`canExecute`、`setReadOnly`、
+  `setLastModified`、`getFreeSpace`/`getTotalSpace`/`getUsableSpace`、
+  `listRoots`、`toURI`/`toURL`、`compareTo`、`listFiles`，以及七条
+  `test_ConstructorLjava_io_FileLjava_lang_StringN`（NPE 那几条要 null
+  child —— COMO 的 `String` 不能是空引用，所以那一半做不了，见 §7）。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -457,7 +504,9 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
                      两例都做了变异验证：把工厂改回 `return nullptr`，那例立刻在
                      `ASSERT_NE(nullptr, frozen.Get())` 上变红 |
 | 本轮 | CTreeMap | 1 | 改前红（`SubMap` 一律拒空端点，连比较器认得空的那种也不许），已修，见 §5.8 |
-累计新增 115 个用例，全部实际执行。
+| 本轮 | CFile | 5 | 4 例全部通过（这一层是逐行照 java/io/UnixFileSystem.java 搬的）；自己写的 1 例
+                     改前红（每次 `List()` 漏 4400 字节），已删那段 malloc/free，见 §5.9 |
+累计新增 120 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -730,6 +779,46 @@ static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
 **证据**：新用例改前在 `ASSERT_NE(nullptr, window.Get())` 上红（`SubMap` 答
 `E_NULL_POINTER_EXCEPTION`），修完六个入口之后又在 `Get(nullptr)` 上红（子表那四处），
 两处都修完 34/34 通过（既有 33 例一例没动）。
+
+### 5.9 `File` 每次 listing 都拿一块没人用也没人归还的缓冲区（本轮）
+
+`UnixFileSystem::List0`（`libcore/src/como/io/UnixFileSystem.cpp`）原先这样写：
+
+```cpp
+struct dirent64* ptr = (struct dirent64*)malloc(sizeof(struct dirent64) + (PATH_MAX + 1));
+if (nullptr == ptr) { closedir(dir); ... return E_OUT_OF_MEMORY_ERROR; }
+...
+while (nullptr != (ptr = readdir64(dir))) { ... }
+closedir(dir);
+free(ptr);
+```
+
+三件事凑在一起：
+
+1. **`readdir64` 回答的是它自己那块地方的指针**，不是给它一个缓冲区让它装。那句
+   `ptr = readdir64(dir)` 把 malloc 来的地址**盖掉**了 —— 那份缓冲区从头到尾没有任何人读过。
+2. 循环退出时 `ptr` 必然是 `nullptr`，所以末尾的 `free(ptr)` 是 `free(NULL)` —— 谁也没
+   注意到那块早就挤不回来的内存。
+3. 于是每问一次 listing 就丢一块 `sizeof(dirent64) + PATH_MAX + 1` = **4400 字节**。
+
+**改法**：把那段 malloc/free 整个删掉，`ptr` 只留给循环自己接住 `readdir64` 的回答。
+（COMO 里只有这一处用了 `readdir64`，已确认没有别的地方同形态。）
+
+**为什么以前没人发现**：一次 4400 字节，进程活不长就看不见；套件是 `detect_leaks=0`
+跑的；而这块内存既没有释放后再用（`free` 的是 NULL）也没有别的可观察症状 —— 它只是
+慢慢变胖。
+
+**证据（红绿对照）**：不去实话工具，直接量。`testFile` 的
+`AskingAgainAndAgainDoesNotTakeMoreRoomEachTime` 在一个空目录上先问 200 次热身，
+用 `mallinfo2().uordblks` 量一次，问 1000 次，再量一次。**改前：涨了 4 400 000 字节**
+（每次 4400，正好是那块）；改后同一条通过（阈值 200 KB）。这条是我自己写的，不是从
+Android 迁的 —— Android 那边量不出这种东西。
+
+**本轮查过、实现正确的（这一层是逐行照 Java 搬的）**：`normalize`（重复分隔符合一次、
+末尾斜杠除了单独的 "/" 都去掉）、`prefixLength`、`resolve`（含 `child == "/"` 那条、
+`parent == "/"` 那条）、`getDefaultParent`、`File(File,String)` 里的**空 parent 那个怪**（空的
+`File` 当 parent 时走 `getDefaultParent()`，与 `File("", child)` 走 `normalize(child)` 不是
+一条路）、`hashCode` 的 `path.hashCode() ^ 1234321`。
 
 ## 6. 本轮查过但没有缺陷的
 
@@ -1040,10 +1129,12 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2548** 例（本轮 +39：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2553** 例（本轮 +45：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
-collections 8→10；treemap 33→34）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
-testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、
+collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
+泄漏回归）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
+testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testCollections 10/10（含本轮 2 例）、testCharset 1/1（用了那个工厂）、
 testTreeMap 33/33、testVector 16/16、testLinkedList 27/27、
