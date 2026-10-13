@@ -98,7 +98,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDate | DateTest | 32 | 9 | 尚未迁移 |  |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
-| CHashMap | HashMapTest | 31 | 51 | 尚未迁移 |  |
+| CHashMap | HashMapTest | 31 | 29 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
+                     null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
+                     一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
+                     见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
+                     剩 23 个方法未迁（10 个不适用，见 §7.9） |
 | CPrintStream | PrintStreamTest | 30 | 16 | 尚未迁移 |  |
 | CShort | ShortTest | 28 | 7 | 尚未迁移 |  |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
@@ -302,6 +306,54 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 
 **本轮新迁 4 例，覆盖 8 个方法。**
 
+### 3.4 `HashMapTest` 逐方法映射（本轮）
+
+31 个方法全部生效。判定依据：`libcore/src/como/util/HashMap.cpp`、
+`libcore/inc/como/util/HashMap.h`、`AbstractMap.cpp`、
+`libcore/cdl/como/util/IHashMap.cdl`、`IMap.cdl`。
+
+| 行 | 方法 | 状态 |
+|---:|---|---|
+| 106 | test_Constructor | 部分（`Support_MapTest2` 段删；空表已覆盖） |
+| 117 | test_ConstructorI | 已覆盖 |
+| 137 | test_ConstructorIF | 已覆盖 |
+| 157 | test_ConstructorLjava_util_Map | **本轮迁移**（含 null 键与 null 值那半） |
+| 175 | test_clear | 已覆盖 |
+| 197 | test_clone | 已覆盖 |
+| 243 | test_containsKeyLjava_lang_Object | 已覆盖 |
+| 260 | test_containsValueLjava_lang_Object | 部分（本轮 values 视图那条顺带验了） |
+| 272 | test_entrySet | 已覆盖（视图即表、迭代器删除） |
+| 292 | test_entrySetEquals | **本轮迁移** |
+| 301 | test_removeFromViews | **本轮迁移** |
+| 315 | test_getLjava_lang_Object | **本轮迁移**（null 键 vs `Integer(0)` 那半；HARMONY-206 的 `ReusableKey` 需要自定义可变键，不迁） |
+| 346 | test_isEmpty | 已覆盖 |
+| 355 | test_keySet | 已覆盖 |
+| 408 | test_putLjava_lang_ObjectLjava_lang_Object | 已覆盖 |
+| 479 | test_putAllLjava_util_Map | 已覆盖（`MockMap` 桩那半不迁，见 §7.9） |
+| 496 | test_putAllLjava_util_Map_Null | 未迁（要一个「`GetEntrySet` 答错误」的桩 `IMap`；已确认 `PutMapEntries` 对「答空」有防，对「答错误」没有防，见 §8.3） |
+| 513 | test_putAllLjava_util_Map_Resize | **本轮迁移**（10000 + 20000 对；键改成确定的 0..29999 而不是 `Random(666)`，免得撞键让 size 断言不稳） |
+| 542 | test_removeLjava_lang_Object | **本轮迁移**（交回旧值、没有这个键、null 键 vs `Integer(0)`；32768 项的树化/反树化那段见下） |
+| 586 | test_size | 已覆盖 |
+| 595 | test_values | **本轮迁移**（`Support_Unmodifiable*` 段删） |
+| 621 | test_toString | **本轮迁移**（`m.put(m, m)` 自引用） |
+| 651 | test_Map_Entry_hashCode | **本轮迁移** |
+| 682 | test_EntrySet | 未迁（`MockEntry` 是测试端内部类；等价的「用相等的一对去 contains/remove」本轮用 `CSimpleEntry` 已在 LinkedHashMap 那批验过） |
+| 697/720/743 | test_forEach / _NPE / _CME | 不适用（无 `ForEach`、无 `BiConsumer`） |
+| 821/854/886 | test_spliterator_keySet / valueSet / entrySet | 不适用（无 Spliterator 类型） |
+| 960 | testSerializationSelf | 不适用（COMO 没有 Java 序列化） |
+
+**本轮新迁 9 例，覆盖 10 个方法。**
+
+两点说明：
+
+- Android 那条 `test_removeLjava_lang_Object` 里 32768 项的树化/反树化（同桶成树再从
+  树里删）迁不过来：要在测试端造一个「哈希相同但不相等」的键类，COMO 测试侧没有
+  这种机制。COMO 的 `TreeifyBin`/`RemoveTreeNode` 是实现了的（`HashMap.cpp:449`、
+  `TreeNode.cpp`），但这条路径**没有任何测试覆盖**，记在这里待定。
+- `test_putAllLjava_util_Map_Resize` 原本用 `Random(666)` 产生 30000 个随机键；随机键
+  会有重复，size 断言就不稳。改成确定的 `0..29999`，扩容一样发生，断言才钉得住 ——
+  这是把用例改写得更稳，不是把断言改弱。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -322,7 +374,10 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 | 本轮 | CHashtable | 6 | 6/6 通过；实现全部正确，见 §6。**其中 1 例我先写错了顺序**（先拿另一张表当键、再往那张表里放东西，哈希随之变了），改回 Android 的顺序后通过 —— 表当键时它的哈希取决于它装着什么 |
 | 本轮 | CLinkedHashMap | 4 | 4/4 通过；实现全部正确，见 §6。**其中 1 例我先把意图写错了**（边读边走迭代器，Java 也一样会炸 —— `afterNodeAccess` 里同样 `++modCount`），按 Android 原本的次序（先走完、再读偶数项、再取新迭代器）重写后通过 |
 
-累计新增 103 个用例，全部实际执行。
+| 本轮 | CHashMap | 9 | 9/9 通过；实现全部正确，见 §6。另做了一次变异验证：把 `HashMap::Remove`
+                     交回的旧值改成空（`HashMap.cpp:501` 的 `*prevValue`），本轮 3 例立刻变红
+                     —— 说明这几例确实钉在实现的回答上；随即 `git checkout` 还原并重新编译部署 |
+累计新增 112 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -553,6 +608,15 @@ elementData, fromIndex, numMoved)`）。
   默认实现，实测语义一致）；`keySet.remove` 透传且二次答 false；`keySet` 迭代器
   未 `Next` 就 `Remove` → `E_ILLEGAL_STATE_EXCEPTION`、走完再 `Next` →
   `E_NO_SUCH_ELEMENT_EXCEPTION`、连续两次 `Remove` → ISE。
+- **`CHashMap`**（本轮 9 例全绿，并做过变异验证）：自引用 `ToString` 渲染成
+  `(this Map)` 不递归；`GetHashCode` 等于各对「键的哈希 ∧ 值的哈希」之和（HARMONY-403
+  的那个定义，`Node::GetHashCode` 在 `HashMap.cpp:788`）；`Remove` 交回旧值、没有这个
+  键时交回空且不算错；null 键与 `Integer(0)` 同桶互不干扰；`values()` 视图的
+  `Contains`/`Remove` 透传到表（`Values` 没有 `Remove` 覆写，走 `AbstractCollection`
+  的默认实现，实测一致）；两个同内容表的 `entrySet` 相等、多一对就不等；值为 null 的
+  一对也能按「键与值一起」从 `entrySet` 删掉（`RemoveNode` 的 matchValue 分支对
+  null 值的判断与 Java 一致）；`PutAll` 三万对后全部可取回；由另一张表建表时 null
+  键与 null 值都在。
 - **`CLinkedHashMap`**（本轮 4 例全绿）：null 键与 `Integer(0)` 同桶时互不干扰
   （此前这块零覆盖）；`entrySet.remove(一对)` 在**键是 null 且按值匹配**时删得掉、
   值不匹配时不动；100 项访问序表读出偶数项后，新的遍历确实是先奇数后偶数；访问序
@@ -779,6 +843,18 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    - **依赖测试端匿名子类/桩的**：`LinkedHashMap.test_putAll_Ljava_util_Map_Null`
      需要一个「`size()` 答 10 而 `entrySet()` 答 null」的 `IMap` 桩 —— 判定为
      本批最可能一发命中的（见 §8），本轮没做。
+9. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
+   `test_spliterator_*`（无 `ForEach`、无 Spliterator）；`testSerializationSelf`
+   （COMO 没有 Java 序列化）；`test_putAllLjava_util_Map_Null` 与
+   `test_putAllLjava_util_Map` 里的 `MockMap`（要测试端桩 `IMap`）；
+   `test_removeLjava_lang_Object` 里 32768 项的树化/反树化（要一个「哈希相同但不
+   相等」的键类）；`test_getLjava_lang_Object` 里 HARMONY-206 的 `ReusableKey`
+   （要可变键）。另：`HashSetTest` 的 18 个方法核对过一遍，`add`/`remove`/
+   `contains`/null/迭代器/克隆/equals/批量操作/大规模这九处语义已被现有 18 例覆盖
+   （`TestAddContainsAndRemove`、`TestNullIsAnElement`、`TestBulkOperations`、
+   `TestEqualsAndHashCode`、`TestTheCloneIsASetOfItsOwn` 等），本轮不重复迁；
+   剩下不迁的是 `test_Serialization`（无序列化）、`test_forEach` ×3、
+   `test_spliterator`（无对应类型）。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -809,15 +885,21 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    条（`test_remove_eldest`、`test_removeEldestFromSameBucketAsNewEntry`、
    `test_clone_Mock`）全都靠覆写，因此都判了不适用。要覆盖只能从 C++ 侧派生一个子类
    直接测，属项目层面决定。
+5. **`HashMap` 的树化/反树化路径 0% 覆盖（本轮查到，未改）**：`TreeifyBin`
+   （`HashMap.cpp:449`）与 `TreeNode::RemoveTreeNode` 在现有测试里从未被执行 ——
+   要走到就得有「哈希相同但不相等」的键，而 COMO 的键类型（`CInteger`、
+   `CString`…）哈希都随值而变，测试侧造不出成树的桶。Android 那条
+   `test_removeLjava_lang_Object` 里 32768 项的同值替换再反序删除正是为此写的，本轮
+   只迁了它前半（交回旧值、null 键 vs `Integer(0)`），树化那半没迁，记在这里。
 
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2536** 例（本轮 +27：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
-RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22）。单项目标另跑过：
-testArrayList 33/33、testHashtable 35/35、testLinkedHashMap 22/22、
-testVector 16/16、testLinkedList 27/27、testBugHuntCollections 25/25、
-testBugHuntStateful 7/7。
+**2545** 例（本轮 +36：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29）。
+单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、testVector 16/16、
+testLinkedList 27/27、testBugHuntCollections 25/25、testBugHuntStateful 7/7。
 
 上一轮（本轮 ArrayList 那批之前）：193 二进制 / 191 passed / 0 failed /
 2 skipped / **2526** 例；再上一轮 **2509** 例

@@ -27,6 +27,7 @@
 #include "como.util.IMapEntry.h"
 #include "como.util.ISet.h"
 #include <como/core/CoreUtils.h>
+#include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -46,6 +47,7 @@ using como::util::IID_IMapEntry;
 using como::util::IIterator;
 using como::util::IMap;
 using como::util::IMapEntry;
+using como::Object;
 using como::util::ISet;
 
 static AutoPtr<IInterface> BoxString(
@@ -1268,6 +1270,356 @@ TEST(HashMapTest, TestTheCloneIsMadeByTheTableAndNotSharedWithIt)
     EXPECT_EQ(3, size);
     EXPECT_EQ(NOERROR, clone->GetSize(size));
     EXPECT_EQ(1, size);
+}
+
+
+//-----------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/HashMapTest.java
+//
+// Each one says which Android test method it came from.
+//-----------------------------------------------------------------------------
+
+/** Android HashMapTest.test_toString */
+TEST(HashMapTest, ATableThatHoldsItselfSaysSoInsteadOfGoingOnForever)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, map->Put(IMap::Probe(map), IMap::Probe(map)));
+
+    String said = Object::ToString(map);
+    EXPECT_LE(0, said.IndexOf("(this")) << said.string();
+
+    /**
+     * A map holding itself holds itself alive, so the two of them would stay
+     * for as long as the process does. Nothing of the sort asked about here,
+     * so the map is emptied and lets go of it.
+     */
+    EXPECT_EQ(NOERROR, map->Clear());
+}
+
+/**
+ * Android HashMapTest.test_Map_Entry_hashCode: what a table hashes to is the
+ * sum of what its pairs hash to, and what a pair hashes to is the hash of its
+ * key taken with the hash of its value (HARMONY-403).
+ */
+TEST(HashMapTest, TheHashOfATableIsTheSumOfTheHashesOfItsPairs)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < 6; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(i * 100)));
+    }
+
+    Long added = 0;
+    AutoPtr<ISet> pairs;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(pairs));
+    ASSERT_NE(nullptr, pairs.Get());
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, pairs->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        AutoPtr<IMapEntry> pair = IMapEntry::Probe(obj);
+        ASSERT_NE(nullptr, pair.Get());
+        AutoPtr<IInterface> key;
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, pair->GetKey(key));
+        EXPECT_EQ(NOERROR, pair->GetValue(value));
+        added += Object::GetHashCode(key) ^ Object::GetHashCode(value);
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+
+    Long hash = -1;
+    EXPECT_EQ(NOERROR, map->GetHashCode(hash));
+    EXPECT_EQ(added, hash)
+            << "a table is asked for one number, and its pairs add up to"
+            << " another";
+}
+
+/** Android HashMapTest.test_removeLjava_lang_Object */
+TEST(HashMapTest, WhatIsTakenOutIsHandedBackAndTheKeyIsGone)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < 5; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    AutoPtr<IInterface> takenOut;
+    EXPECT_EQ(NOERROR, map->Remove(BoxInt(3), &takenOut));
+    EXPECT_EQ(30, UnboxInt(takenOut));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(4, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, map->Get(BoxInt(3), value));
+    EXPECT_EQ(nullptr, value.Get());
+
+    // A key that is not in it: nothing is handed back, and nothing refused.
+    takenOut = BoxInt(-1);
+    EXPECT_EQ(NOERROR, map->Remove(BoxInt(99), &takenOut));
+    EXPECT_EQ(nullptr, takenOut.Get());
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(4, size);
+}
+
+/**
+ * Android HashMapTest.test_removeLjava_lang_Object and
+ * test_getLjava_lang_Object: a key that is nothing and a key that is the
+ * number zero are two keys, and they stand next to each other - both of them
+ * are asked for by the same hash.
+ */
+TEST(HashMapTest, AKeyOfNothingAndAKeyOfZeroAreToldApart)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, map->Put(nullptr, BoxInt(100)));
+    EXPECT_EQ(NOERROR, map->Put(BoxInt(0), BoxInt(200)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    ASSERT_EQ(2, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, map->Get(nullptr, value));
+    EXPECT_EQ(100, UnboxInt(value)) << "asked for the key that is nothing";
+    value = nullptr;
+    EXPECT_EQ(NOERROR, map->Get(BoxInt(0), value));
+    EXPECT_EQ(200, UnboxInt(value)) << "asked for the key that is zero";
+
+    // Taking the zero out leaves the nothing standing.
+    AutoPtr<IInterface> takenOut;
+    EXPECT_EQ(NOERROR, map->Remove(BoxInt(0), &takenOut));
+    EXPECT_EQ(200, UnboxInt(takenOut));
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+    value = nullptr;
+    EXPECT_EQ(NOERROR, map->Get(nullptr, value));
+    EXPECT_EQ(100, UnboxInt(value));
+
+    takenOut = nullptr;
+    EXPECT_EQ(NOERROR, map->Remove(nullptr, &takenOut));
+    EXPECT_EQ(100, UnboxInt(takenOut));
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/** Android HashMapTest.test_values */
+TEST(HashMapTest, TheCollectionOfTheValuesIsTheTableItComesFrom)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < 10; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(100 + i)));
+    }
+
+    AutoPtr<ICollection> values;
+    EXPECT_EQ(NOERROR, map->GetValues(values));
+    ASSERT_NE(nullptr, values.Get());
+
+    Integer size = -1, count = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(NOERROR, values->GetSize(count));
+    EXPECT_EQ(size, count);
+
+    for (Integer i = 0; i < 10; i++) {
+        Boolean contains = false;
+        EXPECT_EQ(NOERROR, values->Contains(BoxInt(100 + i), contains));
+        EXPECT_TRUE(contains) << "value: " << (100 + i);
+    }
+
+    // What is taken out of the values is taken out of the table.
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, values->Remove(BoxInt(103), &changed));
+    EXPECT_TRUE(changed);
+
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(9, size);
+
+    Boolean holds = true;
+    EXPECT_EQ(NOERROR, map->ContainsValue(BoxInt(103), holds));
+    EXPECT_FALSE(holds);
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxInt(3), holds));
+    EXPECT_FALSE(holds);
+    EXPECT_EQ(NOERROR, map->ContainsKey(BoxInt(4), holds));
+    EXPECT_TRUE(holds);
+}
+
+/** Android HashMapTest.test_entrySetEquals */
+TEST(HashMapTest, TwoTablesOfTheSamePairsHaveTheSameSetOfPairs)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < 5; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    AutoPtr<IHashMap> made;
+    EXPECT_EQ(NOERROR, CHashMap::New(IMap::Probe(map), IID_IHashMap,
+            (IInterface**)&made));
+    ASSERT_NE(nullptr, made.Get());
+
+    AutoPtr<ISet> pairs;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(pairs));
+    AutoPtr<ISet> pairsOfTheOther;
+    EXPECT_EQ(NOERROR, made->GetEntrySet(pairsOfTheOther));
+    ASSERT_NE(nullptr, pairs.Get());
+    ASSERT_NE(nullptr, pairsOfTheOther.Get());
+
+    Boolean alike = false;
+    EXPECT_EQ(NOERROR, pairs->Equals(pairsOfTheOther, alike));
+    EXPECT_TRUE(alike) << "two tables of the same pairs";
+
+    // One pair more in the other, and the two sets of pairs are not alike.
+    EXPECT_EQ(NOERROR, made->Put(BoxInt(99), BoxInt(990)));
+    EXPECT_EQ(NOERROR, pairs->Equals(pairsOfTheOther, alike));
+    EXPECT_FALSE(alike);
+}
+
+/** Android HashMapTest.test_removeFromViews */
+TEST(HashMapTest, WhatIsTakenOutOfTheViewsIsTakenOutOfTheTable)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    // Two pairs whose value is nothing at all.
+    EXPECT_EQ(NOERROR, map->Put(BoxString("A"), nullptr));
+    EXPECT_EQ(NOERROR, map->Put(BoxString("B"), nullptr));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, keys->Remove(BoxString("A"), &contained));
+    EXPECT_TRUE(contained);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    /**
+     * The pair taken out of the set of pairs is one whose value is nothing at
+     * all: what is asked for is the key and the value together, and nothing
+     * is a value that can be asked for.
+     */
+    AutoPtr<IHashMap> other = NewHashMap();
+    ASSERT_NE(nullptr, other.Get());
+    EXPECT_EQ(NOERROR, other->Put(BoxString("B"), nullptr));
+
+    AutoPtr<ISet> pairsOfTheOther;
+    EXPECT_EQ(NOERROR, other->GetEntrySet(pairsOfTheOther));
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, pairsOfTheOther->GetIterator(it));
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    ASSERT_TRUE(hasNext);
+    AutoPtr<IInterface> pair;
+    EXPECT_EQ(NOERROR, it->Next(pair));
+
+    AutoPtr<ISet> pairs;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(pairs));
+    contained = false;
+    EXPECT_EQ(NOERROR, pairs->Remove(pair, &contained));
+    EXPECT_TRUE(contained) << "the pair whose value is nothing was not taken"
+            << " out";
+
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * Android HashMapTest.test_putAllLjava_util_Map_Resize: what is put in from
+ * another table is put in with room made for it - the table grows while it is
+ * being filled, and every pair of both of them is still to be found.
+ */
+TEST(HashMapTest, WhatIsPutInFromAnotherTableIsPutInWithRoomMadeForIt)
+{
+    const Integer MID = 10000;
+    const Integer HI = 30000;
+
+    AutoPtr<IHashMap> map = NewHashMap();
+    AutoPtr<IHashMap> other = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    for (Integer i = 0; i < MID; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(i)));
+    }
+    for (Integer i = MID; i < HI; i++) {
+        EXPECT_EQ(NOERROR, other->Put(BoxInt(i), BoxInt(i)));
+    }
+
+    EXPECT_EQ(NOERROR, map->PutAll(IMap::Probe(other)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(HI, size);
+
+    AutoPtr<IInterface> value;
+    for (Integer i = 0; i < HI; i++) {
+        value = nullptr;
+        EXPECT_EQ(NOERROR, map->Get(BoxInt(i), value)) << "key: " << i;
+        EXPECT_EQ(i, UnboxInt(value)) << "key: " << i;
+    }
+}
+
+/**
+ * Android HashMapTest.test_ConstructorLjava_util_Map: what a table is made of
+ * is what the other one holds - and a key that is nothing, or a value that is
+ * nothing, is something a table can hold as well as any other.
+ */
+TEST(HashMapTest, ATableMadeOfAnotherTableHoldsNothingAsWellAsSomething)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, map->Put(nullptr, nullptr));
+    EXPECT_EQ(NOERROR, map->Put(BoxInt(0), BoxInt(1)));
+    EXPECT_EQ(NOERROR, map->Put(BoxString("k"), nullptr));
+
+    AutoPtr<IHashMap> made;
+    EXPECT_EQ(NOERROR, CHashMap::New(IMap::Probe(map), IID_IHashMap,
+            (IInterface**)&made));
+    ASSERT_NE(nullptr, made.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, made->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    Boolean holds = false;
+    EXPECT_EQ(NOERROR, made->ContainsKey(nullptr, holds));
+    EXPECT_TRUE(holds) << "the key that is nothing";
+    EXPECT_EQ(NOERROR, made->ContainsKey(BoxInt(0), holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, made->ContainsKey(BoxString("k"), holds));
+    EXPECT_TRUE(holds) << "the key whose value is nothing";
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, made->Get(BoxInt(0), value));
+    EXPECT_EQ(1, UnboxInt(value));
+    value = BoxInt(-1);
+    EXPECT_EQ(NOERROR, made->Get(nullptr, value));
+    EXPECT_EQ(nullptr, value.Get());
+    value = BoxInt(-1);
+    EXPECT_EQ(NOERROR, made->Get(BoxString("k"), value));
+    EXPECT_EQ(nullptr, value.Get());
 }
 
 int main(int argc, char **argv)
