@@ -18,5 +18,7 @@ set(LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_SRC_DIR ${LIBCORE_COMO_UTIL_CONCURRENT_S
 set(LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_OBJ_DIR ${LIBCORE_COMO_UTIL_CONCURRENT_OBJ_DIR}/atomic)
 
 add_subdirectory(atomicboolean)
+add_subdirectory(atomicreference)
 add_subdirectory(atomicinteger)
 add_subdirectory(atomiclong)
+add_subdirectory(longadder)

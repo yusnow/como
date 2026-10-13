@@ -1,0 +1,106 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+namespace atomic {
+
+/**
+ * A place for one object that more than one thread may change without
+ * meeting, the counterpart of
+ * java.util.concurrent.atomic.AtomicReference, see libcore/luni
+ * java/util/concurrent/atomic/AtomicReference.java.
+ *
+ * Set and Get are the same as writing and reading a plain place, and the
+ * calls it exists for are the ones that read and change in one step:
+ * CompareAndSet changes what is held only when it still holds what the
+ * caller expects, which is how a thread changes something shared without
+ * locking it and without another thread's change being lost.
+ *
+ * Nothing is held for the caller beyond the call itself: what Get answers
+ * is a counted hold on the object, so an object that was taken out of here
+ * is not let go of until the caller lets go of it, even if this place is
+ * made to hold something else the next moment.
+ *
+ * What java does with a lambda - UpdateAndGet and the rest - cannot be
+ * asked of an interface here, so they are not declared; what is here is
+ * enough to build them out of CompareAndSet.
+ */
+[
+    version(0.1.0)
+]
+interface IAtomicReference
+{
+    /**
+     * Answers what is held, which is nothing when nothing has been put in
+     * yet. Always answers NOERROR.
+     */
+    Get(
+        [out] IInterface&& value);
+
+    /**
+     * Makes this place hold newValue, whatever it held before. Holding
+     * nothing is allowed.
+     *
+     * Always answers NOERROR.
+     */
+    Set(
+        [in] IInterface* newValue);
+
+    /**
+     * Makes this place hold newValue and answers what it held before.
+     *
+     * Always answers NOERROR.
+     */
+    GetAndSet(
+        [in] IInterface* newValue,
+        [out] IInterface&& value);
+
+    /**
+     * Makes this place hold update, but only when it holds expect at that
+     * moment; otherwise nothing is changed. succeeded is answered as to
+     * whether it was changed.
+     *
+     * Always answers NOERROR.
+     */
+    CompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * The same as CompareAndSet, save that it may answer "no" although this
+     * place does hold expect, which is what
+     * java.util.concurrent.atomic.AtomicReference.weakCompareAndSet allows
+     * and what it is for: it is cheaper where it is cheaper, and a caller
+     * that asks it in a loop is the caller it was made for. A caller that
+     * asks once and believes the answer has asked the wrong one.
+     *
+     * Always answers NOERROR.
+     */
+    WeakCompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [out] Boolean* succeeded = nullptr);
+}
+
+} // namespace atomic
+
+}
+}
+}

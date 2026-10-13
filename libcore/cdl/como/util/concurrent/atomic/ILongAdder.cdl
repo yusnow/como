@@ -1,0 +1,106 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+namespace atomic {
+
+/**
+ * A running total that many threads may add to at once, the counterpart of
+ * java.util.concurrent.atomic.LongAdder, see libcore/luni
+ * java/util/concurrent/atomic/LongAdder.java.
+ *
+ * It is made for the case that a counter is added to far more often than it
+ * is asked: each thread adds to a running total of its own, so adding does
+ * not make threads wait for one another, and what they add to is only
+ * brought together when Sum is asked. That is what makes it faster than an
+ * atomic counter when many threads add at once - and what makes Sum the
+ * expensive call, and the one that cannot answer a single moment: while it
+ * is being asked, others may still be adding.
+ *
+ * What it is not made for is a total that has to be right at every moment:
+ * for that the answer is an atomic counter, not this.
+ *
+ * Nothing here overflows into an error: a total that runs past the ends of
+ * a long wraps, as adding longs does.
+ */
+[
+    version(0.1.0)
+]
+interface ILongAdder
+{
+    /**
+     * Adds x to the total. Always answers NOERROR.
+     */
+    Add(
+        [in] Long x);
+
+    /**
+     * Adds one to the total. Always answers NOERROR.
+     */
+    Increment();
+
+    /**
+     * Takes one from the total. Always answers NOERROR.
+     */
+    Decrement();
+
+    /**
+     * Answers what the threads have added so far, brought together. It is
+     * not the total of one single moment: others may be adding while it is
+     * being brought together.
+     *
+     * Always answers NOERROR.
+     */
+    Sum(
+        [out] Long& sum);
+
+    /**
+     * Makes the total nothing again. It is meant for a caller that knows no
+     * other thread is adding at that moment: what another thread is adding
+     * while this is asked is taken away too.
+     *
+     * Always answers NOERROR.
+     */
+    Reset();
+
+    /**
+     * The same as Sum followed by Reset, and cheaper than asking both: what
+     * is answered is what the total was, and the total is nothing
+     * afterwards. It is not the total of one single moment either.
+     *
+     * Always answers NOERROR.
+     */
+    SumThenReset(
+        [out] Long& sum);
+
+    /**
+     * Answers whether nothing has been added, which is the total brought
+     * together and found to be nothing.
+     *
+     * Always answers NOERROR.
+     */
+    IsZero(
+        [out] Boolean& zero);
+}
+
+} // namespace atomic
+
+}
+}
+}
