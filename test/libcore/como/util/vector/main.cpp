@@ -970,6 +970,88 @@ TEST(VectorTest, WhatNothingAtAllHashesToAndIsTheSameAs)
     EXPECT_FALSE(same) << "and the two are not the same list";
 }
 
+
+//--------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/VectorTest.java
+//--------------------------------------------------------------------------
+
+static AutoPtr<IInterface> BoxStr(
+    /* [in] */ const String& str)
+{
+    return CoreUtils::Box(str);
+}
+
+/**
+ * Android VectorTest.test_toString: what a vector says of itself when it
+ * holds itself.
+ *
+ * java/util/AbstractCollection.java puts "(this Collection)" where the element
+ * is the very collection being written out, and it has to: anything else is
+ * the collection writing itself out inside itself, which never comes to an
+ * end. The same is asked of a null element and of an element that is nothing
+ * out of the ordinary, so that the whole answer can be looked at.
+ */
+TEST(VectorTest, WhatAVectorSaysOfItselfWhenItHoldsItself)
+{
+    AutoPtr<IVector> vector = NewVector();
+    ASSERT_NE(nullptr, vector.Get());
+
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxStr(String("one"))));
+    EXPECT_EQ(NOERROR, vector->AddElement((IInterface*)vector.Get()));
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxStr(String("3"))));
+    EXPECT_EQ(NOERROR, vector->AddElement((IInterface*)vector.Get()));
+
+    String said;
+    AutoPtr<IObject> saidAsAnObject = IObject::Probe(vector.Get());
+    ASSERT_NE(nullptr, saidAsAnObject.Get());
+    EXPECT_EQ(NOERROR, saidAsAnObject->ToString(said));
+    EXPECT_STREQ("[one, (this Collection), 3, (this Collection)]",
+            said.string());
+}
+
+/**
+ * Android VectorTest.test_toString, the first half: a null element and an
+ * element that is a plain thing, and the vector itself last of all. Java asks
+ * nothing more of this than that there is an answer; nothing in it may be
+ * asked to write itself out.
+ */
+TEST(VectorTest, AnAnswerIsStillGivenWhenOneOfTheElementsIsNothing)
+{
+    AutoPtr<IVector> vector = NewVector();
+    ASSERT_NE(nullptr, vector.Get());
+
+    EXPECT_EQ(NOERROR, vector->AddElement(nullptr));
+    EXPECT_EQ(NOERROR, vector->AddElement(BoxInt(7)));
+    EXPECT_EQ(NOERROR, vector->AddElement((IInterface*)vector.Get()));
+
+    String said;
+    AutoPtr<IObject> saidAsAnObject = IObject::Probe(vector.Get());
+    ASSERT_NE(nullptr, saidAsAnObject.Get());
+    EXPECT_EQ(NOERROR, saidAsAnObject->ToString(said));
+    EXPECT_STREQ("[null, 7, (this Collection)]", said.string());
+}
+
+/**
+ * Not from Android: a vector that holds nothing at all says "[]" and not
+ * "(this Collection)" nor anything else - java/util/AbstractCollection.java
+ * asks whether there is a next one before it starts, and answers at once when
+ * there is not.
+ */
+TEST(VectorTest, WhatAVectorThatHoldsNothingSaysOfItself)
+{
+    AutoPtr<IVector> vector = NewVector();
+    ASSERT_NE(nullptr, vector.Get());
+
+    String said;
+    AutoPtr<IObject> saidAsAnObject = IObject::Probe(vector.Get());
+    ASSERT_NE(nullptr, saidAsAnObject.Get());
+    EXPECT_EQ(NOERROR, saidAsAnObject->ToString(said));
+    EXPECT_STREQ("[]", said.string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

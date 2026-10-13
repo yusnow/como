@@ -58,6 +58,14 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
+
+> 「COMO 现有测试数」是快照，会过期。刷新口径：**同名测试目录（
+> `test/libcore/**/<构件名去掉首字母 C 的小写>`）下全部 .cpp** 里 `^TEST(` 的行数
+> —— 只数 libcore 那一份，不要带上 `test/bug_hunting/` 下同名的目录，否则会把探针
+> 的用例算进来（CCollections 会多出 30、CArray 与 CUUID 各多出一截）。本轮按这个
+> 口径刷了 10 行（CVector 16→19、CInteger 8→22、CLong 7→17、CFloat 11→18、
+> CDouble 12→18、CByte 7→14、CHashtable 21→35、CHashMap 29→60、CShort 7→13、
+> CBoolean 4→9），它们都是前几轮加完用例之后没回来改数。
 | CCollections | CollectionsTest | 53 | 10 | 部分迁移 | 本轮：2 例（unmodifiableSortedMap 全族拒绝改写、HARMONY-552 的 toString）；
                      1 例改前红：`CreateUnmodifiableSortedMap` 是个**返回空的桩**（Collections.h
                      原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
@@ -70,7 +78,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
-| CVector | VectorTest | 61 | 16 | 部分迁移 | 本轮：equals/hashCode 契约 2 例（此前这两个方法零覆盖） |
+| CVector | VectorTest | 61 | 19 | 部分迁移 | 前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
+                     自引用、「[]」、含 null 元素），**全部通过** —— `AbstractCollection::ToString`
+                     照 java/util/AbstractCollection.java 写了 `(this Collection)`，实测拿得到。
+                     其余老 API（addElement/elementAt/setElementAt/removeElement(At)/first(Last)Element/
+                     capacity/setSize/trimToSize/ensureCapacity/copyInto/clone）本轮逐条读源码对过
+                     Java，都对；用例早已有。剩 `Clear`、`ContainsAll`/`RetainAll` 等未逐条核 |
 | CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
 | CFile | FileTest | 59 | 11 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。
                      本轮：4 例（getAbsolutePath 的双斜杠归并、list 的三种回答、hashCode/equals/toString、
@@ -80,7 +93,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      字节），已删，见 §5.9。剩 54 个方法未迁，见 §3.7 |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 |  |
 | CStringBuilder | StringBuilderTest | 52 | 8 | 尚未迁移 |  |
-| CInteger | IntegerTest | 51 | 8 | 尚未迁移 |  |
+| CInteger | IntegerTest | 51 | 22 | 尚未迁移 |  |
 | CArrayList | ArrayListTest | 50 | 33 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
                      trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
                      lastIndexOf、按对象删除），16→33 例；另加 1 例不是迁来的，是按
@@ -88,7 +101,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      不适用，见 §7.5） |
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
-| CLong | LongTest | 44 | 7 | 尚未迁移 |  |
+| CLong | LongTest | 44 | 17 | 尚未迁移 |  |
 | CProperties | PropertiesTest | 42 | 21 | 部分迁移 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
@@ -96,13 +109,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
                      LineReader::ReadLine 的续行处理与 Java 同（不是没实现） |
 | CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
-| CFloat | FloatTest | 38 | 11 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
-| CDouble | DoubleTest | 38 | 12 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
+| CFloat | FloatTest | 38 | 18 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
+| CDouble | DoubleTest | 38 | 18 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
-| CByte | ByteTest | 37 | 7 | 尚未迁移 |  |
+| CByte | ByteTest | 37 | 14 | 尚未迁移 |  |
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
-| CHashtable | HashtableTest | 37 | 21 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
+| CHashtable | HashtableTest | 37 | 35 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
                      values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
                      实现全部正确，见 §6。剩 29 个方法未迁（5 个不适用，见 §7.8） |
 | CPrintWriter | PrintWriterTest | 35 | 12 | 尚未迁移 |  |
@@ -114,13 +127,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDate | DateTest | 32 | 9 | 尚未迁移 |  |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
-| CHashMap | HashMapTest | 31 | 29 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
+| CHashMap | HashMapTest | 31 | 60 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
                      null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
                      一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
                      剩 23 个方法未迁（10 个不适用，见 §7.9） |
 | CPrintStream | PrintStreamTest | 30 | 16 | 尚未迁移 |  |
-| CShort | ShortTest | 28 | 7 | 尚未迁移 |  |
+| CShort | ShortTest | 28 | 13 | 尚未迁移 |  |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 22 | 尚未迁移 |  |
 | CSimpleTimeZone | SimpleTimeZoneTest | 24 | 6 | 尚未迁移 |  |
@@ -151,7 +164,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CFileInputStream | FileInputStreamTest | 13 | 10 | 尚未迁移 |  |
 | CBufferedInputStream | BufferedInputStreamTest | 13 | 17 | 尚未迁移 |  |
 | CRandom | RandomTest | 13 | 7 | 尚未迁移 |  |
-| CBoolean | BooleanTest | 12 | 4 | 尚未迁移 |  |
+| CBoolean | BooleanTest | 12 | 9 | 尚未迁移 |  |
 | CStringWriter | StringWriterTest | 11 | 9 | 尚未迁移 |  |
 | CFieldPosition | FieldPositionTest | 10 | 12 | 尚未迁移 |  |
 | CBufferedOutputStream | BufferedOutputStreamTest | 10 | 14 | 尚未迁移 |  |
@@ -167,7 +180,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CParsePosition | ParsePositionTest | 8 | 9 | 尚未迁移 |  |
 | CCharArrayReader | CharArrayReaderTest | 8 | 0 | 尚未迁移 |  |
 | CByteArrayInputStream | ByteArrayInputStreamTest | 7 | 13 | 尚未迁移 |  |
-| CStack | StackTest | 7 | 11 | 尚未迁移 |  |
+| CStack | StackTest | 7 | 11 | 已覆盖 | 本轮核实：既有 11 例把 Android StackTest 的 7 个方法全盖住了
+                     （empty/peek/pop/push/search/size/构造器）。实现与 java/util/Stack.java 逐条一致：
+                     `search` 答 `size - lastIndexOf`（从顶数起，1 起头）、空栈 peek/pop 答
+                     EmptyStackException。此前这行写「尚未迁移」，是过期的 |
 | CDirectByteBuffer | DirectByteBufferTest | 6 | 16 | 尚未迁移 |  |
 | CRuntime | RuntimeTest | 5 | 6 | 尚未迁移 |  |
 | CInetSocketAddress | InetSocketAddressTest | 5 | 8 | 尚未迁移 |  |
@@ -506,7 +522,10 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 | 本轮 | CTreeMap | 1 | 改前红（`SubMap` 一律拒空端点，连比较器认得空的那种也不许），已修，见 §5.8 |
 | 本轮 | CFile | 5 | 4 例全部通过（这一层是逐行照 java/io/UnixFileSystem.java 搬的）；自己写的 1 例
                      改前红（每次 `List()` 漏 4400 字节），已删那段 malloc/free，见 §5.9 |
-累计新增 120 个用例，全部实际执行。
+| 本轮 | CVector | 3 | 3 例全部通过 —— 迁自 `VectorTest.test_toString` 的自引用
+                     （`AbstractCollection::ToString` 照 Java 写了 `(this Collection)`，实测拿得到，
+                     此前 `ToString` 在 vector 测试里是零覆盖），另两条是 `[]` 与含 null 元素 |
+累计新增 123 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -827,6 +846,25 @@ Android 迁的 —— Android 那边量不出这种东西。
 - **`CCharacter`**：`Digit`、`ForDigit`、`GetNumericValue`
   （含 `GetNumericValueImpl` 里「非整数数值答 -2」这条）、三种大小写转换、
   `Compare`、`HashCode`、码点分类三问、`IsMirrored`，全部与 Java 一致。
+- **`CVector` 的 `ToString`（本轮 3 例全绿）**：自引用渲染成 `(this Collection)`
+  不递归、`[]`、含 null 元素 —— 与 java/util/AbstractCollection.java 一致。顺带把
+  `AbstractMap::ToString` 也读了一遍，键与值两处都有 `(this Map)`，同样是对的。
+- **`CVector` 的老 API（本轮读源码对过 Java，未另写用例）**：`CopyInto`（数组太窄妥
+  `E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION`）、`EnsureCapacity`（>0 才 `mModCount++`，
+  与 Java 同）、`Grow`（`capacityIncrement > 0` 用它、否则翻倍）、`SetSize`（长大归
+  零填 null、缩小把尾巴清掉、负数拒绝）、`Get/Set/InsertElementAt/RemoveElementAt`
+  的下标分界、`IndexOf`/`LastIndexOf` 的 `fromIndex` 检查、`CloneImpl`（拷到
+  `mElementCount` 且 `mModCount = 0`）、`SubList`（`Collections::CreateSynchronizedList`），
+  逐条与 java/util/Vector.java 相同 —— 这一层是照 Java 搬的。
+- **`CStack`**（本轮核实）：7 个 Android 方法全部被既有 11 例盖住；`search` 答
+  `size - lastIndexOf`，空栈 `peek`/`pop` 答 `E_EMPTY_STACK_EXCEPTION`，与 Java 同。
+- **`CLinkedList` 的迭代器（本轮读源码对过）**：`ListItr::Set` 未 `Next`/`Previous`
+  就调用答 `E_ILLEGAL_STATE_EXCEPTION`（且先查它再查并发修改，与 Java 同序）、
+  `Previous` 到头答 `E_NO_SUCH_ELEMENT_EXCEPTION`、`Add` 在 `mNext` 为空时
+  `LinkLast` 否则 `LinkBefore`（并 `mExpectedModCount++`）、`Remove` 后 `mNext` 的
+  两种走法、`DescendingIterator` 用 `ListItr(size)` 且 `HasNext`=`HasPrevious`、
+  `Next`=`Previous`、`Remove` 透传 —— 与 java/util/LinkedList.java 逐行相同。
+
 - **`CLinkedList`**：空表十二问答对了 —— `getFirst`/`getLast`/`element`/
   `removeFirst`/`removeLast`/`pop` 答 `E_NO_SUCH_ELEMENT_EXCEPTION`，
   `peek*`/`poll*` 答 NOERROR 且给出「无」；元素下标（`Get`/`Set`/
@@ -1129,10 +1167,12 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2553** 例（本轮 +45：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2556** 例（本轮 +48：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
-泄漏回归）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString）。单项目标另跑过：
+testFile 11/11（含本轮 5 例）、testVector 19/19（含本轮 3 例）、
+testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
