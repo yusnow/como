@@ -21,6 +21,7 @@
 #include "como.core.IInteger.h"
 #include "como.core.ISynchronize.h"
 #include "como.util.CArrayList.h"
+#include "como.util.CTreeMap.h"
 #include "como.util.CHashSet.h"
 #include "como.util.ICollection.h"
 #include "como.util.IComparator.h"
@@ -29,6 +30,8 @@
 #include "como.util.IList.h"
 #include "como.util.IMap.h"
 #include "como.util.ISet.h"
+#include "como.util.ISortedMap.h"
+#include <comoobj.h>
 #include <gtest/gtest.h>
 #include <vector>
 
@@ -38,7 +41,9 @@ using como::core::ICharSequence;
 using como::core::IInteger;
 using como::core::StringUtils;
 using como::util::CArrayList;
+using como::util::CTreeMap;
 using como::util::CHashSet;
+using como::Object;
 using como::util::Collections;
 using como::util::ICollection;
 using como::util::IComparator;
@@ -49,7 +54,9 @@ using como::util::IID_ISet;
 using como::util::IIterator;
 using como::util::IList;
 using como::util::IMap;
+using como::util::IID_IMap;
 using como::util::ISet;
+using como::util::ISortedMap;
 
 static AutoPtr<IInterface> BoxStr(
     /* [in] */ const String& str)
@@ -597,6 +604,150 @@ TEST(CollectionsTest, TestTheComparatorOfTheOtherWayRound)
     EXPECT_EQ(NOERROR, reversedNothing->Compare(BoxStr(String("A")),
             BoxStr(String("B")), cmp));
     EXPECT_GT(cmp, 0);
+}
+
+
+//-----------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/CollectionsTest.java
+//
+// Each one says which Android test method it came from. Where Java throws
+// UnsupportedOperationException, the component answers with
+// E_UNSUPPORTED_OPERATION_EXCEPTION.
+//-----------------------------------------------------------------------------
+
+/**
+ * Android CollectionsTest.test_unmodifiableSortedMapLjava_util_SortedMap: a
+ * sorted map wrapped so that it cannot be changed is asked about what it
+ * holds, and it answers of the things that cannot be done to it; what is put
+ * in the map underneath it is seen in it.
+ */
+TEST(CollectionsTest, ASortedMapThatCannotBeChangedIsAskedAboutIt)
+{
+    AutoPtr<IMap> map;
+    EXPECT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&map));
+    ASSERT_NE(nullptr, map.Get());
+
+    const char* KEYS[] = { "a", "b", "c" };
+    for (Integer i = 0; i < 3; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxStr(String(KEYS[i])),
+                BoxStr(String::Format("%d", i * 10))));
+    }
+
+    AutoPtr<ISortedMap> sortedMap = ISortedMap::Probe(map);
+    ASSERT_NE(nullptr, sortedMap.Get());
+
+    AutoPtr<ISortedMap> frozen = Collections::CreateUnmodifiableSortedMap(
+            sortedMap);
+    ASSERT_NE(nullptr, frozen.Get()) << "a sorted map that is there is one"
+            << " to wrap";
+
+    AutoPtr<IMap> frozenAsMap = IMap::Probe(frozen);
+    ASSERT_NE(nullptr, frozenAsMap.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, frozenAsMap->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    for (Integer i = 0; i < 3; i++) {
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, frozenAsMap->Get(BoxStr(String(KEYS[i])), value));
+        EXPECT_STREQ(String::Format("%d", i * 10).string(),
+                UnboxStr(value).string()) << "key: " << KEYS[i];
+
+        Boolean holds = false;
+        EXPECT_EQ(NOERROR, frozenAsMap->ContainsKey(BoxStr(String(KEYS[i])),
+                holds));
+        EXPECT_TRUE(holds) << "key: " << KEYS[i];
+    }
+
+    // Its two ends, and what it is cut into, are the map underneath it.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, frozen->FirstKey(key));
+    EXPECT_STREQ("a", UnboxStr(key).string());
+    key = nullptr;
+    EXPECT_EQ(NOERROR, frozen->LastKey(key));
+    EXPECT_STREQ("c", UnboxStr(key).string());
+
+    AutoPtr<ISortedMap> cut;
+    EXPECT_EQ(NOERROR, frozen->HeadMap(BoxStr(String("c")), cut));
+    ASSERT_NE(nullptr, cut.Get());
+    EXPECT_EQ(NOERROR, IMap::Probe(cut)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // Nothing is put in it, nothing is dropped out of it, and it is not
+    // emptied.
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            frozenAsMap->Put(BoxStr(String("z")), BoxStr(String("9"))));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            frozenAsMap->Remove(BoxStr(String("a"))));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, frozenAsMap->Clear());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, frozenAsMap->PutAll(
+            Collections::CreateSingletonMap(BoxStr(String("z")),
+                    BoxStr(String("9")))));
+
+    // Nor through what it is cut into.
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            IMap::Probe(cut)->Put(BoxStr(String("z")), BoxStr(String("9"))));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, IMap::Probe(cut)->Clear());
+
+    EXPECT_EQ(NOERROR, frozenAsMap->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // Its keys, its pairs and its values cannot be changed either.
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, frozenAsMap->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, keys->Add(BoxStr(
+            String("z"))));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, keys->Clear());
+
+    AutoPtr<ISet> pairs;
+    EXPECT_EQ(NOERROR, frozenAsMap->GetEntrySet(pairs));
+    ASSERT_NE(nullptr, pairs.Get());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, pairs->Clear());
+
+    AutoPtr<ICollection> values;
+    EXPECT_EQ(NOERROR, frozenAsMap->GetValues(values));
+    ASSERT_NE(nullptr, values.Get());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, values->Clear());
+
+    // What is put in the map underneath is seen in it: it is a way of looking
+    // at that map, and not a copy of it.
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("d")), BoxStr(String("40"))));
+    EXPECT_EQ(NOERROR, frozenAsMap->GetSize(size));
+    EXPECT_EQ(4, size);
+    AutoPtr<IInterface> added;
+    EXPECT_EQ(NOERROR, frozenAsMap->Get(BoxStr(String("d")), added));
+    EXPECT_STREQ("40", UnboxStr(added).string());
+
+    // A map that is not there is not a map to look at.
+    EXPECT_EQ(nullptr, Collections::CreateUnmodifiableSortedMap(
+            nullptr).Get());
+}
+
+/**
+ * Android CollectionsTest.test_unmodifiable_toString_methods (HARMONY-552):
+ * what a set that cannot be changed says of itself is what the set underneath
+ * it says of itself - not the name of the thing that wraps it.
+ */
+TEST(CollectionsTest, WhatASetThatCannotBeChangedSaysOfItself)
+{
+    AutoPtr<ISet> set = NewSet();
+    ASSERT_NE(nullptr, set.Get());
+    set->Add(BoxStr(String("a")));
+    set->Add(BoxStr(String("b")));
+
+    AutoPtr<ISet> frozen = Collections::CreateUnmodifiableSet(set);
+    ASSERT_NE(nullptr, frozen.Get());
+
+    String said = Object::ToString(frozen);
+    String saidByTheSet = Object::ToString(set);
+    EXPECT_STREQ(saidByTheSet.string(), said.string());
+    EXPECT_LE(0, said.IndexOf("a")) << said.string();
+    EXPECT_LE(0, said.IndexOf("b")) << said.string();
 }
 
 int main(int argc, char **argv)

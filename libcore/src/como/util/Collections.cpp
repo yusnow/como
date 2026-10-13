@@ -114,6 +114,18 @@ AutoPtr<IList> Collections::CreateUnmodifiableList(
                                                    : new UnmodifiableList(list);
 }
 
+AutoPtr<ISortedMap> Collections::CreateUnmodifiableSortedMap(
+    /* [in] */ ISortedMap* m)
+{
+    // A map that is not there is not one to wrap: what is wrapped is asked
+    // about, and asking nothing is not answered.
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new UnmodifiableSortedMap(m);
+}
+
 AutoPtr<ICollection> Collections::CreateSynchronizedCollection(
     /* [in] */ ICollection* c,
     /* [in] */ ISynchronize* mutex)
@@ -246,6 +258,19 @@ ECode Collections::UnmodifiableCollection::Contains(
     /* [out] */ Boolean& result)
 {
     return mC->Contains(obj, result);
+}
+
+ECode Collections::UnmodifiableCollection::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mC->Equals(obj, result);
+}
+
+ECode Collections::UnmodifiableCollection::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mC->GetHashCode(hash);
 }
 
 ECode Collections::UnmodifiableCollection::ToArray(
@@ -798,6 +823,174 @@ ECode Collections::UnmodifiableRandomAccessList::SubList(
 }
 
 //----------------------------------------------------------------
+
+//---------------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_2(Collections::UnmodifiableSortedMap, SyncObject, IMap,
+        ISortedMap);
+
+ECode Collections::UnmodifiableSortedMap::Clear()
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedMap::ContainsKey(
+    /* [in] */ IInterface* key,
+    /* [out] */ Boolean& result)
+{
+    return mAsMap->ContainsKey(key, result);
+}
+
+ECode Collections::UnmodifiableSortedMap::ContainsValue(
+    /* [in] */ IInterface* value,
+    /* [out] */ Boolean& result)
+{
+    return mAsMap->ContainsValue(value, result);
+}
+
+ECode Collections::UnmodifiableSortedMap::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mAsMap->Equals(obj, result);
+}
+
+ECode Collections::UnmodifiableSortedMap::Get(
+    /* [in] */ IInterface* key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    return mAsMap->Get(key, value);
+}
+
+ECode Collections::UnmodifiableSortedMap::GetEntrySet(
+    /* [out] */ AutoPtr<ISet>& entries)
+{
+    AutoPtr<ISet> es;
+    FAIL_RETURN(mAsMap->GetEntrySet(es));
+    entries = CreateUnmodifiableSet(es);
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedMap::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mAsMap->GetHashCode(hash);
+}
+
+ECode Collections::UnmodifiableSortedMap::GetKeySet(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    AutoPtr<ISet> ks;
+    FAIL_RETURN(mAsMap->GetKeySet(ks));
+    keys = CreateUnmodifiableSet(ks);
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedMap::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mAsMap->GetSize(size);
+}
+
+ECode Collections::UnmodifiableSortedMap::GetValues(
+    /* [out] */ AutoPtr<ICollection>& values)
+{
+    AutoPtr<ICollection> vs;
+    FAIL_RETURN(mAsMap->GetValues(vs));
+    values = new UnmodifiableCollection(vs);
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedMap::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    return mAsMap->IsEmpty(result);
+}
+
+ECode Collections::UnmodifiableSortedMap::Put(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedMap::PutAll(
+    /* [in] */ IMap* m)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedMap::PutIfAbsent(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedMap::Remove(
+    /* [in] */ IInterface* key,
+    /* [out] */ IInterface** prevValue)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedMap::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    return mM->Comparator(comparator);
+}
+
+ECode Collections::UnmodifiableSortedMap::FirstKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    return mM->FirstKey(key);
+}
+
+/**
+ * The maps it is cut into are maps of the map underneath it, so they are
+ * looked at through the same window: what cannot be done to this one cannot
+ * be done to them either.
+ */
+ECode Collections::UnmodifiableSortedMap::HeadMap(
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& headmap)
+{
+    AutoPtr<ISortedMap> hm;
+    FAIL_RETURN(mM->HeadMap(toKey, hm));
+    headmap = CreateUnmodifiableSortedMap(hm);
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedMap::LastKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    return mM->LastKey(key);
+}
+
+ECode Collections::UnmodifiableSortedMap::SubMap(
+    /* [in] */ IInterface* fromKey,
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& submap)
+{
+    AutoPtr<ISortedMap> sm;
+    FAIL_RETURN(mM->SubMap(fromKey, toKey, sm));
+    submap = CreateUnmodifiableSortedMap(sm);
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedMap::TailMap(
+    /* [in] */ IInterface* fromKey,
+    /* [out] */ AutoPtr<ISortedMap>& tailmap)
+{
+    AutoPtr<ISortedMap> tm;
+    FAIL_RETURN(mM->TailMap(fromKey, tm));
+    tailmap = CreateUnmodifiableSortedMap(tm);
+    return NOERROR;
+}
+
+//---------------------------------------------------------------------
 
 COMO_INTERFACE_IMPL_2(Collections::SynchronizedCollection, Object, ICollection, ISerializable);
 

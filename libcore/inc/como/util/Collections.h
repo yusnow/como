@@ -68,6 +68,20 @@ private:
             /* [in] */ IInterface* obj,
             /* [out] */ Boolean& result) override;
 
+        /**
+         * Whether it holds the same things as another collection, and what it
+         * hashes to, is for the collection underneath it to say: it is a way
+         * of looking at that collection. Asked of here so that a collection
+         * that cannot be changed can stand on its own, and not only as the
+         * set or the list that is made of it.
+         */
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
         ECode ToArray(
             /* [out, callee] */ Array<IInterface*>** objs) override;
 
@@ -301,6 +315,110 @@ private:
             /* [in] */ Integer fromIndex,
             /* [in] */ Integer toIndex,
             /* [out] */ AutoPtr<IList>& subList) override;
+    };
+
+    /**
+     * A sorted map that cannot be changed: what is asked of it is asked of the
+     * sorted map underneath it, and what would change that map is answered
+     * with E_UNSUPPORTED_OPERATION_EXCEPTION. Its views - its keys, its pairs,
+     * its values, and the maps it is cut into - cannot be changed either.
+     */
+    class UnmodifiableSortedMap
+        : public SyncObject
+        , public IMap
+        , public ISortedMap
+    {
+    public:
+        UnmodifiableSortedMap(
+            /* [in] */ ISortedMap* m)
+            : mM(m), mAsMap(IMap::Probe(m)) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Clear() override;
+
+        ECode ContainsKey(
+            /* [in] */ IInterface* key,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsValue(
+            /* [in] */ IInterface* value,
+            /* [out] */ Boolean& result) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode Get(
+            /* [in] */ IInterface* key,
+            /* [out] */ AutoPtr<IInterface>& value) override;
+
+        ECode GetEntrySet(
+            /* [out] */ AutoPtr<ISet>& entries) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+        ECode GetKeySet(
+            /* [out] */ AutoPtr<ISet>& keys) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode GetValues(
+            /* [out] */ AutoPtr<ICollection>& values) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& result) override;
+
+        ECode Put(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode PutAll(
+            /* [in] */ IMap* m) override;
+
+        ECode PutIfAbsent(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* key,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode FirstKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode HeadMap(
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& headmap) override;
+
+        ECode LastKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode SubMap(
+            /* [in] */ IInterface* fromKey,
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& submap) override;
+
+        ECode TailMap(
+            /* [in] */ IInterface* fromKey,
+            /* [out] */ AutoPtr<ISortedMap>& tailmap) override;
+
+    private:
+        AutoPtr<ISortedMap> mM;
+
+        /**
+         * The same map asked for as a plain map: in COMO a sorted map is not
+         * asked for as a map by the same interface, so what is asked of the
+         * map underneath this one needs both of them.
+         */
+        AutoPtr<IMap> mAsMap;
     };
 
     class SynchronizedCollection
@@ -859,9 +977,7 @@ public:
         /* [in] */ IList* list);
 
     static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
-        /* [in] */ ISortedMap* m) {
-        return nullptr;
-    }
+        /* [in] */ ISortedMap* m);
 
     static AutoPtr<ICollection> CreateSynchronizedCollection(
         /* [in] */ ICollection* c,

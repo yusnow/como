@@ -58,6 +58,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
+| CCollections | CollectionsTest | 53 | 10 | 部分迁移 | 本轮：2 例（unmodifiableSortedMap 全族拒绝改写、HARMONY-552 的 toString）；
+                     1 例改前红：`CreateUnmodifiableSortedMap` 是个**返回空的桩**（Collections.h
+                     原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
+                     COMO 没有 binarySearch/sort/shuffle/rotate/max/min/frequency 等静态方法，
+                     能迁的只是不可改包装与同步包装那一族，见 §3.5 |
 | CTreeMap | TreeMapTest | 99 | 33 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
                      见 §5.4） |
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
@@ -354,6 +359,37 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
   会有重复，size 断言就不稳。改成确定的 `0..29999`，扩容一样发生，断言才钉得住 ——
   这是把用例改写得更稳，不是把断言改弱。
 
+### 3.5 `CollectionsTest` 逐方法映射（本轮）
+
+53 个方法。判定依据：`libcore/inc/como/util/Collections.h` 里 `Collections`
+到底有哪些静态方法 —— 这一族是按 COMO 有什么来判的，不是按类名猜的。
+
+**COMO 没有的（26 个，不适用）**：`binarySearch` ×3、`copy` ×2、`fill`、`max` ×2、
+`min` ×2、`nCopies`、`shuffle` ×3、`sort` ×2、`replaceAll`、`rotate` ×2、
+`indexOfSubList` ×2、`lastIndexOfSubList` ×2、`list(Enumeration)`、
+`checkType`、`newSetFromMap`、`asLifoQueue`、两个 `testSerializationSelf_*`
+（无序列化）。`Collections` 里只有 `Reverse`、`Swap` 两个改表的动作，以及
+`CreateUnmodifiableSet/List/SortedMap`、`CreateSynchronizedCollection/Set/List`、
+`CreateSingletonMap`、`EmptyXxx`、`ReverseOrder` 这些做包装的。
+
+**已有 8 例覆盖的**：`test_reverse`（115）、`test_swap`（172）、
+`test_unmodifiableSet`（219）、`test_unmodifiableList`（278）、
+`test_synchronizedCollection/List/Set`（343）、`test_emptyList/Set/Map`（429）、
+`test_singletonMap`（507）、`test_reverseOrder`（551）。
+
+| 行 | 方法 | 状态 |
+|---:|---|---|
+| test_unmodifiableSortedMapLjava_util_SortedMap | **本轮迁移**（改前红，见 §5.7） |
+| test_unmodifiable_toString_methods | **本轮迁移**（只迁集合那半；map 那半要 `unmodifiableMap`，COMO 没有） |
+| test_unmodifiableCollectionLjava_util_Collection | 部分（没有 `CreateUnmodifiableCollection` 工厂；`set`/`list` 那两条已覆盖） |
+| test_unmodifiableMap_LinkedHashMap / test_unmodifiableMap | 不适用（无 `unmodifiableMap` 工厂） |
+| test_unmodifiableSortedSet / test_synchronizedSortedMap / test_synchronizedSortedSet | 不适用（无对应工厂） |
+| test_singleton / test_singletonList | 不适用（只有 `CreateSingletonMap`） |
+| test_emptyList | 已覆盖 |
+| test_checkType_* | 不适用（无 checked 包装） |
+
+**本轮新迁 2 例，覆盖 2 个方法。**
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -377,7 +413,10 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 | 本轮 | CHashMap | 9 | 9/9 通过；实现全部正确，见 §6。另做了一次变异验证：把 `HashMap::Remove`
                      交回的旧值改成空（`HashMap.cpp:501` 的 `*prevValue`），本轮 3 例立刻变红
                      —— 说明这几例确实钉在实现的回答上；随即 `git checkout` 还原并重新编译部署 |
-累计新增 112 个用例，全部实际执行。
+| 本轮 | CCollections | 2 | 1 例改前红（`CreateUnmodifiableSortedMap` 是空桩，已实现，见 §5.7）；1 例通过。
+                     两例都做了变异验证：把工厂改回 `return nullptr`，那例立刻在
+                     `ASSERT_NE(nullptr, frozen.Get())` 上变红 |
+累计新增 114 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -585,6 +624,38 @@ elementData, fromIndex, numMoved)`）。
   数**往下走，区间一旦越到最后一个之外，那个数永远走不到 —— 只会一直往下数。
   现在从公开接口够不到这种入参（窗口给的区间总在范围内），这一条是守卫，不是
   修一个能复现的错。
+
+### 5.7 `Collections::CreateUnmodifiableSortedMap` 是个返回空的桩（本轮）
+
+`libcore/inc/como/util/Collections.h` 里原来写着：
+
+```cpp
+static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
+    /* [in] */ ISortedMap* m) {
+    return nullptr;
+}
+```
+
+问它要一张「改不动的有序表」，它**什么也不给**，而且装作问过了 —— 没有 ECode
+可查，调用方拿到的是一张空的 `AutoPtr`。它是 `Charset::AvailableCharsets()`
+（`Charset.cpp:527`）在用的，那条路走到 `map = ISortedMap::Probe(result)` 就是空。
+（`AvailableCharsets` 目前没有别处调用，所以这是个**潜伏**的缺陷，不是正在犯的。）
+
+**它是怎么被够到的**：Android 的 `test_unmodifiableSortedMapLjava_util_SortedMap`
+正好问这件事。本轮把它迁过来（`ASortedMapThatIsAskedAboutItCannotBeChanged`），
+第一句 `ASSERT_NE(nullptr, frozen.Get())` 就红。变异验证：把工厂改回
+`return nullptr`，这例照样在那一句上红；改回实现，绿。
+
+**改法**：照 `UnmodifiableSet`/`UnmodifiableList` 的样子补上
+`Collections::UnmodifiableSortedMap`（`Collections.h`/`Collections.cpp`），
+读的问题都转给底下那张表，写的问题（`Put`/`PutAll`/`PutIfAbsent`/`Remove`/`Clear`）
+一律答 `E_UNSUPPORTED_OPERATION_EXCEPTION`；它的 `keySet`/`entrySet` 转成改不动的
+集合、`values` 转成改不动的集合、`SubMap`/`HeadMap`/`TailMap` 再包一层同类。
+
+**顺带修的一处不全**：`UnmodifiableCollection` 原来没有 `Equals`/`GetHashCode`
+（只有 `UnmodifiableSet`/`UnmodifiableList` 自己有），所以它是个抽象类，**单独立不
+起来** —— `values` 视图要包它的时候 `new` 不出来。补上这两个转发方法（都转给底下
+那个集合），与 `UnmodifiableSet` 的写法一致。
 
 ## 6. 本轮查过但没有缺陷的
 
@@ -895,11 +966,13 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2545** 例（本轮 +36：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
-RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29）。
-单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
-testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、testVector 16/16、
-testLinkedList 27/27、testBugHuntCollections 25/25、testBugHuntStateful 7/7。
+**2547** 例（本轮 +38：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
+collections 8→10）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
+testCollections 10/10（含本轮 2 例）、testCharset 1/1（用了那个工厂）、
+testTreeMap 33/33、testVector 16/16、testLinkedList 27/27、
+testBugHuntCollections 25/25、testBugHuntStateful 7/7。
 
 上一轮（本轮 ArrayList 那批之前）：193 二进制 / 191 passed / 0 failed /
 2 skipped / **2526** 例；再上一轮 **2509** 例
