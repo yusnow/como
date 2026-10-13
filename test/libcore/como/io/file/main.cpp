@@ -18,6 +18,9 @@
 #include "como.core.ICharSequence.h"
 #include "como.core.IComparable.h"
 #include "como.io.CFile.h"
+#include "como.net.CURI.h"
+#include "como.net.IURI.h"
+#include "como.net.IURL.h"
 #include "como.io.IFile.h"
 #include <comosp.h>
 #include <malloc.h>
@@ -31,6 +34,10 @@ using como::core::IID_ICharSequence;
 using como::io::CFile;
 using como::io::IFile;
 using como::io::IID_IFile;
+using como::net::CURI;
+using como::net::IURI;
+using como::net::IURL;
+using como::net::IID_IURI;
 
 TEST(FileTest, TestCreateNewFile)
 {
@@ -468,6 +475,128 @@ TEST(FileTest, AskingAgainAndAgainDoesNotTakeMoreRoomEachTime)
     EmptyThePlaceOfItsOwn();
 }
 
+
+//--------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/io/FileTest.java
+//
+// test_toURI and test_toURI2. The strings they are answered with were read
+// off a JDK on this machine (java.io.File.toURI), not made up.
+//--------------------------------------------------------------------------
+
+/** The directory the cases below are asked about, made if it is not there. */
+static AutoPtr<IFile> TheDirectoryTheUriIsAskedOf()
+{
+    AutoPtr<IFile> dir;
+    CFile::New(String("/home/xilong/hd8t/tmp/uriprobe"), IID_IFile,
+            (IInterface**)&dir);
+    Boolean succeeded;
+    dir->Mkdirs(succeeded);
+    return dir;
+}
+
+static String SaidOfTheUri(
+    /* [in] */ IFile* f)
+{
+    AutoPtr<IURI> uri;
+    EXPECT_EQ(NOERROR, f->ToURI(uri));
+    if (nullptr == uri.Get()) {
+        return String("(nothing was handed over)");
+    }
+    String said;
+    EXPECT_EQ(NOERROR, uri->ToString(said));
+    return said;
+}
+
+/**
+ * A URL asked of a place is *refused*, not handed over empty.
+ *
+ * Nothing serves IURL in COMO (como/net/IURL.cdl says as much of the
+ * methods that would need an IURLConnection), so there is nothing to hand
+ * over. What it used to answer is NOERROR with nothing written into the
+ * out parameter at all, and a caller asking what it was given gets told it
+ * was given everything.
+ */
+TEST(FileTest, AUrlAskedOfAPlaceIsRefusedAndNotHandedOverEmpty)
+{
+    AutoPtr<IFile> f;
+    ASSERT_EQ(NOERROR, CFile::New(String("/home/xilong/hd8t/tmp/uriprobe"),
+            IID_IFile, (IInterface**)&f));
+
+    AutoPtr<IURL> url;
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION, f->ToURL(url));
+    EXPECT_EQ(nullptr, url.Get());
+}
+
+TEST(FileTest, TheUriOfAPlaceIsThePlaceWrittenOutAsOne)
+{
+    AutoPtr<IFile> dir = TheDirectoryTheUriIsAskedOf();
+    ASSERT_NE(nullptr, dir.Get());
+
+    // A directory is written out with the slash at its end:
+    // "file:" + the absolute path, separator turned into '/'.
+    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/",
+            SaidOfTheUri(dir).string());
+
+    // A name holding a '%' and a space is escaped, and nothing else about
+    // it is: what comes back is the same name, readable as a URI.
+    AutoPtr<IFile> named;
+    ASSERT_EQ(NOERROR, CFile::New(dir, String("te% st.tst"), IID_IFile,
+            (IInterface**)&named));
+    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/te%25%20st.tst",
+            SaidOfTheUri(named).string());
+
+    // The empty path is the place the process stands in, and that is a
+    // directory, so what is asked of it ends in a slash (HARMONY-3207).
+    AutoPtr<IFile> here;
+    ASSERT_EQ(NOERROR, CFile::New(String(""), IID_IFile, (IInterface**)&here));
+    String said = SaidOfTheUri(here);
+    EXPECT_TRUE(said.StartsWith("file:/")) << said.string();
+    EXPECT_TRUE(said.EndsWith("/")) << said.string();
+}
+
+/**
+ * Android FileTest.test_toURI2.
+ *
+ * A URI is asked of the path as it stands: nothing straightens out the "."
+ * and ".." in it, and nothing asks whether such a place is there at all.
+ */
+TEST(FileTest, TheUriAskedOfAPathIsThePathItStandsAt)
+{
+    AutoPtr<IFile> f;
+    ASSERT_EQ(NOERROR, CFile::New(
+            String("/home/xilong/hd8t/tmp/uriprobe/a/b/c/../d/e/./f"),
+            IID_IFile, (IInterface**)&f));
+    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/a/b/c/../d/e/./f",
+            SaidOfTheUri(f).string());
+}
+
+/**
+ * What is written out on its own and what has to be escaped: the letters,
+ * the digits and "-._~!$&'()*+,;=:@" and the '/' between the parts go over
+ * as they are; everything else is written as the bytes of it, "%25" for a
+ * '%' and "%20" for a space among them.
+ */
+TEST(FileTest, WhatCannotStandInAUriIsWrittenAsTheBytesOfIt)
+{
+    AutoPtr<IFile> dir = TheDirectoryTheUriIsAskedOf();
+    ASSERT_NE(nullptr, dir.Get());
+
+    AutoPtr<IFile> kept;
+    ASSERT_EQ(NOERROR, CFile::New(dir, String("a:b@c;d=e&f+g,h$i!j'k(l)m*n~o"),
+            IID_IFile, (IInterface**)&kept));
+    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/"
+            "a:b@c;d=e&f+g,h$i!j'k(l)m*n~o", SaidOfTheUri(kept).string());
+
+    AutoPtr<IFile> escaped;
+    ASSERT_EQ(NOERROR, CFile::New(dir, String("x[y]z{q}|w^s`v\"u<t>u#r?s"),
+            IID_IFile, (IInterface**)&escaped));
+    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/"
+            "x%5By%5Dz%7Bq%7D%7Cw%5Es%60v%22u%3Ct%3Eu%23r%3Fs",
+            SaidOfTheUri(escaped).string());
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

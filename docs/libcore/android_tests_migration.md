@@ -85,7 +85,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      capacity/setSize/trimToSize/ensureCapacity/copyInto/clone）本轮逐条读源码对过
                      Java，都对；用例早已有。剩 `Clear`、`ContainsAll`/`RetainAll` 等未逐条核 |
 | CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
-| CFile | FileTest | 59 | 11 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。
+| CFile | FileTest | 59 | 15 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。
                      本轮：4 例（getAbsolutePath 的双斜杠归并、list 的三种回答、hashCode/equals/toString、
                      File((File)null, child) 就等于 File(child)），**全部通过** —— 这一层是逐行照
                      java/io/UnixFileSystem.java 搬的，逐条对过。另自己写的 1 例改前红：每次 `List()`
@@ -479,6 +479,13 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 
 外加一条**自己写的** `AskingAgainAndAgainDoesNotTakeMoreRoomEachTime`（改前红，见 §5.9）。
 
+**又一轮新迁（4 例）**：`test_toURI`、`test_toURI2` 迁成
+`TheUriOfAPlaceIsThePlaceWrittenOutAsOne` 与 `TheUriAskedOfAPathIsThePathItStandsAt`，
+转义那一半单列 `WhatCannotStandInAUriIsWrittenAsTheBytesOfIt`（期望值由本机 JDK 的
+`java.io.File.toURI()` 打出，不是猜的），加上自己写的
+`AUrlAskedOfAPlaceIsRefusedAndNotHandedOverEmpty`。**改前 3/3 红**：`toURI()` 与
+`toURL()` 的函数体是空的，答 NOERROR 而出参一个字都没写 —— 详见 §5.11。
+
 **已被既有 6 例覆盖的**：`test_createNewFile`、`test_exists`、`test_delete`、
 `test_getParent`/`test_getName`（十一形状的对照表）、`test_equalsLjava_lang_Object`
 的一部分、`test_ConstructorLjava_lang_String`（各种路径形状）、
@@ -499,7 +506,7 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
   `isHidden`、`length`、`lastModified`、`renameTo`、`mkdir`、`mkdirs`、
   `deleteOnExit`、`canRead`、`canWrite`、`canExecute`、`setReadOnly`、
   `setLastModified`、`getFreeSpace`/`getTotalSpace`/`getUsableSpace`、
-  `listRoots`、`toURI`/`toURL`、`compareTo`、`listFiles`，以及七条
+  `listRoots`、`compareTo`、`listFiles`（`toURI` 与 `toURL` 本轮已迁，见上），以及七条
   `test_ConstructorLjava_io_FileLjava_lang_StringN`（NPE 那几条要 null
   child —— COMO 的 `String` 不能是空引用，所以那一半做不了，见 §7）。
 
@@ -574,10 +581,14 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      "1.000000"、NaN 写出 "nan"），已改走 `StringUtils::ToString`，见 §5.10。
                      同一处低头还带出 `GetCharAt`/`GetChars` 停在 NUL 上却答 NOERROR 不写出参
                      的两个红，一并修 |
+| 本轮 | CFile | 4 | 3 例迁自 `FileTest` 的 `test_toURI`/`test_toURI2`（改前 **3/3 红**：
+                     `toURI()` 是空函数体，答 NOERROR 而一样东西都没交），已按 java/io/File.java
+                     实现（转义的期望值取自本机 JDK）；另 1 例自己写的：`toURL()` 必须拒绝
+                     而不是空答办成。详见 §5.11 |
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 130 个用例，全部实际执行。
+累计新增 134 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -950,6 +961,58 @@ str = String::Format("%f", f);
 为什么 **NUL 从这里出不来** 是另一件事，见 §8 第 3 条。
 
 
+### 5.11 `File` 的 `toURI()` 与 `toURL()` 答「办成了」而一样东西都没交（本轮）
+
+`libcore/src/como/io/File.cpp` 里这两个方法的函数体是空的：
+
+```cpp
+ECode File::ToURL(
+    /* [out] */ AutoPtr<IURL>& url)
+{
+    return NOERROR;
+}
+
+ECode File::ToURI(
+    /* [out] */ AutoPtr<IURI>& id)
+{
+    return NOERROR;
+}
+```
+
+即：**答 NOERROR，而出参一个字都没写**。调用方手上那支 `AutoPtr` 还是它自己
+原来的空值，而它被告知事情办成了 —— 这正是本项目反复修的那一类：「办成」与
+「什么也没交」是同一个回答，调用方无从分辨。
+
+**`toURI()` 已修**，照 `java/io/File.java` 的写法：取绝对路径（路径里的 `.` 与
+`..` 不归并，也不问这个路径在不在），分隔符换成 `/`，是目录就在末尾补一个 `/`，
+然后把站不住的字符按 UTF-8 字节一个个写成 `%XX`。**期望值不是猜的**，是本机
+JDK 17 的 `java.io.File.toURI()` 打出来的：
+
+| 问的是什么 | JDK 答 |
+|---|---|
+| 一个目录 `/home/xilong/hd8t/tmp/uriprobe` | `file:/home/xilong/hd8t/tmp/uriprobe/` |
+| 名字含 `%` 与空格的文件 | `file:/.../te%25%20st.tst` |
+| 路径里的 `.` 与 `..` | 原样保留：`file:/.../a/b/c/../d/e/./f` |
+| `a:b@c;d=e&f+g,h$i!j'k(l)m*n~o` | 一个字都不转义 |
+| `x[y]z{q}|w^s`v"u<t>u#r?s` | 全部转义：`x%5By%5Dz%7Bq%7D%7Cw%5Es%60v%22u%3Ct%3Eu%23r%3Fs` |
+
+也就是说：字母、数字与 `-._~!$&'()*+,;=:@/` 照写，其余（空格、`%`、其余标点、
+所有非 ASCII）写成字节。顺带一提：`Slashify` 早就写在同一个文件里而一直没人调
+用 —— 它是为这个写的。
+
+**`toURL()` 修不了**：COMO 没有任何 coclass 服务 `IURL`
+（`como/net/IURL.cdl` 自己就写着那些方法需要 `IURLConnection` 与
+`URLStreamHandler`，两者都没有），所以没有东西可交。已把它改成**拒绝** ——
+答 `E_UNSUPPORTED_OPERATION_EXCEPTION`，而不是继续空答办成。
+
+**红绿对照**：
+
+| 目标 | 改前 | 改后 |
+|---|---|---|
+| 迁来的 3 例（`test_toURI`、`test_toURI2`、转义） | **3/3 红**：全部 `(nothing was handed over)` | 通过 |
+| 自己写的 1 例（`toURL` 必须拒绝而不是空交） | —— | 通过，守着「不许再空答办成」 |
+
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1226,7 +1289,13 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    - **依赖测试端匿名子类/桩的**：`LinkedHashMap.test_putAll_Ljava_util_Map_Null`
      需要一个「`size()` 答 10 而 `entrySet()` 答 null」的 `IMap` 桩 —— 判定为
      本批最可能一发命中的（见 §8），本轮没做。
-9. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
+9. **`FileTest` 的 `test_toURL` / `test_toURL2` 迁不过来（本轮）**：COMO 有
+   `como::net::IURL` 这个接口，但**没有任何 coclass 服务它** —— `IURL.cdl` 自己就写着
+   那些方法需要 `IURLConnection`、`IInputStream` 与 `IURLStreamHandlerFactory`，三者都没有。
+   所以 `File::ToURL()` 交不出东西：本轮把它改成**拒绝**
+   （`E_UNSUPPORTED_OPERATION_EXCEPTION`），而不是原先那种「答 NOERROR 而出参一个字都没写」。
+   `test_toURI` / `test_toURI2` 反过来是能迁的，本轮迁了，见 §3.7 与 §5.11。
+10. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
    `test_spliterator_*`（无 `ForEach`、无 Spliterator）；`testSerializationSelf`
    （COMO 没有 Java 序列化）；`test_putAllLjava_util_Map_Null` 与
    `test_putAllLjava_util_Map` 里的 `MockMap`（要测试端桩 `IMap`）；
@@ -1288,13 +1357,15 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2563** 例（本轮 +55：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2567** 例（本轮 +59：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
-float 与 double 各 18→19 —— 本轮 7 例全在这三处）。单项目标另跑过：
+float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例）。
+单项目标另跑过：
 testFile 11/11（含本轮 5 例）、testVector 19/19（含本轮 3 例）、
-testStringBuilder 13/13（含本轮 5 例）、testFloat 19/19、testDouble 19/19
+testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、
+testFile 15/15（含本轮 4 例）
 （各含本轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、

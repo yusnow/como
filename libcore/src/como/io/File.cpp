@@ -24,11 +24,14 @@
 #include "como/io/DeleteOnExitHook.h"
 #include "como/io/File.h"
 #include "como/util/CArrayList.h"
+#include "como/net/CURI.h"
 #include "como.core.ICharSequence.h"
 #include "como.core.ILong.h"
 #include "como.security.IPermission.h"
 #include "como.util.IList.h"
 #include <comolog.h>
+#include <cstdio>
+#include <string>
 
 using como::core::CoreUtils;
 using como::core::CRuntimePermission;
@@ -41,6 +44,8 @@ using como::core::Math;
 using como::core::StringUtils;
 using como::core::System;
 using como::io::IID_ISerializable;
+using como::net::CURI;
+using como::net::IID_IURI;
 using como::security::IID_IPermission;
 using como::security::IPermission;
 using como::util::CArrayList;
@@ -324,16 +329,122 @@ String File::Slashify(
     return p;
 }
 
+/**
+ * The characters that may stand in the path of a URI as they are: what
+ * RFC 3986 calls unreserved and sub-delims, the ':' and '@' a path may
+ * hold, and the '/' that holds its parts apart. Everything else - a space,
+ * a '%', the rest of the punctuation, and every character that is not
+ * ASCII - is written out as the bytes of it instead.
+ */
+static Boolean StandsOnItsOwnInThePathOfAUri(
+    /* [in] */ Char c)
+{
+    if ((c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z') ||
+        (c >= U'0' && c <= U'9')) {
+        return true;
+    }
+    switch (c) {
+        case U'-':
+        case U'.':
+        case U'_':
+        case U'~':
+        case U'!':
+        case U'$':
+        case U'&':
+        case U'\'':
+        case U'(':
+        case U')':
+        case U'*':
+        case U'+':
+        case U',':
+        case U';':
+        case U'=':
+        case U':':
+        case U'@':
+        case U'/':
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * A path written out the way it may stand in a URI: each character that
+ * cannot stand there takes its place as the UTF-8 bytes of it, a '%' and
+ * two hexadecimal digits for every byte, which is what java/net/URI.java
+ * does with a path handed to it. The digits are the upper case ones it
+ * writes ("%20" for a space, "%E2%82%AC" for the euro sign).
+ */
+static String QuotedForAUri(
+    /* [in] */ const String& path)
+{
+    std::string quoted;
+    for (Integer i = 0; i < path.GetLength(); i++) {
+        Char c = path.GetChar(i);
+        if (StandsOnItsOwnInThePathOfAUri(c)) {
+            quoted += static_cast<char>(c);
+            continue;
+        }
+        char bytes[8];
+        Integer size = String::GetByteSize(c);
+        String::WriteUTF8Bytes(bytes, c, size);
+        for (Integer j = 0; j < size; j++) {
+            char escape[4];
+            unsigned int byte = static_cast<unsigned char>(bytes[j]);
+            snprintf(escape, sizeof(escape), "%%%02X", byte);
+            quoted += escape;
+        }
+    }
+    return String(quoted.c_str(), static_cast<Integer>(quoted.length()));
+}
+
 ECode File::ToURL(
     /* [out] */ AutoPtr<IURL>& url)
 {
-    return NOERROR;
+    /**
+     * Nothing serves IURL: como/net/IURL.cdl says as much of the methods
+     * that would need an IURLConnection and a URLStreamHandler, neither of
+     * which COMO has. So there is nothing there to hand over - and to say
+     * that this was done while handing over nothing, which is what it used
+     * to answer, is the one answer a caller cannot be given. It is refused
+     * instead.
+     */
+    Logger::E("File", "toURL() is asked of a URL, and there is none to give");
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
 }
 
 ECode File::ToURI(
     /* [out] */ AutoPtr<IURI>& id)
 {
-    return NOERROR;
+    /**
+     * java/io/File.java hands the place over to URI as a path of the scheme
+     * "file": what it hands over is this place made absolute, its separators
+     * turned into '/' and a '/' put at its end when it is a directory, and
+     * URI is what quotes it. Nothing straightens out the "." and ".." that
+     * stand in the path, and nothing asks whether such a place is there.
+     *
+     * The scheme has no authority of its own, so what comes of it reads
+     * "file:/the/path" and not "file:///the/path". A path that starts with
+     * two slashes is one of those network paths, and two more are put in
+     * front of it, as they are there.
+     */
+    AutoPtr<IFile> absolute;
+    FAIL_RETURN(GetAbsoluteFile(absolute));
+
+    Boolean isDirectory;
+    FAIL_RETURN(absolute->IsDirectory(isDirectory));
+
+    String path;
+    FAIL_RETURN(absolute->GetPath(path));
+
+    String sp = Slashify(path, isDirectory);
+    if (sp.StartsWith("//")) {
+        sp = String("//") + sp;
+    }
+
+    id = nullptr;
+    return CURI::New(String("file:") + QuotedForAUri(sp), IID_IURI,
+            (IInterface**)&id);
 }
 
 ECode File::CanRead(
