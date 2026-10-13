@@ -520,17 +520,30 @@ static Json Say(
  * or one way of making one, which is what a constructor is - out of the
  * IMetaMethod both of them answer to.
  */
+/**
+ * The text of a name the metadata answered, which is nothing at all when
+ * what it answered was nothing: a String that holds no bytes hands out no
+ * characters, and a std::string cannot be made out of no characters at all -
+ * it is thrown out of, which took one of these tests down the first time a
+ * component answered a name this way.
+ */
+static std::string TextOf(
+    /* [in] */ const String& text)
+{
+    return text.IsNull() ? std::string() : std::string(text.string());
+}
+
 static bool ViewOfMethod(
     /* [in] */ IMetaMethod* method,
     /* [out] */ MethodView& view)
 {
     String mName;
     if (SUCCEEDED(method->GetName(mName))) {
-        view.name = mName.string();
+        view.name = TextOf(mName);
     }
     String sig;
     if (SUCCEEDED(method->GetSignature(sig))) {
-        view.signature = sig.string();
+        view.signature = TextOf(sig);
     }
     Integer outNumber = 0;
     if (SUCCEEDED(method->GetOutArgumentsNumber(outNumber))) {
@@ -558,7 +571,7 @@ static bool ViewOfMethod(
         pv.index = (int)p;
         String pName;
         if (SUCCEEDED(param->GetName(pName))) {
-            pv.name = pName.string();
+            pv.name = TextOf(pName);
         }
         TypeKind pKind = TypeKind::Unknown;
         if (SUCCEEDED(param->GetTypeKind(pKind))) {
@@ -572,7 +585,7 @@ static bool ViewOfMethod(
         if (SUCCEEDED(param->GetType(type)) && (nullptr != type)) {
             String tName;
             if (SUCCEEDED(type->GetName(tName))) {
-                pv.typeName = tName.string();
+                pv.typeName = TextOf(tName);
             }
             AutoPtr<IMetaType> elemType;
             if (SUCCEEDED(type->GetElementType(elemType)) &&
@@ -674,11 +687,11 @@ ECode Bridge::Attach(
         CapabilityView cap;
         String name;
         if (SUCCEEDED(klass->GetName(name))) {
-            cap.coclassName = name.string();
+            cap.coclassName = TextOf(name);
         }
         String ns;
         if (SUCCEEDED(klass->GetNamespace(ns))) {
-            cap.ns = ns.string();
+            cap.ns = TextOf(ns);
         }
         cap.component = path;
 
@@ -692,7 +705,7 @@ ECode Bridge::Attach(
                     }
                     String intfName;
                     if (SUCCEEDED(intfs[i]->GetName(intfName))) {
-                        cap.interfaces.push_back(intfName.string());
+                        cap.interfaces.push_back(TextOf(intfName));
                     }
                 }
             }
@@ -769,7 +782,7 @@ ECode Bridge::Attach(
                 EnumView view;
                 String eName;
                 if (SUCCEEDED(enums[e]->GetName(eName))) {
-                    view.name = eName.string();
+                    view.name = TextOf(eName);
                 }
                 Integer enumrNumber = 0;
                 if (SUCCEEDED(enums[e]->GetEnumeratorNumber(enumrNumber)) &&
@@ -785,7 +798,7 @@ ECode Bridge::Attach(
                             (void)enumrs[r]->GetName(rName);
                             (void)enumrs[r]->GetValue(rValue);
                             view.enumerators.push_back(
-                                        std::make_pair(rName.string(), (int)rValue));
+                                        std::make_pair(TextOf(rName), (int)rValue));
                         }
                     }
                 }
@@ -1797,7 +1810,7 @@ Json ReadOutput(
             if (atString < slots.vs.size()) {
                 v = slots.vs[atString++];
             }
-            JSet(out, "value", JStr(v.string()));
+            JSet(out, "value", JStr(TextOf(v)));
             break;
         }
         case TypeKind::CoclassID: {
@@ -1894,7 +1907,7 @@ Json ReadOutput(
                         JPush(items, JBool(((Boolean*)t.mData)[i]));
                         break;
                     case TypeKind::String:
-                        JPush(items, JStr(((String*)t.mData)[i].string()));
+                        JPush(items, JStr(TextOf(((String*)t.mData)[i])));
                         break;
                     default:
                         break;

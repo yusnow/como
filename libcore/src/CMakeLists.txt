@@ -177,6 +177,8 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLong.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CTimeUnit.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CSemaphore.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CArrayBlockingQueue.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CLinkedBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp

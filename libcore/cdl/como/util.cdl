@@ -91,6 +91,7 @@ include "como/util/concurrent/IConcurrentLinkedQueue.cdl"
 include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
 include "como/util/concurrent/ITimeUnit.cdl"
+include "como/util/concurrent/IBlockingQueue.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
 include "como/util/concurrent/ISemaphore.cdl"
@@ -2205,14 +2206,88 @@ coclass CSemaphore
     /**
      * Creates a semaphore with permits of them going, fair when fair is
      * true.
-     *
-     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when permits is negative.
      */
     Constructor(
         [in] Integer permits,
         [in] Boolean fair);
 
     interface ISemaphore;
+}
+
+/**
+ * The coclass of a queue that waits and can hold no more than it was made
+ * to hold, the counterpart of
+ * java.util.concurrent.ArrayBlockingQueue, see
+ * libcore/luni java/util/concurrent/ArrayBlockingQueue.java.
+ *
+ * It is served by the same implementation as CLinkedBlockingQueue, which is
+ * told what to hold and whether to be fair: what this one adds is that it
+ * must be told how much to hold, and that it can be made fair.
+ */
+coclass CArrayBlockingQueue
+{
+    //@CArrayBlockingQueue_1#
+    /**
+     * Creates a queue that holds no more than capacity elements, one that
+     * is not fair.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when capacity is not positive,
+     * which is what java raises there as IllegalArgumentException.
+     */
+    Constructor(
+        [in] Integer capacity);
+
+    //@CArrayBlockingQueue_2#
+    /**
+     * Creates a queue that holds no more than capacity elements, fair when
+     * fair is true: a fair one hands the room, or the element, to the thread
+     * that has waited longest for it.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when capacity is not positive.
+     */
+    Constructor(
+        [in] Integer capacity,
+        [in] Boolean fair);
+
+    interface IBlockingQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
+ * The coclass of a queue that waits and holds as much as an Integer can
+ * count unless it is made to hold less, the counterpart of
+ * java.util.concurrent.LinkedBlockingQueue, see
+ * libcore/luni java/util/concurrent/LinkedBlockingQueue.java.
+ *
+ * It is served by the same implementation as CArrayBlockingQueue. What
+ * differs from java is that java cannot make a linked one fair either - so
+ * there is no fair one here - and that java takes and puts through two
+ * locks at once where this one uses the one.
+ */
+coclass CLinkedBlockingQueue
+{
+    //@CLinkedBlockingQueue_1#
+    /**
+     * Creates a queue that holds as much as an Integer can count, one that
+     * is not fair.
+     */
+    Constructor();
+
+    //@CLinkedBlockingQueue_2#
+    /**
+     * Creates a queue that holds no more than capacity elements.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when capacity is not positive.
+     */
+    Constructor(
+        [in] Integer capacity);
+
+    interface IBlockingQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
 }
 
 } // namespace concurrent

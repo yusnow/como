@@ -25,6 +25,7 @@ include_directories(
 )
 
 set(SOURCES
+    BlockingQueue.cpp
     ConcurrentHashMap.cpp
     ConcurrentLinkedQueue.cpp
     Helpers.cpp

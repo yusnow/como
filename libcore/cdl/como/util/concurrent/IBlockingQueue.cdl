@@ -1,0 +1,143 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a queue that waits: what goes in waits for room and what
+ * comes out waits for something to be there, the counterpart of
+ * java.util.concurrent.BlockingQueue, see libcore/luni
+ * java/util/concurrent/BlockingQueue.java.
+ *
+ * A class that answers this contract answers the queue contract too - Add,
+ * Element, Offer, Peek, Poll and Remove are those of IQueue, and this one is
+ * only the part that waits, which is the part that makes a queue the thing a
+ * pool of threads takes its work from.
+ *
+ * What is put in and taken out is counted one at a time and answered in the
+ * order it went in. Every call that waits lets an interrupt end the wait, the
+ * way java answers InterruptedException, and leaves the queue as it was.
+ *
+ * A null element is refused by every call that takes one: none of these
+ * queues holds nothing as an element, which is what java does and says of
+ * them.
+ */
+/*
+ * @Involve interface como::util::IQueue;
+ * @Involve interface como::util::ICollection;
+ * @Involve interface como::core::IIterable;
+ */
+[
+    version(0.1.0)
+]
+interface IBlockingQueue
+{
+    /**
+     * Puts the element at the tail of the queue, waiting until there is room
+     * for it, and answering only once it is in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Put(
+        [in] IInterface* e);
+
+    /**
+     * Puts the element at the tail of the queue, waiting no longer than
+     * timeout, counted in the way unit counts, for there to be room for it.
+     * changed is answered as true when it went in and as false when the time
+     * ran out first.
+     *
+     * A timeout that is not positive is no error and no wait: it is asked
+     * once, there and then, which is what
+     * java.util.concurrent.BlockingQueue.offer does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element or unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Offer(
+        [in] IInterface* e,
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Takes the element at the head of the queue out and answers it, waiting
+     * until there is one.
+     *
+     * Returns E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Take(
+        [out] IInterface&& head);
+
+    /**
+     * Takes the element at the head of the queue out and answers it, waiting
+     * no longer than timeout, counted in the way unit counts, for there to be
+     * one. A null handle is answered when the time ran out first.
+     *
+     * A timeout that is not positive is no error and no wait, as with Offer.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Poll(
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] IInterface&& head);
+
+    /**
+     * Answers how many more elements the queue would take without having to
+     * wait, which for a queue that has no end is the most an Integer can
+     * hold.
+     *
+     * Always answers NOERROR.
+     */
+    RemainingCapacity(
+        [out] Integer& capacity);
+
+    /**
+     * Takes every element out of the queue and puts it in the collection c,
+     * in the order they would have come out, and answers how many that was.
+     * Nothing is waited for: what is there is taken and no more.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when c is this queue, the way
+     * java.util.concurrent.BlockingQueue.drainTo answers by raising
+     * IllegalArgumentException.
+     */
+    DrainTo(
+        [in] ICollection* c,
+        [out] Integer* number = nullptr);
+
+    /**
+     * Takes no more than maxElements elements out of the queue and puts them
+     * in the collection c, and answers how many that was.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when c is this queue or maxElements is
+     * not positive.
+     */
+    DrainTo(
+        [in] ICollection* c,
+        [in] Integer maxElements,
+        [out] Integer* number = nullptr);
+}
+
+}
+}
+}
