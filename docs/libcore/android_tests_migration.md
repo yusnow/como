@@ -113,7 +113,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
                      本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
                      LineReader::ReadLine 的续行处理与 Java 同（不是没实现） |
-| CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
+| CThread | ThreadTest | 39 | 16 | 部分迁移 | 16 例散在 threadgroup/runtime/client 等目录里，按类名计数会漏掉它 |  |
 | CFloat | FloatTest | 38 | 19 | 已迁移并通过 | 前几轮：4 例（equals/compareTo 位语义，改前 4/4 红）。
                      本轮 1 例：实例的 ToString 原先走 `"%f"`（1.5f 写出 "1.500000"，Java 写 "1.5"），
                      与本 coclass 自己的静态方法答的不是同一个东西 —— 已改，见 §5.10。
@@ -157,7 +157,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CAtomicLong | AtomicLongTest | 20 | 13 | 尚未迁移 |  |
 | CAtomicInteger | AtomicIntegerTest | 20 | 14 | 尚未迁移 |  |
 | CSystem | SystemTest | 19 | 4 | 尚未迁移 |  |
-| CDataInputStream | DataInputStreamTest | 19 | 0 | 尚未迁移 |  |
+| CDataInputStream | DataInputStreamTest | 19 | 28 | 部分迁移 | 28 例在 datastream 目录里，与 DataOutputStream 共用 —— 按类名计数会漏掉它 |  |
 | CThreadGroup | ThreadGroupTest | 18 | 5 | 尚未迁移 |  |
 | CStringBuffer | StringBufferTest | 18 | 10 | 尚未迁移 |  |
 | CDateFormatSymbols | DateFormatSymbolsTest | 18 | 6 | 尚未迁移 |  |
@@ -166,10 +166,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
 | CChoiceFormat | ChoiceFormatTest | 16 | 11 | 尚未迁移 |  |
 | CConstructor | ConstructorTest | 15 | 4 | 尚未迁移 |  |
-| CDataOutputStream | DataOutputStreamTest | 15 | 0 | 尚未迁移 |  |
+| CDataOutputStream | DataOutputStreamTest | 15 | 28 | 部分迁移 | 同上，与 DataInputStream 共用 datastream 目录 |  |
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
 | CLinkedHashSet | LinkedHashSetTest | 15 | 15 | 尚未迁移 |  |
-| CBufferedReader | BufferedReaderTest | 14 | 0 | 尚未迁移 |  |
+| CBufferedReader | BufferedReaderTest | 14 | 8 | 部分迁移 | 本轮 8 例（见 §6），与 JDK 逐字一致，无缺陷 |  |
 | CStringTokenizer | StringTokenizerTest | 14 | 7 | 尚未迁移 |  |
 | CFileInputStream | FileInputStreamTest | 13 | 10 | 尚未迁移 |  |
 | CBufferedInputStream | BufferedInputStreamTest | 13 | 17 | 尚未迁移 |  |
@@ -591,10 +591,14 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      `toLongArray` 一处一并写上），1 例自己写的区间校验。**改前改后都绿** ——
                      BitSet 与 JDK 逐字一致，本轮没有缺陷；期望值全部由本机 JDK 的
                      `java.util.BitSet` 打出，不是推出来的。详见 §6 |
+| 本轮 | CBufferedReader | 8 | 迁自 `BufferedReaderTest`（`readLine` 的三种行尾与缓冲区边界、
+                     `mark`/`reset`、`skip`、`ready`、一次读一个字符、读进数组）。**改前改后
+                     都绿** —— 期望值全部由本机 JDK 的 `java.io.BufferedReader` 打出。
+                     新建 `test/libcore/como/io/bufferedreader` 目录（此前一个用例都没有）。详见 §6 |
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 144 个用例，全部实际执行。
+累计新增 152 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1023,6 +1027,15 @@ JDK 17 的 `java.io.File.toURI()` 打出来的：
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
 
+- **`CBufferedReader`（本轮 8 例，0 → 8，改前改后都绿）**：`ReadLine` 认 `\n`、
+  `\r\n` 与光杆 `\r` 三种行尾且不把行尾交回去、空行是行、文末没有行尾的那一行也是行；
+  **行尾跨在缓冲区边上**（缓冲区 4 个字符而文本里 `\r` 落在这一口的末尾、`\n` 落在下一口的
+  开头）也接得上 —— Java 是靠 `skipLF` 记着这件事的，COMO 记着；`Mark`/`Reset`（连
+  `fill()` 里「越过 readAheadLimit 就把标记作废」都照搬了）、`Skip`（要跳的比有的多，
+  就跳掉剩下的）、`Ready`、一次读一个字符、读进一个数组。
+  **我第一版期望写错了**：缓冲区 4、mark 在第 2 位之后又读了 3 个字符，我断言还能 reset
+  回来，而 `delta(2) >= readAheadLimit(2)` —— Java 在这一步同样把标记作废（JDK 的
+  `fill()` 白纸黑字）。是期望错了，不是实现错了。
 - **`CBitSet`（本轮 10 例，改前改后都绿）**：`ToString`（`{0, 1, 2, 3, 4}`、
   `{0, 64, 128}` 这类跨词的）、`GetHashCode`（从 1234 起，每个词乘上它的位置再异或 ——
   所以 `{64}` 是 1232 而 `{0, 64, 128}` 又回到 1234）、`Get(from,to)`（交回的那一份
@@ -1373,17 +1386,17 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2577** 例（本轮 +69：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2585** 例（本轮 +77：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
 float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例；
-bitset 17→27 —— 本轮 10 例，全部绿）。
+bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例）。
 单项目标另跑过：
 testVector 19/19（含前几轮 3 例）、
 testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、
 testFile 15/15（含前几轮 5 例与上一轮 4 例）、
-testBitSet 27/27（含本轮 10 例，改前改后都绿）
+testBitSet 27/27（含本轮 10 例）、testBufferedReader 8/8（本轮新建目录，8 例）
 （各含前几轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
