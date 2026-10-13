@@ -84,7 +84,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
 | CLong | LongTest | 44 | 7 | 尚未迁移 |  |
-| CProperties | PropertiesTest | 42 | 21 | 尚未迁移 |  |
+| CProperties | PropertiesTest | 42 | 21 | 部分迁移 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
+                     stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 ↔ 实现」
+                     这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
+                     harmony-tests 无用例）与 store 的 12 个转义场景未迁。
+                     本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
+                     LineReader::ReadLine 的续行处理与 Java 同（不是没实现） |
 | CThread | ThreadTest | 39 | 0 | 尚未迁移 |  |
 | CFloat | FloatTest | 38 | 11 | 已迁移并通过 | 本轮：同上的 Float 版，4 例（改前 4/4 红） |
 | CDouble | DoubleTest | 38 | 12 | 已迁移并通过 | 本轮：equals/compareTo 位语义，4 例（改前 4/4 红） |
