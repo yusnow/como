@@ -27,12 +27,14 @@
 #include "como.util.IIterator.h"
 #include "como.util.IMap.h"
 #include "como.util.IMapEntry.h"
+#include "como.util.IComparator.h"
 #include "como.util.INavigableMap.h"
 #include "como.util.INavigableSet.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include "como.util.ISortedSet.h"
 #include "como.util.ITreeMap.h"
+#include <string.h>
 #include <comoobj.h>
 #include <gtest/gtest.h>
 
@@ -43,6 +45,8 @@ using como::core::ICharSequence;
 using como::core::IInteger;
 using como::core::StringUtils;
 using como::util::CHashMap;
+using como::util::IComparator;
+using como::util::IID_IComparator;
 using como::util::CSimpleEntry;
 using como::util::CTreeMap;
 using como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
@@ -1813,6 +1817,151 @@ TEST(TreeMapTest, TakingOutOfAWindowTakesOutOfTheMapWhatTheWindowHolds)
 
     // The window itself has closed in by both ends it lost.
     ExpectWalkAndSize(IMap::Probe(window), {4, 5, 6});
+}
+
+
+//-----------------------------------------------------------------------------
+// The test below is carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/TreeMapTest.java
+//-----------------------------------------------------------------------------
+
+/**
+ * TreeMapTest.MockComparatorNullTolerable: nothing is a key it knows how to
+ * compare, and it sorts before every other key.
+ */
+class NullTolerableComparator
+    : public Object
+    , public IComparator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Compare(
+        /* [in] */ IInterface* o1,
+        /* [in] */ IInterface* o2,
+        /* [out] */ Integer& cmp) override
+    {
+        if (o1 == o2) {
+            cmp = 0;
+            return NOERROR;
+        }
+        if (nullptr == o1) {
+            cmp = -1;
+            return NOERROR;
+        }
+        if (nullptr == o2) {
+            cmp = 1;
+            return NOERROR;
+        }
+        String s1, s2;
+        ICharSequence::Probe(o1)->ToString(s1);
+        ICharSequence::Probe(o2)->ToString(s2);
+        cmp = strcmp(s1.string(), s2.string());
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& isEqual) override
+    {
+        isEqual = IComparator::Probe(obj) == static_cast<IComparator*>(this);
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(NullTolerableComparator, Object, IComparator);
+
+/**
+ * Android TreeMapTest.test_subMap_NullTolerableComparator: a map that is told
+ * apart by a comparator which can compare a key that is nothing holds such a
+ * key, and it can be looked at through a window one of whose ends is that
+ * key - whether an end is a key the map can be asked about is for the
+ * comparator to say, not for the map to decide on its own.
+ */
+TEST(TreeMapTest, AWindowAskedForAKindOfKeyTheComparatorCanCompare)
+{
+    AutoPtr<IComparator> comparator = new NullTolerableComparator();
+
+    AutoPtr<IMap> map;
+    EXPECT_EQ(NOERROR, CTreeMap::New(comparator, IID_IMap, (IInterface**)&map));
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<INavigableMap> navMap = INavigableMap::Probe(map);
+    ASSERT_NE(nullptr, navMap.Get());
+
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key1")),
+            BoxStr(String("value1"))));
+    EXPECT_EQ(NOERROR, map->Put(nullptr, BoxStr(String("value2"))));
+
+    AutoPtr<INavigableMap> window;
+    EXPECT_EQ(NOERROR, navMap->SubMap(nullptr, true,
+            BoxStr(String("key1")), true, window));
+    ASSERT_NE(nullptr, window.Get()) << "an end that is nothing is one the"
+            << " comparator can compare";
+
+    AutoPtr<IMap> windowAsMap = IMap::Probe(window);
+    ASSERT_NE(nullptr, windowAsMap.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, windowAsMap->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, windowAsMap->Get(BoxStr(String("key1")), value));
+    EXPECT_STREQ("value1", UnboxStr(value).string());
+    value = nullptr;
+    EXPECT_EQ(NOERROR, windowAsMap->Get(nullptr, value));
+    EXPECT_STREQ("value2", UnboxStr(value).string());
+
+    // What is put in the map afterwards is seen in the window, as it is in
+    // any other window: it is a way of looking at the map.
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key0")),
+            BoxStr(String("value3"))));
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key3")),
+            BoxStr(String("value4"))));
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key4")),
+            BoxStr(String("value5"))));
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key5")),
+            BoxStr(String("value6"))));
+    EXPECT_EQ(NOERROR, map->Put(BoxStr(String("key6")),
+            BoxStr(String("value7"))));
+    EXPECT_EQ(NOERROR, windowAsMap->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // The end that is nothing can be left out of it too.
+    AutoPtr<INavigableMap> narrower;
+    EXPECT_EQ(NOERROR, navMap->SubMap(nullptr, false,
+            BoxStr(String("key1")), true, narrower));
+    ASSERT_NE(nullptr, narrower.Get());
+    EXPECT_EQ(NOERROR, IMap::Probe(narrower)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // And it is an end the map can be cut at on its own: everything up to
+    // nothing is the pair that nothing is the key of.
+    AutoPtr<INavigableMap> head;
+    EXPECT_EQ(NOERROR, navMap->HeadMap(nullptr, true, head));
+    ASSERT_NE(nullptr, head.Get());
+    EXPECT_EQ(NOERROR, IMap::Probe(head)->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // A map that is told apart by nothing but the keys themselves is another
+    // matter: there is nothing there to compare, so an end that is nothing is
+    // refused, the way java/util/TreeMap.java refuses it.
+    AutoPtr<IMap> natural;
+    EXPECT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&natural));
+    ASSERT_NE(nullptr, natural.Get());
+    AutoPtr<INavigableMap> naturalNav = INavigableMap::Probe(natural);
+    ASSERT_NE(nullptr, naturalNav.Get());
+
+    AutoPtr<INavigableMap> refused;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, naturalNav->SubMap(nullptr, true,
+            BoxStr(String("key1")), true, refused));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            naturalNav->HeadMap(nullptr, true, refused));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            naturalNav->TailMap(nullptr, true, refused));
 }
 
 int main(int argc, char **argv)

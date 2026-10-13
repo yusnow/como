@@ -742,7 +742,17 @@ ECode TreeMap::SubMap(
     /* [in] */ Boolean toInclusive,
     /* [out] */ AutoPtr<INavigableMap>& submap)
 {
-    if ((nullptr == fromKey) || (nullptr == toKey)) {
+    /**
+     * Whether an end is a key the map can be asked about is for the
+     * comparator to say, the way java/util/TreeMap.java leaves it to
+     * compare(): a comparator that knows how to compare a key that is nothing
+     * makes such an end a perfectly good one to cut the map at (a map with
+     * such a comparator holds that key, see Put). It is only a map with no
+     * comparator that has nothing to compare with, and that is what is
+     * refused here.
+     */
+    if ((nullptr == mComparator) &&
+            ((nullptr == fromKey) || (nullptr == toKey))) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -762,8 +772,9 @@ ECode TreeMap::HeadMap(
 {
     // NavigableSubMap is built here with fromStart set, so the type check it
     // makes is compare(hi, hi) - and a key that is not there is a
-    // NullPointerException, as it is in java/util/TreeMap.java.
-    if (nullptr == toKey) {
+    // NullPointerException when there is no comparator to compare it with.
+    // A comparator that can compare such a key is asked instead (see SubMap).
+    if ((nullptr == mComparator) && (nullptr == toKey)) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -782,8 +793,9 @@ ECode TreeMap::TailMap(
     /* [out] */ AutoPtr<INavigableMap>& tailmap)
 {
     // As with headMap: the type check is compare(lo, lo), and a key that is
-    // not there is a NullPointerException.
-    if (nullptr == fromKey) {
+    // not there is a NullPointerException when there is no comparator to
+    // compare it with.
+    if ((nullptr == mComparator) && (nullptr == fromKey)) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -801,7 +813,11 @@ ECode TreeMap::SubMap(
     /* [in] */ IInterface* toKey,
     /* [out] */ AutoPtr<ISortedMap>& submap)
 {
-    if ((nullptr == fromKey) || (nullptr == toKey)) {
+    // The same question, asked of the two ends at once: whether they are keys
+    // the map can be asked about is for the comparator to say (see the other
+    // SubMap).
+    if ((nullptr == mComparator) &&
+            ((nullptr == fromKey) || (nullptr == toKey))) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
@@ -845,7 +861,15 @@ Integer TreeMap::Compare(
     /* [in] */ IInterface* k1,
     /* [in] */ IInterface* k2)
 {
-    Integer cmp;
+    /**
+     * The answer is a standing order, not an ECode, so nothing tells the
+     * caller that the two were not compared at all: it used to be left at
+     * whatever the stack held, and a walker of the tree was sent down a branch
+     * chosen by that. Nothing is said to be the order they stand in when
+     * whoever was asked declines to say - which is the answer a comparison
+     * that is refused leaves behind, and not a random one.
+     */
+    Integer cmp = 0;
     if (nullptr == mComparator) {
         IComparable::Probe(k1)->CompareTo(k2, cmp);
     } else {
@@ -2011,7 +2035,14 @@ ECode TreeMap::NavigableSubMap::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
-    if (nullptr == key) {
+    /**
+     * A key that is nothing is one the comparator may well be able to
+     * compare, and then it is a key like any other: whether it is refused is
+     * for the comparator to say, the way TreeMap::Put leaves it to the
+     * comparator. A map with no comparator has nothing to compare such a key
+     * with, and that is what is refused here.
+     */
+    if ((nullptr == key) && (nullptr == mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -2027,7 +2058,14 @@ ECode TreeMap::NavigableSubMap::Put(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    if (nullptr == key) {
+    /**
+     * A key that is nothing is one the comparator may well be able to
+     * compare, and then it is a key like any other: whether it is refused is
+     * for the comparator to say, the way TreeMap::Put leaves it to the
+     * comparator. A map with no comparator has nothing to compare such a key
+     * with, and that is what is refused here.
+     */
+    if ((nullptr == key) && (nullptr == mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -2042,7 +2080,14 @@ ECode TreeMap::NavigableSubMap::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    if (nullptr == key) {
+    /**
+     * A key that is nothing is one the comparator may well be able to
+     * compare, and then it is a key like any other: whether it is refused is
+     * for the comparator to say, the way TreeMap::Put leaves it to the
+     * comparator. A map with no comparator has nothing to compare such a key
+     * with, and that is what is refused here.
+     */
+    if ((nullptr == key) && (nullptr == mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -2057,7 +2102,14 @@ ECode TreeMap::NavigableSubMap::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
-    if (nullptr == key) {
+    /**
+     * A key that is nothing is one the comparator may well be able to
+     * compare, and then it is a key like any other: whether it is refused is
+     * for the comparator to say, the way TreeMap::Put leaves it to the
+     * comparator. A map with no comparator has nothing to compare such a key
+     * with, and that is what is refused here.
+     */
+    if ((nullptr == key) && (nullptr == mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -2297,7 +2349,9 @@ ECode TreeMap::NavigableSubMap::EntrySetView::Contains(
     }
     AutoPtr<IInterface> key;
     entry->GetKey(key);
-    if (nullptr == key) {
+    // As with the map this is a view of: whether a key that is nothing is
+    // one that can be asked about is for the comparator to say.
+    if ((nullptr == key) && (nullptr == mOwner->mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap::EntrySetView", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -2331,7 +2385,9 @@ ECode TreeMap::NavigableSubMap::EntrySetView::Remove(
     }
     AutoPtr<IInterface> key;
     entry->GetKey(key);
-    if (nullptr == key) {
+    // As with the map this is a view of: whether a key that is nothing is
+    // one that can be asked about is for the comparator to say.
+    if ((nullptr == key) && (nullptr == mOwner->mMap->mComparator)) {
         Logger::E("TreeMap::NavigableSubMap::EntrySetView", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }

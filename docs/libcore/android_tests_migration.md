@@ -63,8 +63,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
                      COMO 没有 binarySearch/sort/shuffle/rotate/max/min/frequency 等静态方法，
                      能迁的只是不可改包装与同步包装那一族，见 §3.5 |
-| CTreeMap | TreeMapTest | 99 | 33 | 部分迁移 | 前几轮：空键缺陷已修；本轮：subMap(from>to) 应当拒绝却照答 NOERROR（已修，
-                     见 §5.4） |
+| CTreeMap | TreeMapTest | 99 | 34 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
+                     本轮 1 例：`test_subMap_NullTolerableComparator` —— **窗口的端点是不是一个能问的键，该由比较器说了算**，
+                     COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。剩 66 个方法未迁，见 §3.6 |
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
@@ -390,6 +391,40 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 
 **本轮新迁 2 例，覆盖 2 个方法。**
 
+### 3.6 `TreeMapTest` 逐方法映射（本轮）
+
+99 个方法。判定依据：`libcore/src/como/util/TreeMap.cpp`、
+`libcore/inc/como/util/TreeMap.h`。覆盖是按「现有 33 例各自断言了什么」判的。
+
+**不适用（4）**：`test_forEach`、`test_forEach_NPE`、`test_forEach_CME`（无
+`ForEach`）、`test_SubMap_Serializable`（无 Java 序列化）。
+
+**本轮新迁（1）**：`test_subMap_NullTolerableComparator`（见 §5.8）。
+
+**已被现有 33 例覆盖的（按 Android 方法名）**：`test_Constructor`、
+`test_ConstructorLjava_util_Comparator`、`test_ConstructorLjava_util_Map`、
+`test_ConstructorLjava_util_SortedMap`、`test_clear`、`test_clone`、
+`test_comparator`、`test_containsKeyLjava_lang_Object`、
+`test_firstKey`、`test_lastKey`、`test_firstEntry`、`test_lastEntry`、
+`test_pollFirstEntry`、`test_pollLastEntry`、`test_lowerEntry`、
+`test_lowerKey`、`test_floorEntry`、`test_floorKey`、`test_ceilingEntry`、
+`test_ceilingKey`、`test_higherEntry`、`test_higherKey`、
+`test_navigableKeySet`、`test_keySet`、`test_values`、`test_entrySet`、
+`test_entrySet_contains`、`test_equals`、`test_size`、
+`test_putAllLjava_util_Map`、`test_subMapLjava_lang_ObjectLjava_lang_Object`、
+`test_subMapLjava_lang_ObjectZLjava_lang_ObjectZ`、
+`test_subMap_Iterator`、`test_headMapLjava_lang_Object`、
+`test_headMapLjava_lang_ObjectZL`、`test_tailMapLjava_lang_Object`、
+`test_tailMapLjava_lang_ObjectZL`、`test_descendingMap_subMap`、
+`test_empty_subMap`、`test_invalidKeys`、`test_remove_throwsWhenNotComparable`、
+`test_remove_from_iterator`。
+
+**仍未覆盖（51）**：`test_containsValueLjava_lang_Object`、`test_getLjava_lang_Object`、
+`test_removeLjava_lang_Object`、`test_lastKey_after_subMap`、
+`test_subMap_Iterator2`、`test_subMap_values_size`、`test_values_1`、
+`test_31036`-类的边界组合，以及一大批「同一方法换一组数据」的重复条目。它们大多
+是已有用例的同形重复（数据不同、语义相同），本轮不重复迁，也不声称已覆盖。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -416,7 +451,8 @@ Android-removed` 注释块里（行 257、556），实际生效 35 个。判定�
 | 本轮 | CCollections | 2 | 1 例改前红（`CreateUnmodifiableSortedMap` 是空桩，已实现，见 §5.7）；1 例通过。
                      两例都做了变异验证：把工厂改回 `return nullptr`，那例立刻在
                      `ASSERT_NE(nullptr, frozen.Get())` 上变红 |
-累计新增 114 个用例，全部实际执行。
+| 本轮 | CTreeMap | 1 | 改前红（`SubMap` 一律拒空端点，连比较器认得空的那种也不许），已修，见 §5.8 |
+累计新增 115 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -656,6 +692,39 @@ static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
 （只有 `UnmodifiableSet`/`UnmodifiableList` 自己有），所以它是个抽象类，**单独立不
 起来** —— `values` 视图要包它的时候 `new` 不出来。补上这两个转发方法（都转给底下
 那个集合），与 `UnmodifiableSet` 的写法一致。
+
+### 5.8 `TreeMap` 的窗口一律拒绝空端点，连比较器认得「空」的那种也不许（本轮）
+
+**是怎么被够到的**：Android 的 `test_subMap_NullTolerableComparator` —— 给 TreeMap
+一个**认得空键**的比较器（Android 的 `MockComparatorNullTolerable`：空排在一切之前），
+放进去一对以空为键的东西，然后开一个以空为端点的窗口。Java 那边做得到：
+`java/util/TreeMap.java` 的 `subMap` 把端点交给 `NavigableSubMap` 的构造器，里面是
+`compare(lo, hi)` —— **能不能比，是比较器说了算**（`headMap`/`tailMap` 则是
+`typeCheck`，同样是 `compare(x, x)`）。COMO 原来在公开的六个入口（`SubMap` 两版、
+`HeadMap` 两版、`TailMap` 两版）第一句就写死「端点为空 → E_NULL_POINTER_EXCEPTION」，
+不问比较器。
+
+**这不只是与 Java 不同，是 COMO 自己前后不一致**：`TreeMap::Put` 对空键的做法正是
+「交给比较器裁决」（空树时叫一次 `compare(k, k)`，非空树时一路比下去），所以这个
+比较器**放得进**以空为键的一对，却开不出以空为端点的窗口。
+
+**改法**：六个入口的条件从「端点为空」改成「**没有比较器**且端点为空」——没有比较器
+就真的没有可比的东西，仍然拒（这一半由新用例后半段守着：自然序的 `SubMap`/
+`HeadMap`/`TailMap` 问空端点仍答 `E_NULL_POINTER_EXCEPTION`）；有比较器就让它判，
+它要是拒绝，`Constructor` 里的 `Compare` 会把那个回答传出来。
+
+**同一形态一并修的（7 处）**：`NavigableSubMap` 的 `Get`/`ContainsKey`/`Put`/
+`Remove` 与它的 `EntrySetView::Contains`/`Remove` 也是写死拒空键的，同一个理由，
+同样改成「没有比较器才拒」——否则窗口开得出来，往里问这个键又被拒（这条正是本轮
+用例先撞到的第二个红：`window->Get(nullptr)` 答 `E_NULL_POINTER_EXCEPTION`）。
+
+**顺带修的一处（无红绿对照，如实记）**：`TreeMap::Compare` 的 `Integer cmp` 没有
+初值，比较器或 `CompareTo` 拒绝时它原样返回栈上的东西，树的走向就由那个数决定。
+改成 `Integer cmp = 0`。没有对应的红证据：比较被拒本来就没有可观察的回答。
+
+**证据**：新用例改前在 `ASSERT_NE(nullptr, window.Get())` 上红（`SubMap` 答
+`E_NULL_POINTER_EXCEPTION`），修完六个入口之后又在 `Get(nullptr)` 上红（子表那四处），
+两处都修完 34/34 通过（既有 33 例一例没动）。
 
 ## 6. 本轮查过但没有缺陷的
 
@@ -966,9 +1035,10 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2547** 例（本轮 +38：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2548** 例（本轮 +39：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
-collections 8→10）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+collections 8→10；treemap 33→34）。单项目标另跑过：testArrayList 33/33、testHashtable 35/35、
+testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testCollections 10/10（含本轮 2 例）、testCharset 1/1（用了那个工厂）、
 testTreeMap 33/33、testVector 16/16、testLinkedList 27/27、
