@@ -1,0 +1,166 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+namespace locks {
+
+/**
+ * The contract of a lock that the thread which holds it may take again
+ * without putting itself to sleep, the counterpart of
+ * java.util.concurrent.locks.Lock, see libcore/luni
+ * java/util/concurrent/locks/Lock.java.
+ *
+ * Unlike the monitor every COMO object carries, which ISynchronize is the
+ * contract of, this one is taken and let go of by hand, can be asked for
+ * without waiting, and can be waited for no longer than a stretch of time;
+ * and more than one set of threads may wait on the same lock, each set on a
+ * condition of its own, made by NewCondition.
+ *
+ * A lock is let go of by the thread that took it and by no other thread:
+ * Unlock asked by a thread that does not hold it answers
+ * E_ILLEGAL_MONITOR_STATE_EXCEPTION and lets nothing go.
+ */
+[
+    version(0.1.0)
+]
+interface ILock
+{
+    /**
+     * Takes the lock, waiting until it is free if another thread holds it.
+     * A thread that already holds it may take it again, and then has to let
+     * it go as many times as it took it.
+     *
+     * Always answers NOERROR.
+     */
+    Lock();
+
+    /**
+     * Takes the lock, waiting until it is free, but not past an interrupt of
+     * the waiting thread: when one comes, nothing is taken and the answer is
+     * E_INTERRUPTED_EXCEPTION, the way
+     * java.util.concurrent.locks.Lock.lockInterruptibly answers by raising
+     * InterruptedException.
+     *
+     * Always answers NOERROR when the lock was taken.
+     */
+    LockInterruptibly();
+
+    /**
+     * Asks for the lock without waiting: taken is answered as true when the
+     * lock was free and is now held by the calling thread, and as false when
+     * another thread holds it, which is what
+     * java.util.concurrent.locks.Lock.tryLock answers.
+     *
+     * A thread that already holds the lock may ask for it again, and is
+     * answered true. Asking without waiting takes the lock ahead of threads
+     * that were waiting for it even when the lock is fair, which is what
+     * java.util.concurrent.locks.ReentrantLock.tryLock does and says of
+     * itself.
+     *
+     * Answers NOERROR whether the lock was taken or not.
+     */
+    TryLock(
+        [out] Boolean* taken = nullptr);
+
+    /**
+     * Asks for the lock and waits no longer than time, counted in the way
+     * unit counts, for it to be free. taken is answered as true when the lock
+     * was taken and as false when the time ran out first.
+     *
+     * A time that is not positive is no error and no wait: the lock is asked
+     * for once, there and then, which is what
+     * java.util.concurrent.locks.ReentrantLock does. Only a fair turn is kept
+     * out of its way, as with TryLock.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    TryLock(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* taken = nullptr);
+
+    /**
+     * Lets the lock go. A thread that took it more than once has to let it go
+     * as many times before another thread may take it.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock, which is what
+     * java.util.concurrent.locks.Lock.unlock answers by raising
+     * IllegalMonitorStateException.
+     */
+    Unlock();
+
+    /**
+     * Makes a condition that goes with this lock, the way
+     * java.util.concurrent.locks.Lock.newCondition does. What a thread waits
+     * for on one condition may be woken without waking what is waited for on
+     * another.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when no condition could be made.
+     */
+    NewCondition(
+        [out] ICondition&& cond);
+
+    /**
+     * Answers how many times the calling thread holds this lock, none at all
+     * being answered as zero.
+     *
+     * Always answers NOERROR.
+     */
+    GetHoldCount(
+        [out] Integer& count);
+
+    /**
+     * Answers whether this lock is held by the calling thread.
+     *
+     * Always answers NOERROR.
+     */
+    IsHeldByCurrentThread(
+        [out] Boolean& held);
+
+    /**
+     * Answers whether this lock was made to let the thread that has waited
+     * longest take it first.
+     *
+     * Always answers NOERROR.
+     */
+    IsFair(
+        [out] Boolean& fair);
+
+    /**
+     * Answers whether any thread is waiting to take this lock.
+     *
+     * Always answers NOERROR.
+     */
+    HasQueuedThreads(
+        [out] Boolean& waiting);
+
+    /**
+     * Answers how many threads are waiting to take this lock.
+     *
+     * Always answers NOERROR.
+     */
+    GetQueueLength(
+        [out] Integer& length);
+}
+
+}
+}
+}
+}

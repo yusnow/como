@@ -1,0 +1,248 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of one of the seven ways of counting time, the counterpart of
+ * java.util.concurrent.TimeUnit, see libcore/luni
+ * java/util/concurrent/TimeUnit.java. One of them is made by naming it, and
+ * every call answers a count in another of the seven: ToMillis asked of the
+ * one for seconds turns seconds into milliseconds.
+ *
+ * A count that would not fit in a long is not one that overflows and comes
+ * out wrong, it is one that stops at the largest or the smallest a long can
+ * hold, which is what java.util.concurrent.TimeUnit does and what every
+ * caller that turns a long timeout into another unit depends on.
+ *
+ * Which of the seven one of them is cannot be changed after it is made, and
+ * is answered by GetUnit as one of the constants below.
+ */
+[
+    version(0.1.0)
+]
+interface ITimeUnit
+{
+    /**
+     * The one that counts in nanoseconds, a thousandth of a thousandth of a
+     * thousandth of a second.
+     */
+    const Integer NANOSECONDS = 0;
+
+    /**
+     * The one that counts in microseconds, a thousandth of a thousandth of a
+     * second.
+     */
+    const Integer MICROSECONDS = 1;
+
+    /**
+     * The one that counts in milliseconds, a thousandth of a second.
+     */
+    const Integer MILLISECONDS = 2;
+
+    /**
+     * The one that counts in seconds.
+     */
+    const Integer SECONDS = 3;
+
+    /**
+     * The one that counts in minutes, sixty seconds.
+     */
+    const Integer MINUTES = 4;
+
+    /**
+     * The one that counts in hours, sixty minutes.
+     */
+    const Integer HOURS = 5;
+
+    /**
+     * The one that counts in days, twenty-four hours.
+     */
+    const Integer DAYS = 6;
+
+    /**
+     * Answers which of the seven this one is, as one of the constants of
+     * this interface.
+     *
+     * Always answers NOERROR.
+     */
+    GetUnit(
+        [out] Integer& unit);
+
+    /**
+     * Turns count, which is counted in the way source counts, into the way
+     * this one counts, the way java.util.concurrent.TimeUnit.convert answers:
+     * what is asked of the one for seconds with the one for minutes as
+     * source and three as the count is a hundred and eighty.
+     *
+     * A count that would not fit stops at the largest or the smallest a long
+     * can hold rather than coming out wrong.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when source is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when source names none of the seven.
+     */
+    Convert(
+        [in] Long count,
+        [in] ITimeUnit* source,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into
+     * nanoseconds. A count that would not fit stops at the largest or the
+     * smallest a long can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToNanos(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into
+     * microseconds. A count that would not fit stops at the largest or the
+     * smallest a long can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToMicros(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into
+     * milliseconds. A count that would not fit stops at the largest or the
+     * smallest a long can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToMillis(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into
+     * seconds. A count that would not fit stops at the largest or the
+     * smallest a long can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToSeconds(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into
+     * minutes. A count that would not fit stops at the largest or the
+     * smallest a long can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToMinutes(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into hours.
+     * A count that would not fit stops at the largest or the smallest a long
+     * can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToHours(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Turns count, which is counted in the way this one counts, into days. A
+     * count that would not fit stops at the largest or the smallest a long
+     * can hold.
+     *
+     * Always answers NOERROR.
+     */
+    ToDays(
+        [in] Long count,
+        [out] Long& value);
+
+    /**
+     * Answers the name of this one as java.util.concurrent.TimeUnit spells
+     * it, in capital letters: NANOSECONDS, MICROSECONDS, MILLISECONDS,
+     * SECONDS, MINUTES, HOURS or DAYS.
+     *
+     * Always answers NOERROR.
+     */
+    GetName(
+        [out] String& name);
+
+    /**
+     * Answers the same text GetName answers.
+     *
+     * Always answers NOERROR.
+     */
+    ToString(
+        [out] String& desc);
+
+    /**
+     * Lets the calling thread sleep for timeout counted in the way this one
+     * counts, the way java.util.concurrent.TimeUnit.sleep does.
+     *
+     * A timeout that is not positive sleeps not at all and is no error, which
+     * is what java.util.concurrent.TimeUnit does.
+     *
+     * Returns E_INTERRUPTED_EXCEPTION when an interrupt ends the sleep before
+     * the time is up.
+     */
+    Sleep(
+        [in] Long timeout);
+
+    /**
+     * Lets the calling thread wait on the monitor of obj for timeout counted
+     * in the way this one counts, the way
+     * java.util.concurrent.TimeUnit.timedWait does: the lock of obj is let go
+     * of while the thread waits and taken again before the call answers.
+     *
+     * A timeout that is not positive waits not at all and is no error, which
+     * is what java.util.concurrent.TimeUnit does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when obj is null,
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does not hold
+     * the lock of obj, and E_INTERRUPTED_EXCEPTION when an interrupt ends the
+     * wait.
+     */
+    TimedWait(
+        [in] IInterface* obj,
+        [in] Long timeout);
+
+    /**
+     * Lets the calling thread wait for thread to end, for timeout counted in
+     * the way this one counts, the way
+     * java.util.concurrent.TimeUnit.timedJoin does.
+     *
+     * A timeout that is not positive waits not at all and is no error, which
+     * is what java.util.concurrent.TimeUnit does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when thread is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    TimedJoin(
+        [in] como::core::IThread* thread,
+        [in] Long timeout);
+}
+
+}
+}
+}

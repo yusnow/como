@@ -90,6 +90,10 @@ include "como/util/concurrent/IConcurrentHashMap.cdl"
 include "como/util/concurrent/IConcurrentLinkedQueue.cdl"
 include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
+include "como/util/concurrent/ITimeUnit.cdl"
+include "como/util/concurrent/locks/ICondition.cdl"
+include "como/util/concurrent/locks/ILock.cdl"
+include "como/util/concurrent/ISemaphore.cdl"
 include "como/util/concurrent/atomic/IAtomicBoolean.cdl"
 include "como/util/concurrent/atomic/IAtomicInteger.cdl"
 include "como/util/concurrent/atomic/IAtomicLong.cdl"
@@ -2113,6 +2117,104 @@ coclass CAtomicLong
 }
 
 } // namespace atomic
+
+/**
+ * The coclass of one of the seven ways of counting time, the counterpart
+ * of java.util.concurrent.TimeUnit, see libcore/luni
+ * java/util/concurrent/TimeUnit.java. Which of the seven it is is named at
+ * the making of it and cannot be changed afterwards; the constants of
+ * ITimeUnit are the seven names.
+ */
+[
+    version(0.1.0)
+]
+coclass CTimeUnit
+{
+    //@CTimeUnit_1#
+    /**
+     * Creates the one that counts in the way unit names.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when unit is none of the seven
+     * constants of ITimeUnit.
+     */
+    Constructor(
+        [in] Integer unit);
+
+    interface ITimeUnit;
+}
+
+namespace locks {
+
+/**
+ * The coclass of a lock that the thread which holds it may take again
+ * without putting itself to sleep, the counterpart of
+ * java.util.concurrent.locks.ReentrantLock, see libcore/luni
+ * java/util/concurrent/locks/ReentrantLock.java. It is made fair or not:
+ * a fair one lets the thread that has waited longest take it first, and
+ * one that is not lets a thread that comes along take it ahead of threads
+ * that were waiting, which is quicker and lets a thread starve.
+ */
+[
+    version(0.1.0)
+]
+coclass CReentrantLock
+{
+    //@CReentrantLock_1#
+    /**
+     * Creates a lock that is not fair.
+     */
+    Constructor();
+
+    //@CReentrantLock_2#
+    /**
+     * Creates a lock, fair when fair is true and not when it is false.
+     */
+    Constructor(
+        [in] Boolean fair);
+
+    interface ILock;
+}
+
+} // namespace locks
+
+/**
+ * The coclass of a number of permits that threads take before they go on
+ * and hand back when they are done, the counterpart of
+ * java.util.concurrent.Semaphore, see libcore/luni
+ * java/util/concurrent/Semaphore.java. How many there are at the making of
+ * it is the most that may be out at once.
+ */
+[
+    version(0.1.0)
+]
+coclass CSemaphore
+{
+    //@CSemaphore_1#
+    /**
+     * Creates a semaphore with permits of them going, one that is not
+     * fair.
+     *
+     * Fewer than none is allowed, the way java.util.concurrent.Semaphore
+     * allows it: such a semaphore owes permits, and the first thread that
+     * asks has to wait for somebody to hand some in before it may go on.
+     */
+    Constructor(
+        [in] Integer permits);
+
+    //@CSemaphore_2#
+    /**
+     * Creates a semaphore with permits of them going, fair when fair is
+     * true.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when permits is negative.
+     */
+    Constructor(
+        [in] Integer permits,
+        [in] Boolean fair);
+
+    interface ISemaphore;
+}
+
 } // namespace concurrent
 
 namespace typescript {

@@ -1,0 +1,119 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+namespace locks {
+
+/**
+ * The contract of one set of threads that wait on the same lock for the same
+ * thing, the counterpart of java.util.concurrent.locks.Condition, see
+ * libcore/luni java/util/concurrent/locks/Condition.java. One is made by
+ * ILock::NewCondition and belongs to that lock and to no other.
+ *
+ * A thread that waits on one of these must hold the lock it belongs to, and
+ * the lock is let go of while it waits and taken again before the call
+ * answers, the way java.lang.Object.wait does. What sets these apart from
+ * that one wait set is that a lock may carry more than one of them, so
+ * Signal wakes only what waits on this one.
+ */
+[
+    version(0.1.0)
+]
+interface ICondition
+{
+    /**
+     * Waits until another thread wakes this thread with Signal or SignalAll,
+     * letting the lock go while it waits and taking it again before the call
+     * answers.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock this condition belongs to, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait, which is what
+     * java.util.concurrent.locks.Condition.await answers by raising
+     * InterruptedException.
+     */
+    Await();
+
+    /**
+     * Waits as Await does, but an interrupt does not end the wait: it is
+     * remembered and the thread goes on waiting, the way
+     * java.util.concurrent.locks.Condition.awaitUninterruptibly does.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock.
+     */
+    AwaitUninterruptibly();
+
+    /**
+     * Waits no longer than nanosTimeout nanoseconds, and answers how much of
+     * that time was left when the call answered, which is a negative number
+     * when the time ran out; the way
+     * java.util.concurrent.locks.Condition.awaitNanos answers.
+     *
+     * A time that is not positive waits not at all and is no error, which is
+     * what java.util.concurrent.locks.Condition.awaitNanos does: what it
+     * answers then is a number that is not positive.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock, and E_INTERRUPTED_EXCEPTION when an interrupt ends
+     * the wait.
+     */
+    AwaitNanos(
+        [in] Long nanosTimeout,
+        [out] Long& remaining);
+
+    /**
+     * Waits no longer than time, counted in the way unit counts. awoken is
+     * answered as true when another thread woke this one and as false when
+     * the time ran out first.
+     *
+     * A time that is not positive waits not at all and is no error, and what
+     * is answered is that this thread was not woken, which is what
+     * java.util.concurrent.locks.Condition.await does. Nothing to count the
+     * time in is refused before who holds the lock is looked at, as there too.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null,
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does not hold
+     * the lock, and E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Await(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* awoken = nullptr);
+
+    /**
+     * Wakes one of the threads that wait on this condition, if any do.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock.
+     */
+    Signal();
+
+    /**
+     * Wakes every thread that waits on this condition.
+     *
+     * Returns E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock.
+     */
+    SignalAll();
+}
+
+}
+}
+}
+}

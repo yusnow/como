@@ -48,6 +48,9 @@
 #include "como/util/concurrent/CConcurrentLinkedQueue.h"
 #include "como/util/concurrent/CConcurrentHashMap.h"
 #include "como/util/concurrent/atomic/CAtomicBoolean.h"
+#include "como/util/concurrent/CTimeUnit.h"
+#include "como/util/concurrent/CSemaphore.h"
+#include "como/util/concurrent/locks/CReentrantLock.h"
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
 #include "como/util/typescript/CArrayBuffer.h"
@@ -879,6 +882,14 @@ namespace concurrent {
 
 COMO_OBJECT_IMPL(CConcurrentLinkedQueue);
 COMO_OBJECT_IMPL(CConcurrentHashMap);
+COMO_OBJECT_IMPL(CSemaphore);
+COMO_OBJECT_IMPL(CTimeUnit);
+
+namespace locks {
+
+COMO_OBJECT_IMPL(CReentrantLock);
+
+}  // namespace locks
 
 namespace atomic {
 

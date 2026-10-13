@@ -38,6 +38,7 @@ include_directories(
     ../inc/como/util/calendar
     ../inc/como/util/concurrent
     ../inc/como/util/concurrent/atomic
+    ../inc/como/util/concurrent/locks
     ../inc/como/util/regex
     ../inc/como/util/typescript
     ../inc/libcore/io
@@ -174,6 +175,9 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicBoolean.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CTimeUnit.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CSemaphore.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp

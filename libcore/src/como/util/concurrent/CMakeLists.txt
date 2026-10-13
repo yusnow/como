@@ -25,14 +25,17 @@ include_directories(
 )
 
 set(SOURCES
-    ConcurrentLinkedQueue.cpp
     ConcurrentHashMap.cpp
+    ConcurrentLinkedQueue.cpp
     Helpers.cpp
+    Semaphore.cpp
+    TimeUnit.cpp
     ThreadLocalRandom.cpp
     atomic/AtomicBoolean.cpp
     atomic/AtomicInteger.cpp
     atomic/AtomicLong.cpp
     locks/LockSupport.cpp
+    locks/ReentrantLock.cpp
 )
 
 add_library(como_util_concurrent STATIC
