@@ -1,0 +1,112 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a set that keeps what it holds in order and that more than
+ * one thread may change at once, the counterpart of
+ * java.util.concurrent.ConcurrentSkipListSet, see libcore/luni
+ * java/util/concurrent/ConcurrentSkipListSet.java.
+ *
+ * It keeps what it holds in a ConcurrentSkipListMap, holding each thing once
+ * and in the order of the things themselves, so it can be asked for the
+ * first and the last of them, which a hash set cannot be asked for.
+ *
+ * A thing put in has to be an object that can be ordered against another
+ * one, which is what como::core::IComparable asks of it.
+ */
+[
+    version(0.1.0)
+]
+interface IConcurrentSkipListSet
+{
+    /**
+     * Puts e in the set, unless it is in it already: added is answered as to
+     * whether it was put in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when e is null, and
+     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered against
+     * what is in there already.
+     */
+    Add(
+        [in] IInterface* e,
+        [out] Boolean* added = nullptr);
+
+    /**
+     * Answers whether e is in the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when e is null, and
+     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered.
+     */
+    Contains(
+        [in] IInterface* e,
+        [out] Boolean& contains);
+
+    /**
+     * Takes e out of the set, and answers whether it was in it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when e is null, and
+     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered.
+     */
+    Remove(
+        [in] IInterface* e,
+        [out] Boolean* removed = nullptr);
+
+    /**
+     * Empties the set. Always answers NOERROR.
+     */
+    Clear();
+
+    /**
+     * Answers how many things the set holds, which is not the answer of one
+     * single moment when others are changing it at the same time.
+     *
+     * Always answers NOERROR.
+     */
+    GetSize(
+        [out] Integer& size);
+
+    /**
+     * Answers whether the set holds nothing. Always answers NOERROR.
+     */
+    IsEmpty(
+        [out] Boolean& empty);
+
+    /**
+     * Answers the smallest thing in the set, which is nothing when it holds
+     * nothing.
+     *
+     * Always answers NOERROR.
+     */
+    First(
+        [out] IInterface&& e);
+
+    /**
+     * Answers the largest thing in the set, which is nothing when it holds
+     * nothing.
+     *
+     * Always answers NOERROR.
+     */
+    Last(
+        [out] IInterface&& e);
+}
+
+}
+}
+}

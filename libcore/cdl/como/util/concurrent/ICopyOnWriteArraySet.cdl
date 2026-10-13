@@ -1,0 +1,138 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a set that is walked far more often than it is changed,
+ * the counterpart of java.util.concurrent.CopyOnWriteArraySet, see
+ * libcore/luni java/util/concurrent/CopyOnWriteArraySet.java.
+ *
+ * A set holds each thing once, and this one keeps them in a
+ * CopyOnWriteArrayList: every change is made on a copy, so a walk over it
+ * needs no lock and never sees a half-made change. It is made for the case
+ * that a set is small and is asked far more often than it is changed; a set
+ * that is changed often, or one that grows large, is not what this is for -
+ * asking whether it holds something costs as much as the number of things it
+ * holds, and every change costs a copy of all of them.
+ *
+ * What java does with a lambda - ForEach, RemoveIf - cannot be asked of an
+ * interface here, so they are not declared.
+ */
+/*
+ * @Involve interface como::util::IIterator;
+ */
+[
+    version(0.1.0)
+]
+interface ICopyOnWriteArraySet
+{
+    /**
+     * Puts e in the set, unless it is in it already: added is answered as to
+     * whether it was put in.
+     *
+     * Always answers NOERROR.
+     */
+    Add(
+        [in] IInterface* e,
+        [out] Boolean* added = nullptr);
+
+    /**
+     * Puts in the set those things in c that are not in it yet, and answers
+     * whether any were put in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    AddAll(
+        [in] como::util::ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Answers whether e is in the set. Always answers NOERROR.
+     */
+    Contains(
+        [in] IInterface* e,
+        [out] Boolean& contains);
+
+    /**
+     * Answers whether everything in c is in the set.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    ContainsAll(
+        [in] como::util::ICollection* c,
+        [out] Boolean& contains);
+
+    /**
+     * Takes e out of the set, and answers whether it was in it.
+     *
+     * Always answers NOERROR.
+     */
+    Remove(
+        [in] IInterface* e,
+        [out] Boolean* removed = nullptr);
+
+    /**
+     * Takes out of the set everything that is in c.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    RemoveAll(
+        [in] como::util::ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Takes out of the set everything that is not in c.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    RetainAll(
+        [in] como::util::ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Empties the set. Always answers NOERROR.
+     */
+    Clear();
+
+    /**
+     * Answers how many things the set holds. Always answers NOERROR.
+     */
+    GetSize(
+        [out] Integer& size);
+
+    /**
+     * Answers whether the set holds nothing. Always answers NOERROR.
+     */
+    IsEmpty(
+        [out] Boolean& empty);
+
+    /**
+     * Answers an iterator over what the set holds at this moment. What is
+     * put in or taken out after this is asked is not seen by it, and its
+     * Remove is not allowed.
+     *
+     * Always answers NOERROR.
+     */
+    GetIterator(
+        [out] como::util::IIterator&& it);
+}
+
+}
+}
+}
