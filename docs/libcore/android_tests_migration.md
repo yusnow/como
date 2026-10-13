@@ -86,9 +86,13 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
 | CByte | ByteTest | 37 | 7 | 尚未迁移 |  |
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
-| CHashtable | HashtableTest | 37 | 29 | 尚未迁移 |  |
+| CHashtable | HashtableTest | 37 | 21 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
+                     values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
+                     实现全部正确，见 §6。剩 29 个方法未迁（5 个不适用，见 §7.8） |
 | CPrintWriter | PrintWriterTest | 35 | 12 | 尚未迁移 |  |
-| CLinkedHashMap | LinkedHashMapTest | 33 | 18 | 尚未迁移 |  |
+| CLinkedHashMap | LinkedHashMapTest | 33 | 22 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
+                     重排、访问序表的克隆各自保留顺序）；实现全部正确，见 §6。剩 29 个方法未迁
+                     （11 个不适用，见 §7.8） |
 | CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
 | CBitSet | BitSetTest | 32 | 17 | 部分迁移 | 前几轮：空区间与扫描 3 例 |
 | CDate | DateTest | 32 | 9 | 尚未迁移 |  |
@@ -220,6 +224,84 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 列表都不动，只是用的词不同。用例里照 COMO 现在的话写，并在注释里把差别写明 ——
 没有为了「跟 Java 一致」去改实现，也没有为了迁过去而改断言。
 
+### 3.2 `HashtableTest` 逐方法映射（本轮）
+
+37 个 `public void test*` 行，其中 2 处在 Android 自己的 `BEGIN/END
+Android-removed` 注释块里（行 257、556），实际生效 35 个。判定依据：
+`libcore/src/como/util/Hashtable.cpp`、`libcore/inc/como/util/Hashtable.h`、
+`libcore/cdl/como/util/IHashtable.cdl`。既有 15 例 + 负载测试 14 例已覆盖的不重复计。
+
+| 行 | 方法 | 状态 |
+|---:|---|---|
+| 53 | test_Constructor | 部分（size 段已覆盖；`Support_MapTest2` harness 无对应） |
+| 65 | test_ConstructorI | 已覆盖（TestEveryConstructor） |
+| 80 | test_ConstructorIF | 已覆盖（负容量/零加载因子 → `E_ILLEGAL_ARGUMENT_EXCEPTION`） |
+| 108 | test_ConstructorLjava_util_Map | 部分（null Map → NPE 已覆盖；由 TreeMap 建表后值引用不变未单列） |
+| 129 | test_HashTable_Constructor | **本轮迁移** |
+| 138 | test_clear | 已覆盖 |
+| 152 | test_clone | 已覆盖 |
+| 175/192/210 | test_contains / containsKey / containsValue | 已覆盖（含 null → NPE） |
+| 231 | test_elements | 已覆盖 |
+| ~~257~~ | test_elements_subtest0 | 不适用（Android 源码已注释） |
+| 293 | test_entrySet | 已覆盖 |
+| 324 | test_equalsLjava_lang_Object | 已覆盖 |
+| 334 | test_getLjava_lang_Object | 已覆盖 |
+| 367 | test_hashCode | **本轮迁移**（COMO 的 `GetHashCode` 出参是 `Long&`，Java 是 int，求和恒等式仍然成立） |
+| 382 | test_isEmpty | 部分（空/非空已覆盖；10000 次 `synchronized(ht)` 并发段不迁，见 §7.8） |
+| 419 | test_keys | 已覆盖 |
+| 444 | test_keys_subtest0 | 未迁（枚举不校验 modCount 的 RI 语义，与既有 `TestTheWalkIsBrokenByAChangeOfTheTable` 相反，需先定语义） |
+| 464 | test_keySet | 已覆盖 |
+| 517 | test_keySet_subtest0 | 部分（二次删除答 false 已迁；10000 次并发段不迁） |
+| ~~556~~ | test_keySet_subtest1 | 不适用（Android 源码已注释） |
+| 600 | test_putLjava_lang_ObjectLjava_lang_Object | 已覆盖 |
+| 632 | test_putAllLjava_util_Map | 已覆盖 |
+| 654 | test_removeLjava_lang_Object | 已覆盖 |
+| 670/677/684 | test_HashTable_remove_scenario1/2/3 | **本轮迁移** |
+| 695 | test_size | 部分（size 已覆盖；并发段不迁） |
+| 730 | test_toString | **本轮迁移**（自引用那半；`{}` 那半已覆盖） |
+| 747 | test_values | **本轮迁移**（`values.remove(o)` 透传删表；`Support_Unmodifiable*` 段删） |
+| 776 | test_entrySet_remove | 已覆盖 |
+| 810 | test_rehash | 不适用（`Rehash()` 是 `protected void` 且**非 virtual**，无从覆写观测；也没有公开的 capacity/threshold 访问器。降级成「扩容后全部可取回」，已被 `TestTheTableIsFilledBeyondItsRoom` 覆盖） |
+| 825 | test_keys_elements_keySet_Exceptions | **本轮迁移**（keySet 迭代器的 ISE/NSEE；枚举那半已覆盖） |
+| 898/909/917 | test_forEach / _NPE / _CME | 不适用（`IMap.cdl` 里没有 ForEach，也没有 `BiConsumer`） |
+
+**本轮新迁 6 例，覆盖 7 个方法。**
+
+### 3.3 `LinkedHashMapTest` 逐方法映射（本轮）
+
+33 个方法全部生效。判定依据：`libcore/src/como/util/LinkedHashMap.cpp`、
+同名 .h、`libcore/cdl/como/util/ILinkedHashMap.cdl`、`HashMap.cpp`。
+
+| 行 | 方法 | 状态 |
+|---:|---|---|
+| 73 | test_Constructor | 部分（`Support_MapTest2` 段删；空表 size 已覆盖） |
+| 84 | test_ConstructorI | 已覆盖 |
+| 105 | test_ConstructorIF | 已覆盖 |
+| 126 | test_ConstructorLjava_util_Map | 已覆盖 |
+| 140 | test_getLjava_lang_Object | **本轮迁移**（null 键与 `Integer(0)` 同桶那半） |
+| 159 | test_putLjava_lang_ObjectLjava_lang_Object | **本轮迁移**（同上组合） |
+| 177 | test_putPresent | 已覆盖（TestAccessOrderMovesEntriesToTheEnd / TestThePairsAreAskedForAndWalkedInThatOrder） |
+| 193 | test_putAllLjava_util_Map | 已覆盖 |
+| 205 | test_putAll_Ljava_util_Map_Null | 未迁（`entrySet()` 答 null 的桩 `IMap` 要手写；`PutMapEntries` 不检查 `GetEntrySet` 出参，很可能一发命中空指针解引用 —— 列为本批最该试的一发，见 §8） |
+| 225 | test_entrySet | 已覆盖 |
+| 238 | test_entrySetRemove | **本轮迁移**（含 null 键 + matchValue 那半） |
+| 255 | test_keySet | 已覆盖 |
+| 308 | test_values | 部分（`Support_Unmodifiable*` 段删） |
+| 334 | test_removeLjava_lang_Object | **本轮迁移**（null 键与 `Integer(0)` 区分那半） |
+| 356 | test_clear | 已覆盖 |
+| 369 | test_clone | 已覆盖 |
+| 405 | test_clone_ordered | **本轮迁移** |
+| 428/458/695 | test_clone_Mock / removeEldestFromSameBucketAsNewEntry / remove_eldest | 不适用（`RemoveEldestEntry` 只是 `protected virtual`，经 CDL 生成的 `CLinkedHashMap` 无从覆写；淘汰路径因此 0% 覆盖，见 §8） |
+| 474 | test_containsKeyLjava_lang_Object | **本轮迁移**（null 键那半） |
+| 491 | test_containsValueLjava_lang_Object | 已覆盖 |
+| 503 | test_isEmpty | 已覆盖 |
+| 512 | test_size | 已覆盖 |
+| 521/583/639 | test_ordered_entrySet / keySet / values | **本轮迁移**（100 项规模 + 读出偶数项后的重排；keySet/values 两条同路径，未单列） |
+| 714/738/761 | test_forEach / _NPE / _CME | 不适用（无 ForEach，无 `java.util.function`） |
+| 824/855/886 | test_spliterator_keySet / valueSet / entrySet | 不适用（util 侧没有 Spliterator 类型） |
+
+**本轮新迁 4 例，覆盖 8 个方法。**
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -237,8 +319,10 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | 本轮 | CDecimalFormat | 1 | 通过；四个数位计数的联动规则，实现正确（见 §6.1 我漏算的那步连带） |
 | 本轮 | CFile | 0 | **本轮没加用例，只扩充既有用例的路径形状表（+5 种）**，故总数不动；实现正确（见 §6.1 第四次） |
 | 本轮 | CArrayList | 17 | 16 例迁自 ArrayListTest 的 18 个方法 + 1 例自己写的回归；17/17 通过，其中 1 例改前红（RemoveRange 越界读，已修，见 §5.6）；**有 2 例是我先把预期写错了**（末尾是 null 时仍按 3 个元素断言、addAll 之后仍按 8 断言） |
+| 本轮 | CHashtable | 6 | 6/6 通过；实现全部正确，见 §6。**其中 1 例我先写错了顺序**（先拿另一张表当键、再往那张表里放东西，哈希随之变了），改回 Android 的顺序后通过 —— 表当键时它的哈希取决于它装着什么 |
+| 本轮 | CLinkedHashMap | 4 | 4/4 通过；实现全部正确，见 §6。**其中 1 例我先把意图写错了**（边读边走迭代器，Java 也一样会炸 —— `afterNodeAccess` 里同样 `++modCount`），按 Android 原本的次序（先走完、再读偶数项、再取新迭代器）重写后通过 |
 
-累计新增 93 个用例，全部实际执行。
+累计新增 103 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -460,6 +544,19 @@ elementData, fromIndex, numMoved)`）。
   `Remove(index)`，0..size-1）与位置下标（`Add(index,obj)`，0..size）的分界
   也正确。
 
+- **`CHashtable`**（本轮 6 例全绿，逐条记下来）：自引用 `ToString` 渲染成
+  `(this Map)` 不递归；`GetHashCode` 等于各对哈希之和（出参是 `Long&`，与 Java 的
+  int 不同，但恒等式一样成立）；表自己当键、键集合当值、两表互为键值之后再删除，
+  都答得出来（**注意：一张表当键时，它哈希成什么取决于它装着什么** —— 先拿它当键、
+  再往里放东西，就找不到了，Java 同理）；`values.remove(o)` 真的把那一对从表里删掉
+  （`ValueCollection` 没有 `Remove` 覆写，落到 `AbstractCollection::Remove` 的迭代器
+  默认实现，实测语义一致）；`keySet.remove` 透传且二次答 false；`keySet` 迭代器
+  未 `Next` 就 `Remove` → `E_ILLEGAL_STATE_EXCEPTION`、走完再 `Next` →
+  `E_NO_SUCH_ELEMENT_EXCEPTION`、连续两次 `Remove` → ISE。
+- **`CLinkedHashMap`**（本轮 4 例全绿）：null 键与 `Integer(0)` 同桶时互不干扰
+  （此前这块零覆盖）；`entrySet.remove(一对)` 在**键是 null 且按值匹配**时删得掉、
+  值不匹配时不动；100 项访问序表读出偶数项后，新的遍历确实是先奇数后偶数；访问序
+  表的克隆保留自己的顺序，之后在任一张里读都不牵动另一张。
 - **`CTreeSet`**：`Equals`/`GetHashCode` 继承 `AbstractSet`，与 Java 一致 —— 集合
   相等只问**大小相同**且**含有对方每一个元素**，不问存放顺序（这与链表相反，
   链表的顺序是全部）；哈希是各元素哈希之**和**、起于 0，空集答 0 —— 注意这与
@@ -667,6 +764,21 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
      `testAddAllAtPositionWithConcurrentCollection` —— 需要在测试端匿名派生
      `HashSet` 并覆写 `size()`；且 COMO 的 `Constructor(ICollection*)` 与
      `AddAll` 只读 `ToArray()`，根本不问 `GetSize()`，这条竞态分支构造不出来。
+8. **`HashtableTest` / `LinkedHashMapTest` 里不迁的部分（本轮）**：
+   - **Java 8 的默认方法与流式 API**：`Hashtable` 的 `test_forEach` ×3、
+     `LinkedHashMap` 的 ×3 与三个 `test_spliterator_*` —— COMO 的 `IMap.cdl`
+     没有 `ForEach`，util 侧也没有 `Spliterator` 类型。
+   - **要覆写 protected 成员才能观测的**：`Hashtable.test_rehash`（`Rehash()` 是
+     `protected void` 且**非 virtual**）、`LinkedHashMap` 的三个
+     `removeEldestEntry` 相关（它只是 `protected virtual`，经 CDL 生成的
+     `CLinkedHashMap` 无从覆写）。
+   - **依赖 Java 监视器语义的并发段**：`Hashtable` 的 `test_isEmpty`、
+     `test_size`、`test_keySet_subtest0` 里各有一段「10000 次 `synchronized(ht)`
+     下 size 恒为 1」的赛跑 —— COMO 只有逐方法 `AutoLock(this)`，没有 Java 那种
+     可重入监视器 + 显式 `synchronized` 块的对应物，这一段没有迁。
+   - **依赖测试端匿名子类/桩的**：`LinkedHashMap.test_putAll_Ljava_util_Map_Null`
+     需要一个「`size()` 答 10 而 `entrySet()` 答 null」的 `IMap` 桩 —— 判定为
+     本批最可能一发命中的（见 §8），本轮没做。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -682,16 +794,33 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    未改（会牵动 libcore 里同模式的其他集合类）。`Vector` 同模式：`SetSize`、
    `GetElementAt`、`InsertElementAt`、`RemoveElementAt`、`IndexOf(obj,index)`、
    `LastIndexOf(obj,index)`、`Constructor(initialCapacity)` 在返回的当下也各写一条。
+3. **`HashMap::PutMapEntries` 不检查 `GetEntrySet` 的回答（本轮查到，未改）**：
+   `HashMap.cpp:129-137` 只判 `m == nullptr`，并**丢掉 `GetSize` 的 ECode**；拿到
+   `entrySet()` 之后也不看它是不是空的就往下走。`LinkedHashMap::Constructor(IMap*)`
+   同样只判 `m == nullptr`（cpp:54）且丢掉 `PutMapEntries` 的结果（cpp:60，函数返回
+   void）。Android 的 `LinkedHashMapTest.test_putAll_Ljava_util_Map_Null` 正好拿一个
+   「`size()` 答 10、`entrySet()` 答 null」的桩 `IMap` 去试 —— 极可能是解引用空指针
+   而不是答 `E_NULL_POINTER_EXCEPTION`。要试就得在测试侧手写一个 `IMap` 桩，本轮
+   没做，列在这里。
+4. **`LinkedHashMap` 的淘汰最老项路径 0% 覆盖（本轮查到，未改）**：
+   `AfterNodeInsertion`（cpp:191-199）里整段「`RemoveEldestEntry` 为真就删掉队首」
+   在现有测试中从没被执行过 —— 基类 `RemoveEldestEntry` 恒 `false`（cpp:285-289），
+   而它是 `protected virtual`，经 CDL 生成的 `CLinkedHashMap` 无从覆写。Android 那三
+   条（`test_remove_eldest`、`test_removeEldestFromSameBucketAsNewEntry`、
+   `test_clone_Mock`）全都靠覆写，因此都判了不适用。要覆盖只能从 C++ 侧派生一个子类
+   直接测，属项目层面决定。
 
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2526** 例（本轮 +17：arraylist 16→33，多的正是 ArrayListTest 迁来的 16 例与
-1 例自己写的 RemoveRange 回归）。单项目标另跑过：testArrayList 33/33、
+**2536** 例（本轮 +27：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22）。单项目标另跑过：
+testArrayList 33/33、testHashtable 35/35、testLinkedHashMap 22/22、
 testVector 16/16、testLinkedList 27/27、testBugHuntCollections 25/25、
 testBugHuntStateful 7/7。
 
-上一轮：193 二进制 / 191 passed / 0 failed / 2 skipped / **2509** 例
+上一轮（本轮 ArrayList 那批之前）：193 二进制 / 191 passed / 0 failed /
+2 skipped / **2526** 例；再上一轮 **2509** 例
 （再上一轮 2504，+31 例：boolean 4→9、float 11→18、double 12→18、
 integer 18→22、long 13→17、byte 11→14、short 11→13）。
 

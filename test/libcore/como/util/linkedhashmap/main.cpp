@@ -977,3 +977,254 @@ TEST(LinkedHashMapTest, TestThePairsAreAskedForAndWalkedInThatOrder)
     ASSERT_EQ(5, met.GetLength());
     EXPECT_EQ(3, met[4]);
 }
+
+
+//-----------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/LinkedHashMapTest.java
+//
+// Each one says which Android test method it came from.
+//-----------------------------------------------------------------------------
+
+/**
+ * Android LinkedHashMapTest.test_getLjava_lang_Object,
+ * test_putLjava_lang_ObjectLjava_lang_Object and
+ * test_containsKeyLjava_lang_Object: a key that is nothing and a key that is
+ * the number zero are two keys, and they stand next to each other - both of
+ * them are asked for by the same hash.
+ */
+TEST(LinkedHashMapTest, AKeyOfNothingAndAKeyOfZeroAreToldApart)
+{
+    AutoPtr<ILinkedHashMap> map = NewLinkedHashMap();
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, asMap->Put(nullptr, BoxInt(100)));
+    EXPECT_EQ(NOERROR, asMap->Put(BoxInt(0), BoxInt(200)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    ASSERT_EQ(2, size);
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, asMap->Get(nullptr, value));
+    EXPECT_EQ(100, UnboxInt(value)) << "asked for the key that is nothing";
+    value = nullptr;
+    EXPECT_EQ(NOERROR, asMap->Get(BoxInt(0), value));
+    EXPECT_EQ(200, UnboxInt(value)) << "asked for the key that is zero";
+
+    Boolean holds = false;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(nullptr, holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(BoxInt(0), holds));
+    EXPECT_TRUE(holds);
+
+    // Taking the zero out leaves the nothing standing.
+    AutoPtr<IInterface> takenOut;
+    EXPECT_EQ(NOERROR, asMap->Remove(BoxInt(0), &takenOut));
+    EXPECT_EQ(200, UnboxInt(takenOut));
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(nullptr, holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(BoxInt(0), holds));
+    EXPECT_FALSE(holds);
+}
+
+/**
+ * Android LinkedHashMapTest.test_entrySetRemove: a pair is dropped out of the
+ * set of the pairs by another pair that is alike, and a pair whose key is
+ * nothing is one that can be dropped that way.
+ */
+TEST(LinkedHashMapTest, APairWhoseKeyIsNothingIsDroppedOutOfTheSetOfPairs)
+{
+    AutoPtr<ILinkedHashMap> map = NewLinkedHashMap();
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    ASSERT_NE(nullptr, map.Get());
+
+    EXPECT_EQ(NOERROR, asMap->Put(nullptr, BoxInt(1)));
+    EXPECT_EQ(NOERROR, asMap->Put(BoxInt(2), BoxInt(3)));
+
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, asMap->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    Boolean dropped = false;
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(nullptr, BoxInt(1)),
+            &dropped));
+    EXPECT_TRUE(dropped) << "the pair that is alike was not dropped";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // A pair that is not alike - the same key, another value - drops nothing.
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(nullptr, BoxInt(99)),
+            &dropped));
+    EXPECT_FALSE(dropped);
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    Boolean holds = false;
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(BoxInt(2), holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, asMap->ContainsKey(nullptr, holds));
+    EXPECT_FALSE(holds);
+}
+
+/**
+ * Android LinkedHashMapTest.test_ordered_entrySet: reading pairs out of a map
+ * that keeps them in the order they were last asked for does not break a walk
+ * that is already under way - the walk goes on over the pairs in the order
+ * they stand then, which need not be the order they stood when it began.
+ */
+/**
+ * Android LinkedHashMapTest.test_ordered_entrySet: a hundred pairs are walked
+ * in the order they were put in; then the even ones are read out, which in a
+ * map that keeps the order of reading moves them behind the others; and the
+ * walk taken after that hands back the odd ones first and the even ones
+ * behind them.
+ *
+ * What it does not do is read while a walk is under way: reading moves pairs,
+ * and a walk that is under way is broken by it - here as in Java, where
+ * afterNodeAccess says ++modCount too. That is what a map that keeps the order
+ * of reading is, not a defect.
+ */
+TEST(LinkedHashMapTest, ThePairsAreWalkedInTheOrderTheyWereLastAskedFor)
+{
+    const Integer NUMBER = 100;
+
+    AutoPtr<ILinkedHashMap> map;
+    EXPECT_EQ(NOERROR, CLinkedHashMap::New(200, 0.75f, true,
+            IID_ILinkedHashMap, (IInterface**)&map));
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < NUMBER; i++) {
+        EXPECT_EQ(NOERROR, asMap->Put(BoxInt(i), BoxInt(i)));
+    }
+
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, asMap->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    Integer size = -1, walked = -1;
+    EXPECT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(NOERROR, entries->GetSize(walked));
+    EXPECT_EQ(size, walked);
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, entries->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    for (Integer i = 0; hasNext; i++) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+        ASSERT_NE(nullptr, entry.Get());
+        AutoPtr<IInterface> key;
+        EXPECT_EQ(NOERROR, entry->GetKey(key));
+        EXPECT_EQ(i, UnboxInt(key)) << "walked " << i;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+
+    // Reading the even ones moves them behind the others.
+    for (Integer i = 0; i < NUMBER; i += 2) {
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, asMap->Get(BoxInt(i), value));
+        EXPECT_EQ(i, UnboxInt(value));
+    }
+
+    // A walk taken after that: the odd ones, then the even ones.
+    AutoPtr<ISet> entriesAgain;
+    EXPECT_EQ(NOERROR, asMap->GetEntrySet(entriesAgain));
+    ASSERT_NE(nullptr, entriesAgain.Get());
+
+    AutoPtr<IIterator> walk;
+    EXPECT_EQ(NOERROR, entriesAgain->GetIterator(walk));
+    ASSERT_NE(nullptr, walk.Get());
+
+    EXPECT_EQ(NOERROR, walk->HasNext(hasNext));
+    for (Integer i = 1; i < NUMBER && hasNext; i += 2) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, walk->Next(obj));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+        ASSERT_NE(nullptr, entry.Get());
+        AutoPtr<IInterface> key;
+        EXPECT_EQ(NOERROR, entry->GetKey(key));
+        EXPECT_EQ(i, UnboxInt(key)) << "the odd ones, at " << i;
+        EXPECT_EQ(NOERROR, walk->HasNext(hasNext));
+    }
+    for (Integer i = 0; i < NUMBER && hasNext; i += 2) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, walk->Next(obj));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+        ASSERT_NE(nullptr, entry.Get());
+        AutoPtr<IInterface> key;
+        EXPECT_EQ(NOERROR, entry->GetKey(key));
+        EXPECT_EQ(i, UnboxInt(key)) << "the even ones, at " << i;
+        EXPECT_EQ(NOERROR, walk->HasNext(hasNext));
+    }
+    EXPECT_FALSE(hasNext) << "there were pairs left to walk";
+}
+
+TEST(LinkedHashMapTest, TheCloneOfAMapThatKeepsTheOrderOfReadingKeepsItsOwn)
+{
+    AutoPtr<ILinkedHashMap> map;
+    EXPECT_EQ(NOERROR, CLinkedHashMap::New(10, 0.75f, true,
+            IID_ILinkedHashMap, (IInterface**)&map));
+    AutoPtr<IMap> asMap = IMap::Probe(map);
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 0; i < 5; i++) {
+        EXPECT_EQ(NOERROR, asMap->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    // Reading the first pair moves it to the end.
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, asMap->Get(BoxInt(0), value));
+    Array<Integer> met = WalkKeys(asMap);
+    ASSERT_EQ(5, met.GetLength());
+    EXPECT_EQ(0, met[4]);
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(map);
+    ASSERT_NE(nullptr, cloneable.Get());
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, cloneable->Clone(IID_ILinkedHashMap, &made));
+    AutoPtr<ILinkedHashMap> clone = ILinkedHashMap::Probe(made);
+    AutoPtr<IMap> asClone = IMap::Probe(clone);
+    ASSERT_NE(nullptr, clone.Get());
+    EXPECT_NE(clone.Get(), map.Get());
+
+    Array<Integer> metInTheClone = WalkKeys(asClone);
+    ASSERT_EQ(5, metInTheClone.GetLength());
+    for (Integer i = 0; i < 5; i++) {
+        EXPECT_EQ(met[i], metInTheClone[i]) << "index: " << i;
+    }
+
+    // What is read out of the map afterwards moves pairs in the map alone.
+    EXPECT_EQ(NOERROR, asMap->Get(BoxInt(1), value));
+    met = WalkKeys(asMap);
+    ASSERT_EQ(5, met.GetLength());
+    EXPECT_EQ(1, met[4]);
+
+    metInTheClone = WalkKeys(asClone);
+    ASSERT_EQ(5, metInTheClone.GetLength());
+    EXPECT_EQ(0, metInTheClone[4])
+            << "a pair moved in the clone though nothing was read out of it";
+    EXPECT_EQ(1, metInTheClone[0]);
+
+    // And the other way round.
+    EXPECT_EQ(NOERROR, asClone->Get(BoxInt(2), value));
+    metInTheClone = WalkKeys(asClone);
+    ASSERT_EQ(5, metInTheClone.GetLength());
+    EXPECT_EQ(2, metInTheClone[4]);
+    met = WalkKeys(asMap);
+    ASSERT_EQ(5, met.GetLength());
+    EXPECT_EQ(1, met[4]);
+}

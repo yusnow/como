@@ -29,6 +29,7 @@
 #include "como.util.IMapEntry.h"
 #include "como.util.ISet.h"
 #include "libcore.h"
+#include <comoobj.h>
 #include <como/core/CoreUtils.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -36,6 +37,7 @@
 using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::core::ICloneable;
+using como::Object;
 using como::core::IInteger;
 using como::util::CHashMap;
 using como::util::CHashtable;
@@ -722,6 +724,265 @@ TEST(HashtableTest, TestTheTableIsFilledBeyondItsRoom)
     EXPECT_EQ(count, walked);
     EXPECT_EQ(NOERROR, table->GetSize(size));
     EXPECT_EQ(0, size);
+}
+
+//-----------------------------------------------------------------------------
+// The tests below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/HashtableTest.java
+//
+// Each one says which Android test method it came from. Where Java throws, the
+// component answers with an ECode: NoSuchElementException ->
+// como::util::E_NO_SUCH_ELEMENT_EXCEPTION, IllegalStateException ->
+// como::core::E_ILLEGAL_STATE_EXCEPTION.
+//-----------------------------------------------------------------------------
+
+/** Android HashtableTest.test_toString */
+TEST(HashtableTest, ATableThatHoldsItselfSaysSoInsteadOfGoingOnForever)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+
+    EXPECT_EQ(NOERROR, table->Put(IMap::Probe(table), BoxInt(1)));
+
+    String said = Object::ToString(table);
+    EXPECT_LE(0, said.IndexOf("(this")) << said.string();
+
+    /**
+     * A table holding itself holds itself alive, so the two of them would stay
+     * for as long as the process does. Nothing of the sort asked about here,
+     * so the table is emptied and lets go of it.
+     */
+    EXPECT_EQ(NOERROR, table->Clear());
+}
+
+/** Android HashtableTest.test_hashCode */
+TEST(HashtableTest, TheHashOfATableIsTheSumOfTheHashesOfItsPairs)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+
+    for (Integer i = 1; i <= 3; i++) {
+        EXPECT_EQ(NOERROR, table->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    Long hashOfTheTable = -1;
+    EXPECT_EQ(NOERROR, table->GetHashCode(hashOfTheTable));
+
+    Long added = 0;
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, table->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, entries->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean hasNext = false;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    while (hasNext) {
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+        ASSERT_NE(nullptr, entry.Get());
+        Long hashOfOne = 0;
+        EXPECT_EQ(NOERROR, entry->GetHashCode(hashOfOne));
+        added += hashOfOne;
+        EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    }
+
+    EXPECT_EQ(added, hashOfTheTable)
+            << "a table is asked for one number, and its pairs add up to"
+            << " another";
+}
+
+/**
+ * Android HashtableTest.test_HashTable_Constructor and the three
+ * test_HashTable_remove_scenario*: a table is a thing that can be a key and a
+ * value of itself, and its own view of its keys can be one of its values.
+ */
+TEST(HashtableTest, ATableCanHoldItselfAndItsOwnViewOfItsKeys)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, table->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    EXPECT_EQ(NOERROR, table->Put(IMap::Probe(table), ISet::Probe(keys)));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // A table made of that one: what it holds is the same pair.
+    AutoPtr<IHashtable> made;
+    EXPECT_EQ(NOERROR, CHashtable::New(IMap::Probe(table), IID_IHashtable,
+            (IInterface**)&made));
+    ASSERT_NE(nullptr, made.Get());
+
+    EXPECT_EQ(NOERROR, made->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    AutoPtr<IInterface> held;
+    EXPECT_EQ(NOERROR, made->Get(IMap::Probe(table), held));
+    EXPECT_NE(nullptr, held.Get());
+
+    // Taking the pair out of the first table leaves both of them empty.
+    AutoPtr<IInterface> takenOut;
+    EXPECT_EQ(NOERROR, table->Remove(IMap::Probe(table), &takenOut));
+    EXPECT_NE(nullptr, takenOut.Get());
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, made->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // A key and a value that are the table itself, and then taken out again.
+    AutoPtr<IHashtable> twice = NewHashtable();
+    ASSERT_NE(nullptr, twice.Get());
+    EXPECT_EQ(NOERROR, twice->Put(IMap::Probe(twice), IMap::Probe(twice)));
+    EXPECT_EQ(NOERROR, twice->GetSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_EQ(NOERROR, twice->Remove(IMap::Probe(twice), &takenOut));
+    EXPECT_EQ(NOERROR, twice->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    /**
+     * Two tables, each the key of the other's pair. Android puts the pair into
+     * the key table first, and that order is what makes the removal find it:
+     * what a table hashes to is the sum of the hashes of the pairs it holds,
+     * so putting something into a table after it has been made a key moves it
+     * to another place in the table that holds it — which is why this is not
+     * a defect but the way such a key behaves, here as in Java.
+     */
+    AutoPtr<IHashtable> one = NewHashtable();
+    AutoPtr<IHashtable> other = NewHashtable();
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, other.Get());
+    EXPECT_EQ(NOERROR, other->Put(IMap::Probe(one), BoxInt(2)));
+    EXPECT_EQ(NOERROR, one->Put(IMap::Probe(other), BoxInt(1)));
+    EXPECT_EQ(NOERROR, one->Remove(IMap::Probe(other), &takenOut));
+    EXPECT_EQ(1, UnboxInt(takenOut));
+    EXPECT_EQ(NOERROR, one->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, other->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    /**
+     * Every one of these tables holds itself, or a view of itself, or another
+     * table that holds it: none of them would ever be let go of on its own.
+     */
+    EXPECT_EQ(NOERROR, table->Clear());
+    EXPECT_EQ(NOERROR, made->Clear());
+    EXPECT_EQ(NOERROR, twice->Clear());
+    EXPECT_EQ(NOERROR, one->Clear());
+    EXPECT_EQ(NOERROR, other->Clear());
+}
+
+/** Android HashtableTest.test_values */
+TEST(HashtableTest, WhatIsTakenOutOfTheValuesIsTakenOutOfTheTable)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+
+    for (Integer i = 1; i <= 3; i++) {
+        EXPECT_EQ(NOERROR, table->Put(BoxInt(i), BoxInt(i * 10)));
+    }
+
+    AutoPtr<ICollection> values;
+    EXPECT_EQ(NOERROR, table->GetValues(values));
+    ASSERT_NE(nullptr, values.Get());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, values->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, values->Remove(BoxInt(20), &changed));
+    EXPECT_TRUE(changed) << "the value that is one of them was not taken out";
+
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    Boolean holds = true;
+    EXPECT_EQ(NOERROR, table->ContainsKey(BoxInt(2), holds));
+    EXPECT_FALSE(holds) << "the pair whose value was taken out is still there";
+    EXPECT_EQ(NOERROR, table->ContainsKey(BoxInt(1), holds));
+    EXPECT_TRUE(holds);
+    EXPECT_EQ(NOERROR, table->ContainsKey(BoxInt(3), holds));
+    EXPECT_TRUE(holds);
+
+    // A value that is not one of them: nothing is taken out, and no refusal.
+    EXPECT_EQ(NOERROR, values->Remove(BoxInt(99), &changed));
+    EXPECT_FALSE(changed);
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+/** Android HashtableTest.test_keySet_subtest0 */
+TEST(HashtableTest, AKeyTakenOutOfTheSetOfKeysIsTakenOutOfTheTable)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+    EXPECT_EQ(NOERROR, table->Put(BoxInt(1), BoxInt(10)));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, table->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    Boolean contained = false;
+    EXPECT_EQ(NOERROR, keys->Remove(BoxInt(1), &contained));
+    EXPECT_TRUE(contained);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // The second time there is no such key to take out.
+    EXPECT_EQ(NOERROR, keys->Remove(BoxInt(1), &contained));
+    EXPECT_FALSE(contained);
+}
+
+/**
+ * Android HashtableTest.test_keys_elements_keySet_Exceptions: a walk of the
+ * keys that has taken nothing out cannot take one out, and one that has taken
+ * the same thing out twice cannot either.
+ */
+TEST(HashtableTest, AWalkThatHasTakenNothingOutCannotTakeOneOut)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+    EXPECT_EQ(NOERROR, table->Put(BoxInt(1), BoxInt(10)));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, table->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, keys->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove())
+            << "nothing has been answered yet, so there is nothing to take out";
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(1, UnboxInt(obj));
+
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    Boolean hasNext = true;
+    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove())
+            << "what was taken out once cannot be taken out again";
 }
 
 int main(int argc, char **argv)
