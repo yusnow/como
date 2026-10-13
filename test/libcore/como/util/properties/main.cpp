@@ -41,6 +41,7 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ICharSequence;
 using como::io::CByteArrayInputStream;
 using como::io::CByteArrayOutputStream;
@@ -658,4 +659,154 @@ TEST(PropertiesTest, ANowhereToWriteThemToIsRefusedRatherThanWrittenTo)
     String value;
     EXPECT_EQ(NOERROR, props->GetProperty(String("one"), value));
     ExpectSameString(String("1"), value);
+}
+
+//--------------------------------------------------------------------------
+// Carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/PropertiesTest.java
+//
+// test_storeToXML... and test_loadFromXML..., which nothing had asked of
+// COMO before. Every character below was read off a JDK on this machine
+// (java.util.Properties), not worked out by hand - the XML Java writes is
+// its own: a DOCTYPE line, a <comment> element only when there is a comment,
+// "&quot;" in a key but not in a value (the key stands inside an attribute,
+// the value in the text of an element), and the line end characters written
+// out as the characters they are.
+//--------------------------------------------------------------------------
+
+/** What a stream of bytes was given to hold, read as text. */
+static String SaidOfTheStream(
+    /* [in] */ IOutputStream* stream)
+{
+    Array<Byte> bytes = BytesOf(stream);
+    std::string said;
+    for (Integer i = 0;  i < bytes.GetLength();  ++i) {
+        said += (char)bytes[i];
+    }
+    return String(said.c_str(), static_cast<Integer>(said.length()));
+}
+
+TEST(PropertiesTest, TheXmlWrittenOutIsTheXmlJavaWrites)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("a"), String("1")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->StoreToXML(out, String("hi")));
+
+    EXPECT_STREQ(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<!DOCTYPE properties SYSTEM "
+            "\"http://java.sun.com/dtd/properties.dtd\">\n"
+            "<properties>\n"
+            "<comment>hi</comment>\n"
+            "<entry key=\"a\">1</entry>\n"
+            "</properties>\n",
+            SaidOfTheStream(out).string());
+}
+
+/**
+ * A comment that is not there has no element of its own: Java writes
+ * nothing at all where the comment would stand, rather than an element
+ * that is empty.
+ */
+TEST(PropertiesTest, ACommentThatIsNotThereHasNoElementOfItsOwn)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("a"), String("1")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->StoreToXML(out, String("")));
+
+    EXPECT_STREQ(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<!DOCTYPE properties SYSTEM "
+            "\"http://java.sun.com/dtd/properties.dtd\">\n"
+            "<properties>\n"
+            "<entry key=\"a\">1</entry>\n"
+            "</properties>\n",
+            SaidOfTheStream(out).string());
+}
+
+/**
+ * What may not stand in XML as it is: '<', '>' and '&' are written as
+ * entities, in the comment, in the key and in the value alike. A '"' is
+ * written as "&quot;" in a key, because the key stands inside an
+ * attribute, but left alone in a value, which stands in the text of the
+ * element. An apostrophe is left alone in both.
+ */
+TEST(PropertiesTest, WhatCannotStandInXmlAsItIsIsWrittenAsAnEntity)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("k<>&\"'"),
+            String("v<>&\"'")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->StoreToXML(out, String("hi<c>")));
+
+    String said = SaidOfTheStream(out);
+    EXPECT_TRUE(said.IndexOf(String("<comment>hi&lt;c&gt;</comment>")) >= 0)
+            << said.string();
+    EXPECT_TRUE(said.IndexOf(String("key=\"k&lt;&gt;&amp;&quot;'\"")) >= 0)
+            << said.string();
+    EXPECT_TRUE(said.IndexOf(String(">v&lt;&gt;&amp;\"'</entry>")) >= 0)
+            << said.string();
+}
+
+/**
+ * What is written out comes back as it was: the line ends - a line feed, a
+ * tab and a carriage return - are written out as the characters they are,
+ * and are read back as those characters.
+ */
+/**
+ * The ends of a line - a line feed, a tab and a carriage return - are
+ * written out as the characters they are and not as entities, which is the
+ * one thing that lets them come back as they were.
+ *
+ * (There is no round trip case to go with this one: reading settings out of
+ * XML needs a parser, and there is none in COMO, so `LoadFromXML` is
+ * refused rather than answered as done. See the case below.)
+ */
+TEST(PropertiesTest, TheEndsOfALineAreWrittenOutAsTheCharactersTheyAre)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("c"),
+            String("line1\nline2\ttab\rcr")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->StoreToXML(out, String("a comment")));
+
+    String said = SaidOfTheStream(out);
+    EXPECT_TRUE(said.IndexOf(
+            String("<entry key=\"c\">line1\nline2\ttab\rcr</entry>")) >= 0)
+            << said.string();
+}
+
+TEST(PropertiesTest, WhatIsNotXmlIsRefusedAndNotReadAnyway)
+{
+    AutoPtr<IProperties> props = NewProperties();
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->LoadFromXML(nullptr));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            props->StoreToXML(nullptr, String("c")));
+
+    String nonsense("this is not xml at all");
+    Array<Byte> bytes(nonsense.GetLength());
+    for (Integer i = 0;  i < nonsense.GetLength();  ++i) {
+        bytes.Set(i, (Byte)nonsense.GetChar(i));
+    }
+    AutoPtr<IInputStream> in;
+    EXPECT_EQ(NOERROR, CByteArrayInputStream::New(bytes, IID_IInputStream,
+            (IInterface**)&in));
+    EXPECT_TRUE(FAILED(props->LoadFromXML(in)));
 }

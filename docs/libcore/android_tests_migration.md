@@ -107,7 +107,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
 | CLong | LongTest | 44 | 17 | 尚未迁移 |  |
-| CProperties | PropertiesTest | 42 | 21 | 部分迁移 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
+| CProperties | PropertiesTest | 42 | 26 | 部分迁移 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
@@ -595,10 +595,15 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      `mark`/`reset`、`skip`、`ready`、一次读一个字符、读进数组）。**改前改后
                      都绿** —— 期望值全部由本机 JDK 的 `java.io.BufferedReader` 打出。
                      新建 `test/libcore/como/io/bufferedreader` 目录（此前一个用例都没有）。详见 §6 |
+| 本轮 | CProperties | 5 | 迁自 `PropertiesTest` 的 `test_storeToXML...`/`test_loadFromXML...`（此前
+                     **一个用例都没有**）。**改前 5/5 红**：`XMLUtils::Save` 与 `XMLUtils::Load`
+                     都是空函数体 —— `storeToXML()` 答「办成了」而一个字节都没写。Save 已照
+                     java/util/XMLUtils.java 实现（逐字与本机 JDK 对过）；Load 改成拒绝，因为
+                     树里没有 XML 解析器。详见 §5.12 |
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 152 个用例，全部实际执行。
+累计新增 157 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1023,6 +1028,38 @@ JDK 17 的 `java.io.File.toURI()` 打出来的：
 | 自己写的 1 例（`toURL` 必须拒绝而不是空交） | —— | 通过，守着「不许再空答办成」 |
 
 
+### 5.12 `storeToXML()` 答「办成了」而一个字节都没写（已修）
+
+`libcore/src/como/util/XMLUtils.cpp` 里两个方法的函数体都是空的：
+
+```cpp
+ECode XMLUtils::Load(...)  { return NOERROR; }
+ECode XMLUtils::Save(...)  { return NOERROR; }
+```
+
+于是 `Properties::storeToXML()` 答 NOERROR 而**一个字节都没写**，调用方拿到一支空流还
+以为写过了；`loadFromXML()` 反过来：随便喂一段不是 XML 的东西，它照样答 NOERROR，
+什么也没读，而调用方以为读到了。与上一批 `File::ToURI`/`ToURL`（§5.11）是同一类病。
+
+**改法**：`Save` 照 java/util/XMLUtils.java 写出来，`Load` 改成拒绝
+（`E_UNSUPPORTED_OPERATION_EXCEPTION`）—— 读 XML 要有解析器，COMO 树里没有
+（`external/` 下没有 expat，也没有别的 XML 读法），交不出东西就该说交不出，
+而不是空答办成。
+
+**期望值由本机 JDK 打出，不是猜的**（`java.util.Properties.storeToXML`）：
+
+- 头三行固定：`<?xml version="1.0" encoding="UTF-8"?>` / `<!DOCTYPE properties SYSTEM
+  "http://java.sun.com/dtd/properties.dtd">` / `<properties>`；
+- **注释不写就没有 `<comment>` 元素** —— 给 `null` 或空串都一样，给 "hi" 才有
+  `<comment>hi</comment>`；
+- `<`、`>`、`&` 在注释、键、值里都写成实体；**`"` 在键里写成 `&quot;`（键站在属性里），
+  在值里原样不动**；撇号两边都不动；
+- 换行、制表、回车**原样写成那个字符本身**，不写成 `&#xa;` 那类实体；
+- 只写本表自己的条目（defaults 不写），键与值都得是字符串。
+
+**改前 5/5 红**，改后 26/26（含原有 21 例）。`test_loadFromXML` 那一半迁不过来，
+已写进 §7。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1324,7 +1361,12 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    所以 `File::ToURL()` 交不出东西：本轮把它改成**拒绝**
    （`E_UNSUPPORTED_OPERATION_EXCEPTION`），而不是原先那种「答 NOERROR 而出参一个字都没写」。
    `test_toURI` / `test_toURI2` 反过来是能迁的，本轮迁了，见 §3.7 与 §5.11。
-10. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
+10. **`PropertiesTest` 的 `test_loadFromXML` 迁不过来（本轮）**：读 XML 要有解析器，
+    COMO 树里没有（`external/` 下没有 expat，全树也没有别的 XML 读法），所以
+    `loadFromXML()` 交不出东西。本轮把它从「答 NOERROR 而什么都没读」改成**拒绝**
+    （`E_UNSUPPORTED_OPERATION_EXCEPTION`），与 §5.11 的 `File::ToURL` 同一处理。
+    `test_storeToXML` 那一半反过来是能迁的，本轮迁了 5 例，见 §5.12。
+11. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
    `test_spliterator_*`（无 `ForEach`、无 Spliterator）；`testSerializationSelf`
    （COMO 没有 Java 序列化）；`test_putAllLjava_util_Map_Null` 与
    `test_putAllLjava_util_Map` 里的 `MockMap`（要测试端桩 `IMap`）；
@@ -1386,17 +1428,17 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2585** 例（本轮 +77：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2590** 例（本轮 +82：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
 float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例；
-bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例）。
+bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例；properties 21→26 —— 本轮 5 例）。
 单项目标另跑过：
 testVector 19/19（含前几轮 3 例）、
 testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、
 testFile 15/15（含前几轮 5 例与上一轮 4 例）、
-testBitSet 27/27（含本轮 10 例）、testBufferedReader 8/8（本轮新建目录，8 例）
+testBitSet 27/27（含本轮 10 例）、testBufferedReader 8/8（本轮新建目录）、testProperties 26/26（含本轮 5 例）
 （各含前几轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
