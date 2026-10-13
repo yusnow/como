@@ -33,6 +33,7 @@
 #include "como.util.IEnumeration.h"
 #include "como.util.IMap.h"
 #include "como.util.IProperties.h"
+#include "como.util.ICollection.h"
 #include "como.util.ISet.h"
 #include <comosp.h>
 #include "como.io.IWriter.h"
@@ -66,6 +67,7 @@ using como::util::IID_IMap;
 using como::util::IID_IProperties;
 using como::util::IMap;
 using como::util::IProperties;
+using como::util::ICollection;
 using como::util::ISet;
 
 static AutoPtr<IProperties> NewProperties()
@@ -809,4 +811,200 @@ TEST(PropertiesTest, WhatIsNotXmlIsRefusedAndNotReadAnyway)
     EXPECT_EQ(NOERROR, CByteArrayInputStream::New(bytes, IID_IInputStream,
             (IInterface**)&in));
     EXPECT_TRUE(FAILED(props->LoadFromXML(in)));
+}
+
+//--------------------------------------------------------------------------
+// Carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/PropertiesTest.java
+//
+// test_stringPropertyNames_scenario1/2, test_propertyNames,
+// test_getPropertyLjava_lang_StringLjava_lang_String2, test_save... and the
+// null-refused cases. Every expectation below was read off a JDK on this
+// machine, not worked out by hand.
+//--------------------------------------------------------------------------
+
+/** A table of settings that answers for the table it was given as its
+ * defaults, and that holds one setting whose value is not a string. */
+static AutoPtr<IProperties> NewPropertiesOver(
+    /* [in] */ IProperties* defaults)
+{
+    AutoPtr<IProperties> props;
+    CProperties::New(defaults, IID_IProperties, (IInterface**)&props);
+    return props;
+}
+
+/**
+ * A setting whose value is not a string has no name among the names of the
+ * strings, but it is still one of the names of the settings: the two
+ * questions are not the same question. And the defaults a table was given
+ * are answered for by both, with the table's own answer standing where the
+ * two hold the same name.
+ */
+TEST(PropertiesTest, WhatIsNamedAndWhatIsNamedAmongTheStrings)
+{
+    AutoPtr<IProperties> defaults = NewProperties();
+    EXPECT_EQ(NOERROR, defaults->SetProperty(String("fromDefault"),
+            String("dv")));
+    EXPECT_EQ(NOERROR, defaults->SetProperty(String("shared"),
+            String("defaultSide")));
+
+    AutoPtr<IProperties> props = NewPropertiesOver(defaults);
+    EXPECT_EQ(NOERROR, props->SetProperty(String("own"), String("ov")));
+    EXPECT_EQ(NOERROR, props->SetProperty(String("shared"),
+            String("ownSide")));
+    AutoPtr<IMap> table = IMap::Probe(props);
+    ASSERT_NE(nullptr, table.Get());
+    EXPECT_EQ(NOERROR, table->Put(CoreUtils::Box(String("nonStringValue")),
+            CoreUtils::Box((Integer)7)));
+
+    AutoPtr<ISet> strings;
+    EXPECT_EQ(NOERROR, props->StringPropertyNames(strings));
+    ASSERT_NE(nullptr, strings.Get());
+
+    Integer size;
+    EXPECT_EQ(NOERROR, ICollection::Probe(strings)->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    Boolean has;
+    EXPECT_EQ(NOERROR, strings->Contains(CoreUtils::Box(String("own")), has));
+    EXPECT_TRUE(has);
+    EXPECT_EQ(NOERROR, strings->Contains(
+            CoreUtils::Box(String("fromDefault")), has));
+    EXPECT_TRUE(has);
+    EXPECT_EQ(NOERROR, strings->Contains(CoreUtils::Box(String("shared")), has));
+    EXPECT_TRUE(has);
+    // Its value is not a string, so its name is not one of them.
+    EXPECT_EQ(NOERROR, strings->Contains(
+            CoreUtils::Box(String("nonStringValue")), has));
+    EXPECT_FALSE(has);
+
+    // The name of a setting is answered for even when its value is not a
+    // string, and so are the defaults'.
+    AutoPtr<IEnumeration> names;
+    EXPECT_EQ(NOERROR, props->PropertyNames(names));
+    ASSERT_NE(nullptr, names.Get());
+
+    std::string named;
+    while (true) {
+        Boolean more;
+        EXPECT_EQ(NOERROR, names->HasMoreElements(more));
+        if (!more) {
+            break;
+        }
+        AutoPtr<IInterface> obj;
+        EXPECT_EQ(NOERROR, names->NextElement(obj));
+        String name;
+        EXPECT_EQ(NOERROR, ICharSequence::Probe(obj)->ToString(name));
+        named += name.string();
+        named += " ";
+    }
+    EXPECT_NE(std::string::npos, named.find("own ")) << named;
+    EXPECT_NE(std::string::npos, named.find("fromDefault ")) << named;
+    EXPECT_NE(std::string::npos, named.find("shared ")) << named;
+    EXPECT_NE(std::string::npos, named.find("nonStringValue ")) << named;
+}
+
+/**
+ * What is asked for and is not there is answered with the answer that was
+ * given to fall back on - but a setting that is there and says nothing is
+ * answered with that nothing, and not with the fallback.
+ */
+TEST(PropertiesTest, WhatIsAskedForAndIsNotThereIsAnsweredWithTheFallback)
+{
+    AutoPtr<IProperties> defaults = NewProperties();
+    EXPECT_EQ(NOERROR, defaults->SetProperty(String("shared"),
+            String("defaultSide")));
+
+    AutoPtr<IProperties> props = NewPropertiesOver(defaults);
+    EXPECT_EQ(NOERROR, props->SetProperty(String("shared"),
+            String("ownSide")));
+
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("shared"), value));
+    ExpectSameString(String("ownSide"), value);
+
+    EXPECT_EQ(NOERROR, props->GetProperty(String("missing"),
+            String("fallback"), value));
+    ExpectSameString(String("fallback"), value);
+
+    EXPECT_EQ(NOERROR, props->GetProperty(String("shared"),
+            String("fallback"), value));
+    ExpectSameString(String("ownSide"), value);
+
+    EXPECT_EQ(NOERROR, props->SetProperty(String("saysNothing"), String("")));
+    EXPECT_EQ(NOERROR, props->GetProperty(String("saysNothing"),
+            String("fallback"), value));
+    ExpectSameString(String(""), value);
+}
+
+/**
+ * What save writes out is the comment and then the settings, with a line
+ * that says when it was written standing between them - which is why this
+ * asks for the comment and the setting rather than for the whole text.
+ */
+TEST(PropertiesTest, WhatSaveWritesOutIsTheCommentAndTheSettings)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("k"), String("v")));
+
+    AutoPtr<IOutputStream> out;
+    EXPECT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+            (IInterface**)&out));
+    EXPECT_EQ(NOERROR, props->Save(out, String("c1")));
+
+    String said = SaidOfTheStream(out);
+    EXPECT_TRUE(said.IndexOf(String("#c1")) == 0) << said.string();
+    EXPECT_TRUE(said.IndexOf(String("\nk=v\n")) > 0) << said.string();
+}
+
+/**
+ * A line that begins with a '!' is a comment like a line that begins with a
+ * '#' is - which is the one thing load takes from java/util/Properties that
+ * is not written the same way in both.
+ */
+TEST(PropertiesTest, ALineThatBeginsWithABangIsACommentLikeASharpOne)
+{
+    AutoPtr<IProperties> props = NewProperties();
+
+    String text("! bang\n# hash\n a = b \nc:d\n");
+    Array<Byte> bytes(text.GetLength());
+    for (Integer i = 0;  i < text.GetLength();  ++i) {
+        bytes.Set(i, (Byte)text.GetChar(i));
+    }
+    AutoPtr<IInputStream> in;
+    EXPECT_EQ(NOERROR, CByteArrayInputStream::New(bytes, IID_IInputStream,
+            (IInterface**)&in));
+    EXPECT_EQ(NOERROR, props->Load(in));
+
+    Integer size;
+    EXPECT_EQ(NOERROR, IMap::Probe(props)->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    String value;
+    EXPECT_EQ(NOERROR, props->GetProperty(String("a"), value));
+    ExpectSameString(String("b "), value);
+
+    EXPECT_EQ(NOERROR, props->GetProperty(String("c"), value));
+    ExpectSameString(String("d"), value);
+}
+
+/**
+ * Being handed nothing to read from, or nothing to write the settings out
+ * to, is refused - Java answers a NullPointerException there, and COMO does
+ * not answer "this was done" for a reading or a writing that never was.
+ */
+TEST(PropertiesTest, NothingToReadFromOrToWriteThemOutToIsRefused)
+{
+    AutoPtr<IProperties> props = NewProperties();
+    EXPECT_EQ(NOERROR, props->SetProperty(String("a"), String("1")));
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->Load((IInputStream*)nullptr));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            props->Save((IOutputStream*)nullptr, String("c")));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            props->Store((IOutputStream*)nullptr, String("c")));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->List((IPrintStream*)nullptr));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->List((IPrintWriter*)nullptr));
 }

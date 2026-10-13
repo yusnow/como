@@ -107,7 +107,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
 | CLong | LongTest | 44 | 17 | 尚未迁移 |  |
-| CProperties | PropertiesTest | 42 | 26 | 部分迁移 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
+| CProperties | PropertiesTest | 42 | 31 | 部分迁移 | 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
@@ -595,6 +595,14 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      `mark`/`reset`、`skip`、`ready`、一次读一个字符、读进数组）。**改前改后
                      都绿** —— 期望值全部由本机 JDK 的 `java.io.BufferedReader` 打出。
                      新建 `test/libcore/como/io/bufferedreader` 目录（此前一个用例都没有）。详见 §6 |
+| 本轮 | CProperties | 5 | 迁自 `PropertiesTest` 的 `test_stringPropertyNames_scenario1/2`、
+                     `test_propertyNames`、`test_getProperty...Ljava_lang_String2`、`test_save...`、
+                     `test_load...NPE`（`test_list` 那两处的 null 一并带上）。期望值同样由本机
+                     JDK 打出。**改前改后都绿，本轮没抓到缺陷** —— `Enumerate`/`EnumerateStringProperties`
+                     与 `Save` 都照搬 java/util/Properties.java。真值要点：`stringPropertyNames()`
+                     含 defaults、**排除值不是字符串的那个**，而 `propertyNames()` 含它；`getProperty`
+                     对「有这个设置但它说空」答空串而不答回退值；`!` 开头与 `#` 开头同样是注释；
+                     `save()` 在注释与设置之间写一行**当时的日期**，所以用例只断言前后两部分 |
 | 本轮 | CProperties | 5 | 迁自 `PropertiesTest` 的 `test_storeToXML...`/`test_loadFromXML...`（此前
                      **一个用例都没有**）。**改前 5/5 红**：`XMLUtils::Save` 与 `XMLUtils::Load`
                      都是空函数体 —— `storeToXML()` 答「办成了」而一个字节都没写。Save 已照
@@ -603,7 +611,7 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 157 个用例，全部实际执行。
+累计新增 162 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1428,12 +1436,12 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2590** 例（本轮 +82：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2595** 例（本轮 +87：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
 float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例；
-bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例；properties 21→26 —— 本轮 5 例）。
+bitset 17→27 —— 本轮 10 例，全部绿；bufferedreader 0→8 —— 本轮 8 例；properties 21→31 —— 本轮两批共 10 例）。
 单项目标另跑过：
 testVector 19/19（含前几轮 3 例）、
 testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、
