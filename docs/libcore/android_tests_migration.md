@@ -133,7 +133,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      重排、访问序表的克隆各自保留顺序）；实现全部正确，见 §6。剩 29 个方法未迁
                      （11 个不适用，见 §7.8） |
 | CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
-| CBitSet | BitSetTest | 32 | 17 | 部分迁移 | 前几轮：空区间与扫描 3 例 |
+| CBitSet | BitSetTest | 32 | 27 | 部分迁移 | 前几轮 3 例；本轮 10 例（见 §6），与 JDK 逐字一致，无缺陷 |
 | CDate | DateTest | 32 | 9 | 尚未迁移 |  |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
@@ -585,10 +585,16 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      `toURI()` 是空函数体，答 NOERROR 而一样东西都没交），已按 java/io/File.java
                      实现（转义的期望值取自本机 JDK）；另 1 例自己写的：`toURL()` 必须拒绝
                      而不是空答办成。详见 §5.11 |
+| 本轮 | CBitSet | 10 | 9 例迁自 `BitSetTest` 的 `test_toString`/`test_hashCode`/`test_getII`/
+                     `test_flipII`/`test_and`/`test_or`/`test_xor`/`test_andNot`/`test_intersects...`/
+                     `test_length`/`test_size`/`test_toByteArray`/`test_setIZ`/`test_setIIZ`（与 Java 的
+                     `toLongArray` 一处一并写上），1 例自己写的区间校验。**改前改后都绿** ——
+                     BitSet 与 JDK 逐字一致，本轮没有缺陷；期望值全部由本机 JDK 的
+                     `java.util.BitSet` 打出，不是推出来的。详见 §6 |
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 134 个用例，全部实际执行。
+累计新增 144 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1017,6 +1023,16 @@ JDK 17 的 `java.io.File.toURI()` 打出来的：
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
 
+- **`CBitSet`（本轮 10 例，改前改后都绿）**：`ToString`（`{0, 1, 2, 3, 4}`、
+  `{0, 64, 128}` 这类跨词的）、`GetHashCode`（从 1234 起，每个词乘上它的位置再异或 ——
+  所以 `{64}` 是 1232 而 `{0, 64, 128}` 又回到 1234）、`Get(from,to)`（交回的那一份
+  从 0 重新数起）、`Flip(from,to)`、`And`/`Or`/`Xor`/`AndNot`、`Intersects`、
+  `Length`/`Size`（清掉最高位之后长度归 0 而**给出去的空间不退**）、`ToByteArray`/
+  `ToLongArray`、`Set(index,value)` 与 `Set(from,to,value)`（要清一个从没置过的位，
+  集合连地方都不给自己腾），以及区间校验（反着给的区间、负的下标，一律
+  `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`）。**一个容易写错的地方**：COMO 的 `NewBitSet()`
+  是 Java 的 `BitSet(0)`（出生时 size 0），不是 `BitSet()`（出生就带 64 位的余地）——
+  两者的 `size()` 不同，真值是分开取的。
 - **`CCharacter`**：`Digit`、`ForDigit`、`GetNumericValue`
   （含 `GetNumericValueImpl` 里「非整数数值答 -2」这条）、三种大小写转换、
   `Compare`、`HashCode`、码点分类三问、`IsMirrored`，全部与 Java 一致。
@@ -1357,16 +1373,18 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 ## 9. 回归基线
 
 **2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2567** 例（本轮 +59：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2577** 例（本轮 +69：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
-float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例）。
+float 与 double 各 18→19 —— 上一轮 7 例在这三处；file 11→15 —— 本轮 4 例；
+bitset 17→27 —— 本轮 10 例，全部绿）。
 单项目标另跑过：
-testFile 11/11（含本轮 5 例）、testVector 19/19（含本轮 3 例）、
+testVector 19/19（含前几轮 3 例）、
 testStringBuilder 13/13（含上一轮 5 例）、testFloat 19/19、testDouble 19/19、
-testFile 15/15（含本轮 4 例）
-（各含本轮 1 例）、testStringBuffer 10/10、
+testFile 15/15（含前几轮 5 例与上一轮 4 例）、
+testBitSet 27/27（含本轮 10 例，改前改后都绿）
+（各含前几轮 1 例）、testStringBuffer 10/10、
 testArrayList 33/33、testHashtable 35/35、
 testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（含本轮 5 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、

@@ -708,6 +708,376 @@ TEST(BitSetTest, NextClearBitFollowsASetAsItIsFilled)
     }
 }
 
+
+//--------------------------------------------------------------------------
+// The cases below are carried over from Android harmony-tests:
+//
+//   /home/xilong/Android80/libcore/harmony-tests/src/test/java/org/apache/
+//       harmony/tests/java/util/BitSetTest.java
+//
+// test_toString, test_hashCode, test_getII, test_flipII, test_and, test_or,
+// test_xor, test_andNot, test_intersectsLjava_util_BitSet, test_length,
+// test_size, test_toByteArray, test_setIZ, test_setIIZ, and Java's
+// toLongArray, which that file does not carry.
+//
+// Every string and number below was read off a JDK on this machine rather
+// than worked out by hand. One thing to be careful of: the sets here are
+// built the way COMO's NewBitSet() builds them, i.e. java.util.BitSet's
+// BitSet(0), whose size is 0 until a bit is set - not BitSet(), which is
+// born holding room for 64 bits.
+//--------------------------------------------------------------------------
+
+/** A set holding the bits named, built the way the other cases build one. */
+static AutoPtr<IBitSet> BitSetOf(
+    /* [in] */ const Integer* bits,
+    /* [in] */ Integer count)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    SetBits(set, bits, count);
+    return set;
+}
+
+TEST(BitSetTest, WhatTheSetSaysOfItself)
+{
+    Integer five[] = {0, 1, 2, 3, 4};
+    AutoPtr<IBitSet> set = BitSetOf(five, 5);
+    EXPECT_STREQ("{0, 1, 2, 3, 4}", TextOf(set).string());
+
+    Integer odd[] = {1, 3, 5};
+    AutoPtr<IBitSet> odds = BitSetOf(odd, 3);
+    EXPECT_STREQ("{1, 3, 5}", TextOf(odds).string());
+
+    Integer one[] = {64};
+    AutoPtr<IBitSet> far = BitSetOf(one, 1);
+    EXPECT_STREQ("{64}", TextOf(far).string());
+
+    // One bit in each of three words.
+    Integer spread[] = {0, 64, 128};
+    AutoPtr<IBitSet> wide = BitSetOf(spread, 3);
+    EXPECT_STREQ("{0, 64, 128}", TextOf(wide).string());
+}
+
+/**
+ * java/util/BitSet.java: the hash starts at 1234 and takes in every word
+ * it has room for, the i'th of them multiplied by i+1 - a word that is
+ * never used still takes part, which is why the hash of a set is not the
+ * hash of the bits in it.
+ */
+TEST(BitSetTest, HowASetIsHashed)
+{
+    Integer five[] = {0, 1, 2, 3, 4};
+    AutoPtr<IBitSet> set = BitSetOf(five, 5);
+    Long hash;
+    EXPECT_EQ(NOERROR, set->GetHashCode(hash));
+    EXPECT_EQ(1229, hash);
+
+    Integer one[] = {64};
+    AutoPtr<IBitSet> far = BitSetOf(one, 1);
+    EXPECT_EQ(NOERROR, far->GetHashCode(hash));
+    EXPECT_EQ(1232, hash);
+
+    Integer spread[] = {0, 64, 128};
+    AutoPtr<IBitSet> wide = BitSetOf(spread, 3);
+    EXPECT_EQ(NOERROR, wide->GetHashCode(hash));
+    EXPECT_EQ(1234, hash);
+}
+
+/**
+ * Android BitSetTest.test_getII.
+ *
+ * A run of the set asked for between two places is handed back as a set of
+ * its own, moved down so that it begins at 0; a run that is asked for
+ * beyond the end of it comes back empty, and so does a run that begins
+ * where it ends.
+ */
+TEST(BitSetTest, ARunOfTheSetAskedForIsGivenBackAtItsBeginning)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    EXPECT_EQ(NOERROR, set->Set(0, 10));
+
+    AutoPtr<IBitSet> middle;
+    EXPECT_EQ(NOERROR, set->Get(2, 5, middle));
+    ASSERT_NE(nullptr, middle.Get());
+    EXPECT_STREQ("{0, 1, 2}", TextOf(middle).string());
+
+    AutoPtr<IBitSet> nothing;
+    EXPECT_EQ(NOERROR, set->Get(2, 2, nothing));
+    ASSERT_NE(nullptr, nothing.Get());
+    EXPECT_STREQ("{}", TextOf(nothing).string());
+
+    AutoPtr<IBitSet> beyond;
+    EXPECT_EQ(NOERROR, set->Get(20, 25, beyond));
+    ASSERT_NE(nullptr, beyond.Get());
+    EXPECT_STREQ("{}", TextOf(beyond).string());
+
+    // Asked for more than there is: what there is, and no more.
+    AutoPtr<IBitSet> overrun;
+    EXPECT_EQ(NOERROR, set->Get(5, 15, overrun));
+    ASSERT_NE(nullptr, overrun.Get());
+    EXPECT_STREQ("{0, 1, 2, 3, 4}", TextOf(overrun).string());
+}
+
+/**
+ * Android BitSetTest.test_flipII.
+ *
+ * Turning a run over sets what was not set and clears what was: an empty
+ * set comes out of it holding the run, and the run that was there comes
+ * out of it empty.
+ */
+TEST(BitSetTest, ASetTurnedOverBetweenTwoPlaces)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    EXPECT_EQ(NOERROR, set->Flip(1, 4));
+    EXPECT_STREQ("{1, 2, 3}", TextOf(set).string());
+    Integer length;
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(4, length);
+    Integer size;
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size);
+
+    EXPECT_EQ(NOERROR, set->Flip(1, 4));
+    EXPECT_STREQ("{}", TextOf(set).string());
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(0, length);
+}
+
+/**
+ * Android BitSetTest.test_and / test_or / test_xor / test_andNot.
+ *
+ * The four of them are asked of two sets of one word each, and what comes
+ * out does not depend on how much room either of them has.
+ */
+TEST(BitSetTest, WhatTwoSetsHaveInCommonAndWhatTheyDoNot)
+{
+    Integer a[] = {0, 1, 2};
+    Integer b[] = {1, 3};
+    AutoPtr<IBitSet> left = BitSetOf(a, 3);
+    AutoPtr<IBitSet> right = BitSetOf(b, 2);
+
+    AutoPtr<IBitSet> both = BitSetOf(a, 3);
+    EXPECT_EQ(NOERROR, both->And(right));
+    EXPECT_STREQ("{1}", TextOf(both).string());
+    Integer length;
+    EXPECT_EQ(NOERROR, both->Length(length));
+    EXPECT_EQ(2, length);
+    Integer size;
+    EXPECT_EQ(NOERROR, both->Size(size));
+    EXPECT_EQ(64, size);
+
+    AutoPtr<IBitSet> either = BitSetOf(a, 3);
+    EXPECT_EQ(NOERROR, either->Or(right));
+    EXPECT_STREQ("{0, 1, 2, 3}", TextOf(either).string());
+
+    AutoPtr<IBitSet> oneOrTheOther = BitSetOf(a, 3);
+    EXPECT_EQ(NOERROR, oneOrTheOther->Xor(right));
+    EXPECT_STREQ("{0, 2, 3}", TextOf(oneOrTheOther).string());
+
+    AutoPtr<IBitSet> onlyLeft = BitSetOf(a, 3);
+    EXPECT_EQ(NOERROR, onlyLeft->AndNot(right));
+    EXPECT_STREQ("{0, 2}", TextOf(onlyLeft).string());
+    EXPECT_EQ(NOERROR, onlyLeft->Length(length));
+    EXPECT_EQ(3, length);
+    EXPECT_EQ(NOERROR, onlyLeft->Size(size));
+    EXPECT_EQ(64, size);
+}
+
+/**
+ * Android BitSetTest.test_intersectsLjava_util_BitSet.
+ *
+ * Whether the two of them share so much as one bit. A set that holds
+ * nothing shares nothing, whoever it is asked about.
+ */
+TEST(BitSetTest, WhetherTwoSetsShareABit)
+{
+    Integer a[] = {0, 1, 2};
+    Integer b[] = {1, 3};
+    AutoPtr<IBitSet> left = BitSetOf(a, 3);
+    AutoPtr<IBitSet> right = BitSetOf(b, 2);
+
+    Boolean intersects;
+    EXPECT_EQ(NOERROR, left->Intersects(right, intersects));
+    EXPECT_TRUE(intersects);
+
+    Integer c[] = {0};
+    AutoPtr<IBitSet> low = BitSetOf(c, 1);
+    EXPECT_EQ(NOERROR, low->Intersects(right, intersects));
+    EXPECT_FALSE(intersects);
+
+    AutoPtr<IBitSet> empty = NewBitSet();
+    EXPECT_EQ(NOERROR, empty->Intersects(right, intersects));
+    EXPECT_FALSE(intersects);
+}
+
+/**
+ * Android BitSetTest.test_length / test_size.
+ *
+ * How long a set is asked of the highest bit set in it - 0 when there is
+ * none - and how much room it is given never shrinks back.
+ */
+TEST(BitSetTest, HowLongTheSetIsAndHowMuchRoomItHas)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    EXPECT_EQ(NOERROR, set->Set(10));
+    EXPECT_EQ(NOERROR, set->Clear(10));
+
+    Integer length, size;
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size);
+
+    // The highest bit set is in the first word, but the set was given a
+    // second word while the higher bit was there, and keeps it.
+    AutoPtr<IBitSet> wide = NewBitSet();
+    EXPECT_EQ(NOERROR, wide->Set(63));
+    EXPECT_EQ(NOERROR, wide->Set(64));
+    EXPECT_EQ(NOERROR, wide->Clear(64));
+    EXPECT_EQ(NOERROR, wide->Length(length));
+    EXPECT_EQ(64, length);
+    EXPECT_EQ(NOERROR, wide->Size(size));
+    EXPECT_EQ(128, size);
+    EXPECT_STREQ("{63}", TextOf(wide).string());
+}
+
+/**
+ * Android BitSetTest.test_toByteArray, and Java's toLongArray beside it:
+ * the bytes of a set are its words written out lowest byte first, and no
+ * more of them than the set needs - a set whose highest bit is in its
+ * second word is nine bytes long, all but the last of them zero.
+ */
+TEST(BitSetTest, ASetWrittenOutAsBytesAndAsLongs)
+{
+    Integer low[] = {0, 7, 8};
+    AutoPtr<IBitSet> set = BitSetOf(low, 3);
+
+    Array<Byte> bytes;
+    Array<Byte>* bytesHeld = nullptr;
+    EXPECT_EQ(NOERROR, set->ToByteArray(&bytesHeld));
+    if (nullptr != bytesHeld) {
+        bytes = *bytesHeld;
+        delete bytesHeld;
+    }
+    ASSERT_EQ(2, bytes.GetLength());
+    EXPECT_EQ((Byte)0x81, bytes[0]);
+    EXPECT_EQ((Byte)0x01, bytes[1]);
+
+    Array<Long> longs;
+    Array<Long>* longsHeld = nullptr;
+    EXPECT_EQ(NOERROR, set->ToLongArray(&longsHeld));
+    if (nullptr != longsHeld) {
+        longs = *longsHeld;
+        delete longsHeld;
+    }
+    ASSERT_EQ(1, longs.GetLength());
+    EXPECT_EQ(0x181LL, longs[0]);
+
+    Integer high[] = {64};
+    AutoPtr<IBitSet> far = BitSetOf(high, 1);
+    Array<Byte> farBytes;
+    Array<Byte>* farHeld = nullptr;
+    EXPECT_EQ(NOERROR, far->ToByteArray(&farHeld));
+    if (nullptr != farHeld) {
+        farBytes = *farHeld;
+        delete farHeld;
+    }
+    ASSERT_EQ(9, farBytes.GetLength());
+    for (Integer i = 0;  i < 8;  i++) {
+        EXPECT_EQ((Byte)0, farBytes[i]);
+    }
+    EXPECT_EQ((Byte)0x01, farBytes[8]);
+}
+
+/**
+ * Android BitSetTest.test_setIZ / test_setIIZ.
+ *
+ * A bit asked for with a value in mind is set or cleared by that value, and
+ * asking for a bit to be cleared that was never set leaves the set alone -
+ * it does not even give itself room for it.
+ */
+TEST(BitSetTest, ABitAskedForWithAValueInMind)
+{
+    AutoPtr<IBitSet> empty = NewBitSet();
+    EXPECT_EQ(NOERROR, empty->Set(5, false));
+    EXPECT_STREQ("{}", TextOf(empty).string());
+    Integer length, size;
+    EXPECT_EQ(NOERROR, empty->Length(length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, empty->Size(size));
+    EXPECT_EQ(0, size);
+
+    Integer a[] = {1, 2, 3};
+    AutoPtr<IBitSet> set = BitSetOf(a, 3);
+    EXPECT_EQ(NOERROR, set->Set(2, false));
+    EXPECT_STREQ("{1, 3}", TextOf(set).string());
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(4, length);
+
+    EXPECT_EQ(NOERROR, set->Set(0, 4, false));
+    EXPECT_STREQ("{}", TextOf(set).string());
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size);
+
+    EXPECT_EQ(NOERROR, set->Set(10, 20, true));
+    EXPECT_STREQ("{10, 11, 12, 13, 14, 15, 16, 17, 18, 19}",
+            TextOf(set).string());
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(20, length);
+
+    // A run that begins where it ends is nothing, whichever way it is asked.
+    EXPECT_EQ(NOERROR, set->Set(3, 3, true));
+    EXPECT_EQ(NOERROR, set->Length(length));
+    EXPECT_EQ(20, length);
+}
+/**
+ * A range handed over the wrong way round is refused, and so is one that
+ * begins or ends short of the beginning of the set: java/util/BitSet.java
+ * asks about both before it does anything, for set, clear, flip and get
+ * alike, and for the set that takes a value as well.
+ */
+TEST(BitSetTest, ARangeHandedOverTheWrongWayRoundIsRefused)
+{
+    AutoPtr<IBitSet> set = NewBitSet();
+    EXPECT_EQ(NOERROR, set->Set(1));
+
+    // The end of it standing before the beginning of it.
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(3, 2));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Clear(3, 2));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(3, 2));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(3, 2, true));
+
+    AutoPtr<IBitSet> run;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(3, 2, run));
+
+    // Either end of it standing short of the set.
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(-1, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Clear(-1, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(-1, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Set(0, -1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Flip(5, -1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(-1, 5, run));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(0, -1, run));
+
+    // Nothing was changed by any of that.
+    EXPECT_STREQ("{1}", TextOf(set).string());
+
+    // What is sought from behind the beginning of the set is refused too,
+    // bar the one place each of them takes to mean "there is none".
+    Integer index;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->NextSetBit(-1, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->NextClearBit(-1, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->PreviousSetBit(-2, index));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            set->PreviousClearBit(-2, index));
+
+    // -1 is that one place for the two that look backwards.
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(-1, index));
+    EXPECT_EQ(-1, index);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(-1, index));
+    EXPECT_EQ(-1, index);
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
