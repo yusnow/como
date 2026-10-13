@@ -315,7 +315,17 @@ ECode Thread::Interrupt()
 
 Boolean Thread::Interrupted()
 {
-    return NativeThread::Current()->Interrupted() ? true : false;
+    // Not every thread that asks is a thread COMO was asked to make: one made
+    // by std::thread, or the thread the process was started on before the
+    // runtime was brought up, has no NativeThread of its own. Nothing ever
+    // held such a thread to interrupt it, so asking is answered false rather
+    // than being asked of nothing - a blocking queue or a lock waited on by
+    // such a thread used to be answered with a dereference of nothing.
+    NativeThread* self = NativeThread::Current();
+    if (nullptr == self) {
+        return false;
+    }
+    return self->Interrupted() ? true : false;
 }
 
 ECode Thread::IsInterrupted(

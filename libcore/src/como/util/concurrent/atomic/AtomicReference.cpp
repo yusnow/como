@@ -65,12 +65,12 @@ ECode AtomicReference::Get(
     std::lock_guard<std::mutex> guard(mMutex);
 
     // The caller is given a hold of its own, taken while nobody can hand the
-    // last one back.
-    IInterface* held = mHeld;
-    if (nullptr != held) {
-        held->AddRef();
-    }
-    value = held;
+    // last one back. Handing it to an AutoPtr is what takes that hold: what
+    // AutoPtr is given it holds itself, so a hold taken by hand as well is one
+    // nobody ever gives back, and what this place holds is then never let go
+    // of at all - not when it is changed for another, and not when the place
+    // itself is.
+    value = mHeld;
     return NOERROR;
 }
 
@@ -112,8 +112,13 @@ ECode AtomicReference::GetAndSet(
     }
 
     // What is answered is the hold this place had, handed over to the caller
-    // rather than let go of.
+    // rather than let go of. AutoPtr takes a hold of its own as well, so the
+    // one this place had is handed back: what is held twice and given back
+    // once is held for ever.
     value = held;
+    if (nullptr != held) {
+        held->Release();
+    }
     return NOERROR;
 }
 

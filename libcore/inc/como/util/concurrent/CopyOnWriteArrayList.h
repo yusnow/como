@@ -60,6 +60,8 @@ class COM_PUBLIC CopyOnWriteArrayList
 public:
     COMO_INTERFACE_DECL();
 
+    ~CopyOnWriteArrayList();
+
     ECode Constructor();
 
     ECode Constructor(

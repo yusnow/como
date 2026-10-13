@@ -24,8 +24,10 @@
  * walk over them is a walk over what they held when the walk was asked for,
  * and is not disturbed by what is put in or taken out while it goes on.
  */
+#include <como/core/Runnable.h>
 #include <como/core/Thread.h>
 #include "como.core.CInteger.h"
+#include "como.core.IRunnable.h"
 #include "como.core.IInteger.h"
 #include "como.util.CArrayList.h"
 #include "como.util.ICollection.h"
@@ -42,6 +44,9 @@
 
 using namespace como;
 using como::core::CInteger;
+using como::core::IID_IRunnable;
+using como::core::IRunnable;
+using como::core::Runnable;
 using como::core::IID_IInteger;
 using como::core::IID_IThread;
 using como::core::IInteger;
@@ -88,6 +93,40 @@ static AutoPtr<IList> NewListOf(
         list->Add(NewNumber(i));
     }
     return list;
+}
+
+/**
+ * A thing that is counted when it is let go of, which is how this test asks
+ * whether what was put in a list is given back: the list holds what is in it,
+ * and what it holds is nobody's but its own to give back.
+ */
+class Counted
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ~Counted()
+    {
+        sGone++;
+    }
+
+    ECode Run() override
+    {
+        return NOERROR;
+    }
+
+    static std::atomic<Integer> sGone;
+};
+
+COMO_INTERFACE_IMPL_1(Counted, Runnable, IRunnable);
+
+std::atomic<Integer> Counted::sGone;
+
+static AutoPtr<IInterface> NewCounted()
+{
+    AutoPtr<Counted> made = new Counted();
+    return made->Probe(IID_IInterface);
 }
 
 /**
@@ -505,6 +544,26 @@ TEST(CopyOnWriteTest, ASetHoldsEachThingOnce)
             IID_ICopyOnWriteArraySet, (IInterface**)&made));
     EXPECT_EQ(NOERROR, made->GetSize(size));
     EXPECT_EQ(3, size);
+}
+
+TEST(CopyOnWriteTest, WhatWasPutInIsLetGoOfWhenTheListItselfIs)
+{
+    Counted::sGone = 0;
+    {
+        AutoPtr<ICopyOnWriteArrayList> list;
+        ASSERT_EQ(NOERROR, CCopyOnWriteArrayList::New(
+                IID_ICopyOnWriteArrayList, (IInterface**)&list));
+
+        const Integer MANY = 100;
+        for (Integer i = 0; i < MANY; i++) {
+            ASSERT_EQ(NOERROR, list->Add(NewCounted()));
+        }
+        EXPECT_EQ(0, Counted::sGone.load())
+                << "what is still in the list is still held";
+    }
+    // The list itself is let go of, and with it every hold it was keeping.
+    EXPECT_EQ(100, Counted::sGone.load())
+            << "a list that is let go of lets go of what was put in it";
 }
 
 ECode Main(Array<String>& args)

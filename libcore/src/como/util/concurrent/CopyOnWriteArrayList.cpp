@@ -153,6 +153,15 @@ ECode CopyOnWriteArrayList::Walk(
     return NOERROR;
 }
 
+CopyOnWriteArrayList::~CopyOnWriteArrayList()
+{
+    // The list that is being held is let go of, and with it every hold it was
+    // keeping of what is in it: what a copy still hands out to a walk that is
+    // still going is another list's to give back, not this one's.
+    delete mHeld;
+    mHeld = nullptr;
+}
+
 std::vector<AutoPtr<IInterface>>* CopyOnWriteArrayList::TakeTheCopy(
     /* [in] */ std::vector<AutoPtr<IInterface>>* copy)
 {

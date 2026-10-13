@@ -24,8 +24,10 @@
  * object let go of while this place still holds it or asked of it after it
  * was let go of.
  */
+#include <como/core/Runnable.h>
 #include <como/core/Thread.h>
 #include "como.core.CInteger.h"
+#include "como.core.IRunnable.h"
 #include "como.core.IInteger.h"
 #include "como.util.concurrent.atomic.CAtomicReference.h"
 #include "como.util.concurrent.atomic.IAtomicReference.h"
@@ -36,6 +38,9 @@
 
 using namespace como;
 using como::core::CInteger;
+using como::core::IID_IRunnable;
+using como::core::IRunnable;
+using como::core::Runnable;
 using como::core::IID_IInteger;
 using como::core::IInteger;
 using como::core::IID_IThread;
@@ -62,6 +67,41 @@ static Integer NumberOf(
     Integer value = 0;
     number->GetValue(value);
     return value;
+}
+
+/**
+ * A thing that is counted when it is let go of, which is how this test asks
+ * whether what a place held is given back: a hold taken and not handed back
+ * is a thing that is never let go of at all, however often the place is
+ * changed or asked of.
+ */
+class Counted
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ~Counted()
+    {
+        sGone++;
+    }
+
+    ECode Run() override
+    {
+        return NOERROR;
+    }
+
+    static std::atomic<Integer> sGone;
+};
+
+COMO_INTERFACE_IMPL_1(Counted, Runnable, IRunnable);
+
+std::atomic<Integer> Counted::sGone;
+
+static AutoPtr<IInterface> NewCounted()
+{
+    AutoPtr<Counted> made = new Counted();
+    return made->Probe(IID_IInterface);
 }
 
 /**
@@ -234,6 +274,53 @@ TEST(AtomicReferenceTest, ManyThreadsChangingItAtOnceLoseNothing)
     EXPECT_EQ(NOERROR, place->Get(held));
     EXPECT_EQ(THREADS * 500, NumberOf(held))
             << "each thread added one 500 times, and none was lost";
+}
+
+TEST(AtomicReferenceTest, WhatIsAskedOfItIsLetGoOfWhenThePlaceIsChanged)
+{
+    Counted::sGone = 0;
+    {
+        AutoPtr<IAtomicReference> place;
+        AutoPtr<IInterface> first = NewCounted();
+        ASSERT_EQ(NOERROR, CAtomicReference::New(first,
+                IID_IAtomicReference, (IInterface**)&place));
+
+        // Asked for again and again: every asking takes a hold of its own,
+        // and every one of them has to be given back.
+        for (Integer i = 0; i < 100; i++) {
+            AutoPtr<IInterface> held;
+            ASSERT_EQ(NOERROR, place->Get(held));
+            EXPECT_TRUE(first.Get() == held.Get());
+        }
+        first = nullptr;
+
+        // Changed for another: what this place held is nobody's now.
+        ASSERT_EQ(NOERROR, place->Set(NewCounted()));
+    }
+    EXPECT_EQ(2, Counted::sGone.load())
+            << "both of the things this place was given were let go of";
+}
+
+TEST(AtomicReferenceTest, WhatIsHandedOverByAChangeIsLetGoOfWhenTheCallerIs)
+{
+    Counted::sGone = 0;
+    {
+        AutoPtr<IAtomicReference> place;
+        AutoPtr<IInterface> first = NewCounted();
+        ASSERT_EQ(NOERROR, CAtomicReference::New(first,
+                IID_IAtomicReference, (IInterface**)&place));
+
+        AutoPtr<IInterface> got;
+        ASSERT_EQ(NOERROR, place->GetAndSet(NewCounted(), got));
+        EXPECT_TRUE(first.Get() == got.Get());
+
+        // What was handed over is held by the caller and by nobody else: the
+        // place holds the other one, and the caller holds this one.
+        first = nullptr;
+        got = nullptr;
+    }
+    EXPECT_EQ(2, Counted::sGone.load())
+            << "what a change hands over is let go of when the caller is";
 }
 
 ECode Main(Array<String>& args)
