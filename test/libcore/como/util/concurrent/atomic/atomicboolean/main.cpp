@@ -14,12 +14,15 @@
 // limitations under the License.
 //=========================================================================
 
+#include <como/core/Thread.h>
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::IObject;
+using como::core::Thread;
 using como::util::concurrent::atomic::CAtomicBoolean;
 using como::util::concurrent::atomic::IAtomicBoolean;
 using como::util::concurrent::atomic::IID_IAtomicBoolean;
@@ -140,4 +143,108 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+//--------------------------------------------------------------------------
+// Carried over from jsr166-tests:
+//
+//   /home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166/
+//       AtomicBooleanTest.java
+//
+// testConstructor, testConstructor2, testCompareAndSetInMultipleThreads,
+// testToString. Every expectation was read off a JDK on this machine.
+//
+// testSerialization is not carried over: there is no serialization here.
+//--------------------------------------------------------------------------
+
+static AutoPtr<IAtomicBoolean> NewAtomicBoolean(
+    /* [in] */ Boolean initialValue)
+{
+    AutoPtr<IAtomicBoolean> atomic;
+    CAtomicBoolean::New(initialValue, IID_IAtomicBoolean, (IInterface**)&atomic);
+    return atomic;
+}
+
+/** A flag is made with the answer it is given, and with nothing at all. */
+TEST(AtomicBooleanTest, WhatAFlagIsMadeWith)
+{
+    AutoPtr<IAtomicBoolean> atomic = NewAtomicBoolean(true);
+    Boolean v;
+    EXPECT_EQ(NOERROR, atomic->Get(v));
+    EXPECT_TRUE(v);
+
+    AutoPtr<IAtomicBoolean> plain;
+    EXPECT_EQ(NOERROR, CAtomicBoolean::New(IID_IAtomicBoolean,
+            (IInterface**)&plain));
+    ASSERT_NE(nullptr, plain.Get());
+    EXPECT_EQ(NOERROR, plain->Get(v));
+    EXPECT_FALSE(v);
+}
+
+/**
+ * What one thread makes of the flag is what another waiting for that answer
+ * sees, and lets that other one in (testCompareAndSetInMultipleThreads).
+ */
+TEST(AtomicBooleanTest, WhatOneThreadMakesOfItLetsAnotherIn)
+{
+    class _Thread
+        : public Thread
+    {
+    public:
+        _Thread(
+            /* [in] */ IAtomicBoolean* atomic)
+            : mAtomic(atomic)
+        {}
+
+        ECode Run() override
+        {
+            Boolean done = false;
+            while (!done) {
+                mAtomic->CompareAndSet(true, false, &done);
+                Thread::Yield();
+            }
+            return NOERROR;
+        }
+
+    private:
+        IAtomicBoolean* mAtomic;
+    };
+
+    AutoPtr<IAtomicBoolean> atomic = NewAtomicBoolean(false);
+
+    AutoPtr<_Thread> worker = new _Thread(atomic);
+    worker->Constructor();
+    ASSERT_EQ(NOERROR, worker->Start());
+
+    Boolean done = false;
+    EXPECT_EQ(NOERROR, atomic->CompareAndSet(false, true, &done));
+    EXPECT_TRUE(done);
+
+    EXPECT_EQ(NOERROR, worker->Join(10000));
+
+    Boolean v;
+    EXPECT_EQ(NOERROR, atomic->Get(v));
+    EXPECT_FALSE(v);
+}
+
+/** What is said of a flag is 'true' or 'false' (testToString). */
+TEST(AtomicBooleanTest, WhatIsSaidOfAFlag)
+{
+    AutoPtr<IAtomicBoolean> atomic = NewAtomicBoolean(false);
+    AutoPtr<IObject> said = IObject::Probe(atomic);
+    ASSERT_NE(nullptr, said.Get());
+
+    String desc;
+    EXPECT_EQ(NOERROR, said->ToString(desc));
+    EXPECT_STREQ("false", desc.string());
+
+    EXPECT_EQ(NOERROR, atomic->Set(true));
+    EXPECT_EQ(NOERROR, said->ToString(desc));
+    EXPECT_STREQ("true", desc.string());
+
+    // Letting it go and taking it back both change what is said of it.
+    Boolean prev;
+    EXPECT_EQ(NOERROR, atomic->GetAndSet(false, prev));
+    EXPECT_TRUE(prev);
+    EXPECT_EQ(NOERROR, said->ToString(desc));
+    EXPECT_STREQ("false", desc.string());
 }

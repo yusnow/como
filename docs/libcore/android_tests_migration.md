@@ -1398,16 +1398,7 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
     `loadFromXML()` 交不出东西。本轮把它从「答 NOERROR 而什么都没读」改成**拒绝**
     （`E_UNSUPPORTED_OPERATION_EXCEPTION`），与 §5.11 的 `File::ToURL` 同一处理。
     `test_storeToXML` 那一半反过来是能迁的，本轮迁了 5 例，见 §5.12。
-11. **`HashMapTest` 里不迁的部分（本轮）**：12. **`jsr166` 里迁不过来的那一大部分（本轮）**：COMO 只有 7 个并发类
-    （AtomicBoolean/AtomicInteger/AtomicLong/ConcurrentHashMap/ConcurrentLinkedQueue/
-    LockSupport/ThreadLocalRandom），jsr166-tests 93 个文件里能对上的只有五个。其中
-    **`ThreadLocalRandom` 只有接口 `IThreadLocalRandom` 而没有 coclass**（`CThreadLocalRandom`
-    在生成物里根本不存在，`ThreadLocalRandom` 那个类也没有注册），**`LockSupport.cpp` 有源码
-    但 cdl 里没有 `ILockSupport`**，两者都**无法实例化**，一个用例都写不了；`ConcurrentLinkedQueue`
-    又缺 `ToArray(a)` 重载，jsr166 的 `testToArray1_BadArg`/`testToArray_NullArg`/`testToArray2`
-    也迁不了。剩下能迁的只有 `ConcurrentHashMapTest`（54 + 87 个方法 vs 现有 30 例）与
-    `ConcurrentLinkedQueueTest`（38 vs 现有 12 例）。
-`test_forEach` ×3 与三个
+11. **`HashMapTest` 里不迁的部分（本轮）**：`test_forEach` ×3 与三个
    `test_spliterator_*`（无 `ForEach`、无 Spliterator）；`testSerializationSelf`
    （COMO 没有 Java 序列化）；`test_putAllLjava_util_Map_Null` 与
    `test_putAllLjava_util_Map` 里的 `MockMap`（要测试端桩 `IMap`）；
@@ -1419,6 +1410,17 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
    `TestEqualsAndHashCode`、`TestTheCloneIsASetOfItsOwn` 等），本轮不重复迁；
    剩下不迁的是 `test_Serialization`（无序列化）、`test_forEach` ×3、
    `test_spliterator`（无对应类型）。
+12. **`jsr166` 里迁不过来的那一大部分（本轮按目录推进，逐类状态见
+   `docs/libcore/jsr166_tests_migration.md`）**：COMO 只有 7 个并发类
+   （AtomicBoolean/AtomicInteger/AtomicLong/ConcurrentHashMap/ConcurrentLinkedQueue/
+   LockSupport/ThreadLocalRandom），jsr166-tests 93 个文件里能对上的只有五个。其中
+   **`ThreadLocalRandom` 只有接口 `IThreadLocalRandom` 而没有 coclass**（`CThreadLocalRandom`
+   在生成物里根本不存在，`ThreadLocalRandom` 那个类也没有注册），**`LockSupport.cpp` 有源码
+   但 cdl 里没有 `ILockSupport`**，两者都**无法实例化**，一个用例都写不了。本轮已按目录把
+   `ConcurrentLinkedQueueTest`（38 方法）、`ConcurrentHashMapTest`（54）、三个
+   `Atomic*Test`（50）、`LinkedListTest`（46）与 `ThreadLocalTest`（3）迁完并跑通，
+   修掉 5 个实现缺陷；不适用与未迁的原因逐条记在
+   `docs/libcore/jsr166_tests_migration.md`。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -1468,8 +1470,18 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 
 ## 9. 回归基线
 
-**2026-10-13（本轮）**：193 二进制 / 191 passed / 0 failed / 2 skipped /
-**2600** 例（本轮 +92：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
+**2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
+0 failed / 2 skipped / **2682** 例（本轮 +82：concurrentlinkedqueue 17→34 ——
+17 例迁自 jsr166 `ConcurrentLinkedQueueTest`；concurrenthashmap 30→45 ——
+13 例迁自 jsr166 `ConcurrentHashMapTest`、2 例本轮缺陷回归；
+atomicinteger 14→19、atomiclong 13→18、atomicboolean 7→10 —— 各迁自
+jsr166 的 `AtomicIntegerTest` / `AtomicLongTest` / `AtomicBooleanTest`；
+linkedlist 27→64 —— 37 例迁自 jsr166 `LinkedListTest`。
+逐类状态见 `docs/libcore/jsr166_tests_migration.md`。
+修掉的 5 个缺陷全在 `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`，
+改前对照见 `jsr166_tests_migration.md` §6。
+
+上一轮：193 二进制 / 191 passed / 0 failed / 2 skipped / **2600** 例（+92：arraylist 16→33 —— 16 例迁自 ArrayListTest、1 例自己写的
 RemoveRange 回归；hashtable 15→21；linkedhashmap 18→22；hashmap 20→29；
 collections 8→10；treemap 33→34；file 6→11 —— 4 例迁自 FileTest、1 例自己写的
 泄漏回归；vector 16→19 —— 3 例迁自 VectorTest 的 toString；stringbuilder 8→13、
@@ -1486,7 +1498,7 @@ testTreeMap 34/34（含本轮 1 例）、testTreeSet 19/19、testFile 11/11（�
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testLinkedHashMap 22/22、testHashMap 60/60（含本轮 9 例）、
 testCollections 10/10（含本轮 2 例）、testCharset 1/1（用了那个工厂）、
-testTreeMap 33/33、testVector 16/16、testLinkedList 27/27、
+testTreeMap 33/33、testVector 16/16、testLinkedList 64/64（含本轮 37 例）、testConcurrentLinkedQueue 34/34、testConcurrentHashMap 45/45、testAtomicInteger 19/19、testAtomicLong 18/18、testAtomicBoolean 10/10、testThreadLocal 5/5、
 testBugHuntCollections 25/25、testBugHuntStateful 7/7。
 
 上一轮（本轮 ArrayList 那批之前）：193 二进制 / 191 passed / 0 failed /

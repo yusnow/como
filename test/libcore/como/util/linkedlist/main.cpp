@@ -18,10 +18,12 @@
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
 #include "como.util.CArrayList.h"
+#include "como.util.CArrayList.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.ICollection.h"
 #include "como.util.IDeque.h"
 #include "como.util.IIterator.h"
+#include "como.util.IArrayList.h"
 #include "como.util.IList.h"
 #include "como.util.IListIterator.h"
 #include "como.util.ILinkedList.h"
@@ -31,13 +33,18 @@
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::IObject;
 using como::core::CoreUtils;
 using como::core::ICloneable;
+using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::util::CArrayList;
 using como::util::CArrayList;
 using como::util::CLinkedList;
 using como::util::ICollection;
 using como::util::IDeque;
+using como::util::IArrayList;
+using como::util::IID_IArrayList;
 using como::util::IID_ILinkedList;
 using como::util::IID_IList;
 using como::util::IIterator;
@@ -1214,4 +1221,821 @@ TEST(LinkedListTest, AListAskedToTakeInItselfDoublesWhatItHolds)
     EXPECT_EQ(NOERROR, other->Get(1, second));
     EXPECT_EQ(1, IntOf(first));
     EXPECT_EQ(1, IntOf(second));
+}
+//--------------------------------------------------------------------------
+// Carried over from jsr166-tests:
+//
+//   /home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166/
+//       LinkedListTest.java
+//
+// testConstructor1, testConstructor3, testConstructor6, testEmpty, testSize,
+// testOfferNull, testOffer, testAdd, testAddAll1, testAddAll5,
+// testAddAll2_IndexOutOfBoundsException, testAddAll4_BadIndex, testPoll,
+// testPeek, testElement, testRemove, testRemoveElement, testContains,
+// testClear, testContainsAll, testRetainAll, testRemoveAll, testToArray,
+// testToArray2, testIterator, testEmptyIterator, testIteratorOrdering,
+// testIteratorRemove, testDescendingIterator, testDescendingIteratorOrdering,
+// testDescendingIteratorRemove, testToString, testAddFirst, testPush,
+// testPop, testOfferFirst, testOfferLast, testPollLast, testPeekFirst,
+// testPeekLast, testFirstElement, testLastElement,
+// testRemoveFirstOccurrence, testRemoveLastOccurrence.
+//
+// jsr166's SIZE is 20 and is kept here. Every expectation was read off a JDK
+// on this machine. Unlike a ConcurrentLinkedQueue, a LinkedList does hold a
+// nothing, so offering one is answered with 'yes' and it is held.
+//
+// Not carried over: testToArray_NullArg and testToArray1_BadArg, which both
+// ask for toArray(T[]) and the exception it raises when the array is nothing
+// or of the wrong kind; this list answers its elements as an array of its own
+// making and has no array handed in to refuse.
+//--------------------------------------------------------------------------
+
+static const Integer LL_SIZE = 20;
+
+static AutoPtr<ILinkedList> PopulatedList(
+    /* [in] */ Integer n)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    for (Integer i = 0; i < n; i++) {
+        EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(i)));
+    }
+    return list;
+}
+
+/** A gathering that holds the numbers 0 .. n-1. */
+static AutoPtr<ICollection> GatheringOfTheNumbersUpTo(
+    /* [in] */ Integer n)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    for (Integer i = 0; i < n; i++) {
+        list->Add(CoreUtils::Box(i));
+    }
+    return ICollection::Probe(list);
+}
+
+/** A list that has just been made holds nothing (testConstructor1). */
+TEST(LinkedListTest, WhatIsHeldByAListThatHasJustBeenMade)
+{
+    EXPECT_EQ(0, SizeOf(NewLinkedList()));
+}
+
+/**
+ * Nothing in the place of a gathering to start from is refused
+ * (testConstructor3).
+ */
+TEST(LinkedListTest, NothingInThePlaceOfAGatheringToStartFromIsRefused)
+{
+    AutoPtr<ILinkedList> list;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CLinkedList::New((ICollection*)nullptr, IID_ILinkedList,
+                    (IInterface**)&list));
+}
+
+/**
+ * A list made from a gathering holds what that one held, in that order
+ * (testConstructor6).
+ */
+TEST(LinkedListTest, WhatIsHeldByAListMadeFromAGathering)
+{
+    AutoPtr<ILinkedList> list;
+    EXPECT_EQ(NOERROR, CLinkedList::New(GatheringOfTheNumbersUpTo(LL_SIZE),
+            IID_ILinkedList, (IInterface**)&list));
+    ASSERT_NE(nullptr, list.Get());
+    ASSERT_EQ(LL_SIZE, SizeOf(list));
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Poll(head));
+        EXPECT_EQ(i, IntOf(head));
+    }
+}
+
+/** Whether a list holds nothing follows what went in (testEmpty). */
+TEST(LinkedListTest, WhetherAListHoldsNothing)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_FALSE(empty);
+
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->Remove());
+    EXPECT_EQ(NOERROR, list->Remove());
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/** The count follows what went in and what was taken out (testSize). */
+TEST(LinkedListTest, TheCountOfAList)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        ASSERT_EQ(LL_SIZE - i, SizeOf(list));
+        EXPECT_EQ(NOERROR, list->Remove());
+    }
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        ASSERT_EQ(i, SizeOf(list));
+        EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(i)));
+    }
+}
+
+/**
+ * A nothing may be held by this list: offering one is answered with 'yes',
+ * it is held at the front, and asking whether it is there is answered 'yes'
+ * (testOfferNull).
+ */
+TEST(LinkedListTest, ANothingMayBeHeldByThisList)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->Offer(nullptr, &changed));
+    EXPECT_TRUE(changed);
+
+    AutoPtr<IInterface> atFront;
+    EXPECT_EQ(NOERROR, list->Get(0, atFront));
+    EXPECT_TRUE(nullptr == atFront);
+
+    Boolean holds;
+    EXPECT_EQ(NOERROR, list->Contains(nullptr, holds));
+    EXPECT_TRUE(holds);
+}
+
+/** Offering and adding are both answered with 'yes' (testOffer, testAdd). */
+TEST(LinkedListTest, OfferingAndAddingAreBothAnsweredWithYes)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+
+    Boolean changed;
+    changed = false;
+    EXPECT_EQ(NOERROR, list->Offer(CoreUtils::Box(0), &changed));
+    EXPECT_TRUE(changed);
+    changed = false;
+    EXPECT_EQ(NOERROR, list->Offer(CoreUtils::Box(1), &changed));
+    EXPECT_TRUE(changed);
+
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        ASSERT_EQ(i + 2, SizeOf(list));
+        changed = false;
+        EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+    }
+}
+
+/**
+ * Nothing where a gathering is wanted is refused, and an empty one changes
+ * nothing while a full one is taken in order (testAddAll1, testAddAll5).
+ */
+TEST(LinkedListTest, WhatIsHandedOverToAListAsAGathering)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, list->AddAll(nullptr));
+
+    Boolean changed = true;
+    EXPECT_EQ(NOERROR, list->AddAll(GatheringOfTheNumbersUpTo(0), &changed));
+    EXPECT_FALSE(changed);
+
+    changed = false;
+    EXPECT_EQ(NOERROR, list->AddAll(GatheringOfTheNumbersUpTo(LL_SIZE),
+            &changed));
+    EXPECT_TRUE(changed);
+    ASSERT_EQ(LL_SIZE, SizeOf(list));
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Poll(head));
+        EXPECT_EQ(i, IntOf(head));
+    }
+}
+
+/**
+ * Handing a gathering in at a place that is not in the list is refused
+ * (testAddAll2_IndexOutOfBoundsException, testAddAll4_BadIndex).
+ */
+TEST(LinkedListTest, APlaceThatIsNotInTheListIsRefused)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+
+    AutoPtr<ILinkedList> other = NewLinkedList();
+    EXPECT_EQ(NOERROR, other->Add(CoreUtils::Box(1)));
+
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            list->AddAll(4, ICollection::Probe(other)));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            list->AddAll(-1, ICollection::Probe(other)));
+
+    // A place that is in the list is taken in: the very end, and the front.
+    EXPECT_EQ(NOERROR, list->AddAll(1, ICollection::Probe(other)));
+    ASSERT_EQ(2, SizeOf(list));
+    EXPECT_EQ(NOERROR, list->AddAll(0, ICollection::Probe(other)));
+    ASSERT_EQ(3, SizeOf(list));
+}
+
+/** Taking one out answers them in that order, then nothing (testPoll). */
+TEST(LinkedListTest, WhatIsTakenOutOfAListComesInThatOrder)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Poll(head));
+        EXPECT_EQ(i, IntOf(head));
+    }
+    EXPECT_EQ(NOERROR, list->Poll(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/** What stands at the front is answered without taking it out (testPeek). */
+TEST(LinkedListTest, WhatStandsAtTheFrontOfAList)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head, taken;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Peek(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, list->Poll(taken));
+        EXPECT_EQ(i, IntOf(taken));
+        EXPECT_EQ(NOERROR, list->Peek(head));
+        EXPECT_TRUE(nullptr == head || IntOf(head) != i);
+    }
+    EXPECT_EQ(NOERROR, list->Peek(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/** What stands at the front is what a list says it is (testElement). */
+TEST(LinkedListTest, WhatAListSaysStandsAtItsFront)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head, taken;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Element(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, list->Poll(taken));
+        EXPECT_EQ(i, IntOf(taken));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Element(head));
+}
+
+/** Letting go of the one at the front runs out (testRemove). */
+TEST(LinkedListTest, LettingGoOfTheOneAtTheFrontOfAListRunsOut)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Remove(&head));
+        EXPECT_EQ(i, IntOf(head));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Remove(&head));
+}
+
+/** Letting go of one that is held (testRemoveElement). */
+TEST(LinkedListTest, LettingGoOfOneThatAListHolds)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    Boolean holds, changed;
+    for (Integer i = 1; i < LL_SIZE; i += 2) {
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_TRUE(holds);
+        changed = false;
+        EXPECT_EQ(NOERROR, list->Remove(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_FALSE(holds);
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i - 1), holds));
+        EXPECT_TRUE(holds);
+    }
+    for (Integer i = 0; i < LL_SIZE; i += 2) {
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_TRUE(holds);
+        changed = false;
+        EXPECT_EQ(NOERROR, list->Remove(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_FALSE(holds);
+        changed = true;
+        EXPECT_EQ(NOERROR, list->Remove(CoreUtils::Box(i + 1), &changed));
+        EXPECT_FALSE(changed);
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i + 1), holds));
+        EXPECT_FALSE(holds);
+    }
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/** Whether one is held follows what has been taken out (testContains). */
+TEST(LinkedListTest, WhetherOneIsHeldByAList)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head;
+    Boolean holds;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_TRUE(holds);
+        EXPECT_EQ(NOERROR, list->Poll(head));
+        EXPECT_EQ(NOERROR, list->Contains(CoreUtils::Box(i), holds));
+        EXPECT_FALSE(holds);
+    }
+}
+
+/** Emptying a list takes everything out of it (testClear). */
+TEST(LinkedListTest, EmptyingAListTakesEverythingOutOfIt)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    EXPECT_EQ(NOERROR, list->Clear());
+    Boolean empty;
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+    EXPECT_EQ(0, SizeOf(list));
+
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_FALSE(empty);
+
+    EXPECT_EQ(NOERROR, list->Clear());
+    EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/** Whether every one of a gathering is held (testContainsAll). */
+TEST(LinkedListTest, WhetherEveryOneOfAGatheringIsHeldByAList)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+    AutoPtr<ILinkedList> other = NewLinkedList();
+
+    Boolean holds;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->ContainsAll(ICollection::Probe(other), holds));
+        EXPECT_TRUE(holds);
+        EXPECT_EQ(NOERROR, ICollection::Probe(other.Get())->ContainsAll(ICollection::Probe(list), holds));
+        EXPECT_FALSE(holds);
+        EXPECT_EQ(NOERROR, other->Add(CoreUtils::Box(i)));
+    }
+    EXPECT_EQ(NOERROR, ICollection::Probe(other.Get())->ContainsAll(ICollection::Probe(list), holds));
+    EXPECT_TRUE(holds);
+}
+
+/** Keeping only what a gathering holds (testRetainAll). */
+TEST(LinkedListTest, KeepingOnlyWhatAGatheringHolds)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+    AutoPtr<ILinkedList> other = PopulatedList(LL_SIZE);
+
+    Boolean holds, changed;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        changed = i == 0;
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->RetainAll(ICollection::Probe(other), &changed));
+        EXPECT_EQ(i != 0, changed);
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->ContainsAll(ICollection::Probe(other), holds));
+        EXPECT_TRUE(holds);
+        ASSERT_EQ(LL_SIZE - i, SizeOf(list));
+        EXPECT_EQ(NOERROR, other->Remove());
+    }
+}
+
+/** Letting go of every one a gathering holds (testRemoveAll). */
+TEST(LinkedListTest, LettingGoOfEveryOneAGatheringHolds)
+{
+    Boolean changed, holds;
+    for (Integer i = 1; i < LL_SIZE; i++) {
+        AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+        AutoPtr<ILinkedList> other = PopulatedList(i);
+
+        changed = false;
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->RemoveAll(ICollection::Probe(other), &changed));
+        EXPECT_TRUE(changed);
+        ASSERT_EQ(LL_SIZE - i, SizeOf(list));
+
+        AutoPtr<IInterface> head;
+        for (Integer j = 0; j < i; j++) {
+            EXPECT_EQ(NOERROR, other->Remove(&head));
+            EXPECT_EQ(NOERROR, list->Contains(head, holds));
+            EXPECT_FALSE(holds);
+        }
+    }
+}
+
+/**
+ * The elements asked for as an array come back in that order, and are the
+ * very ones the list holds (testToArray).
+ */
+TEST(LinkedListTest, TheElementsOfAListAskedForAsAnArray)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    Array<IInterface*> ar;
+    Array<IInterface*>* arHeld = nullptr;
+    ASSERT_EQ(NOERROR, ICollection::Probe(list.Get())->ToArray(&arHeld));
+    if (nullptr != arHeld) { ar = *arHeld; delete arHeld; }
+    ASSERT_EQ(LL_SIZE, ar.GetLength());
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Poll(head));
+        EXPECT_EQ(head.Get(), ar[i]);
+    }
+}
+
+/**
+ * The elements asked for as an array of a named interface come back in that
+ * order too (testToArray2). What jsr166 asks of toArray(T[]) - that the array
+ * handed in is the one filled in - has no counterpart here, since this list
+ * makes an array of its own.
+ */
+TEST(LinkedListTest, TheElementsOfAListAskedForAsAnArrayOfANamedInterface)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    Array<IInterface*> ar;
+    Array<IInterface*>* arHeld = nullptr;
+    ASSERT_EQ(NOERROR, ICollection::Probe(list.Get())->ToArray(IID_IInteger, &arHeld));
+    if (nullptr != arHeld) { ar = *arHeld; delete arHeld; }
+    ASSERT_EQ(LL_SIZE, ar.GetLength());
+
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        ASSERT_TRUE(nullptr != IInteger::Probe(ar[i]));
+        EXPECT_EQ(i, IntOf(ar[i]));
+    }
+}
+
+/** An iterator walks every one the list holds (testIterator). */
+TEST(LinkedListTest, AnIteratorOverAListWalksEveryOneItHolds)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, list->GetIterator(it));
+
+    Boolean more, holds;
+    AutoPtr<IInterface> obj;
+    Integer walked = 0;
+    while (it->HasNext(more), more) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(NOERROR, list->Contains(obj, holds));
+        EXPECT_TRUE(holds);
+        walked++;
+    }
+    EXPECT_EQ(LL_SIZE, walked);
+
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+/** An iterator over a list that holds nothing has nothing to hand over. */
+TEST(LinkedListTest, AnIteratorOverAListThatHoldsNothing)
+{
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, NewLinkedList()->GetIterator(it));
+
+    Boolean more;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+/** An iterator walks them in that order (testIteratorOrdering). */
+TEST(LinkedListTest, AnIteratorOverAListWalksThemInThatOrder)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(3)));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, list->GetIterator(it));
+
+    Boolean more;
+    AutoPtr<IInterface> obj;
+    Integer walking = 0;
+    while (it->HasNext(more), more) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(++walking, IntOf(obj));
+    }
+    EXPECT_EQ(3, walking);
+}
+
+/**
+ * What an iterator has handed over can be let go of through it
+ * (testIteratorRemove).
+ */
+TEST(LinkedListTest, WhatAnIteratorHasHandedOverCanBeLetGoOfThroughIt)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(3)));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, list->GetIterator(it));
+
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(1, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    ASSERT_EQ(NOERROR, list->GetIterator(it));
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(2, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(3, IntOf(obj));
+
+    Boolean more;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+}
+
+/** An iterator that walks backwards walks every one (testDescendingIterator). */
+TEST(LinkedListTest, AnIteratorThatWalksBackwardsWalksEveryOne)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, IDeque::Probe(list)->GetDescendingIterator(it));
+
+    Boolean more, holds;
+    AutoPtr<IInterface> obj;
+    Integer walked = 0;
+    while (it->HasNext(more), more) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(NOERROR, list->Contains(obj, holds));
+        EXPECT_TRUE(holds);
+        walked++;
+    }
+    EXPECT_EQ(LL_SIZE, walked);
+
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+/** An iterator that walks backwards walks them in the other order. */
+TEST(LinkedListTest, AnIteratorThatWalksBackwardsWalksThemInTheOtherOrder)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(3)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, IDeque::Probe(list)->GetDescendingIterator(it));
+
+    Boolean more;
+    AutoPtr<IInterface> obj;
+    Integer walking = 0;
+    while (it->HasNext(more), more) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(++walking, IntOf(obj));
+    }
+    EXPECT_EQ(3, walking);
+}
+
+/**
+ * What an iterator that walks backwards has handed over can be let go of
+ * through it (testDescendingIteratorRemove).
+ */
+TEST(LinkedListTest, WhatABackwardsIteratorHasHandedOverCanBeLetGoOfThroughIt)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(3)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+    EXPECT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, IDeque::Probe(list)->GetDescendingIterator(it));
+
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(1, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    ASSERT_EQ(NOERROR, IDeque::Probe(list)->GetDescendingIterator(it));
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(2, IntOf(obj));
+    EXPECT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(3, IntOf(obj));
+
+    Boolean more;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+}
+
+/** What is said of a list names every one of them (testToString). */
+TEST(LinkedListTest, WhatIsSaidOfAListNamesEveryOne)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IObject> said = IObject::Probe(list);
+    ASSERT_NE(nullptr, said.Get());
+    String desc;
+    EXPECT_EQ(NOERROR, said->ToString(desc));
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_TRUE(desc.Contains(String::Format("%d", i)));
+    }
+}
+
+/** Putting one in at the front makes it what stands there (testAddFirst). */
+TEST(LinkedListTest, PuttingOneInAtTheFront)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(3);
+
+    EXPECT_EQ(NOERROR, list->AddFirst(CoreUtils::Box(4)));
+
+    AutoPtr<IInterface> head;
+    EXPECT_EQ(NOERROR, list->Peek(head));
+    EXPECT_EQ(4, IntOf(head));
+    EXPECT_EQ(NOERROR, list->PeekFirst(head));
+    EXPECT_EQ(4, IntOf(head));
+}
+
+/** Pushing one in makes it what stands at the front (testPush). */
+TEST(LinkedListTest, PushingOneIn)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(3);
+
+    EXPECT_EQ(NOERROR, list->Push(CoreUtils::Box(4)));
+
+    AutoPtr<IInterface> head;
+    EXPECT_EQ(NOERROR, list->PeekFirst(head));
+    EXPECT_EQ(4, IntOf(head));
+}
+
+/** Popping takes what stands at the front out, and runs out (testPop). */
+TEST(LinkedListTest, PoppingTakesWhatStandsAtTheFrontOut)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, list->Pop(head));
+        EXPECT_EQ(i, IntOf(head));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, list->Pop(head));
+}
+
+/** Offering one at either end is answered with 'yes'. */
+TEST(LinkedListTest, OfferingOneAtEitherEnd)
+{
+    AutoPtr<ILinkedList> list = NewLinkedList();
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, list->OfferFirst(CoreUtils::Box(0), &changed));
+    EXPECT_TRUE(changed);
+    changed = false;
+    EXPECT_EQ(NOERROR, list->OfferFirst(CoreUtils::Box(1), &changed));
+    EXPECT_TRUE(changed);
+
+    AutoPtr<IInterface> head;
+    EXPECT_EQ(NOERROR, list->PeekFirst(head));
+    EXPECT_EQ(1, IntOf(head));
+    EXPECT_EQ(NOERROR, list->PeekLast(head));
+    EXPECT_EQ(0, IntOf(head));
+
+    changed = false;
+    EXPECT_EQ(NOERROR, list->OfferLast(CoreUtils::Box(2), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, list->PeekLast(head));
+    EXPECT_EQ(2, IntOf(head));
+}
+
+/** Taking one out at the far end comes in the other order (testPollLast). */
+TEST(LinkedListTest, TakingOneOutAtTheFarEnd)
+{
+    AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+
+    AutoPtr<IInterface> tail;
+    for (Integer i = LL_SIZE - 1; i >= 0; i--) {
+        EXPECT_EQ(NOERROR, list->PollLast(tail));
+        EXPECT_EQ(i, IntOf(tail));
+    }
+    EXPECT_EQ(NOERROR, list->PollLast(tail));
+    EXPECT_TRUE(nullptr == tail);
+}
+
+/** What stands at either end is answered without taking it out. */
+TEST(LinkedListTest, WhatStandsAtEitherEnd)
+{
+    AutoPtr<ILinkedList> first = PopulatedList(LL_SIZE);
+    AutoPtr<IInterface> head, taken;
+
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, first->PeekFirst(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, first->PollFirst(taken));
+        EXPECT_EQ(i, IntOf(taken));
+        EXPECT_EQ(NOERROR, first->PeekFirst(head));
+        EXPECT_TRUE(nullptr == head || IntOf(head) != i);
+    }
+    EXPECT_EQ(NOERROR, first->PeekFirst(head));
+    EXPECT_TRUE(nullptr == head);
+
+    AutoPtr<ILinkedList> last = PopulatedList(LL_SIZE);
+    for (Integer i = LL_SIZE - 1; i >= 0; i--) {
+        EXPECT_EQ(NOERROR, last->PeekLast(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, last->PollLast(taken));
+        EXPECT_EQ(i, IntOf(taken));
+        EXPECT_EQ(NOERROR, last->PeekLast(head));
+        EXPECT_TRUE(nullptr == head || IntOf(head) != i);
+    }
+    EXPECT_EQ(NOERROR, last->PeekLast(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/** What stands at either end is what a list says it is. */
+TEST(LinkedListTest, WhatAListSaysStandsAtEitherEnd)
+{
+    AutoPtr<ILinkedList> first = PopulatedList(LL_SIZE);
+    AutoPtr<IInterface> head, taken;
+
+    for (Integer i = 0; i < LL_SIZE; i++) {
+        EXPECT_EQ(NOERROR, first->GetFirst(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, first->PollFirst(taken));
+        EXPECT_EQ(i, IntOf(taken));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, first->GetFirst(head));
+
+    AutoPtr<ILinkedList> last = PopulatedList(LL_SIZE);
+    for (Integer i = LL_SIZE - 1; i >= 0; i--) {
+        EXPECT_EQ(NOERROR, last->GetLast(head));
+        EXPECT_EQ(i, IntOf(head));
+        EXPECT_EQ(NOERROR, last->PollLast(taken));
+        EXPECT_EQ(i, IntOf(taken));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, last->GetLast(head));
+    EXPECT_EQ(NOERROR, last->PeekLast(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/**
+ * Letting go of the first or the last one that is held, whichever end is
+ * asked.
+ */
+TEST(LinkedListTest, LettingGoOfTheFirstOrTheLastOneThatIsHeld)
+{
+    {
+        AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+        Boolean changed;
+        for (Integer i = 1; i < LL_SIZE; i += 2) {
+            changed = false;
+            EXPECT_EQ(NOERROR, list->RemoveFirstOccurrence(CoreUtils::Box(i),
+                    &changed));
+            EXPECT_TRUE(changed);
+        }
+        for (Integer i = 0; i < LL_SIZE; i += 2) {
+            changed = false;
+            EXPECT_EQ(NOERROR, list->RemoveFirstOccurrence(CoreUtils::Box(i),
+                    &changed));
+            EXPECT_TRUE(changed);
+            changed = true;
+            EXPECT_EQ(NOERROR, list->RemoveFirstOccurrence(
+                    CoreUtils::Box(i + 1), &changed));
+            EXPECT_FALSE(changed);
+        }
+        Boolean empty;
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+        EXPECT_TRUE(empty);
+    }
+    {
+        AutoPtr<ILinkedList> list = PopulatedList(LL_SIZE);
+        Boolean changed;
+        for (Integer i = 1; i < LL_SIZE; i += 2) {
+            changed = false;
+            EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(CoreUtils::Box(i),
+                    &changed));
+            EXPECT_TRUE(changed);
+        }
+        for (Integer i = 0; i < LL_SIZE; i += 2) {
+            changed = false;
+            EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(CoreUtils::Box(i),
+                    &changed));
+            EXPECT_TRUE(changed);
+            changed = true;
+            EXPECT_EQ(NOERROR, list->RemoveLastOccurrence(
+                    CoreUtils::Box(i + 1), &changed));
+            EXPECT_FALSE(changed);
+        }
+        Boolean empty;
+        EXPECT_EQ(NOERROR, ICollection::Probe(list.Get())->IsEmpty(empty));
+        EXPECT_TRUE(empty);
+    }
 }

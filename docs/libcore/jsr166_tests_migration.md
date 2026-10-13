@@ -1,0 +1,237 @@
+# jsr166 并发测试迁移清单
+
+本文件记录把 Android libcore 的 `jsr166-tests` 迁移到 COMO libcore 的进度，
+按目录（= 按测试类，jsr166 这一棵树没有子目录）逐个登记，供多轮续做。
+
+- Android 测试源：`/home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166`
+- 迁移到的位置：COMO `test/libcore/como/util/concurrent/` 与
+  `test/libcore/como/util/linkedlist/`、`test/libcore/como/core/threadlocal/`。
+- 每个迁移用例都在其源文件里注明对应的 jsr166 测试文件与测试方法名。
+
+**本文件是进度记录，不是完成声明。**「已迁移」不等于「已编译」，更不等于
+「已通过」。只有标「已迁移并通过」的才是既迁移过、也实际跑过且通过的。
+
+---
+
+## 1. 盘点结果
+
+`jsr166-tests/src/test/java/jsr166` **没有子目录**，93 个 `.java` 全部平铺在
+这唯一一个目录里（另有 `JSR166TestCase.java` 这个公共基类，0 个测试方法）。
+所以「以目录为单位」在这里退化为「以类（文件）为单位」分批。
+
+| 项 | 数 |
+|---|---:|
+| 目录 | 1 |
+| 文件 | 93 |
+| 测试方法（`public void test*`） | **3398** |
+
+（此前记的 3408 是按另一种口径数的；本表是按
+`grep -cE '^\s+public void test'` 逐文件相加的实测量。）
+
+按方法数排前十：
+
+| 文件 | 方法 |
+|---|---:|
+| ReentrantReadWriteLockTest.java | 197 |
+| ReentrantLockTest.java | 130 |
+| CompletableFutureTest.java | 106 |
+| ThreadPoolExecutorTest.java | 104 |
+| LinkedBlockingDequeTest.java | 99 |
+| ThreadPoolExecutorSubclassTest.java | 98 |
+| SynchronousQueueTest.java | 93 |
+| ConcurrentSkipListSubMapTest.java | 92 |
+| ForkJoinTask8Test.java | 91 |
+| SemaphoreTest.java | 88 |
+
+## 2. COMO 侧能对上的并发能力
+
+COMO libcore 只实现了很少几个并发类。逐个核对过生成物
+（`out/target/<配置>/system/entrypoint/`）：
+
+| COMO 构件 / 类 | 有 coclass？ | 备注 |
+|---|---|---|
+| `CConcurrentHashMap` | 是 | 接口 `IConcurrentHashMap`，无 Java 8 默认方法 |
+| `CConcurrentLinkedQueue` | 是 | 接口 `IConcurrentLinkedQueue`，无 `ToArray(a)` 重载 |
+| `CAtomicInteger` | 是 | 无 `updateAndGet` / `accumulateAndGet` 那一批 |
+| `CAtomicLong` | 是 | 同上 |
+| `CAtomicBoolean` | 是 | |
+| `CThreadLocal` | 是 | 无 `InheritableThreadLocal` 那一族 |
+| `ThreadLocalRandom` | **否** | 只有 `IThreadLocalRandom`，生成物里没有 `CThreadLocalRandom`，无法实例化 |
+| `LockSupport` | **否** | 有 `LockSupport.cpp` 但 cdl 里没有 `ILockSupport`，无法实例化 |
+| `CLinkedList` | 是 | 一并服务 `IDeque` / `IQueue`，非并发但 jsr166 里有它的测试 |
+
+没有实现的（因此对应目录整体不适用）：`Executor` / `ExecutorService` /
+`ThreadPoolExecutor` / `ForkJoinPool` / `CompletableFuture`、`Lock` /
+`ReentrantLock` / `ReadWriteLock` / `StampedLock` / `AbstractQueuedSynchronizer`、
+`Semaphore` / `CountDownLatch` / `CyclicBarrier` / `Phaser` / `Exchanger`、
+各种 `BlockingQueue` / `Deque`（除 `CLinkedList`）、`ConcurrentSkipList*`、`CopyOnWrite*`、
+`AtomicReference` / `AtomicStampedReference` / `AtomicMarkableReference` /
+`*FieldUpdater` / `*Array`、`LongAdder` / `DoubleAdder` / `*Accumulator`、
+`TimeUnit`、`ThreadLocalRandom`。
+
+## 3. 逐目录（逐类）状态
+
+状态含义：
+
+- **已迁移并通过**：用例已写、已编译、已执行且通过。
+- **部分迁移**：类里有一部分方法迁了，其余列了不适用原因。
+- **尚未迁移**：能做但还没做。
+- **不适用**：COMO 没有对应实现 / 对应 API，迁不了。
+
+| jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
+|---|---:|---|---:|---:|---|
+| ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
+| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
+| AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
+| AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
+| AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
+| LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
+| ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
+| ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
+| Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
+| ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
+| ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
+| LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
+| 其余 81 个文件 | 3072 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **195** | **176** | |
+
+「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
+COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
+与 `testSize` 的一部分），也可能一个原方法拆成几例。
+
+## 4. 每个已处理目录的逐方法情况
+
+### 4.1 `ConcurrentLinkedQueueTest.java`（38 → 迁 35，不适用 3）
+
+不适用：`testToArray_NullArg`、`testToArray1_BadArg`（都要 `toArray(T[])`，
+这个队列只按自己造的数组回答，没有「交进来的数组」可拒绝）、
+`testSerialization`（无序列化）。
+
+本轮新增 17 例（`test/libcore/como/util/concurrent/concurrentlinkedqueue/main.cpp`），
+覆盖 `testConstructor1`、`testConstructor4`、`testConstructor5`、`testSize`、
+`testOffer`、`testAdd`、`testAddAll2`、`testAddAll3`、`testAddAll5`、`testPoll`、
+`testPeek`、`testRemove`、`testRemoveElement`、`testContains`、`testToArray2`、
+`testEmptyIterator`、`testIteratorOrdering`、`testWeaklyConsistentIteration`、
+`testToString`。jsr166 的 `SIZE` 是 20，这里照抄。期望值都是在本机 JDK 上读出来
+的，不是照实现推的。
+
+### 4.2 `ConcurrentHashMapTest.java`（54 → 迁 49，不适用 5）
+
+不适用：`testSerialization`（无序列化）与 `testComparableFamily`、
+`testGenericComparable`、`testGenericComparable2`、`testMixedComparable`
+（这四条全靠 Java 在过满的桶里用 `Comparable` 判定碰撞键的先后，这个表的桶
+里没有这种判定可测）。
+
+本轮新增 15 例（`.../concurrenthashmap/main.cpp`），覆盖 `testHashCode`、
+`testGet`、`testKeySetToArray`、`testValuesToArray`、`testEntrySetToArray`、
+`testConstructor1`…`testConstructor5`、`testGet_NullPointerException`、
+`testContainsKey_NullPointerException`、`testContainsValue_NullPointerException`、
+`testContains_NullPointerException`、`testPutIfAbsent1/2_NullPointerException`、
+`testReplace_NullPointerException`、`testReplaceValue_NullPointerException`、
+`testReplace2_NullPointerException`、`testReplaceValue2/3_NullPointerException`、
+`testRemove1/2_NullPointerException`、`testRemove3`、`testSetValueWriteThrough`。
+另有 2 例是本轮为「键集按接口要数组」与「视图的 ContainsAll 收到空指针」两条
+缺陷自写的回归，不是 jsr166 的方法（见 §6）。
+
+### 4.3 `AtomicIntegerTest` / `AtomicLongTest` / `AtomicBooleanTest`（50 → 迁 47）
+
+各不适用 1 例（`testSerialization`）。本轮各补：`testConstructor`、
+`testConstructor2`、`testCompareAndSetInMultipleThreads`、`testToString`、
+`testIntValue`、`testLongValue`、`testFloatValue`、`testDoubleValue`（布尔那组
+没有后四个）。`VALUES` 照 jsr166 取
+`{ MIN_VALUE, -1, 0, 1, 42, MAX_VALUE }`，长整型再加两级 `Long.MIN/MAX_VALUE`。
+多线程 CAS 那条用两条线程 + 明确的完成条件（一条把 1 改成 2，另一条只等 2 出来
+改成 3，主调用方 `Join(10000)` 后再断言 3），不靠睡眠猜时序。
+另各加 1 例自写的两端回绕（见 §6 说明）。
+
+### 4.4 `LinkedListTest.java`（46 → 迁 44，不适用 2）
+
+不适用：`testToArray_NullArg`、`testToArray1_BadArg`（要 `toArray(T[])`）。
+
+本轮新增 37 例（`test/libcore/como/util/linkedlist/main.cpp`，27 → 64）。这个
+类不在并发包里，但它是 jsr166-tests 里 COMO `CLinkedList` 唯一能对上的一大块，
+且 `CLinkedList` 一并服务 `IDeque`，jsr166 的 `addFirst` / `push` / `pop` /
+`offerFirst` / `pollLast` / `peekFirst` / `peekLast` / `getFirst` / `getLast` /
+`removeFirstOccurrence` / `removeLastOccurrence` / `descendingIterator` 全部有
+对应。**一处与 `ConcurrentLinkedQueue` 相反的语义要留意**：`LinkedList` 是**允许**
+持有空的（`offer(null)` 成功、`contains(null)` 为真），这一条单独成一例守着。
+
+### 4.5 `ThreadLocalTest.java`（3 → 迁 1，不适用 2）
+
+不适用：`testRemoveITL`、`testGenericITL` —— 两条都建在
+`InheritableThreadLocal` 上（`initialValue()` 与 `childValue()`），
+COMO 的 `IThreadLocal` 契约里「没设过值的线程答空句柄」，没有继承那一族。
+可迁的 `testRemove` 在既有的 `test/libcore/como/core/threadlocal/main.cpp`
+里已经由 `ThreadLocalTest.TestRemove` 守住，本轮没有重复写。
+
+## 5. 待处理目录
+
+按「还能做」排序：
+
+1. **`EntryTest.java`（8）**：它测的是 `Map.Entry` 的契约（`setValue` 写穿、
+   `equals`/`hashCode`）。`ConcurrentHashMap` 的 `MapEntry` 与 `HashMap` 的
+   `Node` 都是这个契约的实现者，值得下一轮做。
+2. **`AbstractQueueTest.java`（12）、`BlockingQueueTest.java`（18）** 里不依赖
+   阻塞的那一半方法（`add`/`offer`/`remove`/`poll`/`element`/`peek` 与空队列
+   的回答形状）可以落在 `CConcurrentLinkedQueue` 与 `CLinkedList` 上。
+3. **`Collection8Test.java`（2）、`CollectionTest.java`（1）**：前者的
+   `removeIf`/`parallelStream` 不适用；后者的契约可以分派到各个集合类。
+4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
+   要不要为它单开一个类属项目层面决定。
+5. 其余 81 个文件（3072 个方法）：COMO 没有对应实现，记不适用。
+
+## 6. 本轮发现并修复的缺陷
+
+全部在 `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`。
+每一个都有改前对照：把该文件的 HEAD 版换回去重编 `libcore`（`make -j16 libcore`
++ `cp $OUT_PATH/libcore/src/libcore.so $BIN_PATH/libcore.so`），再跑对应用例。
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `Get(key, value)` | 空键不拒绝。这个表从不持有空键，所以「答没有这个键」看起来像真话，把调用方的错藏起来了；`IConcurrentHashMap.cdl` 自己写着该答 `E_NULL_POINTER_EXCEPTION` | `map->Get(nullptr, v)` 答 `NOERROR`（0x0） | 答 `E_NULL_POINTER_EXCEPTION`（0x8001000a），且表未被改动 |
+| 2 | `Remove(key, value, result)` | 只在调用方问答案时才处理 `value == nullptr`；不问时照直往下走 —— `ReplaceNode` 没有可比值，把这一对**无条件删掉**，然后把答案写进调用方没给的那个指针 | 进程死（写 0 地址） | 答 `NOERROR`，这一对还在 |
+| 3 | `Constructor(IMap* m)` | `PutAll(m)` 的回答被丢掉，函数一律答 `NOERROR` | `CConcurrentHashMap::New(nullptr, …)` 答 `NOERROR`（0x0），交回一个空表 | 答 `E_NULL_POINTER_EXCEPTION` |
+| 4 | `KeySetView::ToArray(iid, objs)` | 把调用方要的接口丢掉，转去调不要接口的那个版本 —— 同一个类里 `EntrySetView::ToArray(iid,…)` 是老老实实转发的，只有这里丢 | 键集里 5 个键要 `IID_ICharSequence`，答回 5 个非空的键本身（5 处失败） | 答 5 个空（键不答这个接口），要 `IID_IInteger` 时答回键本身 |
+| 5 | `CollectionView::ContainsAll(c, result)` | 不查 `c` 为空，直接去遍历它；同类的 `RemoveAll` / `RetainAll` 两条邻居都查 | 进程死（在空指针上调 `GetIterator`） | 三个视图（键集/值集/项集）都答 `E_NULL_POINTER_EXCEPTION`，表未被改动 |
+
+第 4 条横向排查过：全树 `ToArray(iid, …)` 的覆盖里只有这一处丢 `iid`
+（`AbstractSet` / `AbstractList` / `HashSet` / `Collections` 那几处匹配到的
+都是**不带 iid** 的那个重载在转发，是对的）。第 5 条横向排查过：
+`ConcurrentLinkedQueue` 走 `AbstractCollection::ContainsAll`，本来就查。
+
+## 7. 本轮自写、不是从 jsr166 搬来的用例
+
+三处，都写在源文件里并标了来源，不为凑数：
+
+- `CConcurrentHashMapTest.TheKeysAskedForAsAnArrayOfAnInterfaceTheyDoNotAnswer`
+  与 `...NothingWhereAGatheringIsWantedIsRefusedByEveryView` —— §6 第 4、5 条的
+  回归，jsr166 没有对应的方法。
+- `AtomicIntegerTest.WhatACountDoesAtEitherEnd` / `AtomicLongTest.WhatACountDoesAtEitherEnd`
+  —— 两端回绕。jsr166 的 `VALUES` 里虽然有 `MIN/MAX_VALUE`，但它的 `addAndGet`
+  只试 `+2/-4`，回绕这一支它没考；这里补上，防的是「改成回绝或改成别的类型」。
+
+## 8. 无法执行的测试与环境限制
+
+- `jsr166` 里大量用例靠 `JSR166TestCase` 的 `threadFailures` / 超时框架与
+  `assertIteratorExhausted`，COMO 侧没有对应物。多线程那条一律写成
+  「明确的完成条件 + `Join(10000)`」，不用「睡一会儿再看」。
+- 所有并发用例都在**同一进程内**跑，不做跨进程，也不依赖调度时序；本轮没有
+  一条用例是「跑十次有时不中」的那种。
+- 本机 `runAllTests.sh` 的默认 `-t` 是 `como_linux_x64`（release 树）。改
+  libcore 源码后必须 `make -j16 libcore` 再把 `libcore.so` 拷到 `$BIN_PATH`，
+  否则量的是旧代码。
+
+## 9. 回归基线
+
+**2026-10-13（本轮）**：194 二进制 / 192 passed / 0 failed / 2 skipped /
+**2682** 例（本轮之前 193 / 191 / 0 / 2 / **2600**）。全套跑法：
+`./tools/runAllTests.sh -s -o <目录>`（必须从仓库根起）。
+
+本轮涉及的分项目标，逐个单跑过：
+`testConcurrentLinkedQueue` 34/34、
+`testConcurrentHashMap` 45/45、
+`testAtomicInteger` 19/19、
+`testAtomicLong` 18/18、
+`testAtomicBoolean` 10/10、
+`testLinkedList` 64/64、
+`testThreadLocal` 5/5。

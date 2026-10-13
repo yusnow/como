@@ -16,6 +16,9 @@
 
 #include <como/core/CoreUtils.h>
 #include "como.core.ICharSequence.h"
+#include "como.core.IInteger.h"
+#include "como.util.CArrayList.h"
+#include "como.util.IArrayList.h"
 #include "como.util.concurrent.CConcurrentLinkedQueue.h"
 #include "como.util.concurrent.IConcurrentLinkedQueue.h"
 #include "como.util.ICollection.h"
@@ -25,10 +28,16 @@
 #include <test/gtest.h>
 
 using namespace como;
+using como::IObject;
 using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::core::IID_ICharSequence;
+using como::core::IID_IInteger;
+using como::core::IInteger;
+using como::util::CArrayList;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+using como::util::IArrayList;
+using como::util::IID_IArrayList;
 using como::util::ICollection;
 using como::util::IIterator;
 using como::util::concurrent::CConcurrentLinkedQueue;
@@ -517,3 +526,445 @@ TEST(CConcurrentLinkedQueueTest, WhatAnIteratorThatHasHandedOneOverCanLetGo)
     EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(String("b")), result));
     EXPECT_TRUE(result);
 }
+//--------------------------------------------------------------------------
+// The rest of jsr166's ConcurrentLinkedQueueTest, from the same file:
+//
+//   /home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166/
+//       ConcurrentLinkedQueueTest.java
+//
+// testConstructor1, testConstructor4, testConstructor5, testSize, testOffer,
+// testAdd, testAddAll2, testAddAll3, testAddAll5, testPoll, testPeek,
+// testRemove, testRemoveElement, testContains, testToArray2,
+// testEmptyIterator, testIteratorOrdering, testWeaklyConsistentIteration,
+// testToString. jsr166's SIZE is 20 and is kept here. Every expectation was
+// read off a JDK on this machine, not worked out by hand.
+//
+// testToArray_NullArg and testToArray1_BadArg cannot be carried over: they ask
+// for toArray(T[]), which fills an array the caller hands in, and this queue
+// answers its elements as an array of its own making. testSerialization cannot
+// be carried over either: there is no serialization here.
+//--------------------------------------------------------------------------
+
+static const Integer SIZE = 20;
+
+static AutoPtr<IConcurrentLinkedQueue> PopulatedQueue(
+    /* [in] */ Integer n)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    for (Integer i = 0; i < n; i++) {
+        queue->Add(CoreUtils::Box(i));
+    }
+    return queue;
+}
+
+/** What the given handle says it is, as an Integer; -1 when it is nothing. */
+static Integer AsInteger(
+    /* [in] */ IInterface* obj)
+{
+    AutoPtr<IInteger> held = IInteger::Probe(obj);
+    return nullptr == held ? -1 : CoreUtils::Unbox(held);
+}
+
+/** A gathering that holds n nothings. */
+static AutoPtr<ICollection> GatheringOfNothings(
+    /* [in] */ Integer n)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    for (Integer i = 0; i < n; i++) {
+        list->Add(nullptr);
+    }
+    return ICollection::Probe(list);
+}
+
+/** A gathering that holds 0 .. n-1. */
+static AutoPtr<ICollection> GatheringOfTheNumbers(
+    /* [in] */ Integer n)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    for (Integer i = 0; i < n; i++) {
+        list->Add(CoreUtils::Box(i));
+    }
+    return ICollection::Probe(list);
+}
+
+/** A gathering that holds 0 .. n-2 and then a nothing. */
+static AutoPtr<ICollection> GatheringEndingInANothing(
+    /* [in] */ Integer n)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    for (Integer i = 0; i < n - 1; i++) {
+        list->Add(CoreUtils::Box(i));
+    }
+    list->Add(nullptr);
+    return ICollection::Probe(list);
+}
+
+/** A queue that has just been made holds nothing (testConstructor1). */
+TEST(CConcurrentLinkedQueueTest, WhatIsHeldByAQueueThatHasJustBeenMade)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, queue->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/**
+ * Handing over a gathering of nothings at the outset is refused
+ * (testConstructor4).
+ */
+TEST(CConcurrentLinkedQueueTest, AGatheringOfNothingsIsRefusedAtTheOutset)
+{
+    AutoPtr<ICollection> gathering = GatheringOfNothings(SIZE);
+
+    AutoPtr<IConcurrentLinkedQueue> queue;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CConcurrentLinkedQueue::New(gathering, IID_IConcurrentLinkedQueue,
+                    (IInterface**)&queue));
+}
+
+/**
+ * A gathering with a nothing somewhere in it is refused at the outset, even
+ * though everything before the nothing would have been taken in
+ * (testConstructor5).
+ */
+TEST(CConcurrentLinkedQueueTest, AGatheringWithANothingInItIsRefusedAtTheOutset)
+{
+    AutoPtr<ICollection> gathering = GatheringEndingInANothing(SIZE);
+
+    AutoPtr<IConcurrentLinkedQueue> queue;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CConcurrentLinkedQueue::New(gathering, IID_IConcurrentLinkedQueue,
+                    (IInterface**)&queue));
+}
+
+/**
+ * The count goes down as things are taken out and up as they are handed in
+ * (testSize).
+ */
+TEST(CConcurrentLinkedQueueTest, TheCountFollowsWhatIsHandedInAndTakenOut)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IInterface> head;
+    Integer size;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->GetSize(size));
+        EXPECT_EQ(SIZE - i, size);
+        EXPECT_EQ(NOERROR, queue->Remove(&head));
+        EXPECT_EQ(i, AsInteger(head));
+    }
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->GetSize(size));
+        EXPECT_EQ(i, size);
+        EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(i)));
+    }
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(SIZE, size);
+}
+
+/**
+ * Handing one in is answered with 'yes', whether it is called offering or
+ * adding (testOffer, testAdd).
+ */
+TEST(CConcurrentLinkedQueueTest, EveryOneHandedInIsAnsweredWithYes)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+
+    Boolean changed;
+    Integer size;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->GetSize(size));
+        EXPECT_EQ(i, size);
+        changed = false;
+        EXPECT_EQ(NOERROR, queue->Offer(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+    }
+    for (Integer i = 0; i < SIZE; i++) {
+        changed = false;
+        EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(SIZE + i), &changed));
+        EXPECT_TRUE(changed);
+    }
+
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(2 * SIZE, size);
+}
+
+/**
+ * A gathering handed in is taken in as it stands; an empty one changes
+ * nothing at all (testAddAll5).
+ */
+TEST(CConcurrentLinkedQueueTest, AnEmptyGatheringChangesNothingAndAFullOneIsTakenInOrder)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+
+    Boolean changed = true;
+    EXPECT_EQ(NOERROR, queue->AddAll(GatheringOfTheNumbers(0), &changed));
+    EXPECT_FALSE(changed);
+
+    changed = false;
+    EXPECT_EQ(NOERROR, queue->AddAll(GatheringOfTheNumbers(SIZE), &changed));
+    EXPECT_TRUE(changed);
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(SIZE, size);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->Poll(head));
+        EXPECT_EQ(i, AsInteger(head));
+    }
+}
+
+/**
+ * A nothing anywhere in a gathering handed in is refused (testAddAll2,
+ * testAddAll3).
+ */
+TEST(CConcurrentLinkedQueueTest, ANothingInAGatheringHandedInIsRefused)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    EXPECT_EQ(NOERROR, queue->Add(CoreUtils::Box(0)));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            queue->AddAll(GatheringOfNothings(4)));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            queue->AddAll(GatheringEndingInANothing(3)));
+}
+
+/**
+ * Taking one out answers them in the order they were handed in, and answers
+ * nothing once there is none left (testPoll).
+ */
+TEST(CConcurrentLinkedQueueTest, WhatIsTakenOutComesInTheOrderItWentIn)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->Poll(head));
+        EXPECT_EQ(i, AsInteger(head));
+    }
+    EXPECT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/**
+ * What stands at the front is answered without taking it out, and stops being
+ * what is there once it has been taken (testPeek).
+ */
+TEST(CConcurrentLinkedQueueTest, WhatStandsAtTheFrontIsAnsweredWithoutTakingItOut)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IInterface> head, taken;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->Peek(head));
+        EXPECT_EQ(i, AsInteger(head));
+        EXPECT_EQ(NOERROR, queue->Poll(taken));
+        EXPECT_EQ(i, AsInteger(taken));
+        // Whatever stands at the front now is not the one just taken out.
+        EXPECT_EQ(NOERROR, queue->Peek(head));
+        EXPECT_TRUE(nullptr == head || AsInteger(head) != i);
+    }
+    EXPECT_EQ(NOERROR, queue->Peek(head));
+    EXPECT_TRUE(nullptr == head);
+}
+
+/**
+ * Letting go of the one at the front runs out with an answer of 'there is no
+ * such thing' (testRemove).
+ */
+TEST(CConcurrentLinkedQueueTest, LettingGoOfTheOneAtTheFrontRunsOut)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IInterface> head;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->Remove(&head));
+        EXPECT_EQ(i, AsInteger(head));
+    }
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, queue->Remove(&head));
+}
+
+/**
+ * Letting go of one that is held is answered with 'yes', and asking after it
+ * again is answered with 'no' (testRemoveElement).
+ */
+TEST(CConcurrentLinkedQueueTest, LettingGoOfOneThatIsHeld)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    Boolean held, changed;
+    for (Integer i = 1; i < SIZE; i += 2) {
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_TRUE(held);
+        changed = false;
+        EXPECT_EQ(NOERROR, queue->Remove(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_FALSE(held);
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i - 1), held));
+        EXPECT_TRUE(held);
+    }
+    for (Integer i = 0; i < SIZE; i += 2) {
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_TRUE(held);
+        changed = false;
+        EXPECT_EQ(NOERROR, queue->Remove(CoreUtils::Box(i), &changed));
+        EXPECT_TRUE(changed);
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_FALSE(held);
+        changed = true;
+        EXPECT_EQ(NOERROR, queue->Remove(CoreUtils::Box(i + 1), &changed));
+        EXPECT_FALSE(changed);
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i + 1), held));
+        EXPECT_FALSE(held);
+    }
+
+    Boolean empty;
+    EXPECT_EQ(NOERROR, queue->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+/**
+ * Whether one is held changes the moment it has been taken out
+ * (testContains).
+ */
+TEST(CConcurrentLinkedQueueTest, WhetherOneIsHeldFollowsWhatHasBeenTakenOut)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IInterface> head;
+    Boolean held;
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_TRUE(held);
+        EXPECT_EQ(NOERROR, queue->Poll(head));
+        EXPECT_EQ(NOERROR, queue->Contains(CoreUtils::Box(i), held));
+        EXPECT_FALSE(held);
+    }
+}
+
+/**
+ * The elements asked for as an array of a named interface come back in the
+ * order they went in (testToArray2).
+ */
+TEST(CConcurrentLinkedQueueTest, WhatIsAskedForAsAnArrayOfANamedInterface)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    Array<IInterface*> objs;
+    Array<IInterface*>* objsHeld = nullptr;
+    EXPECT_EQ(NOERROR, queue->ToArray(IID_IInteger, &objsHeld));
+    if (nullptr != objsHeld) { objs = *objsHeld; delete objsHeld; }
+    ASSERT_EQ(SIZE, objs.GetLength());
+
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_EQ(i, AsInteger(objs[i]));
+    }
+}
+
+/** An iterator over a queue that holds nothing has nothing to hand over. */
+TEST(CConcurrentLinkedQueueTest, AnIteratorOverWhatHoldsNothing)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, queue->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean more;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+
+    AutoPtr<IInterface> obj;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+/** An iterator hands them over in the order they were given. */
+TEST(CConcurrentLinkedQueueTest, AnIteratorHandsThemOverInThatOrder)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, queue->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean more;
+    AutoPtr<IInterface> obj;
+    Integer handed = 0;
+    while (it->HasNext(more), more) {
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(handed, AsInteger(obj));
+        handed++;
+    }
+    EXPECT_EQ(SIZE, handed);
+
+    // jsr166 also asks that a spent iterator say there is no more and refuse.
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+}
+
+/**
+ * A change made while an iterator is running does not make the iterator fail:
+ * the walk is weakly consistent, so it keeps going until it has been round
+ * (testWeaklyConsistentIteration).
+ */
+TEST(CConcurrentLinkedQueueTest, AChangeMadeWhileAnIteratorRunsDoesNotMakeItFail)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, queue->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+
+    Boolean more;
+    AutoPtr<IInterface> head, obj;
+    Integer handed = 0;
+    while (it->HasNext(more), more) {
+        // Take the one at the front out from under the walk.
+        EXPECT_EQ(NOERROR, queue->Remove(&head));
+        EXPECT_EQ(handed, AsInteger(head));
+        EXPECT_EQ(NOERROR, it->Next(obj));
+        handed++;
+    }
+
+    Integer size;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/** What is said of the whole of the queue names every one of them. */
+TEST(CConcurrentLinkedQueueTest, WhatIsSaidOfTheWholeOfItNamesEveryOne)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = PopulatedQueue(SIZE);
+
+    AutoPtr<IObject> said = IObject::Probe(queue);
+    ASSERT_NE(nullptr, said.Get());
+    String desc;
+    EXPECT_EQ(NOERROR, said->ToString(desc));
+    for (Integer i = 0; i < SIZE; i++) {
+        EXPECT_TRUE(desc.Contains(String::Format("%d", i)));
+    }
+    EXPECT_TRUE(desc.StartsWith("["));
+    EXPECT_TRUE(desc.EndsWith("]"));
+
+    // An empty queue says the two brackets and nothing between them.
+    AutoPtr<IObject> emptySaid = IObject::Probe(NewQueue());
+    ASSERT_NE(nullptr, emptySaid.Get());
+    EXPECT_EQ(NOERROR, emptySaid->ToString(desc));
+    EXPECT_STREQ("[]", desc.string());
+}
+

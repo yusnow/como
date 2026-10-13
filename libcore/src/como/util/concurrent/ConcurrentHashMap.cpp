@@ -146,8 +146,14 @@ ECode ConcurrentHashMap::Constructor(
 ECode ConcurrentHashMap::Constructor(
     /* [in] */ IMap* m)
 {
+    /**
+     * What is handed over to be copied is refused when it is nothing, and a
+     * pair that cannot be taken in is refused as well: the answer of PutAll
+     * is what the maker of this table answers. It used to be dropped, so a
+     * table asked for with nothing to copy was answered as made and empty.
+     */
+    FAIL_RETURN(PutAll(m));
     mSizeCtl = DEFAULT_CAPACITY;
-    PutAll(m);
     return NOERROR;
 }
 
@@ -187,6 +193,17 @@ ECode ConcurrentHashMap::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
+    /**
+     * A key that is nothing is refused: this table never holds one, so the
+     * answer could only be "there is no such key", and saying that would hide
+     * the caller's mistake behind an answer that looks like the truth.
+     * java/util/concurrent/ConcurrentHashMap.java answers a
+     * NullPointerException there.
+     */
+    if (nullptr == key) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     Array<Node*> tab;
     AutoPtr<Node> e, p;
     Integer n, eh;
@@ -693,15 +710,25 @@ ECode ConcurrentHashMap::Remove(
     if (nullptr == key) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
+    /**
+     * A value that is nothing is not the value that is there, ever: this
+     * table holds no such value, so nothing is let go of and the answer is
+     * 'no'. It used to be answered only when the caller asked to be told,
+     * and otherwise to fall through: with nothing to compare against,
+     * ReplaceNode lets the pair go unconditionally, and the answer is then
+     * written through a caller who never asked for one.
+     */
     if (nullptr == value) {
         if (nullptr != result) {
             *result = false;
-            return NOERROR;
         }
+        return NOERROR;
     }
     AutoPtr<IInterface> prevValue;
     FAIL_RETURN(ReplaceNode(key, nullptr, value, &prevValue));
-    *result = nullptr != prevValue;
+    if (nullptr != result) {
+        *result = nullptr != prevValue;
+    }
     return NOERROR;
 }
 
@@ -2329,6 +2356,16 @@ ECode ConcurrentHashMap::CollectionView::ContainsAll(
     /* [in] */ ICollection* c,
     /* [out] */ Boolean& result)
 {
+    /**
+     * Nothing where a gathering of things is wanted is refused, the way the
+     * two neighbours below refuse it and the way
+     * java.util.AbstractCollection refuses it; walking a gathering that is
+     * not there reads through nothing at all.
+     */
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (c != (ICollection*)this) {
         FOR_EACH(IInterface*, e, , c)
         {
@@ -2539,7 +2576,13 @@ ECode ConcurrentHashMap::KeySetView::ToArray(
     /* [in] */ const InterfaceID& iid,
     /* [out, callee] */ Array<IInterface*>** objs)
 {
-    return CollectionView::ToArray(objs);
+    /**
+     * The interface asked for is the interface the keys are asked to answer,
+     * as it is in every other view of this table; it used to be dropped and
+     * the keys handed over as they stand, which answers a key that does not
+     * answer the interface in the place of nothing.
+     */
+    return CollectionView::ToArray(iid, objs);
 }
 
 //-------------------------------------------------------------------------
