@@ -19,6 +19,9 @@ set(LIBCORE_COMO_UTIL_CONCURRENT_OBJ_DIR ${LIBCORE_COMO_UTIL_OBJ_DIR}/concurrent
 
 add_subdirectory(atomic)
 add_subdirectory(blockingqueue)
+add_subdirectory(executor)
+add_subdirectory(copyonwrite)
+add_subdirectory(skiplist)
 add_subdirectory(concurrenthashmap)
 add_subdirectory(reentrantlock)
 add_subdirectory(semaphore)

@@ -1,0 +1,108 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of an executor that can be told to stop, and that answers
+ * something to wait on, the counterpart of
+ * java.util.concurrent.ExecutorService, see libcore/luni
+ * java/util/concurrent/ExecutorService.java.
+ *
+ * The life of one goes one way only: taking work in, then being told to
+ * stop, then being over. Being told to stop is not being over - what was
+ * handed in before is still run - and nothing new is taken in after.
+ */
+/*
+ * @Involve interface como::util::concurrent::IExecutor;
+ * @Involve interface como::util::concurrent::IFuture;
+ */
+[
+    version(0.1.0)
+]
+interface IExecutorService
+{
+    /**
+     * Stops taking work in. What was handed in before is still run. Nothing
+     * about this call waits: it answers at once.
+     *
+     * Always answers NOERROR, and saying it twice changes nothing.
+     */
+    Shutdown();
+
+    /**
+     * Stops taking work in, and does not run what has not been run yet: what
+     * was waiting is not run, and how many bodies that was is answered in
+     * number - java answers the bodies themselves, which it can because the
+     * one that handed them in still holds them.
+     *
+     * Always answers NOERROR.
+     */
+    ShutdownNow(
+        [out] Integer* number = nullptr);
+
+    /**
+     * Answers whether this one has been told to stop taking work in.
+     *
+     * Always answers NOERROR.
+     */
+    IsShutdown(
+        [out] Boolean& shutdown);
+
+    /**
+     * Answers whether everything that was handed in is over: told to stop,
+     * and nothing running or waiting any more.
+     *
+     * Always answers NOERROR.
+     */
+    IsTerminated(
+        [out] Boolean& terminated);
+
+    /**
+     * Waits no longer than timeout, counted in the way unit counts, for
+     * everything that was handed in to be over. terminated is answered as
+     * true when it was over and as false when the time ran out first.
+     *
+     * A timeout that is not positive is no error and no wait: it is asked
+     * once, there and then.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    AwaitTermination(
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* terminated = nullptr);
+
+    /**
+     * Hands a body in to be run, and answers the future that stands for it:
+     * what the body answers can be waited for and taken out through it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when task is null, and
+     * como::core::E_ILLEGAL_STATE_EXCEPTION when this one is not taking work
+     * in any more, which is what java.util.concurrent raises there as
+     * RejectedExecutionException.
+     */
+    Submit(
+        [in] IInterface* task,
+        [out] como::util::concurrent::IFuture&& future);
+}
+
+}
+}
+}

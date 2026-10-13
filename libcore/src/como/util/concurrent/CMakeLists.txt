@@ -27,6 +27,11 @@ include_directories(
 set(SOURCES
     BlockingQueue.cpp
     ConcurrentHashMap.cpp
+    CopyOnWriteArrayList.cpp
+    CopyOnWriteArraySet.cpp
+    ConcurrentSkipListMap.cpp
+    ConcurrentSkipListSet.cpp
+    ThreadPoolExecutor.cpp
     ConcurrentLinkedQueue.cpp
     Helpers.cpp
     Semaphore.cpp
@@ -35,6 +40,8 @@ set(SOURCES
     atomic/AtomicBoolean.cpp
     atomic/AtomicInteger.cpp
     atomic/AtomicLong.cpp
+    atomic/AtomicReference.cpp
+    atomic/LongAdder.cpp
     locks/LockSupport.cpp
     locks/ReentrantLock.cpp
 )

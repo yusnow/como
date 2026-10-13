@@ -52,6 +52,7 @@ using namespace como;
 using como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::IID_IThread;
 using como::core::IThread;
 using como::core::Thread;
 using como::core::CInteger;
@@ -677,6 +678,71 @@ TEST(BlockingQueueTest, BothKindsAnswerTheSameThings)
     AutoPtr<IInterface> head;
     EXPECT_EQ(NOERROR, IQueue::Probe(fair)->Poll(head));
     EXPECT_EQ(7, ValueOf(head));
+}
+
+/**
+ * Putting in without waiting is refused only when there is no room: eight
+ * threads putting in at once all get in, because a queue that has room for
+ * them is not a queue that is full.
+ *
+ * It was asked once, there and then, by taking the lock with try_lock - so
+ * whoever found another thread holding it was answered "no" although there
+ * was room to spare.
+ */
+class Putter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < 200; i++) {
+            Boolean changed = false;
+            ECode ec = IQueue::Probe(sQueue)->Offer(
+                    NewIntegerObject(i), &changed);
+            if (NOERROR != ec) {
+                sRefused++;
+            }
+            else if (!changed) {
+                sRefused++;
+            }
+        }
+        return NOERROR;
+    }
+
+    static IBlockingQueue* sQueue;
+    static std::atomic<Integer> sRefused;
+};
+
+IBlockingQueue* Putter::sQueue = nullptr;
+std::atomic<Integer> Putter::sRefused(0);
+
+COMO_INTERFACE_IMPL_1(Putter, Thread, IThread);
+
+TEST(BlockingQueueTest, PuttingInWithoutWaitingIsRefusedOnlyWhenThereIsNoRoom)
+{
+    AutoPtr<IBlockingQueue> queue = NewLinkedQueue(1600);
+    ASSERT_NE(nullptr, queue.Get());
+
+    Putter::sQueue = queue;
+    Putter::sRefused = 0;
+
+    AutoPtr<Putter> putters[8];
+    for (Integer i = 0; i < 8; i++) {
+        putters[i] = new Putter();
+        putters[i]->Constructor();
+        putters[i]->Start();
+    }
+    for (Integer i = 0; i < 8; i++) {
+        putters[i]->Join(10000);
+    }
+
+    EXPECT_EQ(0, Putter::sRefused.load());
+
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(size));
+    EXPECT_EQ(1600, size);
 }
 
 ECode Main(Array<String>& args)

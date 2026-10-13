@@ -52,9 +52,17 @@
 #include "como/util/concurrent/CSemaphore.h"
 #include "como/util/concurrent/CArrayBlockingQueue.h"
 #include "como/util/concurrent/CLinkedBlockingQueue.h"
+#include "como/util/concurrent/CThreadPoolExecutor.h"
+#include "como/util/concurrent/CExecutors.h"
+#include "como/util/concurrent/CCopyOnWriteArrayList.h"
+#include "como/util/concurrent/CCopyOnWriteArraySet.h"
+#include "como/util/concurrent/CConcurrentSkipListMap.h"
+#include "como/util/concurrent/CConcurrentSkipListSet.h"
 #include "como/util/concurrent/locks/CReentrantLock.h"
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
+#include "como/util/concurrent/atomic/CAtomicReference.h"
+#include "como/util/concurrent/atomic/CLongAdder.h"
 #include "como/util/typescript/CArrayBuffer.h"
 #include "como/util/typescript/CDataView.h"
 #include "como.util.ICLocaleClassObject.h"
@@ -887,6 +895,12 @@ COMO_OBJECT_IMPL(CConcurrentHashMap);
 COMO_OBJECT_IMPL(CSemaphore);
 COMO_OBJECT_IMPL(CArrayBlockingQueue);
 COMO_OBJECT_IMPL(CLinkedBlockingQueue);
+COMO_OBJECT_IMPL(CThreadPoolExecutor);
+COMO_OBJECT_IMPL(CExecutors);
+COMO_OBJECT_IMPL(CCopyOnWriteArrayList);
+COMO_OBJECT_IMPL(CCopyOnWriteArraySet);
+COMO_OBJECT_IMPL(CConcurrentSkipListMap);
+COMO_OBJECT_IMPL(CConcurrentSkipListSet);
 COMO_OBJECT_IMPL(CTimeUnit);
 
 namespace locks {
@@ -900,6 +914,8 @@ namespace atomic {
 COMO_OBJECT_IMPL(CAtomicBoolean);
 COMO_OBJECT_IMPL(CAtomicInteger);
 COMO_OBJECT_IMPL(CAtomicLong);
+COMO_OBJECT_IMPL(CAtomicReference);
+COMO_OBJECT_IMPL(CLongAdder);
 
 }  // namespace atomic
 }  // namespace concurrent

@@ -298,11 +298,14 @@ ECode BlockingQueue::PutIn(
                 + std::chrono::nanoseconds(nanos);
     }
 
+    // Being asked once, there and then, is about the room in the queue, not
+    // about the lock: what cannot be waited for is a place in the queue, and
+    // waiting for the lock is nobody's answer to anything. Taking the lock
+    // with try_lock here made offer answer "no" whenever another thread
+    // happened to be holding it, which is not a full queue.
     std::unique_lock<std::timed_mutex> guard(mMutex, std::defer_lock);
     if (once) {
-        if (!guard.try_lock()) {
-            return NOERROR;
-        }
+        guard.lock();
     }
     else if (timed) {
         if (!guard.try_lock_until(deadline)) {
@@ -353,11 +356,14 @@ ECode BlockingQueue::TakeOut(
                 + std::chrono::nanoseconds(nanos);
     }
 
+    // Being asked once, there and then, is about the room in the queue, not
+    // about the lock: what cannot be waited for is a place in the queue, and
+    // waiting for the lock is nobody's answer to anything. Taking the lock
+    // with try_lock here made offer answer "no" whenever another thread
+    // happened to be holding it, which is not a full queue.
     std::unique_lock<std::timed_mutex> guard(mMutex, std::defer_lock);
     if (once) {
-        if (!guard.try_lock()) {
-            return NOERROR;
-        }
+        guard.lock();
     }
     else if (timed) {
         if (!guard.try_lock_until(deadline)) {

@@ -175,10 +175,18 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicBoolean.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicReference.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CLongAdder.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CTimeUnit.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CSemaphore.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CArrayBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CLinkedBlockingQueue.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CThreadPoolExecutor.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExecutors.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArrayList.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArraySet.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentSkipListMap.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentSkipListSet.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp

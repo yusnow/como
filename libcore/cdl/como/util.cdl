@@ -91,6 +91,15 @@ include "como/util/concurrent/IConcurrentLinkedQueue.cdl"
 include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
 include "como/util/concurrent/ITimeUnit.cdl"
+include "como/util/concurrent/Exceptions.cdl"
+include "como/util/concurrent/IExecutor.cdl"
+include "como/util/concurrent/IFuture.cdl"
+include "como/util/concurrent/IExecutorService.cdl"
+include "como/util/concurrent/ExecutorsClass.cdl"
+include "como/util/concurrent/ICopyOnWriteArrayList.cdl"
+include "como/util/concurrent/ICopyOnWriteArraySet.cdl"
+include "como/util/concurrent/IConcurrentSkipListMap.cdl"
+include "como/util/concurrent/IConcurrentSkipListSet.cdl"
 include "como/util/concurrent/IBlockingQueue.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
@@ -98,6 +107,8 @@ include "como/util/concurrent/ISemaphore.cdl"
 include "como/util/concurrent/atomic/IAtomicBoolean.cdl"
 include "como/util/concurrent/atomic/IAtomicInteger.cdl"
 include "como/util/concurrent/atomic/IAtomicLong.cdl"
+include "como/util/concurrent/atomic/IAtomicReference.cdl"
+include "como/util/concurrent/atomic/ILongAdder.cdl"
 include "como/util/locale/ILanguageTag.cdl"
 include "como/util/regex/Exceptions.cdl"
 include "como/util/regex/IMatcher.cdl"
@@ -2117,6 +2128,54 @@ coclass CAtomicLong
     interface ISerializable;
 }
 
+
+/**
+ * The coclass of a place for one object that more than one thread may change
+ * without meeting, the counterpart of
+ * java.util.concurrent.atomic.AtomicReference.
+ *
+ * It is made holding nothing, or holding what it is given.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicReference
+{
+    //@CAtomicReference_1#
+    /**
+     * Constructs the place holding nothing.
+     */
+    Constructor();
+
+    //@CAtomicReference_2#
+    /**
+     * Constructs the place holding initialValue, which may be nothing.
+     */
+    Constructor(
+        [in] IInterface* initialValue);
+
+    interface IAtomicReference;
+}
+
+/**
+ * The coclass of a running total that many threads may add to at once, the
+ * counterpart of java.util.concurrent.atomic.LongAdder. It is made at
+ * nothing.
+ */
+[
+    version(0.1.0)
+]
+coclass CLongAdder
+{
+    //@CLongAdder_1#
+    /**
+     * Constructs the total at nothing.
+     */
+    Constructor();
+
+    interface ILongAdder;
+}
+
 } // namespace atomic
 
 /**
@@ -2288,6 +2347,152 @@ coclass CLinkedBlockingQueue
     interface IQueue;
     interface ICollection;
     interface IIterable;
+}
+
+
+/**
+ * The coclass of a pool of threads that runs what is handed to it, the
+ * counterpart of java.util.concurrent.ThreadPoolExecutor, see libcore/luni
+ * java/util/concurrent/ThreadPoolExecutor.java.
+ *
+ * Made with how many threads it keeps (corePoolSize), the most it may ever
+ * make (maximumPoolSize), how long a thread that has had nothing to do is
+ * kept (keepAliveTime, counted in the way unit counts), and the queue that
+ * holds what is waiting. A thread that has had nothing to do for that long
+ * is let go when there are more threads than it keeps.
+ *
+ * The ways of making one are on the Class interface of CExecutors, which is
+ * where java.util.concurrent.Executors keeps its factory methods.
+ */
+coclass CThreadPoolExecutor
+{
+    //@CThreadPoolExecutor_1#
+    /**
+     * Creates a pool that keeps corePoolSize threads and may make up to
+     * maximumPoolSize of them, letting one that has had nothing to do for
+     * keepAliveTime go, and holding what is waiting in workQueue.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit or workQueue is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when corePoolSize is negative,
+     * maximumPoolSize is not positive, or maximumPoolSize is fewer than
+     * corePoolSize.
+     */
+    Constructor(
+        [in] Integer corePoolSize,
+        [in] Integer maximumPoolSize,
+        [in] Long keepAliveTime,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [in] como::util::concurrent::IBlockingQueue* workQueue);
+
+    interface IExecutorService;
+    interface IExecutor;
+}
+
+/**
+ * The coclass that carries the ways of making an executor, the counterpart
+ * of java.util.concurrent.Executors. It is made with nothing and answers
+ * nothing of its own: what it carries is the Class interface, which is where
+ * COMO keeps what java declares static.
+ */
+coclass CExecutors
+{
+    interface como::util::concurrent::ExecutorsStatic::Class;
+}
+
+
+/**
+ * The coclass of a list that is walked far more often than it is changed, the
+ * counterpart of java.util.concurrent.CopyOnWriteArrayList. It is made
+ * holding nothing, or holding everything in what it was given.
+ */
+[
+    version(0.1.0)
+]
+coclass CCopyOnWriteArrayList
+{
+    //@CCopyOnWriteArrayList_1#
+    /**
+     * Constructs the list holding nothing.
+     */
+    Constructor();
+
+    //@CCopyOnWriteArrayList_2#
+    /**
+     * Constructs the list holding everything in c, in the order c walks
+     * them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    Constructor(
+        [in] como::util::ICollection* c);
+
+    interface ICopyOnWriteArrayList;
+}
+
+/**
+ * The coclass of a set that is walked far more often than it is changed, the
+ * counterpart of java.util.concurrent.CopyOnWriteArraySet. It is made
+ * holding nothing, or holding everything in what it was given, once each.
+ */
+[
+    version(0.1.0)
+]
+coclass CCopyOnWriteArraySet
+{
+    //@CCopyOnWriteArraySet_1#
+    /**
+     * Constructs the set holding nothing.
+     */
+    Constructor();
+
+    //@CCopyOnWriteArraySet_2#
+    /**
+     * Constructs the set holding everything in c, once each.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    Constructor(
+        [in] como::util::ICollection* c);
+
+    interface ICopyOnWriteArraySet;
+}
+
+/**
+ * The coclass of a map that keeps what it holds in the order of its keys and
+ * that more than one thread may change at once, the counterpart of
+ * java.util.concurrent.ConcurrentSkipListMap. It is made holding nothing.
+ */
+[
+    version(0.1.0)
+]
+coclass CConcurrentSkipListMap
+{
+    //@CConcurrentSkipListMap_1#
+    /**
+     * Constructs the map holding nothing.
+     */
+    Constructor();
+
+    interface IConcurrentSkipListMap;
+}
+
+/**
+ * The coclass of a set that keeps what it holds in order and that more than
+ * one thread may change at once, the counterpart of
+ * java.util.concurrent.ConcurrentSkipListSet. It is made holding nothing.
+ */
+[
+    version(0.1.0)
+]
+coclass CConcurrentSkipListSet
+{
+    //@CConcurrentSkipListSet_1#
+    /**
+     * Constructs the set holding nothing.
+     */
+    Constructor();
+
+    interface IConcurrentSkipListSet;
 }
 
 } // namespace concurrent
