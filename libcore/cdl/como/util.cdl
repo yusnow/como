@@ -2446,6 +2446,46 @@ coclass CArrayBlockingQueue
 }
 
 /**
+ * The coclass of a queue that keeps what it holds in order, the counterpart of
+ * java.util.concurrent.PriorityBlockingQueue.
+ *
+ * What comes out of it is the least of what is in it - the order the elements
+ * themselves say by IComparable::CompareTo, which is what java calls their
+ * natural order. It holds as much as it is asked to hold, so putting in never
+ * waits; taking out waits for something to be there.
+ *
+ * What java also offers and this one does not is a Comparator of the caller's
+ * own: java is handed one as a lambda, and there is no way to hand a lambda
+ * through an interface, so the order is always the one the elements say.
+ * Neither is there a constructor that says how much room to make to begin with,
+ * which in java is only a hint and not a bound.
+ */
+[
+    version(0.1.0)
+]
+coclass CPriorityBlockingQueue
+{
+    //@CPriorityBlockingQueue_1#
+    /**
+     * Creates one that is empty.
+     */
+    Constructor();
+
+    /**
+     * Creates one holding what the collection holds, in the order that what it
+     * holds says; a collection that is nothing is refused, the way java raises
+     * NullPointerException for it.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    interface IBlockingQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
  * The coclass of a queue that holds nothing at all: what one thread puts in
  * has to be taken by another there and then, the counterpart of
  * java.util.concurrent.SynchronousQueue.

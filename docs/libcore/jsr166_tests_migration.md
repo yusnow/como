@@ -72,19 +72,20 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `CCyclicBarrier` | 是 | 接口 `ICyclicBarrier`，无 `Phaser` |
 | `CExchanger` | 是 | 接口 `IExchanger` |
 | `CSynchronousQueue` | 是 | 一并服务 `IBlockingQueue`；不持有元素，作为集合一律答「空」 |
+| `CPriorityBlockingQueue` | 是 | 一并服务 `IBlockingQueue`；按元素自己说的顺序排，不收 `Comparator` |
 | `CTimeUnit` | 是 | 接口 `ITimeUnit`，换算与 java 逐值相同 |
 
 上表后半（从 `CSemaphore` 起到 `CTimeUnit`，以及 `atomic` 下新加的 `CAtomicStampedReference`、`CAtomicMarkableReference`、`CDoubleAdder`）是 2026-10 按 java.util.concurrent
 **新移植进来**的 coclass：它们有实现、各有自己的 COMO 用例
 （`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
 executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
-exchanger、synchronousqueue 十一个目录），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
+exchanger、synchronousqueue、priorityblockingqueue 十二个目录），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
 起的统计只覆盖已经迁过的那几个目录，新移植的这些类要单开一节去数。
 
 仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
 `CompletableFuture` / `ScheduledExecutorService`、`ReadWriteLock` /
 `StampedLock` / `AbstractQueuedSynchronizer`、`Phaser`、
-其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那三个）、
+其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那四个）、
 `LongAccumulator` / `DoubleAccumulator`（java 把要做的
 运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、
 `ThreadLocalRandom`。

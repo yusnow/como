@@ -182,6 +182,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CLongAdder.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CTimeUnit.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CSemaphore.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CPriorityBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CSynchronousQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CArrayBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CLinkedBlockingQueue.cpp

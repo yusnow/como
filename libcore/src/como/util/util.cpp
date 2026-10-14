@@ -54,6 +54,7 @@
 #include "como/util/concurrent/CExchanger.h"
 #include "como/util/concurrent/CSemaphore.h"
 #include "como/util/concurrent/CSynchronousQueue.h"
+#include "como/util/concurrent/CPriorityBlockingQueue.h"
 #include "como/util/concurrent/CArrayBlockingQueue.h"
 #include "como/util/concurrent/CLinkedBlockingQueue.h"
 #include "como/util/concurrent/CThreadPoolExecutor.h"
@@ -904,6 +905,7 @@ COMO_OBJECT_IMPL(CCyclicBarrier);
 COMO_OBJECT_IMPL(CExchanger);
 COMO_OBJECT_IMPL(CSemaphore);
 COMO_OBJECT_IMPL(CSynchronousQueue);
+COMO_OBJECT_IMPL(CPriorityBlockingQueue);
 COMO_OBJECT_IMPL(CArrayBlockingQueue);
 COMO_OBJECT_IMPL(CLinkedBlockingQueue);
 COMO_OBJECT_IMPL(CThreadPoolExecutor);
