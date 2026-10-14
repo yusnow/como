@@ -45,6 +45,7 @@
 #include "como/util/calendar/CGregorian.h"
 #include "como/util/calendar/CJulianCalendar.h"
 #include "como/util/calendar/CLocalGregorianCalendar.h"
+#include "como/util/concurrent/CConcurrentLinkedDeque.h"
 #include "como/util/concurrent/CConcurrentLinkedQueue.h"
 #include "como/util/concurrent/CConcurrentHashMap.h"
 #include "como/util/concurrent/atomic/CAtomicBoolean.h"
@@ -905,6 +906,7 @@ COMO_OBJECT_IMPL(CLocalGregorianCalendar);
 
 namespace concurrent {
 
+COMO_OBJECT_IMPL(CConcurrentLinkedDeque);
 COMO_OBJECT_IMPL(CConcurrentLinkedQueue);
 COMO_OBJECT_IMPL(CConcurrentHashMap);
 COMO_OBJECT_IMPL(CCountDownLatch);

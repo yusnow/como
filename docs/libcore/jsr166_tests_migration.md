@@ -52,6 +52,7 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 |---|---|---|
 | `CConcurrentHashMap` | 是 | 接口 `IConcurrentHashMap`，无 Java 8 默认方法 |
 | `CConcurrentLinkedQueue` | 是 | 接口 `IConcurrentLinkedQueue`，无 `ToArray(a)` 重载 |
+| `CConcurrentLinkedDeque` | 是 | 新接口 `IConcurrentLinkedDeque`；一并服务 `IDeque`。两端各有「答错」与「答空」两种叫法；不含 `toArray(T[])`。链子由一把锁罩着（java 那份是免锁的，它靠 prev 指针反向走，引用计数里那样做要么成环要么读到已放掉的结点） |
 | `CAtomicInteger` | 是 | 无 `updateAndGet` / `accumulateAndGet` 那一批 |
 | `CAtomicLong` | 是 | 同上 |
 | `CAtomicBoolean` | 是 | |
@@ -92,7 +93,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 `CompletableFuture` / `ScheduledExecutorService`、
 `AbstractQueuedSynchronizer`、
 其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那五个）、
-`LinkedTransferQueue` / `ConcurrentLinkedDeque`、
+`LinkedTransferQueue`、
 `LongAccumulator` / `DoubleAccumulator`（java 把要做的
 运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、
 `ThreadLocalRandom`。
@@ -109,6 +110,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
 |---|---:|---|---:|---:|---|
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
+| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 12（新增） | 56 | 已迁移并通过（3 例不适用） |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
@@ -120,8 +122,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 81 个文件 | 3072 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **195** | **176** | |
+| 其余 80 个文件 | 2938 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **207** | **232** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -192,6 +194,30 @@ COMO 的 `IThreadLocal` 契约里「没设过值的线程答空句柄」，没�
 可迁的 `testRemove` 在既有的 `test/libcore/como/core/threadlocal/main.cpp`
 里已经由 `ThreadLocalTest.TestRemove` 守住，本轮没有重复写。
 
+### 4.6 `ConcurrentLinkedDequeTest.java`（62 → 迁 56，不适用 3，未覆盖 3）
+
+不适用：`testToArray_NullArg`、`testToArray1_BadArg`（都要 `toArray(T[])`，这个
+deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个缺口）、
+`testSerialization`（COMO 这一族没有序列化）。
+
+未覆盖：`testConstructor5`（集合里**掺着**空元素——这里在构造时逐个查，答的也是
+`E_NULL_POINTER_EXCEPTION`，但没为「掺着」单写一例）、`testWeaklyConsistentIteration`
+（这里走的是「要迭代器那一刻的整份拷贝」，比 java 的弱一致性更强，写不出「走着走着
+看见新加的」那一支）、`testToArray2` 的一半（它要的是 `toArray(new Object[0])`，
+这里只能按接口要）。
+
+12 例自写（`/home/xilong/hd8t/tmp/jprobe/St3.java` 与 `St4.java` 上先跑过 JDK）：
+空的时候各答什么、两端的顺序、空句柄一律被拒、按「等于什么」取走（`Remove(obj)`
+取最靠头的那个）、走一遍（含反向、含 `Remove`）、四条线程同时往一头放 8000 个
+（一个都不丢、一个都不重复）、成批（含 `AddAll` 自己）、两个装着一样东西的 deque
+**不相等**（java 如此：它不答 `AbstractCollection` 的相等性，hash 也是自己的）、
+按数组答、构造时给一个集合、一次清空（两万个，链子是一节一节拆的不是递归放掉的）、
+以及按 `IDeque` 那张脸问同一个对象。
+
+其中「两个装着一样东西的 deque 不相等」这一条与 `CLinkedList` / `CArrayList`
+那一边**相反**：`AbstractList` 答按元素的相等性，`AbstractCollection` 不答，
+java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentLinkedDeque` 不等）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -206,7 +232,9 @@ COMO 的 `IThreadLocal` 契约里「没设过值的线程答空句柄」，没�
    `removeIf`/`parallelStream` 不适用；后者的契约可以分派到各个集合类。
 4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
    要不要为它单开一个类属项目层面决定。
-5. 其余 81 个文件（3072 个方法）：COMO 没有对应实现，记不适用。
+5. 其余 80 个文件（2938 个方法）：COMO 没有对应实现，记不适用。
+   （本轮把 `ConcurrentLinkedDequeTest.java` 从中挪出去了，「其余」这一行与合计
+   按实测重算：此前 398 + 3072 与合计 3398 对不上，现 460 + 2938 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 

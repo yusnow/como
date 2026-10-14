@@ -170,6 +170,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_calendar_CGregorian.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_calendar_CJulianCalendar.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_calendar_CLocalGregorianCalendar.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentLinkedDeque.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentLinkedQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentHashMap.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicBoolean.cpp

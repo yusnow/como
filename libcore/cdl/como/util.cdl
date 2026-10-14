@@ -87,6 +87,7 @@ include "como/util/calendar/IGregorian.cdl"
 include "como/util/calendar/IJulianCalendar.cdl"
 include "como/util/calendar/ILocalGregorianCalendar.cdl"
 include "como/util/concurrent/IConcurrentHashMap.cdl"
+include "como/util/concurrent/IConcurrentLinkedDeque.cdl"
 include "como/util/concurrent/IConcurrentLinkedQueue.cdl"
 include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
@@ -1932,6 +1933,60 @@ coclass CLocalGregorianCalendar
 } // namespace calendar
 
 namespace concurrent {
+
+/**
+ * The coclass of a deque that more than one thread may use at the same
+ * time, the counterpart of
+ * java.util.concurrent.ConcurrentLinkedDeque, see libcore/luni
+ * java/util/concurrent/ConcurrentLinkedDeque.java. An element goes in at
+ * either end and comes out at either end, so what comes out of the head is
+ * either the first that went in or the last, and neither the adding nor the
+ * taking waits for the other.
+ *
+ * The deque has no limit: it grows as long as elements are added. It holds
+ * no null handle: every call that would put one in, or that would take one
+ * out by what it is equal to, answers E_NULL_POINTER_EXCEPTION.
+ *
+ * What is not the same as in java is how it is kept safe for several
+ * threads at once. java's deque is built so that no thread ever waits for a
+ * lock: it walks the chain twice and holds both a next and a previous link
+ * in every link of it. A link that points backwards is a link that keeps
+ * what it points at alive, and this library counts what holds what instead
+ * of having a collector take away what nobody holds: a chain of two links
+ * pointing at each other would hold itself forever, and a link that points
+ * backwards without holding what it points at may find it gone. So the
+ * chain here is kept under one lock instead, which is what
+ * LinkedBlockingDeque does with its chain too. What a caller sees is the
+ * same: every call is made whole, and no caller is left looking at a chain
+ * that is half a change.
+ */
+[
+    version(0.1.0)
+]
+coclass CConcurrentLinkedDeque
+{
+    //@CConcurrentLinkedDeque_1#
+    /**
+     * Constructs an empty deque.
+     */
+    Constructor();
+
+    //@CConcurrentLinkedDeque_2#
+    /**
+     * Constructs a deque holding the elements of the collection, in the
+     * order its iterator answers them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the collection is null or holds
+     * a null element.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    interface IConcurrentLinkedDeque;
+    interface IDeque;
+    interface ICollection;
+    interface IIterable;
+}
 
 /**
  * The coclass of a queue that more than one thread may use at the same

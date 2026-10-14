@@ -1,0 +1,435 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a deque that several threads may use at once without a
+ * lock around it, the counterpart of
+ * java.util.concurrent.ConcurrentLinkedDeque, see libcore/luni
+ * java/util/concurrent/ConcurrentLinkedDeque.java. It answers IDeque, so an
+ * element may go in at either end and come out at either end, which makes it
+ * a queue and a stack at once, and it is built on a linked chain rather than
+ * on an array, which is what lets it have no bound: Offer never fails for
+ * want of room, whatever the deque holds.
+ *
+ * What has no place in it is a null handle: every call that would put one in
+ * answers E_NULL_POINTER_EXCEPTION, which is what java does, and so does
+ * every call that would take one out by what it is equal to. Asking whether
+ * a null handle is in it is not such a call: it answers false.
+ *
+ * The two ends are asked for in two ways, as they are in java: the ones that
+ * answer an ECode, such as AddFirst, RemoveFirst and Pop, when there is
+ * nothing there to take out, and the ones that answer a null handle instead,
+ * such as OfferFirst, PeekFirst and PollFirst. A deque with no bound never
+ * answers false for want of room, so the second family is only a way of not
+ * being told about an empty deque by an ECode.
+ *
+ * A walk over the deque is weakly consistent rather than fail-fast, so a
+ * change made while it runs does not report E_CONCURRENT_MODIFICATION, it
+ * only means that a step may answer an element that has since been dropped
+ * or miss one that has since been added.
+ */
+/*
+ * @Involve interface como::util::IDeque;
+ * @Involve interface como::util::ICollection;
+ * @Involve interface como::core::IIterable;
+ */
+[
+    version(0.1.0)
+]
+interface IConcurrentLinkedDeque
+{
+    /**
+     * Adds the object at the tail of the deque, which is another name for
+     * OfferLast.
+     *
+     * Answers true through changed when the deque changed. Returns
+     * E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    Add(
+        [in] IInterface* obj,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Adds every element of the collection c at the tail of this deque, in
+     * the order its iterator answers them.
+     *
+     * Answers true through changed when the deque changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c or one of its elements is null, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when c is this deque.
+     */
+    AddAll(
+        [in] ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Adds the object at the head of the deque, so that it is the next to
+     * come out at that end; it is the same thing as Push.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the object is null. The deque
+     * has no bound, so it never answers E_ILLEGAL_STATE_EXCEPTION.
+     */
+    AddFirst(
+        [in] IInterface* obj);
+
+    /**
+     * Adds the object at the tail of the deque, so that it is the next to
+     * come out at that end after everything that is already there.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    AddLast(
+        [in] IInterface* obj);
+
+    /**
+     * Drops every element of the deque, which is then empty.
+     *
+     * Always answers NOERROR.
+     */
+    Clear();
+
+    /**
+     * Tells whether the deque holds an element equal to the given object;
+     * the walk runs from the head to the tail.
+     *
+     * Answers false when the object is null, which is not an error: a deque
+     * that never holds a null handle never holds this one either. Always
+     * answers NOERROR.
+     */
+    Contains(
+        [in] IInterface* obj,
+        [out] Boolean& result);
+
+    /**
+     * Tells whether the deque holds every element of the collection c.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    ContainsAll(
+        [in] ICollection* c,
+        [out] Boolean& result);
+
+    /**
+     * Answers the element at the head of the deque without taking it out;
+     * it is GetFirst, and it is Peek with an error in the place of a null
+     * answer.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    Element(
+        [out] IInterface&& e);
+
+    /**
+     * Tells whether the given object is this very deque, which is the
+     * equality of java.lang.Object rather than an equality of what is held.
+     *
+     * Two deques holding the same elements in the same order are not the
+     * same thing: java.util.AbstractCollection answers no equality of its
+     * own, and neither does java's deque nor this one, which is what the
+     * deque of the other concurrent collection here answers too. An
+     * equality by what is held is answered by the lists of this library, as
+     * java.util.AbstractList answers it, so the two are not the same call
+     * for every gathering in it. The difference is written here rather than
+     * left to be found.
+     *
+     * Always answers NOERROR.
+     */
+    Equals(
+        [in] IInterface* obj,
+        [out] Boolean& result);
+
+    /**
+     * Answers an iterator that walks from the tail of the deque to its
+     * head, the order in which the elements would come out of the tail.
+     *
+     * Always answers NOERROR.
+     */
+    GetDescendingIterator(
+        [out] IIterator&& it);
+
+    /**
+     * Answers the element at the head of the deque without taking it out;
+     * it is PeekFirst with an error in the place of a null answer.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    GetFirst(
+        [out] IInterface&& e);
+
+    /**
+     * Answers the hash of this deque itself, which is the hash of
+     * java.lang.Object rather than one made from what is held: two deques
+     * holding the same elements answer different hashes, as they do in java.
+     *
+     * Always answers NOERROR.
+     */
+    GetHashCode(
+        [out] Long& hash);
+
+    /**
+     * Answers an iterator over the elements, from the head to the tail,
+     * which is weakly consistent as described above rather than fail-fast.
+     *
+     * Always answers NOERROR.
+     */
+    GetIterator(
+        [out] IIterator&& it);
+
+    /**
+     * Answers the element at the tail of the deque without taking it out;
+     * it is PeekLast with an error in the place of a null answer.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    GetLast(
+        [out] IInterface&& e);
+
+    /**
+     * Answers how many elements the deque holds; the count costs a walk and
+     * is a count the deque held while the walk was going on.
+     *
+     * Always answers NOERROR.
+     */
+    GetSize(
+        [out] Integer& size);
+
+    /**
+     * Tells whether the deque holds no element at all.
+     *
+     * Always answers NOERROR.
+     */
+    IsEmpty(
+        [out] Boolean& empty);
+
+    /**
+     * Adds the object at the tail of the deque; the deque has no bound, so
+     * it never answers false for want of room.
+     *
+     * Answers true through changed. Returns E_NULL_POINTER_EXCEPTION when
+     * the object is null.
+     */
+    Offer(
+        [in] IInterface* e,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Adds the object at the head of the deque, in the sense of Offer; it is
+     * AddFirst without being told about a null handle by an ECode.
+     *
+     * Answers true through changed. Returns E_NULL_POINTER_EXCEPTION when
+     * the object is null.
+     */
+    OfferFirst(
+        [in] IInterface* e,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Adds the object at the tail of the deque, in the sense of Offer; it is
+     * AddLast without being told about a null handle by an ECode.
+     *
+     * Answers true through changed. Returns E_NULL_POINTER_EXCEPTION when
+     * the object is null.
+     */
+    OfferLast(
+        [in] IInterface* e,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Answers the element at the head of the deque without taking it out,
+     * or a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    Peek(
+        [out] IInterface&& e);
+
+    /**
+     * Answers the element at the head of the deque without taking it out,
+     * or a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    PeekFirst(
+        [out] IInterface&& e);
+
+    /**
+     * Answers the element at the tail of the deque without taking it out,
+     * or a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    PeekLast(
+        [out] IInterface&& e);
+
+    /**
+     * Takes the element at the head of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    Poll(
+        [out] IInterface&& e);
+
+    /**
+     * Takes the element at the head of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    PollFirst(
+        [out] IInterface&& e);
+
+    /**
+     * Takes the element at the tail of the deque out and answers it, or
+     * answers a null handle when the deque is empty.
+     *
+     * Always answers NOERROR.
+     */
+    PollLast(
+        [out] IInterface&& e);
+
+    /**
+     * Takes the element at the head of the deque out and answers it, which
+     * is what a stack does; it is RemoveFirst under the name the stack uses.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    Pop(
+        [out] IInterface&& e);
+
+    /**
+     * Adds the object at the head of the deque, which is what a stack does;
+     * it is AddFirst under the name the stack uses.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    Push(
+        [in] IInterface* e);
+
+    //@IConcurrentLinkedDeque_1#
+    /**
+     * Takes the element at the head of the deque out and answers it through
+     * e when the caller asks for it; it is RemoveFirst, and it is Poll with
+     * an error in the place of a null answer.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    Remove(
+        [out] IInterface** e = nullptr);
+
+    //@IConcurrentLinkedDeque_2#
+    /**
+     * Drops the element nearest the head that is equal to the given object,
+     * if the deque holds one; it is RemoveFirstOccurrence, which is what
+     * java's deque answers when it is asked to drop an object.
+     *
+     * Answers true through changed when such an element was there. Returns
+     * E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    Remove(
+        [in] IInterface* obj,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Drops every element that is also an element of the collection c, so
+     * that what is left is the difference of the two.
+     *
+     * Answers true through changed when the deque changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    RemoveAll(
+        [in] ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Takes the element at the head of the deque out and answers it through
+     * e when the caller asks for it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    RemoveFirst(
+        [out] IInterface** e = nullptr);
+
+    /**
+     * Drops the element nearest the head that is equal to the given object,
+     * if the deque holds one.
+     *
+     * Answers true through changed when such an element was there. Returns
+     * E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    RemoveFirstOccurrence(
+        [in] IInterface* e,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Takes the element at the tail of the deque out and answers it through
+     * e when the caller asks for it.
+     *
+     * Returns E_NO_SUCH_ELEMENT_EXCEPTION when the deque is empty.
+     */
+    RemoveLast(
+        [out] IInterface** e = nullptr);
+
+    /**
+     * Drops the element nearest the tail that is equal to the given object,
+     * if the deque holds one.
+     *
+     * Answers true through changed when such an element was there. Returns
+     * E_NULL_POINTER_EXCEPTION when the object is null.
+     */
+    RemoveLastOccurrence(
+        [in] IInterface* e,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Drops every element that is not an element of the collection c, so
+     * that what is left is the part the two have in common.
+     *
+     * Answers true through changed when the deque changed. Returns
+     * E_NULL_POINTER_EXCEPTION when c is null.
+     */
+    RetainAll(
+        [in] ICollection* c,
+        [out] Boolean* changed = nullptr);
+
+    //@IConcurrentLinkedDeque_1#
+    /**
+     * Answers the elements as a new array, from the head to the tail; the
+     * array is the caller's to keep.
+     *
+     * Always answers NOERROR.
+     */
+    ToArray(
+        [out, callee] Array<IInterface*>* objs);
+
+    //@IConcurrentLinkedDeque_2#
+    /**
+     * Answers the elements as a new array of the given interface, from the
+     * head to the tail; the objects are asked to answer that interface.
+     *
+     * Always answers NOERROR.
+     */
+    ToArray(
+        [in] InterfaceID iid,
+        [out, callee] Array<IInterface*>* objs);
+}
+
+}
+}
+}
