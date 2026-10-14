@@ -38,6 +38,7 @@ set(SOURCES
     ConcurrentLinkedQueue.cpp
     Helpers.cpp
     Semaphore.cpp
+    SynchronousQueue.cpp
     TimeUnit.cpp
     ThreadLocalRandom.cpp
     atomic/AtomicBoolean.cpp

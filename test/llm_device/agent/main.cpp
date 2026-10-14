@@ -798,6 +798,34 @@ bool ComesWithEveryInterface(
 }
 
 /**
+ * Whether a method waits for another thread to come and do its half before it
+ * answers: what one thread puts into a queue that holds nothing is taken by
+ * another, a latch opens when somebody else counts it down, an exchange takes
+ * two to make, and a permit or a lock is had from whoever lets one go.
+ *
+ * This run calls one method of one capability and goes on to the next, so a
+ * call of that kind would wait for a second party that is never coming: the
+ * run would never finish. Nothing is wrong with the method - waiting is what
+ * it is for, and java's counterparts wait in exactly the same way - it is only
+ * that an agent which calls what the metadata says, and nothing more, cannot
+ * be the second party as well.
+ */
+bool WaitsForAnotherThread(
+    /* [in] */ const std::string& name)
+{
+    static const char* STEMS[] = {
+        "Take", "Put", "Await", "Exchange", "Acquire", "Lock", nullptr
+    };
+
+    for (int s = 0; nullptr != STEMS[s]; s++) {
+        if (std::string::npos != name.find(STEMS[s])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * The arguments of one call, made by the agent from what the device said
  * about the method.
  */
@@ -1197,7 +1225,8 @@ TEST(LlmRealComponent, WhatCanBeDoneWithAComponentNobodyWroteThisAgentFor)
              */
             std::vector<int> own;
             for (size_t m = 0; m < cap.methods.size(); m++) {
-                if (! ComesWithEveryInterface(cap.methods[m].name)) {
+                if (! ComesWithEveryInterface(cap.methods[m].name)
+                        && ! WaitsForAnotherThread(cap.methods[m].name)) {
                     own.push_back((int)m);
                 }
             }

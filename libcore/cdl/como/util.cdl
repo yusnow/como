@@ -2446,6 +2446,44 @@ coclass CArrayBlockingQueue
 }
 
 /**
+ * The coclass of a queue that holds nothing at all: what one thread puts in
+ * has to be taken by another there and then, the counterpart of
+ * java.util.concurrent.SynchronousQueue.
+ *
+ * It is served by the same interface as the queues that do hold something,
+ * because in java it is one of them - what it does with the calls is what is
+ * different, and it is told here: it never holds an element, so what is asked
+ * of it as a collection is answered as of one that is empty, and putting in
+ * and taking out are two halves of one thing that happens to two threads at
+ * once.
+ */
+[
+    version(0.1.0)
+]
+coclass CSynchronousQueue
+{
+    //@CSynchronousQueue_1#
+    /**
+     * Creates one that is not fair: which thread is met by which is left to
+     * whoever comes, which is what java's SynchronousQueue() does.
+     */
+    Constructor();
+
+    /**
+     * Creates one that is fair when fair is true, in which case the thread
+     * that has waited longest is the one that is met, which is what java's
+     * SynchronousQueue(boolean) does.
+     */
+    Constructor(
+        [in] Boolean fair);
+
+    interface IBlockingQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
  * The coclass of a queue that waits and holds as much as an Integer can
  * count unless it is made to hold less, the counterpart of
  * java.util.concurrent.LinkedBlockingQueue, see
