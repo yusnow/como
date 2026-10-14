@@ -106,6 +106,7 @@ include "como/util/concurrent/IBlockingDeque.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
 include "como/util/concurrent/locks/IReadWriteLock.cdl"
+include "como/util/concurrent/locks/IStampedLock.cdl"
 include "como/util/concurrent/ISemaphore.cdl"
 include "como/util/concurrent/ICountDownLatch.cdl"
 include "como/util/concurrent/ICyclicBarrier.cdl"
@@ -2398,6 +2399,37 @@ coclass CReentrantLock
     interface ILock;
 }
 
+
+/**
+ * The coclass of a lock that is taken with a number by way of a receipt, the
+ * counterpart of java.util.concurrent.locks.StampedLock, see libcore/luni
+ * java/util/concurrent/locks/StampedLock.java.
+ *
+ * Three ways of taking it are answered by a stamp, which is the number given
+ * back when it is let go: writing, which one thread does at a time; reading,
+ * which any number of threads do at once; and reading with a hope, which takes
+ * nothing at all and is only any good when Validate says afterwards that no
+ * thread has written since.
+ *
+ * Unlike CReentrantReadWriteLock, which it can be seen as a pair of locks
+ * through AsReadWriteLock, it is not reentrant, it does not favour readers or
+ * writers over each other, and it keeps no account of who took what: a stamp is
+ * a receipt, and any thread may hand one back. That is what lets a thread read
+ * without holding anything at all.
+ */
+[
+    version(0.1.0)
+]
+coclass CStampedLock
+{
+    //@CStampedLock_1#
+    /**
+     * Creates one that no thread holds.
+     */
+    Constructor();
+
+    interface IStampedLock;
+}
 
 /**
  * The coclass of a pair of locks over the same thing, the counterpart of

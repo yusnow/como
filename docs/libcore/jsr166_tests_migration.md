@@ -62,6 +62,7 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `CSemaphore` | 是 | 接口 `ISemaphore` |
 | `CReentrantLock` | 是 | 一并服务 `ILock`；无 `Condition`（java 的 `newCondition` 没有对应） |
 | `CReentrantReadWriteLock` | 是 | 新接口 `IReadWriteLock`；两个锁由它自己造、不是 coclass；读锁无 `Condition` |
+| `CStampedLock` | 是 | 新接口 `IStampedLock`；三种拿法（写/读/带希望地读）各答一枚戳，戳是收据不是权利；经 `AsReadWriteLock` 复用 `IReadWriteLock` 的视图；java 16 才有的 `asReadLock` / `asWriteLock` 没有 |
 | `CPhaser` | 是 | 新接口 `IPhaser`；一族（父子）共用一个回合数，java 的 `onAdvance` 是给子类留的，这里按它自己的答案（数到零就结束） |
 | `CLinkedBlockingQueue` / `CArrayBlockingQueue` | 是 | 一并服务 `IBlockingQueue` |
 | `CLinkedBlockingDeque` | 是 | 新接口 `IBlockingDeque`（两端各自带时间的那八个）；一并服务 `IDeque` 与 `IBlockingQueue`；java 的它没有公平一档 |
@@ -84,11 +85,11 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 （`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
 executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
 exchanger、synchronousqueue、priorityblockingqueue 十二个目录，
-atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock 两个，另有 linkedblockingdeque、phaser 两个），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
+atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock、stampedlock 三个，另有 linkedblockingdeque、phaser 两个），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
 起的统计只覆盖已经迁过的那几个目录，新移植的这些类要单开一节去数。
 
 仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
-`CompletableFuture` / `ScheduledExecutorService`、`StampedLock` /
+`CompletableFuture` / `ScheduledExecutorService`、
 `AbstractQueuedSynchronizer`、
 其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那五个）、
 `LinkedTransferQueue` / `ConcurrentLinkedDeque`、

@@ -1,0 +1,326 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+namespace locks {
+
+/**
+ * The contract of a lock that is taken with a number by way of a receipt, the
+ * counterpart of java.util.concurrent.locks.StampedLock, see libcore/luni
+ * java/util/concurrent/locks/StampedLock.java.
+ *
+ * Three ways of taking it are answered by a stamp, which is the number that is
+ * given back when it is let go:
+ *
+ * - writing: one thread holds it, and no thread may read or write while it is
+ *   held;
+ * - reading: any number of threads hold it at once, and no thread may write
+ *   while it is held;
+ * - reading with a hope: nothing is held at all, and what was read is only any
+ *   good if Validate says, afterwards, that no thread has written since. That
+ *   is what makes it cheap: nothing is taken, nothing is waited for, and no
+ *   other thread is kept out of anything.
+ *
+ * What is taken in one of the two real ways is let go with the stamp that came
+ * back when it was taken, and a thread may let go what another thread took:
+ * a stamp is a receipt, not a right. Giving back a stamp that is no receipt of
+ * anything held now is refused with
+ * como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION, the way java answers
+ * IllegalMonitorStateException.
+ *
+ * It does not count how often a thread takes it, and a thread that takes it
+ * twice and lets it go once still holds it: java's StampedLock is not
+ * reentrant, and neither is this one. Taking it in the way that is written with
+ * while the same thread already holds it is waiting for oneself.
+ *
+ * A stamp here is a number of its own: it says which round of writing this is -
+ * every taking and every letting go of the write lock begins another one - and
+ * which of the three ways it belongs to. Nothing is a stamp, and is what is
+ * answered when nothing could be taken. Java's stamps are its own bits, so the
+ * four that ask what a stamp looks like - isWriteLockStamp and the rest - are
+ * not here: what they would be asking about is not the same number.
+ *
+ * What java 16 added - asReadLock and asWriteLock, which answer one of the two
+ * locks on its own - is not here either: the way to them is AsReadWriteLock.
+ */
+/*
+ * @Involve interface como::util::concurrent::locks::ILock;
+ * @Involve interface como::util::concurrent::locks::IReadWriteLock;
+ * @Involve interface como::util::concurrent::ITimeUnit;
+ * @Involve interface como::core::IThread;
+ */
+[
+    version(0.1.0)
+]
+interface IStampedLock
+{
+    /**
+     * Takes the lock in the way that is written with, waiting until nothing
+     * holds it. The stamp it was taken with is answered.
+     *
+     * No interrupt ends this wait: it is waited out either way, which is what
+     * java.util.concurrent.locks.StampedLock.writeLock does.
+     */
+    WriteLock(
+        [out] Long& stamp);
+
+    /**
+     * Asks for the lock in the way that is written with without waiting. The
+     * stamp it was taken with is answered, and nothing is answered when
+     * anything at all held it.
+     */
+    TryWriteLock(
+        [out] Long& stamp);
+
+    /**
+     * Asks for the lock in the way that is written with, waiting no longer than
+     * time, counted in the way unit counts, for nothing to hold it. The stamp
+     * it was taken with is answered, and nothing is answered when the time ran
+     * out first, which is what java answers there too - no refusal, just no
+     * stamp.
+     *
+     * A time that is not positive is no error and no wait: it is asked for
+     * once, there and then.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * como::core::E_INTERRUPTED_EXCEPTION when an interrupt ended the wait.
+     */
+    TryWriteLock(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Long& stamp);
+
+    /**
+     * Takes the lock in the way that is written with, waiting until nothing
+     * holds it, but not past an interrupt of the waiting thread: when one
+     * comes, nothing is taken and the answer is
+     * como::core::E_INTERRUPTED_EXCEPTION, the way
+     * java.util.concurrent.locks.StampedLock.writeLockInterruptibly answers by
+     * raising InterruptedException.
+     */
+    WriteLockInterruptibly(
+        [out] Long& stamp);
+
+    /**
+     * Lets go of what was taken in the way that is written with. It is the
+     * stamp that came back when it was taken that is given here, and any
+     * thread may give it.
+     *
+     * Returns como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION when that stamp is
+     * no receipt of a write lock held now, which is what java answers here by
+     * raising IllegalMonitorStateException.
+     */
+    UnlockWrite(
+        [in] Long stamp);
+
+    /**
+     * Takes the lock in the way that is read with, waiting until no thread
+     * holds it in the way that is written with. The stamp it was taken with is
+     * answered. How many threads read with it at once is not kept down to any
+     * number.
+     *
+     * No interrupt ends this wait, which is what
+     * java.util.concurrent.locks.StampedLock.readLock does.
+     */
+    ReadLock(
+        [out] Long& stamp);
+
+    /**
+     * Asks for the lock in the way that is read with without waiting. The stamp
+     * it was taken with is answered, and nothing is answered when a thread held
+     * it in the way that is written with. Other threads reading with it keep
+     * nothing out.
+     */
+    TryReadLock(
+        [out] Long& stamp);
+
+    /**
+     * Asks for the lock in the way that is read with, waiting no longer than
+     * time, counted in the way unit counts, for no thread to hold it in the way
+     * that is written with. The stamp it was taken with is answered, and
+     * nothing is answered when the time ran out first.
+     *
+     * A time that is not positive is no error and no wait: it is asked for
+     * once, there and then.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * como::core::E_INTERRUPTED_EXCEPTION when an interrupt ended the wait.
+     */
+    TryReadLock(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Long& stamp);
+
+    /**
+     * Takes the lock in the way that is read with, waiting until no thread
+     * holds it in the way that is written with, but not past an interrupt:
+     * como::core::E_INTERRUPTED_EXCEPTION is answered then, and nothing is
+     * taken.
+     */
+    ReadLockInterruptibly(
+        [out] Long& stamp);
+
+    /**
+     * Lets go of one of what was taken in the way that is read with. It is the
+     * stamp that came back when it was taken that is given here, and any thread
+     * may give it.
+     *
+     * Returns como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION when that stamp is
+     * no receipt of a read lock held now.
+     */
+    UnlockRead(
+        [in] Long stamp);
+
+    /**
+     * Lets go of what the stamp given is the receipt of, whichever of the two
+     * ways it was taken in, the way
+     * java.util.concurrent.locks.StampedLock.unlock does.
+     *
+     * Returns como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION when the stamp is
+     * nothing at all, or is one of reading with a hope - there is nothing to
+     * let go of then, and java answers there by raising
+     * IllegalMonitorStateException too - or is no receipt of anything held now.
+     */
+    Unlock(
+        [in] Long stamp);
+
+    /**
+     * Answers a stamp for reading with a hope: nothing is taken, nothing is
+     * waited for, and nothing is kept out of anything. Nothing at all is
+     * answered when a thread holds it in the way that is written with, for
+     * there is no hope then.
+     *
+     * What is read under it is only any good if Validate, asked afterwards,
+     * says that no thread has written since: what was read may have been read
+     * while another thread was in the middle of writing it.
+     */
+    TryOptimisticRead(
+        [out] Long& stamp);
+
+    /**
+     * Answers whether no thread has taken the lock in the way that is written
+     * with since the stamp given was answered. A stamp of nothing is answered
+     * as false.
+     *
+     * It is what a reading with a hope is read under, and it may be asked of
+     * any stamp: of one of reading, of one of writing, and of one of reading
+     * with a hope.
+     */
+    Validate(
+        [in] Long stamp,
+        [out] Boolean& valid);
+
+    /**
+     * Changes what the stamp given is the receipt of into taking it in the way
+     * that is written with, without waiting. The stamp of that is answered, and
+     * nothing is answered when it could not be: it is answered when the stamp
+     * is one of writing already, or one of reading and no other thread reads
+     * with it, or one of reading with a hope and nothing is held at all.
+     *
+     * A thread that asks for this gives up what it held, changed or not.
+     */
+    TryConvertToWriteLock(
+        [in] Long stamp,
+        [out] Long& result);
+
+    /**
+     * Changes what the stamp given is the receipt of into taking it in the way
+     * that is read with, without waiting. The stamp of that is answered, and
+     * nothing is answered when it could not be: it is answered when the stamp
+     * is one of reading already, or one of writing, or one of reading with a
+     * hope and no thread writes with it.
+     */
+    TryConvertToReadLock(
+        [in] Long stamp,
+        [out] Long& result);
+
+    /**
+     * Lets go of what the stamp given is the receipt of - reading or writing -
+     * and answers a stamp of reading with a hope of what is there now, without
+     * waiting. Nothing is answered when the stamp is no receipt of anything
+     * held now.
+     */
+    TryConvertToOptimisticRead(
+        [in] Long stamp,
+        [out] Long& result);
+
+    /**
+     * Lets go of what is held in the way that is written with, whichever thread
+     * took it and whichever stamp came back then, and answers true. False is
+     * answered when no thread holds it that way, and nothing is changed.
+     */
+    TryUnlockWrite(
+        [out] Boolean& unlocked);
+
+    /**
+     * Lets go of one of what is held in the way that is read with, whichever
+     * thread took it, and answers true. False is answered when no thread holds
+     * it that way, and nothing is changed.
+     *
+     * It is the last one taken that is let go of, for a stamp is a receipt and
+     * does not say who took it.
+     */
+    TryUnlockRead(
+        [out] Boolean& unlocked);
+
+    /**
+     * Answers whether any thread holds it in the way that is written with.
+     */
+    IsWriteLocked(
+        [out] Boolean& locked);
+
+    /**
+     * Answers whether any thread holds it in the way that is read with.
+     */
+    IsReadLocked(
+        [out] Boolean& locked);
+
+    /**
+     * Answers how many threads hold it in the way that is read with, counting
+     * every one of them together, the way
+     * java.util.concurrent.locks.StampedLock.getReadLockCount does.
+     */
+    GetReadLockCount(
+        [out] Integer& count);
+
+    /**
+     * Answers this same lock seen as a pair of locks, the way
+     * java.util.concurrent.locks.StampedLock.asReadWriteLock does: the one that
+     * is read with is this one read with, and the one that is written with is
+     * this one written with, and what is taken with either of them is let go
+     * with either of them without a stamp.
+     *
+     * It is one and the same pair every time it is asked for, and nothing is
+     * waited for by asking for it.
+     *
+     * NewCondition on either of the two is refused with
+     * E_UNSUPPORTED_OPERATION_EXCEPTION, which is what
+     * java.util.concurrent.locks.StampedLock's own views answer there by
+     * raising UnsupportedOperationException. How often a thread holds either
+     * of them is answered as it stands: this one is not reentrant, so a
+     * thread that takes the same one twice holds it twice, and has to let it
+     * go twice.
+     */
+    AsReadWriteLock(
+        [out] IReadWriteLock&& lock);
+}
+
+}
+}
+}
+}

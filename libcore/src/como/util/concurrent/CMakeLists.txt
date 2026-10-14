@@ -58,6 +58,7 @@ set(SOURCES
     locks/LockSupport.cpp
     locks/ReentrantLock.cpp
     locks/ReentrantReadWriteLock.cpp
+    locks/StampedLock.cpp
 )
 
 add_library(como_util_concurrent STATIC
