@@ -61,6 +61,7 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `CLinkedList` | 是 | 一并服务 `IDeque` / `IQueue`，非并发但 jsr166 里有它的测试 |
 | `CSemaphore` | 是 | 接口 `ISemaphore` |
 | `CReentrantLock` | 是 | 一并服务 `ILock`；无 `Condition`（java 的 `newCondition` 没有对应） |
+| `CReentrantReadWriteLock` | 是 | 新接口 `IReadWriteLock`；两个锁由它自己造、不是 coclass；读锁无 `Condition` |
 | `CLinkedBlockingQueue` / `CArrayBlockingQueue` | 是 | 一并服务 `IBlockingQueue` |
 | `CThreadPoolExecutor` / `CExecutors` | 是 | java 的静态工厂在 `ExecutorsStatic::Class` 上 |
 | `CAtomicReference` | 是 | 无 `*StampedReference` / `*MarkableReference` / `*FieldUpdater` / `*Array` |
@@ -81,12 +82,12 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 （`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
 executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
 exchanger、synchronousqueue、priorityblockingqueue 十二个目录，
-atomic 下另有 integerarray、longarray、referencearray 三个），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
+atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock 两个），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
 起的统计只覆盖已经迁过的那几个目录，新移植的这些类要单开一节去数。
 
 仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
-`CompletableFuture` / `ScheduledExecutorService`、`ReadWriteLock` /
-`StampedLock` / `AbstractQueuedSynchronizer`、`Phaser`、
+`CompletableFuture` / `ScheduledExecutorService`、`StampedLock` /
+`AbstractQueuedSynchronizer`、`Phaser`、
 其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那四个）、
 `LongAccumulator` / `DoubleAccumulator`（java 把要做的
 运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、

@@ -64,6 +64,7 @@
 #include "como/util/concurrent/CConcurrentSkipListMap.h"
 #include "como/util/concurrent/CConcurrentSkipListSet.h"
 #include "como/util/concurrent/locks/CReentrantLock.h"
+#include "como/util/concurrent/locks/CReentrantReadWriteLock.h"
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
 #include "como/util/concurrent/atomic/CAtomicIntegerArray.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
@@ -922,6 +923,7 @@ COMO_OBJECT_IMPL(CTimeUnit);
 namespace locks {
 
 COMO_OBJECT_IMPL(CReentrantLock);
+COMO_OBJECT_IMPL(CReentrantReadWriteLock);
 
 }  // namespace locks
 

@@ -199,6 +199,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCyclicBarrier.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExchanger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantReadWriteLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp

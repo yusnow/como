@@ -103,6 +103,7 @@ include "como/util/concurrent/IConcurrentSkipListSet.cdl"
 include "como/util/concurrent/IBlockingQueue.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
+include "como/util/concurrent/locks/IReadWriteLock.cdl"
 include "como/util/concurrent/ISemaphore.cdl"
 include "como/util/concurrent/ICountDownLatch.cdl"
 include "como/util/concurrent/ICyclicBarrier.cdl"
@@ -2393,6 +2394,41 @@ coclass CReentrantLock
         [in] Boolean fair);
 
     interface ILock;
+}
+
+
+/**
+ * The coclass of a pair of locks over the same thing, the counterpart of
+ * java.util.concurrent.locks.ReentrantReadWriteLock, see libcore/luni
+ * java/util/concurrent/locks/ReentrantReadWriteLock.java.
+ *
+ * One that is fair hands what is waited for to the thread that has waited
+ * longest; one that is not lets a thread that comes along take it ahead of
+ * threads that were waiting, which is quicker and lets a thread starve, but it
+ * still keeps a thread that wants to write from being pushed aside for ever by
+ * threads that only read: what java does, and the reason it is written down
+ * here.
+ */
+[
+    version(0.1.0)
+]
+coclass CReentrantReadWriteLock
+{
+    //@CReentrantReadWriteLock_1#
+    /**
+     * Creates a pair of locks that is not fair.
+     */
+    Constructor();
+
+    //@CReentrantReadWriteLock_2#
+    /**
+     * Creates a pair of locks, fair when fair is true and not when it is
+     * false.
+     */
+    Constructor(
+        [in] Boolean fair);
+
+    interface IReadWriteLock;
 }
 
 } // namespace locks

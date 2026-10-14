@@ -1,0 +1,158 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+namespace locks {
+
+/**
+ * The contract of a pair of locks over the same thing: one that any number of
+ * threads may hold at once as long as none of them means to change it, and one
+ * that a single thread holds to change it, the counterpart of
+ * java.util.concurrent.locks.ReadWriteLock, see libcore/luni
+ * java/util/concurrent/locks/ReadWriteLock.java, together with what
+ * java.util.concurrent.locks.ReentrantReadWriteLock answers about itself.
+ *
+ * Which of the two it is a thread asks for decides what it may do: what is
+ * read is asked for by many at once, and while any of them holds it nobody may
+ * hold the one that is written with. A thread that holds the one that is
+ * written with may also take the one that is read — going down, which java
+ * calls downgrading and allows — but a thread that holds the one that is read
+ * may not take the one that is written with: going up would wait for itself,
+ * which is why java lets no thread do it and why asking for it without
+ * waiting is answered as false here rather than as a wait.
+ *
+ * Both locks may be taken again by the thread that holds them, and have to be
+ * let go of as many times as they were taken, the way ILock says of itself.
+ * What is answered about how many times a thread holds them is counted for
+ * that thread, and GetReadLockCount is the only one that counts what every
+ * thread holds together.
+ */
+[
+    version(0.1.0)
+]
+interface IReadWriteLock
+{
+    /**
+     * Answers the lock that is read with: the one any number of threads may
+     * hold at once, and which no thread may hold while another holds the one
+     * that is written with.
+     *
+     * It is one and the same lock every time it is asked for, the way
+     * java.util.concurrent.locks.ReentrantReadWriteLock.readLock answers the
+     * same one every time. Nothing it is asked for is waited for by asking for
+     * it.
+     *
+     * NewCondition on it is refused with E_UNSUPPORTED_OPERATION_EXCEPTION,
+     * the way java.util.concurrent.locks.ReentrantReadWriteLock.ReadLock
+     * raises UnsupportedOperationException: more than one thread may hold it,
+     * so there is nothing a single one of them could be woken about.
+     */
+    ReadLock(
+        [out] ILock&& lock);
+
+    /**
+     * Answers the lock that is written with: the one a single thread holds,
+     * and which nobody may hold while another thread holds either this one or
+     * the one that is read with.
+     *
+     * It is one and the same lock every time it is asked for. A condition made
+     * by NewCondition on it is waited on and woken the way ICondition says.
+     */
+    WriteLock(
+        [out] ILock&& lock);
+
+    /**
+     * Answers whether this pair was made to hand what is waited for to the
+     * thread that has waited longest.
+     *
+     * Always answers NOERROR.
+     */
+    IsFair(
+        [out] Boolean& fair);
+
+    /**
+     * Answers how many times the lock that is read with is held, counting
+     * every thread together, the way
+     * java.util.concurrent.locks.ReentrantReadWriteLock.getReadLockCount
+     * does.
+     *
+     * Always answers NOERROR.
+     */
+    GetReadLockCount(
+        [out] Integer& count);
+
+    /**
+     * Answers whether any thread holds the lock that is written with.
+     *
+     * Always answers NOERROR.
+     */
+    IsWriteLocked(
+        [out] Boolean& locked);
+
+    /**
+     * Answers whether the calling thread is the one that holds the lock that is
+     * written with.
+     *
+     * Always answers NOERROR.
+     */
+    IsWriteLockedByCurrentThread(
+        [out] Boolean& locked);
+
+    /**
+     * Answers how many times the calling thread holds the lock that is read
+     * with, none at all being answered as zero even when other threads hold
+     * it, the way
+     * java.util.concurrent.locks.ReentrantReadWriteLock.getReadHoldCount
+     * does.
+     *
+     * Always answers NOERROR.
+     */
+    GetReadHoldCount(
+        [out] Integer& count);
+
+    /**
+     * Answers how many times the calling thread holds the lock that is written
+     * with, none at all being answered as zero even when another thread holds
+     * it.
+     *
+     * Always answers NOERROR.
+     */
+    GetWriteHoldCount(
+        [out] Integer& count);
+
+    /**
+     * Answers whether any thread is waiting to take either of the two locks.
+     *
+     * Always answers NOERROR.
+     */
+    HasQueuedThreads(
+        [out] Boolean& waiting);
+
+    /**
+     * Answers how many threads are waiting to take either of the two locks.
+     *
+     * Always answers NOERROR.
+     */
+    GetQueueLength(
+        [out] Integer& length);
+}
+
+}
+}
+}
+}

@@ -55,6 +55,7 @@ set(SOURCES
     atomic/LongAdder.cpp
     locks/LockSupport.cpp
     locks/ReentrantLock.cpp
+    locks/ReentrantReadWriteLock.cpp
 )
 
 add_library(como_util_concurrent STATIC
