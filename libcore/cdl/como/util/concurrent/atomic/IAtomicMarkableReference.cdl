@@ -1,0 +1,145 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+namespace atomic {
+
+/**
+ * One object together with a mark that is either on it or not, the
+ * counterpart of
+ * java.util.concurrent.atomic.AtomicMarkableReference, see libcore/luni
+ * java/util/concurrent/atomic/AtomicMarkableReference.java.
+ *
+ * It is the same thing as a reference with a stamp, for the caller that has
+ * only two times of holding to tell apart rather than a great many: the mark
+ * is what java calls it, and a stamp that can only be nothing or one is what
+ * it is.
+ *
+ * What is compared is the object itself and not what it holds: two boxes
+ * that both hold three are two different objects here, which is what java
+ * means by comparing references. Nothing about the mark is looked at before
+ * the object: a call whose object does not match is answered "no" whatever
+ * the mark says.
+ *
+ * What java does with a lambda cannot be asked of an interface here, so it
+ * is not declared.
+ */
+[
+    version(0.1.0)
+]
+interface IAtomicMarkableReference
+{
+    /**
+     * Answers the object held, which is nothing when nothing has been put in
+     * yet. Always answers NOERROR.
+     */
+    GetReference(
+        [out] IInterface&& value);
+
+    /**
+     * Answers whether the mark is on what is held. Always answers NOERROR.
+     */
+    IsMarked(
+        [out] Boolean& marked);
+
+    /**
+     * Answers the object held and whether the mark is on, both from the same
+     * moment: asking each of them separately may answer an object from
+     * before a change and a mark from after it. This is what java's
+     * get(boolean[] markHolder) is for.
+     *
+     * Always answers NOERROR.
+     */
+    Get(
+        [out] IInterface&& value,
+        [out] Boolean& marked);
+
+    /**
+     * Makes this place hold newReference with the mark set as newMark says,
+     * whatever it held before. Holding nothing is allowed.
+     *
+     * Always answers NOERROR.
+     */
+    Set(
+        [in] IInterface* newReference,
+        [in] Boolean newMark);
+
+    /**
+     * Makes this place hold newReference with the mark set as newMark says,
+     * and answers the object it held before, which is java's getAndSet.
+     *
+     * Always answers NOERROR.
+     */
+    GetAndSet(
+        [in] IInterface* newReference,
+        [in] Boolean newMark,
+        [out] IInterface&& value);
+
+    /**
+     * Makes this place hold update with the mark set as newMark says, but
+     * only when it holds expect and the mark is as expectedMark says at that
+     * moment; otherwise nothing is changed. succeeded is answered as to
+     * whether it was changed.
+     *
+     * Always answers NOERROR.
+     */
+    CompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [in] Boolean expectedMark,
+        [in] Boolean newMark,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * The same as CompareAndSet, save that it may answer "no" although this
+     * place does hold expect with the mark as expectedMark says, which is
+     * what java.util.concurrent.atomic.AtomicMarkableReference
+     * .weakCompareAndSet allows and what it is for: it is cheaper where it
+     * is cheaper, and a caller that asks it in a loop is the caller it was
+     * made for. A caller that asks once and believes the answer has asked
+     * the wrong one.
+     *
+     * Always answers NOERROR.
+     */
+    WeakCompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [in] Boolean expectedMark,
+        [in] Boolean newMark,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * Sets the mark as newMark says, but only when this place still holds
+     * expectedReference; the object held is not changed either way. This is
+     * what java's attemptMark is for.
+     *
+     * succeeded is answered as to whether it was changed. Always answers
+     * NOERROR.
+     */
+    AttemptMark(
+        [in] IInterface* expectedReference,
+        [in] Boolean newMark,
+        [out] Boolean* succeeded = nullptr);
+}
+
+} // namespace atomic
+
+}
+}
+}

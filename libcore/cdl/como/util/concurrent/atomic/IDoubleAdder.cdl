@@ -1,0 +1,97 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+namespace atomic {
+
+/**
+ * A running total of doubles that many threads may add to at once, the
+ * counterpart of java.util.concurrent.atomic.DoubleAdder, see libcore/luni
+ * java/util/concurrent/atomic/DoubleAdder.java.
+ *
+ * It is the same thing as a LongAdder for a total that is not a whole
+ * number, and what was said of that one is said of this: each thread adds to
+ * a running total of its own, so adding does not make threads wait for one
+ * another, and what they add to is only brought together when Sum is asked.
+ * So Sum is the expensive call, and the one that cannot answer a single
+ * moment: while it is being asked, others may still be adding.
+ *
+ * What it is not made for is a total that has to be right at every moment:
+ * for that the answer is an atomic counter, not this.
+ *
+ * Adding doubles is not adding longs, and a total brought together in a
+ * different order is a different number in the last of its places; that is
+ * so of doubles wherever they are added, and it is not a thing this class
+ * can answer for.
+ */
+[
+    version(0.1.0)
+]
+interface IDoubleAdder
+{
+    /**
+     * Adds x to the total. Always answers NOERROR.
+     */
+    Add(
+        [in] Double x);
+
+    /**
+     * Answers what the threads have added so far, brought together. It is not
+     * the total of one single moment: others may be adding while it is being
+     * brought together.
+     *
+     * Always answers NOERROR.
+     */
+    Sum(
+        [out] Double& sum);
+
+    /**
+     * Makes the total nothing again. It is meant for a caller that knows no
+     * other thread is adding at that moment: what another thread is adding
+     * while this is asked is taken away too.
+     *
+     * Always answers NOERROR.
+     */
+    Reset();
+
+    /**
+     * The same as Sum followed by Reset, and cheaper than asking both: what
+     * is answered is what the total was, and the total is nothing
+     * afterwards. It is not the total of one single moment either.
+     *
+     * Always answers NOERROR.
+     */
+    SumThenReset(
+        [out] Double& sum);
+
+    /**
+     * Answers whether nothing has been added, which is the total brought
+     * together and found to be nothing.
+     *
+     * Always answers NOERROR.
+     */
+    IsZero(
+        [out] Boolean& zero);
+}
+
+} // namespace atomic
+
+}
+}
+}

@@ -44,6 +44,9 @@ set(SOURCES
     atomic/AtomicInteger.cpp
     atomic/AtomicLong.cpp
     atomic/AtomicReference.cpp
+    atomic/AtomicStampedReference.cpp
+    atomic/AtomicMarkableReference.cpp
+    atomic/DoubleAdder.cpp
     atomic/LongAdder.cpp
     locks/LockSupport.cpp
     locks/ReentrantLock.cpp

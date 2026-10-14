@@ -1,0 +1,147 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+namespace atomic {
+
+/**
+ * One object together with a whole number that says which time of holding it
+ * this is, the counterpart of
+ * java.util.concurrent.atomic.AtomicStampedReference, see libcore/luni
+ * java/util/concurrent/atomic/AtomicStampedReference.java.
+ *
+ * It exists for what an atomic reference on its own cannot tell: whether
+ * what is held now is what was held when this thread last looked, or whether
+ * it was taken out and the very same object put back in between - the case
+ * that is called ABA. The stamp is what tells the two apart, and it is meant
+ * to be changed every time the object is.
+ *
+ * What is compared is the object itself and not what it holds: two boxes
+ * that both hold three are two different objects here, which is what java
+ * means by comparing references. Nothing about the stamp is looked at before
+ * the object: a call whose object does not match is answered "no" whatever
+ * the stamp says.
+ *
+ * What java does with a lambda - UpdateAndGet and the rest - cannot be asked
+ * of an interface here, so they are not declared; what is here is enough to
+ * build them out of CompareAndSet.
+ */
+[
+    version(0.1.0)
+]
+interface IAtomicStampedReference
+{
+    /**
+     * Answers the object held, which is nothing when nothing has been put in
+     * yet. Always answers NOERROR.
+     */
+    GetReference(
+        [out] IInterface&& value);
+
+    /**
+     * Answers the stamp, which is how many times the object held has been
+     * changed, or rather what the caller last made it - nothing changes it
+     * of its own accord. Always answers NOERROR.
+     */
+    GetStamp(
+        [out] Integer& stamp);
+
+    /**
+     * Answers the object held and the stamp together, and both from the same
+     * moment: asking each of them separately may answer an object from
+     * before a change and a stamp from after it. This is what java's
+     * get(int[] stampHolder) is for.
+     *
+     * Always answers NOERROR.
+     */
+    Get(
+        [out] IInterface&& value,
+        [out] Integer& stamp);
+
+    /**
+     * Makes this place hold newReference with newStamp, whatever it held
+     * before. Holding nothing is allowed.
+     *
+     * Always answers NOERROR.
+     */
+    Set(
+        [in] IInterface* newReference,
+        [in] Integer newStamp);
+
+    /**
+     * Makes this place hold newReference with newStamp and answers the object
+     * it held before, which is java's getAndSet.
+     *
+     * Always answers NOERROR.
+     */
+    GetAndSet(
+        [in] IInterface* newReference,
+        [in] Integer newStamp,
+        [out] IInterface&& value);
+
+    /**
+     * Makes this place hold update with newStamp, but only when it holds both
+     * expect and expectedStamp at that moment; otherwise nothing is changed.
+     * succeeded is answered as to whether it was changed.
+     *
+     * Always answers NOERROR.
+     */
+    CompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [in] Integer expectedStamp,
+        [in] Integer newStamp,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * The same as CompareAndSet, save that it may answer "no" although this
+     * place does hold both expect and expectedStamp, which is what
+     * java.util.concurrent.atomic.AtomicStampedReference.weakCompareAndSet
+     * allows and what it is for: it is cheaper where it is cheaper, and a
+     * caller that asks it in a loop is the caller it was made for. A caller
+     * that asks once and believes the answer has asked the wrong one.
+     *
+     * Always answers NOERROR.
+     */
+    WeakCompareAndSet(
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [in] Integer expectedStamp,
+        [in] Integer newStamp,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * Makes the stamp newStamp, but only when this place still holds
+     * expectedReference; the object held is not changed either way. This is
+     * what java's attemptStamp is for.
+     *
+     * succeeded is answered as to whether it was changed. Always answers
+     * NOERROR.
+     */
+    AttemptStamp(
+        [in] IInterface* expectedReference,
+        [in] Integer newStamp,
+        [out] Boolean* succeeded = nullptr);
+}
+
+} // namespace atomic
+
+}
+}
+}

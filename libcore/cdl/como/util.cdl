@@ -112,6 +112,9 @@ include "como/util/concurrent/atomic/IAtomicInteger.cdl"
 include "como/util/concurrent/atomic/IAtomicLong.cdl"
 include "como/util/concurrent/atomic/IAtomicReference.cdl"
 include "como/util/concurrent/atomic/ILongAdder.cdl"
+include "como/util/concurrent/atomic/IAtomicStampedReference.cdl"
+include "como/util/concurrent/atomic/IAtomicMarkableReference.cdl"
+include "como/util/concurrent/atomic/IDoubleAdder.cdl"
 include "como/util/locale/ILanguageTag.cdl"
 include "como/util/regex/Exceptions.cdl"
 include "como/util/regex/IMatcher.cdl"
@@ -2177,6 +2180,70 @@ coclass CLongAdder
     Constructor();
 
     interface ILongAdder;
+}
+
+/**
+ * The coclass of an object together with a whole number that says which time
+ * of holding it this is, the counterpart of
+ * java.util.concurrent.atomic.AtomicStampedReference.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicStampedReference
+{
+    //@CAtomicStampedReference_1#
+    /**
+     * Creates a place holding initialReference with the stamp initialStamp,
+     * which java's AtomicStampedReference(V, int) does. Holding nothing is
+     * allowed, and so is a stamp of nothing.
+     */
+    Constructor(
+        [in] IInterface* initialReference,
+        [in] Integer initialStamp);
+
+    interface IAtomicStampedReference;
+}
+
+/**
+ * The coclass of an object together with a mark that is either on it or not,
+ * the counterpart of
+ * java.util.concurrent.atomic.AtomicMarkableReference.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicMarkableReference
+{
+    //@CAtomicMarkableReference_1#
+    /**
+     * Creates a place holding initialReference with the mark set as
+     * initialMark says, which java's AtomicMarkableReference(V, boolean)
+     * does. Holding nothing is allowed.
+     */
+    Constructor(
+        [in] IInterface* initialReference,
+        [in] Boolean initialMark);
+
+    interface IAtomicMarkableReference;
+}
+
+/**
+ * The coclass of a running total of doubles that many threads may add to at
+ * once, the counterpart of java.util.concurrent.atomic.DoubleAdder.
+ */
+[
+    version(0.1.0)
+]
+coclass CDoubleAdder
+{
+    //@CDoubleAdder_1#
+    /**
+     * Constructs the total at nothing.
+     */
+    Constructor();
+
+    interface IDoubleAdder;
 }
 
 } // namespace atomic

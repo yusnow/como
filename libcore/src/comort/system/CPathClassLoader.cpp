@@ -87,7 +87,18 @@ ECode CPathClassLoader::LoadComponentsInClassPath()
         AutoPtr<IMetaComponent> component;
 
         String path = mClassPath[i];
-        if (!path.IsEmpty()) {
+        /**
+         * The parent may be nothing, which is what java means by the loader
+         * that has none: it is not a thing asked amiss, and it is answered by
+         * finding nothing along these paths - not by asking out of a null
+         * pointer. A caller can bring it about through nothing but the
+         * metadata, ClassLoader* being a parameter of this constructor, and
+         * it was seen: this class made through its constructor with values
+         * made from what the metadata says it asks for ended in a SEGV here,
+         * at parent->LoadComponent with parent nothing and a path that was
+         * not empty.
+         */
+        if (!path.IsEmpty() && nullptr != parent.Get()) {
             parent->LoadComponent(path, component);
         }
         mComponents.Set(i, component.Get());

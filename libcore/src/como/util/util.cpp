@@ -65,6 +65,9 @@
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
 #include "como/util/concurrent/atomic/CAtomicReference.h"
+#include "como/util/concurrent/atomic/CAtomicStampedReference.h"
+#include "como/util/concurrent/atomic/CAtomicMarkableReference.h"
+#include "como/util/concurrent/atomic/CDoubleAdder.h"
 #include "como/util/concurrent/atomic/CLongAdder.h"
 #include "como/util/typescript/CArrayBuffer.h"
 #include "como/util/typescript/CDataView.h"
@@ -921,6 +924,9 @@ COMO_OBJECT_IMPL(CAtomicBoolean);
 COMO_OBJECT_IMPL(CAtomicInteger);
 COMO_OBJECT_IMPL(CAtomicLong);
 COMO_OBJECT_IMPL(CAtomicReference);
+COMO_OBJECT_IMPL(CAtomicStampedReference);
+COMO_OBJECT_IMPL(CAtomicMarkableReference);
+COMO_OBJECT_IMPL(CDoubleAdder);
 COMO_OBJECT_IMPL(CLongAdder);
 
 }  // namespace atomic

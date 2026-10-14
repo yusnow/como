@@ -64,7 +64,8 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `CLinkedBlockingQueue` / `CArrayBlockingQueue` | 是 | 一并服务 `IBlockingQueue` |
 | `CThreadPoolExecutor` / `CExecutors` | 是 | java 的静态工厂在 `ExecutorsStatic::Class` 上 |
 | `CAtomicReference` | 是 | 无 `*StampedReference` / `*MarkableReference` / `*FieldUpdater` / `*Array` |
-| `CLongAdder` | 是 | 无 `DoubleAdder` / `*Accumulator` |
+| `CAtomicStampedReference` / `CAtomicMarkableReference` | 是 | java 的 lambda 方法没有声明 |
+| `CDoubleAdder` | 是 | 无 `DoubleAccumulator` |
 | `CCopyOnWriteArrayList` / `CCopyOnWriteArraySet` | 是 | 迭代器的 `Remove` 照 java 答不支持 |
 | `CConcurrentSkipListMap` / `CConcurrentSkipListSet` | 是 | 无 java 8 的默认方法与 lambda 方法 |
 | `CCountDownLatch` | 是 | 接口 `ICountDownLatch` |
@@ -72,7 +73,7 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `CExchanger` | 是 | 接口 `IExchanger` |
 | `CTimeUnit` | 是 | 接口 `ITimeUnit`，换算与 java 逐值相同 |
 
-上表后半（从 `CSemaphore` 起到 `CTimeUnit`）是 2026-10 按 java.util.concurrent
+上表后半（从 `CSemaphore` 起到 `CTimeUnit`，以及 `atomic` 下新加的 `CAtomicStampedReference`、`CAtomicMarkableReference`、`CDoubleAdder`）是 2026-10 按 java.util.concurrent
 **新移植进来**的 coclass：它们有实现、各有自己的 COMO 用例
 （`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
 executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
@@ -83,8 +84,9 @@ exchanger 十个目录），但 jsr166 的对应测试**一句都还没迁** —
 `CompletableFuture` / `ScheduledExecutorService`、`ReadWriteLock` /
 `StampedLock` / `AbstractQueuedSynchronizer`、`Phaser`、
 `SynchronousQueue` 及其余 `BlockingQueue` / `Deque`（除 `CLinkedList`
-与已实现的那两个）、`AtomicStampedReference` / `AtomicMarkableReference` /
-`*FieldUpdater` / `*Array`、`DoubleAdder` / `*Accumulator`、`ThreadLocalRandom`。
+与已实现的那两个）、`LongAccumulator` / `DoubleAccumulator`（java 把要做的
+运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、
+`ThreadLocalRandom`。
 
 ## 3. 逐目录（逐类）状态
 
