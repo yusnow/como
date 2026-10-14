@@ -1,0 +1,150 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::util::IDeque;
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a deque that waits: what goes in waits for room at either
+ * end and what comes out waits for something to be there at either end, the
+ * counterpart of java.util.concurrent.BlockingDeque, see libcore/luni
+ * java/util/concurrent/BlockingDeque.java.
+ *
+ * A class that answers this contract answers the deque contract too - Add,
+ * AddFirst, AddLast, Offer, OfferFirst, OfferLast, Peek, PeekFirst, PeekLast,
+ * Poll, PollFirst, PollLast, Pop, Push, Remove, RemoveFirst and RemoveLast are
+ * those of IDeque, and the calls of the queue that waits are those of
+ * IBlockingQueue. This one is only the part that waits at one end or the other
+ * by name, which is what a deque adds to a queue that waits.
+ *
+ * Every call that waits lets an interrupt end the wait, the way java answers
+ * InterruptedException, and leaves the deque as it was. A null element is
+ * refused by every call that takes one: none of these deques holds nothing as
+ * an element, which is what java does and says of them.
+ */
+/*
+ * @Involve interface como::util::IDeque;
+ * @Involve interface como::util::concurrent::IBlockingQueue;
+ * @Involve interface como::util::IQueue;
+ * @Involve interface como::util::ICollection;
+ * @Involve interface como::core::IIterable;
+ */
+[
+    version(0.1.0)
+]
+interface IBlockingDeque
+{
+    /**
+     * Puts the element at the head of the deque, waiting until there is room
+     * for it, and answering only once it is in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    PutFirst(
+        [in] IInterface* e);
+
+    /**
+     * Puts the element at the tail of the deque, waiting until there is room
+     * for it, and answering only once it is in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    PutLast(
+        [in] IInterface* e);
+
+    /**
+     * Takes the element at the head of the deque out and answers it, waiting
+     * until there is one.
+     *
+     * Returns E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    TakeFirst(
+        [out] IInterface&& head);
+
+    /**
+     * Takes the element at the tail of the deque out and answers it, waiting
+     * until there is one.
+     *
+     * Returns E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    TakeLast(
+        [out] IInterface&& head);
+
+    /**
+     * Puts the element at the head of the deque, waiting no longer than
+     * timeout, counted in the way unit counts, for there to be room for it.
+     * changed is answered as true when it went in and as false when the time
+     * ran out first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element or unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    OfferFirst(
+        [in] IInterface* e,
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Puts the element at the tail of the deque, waiting no longer than
+     * timeout, counted in the way unit counts, for there to be room for it.
+     * changed is answered as true when it went in and as false when the time
+     * ran out first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element or unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    OfferLast(
+        [in] IInterface* e,
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* changed = nullptr);
+
+    /**
+     * Takes the element at the head of the deque out and answers it, waiting
+     * no longer than timeout, counted in the way unit counts, for there to be
+     * one. A null handle is answered when the time ran out first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    PollFirst(
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] IInterface&& head);
+
+    /**
+     * Takes the element at the tail of the deque out and answers it, waiting
+     * no longer than timeout, counted in the way unit counts, for there to be
+     * one. A null handle is answered when the time ran out first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    PollLast(
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] IInterface&& head);
+}
+
+}
+}
+}

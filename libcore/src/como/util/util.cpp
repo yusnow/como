@@ -57,6 +57,7 @@
 #include "como/util/concurrent/CPriorityBlockingQueue.h"
 #include "como/util/concurrent/CArrayBlockingQueue.h"
 #include "como/util/concurrent/CLinkedBlockingQueue.h"
+#include "como/util/concurrent/CLinkedBlockingDeque.h"
 #include "como/util/concurrent/CThreadPoolExecutor.h"
 #include "como/util/concurrent/CExecutors.h"
 #include "como/util/concurrent/CCopyOnWriteArrayList.h"
@@ -912,6 +913,7 @@ COMO_OBJECT_IMPL(CSynchronousQueue);
 COMO_OBJECT_IMPL(CPriorityBlockingQueue);
 COMO_OBJECT_IMPL(CArrayBlockingQueue);
 COMO_OBJECT_IMPL(CLinkedBlockingQueue);
+COMO_OBJECT_IMPL(CLinkedBlockingDeque);
 COMO_OBJECT_IMPL(CThreadPoolExecutor);
 COMO_OBJECT_IMPL(CExecutors);
 COMO_OBJECT_IMPL(CCopyOnWriteArrayList);

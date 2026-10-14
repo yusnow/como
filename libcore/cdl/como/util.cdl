@@ -101,6 +101,7 @@ include "como/util/concurrent/ICopyOnWriteArraySet.cdl"
 include "como/util/concurrent/IConcurrentSkipListMap.cdl"
 include "como/util/concurrent/IConcurrentSkipListSet.cdl"
 include "como/util/concurrent/IBlockingQueue.cdl"
+include "como/util/concurrent/IBlockingDeque.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
 include "como/util/concurrent/locks/IReadWriteLock.cdl"
@@ -2699,6 +2700,60 @@ coclass CLinkedBlockingQueue
  * The ways of making one are on the Class interface of CExecutors, which is
  * where java.util.concurrent.Executors keeps its factory methods.
  */
+/**
+ * The coclass of a deque that waits, the counterpart of
+ * java.util.concurrent.LinkedBlockingDeque, see libcore/luni
+ * java/util/concurrent/LinkedBlockingDeque.java.
+ *
+ * An element may go in at either end and come out at either end, and what
+ * goes in waits for room while what comes out waits for something to be there.
+ * How much it holds is told at its making: one made with a capacity holds no
+ * more than that many, and one made without holds as much as an Integer can
+ * count.
+ *
+ * Unlike the array queues in this library it cannot be made fair: java's
+ * java.util.concurrent.LinkedBlockingDeque has no such choice either, which is
+ * what lets it take and put through one lock.
+ */
+[
+    version(0.1.0)
+]
+coclass CLinkedBlockingDeque
+{
+    //@CLinkedBlockingDeque_1#
+    /**
+     * Creates a deque that holds as much as an Integer can count.
+     */
+    Constructor();
+
+    //@CLinkedBlockingDeque_2#
+    /**
+     * Creates a deque that holds no more than capacity elements.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when capacity is not positive.
+     */
+    Constructor(
+        [in] Integer capacity);
+
+    //@CLinkedBlockingDeque_3#
+    /**
+     * Creates a deque that holds as much as an Integer can count and that
+     * holds, in the order the collection walks them, what the collection
+     * holds.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the collection, or an element of
+     * it, is null.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    interface IBlockingDeque;
+    interface IBlockingQueue;
+    interface IDeque;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
 coclass CThreadPoolExecutor
 {
     //@CThreadPoolExecutor_1#

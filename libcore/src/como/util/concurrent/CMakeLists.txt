@@ -40,6 +40,7 @@ set(SOURCES
     PriorityBlockingQueue.cpp
     Semaphore.cpp
     SynchronousQueue.cpp
+    LinkedBlockingDeque.cpp
     TimeUnit.cpp
     ThreadLocalRandom.cpp
     atomic/AtomicBoolean.cpp
