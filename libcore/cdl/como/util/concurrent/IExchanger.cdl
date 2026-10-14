@@ -1,0 +1,93 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a meeting place where two threads come and hand each other
+ * what they brought, the counterpart of java.util.concurrent.Exchanger, see
+ * libcore/luni java/util/concurrent/Exchanger.java. A thread that comes hands
+ * in what it brought, waits for another to come, and is handed what the other
+ * one brought; then both go on.
+ *
+ * It is made for two: a third thread that comes while two are meeting waits for
+ * the two of them to be done, and meets whichever of them is free next. What
+ * is handed over is handed over once and to one thread only.
+ *
+ * Handing in nothing is allowed, and so is being handed nothing: what is
+ * answered is nothing when the thread met handed in nothing, while an error is
+ * how a wait that did not end in a meeting is told apart from one that did.
+ */
+[
+    version(0.1.0)
+]
+interface IExchanger
+{
+    /**
+     * Hands x in and waits until another thread comes and hands in what it
+     * brought, however long that takes, and lets nothing else be taken while
+     * it waits when an interrupt comes: the interrupt is remembered and the
+     * thread goes on waiting.
+     *
+     * What is answered is what the other thread handed in, which is nothing
+     * when it handed in nothing.
+     *
+     * Always answers NOERROR once a meeting has happened.
+     */
+    Exchange(
+        [in] IInterface* x,
+        [out] IInterface&& other);
+
+    /**
+     * Hands x in and waits until another thread comes and hands in what it
+     * brought, but not past an interrupt of the waiting thread: when one
+     * comes, nothing is handed over and the answer is
+     * como::core::E_INTERRUPTED_EXCEPTION, the way
+     * java.util.concurrent.Exchanger.exchange answers by raising
+     * InterruptedException - so this is the counterpart of what java calls
+     * exchange.
+     *
+     * Always answers NOERROR once a meeting has happened.
+     */
+    ExchangeInterruptibly(
+        [in] IInterface* x,
+        [out] IInterface&& other);
+
+    /**
+     * Hands x in and waits no longer than time, counted in the way unit counts,
+     * for another thread to come.
+     *
+     * A time that is not positive is no error and no wait: it is asked once,
+     * there and then, which is what java.util.concurrent.Exchanger does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null,
+     * E_TIMEOUT_EXCEPTION when the time ran out before another thread came,
+     * which is what java answers there by raising TimeoutException, and
+     * como::core::E_INTERRUPTED_EXCEPTION when an interrupt ended the wait.
+     * In all three nothing is handed over and nothing is answered.
+     */
+    Exchange(
+        [in] IInterface* x,
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] IInterface&& other);
+}
+
+}
+}
+}

@@ -28,6 +28,9 @@ set(SOURCES
     BlockingQueue.cpp
     ConcurrentHashMap.cpp
     CopyOnWriteArrayList.cpp
+    CountDownLatch.cpp
+    CyclicBarrier.cpp
+    Exchanger.cpp
     CopyOnWriteArraySet.cpp
     ConcurrentSkipListMap.cpp
     ConcurrentSkipListSet.cpp

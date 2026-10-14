@@ -187,6 +187,9 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArraySet.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentSkipListMap.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentSkipListSet.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCountDownLatch.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCyclicBarrier.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExchanger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp

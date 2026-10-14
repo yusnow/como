@@ -662,8 +662,15 @@ const char* const kLeftAlone[] = {
      *   anybody ever handed out cannot be told from its number: nothing but
      *   the walk of GetStdVector knows, and asking it here would be asking
      *   nothing but the address. Named here rather than answered.
+     *
+     *   Exchange waits for another thread to come and hand something over,
+     *   which is the whole of what it is for: given nothing to hand over and
+     *   nobody coming, the two that were given no time are waiting still when
+     *   the child is asked to stop. The one that was given a time does answer
+     *   when it runs out, but the three of them answer to one name here, and
+     *   a name is all this has to tell them apart - so none of them is asked.
      */
-    "Exit", "Halt", "Park", "SetStdVector"
+    "Exit", "Halt", "Park", "SetStdVector", "Exchange"
 };
 
 bool IsLeftAlone(

@@ -1,0 +1,142 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a meeting place that a number of threads come to and wait at
+ * until all of them have come, the counterpart of
+ * java.util.concurrent.CyclicBarrier, see libcore/luni
+ * java/util/concurrent/CyclicBarrier.java. How many have to come is fixed when
+ * it is made; the last one to come lets all of them go on at once.
+ *
+ * It is cyclic: once the threads have been let through, it is as good as new
+ * and the same threads may come to it again, which is what sets it apart from a
+ * latch. Every going-through is a round of its own, and what a thread is told
+ * is which place in the round it came to.
+ *
+ * A barrier is broken when a thread that was waiting at it does not see the
+ * round out - when it is interrupted, when it gives up waiting, or when the
+ * barrier is reset while it waits. A broken barrier answers every later wait
+ * with como::util::concurrent::E_BROKEN_BARRIER_EXCEPTION until it is reset,
+ * and it is broken for all of the threads of that round and not only for the
+ * one that gave up: a round either happens or it does not.
+ *
+ * What java lets be handed in to be run once per round, when the last thread
+ * comes - the barrier action - cannot be asked of an interface here, so it is
+ * not declared.
+ */
+[
+    version(0.1.0)
+]
+interface ICyclicBarrier
+{
+    /**
+     * Answers how many threads have to come to this barrier before any of them
+     * goes on, which is the number it was made with.
+     *
+     * Always answers NOERROR.
+     */
+    GetParties(
+        [out] Integer& parties);
+
+    /**
+     * Comes to this barrier and waits until all of the threads have come,
+     * however long that takes, and lets nothing else be taken while it waits
+     * when an interrupt comes: the interrupt is remembered and the thread goes
+     * on waiting.
+     *
+     * What is answered is the place in the round this thread came to: the
+     * number that is one fewer than how many have to come for the first thread
+     * to arrive, and nothing for the last one, which is what
+     * java.util.concurrent.CyclicBarrier.await answers.
+     *
+     * Returns como::util::concurrent::E_BROKEN_BARRIER_EXCEPTION when this
+     * barrier is broken, which is what java answers there by raising
+     * BrokenBarrierException.
+     */
+    Await(
+        [out] Integer& index);
+
+    /**
+     * Comes to this barrier and waits until all of the threads have come, but
+     * not past an interrupt of the waiting thread: when one comes, this
+     * barrier is broken and the answer is
+     * como::core::E_INTERRUPTED_EXCEPTION, the way
+     * java.util.concurrent.CyclicBarrier.await answers by raising
+     * InterruptedException - so this, and not Await above, is the counterpart
+     * of what java calls await.
+     *
+     * Returns como::util::concurrent::E_BROKEN_BARRIER_EXCEPTION when this
+     * barrier was broken already.
+     */
+    AwaitInterruptibly(
+        [out] Integer& index);
+
+    /**
+     * Comes to this barrier and waits no longer than time, counted in the way
+     * unit counts, for all of the threads to come.
+     *
+     * A time that is not positive is no error and no wait: it is asked once,
+     * there and then.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null,
+     * E_TIMEOUT_EXCEPTION when the time ran out before all of the threads came
+     * - which breaks this barrier, the way
+     * java.util.concurrent.CyclicBarrier.await does by raising
+     * TimeoutException - and como::core::E_INTERRUPTED_EXCEPTION when an
+     * interrupt ended the wait, which breaks it too.
+     */
+    Await(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Integer& index);
+
+    /**
+     * Answers whether this barrier is broken: whether a round was begun and
+     * not seen out, by an interrupt, by a thread giving up waiting, or by a
+     * reset while threads were waiting.
+     *
+     * Always answers NOERROR.
+     */
+    IsBroken(
+        [out] Boolean& broken);
+
+    /**
+     * Makes this barrier as good as new: the round that is being waited out is
+     * broken, so every thread waiting at it is answered with
+     * como::util::concurrent::E_BROKEN_BARRIER_EXCEPTION, and the next round
+     * starts from nothing.
+     *
+     * Always answers NOERROR.
+     */
+    Reset();
+
+    /**
+     * Answers how many threads are waiting at this barrier at the moment of
+     * the call, out of the number that have to come.
+     *
+     * Always answers NOERROR.
+     */
+    GetNumberWaiting(
+        [out] Integer& waiting);
+}
+
+}
+}
+}

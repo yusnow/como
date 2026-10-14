@@ -33,6 +33,15 @@ namespace concurrent {
  */
 const Integer E_TIMEOUT_EXCEPTION = 0x80010140;
 
+/**
+ * A meeting that was begun and not seen out: a barrier whose round was broken
+ * by an interrupt, by a thread giving up waiting, or by a reset while threads
+ * were waiting at it, which java raises as BrokenBarrierException. Numbered
+ * next to E_TIMEOUT_EXCEPTION, with which it shares being this package's own
+ * rather than como::core's.
+ */
+const Integer E_BROKEN_BARRIER_EXCEPTION = 0x80010141;
+
 }
 }
 }

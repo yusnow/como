@@ -44,6 +44,9 @@
 #include "como.util.concurrent.atomic.CAtomicReference.h"
 #include "como.util.concurrent.CCopyOnWriteArrayList.h"
 #include "como.util.concurrent.CConcurrentSkipListMap.h"
+#include "como.util.concurrent.CCountDownLatch.h"
+#include "como.util.concurrent.CCyclicBarrier.h"
+#include "como.util.concurrent.CExchanger.h"
 #include "como.util.concurrent.CExecutors.h"
 #include "como.util.concurrent.CLinkedBlockingQueue.h"
 #include "como.util.concurrent.atomic.CLongAdder.h"
@@ -60,6 +63,9 @@
 #include "como.util.concurrent.atomic.IAtomicReference.h"
 #include "como.util.concurrent.ICopyOnWriteArrayList.h"
 #include "como.util.concurrent.IConcurrentSkipListMap.h"
+#include "como.util.concurrent.ICountDownLatch.h"
+#include "como.util.concurrent.ICyclicBarrier.h"
+#include "como.util.concurrent.IExchanger.h"
 #include "como.util.concurrent.IExecutorService.h"
 #include "como.util.concurrent.IFuture.h"
 #include "como.util.concurrent.atomic.ILongAdder.h"
@@ -89,6 +95,9 @@ using como::core::IRunnable;
 using como::core::Runnable;
 using como::util::concurrent::atomic::CAtomicReference;
 using como::util::concurrent::CCopyOnWriteArrayList;
+using como::util::concurrent::CCountDownLatch;
+using como::util::concurrent::CCyclicBarrier;
+using como::util::concurrent::CExchanger;
 using como::util::concurrent::CConcurrentSkipListMap;
 using como::util::concurrent::CExecutors;
 using como::util::concurrent::CLinkedBlockingQueue;
@@ -102,6 +111,9 @@ using como::util::concurrent::IBlockingQueue;
 using como::util::ICollection;
 using como::util::concurrent::ICopyOnWriteArrayList;
 using como::util::concurrent::IConcurrentSkipListMap;
+using como::util::concurrent::ICountDownLatch;
+using como::util::concurrent::ICyclicBarrier;
+using como::util::concurrent::IExchanger;
 using como::util::concurrent::IExecutorService;
 using como::util::concurrent::IFuture;
 using como::util::IIterator;
@@ -111,6 +123,9 @@ using como::util::concurrent::atomic::IID_IAtomicReference;
 using como::util::concurrent::IID_IBlockingQueue;
 using como::util::concurrent::IID_ICopyOnWriteArrayList;
 using como::util::concurrent::IID_IConcurrentSkipListMap;
+using como::util::concurrent::IID_ICountDownLatch;
+using como::util::concurrent::IID_ICyclicBarrier;
+using como::util::concurrent::IID_IExchanger;
 using como::util::concurrent::IID_IExecutorService;
 using como::util::concurrent::atomic::IID_ILongAdder;
 using como::util::concurrent::IID_ISemaphore;
@@ -292,6 +307,8 @@ struct WhatWasFound
     std::atomic<Long> lostFromTotals;
     std::atomic<Long> heldByMoreThanOne;
     std::atomic<Long> walksDisturbed;
+    std::atomic<Long> metInMeetings;
+    std::atomic<Long> lostFromMeetings;
     std::atomic<Long> callsRefused;
 
     WhatWasFound()
@@ -301,6 +318,8 @@ struct WhatWasFound
         , lostFromTotals(0)
         , heldByMoreThanOne(0)
         , walksDisturbed(0)
+        , metInMeetings(0)
+        , lostFromMeetings(0)
         , callsRefused(0)
     {}
 };
@@ -690,6 +709,149 @@ static void RoundOverTheCopiesAndTheKeys(
     found.addedToTotals += (Long)threads * number;
 }
 
+/**
+ * A round over the three ways threads meet: a latch that is counted down to
+ * nothing, a barrier that everybody comes to, and a place where two threads
+ * hand each other what they brought. What is asked of them is that nobody
+ * waits for a meeting that never comes and nobody is met twice.
+ */
+static void RoundOverTheMeetings(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    // A stretch of time long enough for any of these to happen in and short
+    // enough that a meeting which does not happen is answered rather than
+    // waited for: a soak that hangs is a soak that says nothing.
+    const Long PATIENCE = 5000;
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+            (IInterface**)&millis);
+
+    std::vector<std::thread> all;
+
+    // The latch: every thread counts it down, and it opens once and stays
+    // open.
+    {
+        AutoPtr<ICountDownLatch> latch;
+        if (FAILED(CCountDownLatch::New(threads * number,
+                IID_ICountDownLatch, (IInterface**)&latch))) {
+            found.callsRefused++;
+            return;
+        }
+        std::atomic<Long> counted(0);
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(std::thread([&latch, &counted, number] {
+                for (Integer j = 0; j < number; j++) {
+                    latch->CountDown();
+                    counted++;
+                }
+            }));
+        }
+        Boolean opened = false;
+        ECode ecL = latch->Await(PATIENCE, millis, &opened);
+        if (FAILED(ecL) || !opened) {
+            found.lostFromMeetings++;
+        }
+        for (std::thread& one : all) {
+            one.join();
+        }
+        all.clear();
+        Long left = -1;
+        latch->GetCount(left);
+        if (0 != left) {
+            found.lostFromMeetings++;
+        }
+        found.metInMeetings += counted.load();
+    }
+
+    // The barrier: the same threads come to it again and again, and no round
+    // begins before the one before it is over.
+    {
+        AutoPtr<ICyclicBarrier> barrier;
+        if (FAILED(CCyclicBarrier::New(threads, IID_ICyclicBarrier,
+                (IInterface**)&barrier))) {
+            found.callsRefused++;
+            return;
+        }
+        std::atomic<Integer> rounds(0);
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(std::thread(
+                    [&barrier, &rounds, number, &millis, &found] {
+                for (Integer j = 0; j < number; j++) {
+                    Integer index = -1;
+                    ECode ecB = barrier->Await(PATIENCE, millis, index);
+                    if (FAILED(ecB)) {
+                        found.lostFromMeetings++;
+                        continue;
+                    }
+                    rounds++;
+                }
+            }));
+        }
+        for (std::thread& one : all) {
+            one.join();
+        }
+        all.clear();
+        Boolean broken = true;
+        barrier->IsBroken(broken);
+        if (broken) {
+            found.lostFromMeetings++;
+        }
+        found.metInMeetings += rounds.load();
+    }
+
+    // The exchanger: two threads at a time hand each other what they brought.
+    // An odd thread out would wait for a partner who never comes, so it is
+    // left out rather than being counted as a meeting that was lost.
+    //
+    // What is handed out is one shared number of turns rather than the same
+    // number to each thread: a meeting takes two threads, so a thread that is
+    // slow to come is met by whoever comes next, and how many times each of
+    // them meets is not the same. Giving every thread the same number to do
+    // would leave the last of them waiting for partners who have all gone home,
+    // which is no failing of the place but of what was asked of it.
+    {
+        AutoPtr<IExchanger> exchanger;
+        if (FAILED(CExchanger::New(IID_IExchanger,
+                (IInterface**)&exchanger))) {
+            found.callsRefused++;
+            return;
+        }
+        Integer pairs = threads & ~1;   // an odd thread out takes no part
+        std::atomic<Long> turns((Long)pairs * number);
+        std::atomic<Integer> handed(0);
+        for (Integer i = 0; i < pairs; i++) {
+            all.push_back(std::thread([&exchanger, &handed, &turns, &millis,
+                    &found] {
+                while (true) {
+                    if (turns.fetch_sub(1) <= 0) {
+                        // No turns left to be taken, so nobody is coming.
+                        break;
+                    }
+                    AutoPtr<IInterface> brings;
+                    CInteger::New(1, IID_IInteger, (IInterface**)&brings);
+                    AutoPtr<IInterface> got;
+                    ECode ec = exchanger->Exchange(brings, PATIENCE, millis,
+                            got);
+                    if (FAILED(ec) || nullptr == got.Get()) {
+                        // A turn was taken and the meeting did not happen:
+                        // what was brought was not handed to anybody.
+                        found.lostFromMeetings++;
+                        break;
+                    }
+                    handed++;
+                }
+            }));
+        }
+        for (std::thread& one : all) {
+            one.join();
+        }
+        all.clear();
+        found.metInMeetings += handed.load();
+    }
+}
+
 //-------------------------------------------------------------------------
 
 ECode Main(Array<String>& args)
@@ -733,6 +895,7 @@ ECode Main(Array<String>& args)
         RoundOverTheLocks(asked.threads, number, found);
         RoundOverTheAtomics(asked.threads, number, found);
         RoundOverTheCopiesAndTheKeys(asked.threads, number, found);
+        RoundOverTheMeetings(asked.threads, number / 8 + 1, found);
         found.rounds++;
 
         std::chrono::steady_clock::time_point now =
@@ -744,12 +907,13 @@ ECode Main(Array<String>& args)
             fprintf(stderr,
                     "  %ld s  rounds %ld  queued %ld (lost %ld)  "
                     "totals %ld (lost %ld)  locks %ld  walks %ld  "
-                    "refused %ld  rss %ld KB  heap %ld+%ld KB  threads %d\\n",
+                    "met %ld (lost %ld)  refused %ld  rss %ld KB  heap %ld+%ld KB  threads %d\\n",
                     soFar / 1000, found.rounds,
                     found.putInQueues.load(), found.lostFromQueues.load(),
                     found.addedToTotals.load(), found.lostFromTotals.load(),
                     found.heldByMoreThanOne.load(),
                     found.walksDisturbed.load(),
+                    found.metInMeetings.load(), found.lostFromMeetings.load(),
                     found.callsRefused.load(),
                     using_.rssKB, using_.heapHeldKB, using_.heapFreeKB,
                     using_.threads);
@@ -760,6 +924,7 @@ ECode Main(Array<String>& args)
 
     Long broken = found.lostFromQueues.load() + found.lostFromTotals.load()
             + found.heldByMoreThanOne.load() + found.walksDisturbed.load()
+            + found.lostFromMeetings.load()
             + found.callsRefused.load();
 
     fprintf(stderr, "\\ncomoConcurrentSoak: over\\n");

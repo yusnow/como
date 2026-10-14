@@ -59,15 +59,32 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 | `ThreadLocalRandom` | **否** | 只有 `IThreadLocalRandom`，生成物里没有 `CThreadLocalRandom`，无法实例化 |
 | `LockSupport` | **否** | 有 `LockSupport.cpp` 但 cdl 里没有 `ILockSupport`，无法实例化 |
 | `CLinkedList` | 是 | 一并服务 `IDeque` / `IQueue`，非并发但 jsr166 里有它的测试 |
+| `CSemaphore` | 是 | 接口 `ISemaphore` |
+| `CReentrantLock` | 是 | 一并服务 `ILock`；无 `Condition`（java 的 `newCondition` 没有对应） |
+| `CLinkedBlockingQueue` / `CArrayBlockingQueue` | 是 | 一并服务 `IBlockingQueue` |
+| `CThreadPoolExecutor` / `CExecutors` | 是 | java 的静态工厂在 `ExecutorsStatic::Class` 上 |
+| `CAtomicReference` | 是 | 无 `*StampedReference` / `*MarkableReference` / `*FieldUpdater` / `*Array` |
+| `CLongAdder` | 是 | 无 `DoubleAdder` / `*Accumulator` |
+| `CCopyOnWriteArrayList` / `CCopyOnWriteArraySet` | 是 | 迭代器的 `Remove` 照 java 答不支持 |
+| `CConcurrentSkipListMap` / `CConcurrentSkipListSet` | 是 | 无 java 8 的默认方法与 lambda 方法 |
+| `CCountDownLatch` | 是 | 接口 `ICountDownLatch` |
+| `CCyclicBarrier` | 是 | 接口 `ICyclicBarrier`，无 `Phaser` |
+| `CExchanger` | 是 | 接口 `IExchanger` |
+| `CTimeUnit` | 是 | 接口 `ITimeUnit`，换算与 java 逐值相同 |
 
-没有实现的（因此对应目录整体不适用）：`Executor` / `ExecutorService` /
-`ThreadPoolExecutor` / `ForkJoinPool` / `CompletableFuture`、`Lock` /
-`ReentrantLock` / `ReadWriteLock` / `StampedLock` / `AbstractQueuedSynchronizer`、
-`Semaphore` / `CountDownLatch` / `CyclicBarrier` / `Phaser` / `Exchanger`、
-各种 `BlockingQueue` / `Deque`（除 `CLinkedList`）、`ConcurrentSkipList*`、`CopyOnWrite*`、
-`AtomicReference` / `AtomicStampedReference` / `AtomicMarkableReference` /
-`*FieldUpdater` / `*Array`、`LongAdder` / `DoubleAdder` / `*Accumulator`、
-`TimeUnit`、`ThreadLocalRandom`。
+上表后半（从 `CSemaphore` 起到 `CTimeUnit`）是 2026-10 按 java.util.concurrent
+**新移植进来**的 coclass：它们有实现、各有自己的 COMO 用例
+（`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
+executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
+exchanger 十个目录），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
+起的统计只覆盖已经迁过的那几个目录，新移植的这些类要单开一节去数。
+
+仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
+`CompletableFuture` / `ScheduledExecutorService`、`ReadWriteLock` /
+`StampedLock` / `AbstractQueuedSynchronizer`、`Phaser`、
+`SynchronousQueue` 及其余 `BlockingQueue` / `Deque`（除 `CLinkedList`
+与已实现的那两个）、`AtomicStampedReference` / `AtomicMarkableReference` /
+`*FieldUpdater` / `*Array`、`DoubleAdder` / `*Accumulator`、`ThreadLocalRandom`。
 
 ## 3. 逐目录（逐类）状态
 

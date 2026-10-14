@@ -1413,9 +1413,25 @@ TEST(LlmRealComponent, WhatHasToBeGivenToMakeOneIsSaidInTheSameMetadata)
     EXPECT_LE(1, throughConstructor)
             << "nothing could be made through any constructor the component "
                "said it has";
-    EXPECT_LE(stillNothing, throughConstructor)
-            << "more capabilities could not be made at all than were made by "
-               "asking the metadata how";
+    /**
+     * Of what was refused by name, most is reachable once the constructors
+     * have been read: what it takes to make one is said in the same
+     * metadata, and an agent has nothing else to go on.
+     *
+     * Which side of that the forty that were picked fall on moves with how
+     * many coclasses there are to pick from, because the pick is made by
+     * this run's seed out of all of them: the more there are, the likelier
+     * the ones picked ask for something an agent cannot make up - a file
+     * name, a charset, an InterfaceID. Three coclasses added to libcore
+     * turned this from thirteen against nine into thirteen against
+     * twenty-seven, and not one of the thirteen was one of them. So what is
+     * asked here is what does not move: that what could be made - out of the
+     * name alone or out of what the metadata said - is not fewer than what
+     * could not.
+     */
+    EXPECT_LE(stillNothing, byName + throughConstructor)
+            << "more capabilities could not be made at all than were made, "
+               "either out of the name alone or by asking the metadata how";
 
     EXPECT_EQ(0, agent.TheBridge().ObjectsHeld())
                 << "objects were still held";

@@ -104,6 +104,9 @@ include "como/util/concurrent/IBlockingQueue.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
 include "como/util/concurrent/ISemaphore.cdl"
+include "como/util/concurrent/ICountDownLatch.cdl"
+include "como/util/concurrent/ICyclicBarrier.cdl"
+include "como/util/concurrent/IExchanger.cdl"
 include "como/util/concurrent/atomic/IAtomicBoolean.cdl"
 include "como/util/concurrent/atomic/IAtomicInteger.cdl"
 include "como/util/concurrent/atomic/IAtomicLong.cdl"
@@ -2271,6 +2274,67 @@ coclass CSemaphore
         [in] Boolean fair);
 
     interface ISemaphore;
+}
+
+/**
+ * The coclass of a latch that threads wait at until it has been counted down
+ * to nothing, the counterpart of java.util.concurrent.CountDownLatch.
+ */
+[
+    version(0.1.0)
+]
+coclass CCountDownLatch
+{
+    //@CCountDownLatch_1#
+    /**
+     * Creates a latch holding count, so that count threads have to count it
+     * down before any thread waiting at it goes on.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when count is negative, which is
+     * what java raises there as IllegalArgumentException. A latch made
+     * holding nothing is open from the making of it, and waiting at it goes
+     * on at once.
+     */
+    Constructor(
+        [in] Integer count);
+
+    interface ICountDownLatch;
+}
+
+/**
+ * The coclass of a meeting place that a number of threads come to and wait
+ * at until all of them have come, the counterpart of
+ * java.util.concurrent.CyclicBarrier.
+ */
+[
+    version(0.1.0)
+]
+coclass CCyclicBarrier
+{
+    //@CCyclicBarrier_1#
+    /**
+     * Creates a barrier that parties threads have to come to before any of
+     * them goes on.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when parties is not positive,
+     * which is what java raises there as IllegalArgumentException.
+     */
+    Constructor(
+        [in] Integer parties);
+
+    interface ICyclicBarrier;
+}
+
+/**
+ * The coclass of a meeting place where two threads come and hand each other
+ * what they brought, the counterpart of java.util.concurrent.Exchanger.
+ */
+[
+    version(0.1.0)
+]
+coclass CExchanger
+{
+    interface IExchanger;
 }
 
 /**

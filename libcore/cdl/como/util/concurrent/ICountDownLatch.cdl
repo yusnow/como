@@ -1,0 +1,102 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a latch that threads wait at until it has been counted down
+ * to nothing, the counterpart of java.util.concurrent.CountDownLatch, see
+ * libcore/luni java/util/concurrent/CountDownLatch.java. It is made holding a
+ * number; anybody who has it counts it down one at a time; and every thread
+ * waiting at it goes on once the number is nothing.
+ *
+ * It is a gate that opens once and stays open: a latch counted down to nothing
+ * stays open for good, and waiting at one that is open already goes on at once
+ * without waiting at all. That is what sets it apart from a barrier, which is
+ * made for being gone through again and again by the same threads.
+ *
+ * Counting down is anybody's to do: the thread that counts down need not be one
+ * of the threads waiting, and nothing is asked of the thread that made it.
+ */
+[
+    version(0.1.0)
+]
+interface ICountDownLatch
+{
+    /**
+     * Waits until this latch has been counted down to nothing, however long
+     * that takes, and lets nothing else be taken while it waits when an
+     * interrupt comes: the interrupt is remembered and the thread goes on
+     * waiting, the way java.util.concurrent.Semaphore.acquireUninterruptibly
+     * is answered.
+     *
+     * Always answers NOERROR.
+     */
+    Await();
+
+    /**
+     * Waits until this latch has been counted down to nothing, but not past an
+     * interrupt of the waiting thread: when one comes, the answer is
+     * como::core::E_INTERRUPTED_EXCEPTION, the way
+     * java.util.concurrent.CountDownLatch.await answers by raising
+     * InterruptedException - so this, and not Await above, is the counterpart
+     * of what java calls await.
+     *
+     * Always answers NOERROR when the latch opened.
+     */
+    AwaitInterruptibly();
+
+    /**
+     * Waits no longer than time, counted in the way unit counts, for this latch
+     * to be counted down to nothing. opened is answered as true when it was
+     * and as false when the time ran out first, which is what
+     * java.util.concurrent.CountDownLatch.await answers.
+     *
+     * A time that is not positive is no error and no wait: it is asked once,
+     * there and then, which is what java.util.concurrent.CountDownLatch does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, and
+     * como::core::E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     */
+    Await(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* opened = nullptr);
+
+    /**
+     * Counts this latch down one, waking every thread waiting at it when the
+     * number is nothing. Counting one down that is at nothing already does
+     * nothing at all, which is what java.util.concurrent.CountDownLatch does.
+     *
+     * Always answers NOERROR.
+     */
+    CountDown();
+
+    /**
+     * Answers the number this latch is holding at the moment of the call,
+     * which is nothing once it has been counted all the way down.
+     *
+     * Always answers NOERROR.
+     */
+    GetCount(
+        [out] Long& count);
+}
+
+}
+}
+}
