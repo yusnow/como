@@ -92,6 +92,7 @@ include "como/util/concurrent/IConcurrentLinkedQueue.cdl"
 include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
 include "como/util/concurrent/ITimeUnit.cdl"
+include "como/util/concurrent/ITransferQueue.cdl"
 include "como/util/concurrent/Exceptions.cdl"
 include "como/util/concurrent/IExecutor.cdl"
 include "como/util/concurrent/IFuture.cdl"
@@ -2025,6 +2026,60 @@ coclass CConcurrentLinkedQueue
         [in] ICollection* c);
 
     interface IConcurrentLinkedQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
+ * The coclass of a queue that hands an element straight over to a thread
+ * that is waiting for one, the counterpart of
+ * java.util.concurrent.LinkedTransferQueue, see libcore/luni
+ * java/util/concurrent/LinkedTransferQueue.java. What goes in comes out in
+ * the order it went in, and a thread that comes to take one out and finds
+ * nothing there waits until somebody brings one.
+ *
+ * It has no end: what goes in never waits for room, and every call that puts
+ * something in answers true. It holds no null element, and asking whether a
+ * null handle is in it - or to take one out by what it is equal to - answers
+ * false rather than refusing the asking, which is what java's own queue
+ * answers and what the other queue of this library answers too.
+ *
+ * What is handed over is given to the thread that is waiting for it, and not
+ * left in the queue for whoever comes next; a hand over that nobody came for
+ * within the time given takes what it brought back out of the queue.
+ *
+ * One answer here is this library's own and not java's: java's
+ * LinkedTransferQueue pays no attention at all to the time or to the way of
+ * counting it that Offer is given - it has no end, so it never waits, and it
+ * answers true for a null way of counting as well. This one keeps the
+ * contract that IBlockingQueue declares in this library, and answers
+ * E_NULL_POINTER_EXCEPTION for a null unit.
+ */
+[
+    version(0.1.0)
+]
+coclass CLinkedTransferQueue
+{
+    //@CLinkedTransferQueue_1#
+    /**
+     * Constructs an empty queue.
+     */
+    Constructor();
+
+    //@CLinkedTransferQueue_2#
+    /**
+     * Constructs a queue holding the elements of the collection, in the
+     * order its iterator answers them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the collection is null or holds a
+     * null element.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    interface ITransferQueue;
+    interface IBlockingQueue;
     interface IQueue;
     interface ICollection;
     interface IIterable;

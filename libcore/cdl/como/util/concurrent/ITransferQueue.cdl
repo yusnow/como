@@ -1,0 +1,147 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a queue a thread may hand an element straight over to a
+ * thread that is waiting for one, the counterpart of
+ * java.util.concurrent.TransferQueue, see libcore/luni
+ * java/util/concurrent/TransferQueue.java.
+ *
+ * A class that answers this contract answers the queue that waits too - Put,
+ * Take, Poll and the rest are those of IBlockingQueue - and this is the part
+ * on top of them: what is handed over is not left in the queue for whoever
+ * comes next, it is given to the thread that is already waiting for it, there
+ * and then.
+ *
+ * Two ways of handing over, and they are not the same call twice:
+ *
+ * - TryTransfer hands over only when a thread is waiting for one at that very
+ *   moment. When nobody is, nothing goes into the queue at all, and false is
+ *   answered.
+ * - Transfer hands over when a thread is waiting; when nobody is, the element
+ *   goes to the tail of the queue and the call waits until some thread takes
+ *   it. What ends that wait is the taking, not the waiting: a thread that
+ *   comes along later and takes the head of the queue without ever having
+ *   waited ends it as well.
+ *
+ * A hand over that was not made - because the time ran out, or because an
+ * interrupt ended the wait - takes the element back out of the queue, which is
+ * what java's own queue does and what its description of the call does not
+ * say. That was measured on a JDK, not read out of the text.
+ *
+ * How many threads are waiting for one is asked of the queue and answered as
+ * it is at that moment, and it says nothing about how many elements are in
+ * it: the two are counted apart, and a thread that takes without waiting is
+ * never counted as waiting for anything.
+ *
+ * A null element is refused by every call that takes one, as it is by every
+ * other queue of this library.
+ */
+/*
+ * @Involve interface como::util::concurrent::IBlockingQueue;
+ * @Involve interface como::util::IQueue;
+ * @Involve interface como::util::ICollection;
+ * @Involve interface como::core::IIterable;
+ */
+[
+    version(0.1.0)
+]
+interface ITransferQueue
+{
+    /**
+     * Hands the element over to a thread that is waiting for one, and waits
+     * until that has happened: when a thread is waiting for one at this very
+     * moment the element is given to it there and then, and when nobody is,
+     * the element goes to the tail of the queue and the call waits until some
+     * thread takes it.
+     *
+     * What it waits for is the taking of that element, not the coming of a
+     * thread that waits: a thread that takes the head of the queue without
+     * ever having waited ends this wait too, and it ends in the order the
+     * elements stand in, so an element that went in earlier is taken first.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait, in which case
+     * the element is taken back out of the queue and the queue is left as it
+     * was before the call.
+     */
+    Transfer(
+        [in] IInterface* e);
+
+    /**
+     * Hands the element over to a thread that is waiting for one, if one is
+     * waiting at this very moment, and answers whether that happened. Nothing
+     * is waited for: when nobody is waiting, false is answered and the
+     * element does not go into the queue at all.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element is null.
+     */
+    TryTransfer(
+        [in] IInterface* e,
+        [out] Boolean* transferred = nullptr);
+
+    /**
+     * Hands the element over to a thread that is waiting for one, waiting no
+     * longer than timeout, counted in the way unit counts, for one to be
+     * there, and answers whether that happened.
+     *
+     * As with Transfer, when nobody is waiting the element goes to the tail of
+     * the queue and is waited for; unlike Transfer, a hand over that the time
+     * ran out on takes the element back out of the queue and answers false,
+     * which is what java's own queue answers and what its description of the
+     * call leaves unsaid.
+     *
+     * A timeout that is not positive is no error and no wait: it is asked
+     * once, there and then, which makes this the same call as TryTransfer.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the element or unit is null, and
+     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait, in which case
+     * the element is taken back out of the queue.
+     */
+    TryTransfer(
+        [in] IInterface* e,
+        [in] Long timeout,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Boolean* transferred = nullptr);
+
+    /**
+     * Answers whether at least one thread is waiting to take an element out of
+     * this queue, which is a thread that is in Take or in Poll with a time,
+     * and not one that took without waiting.
+     *
+     * Always answers NOERROR.
+     */
+    HasWaitingConsumer(
+        [out] Boolean& waiting);
+
+    /**
+     * Answers how many threads are waiting to take an element out of this
+     * queue, counted the way HasWaitingConsumer counts them. It says nothing
+     * about how many elements are in the queue: the two are counted apart.
+     *
+     * Always answers NOERROR.
+     */
+    GetWaitingConsumerCount(
+        [out] Integer& count);
+}
+
+}
+}
+}

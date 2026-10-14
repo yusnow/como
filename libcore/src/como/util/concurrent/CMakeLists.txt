@@ -37,6 +37,7 @@ set(SOURCES
     ThreadPoolExecutor.cpp
     ConcurrentLinkedQueue.cpp
     ConcurrentLinkedDeque.cpp
+    LinkedTransferQueue.cpp
     Helpers.cpp
     PriorityBlockingQueue.cpp
     Semaphore.cpp

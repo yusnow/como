@@ -1,0 +1,1026 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/**
+ * What is asked of a queue that hands an element straight over to a thread
+ * that is waiting for one: CLinkedTransferQueue, the counterpart of
+ * java.util.concurrent.LinkedTransferQueue.
+ *
+ * Every answer here that says what java answers was run on a JDK on this
+ * machine first (/home/xilong/hd8t/tmp/jprobe/St5.java, St6.java, St7.java),
+ * including the one that the description of the call leaves unsaid - a hand
+ * over that the time ran out on, or that an interrupt ended, takes what it
+ * brought back out of the queue - and the one that says what ends such a
+ * wait: the taking of that element, not the coming of a thread that waits.
+ *
+ * One answer is this library's own and java's the other way round: java's
+ * LinkedTransferQueue pays no attention to the time or to the way of counting
+ * it that Offer is given, because it has no end and never waits, and answers
+ * true for a null way of counting as well. This one keeps the contract that
+ * IBlockingQueue declares in this library and refuses a null unit, which is
+ * written down in the coclass comment rather than left to be found.
+ *
+ * The queue is asked for by three faces here, as a caller may: ITransferQueue
+ * for what is handed over, IBlockingQueue for what waits, and IQueue and
+ * ICollection for the rest.
+ */
+#include "como.util.CArrayList.h"
+#include "como.util.IArrayList.h"
+#include "como.util.concurrent.IBlockingQueue.h"
+#include "como.util.ICollection.h"
+#include "como.util.IQueue.h"
+#include "como.util.IIterator.h"
+#include "como.util.concurrent.CTimeUnit.h"
+#include "como.util.concurrent.CLinkedTransferQueue.h"
+#include "como.util.concurrent.ITimeUnit.h"
+#include "como.util.concurrent.ITransferQueue.h"
+
+#include <como/core/CoreUtils.h>
+#include <como/core/Thread.h>
+#include <comosp.h>
+#include <comotypes.h>
+#include <test/gtest.h>
+
+#include <chrono>
+#include <cstdio>
+#include <set>
+#include <string>
+
+using namespace como;
+
+using como::core::CoreUtils;
+using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_INTERRUPTED_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::ICharSequence;
+using como::core::IID_ICharSequence;
+using como::core::Thread;
+using como::IObject;
+using como::util::CArrayList;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+using como::util::IArrayList;
+using como::util::ICollection;
+using como::util::IID_IArrayList;
+using como::util::IID_ICollection;
+using como::util::IID_IQueue;
+using como::util::IIterator;
+using como::util::IQueue;
+using como::util::concurrent::CLinkedTransferQueue;
+using como::util::concurrent::CTimeUnit;
+using como::util::concurrent::IBlockingQueue;
+using como::util::concurrent::IID_IBlockingQueue;
+using como::util::concurrent::IID_ITimeUnit;
+using como::util::concurrent::IID_ITransferQueue;
+using como::util::concurrent::ITimeUnit;
+using como::util::concurrent::ITransferQueue;
+
+static AutoPtr<ITransferQueue> NewQueue()
+{
+    AutoPtr<ITransferQueue> queue;
+    CLinkedTransferQueue::New(IID_ITransferQueue, (IInterface**)&queue);
+    return queue;
+}
+
+static AutoPtr<ITransferQueue> NewQueue(
+    /* [in] */ ICollection* c)
+{
+    AutoPtr<ITransferQueue> queue;
+    CLinkedTransferQueue::New(c, IID_ITransferQueue, (IInterface**)&queue);
+    return queue;
+}
+
+static AutoPtr<ITimeUnit> NewMilliseconds()
+{
+    AutoPtr<ITimeUnit> unit;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&unit);
+    return unit;
+}
+
+static AutoPtr<ICharSequence> Box(
+    /* [in] */ const char* text)
+{
+    return CoreUtils::Box(String(text));
+}
+
+static String TextOf(
+    /* [in] */ IInterface* obj)
+{
+    ICharSequence* text = ICharSequence::Probe(obj);
+    return (nullptr == text) ? String("<nothing>") : CoreUtils::Unbox(text);
+}
+
+static String WhatItSaysItHolds(
+    /* [in] */ IInterface* obj)
+{
+    String desc;
+    AutoPtr<IObject> said = IObject::Probe(obj);
+    if (nullptr == said) {
+        return String("<nothing>");
+    }
+    said->ToString(desc);
+    return desc;
+}
+
+static Long MillisecondsSince(
+    /* [in] */ std::chrono::steady_clock::time_point since)
+{
+    return (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - since).count();
+}
+
+namespace {
+
+/** What the threads the cases are built out of work on. */
+ITransferQueue* sQueue = nullptr;
+IBlockingQueue* sWaiting = nullptr;
+AutoPtr<IInterface> sGot;
+ECode sOutcome = NOERROR;
+Boolean sBack = false;
+Long sWaitedMs = 0;
+
+class Taker
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        sOutcome = sWaiting->Take(sGot);
+        sBack = true;
+        return NOERROR;
+    }
+};
+
+class TimedTaker
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        AutoPtr<IInterface> got;
+        return sWaiting->Poll(10000, NewMilliseconds(), got);
+    }
+};
+
+class LateTaker
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        Thread::Sleep(200);
+        sOutcome = sWaiting->Take(sGot);
+        sBack = true;
+        return NOERROR;
+    }
+};
+
+class SelfInterrupter
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        // An interrupt that is standing already when the wait begins ends it
+        // at once, which is what java answers for a poll with a time after an
+        // interrupt.
+        Interrupt();
+        AutoPtr<IInterface> got;
+        sOutcome = sWaiting->Poll(10000, NewMilliseconds(), got);
+        sBack = true;
+        return NOERROR;
+    }
+};
+
+class Giver
+    : public Thread
+{
+public:
+    Giver(
+        /* [in] */ const char* text)
+        : mText(text) {}
+
+    ECode Run() override
+    {
+        sOutcome = sQueue->Transfer(Box(mText.string()));
+        sBack = true;
+        return NOERROR;
+    }
+
+private:
+    String mText;
+};
+
+}  // namespace
+
+/**
+ * What one that holds nothing is asked for: java answers nothing at all for
+ * the calls that answer a thing, and NoSuchElementException for the two that
+ * answer an error.
+ */
+TEST(CLinkedTransferQueueTest, WhatIsAskedOfOneThatHoldsNothing)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+    ASSERT_TRUE(nullptr != asQueue.Get());
+    ASSERT_TRUE(nullptr != asCollection.Get());
+
+    Integer size = -1;
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, asCollection->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // The ones that answer nothing rather than an error.
+    AutoPtr<IInterface> got = Box("something");
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_TRUE(nullptr == got);
+    EXPECT_EQ(NOERROR, asQueue->Peek(got));
+    EXPECT_TRUE(nullptr == got);
+
+    // The ones that answer an error: nothing is there to take out.
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, asQueue->Element(got));
+    IInterface* taken = Box("something");
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, asQueue->Remove(&taken));
+
+    // Nobody is waiting for anything, and there is no end to it.
+    Boolean waiting = true;
+    Integer count = -1;
+    EXPECT_EQ(NOERROR, queue->HasWaitingConsumer(waiting));
+    EXPECT_FALSE(waiting);
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(0, count);
+    Integer capacity = 0;
+    EXPECT_EQ(NOERROR, waits->RemainingCapacity(capacity));
+    EXPECT_EQ(2147483647, capacity);
+
+    AutoPtr<IIterator> walk;
+    EXPECT_EQ(NOERROR, asCollection->GetIterator(walk));
+    Boolean has = true;
+    EXPECT_EQ(NOERROR, walk->HasNext(has));
+    EXPECT_FALSE(has);
+    EXPECT_STREQ("[]", WhatItSaysItHolds(queue).string());
+}
+
+/**
+ * Putting in never waits for anything: it has no end, so every call that puts
+ * something in answers true, however much is already in it.
+ */
+TEST(CLinkedTransferQueueTest, PuttingInNeverWaitsForAnything)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, asQueue->Offer(Box("a"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, asQueue->Add(Box("b"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, waits->Put(Box("c")));
+    EXPECT_STREQ("[a, b, c]", WhatItSaysItHolds(queue).string());
+
+    for (Integer i = 0; i < 10000; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "%d", (int)i);
+        EXPECT_EQ(NOERROR, waits->Put(Box(text)));
+    }
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(10003, size);
+
+    Integer capacity = 0;
+    EXPECT_EQ(NOERROR, waits->RemainingCapacity(capacity));
+    EXPECT_EQ(2147483647, capacity) << "it has no end, however much is in it";
+
+    // And it comes out in the order it went in.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("a", TextOf(got).string());
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("b", TextOf(got).string());
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("c", TextOf(got).string());
+}
+
+/**
+ * A null handle has no place in it. Being asked whether one is in it, or to
+ * take one out by what it is equal to, answers false and is not an error:
+ * that is what java's own queue answers, and what the other queue of this
+ * library answers too.
+ */
+TEST(CLinkedTransferQueueTest, ANullHandleHasNoPlaceInIt)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+
+    AutoPtr<ITimeUnit> ms = NewMilliseconds();
+    IInterface* nothing = nullptr;
+    Boolean changed = true;
+    AutoPtr<IInterface> got;
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, queue->Transfer(nothing));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, queue->TryTransfer(nothing, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, queue->TryTransfer(nothing, 10, ms, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, queue->TryTransfer(Box("x"), 10, nullptr, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, asQueue->Offer(nothing, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, asQueue->Add(nothing, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->Put(nothing));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->Offer(nothing, 10, ms, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->Offer(Box("x"), 10, nullptr, &changed));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->Poll(10, nullptr, got));
+
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, asCollection->Contains(nothing, result));
+    EXPECT_FALSE(result);
+    EXPECT_EQ(NOERROR, asCollection->Remove(nothing, &changed));
+    EXPECT_FALSE(changed);
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->DrainTo(nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * Handing one over to a thread that is waiting for one: it is given to that
+ * thread there and then, and never stands in the queue at all.
+ */
+TEST(CLinkedTransferQueueTest, HandingOneOverToAThreadThatIsWaiting)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+
+    AutoPtr<Taker> taker = new Taker();
+    ASSERT_EQ(NOERROR, taker->Constructor());
+    ASSERT_EQ(NOERROR, taker->Start());
+    Thread::Sleep(400);
+
+    // That thread is counted as waiting for one, and the queue holds nothing.
+    Boolean waiting = false;
+    Integer count = -1;
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, queue->HasWaitingConsumer(waiting));
+    EXPECT_TRUE(waiting);
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(1, count);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    Boolean transferred = false;
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("m"), &transferred));
+    EXPECT_TRUE(transferred);
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_EQ(NOERROR, sOutcome);
+    EXPECT_STREQ("m", TextOf(sGot).string());
+
+    // It was handed over, not put in the queue: nothing was ever in it.
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * Handing one over when nobody is waiting for one. Without a time nothing is
+ * waited for and nothing goes into the queue at all; with a time the element
+ * goes to the tail and is waited for, and what ends that wait is somebody
+ * taking it out - a thread that never waited for anything ends it too - in
+ * the order the elements stand in.
+ */
+TEST(CLinkedTransferQueueTest, HandingOneOverWhenNobodyIsWaiting)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    // Asked once, there and then: false, and the element is not put in.
+    Boolean transferred = true;
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("z"), &transferred));
+    EXPECT_FALSE(transferred);
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_STREQ("[]", WhatItSaysItHolds(queue).string());
+
+    // A time that is not positive is asked once, there and then, the same as
+    // no time at all, which is what java answers.
+    AutoPtr<ITimeUnit> ms = NewMilliseconds();
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("y"), 0, ms, &transferred));
+    EXPECT_FALSE(transferred);
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("y"), -5, ms, &transferred));
+    EXPECT_FALSE(transferred);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // With a time: it goes to the tail and is waited for.
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+
+    EXPECT_EQ(NOERROR, asQueue->Offer(Box("first")));
+    AutoPtr<Giver> giver = new Giver("second");
+    ASSERT_EQ(NOERROR, giver->Constructor());
+    ASSERT_EQ(NOERROR, giver->Start());
+    Thread::Sleep(400);
+
+    EXPECT_FALSE(sBack) << "it waits until somebody takes that very element";
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_STREQ("[first, second]", WhatItSaysItHolds(queue).string());
+
+    // What ends the wait is the taking, and the elements are taken in order:
+    // taking the one in front of it does not end it.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("first", TextOf(got).string());
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("second", TextOf(got).string());
+
+    ASSERT_EQ(NOERROR, giver->Join(10000));
+    EXPECT_EQ(NOERROR, sOutcome);
+    EXPECT_TRUE(sBack);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * A hand over that nobody came for: java takes what was brought back out of
+ * the queue, which is what its own description of the call leaves unsaid. So
+ * does an interrupt.
+ */
+TEST(CLinkedTransferQueueTest, AHandOverThatNobodyCameFor)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    AutoPtr<ITimeUnit> ms = NewMilliseconds();
+    EXPECT_EQ(NOERROR, asQueue->Offer(Box("head")));
+
+    Boolean transferred = true;
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("tail"), 300, ms, &transferred));
+    Long waitedMs = MillisecondsSince(before);
+    EXPECT_FALSE(transferred);
+    EXPECT_GE(waitedMs, 250) << "it waited for the time it was given";
+
+    // What was brought is not left standing in the queue.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_STREQ("[head]", WhatItSaysItHolds(queue).string());
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, asCollection->Contains(Box("tail"), result));
+    EXPECT_FALSE(result);
+
+    // So a thread that comes for one afterwards is given what was already
+    // there, and not what was taken back out.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("head", TextOf(got).string());
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_TRUE(nullptr == got);
+
+    // An interrupt ends the wait the same way, and takes it back out too.
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+
+    EXPECT_EQ(NOERROR, asQueue->Offer(Box("one")));
+    AutoPtr<Giver> giver = new Giver("two");
+    ASSERT_EQ(NOERROR, giver->Constructor());
+    ASSERT_EQ(NOERROR, giver->Start());
+    Thread::Sleep(400);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    EXPECT_EQ(NOERROR, giver->Interrupt());
+    ASSERT_EQ(NOERROR, giver->Join(10000));
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, sOutcome);
+
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_STREQ("[one]", WhatItSaysItHolds(queue).string());
+}
+
+/**
+ * A hand over met by a thread that comes along later, while the one that
+ * brought it is still waiting.
+ */
+TEST(CLinkedTransferQueueTest, AHandOverMetByAThreadThatComesLater)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+
+    AutoPtr<LateTaker> taker = new LateTaker();
+    ASSERT_EQ(NOERROR, taker->Constructor());
+    ASSERT_EQ(NOERROR, taker->Start());
+
+    AutoPtr<ITimeUnit> ms = NewMilliseconds();
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    Boolean transferred = false;
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("late"), 10000, ms, &transferred));
+    Long waitedMs = MillisecondsSince(before);
+    EXPECT_TRUE(transferred);
+    EXPECT_LT(waitedMs, 5000) << "it was met as soon as that thread came";
+
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_EQ(NOERROR, sOutcome);
+    EXPECT_STREQ("late", TextOf(sGot).string());
+}
+
+/**
+ * How many threads are waiting for one: a thread that is in Take or in Poll
+ * with a time, and not one that took without waiting. What is in the queue is
+ * counted apart.
+ */
+TEST(CLinkedTransferQueueTest, HowManyThreadsAreWaitingForOne)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+
+    AutoPtr<Taker> takers[3];
+    for (Integer i = 0; i < 3; i++) {
+        takers[i] = new Taker();
+        ASSERT_EQ(NOERROR, takers[i]->Constructor());
+    }
+    for (Integer i = 0; i < 3; i++) {
+        ASSERT_EQ(NOERROR, takers[i]->Start());
+    }
+    Thread::Sleep(400);
+
+    Boolean waiting = false;
+    Integer count = -1;
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, queue->HasWaitingConsumer(waiting));
+    EXPECT_TRUE(waiting);
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(3, count);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size) << "those waiting are not counted as what is in it";
+
+    // An interrupt takes them out of the count.
+    for (Integer i = 0; i < 3; i++) {
+        EXPECT_EQ(NOERROR, takers[i]->Interrupt());
+    }
+    for (Integer i = 0; i < 3; i++) {
+        ASSERT_EQ(NOERROR, takers[i]->Join(10000));
+    }
+    Thread::Sleep(200);
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(0, count);
+
+    // A thread in Poll with a time is waiting for one too.
+    AutoPtr<TimedTaker> timed = new TimedTaker();
+    ASSERT_EQ(NOERROR, timed->Constructor());
+    ASSERT_EQ(NOERROR, timed->Start());
+    Thread::Sleep(400);
+    EXPECT_EQ(NOERROR, queue->HasWaitingConsumer(waiting));
+    EXPECT_TRUE(waiting);
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(1, count);
+
+    Boolean transferred = false;
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("timed"), &transferred));
+    EXPECT_TRUE(transferred);
+    ASSERT_EQ(NOERROR, timed->Join(10000));
+}
+
+/**
+ * Waiting with a time: what is taken out waits no longer than it was given,
+ * and what goes in never waits at all.
+ */
+TEST(CLinkedTransferQueueTest, WaitingWithATime)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+
+    AutoPtr<ITimeUnit> ms = NewMilliseconds();
+    AutoPtr<IInterface> got;
+
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, waits->Poll(300, ms, got));
+    Long waitedMs = MillisecondsSince(before);
+    EXPECT_TRUE(nullptr == got);
+    EXPECT_GE(waitedMs, 250);
+    EXPECT_LT(waitedMs, 5000) << "it waited no longer than it was given";
+
+    // An interrupt that is standing already ends the wait at once, and an
+    // interrupt that comes while it waits ends it too.
+    sQueue = queue;
+    sWaiting = waits;
+    sOutcome = NOERROR;
+    sBack = false;
+    before = std::chrono::steady_clock::now();
+    AutoPtr<SelfInterrupter> interrupted = new SelfInterrupter();
+    ASSERT_EQ(NOERROR, interrupted->Constructor());
+    ASSERT_EQ(NOERROR, interrupted->Start());
+    ASSERT_EQ(NOERROR, interrupted->Join(10000));
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, sOutcome);
+    EXPECT_TRUE(sBack);
+    EXPECT_LT(MillisecondsSince(before), 2000)
+            << "the wait was ended by the interrupt, not by the time";
+
+    // A time that is not positive is asked once, there and then.
+    before = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, waits->Poll(0, ms, got));
+    EXPECT_TRUE(nullptr == got);
+    EXPECT_EQ(NOERROR, waits->Poll(-5, ms, got));
+    EXPECT_TRUE(nullptr == got);
+    EXPECT_LT(MillisecondsSince(before), 250);
+
+    // What goes in answers true for any time at all: there is always room.
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, waits->Offer(Box("v"), 0, ms, &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, waits->Offer(Box("w"), -5, ms, &changed));
+    EXPECT_TRUE(changed);
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // And waiting ends as soon as there is something to take. What is taken
+    // is the head, so what went in earlier comes out first: the two that are
+    // already in it are taken out first.
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("v", TextOf(got).string());
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("w", TextOf(got).string());
+
+    sQueue = queue;
+    sWaiting = waits;
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+    AutoPtr<Taker> taker = new Taker();
+    ASSERT_EQ(NOERROR, taker->Constructor());
+    ASSERT_EQ(NOERROR, taker->Start());
+    Thread::Sleep(300);
+    EXPECT_EQ(NOERROR, asQueue->Offer(Box("now")));
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_EQ(NOERROR, sOutcome);
+    EXPECT_STREQ("now", TextOf(sGot).string());
+}
+
+/**
+ * Everything taken out at once, into a collection: nothing is waited for.
+ */
+TEST(CLinkedTransferQueueTest, EverythingTakenOutAtOnce)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    ASSERT_TRUE(nullptr != list.Get());
+    EXPECT_EQ(NOERROR, list->Add(Box("p")));
+    EXPECT_EQ(NOERROR, list->Add(Box("q")));
+    EXPECT_EQ(NOERROR, list->Add(Box("r")));
+
+    AutoPtr<ITransferQueue> queue = NewQueue(ICollection::Probe(list));
+    ASSERT_TRUE(nullptr != queue.Get());
+    EXPECT_STREQ("[p, q, r]", WhatItSaysItHolds(queue).string());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+
+    AutoPtr<IArrayList> sink;
+    CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+    Integer number = -1;
+    EXPECT_EQ(NOERROR, waits->DrainTo(ICollection::Probe(sink), &number));
+    EXPECT_EQ(3, number);
+    EXPECT_STREQ("[p, q, r]", WhatItSaysItHolds(sink).string());
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    AutoPtr<IArrayList> more;
+    CArrayList::New(IID_IArrayList, (IInterface**)&more);
+    EXPECT_EQ(NOERROR, more->Add(Box("s")));
+    EXPECT_EQ(NOERROR, more->Add(Box("t")));
+    EXPECT_EQ(NOERROR, more->Add(Box("u")));
+    EXPECT_EQ(NOERROR, asCollection->AddAll(ICollection::Probe(more)));
+
+    AutoPtr<IArrayList> sink2;
+    CArrayList::New(IID_IArrayList, (IInterface**)&sink2);
+    EXPECT_EQ(NOERROR, waits->DrainTo(ICollection::Probe(sink2), 2, &number));
+    EXPECT_EQ(2, number);
+    EXPECT_STREQ("[s, t]", WhatItSaysItHolds(sink2).string());
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // Nothing to take them into, and the queue itself.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, waits->DrainTo(nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            waits->DrainTo(ICollection::Probe(queue)));
+
+    // A number of them that is not positive takes none and is no error.
+    EXPECT_EQ(NOERROR, waits->DrainTo(ICollection::Probe(sink2), 0, &number));
+    EXPECT_EQ(0, number);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+/**
+ * The rest of what a gathering is asked for: what is in it, what is taken out
+ * by what it is equal to, the walk over it, and what is answered as an array.
+ */
+TEST(CLinkedTransferQueueTest, TheRestOfWhatAGatheringIsAskedFor)
+{
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    ASSERT_TRUE(nullptr != list.Get());
+    EXPECT_EQ(NOERROR, list->Add(Box("n1")));
+    EXPECT_EQ(NOERROR, list->Add(Box("n2")));
+    EXPECT_EQ(NOERROR, list->Add(Box("n3")));
+
+    AutoPtr<ITransferQueue> queue = NewQueue(ICollection::Probe(list));
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+
+    // What is in it and what is not, asked for a whole gathering at once.
+    AutoPtr<IArrayList> some;
+    CArrayList::New(IID_IArrayList, (IInterface**)&some);
+    EXPECT_EQ(NOERROR, some->Add(Box("n1")));
+    EXPECT_EQ(NOERROR, some->Add(Box("n3")));
+    AutoPtr<IArrayList> other;
+    CArrayList::New(IID_IArrayList, (IInterface**)&other);
+    EXPECT_EQ(NOERROR, other->Add(Box("n1")));
+    EXPECT_EQ(NOERROR, other->Add(Box("elsewhere")));
+
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, asCollection->ContainsAll(ICollection::Probe(some), result));
+    EXPECT_TRUE(result);
+    EXPECT_EQ(NOERROR, asCollection->ContainsAll(ICollection::Probe(other), result));
+    EXPECT_FALSE(result);
+
+    EXPECT_EQ(NOERROR, asCollection->RemoveAll(ICollection::Probe(other), &result));
+    EXPECT_TRUE(result);
+    EXPECT_STREQ("[n2, n3]", WhatItSaysItHolds(queue).string());
+
+    EXPECT_EQ(NOERROR, asCollection->RetainAll(ICollection::Probe(some), &result));
+    EXPECT_TRUE(result);
+    EXPECT_STREQ("[n3]", WhatItSaysItHolds(queue).string());
+
+    // Back to three of them, for what is asked of one of them.
+    EXPECT_EQ(NOERROR, asCollection->Clear());
+    EXPECT_EQ(NOERROR, asCollection->AddAll(ICollection::Probe(list)));
+    EXPECT_STREQ("[n1, n2, n3]", WhatItSaysItHolds(queue).string());
+
+    result = false;
+    EXPECT_EQ(NOERROR, asCollection->Contains(Box("n2"), result));
+    EXPECT_TRUE(result);
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, asCollection->Remove(Box("n2"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_STREQ("[n1, n3]", WhatItSaysItHolds(queue).string());
+
+    Array<IInterface*>* objs = nullptr;
+    EXPECT_EQ(NOERROR, asCollection->ToArray(&objs));
+    ASSERT_TRUE(nullptr != objs);
+    ASSERT_EQ(2, objs->GetLength());
+    EXPECT_STREQ("n1", TextOf((*objs)[0]).string());
+    EXPECT_STREQ("n3", TextOf((*objs)[1]).string());
+    delete objs;
+
+    // Asked for by a face they do not answer: the place is left empty, which
+    // is what the other collections of this library answer.
+    objs = nullptr;
+    EXPECT_EQ(NOERROR, asCollection->ToArray(IID_IArrayList, &objs));
+    ASSERT_TRUE(nullptr != objs);
+    ASSERT_EQ(2, objs->GetLength());
+    EXPECT_TRUE(nullptr == (*objs)[0]);
+    delete objs;
+
+    // The walk over it, and taking out what it handed out.
+    AutoPtr<IIterator> walk;
+    EXPECT_EQ(NOERROR, asCollection->GetIterator(walk));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, walk->Remove())
+            << "nothing has been handed out yet";
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, walk->Next(got));
+    EXPECT_STREQ("n1", TextOf(got).string());
+    EXPECT_EQ(NOERROR, walk->Remove());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, walk->Remove())
+            << "what was handed out is taken out once";
+    EXPECT_STREQ("[n3]", WhatItSaysItHolds(queue).string());
+
+    // And everything taken out at once.
+    EXPECT_EQ(NOERROR, asCollection->Clear());
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_STREQ("[]", WhatItSaysItHolds(queue).string());
+
+    // A gathering of things not there at all, and one holding a null handle.
+    AutoPtr<ITransferQueue> refused = NewQueue(nullptr);
+    EXPECT_TRUE(nullptr == refused.Get());
+    AutoPtr<IArrayList> withNothing;
+    CArrayList::New(IID_IArrayList, (IInterface**)&withNothing);
+    EXPECT_EQ(NOERROR, withNothing->Add(nullptr));
+    refused = NewQueue(ICollection::Probe(withNothing));
+    EXPECT_TRUE(nullptr == refused.Get());
+}
+
+/**
+ * The same queue asked for by the face of a queue that waits, and by the face
+ * of a queue: both are this one, and the two ends are there under those names
+ * as well.
+ */
+TEST(CLinkedTransferQueueTest, TheSameOneAskedForByEitherFace)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != waits.Get());
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    EXPECT_EQ(NOERROR, waits->Put(Box("one")));
+    EXPECT_EQ(NOERROR, waits->Put(Box("two")));
+
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Peek(got));
+    EXPECT_STREQ("one", TextOf(got).string());
+    EXPECT_EQ(NOERROR, waits->Take(got));
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("two", TextOf(got).string());
+
+    // And what is handed over is handed over under either face.
+    sQueue = queue;
+    sWaiting = waits;
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+    AutoPtr<Taker> taker = new Taker();
+    ASSERT_EQ(NOERROR, taker->Constructor());
+    ASSERT_EQ(NOERROR, taker->Start());
+    Thread::Sleep(300);
+    Boolean transferred = false;
+    EXPECT_EQ(NOERROR, queue->TryTransfer(Box("handed"), &transferred));
+    EXPECT_TRUE(transferred);
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_STREQ("handed", TextOf(sGot).string());
+
+    // Same object, asked for by either face.
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, asCollection->Equals(waits, same));
+    EXPECT_TRUE(same);
+    EXPECT_EQ(NOERROR, asCollection->Equals(asQueue, same));
+    EXPECT_TRUE(same);
+}
+
+namespace {
+
+constexpr Integer GIVERS = 4;
+constexpr Integer EACH = 2000;
+
+class Hander
+    : public Thread
+{
+public:
+    Hander(
+        /* [in] */ Integer which)
+        : mWhich(which) {}
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < EACH; i++) {
+            char text[32];
+            snprintf(text, sizeof(text), "%d-%d", (int)mWhich, (int)i);
+            FAIL_RETURN(sQueue->Transfer(Box(text)));
+        }
+        return NOERROR;
+    }
+
+private:
+    Integer mWhich;
+};
+
+}  // namespace
+
+/**
+ * Several threads handing over at once: nothing that was handed over is lost,
+ * and nothing that was handed over is handed out twice.
+ */
+TEST(CLinkedTransferQueueTest, SeveralThreadsHandingOverAtOnce)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+
+    AutoPtr<Hander> handers[GIVERS];
+    for (Integer t = 0; t < GIVERS; t++) {
+        handers[t] = new Hander(t);
+        ASSERT_EQ(NOERROR, handers[t]->Constructor());
+    }
+    for (Integer t = 0; t < GIVERS; t++) {
+        ASSERT_EQ(NOERROR, handers[t]->Start());
+    }
+
+    std::set<std::string> seen;
+    Integer taken = 0;
+    AutoPtr<IInterface> got;
+    while (taken < GIVERS * EACH) {
+        EXPECT_EQ(NOERROR, asQueue->Poll(got));
+        if (nullptr == got) {
+            Thread::Sleep(1);
+            continue;
+        }
+        seen.insert(std::string(TextOf(got).string()));
+        taken++;
+        got = nullptr;
+    }
+
+    for (Integer t = 0; t < GIVERS; t++) {
+        ASSERT_EQ(NOERROR, handers[t]->Join(60000));
+    }
+
+    EXPECT_EQ(GIVERS * EACH, taken);
+    EXPECT_EQ(GIVERS * EACH, (Integer)seen.size())
+            << "nothing that was handed over may be lost or handed out twice";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+ECode Main(Array<String>& args)
+{
+    testing::InitGoogleTest(args);
+    ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
+    return ec;
+}

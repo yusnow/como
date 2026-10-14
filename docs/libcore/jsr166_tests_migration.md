@@ -52,6 +52,12 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 |---|---|---|
 | `CConcurrentHashMap` | 是 | 接口 `IConcurrentHashMap`，无 Java 8 默认方法 |
 | `CConcurrentLinkedQueue` | 是 | 接口 `IConcurrentLinkedQueue`，无 `ToArray(a)` 重载 |
+| `CLinkedTransferQueue` | 是 | 新接口 `ITransferQueue`（转交那五个方法），一并服务
+  `IBlockingQueue` / `IQueue` / `ICollection`；无界，放进去从不等待。「没人来就把东西
+  取回去」（超时与中断都如此）照 java 做了 —— 它自己的说明里没写这句。带超时的
+  `Offer`：java 的 `LinkedTransferQueue` 根本不看时间与单位（无界所以从不等待），
+  给一个空单位也答 true；这里按本库 `IBlockingQueue` 声明的契约答
+  `E_NULL_POINTER_EXCEPTION` |
 | `CConcurrentLinkedDeque` | 是 | 新接口 `IConcurrentLinkedDeque`；一并服务 `IDeque`。两端各有「答错」与「答空」两种叫法；不含 `toArray(T[])`。链子由一把锁罩着（java 那份是免锁的，它靠 prev 指针反向走，引用计数里那样做要么成环要么读到已放掉的结点） |
 | `CAtomicInteger` | 是 | 无 `updateAndGet` / `accumulateAndGet` 那一批 |
 | `CAtomicLong` | 是 | 同上 |
@@ -93,7 +99,6 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 `CompletableFuture` / `ScheduledExecutorService`、
 `AbstractQueuedSynchronizer`、
 其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那五个）、
-`LinkedTransferQueue`、
 `LongAccumulator` / `DoubleAccumulator`（java 把要做的
 运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、
 `ThreadLocalRandom`。
@@ -111,6 +116,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 |---|---:|---|---:|---:|---|
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
 | ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 12（新增） | 56 | 已迁移并通过（3 例不适用） |
+| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
@@ -122,8 +128,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 80 个文件 | 2938 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **207** | **232** | |
+| 其余 79 个文件 | 2882 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **220** | **274** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -218,6 +224,27 @@ deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个缺
 那一边**相反**：`AbstractList` 答按元素的相等性，`AbstractCollection` 不答，
 java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentLinkedDeque` 不等）。
 
+### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 42，不适用 4，未覆盖 10）
+
+不适用：`testSerialization`（COMO 这一族没有序列化）、`testToArray1_BadArg`
+（要 `toArray(T[])`，这个队列只按自己造的数组回答）、`testOfferInExecutor` 与
+`testPollInExecutor`（这棵树没有 Executor）。
+
+未覆盖：`testAddAllSelf`（把队列自己加进自己）、`testRemoveElementAndAdd`、
+`testDrainToWithActivePut`（一边放一边倒）、构造器与迭代器的几种组合。
+`testWeaklyConsistentIteration` 的严格形态写不出来：这里走一遍是「要迭代器那一刻的
+整份拷贝」，比 java 的弱一致性更强。
+
+13 例自写（`/home/xilong/hd8t/tmp/jprobe/St5.java`、St6.java、St7.java 上先跑过
+JDK）：空的时候各答什么、放进去从不等（无界，一万次照收）、空句柄一律被拒（但
+「有没有空句柄」与「把空句柄取走」答 false 不算错 —— java 如此，与
+`ConcurrentLinkedDeque` 那边相反）、交给正等着的那条线程（不进队列）、没人等的时
+候先排到队尾再等（取走它的那条线程不必是等过的，且按队里的次序取）、没人来的那一
+次把东西**取回去**（超时与中断都如此，java 的说明里没写这句）、后来才来的那条线
+程把它接走、多少条线程在等着取（含带时间的 Poll，与队里有多少分开数）、带时间的
+等与不等、一次倒进另一个集合、以及四条线程同时交 8000 个（一个不丢、一个不重
+复）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -232,9 +259,10 @@ java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentL
    `removeIf`/`parallelStream` 不适用；后者的契约可以分派到各个集合类。
 4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
    要不要为它单开一个类属项目层面决定。
-5. 其余 80 个文件（2938 个方法）：COMO 没有对应实现，记不适用。
-   （本轮把 `ConcurrentLinkedDequeTest.java` 从中挪出去了，「其余」这一行与合计
-   按实测重算：此前 398 + 3072 与合计 3398 对不上，现 460 + 2938 = 3398。）
+5. 其余 79 个文件（2882 个方法）：COMO 没有对应实现，记不适用。
+   （这两轮把 `ConcurrentLinkedDequeTest.java`（62）与
+   `LinkedTransferQueueTest.java`（56）从中挪出去了，「其余」这一行与合计按实测
+   重算：此前 398 + 3072 与合计 3398 对不上，现 516 + 2882 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 
