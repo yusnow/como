@@ -41,6 +41,7 @@ set(SOURCES
     Semaphore.cpp
     SynchronousQueue.cpp
     LinkedBlockingDeque.cpp
+    Phaser.cpp
     TimeUnit.cpp
     ThreadLocalRandom.cpp
     atomic/AtomicBoolean.cpp

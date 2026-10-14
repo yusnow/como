@@ -190,6 +190,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CArrayBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CLinkedBlockingQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CLinkedBlockingDeque.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CPhaser.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CThreadPoolExecutor.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExecutors.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArrayList.cpp

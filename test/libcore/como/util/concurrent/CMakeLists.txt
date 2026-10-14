@@ -20,6 +20,7 @@ set(LIBCORE_COMO_UTIL_CONCURRENT_OBJ_DIR ${LIBCORE_COMO_UTIL_OBJ_DIR}/concurrent
 add_subdirectory(atomic)
 add_subdirectory(blockingqueue)
 add_subdirectory(linkedblockingdeque)
+add_subdirectory(phaser)
 add_subdirectory(executor)
 add_subdirectory(copyonwrite)
 add_subdirectory(skiplist)

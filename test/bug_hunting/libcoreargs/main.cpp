@@ -669,8 +669,15 @@ const char* const kLeftAlone[] = {
      *   the child is asked to stop. The one that was given a time does answer
      *   when it runs out, but the three of them answer to one name here, and
      *   a name is all this has to tell them apart - so none of them is asked.
+     *
+     *   AwaitAdvance waits for a round of a CPhaser to be over, which is
+     *   the whole of what it is for: given a round that no thread is ever
+     *   going to come to, it is waiting still when the child is asked to
+     *   stop. Both it and the one an interrupt may end answer to one
+     *   name here, and a name is all this has to tell them apart - so
+     *   neither of them is asked.
      */
-    "Exit", "Halt", "Park", "SetStdVector", "Exchange"
+    "Exit", "Halt", "Park", "SetStdVector", "Exchange", "AwaitAdvance"
 };
 
 bool IsLeftAlone(

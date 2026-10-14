@@ -1,0 +1,243 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * The contract of a barrier that a number of threads come to and that goes on
+ * to the next round when every one of them has come, the counterpart of
+ * java.util.concurrent.Phaser, see libcore/luni
+ * java/util/concurrent/Phaser.java.
+ *
+ * A thread has a part in it by being counted in: how many there are is what it
+ * counts, and a round is over when every one of them has come. A thread that
+ * has come may take itself out of the count for good, and one that is not
+ * counted in may be counted in again at any time. How many rounds have been
+ * gone through is answered as a number that starts at nothing and grows, and
+ * the whole thing is over once no thread is counted in any more, or when it is
+ * told to be over: from then on the number of rounds is answered as a negative
+ * number and nothing waits for anything.
+ *
+ * Unlike CCountDownLatch, which is made for one round only, this one goes on
+ * for as many rounds as are asked of it, and unlike CCyclicBarrier, which is
+ * made for one set number of threads, this one counts threads in and out.
+ *
+ * One of these may be made as a child of another: a child is one of the threads
+ * its parent waits for, and it comes to its parent when all of its own threads
+ * have come. Every one of a family answers the same number of rounds, the one
+ * the head of the family keeps, and the head being over is the whole family
+ * being over.
+ *
+ * What java leaves to a subclass - onAdvance, which is asked at the end of
+ * every round and whose answer decides whether the whole thing is over - is not
+ * here: an interface cannot be subclassed, so this one is over when java's own
+ * answer would have been, that is, once no thread is counted in any more.
+ */
+/*
+ * @Involve interface como::core::IThread;
+ * @Involve interface como::util::concurrent::ITimeUnit;
+ */
+[
+    version(0.1.0)
+]
+interface IPhaser
+{
+    /**
+     * Says that this thread has come to the round it is in now and goes on
+     * without waiting for the others. The number of the round it came to is
+     * answered; that is a negative number when this one was over already.
+     *
+     * When this is the last of the threads counted in to come, the round is
+     * over and the next one begins, and the round this thread came to is still
+     * the one it is answered.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no thread is counted in or every
+     * one of them has come already - there is no round for this thread to come
+     * to, which is what java answers there as IllegalStateException.
+     */
+    Arrive(
+        [out] Integer& phase);
+
+    /**
+     * Says that this thread has come to the round it is in now, takes itself out
+     * of the count for good, and goes on without waiting for the others. The
+     * number of the round it came to is answered; that is a negative number when
+     * this one was over already.
+     *
+     * Taking the last thread out is what makes this one over, and the round
+     * this thread came to is still the one it is answered.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no thread is counted in or every
+     * one of them has come already.
+     */
+    ArriveAndDeregister(
+        [out] Integer& phase);
+
+    /**
+     * Says that this thread has come to the round it is in now and waits for the
+     * others. The number of the round that is begun by its coming is answered -
+     * one more than the one it came to - or a negative number when this one is
+     * over, either already or by the time it would have waited.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no thread is counted in or every
+     * one of them has come already. An interrupt does not end this wait: the
+     * round is waited out either way, which is what
+     * java.util.concurrent.Phaser.arriveAndAwaitAdvance does.
+     */
+    ArriveAndAwaitAdvance(
+        [out] Integer& phase);
+
+    /**
+     * Waits for the round numbered phase to be over. The number of the round
+     * that is begun by its being over is answered, or a negative number when
+     * this one is over.
+     *
+     * Nothing is waited for when the round asked about is not the one being
+     * gone through: the round being gone through is answered instead. A phase
+     * that is a negative number is answered as itself.
+     *
+     * An interrupt does not end this wait, which is what
+     * java.util.concurrent.Phaser.awaitAdvance does.
+     */
+    AwaitAdvance(
+        [in] Integer phase,
+        [out] Integer& result);
+
+    /**
+     * Waits for the round numbered phase to be over, and lets an interrupt end
+     * the wait: como::core::E_INTERRUPTED_EXCEPTION is answered then, and the
+     * interrupt is taken as answered. Nothing else is changed.
+     *
+     * Nothing is waited for, and no interrupt is looked for, when the round
+     * asked about is not the one being gone through or when phase is a negative
+     * number.
+     */
+    AwaitAdvanceInterruptibly(
+        [in] Integer phase,
+        [out] Integer& result);
+
+    /**
+     * Waits no longer than time, counted in the way unit counts, for the round
+     * numbered phase to be over.
+     *
+     * A time that is not positive is no error and no wait: it is asked once,
+     * there and then.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when unit is null, E_TIMEOUT_EXCEPTION
+     * when the time ran out before the round was over - which is what java
+     * answers there by raising TimeoutException - and
+     * como::core::E_INTERRUPTED_EXCEPTION when an interrupt ended the wait.
+     */
+    AwaitAdvanceInterruptibly(
+        [in] Integer phase,
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Integer& result);
+
+    /**
+     * Counts this thread in for the round being gone through and for every one
+     * after it. The number of the round it was counted in for is answered; that
+     * is a negative number, with nothing changed, when this one is over.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when it would make more than 65535
+     * threads counted in, which is what java answers there as
+     * IllegalStateException.
+     */
+    Register(
+        [out] Integer& phase);
+
+    /**
+     * Counts parties threads in for the round being gone through and for every
+     * one after it, none of them being this thread or any other in particular.
+     * The number of the round they were counted in for is answered; that is a
+     * negative number, with nothing changed, when this one is over.
+     *
+     * Counting in nothing at all is no error and changes nothing.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when parties is a
+     * negative number of threads to count in, and E_ILLEGAL_STATE_EXCEPTION
+     * when it would make more than 65535 threads counted in.
+     */
+    BulkRegister(
+        [in] Integer parties,
+        [out] Integer& phase);
+
+    /**
+     * Makes this one over, however many threads are counted in and whichever of
+     * them have come: every thread waiting for a round to be over is answered at
+     * once with a negative number, and how many are counted in is not changed.
+     *
+     * A whole family is made over by this: it is the head of the family that is
+     * made over, and every one of them answers the same.
+     */
+    ForceTermination();
+
+    /**
+     * Answers the number of the round being gone through, which is a negative
+     * number once this one is over: what java answers as the number of the last
+     * round with the sign bit set on it.
+     */
+    GetPhase(
+        [out] Integer& phase);
+
+    /**
+     * Answers how many threads are counted in.
+     */
+    GetRegisteredParties(
+        [out] Integer& parties);
+
+    /**
+     * Answers how many of the threads counted in have come to the round being
+     * gone through: how many are counted in, less how many have not come.
+     */
+    GetArrivedParties(
+        [out] Integer& parties);
+
+    /**
+     * Answers how many of the threads counted in have not come to the round
+     * being gone through yet: the round is over when this is nothing.
+     */
+    GetUnarrivedParties(
+        [out] Integer& parties);
+
+    /**
+     * Answers whether this one is over.
+     */
+    IsTerminated(
+        [out] Boolean& terminated);
+
+    /**
+     * Answers the one this was made a child of, and nothing when it was made
+     * with none, which is also what the head of a family answers.
+     *
+     * It is one and the same every time it is asked for.
+     */
+    GetParent(
+        [out] IPhaser&& parent);
+
+    /**
+     * Answers the head of the family this belongs to, which is this one itself
+     * when it was made with no parent.
+     */
+    GetRoot(
+        [out] IPhaser&& root);
+}
+
+}
+}
+}

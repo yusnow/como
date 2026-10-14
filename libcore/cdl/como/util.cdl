@@ -101,6 +101,7 @@ include "como/util/concurrent/ICopyOnWriteArraySet.cdl"
 include "como/util/concurrent/IConcurrentSkipListMap.cdl"
 include "como/util/concurrent/IConcurrentSkipListSet.cdl"
 include "como/util/concurrent/IBlockingQueue.cdl"
+include "como/util/concurrent/IPhaser.cdl"
 include "como/util/concurrent/IBlockingDeque.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
 include "como/util/concurrent/locks/ILock.cdl"
@@ -2754,6 +2755,74 @@ coclass CLinkedBlockingDeque
     interface ICollection;
     interface IIterable;
 }
+/**
+ * The coclass of a barrier that a number of threads come to and that goes on to
+ * the next round when every one of them has come, the counterpart of
+ * java.util.concurrent.Phaser, see libcore/luni java/util/concurrent/Phaser.java.
+ *
+ * How many threads it waits for is told at its making and may be told again at
+ * any time: Register counts one in, BulkRegister counts a number in, and
+ * ArriveAndDeregister takes one out for good. It is over once no thread is
+ * counted in any more, or when ForceTermination is asked of it, and from then on
+ * nothing waits for anything.
+ *
+ * One made as a child of another is one of the threads its parent waits for.
+ * What java leaves to a subclass - onAdvance, asked at the end of every round -
+ * is not here, so it is over when java's own answer would have been.
+ *
+ * Java splits a family into tiers once more than 65535 threads are counted in,
+ * which is part of why it refuses more than that many; this one keeps one flat
+ * count and answers the same refusal at the same number, so a family here is
+ * never deeper than the one it was made as.
+ */
+[
+    version(0.1.0)
+]
+coclass CPhaser
+{
+    //@CPhaser_1#
+    /**
+     * Creates one that waits for no thread at all, with no parent. A thread has
+     * to be counted in before there is a round for it to come to.
+     */
+    Constructor();
+
+    //@CPhaser_2#
+    /**
+     * Creates one that waits for parties threads, with no parent.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when parties is
+     * negative or more than 65535.
+     */
+    Constructor(
+        [in] Integer parties);
+
+    //@CPhaser_3#
+    /**
+     * Creates one that waits for no thread at all and that is a child of
+     * parent: it is one of the threads parent waits for once a thread is
+     * counted into it.
+     *
+     * Nothing is made a child of nothing: a parent of null is the same as no
+     * parent at all, which is what java.util.concurrent.Phaser does.
+     */
+    Constructor(
+        [in] IPhaser* parent);
+
+    //@CPhaser_4#
+    /**
+     * Creates one that waits for parties threads and that is a child of parent.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when parties is
+     * negative or more than 65535.
+     */
+    Constructor(
+        [in] IPhaser* parent,
+        [in] Integer parties);
+
+    interface IPhaser;
+}
+
 coclass CThreadPoolExecutor
 {
     //@CThreadPoolExecutor_1#
