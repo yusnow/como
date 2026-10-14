@@ -175,7 +175,10 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicBoolean.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicInteger.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLong.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicIntegerArray.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicLongArray.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicReference.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicReferenceArray.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicStampedReference.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CAtomicMarkableReference.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_atomic_CDoubleAdder.cpp

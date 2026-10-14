@@ -44,8 +44,11 @@ set(SOURCES
     ThreadLocalRandom.cpp
     atomic/AtomicBoolean.cpp
     atomic/AtomicInteger.cpp
+    atomic/AtomicIntegerArray.cpp
+    atomic/AtomicLongArray.cpp
     atomic/AtomicLong.cpp
     atomic/AtomicReference.cpp
+    atomic/AtomicReferenceArray.cpp
     atomic/AtomicStampedReference.cpp
     atomic/AtomicMarkableReference.cpp
     atomic/DoubleAdder.cpp

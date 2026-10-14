@@ -115,6 +115,9 @@ include "como/util/concurrent/atomic/ILongAdder.cdl"
 include "como/util/concurrent/atomic/IAtomicStampedReference.cdl"
 include "como/util/concurrent/atomic/IAtomicMarkableReference.cdl"
 include "como/util/concurrent/atomic/IDoubleAdder.cdl"
+include "como/util/concurrent/atomic/IAtomicIntegerArray.cdl"
+include "como/util/concurrent/atomic/IAtomicLongArray.cdl"
+include "como/util/concurrent/atomic/IAtomicReferenceArray.cdl"
 include "como/util/locale/ILanguageTag.cdl"
 include "como/util/regex/Exceptions.cdl"
 include "como/util/regex/IMatcher.cdl"
@@ -2244,6 +2247,93 @@ coclass CDoubleAdder
     Constructor();
 
     interface IDoubleAdder;
+}
+
+
+/**
+ * The coclass of a row of counts of 32 bits that several threads may read and
+ * change at once, the counterpart of
+ * java.util.concurrent.atomic.AtomicIntegerArray.
+ *
+ * How many places the row has is named at the making of it and never changes,
+ * and what is asked of a place that is not in the row is refused, the way java
+ * raises IndexOutOfBoundsException. A length that is less than nothing is
+ * refused, the way java raises NegativeArraySizeException.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicIntegerArray
+{
+    //@CAtomicIntegerArray_1#
+    /**
+     * Creates a row of length places, every one of them at nothing. A length
+     * of nothing is allowed, and a row of it answers nothing to every place.
+     */
+    Constructor(
+        [in] Integer length);
+
+    //@CAtomicIntegerArray_2#
+    /**
+     * Creates a row as long as values has places, holding what values holds.
+     */
+    Constructor(
+        [in] Array<Integer> values);
+
+    interface IAtomicIntegerArray;
+}
+
+/**
+ * The same for counts of 64 bits, the counterpart of
+ * java.util.concurrent.atomic.AtomicLongArray.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicLongArray
+{
+    //@CAtomicLongArray_1#
+    /**
+     * Creates a row of length places, every one of them at nothing.
+     */
+    Constructor(
+        [in] Integer length);
+
+    //@CAtomicLongArray_2#
+    /**
+     * Creates a row as long as values has places, holding what values holds.
+     */
+    Constructor(
+        [in] Array<Long> values);
+
+    interface IAtomicLongArray;
+}
+
+/**
+ * The same for places that hold objects, the counterpart of
+ * java.util.concurrent.atomic.AtomicReferenceArray. Every place may hold
+ * nothing, and holding nothing is what a row made with only a length holds.
+ */
+[
+    version(0.1.0)
+]
+coclass CAtomicReferenceArray
+{
+    //@CAtomicReferenceArray_1#
+    /**
+     * Creates a row of length places, every one of them holding nothing.
+     */
+    Constructor(
+        [in] Integer length);
+
+    //@CAtomicReferenceArray_2#
+    /**
+     * Creates a row as long as values has places, holding what values holds.
+     */
+    Constructor(
+        [in] Array<IInterface*> values);
+
+    interface IAtomicReferenceArray;
 }
 
 } // namespace atomic

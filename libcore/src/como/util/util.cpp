@@ -65,8 +65,11 @@
 #include "como/util/concurrent/CConcurrentSkipListSet.h"
 #include "como/util/concurrent/locks/CReentrantLock.h"
 #include "como/util/concurrent/atomic/CAtomicInteger.h"
+#include "como/util/concurrent/atomic/CAtomicIntegerArray.h"
 #include "como/util/concurrent/atomic/CAtomicLong.h"
+#include "como/util/concurrent/atomic/CAtomicLongArray.h"
 #include "como/util/concurrent/atomic/CAtomicReference.h"
+#include "como/util/concurrent/atomic/CAtomicReferenceArray.h"
 #include "como/util/concurrent/atomic/CAtomicStampedReference.h"
 #include "como/util/concurrent/atomic/CAtomicMarkableReference.h"
 #include "como/util/concurrent/atomic/CDoubleAdder.h"
@@ -926,8 +929,11 @@ namespace atomic {
 
 COMO_OBJECT_IMPL(CAtomicBoolean);
 COMO_OBJECT_IMPL(CAtomicInteger);
+COMO_OBJECT_IMPL(CAtomicIntegerArray);
 COMO_OBJECT_IMPL(CAtomicLong);
+COMO_OBJECT_IMPL(CAtomicLongArray);
 COMO_OBJECT_IMPL(CAtomicReference);
+COMO_OBJECT_IMPL(CAtomicReferenceArray);
 COMO_OBJECT_IMPL(CAtomicStampedReference);
 COMO_OBJECT_IMPL(CAtomicMarkableReference);
 COMO_OBJECT_IMPL(CDoubleAdder);
