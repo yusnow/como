@@ -288,6 +288,23 @@ ECode BlockingQueue::PutIn(
         return E_NULL_POINTER_EXCEPTION;
     }
 
+    /**
+     * An interrupt is asked about before anything is done, not only once this
+     * call has found that it has to wait: java's put, take and the two calls
+     * that are given a time take the lock interruptibly, so a thread that came
+     * to them already interrupted is answered with
+     * E_INTERRUPTED_EXCEPTION even when there was room to put in. Looking for
+     * the interrupt only inside the wait answered the element - or took what
+     * was put in - and said nothing about the interrupt at all.
+     *
+     * Asking once, there and then (offer and poll without a time) is not a
+     * call that waits, and java does not end it with an interrupt either: it
+     * comes here with interruptible false.
+     */
+    if (interruptible && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     // A nanos of nothing is asking once, there and then; more than nothing
     // is a deadline; less than nothing waits for ever.
     Boolean timed = (nanos > 0);
@@ -347,6 +364,13 @@ ECode BlockingQueue::TakeOut(
 {
     taken = false;
     head = nullptr;
+
+    // The same as putting in: a thread that came here already interrupted is
+    // answered with E_INTERRUPTED_EXCEPTION even when there was something to
+    // take out, which is what java's take does.
+    if (interruptible && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
 
     Boolean timed = (nanos > 0);
     Boolean once = (0 == nanos);

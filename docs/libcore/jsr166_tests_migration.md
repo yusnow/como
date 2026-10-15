@@ -126,6 +126,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
+| BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
@@ -139,8 +140,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 76 个文件 | 2817 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **244** | **333** | |
+| 其余 75 个文件 | 2799 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **253** | **351** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -315,24 +316,64 @@ java 的 `SimpleEntry` 照收不误并答回原来那个值，这里原先拒收
 答 `E_POINTER_NULL_EXCEPTION` 0x8000000e）。JDK 真值在 St9.java。改前新用例红，改后
 8/8。
 
+### 4.11 `BlockingQueueTest.java`（18 → 迁 18）
+
+jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象方法由各实现子类跑；这里
+把它落在树里两个真有的 coclass 上：`CArrayBlockingQueue`（最多装给定那么多）与
+`CLinkedBlockingQueue`（不给容量时装到 Integer 数不过来为止）。18 条方法全迁
+（`testOfferNull` / `testAddNull` / `testTimedOfferNull` / `testPutNull` / `testAddAllNull` /
+`testAddAllNullElements` / `testToArray_NullArray` / `testDrainToNull` / `testDrainToSelf` /
+`testDrainToNullN` / `testDrainToSelfN` / `testDrainToNonPositiveMaxElements` /
+`testTimedPollWithOffer` / `testTakeFromEmptyBlocksInterruptibly` /
+`testTakeFromEmptyAfterInterrupt` / `testTimedPollFromEmptyBlocksInterruptibly` /
+`testTimedPollFromEmptyAfterInterrupt` / `testRemoveElement`），9 例，JDK 真值在
+`/home/xilong/hd8t/tmp/jprobe/St10.java`。
+
+**这一批修掉的缺陷只有一条，在 `PutIn` / `TakeOut` 这两个「一切都站在它们上面」的
+函数里**：中断只在「等到发现没东西可拿 / 没地方可放」的循环**里面**才被问，于是
+队里有东西、或还有地方可放时，`Take` / `Put` / 带时间的 `Poll` / 带时间的 `Offer`
+**照拿照放**，一句不提中断。java 是 `lock.lockInterruptibly()`：还没动手就先问中断，
+所以带着中断来问的线程一律答 `InterruptedException`。改前 `Take`（队里有一个元素、
+线程已中断）答 `NOERROR`（0x0）并**把那个元素拿走了**，改后答
+`E_INTERRUPTED_EXCEPTION` 且元素还在；改前 1 例红，改后 9/9。不带时间的 `Offer`/`Poll`
+不是会等的调用，java 也不拿中断结束它们 —— 这一点单独守着一例。
+
+**两条被数据否定的怀疑（记下来别再查）**：(1) 以为「给了个不是正数的时间」会等
+到永远 —— 实测不会：`Poll(timeout, unit, …)` 与 `Offer(e, timeout, unit, …)` 在进
+`PutIn`/`TakeOut` 之前就把时间折成「当场问一次」（`nanos > 0 ? nanos : 0`），本来就
+对，那条用例是守护不是修复。(2) 以为去掉 `DrainTo` 里「上界不是正数就答 0」那句会
+被看出来 —— 看不出来：循环条件 `drained < maxElements` 在上界非正数时一步不进，答的
+就是 0。
+
+**一处本库的既有不一致，不在这个批次里动**：`ToArray(nullptr)` 答的是运行时的
+`E_POINTER_NULL_EXCEPTION`（0x8000000e），而本库自己的方法答
+`como::core::E_NULL_POINTER_EXCEPTION`（0x8001000a）—— 两个码说的是同一件事，都
+是长期既有的。
+
+用例里「先给自己设上中断再问队列」用的是 `Thread::GetCurrentThread(&me)` +
+`me->Interrupt()`（测试自己的线程必须是本库的 `Thread`，`Thread::Interrupted()` 才
+认得它）；「等不回来的线程」一律用 `Join(有上限)` + 事后把它等的东西交给它，免得
+一条永不回来的线程把整个套件挂住。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
 
-1. **`BlockingQueueTest.java`（18）** 里不依赖阻塞的那一半（`offer(null)`/
-   `add(null)`/`drainTo(null)`/`drainTo(self)` 那批）可以落在树里已有的有界队列
-   `CArrayBlockingQueue` 上。
-2. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用
-   （这棵树没有 Stream）。
-3. `EntryTest.java`（8）、`AbstractQueueTest.java`（12）、`CollectionTest.java`（1）
-   已迁，见 §4.10、§4.9 与 §3 表里的那一行。
-4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
-   要不要为它单开一个类属项目层面决定。
-5. 其余 78 个文件（2837 个方法）：COMO 没有对应实现，记不适用。
-   （这五轮把 `ConcurrentLinkedDequeTest.java`（62）、
-   `LinkedTransferQueueTest.java`（56）、`DelayQueueTest.java`（45）、
-   `AbstractQueueTest.java`（12）与 `EntryTest.java`（8）从中挪出去了，「其余」这一行
-   与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现 581 + 2817 = 3398。）
+**jsr166 里不依赖新设施的部分已经做完了。** 剩下两条：
+
+1. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用（这
+   棵树没有 Stream）。
+2. **`TimeUnitTest.java`（17）**：COMO 的 `CTimeUnit` 是有的，它的换算表是纯数
+   值，要不要为它单开一个测试属项目层面决定。
+
+其余 75 个文件（2799 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
+补设施**才谈得上迁的，成本与前面几批不是一个量级，单列在这里：`ScheduledExecutorService`
+（现在有了 `IDelayed`，延迟任务队列那一半的地基齐了）、`ForkJoinPool`、`CompletableFuture`。
+
+（这六轮把 `ConcurrentLinkedDequeTest.java`（62）、`LinkedTransferQueueTest.java`（56）、
+`DelayQueueTest.java`（45）、`AbstractQueueTest.java`（12）、`EntryTest.java`（8）与
+`BlockingQueueTest.java`（18）从中挪出去了，「其余」这一行与合计按实测重算：此前
+398 + 3072 与合计 3398 对不上，现 599 + 2799 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 
@@ -364,6 +405,17 @@ java 的 `SimpleEntry` 照收不误并答回原来那个值，这里原先拒收
 同一句：让被调用者的回答站着（`FAIL_RETURN`）。第 1 条有改前对照（2 例红），第 2 条有
 （1 例红）；`Remove` / `Element` / `Clear` 那三条同形状的一并改了，但树里没有能让
 `Poll` / `Peek` 失败的队列，拿不到对照，如实记着。
+
+### 6.2 又一轮：`BlockingQueue` 的中断
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `BlockingQueue::PutIn` / `BlockingQueue::TakeOut`（`BlockingQueue.cpp`） | 中断只在等待的循环里才被问，于是队里有东西、或还有地方可放时，会等的四个调用照拿照放 | `Take` 在「线程已中断 + 队里有一个元素」下答 `NOERROR`（0x0）并把元素拿走；`Put` 在有空位时把东西放进去；带时间的 `Poll`/`Offer` 同样 | 四个调用都先问中断，答 `E_INTERRUPTED_EXCEPTION`，什么都没拿走也没放进去；不带时间的 `Offer`/`Poll` 照旧不被中断结束 |
+
+变异对照（改回错的行为重编 `libcore`，同一台机器）：摘掉「先问中断」→
+`WhatAnInterruptEnds` 红；把不带时间的 `Offer` 也做成会被中断结束 → 同一例红（守的
+正是「这两种调用不该被结束」）；把给了时间的等待改成不等 → `WhatAWaitThatIsGivenATimeDoes`
+红。上文记的那两条「看不出来」的变异也各跑过一次，如实记着。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
