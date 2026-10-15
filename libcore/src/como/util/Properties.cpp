@@ -38,6 +38,7 @@ using como::core::AutoLock;
 using como::core::Character;
 using como::core::CoreUtils;
 using como::core::CStringBuffer;
+using como::core::E_CLASS_CAST_EXCEPTION;
 using como::core::ICharSequence;
 using como::core::IID_IStringBuffer;
 using como::core::IInteger;
@@ -77,6 +78,17 @@ ECode Properties::SetProperty(
     /* [in] */ const String& value,
     /* [out] */ String* prevValue)
 {
+    /**
+     * A table of settings holds a name and what it is set to, and neither of
+     * the two may be missing: java's Hashtable is asked for a pair whose value
+     * is nothing and answers with a NullPointerException, and a name that is
+     * nothing is a name nobody can ask for again. Taking either in would put
+     * in a pair that is not there to be written out or answered.
+     */
+    if (key.IsNull() || value.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IInterface> old;
     FAIL_RETURN(
         Put(CoreUtils::Box(key), CoreUtils::Box(value), nullptr == prevValue ? nullptr : &old));
@@ -473,8 +485,18 @@ ECode Properties::Store0(
         while (e->HasMoreElements(hasMore), hasMore) {
             AutoPtr<IInterface> ko, vo;
             e->NextElement(ko);
-            String key = CoreUtils::Unbox(ICharSequence::Probe(ko));
             Get(ko, vo);
+            /**
+             * Only a name and a value that are strings can be written out.
+             * What is not one used to be written as an empty string, which
+             * hands the next reader a setting that says something it does
+             * not say; java answers the whole table with a ClassCastException
+             * instead, and so does this.
+             */
+            if (nullptr == IString::Probe(ko) || nullptr == IString::Probe(vo)) {
+                return E_CLASS_CAST_EXCEPTION;
+            }
+            String key = CoreUtils::Unbox(ICharSequence::Probe(ko));
             String val = CoreUtils::Unbox(ICharSequence::Probe(vo));
             // The error of a conversion is answered instead of being
             // turned into an empty string that looks like a value.
@@ -590,9 +612,14 @@ ECode Properties::List(
     while (e->HasMoreElements(hasMore), hasMore) {
         AutoPtr<IInterface> okey;
         e->NextElement(okey);
-        String key = CoreUtils::Unbox(ICharSequence::Probe(okey));
         AutoPtr<IInterface> oval;
         h->Get(okey, oval);
+        // As when the table is written out: a name or a value that is not a
+        // string is answered with a ClassCastException and not written as one
+        if (nullptr == IString::Probe(okey) || nullptr == IString::Probe(oval)) {
+            return E_CLASS_CAST_EXCEPTION;
+        }
+        String key = CoreUtils::Unbox(ICharSequence::Probe(okey));
         String val = CoreUtils::Unbox(ICharSequence::Probe(oval));
         if (val.GetLength() > 40) {
             val = val.Substring(0, 37) + "...";
@@ -619,9 +646,14 @@ ECode Properties::List(
     while (e->HasMoreElements(hasMore), hasMore) {
         AutoPtr<IInterface> okey;
         e->NextElement(okey);
-        String key = CoreUtils::Unbox(ICharSequence::Probe(okey));
         AutoPtr<IInterface> oval;
         h->Get(okey, oval);
+        // As when the table is written out: a name or a value that is not a
+        // string is answered with a ClassCastException and not written as one
+        if (nullptr == IString::Probe(okey) || nullptr == IString::Probe(oval)) {
+            return E_CLASS_CAST_EXCEPTION;
+        }
+        String key = CoreUtils::Unbox(ICharSequence::Probe(okey));
         String val = CoreUtils::Unbox(ICharSequence::Probe(oval));
         if (val.GetLength() > 40) {
             val = val.Substring(0, 37) + "...";

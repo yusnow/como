@@ -17,20 +17,26 @@
 #include "como/core/CoreUtils.h"
 #include "como.core.ICharSequence.h"
 #include "como.io.CByteArrayInputStream.h"
+#include "como.io.CPrintWriter.h"
 #include "como.io.CByteArrayOutputStream.h"
 #include "como.io.IByteArrayOutputStream.h"
 #include "como.io.CPrintStream.h"
 #include "como.io.CStringReader.h"
+#include "como.io.CStringWriter.h"
 #include "como.io.IInputStream.h"
 #include "como.io.IOutputStream.h"
 #include "como.io.IPrintStream.h"
 #include "como.io.IPrintWriter.h"
+#include "como.io.IStringWriter.h"
 #include "como.io.IReader.h"
 #include "como.security.IPermission.h"
 #include "como.util.CProperties.h"
 #include <comoobj.h>
+#include <algorithm>
+#include <vector>
 #include "como.util.CPropertyPermission.h"
 #include "como.util.IEnumeration.h"
+#include "como.util.IIterator.h"
 #include "como.util.IMap.h"
 #include "como.util.IProperties.h"
 #include "como.util.ICollection.h"
@@ -44,25 +50,33 @@ using namespace como;
 using como::core::CoreUtils;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ICharSequence;
+using como::core::IInteger;
 using como::io::CByteArrayInputStream;
 using como::io::CByteArrayOutputStream;
 using como::io::CPrintStream;
+using como::io::CPrintWriter;
 using como::io::CStringReader;
+using como::io::CStringWriter;
 using como::io::IByteArrayOutputStream;
+using como::io::IID_IStringWriter;
 using como::io::IID_IInputStream;
 using como::io::IID_IPrintStream;
+using como::io::IID_IPrintWriter;
 using como::io::IID_IReader;
 using como::io::IID_IOutputStream;
 using como::io::IInputStream;
 using como::io::IOutputStream;
 using como::io::IPrintStream;
+using como::io::IWriter;
 using como::io::IPrintWriter;
+using como::io::IStringWriter;
 using como::io::IReader;
 using como::security::IID_IPermission;
 using como::security::IPermission;
 using como::util::CProperties;
 using como::util::CPropertyPermission;
 using como::util::IEnumeration;
+using como::util::IIterator;
 using como::util::IID_IMap;
 using como::util::IID_IProperties;
 using como::util::IMap;
@@ -1007,4 +1021,1128 @@ TEST(PropertiesTest, NothingToReadFromOrToWriteThemOutToIsRefused)
             props->Store((IOutputStream*)nullptr, String("c")));
     EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->List((IPrintStream*)nullptr));
     EXPECT_EQ(E_NULL_POINTER_EXCEPTION, props->List((IPrintWriter*)nullptr));
+}
+
+//--------------------------------------------------------------------------
+// Held against the java.util.Properties of Android's libcore: what every text
+// is read as, what every table is written out as, what a heading is written
+// as, what is answered for a key, what setting a pair answers with, what the
+// names are, and what a listing writes out. The answers are printed by
+// /home/xilong/hd8t/tmp/jprobe/P27.java on this machine, which runs Android's
+// own java.util.Properties, compiled on its own from
+// libcore/ojluni/src/main/java/java/util/Properties.java (nothing in it is
+// asked for outside the java of the machine; the two calls of it that lean on
+// a class beside it - the ones that read and write XML - were taken out, and
+// those COMO answers another way).
+//
+// A table is written out in whatever order the table itself keeps, so what is
+// compared is the lines of it sorted, and the line that says when it was
+// written out is left out: it says the hour it was asked.
+//--------------------------------------------------------------------------
+
+/**
+ * What a text in the answers above says: an end of line, a carriage return, a
+ * tab and a backslash are each written as two characters there, and as one
+ * character here. What is compared is the written form on both sides.
+ *
+ * The one that stands behind the others is written by its place in the
+ * unicode and not by how a program writes it in its own text, so that what
+ * is written here is read the same by every compiler.
+ */
+static String Escaped(
+    /* [in] */ const String& text)
+{
+    if (text.IsNull()) {
+        return String("");
+    }
+    std::string one;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        Char c = text.GetChar(i);
+        if (c == 0x5C) {
+            one += (char)0x5C;
+            one += (char)0x5C;
+        }
+        else if (c == 0x0A) {
+            one += (char)0x5C;
+            one += 'n';
+        }
+        else if (c == 0x0D) {
+            one += (char)0x5C;
+            one += 'r';
+        }
+        else if (c == 0x09) {
+            one += (char)0x5C;
+            one += 't';
+        }
+        else if (c > 0x7F) {
+            // Written as the bytes the utf-8 of that character is
+            char utf8[4];
+            int n = 0;
+            if (c < 0x800) {
+                utf8[n++] = (char)(0xC0 | (c >> 6));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (c >> 12));
+                utf8[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    return String(one.c_str());
+}
+
+/** What is asked of the table here, written the way a program writes it. */
+static String Unescaped(
+    /* [in] */ const char* text)
+{
+    std::string one;
+    for (const char* p = text;  *p != 0;  p++) {
+        if (*p != 0x5C) {
+            one += *p;
+            continue;
+        }
+        p++;
+        if (*p == 0) {
+            break;
+        }
+        if (*p == 'n') {
+            one += (char)0x0A;
+        }
+        else if (*p == 'r') {
+            one += (char)0x0D;
+        }
+        else if (*p == 't') {
+            one += (char)0x09;
+        }
+        else if (*p == 0x5C) {
+            one += (char)0x5C;
+        }
+        else if (*p == 'u') {
+            unsigned value = 0;
+            for (int i = 0;  i < 4;  i++) {
+                p++;
+                char c = *p;
+                value = value * 16 + ((c <= '9') ? (unsigned)(c - '0')
+                        : (unsigned)(((c | 32) - 'a') + 10));
+            }
+            // Written as the bytes the utf-8 of that character is
+            char utf8[4];
+            int n = 0;
+            if (value < 0x80) {
+                utf8[n++] = (char)value;
+            }
+            else if (value < 0x800) {
+                utf8[n++] = (char)(0xC0 | (value >> 6));
+                utf8[n++] = (char)(0x80 | (value & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (value >> 12));
+                utf8[n++] = (char)(0x80 | ((value >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (value & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += *p;
+        }
+    }
+    return String(one.c_str());
+}
+/** What a string says, and a string that is not there says nothing at all. */
+static String Said(
+    /* [in] */ const String& str)
+{
+    return str.IsNull() ? String("") : str;
+}
+
+/** The lines of a text, sorted, and the first one left out when asked. */
+static String LinesOf(
+    /* [in] */ const String& text,
+    /* [in] */ Boolean withoutTheFirst)
+{
+    std::vector<std::string> lines;
+    std::string one;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        Char c = text.GetChar(i);
+        if (c == U'\n') {
+            if (!one.empty() && (one[one.length() - 1] == '\r')) {
+                one.erase(one.length() - 1);
+            }
+            lines.push_back(one);
+            one.clear();
+        }
+        else if (c > 0x7F) {
+            // Written as the bytes the utf-8 of that character is
+            char utf8[4];
+            int n = 0;
+            if (c < 0x800) {
+                utf8[n++] = (char)(0xC0 | (c >> 6));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (c >> 12));
+                utf8[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    // The way java takes a text apart: a text that ends in the mark between
+    // two lines is taken apart into one more piece, and that piece is empty
+    if ((text.GetLength() > 0) && (text.GetChar(text.GetLength() - 1) == U'\n')) {
+        lines.push_back(one);
+    }
+    else if (!one.empty()) {
+        lines.push_back(one);
+    }
+    if (withoutTheFirst && !lines.empty()) {
+        lines.erase(lines.begin());
+    }
+    std::sort(lines.begin(), lines.end());
+    std::string joined;
+    for (size_t i = 0;  i < lines.size();  i++) {
+        if (i > 0) {
+            joined += '\002';
+        }
+        joined += lines[i];
+    }
+    return String(joined.c_str());
+}
+
+/**
+ * Whether a line is the one that says when the table was written out: it
+ * begins with a number sign, three letters, a space, three letters, a space
+ * and the two figures of the day of the month - the shape the java one is
+ * looked for by as well.
+ */
+static Boolean SaysWhenItWasWritten(
+    /* [in] */ const std::string& line)
+{
+    return (line.length() > 13) && (line[0] == '#') && (line[4] == ' ') &&
+            (line[8] == ' ') && (line[9] >= '0') && (line[9] <= '9') &&
+            (line[10] >= '0') && (line[10] <= '9');
+}
+
+/** The same text with the line that says when it was written out answered as what it stands for. */
+static String WithoutTheDate(
+    /* [in] */ const String& text)
+{
+    std::string one;
+    std::string said;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        Char c = text.GetChar(i);
+        if (c == U'\n') {
+            said += SaysWhenItWasWritten(one) ? "#<date>" : one;
+            said += '\n';
+            one.clear();
+        }
+        else if (c > 0x7F) {
+            char utf8[4];
+            int n = 0;
+            if (c < 0x800) {
+                utf8[n++] = (char)(0xC0 | (c >> 6));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (c >> 12));
+                utf8[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    if (!one.empty()) {
+        said += SaysWhenItWasWritten(one) ? "#<date>" : one;
+    }
+    return String(said.c_str());
+}
+
+/** The pairs of a table, one behind the other, sorted. */
+static String EntriesOf(
+    /* [in] */ IProperties* props)
+{
+    std::vector<std::string> lines;
+
+    AutoPtr<ISet> names;
+    EXPECT_EQ(NOERROR, props->StringPropertyNames(names));
+    if (nullptr != names) {
+        AutoPtr<IIterator> it;
+        EXPECT_EQ(NOERROR, ICollection::Probe(names)->GetIterator(it));
+        if (nullptr != it) {
+            Boolean has = false;
+            while (it->HasNext(has), has) {
+                AutoPtr<IInterface> name;
+                EXPECT_EQ(NOERROR, it->Next(name));
+                String key = CoreUtils::Unbox(ICharSequence::Probe(name));
+                String value;
+                EXPECT_EQ(NOERROR, props->GetProperty(key, value));
+                lines.push_back(std::string(key.string()) + "=" +
+                        std::string(Said(value).string()));
+            }
+        }
+    }
+    std::sort(lines.begin(), lines.end());
+    std::string joined;
+    for (size_t i = 0;  i < lines.size();  i++) {
+        if (i > 0) {
+            joined += '\001';
+        }
+        joined += lines[i];
+    }
+    return String(joined.c_str());
+}
+
+/** The names an enumeration answers, one behind the other, sorted. */
+static String NamesOf(
+    /* [in] */ IEnumeration* names)
+{
+    std::vector<std::string> all;
+    if (nullptr != names) {
+        Boolean has = false;
+        while (names->HasMoreElements(has), has) {
+            AutoPtr<IInterface> name;
+            EXPECT_EQ(NOERROR, names->NextElement(name));
+            all.push_back(std::string(
+                    CoreUtils::Unbox(ICharSequence::Probe(name)).string()));
+        }
+    }
+    std::sort(all.begin(), all.end());
+    std::string joined;
+    for (size_t i = 0;  i < all.size();  i++) {
+        if (i > 0) {
+            joined += '\001';
+        }
+        joined += all[i];
+    }
+    return String(joined.c_str());
+}
+
+/**
+ * A table holding what the specification says: one key and its value behind
+ * the other, and a value written as ~7 is not a string at all - it is the
+ * number seven, which is how a caller that stayed with Hashtable puts in
+ * something that is not a string.
+ */
+static AutoPtr<IProperties> PropertiesOf(
+    /* [in] */ const char* spec,
+    /* [in] */ const char* beneath)
+{
+    AutoPtr<IProperties> props;
+    if ((nullptr != beneath) && (beneath[0] != '~')) {
+        AutoPtr<IProperties> defaults = PropertiesOf(beneath, nullptr);
+        EXPECT_EQ(NOERROR, CProperties::New(defaults, IID_IProperties,
+                (IInterface**)&props));
+    }
+    else {
+        EXPECT_EQ(NOERROR, CProperties::New(IID_IProperties,
+                (IInterface**)&props));
+    }
+    if (nullptr == props) {
+        return nullptr;
+    }
+
+    String specification(Unescaped(spec));
+    if (specification.GetLength() == 0) {
+        return props;
+    }
+    Integer start = 0;
+    for (Integer i = 0;  i <= specification.GetLength();  i++) {
+        if ((i == specification.GetLength()) || (specification.GetChar(i) == U'\001')) {
+            // Substring is asked for where a piece begins and where it ends,
+            // and the end is the first one that is not in the piece any more.
+            String pair = specification.Substring(start, i);
+            start = i + 1;
+            Integer at = pair.IndexOf(U'=');
+            if (at < 0) {
+                continue;
+            }
+            String key = pair.Substring(0, at);
+            String value = pair.Substring(at + 1, pair.GetLength());
+
+            AutoPtr<ICharSequence> boxedKey = CoreUtils::Box(key);
+            if (value.Equals(String("~7"))) {
+                AutoPtr<IInteger> boxedValue = CoreUtils::Box(Integer(7));
+                EXPECT_EQ(NOERROR, IMap::Probe(props)->Put(boxedKey, boxedValue));
+            }
+            else {
+                // Put in the way this table is put into by a caller of its
+                // own, and not through the face it answers for a map: the
+                // value of a setting is a string of this table's own keeping
+                EXPECT_EQ(NOERROR, props->SetProperty(key, value, nullptr));
+            }
+        }
+    }
+    return props;
+}
+
+/** The bytes of a text, the way a stream of bytes holds them. */
+static Array<Byte> BytesOfTheText(
+    /* [in] */ const String& text)
+{
+    Array<Byte> bytes(text.GetLength());
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        Char c = text.GetChar(i);
+        // A character that stands outside the first page of the unicode is
+        // asked of a stream of bytes as a question mark, which is what the
+        // java one is given as well
+        bytes.Set(i, (Byte)((c > 0xFF) ? U'?' : c));
+    }
+    return bytes;
+}
+
+/** What a writer was given to hold. */
+static String SaidOfTheWriter(
+    /* [in] */ IWriter* writer)
+{
+    AutoPtr<IStringWriter> held = IStringWriter::Probe(writer);
+    EXPECT_NE(nullptr, held.Get());
+    if (nullptr == held) {
+        return String("");
+    }
+    String said;
+    EXPECT_EQ(NOERROR, held->ToString(said));
+    return Said(said);
+}
+
+/**
+ * What a stream of bytes is read as: the pairs of a text one line at a time.
+ * A line that begins with a number sign or with a bang is a remark and not a
+ * pair; the first mark of separation - an equals, a colon, or a space - ends
+ * the key; a line that ends in a backslash is one with the next; and what a
+ * backslash stands for is asked of the four or five characters behind it.
+ */
+TEST(PropertiesTest, WhatEveryTextIsReadAs)
+{
+    struct {
+        const char* text;
+        const char* entries;
+    }
+     CASES[] = {
+        { "", "" },
+        { "\\n", "" },
+        { "a=b", "a=b" },
+        { "a = b", "a=b" },
+        { "a:b", "a=b" },
+        { "a\\tb", "a=b" },
+        { "a b", "a=b" },
+        { " a = b ", "a=b " },
+        { "#a=b", "" },
+        { "!a=b", "" },
+        { " # not a comment=a", "" },
+        { "a=b\\n\\nc=d", "a=b\001c=d" },
+        { "a=b\\\\\\n  c", "a=bc" },
+        { "a=b\\\\\\n\\tc", "a=bc" },
+        { "a=b\\\\\\n", "a=b" },
+        { "a=b\\\\", "a=b" },
+        { "a\\\\=b=c", "a=b=c" },
+        { "a\\\\:b=c", "a:b=c" },
+        { "k\\\\ v=v1", "k v=v1" },
+        { "a=\\\\n\\\\t\\\\r\\\\f", "a=\\n\\t\\r" },
+        { "a=\\\\u0041", "a=A" },
+        { "a=\\\\u12", "!IllegalArgumentException" },
+        { "a=\\\\u00e9", "a=\u00e9" },
+        { "a=\\\\q", "a=q" },
+        { "a=x\\\\", "a=x" },
+        { "=v", "=v" },
+        { "a=", "a=" },
+        { "a=b\\na=c", "a=c" },
+        { "key#notcomment=v", "key#notcomment=v" },
+        { "a=b#c", "a=b#c" },
+        { "  \\t a=b", "a=b" },
+        { "a=b\\r\\nc=d", "a=b\001c=d" },
+        { "a=b\\rc=d", "a=b\001c=d" },
+        { "\u00e9=v", "\u00e9=v" },
+        { "a=\\\\u4e2d", "a=\u4e2d" },
+        { "long=aaaaaaaaaa\\\\\\n   bbbbbbbbbb\\\\\\n   cccccccccc", "long=aaaaaaaaaabbbbbbbbbbcccccccccc" },
+        { "a=\\\\ ", "a= " },
+        { "\\\\ a=b", " a=b" },
+        { "a\\\\t b=c", "a\\t=b=c" },
+        { "a=b\u4e2d\u6587", "a=b??" },
+        { "\\\\#notcomment=x", "#notcomment=x" },
+        { "a=1\\n#comment\\nb=2", "a=1\001b=2" },
+        { "a==b", "a==b" },
+        { "a::b", "a=:b" },
+        { "a= b ", "a=b " },
+        { "a b=c d", "a=b=c d" },
+        { "\\\\\\\\=v", "\\\\=v" },
+        { "a=\\\\\\\\", "a=\\\\" },
+        { "a=\\\\u0041\\\\u0042", "a=AB" },
+        { "\\\\u0041=b", "A=b" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IInputStream> in;
+        ASSERT_EQ(NOERROR, CByteArrayInputStream::New(
+                BytesOfTheText(Unescaped(c.text)), IID_IInputStream,
+                (IInterface**)&in));
+
+        AutoPtr<IProperties> props = NewProperties();
+        ECode ec = props->Load(in);
+        if (c.entries[0] == '!') {
+            // java refuses the whole text: a backslash that stands for a
+            // character in the unicode but is not followed by four that name
+            // one is an argument that makes no sense of it
+            EXPECT_TRUE(FAILED(ec)) << c.text;
+            continue;
+        }
+        EXPECT_STREQ(c.entries, Escaped(EntriesOf(props)).string()) << c.text;
+    }
+}
+
+/**
+ * As above, the text coming from a reader of characters and not from a stream
+ * of bytes: what is read is the same, and what it is read as is the same.
+ */
+TEST(PropertiesTest, WhatEveryTextOfAReaderIsReadAs)
+{
+    struct {
+        const char* text;
+        const char* entries;
+    }
+     CASES[] = {
+        { "", "" },
+        { "\\n", "" },
+        { "a=b", "a=b" },
+        { "a = b", "a=b" },
+        { "a:b", "a=b" },
+        { "a\\tb", "a=b" },
+        { "a b", "a=b" },
+        { " a = b ", "a=b " },
+        { "#a=b", "" },
+        { "!a=b", "" },
+        { " # not a comment=a", "" },
+        { "a=b\\n\\nc=d", "a=b\001c=d" },
+        { "a=b\\\\\\n  c", "a=bc" },
+        { "a=b\\\\\\n\\tc", "a=bc" },
+        { "a=b\\\\\\n", "a=b" },
+        { "a=b\\\\", "a=b" },
+        { "a\\\\=b=c", "a=b=c" },
+        { "a\\\\:b=c", "a:b=c" },
+        { "k\\\\ v=v1", "k v=v1" },
+        { "a=\\\\n\\\\t\\\\r\\\\f", "a=\\n\\t\\r" },
+        { "a=\\\\u0041", "a=A" },
+        { "a=\\\\u12", "!IllegalArgumentException" },
+        { "a=\\\\u00e9", "a=\u00e9" },
+        { "a=\\\\q", "a=q" },
+        { "a=x\\\\", "a=x" },
+        { "=v", "=v" },
+        { "a=", "a=" },
+        { "a=b\\na=c", "a=c" },
+        { "key#notcomment=v", "key#notcomment=v" },
+        { "a=b#c", "a=b#c" },
+        { "  \\t a=b", "a=b" },
+        { "a=b\\r\\nc=d", "a=b\001c=d" },
+        { "a=b\\rc=d", "a=b\001c=d" },
+        { "\u00e9=v", "\u00e9=v" },
+        { "a=\\\\u4e2d", "a=\u4e2d" },
+        { "long=aaaaaaaaaa\\\\\\n   bbbbbbbbbb\\\\\\n   cccccccccc", "long=aaaaaaaaaabbbbbbbbbbcccccccccc" },
+        { "a=\\\\ ", "a= " },
+        { "\\\\ a=b", " a=b" },
+        { "a\\\\t b=c", "a\\t=b=c" },
+        { "a=b\u4e2d\u6587", "a=b\u4e2d\u6587" },
+        { "\\\\#notcomment=x", "#notcomment=x" },
+        { "a=1\\n#comment\\nb=2", "a=1\001b=2" },
+        { "a==b", "a==b" },
+        { "a::b", "a=:b" },
+        { "a= b ", "a=b " },
+        { "a b=c d", "a=b=c d" },
+        { "\\\\\\\\=v", "\\\\=v" },
+        { "a=\\\\\\\\", "a=\\\\" },
+        { "a=\\\\u0041\\\\u0042", "a=AB" },
+        { "\\\\u0041=b", "A=b" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IReader> in;
+        ASSERT_EQ(NOERROR, CStringReader::New(Unescaped(c.text), IID_IReader,
+                (IInterface**)&in));
+
+        AutoPtr<IProperties> props = NewProperties();
+        ECode ec = props->Load(in);
+        if (c.entries[0] == '!') {
+            EXPECT_TRUE(FAILED(ec)) << c.text;
+            continue;
+        }
+        EXPECT_STREQ(c.entries, Escaped(EntriesOf(props)).string()) << c.text;
+    }
+}
+
+/**
+ * What a table is written out as, to a writer of characters: one pair a line,
+ * the key with what has to be stood for by a backslash stood for, and a
+ * character that stands outside the first page of the unicode written as the
+ * character it is - a writer is asked for characters and not for bytes.
+ */
+TEST(PropertiesTest, WhatStoreWritesOutToAWriter)
+{
+    struct {
+        const char* specification;
+        const char* lines;
+    }
+     CASES[] = {
+        { "a=v", "\002a=v" },
+        { "a=v\001b=w", "\002a=v\002b=w" },
+        { "a=", "\002a=" },
+        { "=v", "\002=v" },
+        { "a b=v", "\002a\\\\ b=v" },
+        { "a\\\\=b=v", "\002a\\\\\\\\=b\\\\=v" },
+        { "a:b=v", "\002a\\\\:b=v" },
+        { "a\\\\ b=v", "\002a\\\\\\\\\\\\ b=v" },
+        { "a=v ", "\002a=v " },
+        { "a= v", "\002a=\\\\ v" },
+        { "a=\u4e2d\u6587", "\002a=\u4e2d\u6587" },
+        { "\u4e2d\u6587=v", "\002\u4e2d\u6587=v" },
+        { "a=\\n", "\002a=\\\\n" },
+        { "a=\\t", "\002a=\\\\t" },
+        { "a=\\\\n", "\002a=\\\\\\\\n" },
+        { "a=\\\\", "\002a=\\\\\\\\" },
+        { "a=#notcomment", "\002a=\\\\#notcomment" },
+        { "a=v\001n=~7", "!ClassCastException" },
+        { "a=v\001\u4e2d=\u4e2d", "\002a=v\002\u4e2d=\u4e2d" },
+        { "a=1\001b=2\001c=3", "\002a=1\002b=2\002c=3" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, nullptr);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        // Held by the interface it was asked for: a writer asked for as one
+        // interface and then called through another is called at the wrong
+        // place in the table of its answers
+        AutoPtr<IStringWriter> writer;
+        ASSERT_EQ(NOERROR, CStringWriter::New(IID_IStringWriter,
+                (IInterface**)&writer));
+        AutoPtr<IWriter> asWriter = IWriter::Probe(writer);
+        ASSERT_NE(nullptr, asWriter.Get());
+
+        ECode ec = props->Store(asWriter.Get(), String());
+        if (c.lines[0] == '!') {
+            // java refuses to write a pair whose value is not a string
+            EXPECT_TRUE(FAILED(ec)) << c.specification;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification;
+        EXPECT_STREQ(c.lines, Escaped(LinesOf(SaidOfTheWriter(IWriter::Probe(writer)), true)).string())
+                << c.specification;
+    }
+}
+
+/**
+ * As above, the table going out to a stream of bytes: what stands outside the
+ * first page of the unicode is written as the four characters that name it,
+ * for a stream of bytes is asked for bytes and not for characters.
+ */
+TEST(PropertiesTest, WhatStoreWritesOutToAStream)
+{
+    struct {
+        const char* specification;
+        const char* lines;
+    }
+     CASES[] = {
+        { "a=v", "\002a=v" },
+        { "a=v\001b=w", "\002a=v\002b=w" },
+        { "a=", "\002a=" },
+        { "=v", "\002=v" },
+        { "a b=v", "\002a\\\\ b=v" },
+        { "a\\\\=b=v", "\002a\\\\\\\\=b\\\\=v" },
+        { "a:b=v", "\002a\\\\:b=v" },
+        { "a\\\\ b=v", "\002a\\\\\\\\\\\\ b=v" },
+        { "a=v ", "\002a=v " },
+        { "a= v", "\002a=\\\\ v" },
+        { "a=\u4e2d\u6587", "\002a=\\\\u4E2D\\\\u6587" },
+        { "\u4e2d\u6587=v", "\002\\\\u4E2D\\\\u6587=v" },
+        { "a=\\n", "\002a=\\\\n" },
+        { "a=\\t", "\002a=\\\\t" },
+        { "a=\\\\n", "\002a=\\\\\\\\n" },
+        { "a=\\\\", "\002a=\\\\\\\\" },
+        { "a=#notcomment", "\002a=\\\\#notcomment" },
+        { "a=v\001n=~7", "!ClassCastException" },
+        { "a=v\001\u4e2d=\u4e2d", "\002\\\\u4E2D=\\\\u4E2D\002a=v" },
+        { "a=1\001b=2\001c=3", "\002a=1\002b=2\002c=3" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, nullptr);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<IOutputStream> out;
+        ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+                (IInterface**)&out));
+
+        ECode ec = props->Store(out, String());
+        if (c.lines[0] == '!') {
+            // java refuses to write a pair whose value is not a string
+            EXPECT_TRUE(FAILED(ec)) << c.specification;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification;
+        EXPECT_STREQ(c.lines, Escaped(LinesOf(SaidOfTheStream(out), true)).string())
+                << c.specification;
+    }
+}
+
+/**
+ * As above by the older name, which is answered for a caller that does not
+ * want to be told about a stream that would not take it: the same text, and
+ * the same four characters for what stands outside the first page.
+ */
+TEST(PropertiesTest, WhatSaveWritesOut)
+{
+    struct {
+        const char* specification;
+        const char* lines;
+    }
+     CASES[] = {
+        { "a=v", "\002a=v" },
+        { "a=v\001b=w", "\002a=v\002b=w" },
+        { "a=", "\002a=" },
+        { "=v", "\002=v" },
+        { "a b=v", "\002a\\\\ b=v" },
+        { "a\\\\=b=v", "\002a\\\\\\\\=b\\\\=v" },
+        { "a:b=v", "\002a\\\\:b=v" },
+        { "a\\\\ b=v", "\002a\\\\\\\\\\\\ b=v" },
+        { "a=v ", "\002a=v " },
+        { "a= v", "\002a=\\\\ v" },
+        { "a=\u4e2d\u6587", "\002a=\\\\u4E2D\\\\u6587" },
+        { "\u4e2d\u6587=v", "\002\\\\u4E2D\\\\u6587=v" },
+        { "a=\\n", "\002a=\\\\n" },
+        { "a=\\t", "\002a=\\\\t" },
+        { "a=\\\\n", "\002a=\\\\\\\\n" },
+        { "a=\\\\", "\002a=\\\\\\\\" },
+        { "a=#notcomment", "\002a=\\\\#notcomment" },
+        { "a=v\001n=~7", "!ClassCastException" },
+        { "a=v\001\u4e2d=\u4e2d", "\002\\\\u4E2D=\\\\u4E2D\002a=v" },
+        { "a=1\001b=2\001c=3", "\002a=1\002b=2\002c=3" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, nullptr);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<IOutputStream> out;
+        ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+                (IInterface**)&out));
+
+        ECode ec = props->Store(out, String());
+        if (c.lines[0] == '!') {
+            // java refuses to write a pair whose value is not a string
+            EXPECT_TRUE(FAILED(ec)) << c.specification;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification;
+        EXPECT_STREQ(c.lines, Escaped(LinesOf(SaidOfTheStream(out), true)).string())
+                << c.specification;
+    }
+}
+
+/**
+ * What a heading is written out as. Every line of it begins with a number
+ * sign; a character that stands outside the first page of the unicode is
+ * written as the four characters that name it; an end of line begins a new
+ * line of the heading - which has to begin with a number sign of its own, so
+ * one is written unless what comes next is one already. A heading that is not
+ * there at all is written as nothing.
+ */
+TEST(PropertiesTest, WhatAHeadingIsWrittenAs)
+{
+    struct {
+        const char* comment;
+        const char* lines;
+    }
+     CASES[] = {
+        { "~", "#<date>\\n" },
+        { "", "#\\n#<date>\\n" },
+        { "a comment", "#a comment\\n#<date>\\n" },
+        { "two\\nlines", "#two\\n#lines\\n#<date>\\n" },
+        { "two\\r\\nlines", "#two\\n#lines\\n#<date>\\n" },
+        { "#already", "##already\\n#<date>\\n" },
+        { "!already", "#!already\\n#<date>\\n" },
+        { "uni\u4e2d\u6587", "#uni\\\\u4E2D\\\\u6587\\n#<date>\\n" },
+        { "tab\\there", "#tab\\there\\n#<date>\\n" },
+        { "cr\\rhere", "#cr\\n#here\\n#<date>\\n" },
+        { "end\\n", "#end\\n#\\n#<date>\\n" },
+        { "#", "##\\n#<date>\\n" },
+        { "a\\\\b", "#a\\\\b\\n#<date>\\n" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf("", nullptr);
+        ASSERT_NE(nullptr, props.Get());
+
+        // Held by the interface it was asked for: a writer asked for as one
+        // interface and then called through another is called at the wrong
+        // place in the table of its answers
+        AutoPtr<IStringWriter> writer;
+        ASSERT_EQ(NOERROR, CStringWriter::New(IID_IStringWriter,
+                (IInterface**)&writer));
+        AutoPtr<IWriter> asWriter = IWriter::Probe(writer);
+        ASSERT_NE(nullptr, asWriter.Get());
+
+        // A heading that is not there is not an empty heading: the line that
+        // says when this was written out is there either way, and in the
+        // answers above it is written as the hour it was asked
+        String comment = (c.comment[0] == '~') ? String() : String(Unescaped(c.comment));
+        ASSERT_EQ(NOERROR, props->Store(asWriter.Get(), comment)) << c.comment;
+
+        // The line that says when this was written out is never the same
+        // twice, so it is answered as what it stands for wherever it stands
+        String said = WithoutTheDate(SaidOfTheWriter(IWriter::Probe(writer)));
+        EXPECT_STREQ(c.lines, Escaped(said).string()) << c.comment;
+    }
+}
+
+/**
+ * What is answered for a key: the value of it in this table, or in the table
+ * this one falls back on when this one does not hold it. A key that is in
+ * neither is answered as a string that is not there, or as the string the
+ * caller asked for instead when it asked for one - and as one that is not
+ * there when what it asked for instead is itself not there.
+ */
+TEST(PropertiesTest, WhatIsAnsweredForAKey)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* key;
+        const char* answered;
+    }
+     CASES[] = {
+        { "a=1", "~", "a", "1" },
+        { "a=1", "~", "b", "~" },
+        { "", "~", "a", "~" },
+        { "", "a=1", "a", "1" },
+        { "a=2", "a=1", "a", "2" },
+        { "b=2", "a=1", "a", "1" },
+        { "a=", "a=1", "a", "" },
+        { "a=1", "a=2\001b=3", "b", "3" },
+        { "a=x", "~", "A", "~" },
+        { "a\u4e2d=1", "~", "a\u4e2d", "1" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        String answered;
+        ASSERT_EQ(NOERROR, props->GetProperty(String(c.key), answered));
+        if (c.answered[0] == '~') {
+            EXPECT_TRUE(answered.IsNull())
+                    << c.specification << " / " << c.beneath << " / " << c.key;
+            continue;
+        }
+        EXPECT_STREQ(c.answered, Escaped(Said(answered)).string())
+                << c.specification << " / " << c.beneath << " / " << c.key;
+    }
+}
+
+/**
+ * As above, the caller asking for a string of its own when the key is in
+ * neither table.
+ */
+TEST(PropertiesTest, WhatIsAnsweredForAKeyWhenACallerAsksForItsOwn)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* key;
+        String fallback;
+        const char* answered;
+    }
+     CASES[] = {
+        { "a=1", "~", "a", String("D"), "1" },
+        { "a=1", "~", "b", String("D"), "D" },
+        { "", "~", "a", String("D"), "D" },
+        { "", "a=1", "a", String("D"), "1" },
+        { "a=2", "a=1", "a", String("D"), "2" },
+        { "b=2", "a=1", "a", String("D"), "1" },
+        { "a=", "a=1", "a", String("D"), "" },
+        { "a=1", "a=2\001b=3", "b", String("D"), "3" },
+        { "a=x", "~", "A", String("D"), "D" },
+        { "a\u4e2d=1", "~", "a\u4e2d", String("D"), "1" },
+        { "a=1", "~", "a", String(), "1" },
+        { "a=1", "~", "b", String(), "~" },
+        { "", "~", "a", String(), "~" },
+        { "", "a=1", "a", String(), "1" },
+        { "a=2", "a=1", "a", String(), "2" },
+        { "b=2", "a=1", "a", String(), "1" },
+        { "a=", "a=1", "a", String(), "" },
+        { "a=1", "a=2\001b=3", "b", String(), "3" },
+        { "a=x", "~", "A", String(), "~" },
+        { "a\u4e2d=1", "~", "a\u4e2d", String(), "1" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        String answered;
+        ASSERT_EQ(NOERROR, props->GetProperty(String(c.key), c.fallback, answered));
+        if (c.answered[0] == '~') {
+            EXPECT_TRUE(answered.IsNull())
+                    << c.specification << " / " << c.beneath << " / " << c.key;
+            continue;
+        }
+        EXPECT_STREQ(c.answered, Escaped(Said(answered)).string())
+                << c.specification << " / " << c.beneath << " / " << c.key;
+    }
+}
+
+/**
+ * What setting a pair answers with: the value that was there for the key
+ * before, or a string that is not there when there was none. A value that is
+ * not there at all cannot be held by this table, and java says so rather than
+ * taking it in.
+ */
+TEST(PropertiesTest, WhatSettingAPairAnswersWith)
+{
+    struct {
+        const char* specification;
+        const char* key;
+        const char* value;
+        const char* answered;
+        const char* entries;
+    }
+     CASES[] = {
+        { "", "a", "1", "~", "a=1" },
+        { "a=1", "a", "2", "1", "a=2" },
+        { "a=1", "b", "2", "~", "a=1\001b=2" },
+        { "a=1", "a", "", "1", "a=" },
+        { "a=1", "a", "~", "!NullPointerException", "" },
+        { "a=1", "b", "~", "!NullPointerException", "" },
+        { "a=1\001b=2", "a", "9", "1", "a=9\001b=2" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, nullptr);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        String value = (c.value[0] == '~') ? String() : String(c.value);
+        String answered;
+        ECode ec = props->SetProperty(String(c.key), value, &answered);
+        if (c.answered[0] == '!') {
+            EXPECT_TRUE(FAILED(ec)) << c.specification << " / " << c.key;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification << " / " << c.key;
+        if (c.answered[0] == '~') {
+            EXPECT_TRUE(answered.IsNull()) << c.specification << " / " << c.key;
+        }
+        else {
+            EXPECT_STREQ(c.answered, Escaped(Said(answered)).string())
+                    << c.specification << " / " << c.key;
+        }
+        EXPECT_STREQ(c.entries, Escaped(EntriesOf(props)).string())
+                << c.specification << " / " << c.key;
+    }
+}
+
+/**
+ * What the names are: every key of this table and of the table it falls back
+ * on, each one named once; and, of those, the ones whose value is a string -
+ * which is what a caller that reads settings walks.
+ */
+TEST(PropertiesTest, WhatTheNamesOfTheSettingsAre)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* names;
+    }
+     CASES[] = {
+        { "a=1", "~", "a" },
+        { "", "~", "" },
+        { "a=1", "a=2", "a" },
+        { "a=1", "b=2", "a\001b" },
+        { "b=2", "a=1\001b=3", "a\001b" },
+        { "a=~7", "~", "a" },
+        { "a=~7\001b=2", "~", "a\001b" },
+        { "a=1", "c=~7", "a\001c" },
+        { "a=1\001b=2\001c=3", "~", "a\001b\001c" },
+        { "", "a=~7", "a" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<IEnumeration> names;
+        ASSERT_EQ(NOERROR, props->PropertyNames(names));
+        EXPECT_STREQ(c.names, Escaped(NamesOf(names)).string())
+                << c.specification << " / " << c.beneath;
+    }
+}
+
+/**
+ * As above, only the keys whose value is a string.
+ */
+TEST(PropertiesTest, WhatTheNamesOfTheSettingsWhoseValuesAreStringsAre)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* names;
+    }
+     CASES[] = {
+        { "a=1", "~", "a" },
+        { "", "~", "" },
+        { "a=1", "a=2", "a" },
+        { "a=1", "b=2", "a\001b" },
+        { "b=2", "a=1\001b=3", "a\001b" },
+        { "a=~7", "~", "" },
+        { "a=~7\001b=2", "~", "b" },
+        { "a=1", "c=~7", "a" },
+        { "a=1\001b=2\001c=3", "~", "a\001b\001c" },
+        { "", "a=~7", "" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<ISet> names;
+        ASSERT_EQ(NOERROR, props->StringPropertyNames(names));
+        AutoPtr<ICollection> asCollection = ICollection::Probe(names);
+        ASSERT_NE(nullptr, asCollection.Get());
+
+        std::vector<std::string> all;
+        AutoPtr<IIterator> it;
+        ASSERT_EQ(NOERROR, asCollection->GetIterator(it));
+        Boolean has = false;
+        while (it->HasNext(has), has) {
+            AutoPtr<IInterface> name;
+            ASSERT_EQ(NOERROR, it->Next(name));
+            all.push_back(std::string(
+                    CoreUtils::Unbox(ICharSequence::Probe(name)).string()));
+        }
+        std::sort(all.begin(), all.end());
+        std::string joined;
+        for (size_t i = 0;  i < all.size();  i++) {
+            if (i > 0) joined += '\001';
+            joined += all[i];
+        }
+        EXPECT_STREQ(c.names, joined.c_str())
+                << c.specification << " / " << c.beneath;
+    }
+}
+
+/**
+ * What a listing writes out: a heading, then every pair of this table and of
+ * the one it falls back on, this table winning. A value of more than forty
+ * characters is written as its first thirty seven and three dots.
+ */
+TEST(PropertiesTest, WhatAListingWritesOutToAPrintStream)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* lines;
+    }
+     CASES[] = {
+        { "a=1", "~", "\002a=1" },
+        { "", "~", "" },
+        { "a=1", "b=2", "\002a=1\002b=2" },
+        { "a=1", "a=2", "\002a=1" },
+        { "a=0123456789012345678901234567890123456789", "~", "\002a=0123456789012345678901234567890123456789" },
+        { "a=01234567890123456789012345678901234567890", "~", "\002a=0123456789012345678901234567890123456..." },
+        { "a=012345678901234567890123456789012345678", "~", "\002a=012345678901234567890123456789012345678" },
+        { "a=\u4e2d\u6587", "~", "\002a=\u4e2d\u6587" },
+        { "a=1\001b=2", "~", "\002a=1\002b=2" },
+        { "a=", "~", "\002a=" },
+        { "a=~7", "~", "!ClassCastException" },
+        { "a=1", "b=~7", "!ClassCastException" },
+        { "a=~7", "b=~7", "!ClassCastException" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<IOutputStream> out;
+        ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+                (IInterface**)&out));
+        AutoPtr<IPrintStream> printer;
+        ASSERT_EQ(NOERROR, CPrintStream::New(out, true, IID_IPrintStream,
+                (IInterface**)&printer));
+        ECode ec = props->List(printer.Get());
+        if (c.lines[0] == '!') {
+            // java refuses to list a pair whose value is not a string
+            EXPECT_TRUE(FAILED(ec)) << c.specification << " / " << c.beneath;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification << " / " << c.beneath;
+
+        String said = SaidOfTheStream(out);
+        EXPECT_STREQ(c.lines, Escaped(LinesOf(said, true)).string())
+                << c.specification << " / " << c.beneath;
+    }
+}
+
+/**
+ * As above, the listing going to a writer of characters.
+ */
+TEST(PropertiesTest, WhatAListingWritesOutToAPrintWriter)
+{
+    struct {
+        const char* specification;
+        const char* beneath;
+        const char* lines;
+    }
+     CASES[] = {
+        { "a=1", "~", "\002a=1" },
+        { "", "~", "" },
+        { "a=1", "b=2", "\002a=1\002b=2" },
+        { "a=1", "a=2", "\002a=1" },
+        { "a=0123456789012345678901234567890123456789", "~", "\002a=0123456789012345678901234567890123456789" },
+        { "a=01234567890123456789012345678901234567890", "~", "\002a=0123456789012345678901234567890123456..." },
+        { "a=012345678901234567890123456789012345678", "~", "\002a=012345678901234567890123456789012345678" },
+        { "a=\u4e2d\u6587", "~", "\002a=\u4e2d\u6587" },
+        { "a=1\001b=2", "~", "\002a=1\002b=2" },
+        { "a=", "~", "\002a=" },
+        { "a=~7", "~", "!ClassCastException" },
+        { "a=1", "b=~7", "!ClassCastException" },
+        { "a=~7", "b=~7", "!ClassCastException" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IProperties> props = PropertiesOf(c.specification, c.beneath);
+        ASSERT_NE(nullptr, props.Get()) << c.specification;
+
+        AutoPtr<IOutputStream> out;
+        ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IOutputStream,
+                (IInterface**)&out));
+        // Held by the interface it was asked for: a writer asked for as one
+        // interface and then called through another is called at the wrong
+        // place in the table of its answers
+        AutoPtr<IStringWriter> writer;
+        ASSERT_EQ(NOERROR, CStringWriter::New(IID_IStringWriter,
+                (IInterface**)&writer));
+        AutoPtr<IWriter> asWriter = IWriter::Probe(writer);
+        ASSERT_NE(nullptr, asWriter.Get());
+        AutoPtr<IPrintWriter> printer;
+        ASSERT_EQ(NOERROR, CPrintWriter::New(IWriter::Probe(writer), true, IID_IPrintWriter,
+                (IInterface**)&printer));
+        ECode ec = props->List(printer.Get());
+        SaidOfTheWriter(IWriter::Probe(writer));
+        if (c.lines[0] == '!') {
+            // java refuses to list a pair whose value is not a string
+            EXPECT_TRUE(FAILED(ec)) << c.specification << " / " << c.beneath;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.specification << " / " << c.beneath;
+
+        String said = SaidOfTheWriter(IWriter::Probe(writer));
+        EXPECT_STREQ(c.lines, Escaped(LinesOf(said, true)).string())
+                << c.specification << " / " << c.beneath;
+    }
 }
