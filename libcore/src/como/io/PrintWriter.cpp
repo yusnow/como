@@ -268,6 +268,19 @@ ECode PrintWriter::Write(
         if (FAILED(ec))
             goto ERROR;
 
+        /* An array that is not there and a part of an array that is not in it
+           are refused here rather than left to the writer below: what is asked
+           for is written either in full or not at all, and a writer that was
+           asked for nothing must not answer that it wrote it. The source this
+           is taken from asks the array for its own length and throws. */
+        if (buffer.IsNull()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        if ((off < 0) || (len < 0) || (off > buffer.GetLength()) ||
+                (len > buffer.GetLength() - off)) {
+            return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        }
+
         ec = mOut->Write(buffer, off, len);
         if (FAILED(ec))
             goto ERROR;
@@ -304,6 +317,16 @@ ECode PrintWriter::Write(
         ec = EnsureOpen();
         if (FAILED(ec))
             goto ERROR;
+
+        /* The same for a text: one that is not there, or a part of it that is
+           not in it, is refused instead of being asked for. */
+        if (str.IsNull()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        if ((off < 0) || (len < 0) || (off > str.GetLength()) ||
+                (len > str.GetLength() - off)) {
+            return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        }
 
         ec = mOut->Write(str, off, len);
         if (FAILED(ec))
@@ -476,7 +499,12 @@ ECode PrintWriter::Println(
     /* [in] */ const Array<Char>& s)
 {
     AutoLock lock(mLock);
-    Print(s);
+    /* Only this one of the lines can be refused at all - an array that is not
+       there - and when it is, nothing of the line is written, the separator
+       included. */
+    ECode ec = Print(s);
+    if (FAILED(ec))
+        return ec;
     Println();
     return NOERROR;
 }
