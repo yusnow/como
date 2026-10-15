@@ -651,6 +651,623 @@ TEST(URITest, TestCompareTo)
     }
 }
 
+//--------------------------------------------------------------------------
+// What a JDK answered, printed by /home/xilong/hd8t/tmp/jprobe/U15.java on
+// this machine: every component of every kind of identifier, the specs a JDK
+// refuses, the normal form of every path, what every reference comes to when
+// it is resolved against every kind of base, what is left when one identifier
+// is set against another, the order of every pair, and which two are the same
+// identifier. (harmony's URITest: test_getAuthority, test_getFragment,
+// test_getHost, test_getPath, test_getPort, test_getQuery, test_getScheme,
+// test_getSchemeSpecificPart, test_getUserInfo, test_isAbsolute,
+// test_isOpaque, test_toString, test_normalize, test_resolve,
+// test_relativize, test_compareTo, test_equalsLjava_lang_Object and
+// test_hashCode.)
+//
+// A component the JDK answers a null handle for is written as nullptr, which
+// is not the same thing as one that is there and empty: java.net.URI tells
+// the two apart and so does this file.
+//--------------------------------------------------------------------------
+
+/**
+ * Compares one component with what the JDK answered for it.
+ */
+static void ExpectWhatAJDKAnswered(
+    /* [in] */ const char* expected,
+    /* [in] */ const String& got,
+    /* [in] */ const char* what,
+    /* [in] */ const char* spec)
+{
+    if (expected == nullptr) {
+        EXPECT_TRUE(got.IsNull()) << what << " of " << spec;
+    }
+    else {
+        EXPECT_STREQ(expected, got.IsNull() ? "" : got.string())
+                << what << " of " << spec;
+    }
+}
+
+static AutoPtr<IURI> NewUriOrDie(
+    /* [in] */ const char* spec)
+{
+    AutoPtr<IURI> uri = NewURI(spec);
+    EXPECT_TRUE(uri != nullptr) << "spec: " << spec;
+    return uri;
+}
+
+/**
+ * Every component of every kind of identifier.
+ */
+TEST(URITest, EveryComponentOfEveryKindOfIdentifier)
+{
+    struct Case {
+        const char* mSpec;
+        const char* mScheme;
+        const char* mSchemeSpecificPart;
+        const char* mAuthority;
+        const char* mUserInfo;
+        const char* mHost;
+        Integer mPort;
+        const char* mPath;
+        const char* mQuery;
+        const char* mFragment;
+        Boolean mAbsolute;
+        Boolean mOpaque;
+    };
+    static const Case CASES[] = {
+        { "", nullptr, "", nullptr, nullptr, nullptr, -1, "", nullptr, nullptr, false, false },
+        { "#", nullptr, "", nullptr, nullptr, nullptr, -1, "", nullptr, "", false, false },
+        { "#fragment", nullptr, "", nullptr, nullptr, nullptr, -1, "", nullptr, "fragment", false, false },
+        { "?", nullptr, "?", nullptr, nullptr, nullptr, -1, "", "", nullptr, false, false },
+        { "?query", nullptr, "?query", nullptr, nullptr, nullptr, -1, "", "query", nullptr, false, false },
+        { "///", nullptr, "///", nullptr, nullptr, nullptr, -1, "/", nullptr, nullptr, false, false },
+        { "/relative", nullptr, "/relative", nullptr, nullptr, nullptr, -1, "/relative", nullptr, nullptr, false, false },
+        { "//relative", nullptr, "//relative", "relative", nullptr, "relative", -1, "", nullptr, nullptr, false, false },
+        { "relative", nullptr, "relative", nullptr, nullptr, nullptr, -1, "relative", nullptr, nullptr, false, false },
+        { "a/b/c", nullptr, "a/b/c", nullptr, nullptr, nullptr, -1, "a/b/c", nullptr, nullptr, false, false },
+        { "a?b#c", nullptr, "a?b", nullptr, nullptr, nullptr, -1, "a", "b", "c", false, false },
+        { "http://host", "http", "//host", "host", nullptr, "host", -1, "", nullptr, nullptr, true, false },
+        { "http://host/", "http", "//host/", "host", nullptr, "host", -1, "/", nullptr, nullptr, true, false },
+        { "http://host/a", "http", "//host/a", "host", nullptr, "host", -1, "/a", nullptr, nullptr, true, false },
+        { "http://HOST/A", "http", "//HOST/A", "HOST", nullptr, "HOST", -1, "/A", nullptr, nullptr, true, false },
+        { "http://host/a?q", "http", "//host/a?q", "host", nullptr, "host", -1, "/a", "q", nullptr, true, false },
+        { "http://host/a#f", "http", "//host/a", "host", nullptr, "host", -1, "/a", nullptr, "f", true, false },
+        { "http://host/a?", "http", "//host/a?", "host", nullptr, "host", -1, "/a", "", nullptr, true, false },
+        { "http://host/a#", "http", "//host/a", "host", nullptr, "host", -1, "/a", nullptr, "", true, false },
+        { "http://host:/a", "http", "//host:/a", "host:", nullptr, "host", -1, "/a", nullptr, nullptr, true, false },
+        { "http://host:0/a", "http", "//host:0/a", "host:0", nullptr, "host", 0, "/a", nullptr, nullptr, true, false },
+        { "http://host:45/a", "http", "//host:45/a", "host:45", nullptr, "host", 45, "/a", nullptr, nullptr, true, false },
+        { "http://host:65535/a", "http", "//host:65535/a", "host:65535", nullptr, "host", 65535, "/a", nullptr, nullptr, true, false },
+        { "http://user@host/a", "http", "//user@host/a", "user@host", "user", "host", -1, "/a", nullptr, nullptr, true, false },
+        { "http://user:pass@host/a", "http", "//user:pass@host/a", "user:pass@host", "user:pass", "host", -1, "/a", nullptr, nullptr, true, false },
+        { "http://user%60%20info@host/a%20path?qu%60%20ery#fr%5E%20ag", "http", "//user` info@host/a path?qu` ery", "user` info@host", "user` info", "host", -1, "/a path", "qu` ery", "fr^ ag", true, false },
+        { "http://host/a%2Fb", "http", "//host/a/b", "host", nullptr, "host", -1, "/a/b", nullptr, nullptr, true, false },
+        { "http://host/a?b=%2F", "http", "//host/a?b=/", "host", nullptr, "host", -1, "/a", "b=/", nullptr, true, false },
+        { "http://host/%2E%2E/b", "http", "//host/../b", "host", nullptr, "host", -1, "/../b", nullptr, nullptr, true, false },
+        { "http://host/%2E/b", "http", "//host/./b", "host", nullptr, "host", -1, "/./b", nullptr, nullptr, true, false },
+        { "http://host/%41", "http", "//host/A", "host", nullptr, "host", -1, "/A", nullptr, nullptr, true, false },
+        { "http://host/aA", "http", "//host/aA", "host", nullptr, "host", -1, "/aA", nullptr, nullptr, true, false },
+        { "http://1.2.3.4:80/", "http", "//1.2.3.4:80/", "1.2.3.4:80", nullptr, "1.2.3.4", 80, "/", nullptr, nullptr, true, false },
+        { "http://123.24.17.98/test", "http", "//123.24.17.98/test", "123.24.17.98", nullptr, "123.24.17.98", -1, "/test", nullptr, nullptr, true, false },
+        { "http://[::1]/", "http", "//[::1]/", "[::1]", nullptr, "[::1]", -1, "/", nullptr, nullptr, true, false },
+        { "http://[::1]:80/", "http", "//[::1]:80/", "[::1]:80", nullptr, "[::1]", 80, "/", nullptr, nullptr, true, false },
+        { "http://[fe80::a]/x", "http", "//[fe80::a]/x", "[fe80::a]", nullptr, "[fe80::a]", -1, "/x", nullptr, nullptr, true, false },
+        { "http://reg:istry?query", "http", "//reg:istry?query", "reg:istry", nullptr, nullptr, -1, "", "query", nullptr, true, false },
+        { "//reg:istry?query", nullptr, "//reg:istry?query", "reg:istry", nullptr, nullptr, -1, "", "query", nullptr, false, false },
+        { "foo:bar", "foo", "bar", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "foo:/bar", "foo", "/bar", nullptr, nullptr, nullptr, -1, "/bar", nullptr, nullptr, true, false },
+        { "mailto:mduerst@ifi.unizh.ch", "mailto", "mduerst@ifi.unizh.ch", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "MAILTO:mduerst@ifi.unizh.ch", "MAILTO", "mduerst@ifi.unizh.ch", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "news:comp.infosystems.www.servers.unix", "news", "comp.infosystems.www.servers.unix", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "urn:isbn:096139210x", "urn", "isbn:096139210x", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "tel:+1-555", "tel", "+1-555", nullptr, nullptr, nullptr, -1, nullptr, nullptr, nullptr, true, true },
+        { "file:///foo/bar", "file", "///foo/bar", nullptr, nullptr, nullptr, -1, "/foo/bar", nullptr, nullptr, true, false },
+        { "file:///c:/temp/calculate.pl?", "file", "///c:/temp/calculate.pl?", nullptr, nullptr, nullptr, -1, "/c:/temp/calculate.pl", "", nullptr, true, false },
+        { "s3://bucket/key", "s3", "//bucket/key", "bucket", nullptr, "bucket", -1, "/key", nullptr, nullptr, true, false },
+        { "http://host/a/./b/../c", "http", "//host/a/./b/../c", "host", nullptr, "host", -1, "/a/./b/../c", nullptr, nullptr, true, false },
+        { "http://host/../a", "http", "//host/../a", "host", nullptr, "host", -1, "/../a", nullptr, nullptr, true, false },
+        { "http://www.google.com/search?q=cat#top", "http", "//www.google.com/search?q=cat", "www.google.com", nullptr, "www.google.com", -1, "/search", "q=cat", "top", true, false },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> uri = NewUriOrDie(CASES[i].mSpec);
+        if (uri == nullptr) {
+            continue;
+        }
+
+        String text;
+        Integer port = 0;
+        Boolean flag = false;
+
+        EXPECT_EQ(NOERROR, uri->GetScheme(text));
+        ExpectWhatAJDKAnswered(CASES[i].mScheme, text, "scheme", CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetSchemeSpecificPart(text));
+        ExpectWhatAJDKAnswered(CASES[i].mSchemeSpecificPart, text,
+                "scheme specific part", CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetAuthority(text));
+        ExpectWhatAJDKAnswered(CASES[i].mAuthority, text, "authority",
+                CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetUserInfo(text));
+        ExpectWhatAJDKAnswered(CASES[i].mUserInfo, text, "user info",
+                CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetHost(text));
+        ExpectWhatAJDKAnswered(CASES[i].mHost, text, "host", CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetPort(port));
+        EXPECT_EQ(CASES[i].mPort, port) << "port of " << CASES[i].mSpec;
+        EXPECT_EQ(NOERROR, uri->GetPath(text));
+        ExpectWhatAJDKAnswered(CASES[i].mPath, text, "path", CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetQuery(text));
+        ExpectWhatAJDKAnswered(CASES[i].mQuery, text, "query", CASES[i].mSpec);
+        EXPECT_EQ(NOERROR, uri->GetFragment(text));
+        ExpectWhatAJDKAnswered(CASES[i].mFragment, text, "fragment",
+                CASES[i].mSpec);
+
+        EXPECT_EQ(NOERROR, uri->IsAbsolute(flag));
+        EXPECT_EQ(CASES[i].mAbsolute, flag) << "absolute of " << CASES[i].mSpec;
+        EXPECT_EQ(NOERROR, uri->IsOpaque(flag));
+        EXPECT_EQ(CASES[i].mOpaque, flag) << "opaque of " << CASES[i].mSpec;
+
+        // What it was built from is what it writes out again
+        EXPECT_STREQ(CASES[i].mSpec, Text(TextOf(uri))) << "toString of "
+                << CASES[i].mSpec;
+    }
+}
+
+/**
+ * The specs a JDK refuses: some of them are the ones the constructor of
+ * java.net.URI rejects, and three of them are ones that look legal and are
+ * not - an authority with nothing in it needs something after it, and a
+ * scheme has to be followed by a part that says something.
+ */
+TEST(URITest, TheSpecsAJDKRefuses)
+{
+    static const char* SPECS[] = {
+        "//",
+        "foo:",
+        "foo:#f",
+        "http://host name/path",
+        "http://host^name#fragment",
+        "http://us[]er@host/path?query#frag",
+        "http://[ipv6address/apath#frag",
+        "http://ipv6addr]ess/apath#frag",
+        "http://user@[3ffe:2x00:100:7031::1]:80/test",
+        "http://host/a#b#c",
+        "a scheme://reg/",
+        "1scheme://reg/",
+        "%3",
+        "http://host/%",
+        "http://host/%zz",
+        ":abc@mymail.com",
+        "path[one",
+        " ",
+    };
+    static const Integer SPEC_NUMBER =
+            sizeof(SPECS) / sizeof(SPECS[0]);
+
+    for (Integer i = 0; i < SPEC_NUMBER; i++) {
+        EXPECT_TRUE(NewURI(SPECS[i]) == nullptr) << "spec: " << SPECS[i];
+    }
+}
+
+/**
+ * The normal form of every path: every "." is taken out, and every ".." is
+ * taken out together with the segment before it - but a ".." that has nothing
+ * in front of it to cancel stays, and a percent escaped dot is not a dot at
+ * all and is left alone.
+ */
+TEST(URITest, TheNormalFormOfEveryPath)
+{
+    struct Case {
+        const char* mSpec;
+        const char* mNormal;
+    };
+    static const Case CASES[] = {
+        { "http://host/../a/./b//c/.", "http://host/../a/b/c/" },
+        { "http://a/b/c/./../../g", "http://a/g" },
+        { "http://a/b/c/../../g", "http://a/g" },
+        { "http://a/b/c/../../../g", "http://a/../g" },
+        { "http://host/a/b/../../../x", "http://host/../x" },
+        { "http://host/../../a", "http://host/../../a" },
+        { "http://host/", "http://host/" },
+        { "http://host/a/./b/../b/./c", "http://host/a/b/c" },
+        { "//host/a/../b", "//host/b" },
+        { "./a/./b", "a/b" },
+        { "a/./b/../c", "a/c" },
+        { "a/b/../../../c", "../c" },
+        { "/../a", "/../a" },
+        { "/a/..", "/" },
+        { "/a/.", "/a/" },
+        { ".", "" },
+        { "..", ".." },
+        { "/", "/" },
+        { "http://host/%2E%2E/b", "http://host/%2E%2E/b" },
+        { "http://host/a%2F../b", "http://host/a%2F../b" },
+        { "foo:bar", "foo:bar" },
+        { "foo:./bar", "foo:./bar" },
+        { "http://host", "http://host" },
+        { "", "" },
+        { "?q", "?q" },
+        { "#f", "#f" },
+        { "http://host/a/..", "http://host/" },
+        { "http://host/a/b/..", "http://host/a/" },
+        { "http://host/./a", "http://host/a" },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> uri = NewUriOrDie(CASES[i].mSpec);
+        if (uri == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IURI> normalized;
+        EXPECT_EQ(NOERROR, uri->Normalize(normalized));
+        ASSERT_TRUE(normalized != nullptr) << "spec: " << CASES[i].mSpec;
+        EXPECT_STREQ(CASES[i].mNormal, Text(TextOf(normalized)))
+                << "spec: " << CASES[i].mSpec;
+    }
+}
+
+/**
+ * What every reference comes to when it is resolved against every kind of
+ * base: one that names a scheme and a path, one that carries a fragment, one
+ * that has no path at all, a relative one, and an opaque one (against which
+ * nothing is ever resolved - the reference comes back as it is).
+ */
+TEST(URITest, ResolveAgainstEveryKindOfBase)
+{
+    struct Case {
+        const char* mBase;
+        const char* mReference;
+        const char* mResolved;
+    };
+    static const Case CASES[] = {
+        { "http://a/b/c/d;p?q", "g", "http://a/b/c/g" },
+        { "http://a/b/c/d;p?q", "./g", "http://a/b/c/g" },
+        { "http://a/b/c/d;p?q", "g/", "http://a/b/c/g/" },
+        { "http://a/b/c/d;p?q", "/g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "//g", "http://g" },
+        { "http://a/b/c/d;p?q", "?y", "http://a/b/c/d;p?y" },
+        { "http://a/b/c/d;p?q", "g?y", "http://a/b/c/g?y" },
+        { "http://a/b/c/d;p?q", "#s", "http://a/b/c/d;p?q#s" },
+        { "http://a/b/c/d;p?q", "g#s", "http://a/b/c/g#s" },
+        { "http://a/b/c/d;p?q", "g?y#s", "http://a/b/c/g?y#s" },
+        { "http://a/b/c/d;p?q", ";x", "http://a/b/c/;x" },
+        { "http://a/b/c/d;p?q", "g;x", "http://a/b/c/g;x" },
+        { "http://a/b/c/d;p?q", "g;x?y#s", "http://a/b/c/g;x?y#s" },
+        { "http://a/b/c/d;p?q", "", "http://a/b/c/d;p?q" },
+        { "http://a/b/c/d;p?q", ".", "http://a/b/c/" },
+        { "http://a/b/c/d;p?q", "./", "http://a/b/c/" },
+        { "http://a/b/c/d;p?q", "..", "http://a/b/" },
+        { "http://a/b/c/d;p?q", "../", "http://a/b/" },
+        { "http://a/b/c/d;p?q", "../g", "http://a/b/g" },
+        { "http://a/b/c/d;p?q", "../..", "http://a/" },
+        { "http://a/b/c/d;p?q", "../../", "http://a/" },
+        { "http://a/b/c/d;p?q", "../../g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "../../../g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "../../../../g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "/./g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "/../g", "http://a/g" },
+        { "http://a/b/c/d;p?q", "g.", "http://a/b/c/g." },
+        { "http://a/b/c/d;p?q", ".g", "http://a/b/c/.g" },
+        { "http://a/b/c/d;p?q", "g..", "http://a/b/c/g.." },
+        { "http://a/b/c/d;p?q", "..g", "http://a/b/c/..g" },
+        { "http://a/b/c/d;p?q", "./../g", "http://a/b/g" },
+        { "http://a/b/c/d;p?q", "./g/.", "http://a/b/c/g/" },
+        { "http://a/b/c/d;p?q", "g/./h", "http://a/b/c/g/h" },
+        { "http://a/b/c/d;p?q", "g/../h", "http://a/b/c/h" },
+        { "http://a/b/c/d;p?q", "g;x=1/./y", "http://a/b/c/g;x=1/y" },
+        { "http://a/b/c/d;p?q", "g;x=1/../y", "http://a/b/c/y" },
+        { "http://a/b/c/d;p?q", "http://other/x", "http://other/x" },
+        { "http://a/b/c/d;p?q", "mailto:z", "mailto:z" },
+        { "http://a/b/c/d;p?q", "?q#f", "http://a/b/c/d;p?q#f" },
+        { "http://a/b/c/d;p?q", "//h/x", "http://h/x" },
+        { "http://a/b/c/d;p?q", "/", "http://a/" },
+        { "http://a/b/c/d;p?q", "g?y#", "http://a/b/c/g?y#" },
+        { "http://a/b/c/d;p?q", "#", "http://a/b/c/d;p?q#" },
+        { "http://a/b/c/d;p?q", "?", "http://a/b/c/d;p?" },
+        { "http://a/b/c/d;p?q#f", "g", "http://a/b/c/g" },
+        { "http://a/b/c/d;p?q#f", "", "http://a/b/c/d;p?q" },
+        { "http://a/b/c/d;p?q#f", "#s", "http://a/b/c/d;p?q#s" },
+        { "http://a/b/c/d;p?q#f", "?y", "http://a/b/c/d;p?y" },
+        { "http://a/b/c/d;p?q#f", "../g", "http://a/b/g" },
+        { "http://a", "g", "http://ag" },
+        { "http://a", "/g", "http://a/g" },
+        { "http://a", "//g", "http://g" },
+        { "http://a", "?y", "http://a?y" },
+        { "http://a", "#s", "http://a#s" },
+        { "http://a", "../g", "http://ag" },
+        { "http://a/", "g", "http://a/g" },
+        { "http://a/", "../g", "http://a/g" },
+        { "http://a/", "./g", "http://a/g" },
+        { "//host/a/b", "g", "//host/a/g" },
+        { "//host/a/b", "/g", "//host/g" },
+        { "//host/a/b", "//other/x", "//other/x" },
+        { "//host/a/b", "?y", "//host/a/b?y" },
+        { "a/b/c", "d", "a/b/d" },
+        { "a/b/c", "/d", "/d" },
+        { "a/b/c", "?q", "a/b/c?q" },
+        { "a/b/c", "#f", "a/b/c#f" },
+        { "a/b/c", "../d", "a/d" },
+        { "a/b/c", "http://x/y", "http://x/y" },
+        { "a/b/c", "//h/z", "//h/z" },
+        { "mailto:a@b", "g", "g" },
+        { "mailto:a@b", "/g", "/g" },
+        { "mailto:a@b", "http://x/y", "http://x/y" },
+        { "foo", "g", "g" },
+        { "foo", "/g", "/g" },
+        { "foo", "", "foo" },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> base = NewUriOrDie(CASES[i].mBase);
+        AutoPtr<IURI> child = NewUriOrDie(CASES[i].mReference);
+        if (base == nullptr || child == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IURI> resolved;
+        EXPECT_EQ(NOERROR, base->Resolve(child, resolved));
+        ASSERT_TRUE(resolved != nullptr) << "base: " << CASES[i].mBase
+                << ", reference: " << CASES[i].mReference;
+        EXPECT_STREQ(CASES[i].mResolved, Text(TextOf(resolved)))
+                << "base: " << CASES[i].mBase
+                << ", reference: " << CASES[i].mReference;
+    }
+}
+
+/**
+ * What is left when one identifier is set against another: the part of the
+ * second that is not already said by the first, or the second as it is when
+ * the two have nothing in common - a different scheme, a different machine, or
+ * a path that does not begin with the path of the first.
+ */
+TEST(URITest, RelativizeAgainstEveryKindOfBase)
+{
+    struct Case {
+        const char* mBase;
+        const char* mChild;
+        const char* mRelative;
+    };
+    static const Case CASES[] = {
+        { "http://host/a/b/c", "http://host/a/b/d", "d" },
+        { "http://host/a/", "http://host/a/b", "b" },
+        { "http://host/a/b", "http://host/a/b", "" },
+        { "http://host/a/b/", "http://host/a/b/c", "c" },
+        { "http://host/a/b", "http://host/a/bc", "bc" },
+        { "http://host/x", "http://other/y", "http://other/y" },
+        { "http://host/a/b/c", "http://host/a/b/d/e", "d/e" },
+        { "http://host/a", "http://HOST/a", "http://HOST/a" },
+        { "http://host/a", "http://host:80/a", "http://host:80/a" },
+        { "http://host/a?q", "http://host/a", "" },
+        { "http://host/a#f", "http://host/a", "" },
+        { "mailto:a@b", "mailto:c@d", "mailto:c@d" },
+        { "mailto:a@b", "http://host/a", "http://host/a" },
+        { "http://host/a/b", "https://host/a/b", "https://host/a/b" },
+        { "http://host", "http://host/a", "/a" },
+        { "http://host/", "http://host", "http://host" },
+        { "/a/b", "/a/c", "c" },
+        { "a/b", "a/c", "c" },
+        { "http://host/a/", "http://host/a/", "" },
+        { "http://host/a/b/c?q#f", "http://host/a/b/d?q#f", "d?q#f" },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> base = NewUriOrDie(CASES[i].mBase);
+        AutoPtr<IURI> child = NewUriOrDie(CASES[i].mChild);
+        if (base == nullptr || child == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IURI> relative;
+        EXPECT_EQ(NOERROR, base->Relativize(child, relative));
+        ASSERT_TRUE(relative != nullptr) << "base: " << CASES[i].mBase
+                << ", child: " << CASES[i].mChild;
+        EXPECT_STREQ(CASES[i].mRelative, Text(TextOf(relative)))
+                << "base: " << CASES[i].mBase << ", child: " << CASES[i].mChild;
+    }
+}
+
+/**
+ * The order of every pair: the scheme first (without regard to case), then
+ * whether the identifier names its thing without a path - such a one is
+ * greater than one that has a path - then the machine, then the path, the
+ * question and the fragment.
+ */
+TEST(URITest, TheOrderOfEveryPair)
+{
+    static const char* SPECS[] = {
+        "http://host/a",
+        "http://host/b",
+        "http://host/a#x",
+        "http://host/a?q",
+        "http://host:80/a",
+        "http://HOst/a",
+        "mailto:a@b",
+        "news:x",
+        "urn:isbn:1",
+        "foo:/bar",
+        "/a",
+        "a",
+        "",
+    };
+    // The sign of what java.net.URI.compareTo answers for each pair
+    static const Integer EXPECTED[13][13] = {
+        0, -1, -1, -1, -1, 0, -1, -1, -1, 1, 1, 1, 1,
+        1, 0, 1, 1, -1, 1, -1, -1, -1, 1, 1, 1, 1,
+        1, -1, 0, -1, -1, 1, -1, -1, -1, 1, 1, 1, 1,
+        1, -1, 1, 0, -1, 1, -1, -1, -1, 1, 1, 1, 1,
+        1, 1, 1, 1, 0, 1, -1, -1, -1, 1, 1, 1, 1,
+        0, -1, -1, -1, -1, 0, -1, -1, -1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 0, -1, -1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 0, -1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 1, 1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, 1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1, 0, 1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0,
+    };
+    static const Integer SPEC_NUMBER =
+            sizeof(SPECS) / sizeof(SPECS[0]);
+
+    for (Integer i = 0; i < SPEC_NUMBER; i++) {
+        for (Integer j = 0; j < SPEC_NUMBER; j++) {
+            AutoPtr<IURI> a = NewUriOrDie(SPECS[i]);
+            AutoPtr<IURI> b = NewUriOrDie(SPECS[j]);
+            if (a == nullptr || b == nullptr) {
+                continue;
+            }
+
+            Integer result = 0;
+            EXPECT_EQ(NOERROR, a->CompareTo(b, result));
+            Integer expected = EXPECTED[i][j];
+            Integer got = result < 0 ? -1 : (result > 0 ? 1 : 0);
+            EXPECT_EQ(expected, got) << SPECS[i] << " against " << SPECS[j];
+        }
+    }
+}
+
+/**
+ * Which two identifiers are the same one. java.net.URI compares the parts as
+ * they were spelled, not as they come out decoded: the kind of identifier and
+ * the machine are compared without regard to case, the path, the question and
+ * the fragment are compared as they stand, and a port that is not there is not
+ * the same as any port that is.
+ */
+TEST(URITest, TwoIdentifiersWrittenTheSameWayAreTheSameIdentifier)
+{
+    struct Case {
+        const char* mOne;
+        const char* mAnother;
+        Boolean mSame;
+    };
+    static const Case CASES[] = {
+        { "http://host/a", "http://host/a", true },
+        { "http://host/a", "HTTP://HOST/A", false },
+        { "http://host/a", "http://host/A", false },
+        { "http://host/a", "http://host:80/a", false },
+        { "http://host/a", "http://host/a/", false },
+        { "http://host/a?q", "http://host/a", false },
+        { "http://host/a#f", "http://host/a", false },
+        { "http://host/a", "http://host/a?q", false },
+        { "http://host/%41", "http://host/aA", false },
+        { "http://host/a%2Fb", "http://host/a/b", false },
+        { "mailto:a@b", "mailto:a@b", true },
+        { "mailto:a@b", "MAILTO:a@b", true },
+        { "mailto:a@b", "mailto:c@d", false },
+        { "foo:bar", "foo:/bar", false },
+        { "foo:bar", "foo:bar", true },
+        { "http://host/a", "https://host/a", false },
+        { "http://host/a", "http://other/a", false },
+        { "/a", "/a", true },
+        { "a", "A", false },
+        { "", "", true },
+        { "http://host/a#f", "http://host/a#f", true },
+        { "http://host/a#f", "http://host/a#g", false },
+        { "http://host/a%2fb", "http://host/a%2Fb", true },
+        { "http://host/a%2Fb", "http://host/a/b", false },
+        { "http://host/a%41", "http://host/A", false },
+        { "http://HOST/a", "http://host/a", true },
+        { "http://user@host/a", "http://host/a", false },
+        { "http://host:80/a", "http://host:80/a", true },
+        { "http://host/a", "http://host/a#", false },
+        { "foo:%41", "foo:A", false },
+        { "foo:%41", "foo:%41", true },
+        { "http://host/a?q", "http://host/a?Q", false },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> one = NewUriOrDie(CASES[i].mOne);
+        AutoPtr<IURI> another = NewUriOrDie(CASES[i].mAnother);
+        if (one == nullptr || another == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IObject> object = IObject::Probe(one.Get());
+        ASSERT_TRUE(object != nullptr);
+
+        Boolean same = false;
+        EXPECT_EQ(NOERROR, object->Equals(IObject::Probe(another.Get()), same));
+        EXPECT_EQ(CASES[i].mSame, same) << CASES[i].mOne << " against "
+                << CASES[i].mAnother;
+
+        // Whatever it answers, it has to answer the same thing both ways
+        // round, and an identifier is always the same as itself
+        Boolean backAgain = false;
+        AutoPtr<IObject> otherObject = IObject::Probe(another.Get());
+        EXPECT_EQ(NOERROR, otherObject->Equals(IObject::Probe(one.Get()),
+                backAgain));
+        EXPECT_EQ(same, backAgain) << CASES[i].mOne << " against "
+                << CASES[i].mAnother;
+
+        Boolean itself = false;
+        EXPECT_EQ(NOERROR, object->Equals(IObject::Probe(one.Get()), itself));
+        EXPECT_TRUE(itself) << CASES[i].mOne;
+    }
+}
+
+/**
+ * The hash of an identifier: the number java.net.URI answers, which is put
+ * together out of every part of it. Two that are the same identifier have to
+ * be given the same number.
+ */
+TEST(URITest, TheHashItAnswersIsTheOneJavaAnswers)
+{
+    struct Case {
+        const char* mSpec;
+        Integer mHash;
+    };
+    static const Case CASES[] = {
+        { "", 0 },
+        { "a", 97 },
+        { "/a", 1554 },
+        { "http://host", -49697405 },
+        { "http://host/", -6291918 },
+        { "http://host/a", 1385454229 },
+        { "HTTP://HOST/A", 1355901557 },
+        { "http://host/a?q", -440654222 },
+        { "http://host/a#f", -1907102401 },
+        { "http://user@host:80/a?q#f", 823249094 },
+        { "mailto:a@b", 79309521 },
+        { "foo:bar", 12997197 },
+        { "urn:isbn:096139210x", -542917180 },
+        { "http://[::1]:80/a", -14016979 },
+        { "http://host/a%2fb", -640758946 },
+        { "http://host/a%2Fb", -640758946 },
+        { "http://host/a%41", -1834934381 },
+        { "http://HOST/a", 1385454229 },
+        { "http://user@host/a", -814099252 },
+        { "http://host:80/a", 1385612098 },
+        { "http://host/a?q", -440654222 },
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IURI> uri = NewUriOrDie(CASES[i].mSpec);
+        if (uri == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IObject> object = IObject::Probe(uri.Get());
+        ASSERT_TRUE(object != nullptr);
+
+        Long hash = 0;
+        EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+        EXPECT_EQ(static_cast<Long>(CASES[i].mHash), hash)
+                << "spec: " << CASES[i].mSpec;
+    }
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

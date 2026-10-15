@@ -1690,6 +1690,244 @@ ECode CURI::CompareTo(
     return NOERROR;
 }
 
+/**
+ * The counterpart of the toUpper() helper of java.net.URI. It is only ever
+ * applied to the hex digits of a percent escaped octet.
+ */
+Char ToUpper(Char c)
+{
+    if (c >= 'a' && c <= 'f') {
+        return c - ('a' - 'A');
+    }
+    return c;
+}
+
+/**
+ * The counterpart of the equal() helper of java.net.URI, which is what the
+ * equals() of java.net.URI compares every component with: the same
+ * characters, and a percent escaped octet written the same way whether its
+ * two hex digits are upper case or lower case. Only the raw form is ever
+ * compared - what comes out decoded is not what java compares.
+ */
+Boolean EqualRawParts(
+    /* [in] */ const String& s,
+    /* [in] */ const String& t)
+{
+    if (s.IsNull() && t.IsNull()) {
+        return true;
+    }
+    if (s.IsNull() || t.IsNull()) {
+        return false;
+    }
+
+    Integer n = s.GetLength();
+    if (n != t.GetLength()) {
+        return false;
+    }
+    if (s.IndexOf('%') < 0) {
+        return s.Equals(t);
+    }
+
+    for (Integer i = 0; i < n;) {
+        Char c = s.GetChar(i);
+        Char d = t.GetChar(i);
+        if (c != '%') {
+            if (c != d) {
+                return false;
+            }
+            i++;
+            continue;
+        }
+        if (d != '%') {
+            return false;
+        }
+        i++;
+        if (ToLower(s.GetChar(i)) != ToLower(t.GetChar(i))) {
+            return false;
+        }
+        i++;
+        if (ToLower(s.GetChar(i)) != ToLower(t.GetChar(i))) {
+            return false;
+        }
+        i++;
+    }
+    return true;
+}
+
+/**
+ * The number java answers for a string: 31 times what there is so far, plus
+ * the character. It is computed unsigned, because wrapping is the whole
+ * point of it in java and wrapping a signed integer is not defined in C++.
+ * What java holds as two char of a surrogate pair is hashed as those two.
+ */
+Integer HashOfAString(
+    /* [in] */ const String& s)
+{
+    unsigned h = 0;
+    Integer n = s.GetLength();
+    for (Integer i = 0; i < n; i++) {
+        Char c = s.GetChar(i);
+        if (c < 0x10000) {
+            h = 31u * h + static_cast<unsigned>(c);
+        }
+        else {
+            unsigned u = static_cast<unsigned>(c) - 0x10000u;
+            h = 31u * h + (0xD800u + (u >> 10));
+            h = 31u * h + (0xDC00u + (u & 0x3FFu));
+        }
+    }
+    return static_cast<Integer>(h);
+}
+
+/** hash * 127 + value, wrapped the way java wraps it. */
+Integer HashWith(
+    /* [in] */ Integer hash,
+    /* [in] */ Integer value)
+{
+    return static_cast<Integer>(static_cast<unsigned>(hash) * 127u +
+            static_cast<unsigned>(value));
+}
+
+/**
+ * The counterpart of the hash() helper of java.net.URI. A component that
+ * holds escapes is hashed with its hex digits in upper case, so that %2f and
+ * %2F - two spellings java counts as the same thing - hash to the same
+ * number.
+ */
+Integer HashOfAPart(
+    /* [in] */ Integer hash,
+    /* [in] */ const String& s)
+{
+    if (s.IsNull()) {
+        return hash;
+    }
+    if (s.IndexOf('%') < 0) {
+        return HashWith(hash, HashOfAString(s));
+    }
+
+    unsigned h = 0;
+    Integer n = s.GetLength();
+    for (Integer index = 0; index < n; index++) {
+        Char ch = s.GetChar(index);
+        h = 31u * h + static_cast<unsigned>(ch);
+        if (ch == '%') {
+            for (Integer i = index + 1; i < index + 3; i++) {
+                h = 31u * h + static_cast<unsigned>(ToUpper(s.GetChar(i)));
+            }
+            index += 2;
+        }
+    }
+    return HashWith(hash, static_cast<Integer>(h));
+}
+
+/** The counterpart of the hashIgnoringCase() helper of java.net.URI. */
+Integer HashOfAPartIgnoringCase(
+    /* [in] */ Integer hash,
+    /* [in] */ const String& s)
+{
+    if (s.IsNull()) {
+        return hash;
+    }
+
+    unsigned h = static_cast<unsigned>(hash);
+    Integer n = s.GetLength();
+    for (Integer i = 0; i < n; i++) {
+        h = 31u * h + static_cast<unsigned>(ToLower(s.GetChar(i)));
+    }
+    return static_cast<Integer>(h);
+}
+
+ECode CURI::Equals(
+    /* [in] */ IInterface* other,
+    /* [out] */ Boolean& result)
+{
+    if (nullptr == other) {
+        result = false;
+        return NOERROR;
+    }
+    if (IObject::Probe(other) == (IObject*)this) {
+        result = true;
+        return NOERROR;
+    }
+
+    IURI* uri = IURI::Probe(other);
+    if (nullptr == uri) {
+        // Only another identifier can be the same identifier
+        result = false;
+        return NOERROR;
+    }
+    CURI* that = static_cast<CURI*>(uri);
+
+    // One that names its thing without a path is never the same as one that
+    // has a path to it
+    if (mPath.IsNull() != that->mPath.IsNull()) {
+        result = false;
+        return NOERROR;
+    }
+    if (!EqualStringsIgnoreCase(mScheme, that->mScheme) ||
+        !EqualRawParts(mFragment, that->mFragment)) {
+        result = false;
+        return NOERROR;
+    }
+
+    if (mPath.IsNull()) {
+        result = EqualRawParts(mSchemeSpecificPart, that->mSchemeSpecificPart);
+        return NOERROR;
+    }
+
+    if (!EqualRawParts(mPath, that->mPath) ||
+        !EqualRawParts(mQuery, that->mQuery)) {
+        result = false;
+        return NOERROR;
+    }
+
+    if (!mHost.IsNull()) {
+        // A server based authority: the machine without regard to case, the
+        // port as it stands, and what went before the machine
+        result = EqualRawParts(mUserInfo, that->mUserInfo) &&
+                EqualStringsIgnoreCase(mHost, that->mHost) &&
+                (mPort == that->mPort);
+        return NOERROR;
+    }
+
+    if (!mAuthority.IsNull()) {
+        // A registry based authority: the whole of it, as it was spelled
+        result = EqualRawParts(mAuthority, that->mAuthority);
+        return NOERROR;
+    }
+    result = that->mAuthority.IsNull();
+    return NOERROR;
+}
+
+ECode CURI::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    Integer h = HashOfAPartIgnoringCase(0, mScheme);
+    h = HashOfAPart(h, mFragment);
+
+    if (mPath.IsNull()) {
+        // One that names its thing without a path: the scheme specific part
+        // is all there is to hash
+        h = HashOfAPart(h, mSchemeSpecificPart);
+    }
+    else {
+        h = HashOfAPart(h, mPath);
+        h = HashOfAPart(h, mQuery);
+        if (!mHost.IsNull()) {
+            h = HashOfAPart(h, mUserInfo);
+            h = HashOfAPartIgnoringCase(h, mHost);
+            h = static_cast<Integer>(static_cast<unsigned>(h) +
+                    1949u * static_cast<unsigned>(mPort));
+        }
+        else {
+            h = HashOfAPart(h, mAuthority);
+        }
+    }
+
+    hash = static_cast<Long>(h);
+    return NOERROR;
+}
+
 ECode CURI::Normalize(
     /* [out] */ AutoPtr<IURI>& normalized)
 {
@@ -1818,7 +2056,11 @@ ECode CURI::Relativize(
         if (bp.IndexOf('/') != -1) {
             bp = bp.Substring(0, bp.LastIndexOf('/') + 1);
         }
-        if (!cp.StartsWith(bp)) {
+        // A path with nothing in it is a prefix of every path, and that is
+        // what java asks: "http://host" relativizes "http://host/a" to "/a".
+        // A String asked whether it starts with nothing answers no, which is
+        // not what a prefix is for, so an empty one is let through here.
+        if (!(bp.IsEmpty() || cp.StartsWith(bp))) {
             // The child cannot be relativized against this URI
             relative = that;
             return NOERROR;

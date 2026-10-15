@@ -110,6 +110,25 @@ public:
         /* [in] */ IURI* that,
         /* [out] */ AutoPtr<IURI>& resolved) override;
 
+    /**
+     * Whether two identifiers name the same thing. java.net.URI compares the
+     * parts as they were spelled, not as they come out decoded: the kind of
+     * identifier and the machine are compared without regard to case, the
+     * path, the question and the fragment are compared as they stand, and a
+     * port that is not there is not the same as any port that is.
+     */
+    ECode Equals(
+        /* [in] */ IInterface* other,
+        /* [out] */ Boolean& result) override;
+
+    /**
+     * The number java.net.URI answers for an identifier, put together out of
+     * every part of it. Two that name the same thing are given the same
+     * number.
+     */
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override;
+
 private:
     /**
      * Builds a URI out of components that are already in their raw form.

@@ -106,7 +106,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      §5.6 查出的 RemoveRange 越界读自己写的回归。剩 32 个方法未迁（12 个
                      不适用，见 §7.5） |
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
-| CURI | URITest | 45 | 13 | 尚未迁移 |  |
+| CURI | URITest | 45 | 21 | 部分迁移 | 本轮补 8 例（成分表、拒收清单、normalize、
+                     resolve、relativize、比较矩阵、equals、hashCode），见 §6.3 |
 | CLong | LongTest | 44 | 20 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。哈希那一条是「高半折进低半」，所以 Long(-1)
                      答 0 而 Long(1<<32) 答 1。见 §6.2 |
 | CProperties | PropertiesTest | 42 | 31 | 部分迁移 | 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
@@ -624,7 +625,14 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
                      **改前改后都绿，本轮没抓到缺陷** —— 与 JDK 逐值相同。全部期望由本机 JDK 打出
                      （`/home/xilong/hd8t/tmp/jprobe/St14.java`），Float/Double 以位图给出。七组变异
                      各自把对应用例转红（见 §6.2）。另修掉六处既有用例里的一句弱断言。详见 §6.2 |
-累计新增 181 个用例，全部实际执行。
+| 本轮 | CURI | 8 | **相等与哈希此前完全没有**：`CURI` 没有 `Equals`/`GetHashCode`，
+                     用的是 `Object` 那份（指针相等 + 地址的哈希），而 `java.net.URI` 是
+                     按值比较与按值哈希的。本轮照 Android 的源码补上。另外逐个组件、
+                     逐条路径与逐个引用地，把「成分 / normalize / resolve / relativize /
+                     比较」五项压成与 Android 那份逐值相同的表（共 373 个期望）。真值不是
+                     桌面 JDK 给的 —— Android 与它对不上 21 条，COMO 与 Android 逐条对得上。
+                     详见 §6.3 |
+累计新增 189 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1381,6 +1389,80 @@ NumberFormatException）—— COMO 的盒子没有「从字符串建」的构�
 六个文件（integer/long/byte/short/float/double）同一处抄写错误，本轮一并改成问 `twinObject`。
 
 
+### 6.3 CURI 的相等、哈希与逐值对照（本轮）
+
+迁自 harmony 的 `URITest`：`test_getAuthority`、`test_getFragment`、`test_getHost`、
+`test_getPath`、`test_getPort`、`test_getQuery`、`test_getScheme`、
+`test_getSchemeSpecificPart`、`test_getUserInfo`、`test_isAbsolute`、`test_isOpaque`、
+`test_toString`、`test_normalize`、`test_resolve`、`test_relativize`、`test_compareTo`、
+`test_equalsLjava_lang_Object`、`test_hashCode`。8 例（13 → 21）：
+
+- **`EveryComponentOfEveryKindOfIdentifier`**：52 个合法标识符 × 11 个成分，一条不差。
+  表里特意分了「这个成分不在（JDK 答 null）」与「这个成分在但是空的」—— `String`
+  分不清，所以表用 `nullptr` 记前者。另有 21 条 JDK 拒收的写法（`"//"`、`"foo:"`、
+  `"foo:#f"` 看着合法其实不合法）。
+- **`TheNormalFormOfEveryPath`** 29 条：**被转义的点不是点**（`%2E%2E` 原样留着），
+  而 `..` 前面没有东西可抵时就留在那儿。
+- **`ResolveAgainstEveryKindOfBase`** 75 条：base 分「有路径的 / 带 fragment 的 /
+  没有路径的 / 相对的 / opaque 的」五种，opaque 的那种什么也不解析。
+- **`RelativizeAgainstEveryKindOfBase`** 20 条。
+- **`TheOrderOfEveryPair`** 13×13 = 169 对的比较符号（矩阵整张写下来）。
+- **`TwoIdentifiersWrittenTheSameWayAreTheSameIdentifier`** 35 对：scheme 与机器名不
+  分大小写，path / query / fragment 照原样，端口不在与任何端口都不同，**百分号转义
+  的两个十六进制位不分大小写**（`%2f` 与 `%2F` 是同一个）。比较的是**原始形态**，
+  不是解码出来的那个。
+- **`TheHashItAnswersIsTheOneJavaAnswers`** 23 个数，逐字是 Android 答的那个数。
+
+**真值取的是 Android 那一份 `java.net.URI`，不是桌面 JDK 的**（关键，别照桌面 JDK
+改）：`/home/xilong/hd8t/tmp/jprobe/and/java/net/URI.java` 是从 Android 8 的 libcore
+拷贝出来的，配一个 20 行的 `sun.nio.cs.ThreadLocalCoders` 替身就能单独编译运行，由
+`A16.java` 驱动打出上面这些表。两者在 94 条 resolve/relativize 里有 **21 条答得不
+一样**，而 COMO 与 Android 逐条相同：
+
+| 场景 | Android（= COMO） | 桌面 JDK 17 |
+|---|---|---|
+| 引用没有路径（`""` / `"?y"` / `"?q#f"` / `"?"`） | 沿用 base 的整条路径，孩子没
+带 question 时沿用 base 的 | 去掉 base 路径最后一段（`http://a/b/c/`） |
+| 引用的路径是绝对的（`"/./g"` / `"/../g"`） | 照样去点（`http://a/g`） | 原样不动
+（`http://a/./g`） |
+| base 没有路径（`"http://a" + "g"`） | `http://ag`（`resolvePath` 没有「补一个 /」
+那一支） | `http://a/g` |
+| relativize（`"http://host/a/b"` 对 `"http://host/a/bc"`） | `bc`（base 路径截到最后
+一个 / 之前） | 整个孩子（`http://host/a/bc`） |
+
+这四条在 Android 源码里都带 `Android-changed` / `additional path from the RFC 3986
+RI` 的注释，是它**故意**与 OpenJDK 不同的地方，COMO 逐字移植了这些注释。表里凡两者
+不一致的地方写的是 Android 的答案，并在测试文件的开头写明。
+
+**本轮修掉的两处**
+
+1. **`Relativize` 拿空路径当 base 时答错**：`cp.StartsWith(bp)` 里 `bp` 是空串时，
+   COMO 的 `StartsWith` 是 `IndexOf(prefix) == 0`，而 `IndexOf("")` 答 -1 —— 空前缀
+   永远不被当成前缀，于是 `http://host` 相对化 `http://host/a` 交回整个孩子，而
+   Android 答 `/a`。改成空前缀放行（一个什么都没有的路径是每个路径的前缀）。
+2. **`CURI` 根本没有 `Equals` / `GetHashCode`**：`Object` 那份是**指针相等**与**地
+   址的哈希**，而 `java.net.URI` 两者都是按值算的。照 Android 的源码补上：成分用
+   原始形态比，百分号转义按固定大小写比与哈希，scheme 与机器名不分大小写，端口以
+   `1949 × port` 计入，字符串哈希按 java 那个 `31*h + c` 算（非 BMP 字符按 java 的
+   代理对拆成两个）。
+
+**七组变异（证明这些新断言咬得住）**，每组改一处实现、重编 libcore、跑 `testURI`：
+
+| 变异 | 转红的用例 |
+|---|---|
+| relativize 回到「空路径不算前缀」 | `RelativizeAgainstEveryKindOfBase` |
+| `Equals` 退化成指针相等 | `TwoIdentifiersWrittenTheSameWayAreTheSameIdentifier` |
+| 哈希里端口的乘数少一 | `TheHashItAnswersIsTheOneJavaAnswers` |
+| 端口不在时答 0 而不是 -1 | `EveryComponentOfEveryKindOfIdentifier`、`TestAuthorityVariants`、`TestIPv4Address` |
+| `Normalize` 什么也不做 | `TheNormalFormOfEveryPath`、`TestNormalize` |
+| resolve 丢掉 RFC 3986 那一条 | `ResolveAgainstEveryKindOfBase`、`TestResolve` |
+| 比较时机器名改成区分大小写 | `TheOrderOfEveryPair`、`TestCompareTo` |
+
+**仍迁不了的（接口里没有对应）**：`getRawXxx`（七个取原始形态的成分）、
+`toASCIIString`、`parseServerAuthority`、`toURL`、三个 `create(...)`、`Serializable`
+—— `IURI` 一个都没有，无从迁。
+
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -1632,3 +1714,8 @@ DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 �
 `testBugHuntRpcProto` 的汇总行因此匹配不到，按日志抽总数会得出 2426，比真实少
 13。**该项实际是 13 RUN / 13 OK / 0 失败**（`grep -c '\[ RUN'`、`'\[ *OK *\]'`）。
 比较总数时若发现某个 ZMQ 相关二进制掉了，先按这两种计数核一遍，别当回归。
+
+**2026-10-15（第二十二批，CURI）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **2989** 例（本轮 +8：uri 13→21。上一轮是 2981，再上一轮 2967）。
+testURI 21/21。
+
