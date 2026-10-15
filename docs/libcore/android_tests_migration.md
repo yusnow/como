@@ -149,7 +149,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CPrintStream | PrintStreamTest | 30 | 16 | 尚未迁移 |  |
 | CShort | ShortTest | 28 | 16 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。见 §6.2 |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
-| CMessageFormat | MessageFormatTest | 24 | 22 | 尚未迁移 |  |
+| CMessageFormat | MessageFormatTest | 24 | 31 | 部分迁移 | 本轮（第二十三批）：9 例，逐值对照 Android 那份 java.text.MessageFormat；修掉 GetHashCode（§5.16），见 §6.4 |
 | CSimpleTimeZone | SimpleTimeZoneTest | 24 | 6 | 尚未迁移 |  |
 | CGregorianCalendar | GregorianCalendarTest | 24 | 19 | 尚未迁移 |  |
 | CFormatter | FormatterTest | 24 | 16 | 尚未迁移 |  |
@@ -1156,6 +1156,26 @@ COMO 的 `NextToken(delim, token)` 原来**不查**，照直 `mDelimiters = deli
 JDK 正是这样；COMO 的构造器当时就拒了，所以那四条没有「后来」可以拒 —— 测试里把拒绝断言在
 它真正发生的那一刻（造的时候），并把差别写在用例上方的注释里。
 
+
+### 5.16 `MessageFormat::GetHashCode` 答的不是 java 答的那个数（已修）
+
+java.text.MessageFormat 的 `hashCode()` 就是 `pattern.hashCode()`，而 pattern 是
+「把占位符拿掉之后剩下的那段文本」—— 所以 `{0}` 与 `{1}` 的哈希都是 0，`noargs` 是
+-1040247266，`a''b` 是 94524（见 §6.4 那台真值机打出的表）。
+
+COMO 原来写的是 `hash = mPattern.GetHashCode();`，而 COMO 的 `String::GetHashCode()`
+是 64 位 BKDR、**不按 32 位回绕**：同一个 `noargs` 答 3254720030，与 java 的
+-1040247266 不是同一个数（低 32 位也不相同）。任何按 java 的哈希去找 MessageFormat
+的哈希表都会找空。
+
+改法：文件内 static 的 `HashAsJavaDoesOf(text)` 按 java 的 `31*h + c` 算，全程按
+`unsigned` 算（C++ 里有符号整数的回绕没有定义，java 的 int 溢出是定义的），最后转成
+java 那个 signed int；非 BMP 的字符按 java 的代理对算两个码元。
+
+**证据**：`TheNumberOfAWorkingIsTheOneTheJavaOneAnswers` 七条 —— 改前 `noargs`
+期望 -1040247266、实得 3254720030，改后七条逐字相同。变异：把
+`hash = HashAsJavaDoesOf(mPattern)` 换回 `hash = mPattern.GetHashCode()`，该例立刻红。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1463,6 +1483,82 @@ RI` 的注释，是它**故意**与 OpenJDK 不同的地方，COMO 逐字移植�
 —— `IURI` 一个都没有，无从迁。
 
 
+
+### 6.4 CMessageFormat 与 Android 那份 MessageFormat 的逐值对照（本轮）
+
+迁自 harmony 的 `MessageFormatTest`：`test_applyPattern`、`test_format`、
+`test_parse`、`test_parseObject`、`test_setFormat`、
+`test_setFormatByArgumentIndex`、`test_getFormats`、
+`test_getFormatsByArgumentIndex`、`test_toPattern`、`test_equals`、
+`test_hashCode`、三个 `test_Constructor`。**9 例（22 → 31）**：
+
+- **`EveryPatternWritesWhatTheJavaOneWrites`** 33 条：数字 / 长整数 / 双精度 / 文本 /
+  空、同一个占位符出现三次、日期与时间（`yyyy-MM-dd` 上的 1234567890000 是
+  2009-02-14）、choice 的三种落点、百分号与货币、**单引号的四种写法**（`a''b` →
+  `a'b`、`'{'{0}'}'` → `{1}`、`Don't` → `Dont`（孤立的单引号被吃掉）、`'{0}'` 原样）。
+- **`ThePatternAndWhatIsHeldForEachPlaceComeBackAsJavaPutsThem`** 16 个模式 ×
+  `toPattern` / `getFormats` / `getFormatsByArgumentIndex`：后两者**不是同一件事** ——
+  `{0}; {0}; {0}` 有三个位置而只有一个值，所以 `getFormats` 答 3 个、
+  `getFormatsByArgumentIndex` 答 1 个；`a''b` 与 `noargs` 两个都答 0 个。
+- **`WhatIsReadOutOfATextIsWhatTheJavaOneReads`** 12 条：穿过普通占位符读出来的是
+  **文本**，穿过 number 占位符的是 `Long`，穿过 choice 的是**紧挨着那条线之上的那个
+  数**（`many` 读回来是 1.0000000000000002，不是 1）；读不出的文本由不带 position 的
+  那次 `Parse` 答 `E_PARSE_EXCEPTION`。
+- **`TheReadingStopsAndStartsWhereTheJavaOneStopsAndStarts`** 12 条：读完停在第几个
+  字符、读不出时 `errorIndex` 落在哪，以及**读不出时交回的是「不在的那个数组」**
+  （`IMessageFormat.cdl` 写明的契约，不是靠错误码说的）。
+- **`APlaceIsGivenItsWayOfWritingByItsPlace`** 4 条 /
+  **`APlaceIsGivenItsWayOfWritingByTheThingItIsGiven`** 3 条：把 choice 塞给某个位置
+  / 某个值之后写出来的文本。
+- **`TwoWorkingsOfOnePatternAreTheSameWorking`** 7 对 `equals`；
+  **`TheNumberOfAWorkingIsTheOneTheJavaOneAnswers`** 7 个哈希（含 §5.16 那个缺陷）。
+- **`WhatIsNoPatternAtAllIsRefused`** 9 条：开了没合的 `{0`、没有的那种写法
+  `{0,foobar}`、编号在第一个之前的 `{-1}` 都被拒；**一个孤立的右花括号与只有一个
+  数字的 choice（`{0,choice,1}`）反而收下** —— 这是 java 的行为，不是 COMO 的。
+
+**真值机（第二台，照 §6.3 那套做法）**：
+`/home/xilong/hd8t/tmp/jprobe/and2/java/text/MessageFormat.java` 从 Android 8 的
+libcore 拷出来，改四处就能被 `javac` 单独编译（比 URI 那台还好编，`MessageFormat`
+零非 JDK 依赖）：`package` 换成 `and.java.text` 并补三个 import；Android 独有的
+`new ArrayIndexOutOfBoundsException(int,int)` 换成单参；`Format` 的四个
+`createAttributedCharacterIterator` 助手是 JDK 看不见的私有方法，从 Android 的
+`Format.java` 抄进来（数组版那个构造不公开，用反射 `setAccessible(true)`）；
+`ParsePosition` 的 `index` / `errorIndex` 是包私有字段，改成四个 getter/setter。跑的
+时候要 `--add-opens java.base/java.text=ALL-UNNAMED`。由 `M23.java` 驱动打出
+`m23.txt`，`append_mf.py` 读它生成上面这些表。
+
+**三个坑（本轮都踩过）**：
+
+1. `CChoiceFormat::New` **要问 `IID_IFormat`**：问 `IID_IChoiceFormat` 却把结果放进
+   `AutoPtr<IFormat>`，拿到的是另一张脸，`mChoiceLimits` / `mChoiceFormats` 是空的
+   （写出来的东西不对，而且每条要白等 15 秒的 `CzmqRecvMsg timed out`）。COMO 自己
+   `MessageFormat.cpp` 里用的就是 `IID_IFormat`。
+2. **「读不出」以带 position 的那次 `Parse` 说的话为准**，不是以不带的那次为准：
+   `{0}` 读 `""` 时 `parse(text)` 抛 `ParseException`（位置还留在 0），而
+   `parse(text, pos)` **交得出东西** —— 一个装着空串的数组，位置也留在 0。COMO 与
+   java 一致；我第一版把这两件事当成一件，写出的期望是错的。
+3. `{0,number,#.##}` / `{0,number,#,##}` 这类模式的 `toPattern` 是 **DecimalFormat
+   自己**答的，与 MessageFormat 无关（COMO 的 DecimalFormat 与 Android 的在这两条上
+   答得不一样） —— 真值表里删掉了这两条模式，别把它记在 MessageFormat 头上。
+
+**七组变异（证明这些新断言咬得住）**，每组改一处实现、重编 libcore、跑
+`testMessageFormat`（脚本 `/home/xilong/hd8t/tmp/mut23.sh`，全部转红）：
+
+| 变异 | 转红的用例 |
+|---|---|
+| 哈希换回 `String` 自己的那个数 | `TheNumberOfAWorkingIsTheOneTheJavaOneAnswers` |
+| `SetFormat` 什么也不放进去 | `APlaceIsGivenItsWayOfWritingByItsPlace` |
+| `SetFormatByArgumentIndex` 什么也不放进去 | `APlaceIsGivenItsWayOfWritingByTheThingItIsGiven`（另 1 例连带） |
+| `GetFormatsByArgumentIndex` 按位置数而不是按值数 | `ThePatternAndWhatIsHeldForEachPlaceComeBackAsJavaPutsThem` |
+| `Parse` 读不出时交回一个「在的」数组 | `TheReadingStopsAndStartsWhereTheJavaOneStopsAndStarts` |
+| `Equals` 不问编号 | `TwoWorkingsOfOnePatternAreTheSameWorking` |
+| `ToPattern` 的占位符开了不闭 | `ThePatternAndWhatIsHeldForEachPlaceComeBackAsJavaPutsThem`（另 5 例连带） |
+
+**仍未迁的**：静态的 `MessageFormat.format(String, Object...)`（COMO 的 CDL 接口没有
+静态成员）、`clone` 与序列化（`ICloneable` / `ISerializable` 在这一类上还没接）、
+`formatToCharacterIterator` 那一组对属性表的断言（COMO 的
+`IAttributedCharacterIterator` 面比 java 小）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -1718,4 +1814,4 @@ DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 �
 **2026-10-15（第二十二批，CURI）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **2989** 例（本轮 +8：uri 13→21。上一轮是 2981，再上一轮 2967）。
 testURI 21/21。
-
+**2026-10-15（第二十三批，CMessageFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **2998** 例（本轮 +9：messageformat 22→31。上一轮是 2989）。testMessageFormat 31/31（上一轮 22）。
