@@ -370,10 +370,18 @@ ECode AbstractCollection::Clear()
 ECode AbstractCollection::ToString(
     /* [out] */ String& str)
 {
+    /**
+     * What the walk says has to be listened to. An iterator that refuses to
+     * answer - because what it walks was changed behind its back - is not
+     * asked again: what it refuses with is what this call answers, and
+     * nothing at all is written. Taken the other way, the walk was asked of
+     * an iterator that was not there, which is not a thing that can be asked.
+     */
     AutoPtr<IIterator> it;
-    GetIterator(it);
-    Boolean hasNext;
-    if (it->HasNext(hasNext), !hasNext) {
+    FAIL_RETURN(GetIterator(it));
+    Boolean hasNext = false;
+    FAIL_RETURN(it->HasNext(hasNext));
+    if (!hasNext) {
         str = "[]";
         return NOERROR;
     }
@@ -383,10 +391,11 @@ ECode AbstractCollection::ToString(
     sb->Append(U'[');
     for (;;) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
         sb->Append(IInterface::Equals(e, (ICollection*)this) ? String("(this Collection)")
                                                              : Object::ToString(e));
-        if (it->HasNext(hasNext), !hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
             sb->Append(U']');
             sb->ToString(str);
             return NOERROR;

@@ -1099,8 +1099,20 @@ ECode Collections::SynchronizedCollection::ToString(
     /* [out] */ String& desc)
 {
     AutoLock lock(mMutex);
-    desc = Object::ToString(mC);
-    return NOERROR;
+
+    /**
+     * What the collection behind this one says is what this one says, and
+     * what it refuses to say is refused here as well: a walk that was
+     * changed behind its back is reported by the collection that walks it,
+     * and a wrapper that took no notice of that would hand back a text of
+     * nothing instead.
+     */
+    AutoPtr<IObject> asObject = IObject::Probe(mC);
+    if (nullptr == asObject) {
+        desc = Object::ToString(mC);
+        return NOERROR;
+    }
+    return asObject->ToString(desc);
 }
 
 ECode Collections::SynchronizedCollection::Equals(

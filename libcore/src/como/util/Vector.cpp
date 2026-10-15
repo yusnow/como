@@ -335,9 +335,15 @@ ECode Vector::IndexOf(
      * the walk would ask the array behind this vector for what stands
      * before its first entry, which is not a thing it can answer.
      */
+    /**
+     * A place before the beginning is not one to look from: the walk would
+     * ask the table behind this vector for what stands before its first
+     * entry, which is the answer java gives as well - an index of the table
+     * itself and not of the line - even when the line holds nothing at all.
+     */
     if (fromIndex < 0) {
         Logger::E("Vector", "%d < 0", fromIndex);
-        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
     if (nullptr == obj) {
@@ -712,6 +718,14 @@ ECode Vector::AddAll(
     }
     AutoLock lock(this);
 
+    /**
+     * The line was changed, and that is counted: a window that was opened on
+     * it before this is a window on what it was, and it says so the next
+     * time it is asked for anything - java counts this change too, and a
+     * vector that did not would hand out a window that reads a line that is
+     * no longer there.
+     */
+    mModCount++;
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     FAIL_RETURN(c->ToArray(&aHeld));
@@ -809,6 +823,18 @@ ECode Vector::SubList(
     /* [out] */ AutoPtr<IList>& subList)
 {
     AutoLock lock(this);
+
+    /**
+     * Ends that are the wrong way round are not a window on anything, and
+     * java asks for an argument that makes sense of them
+     * (IllegalArgumentException) rather than for a place that is not in the
+     * line. An end that is not a place at all is still answered first, the
+     * way java answers it.
+     */
+    if ((fromIndex >= 0) && (toIndex <= mElementCount) && (fromIndex > toIndex)) {
+        Logger::E("Vector", "fromIndex: %d > toIndex: %d", fromIndex, toIndex);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     AutoPtr<IList> list;
     FAIL_RETURN(AbstractList::SubList(fromIndex, toIndex, list));
