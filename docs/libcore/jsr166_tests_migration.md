@@ -125,6 +125,9 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 12（新增） | 56 | 已迁移并通过（3 例不适用） |
 | LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
+| AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
+| EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
+| CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
@@ -136,8 +139,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 78 个文件 | 2837 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **235** | **313** | |
+| 其余 76 个文件 | 2817 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **244** | **333** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -282,25 +285,54 @@ JDK）：空的时候各答什么、放进去从不等（无界，一万次照�
 用 `SyncObject` 打底、`COMO_INTERFACE_IMPL_1` 落地 —— 测试目录里不借助 CDL 也能
 实现一张生成的接口，这一招前几批用过（`copyonwrite` 里的 `Counted`）。
 
+### 4.9 `AbstractQueueTest.java`（12 → 迁 12）
+
+`AbstractQueue` 不是能造出来的 coclass：它是每个队列自己不必写的那一半 —— Add 由
+Offer 来、Remove 由 Poll 来、Element 由 Peek 来、Clear 由 Poll 来、AddAll 由 Add
+来。java 那份测试自己写两个小队列来问（一个放得进、一个放不进），这里改用树里真有的
+队列 `CArrayBlockingQueue` 问同一个问题：有空的当「放得进」的那个，填满的当「放不进」
+的那个。12 条方法全迁（`testAddS` / `testAddF` / `testAddNPE` / `testRemoveS` /
+`testRemoveF` / `testElementS` / `testElementF` / `testAddAll1` / `testAddAllSelf` /
+`testAddAll2` / `testAddAll3` / `testAddAll4`），8 例，JDK 真值在
+`/home/xilong/hd8t/tmp/jprobe/St9.java`。
+
+**这一批修掉的缺陷就在这一条上**：`AbstractQueue::Add` 丢掉 `Offer` 的回答，转而去读
+一个 `Offer` 从来没写过的标志（`Boolean result;` 未初始化），于是 `add(空句柄)` 在一个
+拒绝空句柄的队列上答的是内存里剩下的那个值 —— 多半是「放进去了」—— 外加一条凭空的
+"Queue full" 错误日志。java 是让 offer 的回答站着：`add(null)` 抛
+NullPointerException。改前 2 例红（`Add(nullptr)` 答 `E_ILLEGAL_STATE_EXCEPTION`
+0x8001010c 并打了日志），改后 8/8。同一个函数里的 `Remove` / `Element` / `Clear` 是同一
+个形状（丢 `Poll` / `Peek` 的回答），一并改成让被调用者的回答站着 —— 树里目前没有任何
+队列的 `Poll` / `Peek` 会失败，所以这三条**拿不到改前对照**，只有 `Add` 那一条有。
+
+### 4.10 `EntryTest.java`（8 → 迁 8）
+
+测的是 `Map.Entry` 的契约，`CSimpleEntry` 与 `CSimpleImmutableEntry` 都实现它。8 条方法
+里 7 条此前已经在 `test/libcore/como/util/{simpleentry,simpleimmutableentry}` 两个目录
+里（造出来装什么、由另一个 entry 造出来、等于什么与哈希、不可改的那个拒绝改、
+`toString`），本轮只补最后一条，并顺手修掉一个与 java 相反的回答：`setValue(空值)` ——
+java 的 `SimpleEntry` 照收不误并答回原来那个值，这里原先拒收（`VALIDATE_NOT_NULL`，
+答 `E_POINTER_NULL_EXCEPTION` 0x8000000e）。JDK 真值在 St9.java。改前新用例红，改后
+8/8。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
 
-1. **`EntryTest.java`（8）**：它测的是 `Map.Entry` 的契约（`setValue` 写穿、
-   `equals`/`hashCode`）。`ConcurrentHashMap` 的 `MapEntry` 与 `HashMap` 的
-   `Node` 都是这个契约的实现者，值得下一轮做。
-2. **`AbstractQueueTest.java`（12）、`BlockingQueueTest.java`（18）** 里不依赖
-   阻塞的那一半方法（`add`/`offer`/`remove`/`poll`/`element`/`peek` 与空队列
-   的回答形状）可以落在 `CConcurrentLinkedQueue` 与 `CLinkedList` 上。
-3. **`Collection8Test.java`（2）、`CollectionTest.java`（1）**：前者的
-   `removeIf`/`parallelStream` 不适用；后者的契约可以分派到各个集合类。
+1. **`BlockingQueueTest.java`（18）** 里不依赖阻塞的那一半（`offer(null)`/
+   `add(null)`/`drainTo(null)`/`drainTo(self)` 那批）可以落在树里已有的有界队列
+   `CArrayBlockingQueue` 上。
+2. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用
+   （这棵树没有 Stream）。
+3. `EntryTest.java`（8）、`AbstractQueueTest.java`（12）、`CollectionTest.java`（1）
+   已迁，见 §4.10、§4.9 与 §3 表里的那一行。
 4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
    要不要为它单开一个类属项目层面决定。
 5. 其余 78 个文件（2837 个方法）：COMO 没有对应实现，记不适用。
-   （这四轮把 `ConcurrentLinkedDequeTest.java`（62）、
-   `LinkedTransferQueueTest.java`（56）与 `DelayQueueTest.java`（45）从中挪出去了，
-   「其余」这一行与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现
-   561 + 2837 = 3398。）
+   （这五轮把 `ConcurrentLinkedDequeTest.java`（62）、
+   `LinkedTransferQueueTest.java`（56）、`DelayQueueTest.java`（45）、
+   `AbstractQueueTest.java`（12）与 `EntryTest.java`（8）从中挪出去了，「其余」这一行
+   与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现 581 + 2817 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 
@@ -320,6 +352,18 @@ JDK）：空的时候各答什么、放进去从不等（无界，一万次照�
 （`AbstractSet` / `AbstractList` / `HashSet` / `Collections` 那几处匹配到的
 都是**不带 iid** 的那个重载在转发，是对的）。第 5 条横向排查过：
 `ConcurrentLinkedQueue` 走 `AbstractCollection::ContainsAll`，本来就查。
+
+### 6.1 后一轮：`AbstractQueue` 与 `AbstractMap::SimpleEntry`
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `AbstractQueue::Add`（`AbstractQueue.cpp`） | 丢掉 `Offer` 的回答，转去读一个它从未写过的标志 | `Add(nullptr)` 答 `E_ILLEGAL_STATE_EXCEPTION` 并打一条 "Queue full"；`AddAll` 里带空元素的那批因此也不报错 | 答 `E_NULL_POINTER_EXCEPTION`，与 `Offer` 自己答的一致；`AddAll` 随之答同一个错 |
+| 2 | `AbstractMap::SimpleEntry::SetValue`（`AbstractMap.cpp`） | `VALIDATE_NOT_NULL(value)` 拒收空值 | `SetValue(nullptr)` 答 `E_POINTER_NULL_EXCEPTION`（0x8000000e） | 照 java 收下：值变成空，并答回原来那个值 |
+
+两条都是「被调用者已经答了错，这层把它换成自己编的一个回答」这同一类毛病，改法也都是
+同一句：让被调用者的回答站着（`FAIL_RETURN`）。第 1 条有改前对照（2 例红），第 2 条有
+（1 例红）；`Remove` / `Element` / `Clear` 那三条同形状的一并改了，但树里没有能让
+`Poll` / `Peek` 失败的队列，拿不到对照，如实记着。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 

@@ -24,12 +24,25 @@ namespace util {
 
 COMO_INTERFACE_IMPL_1(AbstractQueue, AbstractCollection, IQueue);
 
+/**
+ * What these four answer is what the queue itself answered: Add stands on
+ * Offer, Remove on Poll, Element on Peek and Clear on Poll, and an error that
+ * one of those raised is answered back rather than made into something of
+ * this class' own. java's AbstractQueue does the same - its add throws the
+ * NullPointerException that offer threw, it does not make it an
+ * IllegalStateException of its own.
+ *
+ * So the answer that Offer wrote has to be read, and what it answered has to
+ * be asked: reading a flag that was never written - which is what this used to
+ * do, throwing away the ECode - answers whatever stood in memory, and "it went
+ * in" most often, for a null handle that the queue refused outright.
+ */
 ECode AbstractQueue::Add(
     /* [in] */ IInterface* e,
     /* [out] */ Boolean* changed)
 {
-    Boolean result;
-    Offer(e, &result);
+    Boolean result = false;
+    FAIL_RETURN(Offer(e, &result));
     if (result) {
         if (nullptr != changed)
             *changed = result;
@@ -43,7 +56,7 @@ ECode AbstractQueue::Remove(
     /* [out] */ IInterface** head)
 {
     AutoPtr<IInterface> x;
-    Poll(x);
+    FAIL_RETURN(Poll(x));
     if (nullptr != x) {
         if (nullptr != head) {
             x.MoveTo(head);
@@ -56,7 +69,7 @@ ECode AbstractQueue::Remove(
 ECode AbstractQueue::Element(
     /* [out] */ AutoPtr<IInterface>& head)
 {
-    Peek(head);
+    FAIL_RETURN(Peek(head));
     if (nullptr != head) {
         return NOERROR;
     }
@@ -66,10 +79,15 @@ ECode AbstractQueue::Element(
 ECode AbstractQueue::Clear()
 {
     AutoPtr<IInterface> x;
-    while (Poll(x), nullptr != x) {
+    while (true) {
+        // The same as the two above: what Poll answered is answered back, and
+        // taking out stops when there is nothing more to take out.
+        FAIL_RETURN(Poll(x));
+        if (nullptr == x) {
+            return NOERROR;
+        }
         x = nullptr;
     }
-    return NOERROR;
 }
 
 ECode AbstractQueue::AddAll(

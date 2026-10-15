@@ -211,3 +211,47 @@ TEST(SimpleEntryTest, TestToStringNamesThePair)
     EXPECT_NE(-1, str.IndexOf("7")); 
     EXPECT_NE(-1, str.IndexOf("70"));
 }
+
+/**
+ * The value of a pair may be made into nothing, which is what java's
+ * AbstractMap.SimpleEntry answers: setValue takes whatever it is given and
+ * answers what stood there before, and a value that is nothing is one a pair
+ * may be made to map to. (An entry that may not be changed refuses the call
+ * outright either way, whether or not it is asked to change into nothing.)
+ */
+TEST(SimpleEntryTest, TestTheValueMayBeMadeIntoNothing)
+{
+    AutoPtr<IMapEntry> entry = NewSimpleEntry(1, 10);
+
+    AutoPtr<IInterface> prev;
+    EXPECT_EQ(NOERROR, entry->SetValue(nullptr, &prev));
+    EXPECT_EQ(10, UnboxInt(prev));
+
+    AutoPtr<IInterface> value = BoxInt(-1);
+    EXPECT_EQ(NOERROR, entry->GetValue(value));
+    EXPECT_TRUE(nullptr == value.Get());
+
+    // The key is still there, so it is not the pair it was before.
+    AutoPtr<IInterface> key;
+    EXPECT_EQ(NOERROR, entry->GetKey(key));
+    EXPECT_EQ(1, UnboxInt(key));
+
+    AutoPtr<IMapEntry> other = NewSimpleEntry(1, 10);
+    Boolean result = true;
+    EXPECT_EQ(NOERROR, entry->Equals(other, result));
+    EXPECT_FALSE(result);
+
+    // And two pairs whose values are nothing are the same pair.
+    AutoPtr<IMapEntry> nothing = NewSimpleEntry(1, 20);
+    EXPECT_EQ(NOERROR, nothing->SetValue(nullptr));
+    EXPECT_EQ(NOERROR, entry->Equals(nothing, result));
+    EXPECT_TRUE(result);
+    Long hashOne = -1, hashOther = -2;
+    EXPECT_EQ(NOERROR, entry->GetHashCode(hashOne));
+    EXPECT_EQ(NOERROR, nothing->GetHashCode(hashOther));
+    EXPECT_EQ(hashOne, hashOther);
+
+    // An entry that may not be changed refuses it, nothing or not.
+    AutoPtr<IMapEntry> immutable = NewSimpleImmutableEntry(1, 10);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, immutable->SetValue(nullptr));
+}

@@ -662,8 +662,12 @@ ECode AbstractMap::SimpleEntry::SetValue(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    VALIDATE_NOT_NULL(value)
-
+    /**
+     * A value that is nothing is one this pair may be made to map to, which
+     * is what java's AbstractMap.SimpleEntry answers: its setValue takes
+     * whatever it is given and answers what was there before. A key, on the
+     * other hand, never changes and is never nothing once the pair is made.
+     */
     AutoPtr<IInterface> oldValue = mValue;
     mValue = value;
     if (nullptr != prevValue) {
