@@ -78,7 +78,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
-| CVector | VectorTest | 61 | 19 | 部分迁移 | 前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
+| CVector | VectorTest | 61 | 26 | 部分迁移 | 本轮（第二十五批）：7 例，逐值对照 Android 那份 java.util.Vector；修掉 AddAll 漏记的改动、作废窗口被问文字时的崩、SubList 与 IndexOf 答错的两族（§5.18 到 §5.20），见 §6.6。前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
                      自引用、「[]」、含 null 元素），**全部通过** —— `AbstractCollection::ToString`
                      照 java/util/AbstractCollection.java 写了 `(this Collection)`，实测拿得到。
                      其余老 API（addElement/elementAt/setElementAt/removeElement(At)/first(Last)Element/
@@ -1202,6 +1202,54 @@ COMO 原来只认 8-4-4-4-12、整好 36 个字符的那一种，其余一律
 `0-0-0-0-0` 就答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（java 收下，写回
 `00000000-0000-0000-0000-000000000000`），改后 36 条逐条与 Android 那份相同。
 
+
+### 5.18 `Vector::AddAll` 没有把自己做的改动记进数里（已修）
+
+java 的 `Vector.addAll(Collection)` 一进门就 `modCount++`（Android 的
+`libcore/ojluni/src/main/java/java/util/Vector.java:882`），COMO 的那一份漏了：往线尾追加完
+一个集合，之前开在这条线上的窗口（`subList`）不知道线已经变了，java 答
+ConcurrentModificationException 的地方，这里照旧把窗口里的东西交出来。
+
+改法：`AddAll(ICollection*, Boolean*)` 开头补一句 `mModCount++`。带下标的那个
+`AddAll(Integer, ICollection*, Boolean*)` 本来就有。
+
+**证据**：`WhatBreaksTheWindowOnTheLine` 19 条改动 —— 连只问房间的 `trimToSize` 与
+`ensureCapacity` 都把窗口打破（java 的 `Vector` 里这两个也 `modCount++`），改前只有
+`addAll` 这一条不破。
+
+### 5.19 一个已经作废的窗口被问到它的文字时，整个进程崩了（已修）
+
+`Vector::SubList` 交回的是 `Collections::CreateSynchronizedList` 包在外面的一层。问这一层要
+它的文字：`SynchronizedCollection::ToString` 写的是 `desc = Object::ToString(mC);` —— 而
+`Object::ToString(IInterface*)`（`como/runtime/util/comoobj.cpp:372`）**把被调用者的返回码
+丢掉了**，只把字符串交回来。再往里一层，`AbstractCollection::ToString` 用的是
+`if (it->HasNext(hasNext), !hasNext)` 这种逗号写法：调用的成败被丢掉，只看那个没赋初值的
+Boolean；而 `GetIterator` 这会儿正因为改动计数对不上而失败、把迭代器留在 nullptr，于是下一行
+对着 nullptr 问 `HasNext` —— **段错误**。java 那边是 `AbstractCollection.toString()` 把
+ConcurrentModificationException 一路抛出来，由窗口的 `toString()` 交回给问的人。
+
+改法两处：`AbstractCollection::ToString` 逐个听 `GetIterator` / `HasNext` / `Next` 说的话，
+一听不是 NOERROR 就把这句话原样交回去，一个字也不写；`SynchronizedCollection::ToString`
+改成转发背后那一个的返回码，只在背后那个根本不是对象时才退回原来的写法。
+
+**证据**：`WhatBreaksTheWindowOnTheLine` 改前是真崩（`rc=139`，转储了 core），改后 26/26。
+七组变异里这两处各自单独改回去，两次也都崩 —— 说明两处都得有，缺一处就还是崩。
+
+### 5.20 窗口两端写反、以及从前头之前找起，这两处答的不是 java 那一族（已修）
+
+- `subList(from, to)` 的 from > to：java 的 `AbstractList.subListRangeCheck` 答
+  **IllegalArgumentException**（「fromIndex(x) > toIndex(y)」），COMO 一路答
+  `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`。改成 `Vector::SubList` 在两端本身都是位置
+  （from 不小于 0、to 不大于现在的长度）而 from > to 时答 `E_ILLEGAL_ARGUMENT_EXCEPTION`；
+  两端不是位置的那两种（from < 0、to > 长度）仍旧答越界 —— 与 java 检查的先后一致。
+- `indexOf(o, fromIndex)` 的 fromIndex < 0：java 是在 `elementData[i]` 上越界，答
+  **ArrayIndexOutOfBoundsException**，而且**无论线上有没有东西都答**（空向量也答，因为
+  `i < elementCount` 这头是先看的）；COMO 答 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`。改成
+  `E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION`。
+
+改了两条既有的断言，都记在 §6.6：`TestASubListIsAViewOfTheList` 里的 `SubList(3, 2)`、
+`TestAnElementIsFoundFromAPlaceTheCallerStates` 里的 `IndexOf(BoxInt(0), -1, index)`。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1646,6 +1694,69 @@ import 了 `java.security.*`**，换个 package 名 `javac` 直接就能编（�
 的东西这里答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，而 java 的签名只收 `UUID`（编译期就挡住
 了），这一条没有对应的 java 答案可比。
 
+
+### 6.6 CVector 与 Android 那份 java.util.Vector 的逐值对照（本轮）
+
+迁自 harmony 的 `VectorTest`（61 个方法）里的：`test_add*`、`test_addElement*`、
+`test_capacity`、`test_clear`、`test_contains*`、`test_copyInto`、`test_elementAtI`、
+`test_ensureCapacityI`、`test_equals*`、`test_firstElement`、`test_lastElement`、`test_getI`、
+`test_hashCode`、`test_indexOf*`、`test_insertElementAt*`、`test_isEmpty`、
+`test_lastIndexOf*`、`test_remove*`、`test_removeAll*`、`test_removeElement*`、`test_set*`、
+`test_setElementAt*`、`test_setSizeI`、`test_size`、`test_subListII`、`test_toArray`、
+`test_toString`、`test_trimToSize`、`test_clone`。**7 例（19 → 26）**：
+
+- **`TheRoomBehindTheLineIsTheOneTheJavaOneMakes`** 143 条：造的时候带的房间与步长、没有
+  步长时的翻倍、被告知要造的房间、还回去的房间、被指定要有的长度。
+- **`WhatEveryOperationLeavesBehindIsWhatTheJavaOneLeaves`** 530 条：106 个操作 × 5 条线
+  （空的、一个元素的、三个的、三个中间有个洞的、五个的），每条都对 java 给出的
+  「交回什么 / 之后多长 / 之后写成什么」；被拒的那几条对着 `!` 后面那个名字。
+- **`WhatEveryLineIsWrittenAsAndHashedInto`** 8 条：文字与哈希（`31*h +` 元素自己的哈希，
+  按 java 的 int 回绕）。
+- **`WhichLinesAreTheSameLine`** 49 对：与另一个 vector、与另一个不是 vector 的 list，
+  外加「与不在的东西」「与不是线的东西」两条。
+- **`WhatTheWindowOnTheLineHolds`** 9 条：窗口里是什么，以及两端不是位置、或写反了时答什么。
+- **`WhatBreaksTheWindowOnTheLine`** 19 条：哪一种改动把窗口打破（含 `trimToSize` 与
+  `ensureCapacity` 这两个只问房间的），哪一种不打破（改写已经在的元素）。
+- **`WhatIsCopiedOutOfTheLine`** 20 条：`toArray()` 的长度与内容，以及 `copyInto` 到四种
+  宽窄的数组（太窄的不填进一部分，直接拒）。
+
+**第四台 Android 真值机**：`libcore/ojluni/src/main/java/java/util/Vector.java` 只 import 了
+`java.util.function.*`，换个 package 名就编过了 —— 只有一处要动：`Collections.synchronizedList(
+subList, this)` 那个两参的形式不对外，换成一参的（外面看不出差别）。
+`V25.java` 与 `append_vector.py` 在 /home/xilong/hd8t/tmp/jprobe/ 与 /home/xilong/hd8t/tmp/。
+
+**两个坑（本轮踩到的，都浪费过时间）**：(1) 造出来交给 `addAll` 之类的那个集合**得用
+AutoPtr 接住** —— `CollectionOf` 原来写 `return ICollection::Probe(list);`，那个 ArrayList
+随函数返回就没了，里面的元素跟着没了，线上留下的是野指针（打印出来是 0）。
+(2) 表里的字母要**整段**换成数字：`addAll` 那一列装的是一段规格（"x,y"）不是一个元素，
+按元素换就成了 `atoi("x") = 0`，全线答 0。
+
+**改了两条既有的断言（记录在此）**：`TestASubListIsAViewOfTheList` 的 `SubList(3, 2)` 从
+`E_INDEX_OUT_OF_BOUNDS_EXCEPTION` 改成 `E_ILLEGAL_ARGUMENT_EXCEPTION`；
+`TestAnElementIsFoundFromAPlaceTheCallerStates` 的 `IndexOf(BoxInt(0), -1, index)` 从
+`E_INDEX_OUT_OF_BOUNDS_EXCEPTION` 改成 `E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION`。这两条原来
+断言的正是 §5.20 那两个缺陷的形状。
+
+**七组变异**（脚本 `/home/xilong/hd8t/tmp/mut25.sh`，每组改一处实现、重编 libcore、跑
+`testVector`，全部转红）：
+
+| 变异 | 转红的用例 |
+|---|---|
+| `AddAll` 不记自己做的改动 | `WhatBreaksTheWindowOnTheLine`（连带 2 例） |
+| `Grow` 没有步长时不再翻倍 | `TheRoomBehindTheLineIsTheOneTheJavaOneMakes`（连带 4 例） |
+| `SubList` 收下写反的两端 | `WhatTheWindowOnTheLineHolds`（连带 4 例） |
+| `IndexOf` 答线的越界而不是表的越界 | `WhatEveryOperationLeavesBehind...`（连带 4 例） |
+| `InsertElementAt` 少挪一个 | 同上（连带 4 例） |
+| `AbstractCollection::ToString` 又去问不存在的迭代器 | 真崩（rc=139） |
+| 同步包装又不管背后那个说什么 | 真崩（rc=139） |
+
+**仍未迁的**：`setSize(-1)` —— harmony 的 `test_setSizeI` 断言它抛
+ArrayIndexOutOfBoundsException，COMO 也拒（既有的 `TestTheRoomBehindTheList` 断言着），
+**可 Android 8 自己那份实现（ojluni 的 `Vector.setSize`）根本不看负数**，会把长度留成 -1。
+Android 自己的测试与自己当前的实现在这条上是矛盾的，没有单一真值可照抄，表里不收。
+`toArray(T[])` 那一条（填进调用者给的数组、多出来的位置写 null）在 COMO 的接口面上没有
+对应物 —— `IVector::ToArray` 只有「交出一个数组」和「按接口交出一个数组」两种 —— 也不收。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -1903,3 +2014,4 @@ DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 �
 testURI 21/21。
 **2026-10-15（第二十三批，CMessageFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **2998** 例（本轮 +9：messageformat 22→31。上一轮是 2989）。testMessageFormat 31/31（上一轮 22）。
 **2026-10-15（第二十四批，CUUID）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3006** 例（本轮 +8：uuid 12→19、testBugHuntUUID 7→8。上一轮是 2998）。testUUID 19/19（上一轮 12）。
+**2026-10-15（第二十五批，CVector）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3013** 例（本轮 +7：vector 19→26。上一轮是 3006）。testVector 26/26（上一轮 19）。
