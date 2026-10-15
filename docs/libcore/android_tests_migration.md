@@ -2269,6 +2269,33 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
    修掉 5 个实现缺陷；不适用与未迁的原因逐条记在
    `docs/libcore/jsr166_tests_migration.md`。
 
+9. **本轮（第三十批）逐类查过「真值机搭不搭得起来」（结论写在这里，省得后面几轮
+   重头试一遍）**：
+   - `CStack` **能**：`java/util/Stack.java` 与它 extends 的 `Vector.java`（第二十五批
+     拷过）一起换 package 名就编过。已按真值逐条核过，无缺陷。
+   - `CDate` **能**：`java/util/Date.java` 加整套 `sun.util.calendar`（7 个文件）换
+     package 名，再补三处（见 §6.11）就编过。已迁 6 例。
+   - `CBigInteger` **不能**：`libcore/luni/.../java/math/BigInteger.java` 的算术全在
+     `java.math.BigInt` 上，而 `BigInt` 走 `NativeBN`（native，OpenSSL 的 BN），
+     `libcore.util.NativeAllocationRegistry` 也是同一回事 —— **拷出来跑不起来**。
+     要真值只能退回桌面 JDK 的 `java.math.BigInteger`，而 COMO 这一份是照 harmony
+     那一版手写的，两者不是同一份实现；既有 66 例又已经把 `BigIntegerTest` 的 32 个
+     方法（含构造器边界、进制、数组、素数、被拒的那一族）都盖住了，所以没做。
+   - `CLocale` **只有一半**：`java/util/Locale.java` 加 `sun.util.locale`（ojluni，
+     纯 Java）能编，但 `libcore.icu.ICU` 只能留桩；而 ICU 那十个方法
+     （`getDisplay{Language,Script,Country,Variant}`、`getISO3{Language,Country}`、
+     `getISO{Countries,Languages}`、`getAvailableLocales`、`setDefaultLocale`）
+     **正好是 harmony `LocaleTest` 27 个方法里那 14 个要问的**。剩下 13 个（三个
+     构造器、clone、equals、getLanguage/getCountry/getVariant、toString、hashCode、
+     ROOT、getDefault/setDefault）真值拿得到，但既有 19 例全盖住了。
+   - `CSimpleDateFormat` **不能**：`import android.icu.text.*`（它自己那个
+     `android.icu.text.SimpleDateFormat` 就是拿来干活的，字段的类型也在那边），而这棵树
+     里**根本没有 android.icu** —— 它是独立的
+     framework jar，`/home/xilong/Android80` 下只有 libcore 与 ojluni，连源码都没有。
+   - `CDecimalFormatSymbols` **不能**：`import libcore.icu.LocaleData` +
+     `libcore.icu.ICU`，格式化符号（小数点、分组号、货币号…）最终落在 ICU 的数据上；
+     桩出来就是自己编数据，那不是真值。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 1. **七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**：
