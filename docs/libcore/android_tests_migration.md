@@ -110,7 +110,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      resolve、relativize、比较矩阵、equals、hashCode），见 §6.3 |
 | CLong | LongTest | 44 | 20 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。哈希那一条是「高半折进低半」，所以 Long(-1)
                      答 0 而 Long(1<<32) 答 1。见 §6.2 |
-| CProperties | PropertiesTest | 42 | 31 | 部分迁移 | 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
+| CProperties | PropertiesTest | 42 | 44 | 部分迁移 | 本轮 13 例（§6.8），并修掉三处（§5.24）| 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
@@ -1294,6 +1294,29 @@ java 的 `ChoiceFormat.hashCode()` 是「有几个 limit，异或上最后一段
 改法同 §5.16：文件内 static `HashAsJavaDoesOf(text)`，按 unsigned 算再转回 java 的
 signed int，非 BMP 按代理对两个码元算。
 
+### 5.24 名字或值不是字符串时，写出去与列出来都不拒绝（已修，三处）
+
+java 的 `store()` / `save()` / `list()` 明说：表里有哪个名字或哪个值不是 `String`，
+就把整张表答 `ClassCastException`（`store0` 里是 `String val = (String)vo`，`list` 里是
+`String key = e.nextElement()`）。COMO 三处都是照 `ICharSequence::Probe` 取值的：一个
+`Integer` 拿不到这一面，`CoreUtils::Unbox(nullptr)` 便交回一个空串，写出来的一行是
+`a=` —— 一个读得出来、却不是这张表说过的那个值，而调用方拿到的是 NOERROR。
+
+改法：`Store0` 与两个 `List` 在写下、列出一对之前先问 `IString::Probe`（与既有的
+`EnumerateStringProperties` 同一问法），拿不到就答 `como::core::E_CLASS_CAST_EXCEPTION`，
+一个字节都不再写。
+
+**同一族的另一处**：`SetProperty(key, value)` 收下「值不在那里」的那次调用（java 的
+`Hashtable.put` 对空值答 `NullPointerException`），照旧把它装箱成空串存进去 —— 存下的
+是一个再也问不出它原本是「没有」的值。现在名字或值有一个不在那里就答
+`como::core::E_NULL_POINTER_EXCEPTION`。
+
+改前对照（同一台机器，新用例）：把 `Properties.cpp` 换成 HEAD 版重编 libcore，
+13 例里 6 例红 —— `WhatStoreWritesOutToAWriter` / `ToAStream`、`WhatSaveWritesOut` 里
+「一个值是数字 7」那一条（期望 `ClassCastException`，改前 ec=NOERROR），
+`WhatSettingAPairAnswersWith` 里 `setProperty("a", 什么都没有)`（期望
+`NullPointerException`，改前 ec=NOERROR），以及 listing 的那两条。改后 44/44。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1858,6 +1881,45 @@ Android 自己的测试与自己当前的实现在这条上是矛盾的，没有
 （`readObject` 那条 `InvalidObjectException`）；`format(Object, ...)` 那一支里
 `NumberFormat` / `Date` 被转调的那一半（`IFormat` 面上的 `Format(Object)` 本轮没碰）。
 
+### 6.8 CProperties 与 Android 那份 java.util.Properties 的逐值对照（本轮）
+
+**第六台真值机**：`libcore/ojluni/src/main/java/java/util/Properties.java` 只有
+`loadFromXML` / `storeToXML` 依赖同包的 `XMLUtils`，把这两个方法删掉、换个 package 名，
+`javac` 就编过（`/home/xilong/hd8t/tmp/jprobe/and6/`；探针 `P27.java` → `p27.txt`，
+256 行）。COMO 那两个方法走的是 `XMLUtils::Save` / `Load` 另一条路，本轮没碰。
+
+13 例（testProperties 31 → 44），全是表驱动：`WhatEveryTextIsReadAs` 与
+`WhatEveryTextOfAReaderIsReadAs`（字节流与字符流各 40 条文本：注释行、续行、
+`\uXXXX`、`=` `:` 空格三种分隔、行首行尾的空白）、`WhatStoreWritesOutToAWriter` /
+`ToAStream`、`WhatSaveWritesOut`、`WhatAHeadingIsWrittenAs`（13 种注释）、
+`WhatIsAnsweredForAKey` 与 `...WhenACallerAsksForItsOwn`（含默认值链与「默认值为空」）、
+`WhatSettingAPairAnswersWith`、`WhatTheNamesOfTheSettingsAre`、
+`WhatTheNamesOfTheSettingsWhoseValuesAreStringsAre`、
+`WhatAListingWritesOutToAPrintStream` / `...PrintWriter`。
+
+**逐条对过的 java 事实**（写同类测试会再用）：
+
+- 写到 Writer 时字符原样写（中文就是中文），写到 OutputStream 时按 ISO-8859-1 写 ——
+  `escapeUnicode` 只在写字节那一支打开，于是中文变成 `\u4E2D\u6587`，两边共 20 条。
+  `save` 与 `store(OutputStream)` 逐字节相同。
+- 写出去的文本**一定以换行结尾**，所以 java 的 `split("\n", -1)` 比「按换行切开」多切出
+  一个空串来；期望里排在第一个的那个空串不是笔误。
+- 日期行在注释之后写（注释为 null 时也有），形状是 `#` + 三个字母 + 空格 + 三个字母 +
+  空格 + 两位的日子；两边都按这个形状换成 `#<date>` 再比。
+- 注释里的 `\n` 与 `\r` 是**真的换行**（并给接下来的那一行补一个 `#`），`\t` 是真的
+  制表符，反斜杠不转义；只有 > U+00FF 的字符才写成 `\uXXXX`。
+- `getProperty` 找不到就答 null；带默认值那支连「默认值本身是 null」也照样答 null。
+- `propertyNames` 把默认值链上的名字一并交回，`stringPropertyNames` 只交回名字与值
+  都是字符串的那些 —— 值不是字符串的那一对两个都不算。
+- 值不是字符串的 `store` / `save` / `list`，以及 `setProperty(k, null)`，见 §5.24。
+
+**本轮踩到的三个坑**：(1) `String::Substring(charStart, charEnd)` 的第二个参数是
+**到哪儿为止**（不含那一个），不是「要几个」—— 按长度写会静默拿到空串，症状是键都在
+而值全空。(2) `CStringWriter` 要按 `IID_IStringWriter` 造出来、再 `IWriter::Probe`
+交给 `Store`；按别的接口造出来却当 `IWriter` 用，会调到另一张表上去，进程当场没。
+(3) 真值表里「没有」写作 `~`，而 java 的 `String.valueOf(null)` 写的是 `null` —— 那一列
+要过一遍 `ans()`，否则一整列期望都错位。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2117,3 +2179,4 @@ testURI 21/21。
 **2026-10-15（第二十四批，CUUID）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3006** 例（本轮 +8：uuid 12→19、testBugHuntUUID 7→8。上一轮是 2998）。testUUID 19/19（上一轮 12）。
 **2026-10-15（第二十五批，CVector）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3013** 例（本轮 +7：vector 19→26。上一轮是 3006）。testVector 26/26（上一轮 19）。
 **2026-10-15（第二十六批，CChoiceFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3021** 例（本轮 +8：choiceformat 11→19。上一轮是 3013）。testChoiceFormat 19/19（上一轮 11）。
+**2026-10-15（第二十七批，CProperties）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3034** 例（本轮 +13：properties 31→44。上一轮是 3021）。testProperties 44/44（上一轮 31）。
