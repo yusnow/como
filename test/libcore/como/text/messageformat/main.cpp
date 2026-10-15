@@ -42,6 +42,9 @@
 #include "como/text/NumberFormat.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <stdlib.h>
+#include "como.core.IDouble.h"
+#include "como.core.IInteger.h"
 
 using namespace como;
 using como::core::CoreUtils;
@@ -690,6 +693,629 @@ TEST(MessageFormatTest, TheAmountIsWrittenTheWayItsKindIsWritten)
                 << patterns[kind];
     }
 }
+
+//--------------------------------------------------------------------------
+// Held against the java.text.MessageFormat of Android's libcore: what every
+// pattern writes, what every text is read as, what the pattern comes back as,
+// what is handed out for each place, what a place can be given, and whether
+// two workings are the same working. The answers are printed by
+// /home/xilong/hd8t/tmp/jprobe/M23.java on this machine, which runs Android's
+// own MessageFormat, compiled on its own from
+// /home/xilong/Android80/libcore/ojluni/src/main/java/java/text/MessageFormat.java
+// with three adaptations that touch nothing it writes: an Android only two
+// argument exception constructor, the four helpers java.text.Format keeps for
+// its subclasses, and the package private fields of ParsePosition. What fills
+// the places is the NumberFormat, the DateFormat and the ChoiceFormat of the
+// JDK it runs on, so a pattern that asks for a number or a day says in the
+// pattern itself how it is to be written, and the place is always the US one.
+// (harmony's MessageFormatTest: test_ConstructorLjava_lang_String,
+// test_formatLjava_lang_Object, test_formatToCharacterIteratorLjava_lang_Object,
+// test_parseLjava_lang_String, test_parseLjava_lang_StringLjava_text_ParsePosition,
+// test_getFormats, test_getFormatsByArgumentIndex, test_setFormat,
+// test_setFormatByArgumentIndex, test_toPattern, test_equalsLjava_lang_Object,
+// test_hashCode and test_clone.)
+//--------------------------------------------------------------------------
+
+using como::core::IInteger;
+using como::core::ILong;
+using como::core::IDouble;
+using como::text::E_PARSE_EXCEPTION;
+
+/**
+ * The things a pattern is given, written the way the truth file writes them:
+ * i:5 is an Integer, l:5 a Long, d:1.5 a Double, s:abc a String, t:123 is a
+ * Date that many milliseconds after the beginning of 1970, and n: is nothing
+ * at all.
+ */
+static Array<IInterface*> ArgumentsFrom(
+    /* [in] */ const char* encoded)
+{
+    if ('\0' == encoded[0]) {
+        return Array<IInterface*>(0);
+    }
+
+    Integer count = 1;
+    for (const char* p = encoded; *p != '\0'; p++) {
+        if ('|' == *p) {
+            count++;
+        }
+    }
+
+    Array<IInterface*> args(count);
+    String all(encoded);
+    Integer start = 0;
+    Integer at = 0;
+    for (Integer i = 0; i <= all.GetLength(); i++) {
+        if (i < all.GetLength() && all.GetChar(i) != '|') {
+            continue;
+        }
+
+        String one = all.Substring(start, i);
+        start = i + 1;
+        String rest = one.GetLength() > 2 ? one.Substring(2) : String("");
+        const char* text = rest.string();
+        switch (one.GetChar(0)) {
+            case 'i': {
+                AutoPtr<IInteger> boxed =
+                        CoreUtils::Box((Integer)strtoll(text, nullptr, 10));
+                args.Set(at++, boxed.Get());
+                break;
+            }
+            case 'l': {
+                AutoPtr<ILong> boxed = CoreUtils::Box((Long)strtoll(text, nullptr, 10));
+                args.Set(at++, boxed.Get());
+                break;
+            }
+            case 'd': {
+                AutoPtr<IDouble> boxed = CoreUtils::Box((Double)strtod(text, nullptr));
+                args.Set(at++, boxed.Get());
+                break;
+            }
+            case 's': {
+                AutoPtr<ICharSequence> boxed = CoreUtils::Box(text);
+                args.Set(at++, boxed.Get());
+                break;
+            }
+            case 't': {
+                AutoPtr<IDate> date;
+                CDate::New(strtoll(text, nullptr, 10),
+                        IID_IDate, (IInterface**)&date);
+                args.Set(at++, date.Get());
+                break;
+            }
+            default:
+                args.Set(at++, nullptr);
+                break;
+        }
+    }
+    return args;
+}
+
+/**
+ * One thing that came out of a reading, written the way the truth file writes
+ * it: the kind of it, then what it holds.
+ */
+static String ValueOf(
+    /* [in] */ IInterface* value)
+{
+    if (nullptr == value) {
+        return String("null");
+    }
+
+    AutoPtr<ICharSequence> asText = ICharSequence::Probe(value);
+    if (asText != nullptr) {
+        String written;
+        asText->ToString(written);
+        return String("String:") + written;
+    }
+
+    String written;
+    IObject::Probe(value)->ToString(written);
+    if (IInteger::Probe(value) != nullptr) {
+        return String("Integer:") + written;
+    }
+    if (ILong::Probe(value) != nullptr) {
+        return String("Long:") + written;
+    }
+    if (IDouble::Probe(value) != nullptr) {
+        return String("Double:") + written;
+    }
+    return String("?") + written;
+}
+
+/**
+ * All that came out of a reading, written one after the other.
+ */
+static String ValuesOf(
+    /* [in] */ Array<IInterface*>& values)
+{
+    String written("");
+    for (Integer i = 0; i < values.GetLength(); i++) {
+        if (i > 0) {
+            written += String("|");
+        }
+        written += ValueOf(values[i]);
+    }
+    return written;
+}
+
+/**
+ * What a way of writing is, in the word the truth file uses for it.
+ */
+static String KindOfFormat(
+    /* [in] */ IFormat* format)
+{
+    if (nullptr == format) {
+        return String("-");
+    }
+    if (IChoiceFormat::Probe(format) != nullptr) {
+        return String("choice");
+    }
+    if (INumberFormat::Probe(format) != nullptr) {
+        return String("number");
+    }
+    if (IDateFormat::Probe(format) != nullptr) {
+        return String("date");
+    }
+    return String("other");
+}
+
+static String KindsOfFormats(
+    /* [in] */ Array<IFormat*>& formats)
+{
+    String written("");
+    for (Integer i = 0; i < formats.GetLength(); i++) {
+        if (i > 0) {
+            written += String(",");
+        }
+        written += KindOfFormat(formats[i]);
+    }
+    return written;
+}
+
+/**
+ * Every pattern writes what Android's MessageFormat writes for it: the same
+ * places, filled in the same order, with the quoted parts standing for
+ * themselves and a place that is given nothing written as "null".
+ */
+TEST(MessageFormatTest, EveryPatternWritesWhatTheJavaOneWrites)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        const char* arguments;
+        const char* written;
+    }
+     CASES[] = {
+        { "noargs", "", "noargs" },
+        { "{0}", "s:abc", "abc" },
+        { "{0}", "i:5", "5" },
+        { "{0}", "n:", "null" },
+        { "{0}", "d:1.5", "1.5" },
+        { "{0}", "l:123456789012", "123,456,789,012" },
+        { "There are {0} files", "i:5", "There are 5 files" },
+        { "{0}; {0}; {0}", "i:1", "1; 1; 1" },
+        { "a{0}b", "s:x", "axb" },
+        { "{1} {0}", "s:a|s:b", "b a" },
+        { "{0} and {1}", "s:one|s:two", "one and two" },
+        { "{1,number} {0}", "i:7|i:8", "8 7" },
+        { "{0,number,#.##}", "d:1234.5678", "1234.57" },
+        { "{0,number,#.##}", "d:1234.5", "1234.5" },
+        { "{0,number,#,##}", "d:1234.5678", "12,35" },
+        { "{0,number,#.0}", "d:1.0", "1.0" },
+        { "{0,number,percent}", "d:0.456", "46%" },
+        { "{0,number,integer}", "d:1234.56", "1,235" },
+        { "{0,number,currency}", "d:1234.5", "$1,234.50" },
+        { "{0,choice,0#none|1#one|1<many}", "i:0", "none" },
+        { "{0,choice,0#none|1#one|1<many}", "i:1", "one" },
+        { "{0,choice,0#none|1#one|1<many}", "i:3", "many" },
+        { "{0,choice,-1#negative|0#zero|1#positive}", "i:-5", "negative" },
+        { "a''b", "", "a'b" },
+        { "'{'{0}'}'", "i:1", "{1}" },
+        { "Don't", "", "Dont" },
+        { "'{0}'", "i:1", "{0}" },
+        { "'{0}' {1}", "i:1|s:x", "{0} x" },
+        { "{0,date,yyyy-MM-dd}", "t:1234567890000", "2009-02-14" },
+        { "{0,time,HH:mm:ss}", "t:1234567890000", "07:31:30" },
+        { "{0,date,yyyy-MM-dd} {1,time,HH:mm:ss}", "t:1234567890000|t:0", "2009-02-14 08:00:00" },
+        { "{0} {1}", "i:1", "1 {1}" },
+        { "{0}-{1}-{2}", "s:a|s:b|s:c", "a-b-c" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        Array<IInterface*> arguments = ArgumentsFrom(c.arguments);
+        EXPECT_STREQ(c.written, FormattedMessage(format, arguments).string())
+                << c.pattern;
+    }
+}
+
+/**
+ * What the pattern is comes back the way Android's MessageFormat puts it back,
+ * and what it is holding for each place is handed out - once in the order the
+ * places stand in the text, once in the order of the things they are given.
+ */
+TEST(MessageFormatTest, ThePatternAndWhatIsHeldForEachPlaceComeBackAsJavaPutsThem)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        const char* comesBackAs;
+        Integer numberInOrder;
+        const char* kindsInOrder;
+        Integer numberByArgument;
+        const char* kindsByArgument;
+    }
+     CASES[] = {
+        { "{0}", "{0}", 1, "-", 1, "-" },
+        { "{0,number}", "{0,number}", 1, "number", 1, "number" },
+        { "{0,number,percent}", "{0,number,percent}", 1, "number", 1, "number" },
+        { "{0,number,integer}", "{0,number,integer}", 1, "number", 1, "number" },
+        { "{0,number,currency}", "{0,number,currency}", 1, "number", 1, "number" },
+        { "{0,date}", "{0,date}", 1, "date", 1, "date" },
+        { "{0,time}", "{0,time}", 1, "date", 1, "date" },
+        { "{0,date,short}", "{0,date,short}", 1, "date", 1, "date" },
+        { "{0,time,full}", "{0,time,full}", 1, "date", 1, "date" },
+        { "{0,choice,0#none|1#one}", "{0,choice,0.0#none|1.0#one}", 1, "choice", 1, "choice" },
+        { "a''b", "a''b", 0, "", 0, "" },
+        { "'{'{0}", "'{'{0}", 1, "-", 1, "-" },
+        { "{1} {0}", "{1} {0}", 2, "-,-", 2, "-,-" },
+        { "{0}; {0}; {0}", "{0}; {0}; {0}", 3, "-,-,-", 1, "-" },
+        { "noargs", "noargs", 0, "", 0, "" },
+        { "{0,date,yyyy-MM-dd}", "{0,date,yyyy-MM-dd}", 1, "date", 1, "date" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        String pattern;
+        ASSERT_EQ(NOERROR, format->ToPattern(pattern));
+        EXPECT_STREQ(c.comesBackAs, pattern.string()) << c.pattern;
+
+        Array<IFormat*>* inOrder = nullptr;
+        EXPECT_EQ(NOERROR, format->GetFormats(&inOrder));
+        Array<IFormat*> formats;
+        if (nullptr != inOrder) {
+            formats = *inOrder;
+            delete inOrder;
+        }
+        EXPECT_EQ(c.numberInOrder, formats.GetLength()) << c.pattern;
+        EXPECT_STREQ(c.kindsInOrder, KindsOfFormats(formats).string())
+                << c.pattern;
+
+        Array<IFormat*>* byArgument = nullptr;
+        EXPECT_EQ(NOERROR, format->GetFormatsByArgumentIndex(&byArgument));
+        Array<IFormat*> byArgumentFormats;
+        if (nullptr != byArgument) {
+            byArgumentFormats = *byArgument;
+            delete byArgument;
+        }
+        EXPECT_EQ(c.numberByArgument, byArgumentFormats.GetLength()) << c.pattern;
+        EXPECT_STREQ(c.kindsByArgument, KindsOfFormats(byArgumentFormats).string())
+                << c.pattern;
+    }
+}
+
+/**
+ * What is read out of a text is what Android's MessageFormat reads out of it:
+ * the same things, of the same kinds (a number read through a plain place
+ * comes out as text, one read through a number place comes out as a Long, and
+ * what a choice place reads is the very next number above the limit it stood
+ * on), and the reading stops and starts at the same place.
+ */
+TEST(MessageFormatTest, WhatIsReadOutOfATextIsWhatTheJavaOneReads)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        const char* text;
+        const char* read;
+        Boolean refused;
+    }
+     CASES[] = {
+        { "There are {0} files", "There are 5 files", "String:5", false },
+        { "{0}", "abc", "String:abc", false },
+        { "{0,number,#.##}", "1234.57", "Double:1234.57", false },
+        { "{0,number}", "1234", "Long:1234", false },
+        { "a{0}b", "axyb", "String:xy", false },
+        { "{1} {0}", "b a", "String:a|String:b", false },
+        { "{0,choice,0#none|1#one|1<many}", "many", "Double:1.0000000000000002", false },
+        { "{0,choice,0#none|1#one|1<many}", "none", "Double:0.0", false },
+        { "noargs", "noargs", "", false },
+        { "{0}x", "5y", "<ParseException>", true },
+        { "{0}", "", "<ParseException>", true },
+        { "{0,number,integer}", "1,235", "Long:1235", false },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        Array<IInterface*>* resultsHeld = nullptr;
+        ECode ec = format->Parse(String(c.text), &resultsHeld);
+        if (c.refused) {
+            // A text that does not follow the pattern is not read, and that is
+            // said in the answer, not in an empty answer
+            EXPECT_EQ(E_PARSE_EXCEPTION, ec) << c.pattern;
+            continue;
+        }
+        ASSERT_EQ(NOERROR, ec) << c.pattern;
+        Array<IInterface*> results;
+        if (nullptr != resultsHeld) {
+            results = *resultsHeld;
+            delete resultsHeld;
+        }
+        EXPECT_STREQ(c.read, ValuesOf(results).string()) << c.pattern;
+    }
+}
+
+TEST(MessageFormatTest, TheReadingStopsAndStartsWhereTheJavaOneStopsAndStarts)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        const char* text;
+        const char* read;
+        Boolean nothingRead;
+        Integer index;
+        Integer errorIndex;
+    }
+     CASES[] = {
+        { "There are {0} files", "There are 5 files", "String:5", false, 17, -1 },
+        { "{0}", "abc", "String:abc", false, 3, -1 },
+        { "{0,number,#.##}", "1234.57", "Double:1234.57", false, 7, -1 },
+        { "{0,number}", "1234", "Long:1234", false, 4, -1 },
+        { "a{0}b", "axyb", "String:xy", false, 4, -1 },
+        { "{1} {0}", "b a", "String:a|String:b", false, 3, -1 },
+        { "{0,choice,0#none|1#one|1<many}", "many", "Double:1.0000000000000002", false, 4, -1 },
+        { "{0,choice,0#none|1#one|1<many}", "none", "Double:0.0", false, 4, -1 },
+        { "noargs", "noargs", "", false, 6, -1 },
+        { "{0}x", "5y", "null", true, 0, 0 },
+        { "{0}", "", "String:", false, 0, -1 },
+        { "{0,number,integer}", "1,235", "Long:1235", false, 5, -1 },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        AutoPtr<IParsePosition> position;
+        ASSERT_EQ(NOERROR, CParsePosition::New(
+                0, IID_IParsePosition, (IInterface**)&position));
+
+        Array<IInterface*>* resultsHeld = nullptr;
+        ASSERT_EQ(NOERROR, format->Parse(String(c.text), position, &resultsHeld));
+        Array<IInterface*> results;
+        if (nullptr != resultsHeld) {
+            results = *resultsHeld;
+            delete resultsHeld;
+        }
+        if (c.nothingRead) {
+            // Nothing was read, and that is said by handing back an array
+            // that is not there, not by an answer that is not NOERROR
+            EXPECT_TRUE(results.IsNull()) << c.pattern;
+        }
+        else {
+            EXPECT_STREQ(c.read, ValuesOf(results).string()) << c.pattern;
+        }
+
+        Integer index = -1;
+        ASSERT_EQ(NOERROR, position->GetIndex(index));
+        EXPECT_EQ(c.index, index) << c.pattern;
+
+        Integer errorIndex = 0;
+        ASSERT_EQ(NOERROR, position->GetErrorIndex(errorIndex));
+        EXPECT_EQ(c.errorIndex, errorIndex) << c.pattern;
+    }
+}
+
+/**
+ * A place can be given a way of writing of its own, either by the place it
+ * stands in or by the number of the thing it is given, and what is written is
+ * what Android's MessageFormat writes - a way of writing given by the number
+ * follows the place wherever it stands.
+ */
+TEST(MessageFormatTest, APlaceIsGivenItsWayOfWritingByItsPlace)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        Integer place;
+        const char* wayOfWriting;
+        const char* arguments;
+        const char* written;
+    }
+     CASES[] = {
+        { "{0}", 0, "0#none|1#one|1<many", "i:1", "one" },
+        { "{0}", 0, "0#none|1#one|1<many", "i:0", "none" },
+        { "{0} {1}", 0, "0#none|1#one|1<many", "i:1|s:x", "one x" },
+        { "{0} {1}", 1, "0#none|1#one|1<many", "s:x|i:1", "x one" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        // Asked for by the face a place is given (IFormat), not by the face
+        // of a choice: asking for one face and holding it by another leaves a
+        // pointer that is not the thing it is held as
+        AutoPtr<IFormat> way;
+        ASSERT_EQ(NOERROR, CChoiceFormat::New(String(c.wayOfWriting),
+                IID_IFormat, (IInterface**)&way));
+        ASSERT_EQ(NOERROR, format->SetFormat(c.place, way));
+
+        Array<IInterface*> arguments = ArgumentsFrom(c.arguments);
+        EXPECT_STREQ(c.written, FormattedMessage(format, arguments).string())
+                << c.pattern;
+    }
+}
+
+TEST(MessageFormatTest, APlaceIsGivenItsWayOfWritingByTheThingItIsGiven)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        Integer thing;
+        const char* wayOfWriting;
+        const char* arguments;
+        const char* written;
+    }
+     CASES[] = {
+        { "{1} {0}", 1, "0#none|1#one|1<many", "s:a|i:1", "one a" },
+        { "{1} {0}", 0, "0#none|1#one|1<many", "i:1|s:a", "a one" },
+        { "{0,number,#.##}", 0, "0#none|1#one|1<many", "i:1", "one" },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        // Asked for by the face a place is given (IFormat), not by the face
+        // of a choice: asking for one face and holding it by another leaves a
+        // pointer that is not the thing it is held as
+        AutoPtr<IFormat> way;
+        ASSERT_EQ(NOERROR, CChoiceFormat::New(String(c.wayOfWriting),
+                IID_IFormat, (IInterface**)&way));
+        ASSERT_EQ(NOERROR, format->SetFormatByArgumentIndex(c.thing, way));
+
+        Array<IInterface*> arguments = ArgumentsFrom(c.arguments);
+        EXPECT_STREQ(c.written, FormattedMessage(format, arguments).string())
+                << c.pattern;
+    }
+}
+
+/**
+ * Two workings of the same pattern are the same working and two of different
+ * patterns are not, and the number a working answers is the one Android's
+ * MessageFormat answers - which is the number of the text that is left when
+ * the places are taken out of the pattern, not of the pattern as it was
+ * written.
+ */
+TEST(MessageFormatTest, TwoWorkingsOfOnePatternAreTheSameWorking)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* one;
+        const char* other;
+        Boolean same;
+    }
+     CASES[] = {
+        { "{0}", "{0}", true },
+        { "{0}", "{1}", false },
+        { "{0}", "noargs", false },
+        { "{0,number}", "{0,number}", true },
+        { "{0,number}", "{0}", false },
+        { "a''b", "a''b", true },
+        { "{0}; {0}", "{0}; {0}; {0}", false },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.one), us,
+                IID_IMessageFormat, (IInterface**)&format));
+        AutoPtr<IMessageFormat> other;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.other), us,
+                IID_IMessageFormat, (IInterface**)&other));
+
+        Boolean same = false;
+        ASSERT_EQ(NOERROR, IObject::Probe(format)->Equals(other, same));
+        EXPECT_EQ(c.same, same) << c.one << " against " << c.other;
+    }
+}
+
+TEST(MessageFormatTest, TheNumberOfAWorkingIsTheOneTheJavaOneAnswers)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        Long hash;
+    }
+     CASES[] = {
+        { "{0}", 0 },
+        { "{1}", 0 },
+        { "noargs", -1040247266 },
+        { "{0,number}", 0 },
+        { "a''b", 94524 },
+        { "{0}; {0}; {0}", 1790282 },
+        { "{0,choice,0#none|1#one}", 0 },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ASSERT_EQ(NOERROR, CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format));
+
+        Long hash = 0;
+        ASSERT_EQ(NOERROR, IObject::Probe(format)->GetHashCode(hash));
+        EXPECT_EQ(c.hash, hash) << c.pattern;
+    }
+}
+
+/**
+ * What is no pattern at all is refused: a place that is opened and never shut,
+ * a kind of writing there is no such thing as, and a place numbered below the
+ * first. A lone closing brace and a choice with one number in it are no
+ * pattern either, but they are let through.
+ */
+TEST(MessageFormatTest, WhatIsNoPatternAtAllIsRefused)
+{
+    AutoPtr<ILocale> us = NewUsLocale();
+    ASSERT_TRUE(us != nullptr);
+
+    struct {
+        const char* pattern;
+        Boolean accepted;
+    }
+     CASES[] = {
+        { "{0", false },
+        { "}", true },
+        { "{0,number,integer", false },
+        { "Invalid {1,foobar} format descriptor!", false },
+        { "{0,foobar}", false },
+        { "{0,choice,1}", true },
+        { "{", false },
+        { "{0,number,#.##", false },
+        { "{-1}", false },
+    };
+
+    for (const auto& c : CASES) {
+        AutoPtr<IMessageFormat> format;
+        ECode ec = CMessageFormat::New(String(c.pattern), us,
+                IID_IMessageFormat, (IInterface**)&format);
+        if (c.accepted) {
+            EXPECT_EQ(NOERROR, ec) << c.pattern;
+        }
+        else {
+            EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec) << c.pattern;
+        }
+    }
+}
+
 
 int main(int argc, char** argv)
 {

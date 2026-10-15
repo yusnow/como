@@ -620,10 +620,42 @@ ECode MessageFormat::Equals(
     return NOERROR;
 }
 
+/**
+ * The number java answers for a text: 31 times what there is so far, plus the
+ * character, wrapped the way a java int wraps. It is computed unsigned,
+ * because wrapping a signed integer is not defined in C++, and handed back as
+ * the number a java int of those bits would be - a hash that runs past what an
+ * int can hold is a negative number in java. What java holds as two char of a
+ * surrogate pair is counted as those two.
+ *
+ * java.text.MessageFormat answers this number for the text that is left when
+ * the places are taken out of the pattern, which is what is held here as
+ * mPattern. A String's own number is not wrapped the way java wraps it, so it
+ * cannot be asked instead.
+ */
+static Long HashAsJavaDoesOf(
+    /* [in] */ const String& text)
+{
+    unsigned h = 0;
+    Integer n = text.GetLength();
+    for (Integer i = 0; i < n; i++) {
+        Char c = text.GetChar(i);
+        if (c < 0x10000) {
+            h = 31u * h + static_cast<unsigned>(c);
+        }
+        else {
+            unsigned u = static_cast<unsigned>(c) - 0x10000u;
+            h = 31u * h + (0xD800u + (u >> 10));
+            h = 31u * h + (0xDC00u + (u & 0x3FFu));
+        }
+    }
+    return static_cast<Long>(static_cast<Integer>(h));
+}
+
 ECode MessageFormat::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = mPattern.GetHashCode();
+    hash = HashAsJavaDoesOf(mPattern);
     return NOERROR;
 }
 
