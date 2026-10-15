@@ -52,6 +52,13 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 |---|---|---|
 | `CConcurrentHashMap` | 是 | 接口 `IConcurrentHashMap`，无 Java 8 默认方法 |
 | `CConcurrentLinkedQueue` | 是 | 接口 `IConcurrentLinkedQueue`，无 `ToArray(a)` 重载 |
+| `CDelayQueue` | 是 | 新接口 `IDelayed`（什么时候到期、先后怎么排 —— java 那边是
+  `Delayed extends Comparable<Delayed>`，这里的接口不互相继承，所以两句都问这一张）
+  + coclass；一并服务 `IBlockingQueue` / `IQueue` / `ICollection`。只有到期的才交出去，
+  但「有多少」「走一遍」「按等于什么取走」「一次清空」都管着没到期的（java 如此）。
+  不会说到期的东西一律拒收（`E_CLASS_CAST_EXCEPTION`）。带超时的 `Offer`：java 不看
+  时间也不看单位并给空单位答 true，这里按本库 `IBlockingQueue` 的契约答
+  `E_NULL_POINTER_EXCEPTION` |
 | `CLinkedTransferQueue` | 是 | 新接口 `ITransferQueue`（转交那五个方法），一并服务
   `IBlockingQueue` / `IQueue` / `ICollection`；无界，放进去从不等待。「没人来就把东西
   取回去」（超时与中断都如此）照 java 做了 —— 它自己的说明里没写这句。带超时的
@@ -117,6 +124,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
 | ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 12（新增） | 56 | 已迁移并通过（3 例不适用） |
 | LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
+| DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
@@ -128,8 +136,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 79 个文件 | 2882 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **220** | **274** | |
+| 其余 78 个文件 | 2837 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **235** | **313** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -245,6 +253,35 @@ JDK）：空的时候各答什么、放进去从不等（无界，一万次照�
 等与不等、一次倒进另一个集合、以及四条线程同时交 8000 个（一个不丢、一个不重
 复）。
 
+### 4.8 `DelayQueueTest.java`（45 → 迁 39，不适用 3，未覆盖 3）
+
+不适用：`testToArray2`、`testToArray1_BadArg`（都要 `toArray(T[])`，这个队列只按
+自己造的数组回答）、`testPollInExecutor`（这棵树没有 Executor）。
+
+未覆盖：`testAddAllSelf`（把队列自己加进自己）、`testDrainToWithActivePut`（一边
+放一边倒）、构造器那几个组合里没单写的两支。
+
+15 例自写（`/home/xilong/hd8t/tmp/jprobe/St8.java` 上先跑过 JDK）：空的时候各答
+什么（Take 不问 —— 它会等到永远）、放进去了但还没到期的**也在里头**、Peek 答下一
+个要到期的那个（哪怕它还没到期 —— java 的说明里明写这句）、Poll 在没到期时答空、
+按到期的先后交出（后放进去但更早到期的先出来）、带时间的等与不等（含非正数超
+时）、中断把等待结束（Take 与带时间的 Poll 各一，东西留在队里）、后来才来的线程
+拿到它、一次倒出去**只倒已经到期的**、按「等于什么」取走与走一遍都够得着没到期的、
+`toArray` 含没到期的、成批的三种问法、「什么时候到期」是**每次都问**的（把时间推
+后它就继续被等 —— java 的 `testDelay` 问的就是这个）、四条线程同时放 2000 个（一
+个不丢、一个不重复）、以及同一个对象按三张脸问。
+
+其中「不会说到期的东西一律拒收」这一处 java 没有现成答案可抄：java 里是类型参数
+说 `DelayQueue<E extends Delayed>`，根本问不出来；它是在拿 `Delayed` 的地方拿到别
+的才抛 `ClassCastException`。这里答 `E_CLASS_CAST_EXCEPTION`，写进了 coclass 注释
+与用例。「带超时的 `Offer` 给空单位」与前两批同：java 不看时间与单位（它无界、从
+不等待）并答 true，这里按本库 `IBlockingQueue` 的契约答
+`E_NULL_POINTER_EXCEPTION`。
+
+用例里的元素是自己写的 `MyDelay`（照 java 那份测试里的小类）：它实现 `IDelayed`，
+用 `SyncObject` 打底、`COMO_INTERFACE_IMPL_1` 落地 —— 测试目录里不借助 CDL 也能
+实现一张生成的接口，这一招前几批用过（`copyonwrite` 里的 `Counted`）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -259,10 +296,11 @@ JDK）：空的时候各答什么、放进去从不等（无界，一万次照�
    `removeIf`/`parallelStream` 不适用；后者的契约可以分派到各个集合类。
 4. **`TimeUnitTest.java`（17）**：COMO 没有 `TimeUnit`，但它的换算表是纯数值，
    要不要为它单开一个类属项目层面决定。
-5. 其余 79 个文件（2882 个方法）：COMO 没有对应实现，记不适用。
-   （这两轮把 `ConcurrentLinkedDequeTest.java`（62）与
-   `LinkedTransferQueueTest.java`（56）从中挪出去了，「其余」这一行与合计按实测
-   重算：此前 398 + 3072 与合计 3398 对不上，现 516 + 2882 = 3398。）
+5. 其余 78 个文件（2837 个方法）：COMO 没有对应实现，记不适用。
+   （这四轮把 `ConcurrentLinkedDequeTest.java`（62）、
+   `LinkedTransferQueueTest.java`（56）与 `DelayQueueTest.java`（45）从中挪出去了，
+   「其余」这一行与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现
+   561 + 2837 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 

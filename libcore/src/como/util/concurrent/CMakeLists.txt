@@ -30,6 +30,7 @@ set(SOURCES
     CopyOnWriteArrayList.cpp
     CountDownLatch.cpp
     CyclicBarrier.cpp
+    DelayQueue.cpp
     Exchanger.cpp
     CopyOnWriteArraySet.cpp
     ConcurrentSkipListMap.cpp

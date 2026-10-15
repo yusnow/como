@@ -93,6 +93,7 @@ include "como/util/concurrent/IConcurrentMap.cdl"
 include "como/util/concurrent/IThreadLocalRandom.cdl"
 include "como/util/concurrent/ITimeUnit.cdl"
 include "como/util/concurrent/ITransferQueue.cdl"
+include "como/util/concurrent/IDelayed.cdl"
 include "como/util/concurrent/Exceptions.cdl"
 include "como/util/concurrent/IExecutor.cdl"
 include "como/util/concurrent/IFuture.cdl"
@@ -2708,6 +2709,61 @@ coclass CArrayBlockingQueue
     Constructor(
         [in] Integer capacity,
         [in] Boolean fair);
+
+    interface IBlockingQueue;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
+ * The coclass of a queue whose elements only come out once their time has
+ * come, the counterpart of java.util.concurrent.DelayQueue, see libcore/luni
+ * java/util/concurrent/DelayQueue.java.
+ *
+ * What it holds is asked, every time the queue asks, how long it is until it
+ * comes due, and is only handed out once that answer is not positive: Poll
+ * answers nothing while the first of them has not come due, though Peek still
+ * answers that one, and Take waits until it has. What is asked of it as a
+ * collection counts everything in it, whether it has come due or not, and the
+ * walk over it hands out those too; only taking out waits.
+ *
+ * What comes out first is the least of what is in it, the order the elements
+ * themselves say by IDelayed::CompareTo, which is what java calls the natural
+ * order of a Delayed.
+ *
+ * It has no end: what goes in never waits for room, and every call that puts
+ * something in answers true. It holds no null element, and holds nothing that
+ * does not answer IDelayed at all - that one is refused with
+ * E_CLASS_CAST_EXCEPTION, which is what java raises there; in java it is the
+ * type parameter that says so and it cannot even be asked.
+ *
+ * One answer here is this library's own and not java's: java's DelayQueue pays
+ * no attention to the time or to the way of counting it that Offer is given -
+ * it has no end, so it never waits, and it answers true for a null way of
+ * counting as well. This one keeps the contract that IBlockingQueue declares
+ * in this library, and answers E_NULL_POINTER_EXCEPTION for a null unit.
+ */
+[
+    version(0.1.0)
+]
+coclass CDelayQueue
+{
+    //@CDelayQueue_1#
+    /**
+     * Creates one that is empty.
+     */
+    Constructor();
+
+    //@CDelayQueue_2#
+    /**
+     * Creates one holding what the collection holds. A collection that is
+     * nothing, or that holds a null element or one that does not answer
+     * IDelayed, is refused: E_NULL_POINTER_EXCEPTION for the former two and
+     * E_CLASS_CAST_EXCEPTION for the last, which is what java raises there.
+     */
+    Constructor(
+        [in] ICollection* c);
 
     interface IBlockingQueue;
     interface IQueue;

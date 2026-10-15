@@ -202,6 +202,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCountDownLatch.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCyclicBarrier.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExchanger.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CDelayQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CReentrantReadWriteLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CStampedLock.cpp
