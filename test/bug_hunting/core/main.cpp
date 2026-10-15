@@ -891,14 +891,16 @@ TEST(BitSetBoundary, EmptySet)
 
 TEST(UuidBoundary, FromStringRejectsWhatIsNotAUuid)
 {
+    // A group of another width is not one of these: java takes the text apart
+    // at the dashes and reads each of the five pieces, so a piece of eleven or
+    // thirteen digits is read, and so is a text with a dash behind its last
+    // piece. What is not read is a text that does not come apart into five
+    // pieces, or one whose pieces are no hexadecimal numbers.
     const char* notUuids[] = {
         "",
         "-",
         "not-a-uuid",
-        "00000000-0000-0000-0000-00000000000",      // one short
-        "00000000-0000-0000-0000-0000000000000",    // one long
         "00000000-0000-0000-0000-00000000000g",     // not a hex digit
-        "00000000-0000-0000-0000-000000000000-",
         "0000000000000000000000000000000000",        // no dashes
         "{00000000-0000-0000-0000-000000000000}",    // braces
         "00000000-0000-0000-0000-000000000000 extra",

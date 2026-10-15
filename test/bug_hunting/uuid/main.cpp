@@ -271,14 +271,22 @@ TEST(UUIDProperty, TheSameHalvesAreTheSameUUID)
 /**
  * The length of the text: one short of what it has to be, one long, and
  * nothing at all.
+ *
+ * The width of a group is not asked about. java takes the text apart at the
+ * dashes and reads each of the five pieces as a hexadecimal number, so a piece
+ * of eleven or thirteen digits is read as well and is filled out to the width
+ * of its place when it is written again; the pieces of no characters at all
+ * that stand behind the last dash are not counted, so a text with a dash
+ * behind its last piece is the text without it. Those are held by
+ * GroupsOfAnotherWidthAreTheSameUUID below, as what they are: the very same
+ * UUID as the one of thirty six characters. What is not read is a text that
+ * does not come apart into five pieces, or a piece that is no number at all.
  */
 TEST(UUIDBoundary, LengthsAroundTheOneThatIsRight)
 {
     const char* NOT_ONE[] = {
         "",
         "-",
-        "00000000-0000-0000-0000-00000000000",   // 35
-        "00000000-0000-0000-0000-0000000000000", // 37
         "000000000000000000000000000000000000",   // no dashes
         "------------------------------------",
         "00000000-0000-0000-0000-00000000000g",
@@ -295,6 +303,39 @@ TEST(UUIDBoundary, LengthsAroundTheOneThatIsRight)
         ECode ec = UUIDFactory::FromString(String(NOT_ONE[i]), id);
         EXPECT_TRUE(FAILED(ec)) << "read as a UUID: " << NOT_ONE[i];
         EXPECT_TRUE(id == nullptr) << "handed out anyway: " << NOT_ONE[i];
+    }
+}
+
+/**
+ * A group of another width than the one it is written in is read all the same,
+ * and so is a text with a dash behind its last piece: both are the UUID they
+ * stand for, and what comes back is the text of thirty six characters.
+ */
+TEST(UUIDBoundary, GroupsOfAnotherWidthAreTheSameUUID)
+{
+    const char* ANOTHER_WIDTH[] = {
+        "00000000-0000-0000-0000-00000000000",       // 35, the last group of 11
+        "00000000-0000-0000-0000-0000000000000",     // 37, the last group of 13
+        "00000000-0000-0000-0000-000000000000-",     // a dash behind the last one
+        "00000000-0000-0000-0000-0000000000000-",    // both of those together
+        "0-0-0-0-0",                                 // five groups of one digit
+        "1-1-1-1-1"
+    };
+    const char* WRITTEN[] = {
+        "00000000-0000-0000-0000-000000000000",
+        "00000000-0000-0000-0000-000000000000",
+        "00000000-0000-0000-0000-000000000000",
+        "00000000-0000-0000-0000-000000000000",
+        "00000000-0000-0000-0000-000000000000",
+        "00000001-0001-0001-0001-000000000001"
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(ANOTHER_WIDTH) / sizeof(ANOTHER_WIDTH[0])); i++) {
+        AutoPtr<IUUID> id;
+        ECode ec = UUIDFactory::FromString(String(ANOTHER_WIDTH[i]), id);
+        ASSERT_EQ(NOERROR, ec) << "not read: " << ANOTHER_WIDTH[i];
+        ASSERT_TRUE(id != nullptr) << ANOTHER_WIDTH[i];
+        EXPECT_STREQ(WRITTEN[i], TextOf(id).string()) << ANOTHER_WIDTH[i];
     }
 }
 

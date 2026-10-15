@@ -425,40 +425,95 @@ ECode UUID::FromString(
     return NOERROR;
 }
 
+/**
+ * Reads one of the five pieces of the text as a hexadecimal number, the way
+ * java reads it: every character has to be a digit of base sixteen, and the
+ * number has to be one a Long can hold, so a piece of more than sixteen digits
+ * is only read when the digits that stand before them are zeros.
+ */
+static ECode ParseGroup(
+    /* [in] */ const String& group,
+    /* [out] */ ULong& value)
+{
+    Integer length = group.GetLength();
+    if (length == 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    ULong result = 0;
+    for (Integer i = 0; i < length; i++) {
+        Integer digit = Character::Digit(group.GetChar(i), 16);
+        if (digit < 0) {
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        // 0x07FFFFFFFFFFFFFF is the last number that can still be moved four
+        // digits to the left without running out of what a Long can hold
+        if (result > 0x07FFFFFFFFFFFFFFULL) {
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        result = (result << 4) | (ULong)digit;
+    }
+    value = result;
+    return NOERROR;
+}
+
 ECode UUID::Parse(
     /* [in] */ const String& name,
     /* [out] */ Long& mostSigBits,
     /* [out] */ Long& leastSigBits)
 {
-    static const Integer GROUPS[] = {8, 4, 4, 4, 12};
+    if (name.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
-    if (name.GetLength() != 36) {
+    // java.util.UUID takes the text apart at the dashes and reads each of the
+    // five pieces as a hexadecimal number. The pieces are not asked to be of
+    // any width - only to be five of them, and to be numbers - so a piece may
+    // be shorter than the form it is written in, or long enough to run into
+    // the piece before it. The pieces of no characters at all that stand at
+    // the end are not counted, the way java's String.split leaves them out:
+    // a text with a dash behind its last piece is the text without it.
+    Integer dashes = 0;
+    Integer length = name.GetLength();
+    for (Integer i = 0; i < length; i++) {
+        if (name.GetChar(i) == U'-') {
+            dashes++;
+        }
+    }
+
+    Array<String> groups(dashes + 1);
+    Integer number = 0;
+    Integer begin = 0;
+    for (Integer i = 0; i <= length; i++) {
+        if ((i == length) || (name.GetChar(i) == U'-')) {
+            groups.Set(number++, name.Substring(begin, i));
+            begin = i + 1;
+        }
+    }
+    while ((number > 0) && (groups[number - 1].GetLength() == 0)) {
+        number--;
+    }
+
+    if (number != 5) {
         Logger::E("UUID", "Invalid UUID string: %s.", name.string());
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    Long groups[5];
-    Integer index = 0;
+    ULong pieces[5];
     for (Integer i = 0; i < 5; i++) {
-        if ((i > 0) && (name.GetChar(index++) != (Char)'-')) {
-            Logger::E("UUID", "Invalid UUID string: %s.", name.string());
-            return E_ILLEGAL_ARGUMENT_EXCEPTION;
-        }
-
-        Long value = 0;
-        for (Integer j = 0; j < GROUPS[i]; j++, index++) {
-            Integer digit = Character::Digit(name.GetChar(index), 16);
-            if (digit < 0) {
-                Logger::E("UUID", "Invalid UUID string: %s.", name.string());
-                return E_ILLEGAL_ARGUMENT_EXCEPTION;
-            }
-            value = (value << 4) | digit;
-        }
-        groups[i] = value;
+        FAIL_RETURN(ParseGroup(groups[i], pieces[i]));
     }
 
-    mostSigBits = (groups[0] << 32) | (groups[1] << 16) | groups[2];
-    leastSigBits = (groups[3] << 48) | groups[4];
+    // The pieces are put together without a mask, so that a piece that is
+    // wider than its place runs into the one before it the way java lets it
+    ULong most = pieces[0];
+    most = (most << 16) | pieces[1];
+    most = (most << 16) | pieces[2];
+    ULong least = pieces[3];
+    least = (least << 48) | pieces[4];
+
+    mostSigBits = (Long)most;
+    leastSigBits = (Long)least;
     return NOERROR;
 }
 
