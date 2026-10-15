@@ -20,6 +20,9 @@
 #include "como.util.IIterator.h"
 #include "como.util.IStack.h"
 #include "como.util.IVector.h"
+#include <comoobj.h>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 
 using namespace como;
@@ -438,6 +441,149 @@ TEST(StackTest, TestTheCloneIsAStackOfItsOwn)
     EXPECT_EQ(2, size);
 }
 
+/**
+ * One run of things asked of a stack, and what the Android stack answers to
+ * each of them. The calls of one run are separated by the first control
+ * character, and so are the answers. A thing that is not there is written
+ * with a tilde, and an empty stack that is asked for its top answers
+ * with the name of what the source throws.
+ */
+struct StackScenario
+{
+    const char* calls;
+    const char* answers;
+};
+
+static const StackScenario STACK_SCENARIOS[] = {
+    { "empty", "true" },
+    { "peek", "EmptyStackException" },
+    { "pop", "EmptyStackException" },
+    { "search:a", "-1" },
+    { "push:a\001empty\001size\001toString", "a\001false\0011\001[a]" },
+    { "push:~\001empty\001size\001toString", "null\001false\0011\001[null]" },
+    { "push:a\001push:b\001push:c\001peek\001pop\001pop\001size\001toString", "a\001b\001c\001c\001c\001b\0011\001[a]" },
+    { "push:a\001push:b\001search:a\001search:b\001search:c", "a\001b\0012\0011\001-1" },
+    { "push:a\001push:b\001push:a\001search:a", "a\001b\001a\0011" },
+    { "push:~\001push:a\001search:~\001pop\001pop\001empty", "null\001a\0012\001a\001null\001true" },
+    { "push:a\001push:b\001pop\001pop\001empty\001size\001toString", "a\001b\001b\001a\001true\0010\001[]" },
+    { "push:a\001push:b\001pop\001pop\001pop", "a\001b\001b\001a\001EmptyStackException" },
+    { "push:a\001pop\001peek", "a\001a\001EmptyStackException" },
+    { "push:a\001push:b\001peek\001peek\001size", "a\001b\001b\001b\0012" },
+};
+
+/** The things of one run, one behind the other. */
+static std::vector<String> PiecesOf(const String& s)
+{
+    std::vector<String> pieces;
+    String rest = s;
+    while (true) {
+        Integer at = rest.IndexOf((Char)0x01);
+        if (at < 0) {
+            pieces.push_back(rest);
+            break;
+        }
+        pieces.push_back(rest.Substring(0, at));
+        rest = rest.Substring(at + 1, rest.GetLength());
+    }
+    return pieces;
+}
+
+/** What a stack answers to one thing asked of it. */
+static String OneAnswer(
+    /* [in] */ IStack* stack,
+    /* [in] */ const String& call,
+    /* [out] */ Boolean& asked)
+{
+    asked = true;
+    Integer at = call.IndexOf(U':');
+    String name = at < 0 ? call : call.Substring(0, at);
+    String arg = at < 0 ? String() : call.Substring(at + 1, call.GetLength());
+    AutoPtr<IInterface> value = arg.Equals(String("~"))
+            ? nullptr : IInterface::Probe(CoreUtils::Box(arg));
+    if (name.Equals(String("push"))) {
+        AutoPtr<IInterface> pushed;
+        ECode ec = stack->Push(value, pushed);
+        if (FAILED(ec)) {
+            asked = false;
+            return String();
+        }
+        return Object::ToString(pushed);
+    }
+    if (name.Equals(String("pop")) || name.Equals(String("peek"))) {
+        AutoPtr<IInterface> top;
+        ECode ec = name.Equals(String("pop")) ? stack->Pop(top) : stack->Peek(top);
+        if (ec == E_EMPTY_STACK_EXCEPTION) {
+            return String("EmptyStackException");
+        }
+        if (FAILED(ec)) {
+            asked = false;
+            return String();
+        }
+        return Object::ToString(top);
+    }
+    if (name.Equals(String("search"))) {
+        Integer index = -2;
+        ECode ec = stack->Search(value, index);
+        if (FAILED(ec)) {
+            asked = false;
+            return String();
+        }
+        return String(std::to_string(index).c_str());
+    }
+    if (name.Equals(String("empty"))) {
+        Boolean empty = false;
+        ECode ec = stack->Empty(empty);
+        if (FAILED(ec)) {
+            asked = false;
+            return String();
+        }
+        return String(empty ? "true" : "false");
+    }
+    if (name.Equals(String("size"))) {
+        Integer size = -1;
+        ECode ec = IVector::Probe(stack)->GetSize(size);
+        if (FAILED(ec)) {
+            asked = false;
+            return String();
+        }
+        return String(std::to_string(size).c_str());
+    }
+    if (name.Equals(String("toString"))) {
+        return Object::ToString(stack);
+    }
+    asked = false;
+    return String();
+}
+
+/**
+ * Each thing the Android stack test asks of a stack, asked in the same
+ * order and answered the same way: what is pushed comes back out of push,
+ * what is taken is the topmost, peek leaves it there, search tells how far
+ * from the top it stands, and an empty stack refuses to show its top.
+ */
+TEST(StackTest, WhatAStackAnswersToEachThingAskedOfIt)
+{
+    for (const StackScenario& c : STACK_SCENARIOS) {
+        AutoPtr<IStack> stack = NewStack();
+        ASSERT_TRUE(stack != nullptr);
+        std::vector<String> calls = PiecesOf(String(c.calls));
+        std::vector<String> expected = PiecesOf(String(c.answers));
+        if (calls.size() != expected.size()) {
+            EXPECT_EQ(calls.size(), expected.size()) << c.calls;
+            continue;
+        }
+        for (size_t i = 0;  i < calls.size();  i++) {
+            Boolean asked = true;
+            String answer = OneAnswer(stack, calls[i], asked);
+            if (!asked) {
+                EXPECT_TRUE(asked) << c.calls << " / " << calls[i].string();
+                continue;
+            }
+            EXPECT_STREQ(expected[i].string(), answer.string())
+                    << c.calls << " / " << calls[i].string();
+        }
+    }
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

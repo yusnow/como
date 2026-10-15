@@ -24,6 +24,10 @@
 #include "como/util/TimeZone.h"
 #include "libcore.h"
 #include <comosp.h>
+#include <comoobj.h>
+#include <cstdlib>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 
 using namespace como;
@@ -542,6 +546,352 @@ TEST(DateTest, TestTheDateIsDescribed)
     EXPECT_STREQ("12 Aug 1995 13:30:00 GMT", laterGmt.string());
 }
 
+/**
+ * One moment, and what the Android date says its parts are in one zone:
+ * the year counted from 1900, the month counted from 0, the day of the
+ * month, the day of the week counted from Sunday, the hour, the minute,
+ * the second, and how far the zone of the process stands from Greenwich
+ * at that moment, in minutes and eastward.
+ */
+struct FieldsCase
+{
+    Long millis;
+    const char* zone;
+    const char* parts;
+};
+
+static const FieldsCase FIELDS_OF_A_MOMENT[] = {
+    { 0LL, "GMT", "70,0,1,4,0,0,0,0" },
+    { -1LL, "GMT", "69,11,31,3,23,59,59,0" },
+    { 1LL, "GMT", "70,0,1,4,0,0,0,0" },
+    { 1000LL, "GMT", "70,0,1,4,0,0,1,0" },
+    { -1000LL, "GMT", "69,11,31,3,23,59,59,0" },
+    { 86399000LL, "GMT", "70,0,1,4,23,59,59,0" },
+    { 951782400000LL, "GMT", "100,1,29,2,0,0,0,0" },
+    { 1234567890123LL, "GMT", "109,1,13,5,23,31,30,0" },
+    { -2208988800000LL, "GMT", "0,0,1,1,0,0,0,0" },
+    { 253402300799999LL, "GMT", "8099,11,31,5,23,59,59,0" },
+    { -62135596800000LL, "GMT", "-1899,0,3,1,0,0,0,0" },
+    { 4102444800000LL, "GMT", "200,0,1,5,0,0,0,0" },
+    { 0LL, "America/New_York", "69,11,31,3,19,0,0,300" },
+    { -1LL, "America/New_York", "69,11,31,3,18,59,59,300" },
+    { 1LL, "America/New_York", "69,11,31,3,19,0,0,300" },
+    { 1000LL, "America/New_York", "69,11,31,3,19,0,1,300" },
+    { -1000LL, "America/New_York", "69,11,31,3,18,59,59,300" },
+    { 86399000LL, "America/New_York", "70,0,1,4,18,59,59,300" },
+    { 951782400000LL, "America/New_York", "100,1,28,1,19,0,0,300" },
+    { 1234567890123LL, "America/New_York", "109,1,13,5,18,31,30,300" },
+    { -2208988800000LL, "America/New_York", "-1,11,31,0,19,0,0,300" },
+    { 253402300799999LL, "America/New_York", "8099,11,31,5,18,59,59,300" },
+    { -62135596800000LL, "America/New_York", "-1899,0,2,0,19,0,0,300" },
+    { 4102444800000LL, "America/New_York", "199,11,31,4,19,0,0,300" },
+    { 0LL, "Asia/Shanghai", "70,0,1,4,8,0,0,-480" },
+    { -1LL, "Asia/Shanghai", "70,0,1,4,7,59,59,-480" },
+    { 1LL, "Asia/Shanghai", "70,0,1,4,8,0,0,-480" },
+    { 1000LL, "Asia/Shanghai", "70,0,1,4,8,0,1,-480" },
+    { -1000LL, "Asia/Shanghai", "70,0,1,4,7,59,59,-480" },
+    { 86399000LL, "Asia/Shanghai", "70,0,2,5,7,59,59,-480" },
+    { 951782400000LL, "Asia/Shanghai", "100,1,29,2,8,0,0,-480" },
+    { 1234567890123LL, "Asia/Shanghai", "109,1,14,6,7,31,30,-480" },
+    { 253402300799999LL, "Asia/Shanghai", "8100,0,1,6,7,59,59,-480" },
+    { -62135596800000LL, "Asia/Shanghai", "-1899,0,3,1,8,0,0,-480" },
+    { 4102444800000LL, "Asia/Shanghai", "200,0,1,5,8,0,0,-480" },
+};
+
+/** One part of a moment set to a value, and the moment that makes. */
+struct SettersCase
+{
+    const char* spec;
+    Long millis;
+    const char* zone;
+    Long time;
+    const char* parts;
+};
+
+static const SettersCase WHEN_A_PART_IS_SET[] = {
+    { "setYear:100", 951782400000LL, "GMT", 951782400000LL, "100,1,29,2,0,0,0,0" },
+    { "setYear:100", -2208988800000LL, "GMT", 946684800000LL, "100,0,1,6,0,0,0,0" },
+    { "setMonth:0", 951782400000LL, "GMT", 949104000000LL, "100,0,29,6,0,0,0,0" },
+    { "setMonth:0", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setMonth:11", 951782400000LL, "GMT", 978048000000LL, "100,11,29,5,0,0,0,0" },
+    { "setMonth:11", -2208988800000LL, "GMT", -2180131200000LL, "0,11,1,6,0,0,0,0" },
+    { "setDate:1", 951782400000LL, "GMT", 949363200000LL, "100,1,1,2,0,0,0,0" },
+    { "setDate:1", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setDate:31", 951782400000LL, "GMT", 951955200000LL, "100,2,2,4,0,0,0,0" },
+    { "setDate:31", -2208988800000LL, "GMT", -2206396800000LL, "0,0,31,3,0,0,0,0" },
+    { "setHours:0", 951782400000LL, "GMT", 951782400000LL, "100,1,29,2,0,0,0,0" },
+    { "setHours:0", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setHours:23", 951782400000LL, "GMT", 951865200000LL, "100,1,29,2,23,0,0,0" },
+    { "setHours:23", -2208988800000LL, "GMT", -2208906000000LL, "0,0,1,1,23,0,0,0" },
+    { "setMinutes:0", 951782400000LL, "GMT", 951782400000LL, "100,1,29,2,0,0,0,0" },
+    { "setMinutes:0", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setMinutes:59", 951782400000LL, "GMT", 951785940000LL, "100,1,29,2,0,59,0,0" },
+    { "setMinutes:59", -2208988800000LL, "GMT", -2208985260000LL, "0,0,1,1,0,59,0,0" },
+    { "setSeconds:0", 951782400000LL, "GMT", 951782400000LL, "100,1,29,2,0,0,0,0" },
+    { "setSeconds:0", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setSeconds:59", 951782400000LL, "GMT", 951782459000LL, "100,1,29,2,0,0,59,0" },
+    { "setSeconds:59", -2208988800000LL, "GMT", -2208988741000LL, "0,0,1,1,0,0,59,0" },
+    { "setYear:0_setMonth:0_setDate:1_setHours:0_setMinutes:0_setSeconds:0", 951782400000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setYear:0_setMonth:0_setDate:1_setHours:0_setMinutes:0_setSeconds:0", -2208988800000LL, "GMT", -2208988800000LL, "0,0,1,1,0,0,0,0" },
+    { "setYear:100", 951782400000LL, "America/New_York", 951782400000LL, "100,1,28,1,19,0,0,300" },
+    { "setYear:100", -2208988800000LL, "America/New_York", 978307200000LL, "100,11,31,0,19,0,0,300" },
+    { "setMonth:0", 951782400000LL, "America/New_York", 949104000000LL, "100,0,28,5,19,0,0,300" },
+    { "setMonth:0", -2208988800000LL, "America/New_York", -2237846400000LL, "-1,0,31,2,19,0,0,300" },
+    { "setMonth:11", 951782400000LL, "America/New_York", 978048000000LL, "100,11,28,4,19,0,0,300" },
+    { "setMonth:11", -2208988800000LL, "America/New_York", -2208988800000LL, "-1,11,31,0,19,0,0,300" },
+    { "setDate:1", 951782400000LL, "America/New_York", 949449600000LL, "100,1,1,2,19,0,0,300" },
+    { "setDate:1", -2208988800000LL, "America/New_York", -2211580800000LL, "-1,11,1,5,19,0,0,300" },
+    { "setDate:31", 951782400000LL, "America/New_York", 952041600000LL, "100,2,2,4,19,0,0,300" },
+    { "setDate:31", -2208988800000LL, "America/New_York", -2208988800000LL, "-1,11,31,0,19,0,0,300" },
+    { "setHours:0", 951782400000LL, "America/New_York", 951714000000LL, "100,1,28,1,0,0,0,300" },
+    { "setHours:0", -2208988800000LL, "America/New_York", -2209057200000LL, "-1,11,31,0,0,0,0,300" },
+    { "setHours:23", 951782400000LL, "America/New_York", 951796800000LL, "100,1,28,1,23,0,0,300" },
+    { "setHours:23", -2208988800000LL, "America/New_York", -2208974400000LL, "-1,11,31,0,23,0,0,300" },
+    { "setMinutes:0", 951782400000LL, "America/New_York", 951782400000LL, "100,1,28,1,19,0,0,300" },
+    { "setMinutes:0", -2208988800000LL, "America/New_York", -2208988800000LL, "-1,11,31,0,19,0,0,300" },
+    { "setMinutes:59", 951782400000LL, "America/New_York", 951785940000LL, "100,1,28,1,19,59,0,300" },
+    { "setMinutes:59", -2208988800000LL, "America/New_York", -2208985260000LL, "-1,11,31,0,19,59,0,300" },
+    { "setSeconds:0", 951782400000LL, "America/New_York", 951782400000LL, "100,1,28,1,19,0,0,300" },
+    { "setSeconds:0", -2208988800000LL, "America/New_York", -2208988800000LL, "-1,11,31,0,19,0,0,300" },
+    { "setSeconds:59", 951782400000LL, "America/New_York", 951782459000LL, "100,1,28,1,19,0,59,300" },
+    { "setSeconds:59", -2208988800000LL, "America/New_York", -2208988741000LL, "-1,11,31,0,19,0,59,300" },
+    { "setYear:0_setMonth:0_setDate:1_setHours:0_setMinutes:0_setSeconds:0", 951782400000LL, "America/New_York", -2208970800000LL, "0,0,1,1,0,0,0,300" },
+    { "setYear:0_setMonth:0_setDate:1_setHours:0_setMinutes:0_setSeconds:0", -2208988800000LL, "America/New_York", -2208970800000LL, "0,0,1,1,0,0,0,300" },
+    { "setYear:100", 951782400000LL, "Asia/Shanghai", 951782400000LL, "100,1,29,2,8,0,0,-480" },
+    { "setMonth:0", 951782400000LL, "Asia/Shanghai", 949104000000LL, "100,0,29,6,8,0,0,-480" },
+    { "setMonth:11", 951782400000LL, "Asia/Shanghai", 978048000000LL, "100,11,29,5,8,0,0,-480" },
+    { "setDate:1", 951782400000LL, "Asia/Shanghai", 949363200000LL, "100,1,1,2,8,0,0,-480" },
+    { "setDate:31", 951782400000LL, "Asia/Shanghai", 951955200000LL, "100,2,2,4,8,0,0,-480" },
+    { "setHours:0", 951782400000LL, "Asia/Shanghai", 951753600000LL, "100,1,29,2,0,0,0,-480" },
+    { "setHours:23", 951782400000LL, "Asia/Shanghai", 951836400000LL, "100,1,29,2,23,0,0,-480" },
+    { "setMinutes:0", 951782400000LL, "Asia/Shanghai", 951782400000LL, "100,1,29,2,8,0,0,-480" },
+    { "setMinutes:59", 951782400000LL, "Asia/Shanghai", 951785940000LL, "100,1,29,2,8,59,0,-480" },
+    { "setSeconds:0", 951782400000LL, "Asia/Shanghai", 951782400000LL, "100,1,29,2,8,0,0,-480" },
+    { "setSeconds:59", 951782400000LL, "Asia/Shanghai", 951782459000LL, "100,1,29,2,8,0,59,-480" },
+    { "setYear:0_setMonth:0_setDate:1_setHours:0_setMinutes:0_setSeconds:0", 951782400000LL, "Asia/Shanghai", -2209017600000LL, "0,0,1,1,0,0,0,-480" },
+};
+
+/** A moment, and what the Android date writes it as. */
+struct TextCase
+{
+    Long millis;
+    const char* zone;
+    const char* text;
+};
+
+static const TextCase HOW_A_MOMENT_IS_WRITTEN[] = {
+    { 0LL, "America/New_York", "Wed Dec 31 19:00:00 EST 1969" },
+    { -1LL, "America/New_York", "Wed Dec 31 18:59:59 EST 1969" },
+    { 1LL, "America/New_York", "Wed Dec 31 19:00:00 EST 1969" },
+    { 1000LL, "America/New_York", "Wed Dec 31 19:00:01 EST 1969" },
+    { -1000LL, "America/New_York", "Wed Dec 31 18:59:59 EST 1969" },
+    { 86399000LL, "America/New_York", "Thu Jan 01 18:59:59 EST 1970" },
+    { 951782400000LL, "America/New_York", "Mon Feb 28 19:00:00 EST 2000" },
+    { 1234567890123LL, "America/New_York", "Fri Feb 13 18:31:30 EST 2009" },
+    { -2208988800000LL, "America/New_York", "Sun Dec 31 19:00:00 EST 1899" },
+    { 253402300799999LL, "America/New_York", "Fri Dec 31 18:59:59 EST 9999" },
+    { -62135596800000LL, "America/New_York", "Sun Jan 02 19:00:00 EST 1" },
+    { 4102444800000LL, "America/New_York", "Thu Dec 31 19:00:00 EST 2099" },
+};
+
+static const TextCase HOW_A_MOMENT_IS_WRITTEN_IN_GREENWICH[] = {
+    { 0LL, nullptr, "1 Jan 1970 00:00:00 GMT" },
+    { -1LL, nullptr, "31 Dec 1969 23:59:59 GMT" },
+    { 1LL, nullptr, "1 Jan 1970 00:00:00 GMT" },
+    { 1000LL, nullptr, "1 Jan 1970 00:00:01 GMT" },
+    { -1000LL, nullptr, "31 Dec 1969 23:59:59 GMT" },
+    { 86399000LL, nullptr, "1 Jan 1970 23:59:59 GMT" },
+    { 951782400000LL, nullptr, "29 Feb 2000 00:00:00 GMT" },
+    { 1234567890123LL, nullptr, "13 Feb 2009 23:31:30 GMT" },
+    { -2208988800000LL, nullptr, "1 Jan 1900 00:00:00 GMT" },
+    { 253402300799999LL, nullptr, "31 Dec 9999 23:59:59 GMT" },
+    { -62135596800000LL, nullptr, "3 Jan 1 00:00:00 GMT" },
+    { 4102444800000LL, nullptr, "1 Jan 2100 00:00:00 GMT" },
+};
+
+/** Two moments, and how they stand against each other. */
+struct CompareCase
+{
+    Long left;
+    Long right;
+    Boolean before;
+    Boolean after;
+    Boolean equal;
+    Integer compare;
+    Integer hashLeft;
+    Integer hashRight;
+};
+
+static const CompareCase TWO_MOMENTS[] = {
+    { 0LL, 0LL, false, false, true, 0, 0, 0 },
+    { 0LL, 1LL, true, false, false, -1, 0, 1 },
+    { 1LL, 0LL, false, true, false, 1, 1, 0 },
+    { -1LL, 1LL, true, false, false, -1, 0, 1 },
+    { 951782400000LL, 951782400000LL, false, false, true, 0, -1700339491, -1700339491 },
+    { 951782400000LL, 951782400001LL, true, false, false, -1, -1700339491, -1700339492 },
+};
+
+/** A moment, and the hash the Android date makes of it. */
+struct HashCase
+{
+    Long millis;
+    Integer hash;
+};
+
+static const HashCase THE_HASH_OF_A_MOMENT[] = {
+    { 0LL, 0 },
+    { -1LL, 0 },
+    { 1LL, 1 },
+    { 1000LL, 1000 },
+    { -1000LL, 999 },
+    { 86399000LL, 86399000 },
+    { 951782400000LL, -1700339491 },
+    { 1234567890123LL, 1912276436 },
+    { -2208988800000LL, 1375609341 },
+    { 253402300799999LL, -769704568 },
+    { -62135596800000LL, 304934780 },
+    { 4102444800000LL, 751033275 },
+};
+
+/** Puts the zone the process stands in where the truth was taken. */
+static void InZone(const char* zone)
+{
+    AutoPtr<ITimeZone> tz;
+    EXPECT_EQ(NOERROR, TimeZone::GetTimeZone(String(zone), &tz));
+    ASSERT_TRUE(tz != nullptr) << zone;
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(tz));
+}
+
+/** The eight parts of a moment, in the order the table keeps them. */
+static String PartsOf(
+    /* [in] */ IDate* date)
+{
+    Integer year = -1, month = -1, day = -1, weekday = -1, hours = -1,
+            minutes = -1, seconds = -1, offset = -1;
+    EXPECT_EQ(NOERROR, date->GetYear(year));
+    EXPECT_EQ(NOERROR, date->GetMonth(month));
+    EXPECT_EQ(NOERROR, date->GetDate(day));
+    EXPECT_EQ(NOERROR, date->GetDay(weekday));
+    EXPECT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(NOERROR, date->GetMinutes(minutes));
+    EXPECT_EQ(NOERROR, date->GetSeconds(seconds));
+    EXPECT_EQ(NOERROR, date->GetTimezoneOffset(offset));
+    std::string parts;
+    Integer all[] = { year, month, day, weekday, hours, minutes, seconds,
+        offset };
+    for (Integer i = 0;  i < 8;  i++) {
+        if (i > 0) {
+            parts += ',';
+        }
+        parts += std::to_string(all[i]);
+    }
+    return String(parts.c_str());
+}
+
+TEST(DateTest, WhatThePartsOfAMomentAre)
+{
+    for (const FieldsCase& c : FIELDS_OF_A_MOMENT) {
+        InZone(c.zone);
+        AutoPtr<IDate> date = NewDate(c.millis);
+        ASSERT_TRUE(date != nullptr);
+        EXPECT_STREQ(c.parts, PartsOf(date).string())
+                << c.millis << " / " << c.zone;
+    }
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
+}
+
+TEST(DateTest, WhatThePartsAreSetTo)
+{
+    for (const SettersCase& c : WHEN_A_PART_IS_SET) {
+        InZone(c.zone);
+        AutoPtr<IDate> date = NewDate(c.millis);
+        ASSERT_TRUE(date != nullptr);
+        String spec = String(c.spec);
+        String rest = spec;
+        while (rest.GetLength() > 0) {
+            Integer at = rest.IndexOf(U'_');
+            String part = at < 0 ? rest : rest.Substring(0, at);
+            rest = at < 0 ? String() : rest.Substring(at + 1, rest.GetLength());
+            Integer colon = part.IndexOf(U':');
+            String name = part.Substring(0, colon);
+            Integer value = (Integer)strtol(
+                    part.Substring(colon + 1, part.GetLength()).string(),
+                    nullptr, 10);
+            ECode ec = NOERROR;
+            if (name.Equals(String("setYear"))) ec = date->SetYear(value);
+            else if (name.Equals(String("setMonth"))) ec = date->SetMonth(value);
+            else if (name.Equals(String("setDate"))) ec = date->SetDate(value);
+            else if (name.Equals(String("setHours"))) ec = date->SetHours(value);
+            else if (name.Equals(String("setMinutes"))) ec = date->SetMinutes(value);
+            else if (name.Equals(String("setSeconds"))) ec = date->SetSeconds(value);
+            EXPECT_EQ(NOERROR, ec) << c.spec;
+        }
+        Long time = -1;
+        EXPECT_EQ(NOERROR, date->GetTime(time));
+        EXPECT_EQ(c.time, time) << c.spec << " / " << c.millis << " / " << c.zone;
+        EXPECT_STREQ(c.parts, PartsOf(date).string())
+                << c.spec << " / " << c.millis << " / " << c.zone;
+    }
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
+}
+
+TEST(DateTest, WhatAMomentIsWrittenAs)
+{
+    for (const TextCase& c : HOW_A_MOMENT_IS_WRITTEN) {
+        InZone(c.zone);
+        AutoPtr<IDate> date = NewDate(c.millis);
+        ASSERT_TRUE(date != nullptr);
+        EXPECT_STREQ(c.text, Object::ToString(date).string())
+                << c.millis << " / " << c.zone;
+    }
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
+}
+
+TEST(DateTest, WhatAMomentIsWrittenAsInGreenwich)
+{
+    AutoPtr<ITimeZone> keep = TimeZone::GetDefault();
+    for (const TextCase& c : HOW_A_MOMENT_IS_WRITTEN_IN_GREENWICH) {
+        AutoPtr<IDate> date = NewDate(c.millis);
+        ASSERT_TRUE(date != nullptr);
+        String text;
+        EXPECT_EQ(NOERROR, date->ToGMTString(text));
+        EXPECT_STREQ(c.text, text.string()) << c.millis;
+    }
+}
+
+TEST(DateTest, HowTwoMomentsStandAgainstEachOther)
+{
+    for (const CompareCase& c : TWO_MOMENTS) {
+        AutoPtr<IDate> left = NewDate(c.left);
+        AutoPtr<IDate> right = NewDate(c.right);
+        ASSERT_TRUE(left != nullptr);
+        ASSERT_TRUE(right != nullptr);
+        Boolean before = c.before, after = c.after;
+        EXPECT_EQ(NOERROR, left->Before(right, before));
+        EXPECT_EQ(NOERROR, left->After(right, after));
+        EXPECT_EQ(c.before, before) << c.left << " / " << c.right;
+        EXPECT_EQ(c.after, after) << c.left << " / " << c.right;
+        Boolean equal = !c.equal;
+        EXPECT_EQ(NOERROR, AsObject(left)->Equals(right, equal));
+        EXPECT_EQ(c.equal, equal) << c.left << " / " << c.right;
+        Long hash = -1;
+        EXPECT_EQ(NOERROR, AsObject(left)->GetHashCode(hash));
+        EXPECT_EQ((Long)c.hashLeft, hash) << c.left;
+        EXPECT_EQ(NOERROR, AsObject(right)->GetHashCode(hash));
+        EXPECT_EQ((Long)c.hashRight, hash) << c.right;
+    }
+}
+
+TEST(DateTest, WhatTheHashIsMadeOf)
+{
+    for (const HashCase& c : THE_HASH_OF_A_MOMENT) {
+        AutoPtr<IDate> date = NewDate(c.millis);
+        ASSERT_TRUE(date != nullptr);
+        Long hash = -1;
+        EXPECT_EQ(NOERROR, AsObject(date)->GetHashCode(hash));
+        EXPECT_EQ((Long)c.hash, hash) << c.millis;
+    }
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
