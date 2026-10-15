@@ -165,7 +165,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CThreadGroup | ThreadGroupTest | 18 | 5 | 尚未迁移 |  |
 | CStringBuffer | StringBufferTest | 18 | 10 | 尚未迁移 |  |
 | CDateFormatSymbols | DateFormatSymbolsTest | 18 | 6 | 尚未迁移 |  |
-| CUUID | UUIDTest | 18 | 12 | 尚未迁移 |  |
+| CUUID | UUIDTest | 18 | 19 | 部分迁移 | 本轮（第二十四批）：7 例，逐值对照 Android 那份 java.util.UUID；修掉 FromString（§5.17），见 §6.5 |
 | CHashSet | HashSetTest | 18 | 18 | 尚未迁移 |  |
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
 | CChoiceFormat | ChoiceFormatTest | 16 | 11 | 尚未迁移 |  |
@@ -1176,6 +1176,32 @@ java 那个 signed int；非 BMP 的字符按 java 的代理对算两个码元�
 期望 -1040247266、实得 3254720030，改后七条逐字相同。变异：把
 `hash = HashAsJavaDoesOf(mPattern)` 换回 `hash = mPattern.GetHashCode()`，该例立刻红。
 
+
+### 5.17 `UUID::FromString` 读的文本比 java 少一大半（已修）
+
+java.util.UUID 的 `fromString` 是「按破折号切成五段，每段当十六进制数读」：段**没有宽度
+要求**，短一点长一点都读，长到越过前一段也照读（`384000008-cf0-11bd-b23e-10b96e4ef00d`
+的第一段是九位，读出来的最高位就溢出到前半之外，写回来是
+`84000008-0cf0-11bd-b23e-10b96e4ef00d`）；末尾的空段按 `String.split` 的规矩不算，所以
+`0-0-0-0-0-` 与 `0-0-0-0-0` 是同一个。它拒的是两件事：**切不出五段**，与**某一段不是
+数** —— 空段、带符号或自带 0x、以及位数多到超出 Long 能装的
+（`ffffffffffffffff-0-0-0-0`）。
+
+COMO 原来只认 8-4-4-4-12、整好 36 个字符的那一种，其余一律
+`E_ILLEGAL_ARGUMENT_EXCEPTION`。harmony 的 `test_fromString_LString_Exception` 里明写着
+`UUID.fromString("0-0-0-0-0")` 是**可以**的（它拿这句当后面几条的前置），这里却拒了；
+既有的 `TestFromStringOfInvalidForms` 还把这一个形状当「无效写法」断言着。
+
+改法：`Parse` 先按破折号切段、末尾的空段不计，段数不是 5 就拒；每段逐字符
+`Character::Digit(c, 16)`（java 的 `Long.parseLong` 也是按 Unicode 数字认的，所以全角的
+`０` 照样算 0），空段拒，「再挪四位就超出 Long」拒；拼装时不加掩码，越宽的段就照 java
+那样挤进前一段。另补一句：文本本身不在（`String()`）答 `E_NULL_POINTER_EXCEPTION`
+（java 答 NullPointerException，原来会落到「长度不是 36」那条路上去）。
+
+**证据**：`WhatATextIsReadAsIsWhatTheJavaOneReadsItAs` 36 条文本 —— 改前第一条
+`0-0-0-0-0` 就答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（java 收下，写回
+`00000000-0000-0000-0000-000000000000`），改后 36 条逐条与 Android 那份相同。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1559,6 +1585,67 @@ libcore 拷出来，改四处就能被 `javac` 单独编译（比 URI 那台还�
 `formatToCharacterIterator` 那一组对属性表的断言（COMO 的
 `IAttributedCharacterIterator` 面比 java 小）。
 
+
+### 6.5 CUUID 与 Android 那份 java.util.UUID 的逐值对照（本轮）
+
+迁自 harmony 的 `UUIDTest`：`test_fromString`、
+`test_fromString_LString_Exception`、`test_nameUUIDFromBytes`、`test_randomUUID`、
+`test_toString`、`test_version`、`test_variant`、`test_timestamp`、
+`test_clockSequence`、`test_node`、`test_compareTo`、`test_hashCode`、
+`test_equalsObject`。**7 例（12 → 19）**：
+
+- **`WhatATextIsReadAsIsWhatTheJavaOneReadsItAs`** 36 条文本：收下的答出写回去什么样、
+  两半各是多少；拒掉的答 `E_ILLEGAL_ARGUMENT_EXCEPTION`。另有一条：文本本身不在答
+  `E_NULL_POINTER_EXCEPTION`（java 答 NullPointerException）。见 §5.17。
+- **`TheNumberMadeOfANameIsTheOneTheJavaOneMakes`** 12 个名字（没有字节的、一个字节的、
+  长到跨过一块的、中文的、harmony 那十六个字节）→ MD5 之后钉成的那个 UUID（版本 3、
+  Leach-Salz），两半逐位相同 —— COMO 的 MD5 是 `UUID.cpp` 自己写的那一份，值得逐值
+  守着。
+- **`WhatEveryNumberHoldsOfTheMomentItWasMade`** 31 个数：时刻 / 时钟序列 / 节点；不是
+  时间基（版本不是 1）的那 20 个三个都答 `E_UNSUPPORTED_OPERATION_EXCEPTION`（java 抛
+  UnsupportedOperationException）。
+- **`TheTextOfEveryNumberOfEveryKind`** 31 个：写出来是那 36 个字符，且读回来还是同一个
+  数。
+- **`TheNumberOfEveryNumberIsTheOneTheJavaOneAnswers`** 31 个哈希：两半折起来、按 java
+  的 int 回绕，所以是负数和是正数一样常见。
+- **`TheOrderOfEveryPairOfNumbers`** 12×12 = 144 对：先比高半，平了才比低半，两半都当
+  **可能是负数**的数比。
+- **`WhichOfTheseNumbersAreTheSameNumber`** 144 对 `equals`，外加「与不存在的东西比」
+  与「与不是 UUID 的东西比」两条。
+
+**第三台 Android 真值机**：`libcore/ojluni/src/main/java/java/util/UUID.java` **只
+import 了 `java.security.*`**，换个 package 名 `javac` 直接就能编（比 §6.4 那台还省事，
+一行适配都不用），由 `/home/xilong/hd8t/tmp/jprobe/U24.java` 打出 `u24.txt`，
+`append_uuid.py` 读它生成上面这些表。
+
+**改了既有的一条断言（记录在此）**：`TestFromStringOfInvalidForms` 原来断言
+`"1-1-1-1-1"`、`38400000-8cf0-11bd-b23e-10b96e4ef00`（35 字符）、
+`38400000-8cf0-11bd-b23e-10b96e4ef00d0`（37 字符）、`384000008-cf0-11bd-b23e-10b96e4ef00d`
+四条都是「无效写法」，那正是 §5.17 那个缺陷的形状；这四条随实现改成 java 的答案（收下，
+写回 `00000001-0001-0001-0001-000000000001` 等），注释也一并改了。
+
+**八组变异（证明这些新断言咬得住）**，每组改一处实现、重编 libcore、跑 `testUUID`
+（脚本 `/home/xilong/hd8t/tmp/mut24.sh`，全部转红）：
+
+| 变异 | 转红的用例 |
+|---|---|
+| 段里的数超出 Long 也能读 | `WhatATextIsReadAsIsWhatTheJavaOneReadsItAs` |
+| 末尾的空段算进去 | 同上 |
+| 第二段往左挪一个位 | 同上（连带 `TestFromString`、`TestFromStringOfInvalidForms`） |
+| 末段放进前一段的位置 | 同上 |
+| `ToString` 第四组切错位 | `TheTextOfEveryNumberOfEveryKind`（连带 5 例） |
+| 哈希只折低半 | `TheNumberOfEveryNumberIsTheOneTheJavaOneAnswers` |
+| `Variant` 的位数多数一位 | `WhatEveryNumberHoldsOfTheMomentItWasMade`（连带 3 例） |
+| MD5 的起始字改一个 | `TheNumberMadeOfANameIsTheOneTheJavaOneMakes`（连带 2 例） |
+
+第九组「把拼段的 `|` 改成 `+`」**不转红**：表里没有一段宽到与前一段有重叠的位，这两个
+算符在这些数上答同一个结果。所以换成了上面第三条（往左挪一个位）。**变异不转红要先想
+是不是这一处本来就无可观察的差别**，不要直接当成用例没写够。
+
+**仍未迁的**：两条序列化（`ISerializable` 在这一类上还没接）。`CompareTo` 收到不是 UUID
+的东西这里答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，而 java 的签名只收 `UUID`（编译期就挡住
+了），这一条没有对应的 java 答案可比。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -1815,3 +1902,4 @@ DEBUG 日志，会把 gtest 的 `[==========] Running N tests` 那一行插断 �
 2 skipped / **2989** 例（本轮 +8：uri 13→21。上一轮是 2981，再上一轮 2967）。
 testURI 21/21。
 **2026-10-15（第二十三批，CMessageFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **2998** 例（本轮 +9：messageformat 22→31。上一轮是 2989）。testMessageFormat 31/31（上一轮 22）。
+**2026-10-15（第二十四批，CUUID）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3006** 例（本轮 +8：uuid 12→19、testBugHuntUUID 7→8。上一轮是 2998）。testUUID 19/19（上一轮 12）。
