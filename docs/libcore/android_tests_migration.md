@@ -132,7 +132,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CHashtable | HashtableTest | 37 | 35 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
                      values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
                      实现全部正确，见 §6。剩 29 个方法未迁（5 个不适用，见 §7.8） |
-| CPrintWriter | PrintWriterTest | 35 | 12 | 尚未迁移 |  |
+| CPrintWriter | PrintWriterTest | 35 | 19 | 部分迁移 | 本轮 7 例，见 §5.26、§6.10 |
+                     （print/println 逐值、autoFlush、建在流上、关闭之后、append、
+                     被拒的那一族） |
 | CLinkedHashMap | LinkedHashMapTest | 33 | 22 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
                      重排、访问序表的克隆各自保留顺序）；实现全部正确，见 §6。剩 29 个方法未迁
                      （11 个不适用，见 §7.8） |
@@ -1348,6 +1350,35 @@ flush（关之前要把东西都交出去）。`System.out` 与 `System.err` 是
 `TextStaysInTheStreamItIsHandedToUntilThatOneIsFlushed` 并按 java 断言：print 之后 sink
 是 0，`Flush()` 之后才是 3。
 
+### 5.26 一个不在那里的数组或文本、以及一段不在它里头的部分，写的时候不拒绝（已修，三处）
+
+java 的 `PrintWriter` 写字符数组是先**问那个数组自己要长度**的
+（`write(buf, 0, buf.length)`），所以数组不在那里时它抛 `NullPointerException`；
+写文本的一段时长度由 `String.getChars` 那一头验，不在文本里就抛
+`StringIndexOutOfBoundsException`（字符数组那两参版本是 `IndexOutOfBoundsException`）。
+两个都是 unchecked，一路穿出 `PrintWriter` —— 调用方拿到的是「被拒了」，不是「写好了」。
+
+COMO 三处都不问：`Write(Array<Char>&, off, len)` 与 `Write(String, off, len)` 照直把东西
+交给底下那个 writer，而底下那个 writer 对「不在那里」的文本取 `Substring(0,0)`、对长度 0
+的那一段一个字符也不写，回答仍是 NOERROR —— 调用方问不出它什么都没写。
+（早先这一路看上去是对的，只是因为 `StringBuffer::Append` 接到一个不在那里的文本时会写下
+`null` 四个字符：`print(一个装了空文本的对象)` 因此交出过 `null`。那不是这一层写对的，
+改完之后这条就成了被拒。）
+`Println(Array<Char>)` 还把 `Print` 的回答丢了：数组不在那里时行尾那个分隔符照写，
+于是「一行」留下了一半。
+
+改法：两处写之前先问 —— 数组或文本不在那里答 `como::core::E_NULL_POINTER_EXCEPTION`；
+`off` / `len` 有一头为负、起点落在长度之后、或者要的那段比剩下的长，答
+`como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION`；一个字符都不写，也不记 trouble
+（java 抛的是 unchecked，`trouble` 不设）。`Println(Array<Char>)` 现在把 `Print` 的回答
+交回去 —— 被拒时连分隔符都不写。
+
+改前对照（同一台机器，新用例）：把 `PrintWriter.cpp` 换成 HEAD 版重编 libcore，
+`WhatIsRefusedRatherThanWritten` 14 行里 7 行红（期望
+`NullPointerException` / `IndexOutOfBoundsException`，改前 ec=NOERROR）：写一个不在那里的
+文本、写一个不在那里的字符数组、`print` 与 `println` 一个不在那里的字符数组、
+`write("abcdef", 1, 9)`、`write("abcdef", -1, 2)`、`write("abcdef", 3, 20)`。改后 19/19。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1996,6 +2027,48 @@ Formatter 的。
 append 遇到不在那里的什么也不写、true 与 false 换位置、行尾写成别样、
 写失败不记住、关了还当开着。
 
+### 6.10 CPrintWriter 与 Android 那份 java.io.PrintWriter 的逐值对照（本轮）
+
+**第八台真值机**：`libcore/ojluni/src/main/java/java/io/PrintWriter.java` 的 import 全是
+`java.*`（`java.util.*`、`java.nio.charset.*`），换个 package 名再补上 `java.io.*` 里它自己
+那一族（`Writer`、`PrintStream`、`OutputStream`、`OutputStreamWriter`、`BufferedWriter`、
+`IOException`、`InterruptedIOException`）就能编 —— 只有一处要动：取 `line.separator` 那句
+用了 `sun.security.action.GetPropertyAction`（换成 `System.getProperty`）。目录
+`/home/xilong/hd8t/tmp/jprobe/and9/`，探针 `PS29.java` → `ps29.txt`（181 行：71 个 print、
+71 个 println、2 行 autoFlush、2 行建在流上的、9 行关闭之后、12 行 append、14 行被拒的）。
+
+7 例（testPrintWriter 12 → 19）：`WhatEveryValueIsPrintedAs` 与
+`WhatEveryValueIsPrintedOnALineOfItsOwnAs`（71 个值：布尔、字符含中文与制表符与换行、
+整数与长整数的两端、浮点与双精度的 0/NaN/正负 Infinity/-0.0/1.0E10、字符串、空串、
+不在那里的 String 与不在那里的 Object、字符数组）、
+`WhenAWriterThatIsToldToFlushItselfDoes`（一个带缓冲的 writer 站在 sink 前面，每做一件事
+记一次 sink 有多大）、`WhatAWriterBuiltOnAStreamPushesThrough`（建在流上的那个 writer：
+文字要先从缓冲出来、再从那个把文字变字节的 writer 出来，才有一个字节站在流里）、
+`WhatIsWrittenAfterTheWriterIsClosed`、`WhatAppendingAdds`、
+`WhatIsRefusedRatherThanWritten`（见 §5.26）。
+
+**逐条对过的 java 事实**（写同类测试会再用）：
+- **autoFlush 只管「它印出来的那一行」**：`println` 在行尾冲，`print`、`write`、`append`
+  一律不冲 —— 连写进去的是一个换行也不冲。这与 `PrintStream` 正好相反（§5.25 那一族：
+  那边是每一次写文字都冲，`write(int)` 见换行才冲）。
+- `checkError()` 自己会冲一次：autoFlush 关着的时候，问它有没有错就把攒着的东西推出去了。
+- 关闭之后再写：一个字符也不写，且从此 `checkError()` 答 true（`flush()` 也算一次写）。
+- `append(什么都没有)` 写的是 `null` 四个字符；`append(csq, start, end)` 里 csq 不在那里时
+  拿 `null` 当那个序列再去截（`(1, 4)` 交回 `ull`）。
+- 建在流上的那个 writer：autoFlush 开着时一行到流里、其余都不到；关着时连
+  `checkError()` 之前的都还在缓冲里。
+- `print` / `println` 的每一个值都与 java 逐字相同，浮点是 `Float.toString` /
+  `Double.toString` 那一套（含 `NaN`、`Infinity`、`-Infinity`、`-0.0`、`1.0E10`）。
+
+**没迁的一条**：`printf` / `format`，原因同 §6.9 的 PrintStream —— 真值要过
+`java.util.Formatter`，而 Android 那份拖不出 `libcore.icu.*`；拿桌面 JDK 的 Formatter 当
+真值，又与 COMO 的 `CFormatter` 不是同一个东西。
+
+**变异 10 组全部转红**（脚本 `/home/xilong/hd8t/tmp/mut29.py`）：不在那里的数组不拒绝、
+不在那里的文本不拒绝、数组与文本各自「不在里头的那一段」不拒绝、一行的数组不在那里时连
+分隔符照写、最后一段算长一个、行尾不冲、数组照 0 个要、问错误时不冲、
+不在那里的文本写成什么都没有。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2257,3 +2330,4 @@ testURI 21/21。
 **2026-10-15（第二十六批，CChoiceFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3021** 例（本轮 +8：choiceformat 11→19。上一轮是 3013）。testChoiceFormat 19/19（上一轮 11）。
 **2026-10-15（第二十七批，CProperties）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3034** 例（本轮 +13：properties 31→44。上一轮是 3021）。testProperties 44/44（上一轮 31）。
 **2026-10-15（第二十八批，CPrintStream）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3039** 例（本轮 +5：printstream 16→21。上一轮是 3034）。testPrintStream 21/21（上一轮 16）。
+**2026-10-15（第二十九批，CPrintWriter）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3046** 例（本轮 +7：printwriter 12→19。上一轮是 3039）。testPrintWriter 19/19（上一轮 12）
