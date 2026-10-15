@@ -21,6 +21,7 @@
 #include "como/core/Thread.h"
 #include "como/io/CFileOutputStream.h"
 #include "como/io/COutputStreamWriter.h"
+#include "como/io/OutputStreamWriter.h"
 #include "como/io/PrintStream.h"
 #include "como/io/charset/Charset.h"
 #include "como/util/CFormatter.h"
@@ -158,6 +159,20 @@ void PrintStream::HandleError(
     } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
+}
+
+ECode PrintStream::HandOver(
+    /* [in] */ IWriter* textOut)
+{
+    ECode ec = static_cast<OutputStreamWriter*>(textOut)->FlushBuffer();
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    if (mAutoFlush) {
+        return mOut->Flush();
+    }
+    return NOERROR;
 }
 
 ECode PrintStream::GetTextOut(
@@ -337,10 +352,7 @@ ECode PrintStream::WriteString(
         if (FAILED(ec))
             goto ERROR;
 
-        // The original pushes the chars down with flushBuffer and leaves the
-        // byte stream alone; here the only way to reach the encoder is a full
-        // flush, so the bytes are always handed over right away.
-        ec = textOut->Flush();
+        ec = HandOver(textOut);
         if (FAILED(ec))
             goto ERROR;
 
@@ -374,7 +386,7 @@ ECode PrintStream::WriteChars(
         if (FAILED(ec))
             goto ERROR;
 
-        ec = textOut->Flush();
+        ec = HandOver(textOut);
         if (FAILED(ec))
             goto ERROR;
 
@@ -406,7 +418,7 @@ ECode PrintStream::WriteChar(
         if (FAILED(ec))
             goto ERROR;
 
-        ec = textOut->Flush();
+        ec = HandOver(textOut);
         if (FAILED(ec))
             goto ERROR;
 
@@ -437,9 +449,7 @@ void PrintStream::NewLine()
         if (FAILED(ec))
             goto ERROR;
 
-        // WriteString already flushed, so the auto flush the original performs
-        // through Write(String) has nothing left to do here.
-        ec = textOut->Flush();
+        ec = HandOver(textOut);
         if (FAILED(ec))
             goto ERROR;
 

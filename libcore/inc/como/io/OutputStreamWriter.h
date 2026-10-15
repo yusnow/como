@@ -76,7 +76,13 @@ public:
 
     ECode Close() override;
 
-protected:
+public:
+    /**
+     * Hands over the characters taken in so far, encoded into the bytes of
+     * the charset of this writer, without touching the stream they are handed
+     * to: flushing that stream is a thing of its own, and a caller that wants
+     * the bytes to reach it has to ask for it.
+     */
     ECode FlushBuffer();
 
 private:

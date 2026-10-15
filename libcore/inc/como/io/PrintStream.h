@@ -208,6 +208,19 @@ private:
     ECode EnsureOpen();
 
     /**
+     * Hands the characters taken in so far over to the stream as bytes, and
+     * flushes that stream only when this one was asked to flush itself.
+     *
+     * The original reaches the stream through its own Write(byte[]), which
+     * flushes it whenever autoFlush is on - so every text write of the
+     * original flushes the stream on its own, and none does otherwise. A full
+     * flush of the writer here would flush the stream every time, whether the
+     * caller asked for it or not; what is wanted is only the handing over.
+     */
+    ECode HandOver(
+        /* [in] */ IWriter* textOut);
+
+    /**
      * Hands back the text writer, building it on first use. Both the delay and
      * the shape of the chain (a writer on top of mOut) follow the original.
      */

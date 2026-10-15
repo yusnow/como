@@ -33,6 +33,10 @@
 #include "como.util.ILocale.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <cmath>
+#include <cstdio>
+#include <limits>
+#include <vector>
 
 using namespace como;
 using como::core::CoreUtils;
@@ -372,11 +376,13 @@ TEST(PrintStreamTest, WriteArrayFlushesOnlyWhenAutoFlushIsOn)
     }
 }
 
-TEST(PrintStreamTest, TextReachesTheStreamWithoutAnExplicitFlush)
+TEST(PrintStreamTest, TextStaysInTheStreamItIsHandedToUntilThatOneIsFlushed)
 {
-    // A deviation from java, where printing only fills the char buffer: the
-    // writer chain is flushed for every text write, so the encoded bytes have
-    // already left the buffered stream even with auto flush off.
+    // As in java: printing fills the char buffer and hands the encoded bytes
+    // to the stream below, and that one is flushed when it is asked to be and
+    // not on every text write. This is what a caller that put a stream of its
+    // own in front of the sink asked for by asking for a stream that does not
+    // flush itself.
     AutoPtr<IByteArrayOutputStream> sink = MakeSink();
     ASSERT_TRUE(sink != nullptr);
     AutoPtr<IOutputStream> buffered = MakeBuffered(IOutputStream::Probe(sink), 128);
@@ -386,6 +392,9 @@ TEST(PrintStreamTest, TextReachesTheStreamWithoutAnExplicitFlush)
     ASSERT_FALSE(under.IsNull());
 
     ASSERT_TRUE(SUCCEEDED(under.mPs->Print(String("abc"))));
+    EXPECT_EQ(0, SinkSize(sink));
+
+    ASSERT_TRUE(SUCCEEDED(IOutputStream::Probe(under.mPs)->Flush()));
     EXPECT_EQ(3, SinkSize(sink));
     EXPECT_STREQ(SinkText(sink).string(), "abc");
 }
@@ -624,6 +633,558 @@ TEST(PrintStreamTest, SystemOutAndErrAreWiredUp)
     ASSERT_TRUE(SUCCEEDED(errBytes->Flush()));
     ASSERT_TRUE(SUCCEEDED(err->CheckError(hasError)));
     EXPECT_FALSE(hasError);
+}
+
+// ---------------------------------------------------------------------------
+// What the Android source of java.io.PrintStream answers, asked of this one.
+//
+// Every line of every table below was asked of /home/xilong/hd8t/tmp/jprobe/
+// and/java/io/PrintStream.java - the Android source taken out of its package,
+// compiled on its own and asked through PS28.java - and is written down here
+// way it answered. What is asked of it goes over these lines: what each
+// value is printed as, what it is printed on a line of its own as, when a
+// stream that is told to flush itself does so, what is written after the
+// stream is closed, and what append adds.
+//
+// One thing is not asked of it. The charset a stream is given by name is
+// never handed on in that source: its private constructor takes the
+// charset and does not put it in the field, so every stream writes in the
+// charset of the process whatever name it was given. That is a hole of
+// that source and not a truth to ask of this side, which does hand the
+// charset on: ISO-8859-1 answers 3f for a character it cannot hold, the
+// way the desktop java does.
+// ---------------------------------------------------------------------------
+
+/** The text as it is written in a table: a backslash stands for the one after it. */
+static String Unescaped(const String& s)
+{
+    std::string one;
+    for (Integer i = 0;  i < s.GetLength();  i++) {
+        Char c = s.GetChar(i);
+        if (c == 0x5C) {
+            i++;
+            if (i >= s.GetLength()) {
+                break;
+            }
+            c = s.GetChar(i);
+            if (c == U'n') c = 0x0A;
+            else if (c == U'r') c = 0x0D;
+            else if (c == U't') c = 0x09;
+            else if (c == U'0') c = 0x01;
+        }
+        if (c > 0x7F) {
+            char utf8[4];
+            int n = 0;
+            if (c < 0x800) {
+                utf8[n++] = (char)(0xC0 | (c >> 6));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (c >> 12));
+                utf8[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    return String(one.c_str());
+}
+
+/** The same text the other way round, so that it can be stood for in a table. */
+static String Escaped(const String& s)
+{
+    std::string one;
+    for (Integer i = 0;  i < s.GetLength();  i++) {
+        Char c = s.GetChar(i);
+        if ((c == 0x5C) || (c == 0x0A) || (c == 0x0D) || (c == 0x09) || (c == 0x01)) {
+            one += (char)0x5C;
+            if (c == 0x0A) c = U'n';
+            else if (c == 0x0D) c = U'r';
+            else if (c == 0x09) c = U't';
+            else if (c == 0x01) c = U'0';
+        }
+        if (c > 0x7F) {
+            char utf8[4];
+            int n = 0;
+            if (c < 0x800) {
+                utf8[n++] = (char)(0xC0 | (c >> 6));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            else {
+                utf8[n++] = (char)(0xE0 | (c >> 12));
+                utf8[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+                utf8[n++] = (char)(0x80 | (c & 0x3F));
+            }
+            one.append(utf8, n);
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    return String(one.c_str());
+}
+
+/** The collected bytes, two hexadecimal figures for each of them. */
+static String HexOf(const Array<Byte>& bytes)
+{
+    std::string one;
+    char two[4];
+    for (Integer i = 0;  i < bytes.GetLength();  i++) {
+        snprintf(two, sizeof(two), "%02x", (unsigned int)(unsigned char)bytes[i]);
+        one += two;
+    }
+    return String(one.c_str());
+}
+
+/** The pieces a line of the table holds, one behind the other. */
+static std::vector<String> PiecesOf(const String& s)
+{
+    std::vector<String> pieces;
+    std::string one;
+    for (Integer i = 0;  i < s.GetLength();  i++) {
+        Char c = s.GetChar(i);
+        if (c == 0x01) {
+            pieces.push_back(String(one.c_str()));
+            one.clear();
+        }
+        else {
+            one += (char)c;
+        }
+    }
+    pieces.push_back(String(one.c_str()));
+    return pieces;
+}
+
+static Float AFloatOf(const char* value)
+{
+    if (strcmp(value, "NaN") == 0) return std::numeric_limits<Float>::quiet_NaN();
+    if (strcmp(value, "Infinity") == 0) return std::numeric_limits<Float>::infinity();
+    if (strcmp(value, "-Infinity") == 0) return -std::numeric_limits<Float>::infinity();
+    return (Float)strtof(value, nullptr);
+}
+
+static Double ADoubleOf(const char* value)
+{
+    if (strcmp(value, "NaN") == 0) return std::numeric_limits<Double>::quiet_NaN();
+    if (strcmp(value, "Infinity") == 0) return std::numeric_limits<Double>::infinity();
+    if (strcmp(value, "-Infinity") == 0) return -std::numeric_limits<Double>::infinity();
+    return (Double)strtod(value, nullptr);
+}
+
+/** Prints or prints a line of one specimen of the table, the way it is named there. */
+static Boolean PrintOne(
+    /* [in] */ IPrintStream* ps,
+    /* [in] */ const char* kind,
+    /* [in] */ const char* value,
+    /* [in] */ Boolean line)
+{
+    String text = (value[0] == U'~') ? String() : String(Unescaped(String(value)));
+    if (strcmp(kind, "b") == 0) {
+        Boolean b = (strcmp(value, "true") == 0);
+        return SUCCEEDED(line ? ps->Println(b) : ps->Print(b));
+    }
+    if (strcmp(kind, "c") == 0) {
+        Char c = (Char)strtol(value, nullptr, 16);
+        return SUCCEEDED(line ? ps->PrintCharln(c) : ps->PrintChar(c));
+    }
+    if (strcmp(kind, "i") == 0) {
+        Integer i = (Integer)strtoll(value, nullptr, 10);
+        return SUCCEEDED(line ? ps->Println(i) : ps->Print(i));
+    }
+    if (strcmp(kind, "l") == 0) {
+        Long l = (Long)strtoll(value, nullptr, 10);
+        return SUCCEEDED(line ? ps->Println(l) : ps->Print(l));
+    }
+    if (strcmp(kind, "f") == 0) {
+        Float f = AFloatOf(value);
+        return SUCCEEDED(line ? ps->Println(f) : ps->Print(f));
+    }
+    if (strcmp(kind, "d") == 0) {
+        Double d = ADoubleOf(value);
+        return SUCCEEDED(line ? ps->Println(d) : ps->Print(d));
+    }
+    if ((strcmp(kind, "s") == 0) || (strcmp(kind, "n") == 0)) {
+        return SUCCEEDED(line ? ps->Println(text) : ps->Print(text));
+    }
+    if (strcmp(kind, "on") == 0) {
+        return SUCCEEDED(line ? ps->Println(nullptr) : ps->Print(nullptr));
+    }
+    if (strcmp(kind, "oi") == 0) {
+        AutoPtr<IInterface> o = CoreUtils::Box((Integer)strtoll(value, nullptr, 10));
+        return SUCCEEDED(line ? ps->Println(o) : ps->Print(o));
+    }
+    if (strcmp(kind, "os") == 0) {
+        AutoPtr<IInterface> o = CoreUtils::Box(text);
+        return SUCCEEDED(line ? ps->Println(o) : ps->Print(o));
+    }
+    if (strcmp(kind, "a") == 0) {
+        Array<Char> chars(text.GetLength());
+        for (Integer i = 0;  i < text.GetLength();  i++) {
+            chars.Set(i, text.GetChar(i));
+        }
+        if (line) {
+            return SUCCEEDED(ps->Print(chars)) && SUCCEEDED(ps->Println());
+        }
+        return SUCCEEDED(ps->Print(chars));
+    }
+    return false;
+}
+
+/** Does one thing a table asks for, the way it is named there. */
+static Boolean CallOne(
+    /* [in] */ IPrintStream* ps,
+    /* [in] */ const String& call)
+{
+    Integer at = call.IndexOf(U':');
+    String name = (at < 0) ? call : call.Substring(0, at);
+    String arg = (at < 0) ? String() : Unescaped(call.Substring(at + 1,
+            call.GetLength()));
+    if (name.Equals(String("w"))) {
+        return SUCCEEDED(IOutputStream::Probe(ps)->Write(
+                (Integer)strtol(arg.string(), nullptr, 10)));
+    }
+    if (name.Equals(String("ws"))) {
+        return SUCCEEDED(ps->Print(arg));
+    }
+    if (name.Equals(String("wl"))) {
+        return SUCCEEDED(ps->Println(arg));
+    }
+    if (name.Equals(String("n"))) {
+        return SUCCEEDED(ps->Println());
+    }
+    if (name.Equals(String("i"))) {
+        return SUCCEEDED(ps->Print((Integer)strtoll(arg.string(), nullptr, 10)));
+    }
+    if (name.Equals(String("cl"))) {
+        return SUCCEEDED(ps->PrintChar(arg.GetChar(0)));
+    }
+    if (name.Equals(String("cn"))) {
+        return SUCCEEDED(ps->PrintCharln(arg.GetChar(0)));
+    }
+    if (name.Equals(String("ar"))) {
+        std::string raw = arg.IsNull() ? std::string() : std::string(arg.string());
+        Array<Byte> bytes((Integer)raw.length());
+        for (Integer i = 0;  i < bytes.GetLength();  i++) {
+            bytes.Set(i, (Byte)raw[(size_t)i]);
+        }
+        return SUCCEEDED(IOutputStream::Probe(ps)->Write(bytes, 0,
+                bytes.GetLength()));
+    }
+    if (name.Equals(String("fl"))) {
+        return SUCCEEDED(IOutputStream::Probe(ps)->Flush());
+    }
+    return false;
+}
+
+/** One value, and what printing it writes. */
+struct PrintedCase
+{
+    const char* kind;
+    const char* value;
+    const char* text;
+};
+
+static const PrintedCase PRINTED[] = {
+    { "b", "true", "true" },
+    { "b", "false", "false" },
+    { "c", "0061", "a" },
+    { "c", "005a", "Z" },
+    { "c", "0030", "0" },
+    { "c", "0020", " " },
+    { "c", "000a", "\\n" },
+    { "c", "0009", "\\t" },
+    { "c", "0022", "\"" },
+    { "c", "005c", "\\\\" },
+    { "c", "4e2d", "中" },
+    { "c", "00e9", "é" },
+    { "i", "0", "0" },
+    { "i", "1", "1" },
+    { "i", "-1", "-1" },
+    { "i", "42", "42" },
+    { "i", "2147483647", "2147483647" },
+    { "i", "-2147483648", "-2147483648" },
+    { "l", "0", "0" },
+    { "l", "1", "1" },
+    { "l", "-1", "-1" },
+    { "l", "9223372036854775807", "9223372036854775807" },
+    { "l", "-9223372036854775808", "-9223372036854775808" },
+    { "l", "123456789012345", "123456789012345" },
+    { "f", "0.0", "0.0" },
+    { "f", "1.0", "1.0" },
+    { "f", "-1.5", "-1.5" },
+    { "f", "3.1415927", "3.1415927" },
+    { "f", "1.0E10", "1.0E10" },
+    { "f", "NaN", "NaN" },
+    { "f", "Infinity", "Infinity" },
+    { "f", "-Infinity", "-Infinity" },
+    { "f", "-0.0", "-0.0" },
+    { "f", "1.0E-10", "1.0E-10" },
+    { "d", "0.0", "0.0" },
+    { "d", "1.0", "1.0" },
+    { "d", "-1.5", "-1.5" },
+    { "d", "3.141592653589793", "3.141592653589793" },
+    { "d", "1.0E10", "1.0E10" },
+    { "d", "NaN", "NaN" },
+    { "d", "Infinity", "Infinity" },
+    { "d", "-Infinity", "-Infinity" },
+    { "d", "-0.0", "-0.0" },
+    { "d", "1.0E-5", "1.0E-5" },
+    { "d", "1.2345678912345679E8", "1.2345678912345679E8" },
+    { "s", "", "" },
+    { "s", "abc", "abc" },
+    { "s", "a b", "a b" },
+    { "s", "a\\nb", "a\\nb" },
+    { "s", "中", "中" },
+    { "s", "null", "null" },
+    { "n", "~", "null" },
+    { "on", "~", "null" },
+    { "oi", "5", "5" },
+    { "os", "abc", "abc" },
+    { "a", "abc", "abc" },
+    { "a", "", "" },
+    { "a", "中", "中" },
+};
+
+/** One value, and what printing a line of it writes. */
+struct OnALineCase
+{
+    const char* kind;
+    const char* value;
+    const char* text;
+};
+
+static const OnALineCase ON_A_LINE[] = {
+    { "b", "true", "true\\n" },
+    { "b", "false", "false\\n" },
+    { "c", "0061", "a\\n" },
+    { "c", "005a", "Z\\n" },
+    { "c", "0030", "0\\n" },
+    { "c", "0020", " \\n" },
+    { "c", "000a", "\\n\\n" },
+    { "c", "0009", "\\t\\n" },
+    { "c", "0022", "\"\\n" },
+    { "c", "005c", "\\\\\\n" },
+    { "c", "4e2d", "中\\n" },
+    { "c", "00e9", "é\\n" },
+    { "i", "0", "0\\n" },
+    { "i", "1", "1\\n" },
+    { "i", "-1", "-1\\n" },
+    { "i", "42", "42\\n" },
+    { "i", "2147483647", "2147483647\\n" },
+    { "i", "-2147483648", "-2147483648\\n" },
+    { "l", "0", "0\\n" },
+    { "l", "1", "1\\n" },
+    { "l", "-1", "-1\\n" },
+    { "l", "9223372036854775807", "9223372036854775807\\n" },
+    { "l", "-9223372036854775808", "-9223372036854775808\\n" },
+    { "l", "123456789012345", "123456789012345\\n" },
+    { "f", "0.0", "0.0\\n" },
+    { "f", "1.0", "1.0\\n" },
+    { "f", "-1.5", "-1.5\\n" },
+    { "f", "3.1415927", "3.1415927\\n" },
+    { "f", "1.0E10", "1.0E10\\n" },
+    { "f", "NaN", "NaN\\n" },
+    { "f", "Infinity", "Infinity\\n" },
+    { "f", "-Infinity", "-Infinity\\n" },
+    { "f", "-0.0", "-0.0\\n" },
+    { "f", "1.0E-10", "1.0E-10\\n" },
+    { "d", "0.0", "0.0\\n" },
+    { "d", "1.0", "1.0\\n" },
+    { "d", "-1.5", "-1.5\\n" },
+    { "d", "3.141592653589793", "3.141592653589793\\n" },
+    { "d", "1.0E10", "1.0E10\\n" },
+    { "d", "NaN", "NaN\\n" },
+    { "d", "Infinity", "Infinity\\n" },
+    { "d", "-Infinity", "-Infinity\\n" },
+    { "d", "-0.0", "-0.0\\n" },
+    { "d", "1.0E-5", "1.0E-5\\n" },
+    { "d", "1.2345678912345679E8", "1.2345678912345679E8\\n" },
+    { "s", "", "\\n" },
+    { "s", "abc", "abc\\n" },
+    { "s", "a b", "a b\\n" },
+    { "s", "a\\nb", "a\\nb\\n" },
+    { "s", "中", "中\\n" },
+    { "s", "null", "null\\n" },
+    { "n", "~", "null\\n" },
+    { "on", "~", "null\\n" },
+    { "oi", "5", "5\\n" },
+    { "os", "abc", "abc\\n" },
+    { "a", "abc", "abc\\n" },
+    { "a", "", "\\n" },
+    { "a", "中", "中\\n" },
+};
+
+/** A stream in front of the sink that holds what it is given until it is flushed. */
+struct FlushedCase
+{
+    Boolean autoFlush;
+    const char* calls;
+    const char* sizes;
+};
+
+static const FlushedCase FLUSHED[] = {
+    { false, "ws:hello", "0" },
+    { true, "ws:hello", "5" },
+    { false, "ws:a\\nb", "0" },
+    { true, "ws:a\\nb", "3" },
+    { false, "ws:abws:cd\\news:fg", "0,0,0" },
+    { true, "ws:abws:cd\\news:fg", "2,6,8" },
+    { false, "wl:hello", "0" },
+    { true, "wl:hello", "6" },
+    { false, "n", "0" },
+    { true, "n", "1" },
+    { false, "w:10", "0" },
+    { true, "w:10", "1" },
+    { false, "w:97", "0" },
+    { true, "w:97", "0" },
+    { false, "i:42", "0" },
+    { true, "i:42", "2" },
+    { false, "cl:a", "0" },
+    { true, "cl:a", "1" },
+    { false, "cn:a", "0" },
+    { true, "cn:a", "2" },
+    { false, "ar:abc", "0" },
+    { true, "ar:abc", "3" },
+    { false, "ws:abflws:cd", "0,2,2" },
+    { true, "ws:abflws:cd", "2,2,4" },
+    { false, "wl:abws:cdnw:10", "0,0,0,0" },
+    { true, "wl:abws:cdnw:10", "3,5,6,7" },
+};
+
+/** One thing asked of a stream that has been closed. */
+struct ClosedCase
+{
+    const char* call;
+    const char* text;
+    Boolean errors;
+};
+
+static const ClosedCase AFTER_CLOSED[] = {
+    { "w:97", "before", true },
+    { "ws:abc", "before", true },
+    { "wl:abc", "before", true },
+    { "n", "before", true },
+    { "fl", "before", true },
+    { "i:1", "before", true },
+};
+
+/** One thing appended, and what it adds. */
+struct AppendedCase
+{
+    const char* kind;
+    const char* value;
+    const char* text;
+};
+
+static const AppendedCase APPENDED[] = {
+    { "csq", "~", "null" },
+    { "csq", "abc", "abc" },
+    { "csq", "中", "中" },
+    { "csq", "", "" },
+    { "sub", "abcdef24", "cd" },
+    { "char", "0078", "x" },
+    { "char", "4e2d", "中" },
+};
+
+TEST(PrintStreamTest, WhatEveryValueIsPrintedAs)
+{
+    for (const PrintedCase& c : PRINTED) {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        UnderTest under = MakePrintStreamOver(sink, false);
+        ASSERT_FALSE(under.IsNull());
+        EXPECT_TRUE(PrintOne(under.mPs, c.kind, c.value, false))
+                << c.kind << " / " << c.value;
+        EXPECT_TRUE(SUCCEEDED(IOutputStream::Probe(under.mPs)->Flush()));
+        EXPECT_STREQ(c.text, Escaped(SinkText(sink)).string())
+                << c.kind << " / " << c.value;
+    }
+}
+
+TEST(PrintStreamTest, WhatEveryValueIsPrintedOnALineOfItsOwnAs)
+{
+    for (const OnALineCase& c : ON_A_LINE) {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        UnderTest under = MakePrintStreamOver(sink, false);
+        ASSERT_FALSE(under.IsNull());
+        EXPECT_TRUE(PrintOne(under.mPs, c.kind, c.value, true))
+                << c.kind << " / " << c.value;
+        EXPECT_TRUE(SUCCEEDED(IOutputStream::Probe(under.mPs)->Flush()));
+        EXPECT_STREQ(c.text, Escaped(SinkText(sink)).string())
+                << c.kind << " / " << c.value;
+    }
+}
+
+/**
+ * A stream with a buffer of its own in front of the sink: nothing reaches
+ * the sink except by being flushed out of that buffer, so what is asked
+ * here is exactly when the stream flushes itself.
+ */
+TEST(PrintStreamTest, WhenAStreamThatIsToldToFlushItselfDoes)
+{
+    for (const FlushedCase& c : FLUSHED) {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        AutoPtr<IOutputStream> buffered = MakeBuffered(IOutputStream::Probe(sink), 64);
+        ASSERT_TRUE(buffered != nullptr);
+        UnderTest under = MakePrintStream(buffered.Get(), c.autoFlush);
+        ASSERT_FALSE(under.IsNull());
+        std::vector<String> calls = PiecesOf(String(Unescaped(String(c.calls))));
+        std::string seen;
+        for (size_t i = 0;  i < calls.size();  i++) {
+            EXPECT_TRUE(CallOne(under.mPs, calls[i])) << c.calls;
+            if (i > 0) {
+                seen += ',';
+            }
+            seen += std::to_string(SinkSize(sink));
+        }
+        EXPECT_STREQ(c.sizes, seen.c_str())
+                << c.autoFlush << " / " << c.calls;
+    }
+}
+
+TEST(PrintStreamTest, WhatIsWrittenAfterTheStreamIsClosed)
+{
+    for (const ClosedCase& c : AFTER_CLOSED) {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        UnderTest under = MakePrintStreamOver(sink, false);
+        ASSERT_FALSE(under.IsNull());
+        EXPECT_TRUE(SUCCEEDED(under.mPs->Print(String("before"))));
+        EXPECT_TRUE(SUCCEEDED(IOutputStream::Probe(under.mPs)->Flush()));
+        EXPECT_TRUE(SUCCEEDED(under.mOut->Close()));
+        EXPECT_TRUE(CallOne(under.mPs, String(Unescaped(String(c.call)))));
+        Boolean hasError = false;
+        EXPECT_TRUE(SUCCEEDED(under.mPs->CheckError(hasError)));
+        EXPECT_STREQ(c.text, Escaped(SinkText(sink)).string()) << c.call;
+        EXPECT_EQ(c.errors, hasError) << c.call;
+    }
+}
+
+TEST(PrintStreamTest, WhatAppendingAdds)
+{
+    for (const AppendedCase& c : APPENDED) {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        UnderTest under = MakePrintStreamOver(sink, false);
+        ASSERT_FALSE(under.IsNull());
+        String value = String(Unescaped(String(c.value)));
+        if (strcmp(c.kind, "char") == 0) {
+            EXPECT_TRUE(SUCCEEDED(under.mAppendable->Append(
+                    (Char)strtol(c.value, nullptr, 16))));
+        }
+        else if (strcmp(c.kind, "sub") == 0) {
+            AutoPtr<ICharSequence> csq = ICharSequence::Probe(CoreUtils::Box(value));
+            EXPECT_TRUE(SUCCEEDED(under.mAppendable->Append(csq, 2, 4)));
+        }
+        else {
+            AutoPtr<ICharSequence> csq = (strcmp(c.value, "~") == 0) ? nullptr
+                    : ICharSequence::Probe(CoreUtils::Box(value));
+            EXPECT_TRUE(SUCCEEDED(under.mAppendable->Append(csq)));
+        }
+        EXPECT_TRUE(SUCCEEDED(IOutputStream::Probe(under.mPs)->Flush()));
+        EXPECT_STREQ(c.text, Escaped(SinkText(sink)).string())
+                << c.kind << " / " << c.value;
+    }
 }
 
 int main(int argc, char **argv)
