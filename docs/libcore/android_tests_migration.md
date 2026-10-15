@@ -168,7 +168,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CUUID | UUIDTest | 18 | 19 | 部分迁移 | 本轮（第二十四批）：7 例，逐值对照 Android 那份 java.util.UUID；修掉 FromString（§5.17），见 §6.5 |
 | CHashSet | HashSetTest | 18 | 18 | 尚未迁移 |  |
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
-| CChoiceFormat | ChoiceFormatTest | 16 | 11 | 尚未迁移 |  |
+| CChoiceFormat | ChoiceFormatTest | 16 | 19 | 部分迁移 | 本轮（第二十六批）：8 例，逐值对照 Android 那份 java.text.ChoiceFormat；顺带把它的三个静态方法（nextDouble/previousDouble）补到 `ChoiceFormatStatic::Class` 上；修掉不是数字的那个数取错段、比没有还小的那个无穷既读不进也写不出、以及哈希用的不是 java 那套（§5.21、§5.22、§5.23），见 §6.7。 |
 | CConstructor | ConstructorTest | 15 | 4 | 尚未迁移 |  |
 | CDataOutputStream | DataOutputStreamTest | 15 | 28 | 部分迁移 | 同上，与 DataInputStream 共用 datastream 目录 |  |
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
@@ -1250,6 +1250,50 @@ ConcurrentModificationException 一路抛出来，由窗口的 `toString()` 交�
 改了两条既有的断言，都记在 §6.6：`TestASubListIsAViewOfTheList` 里的 `SubList(3, 2)`、
 `TestAnElementIsFoundFromAPlaceTheCallerStates` 里的 `IndexOf(BoxInt(0), -1, index)`。
 
+
+### 5.21 一个不是数字的数被写成最后一段而不是第一段（已修）
+
+`format(double)` 找的是「数没有够到哪一个 limit」，java 写成
+`if (!(number >= choiceLimits[i])) break;`（Android 源码那句注释原话：*same as
+number < choiceLimits, except catchs NaN*），COMO 写成 `number < mChoiceLimits[i]`。
+对一个不是数字的数，两种问法都答「否」，但**问法不同结果相反**：java 认为它没够到第一个
+limit（于是取第一段），COMO 认为它够到了每一个（于是取最后一段）。
+
+改法：照 java 那一句写。`0#none|1#one|2#many` 答 `none`，改前答 `many`。
+
+**证据**：`WhatANumberWithAPointInItIsWrittenAs` 里每一个 pattern 的第一个数（就是那个
+不是数字的数），改前全部取最后一段。
+
+### 5.22 比没有还小的那个无穷既读不进也写不出（已修）
+
+`ChoiceFormat` 的文本里，U+221E 那个字符（java 写的「无穷」）和它前面带一个减号的那个是有专门位置的：`applyPattern` 认这两个
+写法（Android 源码 209 到 215 行），`toPattern` 遇到 `POSITIVE_INFINITY` /
+`NEGATIVE_INFINITY` 也写这两个（283 到 285 行）。COMO 两边都写了，但**负的那个写错了一个字**：
+
+    String::ValueOf(-0x221E)
+
+`String::ValueOf` 收的是一个字符（一个码点），而 `-0x221E` 是 **-8734**，不是任何码点。
+于是 `applyPattern` 认不出带减号的那个无穷，退回 `ParseDouble` 去读那个带减号的字符也失败，整个 pattern 被拒；
+`toPattern` 写出来的那个带减号的无穷也不是它。
+
+改法：两处都改成 `String("-") + String::ValueOf((Char)0x221E)`。
+减号加 U+221E 那一段开头的 pattern（`-\u221E#ninf|0#zero`）现在读得进、写得出，与 java 逐字相同。
+
+**顺带记一笔（未查、未修）**：把这处改回旧写法之后，`testChoiceFormat` 不是红而是
+**段错误**（rc=139）—— `String::ValueOf` 拿到一个不是码点的字符时会把进程带走。
+入口是公共的（`String::ValueOf(Char)`），谁传一个负的或超范围的 Char 进来都会撞上，
+值得单独查一次。
+
+### 5.23 一个 working 的哈希答的不是 java 答的那个数（已修）
+
+java 的 `ChoiceFormat.hashCode()` 是「有几个 limit，异或上最后一段文本自己的哈希」，
+而文本自己的哈希是 java 那套 `31*h + 码元`、按 int 回绕。COMO 那句
+`hash ^= mChoiceFormats[last].GetHashCode()` 调的是本库 `String::GetHashCode()`，
+那是 64 位 BKDR、不按 32 位回绕 —— 与 §5.16 的 `MessageFormat` 是同一族的错。
+
+改法同 §5.16：文件内 static `HashAsJavaDoesOf(text)`，按 unsigned 算再转回 java 的
+signed int，非 BMP 按代理对两个码元算。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1757,6 +1801,63 @@ Android 自己的测试与自己当前的实现在这条上是矛盾的，没有
 `toArray(T[])` 那一条（填进调用者给的数组、多出来的位置写 null）在 COMO 的接口面上没有
 对应物 —— `IVector::ToArray` 只有「交出一个数组」和「按接口交出一个数组」两种 —— 也不收。
 
+
+### 6.7 CChoiceFormat 与 Android 那份 java.text.ChoiceFormat 的逐值对照（本轮）
+
+迁自 harmony 的 `ChoiceFormatTest`（16 个方法）里的 `test_applyPattern`、
+`test_toPattern`、`test_formatD`、`test_formatL`、`test_parse`、`test_nextDoubleD`、
+`test_nextDoubleDZ`、`test_previousDoubleD`、`test_equals`、`test_hashCode`、`test_clone`、
+`test_setChoices`、`test_getLimits`、`test_getFormats` 那一部分。**8 例（11 → 19）**：
+
+- **`WhatEveryPatternIsReadAsAndWrittenBackAs`** 31 条：读成哪几个 limit、哪几段文本，
+  写回来又是哪一段文本（含 33 段那一条 —— `applyPattern` 起步只给三十个位置，多了要
+  自己长大）。
+- **`WhatANumberWithAPointInItIsWrittenAs`** 520 条：26 个 pattern × 20 个数（不是数字
+  的那个、正负无穷、正负零、最小的那个正数、最大的那个、边界那一档的开头……）。
+- **`WhatAWholeNumberIsWrittenAs`** 234 条：26 个 pattern × 9 个整数。
+- **`WhatATextIsReadBackAs`** 342 条：读回哪个 limit、读完之后位置停在哪、读不出来时
+  错在哪一位（起点 0 与 1 各一遍）。
+- **`TheNumbersThatStandNextToTheOneGiven`** 25 条：`nextDouble` / `previousDouble` /
+  以及让走哪边就走哪边的那个两参版本。
+- **`WhichWorkingsAreTheSameWorking`** 676 对：26 个 pattern 两两相比。
+- **`TheNumberOfAWorking`** 26 条：哈希。
+- **`ACopyOfAWorkingIsTheSameWorking`** 26 条：副本是不是同一个 working、写回来一样不一样。
+
+**第五台 Android 真值机**：`libcore/ojluni/src/main/java/java/text/ChoiceFormat.java`
+只 import 了 `java.io.*` 与 `java.util.Arrays`，换个 package 名就编过 —— 只有
+`ParsePosition` 的 `index` / `errorIndex` 是包私有字段，换成 `get/set` 那四个调用
+（与 MessageFormat 那台同一个坑）。`C26.java` 与 `and5/` 在
+/home/xilong/hd8t/tmp/jprobe/，`append_cf.py` 读 `c26.txt` 生成这八例。
+
+**数一律按位写**（`Double.doubleToLongBits` 的十六进制，两边都是小写无前导零），比的是
+同一个数而不是同一段文字 —— `Double.toString` 两边若有一丝不同就会把整张表染红。
+
+**顺带补上的接口面**：`nextDouble` / `previousDouble` 是 java 的静态方法，COMO 的接口
+没有静态成员（见 §7 第 6 条），本轮照那个做法在 `como::text::ChoiceFormatStatic` 下
+新建了 `Class` 接口，由 `CChoiceFormat` 一并服务：`NextDouble(d)`、
+`NextDouble(d, positive)`、`PreviousDouble(d)`。三个方法的实现本来就在
+`ChoiceFormat.cpp` 里（`toPattern` 一直在用它们），只是外面够不着。
+
+**九组变异**（脚本 `/home/xilong/hd8t/tmp/mut26.sh`，每组改一处实现、重编 libcore、
+跑 `testChoiceFormat`，全部转红）：
+
+| 变异 | 转红的用例 |
+|---|---|
+| `Format` 把数问成另一面 | `WhatANumberWithAPointInItIsWrittenAs`（连带 2 例） |
+| `ApplyPattern` 不认带减号的那个无穷 | 真崩（rc=139），见 §5.22 那笔 |
+| `ToPattern` 写不出带减号的那个无穷 | `WhatEveryPatternIsReadAsAndWrittenBackAs`（连带 4 例） |
+| 哈希改回本库那份 | `TheNumberOfAWorking`（连带 2 例） |
+| `NextDouble` 不问给的数的符号 | 25 条那例（连带 6 例） |
+| `NextDouble` 不管「什么都没有」 | 同上（连带 12 例） |
+| `ApplyPattern` 收下不升的 limits | `WhatEveryPatternIsReadAsAndWrittenBackAs`（连带 4 例） |
+| `ToPattern` 把「更整的那一个」反过来挑 | 同上（连带 8 例） |
+| `Parse` 不再记走得最远的那一处 | `WhatATextIsReadBackAs`（连带 4 例） |
+
+**仍未迁的**：`setChoices` 之后 `format` 对「limit 不升」那种乱序的宽容（java 明说
+*results of formatting will be incorrect*，不是可断言的真值）；`ChoiceFormat` 的序列化
+（`readObject` 那条 `InvalidObjectException`）；`format(Object, ...)` 那一支里
+`NumberFormat` / `Date` 被转调的那一半（`IFormat` 面上的 `Format(Object)` 本轮没碰）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2015,3 +2116,4 @@ testURI 21/21。
 **2026-10-15（第二十三批，CMessageFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **2998** 例（本轮 +9：messageformat 22→31。上一轮是 2989）。testMessageFormat 31/31（上一轮 22）。
 **2026-10-15（第二十四批，CUUID）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3006** 例（本轮 +8：uuid 12→19、testBugHuntUUID 7→8。上一轮是 2998）。testUUID 19/19（上一轮 12）。
 **2026-10-15（第二十五批，CVector）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3013** 例（本轮 +7：vector 19→26。上一轮是 3006）。testVector 26/26（上一轮 19）。
+**2026-10-15（第二十六批，CChoiceFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3021** 例（本轮 +8：choiceformat 11→19。上一轮是 3013）。testChoiceFormat 19/19（上一轮 11）。
