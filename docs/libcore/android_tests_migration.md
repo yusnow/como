@@ -146,7 +146,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
                      剩 23 个方法未迁（10 个不适用，见 §7.9） |
-| CPrintStream | PrintStreamTest | 30 | 16 | 尚未迁移 |  |
+| CPrintStream | PrintStreamTest | 30 | 21 | 尚未迁移 | 本轮 5 例（print/println 逐值、autoFlush、关闭之后、append），见 §6.9；修掉一处，见 §5.25 |  |
 | CShort | ShortTest | 28 | 16 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。见 §6.2 |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 31 | 部分迁移 | 本轮（第二十三批）：9 例，逐值对照 Android 那份 java.text.MessageFormat；修掉 GetHashCode（§5.16），见 §6.4 |
@@ -1317,6 +1317,37 @@ java 的 `store()` / `save()` / `list()` 明说：表里有哪个名字或哪个
 `WhatSettingAPairAnswersWith` 里 `setProperty("a", 什么都没有)`（期望
 `NullPointerException`，改前 ec=NOERROR），以及 listing 的那两条。改后 44/44。
 
+### 5.25 叫它自己冲的那个开关，写文字这一路从来没被问过（已修）
+
+`PrintStream` 的 `autoFlush` 只管字节那两条路：`Write(Integer)` 见到换行那个字节才冲，
+`Write(Array<Byte>, off, size)` 每一次都冲。写文字这一路 —— `print`、`println`、`append`，
+也就是 `WriteString` / `WriteChars` / `WriteChar` / `NewLine` —— 走的是 `mTextOut` 那串
+writer，而那串 writer 底下接的就是**调用方给的那个流**；原实现每写完一次都要一次完整的
+`Flush()`，把底下那个流一并冲了，与 autoFlush 是开是关毫无关系。于是「给一个
+`BufferedOutputStream` 再要一个不自己冲的 PrintStream」这种调用拿不到它要的东西：
+每一次 print 都穿过那层缓冲直抵底下，而 java 是留着不动的。
+
+java 那边为什么两样：它的 `charOut` 建在 **this** 上（`new OutputStreamWriter(this, charset)`），
+文字编成的字节是从 `PrintStream.write(byte[], off, len)` 回到底下那个流的，而 `write(byte[])`
+自己就按 autoFlush 冲 —— 所以 java 写文字时是「autoFlush 开着就每一次都冲、关着就一次也不冲」。
+
+改法：`OutputStreamWriter::FlushBuffer()`（把已收下的字符编成字节交给底下的流，不动那个流）
+从 protected 挪到 public；`PrintStream` 新增 `HandOver()`：先 `FlushBuffer()`，再**只在
+mAutoFlush 时** `mOut->Flush()`。四条写文字的路都改走它。`Close()` 里那一次仍是完整的
+flush（关之前要把东西都交出去）。`System.out` 与 `System.err` 是 `autoFlush=true` 建起来的
+（`System.cpp`），不受影响。
+
+改前对照（同一台机器，新用例）：把 `PrintStream.cpp` 换成 HEAD 版重编 libcore，
+`WhenAStreamThatIsToldToFlushItselfDoes` 26 行里 10 行红 —— autoFlush 关着的那几行期望
+「一个字节都没到 sink」，改前答的是 `5`、`3`、`2,6,8` 这样（每一次 print 都穿过去了）。
+改后 21/21。
+
+**改了一条既有断言（已披露）**：`TextReachesTheStreamWithoutAnExplicitFlush` 的注释原文
+明写这是「与 java 的一处不同」，并断言 `print("abc")` 之后 sink 里就有 3 个字节 ——
+那正是这个缺陷的形状。用例改名为
+`TextStaysInTheStreamItIsHandedToUntilThatOneIsFlushed` 并按 java 断言：print 之后 sink
+是 0，`Flush()` 之后才是 3。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -1920,6 +1951,51 @@ Android 自己的测试与自己当前的实现在这条上是矛盾的，没有
 (3) 真值表里「没有」写作 `~`，而 java 的 `String.valueOf(null)` 写的是 `null` —— 那一列
 要过一遍 `ans()`，否则一整列期望都错位。
 
+### 6.9 CPrintStream 与 Android 那份 java.io.PrintStream 的逐值对照（本轮）
+
+**第七台真值机**：`libcore/ojluni/src/main/java/java/io/PrintStream.java` 只 import
+`java.util.Formatter`、`java.util.Locale` 与 `java.nio.charset.*`，换个 package 名就能编 ——
+只有两处要动：`BufferedWriter` 里取 `line.separator` 那句用了
+`sun.security.action.GetPropertyAction`（换成 `System.getProperty`），以及它要一个同包的
+`OutputStreamWriter`（真身靠 `sun.nio.cs.StreamEncoder`，拖不出来）—— 写了个 40 行的替身：
+把收到的字符攒着，`flushBuffer()` 时按 charset 编成字节交给底下的流，`flush()` 才连那个流
+一起冲，这正是编码器的形状。目录 `/home/xilong/hd8t/tmp/jprobe/and8/`，探针 `PS28.java` →
+`ps28.txt`（172 行：58 个 print、58 个 println、26 行 autoFlush、15 行 charset、
+6 行关闭之后、7 行 append）。
+
+5 例（testPrintStream 16 → 21，另有一例改名不改数）：`WhatEveryValueIsPrintedAs` 与
+`WhatEveryValueIsPrintedOnALineOfItsOwnAs`（58 个值：布尔、字符含中文与制表符与换行、
+整数与长整数的两端、浮点与双精度的 0/NaN/正负 Infinity/-0.0/1.0E10、字符串、空串、
+不在那里的 String 与不在那里的 Object、字符数组）、
+`WhenAStreamThatIsToldToFlushItselfDoes`（26 行：一个带 64 字节缓冲的流站在 sink 前面，
+每做一件事就记一次 sink 有多大 —— 除了被冲出来的东西，没有别的能到 sink）、
+`WhatIsWrittenAfterTheStreamIsClosed`、`WhatAppendingAdds`。
+
+**逐条对过的 java 事实**（写同类测试会再用）：
+- `print` 与 `println` 的每一个值都与 java 逐字相同，浮点是 `Float.toString` /
+  `Double.toString` 那一套（含 `NaN`、`Infinity`、`-Infinity`、`-0.0`、`1.0E10`）。
+- autoFlush 开着时**每一次写文字都冲**，不是「字符串里有换行才冲」：文字的字节是从
+  `write(byte[], off, len)` 回到底下那个流的，而它按 autoFlush 冲。`write(int)` 只在那个
+  字节是换行时冲 —— 两条不一样，表里两种都有。
+- 关闭之后再写：一个字节也不写，且从此 `checkError()` 答 true（`flush()` 也算一次写）。
+- `append(什么都没有)` 写的是 `null` 四个字符，不是什么都不写。
+
+**Android 那份自己的一个洞（不在 COMO 这边，别照它改）**：它的私有构造器
+`private PrintStream(boolean autoFlush, OutputStream out, Charset charset)` 收下了 charset
+却没把它放进字段，于是 `new PrintStream(sink, false, "ISO-8859-1")` 写出来的仍是进程默认
+那套编码 —— 真值表里 15 行 charset 全是这个形状（三个名字答同一串字节）。桌面 java 与
+COMO 都按名字来（ISO-8859-1 装不下的字符答 `3f`），所以这 15 行没进用例，只记在这里。
+
+**没迁的一条**：`printf` / `format`。真值要过 `java.util.Formatter`，而 Android 那份
+Formatter 拖不出 `libcore.icu.*` 与 `sun.misc.*`；拿桌面 JDK 的 Formatter 当真值，又与
+COMO 的 `CFormatter` 不是同一个东西，混在一起分不清某个差是 PrintStream 的还是
+Formatter 的。
+
+**变异 10 组全部转红**（脚本 `/home/xilong/hd8t/tmp/mut28.sh`）：autoFlush 那一段摘掉、
+改成一律冲、改成完整 flush、`write(int)` 见换行不冲、`write(byte[])` 不冲、
+append 遇到不在那里的什么也不写、true 与 false 换位置、行尾写成别样、
+写失败不记住、关了还当开着。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2180,3 +2256,4 @@ testURI 21/21。
 **2026-10-15（第二十五批，CVector）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3013** 例（本轮 +7：vector 19→26。上一轮是 3006）。testVector 26/26（上一轮 19）。
 **2026-10-15（第二十六批，CChoiceFormat）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3021** 例（本轮 +8：choiceformat 11→19。上一轮是 3013）。testChoiceFormat 19/19（上一轮 11）。
 **2026-10-15（第二十七批，CProperties）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3034** 例（本轮 +13：properties 31→44。上一轮是 3021）。testProperties 44/44（上一轮 31）。
+**2026-10-15（第二十八批，CPrintStream）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3039** 例（本轮 +5：printstream 16→21。上一轮是 3034）。testPrintStream 21/21（上一轮 16）。
